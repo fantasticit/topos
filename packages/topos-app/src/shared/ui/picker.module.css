@@ -151,6 +151,12 @@
   white-space: nowrap;
 }
 
+/* 斜杠清单里长候选名让出说明栏；窄窗口仍保留可辨的图标与末尾省略号。 */
+.panel[data-slash-menu='true'] .title {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .summary {
   margin-left: auto;
   min-width: 0;

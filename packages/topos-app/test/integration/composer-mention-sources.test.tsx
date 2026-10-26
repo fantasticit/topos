@@ -4,13 +4,14 @@
  * 平台只认来源给的节标题、名称、说明与头像种子：节标题原样画、候选选中插入一条 Agent 提及，
  * 键盘上下走的是「插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import type { MentionPort } from '@/features/mention-sources/index.js';
+import { CandidateAvatar } from '@/features/mention-sources/ui/CandidateAvatar.js';
 
 afterEach(cleanup);
 
@@ -52,6 +53,109 @@ function mentions(refresh = vi.fn()): MentionPort {
 
 const DECLARED = new Map([['brand-a', { src: 'data:image/svg+xml;base64,PHN2Zy8+' }]]);
 
+it('同一张头像失败后，候选对象重建不触发批量重试', async () => {
+  const image = { owner: OWNER, read: 'portrait', params: { id: 'one' }, revision: 'r1' };
+  const readImage = vi.fn(async () => undefined);
+  const view = render(
+    <CandidateAvatar id="one" label="第一项" image={image} readImage={readImage} />,
+  );
+  await waitFor(() => expect(readImage).toHaveBeenCalledTimes(1));
+  view.rerender(
+    <CandidateAvatar id="one" label="第一项" image={{ ...image }} readImage={readImage} />,
+  );
+  expect(readImage).toHaveBeenCalledTimes(1);
+});
+
+it('头像进入可视区域前保持兜底，不读取图片', async () => {
+  let notify: IntersectionObserverCallback | undefined;
+  const observe = vi.fn();
+  class Observer {
+    constructor(callback: IntersectionObserverCallback) {
+      notify = callback;
+    }
+    observe = observe;
+    disconnect = vi.fn();
+  }
+  vi.stubGlobal('IntersectionObserver', Observer);
+  try {
+    const image = { owner: OWNER, read: 'portrait', params: { id: 'one' }, revision: 'r1' };
+    const readImage = vi.fn(async () => 'data:image/svg+xml;base64,PHN2Zy8+');
+    const view = render(
+      <CandidateAvatar id="one" label="第一项" image={image} readImage={readImage} />,
+    );
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(readImage).not.toHaveBeenCalled();
+    await act(async () => {
+      notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    });
+    await waitFor(() => expect(readImage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(view.container.querySelector('img')).not.toBeNull());
+    await act(async () => {
+      notify?.(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+    expect(view.container.querySelector('img')).toBeNull();
+    view.unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('图片解码失败时清除缓存引用，同一挂载不重试', async () => {
+  const image = { owner: OWNER, read: 'portrait', params: { id: 'one' }, revision: 'r1' };
+  const readImage = vi.fn(async () => 'data:image/svg+xml;base64,invalid');
+  const invalidateImage = vi.fn();
+  const view = render(
+    <CandidateAvatar
+      id="one"
+      label="第一项"
+      image={image}
+      readImage={readImage}
+      invalidateImage={invalidateImage}
+    />,
+  );
+  await waitFor(() => expect(view.container.querySelector('img')).not.toBeNull());
+  fireEvent.error(view.container.querySelector('img')!);
+  expect(invalidateImage).toHaveBeenCalledWith(image);
+  expect(view.container.querySelector('img')).toBeNull();
+  expect(readImage).toHaveBeenCalledTimes(1);
+});
+
+it('图片来源切换但引用相同时不显示旧作用域图片', async () => {
+  const image = { owner: OWNER, read: 'portrait', params: { id: 'one' }, revision: 'r1' };
+  const first = vi.fn(async () => 'data:image/svg+xml;base64,PHN2Zy8+');
+  const next = vi.fn(() => new Promise<string | undefined>(() => undefined));
+  const view = render(<CandidateAvatar id="one" label="第一项" image={image} readImage={first} />);
+  await waitFor(() => expect(view.container.querySelector('img')).not.toBeNull());
+  view.rerender(<CandidateAvatar id="one" label="第一项" image={image} readImage={next} />);
+  expect(view.container.querySelector('img')).toBeNull();
+  expect(view.container.textContent).toContain('第');
+});
+
+it('头像修订变化时立即清除旧图，等待新图读取', async () => {
+  const image = { owner: OWNER, read: 'portrait', params: { id: 'one' }, revision: 'r1' };
+  const readImage = vi
+    .fn()
+    .mockResolvedValueOnce('data:image/svg+xml;base64,PHN2Zy8+')
+    .mockReturnValueOnce(new Promise(() => undefined));
+  const view = render(
+    <CandidateAvatar id="one" label="第一项" image={image} readImage={readImage} />,
+  );
+  await waitFor(() => expect(view.container.querySelector('img')).not.toBeNull());
+  view.rerender(
+    <CandidateAvatar
+      id="one"
+      label="第一项"
+      image={{ ...image, revision: 'r2' }}
+      readImage={readImage}
+    />,
+  );
+  expect(view.container.querySelector('img')).toBeNull();
+  expect(view.container.textContent).toContain('第');
+});
+
 function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort } = {}) {
   const onSend = input.onSend ?? vi.fn();
   return {
@@ -78,6 +182,107 @@ function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort
 
 /* 浮层经 `DocumentOverlay` portal 到 `document.body`，因此一律查 `baseElement`。 */
 describe('`/` 列表里插件贡献的候选节', () => {
+  it('候选异步插到命令前时保留键盘高亮的命令', async () => {
+    const commands = [
+      { name: 'first', summary: '第一条命令', action: { kind: 'insert' as const, template: '一' } },
+      {
+        name: 'second',
+        summary: '第二条命令',
+        action: { kind: 'insert' as const, template: '二' },
+      },
+    ];
+    const empty: MentionPort = { sections: [], dormant: [], refresh: vi.fn(), slashSections: [] };
+    const leading: MentionPort = {
+      ...empty,
+      slashSections: [
+        {
+          owner: '@fixture/guide',
+          source: 'front',
+          title: '优先候选',
+          trigger: 'slash',
+          mentionKind: 'guide',
+          placement: 'leading',
+          candidates: [{ owner: '@fixture/guide', source: 'front', id: 'guide', label: '指引' }],
+        },
+      ],
+    };
+    const composer = (port: MentionPort) => (
+      <AppComposer
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        mentions={port}
+        commands={commands}
+        dispatch={vi.fn()}
+        onSend={vi.fn()}
+      />
+    );
+    const view = render(composer(empty));
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('/{ArrowDown}');
+    expect(
+      view.baseElement.querySelector('[data-slash-active="true"]')?.getAttribute('data-asset-id'),
+    ).toBe('second');
+
+    view.rerender(composer(leading));
+    expect(
+      view.baseElement.querySelector('[data-slash-active="true"]')?.getAttribute('data-asset-id'),
+    ).toBe('second');
+    await userEvent.keyboard('{Enter}');
+    expect((view.baseElement.querySelector('[name="text"]') as HTMLInputElement).value).toBe(
+      '/second ',
+    );
+  });
+
+  it('置前候选先出现，头像按需读取，首项向上环绕到末项', async () => {
+    const image = {
+      owner: '@fixture/guide',
+      read: 'guide.image',
+      params: { workspaceId: 'ws', id: 'first' },
+      revision: 'r1',
+    };
+    const readImage = vi.fn(async () => 'data:image/svg+xml;base64,PHN2Zy8+');
+    const port: MentionPort = {
+      sections: [],
+      dormant: [],
+      refresh: vi.fn(),
+      readImage,
+      slashSections: [
+        {
+          owner: '@fixture/guide',
+          source: 'front',
+          title: '优先候选',
+          trigger: 'slash',
+          mentionKind: 'guide',
+          placement: 'leading',
+          candidates: [
+            { owner: '@fixture/guide', source: 'front', id: 'first', label: '第一项', image },
+          ],
+        },
+        {
+          owner: '@fixture/other',
+          source: 'back',
+          title: '其他候选',
+          trigger: 'slash',
+          mentionKind: 'other',
+          candidates: [{ owner: '@fixture/other', source: 'back', id: 'last', label: '末项' }],
+        },
+      ],
+    };
+    const { view } = composer({ port });
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('/');
+    const rows = [...view.baseElement.querySelectorAll('[data-slash-menu] [data-asset-id]')];
+    expect(rows.map((row) => row.getAttribute('data-asset-id'))).toEqual(['first', 'last']);
+    await waitFor(() =>
+      expect(rows[0]?.querySelector('[data-agent-avatar="image"], img')).not.toBeNull(),
+    );
+    expect(readImage).toHaveBeenCalledWith(image);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(
+      view.baseElement.querySelector('[data-slash-active="true"]')?.getAttribute('data-asset-id'),
+    ).toBe('last');
+  });
   it('键盘选择后插入插件声明的引用，且不自动发送', async () => {
     const refresh = vi.fn();
     const port: MentionPort = {
@@ -138,6 +343,34 @@ describe('`＋` 菜单里的插件候选节', () => {
       ],
     };
   }
+
+  it('二级候选复用同一头像读取回路', async () => {
+    const image = {
+      owner: '@fixture/guide',
+      read: 'guide.image',
+      params: { id: 'research' },
+      revision: 'r1',
+    };
+    const readImage = vi.fn(async () => 'data:image/svg+xml;base64,PHN2Zy8+');
+    const original = slashPort();
+    const port: MentionPort = {
+      ...original,
+      readImage,
+      slashSections: original.slashSections?.map((section) => ({
+        ...section,
+        candidates: section.candidates.map((candidate) => ({ ...candidate, image })),
+      })),
+    };
+    const { view } = composer({ port });
+    await userEvent.click(view.getByLabelText('添加'));
+    await userEvent.click(
+      view.baseElement.querySelector('[data-plus-item="extension:@fixture/guide:guides"]')!,
+    );
+    await waitFor(() =>
+      expect(view.baseElement.querySelector('[data-plus-candidate="research"] img')).not.toBeNull(),
+    );
+    expect(readImage).toHaveBeenCalledWith(image);
+  });
 
   it('来源有候选时在一级菜单出现，展开后插入结构化引用且不自动发送', async () => {
     const port = slashPort();
@@ -202,6 +435,23 @@ describe('`＋` 菜单里的插件候选节', () => {
 });
 
 describe('`@` 列表里插件贡献的候选节', () => {
+  it('方向键在首尾停驻，不沿用斜杠菜单的环绕规则', async () => {
+    const { view } = composer();
+    await userEvent.click(view.baseElement.querySelector('[data-composer-input]')!);
+    await userEvent.keyboard('@{ArrowUp}');
+    expect(
+      view.baseElement
+        .querySelector('[data-at-menu] [data-picker-active="true"]')
+        ?.getAttribute('data-mention-id'),
+    ).toBe('slide-developer');
+    await userEvent.keyboard('{Enter}');
+    expect(
+      view.baseElement.querySelector(
+        '[data-mention-kind="expert"][data-mention-id="slide-developer"]',
+      ),
+    ).not.toBeNull();
+  });
+
   it.each([
     [0, 'expert', 'slide-developer'],
     [2, 'file', 'uploads/readme.md'],

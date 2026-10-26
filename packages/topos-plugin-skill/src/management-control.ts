@@ -6,6 +6,7 @@ import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
+import { toneOf } from './avatar-tone.js';
 import { dormantExpertSkills } from './expert-packages.js';
 import { assertInsideManagedRoot } from './managed-path.js';
 import { lowerLayerOf, presetLayerOf, skillSurvivesRemoval } from './residual.js';
@@ -181,7 +182,20 @@ export async function handleSkillManagement(
         .map((item) => ({
           id: item.name,
           label: item.displayName ?? item.name,
+          tone: toneOf(item.name),
           ...(item.description === undefined ? {} : { detail: item.description }),
+          ...(item.avatar === undefined
+            ? {}
+            : {
+                image: {
+                  params: {
+                    workspaceId: item.avatar.workspaceId,
+                    name: item.avatar.name,
+                    path: item.avatar.path,
+                  },
+                  revision: item.avatar.revision,
+                },
+              }),
         })),
     };
   }

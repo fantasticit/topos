@@ -49,7 +49,6 @@ import {
   slashEffectOf,
   slashNeedle,
   slashPicks,
-  stepActive,
   type LaunchpadAsset,
   type SlashPick,
 } from '@/features/launchpad/model/index.js';
@@ -416,14 +415,14 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const [uploadingNames, setUploadingNames] = useState<string[]>([]);
-  const [slashActive, setSlashActive] = useState(0);
+  const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);
   const listing = needle !== undefined;
   const atNeedle = activeFileNeedle(cursorText, dismissedAt);
   const atListing = atNeedle !== undefined;
   useEffect(() => {
-    setSlashActive(0);
+    setSlashSelected(undefined);
   }, [needle]);
   useEffect(() => {
     setFileActive(0);
@@ -647,12 +646,25 @@ export function AppComposer(props: {
                     source: section.source,
                     title: section.title,
                     mentionKind: section.mentionKind,
+                    placement: section.placement,
                     candidates: section.candidates,
                   },
                 ],
           ),
           needle,
         });
+  // 异步来源可插入到命令之前；按候选身份保留高亮，避免下标指向另一项。
+  const selectedIndex = picks.findIndex(
+    (item) =>
+      item.kind === slashSelected?.kind &&
+      item.id === slashSelected.id &&
+      item.sectionKey === slashSelected.sectionKey &&
+      item.provider === slashSelected.provider,
+  );
+  const slashActive = selectedIndex < 0 ? 0 : selectedIndex;
+  const setSlashActive = (index: number) => {
+    setSlashSelected(picks[index]);
+  };
   const pickFile = (file: ComposerFile) => {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
@@ -674,9 +686,8 @@ export function AppComposer(props: {
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setFileActive(
-        stepActive(fileActive, mentions.length + files.length, event.key === 'ArrowDown' ? 1 : -1),
-      );
+      const last = Math.max(0, mentions.length + files.length - 1);
+      setFileActive(Math.min(last, Math.max(0, fileActive + (event.key === 'ArrowDown' ? 1 : -1))));
       return true;
     }
     if (!['Enter', 'Tab'].includes(event.key) || event.shiftKey) {
@@ -793,6 +804,9 @@ export function AppComposer(props: {
               <DocumentOverlay anchor={formRef} open={listing}>
                 <SlashPicker
                   items={picks}
+                  readImage={props.mentions?.readImage}
+                  cachedImage={props.mentions?.cachedImage}
+                  invalidateImage={props.mentions?.invalidateImage}
                   active={slashActive}
                   onHover={setSlashActive}
                   onPick={pickSlash}
@@ -841,6 +855,9 @@ export function AppComposer(props: {
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <ComposerPlus
                     extensions={props.mentions?.slashSections}
+                    readImage={props.mentions?.readImage}
+                    cachedImage={props.mentions?.cachedImage}
+                    invalidateImage={props.mentions?.invalidateImage}
                     onOpenSources={props.mentions?.refresh}
                     onPickExtension={placeMention}
                     renderAttachment={(close) =>

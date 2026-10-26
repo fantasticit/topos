@@ -10,7 +10,7 @@ export function revealInView(panel: HTMLElement, row: HTMLElement): void {
  *
  * 从 `AppComposer.tsx` 搬过来（那份文件到了有效行上限）。它本来就该在这儿：
  * 上下键走的是 `stepActive`，而那一位就在本文件里——判断与步进分在两处，某天改了
- * 夹持规则只会改到其中一个。
+ * 环绕规则只会改到其中一个。
  *
  * 三条边界都是实打实的：**清单没开就一概不接**（否则回车再也发不出消息）；
  * **Shift+Enter 不接**（那是换行）；**高亮指向空位时不接**（清单刚被过滤空，

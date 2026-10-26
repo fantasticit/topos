@@ -7,7 +7,8 @@ import styles from '@/features/conversation/ui/composer/composer-plus.module.css
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { SummonPicker } from '@/features/launchpad/index.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
-import type { MentionSection } from '@/features/mention-sources/index.js';
+import type { CandidateImageRef, MentionSection } from '@/features/mention-sources/index.js';
+import { CandidateAvatar } from '@/features/mention-sources/ui/CandidateAvatar.js';
 import { cx } from '@/shared/lib/cx.js';
 import type { Mention } from '@/shared/lib/mention.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
@@ -70,6 +71,9 @@ export function ComposerPlus(props: {
    */
   summon?: SummonPort | undefined;
   extensions?: readonly MentionSection[] | undefined;
+  readImage?: ((ref: CandidateImageRef) => Promise<string | undefined>) | undefined;
+  cachedImage?: ((ref: CandidateImageRef) => string | undefined) | undefined;
+  invalidateImage?: ((ref: CandidateImageRef) => void) | undefined;
   onOpenSources?: (() => void) | undefined;
   onPickExtension?: ((mention: Mention) => void) | undefined;
 }) {
@@ -196,6 +200,17 @@ export function ComposerPlus(props: {
                     block
                     className={cx(menu.row)}
                     data-plus-candidate={candidate.id}
+                    icon={
+                      <CandidateAvatar
+                        id={candidate.id}
+                        label={candidate.label}
+                        image={candidate.image}
+                        tone={candidate.tone}
+                        readImage={props.readImage}
+                        cachedImage={props.cachedImage}
+                        invalidateImage={props.invalidateImage}
+                      />
+                    }
                     onClick={() => {
                       props.onPickExtension?.({
                         kind: activeExtension.mentionKind,
