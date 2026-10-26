@@ -61,7 +61,7 @@
 
 .content[data-workbar-content-layout='conversation'] {
   /* 空间充足时侧轨等宽；极窄时右轨先容纳操作按钮，标题在余下空间截断。 */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(max-content, 1fr);
+  grid-template-columns: minmax(13px, 1fr) minmax(0, 2fr) minmax(max-content, 1fr);
 }
 
 .content[data-workbar-content-layout='conversation'] .actions {
@@ -217,6 +217,10 @@
 .content[data-workbar-content-layout='conversation'] .status {
   overflow: hidden;
   white-space: nowrap;
+}
+
+.content[data-workbar-content-layout='conversation'] .status > svg {
+  flex: none;
 }
 
 @media (max-width: 720px) {

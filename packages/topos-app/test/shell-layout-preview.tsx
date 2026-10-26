@@ -137,14 +137,18 @@ function Preview() {
                     threadId="preview"
                     threadTitle="桌面框架设计"
                     inspectorOpen
-                    onToggleInspector={() => undefined}
+                    onToggleInspector={() => {
+                      document.documentElement.dataset.workbarAction = 'inspector';
+                    }}
                     overlayActions={[
                       {
                         id: 'fixture-observer',
                         title: '运行记录',
                         icon: 'pulse',
                         open: false,
-                        onToggle: () => undefined,
+                        onToggle: () => {
+                          document.documentElement.dataset.workbarAction = 'overlay';
+                        },
                       },
                     ]}
                   />

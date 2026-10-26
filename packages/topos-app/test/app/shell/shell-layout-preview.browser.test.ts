@@ -329,6 +329,9 @@ describe('跨平台桌面框架', () => {
         ).toBeLessThanOrEqual(1);
       }
       expect((longTitle?.x ?? 0) + (longTitle?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       await page.close();
     },
   );
@@ -350,10 +353,46 @@ describe('跨平台桌面框架', () => {
     expect(title).not.toBeNull();
     expect(actions).not.toBeNull();
     expect((status?.x ?? 0) + (status?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
+    expect(statusIcon?.width).toBeGreaterThanOrEqual(12);
+    expect(statusIcon?.x).toBeGreaterThanOrEqual(status?.x ?? 0);
     expect((statusIcon?.x ?? 0) + (statusIcon?.width ?? 0)).toBeLessThanOrEqual(
       (status?.x ?? 0) + (status?.width ?? 0),
     );
     expect((title?.x ?? 0) + (title?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+
+    const buttons = page.locator('[data-workbar-actions] button');
+    expect(await buttons.count()).toBe(2);
+    for (const button of await buttons.all()) {
+      const bounds = requireValue(await button.boundingBox(), '操作按钮');
+      expect(bounds.width).toBeGreaterThanOrEqual(32);
+      expect(bounds.height).toBeGreaterThanOrEqual(32);
+      expect(
+        await button.evaluate((control) => {
+          const bounds = control.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return control === hit || control.contains(hit);
+        }),
+      ).toBe(true);
+    }
+    await buttons.nth(0).click();
+    expect(await page.locator('html').getAttribute('data-workbar-action')).toBe('overlay');
+    await buttons.nth(1).click();
+    expect(await page.locator('html').getAttribute('data-workbar-action')).toBe('inspector');
+
+    for (const [index, key, action] of [
+      [0, 'Enter', 'overlay'],
+      [1, 'Space', 'inspector'],
+    ] as const) {
+      await page.locator('html').evaluate((element) => {
+        delete element.dataset.workbarAction;
+      });
+      await buttons.nth(index).focus();
+      await page.keyboard.press(key);
+      expect(await page.locator('html').getAttribute('data-workbar-action')).toBe(action);
+    }
     await page.close();
   });
 
