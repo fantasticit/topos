@@ -47,6 +47,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   const { exportName, loadModule, source, src, surface } = props;
   const container = useRef<HTMLDivElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
+  const resumeMount = useRef<(() => void) | undefined>(undefined);
   const currentSurface = useRef(surface);
   const instances = useRef(props.instances);
   const callbacks = useRef(props);
@@ -56,6 +57,8 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   useLayoutEffect(() => {
     if (props.visible !== false) {
       topicBridge.current?.resume();
+      resumeMount.current?.();
+      resumeMount.current = undefined;
     } else {
       topicBridge.current?.suspend();
     }
@@ -123,6 +126,17 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         if (typeof mount !== 'function') {
           throw new Error('插件界面模块缺少声明的挂载入口。');
         }
+        if (callbacks.current.visible === false) {
+          await Promise.race([
+            new Promise<void>((resolve) => {
+              resumeMount.current = resolve;
+            }),
+            disposedSignal,
+          ]);
+          if (disposed) {
+            return;
+          }
+        }
         const result = await (mount as Mount)(element, handle.client);
         if (disposed) {
           result?.();
@@ -142,6 +156,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       });
     return () => {
       disposed = true;
+      resumeMount.current = undefined;
       topicBridge.current = undefined;
       finishDisposed();
       unmount?.();
