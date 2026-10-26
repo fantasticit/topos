@@ -80,13 +80,10 @@ export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity 
         cancel = () => reject(new SurfaceNotVisibleError('界面已切换，请返回后重试。'));
       });
       inFlight.add(cancel);
-      let request: ReturnType<typeof operation>;
-      try {
-        request = operation();
-      } catch (error) {
-        inFlight.delete(cancel);
-        return Promise.reject(error);
-      }
+      const request = Promise.resolve().then(() => {
+        assertCurrent();
+        return operation();
+      });
       return Promise.race([
         request.then(
           (value) => {
