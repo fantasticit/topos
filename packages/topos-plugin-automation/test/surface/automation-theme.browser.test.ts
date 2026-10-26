@@ -133,6 +133,19 @@ for (const [scheme, width] of [
   });
 }
 
+it('极窄窗口中溢出的页签仍可选中', async () => {
+  const page = await browser.newPage({ viewport: { width: 220, height: 480 } });
+  await page.goto(`${baseUrl}test/automation-theme.html?scheme=dark`);
+  await page.locator('#root[data-ready="true"]').waitFor();
+  const navigation = page.locator('.ant-tabs-nav-wrap');
+  expect(await navigation.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+    true,
+  );
+  await page.locator('.ant-tabs-tab').filter({ hasText: '我的任务' }).click({ timeout: 2000 });
+  expect(await page.locator('.ant-tabs-tab-active').textContent()).toContain('我的任务');
+  await page.close();
+});
+
 for (const [start, next] of [
   ['light', 'dark'],
   ['dark', 'light'],
