@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { PluginFeedback } from '@/app/composition/PluginFeedback.js';
+import { PluginFeedback, PluginFeedbackLayer } from '@/app/composition/PluginFeedback.js';
 
 import { pluginCatalogRowsOf } from '@/features/capabilities/data/plugin-catalog.js';
 
@@ -17,6 +17,24 @@ vi.mock('@/app/composition/lazy-routes.js', () => ({ LazyPluginsPane: () => null
 afterEach(() => {
   cleanup();
   active.mockClear();
+});
+
+it('运行期反馈层跨会话更新时保留未保存输入', () => {
+  const props = { catalog: [], onOpenRoute: vi.fn() };
+  const view = render(
+    <PluginFeedbackLayer {...props}>
+      <input aria-label="草稿" defaultValue="未保存" />
+    </PluginFeedbackLayer>,
+  );
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '输入草稿' } });
+  view.rerender(
+    <PluginFeedbackLayer {...props} conversation={{ sessionId: 'next', title: '', pulse: 0 }}>
+      <input aria-label="草稿" defaultValue="已更新" />
+    </PluginFeedbackLayer>,
+  );
+  expect(screen.getByRole('textbox')).toBe(input);
+  expect((input as HTMLInputElement).value).toBe('输入草稿');
 });
 
 it('通用反馈跨路由保持活动，停用插件后撤回，不依赖具体插件名称', () => {
