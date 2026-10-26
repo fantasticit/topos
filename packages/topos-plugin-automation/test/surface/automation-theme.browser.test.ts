@@ -116,7 +116,7 @@ for (const [scheme, width] of [
     }));
     expect(contrast(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
     await inactive.click();
-    expect(await inactive.getAttribute('class')).toContain('ant-tabs-tab-active');
+    expect(await inactive.locator('[role="tab"]').getAttribute('aria-selected')).toBe('true');
     const shots = process.env['TOPOS_AUTOMATION_TAB_SHOTS'];
     if (shots !== undefined) {
       await page.screenshot({ path: path.join(shots, `automation-tabs-${scheme}-${width}.png`) });
@@ -124,7 +124,7 @@ for (const [scheme, width] of [
     for (const label of ['运行记录', '我的任务']) {
       const next = tabs.filter({ hasText: label });
       await next.click();
-      expect(await next.getAttribute('class')).toContain('ant-tabs-tab-active');
+      expect(await next.locator('[role="tab"]').getAttribute('aria-selected')).toBe('true');
     }
     const activeButton = tabs.filter({ hasText: '我的任务' }).locator('.ant-tabs-tab-btn');
     await activeButton.focus();
@@ -144,11 +144,11 @@ it('极窄窗口中溢出的页签仍可选中', async () => {
   for (const label of ['我的任务', '任务模板', '运行记录']) {
     const tab = page.locator('.ant-tabs-tab').filter({ hasText: label });
     await tab.click({ timeout: 2000 });
-    expect(await tab.getAttribute('class')).toContain('ant-tabs-tab-active');
+    expect(await tab.locator('[role="tab"]').getAttribute('aria-selected')).toBe('true');
   }
   const first = page.locator('.ant-tabs-tab').filter({ hasText: '我的任务' });
   await first.click({ timeout: 2000 });
-  expect(await first.getAttribute('class')).toContain('ant-tabs-tab-active');
+  expect(await first.locator('[role="tab"]').getAttribute('aria-selected')).toBe('true');
   await page.close();
 });
 
@@ -177,7 +177,7 @@ for (const [start, next] of [
         return contrast(colors.foreground, colors.background);
       })
       .toBeGreaterThanOrEqual(4.5);
-    expect(await tab.getAttribute('class')).toContain('ant-tabs-tab-active');
+    expect(await tab.locator('[role="tab"]').getAttribute('aria-selected')).toBe('true');
     expect(await activeButton.evaluate((button) => document.activeElement === button)).toBe(true);
     await page.close();
   });
