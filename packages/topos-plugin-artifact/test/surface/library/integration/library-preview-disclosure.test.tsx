@@ -45,6 +45,39 @@ describe('资料库预览的渐进披露', () => {
     fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
     await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
   });
+  it('预览处理失败并返回原件时显示失败降级而非格式不支持', async () => {
+    render(
+      <LibraryPane
+        items={[{ ...FILE, name: 'report.docx', mediaType: 'application/zip' }]}
+        onRetrieve={() =>
+          Promise.resolve({
+            mediaType: 'application/zip',
+            bytes: btoa('original'),
+            previewFailed: true,
+          })
+        }
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-preview-degraded-reason="processing-failed"]'),
+      ).not.toBeNull(),
+    );
+  });
+  it('预览取回异常时不展示内部错误文本', async () => {
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() => Promise.reject(new Error('private/internal/path: permission denied'))}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+    expect(document.querySelector('[data-preview-error]')?.textContent).not.toContain(
+      'private/internal/path',
+    );
+  });
   it('切换到读取失败的文件后不继续显示上一份预览', async () => {
     let calls = 0;
     render(

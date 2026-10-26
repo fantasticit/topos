@@ -401,15 +401,11 @@ export function LibraryPane(props: {
                       },
                       controller.signal,
                     )
-                      .catch((cause: unknown) => {
+                      .catch(() => {
                         if (current === previewRequest.current && !controller.signal.aborted) {
                           setPendingPreview(null);
                           setPreview(null);
-                          setPreviewError(
-                            cause instanceof Error && cause.message !== ''
-                              ? cause.message
-                              : '文件预览失败，请重试。',
-                          );
+                          setPreviewError('请检查文件是否仍可用，或稍后重试。');
                         }
                       })
                       .finally(() => {

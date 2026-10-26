@@ -79,7 +79,8 @@ export function FilePreviewPane(props: {
     try {
       const original = await props.onDownloadOriginal();
       if (original === undefined) {
-        throw new Error('原文件已不可用。');
+        void appMessage().error('原文件已不可用。请确认文件是否已清理，或重新生成文件。');
+        return;
       }
       const anchor = document.createElement('a');
       anchor.href = `data:${original.mediaType};base64,${original.bytes}`;
@@ -88,7 +89,7 @@ export function FilePreviewPane(props: {
       anchor.click();
       anchor.remove();
     } catch {
-      void appMessage().error('无法下载原文件，请重试。');
+      void appMessage().error('原文件下载失败。请检查连接后重试。');
     } finally {
       setDownloading(false);
     }

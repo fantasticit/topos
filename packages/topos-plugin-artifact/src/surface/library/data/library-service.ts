@@ -91,6 +91,7 @@ async function retrievePreview(
 ): Promise<RetrievedPayload | undefined> {
   const chunks: string[] = [];
   let offset = 0;
+  let readOriginal = original;
   let first: RetrievedPayload | undefined;
   let firstRevision: string | undefined;
   for (;;) {
@@ -100,7 +101,7 @@ async function retrievePreview(
     const raw = await client.callControl(
       'library.retrieve',
       withWorkspace(
-        { id, offset, length: PREVIEW_CHUNK_BYTES, ...(original ? { original: true } : {}) },
+        { id, offset, length: PREVIEW_CHUNK_BYTES, ...(readOriginal ? { original: true } : {}) },
         workspaceId,
       ),
     );
@@ -128,6 +129,8 @@ async function retrievePreview(
     }
     first ??= payload;
     chunks.push(payload.bytes);
+    // 首块预览失败后，本次读取的其余分块直接取原件；下次打开仍能重新尝试转换。
+    readOriginal ||= payload.previewFailed === true;
     if (next === null || next === undefined) {
       return {
         ...first,

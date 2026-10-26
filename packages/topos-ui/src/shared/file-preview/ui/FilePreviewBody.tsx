@@ -144,6 +144,7 @@ function UnsupportedPreview(props: { name: string; failed: boolean }) {
   return (
     <div
       data-preview-degraded="true"
+      {...(props.failed ? { 'data-preview-degraded-reason': 'processing-failed' } : {})}
       {...(format === '' ? {} : { 'data-preview-unsupported-format': format.toLowerCase() })}
     >
       <Empty
