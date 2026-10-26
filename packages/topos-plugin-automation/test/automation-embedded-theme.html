@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --card: 0 0% 100%;
+        --foreground: 240 6% 11%;
+        --border: 240 6% 88%;
+        --subtle: 240 4% 46%;
+        --space-tab-body: 12px;
+      }
+      :root[data-scheme='dark'] {
+        --card: 240 5% 13%;
+        --foreground: 240 6% 96%;
+        --border: 240 5% 24%;
+        --subtle: 240 5% 65%;
+      }
+      body {
+        margin: 0;
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-plugin-surface-root></div>
+    <script type="module">
+      const scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.scheme = scheme;
+      document.documentElement.style.colorScheme = scheme;
+      const pendingAppearance = new URLSearchParams(location.search).has('pendingAppearance');
+      const bundleUrl = '/embedded-build.js';
+      const surface = await import(/* @vite-ignore */ bundleUrl);
+      const style = document.createElement('style');
+      style.textContent = surface.__toposSurfaceCss;
+      document.head.append(style);
+      const client = {
+        call: async (method) =>
+          method === 'appearance.tokens'
+            ? pendingAppearance
+              ? new Promise(() => undefined)
+              : { appearance: { scheme } }
+            : {},
+        callControl: async () => ({ tasks: [], scheduler: {} }),
+        subscribe: () => () => undefined,
+        report: async () => undefined,
+        onInstances: () => () => undefined,
+        close: () => undefined,
+      };
+      const root = document.getElementById('root');
+      await surface.mountPluginSurface(root, client);
+      root.dataset.ready = 'true';
+    </script>
+  </body>
+</html>
