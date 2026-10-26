@@ -33,6 +33,26 @@ it('嵌入式定时任务页在首帧前读取平台明暗档', async () => {
   dispose();
 });
 
+it('嵌入式页面使用已知宿主明暗档，不等待悬挂的外观请求', async () => {
+  document.documentElement.dataset['scheme'] = 'dark';
+  const call = vi.fn(async (method: string) =>
+    method === 'appearance.tokens' ? new Promise<never>(() => undefined) : {},
+  );
+  const client = {
+    call,
+    callControl: vi.fn(async () => ({ tasks: [], scheduler: {} })),
+    subscribe: vi.fn(() => () => undefined),
+    report: vi.fn(async () => undefined),
+    onInstances: vi.fn(() => () => undefined),
+    close: vi.fn(),
+  } satisfies PluginSurfaceClient;
+  const element = document.createElement('div');
+  const dispose = await mountAutomationSurface(element, client);
+  expect(element.querySelector('.ant-tabs')).not.toBeNull();
+  expect(call).not.toHaveBeenCalledWith('appearance.tokens');
+  dispose();
+});
+
 it('独立 iframe 在外观返回前不绘制页签，首帧根元素与平台明暗档一致', async () => {
   let finishAppearance!: (value: unknown) => void;
   const appearance = new Promise<unknown>((resolve) => {

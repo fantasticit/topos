@@ -122,7 +122,7 @@ async function renderAutomation(
     loadAutomation({ call: (method, params) => client.callControl(method, params) }).catch(
       failedAutomation,
     ),
-    surfaceSchemeOf(client),
+    ownsClient ? surfaceSchemeOf(client) : (hostScheme() ?? surfaceSchemeOf(client)),
   ]);
   if (ownsClient) {
     paintSurfaceScheme(document.documentElement, scheme);

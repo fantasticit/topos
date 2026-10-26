@@ -59,6 +59,46 @@ function contrast(foreground: string, background: string): number {
   return ((values[0] ?? 0) + 0.05) / ((values[1] ?? 0) + 0.05);
 }
 
+for (const scheme of ['light', 'dark'] as const) {
+  it(`真实独立入口在 ${scheme} 模式连接后同步绘制根背景与页签`, async () => {
+    const page = await browser.newPage({ viewport: { width: 760, height: 680 } });
+    await page.goto(`${baseUrl}test/automation-standalone-theme.html?scheme=${scheme}`);
+    const surface = page.frameLocator('#surface');
+    const inactive = surface.locator('.ant-tabs-tab').filter({ hasText: '任务模板' });
+    await inactive.waitFor();
+    const appearance = await inactive.evaluate((tab) => ({
+      scheme: document.documentElement.dataset['scheme'],
+      colorScheme: getComputedStyle(document.documentElement).colorScheme,
+      rootBackground: getComputedStyle(document.body).backgroundColor,
+      foreground: getComputedStyle(tab).color,
+    }));
+    expect(appearance.scheme).toBe(scheme);
+    expect(appearance.colorScheme).toBe(scheme);
+    expect(luminance(appearance.rootBackground) < 0.1).toBe(scheme === 'dark');
+    expect(contrast(appearance.foreground, appearance.rootBackground)).toBeGreaterThanOrEqual(4.5);
+    await page.close();
+  });
+}
+
+it('嵌入构建在外观请求悬挂时仍使用宿主暗色并显示页面', async () => {
+  const page = await browser.newPage({ viewport: { width: 760, height: 480 } });
+  await page.route(/\/embedded-build\.js(?:\?.*)?$/u, async (route) => {
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: readFileSync(path.join(packageRoot, 'dist/surface-app/embedded.js')),
+    });
+  });
+  await page.goto(`${baseUrl}test/automation-embedded-theme.html?scheme=dark&pendingAppearance`);
+  await page.locator('#root[data-ready="true"]').waitFor();
+  const inactive = page.locator('.ant-tabs-tab').filter({ hasText: '任务模板' });
+  const colors = await inactive.evaluate((tab) => ({
+    foreground: getComputedStyle(tab).color,
+    background: getComputedStyle(document.body).backgroundColor,
+  }));
+  expect(contrast(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
+  await page.close();
+});
+
 for (const [scheme, width] of [
   ['light', 760],
   ['dark', 760],
@@ -125,7 +165,7 @@ for (const [start, next] of [
 }
 
 for (const [entry, name] of [
-  ['automation-theme.html', '独立页面'],
+  ['automation-theme.html', '注入客户端页面'],
   ['automation-embedded-theme.html', '嵌入构建'],
 ] as const) {
   it(`${name}暗色新建弹窗与表单控件保持可读，运行中切换主题同步更新`, async () => {
