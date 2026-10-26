@@ -332,6 +332,11 @@ describe('跨平台桌面框架', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+      const truncation = await page.locator('[data-workbar-thread] > span').evaluate((element) => ({
+        overflows: element.scrollWidth > element.clientWidth,
+        overflowMarker: getComputedStyle(element).textOverflow,
+      }));
+      expect(truncation).toEqual({ overflows: true, overflowMarker: 'ellipsis' });
       await page.close();
     },
   );
