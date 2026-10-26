@@ -21,10 +21,12 @@ import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
 
 const params = new URLSearchParams(location.search);
+const connected = params.get('connected') !== 'false';
 const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const contentMode = params.get('content') === 'pane' ? 'pane' : 'conversation';
 const modalOpen = params.get('modal') === 'open';
+const inspectorOpen = params.get('inspector') !== 'closed';
 const compactViewport = window.innerWidth <= 760;
 const sidebarCollapsed = compactViewport || params.get('sidebar') === 'collapsed';
 const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
@@ -68,7 +70,7 @@ function Preview() {
       <NativeWindowControls />
       <AppShell
         scheme={scheme}
-        connected
+        connected={connected}
         sidebarCollapsed={sidebarCollapsed}
         compactViewport={compactViewport}
         compactSidebarOpen={false}
@@ -114,9 +116,11 @@ function Preview() {
           {contentMode === 'pane' ? <AppWorkbar route="workspaces" connected /> : null}
           <div
             className={layout.workArea}
-            data-inspector-open={String(contentMode === 'conversation')}
+            data-inspector-open={String(contentMode === 'conversation' && inspectorOpen)}
             /* 与 `useInspectorOverlayFocus` 同一个判据：覆盖层几何只读这个属性。 */
-            data-inspector-overlay={String(contentMode === 'conversation' && compactViewport)}
+            data-inspector-overlay={String(
+              contentMode === 'conversation' && compactViewport && inspectorOpen,
+            )}
             data-work-area="true"
           >
             <section className={layout.conversationColumn}>
@@ -132,11 +136,24 @@ function Preview() {
                 <>
                   <AppWorkbar
                     route="transcript"
-                    connected
+                    connected={connected}
                     threadId="preview"
                     threadTitle="桌面框架设计"
-                    inspectorOpen
-                    onToggleInspector={() => undefined}
+                    inspectorOpen={inspectorOpen}
+                    onToggleInspector={() => {
+                      document.documentElement.dataset.workbarAction = 'inspector';
+                    }}
+                    overlayActions={[
+                      {
+                        id: 'fixture-observer',
+                        title: '运行记录',
+                        icon: 'pulse',
+                        open: false,
+                        onToggle: () => {
+                          document.documentElement.dataset.workbarAction = 'overlay';
+                        },
+                      },
+                    ]}
                   />
                   <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
                     <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>
@@ -150,7 +167,7 @@ function Preview() {
                 </>
               )}
             </section>
-            {contentMode === 'conversation' ? (
+            {contentMode === 'conversation' && inspectorOpen ? (
               <aside className={layout.previewColumn} data-preview-column="true">
                 <div className={modalOpen ? filePreview.previewPane : undefined}>
                   <header className={layout.inspectorHeader} data-inspector-header="true">
