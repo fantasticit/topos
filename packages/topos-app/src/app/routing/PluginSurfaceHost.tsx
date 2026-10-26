@@ -61,8 +61,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
   const frameConnected = useRef(false);
-  // 本次加载的统一时限计时器：界面就绪才撤销（见 `SURFACE_LOAD_TIMEOUT_MS`）。
-  const loadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -92,13 +90,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     }
     const bridge = props.bridge;
     let disposed = false;
-    // 从请求会话起算；先失败的（会话打不开）保留自己的原因，不被超时覆盖。
-    const timer = setTimeout(() => {
-      if (!disposed) {
-        setFailure((previous) => previous ?? 'timeout');
-      }
-    }, SURFACE_LOAD_TIMEOUT_MS);
-    loadTimer.current = timer;
     void bridge
       .call('plugin.surface.open', {
         pluginId: props.surface.pluginId,
@@ -116,20 +107,34 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           setSession(parsed);
           return;
         }
-        clearTimeout(timer);
         setFailure(parsed === null ? 'open' : 'address');
       })
       .catch(() => {
         if (!disposed) {
-          clearTimeout(timer);
           setFailure('open');
         }
       });
     return () => {
       disposed = true;
-      clearTimeout(timer);
     };
   }, [attempt, props.active, props.bridge, props.surface.id, props.surface.pluginId]);
+
+  const loading =
+    props.active &&
+    props.bridge !== undefined &&
+    props.visible !== false &&
+    failure === null &&
+    readyNonce === null;
+  useEffect(() => {
+    if (!loading) {
+      return;
+    }
+    // 缓存页面隐藏期间暂停加载计时；重新显示后给仍未就绪的页面完整时限。
+    const timer = setTimeout(() => {
+      setFailure((previous) => previous ?? 'timeout');
+    }, SURFACE_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [attempt, loading, props.bridge, props.surface.id, props.surface.pluginId]);
 
   /*
    * 握手监听必须与 iframe 同一次提交挂上：被动 effect 由调度器另排一个宏任务执行，
@@ -165,7 +170,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       frameConnected.current = true;
       if (frameLoaded.current) {
-        clearTimeout(loadTimer.current);
         setReadyNonce(session.nonce);
       }
       const channel = new MessageChannel();
@@ -285,7 +289,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           onDismiss={props.onDismiss}
           onFailure={() => setFailure('resource')}
           onReady={() => {
-            clearTimeout(loadTimer.current);
             setReadyNonce(session.nonce);
           }}
           onReport={props.onReport}
@@ -337,7 +340,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         onLoad={() => {
           frameLoaded.current = true;
           if (frameConnected.current) {
-            clearTimeout(loadTimer.current);
             setReadyNonce(session.nonce);
           }
         }}

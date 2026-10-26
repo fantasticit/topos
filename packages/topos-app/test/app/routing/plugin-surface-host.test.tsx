@@ -1429,6 +1429,45 @@ describe('统一加载时限', () => {
     expect(failureOf()).toBe('timeout');
   });
 
+  it('嵌入页面首次加载时隐藏超过时限，返回后继续挂载而不误报超时', async () => {
+    vi.useFakeTimers();
+    let finish!: (module: { mountPluginSurface: typeof mount }) => void;
+    const mount = vi.fn();
+    const module = new Promise<{ mountPluginSurface: typeof mount }>((resolve) => {
+      finish = resolve;
+    });
+    const loadModule = vi.fn(() => module);
+    const onFailure = vi.fn();
+    const props = {
+      active: true,
+      bridge: bridgeOf(async () => ({
+        ...opened,
+        execution: 'embedded',
+        exportName: 'mountPluginSurface',
+        path: '/plugin-surface/opaque/dist/surface.js',
+      })),
+      loadModule,
+      onFailure,
+      surface: { ...surface, execution: 'embedded' as const },
+    };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await advance(0);
+    expect(loadModule).toHaveBeenCalledOnce();
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    await act(async () => finish({ mountPluginSurface: mount }));
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 2);
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(mount).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await advance(100);
+    expect(mount).toHaveBeenCalledOnce();
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
   it('会话打不开时保留「打开时出错」，不被随后的时限覆盖', async () => {
     vi.useFakeTimers();
     const onFailure = vi.fn();
