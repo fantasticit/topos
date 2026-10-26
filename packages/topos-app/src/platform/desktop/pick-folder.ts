@@ -14,11 +14,18 @@ export interface FolderPickerGlobals {
 
 type InvokeFn = (command: string) => Promise<unknown>;
 
-export async function pickFolderPath(globals: FolderPickerGlobals): Promise<string | undefined> {
+interface FolderPickerOptions {
+  readonly onFailure?: 'cancel' | 'throw';
+}
+
+export async function pickFolderPath(
+  globals: FolderPickerGlobals,
+  options: FolderPickerOptions = {},
+): Promise<string | undefined> {
   if (globals.__TOPOS_PICK_FOLDER !== undefined) {
     return globals.__TOPOS_PICK_FOLDER();
   }
-  const picked = await invokePickPath(globals);
+  const picked = await invokePickPath(globals, options.onFailure === 'throw');
   if (picked !== 'missing') {
     return picked;
   }
@@ -39,8 +46,9 @@ export async function pickFolderPath(globals: FolderPickerGlobals): Promise<stri
 export function folderPickerOf(
   globals: FolderPickerGlobals,
   fallback: (() => Promise<string | undefined>) | undefined,
+  options: FolderPickerOptions = {},
 ): (() => Promise<string | undefined>) | undefined {
-  return canPickFolderPath(globals) ? () => pickFolderPath(globals) : fallback;
+  return canPickFolderPath(globals) ? () => pickFolderPath(globals, options) : fallback;
 }
 
 export function canPickFolderPath(globals: FolderPickerGlobals): boolean {
@@ -53,6 +61,7 @@ export function canPickFolderPath(globals: FolderPickerGlobals): boolean {
 
 async function invokePickPath(
   globals: FolderPickerGlobals,
+  propagateFailure: boolean,
 ): Promise<string | undefined | 'missing'> {
   const invoke = globals.__TAURI__?.core?.invoke ?? globals.__TAURI_INTERNALS__?.invoke;
   if (invoke === undefined) {
@@ -61,7 +70,10 @@ async function invokePickPath(
   try {
     const picked = await invoke('pick_path');
     return typeof picked === 'string' && picked !== '' ? picked : undefined;
-  } catch {
+  } catch (error) {
+    if (propagateFailure) {
+      throw error;
+    }
     return 'missing';
   }
 }

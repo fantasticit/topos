@@ -61,6 +61,8 @@ export interface PluginSurfaceHostProps {
    * 返回 `false` 表示此刻没有打开的浮层可收。只经这次会话的独占端口到达，会话一换旧端口即作废。
    */
   readonly onDismiss?: (() => boolean) | undefined;
+  /** 请求宿主选择一个本地文件夹；取消返回 undefined。 */
+  readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
@@ -93,6 +95,7 @@ export type SurfacePlatform = Pick<
   | 'models'
   | 'navigation'
   | 'onCompose'
+  | 'onPickFolder'
   | 'onConversation'
   | 'onCreateConversation'
   | 'onReveal'

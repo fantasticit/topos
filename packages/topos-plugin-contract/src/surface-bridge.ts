@@ -22,6 +22,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'input-request.current',
   'input-request.answer',
   'external.open',
+  'folder.pick',
   'appearance.tokens',
   'appearance.installThemePack',
   'appearance.applyTheme',
@@ -167,6 +168,7 @@ export type SurfacePlatformRequest =
       readonly input: { readonly action: SurfaceInputRequestAction };
     }
   | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
+  | { readonly capability: 'folder.pick'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'appearance.installThemePack';
@@ -576,6 +578,7 @@ export function parseSurfacePlatformRequest(
     parseConversationRequest(capability, input) ??
     parseInputRequest(capability, input) ??
     parseExternalRequest(capability, input) ??
+    (capability === 'folder.pick' && exactKeys(input, []) ? { capability, input: {} } : null) ??
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??
     parseProcessGrantRequest(capability, input) ??

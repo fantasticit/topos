@@ -5,6 +5,7 @@ import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
 
 const NativeMessageChannel = globalThis.MessageChannel;
 
@@ -66,6 +67,37 @@ function bridgeOf(call: HostBridge['call']): HostBridge {
 }
 
 describe('通用插件界面容器', () => {
+  it('embedded 界面经平台契约使用已装配的本地文件夹选择器', async () => {
+    const pick = vi.fn(async () => '/tmp/research');
+    const result: unknown[] = [];
+    const mount = async (
+      _element: HTMLElement,
+      client: { call(method: string, input?: object): Promise<unknown> },
+    ) => {
+      result.push(await client.call('folder.pick', {}));
+    };
+    const call = vi.fn(async () => ({
+      path: '/plugin-surface/opaque/dist/surface.js',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+      execution: 'embedded',
+      exportName: 'mountPluginSurface',
+    }));
+    render(
+      <FolderPickerProvider pick={pick} pickWithError={pick}>
+        <PluginSurfaceHost
+          active
+          bridge={bridgeOf(call)}
+          loadModule={async () => ({ mountPluginSurface: mount })}
+          surface={{ ...surface, execution: 'embedded' }}
+        />
+      </FolderPickerProvider>,
+    );
+    await waitFor(() => expect(result).toEqual([{ path: '/tmp/research' }]));
+    expect(pick).toHaveBeenCalledOnce();
+  });
+
   it('嵌入式页面装载完成前保留稳定加载占位，随后一次切换为页面', async () => {
     let finish!: (value: () => void) => void;
     const mounted = new Promise<() => void>((resolve) => {

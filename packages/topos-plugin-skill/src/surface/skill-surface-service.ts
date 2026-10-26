@@ -60,6 +60,7 @@ export interface SkillSurfaceService {
   state(workspaceId: string): Promise<SkillStateReply>;
   installArchive(file: File, force: boolean): Promise<readonly string[]>;
   installDirectory(source: string, force: boolean): Promise<readonly string[]>;
+  pickDirectory(): Promise<string | undefined>;
   avatar(workspaceId: string, item: SkillSurfaceItem): Promise<string | undefined>;
   use(name: string): Promise<void>;
 }
@@ -143,10 +144,21 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
     },
     async installDirectory(source, force) {
       if (!isAbsoluteDirectoryPath(source)) {
-        throw new Error('请输入本机文件夹的绝对路径。');
+        throw new Error('请选择本机文件夹。');
       }
       return installedOf(await client.callControl('skill.install-dir', { source, force }))
         .installed;
+    },
+    async pickDirectory() {
+      const response = await client.call('folder.pick', {});
+      const path = (response as { readonly path?: unknown } | null)?.path;
+      if (path === null) {
+        return undefined;
+      }
+      if (typeof path !== 'string' || !isAbsoluteDirectoryPath(path)) {
+        throw new Error('文件夹选择器未返回有效的本机路径。请重新选择。');
+      }
+      return path;
     },
     async avatar(workspaceId, item) {
       return item.avatar === undefined

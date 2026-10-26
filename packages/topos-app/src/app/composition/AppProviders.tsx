@@ -81,6 +81,10 @@ export function AppProviders(props: {
    */
   // 桌面壳里它每次都包一个新闭包；作为上下文的值往下传，身份就得钉住。
   const folderPicker = useMemo(() => folderPickerOf(window, pick), [pick]);
+  const folderPickerWithError = useMemo(
+    () => folderPickerOf(window, pick, { onFailure: 'throw' }),
+    [pick],
+  );
   const theme = useMemo(
     () => antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface),
     [props.scheme, props.typeSize, props.wallpaper, props.surface],
@@ -97,7 +101,7 @@ export function AppProviders(props: {
          * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
          */}
         <AppStatics>
-          <FolderPickerProvider pick={folderPicker}>
+          <FolderPickerProvider pick={folderPicker} pickWithError={folderPickerWithError}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
               <BrandIconProvider icons={brandIcons}>
                 <FilePageTitleProvider title={filePageTitle}>

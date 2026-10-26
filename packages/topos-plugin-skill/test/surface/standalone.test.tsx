@@ -91,11 +91,14 @@ const listing = {
 } as const;
 
 describe('技能插件独立界面', () => {
-  it('输入本地目录并确认后调用目录安装，成功结果交给目录刷新', async () => {
+  it('选择本地目录并确认后调用目录安装，成功结果交给目录刷新', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const installDirectory = vi.fn(async () => ['research']);
     const onInstalled = vi.fn();
-    const service = { installDirectory } as unknown as SkillSurfaceService;
+    const service = {
+      installDirectory,
+      pickDirectory: vi.fn(async () => '/tmp/research '),
+    } as unknown as SkillSurfaceService;
     render(
       <SkillInstaller
         open
@@ -110,10 +113,12 @@ describe('技能插件独立界面', () => {
     expect((screen.getByRole('radio', { name: '本地文件夹' }) as HTMLInputElement).checked).toBe(
       true,
     );
-    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    expect(screen.getByText('/tmp/research').textContent).toBe('/tmp/research ');
+    expect(screen.queryByRole('textbox', { name: '文件夹路径' })).toBeNull();
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
 
-    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research', false));
+    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research ', false));
     expect(onInstalled).toHaveBeenCalledWith(['research']);
   });
 
@@ -128,41 +133,113 @@ describe('技能插件独立界面', () => {
       <SkillInstaller
         open
         items={[]}
-        service={{ installDirectory } as unknown as SkillSurfaceService}
+        service={
+          {
+            installDirectory,
+            pickDirectory: vi.fn(async () => '/tmp/research'),
+          } as unknown as SkillSurfaceService
+        }
         onClose={vi.fn()}
         onInstalled={onInstalled}
       />,
     );
     await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
-    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
     const install = document.querySelector('.ant-modal-footer .ant-btn-primary')!;
     await user.click(install);
     await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
-    expect((screen.getByRole('textbox', { name: '文件夹路径' }) as HTMLInputElement).value).toBe(
-      '/tmp/research',
-    );
+    expect(screen.getByText('/tmp/research')).not.toBeNull();
     await user.click(screen.getByRole('checkbox'));
     await user.click(install);
     await waitFor(() => expect(installDirectory).toHaveBeenLastCalledWith('/tmp/research', true));
     expect(onInstalled).toHaveBeenCalledWith(['research']);
   });
 
-  it('相对目录路径不会启用安装动作', async () => {
+  it('未选目录及取消选择不会启用安装动作', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(
       <SkillInstaller
         open
         items={[]}
-        service={{} as SkillSurfaceService}
+        service={{ pickDirectory: vi.fn(async () => undefined) } as unknown as SkillSurfaceService}
         onClose={vi.fn()}
         onInstalled={vi.fn()}
       />,
     );
     await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
-    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), 'relative/skill');
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
     expect(
       (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('选择器失败时说明原因并允许重新选择', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const pickDirectory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Tauri invoke pick_path failed at /Users/private'))
+      .mockResolvedValueOnce('/tmp/research');
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{ pickDirectory } as unknown as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(screen.getByRole('alert').textContent).not.toContain('Tauri invoke');
+    expect(screen.getByRole('alert').textContent).not.toContain('/Users/private');
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByText('/tmp/research')).not.toBeNull();
+    expect(pickDirectory).toHaveBeenCalledTimes(2);
+  });
+
+  it('取消重新选择保留原路径；选择期间禁止安装和重复选择', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    let finish!: (path: string | undefined) => void;
+    const pending = new Promise<string | undefined>((resolve) => {
+      finish = resolve;
+    });
+    const pickDirectory = vi
+      .fn()
+      .mockResolvedValueOnce('/tmp/research')
+      .mockReturnValueOnce(pending);
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{ pickDirectory } as unknown as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    expect(
+      (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(pickDirectory).toHaveBeenCalledTimes(2);
+    document.body.tabIndex = -1;
+    document.body.focus();
+    expect(document.activeElement).toBe(document.body);
+    finish(undefined);
+    await waitFor(() =>
+      expect(
+        (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    expect(screen.getByText('/tmp/research')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '选择文件夹' })),
+    );
+    document.body.removeAttribute('tabindex');
   });
 
   it('目录安装期间锁定来源、路径与覆盖选择', async () => {
@@ -176,17 +253,22 @@ describe('技能插件独立界面', () => {
       <SkillInstaller
         open
         items={[]}
-        service={{ installDirectory } as unknown as SkillSurfaceService}
+        service={
+          {
+            installDirectory,
+            pickDirectory: vi.fn(async () => '/tmp/research'),
+          } as unknown as SkillSurfaceService
+        }
         onClose={vi.fn()}
         onInstalled={vi.fn()}
       />,
     );
     await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
-    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
     await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research', false));
     expect((screen.getByRole('radio', { name: '压缩包' }) as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByRole('textbox', { name: '文件夹路径' }) as HTMLInputElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: '选择文件夹' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);

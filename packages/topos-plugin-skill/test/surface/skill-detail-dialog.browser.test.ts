@@ -35,12 +35,16 @@ host.prepend(style);
 host.append(root);
 const items = [{ name: 'deck', description: 'd', origin: 'user', removable: true }];
 const body = '# 标题\\n\\n见 [页面](svg/page.md) 与 [校验](validation.md)。\\n' + '\\n正文\\n'.repeat(80);
+const selectedPath = '/home/user/skills/' + 'research-project-'.repeat(8);
 const client = {
   call: async (m) => (m === 'workspace.list'
-    ? { currentWorkspaceId: 'w', workspaces: [{ id: 'w', name: 'w' }] } : {}),
+    ? { currentWorkspaceId: 'w', workspaces: [{ id: 'w', name: 'w' }] }
+    : m === 'appearance.tokens' ? { appearance: { scheme: location.search.includes('dark') ? 'dark' : 'light' } }
+    : m === 'folder.pick' ? { path: selectedPath } : {}),
   callControl: async (m) => (m === 'skill.list' ? items
     : m === 'skill.state' ? { disabled: [] }
-    : m === 'skill.read' ? { body } : {}),
+    : m === 'skill.read' ? { body }
+    : m === 'skill.install-dir' ? { installed: ['research'] } : {}),
   subscribe: () => () => undefined,
   report: async () => undefined,
   onInstances: () => () => undefined,
@@ -76,7 +80,7 @@ beforeAll(() => {
     { cwd: skillRoot, stdio: 'ignore', env: { ...process.env, NODE_ENV: 'production' } },
   );
   server = http.createServer((request, response) => {
-    const url = request.url ?? '/';
+    const url = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
     const file = url === '/embedded.js' ? path.join(outDir, 'embedded.js') : STATIC[url];
     if (url === '/') {
       response.setHeader('content-type', 'text/html');
@@ -152,6 +156,46 @@ describe.each(engines)('技能详情弹窗几何（%s）', (_name, type) => {
     await page.locator('.skill-reader h1').waitFor();
     return page;
   }
+
+  it.each(['light', 'dark'])('本地目录选择器在 560px %s 主题下可选路径且不溢出', async (scheme) => {
+    const page = await browser.newPage({ viewport: { width: 560, height: 700 } });
+    try {
+      await page.goto(`${baseUrl}?${scheme}`);
+      await page.waitForFunction('window.__ready === true');
+      await page.getByRole('button', { name: '安装技能' }).click();
+      await page.getByRole('radio', { name: '本地文件夹' }).click();
+      const install = page.locator('.ant-modal-footer .ant-btn-primary');
+      expect(await install.isDisabled()).toBe(true);
+      await page.getByRole('button', { name: '选择文件夹' }).click();
+      await page.waitForFunction(() =>
+        document
+          .querySelector('.skill-install-selection')
+          ?.textContent?.includes('/home/user/skills/'),
+      );
+      const pathFits = await page
+        .locator('.skill-install-selection')
+        .evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+      expect(pathFits).toBe(true);
+      expect(await install.isDisabled()).toBe(false);
+      expect(await page.getByRole('textbox', { name: '文件夹路径' }).count()).toBe(0);
+      const box = await page.locator('.ant-modal-container').boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(560);
+      if (_name === 'Chromium' && process.env['TOPOS_UI_IMPLEMENTATION_SHOTS'] !== undefined) {
+        await page.screenshot({
+          path: path.join(
+            process.env['TOPOS_UI_IMPLEMENTATION_SHOTS']!,
+            `implementation-picker-${scheme}.png`,
+          ),
+        });
+      }
+      await install.click();
+      await page.locator('.ant-modal-container').waitFor({ state: 'hidden' });
+    } finally {
+      await page.close();
+    }
+  });
 
   for (const [width, height] of [
     [1100, 800],
