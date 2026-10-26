@@ -8,7 +8,7 @@ import {
   loadDiagnosticsTargets,
   revealDiagnostics,
 } from './data/diagnostics-commands.js';
-import { paintSurfaceScheme, surfaceSchemeOf } from './appearance.js';
+import { paintSurfaceScheme, surfaceSchemeOf } from '../appearance.js';
 import { DiagnosticsExportSection } from './ui/DiagnosticsExportSection.js';
 import '../standalone.css';
 

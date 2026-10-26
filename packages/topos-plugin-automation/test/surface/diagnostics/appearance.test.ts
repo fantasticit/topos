@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { paintSurfaceScheme, surfaceSchemeOf } from '@/surface/diagnostics/appearance.js';
+import { paintSurfaceScheme, surfaceSchemeOf } from '@/surface/appearance.js';
 
 const SHEET = readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/surface/standalone.css'),

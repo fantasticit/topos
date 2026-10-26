@@ -1,9 +1,10 @@
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { listedSkills } from './model/skill-assets.js';
+import { paintSurfaceScheme, surfaceSchemeOf } from './appearance.js';
 import { failedAutomation, useAutomation } from './application/use-automation.js';
 import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
 import { createAutomationService } from './data/automation-service.js';
@@ -77,24 +78,60 @@ function AutomationSurfaceApp(props: {
   );
 }
 
-async function renderAutomation(root: Root, client: PluginSurfaceClient): Promise<void> {
-  const [context, initialSnapshot] = await Promise.all([
+function hostScheme(): 'light' | 'dark' | undefined {
+  const value = document.documentElement.dataset['scheme'];
+  return value === 'light' || value === 'dark' ? value : undefined;
+}
+
+function subscribeHostScheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-scheme'],
+  });
+  return () => observer.disconnect();
+}
+
+function AutomationTheme(props: {
+  readonly initialScheme: 'light' | 'dark';
+  readonly followHost: boolean;
+  readonly onReady: () => void;
+  readonly children: React.ReactNode;
+}) {
+  const currentHostScheme = useSyncExternalStore(subscribeHostScheme, hostScheme);
+  const scheme = props.followHost
+    ? (currentHostScheme ?? props.initialScheme)
+    : props.initialScheme;
+  return (
+    <ConfigProvider
+      locale={zhCN}
+      theme={{ algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }}
+    >
+      <Mounted onReady={props.onReady}>{props.children}</Mounted>
+    </ConfigProvider>
+  );
+}
+
+async function renderAutomation(
+  root: Root,
+  client: PluginSurfaceClient,
+  ownsClient: boolean,
+): Promise<void> {
+  const [context, initialSnapshot, scheme] = await Promise.all([
     loadAutomationSurfaceContext(client),
     loadAutomation({ call: (method, params) => client.callControl(method, params) }).catch(
       failedAutomation,
     ),
+    surfaceSchemeOf(client),
   ]);
+  if (ownsClient) {
+    paintSurfaceScheme(document.documentElement, scheme);
+  }
   await new Promise<void>((resolve) => {
     root.render(
-      <ConfigProvider locale={zhCN}>
-        <Mounted onReady={resolve}>
-          <AutomationSurfaceApp
-            client={client}
-            context={context}
-            initialSnapshot={initialSnapshot}
-          />
-        </Mounted>
-      </ConfigProvider>,
+      <AutomationTheme initialScheme={scheme} followHost={!ownsClient} onReady={resolve}>
+        <AutomationSurfaceApp client={client} context={context} initialSnapshot={initialSnapshot} />
+      </AutomationTheme>,
     );
   });
 }
@@ -113,7 +150,7 @@ export async function mountAutomationSurface(
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client = providedClient ?? (ownedClient = await connectPluginSurface('automation'));
-    await renderAutomation(root, client);
+    await renderAutomation(root, client, ownedClient !== undefined);
     return () => {
       root.unmount();
       ownedClient?.close();
