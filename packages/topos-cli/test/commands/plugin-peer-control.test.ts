@@ -213,3 +213,10 @@ describe('CLI 插件命令拿到的插件间调用端口', () => {
     expect(handle).not.toHaveBeenCalled();
   });
 });
+
+it('CLI目标上下文带实际调用方身份而不是请求参数中的身份', async () => {
+  const { registry, handle } = await fixture();
+  const peers = cliPeerAccess({ registry, runtime, userId: 'user-1' }, CALLER);
+  await peers.call(TARGET.id, 'target.read', { peerCaller: TARGET });
+  expect(handle.mock.calls[0]?.[0]).toMatchObject({ peerCaller: CALLER });
+});

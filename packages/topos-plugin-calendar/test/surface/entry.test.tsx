@@ -12,7 +12,7 @@ afterEach(() => {
 it('提醒从其他页面进入当天，已在日历时也响应新的定位请求', async () => {
   const context = {
     bridge: { call: async () => ({ items: [] }) },
-    capabilities: [{ id: 'calendar', enabled: true }],
+    capabilities: [{ id: 'personal-calendar', enabled: true }],
     workspaces: [],
     onCompose: vi.fn(),
   } as unknown as SurfaceContext;
@@ -51,7 +51,7 @@ it('离开日历再返回时恢复月份、视图和筛选', async () => {
   }));
   const context = {
     bridge: { call },
-    capabilities: [{ id: 'calendar', enabled: true }],
+    capabilities: [{ id: 'personal-calendar', enabled: true }],
     workspaces: [],
     onCompose: vi.fn(),
   } as unknown as SurfaceContext;
@@ -90,7 +90,7 @@ it('停用状态不读取事项，启用后打开页面才读取，关闭后卸�
   view.rerender(
     <Page
       active={true}
-      context={{ ...context, capabilities: [{ id: 'calendar', enabled: true }] }}
+      context={{ ...context, capabilities: [{ id: 'personal-calendar', enabled: true }] }}
     />,
   );
   await waitFor(() => expect(call).toHaveBeenCalledWith('calendar.list'));
@@ -101,7 +101,7 @@ it('停用状态不读取事项，启用后打开页面才读取，关闭后卸�
 it('界面实际卸载重挂载后仍保留用户选择的月份与列表模式', async () => {
   const context = {
     bridge: { call: async () => ({ items: [] }) },
-    capabilities: [{ id: 'calendar', enabled: true }],
+    capabilities: [{ id: 'personal-calendar', enabled: true }],
     workspaces: [],
     onCompose: vi.fn(),
   } as unknown as SurfaceContext;

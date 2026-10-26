@@ -19,13 +19,14 @@ it('统一插件注册面贡献页面、工具、控制接口和邮件同步生�
   const manifest = parseToposPluginManifest(
     readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
   );
+  expect(Array.isArray(manifest.declares.internalTerms)).toBe(true);
   for (const tool of manifest.declares.tools) {
     expect(registered.has(`tool:${tool.id}`)).toBe(true);
   }
   for (const surface of manifest.declares.surfaces) {
     expect(registered.has(`surface:${surface.id}`)).toBe(true);
   }
-  expect(registered.has('surface:calendar')).toBe(true);
+  expect(registered.has('surface:personal-calendar')).toBe(true);
   expect(registered.has('background-service:calendar-sync')).toBe(true);
   const rows = new Map<string, string>();
   const runtime = {
@@ -37,7 +38,23 @@ it('统一插件注册面贡献页面、工具、控制接口和邮件同步生�
     },
   };
   const control = registered.get('control:calendar.save') as PluginControlContribution;
-  const context = { runtime, userId: 'owner', home: '' } as never;
+  let credentialSignal: AbortSignal | undefined;
+  const context = {
+    runtime,
+    userId: 'owner',
+    home: '',
+    peers: {
+      async call(
+        _target: string,
+        _method: string,
+        _params: unknown,
+        options?: { signal?: AbortSignal },
+      ) {
+        credentialSignal = options?.signal;
+        return { credential: null };
+      },
+    },
+  } as never;
   await control.handle(context, 'calendar.save', { title: '计划评审', date: '2026-10-15' });
   const contribution = registered.get('tool:calendar_list') as ToolExtensionContribution;
   const tools = await contribution.toolExtension({
@@ -57,7 +74,9 @@ it('统一插件注册面贡献页面、工具、控制接口和邮件同步生�
   expect(await sync.handle(context, 'calendar.sync.status', { provider: 'qq' })).toMatchObject({
     connected: false,
   });
+  expect(credentialSignal?.aborted).toBe(false);
   await service.close();
+  expect(credentialSignal?.aborted).toBe(true);
   await expect(sync.handle(context, 'calendar.sync.status', { provider: 'qq' })).rejects.toThrow();
   await expect(control.handle({ home: '' }, 'calendar.list', {})).rejects.toThrow();
 });

@@ -106,8 +106,8 @@ function backgroundContext(
           peers: createPluginPeerAccess({
             registry: host.pluginContributions,
             caller: plugin,
-            invoke: (target, method, params, signal) =>
-              invokePeerControl(host, target, method, params, signal),
+            invoke: (target, method, params, signal, caller) =>
+              invokePeerControl(host, target, method, params, signal, caller),
           }),
         }),
     ...(processScope === undefined ? {} : { processes: processScope.access }),

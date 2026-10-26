@@ -176,7 +176,7 @@ export interface ConnectorStore {
   read(): Promise<ConnectorState>;
   update<T>(change: (state: ConnectorState) => T): Promise<T>;
   readSecret(key: string): Promise<Credential | undefined>;
-  writeSecret(key: string, value: Credential | undefined): Promise<void>;
+  writeSecret(key: string, value: Credential | undefined, signal?: AbortSignal): Promise<void>;
 }
 export interface TaskDispatch {
   (

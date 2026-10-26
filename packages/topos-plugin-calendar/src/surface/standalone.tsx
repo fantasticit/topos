@@ -1,3 +1,4 @@
+import { CALENDAR_CAPABILITY_ID, CALENDAR_SURFACE } from '../browser.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
@@ -44,7 +45,7 @@ export async function mountCalendarRemindersSurface(
           if (item !== undefined) {
             calendarNavigation.open(item.date);
           }
-          const handle = navigation.targets?.calendar;
+          const handle = navigation.targets?.[CALENDAR_SURFACE.id];
           if (handle !== undefined) {
             void client.call('navigation.open', { handle });
           }
@@ -64,7 +65,7 @@ export async function mountPluginSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ) {
-  const client = providedClient ?? (await connectPluginSurface('calendar'));
+  const client = providedClient ?? (await connectPluginSurface(CALENDAR_SURFACE.id));
   const theme = await calendarThemeOf(client);
   const root = createRoot(element);
   try {
@@ -87,7 +88,7 @@ export async function mountPluginSurface(
             models: [],
             assets: [],
             summons: [],
-            capabilities: [{ id: 'calendar', enabled: true }],
+            capabilities: [{ id: CALENDAR_CAPABILITY_ID, enabled: true }],
             onWorkspace: () => undefined,
             onConfigureModel: () => undefined,
             onCompose: (text) => {

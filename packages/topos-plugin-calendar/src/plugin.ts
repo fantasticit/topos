@@ -6,7 +6,7 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
-import { createConnectorStore } from '@topos/plugin-assistant-channels';
+import { calendarCredentials } from './node/credentials.js';
 import { calendarControl, type CalendarHost } from './node/control.js';
 import { calendarToolExtension } from './node/extension.js';
 import { calendarSyncControl, startCalendarSync, stopCalendarSync } from './node/sync-control.js';
@@ -39,7 +39,8 @@ const controls = controlContribution(
 
 const background = backgroundServiceContribution(async (context) => {
   const owner = ownerOf(context);
-  const credentials = createConnectorStore(owner.process.docs, owner.userId);
+  const lifetime = new AbortController();
+  const credentials = calendarCredentials(context.peers, lifetime.signal);
   startCalendarSync(owner.process, {
     docs: owner.process.docs,
     userId: owner.userId,
@@ -49,7 +50,12 @@ const background = backgroundServiceContribution(async (context) => {
     readSecret: credentials.readSecret,
     writeSecret: credentials.writeSecret,
   });
-  return { close: () => stopCalendarSync(owner.process) };
+  return {
+    close: () => {
+      lifetime.abort();
+      stopCalendarSync(owner.process);
+    },
+  };
 });
 
 const plugin: ToposPluginModule = {
@@ -61,7 +67,7 @@ const plugin: ToposPluginModule = {
     for (const method of controls.methods) {
       registrar.register('control', method, controls);
     }
-    registrar.register('surface', 'calendar', {
+    registrar.register('surface', CALENDAR_SURFACE.id, {
       definition: CALENDAR_SURFACE,
       entry: 'dist/surface-app/embedded.js',
       export: 'mountPluginSurface',

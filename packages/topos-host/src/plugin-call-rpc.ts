@@ -201,19 +201,21 @@ function controlContextOf(
   record: OwnedPluginContribution,
   signal: AbortSignal,
   scope?: PluginDataScopeHandle,
+  peerCaller?: PluginIdentity,
 ): PluginControlContext {
   const registry = host.pluginContributions;
   return Object.freeze({
     ...createPluginPlatformContext(host, scope),
     signal,
+    ...(peerCaller === undefined ? {} : { peerCaller }),
     ...(registry === undefined
       ? {}
       : {
           peers: createPluginPeerAccess({
             registry,
             caller: record.plugin,
-            invoke: (target, method, params, peerSignal) =>
-              invokePeerControl(host, target, method, params, peerSignal),
+            invoke: (target, method, params, peerSignal, caller) =>
+              invokePeerControl(host, target, method, params, peerSignal, caller),
           }),
         }),
   });
@@ -229,21 +231,28 @@ export async function invokePeerControl(
   method: string,
   params: Readonly<Record<string, unknown>>,
   signal: AbortSignal,
+  caller?: PluginIdentity,
 ): Promise<unknown> {
   const control = controlValue(record);
   if (control === null || !control.methods.includes(method)) {
     return unavailableControl();
   }
   if (control.dataScope !== 'user') {
-    return control.handle(controlContextOf(host, record, signal), method, { ...params });
+    return control.handle(controlContextOf(host, record, signal, undefined, caller), method, {
+      ...params,
+    });
   }
   const ready = await scopedControl(host, record.plugin.id, method);
   if (!sameIdentity(ready.record.plugin, record.plugin)) {
     return unavailableControl();
   }
-  return ready.control.handle(controlContextOf(host, ready.record, signal, ready.scope), method, {
-    ...params,
-  });
+  return ready.control.handle(
+    controlContextOf(host, ready.record, signal, ready.scope, caller),
+    method,
+    {
+      ...params,
+    },
+  );
 }
 
 /** 固定 wire 方法；插件方法只在自身清单和按归属绑定的运行时注册表中出现。 */

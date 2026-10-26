@@ -54,11 +54,15 @@
         "connector.test-send",
         "connector.retry",
         "delivery.register",
-        "delivery.cancel"
+        "delivery.cancel",
+        "connector.credentials.read",
+        "connector.credentials.write"
       ],
       "peerOnlyControls": [
         "delivery.register",
-        "delivery.cancel"
+        "delivery.cancel",
+        "connector.credentials.read",
+        "connector.credentials.write"
       ],
       "surfaces": [
         {

@@ -21,6 +21,7 @@ import {
 } from './channel-runtime.js';
 import { DELIVERY_CONTROL_METHODS, deliveryControl } from './delivery-control.js';
 import { CONNECTOR_CONTROL_METHODS } from './connector-control.js';
+import { CREDENTIAL_CONTROL_METHODS, credentialControl } from './credential-control.js';
 import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_CONFIG_SURFACE } from './browser.js';
 
 export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
@@ -48,6 +49,9 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     for (const method of CONNECTOR_CONTROL_METHODS) {
       registrar.register('control', method, runtime.control);
+    }
+    for (const method of CREDENTIAL_CONTROL_METHODS) {
+      registrar.register('control', method, credentialControl);
     }
     for (const method of DELIVERY_CONTROL_METHODS) {
       registrar.register('control', method, deliveryControl);

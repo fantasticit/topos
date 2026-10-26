@@ -40,6 +40,7 @@ export type PluginPeerControlInvoker = (
   method: string,
   params: Readonly<Record<string, unknown>>,
   signal: AbortSignal,
+  caller: PluginIdentity,
 ) => Promise<unknown>;
 
 export interface PluginPeerAccessOptions {
@@ -98,7 +99,8 @@ function combinedSignal(platform: AbortSignal, caller: AbortSignal | undefined):
  * 调用经目标侧在途账本，目标排空时中止并改报结果未知。
  */
 export function createPluginPeerAccess(options: PluginPeerAccessOptions): PluginPeerAccess {
-  const { registry, caller, invoke } = options;
+  const { registry, invoke } = options;
+  const caller = Object.freeze({ ...options.caller });
   return Object.freeze({
     async call<T = unknown>(
       targetPluginId: string,
@@ -115,7 +117,7 @@ export function createPluginPeerAccess(options: PluginPeerAccessOptions): Plugin
       const record = targetControl(registry, targetPluginId, method);
       try {
         return (await pluginInvocationLedgerOf(registry).invoke(record, (signal) =>
-          invoke(record, method, params, combinedSignal(signal, callOptions.signal)),
+          invoke(record, method, params, combinedSignal(signal, callOptions.signal), caller),
         )) as T;
       } catch (error) {
         if (error instanceof PluginInvocationError && error.code === 'PLUGIN_CONTROL_UNAVAILABLE') {

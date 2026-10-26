@@ -1223,9 +1223,6 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
-      '@topos/plugin-assistant-channels':
-        specifier: workspace:*
-        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api

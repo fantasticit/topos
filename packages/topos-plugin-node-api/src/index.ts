@@ -522,6 +522,8 @@ export interface PluginHtmlPreviewAccess {
 }
 
 export interface PluginControlContext {
+  /** 仅由插件间调用执行体注入的来源身份，不从控制方法参数读取。 */
+  readonly peerCaller?: PluginIdentity | undefined;
   readonly home: string;
   readonly pid?: number | undefined;
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;

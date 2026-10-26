@@ -12,9 +12,6 @@ export function emptyState(): ConnectorState {
 }
 
 export function createConnectorStore(docs: Documents, userId: string): ConnectorStore {
-  if (!/^[a-zA-Z0-9_-]+$/.test(userId)) {
-    throw new Error('用户标识无效。');
-  }
   const key = userDataDocKey(userId, 'connectors', 'state.json');
   const exclusive = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = (queues.get(docs) ?? Promise.resolve()).then(operation);
@@ -47,8 +44,9 @@ export function createConnectorStore(docs: Documents, userId: string): Connector
         return result;
       }),
     readSecret: async (id) => (await secrets())[`connectors:${userId}:${id}`],
-    writeSecret: (id, value) =>
+    writeSecret: (id, value, signal) =>
       exclusive(async () => {
+        signal?.throwIfAborted();
         const current = await secrets();
         const name = `connectors:${userId}:${id}`;
         if (value === undefined) {
@@ -56,6 +54,7 @@ export function createConnectorStore(docs: Documents, userId: string): Connector
         } else {
           current[name] = value;
         }
+        signal?.throwIfAborted();
         await docs.write('secrets.json', JSON.stringify(current));
       }),
   };

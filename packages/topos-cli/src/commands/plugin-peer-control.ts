@@ -63,6 +63,7 @@ function contextOf(
   platform: CliPeerControlPlatform,
   target: PluginIdentity,
   signal: AbortSignal,
+  peerCaller: PluginIdentity,
 ): PluginControlContext {
   return Object.freeze({
     home: platform.runtime.home,
@@ -71,6 +72,7 @@ function contextOf(
     ...(platform.workspaceId === undefined ? {} : { workspaceId: platform.workspaceId }),
     ...(platform.environment === undefined ? {} : { environment: platform.environment }),
     signal,
+    peerCaller,
     // 目标自己再往下调时，同样按它这一代签发。
     peers: cliPeerAccess(platform, target),
   });
@@ -78,10 +80,14 @@ function contextOf(
 
 /** CLI 目标侧执行体：交给数据作用域运行时与插件命令上下文共用。 */
 export function cliPeerControlInvoker(platform: CliPeerControlPlatform): PluginPeerControlInvoker {
-  return async (record, method, params, signal) =>
-    platformControlOf(record, method).handle(contextOf(platform, record.plugin, signal), method, {
-      ...params,
-    });
+  return async (record, method, params, signal, caller) =>
+    platformControlOf(record, method).handle(
+      contextOf(platform, record.plugin, signal, caller),
+      method,
+      {
+        ...params,
+      },
+    );
 }
 
 /** 按调用方确切 generation 签发的 CLI 插件间调用端口。 */

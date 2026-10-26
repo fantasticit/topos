@@ -1,3 +1,4 @@
+import { CALENDAR_CAPABILITY_ID } from '../browser.js';
 import { requireCalendar, type CalendarHost } from './control.js';
 import { createCalendarSync, type CalendarSyncPorts } from './sync-service.js';
 const services = new WeakMap<object, ReturnType<typeof createCalendarSync>>();
@@ -23,7 +24,7 @@ export const calendarSyncControl = {
     method: string,
     params: Record<string, unknown>,
   ): Promise<unknown> {
-    await requireCalendar(() => host.platform.isCapabilityEnabled('calendar'));
+    await requireCalendar(() => host.platform.isCapabilityEnabled(CALENDAR_CAPABILITY_ID));
     const service = services.get(host.process);
     if (!service) {
       throw new Error('日历同步服务未启动，请重新启动应用。');

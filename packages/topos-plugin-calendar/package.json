@@ -52,7 +52,6 @@
     "react": "19.2.8",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-ui-api": "workspace:*",
-    "@topos/plugin-assistant-channels": "workspace:*",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
@@ -95,13 +94,13 @@
           "id": "@topos/plugin-assistant-channels"
         }
       ],
-      "key": "calendar"
+      "key": "personal-calendar"
     },
     "protocol": "1.8",
     "declares": {
       "surfaces": [
         {
-          "id": "calendar",
+          "id": "personal-calendar",
           "navPlacement": "primary",
           "layout": "page",
           "title": "日历",
@@ -193,6 +192,28 @@
           "purpose": "个人日历与会议同步状态",
           "scope": "user"
         }
+      ],
+      "internalTerms": []
+    },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-calendar-enablement",
+          "locator": "doc:capabilities/disabled.json",
+          "selectors": [
+            "/ids"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:capabilities/disabled.json",
+          "selectors": [
+            "/ids"
+          ]
+        }
       ]
     }
   },
@@ -200,7 +221,6 @@
     "runtimeDependencies": [
       "@topos/core",
       "@topos/plugin-node-api",
-      "@topos/plugin-assistant-channels",
       "imapflow",
       "node-ical"
     ]
