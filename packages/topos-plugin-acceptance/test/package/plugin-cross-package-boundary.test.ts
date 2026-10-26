@@ -48,6 +48,10 @@ const PLUGINS = pluginPackages();
 /** 构建链上的共享脚本引用：vite 配置与 package.json 的 scripts。 */
 const BUILD_TOOLING_FILE = /(?:^|\/)(?:vite[\w.-]*config\.[mc]?[jt]s|package\.json)$/u;
 
+export function isBuildToolingFile(file: string): boolean {
+  return BUILD_TOOLING_FILE.test(file.replaceAll('\\', '/'));
+}
+
 function perFile(
   hitsOf: (
     plugin: PluginPackage,
@@ -133,7 +137,7 @@ describe('插件不按路径伸进平台包与其他插件', () => {
 
   it('不按路径伸进 tools / openspec / rules 等仓库级目录（构建链脚本除外）', () => {
     const found = perFile((_plugin, file) =>
-      BUILD_TOOLING_FILE.test(file) ? [] : repoLevelPathHits(codeOf(file)),
+      isBuildToolingFile(file) ? [] : repoLevelPathHits(codeOf(file)),
     );
     expect(unregistered(found, REPO_LEVEL_DEBT)).toEqual([]);
     expect(staleDebt(found, REPO_LEVEL_DEBT)).toEqual([]);
@@ -225,5 +229,25 @@ describe('插件的数据命名空间不重叠', () => {
     for (const namespace of ['memory', 'automation', 'work']) {
       expect(declared.has(namespace), namespace).toBe(true);
     }
+  });
+});
+
+describe('构建链路径分类保持跨平台一致', () => {
+  it.each([
+    'packages/fixture/vite.surface.config.ts',
+    'packages/fixture/package.json',
+    'C:\\fixture\\packages\\fixture\\vite.surface.config.ts',
+    'C:\\fixture\\packages\\fixture\\package.json',
+  ])('识别既有构建配置：%s', (file) => {
+    expect(isBuildToolingFile(file)).toBe(true);
+  });
+  it.each([
+    'packages/fixture/src/runtime.ts',
+    'C:\\fixture\\packages\\fixture\\src\\runtime.ts',
+    'packages/fixture/package.json/runtime.ts',
+    'packages/fixture/vite.config.ts/runtime.ts',
+  ])('业务源码不因路径分隔符得到豁免：%s', (file) => {
+    expect(isBuildToolingFile(file)).toBe(false);
+    expect(repoLevelPathHits("import '../../tools/runtime.js'")).toEqual(['../../tools']);
   });
 });
