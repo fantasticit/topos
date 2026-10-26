@@ -6,6 +6,15 @@ import {
 } from '@/app/routing/plugin-surface-activity.js';
 
 describe('缓存页请求的可见期', () => {
+  it('隐藏时立即结束尚未结算的宿主请求等待', async () => {
+    const activity = createSurfaceActivity(true);
+    const request = activity.run(() => new Promise<unknown>(() => undefined));
+
+    activity.setVisible(false);
+
+    await expect(request).rejects.toBeInstanceOf(SurfaceNotVisibleError);
+  }, 1000);
+
   it('跨越隐藏期的宿主失败按页面切换取消处理', async () => {
     const activity = createSurfaceActivity(true);
     let reject!: (error: Error) => void;

@@ -50,11 +50,18 @@ export function useSurfaceActivity(
 export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity {
   let visible = initialVisible;
   let epoch = 0;
+  const inFlight = new Set<() => void>();
   return {
     setVisible(next) {
       if (visible !== next) {
         visible = next;
         epoch += 1;
+        if (!next) {
+          for (const cancel of inFlight) {
+            cancel();
+          }
+          inFlight.clear();
+        }
       }
     },
     isVisible: () => visible,
@@ -68,16 +75,31 @@ export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity 
           throw new SurfaceNotVisibleError('界面已切换，请返回后重试。');
         }
       };
-      return operation().then(
-        (value) => {
-          assertCurrent();
-          return value;
-        },
-        (error: unknown) => {
-          assertCurrent();
-          throw error;
-        },
-      );
+      let cancel!: () => void;
+      const interrupted = new Promise<never>((_resolve, reject) => {
+        cancel = () => reject(new SurfaceNotVisibleError('界面已切换，请返回后重试。'));
+      });
+      inFlight.add(cancel);
+      let request: ReturnType<typeof operation>;
+      try {
+        request = operation();
+      } catch (error) {
+        inFlight.delete(cancel);
+        return Promise.reject(error);
+      }
+      return Promise.race([
+        request.then(
+          (value) => {
+            assertCurrent();
+            return value;
+          },
+          (error: unknown) => {
+            assertCurrent();
+            throw error;
+          },
+        ),
+        interrupted,
+      ]).finally(() => inFlight.delete(cancel));
     },
   };
 }
