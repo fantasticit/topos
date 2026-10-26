@@ -1,9 +1,9 @@
 # A01 · 日历风格适配
 
-版本 v1，2026-10-26，状态为设计初稿。
+版本 v2，2026-10-26，状态为设计初稿。
 
-![A01 暗色桌面](../../assets/draft-dark-1300.png)
-![A01 亮色窄窗](../../assets/draft-light-430.png)
+![A01 暗色桌面](../../assets/draft-v2-dark-1300.png)
+![A01 亮色窄窗](../../assets/draft-v2-light-430.png)
 
 设计源与完整主题图见 [design.md](../../design.md)。
 
