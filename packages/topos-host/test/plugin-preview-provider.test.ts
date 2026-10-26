@@ -18,35 +18,35 @@ it('文件预览使用已启用插件的提供方，停用后回退原件', asyn
   registry.register(plugin, 'preview-provider', 'fixture', {
     create: () => ({
       name: 'fixture',
-      supports: (_mediaType: string, name: string) => name.endsWith('.docx'),
+      supports: (_mediaType: string, name: string) => name.endsWith('.fixture'),
       generate: async (input: {
         read(): Promise<Uint8Array>;
         write(bytes: Uint8Array): Promise<string>;
       }) => {
         const original = await input.read();
         const locator = await input.write(
-          new TextEncoder().encode(`pdf:${new TextDecoder().decode(original)}`),
+          new TextEncoder().encode(`preview:${new TextDecoder().decode(original)}`),
         );
-        return { resource: { locator, mediaType: 'application/pdf' } };
+        return { resource: { locator, mediaType: 'text/plain' } };
       },
     }),
   });
   const host = new ToposHost({ home, pluginContributions: registry });
   try {
-    const bytes = new TextEncoder().encode('docx-content');
+    const bytes = new TextEncoder().encode('original-content');
     const stored = await host.process.blobs.put(bytes);
     const subject = {
       kind: 'document',
       mediaType: 'application/zip',
-      name: 'report.docx',
+      name: 'report.fixture',
       bytes: stored.bytes,
       digest: 'a'.repeat(64),
       locator: stored.locator,
     };
     const active = await host.process.preview.preview(subject);
-    expect(active.preview?.resource?.mediaType).toBe('application/pdf');
+    expect(active.preview?.resource?.mediaType).toBe('text/plain');
     expect(await host.process.blobs.get(active.preview!.resource!.locator)).toEqual(
-      new TextEncoder().encode('pdf:docx-content'),
+      new TextEncoder().encode('preview:original-content'),
     );
     await registry.drain(plugin);
     const disabled = await host.process.preview.preview(subject);

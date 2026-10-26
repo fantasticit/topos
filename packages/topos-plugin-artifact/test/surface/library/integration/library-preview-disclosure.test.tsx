@@ -21,6 +21,20 @@ const FILE: LibraryRow = {
 };
 
 describe('资料库预览的渐进披露', () => {
+  it('慢速文件的加载占位与就绪预览占用同一布局', async () => {
+    let finish: ((value: { mediaType: string; bytes: string }) => void) | undefined;
+    const pending = new Promise<{ mediaType: string; bytes: string }>((resolve) => {
+      finish = resolve;
+    });
+    render(<LibraryPane items={[FILE]} onRetrieve={() => pending} />);
+    const content = document.querySelector('[data-library-content]');
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-loading]')).not.toBeNull());
+    expect(content?.getAttribute('data-preview-open')).toBe('true');
+    await act(async () => finish?.({ mediaType: 'text/plain', bytes: btoa('ready') }));
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    expect(content?.getAttribute('data-preview-open')).toBe('true');
+  });
   it('读取失败时显示当前文件的错误且不留下未处理的拒绝', async () => {
     render(
       <LibraryPane

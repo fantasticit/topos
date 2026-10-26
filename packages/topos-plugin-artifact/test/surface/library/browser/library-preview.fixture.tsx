@@ -68,6 +68,15 @@ const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
 async function main(): Promise<void> {
   const surface = query.get('surface');
   const pptx = surface === 'pptx' ? await pptxRows() : undefined;
+  const slowRows: LibraryRow[] = [
+    {
+      ...files[0]!,
+      id: 'slow',
+      name: 'report.docx',
+      kind: 'document',
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    },
+  ];
   createRoot(document.getElementById('root')!).render(
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme, pptx === undefined ? 14 : 16)}>
       <main
@@ -81,20 +90,24 @@ async function main(): Promise<void> {
       >
         {pptx === undefined ? (
           <LibraryPane
-            items={files}
+            items={surface === 'slow-preview' ? slowRows : files}
             onReveal={async () => undefined}
             onDelete={async () => undefined}
-            onRetrieve={async (id) =>
-              id === '0'
-                ? { mediaType: 'image/svg+xml', bytes: btoa(diagram) }
-                : {
-                    mediaType: 'text/html',
-                    bytes: btoa(libraryDocument),
-                    ...(surface === 'library-hosted'
-                      ? { htmlPreviewUrl: `${location.origin}/html-preview/browser-token` }
-                      : {}),
-                  }
-            }
+            onRetrieve={async (id) => {
+              if (surface === 'slow-preview') {
+                return new Promise<{ mediaType: string; bytes: string }>(() => undefined);
+              }
+              if (id === '0') {
+                return { mediaType: 'image/svg+xml', bytes: btoa(diagram) };
+              }
+              return {
+                mediaType: 'text/html',
+                bytes: btoa(libraryDocument),
+                ...(surface === 'library-hosted'
+                  ? { htmlPreviewUrl: `${location.origin}/html-preview/browser-token` }
+                  : {}),
+              };
+            }}
           />
         ) : (
           <LibraryPane

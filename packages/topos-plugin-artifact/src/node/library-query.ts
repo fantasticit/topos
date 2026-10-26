@@ -255,6 +255,7 @@ export async function retrieveArtifactBytes(
         };
       } catch {
         // 可选派生缓存损坏时回退到原件。
+        previewFailed = true;
       }
     }
   }
@@ -303,6 +304,7 @@ export async function retrieveArtifactChunk(
   let contents: Awaited<ReturnType<typeof read>>;
   let mediaType = resource.mediaType;
   let locator = resource.locator;
+  let previewFailed = usePreview && preview?.degraded === 'provider-failed';
   try {
     contents = await read(locator);
   } catch (cause) {
@@ -312,6 +314,7 @@ export async function retrieveArtifactChunk(
     locator = artifact.locator;
     contents = await read(locator);
     mediaType = artifact.mediaType;
+    previewFailed = true;
   }
   const next = offset + contents.bytes.byteLength;
   return {
@@ -320,7 +323,7 @@ export async function retrieveArtifactChunk(
     revision: locator,
     bytes: contents.bytes,
     nextOffset: next < contents.totalBytes ? next : null,
-    ...(usePreview && preview?.degraded === 'provider-failed' ? { previewFailed: true } : {}),
+    ...(previewFailed ? { previewFailed: true } : {}),
   };
 }
 

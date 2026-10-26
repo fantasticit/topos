@@ -1,6 +1,6 @@
 /** 文件预览的转换能力由本插件贡献；宿主只调度通用预览契约。 */
 import type { PreviewInput, PreviewProvider, ProcessContext } from '@topos/core';
-import { PDF_MEDIA_TYPE } from '@topos/document-render';
+import { nameWithExtension, PDF_MEDIA_TYPE } from '@topos/document-render';
 import { previewProviderContribution } from '@topos/plugin-node-api';
 
 import type { RendererSource } from './renderer-source.js';
@@ -10,7 +10,10 @@ const MAX_CACHED_PREVIEWS = 32;
 type PreviewResult = Awaited<ReturnType<PreviewProvider['generate']>>;
 
 async function convertedPreview(input: PreviewInput, renderer: ReturnType<RendererSource['of']>) {
-  const pdf = await renderer.toPdf({ name: input.name, bytes: await input.read() });
+  const pdf = await renderer.toPdf({
+    name: nameWithExtension(input.name, input.mediaType),
+    bytes: await input.read(),
+  });
   if (pdf.byteLength > MAX_OUTPUT_BYTES) {
     throw new Error('转换结果超过预览上限。');
   }
@@ -37,13 +40,13 @@ export function documentPreviewProviderContribution(renderers: RendererSource) {
     const cache = cacheFor(caches, process);
     return {
       name: 'document-render@1',
-      supports: (_mediaType, name = '') => renderer.supports(name),
+      supports: (mediaType, name = '') => renderer.supports(nameWithExtension(name, mediaType)),
       async generate(input) {
         const status = await renderer.status();
         if (!status.available) {
           return convertedPreview(input, renderer);
         }
-        const key = `${status.cacheSignature ?? `${status.executable}:${status.version}`}\0${input.digest}\0${input.name}`;
+        const key = `${status.cacheSignature ?? `${status.executable}:${status.version}`}\0${input.digest}\0${nameWithExtension(input.name, input.mediaType)}`;
         const existing = cache.get(key);
         if (existing !== undefined) {
           cache.delete(key);

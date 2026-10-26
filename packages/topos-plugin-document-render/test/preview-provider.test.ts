@@ -45,4 +45,17 @@ it('DOCX 预览贡献将原件转成 PDF 并保存派生资源', async () => {
   expect(input.read).toHaveBeenCalledOnce();
   expect(input.write).toHaveBeenCalledOnce();
   expect(result.resource).toEqual({ locator: 'preview-pdf', mediaType: 'application/pdf' });
+  await provider.generate({
+    ...input,
+    name: 'report',
+    mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    digest: 'e'.repeat(64),
+  });
+  expect(
+    provider.supports(
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'report',
+    ),
+  ).toBe(true);
+  expect(renderer.toPdf).toHaveBeenLastCalledWith({ name: 'report.docx', bytes: source });
 });

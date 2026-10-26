@@ -301,7 +301,7 @@ export function LibraryPane(props: {
         ref={previewResize.contentRef}
         className={styles.content}
         data-library-content="true"
-        data-preview-open={String(preview !== null)}
+        data-preview-open={String(preview !== null || pendingPreview !== null)}
         style={previewResize.style}
       >
         <div
