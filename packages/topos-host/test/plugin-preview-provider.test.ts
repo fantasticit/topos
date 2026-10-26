@@ -48,6 +48,9 @@ it('文件预览使用已启用插件的提供方，停用后回退原件', asyn
     expect(await host.process.blobs.get(active.preview!.resource!.locator)).toEqual(
       new TextEncoder().encode('preview:original-content'),
     );
+    const unmatched = await host.process.preview.preview({ ...subject, name: 'report.other' });
+    expect(unmatched.degraded).toBe('provider-failed');
+    expect(unmatched.preview).toBeUndefined();
     await registry.drain(plugin);
     const disabled = await host.process.preview.preview(subject);
     expect(disabled.preview?.resource).toBeUndefined();

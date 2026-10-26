@@ -33,6 +33,33 @@ function cacheFor(
   return cache;
 }
 
+async function validCachedPreview(
+  cache: Map<string, Promise<PreviewResult>>,
+  key: string,
+  process: ProcessContext,
+): Promise<PreviewResult | undefined> {
+  const existing = cache.get(key);
+  if (existing === undefined) {
+    return undefined;
+  }
+  const result = await existing;
+  if (
+    result.resource !== undefined &&
+    (await process.blobs.stat(result.resource.locator)) !== undefined
+  ) {
+    if (cache.get(key) === existing) {
+      cache.delete(key);
+      cache.set(key, existing);
+    }
+    return result;
+  }
+  // 派生对象可能已被清理；让下一次生成重新落库，同时避免并发重建覆盖较新的结果。
+  if (cache.get(key) === existing) {
+    cache.delete(key);
+  }
+  return cache.get(key);
+}
+
 export function documentPreviewProviderContribution(renderers: RendererSource) {
   const caches = new WeakMap<ProcessContext, Map<string, Promise<PreviewResult>>>();
   return previewProviderContribution((process): PreviewProvider => {
@@ -47,10 +74,8 @@ export function documentPreviewProviderContribution(renderers: RendererSource) {
           return convertedPreview(input, renderer);
         }
         const key = `${status.cacheSignature ?? `${status.executable}:${status.version}`}\0${input.digest}\0${nameWithExtension(input.name, input.mediaType)}`;
-        const existing = cache.get(key);
+        const existing = await validCachedPreview(cache, key, process);
         if (existing !== undefined) {
-          cache.delete(key);
-          cache.set(key, existing);
           return existing;
         }
         const pending = convertedPreview(input, renderer);

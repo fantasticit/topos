@@ -24,6 +24,7 @@ function selectedProvider(
         return provider;
       }
     } catch (error) {
+      // 工厂甚至未造出 supports 时无法断定它与当前文件无关；沿用 core 的 provider-failed 语义。
       failure = error;
     }
   }

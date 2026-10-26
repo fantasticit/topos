@@ -22,7 +22,9 @@ it('DOCX 预览贡献将原件转成 PDF 并保存派生资源', async () => {
     }),
   } as unknown as DocumentRenderer;
   const contribution = documentPreviewProviderContribution({ of: () => renderer });
-  const provider = contribution.create({} as ProcessContext);
+  const provider = contribution.create({
+    blobs: { stat: async () => ({ locator: 'preview-pdf', bytes: pdf.byteLength }) },
+  } as unknown as ProcessContext);
   let written: Uint8Array | undefined;
   const input = {
     locator: 'original',
@@ -58,4 +60,40 @@ it('DOCX 预览贡献将原件转成 PDF 并保存派生资源', async () => {
     ),
   ).toBe(true);
   expect(renderer.toPdf).toHaveBeenLastCalledWith({ name: 'report.docx', bytes: source });
+});
+
+it('缓存的派生资源已丢失时重新转换，而不是持续返回失效定位符', async () => {
+  const toPdf = vi.fn(async () => new TextEncoder().encode('%PDF-converted'));
+  const renderer = {
+    supports: () => true,
+    status: async () => ({
+      available: true,
+      version: '1',
+      executable: 'local',
+      cacheSignature: 'v1',
+    }),
+    toPdf,
+  } as unknown as DocumentRenderer;
+  const present = new Set(['derived-1']);
+  const stat = vi.fn(async (locator: string) =>
+    present.has(locator) ? { locator, bytes: 14 } : undefined,
+  );
+  const process = { blobs: { stat } } as unknown as ProcessContext;
+  const provider = documentPreviewProviderContribution({ of: () => renderer }).create(process);
+  let writes = 0;
+  const input = {
+    locator: 'original',
+    mediaType: 'application/zip',
+    name: 'report.docx',
+    bytes: 3,
+    digest: 'd'.repeat(64),
+    read: async () => new TextEncoder().encode('doc'),
+    write: async () => `derived-${++writes}`,
+  };
+
+  expect((await provider.generate(input)).resource?.locator).toBe('derived-1');
+  present.delete('derived-1');
+  expect((await provider.generate(input)).resource?.locator).toBe('derived-2');
+  expect(toPdf).toHaveBeenCalledTimes(2);
+  expect(stat).toHaveBeenCalledWith('derived-1');
 });
