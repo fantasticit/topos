@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -216,6 +216,90 @@ describe('插件路由：挂载目录声明的隔离页面', () => {
         'calendar',
       );
     });
+  });
+
+  it('切到其他路由再返回时保留已访问页面与会话', async () => {
+    const bridge = createFakeHost();
+    Object.defineProperty(bridge, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
+    const inner = bridge.call.bind(bridge);
+    const open = vi.fn(async () => ({
+      path: '/plugin-surface/opaque/dist/surface-app/index.html',
+      nonce: 'route-nonce',
+      sessionToken: 'route-session',
+      generation: 1,
+    }));
+    bridge.call = async (method, params) => {
+      if (method === 'workspace.list') {
+        return [{ id: 'w1', name: '工作区' }];
+      }
+      if (method === 'session.list') {
+        return [{ sessionId: 's1', workspaceId: 'w1', phase: 'idle', pendingRequests: [] }];
+      }
+      if (method === 'plugin.list') {
+        return [
+          {
+            id: '@fixture/route',
+            version: '0.0.1',
+            digest: 'sha256:route',
+            source: 'bundled',
+            state: 'active',
+            capability: { title: '夹具', description: '路由夹具。', icon: null },
+            surfaces: [
+              {
+                id: 'fixture-page',
+                title: '夹具页面',
+                icon: 'calendar',
+                slot: 'route',
+                layout: 'page',
+                lifecycle: 'runtime',
+                navPlacement: 'primary',
+                order: 10,
+              },
+            ],
+          },
+        ];
+      }
+      return method === 'plugin.surface.open' ? open() : inner(method, params);
+    };
+    render(
+      <App
+        bridge={bridge}
+        initial={{ ...initialState(), route: 'fixture-page', workspaceId: 'w1' }}
+      />,
+    );
+    const frame = await screen.findByTitle('夹具页面');
+    expect(open).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.querySelector('[data-nav="catalog"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-main="plugins"]')).not.toBeNull());
+    expect(frame.closest('[hidden]')).not.toBeNull();
+    expect(frame.closest('[inert]')).not.toBeNull();
+    fireEvent.click(document.querySelector('[data-nav-route="fixture-page"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-main="fixture-page"]')).not.toBeNull(),
+    );
+
+    expect(screen.getByTitle('夹具页面')).toBe(frame);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(frame.closest('[hidden]')).toBeNull();
+
+    fireEvent.click(await waitFor(() => document.querySelector('[data-session="s1"]') as Element));
+    await waitFor(() => expect(document.querySelector('[data-main="transcript"]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-nav-route="fixture-page"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-main="fixture-page"]')).not.toBeNull(),
+    );
+    expect(screen.getByTitle('夹具页面')).toBe(frame);
+    expect(open).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.querySelector('[data-nav="new"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-main="launchpad"]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-nav-route="fixture-page"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-main="fixture-page"]')).not.toBeNull(),
+    );
+    expect(screen.getByTitle('夹具页面')).toBe(frame);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('插件页不摆输入框', () => {

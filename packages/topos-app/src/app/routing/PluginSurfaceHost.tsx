@@ -23,6 +23,8 @@ import {
   surfaceSessionOf,
   type SurfaceSession,
 } from './plugin-surface-session.js';
+import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
+import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
@@ -30,9 +32,14 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
+  const activity = useSurfaceActivity(props.active, props.visible !== false, topicBridge);
   const currentSurface = useRef(props.surface);
   currentSurface.current = props.surface;
-  const processGrants = useProcessGrantPrompt(props.bridge, props.surface.pluginId, props.active);
+  const processGrants = useProcessGrantPrompt(
+    props.bridge,
+    props.surface.pluginId,
+    props.active && props.visible !== false,
+  );
   const report = useRef(props.onReport);
   report.current = props.onReport;
   const dismiss = useRef(props.onDismiss);
@@ -40,31 +47,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const platform = useRef<SurfacePlatform>({});
   const openPanel = useSurfacePanelOpener();
   const ownRoutes = useSurfaceOwnRoutes()?.(props.surface.pluginId);
-  platform.current = {
-    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
-    ...(openPanel === undefined ? {} : { openPanel }),
-    onAuthorizeProcesses: processGrants.authorize,
-    ...(props.composer === undefined ? {} : { composer: props.composer }),
-    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
-    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
-    ...(props.assets === undefined ? {} : { assets: props.assets }),
-    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
-    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
-    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
-    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
-    ...(props.models === undefined ? {} : { models: props.models }),
-    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
-    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
-    onPickFolder: props.onPickFolder ?? folderPicker,
-    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
-    onCreateConversation: props.onCreateConversation,
-    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
-    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
-    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
-    ...(props.summons === undefined ? {} : { summons: props.summons }),
-    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
-    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
-  };
+  platform.current = assembleSurfacePlatform(
+    props,
+    ownRoutes,
+    openPanel,
+    processGrants.authorize,
+    folderPicker,
+  );
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -72,8 +61,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
   const frameConnected = useRef(false);
-  // 本次加载的统一时限计时器：界面就绪才撤销（见 `SURFACE_LOAD_TIMEOUT_MS`）。
-  const loadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -103,13 +90,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     }
     const bridge = props.bridge;
     let disposed = false;
-    // 从请求会话起算；先失败的（会话打不开）保留自己的原因，不被超时覆盖。
-    const timer = setTimeout(() => {
-      if (!disposed) {
-        setFailure((previous) => previous ?? 'timeout');
-      }
-    }, SURFACE_LOAD_TIMEOUT_MS);
-    loadTimer.current = timer;
     void bridge
       .call('plugin.surface.open', {
         pluginId: props.surface.pluginId,
@@ -127,20 +107,34 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           setSession(parsed);
           return;
         }
-        clearTimeout(timer);
         setFailure(parsed === null ? 'open' : 'address');
       })
       .catch(() => {
         if (!disposed) {
-          clearTimeout(timer);
           setFailure('open');
         }
       });
     return () => {
       disposed = true;
-      clearTimeout(timer);
     };
   }, [attempt, props.active, props.bridge, props.surface.id, props.surface.pluginId]);
+
+  const loading =
+    props.active &&
+    props.bridge !== undefined &&
+    props.visible !== false &&
+    failure === null &&
+    readyNonce === null;
+  useEffect(() => {
+    if (!loading) {
+      return;
+    }
+    // 缓存页面隐藏期间暂停加载计时；重新显示后给仍未就绪的页面完整时限。
+    const timer = setTimeout(() => {
+      setFailure((previous) => previous ?? 'timeout');
+    }, SURFACE_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [attempt, loading, props.bridge, props.surface.id, props.surface.pluginId]);
 
   /*
    * 握手监听必须与 iframe 同一次提交挂上：被动 effect 由调度器另排一个宏任务执行，
@@ -176,7 +170,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       frameConnected.current = true;
       if (frameLoaded.current) {
-        clearTimeout(loadTimer.current);
         setReadyNonce(session.nonce);
       }
       const channel = new MessageChannel();
@@ -187,6 +180,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });
+      if (!activity.isVisible()) {
+        topics.suspend();
+      }
       topicBridge.current = topics;
       const channelOf = (): SurfaceChannel => ({
         topics,
@@ -198,13 +194,15 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       disposePort = bindSurfacePort(
         channel.port1,
         (request) =>
-          performRequest(
-            bridge,
-            currentSurface.current,
-            session.sessionToken,
-            platform.current,
-            request,
-            channelOf(),
+          runSurfaceRequest(activity, request.capability, () =>
+            performRequest(
+              bridge,
+              currentSurface.current,
+              session.sessionToken,
+              platform.current,
+              request,
+              channelOf(),
+            ),
           ),
         () => topics.dispose(),
       );
@@ -233,7 +231,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       topicBridge.current = undefined;
       disposePort?.();
     };
-  }, [props.bridge, props.surface.id, props.surface.pluginId, session]);
+  }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session]);
 
   if (!props.active) {
     return null;
@@ -256,7 +254,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   }
   if (session === null) {
     return (
-      <LoadingSurface ready={false} layout={props.surface.layout} focus={focusAfterRetry.current}>
+      <LoadingSurface
+        ready={false}
+        layout={props.surface.layout}
+        delayFeedback={props.surface.slot === 'route'}
+        focus={focusAfterRetry.current}
+      >
         {null}
       </LoadingSurface>
     );
@@ -266,7 +269,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (session.execution === 'embedded') {
     const bridge = props.bridge;
     return (
-      <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
+      <LoadingSurface
+        ready={ready}
+        layout={props.surface.layout}
+        delayFeedback={props.surface.slot === 'route'}
+        focus={focusAfterRetry.current}
+      >
         <PluginSurfaceEmbedded
           exportName={session.exportName}
           fallback={
@@ -281,23 +289,25 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           onDismiss={props.onDismiss}
           onFailure={() => setFailure('resource')}
           onReady={() => {
-            clearTimeout(loadTimer.current);
             setReadyNonce(session.nonce);
           }}
           onReport={props.onReport}
           perform={(request, channel) =>
-            performRequest(
-              bridge,
-              props.surface,
-              session.sessionToken,
-              platform.current,
-              request,
-              channel,
+            runSurfaceRequest(activity, request.capability, () =>
+              performRequest(
+                bridge,
+                props.surface,
+                session.sessionToken,
+                platform.current,
+                request,
+                channel,
+              ),
             )
           }
           source={bridge}
           src={src}
           surface={props.surface}
+          visible={props.visible !== false}
         />
         {processGrants.dialog}
       </LoadingSurface>
@@ -314,7 +324,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       }}
     />
   ) : (
-    <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
+    <LoadingSurface
+      ready={ready}
+      layout={props.surface.layout}
+      delayFeedback={props.surface.slot === 'route'}
+      focus={focusAfterRetry.current}
+    >
       <iframe
         ref={frame}
         className={styles.frame}
@@ -325,7 +340,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         onLoad={() => {
           frameLoaded.current = true;
           if (frameConnected.current) {
-            clearTimeout(loadTimer.current);
             setReadyNonce(session.nonce);
           }
         }}
@@ -335,13 +349,49 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   );
 }
 
+function assembleSurfacePlatform(
+  props: PluginSurfaceHostProps,
+  ownRoutes: SurfacePlatform['navigation'],
+  openPanel: SurfacePlatform['openPanel'],
+  onAuthorizeProcesses: NonNullable<SurfacePlatform['onAuthorizeProcesses']>,
+  folderPicker: SurfacePlatform['onPickFolder'],
+): SurfacePlatform {
+  return {
+    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
+    ...(openPanel === undefined ? {} : { openPanel }),
+    onAuthorizeProcesses,
+    ...(props.composer === undefined ? {} : { composer: props.composer }),
+    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
+    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
+    ...(props.assets === undefined ? {} : { assets: props.assets }),
+    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
+    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
+    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
+    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
+    ...(props.models === undefined ? {} : { models: props.models }),
+    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
+    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    onPickFolder: props.onPickFolder ?? folderPicker,
+    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
+    onCreateConversation: props.onCreateConversation,
+    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
+    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
+    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
+    ...(props.summons === undefined ? {} : { summons: props.summons }),
+    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
+    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
+  };
+}
+
 function LoadingSurface(props: {
   readonly ready: boolean;
   readonly layout: string;
+  readonly delayFeedback: boolean;
   readonly focus: boolean;
   readonly children: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.delayFeedback);
   useEffect(() => {
     if (props.focus && !props.ready) {
       container.current?.focus();
@@ -353,10 +403,11 @@ function LoadingSurface(props: {
       className={styles.surface}
       data-surface-layout={props.layout}
       data-surface-ready={props.ready}
+      aria-busy={!props.ready}
       tabIndex={props.focus ? -1 : undefined}
     >
       {props.children}
-      {props.ready ? null : <SurfaceSkeleton />}
+      {showSkeleton ? <SurfaceSkeleton /> : null}
     </div>
   );
 }

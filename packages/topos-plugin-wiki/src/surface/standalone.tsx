@@ -89,18 +89,25 @@ export async function mountWikiSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('wiki'));
-  const appearance = await surfaceAppearanceOf(client);
-  if (ownsClient) {
-    paintSurfaceRoot(document.documentElement, appearance);
-  }
-  await renderWiki(root, client, appearance);
-  return () => {
-    root.unmount();
+  let ownedClient: PluginSurfaceClient | undefined;
+  try {
+    const client = providedClient ?? (ownedClient = await connectPluginSurface('wiki'));
+    const appearance = await surfaceAppearanceOf(client);
     if (ownsClient) {
-      client.close();
+      paintSurfaceRoot(document.documentElement, appearance);
     }
-  };
+    await renderWiki(root, client, appearance);
+    return () => {
+      root.unmount();
+      if (ownsClient) {
+        client.close();
+      }
+    };
+  } catch (error) {
+    root.unmount();
+    ownedClient?.close();
+    throw error;
+  }
 }
 
 const element = document.querySelector<HTMLElement>('[data-plugin-standalone="wiki"]');

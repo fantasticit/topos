@@ -157,19 +157,24 @@ export async function mountTeamSurface(
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
   const root = createRoot(element);
-  const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('agent-collaboration'));
-  const appearance = await surfaceAppearanceOf(client);
-  if (providedClient === undefined) {
-    paintSurfaceRoot(document.documentElement, appearance);
-  }
-  await renderTeam(root, client, appearance);
-  return () => {
-    root.unmount();
-    if (ownsClient) {
-      client.close();
+  let ownedClient: PluginSurfaceClient | undefined;
+  try {
+    const client =
+      providedClient ?? (ownedClient = await connectPluginSurface('agent-collaboration'));
+    const appearance = await surfaceAppearanceOf(client);
+    if (ownedClient !== undefined) {
+      paintSurfaceRoot(document.documentElement, appearance);
     }
-  };
+    await renderTeam(root, client, appearance);
+    return () => {
+      root.unmount();
+      ownedClient?.close();
+    };
+  } catch (error) {
+    root.unmount();
+    ownedClient?.close();
+    throw error;
+  }
 }
 
 const element = document.querySelector<HTMLElement>(

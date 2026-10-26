@@ -36,6 +36,7 @@ class TestMessageChannel {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   globalThis.MessageChannel = NativeMessageChannel;
 });
 
@@ -98,7 +99,452 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
-  it('嵌入式页面装载完成前保留稳定加载占位，随后一次切换为页面', async () => {
+  it('隐藏期间的主题请求只记录意图，返回后才连接宿主', async () => {
+    let subscribe!: () => Promise<unknown>;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { call(method: string, input?: object): Promise<unknown> },
+      ) => {
+        subscribe = () =>
+          client.call('topic.subscribe', {
+            subscriptionId: 'sub-hidden',
+            topic: 'fixture.updates',
+          });
+      },
+    }));
+    const bridge = Object.assign(
+      bridgeOf(
+        vi.fn(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        })),
+      ),
+      {
+        openPluginTopic: vi.fn(async () => ({
+          subscriptionId: 'host-1',
+          plugin: {
+            id: surface.pluginId,
+            version: '1.0.0',
+            generation: 1,
+            topic: 'fixture.updates',
+          },
+          close() {},
+          closed: new Promise(() => undefined),
+        })),
+      },
+    );
+    const descriptor = {
+      ...surface,
+      execution: 'embedded' as const,
+      topics: ['fixture.updates'],
+    };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    await expect(subscribe()).resolves.toEqual({ accepted: true });
+    expect(bridge.openPluginTopic).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(bridge.openPluginTopic).toHaveBeenCalledTimes(1));
+  });
+
+  it('返回页面触发重新同步时可立即读取数据', async () => {
+    let sync: Promise<unknown> | undefined;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: {
+          subscribe(topic: string, onMessage: () => void, onResync: () => void): () => void;
+          callControl(method: string): Promise<unknown>;
+        },
+      ) => {
+        client.subscribe(
+          'fixture.updates',
+          () => undefined,
+          () => {
+            sync = client.callControl('fixture.refresh');
+            void sync.catch(() => undefined);
+          },
+        );
+      },
+    }));
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { value: 'current' },
+    );
+    const bridge = Object.assign(bridgeOf(call), {
+      openPluginTopic: vi.fn(async () => ({
+        subscriptionId: 'host-1',
+        plugin: {
+          id: surface.pluginId,
+          version: '1.0.0',
+          generation: 1,
+          topic: 'fixture.updates',
+        },
+        close() {},
+        closed: new Promise(() => undefined),
+      })),
+    });
+    const descriptor = {
+      ...surface,
+      execution: 'embedded' as const,
+      topics: ['fixture.updates'],
+    };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(bridge.openPluginTopic).toHaveBeenCalledTimes(1));
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    await expect(sync).resolves.toEqual({ value: 'current' });
+  });
+
+  it('缓存路由隐藏时拒绝新平台请求和跨越隐藏期的迟到响应，返回后复用会话', async () => {
+    let invoke!: () => Promise<unknown>;
+    let complete!: (value: unknown) => void;
+    const pending = new Promise<unknown>((resolve) => {
+      complete = resolve;
+    });
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { callControl(method: string): Promise<unknown> },
+      ) => {
+        invoke = () => client.callControl('fixture.read');
+        return () => undefined;
+      },
+    }));
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      return pending;
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+
+    const inFlight = invoke();
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    const hidden = invoke();
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1);
+    complete({ value: 'late' });
+    await expect(hidden).rejects.toThrow();
+    await expect(inFlight).rejects.toThrow();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await expect(invoke()).resolves.toEqual({ value: 'late' });
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
+  it('缓存路由在隐藏期间加载完模块，返回后才挂载并读取初始数据', async () => {
+    let finish!: (module: { mountPluginSurface: typeof mount }) => void;
+    const mount = vi.fn(
+      async (_element: HTMLElement, client: { callControl(method: string): Promise<unknown> }) => {
+        await client.callControl('fixture.read');
+      },
+    );
+    const module = new Promise<{ mountPluginSurface: typeof mount }>((resolve) => {
+      finish = resolve;
+    });
+    const loadModule = vi.fn(() => module);
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { value: 'ready' },
+    );
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const onFailure = vi.fn();
+    const view = render(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(loadModule).toHaveBeenCalledOnce());
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible={false} />);
+    await act(async () => finish({ mountPluginSurface: mount }));
+    expect(mount).not.toHaveBeenCalled();
+    expect(onFailure).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(mount).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(loadModule).toHaveBeenCalledOnce();
+  });
+
+  it('首次挂载进行中切走页面，返回后重试被取消的初始请求', async () => {
+    let continueMount!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      continueMount = resolve;
+    });
+    const mount = vi.fn(
+      async (_element: HTMLElement, client: { callControl(method: string): Promise<unknown> }) => {
+        if (mount.mock.calls.length === 1) {
+          await paused;
+        }
+        await client.callControl('fixture.read');
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { value: 'ready' },
+    );
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const onFailure = vi.fn();
+    const view = render(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(mount).toHaveBeenCalledOnce());
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible={false} />);
+    await act(async () => continueMount());
+    expect(onFailure).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(mount).toHaveBeenCalledTimes(2));
+    expect(mount.mock.calls[1]?.[0]).not.toBe(mount.mock.calls[0]?.[0]);
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(loadModule).toHaveBeenCalledOnce();
+  });
+
+  it('首次宿主读取未结算时切走页面，返回后立即重试', async () => {
+    const mount = vi.fn(
+      async (_element: HTMLElement, client: { callControl(method: string): Promise<unknown> }) => {
+        await client.callControl('fixture.read');
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    let reads = 0;
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      reads += 1;
+      return reads === 1 ? new Promise<unknown>(() => undefined) : { value: 'ready' };
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const onFailure = vi.fn();
+    const view = render(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(reads).toBe(1));
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible={false} />);
+    expect(onFailure).not.toHaveBeenCalled();
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+
+    await waitFor(() => expect(reads).toBe(2));
+    expect(mount).toHaveBeenCalledTimes(2);
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(loadModule).toHaveBeenCalledOnce();
+  });
+
+  it('挂载入口已返回但首帧读取被切换取消时，清理旧实例并在返回后重挂载', async () => {
+    let finish!: (value: unknown) => void;
+    const firstRead = new Promise<unknown>((resolve) => {
+      finish = resolve;
+    });
+    const dispose = vi.fn();
+    const mount = vi.fn(
+      (_element: HTMLElement, client: { callControl(method: string): Promise<unknown> }) => {
+        queueMicrotask(() => {
+          void client.callControl('fixture.read').catch(() => undefined);
+        });
+        return dispose;
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    let reads = 0;
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      reads += 1;
+      return reads === 1 ? firstRead : { value: 'ready' };
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const onFailure = vi.fn();
+    const view = render(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(reads).toBe(1));
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible={false} />);
+    await act(async () => finish({ value: 'stale' }));
+    await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(onFailure).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(mount).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(loadModule).toHaveBeenCalledOnce();
+  });
+
+  it('缓存路由隐藏时取消进行中的本机程序授权，保留页面会话', async () => {
+    let authorize!: () => Promise<unknown>;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { call(method: string, input?: object): Promise<unknown> },
+      ) => {
+        authorize = () =>
+          client.call('process-grants.authorize', {
+            requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }],
+          });
+        return () => undefined;
+      },
+    }));
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      if (method === 'plugin.process-grants.preview') {
+        return {
+          token: 'preview-token',
+          offers: [
+            {
+              path: '/usr/local/bin/worker',
+              sha256: `sha256:${'a'.repeat(64)}`,
+              cwdKinds: ['workspace'],
+              network: false,
+              alreadyGranted: false,
+            },
+          ],
+        };
+      }
+      return {};
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const view = render(
+      <PluginSurfaceHost
+        active
+        visible
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={descriptor}
+      />,
+    );
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+    let decision!: Promise<unknown>;
+    act(() => {
+      decision = authorize();
+    });
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.preview', expect.anything()),
+    );
+    await screen.findByRole('dialog');
+
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        visible={false}
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={descriptor}
+      />,
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.cancel', { token: 'preview-token' }),
+    );
+    await expect(decision).rejects.toThrow();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith('plugin.surface.open', {
+      pluginId: descriptor.pluginId,
+      surfaceId: descriptor.id,
+    });
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
+  it('非路由页面保持原有的即时加载反馈', () => {
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(() => new Promise(() => undefined))}
+        surface={{ ...surface, slot: 'settings', layout: 'page' }}
+      />,
+    );
+    expect(screen.getByRole('status').getAttribute('data-surface-state')).toBe('loading');
+  });
+
+  it('快速就绪时不显示骨架，持续加载才显示稳定占位', async () => {
+    vi.useFakeTimers();
     let finish!: (value: () => void) => void;
     const mounted = new Promise<() => void>((resolve) => {
       finish = resolve;
@@ -120,9 +566,35 @@ describe('通用插件界面容器', () => {
       />,
     );
 
-    await screen.findByRole('status');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(150));
+    expect(screen.getByRole('status')).toBeTruthy();
+    vi.useRealTimers();
     finish(() => undefined);
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('页面在加载阈值前就绪时始终不显示骨架', async () => {
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        }))}
+        loadModule={async () => ({ mountPluginSurface: () => undefined })}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+    expect(screen.queryByRole('status')).toBeNull();
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
     );
@@ -1090,6 +1562,45 @@ describe('统一加载时限', () => {
     );
     await advance(SURFACE_LOAD_TIMEOUT_MS);
     expect(failureOf()).toBe('timeout');
+  });
+
+  it('嵌入页面首次加载时隐藏超过时限，返回后继续挂载而不误报超时', async () => {
+    vi.useFakeTimers();
+    let finish!: (module: { mountPluginSurface: typeof mount }) => void;
+    const mount = vi.fn();
+    const module = new Promise<{ mountPluginSurface: typeof mount }>((resolve) => {
+      finish = resolve;
+    });
+    const loadModule = vi.fn(() => module);
+    const onFailure = vi.fn();
+    const props = {
+      active: true,
+      bridge: bridgeOf(async () => ({
+        ...opened,
+        execution: 'embedded',
+        exportName: 'mountPluginSurface',
+        path: '/plugin-surface/opaque/dist/surface.js',
+      })),
+      loadModule,
+      onFailure,
+      surface: { ...surface, execution: 'embedded' as const },
+    };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await advance(0);
+    expect(loadModule).toHaveBeenCalledOnce();
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    await act(async () => finish({ mountPluginSurface: mount }));
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 2);
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(mount).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await advance(100);
+    expect(mount).toHaveBeenCalledOnce();
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
   });
 
   it('会话打不开时保留「打开时出错」，不被随后的时限覆盖', async () => {

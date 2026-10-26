@@ -110,15 +110,19 @@ export async function mountAutomationSurface(
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
   const root = createRoot(element);
-  const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('automation'));
-  await renderAutomation(root, client);
-  return () => {
+  let ownedClient: PluginSurfaceClient | undefined;
+  try {
+    const client = providedClient ?? (ownedClient = await connectPluginSurface('automation'));
+    await renderAutomation(root, client);
+    return () => {
+      root.unmount();
+      ownedClient?.close();
+    };
+  } catch (error) {
     root.unmount();
-    if (ownsClient) {
-      client.close();
-    }
-  };
+    ownedClient?.close();
+    throw error;
+  }
 }
 
 const element = document.querySelector<HTMLElement>('[data-plugin-standalone="automation"]');

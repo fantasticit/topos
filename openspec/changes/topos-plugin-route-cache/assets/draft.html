@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>插件路由页面缓存与加载反馈初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 36px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      }
+      h1 { margin: 0 0 8px; font-size: 25px; letter-spacing: -0.02em; }
+      p { margin: 0; }
+      .intro { color: hsl(var(--subtle)); }
+      .story { margin-top: 24px; }
+      .story-title { margin: 0 0 12px; font-size: 17px; }
+      .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .frame { min-width: 0; }
+      .caption { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+      .caption strong { font-size: 14px; }
+      .caption span { color: hsl(var(--subtle)); font-size: 13px; }
+      .window {
+        display: grid;
+        grid-template-columns: 106px minmax(0, 1fr);
+        height: 260px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: 14px;
+        background: hsl(var(--workspace-surface));
+      }
+      .nav { padding: 13px 7px; background: hsl(var(--sidebar-surface)); }
+      .nav-item { padding: 8px 10px; border-radius: 7px; font-size: 13px; }
+      .nav-item.selected { background: hsl(var(--muted)); font-weight: 600; }
+      .page { min-width: 0; padding: 17px 19px; background: hsl(var(--workspace-surface)); }
+      .page h2 { margin: 0 0 16px; font-size: 18px; font-weight: 650; }
+      .toolbar { height: 26px; border: 1px solid hsl(var(--border)); border-radius: 7px; }
+      .rows { margin-top: 11px; }
+      .row { display: flex; justify-content: space-between; border-bottom: 1px solid hsl(var(--border)); padding: 7px 2px; font-size: 12px; }
+      .row span:last-child { color: hsl(var(--subtle)); }
+      .spacer { height: 54px; }
+      .empty-note { margin-top: 22px; color: hsl(var(--subtle)); font-size: 13px; }
+      .loading-label { margin: 36px 0 13px; color: hsl(var(--subtle)); font-size: 13px; }
+      .bar { height: 10px; margin: 11px 0; border-radius: 9px; background: hsl(var(--muted)); }
+      .bar.short { width: 72%; }
+      .note { margin-top: 20px; color: hsl(var(--subtle)); font-size: 13px; }
+    </style>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+  </head>
+  <body>
+    <h1>插件页面切换与加载反馈</h1>
+    <p class="intro">初稿 S-01 · 已访问页面保留内容；首次快速加载不显示骨架</p>
+
+    <section class="story">
+      <h2 class="story-title">已访问页面 · 直接恢复已加载内容</h2>
+      <div class="frames">
+        <div class="frame">
+          <div class="caption"><strong>点击前</strong><span>0 ms · 当前页面</span></div>
+          <div class="window"><div class="nav"><div class="nav-item selected">定时任务</div><div class="nav-item">智能体</div></div><div class="page"><h2>定时任务</h2><div class="toolbar"></div><div class="rows"><div class="row"><span>每日报告</span><span>已启用</span></div><div class="row"><span>本周整理</span><span>已启用</span></div><div class="row"><span>待办提醒</span><span>已暂停</span></div></div></div></div>
+        </div>
+        <div class="frame">
+          <div class="caption"><strong>切换后</strong><span>同一帧 · 无骨架</span></div>
+          <div class="window"><div class="nav"><div class="nav-item">定时任务</div><div class="nav-item selected">智能体</div></div><div class="page"><h2>智能体</h2><div class="toolbar"></div><div class="rows"><div class="row"><span>研究助手</span><span>可用</span></div><div class="row"><span>代码助手</span><span>可用</span></div><div class="row"><span>资料整理</span><span>可用</span></div></div></div></div>
+        </div>
+        <div class="frame">
+          <div class="caption"><strong>返回</strong><span>保留筛选与滚动位置</span></div>
+          <div class="window"><div class="nav"><div class="nav-item selected">定时任务</div><div class="nav-item">智能体</div></div><div class="page"><h2>定时任务</h2><div class="toolbar"></div><div class="rows"><div class="row"><span>本周整理</span><span>已启用</span></div><div class="row"><span>待办提醒</span><span>已暂停</span></div></div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story">
+      <h2 class="story-title">首次打开 · 仅在加载持续时显示稳定占位</h2>
+      <div class="frames">
+        <div class="frame">
+          <div class="caption"><strong>刚进入</strong><span>0–150 ms · 不显示骨架</span></div>
+          <div class="window"><div class="nav"><div class="nav-item">定时任务</div><div class="nav-item selected">智能体</div></div><div class="page"><h2>智能体</h2><div class="spacer"></div></div></div>
+        </div>
+        <div class="frame">
+          <div class="caption"><strong>持续加载</strong><span>150 ms 后 · 占位稳定</span></div>
+          <div class="window"><div class="nav"><div class="nav-item">定时任务</div><div class="nav-item selected">智能体</div></div><div class="page"><h2>智能体</h2><div class="loading-label">正在加载界面…</div><div class="bar"></div><div class="bar short"></div><div class="bar"></div></div></div>
+        </div>
+        <div class="frame">
+          <div class="caption"><strong>加载完成</strong><span>内容就绪后替换占位</span></div>
+          <div class="window"><div class="nav"><div class="nav-item">定时任务</div><div class="nav-item selected">智能体</div></div><div class="page"><h2>智能体</h2><div class="toolbar"></div><div class="rows"><div class="row"><span>研究助手</span><span>可用</span></div><div class="row"><span>代码助手</span><span>可用</span></div><div class="row"><span>资料整理</span><span>可用</span></div></div></div></div>
+        </div>
+      </div>
+    </section>
+    <p class="note">返回方向与进入方向一致；已缓存切换不执行过渡动画。减少动态效果时占位保持静态，状态仍由文字说明。</p>
+  </body>
+</html>
