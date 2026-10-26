@@ -48,7 +48,7 @@ const cases = [
   },
 ];
 
-const launcher = 'control/bin/sumi.cjs';
+const launcher = 'node_modules/@fantasticit/sumi/dist/bin.js';
 const problems = [];
 const flow = readFileSync('control/flows/check.flow.yaml', 'utf8');
 

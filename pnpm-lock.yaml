@@ -16,8 +16,8 @@ importers:
   .:
     devDependencies:
       '@fantasticit/sumi':
-        specifier: 0.9.2
-        version: 0.9.2
+        specifier: 0.10.0
+        version: 0.10.0
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.8.0
         version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
@@ -3581,10 +3581,10 @@ packages:
       }
     engines: { node: ^12.22.0 || ^14.17.0 || >=16.0.0 }
 
-  '@fantasticit/sumi@0.9.2':
+  '@fantasticit/sumi@0.10.0':
     resolution:
       {
-        integrity: sha512-fRmpQCEcywWYtF1Xak4JD4FOQYVkaP/5mUmPVdSmNVubUUrZA7iNVFyBGrNFwtjasFPW+U6Pgma3CswqJRTeug==,
+        integrity: sha512-UUai5wmtsuOVYianljYQRgBVRyfiSVaWIBWQ5QL0Czfz3geV0yScyHxV/z0xxV96cR9POfMW9gZk1Sgo3pzDCw==,
       }
     hasBin: true
     bundledDependencies:
@@ -12777,7 +12777,7 @@ snapshots:
 
   '@eslint/js@8.57.1': {}
 
-  '@fantasticit/sumi@0.9.2': {}
+  '@fantasticit/sumi@0.10.0': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:
