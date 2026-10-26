@@ -76,6 +76,54 @@ describe('每一条问路都带着出处', () => {
       { id: 'a1', workspaceId: 'w-src', offset: 3, length: 3145728 },
     ]);
   });
+  it('分块读取预览处理失败的原件时保留失败状态', async () => {
+    let offset = 0;
+    const client = fakeSurfaceClient({
+      'library.retrieve': () =>
+        offset++ % 2 === 0
+          ? {
+              name: 'report.fixture',
+              mediaType: 'application/octet-stream',
+              bytes: 'YWJj',
+              previewFailed: true,
+              nextOffset: 3,
+            }
+          : {
+              name: 'report.fixture',
+              mediaType: 'application/octet-stream',
+              bytes: 'ZGVmZw==',
+              previewFailed: true,
+              nextOffset: null,
+            },
+    });
+
+    const service = createLibraryService(client);
+    expect(await service.retrieve('a1', 'w-src')).toMatchObject({
+      bytes: 'YWJjZGVmZw==',
+      previewFailed: true,
+    });
+    await service.retrieve('a1', 'w-src');
+    expect(controlCalls(client, 'library.retrieve')).toEqual([
+      { id: 'a1', workspaceId: 'w-src', offset: 0, length: 3145728 },
+      { id: 'a1', workspaceId: 'w-src', offset: 3, length: 3145728, original: true },
+      { id: 'a1', workspaceId: 'w-src', offset: 0, length: 3145728 },
+      { id: 'a1', workspaceId: 'w-src', offset: 3, length: 3145728, original: true },
+    ]);
+  });
+  it('下载派生预览的原件时逐块请求原始内容', async () => {
+    const client = fakeSurfaceClient({
+      'library.retrieve': {
+        name: 'report.docx',
+        mediaType: 'application/zip',
+        bytes: 'YWJj',
+        nextOffset: null,
+      },
+    });
+    await createLibraryService(client).retrieveOriginal('a1', 'w-src');
+    expect(controlCalls(client, 'library.retrieve')).toEqual([
+      { id: 'a1', workspaceId: 'w-src', offset: 0, length: 3145728, original: true },
+    ]);
+  });
   it('同名同格式的资源在读取中切换时拒绝混拼', async () => {
     let calls = 0;
     const client = fakeSurfaceClient({

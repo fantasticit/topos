@@ -159,6 +159,7 @@ export function LibrarySurfaceApp(props: {
           workspaces={listing.workspaces}
           sessions={tasks}
           onRetrieve={service.retrieve}
+          onRetrieveOriginal={service.retrieveOriginal}
           onExplain={service.explain}
           onReveal={onReveal}
           onDelete={service.remove}

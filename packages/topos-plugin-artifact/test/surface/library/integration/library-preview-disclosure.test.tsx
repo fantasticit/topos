@@ -21,6 +21,20 @@ const FILE: LibraryRow = {
 };
 
 describe('资料库预览的渐进披露', () => {
+  it('慢速文件的加载占位与就绪预览占用同一布局', async () => {
+    let finish: ((value: { mediaType: string; bytes: string }) => void) | undefined;
+    const pending = new Promise<{ mediaType: string; bytes: string }>((resolve) => {
+      finish = resolve;
+    });
+    render(<LibraryPane items={[FILE]} onRetrieve={() => pending} />);
+    const content = document.querySelector('[data-library-content]');
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-loading]')).not.toBeNull());
+    expect(content?.getAttribute('data-preview-open')).toBe('true');
+    await act(async () => finish?.({ mediaType: 'text/plain', bytes: btoa('ready') }));
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    expect(content?.getAttribute('data-preview-open')).toBe('true');
+  });
   it('读取失败时显示当前文件的错误且不留下未处理的拒绝', async () => {
     render(
       <LibraryPane
@@ -30,6 +44,58 @@ describe('资料库预览的渐进披露', () => {
     );
     fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
     await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+  });
+  it('预览处理失败并返回原件时显示失败降级而非格式不支持', async () => {
+    render(
+      <LibraryPane
+        items={[{ ...FILE, name: 'report.docx', mediaType: 'application/zip' }]}
+        onRetrieve={() =>
+          Promise.resolve({
+            mediaType: 'application/zip',
+            bytes: btoa('original'),
+            previewFailed: true,
+          })
+        }
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-preview-degraded-reason="processing-failed"]'),
+      ).not.toBeNull(),
+    );
+  });
+  it('预览取回异常时不展示内部错误文本', async () => {
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() => Promise.reject(new Error('private/internal/path: permission denied'))}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+    expect(document.querySelector('[data-preview-error]')?.textContent).not.toContain(
+      'private/internal/path',
+    );
+  });
+  it('切换到读取失败的文件后不继续显示上一份预览', async () => {
+    let calls = 0;
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() =>
+          calls++ === 0
+            ? Promise.resolve({ mediaType: 'text/plain', bytes: btoa('old') })
+            : Promise.reject(new Error('读取失败'))
+        }
+      />,
+    );
+    const row = document.querySelector('[data-library-id="report"]') as Element;
+    fireEvent.click(row);
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    fireEvent.click(row);
+    await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
   });
   it('后选文件先完成时，旧文件的迟到结果不覆盖当前预览', async () => {
     let finishFirst: ((value: { mediaType: string; bytes: string }) => void) | undefined;

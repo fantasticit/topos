@@ -6,6 +6,7 @@ import {
 
 import { documentRenderReadinessControl } from './readiness.js';
 import { createRendererSource } from './renderer-source.js';
+import { documentPreviewProviderContribution } from './preview-provider.js';
 import { documentRenderRunContribution, documentRenderToolExtension } from './runtime.js';
 import {
   DOCUMENT_RENDER_SETTINGS_METHODS,
@@ -25,6 +26,11 @@ const plugin: ToposPluginModule = Object.freeze({
       toolExtensionContribution(documentRenderToolExtension()),
     );
     registrar.register('run', 'document-render', documentRenderRunContribution(renderers));
+    registrar.register(
+      'preview-provider',
+      'document-render',
+      documentPreviewProviderContribution(renderers),
+    );
     const settings = documentRenderSettingsControl(renderers);
     for (const method of DOCUMENT_RENDER_SETTINGS_METHODS) {
       registrar.register('control', method, settings);

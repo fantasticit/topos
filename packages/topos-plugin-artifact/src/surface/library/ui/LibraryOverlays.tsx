@@ -64,8 +64,11 @@ export async function openLibraryRow(
   const explained = await handlers.onExplain?.(item.id, item.workspaceId);
   // 宿主给不出解释时不弹一个空壳浮层：一个什么都不说的弹窗比不弹更糟。
   if (explained !== undefined) {
+    setPreview(null);
     setExplained(explained);
+    return;
   }
+  setPreview(null);
 }
 
 /**
@@ -106,6 +109,7 @@ export function PreviewOverlay(props: {
    * （「我的文件」是跨工作区的一页），而宿主按这一格取工作区。
    */
   onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
+  onDownloadOriginal?: (() => Promise<RetrievedPayload | undefined>) | undefined;
   onClose: () => void;
 }) {
   const { metadata, onReveal, item } = props;
@@ -125,6 +129,7 @@ export function PreviewOverlay(props: {
       onReveal={
         onReveal === undefined ? undefined : () => void onReveal(item.id, metadata?.workspaceId)
       }
+      onDownloadOriginal={props.onDownloadOriginal}
       onClose={props.onClose}
     />
   );

@@ -124,6 +124,7 @@
           "title": "我的文件",
           "list": "library.file-list",
           "read": "library.retrieve",
+          "originalDownload": true,
           "thumbnail": "library.thumbnail",
           "explain": "library.file-explain",
           "reveal": "library.reveal",

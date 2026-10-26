@@ -29,6 +29,11 @@ export interface LibraryService {
     workspaceId: string | undefined,
     signal?: AbortSignal,
   ): Promise<RetrievedPayload | undefined>;
+  retrieveOriginal(
+    id: string,
+    workspaceId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<RetrievedPayload | undefined>;
   explain(id: string, workspaceId: string | undefined): Promise<ArtifactExplanation | undefined>;
   reveal(id: string, workspaceId: string | undefined): Promise<void>;
   remove(id: string, workspaceId: string): Promise<void>;
@@ -82,9 +87,11 @@ async function retrievePreview(
   id: string,
   workspaceId: string | undefined,
   signal?: AbortSignal,
+  original = false,
 ): Promise<RetrievedPayload | undefined> {
   const chunks: string[] = [];
   let offset = 0;
+  let readOriginal = original;
   let first: RetrievedPayload | undefined;
   let firstRevision: string | undefined;
   for (;;) {
@@ -93,7 +100,10 @@ async function retrievePreview(
     }
     const raw = await client.callControl(
       'library.retrieve',
-      withWorkspace({ id, offset, length: PREVIEW_CHUNK_BYTES }, workspaceId),
+      withWorkspace(
+        { id, offset, length: PREVIEW_CHUNK_BYTES, ...(readOriginal ? { original: true } : {}) },
+        workspaceId,
+      ),
     );
     if (signal?.aborted) {
       return undefined;
@@ -119,6 +129,8 @@ async function retrievePreview(
     }
     first ??= payload;
     chunks.push(payload.bytes);
+    // 首块预览失败后，本次读取的其余分块直接取原件；下次打开仍能重新尝试转换。
+    readOriginal ||= payload.previewFailed === true;
     if (next === null || next === undefined) {
       return {
         ...first,
@@ -142,6 +154,8 @@ export function createLibraryService(client: LibrarySurfaceCalls): LibraryServic
       return asLibraryPage(raw);
     },
     retrieve: (id, workspaceId, signal) => retrievePreview(client, id, workspaceId, signal),
+    retrieveOriginal: (id, workspaceId, signal) =>
+      retrievePreview(client, id, workspaceId, signal, true),
     async explain(id, workspaceId) {
       const raw = await client
         .callControl('library.explain', withWorkspace({ id }, workspaceId))

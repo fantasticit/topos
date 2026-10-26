@@ -29,7 +29,7 @@ export async function openFileTarget(
 ): Promise<void> {
   const { ref } = target;
   if (target.removed !== true) {
-    const payload = await ports.read(ref).catch(() => undefined);
+    const payload = await ports.read(ref);
     if (payload !== undefined) {
       setPreview({
         ...payload,

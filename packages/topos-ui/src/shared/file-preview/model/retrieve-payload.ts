@@ -18,6 +18,7 @@ export function retrievePayloadOf(
     name?: unknown;
     htmlPreviewToken?: unknown;
     mediaPreviewToken?: unknown;
+    previewFailed?: unknown;
   };
   if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
     return undefined;
@@ -26,6 +27,7 @@ export function retrievePayloadOf(
     mediaType: item.mediaType,
     bytes: item.bytes,
     ...(typeof item.name === 'string' ? { name: item.name } : {}),
+    ...(item.previewFailed === true ? { previewFailed: true } : {}),
     ...(typeof item.htmlPreviewToken === 'string' && previewOrigin !== undefined
       ? {
           htmlPreviewUrl: `${previewOrigin}/html-preview/${encodeURIComponent(item.htmlPreviewToken)}`,

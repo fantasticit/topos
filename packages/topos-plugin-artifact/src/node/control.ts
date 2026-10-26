@@ -140,8 +140,12 @@ async function retrieveForControl(
   const library = libraryForControl(context, workspaceId);
   const id = requiredId(params);
   const request = chunkRequestOf(params);
+  if (params.original !== undefined && typeof params.original !== 'boolean') {
+    throw new ControlError('INVALID_PARAMS', 'original 必须是布尔值。', { rpcCode: -32602 });
+  }
+  const usePreview = params.original !== true;
   if (request === null) {
-    const payload = await retrieveArtifact(context, library, id);
+    const payload = await retrieveArtifact(context, library, id, usePreview);
     const mediaType = payload.mediaType.split(';', 1)[0]?.trim().toLowerCase();
     const html = mediaType === 'text/html' || /\.html?$/iu.test(payload.name);
     return html && context.htmlPreview !== undefined
@@ -153,7 +157,14 @@ async function retrieveForControl(
         }
       : payload;
   }
-  const payload = await retrieveArtifactChunk(context, library, id, request.offset, request.length);
+  const payload = await retrieveArtifactChunk(
+    context,
+    library,
+    id,
+    request.offset,
+    request.length,
+    usePreview,
+  );
   const mediaType = payload.mediaType.split(';', 1)[0]?.trim().toLowerCase();
   const html = mediaType === 'text/html' || /\.html?$/iu.test(payload.name);
   const htmlBytes =
@@ -166,6 +177,7 @@ async function retrieveForControl(
     revision: payload.revision,
     bytes: Buffer.from(payload.bytes).toString('base64'),
     nextOffset: payload.nextOffset,
+    ...(payload.previewFailed ? { previewFailed: true } : {}),
     ...(htmlBytes !== undefined && context.htmlPreview !== undefined
       ? {
           htmlPreviewToken: context.htmlPreview.grant(Buffer.from(htmlBytes).toString('utf8')),

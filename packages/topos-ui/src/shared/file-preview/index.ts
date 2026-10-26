@@ -18,5 +18,10 @@ export {
   type RetrievedPayload,
 } from './model/index.js';
 /** 预览栏外框与「这份文件怎么了」浮层（硬切 C3c 从文件页迁出）。 */
-export { FilePreviewPane, formatFileTime, type FilePreviewMeta } from './ui/FilePreviewPane.js';
+export {
+  FilePreviewPane,
+  PendingFilePreview,
+  formatFileTime,
+  type FilePreviewMeta,
+} from './ui/FilePreviewPane.js';
 export { FileExplainOverlay, type FileExplanation } from './ui/FileExplainOverlay.js';

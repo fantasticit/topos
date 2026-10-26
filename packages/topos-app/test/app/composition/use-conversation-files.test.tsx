@@ -44,7 +44,13 @@ function fileRow(owner: string, id: string): GuiRow {
   };
 }
 
-const CATALOG = pluginCatalogRowsOf([sourceRow('@a/files'), sourceRow('@b/files')]);
+const CATALOG = pluginCatalogRowsOf([
+  sourceRow('@a/files'),
+  {
+    ...sourceRow('@b/files'),
+    fileSources: [{ ...sourceRow('@b/files').fileSources[0]!, originalDownload: true }],
+  },
+]);
 
 function ports(rows: readonly GuiRow[]) {
   const call = vi.fn(async () => ({ mediaType: 'text/plain', bytes: 'aGk=' }));
@@ -65,6 +71,35 @@ describe('对话里的文件按 owner 取', () => {
       method: 'files.read',
       params: { id: 'x' },
     });
+  });
+
+  it('下载派生预览的原件时仍按 owner 取，并显式要求原件', async () => {
+    const { call, current } = ports([fileRow('@b/files', 'x')]);
+    expect(current.canDownloadOriginal('@b/files')).toBe(true);
+    expect(current.canDownloadOriginal('@a/files')).toBe(false);
+    await current.readOriginal({ owner: '@b/files', id: 'x' });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: '@b/files',
+      method: 'files.read',
+      params: { id: 'x', original: true },
+    });
+  });
+
+  it('原件能力与实际取件选择同一份来源', () => {
+    const source = sourceRow('@a/files');
+    const catalog = pluginCatalogRowsOf([
+      {
+        ...source,
+        fileSources: [
+          source.fileSources[0]!,
+          { ...source.fileSources[0]!, id: 'secondary', originalDownload: true },
+        ],
+      },
+    ]);
+    const { result } = renderHook(() =>
+      useConversationFiles({ bridge: { call: vi.fn() } as never, catalog, files: [], rows: [] }),
+    );
+    expect(result.current.canDownloadOriginal('@a/files')).toBe(false);
   });
 
   it('没见过的裸标识与两个 owner 撞号的标识一律不取、不问任何来源', async () => {

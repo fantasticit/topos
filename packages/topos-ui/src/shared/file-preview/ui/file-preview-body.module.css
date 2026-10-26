@@ -3,3 +3,12 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* 同一份 PDF 阅读器用于内嵌卡与侧边栏，侧边栏由外框覆盖为满高。 */
+.previewPdf {
+  display: block;
+  width: 100%;
+  height: min(70vh, 760px);
+  min-height: 420px;
+  border: 0;
+}

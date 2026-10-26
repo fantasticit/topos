@@ -1,6 +1,7 @@
 import { createProcessContext } from '@topos/core';
 
 import type { HostOptions } from './host-options.js';
+import { createPluginPreviewProvider } from './plugin-preview.js';
 import { createImageThumbnailProvider } from './image-preview.js';
 import {
   createBuiltInDirectPreviewProviders,
@@ -8,7 +9,7 @@ import {
 } from './office-preview.js';
 
 export function createHostProcessContext(options: HostOptions) {
-  return createProcessContext({
+  const process = createProcessContext({
     home: options.home,
     ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
@@ -25,6 +26,17 @@ export function createHostProcessContext(options: HostOptions) {
       ...(options.officePreview === undefined
         ? []
         : [createLibreOfficePreviewProvider(options.officePreview)]),
+      ...(options.pluginContributions === undefined
+        ? []
+        : [
+            createPluginPreviewProvider(options.pluginContributions, () => {
+              if (process === undefined) {
+                throw new Error('预览接缝尚未建立。');
+              }
+              return process;
+            }),
+          ]),
     ],
   });
+  return process;
 }

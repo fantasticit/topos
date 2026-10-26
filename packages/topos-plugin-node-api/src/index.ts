@@ -626,3 +626,4 @@ export function controlContribution(
     ...(options.dataScope === undefined ? {} : { dataScope: options.dataScope }),
   });
 }
+export * from './preview-provider.js';

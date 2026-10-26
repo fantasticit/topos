@@ -85,7 +85,12 @@ function workspaceProps(previewOpen: boolean): ConversationWorkspaceProps {
     transcript: { rows: [], lastSeq: 0, seen: new Set<string>() },
     files: [],
     filesOmitted: 0,
-    fileActions: { canReveal: () => false, reveal: async () => undefined },
+    fileActions: {
+      canReveal: () => false,
+      reveal: async () => undefined,
+      readOriginal: async () => undefined,
+      canDownloadOriginal: () => false,
+    },
     board: { topics: [], entries: [], cursor: {} },
     route: 'transcript',
     sessionId: 's1',
@@ -111,6 +116,7 @@ function workspaceProps(previewOpen: boolean): ConversationWorkspaceProps {
     onOpenWorkspaceFiles: () => undefined,
     view: {
       visiblePreview: previewOpen ? PREVIEW_ITEM : null,
+      visiblePending: null,
       visiblePage: null,
       dismissPagePreview: () => undefined,
       pane: null,

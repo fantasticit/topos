@@ -304,3 +304,29 @@ it('PPTX 在「我的文件」预览栏占满正文边界', async () => {
     await page.close();
   }
 }, 90_000);
+
+it('窄窗口打开慢速 DOCX 时预览占位独占正文而不挤压文件表', async () => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  try {
+    await page.goto(
+      `${baseUrl}test/surface/library/browser/library-preview.html?surface=slow-preview`,
+    );
+    await page.locator('[data-library-id="slow"]').click();
+    await page.locator('[data-preview-loading]').waitFor();
+    const state = await page.locator('[data-library-content]').evaluate((element) => {
+      const table = element.querySelector('[data-library-name]');
+      const preview = element.querySelector('[data-preview-loading]');
+      return {
+        open: element.getAttribute('data-preview-open'),
+        tableDisplay: table === null ? null : getComputedStyle(table).display,
+        previewWidth: preview?.getBoundingClientRect().width,
+        contentWidth: element.getBoundingClientRect().width,
+      };
+    });
+    expect(state.open).toBe('true');
+    expect(state.tableDisplay).toBe('none');
+    expect(state.previewWidth).toBe(state.contentWidth);
+  } finally {
+    await page.close();
+  }
+});

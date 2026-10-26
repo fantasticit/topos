@@ -8,7 +8,7 @@ import { openFileTarget, type FileEntry, type OpenedFile } from '@/features/file
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { appMessage } from '@/shared/ui/app-statics.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 /** 按键已经被 preventDefault 吃掉，没有产物时不出声就等于快捷键坏了。 */
 const NO_ARTIFACT_NOTICE = '还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。';
 
@@ -34,6 +34,11 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     readonly sessionId: string | null;
     readonly item: OpenedFile;
   } | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<{
+    sessionId: string | null;
+    value: string;
+  } | null>(null);
+  const previewRequest = useRef(0);
   const page = usePagePreview(props.pagePreview ?? null, state.currentSessionId, state.route);
   const [transcriptExplanation, setTranscriptExplanation] = useState<{
     readonly sessionId: string | null;
@@ -60,6 +65,8 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     state.currentSessionId,
     setTranscriptPreview,
     setTranscriptExplanation,
+    setPendingPreview,
+    previewRequest,
   );
   const [searchOpen, setSearchOpen] = useState(false);
   /*
@@ -113,6 +120,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     compactSidebarOpen,
     setCompactSidebarOpen,
     visiblePreview,
+    visiblePending: sessionValue(pendingPreview, state.currentSessionId),
     visiblePage: page.visible,
     dismissPagePreview: page.dismiss,
     activeExplanation,
@@ -124,9 +132,21 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     busy,
     searchOpen,
     setSearchOpen,
-    setTranscriptPreview,
+    setTranscriptPreview: (value: typeof transcriptPreview) =>
+      dismissPreview(previewRequest, setPendingPreview, setTranscriptPreview, value),
     setTranscriptExplanation,
   };
+}
+
+function dismissPreview<T>(
+  request: { current: number },
+  setPending: (value: null) => void,
+  setPreview: (value: T) => void,
+  value: T,
+) {
+  request.current += 1;
+  setPending(null);
+  setPreview(value);
 }
 
 /**
@@ -183,14 +203,43 @@ function fileOpenersOf(
   setExplanation: (
     value: { readonly sessionId: string | null; readonly value: FileExplanation } | null,
   ) => void,
+  setPending: (value: { sessionId: string | null; value: string } | null) => void,
+  request: { current: number },
 ) {
   const openFile = (target: Parameters<typeof openFileTarget>[0]) => {
+    const current = ++request.current;
+    const timer = window.setTimeout(() => {
+      if (current === request.current) {
+        setPending({ sessionId, value: target.name });
+      }
+    }, 180);
     void openFileTarget(
       target,
       ports,
-      (value) => setPreview(value === null ? null : { sessionId, item: value }),
-      (value) => setExplanation(value === null ? null : { sessionId, value }),
-    );
+      (value) => {
+        if (current === request.current) {
+          setPreview(value === null ? null : { sessionId, item: value });
+        }
+      },
+      (value) => {
+        if (current === request.current) {
+          setExplanation(value === null ? null : { sessionId, value });
+        }
+      },
+    )
+      .catch(() => {
+        if (current === request.current) {
+          setPreview(null);
+          setExplanation(null);
+          void appMessage().error('无法打开文件。请检查文件是否仍可用，或稍后重试。');
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        if (current === request.current) {
+          setPending(null);
+        }
+      });
   };
   const openFileEntry = (entry: FileEntry) =>
     openFile({ ref: entry, name: entry.name, removed: entry.removed });

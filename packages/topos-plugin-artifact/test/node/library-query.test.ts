@@ -11,6 +11,7 @@ import {
   deliveredPathOf,
   libraryPageOf,
   retrieveArtifact,
+  retrieveArtifactChunk,
 } from '@/node/library-query.js';
 
 function artifact(name: string, sourcePath?: string): Artifact {
@@ -121,6 +122,20 @@ describe('资料库查询边界', () => {
     expect(fallback).toMatchObject({
       mediaType: source.mediaType,
       bytes: Buffer.from('office').toString('base64'),
+      previewFailed: true,
     });
+    const chunk = await retrieveArtifactChunk(
+      context(async (locator) => {
+        if (locator === 'preview-pdf') {
+          throw new Error('preview blob missing');
+        }
+        return new TextEncoder().encode('office');
+      }),
+      library,
+      source.id,
+      0,
+      6,
+    );
+    expect(chunk).toMatchObject({ mediaType: source.mediaType, previewFailed: true });
   });
 });
