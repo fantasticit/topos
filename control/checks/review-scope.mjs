@@ -32,7 +32,7 @@ const cases = [
   },
   {
     path: 'distribution/topos-plugin-bundles.json',
-    present: ['ux', 'plugin-boundary', 'behavior'],
+    present: ['ux', 'plugin-boundary', 'behavior', 'device-acceptance', 'domain'],
   },
   {
     path: 'tools/guard-push-review.mjs',
