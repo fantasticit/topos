@@ -18,9 +18,19 @@ export function runSurfaceRequest<T>(
   capability: string,
   operation: () => Promise<T>,
 ): Promise<T> {
-  return capability === 'topic.subscribe' || capability === 'topic.unsubscribe'
-    ? operation()
-    : activity.run(operation);
+  if (capability === 'topic.subscribe' || capability === 'topic.unsubscribe') {
+    return operation();
+  }
+  if (capability === 'navigation.open') {
+    // 导航由当前页面主动发起，成功后会隐藏自身；只在执行前核验可见性。
+    return Promise.resolve().then(() => {
+      if (!activity.isVisible()) {
+        throw new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。');
+      }
+      return operation();
+    });
+  }
+  return activity.run(operation);
 }
 
 export function useSurfaceActivity(

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createSurfaceActivity,
+  runSurfaceRequest,
   SurfaceNotVisibleError,
 } from '@/app/routing/plugin-surface-activity.js';
 
@@ -60,5 +61,20 @@ describe('缓存页请求的可见期', () => {
         throw error;
       }),
     ).rejects.toBe(error);
+  });
+
+  it('可见页发起导航后即使自身隐藏，仍确认导航已接受', async () => {
+    const activity = createSurfaceActivity(true);
+
+    await expect(
+      runSurfaceRequest(activity, 'navigation.open', () => {
+        activity.setVisible(false);
+        return Promise.resolve({ accepted: true });
+      }),
+    ).resolves.toEqual({ accepted: true });
+
+    await expect(
+      runSurfaceRequest(activity, 'navigation.open', () => Promise.resolve({ accepted: true })),
+    ).rejects.toBeInstanceOf(SurfaceNotVisibleError);
   });
 });
