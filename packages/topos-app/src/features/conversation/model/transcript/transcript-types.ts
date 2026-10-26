@@ -64,6 +64,8 @@ export interface GuiRow {
    * 自己的收场、不是当初那次运行的。照抄它，每一段历史回答下面都会写「0 毫秒」。
    */
   readonly durationMs?: number | undefined;
+  /** 运行收场的原始结局；耗时本身不能证明成功。 */
+  readonly runStatus?: string | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
   readonly originalRequest?: AgentRequest | undefined;

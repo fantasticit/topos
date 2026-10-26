@@ -497,14 +497,14 @@ function rowHasSurface(row: GuiRow): boolean {
     return true;
   }
   /*
-   * **带着耗时的那一行留着。**
+   * **带着结算结果的那一行留着。**
    *
    * 顺利收场的 `run.finished` 没有正文（`runFinishedFields` 对 `ok` 返回空），从前
    * 就在这里被滤掉，而这一整段的墙钟只有它说得出。留下它不等于让它占屏幕：
-   * `assistantSurface` 那一层认得出"只带耗时、没有正文"的行并跳过它，耗时由这一段
-   * 的块尾统一摆出来。
+   * `assistantSurface` 那一层认得出"只带结算字段、没有正文"的行并跳过它；
+   * 结局用于完成态判定，耗时由这一段的块尾统一摆出来。
    */
-  if (row.durationMs !== undefined) {
+  if (row.durationMs !== undefined || row.runStatus !== undefined) {
     return true;
   }
   if (row.kind === 'text' || row.kind === 'think') {

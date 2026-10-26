@@ -172,7 +172,7 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
 }
 
 /**
- * 收场那一帧上的**墙钟耗时**，如果这一帧确实带得出来的话。
+ * 收场那一帧上的结局、时刻与**墙钟耗时**；耗时缺席不丢弃结局。
  *
  * 与上面几个字段同住一处：它们都是"`run.finished` 这一帧能给界面什么"，分开住的话
  * 下一个人只会在其中一处找。
@@ -191,11 +191,11 @@ export function durationFields(
   }
   const usage = typeof event.usage === 'object' && event.usage !== null ? event.usage : {};
   const wallMs = (usage as { wallMs?: unknown }).wallMs;
-  if (typeof wallMs !== 'number' || !Number.isFinite(wallMs) || wallMs <= 0) {
-    return {};
-  }
   return {
-    durationMs: wallMs,
+    ...(typeof wallMs === 'number' && Number.isFinite(wallMs) && wallMs > 0
+      ? { durationMs: wallMs }
+      : {}),
+    ...(typeof event.status === 'string' ? { runStatus: event.status } : {}),
     ...(typeof context.frameAt === 'number' && Number.isFinite(context.frameAt)
       ? { at: context.frameAt }
       : {}),

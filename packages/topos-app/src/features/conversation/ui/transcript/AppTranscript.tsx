@@ -24,7 +24,7 @@ import {
 import {
   groupInstances,
   isInstanceGroup,
-  isDurationOnly,
+  isSettlementOnly,
   mergeNotices,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
 import {
@@ -143,6 +143,8 @@ function TranscriptPaneView(props: {
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
   historicalDurations?: readonly (number | undefined)[];
+  /** 与助手轮次对齐的原运行结局；耗时只用于展示，不能独自证明完成。 */
+  historicalStatuses?: readonly (string | undefined)[];
   /** 与助手轮次对齐的原运行收场时刻。 */
   historicalFinishedAts?: readonly (number | undefined)[];
   /** 与助手轮次对齐的原运行标识；历史产物据此回到产生它的那一轮。 */
@@ -189,6 +191,7 @@ function TranscriptPaneView(props: {
       transcriptLayoutOf({
         rows: props.transcript.rows,
         durations: props.historicalDurations ?? NO_VALUES,
+        statuses: props.historicalStatuses ?? NO_VALUES,
         finishedAts: props.historicalFinishedAts ?? NO_VALUES,
         runIds: props.historicalRunIds ?? NO_VALUES,
         pendingHead,
@@ -197,13 +200,15 @@ function TranscriptPaneView(props: {
     [
       props.transcript.rows,
       props.historicalDurations,
+      props.historicalStatuses,
       props.historicalFinishedAts,
       props.historicalRunIds,
       pendingHead,
       sessionFiles,
     ],
   );
-  const { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock } = layout;
+  const { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock } =
+    layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -284,6 +289,7 @@ function TranscriptPaneView(props: {
                         pendingIds={pendingIds}
                         outcomes={outcomes}
                         historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                        historicalStatus={firstDefined(block.rows, statusByRowId)}
                         historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
                         historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
                         onOpenLibrary={onOpenLibrary}
@@ -314,10 +320,7 @@ function blockKeyOf(block: TranscriptBlock): string {
   return block.kind === 'user' ? block.row.id : (block.rows[0]?.id ?? 'assistant');
 }
 
-function firstDefined(
-  rows: readonly GuiRow[],
-  values: ReadonlyMap<string, number | undefined>,
-): number | undefined {
+function firstDefined<T>(rows: readonly GuiRow[], values: ReadonlyMap<string, T>): T | undefined {
   return rows.map((row) => values.get(row.id)).find((value) => value !== undefined);
 }
 
@@ -352,6 +355,7 @@ const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
 function transcriptLayoutOf(input: {
   rows: TranscriptState['rows'];
   durations: readonly (number | undefined)[];
+  statuses: readonly (string | undefined)[];
   finishedAts: readonly (number | undefined)[];
   runIds: readonly (string | undefined)[];
   pendingHead: string | undefined;
@@ -375,8 +379,18 @@ function transcriptLayoutOf(input: {
   const collapsed = collapseTurnFiles(surfaceAll);
   const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
-  const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
-  const finishedAtByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.finishedAts);
+  const historicalIndexes = historicalIndexesOf(surfaceBlocks);
+  const durationByRowId = assistantValuesByRowIdOf(
+    surfaceBlocks,
+    historicalIndexes,
+    input.durations,
+  );
+  const statusByRowId = assistantValuesByRowIdOf(surfaceBlocks, historicalIndexes, input.statuses);
+  const finishedAtByRowId = assistantValuesByRowIdOf(
+    surfaceBlocks,
+    historicalIndexes,
+    input.finishedAts,
+  );
   const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
   const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
   /*
@@ -394,46 +408,51 @@ function transcriptLayoutOf(input: {
   const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
   const historicalFilesByBlock = historicalFilesByBlockOf(
     surfaceBlocks,
+    historicalIndexes,
     input.runIds,
     files,
     dedupeIdsByRun,
   );
-  return { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock };
+  return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
-function durationRowsOf(
-  blocks: ReturnType<typeof groupTurns>,
-  durations: readonly (number | undefined)[],
-): ReadonlyMap<string, number> {
-  const byRow = new Map<string, number>();
-  let assistantIndex = 0;
+/** 回放按运行记账；外部发言者会拆开展示块，却不会新增一条宿主运行。 */
+function historicalIndexesOf(blocks: ReturnType<typeof groupTurns>): ReadonlyMap<string, number> {
+  const indexes = new Map<string, number>();
+  let runIndex = -1;
+  let nextHostStartsRun = true;
   for (const block of blocks) {
-    if (block.kind !== 'assistant') {
+    if (block.kind === 'user') {
+      nextHostStartsRun = true;
       continue;
     }
-    const duration = durations[assistantIndex];
-    assistantIndex += 1;
-    if (duration !== undefined) {
-      for (const row of block.rows) {
-        byRow.set(row.id, duration);
-      }
+    if (block.rows[0]?.speaker !== undefined) {
+      continue;
+    }
+    if (nextHostStartsRun) {
+      runIndex += 1;
+      nextHostStartsRun = false;
+    }
+    const blockId = block.rows[0]?.id;
+    if (blockId !== undefined) {
+      indexes.set(blockId, runIndex);
     }
   }
-  return byRow;
+  return indexes;
 }
 
 function assistantValuesByRowIdOf<T>(
   blocks: ReturnType<typeof groupTurns>,
+  indexes: ReadonlyMap<string, number>,
   values: readonly (T | undefined)[],
 ): ReadonlyMap<string, T> {
   const byRow = new Map<string, T>();
-  let assistantIndex = 0;
   for (const block of blocks) {
     if (block.kind !== 'assistant') {
       continue;
     }
-    const value = values[assistantIndex];
-    assistantIndex += 1;
+    const index = indexes.get(block.rows[0]?.id ?? '');
+    const value = index === undefined ? undefined : values[index];
     if (value !== undefined) {
       for (const row of block.rows) {
         byRow.set(row.id, value);
@@ -454,20 +473,34 @@ function assistantValuesByRowIdOf<T>(
  */
 function historicalFilesByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
+  indexes: ReadonlyMap<string, number>,
   historicalRunIds: readonly (string | undefined)[],
   files: readonly TranscriptFileRecord[],
   live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
-  let assistantIndex = 0;
+  const lastBlockByRun = new Map<number, string>();
   for (const block of blocks) {
     if (block.kind !== 'assistant') {
       continue;
     }
-    const runId = historicalRunIds[assistantIndex] ?? block.rows.find((row) => row.runId)?.runId;
-    assistantIndex += 1;
     const blockId = block.rows[0]?.id;
-    if (blockId === undefined || runId === undefined) {
+    const index = indexes.get(blockId ?? '');
+    if (blockId !== undefined && index !== undefined) {
+      lastBlockByRun.set(index, blockId);
+    }
+  }
+  for (const block of blocks) {
+    if (block.kind !== 'assistant') {
+      continue;
+    }
+    const blockId = block.rows[0]?.id;
+    const index = indexes.get(blockId ?? '');
+    if (blockId === undefined || index === undefined || lastBlockByRun.get(index) !== blockId) {
+      continue;
+    }
+    const runId = historicalRunIds[index] ?? block.rows.find((row) => row.runId)?.runId;
+    if (runId === undefined) {
       continue;
     }
     const known = live.get(runId) ?? new Set<string>();
@@ -639,6 +672,7 @@ function AssistantTurn(props: {
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
   historicalDurationMs?: number | undefined;
+  historicalStatus?: string | undefined;
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
 }) {
@@ -646,8 +680,11 @@ function AssistantTurn(props: {
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const state = turnStateOf(props.rows, props.phase);
-  const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
+  const settlementRow = props.rows.find(
+    (row) => row.runStatus !== undefined || row.durationMs !== undefined,
+  );
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
+  const runStatus = settlementRow?.runStatus ?? props.historicalStatus;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
   const liveFiles = props.rows.filter((row) => row.kind === 'file');
   const liveFileKeys = new Set(liveFiles.map(fileKeyOf));
@@ -666,7 +703,7 @@ function AssistantTurn(props: {
   const processRows = completedProcessRowsOf(
     props.rows,
     state,
-    durationMs,
+    runStatus,
     props.pendingIds,
     props.outcomes ?? {},
   );
@@ -785,7 +822,7 @@ interface SurfaceView {
 function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   const nodes: ReactNode[] = [];
-  const shown = rows.filter((row) => !isDurationOnly(row));
+  const shown = rows.filter((row) => !isSettlementOnly(row));
   for (const entry of groupInstances(mergeNotices(shown))) {
     if (Array.isArray(entry) && isInstanceGroup(entry as readonly GuiRow[])) {
       const group = entry as readonly GuiRow[];
@@ -858,18 +895,18 @@ function isActiveProcess(row: GuiRow): boolean {
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
- * `settled` 本身只表示不在运行，不能证明成功；本机轮次还必须有真实墙钟且没有运行错误。
+ * `settled` 本身只表示不在运行，不能证明成功；本机轮次必须有成功结局且没有运行错误。
  */
 function completedProcessRowsOf(
   rows: readonly GuiRow[],
   state: TurnState,
-  durationMs: number | undefined,
+  runStatus: string | undefined,
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly GuiRow[] {
   const hasRunError = rows.some((row) => row.kind === 'notice' && row.status === 'error');
   const completed =
-    state === 'completed' || (state === 'settled' && durationMs !== undefined && !hasRunError);
+    state === 'completed' || (state === 'settled' && runStatus === 'ok' && !hasRunError);
   if (!completed) {
     return [];
   }

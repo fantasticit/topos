@@ -193,7 +193,12 @@ export function AppWorkspace(props: AppProps) {
     dispatch: dispatchLive,
   });
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
-  const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
+  const historicalRuns = useHistoryRuns(
+    bridge,
+    state.currentSessionId,
+    state.workspaceId,
+    current?.phase,
+  );
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);

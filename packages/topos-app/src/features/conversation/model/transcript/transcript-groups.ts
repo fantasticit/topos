@@ -141,12 +141,16 @@ export function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
 }
 
 /**
- * 这一行**只是来带耗时的**，本身没有话说。
+ * 这一行**只是来带结算字段的**，本身没有话说。
  *
- * 顺利收场的 `run.finished` 就长这样：它被 `rowHasSurface` 留了下来（整段的墙钟只有
- * 它说得出），但正文是空的。放它进正文区会画出一条只有图标、没有字的提示行——那正是
- * 从前把它整个滤掉的原因。耗时由块尾那一格统一摆，这一行到此为止。
+ * 顺利收场的 `run.finished` 就长这样：它被 `rowHasSurface` 留下承载结局与可选耗时，
+ * 但正文是空的。放进正文区会画出一条只有图标、没有字的提示行。结局用于轮次状态，
+ * 耗时由块尾那一格统一摆，这一行到此为止。
  */
-export function isDurationOnly(row: GuiRow): boolean {
-  return row.durationMs !== undefined && row.kind === 'notice' && bodyOf(row) === '';
+export function isSettlementOnly(row: GuiRow): boolean {
+  return (
+    (row.durationMs !== undefined || row.runStatus !== undefined) &&
+    row.kind === 'notice' &&
+    bodyOf(row) === ''
+  );
 }

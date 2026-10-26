@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { isMutedNotice } from '@/features/conversation/model/index.js';
+import { isMutedNotice, type UiSession } from '@/features/conversation/model/index.js';
 import { readSessionReplay } from '@/features/diagnostics/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { SessionReplayRun } from '@topos/core/observability';
@@ -24,21 +24,50 @@ function hasVisibleOutput(run: SessionReplayRun): boolean {
  */
 export interface HistoricalRun {
   readonly runId?: string | undefined;
+  readonly status?: SessionReplayRun['status'];
   readonly durationMs?: number | undefined;
   readonly finishedAt?: number | undefined;
 }
+
+const NO_HISTORICAL_RUNS: readonly HistoricalRun[] = [];
 
 export function useHistoryRuns(
   bridge: HostBridge | undefined,
   sessionId: string | null,
   workspaceId: string,
+  phase?: UiSession['phase'],
 ): readonly HistoricalRun[] {
-  const [runs, setRuns] = useState<readonly HistoricalRun[]>([]);
+  const [snapshot, setSnapshot] = useState<{
+    bridge: HostBridge;
+    sessionId: string;
+    workspaceId: string;
+    runs: readonly HistoricalRun[];
+  }>();
+  const lastScope = useRef<{
+    bridge: HostBridge | undefined;
+    sessionId: string | null;
+    workspaceId: string;
+  }>(undefined);
+  const hasLoaded = useRef(false);
+  const settled = phase === 'idle';
 
   useEffect(() => {
     let active = true;
-    setRuns([]);
+    const sameScope =
+      lastScope.current?.bridge === bridge &&
+      lastScope.current?.sessionId === sessionId &&
+      lastScope.current?.workspaceId === workspaceId;
+    lastScope.current = { bridge, sessionId, workspaceId };
+    if (!sameScope) {
+      hasLoaded.current = false;
+    }
     if (bridge === undefined || sessionId === null || sessionId === '') {
+      return () => {
+        active = false;
+      };
+    }
+    // 同一会话开始新运行时，保留已有结算结果；只在首次打开及运行结束后重读。
+    if (sameScope && !settled && hasLoaded.current) {
       return () => {
         active = false;
       };
@@ -49,13 +78,18 @@ export function useHistoryRuns(
     })
       .then((replay) => {
         if (active) {
-          setRuns(
-            replay.runs.filter(hasVisibleOutput).map((run) => ({
+          hasLoaded.current = true;
+          setSnapshot({
+            bridge,
+            sessionId,
+            workspaceId,
+            runs: replay.runs.filter(hasVisibleOutput).map((run) => ({
               ...(run.runId === undefined ? {} : { runId: run.runId }),
+              ...(run.status === undefined ? {} : { status: run.status }),
               ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
               ...(run.endedAt === undefined ? {} : { finishedAt: run.endedAt }),
             })),
-          );
+          });
         }
       })
       .catch(() => {
@@ -64,7 +98,15 @@ export function useHistoryRuns(
     return () => {
       active = false;
     };
-  }, [bridge, sessionId, workspaceId]);
+  }, [bridge, sessionId, workspaceId, settled]);
 
-  return runs;
+  if (
+    snapshot === undefined ||
+    snapshot.bridge !== bridge ||
+    snapshot.sessionId !== sessionId ||
+    snapshot.workspaceId !== workspaceId
+  ) {
+    return NO_HISTORICAL_RUNS;
+  }
+  return snapshot.runs;
 }

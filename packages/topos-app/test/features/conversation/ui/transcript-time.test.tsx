@@ -222,6 +222,18 @@ describe('助手那一段的耗时', () => {
     expect(document.querySelector('[data-assistant-duration]')).toBeNull();
   });
 
+  it('实时结束帧缺少耗时时仍保留运行结局', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '已完成' }),
+      frame(2, { type: 'run.finished', status: 'ok', usage: {} }),
+    ]);
+
+    expect(state.rows.some((row) => row.runStatus === 'ok')).toBe(true);
+    expect(state.rows.some((row) => row.durationMs !== undefined)).toBe(false);
+    paint(state);
+    expect(document.querySelectorAll('[data-row="notice"]')).toHaveLength(0);
+  });
+
   it('历史记账里的真实墙钟补回对应助手轮次', () => {
     const state = fold(
       [frame(1, { type: 'message.delta', channel: 'answer', text: '昨天答过了' }, 'replay-s1')],
