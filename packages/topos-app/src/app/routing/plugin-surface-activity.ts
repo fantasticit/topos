@@ -9,6 +9,9 @@ export interface SurfaceActivity {
   run<T>(operation: () => Promise<T>): Promise<T>;
 }
 
+/** 页面切换取消的请求可由首次挂载在返回后重试。 */
+export class SurfaceNotVisibleError extends Error {}
+
 /** 主题请求只更改本地订阅意图；真正连接宿主由主题桥的可见性控制。 */
 export function runSurfaceRequest<T>(
   activity: SurfaceActivity,
@@ -57,12 +60,12 @@ export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity 
     isVisible: () => visible,
     run(operation) {
       if (!visible) {
-        return Promise.reject(new Error('界面隐藏期间不可执行此操作。'));
+        return Promise.reject(new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。'));
       }
       const started = epoch;
       return operation().then((value) => {
         if (!visible || epoch !== started) {
-          throw new Error('界面已切换，请返回后重试。');
+          throw new SurfaceNotVisibleError('界面已切换，请返回后重试。');
         }
         return value;
       });

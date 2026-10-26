@@ -8,6 +8,7 @@ import {
   type EmbeddedSurfaceClient,
 } from './plugin-surface-embedded-client.js';
 import type { SurfaceChannel } from './plugin-surface-port.js';
+import { SurfaceNotVisibleError } from './plugin-surface-activity.js';
 import {
   createSurfaceTopicBridge,
   type SurfaceTopicBridge,
@@ -68,7 +69,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     if (host === null) {
       return;
     }
-    const element = document.createElement('div');
+    let element = document.createElement('div');
     element.dataset.pluginSurfaceRoot = currentSurface.current.id;
     host.replaceChildren(element);
     let disposed = false;
@@ -126,18 +127,32 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         if (typeof mount !== 'function') {
           throw new Error('插件界面模块缺少声明的挂载入口。');
         }
-        if (callbacks.current.visible === false) {
-          await Promise.race([
-            new Promise<void>((resolve) => {
-              resumeMount.current = resolve;
-            }),
-            disposedSignal,
-          ]);
+        const mountVisible = async (): Promise<void | (() => void)> => {
+          if (callbacks.current.visible === false) {
+            await Promise.race([
+              new Promise<void>((resolve) => {
+                resumeMount.current = resolve;
+              }),
+              disposedSignal,
+            ]);
+          }
           if (disposed) {
             return;
           }
-        }
-        const result = await (mount as Mount)(element, handle.client);
+          try {
+            return await (mount as Mount)(element, handle.client);
+          } catch (error) {
+            if (disposed || !(error instanceof SurfaceNotVisibleError)) {
+              throw error;
+            }
+            const replacement = document.createElement('div');
+            replacement.dataset.pluginSurfaceRoot = currentSurface.current.id;
+            element.replaceWith(replacement);
+            element = replacement;
+            return mountVisible();
+          }
+        };
+        const result = await mountVisible();
         if (disposed) {
           result?.();
           return;
