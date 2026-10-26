@@ -77,4 +77,17 @@ describe('缓存页请求的可见期', () => {
       runSurfaceRequest(activity, 'navigation.open', () => Promise.resolve({ accepted: true })),
     ).rejects.toBeInstanceOf(SurfaceNotVisibleError);
   });
+
+  it('隐藏期发起的导航即使页面立即恢复，也不会在新可见期执行', async () => {
+    const activity = createSurfaceActivity(false);
+    let invoked = false;
+    const request = runSurfaceRequest(activity, 'navigation.open', () => {
+      invoked = true;
+      return Promise.resolve({ accepted: true });
+    });
+    activity.setVisible(true);
+
+    await expect(request).rejects.toBeInstanceOf(SurfaceNotVisibleError);
+    expect(invoked).toBe(false);
+  });
 });

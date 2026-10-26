@@ -23,12 +23,14 @@ export function runSurfaceRequest<T>(
   }
   if (capability === 'navigation.open') {
     // 导航由当前页面主动发起，成功后会隐藏自身；只在执行前核验可见性。
-    return Promise.resolve().then(() => {
-      if (!activity.isVisible()) {
-        throw new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。');
-      }
+    if (!activity.isVisible()) {
+      return Promise.reject(new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。'));
+    }
+    try {
       return operation();
-    });
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
   return activity.run(operation);
 }
