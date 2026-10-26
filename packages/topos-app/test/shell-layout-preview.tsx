@@ -26,6 +26,7 @@ const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const contentMode = params.get('content') === 'pane' ? 'pane' : 'conversation';
 const modalOpen = params.get('modal') === 'open';
+const inspectorOpen = params.get('inspector') !== 'closed';
 const compactViewport = window.innerWidth <= 760;
 const sidebarCollapsed = compactViewport || params.get('sidebar') === 'collapsed';
 const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
@@ -115,9 +116,11 @@ function Preview() {
           {contentMode === 'pane' ? <AppWorkbar route="workspaces" connected /> : null}
           <div
             className={layout.workArea}
-            data-inspector-open={String(contentMode === 'conversation')}
+            data-inspector-open={String(contentMode === 'conversation' && inspectorOpen)}
             /* 与 `useInspectorOverlayFocus` 同一个判据：覆盖层几何只读这个属性。 */
-            data-inspector-overlay={String(contentMode === 'conversation' && compactViewport)}
+            data-inspector-overlay={String(
+              contentMode === 'conversation' && compactViewport && inspectorOpen,
+            )}
             data-work-area="true"
           >
             <section className={layout.conversationColumn}>
@@ -136,7 +139,7 @@ function Preview() {
                     connected={connected}
                     threadId="preview"
                     threadTitle="桌面框架设计"
-                    inspectorOpen
+                    inspectorOpen={inspectorOpen}
                     onToggleInspector={() => {
                       document.documentElement.dataset.workbarAction = 'inspector';
                     }}
@@ -164,7 +167,7 @@ function Preview() {
                 </>
               )}
             </section>
-            {contentMode === 'conversation' ? (
+            {contentMode === 'conversation' && inspectorOpen ? (
               <aside className={layout.previewColumn} data-preview-column="true">
                 <div className={modalOpen ? filePreview.previewPane : undefined}>
                   <header className={layout.inspectorHeader} data-inspector-header="true">

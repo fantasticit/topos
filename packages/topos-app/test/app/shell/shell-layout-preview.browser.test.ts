@@ -43,6 +43,7 @@ async function open(
     sidebar?: 'expanded' | 'collapsed';
     content?: 'conversation' | 'pane';
     modal?: 'open' | 'closed';
+    inspector?: 'open' | 'closed';
     connected?: boolean;
   } = {},
 ): Promise<Page> {
@@ -53,11 +54,12 @@ async function open(
     sidebar = 'expanded',
     content = 'conversation',
     modal = 'closed',
+    inspector = 'open',
     connected = true,
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&connected=${connected}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}`,
   );
 
   await page.locator('[data-shell-titlebar]').waitFor();
@@ -287,14 +289,14 @@ describe('跨平台桌面框架', () => {
   });
 
   it.each([
-    { platform: 'macos', width: 1440, sidebar: 'expanded', theme: 'light' },
-    { platform: 'macos', width: 800, sidebar: 'collapsed', theme: 'dark' },
-    { platform: 'macos', width: 600, sidebar: 'collapsed', theme: 'dark' },
-    { platform: 'windows', width: 1440, sidebar: 'expanded', theme: 'light' },
+    { platform: 'macos', width: 1440, sidebar: 'expanded', theme: 'light', inspector: 'open' },
+    { platform: 'macos', width: 800, sidebar: 'collapsed', theme: 'dark', inspector: 'open' },
+    { platform: 'macos', width: 600, sidebar: 'collapsed', theme: 'dark', inspector: 'closed' },
+    { platform: 'windows', width: 1440, sidebar: 'expanded', theme: 'light', inspector: 'open' },
   ] as const)(
     '$platform $width 对话标题居中并避开操作区',
-    async ({ platform, width, sidebar, theme }) => {
-      const page = await open(platform, { width, sidebar, theme });
+    async ({ platform, width, sidebar, theme, inspector }) => {
+      const page = await open(platform, { width, sidebar, theme, inspector });
       const content = await page.locator('[data-workbar-content]').boundingBox();
       const title = await page.locator('[data-workbar-thread]').boundingBox();
       const actions = await page.locator('[data-workbar-actions]').boundingBox();
@@ -313,6 +315,16 @@ describe('跨平台桌面框架', () => {
         ).toBeLessThanOrEqual(1);
       }
       expect((title?.x ?? 0) + (title?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+      expect(
+        await page.locator('[data-workbar-thread]').evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return element === hit || element.contains(hit);
+        }),
+      ).toBe(true);
 
       await page.locator('[data-workbar-thread] > span').evaluate((element) => {
         element.textContent =
