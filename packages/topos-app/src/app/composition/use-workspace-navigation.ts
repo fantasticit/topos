@@ -226,12 +226,20 @@ function fileOpenersOf(
           setExplanation(value === null ? null : { sessionId, value });
         }
       },
-    ).finally(() => {
-      window.clearTimeout(timer);
-      if (current === request.current) {
-        setPending(null);
-      }
-    });
+    )
+      .catch(() => {
+        if (current === request.current) {
+          setPreview(null);
+          setExplanation(null);
+          void appMessage().error('无法打开文件。请检查文件是否仍可用，或稍后重试。');
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        if (current === request.current) {
+          setPending(null);
+        }
+      });
   };
   const openFileEntry = (entry: FileEntry) =>
     openFile({ ref: entry, name: entry.name, removed: entry.removed });

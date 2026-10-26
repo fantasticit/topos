@@ -1,10 +1,14 @@
 /** 固定浏览器与文件预览各有标签；切换正文不再销毁另一格的状态。 */
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialState } from '@/app/composition/app-state.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
+import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { asFileEntry } from '@/../test/fixtures/file-entries';
+
+const notices = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn() }));
+vi.mock('@/shared/ui/app-statics.js', () => ({ appMessage: () => notices }));
 
 const SESSION = 's1';
 const PAGE = { sessionId: SESSION, url: 'http://127.0.0.1:56417/', opened: 1 };
@@ -35,9 +39,10 @@ const FILE_ACTIONS = {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
 });
 
-function navigation(fileActions = FILE_ACTIONS) {
+function navigation(fileActions: ConversationFilePorts = FILE_ACTIONS) {
   return renderHook(() =>
     useWorkspaceNavigation({
       files: [ROW],
@@ -94,5 +99,29 @@ describe('浏览器与文件预览的状态共存', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('对话文件读取抛错时显示失败提示，不把它解释为文件可用', async () => {
+    const explain = vi.fn(FILE_ACTIONS.explain);
+    const { result } = navigation({
+      ...FILE_ACTIONS,
+      read: async () => Promise.reject(new Error('private/internal/path')),
+      explain,
+    });
+    act(() => result.current.openFileEntry(ROW));
+    await waitFor(() => expect(notices.error).toHaveBeenCalledOnce());
+    expect(explain).not.toHaveBeenCalled();
+    expect(result.current.visiblePreview).toBeNull();
+    expect(result.current.activeExplanation).toBeNull();
+    expect(result.current.visiblePending).toBeNull();
+  });
+  it('对话文件说明也读取失败时收敛到失败提示', async () => {
+    const { result } = navigation({
+      ...FILE_ACTIONS,
+      read: async () => undefined,
+      explain: async () => Promise.reject(new Error('private/internal/path')),
+    });
+    act(() => result.current.openFileEntry(ROW));
+    await waitFor(() => expect(notices.error).toHaveBeenCalledOnce());
+    expect(result.current.visiblePending).toBeNull();
   });
 });
