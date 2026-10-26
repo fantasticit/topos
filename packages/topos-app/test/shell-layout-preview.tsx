@@ -21,6 +21,7 @@ import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
 
 const params = new URLSearchParams(location.search);
+const connected = params.get('connected') !== 'false';
 const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const contentMode = params.get('content') === 'pane' ? 'pane' : 'conversation';
@@ -68,7 +69,7 @@ function Preview() {
       <NativeWindowControls />
       <AppShell
         scheme={scheme}
-        connected
+        connected={connected}
         sidebarCollapsed={sidebarCollapsed}
         compactViewport={compactViewport}
         compactSidebarOpen={false}
@@ -132,11 +133,20 @@ function Preview() {
                 <>
                   <AppWorkbar
                     route="transcript"
-                    connected
+                    connected={connected}
                     threadId="preview"
                     threadTitle="桌面框架设计"
                     inspectorOpen
                     onToggleInspector={() => undefined}
+                    overlayActions={[
+                      {
+                        id: 'fixture-observer',
+                        title: '运行记录',
+                        icon: 'pulse',
+                        open: false,
+                        onToggle: () => undefined,
+                      },
+                    ]}
                   />
                   <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
                     <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>

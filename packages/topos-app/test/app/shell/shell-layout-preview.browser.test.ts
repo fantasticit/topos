@@ -43,6 +43,7 @@ async function open(
     sidebar?: 'expanded' | 'collapsed';
     content?: 'conversation' | 'pane';
     modal?: 'open' | 'closed';
+    connected?: boolean;
   } = {},
 ): Promise<Page> {
   const {
@@ -52,11 +53,13 @@ async function open(
     sidebar = 'expanded',
     content = 'conversation',
     modal = 'closed',
+    connected = true,
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&connected=${connected}`,
   );
+
   await page.locator('[data-shell-titlebar]').waitFor();
   return page;
 }
@@ -280,6 +283,77 @@ describe('跨平台桌面框架', () => {
     expect(
       (workbar?.x ?? 0) + (workbar?.width ?? 0) - ((toggle?.x ?? 0) + (toggle?.width ?? 0)),
     ).toBe(16);
+    await page.close();
+  });
+
+  it.each([
+    { platform: 'macos', width: 1440, sidebar: 'expanded', theme: 'light' },
+    { platform: 'macos', width: 800, sidebar: 'collapsed', theme: 'dark' },
+    { platform: 'macos', width: 600, sidebar: 'collapsed', theme: 'dark' },
+    { platform: 'windows', width: 1440, sidebar: 'expanded', theme: 'light' },
+  ] as const)(
+    '$platform $width 对话标题居中并避开操作区',
+    async ({ platform, width, sidebar, theme }) => {
+      const page = await open(platform, { width, sidebar, theme });
+      const content = await page.locator('[data-workbar-content]').boundingBox();
+      const title = await page.locator('[data-workbar-thread]').boundingBox();
+      const actions = await page.locator('[data-workbar-actions]').boundingBox();
+
+      expect(content).not.toBeNull();
+      expect(title).not.toBeNull();
+      expect(actions).not.toBeNull();
+      expect(await page.locator('[data-workbar-actions] button').count()).toBe(2);
+      if (width !== 800) {
+        expect(
+          Math.abs(
+            (title?.x ?? 0) +
+              (title?.width ?? 0) / 2 -
+              ((content?.x ?? 0) + (content?.width ?? 0) / 2),
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+      expect((title?.x ?? 0) + (title?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+
+      await page.locator('[data-workbar-thread] > span').evaluate((element) => {
+        element.textContent =
+          '生成一个南京旅游攻略的 Word 文档，包含交通、住宿、景点和每日行程安排，并附上详细预算与注意事项';
+      });
+      const longTitle = await page.locator('[data-workbar-thread]').boundingBox();
+      if (width !== 800) {
+        expect(
+          Math.abs(
+            (longTitle?.x ?? 0) +
+              (longTitle?.width ?? 0) / 2 -
+              ((content?.x ?? 0) + (content?.width ?? 0) / 2),
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+      expect((longTitle?.x ?? 0) + (longTitle?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+      await page.close();
+    },
+  );
+
+  it('断连提示在极窄对话列中不遮挡标题', async () => {
+    const page = await open('macos', {
+      width: 800,
+      sidebar: 'collapsed',
+      theme: 'dark',
+      connected: false,
+    });
+    const status = await page.locator('[data-testid="workbar-status"]').boundingBox();
+    const statusIcon = await page.locator('[data-testid="workbar-status"] svg').boundingBox();
+    const title = await page.locator('[data-workbar-thread]').boundingBox();
+    const actions = await page.locator('[data-workbar-actions]').boundingBox();
+
+    expect(status).not.toBeNull();
+    expect(statusIcon).not.toBeNull();
+    expect(title).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect((status?.x ?? 0) + (status?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
+    expect((statusIcon?.x ?? 0) + (statusIcon?.width ?? 0)).toBeLessThanOrEqual(
+      (status?.x ?? 0) + (status?.width ?? 0),
+    );
+    expect((title?.x ?? 0) + (title?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
     await page.close();
   });
 

@@ -60,8 +60,13 @@
 }
 
 .content[data-workbar-content-layout='conversation'] {
-  display: flex;
-  align-items: center;
+  /* 空间充足时侧轨等宽；极窄时右轨先容纳操作按钮，标题在余下空间截断。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(max-content, 1fr);
+}
+
+.content[data-workbar-content-layout='conversation'] .actions {
+  grid-column: 3;
+  justify-self: end;
 }
 
 .content[data-workbar-content-layout='pane'] {
@@ -150,13 +155,14 @@
 .thread {
   display: flex;
   align-items: center;
+  justify-content: center;
+  justify-self: center;
   gap: 6px;
-  margin-right: auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   color: hsl(var(--foreground) / 0.72);
-  text-align: left;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -206,6 +212,11 @@
   align-items: center;
   gap: 4px;
   color: hsl(var(--tone-rose));
+}
+
+.content[data-workbar-content-layout='conversation'] .status {
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 @media (max-width: 720px) {
