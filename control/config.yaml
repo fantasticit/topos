@@ -4,6 +4,7 @@ tiers: [delta, runtime, full]
 zones:
   business:
     - packages/**
+    - distribution/**
   control:
     - control/**
   openspec:
@@ -26,7 +27,6 @@ neutral:
   - CLAUDE.md
   - LICENSE
   - README.md
-  - distribution/**
   - eslint.restricted-paths.cjs
   - eslint.style-rules.cjs
   - eval/**
