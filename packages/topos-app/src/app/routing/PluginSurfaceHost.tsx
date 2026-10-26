@@ -47,31 +47,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const platform = useRef<SurfacePlatform>({});
   const openPanel = useSurfacePanelOpener();
   const ownRoutes = useSurfaceOwnRoutes()?.(props.surface.pluginId);
-  platform.current = {
-    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
-    ...(openPanel === undefined ? {} : { openPanel }),
-    onAuthorizeProcesses: processGrants.authorize,
-    ...(props.composer === undefined ? {} : { composer: props.composer }),
-    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
-    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
-    ...(props.assets === undefined ? {} : { assets: props.assets }),
-    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
-    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
-    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
-    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
-    ...(props.models === undefined ? {} : { models: props.models }),
-    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
-    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
-    onPickFolder: props.onPickFolder ?? folderPicker,
-    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
-    onCreateConversation: props.onCreateConversation,
-    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
-    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
-    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
-    ...(props.summons === undefined ? {} : { summons: props.summons }),
-    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
-    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
-  };
+  platform.current = assembleSurfacePlatform(
+    props,
+    ownRoutes,
+    openPanel,
+    processGrants.authorize,
+    folderPicker,
+  );
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -363,6 +345,40 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       {processGrants.dialog}
     </LoadingSurface>
   );
+}
+
+function assembleSurfacePlatform(
+  props: PluginSurfaceHostProps,
+  ownRoutes: SurfacePlatform['navigation'],
+  openPanel: SurfacePlatform['openPanel'],
+  onAuthorizeProcesses: NonNullable<SurfacePlatform['onAuthorizeProcesses']>,
+  folderPicker: SurfacePlatform['onPickFolder'],
+): SurfacePlatform {
+  return {
+    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
+    ...(openPanel === undefined ? {} : { openPanel }),
+    onAuthorizeProcesses,
+    ...(props.composer === undefined ? {} : { composer: props.composer }),
+    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
+    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
+    ...(props.assets === undefined ? {} : { assets: props.assets }),
+    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
+    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
+    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
+    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
+    ...(props.models === undefined ? {} : { models: props.models }),
+    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
+    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    onPickFolder: props.onPickFolder ?? folderPicker,
+    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
+    onCreateConversation: props.onCreateConversation,
+    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
+    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
+    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
+    ...(props.summons === undefined ? {} : { summons: props.summons }),
+    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
+    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
+  };
 }
 
 function LoadingSurface(props: {
