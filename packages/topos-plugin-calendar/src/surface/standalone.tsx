@@ -1,12 +1,10 @@
 import { CALENDAR_CAPABILITY_ID, CALENDAR_SURFACE } from '../browser.js';
-import { ConfigProvider } from 'antd';
-import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { calendarSurface } from './entry.js';
 import { CalendarReminders } from './ui/CalendarReminders.js';
 import { calendarNavigation } from './model/navigation.js';
-import { calendarThemeOf } from './appearance.js';
+import { CalendarAppearance, calendarThemeOf } from './appearance.js';
 
 const notifications = {
   async deliver(payload: { title: string; body: string }) {
@@ -37,7 +35,7 @@ export async function mountCalendarRemindersSurface(
     targets?: Record<string, string>;
   };
   root.render(
-    <ConfigProvider locale={zhCN} theme={theme} button={{ autoInsertSpace: false }}>
+    <CalendarAppearance initialTheme={theme}>
       <CalendarReminders
         bridge={bridge}
         notifications={notifications}
@@ -51,7 +49,7 @@ export async function mountCalendarRemindersSurface(
           }
         }}
       />
-    </ConfigProvider>,
+    </CalendarAppearance>,
   );
   return () => {
     root.unmount();
@@ -78,7 +76,7 @@ export async function mountPluginSurface(
     };
     const Page = calendarSurface.Component;
     root.render(
-      <ConfigProvider locale={zhCN} theme={theme} button={{ autoInsertSpace: false }}>
+      <CalendarAppearance initialTheme={theme}>
         <Page
           active
           context={{
@@ -96,7 +94,7 @@ export async function mountPluginSurface(
             },
           }}
         />
-      </ConfigProvider>,
+      </CalendarAppearance>,
     );
   } catch (error) {
     root.unmount();
