@@ -141,8 +141,10 @@ it('极窄窗口中溢出的页签仍可选中', async () => {
   expect(await navigation.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
     true,
   );
-  await page.locator('.ant-tabs-tab').filter({ hasText: '我的任务' }).click({ timeout: 2000 });
-  expect(await page.locator('.ant-tabs-tab-active').textContent()).toContain('我的任务');
+  for (const label of ['我的任务', '任务模板', '运行记录']) {
+    await page.locator('.ant-tabs-tab').filter({ hasText: label }).click({ timeout: 2000 });
+    expect(await page.locator('.ant-tabs-tab-active').textContent()).toContain(label);
+  }
   await page.close();
 });
 
