@@ -719,6 +719,12 @@
           "trusted": true,
           "removable": false,
           "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-calendar",
+          "nativeCapabilities": [],
+          "trusted": true,
+          "removable": true
         }
       ]
     }

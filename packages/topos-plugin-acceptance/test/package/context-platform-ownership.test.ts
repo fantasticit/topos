@@ -345,7 +345,9 @@ describe('Context owner 身份不侵入平台包', () => {
   });
 
   it('只豁免桌面构建产物那三个精确目录', () => {
-    const generated = [...GENERATED_ROOTS].map((root) => path.relative(WORKSPACE_ROOT, root));
+    const generated = [...GENERATED_ROOTS].map((root) =>
+      path.relative(WORKSPACE_ROOT, root).split(path.sep).join('/'),
+    );
 
     expect(generated).toEqual([
       'packages/topos-desktop/src-tauri/plugin-catalog',

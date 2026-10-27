@@ -36,7 +36,8 @@ describe('插件工具展示描述迁移棘轮', () => {
         (count, { manifest }) => count + manifest.declares.tools.length,
         0,
       ),
-    ).toBe(50);
+      // 个人事项新增三个具有完整展示声明的工具。
+    ).toBe(53);
     expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(0);
     expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(0);
   });

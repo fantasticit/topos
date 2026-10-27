@@ -41,17 +41,17 @@ describe('已撤下的路由不渲染空白（场景 7.1）', () => {
       method === 'plugin.list'
         ? [
             {
-              id: '@fixture/calendar',
+              id: '@fixture/sample-route',
               version: '0.0.1',
-              digest: 'sha256:calendar',
+              digest: 'sha256:sample-route',
               source: 'bundled',
               state: 'active',
-              capability: { title: '日历', description: '夹具。', icon: null },
+              capability: { title: '示例插件甲', description: '夹具。', icon: null },
               surfaces: [
                 {
-                  id: 'calendar',
-                  title: '日历',
-                  icon: 'calendar',
+                  id: 'sample-route',
+                  title: '示例插件甲',
+                  icon: 'squares-four',
                   slot: 'route',
                   layout: 'page',
                   lifecycle: 'runtime',
@@ -60,11 +60,11 @@ describe('已撤下的路由不渲染空白（场景 7.1）', () => {
             },
           ]
         : inner(method, params);
-    render(<App bridge={host} initial={{ ...initialState(), route: 'calendar' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'sample-route' }} />);
 
     // 目录到达的可见标志：该插件的入口（缺省放置）出现在「更多」里。
     await waitFor(() => expect(document.querySelector('[data-nav-more]')).not.toBeNull());
-    expect(mainOf()).toBe('calendar');
+    expect(mainOf()).toBe('sample-route');
   });
 });
 

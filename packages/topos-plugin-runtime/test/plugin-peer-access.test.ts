@@ -185,3 +185,16 @@ describe('插件间 control 调用', () => {
     await expect(peers.call(TARGET.id, 'target.read')).rejects.toBeInstanceOf(PluginPeerCallError);
   });
 });
+
+it('插件间执行体收到绑定调用方身份，参数不能冒充来源', async () => {
+  const { invoke, peers } = await fixture();
+  await peers.call(TARGET.id, 'target.read', { peerCaller: TARGET });
+  expect(invoke).toHaveBeenCalledWith(
+    expect.anything(),
+    'target.read',
+    { peerCaller: TARGET },
+    expect.any(AbortSignal),
+    CALLER,
+  );
+  expect(Object.isFrozen((invoke.mock.calls[0] as readonly unknown[])[4])).toBe(true);
+});

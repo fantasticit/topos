@@ -3,7 +3,7 @@ import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { PluginPanelLayer, panelLayerPropsOf } from './PluginPanelLayer.js';
+import { panelLayerPropsOf } from './PluginPanelLayer.js';
 import { useWorkspaceHolderGate, withQueueRestoring } from './use-holder-gate.js';
 import { reportPluginErrorTo } from './plugin-error-text.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
@@ -18,6 +18,7 @@ import { LazyAppSettings } from '@/app/composition/lazy-overlays.js';
 import { pluginDiagnosticsSurfacesOf } from '@/app/composition/PluginDiagnosticsSurfaces.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
+import { PluginFeedbackLayer } from '@/app/composition/PluginFeedback.js';
 import {
   composerPlacementOf,
   conversationTaskHandlerOf,
@@ -483,7 +484,7 @@ export function AppWorkspace(props: AppProps) {
             </>
           }
         >
-          <PluginPanelLayer
+          <PluginFeedbackLayer
             {...panelLayerPropsOf(
               (route) => dispatch({ type: 'route', route }),
               appearance,
@@ -628,7 +629,7 @@ export function AppWorkspace(props: AppProps) {
                 />
               }
             />
-          </PluginPanelLayer>
+          </PluginFeedbackLayer>
         </AppShell>
       </AppProviders>
     </PluginInputRequestSurfaces>

@@ -1,0 +1,436 @@
+.page {
+  container-type: inline-size;
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.tabs :global(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+.tabs .tabBar :global(.ant-tabs-nav)::before {
+  border-bottom: 0;
+}
+.tabBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+  min-width: 0;
+}
+.actions,
+.toolbar,
+.monthNav,
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px var(--space-card);
+}
+.navSteps {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.monthNav {
+  flex-wrap: wrap;
+}
+.monthNav h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.statusSelect {
+  min-width: 110px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-panel);
+  align-items: start;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+.weekday {
+  padding: 10px 4px;
+  text-align: center;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
+}
+.day {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 142px;
+  padding: 8px 6px;
+  border: 0;
+  border-right: 1px solid hsl(var(--border) / 0.65);
+  border-bottom: 1px solid hsl(var(--border));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.day:nth-child(7n) {
+  border-right: 0;
+}
+.day:nth-last-child(-n + 7) {
+  border-bottom: 0;
+}
+.day:hover {
+  background: hsl(var(--muted) / 0.55);
+}
+.day[aria-pressed='true'] {
+  background: hsl(var(--foreground) / 0.04);
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.3);
+}
+.day:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
+}
+.day[data-outside='true'] {
+  color: hsl(var(--subtle));
+}
+.dateNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: var(--fs-sm);
+}
+.dateNumber[data-today='true'] {
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground));
+  color: hsl(var(--card));
+  font-weight: 600;
+}
+.dayEntries {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  gap: 2px;
+}
+.dayEntry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0 2px;
+  color: hsl(var(--tone-blue));
+  font-size: var(--fs-xs);
+  line-height: 22px;
+}
+.dayEntry > svg {
+  flex-shrink: 0;
+}
+.dayEntry[data-priority='high'] {
+  color: hsl(var(--tone-rose));
+  font-weight: 600;
+}
+.dayEntry[data-priority='low'] {
+  color: hsl(var(--tone-teal));
+}
+.dayTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dayEntry[data-inactive='true'] {
+  color: hsl(var(--subtle));
+  font-weight: 400;
+}
+.dayEntry[data-inactive='true'] .dayTitle {
+  text-decoration: line-through;
+}
+.dayMore {
+  padding-left: 18px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+  line-height: 14px;
+}
+.agenda {
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid hsl(var(--border));
+}
+.agendaHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.agendaHeading h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.agendaHeading > span,
+.facts {
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}
+.itemList {
+  display: flex;
+  flex-direction: column;
+}
+.item {
+  min-width: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.itemHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.itemTitle:global(.ant-btn) {
+  height: auto;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  justify-content: flex-start;
+}
+.itemTitle > span {
+  min-width: 0;
+}
+.facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+.facts :global(.ant-tag) {
+  margin-inline-end: 0;
+}
+.notes {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.itemAction:global(.ant-btn) {
+  margin-top: 10px;
+  color: hsl(var(--subtle));
+}
+.empty:global(.ant-empty) {
+  margin: 36px 0;
+}
+.help :global(.ant-btn) {
+  color: hsl(var(--subtle));
+  padding-inline: 0;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-card);
+  padding-top: 8px;
+}
+.editor :global(.ant-form-item) {
+  margin-bottom: 0;
+  min-width: 0;
+}
+.formRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-card);
+}
+.fullWidth {
+  width: 100%;
+}
+.formFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.reminders {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 48px));
+  max-height: 50vh;
+  z-index: 1000;
+  overflow: auto;
+}
+.reminderBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reminderRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: space-between;
+}
+.reminderRow strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.reminderRow :global(.ant-btn) {
+  flex-shrink: 0;
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-card);
+  margin-bottom: var(--space-tab-body);
+  border-bottom: 1px solid hsl(var(--border));
+}
+.barActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 4px;
+}
+
+@container (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .agenda {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .day {
+    min-height: 128px;
+    padding: 6px 3px;
+    gap: 4px;
+  }
+  .weekday {
+    padding-block: 8px;
+  }
+  .dateNumber {
+    width: 24px;
+    height: 24px;
+  }
+  .dayEntry {
+    font-size: var(--fs-2xs);
+    gap: 2px;
+  }
+}
+@container (max-width: 520px) {
+  .tabBar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .barActions {
+    justify-self: start;
+    padding-block: 0 12px;
+  }
+  .monthNav {
+    flex: 1 1 100%;
+  }
+  .filters {
+    margin-left: 0;
+  }
+  .monthNav[data-daily='true'] .navSteps {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .formRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.monthList {
+  animation: calendar-enter 120ms ease-out;
+}
+.itemTitle:global(.ant-btn) {
+  flex: 1;
+}
+@keyframes calendar-enter {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .monthList {
+    animation: none;
+  }
+}
+
+.reminders {
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-card);
+}
+.reminderContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.reminderContent p {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}
+
+.monthNav h2[data-daily='true'] {
+  font-size: var(--fs-xl);
+}
+.monthList .item {
+  padding-block: 20px;
+}
+.monthList .itemTitle {
+  font-size: var(--fs-md);
+}
+
+.itemMenu:global(.ant-btn) {
+  flex-shrink: 0;
+  width: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  color: hsl(var(--subtle));
+}
+.item:hover .itemMenu,
+.item:focus-within .itemMenu {
+  color: hsl(var(--foreground));
+}
+@media (hover: none), (pointer: coarse) {
+  .itemHead {
+    align-items: center;
+  }
+  .itemMenu:global(.ant-btn) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    color: hsl(var(--foreground));
+  }
+}

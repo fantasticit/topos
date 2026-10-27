@@ -31,7 +31,7 @@ describe('插件路由：有一个够得着的去处', () => {
     const view = render(
       <AppSidebar state={sidebarState('launchpad')} dispatch={vi.fn()} workspaces={[]} />,
     );
-    expect(view.container.querySelector('[data-nav-route="calendar"]')).toBeNull();
+    expect(view.container.querySelector('[data-nav-route="sample-route"]')).toBeNull();
   });
 
   it('缺省目录入口收进更多，选择后切到对应路由并关闭菜单', async () => {
@@ -39,27 +39,29 @@ describe('插件路由：有一个够得着的去处', () => {
     const dispatch = vi.fn();
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
+        additionalNav={[{ id: 'sample-route', title: '示例插件甲', icon: null }]}
         state={sidebarState('launchpad')}
         dispatch={dispatch}
         workspaces={[]}
       />,
     );
 
-    expect(view.container.querySelector('[data-nav-route="calendar"]')).toBeNull();
+    expect(view.container.querySelector('[data-nav-route="sample-route"]')).toBeNull();
     await user.click(screen.getByRole('button', { name: '更多' }));
-    await user.click(document.querySelector('[data-nav-route="calendar"]') as Element);
+    await user.click(document.querySelector('[data-nav-route="sample-route"]') as Element);
 
-    expect(dispatch.mock.calls).toEqual([[{ type: 'route', route: 'calendar' }]]);
-    await waitFor(() => expect(document.querySelector('[data-nav-route="calendar"]')).toBeNull());
+    expect(dispatch.mock.calls).toEqual([[{ type: 'route', route: 'sample-route' }]]);
+    await waitFor(() =>
+      expect(document.querySelector('[data-nav-route="sample-route"]')).toBeNull(),
+    );
   });
 
   it('当前缺省插件页让更多入口和对应菜单项都处于选中状态', async () => {
     const user = userEvent.setup();
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
-        state={sidebarState('calendar')}
+        additionalNav={[{ id: 'sample-route', title: '示例插件甲', icon: null }]}
+        state={sidebarState('sample-route')}
         dispatch={vi.fn()}
         workspaces={[]}
       />,
@@ -73,21 +75,21 @@ describe('插件路由：有一个够得着的去处', () => {
     );
     await user.click(screen.getByRole('button', { name: '更多' }));
     expect(
-      document.querySelector('[data-nav-route="calendar"]')?.getAttribute('aria-current'),
+      document.querySelector('[data-nav-route="sample-route"]')?.getAttribute('aria-current'),
     ).toBe('page');
   });
 
   it('插件入口不进入一级导航闭集', () => {
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
-        state={sidebarState('calendar')}
+        additionalNav={[{ id: 'sample-route', title: '示例插件甲', icon: null }]}
+        state={sidebarState('sample-route')}
         dispatch={vi.fn()}
         workspaces={[]}
       />,
     );
 
-    expect(view.container.querySelector('[data-nav="calendar"]')).toBeNull();
+    expect(view.container.querySelector('[data-nav="sample-route"]')).toBeNull();
   });
 
   it('没有缺省目录入口时不显示空的更多菜单', () => {
@@ -127,7 +129,7 @@ describe('插件路由：有一个够得着的去处', () => {
         additionalNav={[
           { id: 'featured', title: '精选', icon: null, primary: true },
           { id: 'gallery', title: '图库', icon: null, primary: true },
-          { id: 'calendar', title: '日历', icon: null },
+          { id: 'sample-route', title: '示例插件甲', icon: null },
         ]}
         state={sidebarState('launchpad')}
         dispatch={vi.fn()}
@@ -176,17 +178,17 @@ describe('插件路由：挂载目录声明的隔离页面', () => {
       if (method === 'plugin.list') {
         return [
           {
-            id: '@fixture/calendar',
+            id: '@fixture/sample-route',
             version: '0.0.1',
-            digest: 'sha256:calendar',
+            digest: 'sha256:sample-route',
             source: 'bundled',
             state: 'active',
-            capability: { title: '日历', description: '合成插件夹具。', icon: null },
+            capability: { title: '示例插件甲', description: '合成插件夹具。', icon: null },
             surfaces: [
               {
-                id: 'calendar',
-                title: '日历',
-                icon: 'calendar',
+                id: 'sample-route',
+                title: '示例插件甲',
+                icon: 'squares-four',
                 slot: 'route',
                 layout: 'page',
                 lifecycle: 'runtime',
@@ -198,22 +200,22 @@ describe('插件路由：挂载目录声明的隔离页面', () => {
       if (method === 'plugin.surface.open') {
         return {
           path: '/plugin-surface/opaque/dist/surface-app/index.html',
-          nonce: 'calendar-nonce',
-          sessionToken: 'calendar-session',
+          nonce: 'sample-route-nonce',
+          sessionToken: 'sample-route-session',
           generation: 1,
         };
       }
       return inner(method, params);
     };
 
-    render(<App bridge={bridge} initial={{ ...initialState(), route: 'calendar' }} />);
+    render(<App bridge={bridge} initial={{ ...initialState(), route: 'sample-route' }} />);
 
     await waitFor(() => {
-      const frame = document.querySelector('iframe[data-plugin-surface="calendar"]');
+      const frame = document.querySelector('iframe[data-plugin-surface="sample-route"]');
       expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
       expect(frame?.getAttribute('src')).toContain('/dist/surface-app/index.html');
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
-        'calendar',
+        'sample-route',
       );
     });
   });
@@ -248,7 +250,7 @@ describe('插件路由：挂载目录声明的隔离页面', () => {
               {
                 id: 'fixture-page',
                 title: '夹具页面',
-                icon: 'calendar',
+                icon: 'squares-four',
                 slot: 'route',
                 layout: 'page',
                 lifecycle: 'runtime',
@@ -303,9 +305,9 @@ describe('插件路由：挂载目录声明的隔离页面', () => {
   });
 
   it('插件页不摆输入框', () => {
-    render(<App initial={{ ...initialState(), route: 'calendar' }} />);
+    render(<App initial={{ ...initialState(), route: 'sample-route' }} />);
 
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('calendar');
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('sample-route');
     expect(document.querySelector('[data-composer]')).toBeNull();
   });
 });

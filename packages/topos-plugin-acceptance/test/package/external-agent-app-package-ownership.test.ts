@@ -44,6 +44,10 @@ function entriesIn(root: string): readonly string[] {
     });
 }
 
+function symlinkTargetTokens(target: string): readonly string[] {
+  return [...target.replaceAll('\\', '/').matchAll(OWNER_PATTERN)].map((match) => match[0]);
+}
+
 function leaksIn(root: string): readonly OwnershipLeak[] {
   return entriesIn(root).flatMap((file): readonly OwnershipLeak[] => {
     const relative = normalizedRelativePath(root, file);
@@ -57,11 +61,11 @@ function leaksIn(root: string): readonly OwnershipLeak[] {
       const target = UTF8_DECODER.decode(readlinkSync(file, { encoding: 'buffer' }));
       return [
         ...pathLeaks,
-        ...[...target.matchAll(OWNER_PATTERN)].map((match) => ({
+        ...symlinkTargetTokens(target).map((token) => ({
           file: relative,
           line: 0,
           source: 'symlink' as const,
-          token: match[0],
+          token,
         })),
       ];
     }
@@ -86,6 +90,20 @@ function leaksIn(root: string): readonly OwnershipLeak[] {
 }
 
 describe('External Agent owner 身份不侵入 App 包', () => {
+  it.each(['@topos/plugin-external-agent', '@topos\\plugin-external-agent'])(
+    '链接目标识别两种分隔符：%s',
+    (target) => {
+      expect(symlinkTargetTokens(target)).toEqual(['@topos/plugin-external-agent']);
+    },
+  );
+
+  it.each(['@topos/plugin-external-agent-extra', '@topos\\plugin-external-agent_extra'])(
+    '链接近似包名不误报：%s',
+    (target) => {
+      expect(symlinkTargetTokens(target)).toEqual([]);
+    },
+  );
+
   it('App 整棵包目录不保存 owner 的包名或目录名', () => {
     expect(leaksIn(APP_ROOT)).toEqual([]);
   });

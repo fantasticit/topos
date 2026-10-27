@@ -61,8 +61,8 @@ function scopesFor(host: ToposHost): HostScopes | undefined {
     return undefined;
   }
   const runtime = createPluginDataScopeRuntime(host.pluginContributions, {
-    peerInvoker: (target, method, params, signal) =>
-      invokePeerControl(host, target, method, params, signal),
+    peerInvoker: (target, method, params, signal, caller) =>
+      invokePeerControl(host, target, method, params, signal, caller),
     sessionPresenter: (plugin) => createPluginSessionPresenter(host, plugin),
     sessionControl: (plugin) => createPluginSessionControl(host, plugin),
   });

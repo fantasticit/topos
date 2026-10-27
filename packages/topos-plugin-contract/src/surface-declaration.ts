@@ -40,6 +40,7 @@ const SURFACE_KEYS = [
   'composerVisibility',
 ] as const;
 const SURFACE_SLOTS = [
+  'app-feedback',
   'route',
   'settings',
   'transcript-card',

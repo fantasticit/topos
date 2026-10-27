@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { URL } from 'node:url';
+import { URL } from 'node:url';
 
 import { pluginPackageDigest } from '@topos/plugin-runtime';
 
@@ -263,18 +263,41 @@ function headers(contentType: string, styleNonce?: string): Record<string, strin
 }
 
 /**
- * 子资源的 CORS 许可：**只答沙箱文档的 `null` 源，只答界面子资源**。
+ * 子资源的 CORS 许可：隔离界面只答 `null` 源；嵌入界面另允许本机应用源。
  *
  * `sandbox="allow-scripts"` 让文档源变成不透明的 `null`，构建产物里的
  * `<script type="module" crossorigin>`、`<link crossorigin>` 与字体都按 CORS 取，
  * 不答这一句整页一行脚本都不执行。文档本身经导航载入、不需要它，因此不给——
  * 否则任何不透明源页面都能凭地址把文档连同 nonce 读走。别的源、别的路径、拒绝的响应
- * 一律不给。地址本身是短期、不可猜的会话能力，这句许可不扩大谁能拿到地址。
+ * 一律不给。嵌入模式只在 bundled 授信与同代注册通过后签发，允许本机 App 导入该会话
+ * 的模块资源；文档与任意远端网页源不在许可中，地址仍是短期、不可猜的会话能力。
  */
-function subresourceCorsHeaders(request: HttpRequestLike): Record<string, string> {
+function localEmbeddedOrigin(origin: string): boolean {
+  if (origin === 'tauri://localhost' || origin === 'http://tauri.localhost') {
+    return true;
+  }
+  try {
+    const parsed = new URL(origin);
+    return (
+      parsed.origin === origin &&
+      ['http:', 'https:'].includes(parsed.protocol) &&
+      ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function subresourceCorsHeaders(
+  request: HttpRequestLike,
+  execution: SurfaceSession['execution'],
+): Record<string, string> {
   const origin = request.headers?.['origin'];
-  return origin === 'null'
-    ? { 'Access-Control-Allow-Origin': 'null', Vary: 'Origin' }
+  const allowed =
+    origin === 'null' ||
+    (execution === 'embedded' && typeof origin === 'string' && localEmbeddedOrigin(origin));
+  return allowed && typeof origin === 'string'
+    ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
     : { Vary: 'Origin' };
 }
 
@@ -345,7 +368,10 @@ export async function servePluginSurface(
     response.end(documentWithStyleNonce(bytes, styleNonce));
     return true;
   }
-  response.writeHead(200, { ...headers(contentType), ...subresourceCorsHeaders(request) });
+  response.writeHead(200, {
+    ...headers(contentType),
+    ...subresourceCorsHeaders(request, parsed.session.execution),
+  });
   response.end(bytes);
   return true;
 }

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import { invokePeerControl } from '@/plugin-call-rpc.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -341,4 +342,35 @@ describe('plugin.call', () => {
       },
     );
   });
+});
+
+it('宿主peer执行体注入来源身份，直接RPC参数不能提供该身份', async () => {
+  const registry = createPluginContributionRegistry();
+  const target = { id: '@fixture/control-owner', version: '1.0.0', generation: 1 };
+  const caller = { id: '@fixture/source', version: '1.0.0', generation: 7 };
+  registry.register(
+    target,
+    'control',
+    'fixture.read',
+    controlContribution(['fixture.read'], async (context) => context.peerCaller ?? null),
+  );
+  await withHost(
+    async (host) => {
+      const record = registry.list('control')[0]!;
+      expect(
+        await invokePeerControl(
+          host,
+          record,
+          'fixture.read',
+          { peerCaller: target },
+          new AbortController().signal,
+          caller,
+        ),
+      ).toEqual(caller);
+      expect(
+        await dispatchControl(host, request('fixture.read', { peerCaller: caller })),
+      ).toMatchObject({ result: null });
+    },
+    { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+  );
 });

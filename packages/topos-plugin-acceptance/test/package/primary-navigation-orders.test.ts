@@ -49,7 +49,7 @@ async function bundledPrimaryRoutes(): Promise<readonly PrimaryRoute[]> {
 }
 
 describe('随应用发布的一级插件导航顺序', () => {
-  it('侧栏顺序：我的文件、（平台）插件、技能、智能体、定时任务', async () => {
+  it('发行清单的主导航维持产品指定的固定顺序', async () => {
     const routes = await bundledPrimaryRoutes();
     const sequence = [
       ...routes.map((route) => ({ key: route.surface, order: route.order })),
@@ -59,6 +59,7 @@ describe('随应用发布的一级插件导航顺序', () => {
       .map((one) => one.key);
     expect(sequence).toEqual([
       'library',
+      'personal-calendar',
       '<platform:catalog>',
       'skills',
       'agent-collaboration',

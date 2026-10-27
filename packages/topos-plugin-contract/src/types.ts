@@ -113,6 +113,7 @@ export interface PluginCapabilityDeclaration {
 }
 
 export type PluginSurfaceSlot =
+  | 'app-feedback'
   | 'route'
   | 'settings'
   | 'transcript-card'

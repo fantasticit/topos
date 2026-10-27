@@ -1,3 +1,4 @@
+import { InlineReasoningSplitter, ReasoningChannels } from './inline-reasoning.js';
 /**
  * OpenAI 形状的流式分块 → 本包的 `ModelStreamChunk`（design D3 的形状差异清单）。
  *
@@ -48,6 +49,7 @@ const FINISH_REASONS: Readonly<Record<string, ModelStopReason>> = {
 const REASONING_KEYS = ['reasoning_content', 'reasoning'] as const;
 
 export interface ChunkTranslatorOptions extends UsageMergerOptions {
+  readonly inlineReasoning?: boolean;
   readonly onUsage?: ((observation: UsageObservation) => void) | undefined;
   /**
    * 补零提醒的闸门。**由传输层持有并跨调用复用**，否则每条流各说一遍同样的话。
@@ -95,21 +97,30 @@ function textOf(source: Record<string, unknown>, key: string): string {
 }
 
 /** 文本类增量：正文、推理、拒答。三者的通道归属不同，但取值方式一样。 */
-function textDeltasOf(delta: Record<string, unknown>): readonly ModelStreamChunk[] {
+function textDeltasOf(
+  delta: Record<string, unknown>,
+  splitter: InlineReasoningSplitter | undefined,
+  reasoningChannels: ReasoningChannels,
+): readonly ModelStreamChunk[] {
   const chunks: ModelStreamChunk[] = [];
+  const reasoning = REASONING_KEYS.map((key) => textOf(delta, key)).find((text) => text !== '');
+  reasoningChannels.preferNative(reasoning !== undefined);
   const content = textOf(delta, 'content');
   if (content !== '') {
-    chunks.push({ type: 'text_delta', text: content });
+    const textChunks =
+      splitter === undefined
+        ? [{ type: 'text_delta' as const, text: content }]
+        : splitter.push(content);
+    for (const chunk of textChunks) {
+      chunks.push(
+        ...(chunk.type === 'reasoning_delta'
+          ? reasoningChannels.push('inline', chunk.text)
+          : [chunk]),
+      );
+    }
   }
-  /*
-   * **两个字段名是同一段推理的两种叫法，一个分片只取一个**——与非流式那一路
-   * （`transport.ts` 的 `find`）同一条规则。有的网关两个都填、内容相同，逐个追加
-   * 会让每一段推理变成两份（"先先看看"），这份重复还会作为 `reasoning_content`
-   * 回放给模型，等于在教它复读。
-   */
-  const reasoning = REASONING_KEYS.map((key) => textOf(delta, key)).find((text) => text !== '');
   if (reasoning !== undefined) {
-    chunks.push({ type: 'reasoning_delta', text: reasoning });
+    chunks.push(...reasoningChannels.push('native', reasoning));
   }
   // 拒答文本是模型说给用户听的话，走答案频道；吞掉它，宿主就只看到一次空回复。
   const refusal = textOf(delta, 'refusal');
@@ -200,6 +211,8 @@ function closeCalls(calls: Map<number, PendingCall>): readonly ModelStreamChunk[
 
 export function createChunkTranslator(options: ChunkTranslatorOptions = {}): ChunkTranslator {
   const calls = new Map<number, PendingCall>();
+  const reasoningChannels = new ReasoningChannels();
+  const splitter = options.inlineReasoning === true ? new InlineReasoningSplitter() : undefined;
   const usage = createUsageMerger(options);
   const noticeGate = options.noticeGate ?? createFillNoticeGate();
   const cacheScopeGate = options.cacheScopeGate ?? createOnceNoticeGate();
@@ -227,7 +240,7 @@ export function createChunkTranslator(options: ChunkTranslatorOptions = {}): Chu
         finishReason = choice.finish_reason;
       }
       const delta = recordOf(choice.delta);
-      chunks.push(...textDeltasOf(delta));
+      chunks.push(...textDeltasOf(delta, splitter, reasoningChannels));
       for (const call of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
         chunks.push(...onToolCall(calls, call));
       }
@@ -235,7 +248,14 @@ export function createChunkTranslator(options: ChunkTranslatorOptions = {}): Chu
     },
 
     tail(): readonly ModelStreamChunk[] {
-      const chunks: ModelStreamChunk[] = [...closeCalls(calls)];
+      const trailing = (splitter?.finish() ?? []).flatMap((chunk) =>
+        chunk.type === 'reasoning_delta' ? reasoningChannels.push('inline', chunk.text) : [chunk],
+      );
+      const chunks: ModelStreamChunk[] = [
+        ...trailing,
+        ...reasoningChannels.tail(),
+        ...closeCalls(calls),
+      ];
       // `calls.size > 0` 就是「这条流交出过工具调用」：没名字的也在其中（见 `closeCalls`），
       // 因此它与终止原因的判定看到的是同一件事实。
       const stop = stopChunkOf(finishReason, calls.size > 0);
