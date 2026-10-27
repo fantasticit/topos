@@ -4,9 +4,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
-      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
-      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
     },
   },
   esbuild: { jsx: 'automatic' },
