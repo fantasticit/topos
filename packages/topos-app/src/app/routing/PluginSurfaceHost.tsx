@@ -27,12 +27,16 @@ import {
   type SurfaceSession,
 } from './plugin-surface-session.js';
 import { LoadingSurface } from './plugin-surface-loading.js';
+import { useSurfaceAppearanceIntent } from './surface-appearance-intent.js';
 import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
 import { assembleSurfacePlatform } from './plugin-surface-platform.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
+  const appearanceIntent = useSurfaceAppearanceIntent();
+  const appearanceIntentRef = useRef(appearanceIntent);
+  appearanceIntentRef.current = appearanceIntent;
   const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
@@ -139,6 +143,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         document.documentElement,
         readyState.appearance,
         revisionRequired.current ? latestAppearanceRevision.current : undefined,
+        appearanceIntent,
       ));
   useLayoutEffect(() => {
     if (!ready || session?.execution === 'embedded' || revealed.current) {
@@ -149,13 +154,14 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         document.documentElement,
         readyState?.appearance ?? null,
         revisionRequired.current ? latestAppearanceRevision.current : undefined,
+        appearanceIntent,
       )
     ) {
       setReadyState(null);
       return;
     }
     revealed.current = true;
-  }, [ready, readyState, session]);
+  }, [appearanceIntent, ready, readyState, session]);
 
   const loading =
     props.active &&
@@ -259,6 +265,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             }
           },
           () => (revisionRequired.current ? latestAppearanceRevision.current : undefined),
+          () => appearanceIntentRef.current,
         ),
       );
       frame.current?.contentWindow?.postMessage(
@@ -406,6 +413,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
               document.documentElement,
               appearanceReady.current,
               revisionRequired.current ? latestAppearanceRevision.current : undefined,
+              appearanceIntentRef.current,
             )
           ) {
             setReadyState({ nonce: session.nonce, appearance: appearanceReady.current });

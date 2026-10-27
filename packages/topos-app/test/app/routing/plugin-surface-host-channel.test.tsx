@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearance-intent.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type {
   OpenPluginTopicRequest,
@@ -225,6 +226,38 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
       document.documentElement.dataset['scheme'] = 'light';
     });
     expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('应用状态已切换但根节点的被动同步尚未执行时不显示旧外观', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    const host = (scheme: 'dark' | 'light') => (
+      <SurfaceAppearanceIntentProvider value={{ scheme, backgroundImage: 'off' }}>
+        <PluginSurfaceHost active bridge={bridge} surface={section} />
+      </SurfaceAppearanceIntentProvider>
+    );
+    const view = render(host('dark'));
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+
+    view.rerender(host('light'));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+
+    document.documentElement.dataset['scheme'] = 'light';
     await waitFor(() => expect(pushes).toHaveLength(2));
     await act(async () => {
       port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });

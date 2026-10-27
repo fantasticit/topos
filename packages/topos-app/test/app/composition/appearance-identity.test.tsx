@@ -21,8 +21,38 @@ import { AppProviders } from '@/app/composition/AppProviders.js';
 import { initialState, type AppState } from '@/app/composition/app-state.js';
 import { useWorkspaceAppearance } from '@/app/composition/use-workspace-appearance.js';
 import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
+import { useSurfaceAppearanceIntent } from '@/app/routing/surface-appearance-intent.js';
 
 afterEach(cleanup);
+
+it('应用状态先于根节点同步时，界面宿主仍能读取新的目标外观', () => {
+  const seen: Array<ReturnType<typeof useSurfaceAppearanceIntent>> = [];
+  function Reader() {
+    seen.push(useSurfaceAppearanceIntent());
+    return null;
+  }
+  const props = {
+    typeSize: 14,
+    surface: initialSurface(),
+    bridge: undefined,
+    workspaceService: undefined,
+    avatars: EMPTY_AVATARS,
+  };
+  document.documentElement.dataset.scheme = 'dark';
+  const view = render(
+    <AppProviders {...props} scheme="dark" wallpaper>
+      <Reader />
+    </AppProviders>,
+  );
+  view.rerender(
+    <AppProviders {...props} scheme="light" wallpaper={false}>
+      <Reader />
+    </AppProviders>,
+  );
+  expect(seen.at(-1)).toEqual({ scheme: 'light', backgroundImage: 'off' });
+  expect(document.documentElement.dataset.scheme).toBe('dark');
+  delete document.documentElement.dataset.scheme;
+});
 
 it('界面状态换了新对象、外观各格没变时，surface 还是同一个', () => {
   const state = initialState();
