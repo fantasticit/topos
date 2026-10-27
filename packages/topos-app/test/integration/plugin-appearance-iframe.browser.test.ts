@@ -154,23 +154,38 @@ it.each([
           .evaluate((surface) => ({
             wallpaper: getComputedStyle(document.documentElement).backgroundImage,
             body: getComputedStyle(document.body).backgroundColor,
+            bodyImage: getComputedStyle(document.body).backgroundImage,
             root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+            rootImage: getComputedStyle(document.getElementById('root')!).backgroundImage,
             surface: getComputedStyle(surface).backgroundColor,
+            surfaceImage: getComputedStyle(surface).backgroundImage,
             frame: getComputedStyle(surface.querySelector('iframe')!).backgroundColor,
+            frameImage: getComputedStyle(surface.querySelector('iframe')!).backgroundImage,
           }));
         expect(backgrounds.wallpaper).not.toBe('none');
         expect(backgrounds).toMatchObject({
           body: 'rgba(0, 0, 0, 0)',
+          bodyImage: 'none',
           root: 'rgba(0, 0, 0, 0)',
+          rootImage: 'none',
           surface: 'rgba(0, 0, 0, 0)',
+          surfaceImage: 'none',
           frame: 'rgba(0, 0, 0, 0)',
+          frameImage: 'none',
         });
         expect(
           await frame.locator('html').evaluate((root) => ({
             root: getComputedStyle(root).backgroundColor,
+            rootImage: getComputedStyle(root).backgroundImage,
             body: getComputedStyle(root.ownerDocument.body).backgroundColor,
+            bodyImage: getComputedStyle(root.ownerDocument.body).backgroundImage,
           })),
-        ).toEqual({ root: 'rgba(0, 0, 0, 0)', body: 'rgba(0, 0, 0, 0)' });
+        ).toEqual({
+          root: 'rgba(0, 0, 0, 0)',
+          rootImage: 'none',
+          body: 'rgba(0, 0, 0, 0)',
+          bodyImage: 'none',
+        });
       };
       try {
         await frame
