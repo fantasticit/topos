@@ -7,6 +7,7 @@ import {
 } from './external-agent-test-targets.mjs';
 import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-test-targets.mjs';
 import { UPLOAD_TEST_TARGETS } from './affected-test-targets-upload.mjs';
+import { COMPOSER_MATERIAL_TEST_TARGETS } from './composer-material-test-targets.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
@@ -128,6 +129,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
+  ...COMPOSER_MATERIAL_TEST_TARGETS,
   ...WORKSPACE_FILE_BROWSER_TEST_TARGETS,
   ...PLUGIN_SURFACE_TEST_TARGETS,
   // 活动模块的嵌入表面由组合层样式统一，组件用例直接读取该规则并覆盖两种面板钩子。
@@ -790,10 +792,6 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/conversation/ui/composer/external-grant-wire.test.tsx',
       'test/features/conversation/ui/composer/external-grant-card.test.tsx',
     ],
-  ],
-  [
-    'packages/topos-app/src/shared/theme/tokens.css',
-    ['test/shared/theme/tone-tokens-defined.test.ts', 'test/shared/theme/theme-tokens.test.ts'],
   ],
   /*
    * 另外两份样式表——`--destructive` / `--primary` / `--ring` 这三个死变量是从它们里面

@@ -16,8 +16,4 @@ export const UPLOAD_TEST_TARGETS = [
       'test/integration/composer-upload-height.browser.test.ts',
     ],
   ],
-  [
-    'packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css',
-    ['test/integration/composer-upload-height.browser.test.ts'],
-  ],
 ];

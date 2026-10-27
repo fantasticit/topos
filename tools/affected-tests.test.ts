@@ -920,6 +920,19 @@ describe('推送涉及的测试范围', () => {
     });
   });
 
+  test.each([
+    'packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css',
+    'packages/topos-app/src/shared/theme/tokens.css',
+  ])('输入坞材质依赖 %s 时运行真浏览器图片主题回归', (file) => {
+    const actual = repositoryWorkspaces();
+    const files = [file];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+    const browserPlan = plans.find(
+      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
+    );
+    expect(browserPlan?.tests).toContain('test/integration/composer-wallpaper.browser.test.ts');
+  });
+
   test('外观预览夹具变化必须运行 iframe 主题回归', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-app/test/plugin-appearance-preview.tsx'];
