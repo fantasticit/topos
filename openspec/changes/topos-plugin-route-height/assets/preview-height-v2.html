@@ -36,8 +36,9 @@
     .state-preview .rail i { display: block; height: 8px; margin-bottom: 8px; border-radius: 4px; background: #777b8b; }
     .state-preview .body { flex: 1; padding: 10px; display: flex; align-items: center; justify-content: center; color: #f5f0e6; font-size: 12px; }
     .state-preview .body i { display: block; width: 80%; height: 8px; border-radius: 4px; background: #777b8b; }
-    .state-preview.failed .body { color: #f3d0c7; }
-    .state-preview.failed .body u { margin-left: 6px; color: #a8c8ff; }
+    .state-preview.failed .body { display: block; padding: 0; color: #f3d0c7; }
+    .state-preview.failed .mini-head { height: 27px; padding: 5px 9px; border-bottom: 1px solid #555866; text-align: right; color: #a8c8ff; }
+    .state-preview.failed .message { height: 63px; display: flex; align-items: center; justify-content: center; }
     .state-preview.empty .body { color: #bfc0c8; }
   </style>
   <h1>S-ROUTE-HEIGHT-01 · 我的文件预览占满内容区 · v2 状态补图</h1>
@@ -57,7 +58,7 @@
     <div class="state"><strong>加载中</strong><div class="state-preview"><div class="rail"><i></i><i></i><i></i></div><div class="body"><i></i></div></div><span>预览栏原位出现，正文稳定占位。</span></div>
     <div class="state"><strong>就绪</strong><div class="state-preview"><div class="rail"><i></i><i></i><i></i></div><div class="body">第 1 / 14 页</div></div><span>阅读器替换占位，可翻页。</span></div>
     <div class="state"><strong>空态</strong><div class="state-preview empty"><div class="rail"></div><div class="body">暂无文件</div></div><span>内容区保持完整高度。</span></div>
-    <div class="state"><strong>读取失败</strong><div class="state-preview failed"><div class="rail"><i></i></div><div class="body">无法预览文件 <u>下载原件</u></div></div><span>错误和可执行操作留在预览正文。</span></div>
+    <div class="state"><strong>演示文稿解析失败</strong><div class="state-preview failed"><div class="rail"><i></i></div><div class="body"><div class="mini-head">下载原件</div><div class="message">无法预览演示文稿</div></div></div><span>提示留在正文，下载操作位于预览栏标题区。</span></div>
   </div>
   <p class="notes">过渡为正文原位替换，参考时长随实际解析完成；不设计额外位移动画。减少动态效果版直接切换状态。</p>
 </html>
