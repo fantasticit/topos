@@ -78,7 +78,7 @@ async function mount() {
 }
 
 describe('应用主题目录', () => {
-  it('embedded 控件跟随宿主当前档位，独立页才跟随待应用档位', () => {
+  it('宿主根主题尚未同步时，embedded 用宿主档位、独立页用当前设置作回退', () => {
     expect(controlSchemeOf(true, 'light', 'dark')).toBe('light');
     expect(controlSchemeOf(false, 'light', 'dark')).toBe('dark');
   });

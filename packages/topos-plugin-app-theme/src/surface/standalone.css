@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family:
     Inter,
     ui-sans-serif,
@@ -17,7 +17,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-scheme]) {
+    color-scheme: dark;
     --surface-background: 240 6% 11%;
     --surface-foreground: 240 6% 96%;
     --surface-card: 240 5% 15%;
@@ -28,6 +29,17 @@
   }
 }
 
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --surface-background: 240 6% 11%;
+  --surface-foreground: 240 6% 96%;
+  --surface-card: 240 5% 15%;
+  --surface-border: 240 5% 24%;
+  --surface-subtle: 240 5% 65%;
+  --surface-danger: 0 80% 68%;
+  --surface-focus: 212 96% 68%;
+}
+
 html,
 body,
 #root {
@@ -35,6 +47,16 @@ body,
   margin: 0;
   background: hsl(var(--surface-background));
   color: hsl(var(--surface-foreground));
+}
+
+:root[data-bg-image='on'] {
+  --surface-content: transparent;
+}
+
+:root[data-bg-image='on'],
+:root[data-bg-image='on'] body,
+:root[data-bg-image='on'] #root {
+  background: transparent;
 }
 
 * {
