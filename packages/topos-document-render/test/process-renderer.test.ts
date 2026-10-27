@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -72,6 +72,50 @@ describe('createProcessDocumentRenderer', () => {
       throw new Error('测试用转换器未就绪');
     }
     expect(current.cacheSignature).not.toBe(old.cacheSignature);
+  });
+  it('用户字体目录增加文件后，同一渲染器的缓存签名立即变化', async () => {
+    await configure(process.execPath);
+    const runner: ProcessRunner = {
+      run: async () => ({
+        exitCode: 0,
+        stdout: 'LibreOffice 26.8.1.2 abc',
+        stderr: '',
+        timedOut: false,
+        outputTruncated: false,
+      }),
+    };
+    const sandbox: SandboxSeam = {
+      confine: (argv) => ({
+        backend: 'fake',
+        argv,
+        enforcement: 'full',
+        denialSignatures: [],
+        runnerFailureRules: [],
+      }),
+    };
+    const renderer = createProcessDocumentRenderer(
+      { home, homedir: home, docs: context.docs, runner, sandbox },
+      { platform: 'darwin' },
+    );
+    const before = await renderer.status();
+    const fonts = path.join(home, 'Library', 'Fonts');
+    await mkdir(fonts, { recursive: true });
+    const font = path.join(fonts, 'new-font.ttf');
+    await writeFile(font, new Uint8Array([1, 2, 3]));
+    const after = await renderer.status();
+    expect(before.available && after.available && before.cacheSignature).not.toBe(
+      after.available ? after.cacheSignature : undefined,
+    );
+    await writeFile(font, new Uint8Array([4, 5, 6, 7]));
+    const replaced = await renderer.status();
+    expect(after.available && replaced.available && after.cacheSignature).not.toBe(
+      replaced.available ? replaced.cacheSignature : undefined,
+    );
+    await rm(font);
+    const removed = await renderer.status();
+    expect(replaced.available && removed.available && replaced.cacheSignature).not.toBe(
+      removed.available ? removed.cacheSignature : undefined,
+    );
   });
   it('显式路径从用户级 config.json 的扩展命名空间读', async () => {
     expect(await configuredSofficePath(context.docs)).toBeUndefined();

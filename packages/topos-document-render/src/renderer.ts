@@ -54,6 +54,8 @@ export interface DocumentRendererOptions {
   readonly configFile?: string | undefined;
   /** 转换环境改变时让旧 PDF 缓存失效。 */
   readonly cacheRevision?: string | undefined;
+  /** 可变转换环境（例如已安装字体）的摘要；每次查缓存都重新读取。 */
+  readonly cacheEnvironmentSignature?: (() => Promise<string>) | undefined;
   /** 给定可执行文件造转换器；同一路径只造一次，串行队列因此是进程级的。 */
   readonly createConverter: (executable: string, workRoot: string) => SofficeConverter;
   readonly rasterizer: PdfRasterizer;
@@ -309,9 +311,22 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     options.now ?? Date.now,
     options.statusTtlMs ?? DEFAULT_STATUS_TTL_MS,
   );
+  async function currentStatus(): Promise<DocumentRenderStatus> {
+    const current = await status.get();
+    if (!current.available || options.cacheEnvironmentSignature === undefined) {
+      return current;
+    }
+    const environment = await options.cacheEnvironmentSignature();
+    return {
+      ...current,
+      cacheSignature: sha256Of(
+        Buffer.from(`${current.cacheSignature ?? current.version}\0${environment}`, 'utf8'),
+      ),
+    };
+  }
 
   async function convertWithCache(input: ToPdfInput): Promise<Uint8Array> {
-    const current = await status.get();
+    const current = await currentStatus();
     if (!current.available) {
       throw new DocumentRenderError('unavailable', current.message);
     }
@@ -339,7 +354,7 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     if (isPdfBytes(input.bytes)) {
       return input.bytes;
     }
-    const current = await status.get();
+    const current = await currentStatus();
     return current.available
       ? readIfExists(pdfCacheFileOf(input, current.cacheSignature ?? current.version))
       : undefined;
@@ -352,7 +367,7 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
   }
 
   return {
-    status: status.get,
+    status: currentStatus,
     refresh: status.clear,
     supports: (name) => documentKindOf(name) !== undefined,
     toPdf,

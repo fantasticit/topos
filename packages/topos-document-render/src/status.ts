@@ -16,7 +16,7 @@ export type DocumentRenderStatus =
       readonly available: true;
       readonly version: string;
       readonly executable: string;
-      /** 转换缓存身份；完整版本输出与执行路径的摘要，不进入配置页。 */
+      /** 转换缓存身份；完整版本输出、执行路径与可变环境的摘要，不进入配置页。 */
       readonly cacheSignature?: string;
     }
   | {

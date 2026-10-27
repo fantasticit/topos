@@ -10,6 +10,7 @@ import path from 'node:path';
 import { readSystemConfig, type DocStore, type ProcessRunner, type SandboxSeam } from '@topos/core';
 
 import { createSofficePdfConverter } from './converter.js';
+import { macFontEnvironmentSignature } from './font-environment.js';
 import { locateSoffice } from './locate.js';
 import { createPdfRasterizer } from './rasterize.js';
 import { createDocumentRenderer, type DocumentRenderer } from './renderer.js';
@@ -76,6 +77,9 @@ export function createProcessDocumentRenderer(
   return createDocumentRenderer({
     cacheRoot: documentRenderCacheRoot(facts.home),
     ...(platform === 'darwin' ? { cacheRevision: 'mac-system-fontconfig-v1' } : {}),
+    ...(platform === 'darwin'
+      ? { cacheEnvironmentSignature: () => macFontEnvironmentSignature(facts.homedir) }
+      : {}),
     configFile: path.join(facts.home, 'config.json'),
     locate: async () => {
       let configuredPath: string | undefined;

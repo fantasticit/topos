@@ -33,6 +33,7 @@ import { pathToFileURL } from 'node:url';
 import type { ProcessRunResult, ProcessRunner, SandboxSeam } from '@topos/core';
 
 import { DocumentRenderError } from './errors.js';
+import { macFontDirectories } from './font-environment.js';
 import { jobInputNameOf } from './formats.js';
 
 export const DEFAULT_CONVERT_TIMEOUT_MS = 120_000;
@@ -119,17 +120,11 @@ function xmlText(value: string): string {
 }
 
 function macFontConfig(job: Job, homedir: string | undefined): string {
-  const fontDirs = [
-    '/System/Library/Fonts',
-    '/System/Library/Fonts/Supplemental',
-    '/Library/Fonts',
-    ...(homedir === undefined ? [] : [path.join(homedir, 'Library', 'Fonts')]),
-  ];
   return [
     '<?xml version="1.0"?>',
     '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">',
     '<fontconfig>',
-    ...fontDirs.map((dir) => `  <dir>${xmlText(dir)}</dir>`),
+    ...macFontDirectories(homedir).map((dir) => `  <dir>${xmlText(dir)}</dir>`),
     `  <cachedir>${xmlText(job.fontCache ?? '')}</cachedir>`,
     '</fontconfig>',
     '',
