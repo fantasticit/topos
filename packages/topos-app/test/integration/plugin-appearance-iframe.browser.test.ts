@@ -174,6 +174,22 @@ it.each([
           }),
         );
       }
+      const backgrounds = await page.locator('[data-surface-ready="true"]').evaluate((surface) => ({
+        wallpaper: getComputedStyle(document.documentElement).backgroundImage,
+        surface: getComputedStyle(surface).backgroundColor,
+        frame: getComputedStyle(surface.querySelector('iframe')!).backgroundColor,
+      }));
+      expect(backgrounds.wallpaper).not.toBe('none');
+      expect(backgrounds).toMatchObject({
+        surface: 'rgba(0, 0, 0, 0)',
+        frame: 'rgba(0, 0, 0, 0)',
+      });
+      expect(
+        await frame.locator('html').evaluate((root) => ({
+          root: getComputedStyle(root).backgroundColor,
+          body: getComputedStyle(root.ownerDocument.body).backgroundColor,
+        })),
+      ).toEqual({ root: 'rgba(0, 0, 0, 0)', body: 'rgba(0, 0, 0, 0)' });
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
@@ -198,6 +214,24 @@ it.each([
     }
   },
 );
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 图片主题下插件状态层保持透明', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html?no-bridge`);
+    const state = page.locator('[data-surface-state="degraded"]');
+    await state.waitFor();
+    expect(await state.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+  } finally {
+    await browser.close();
+  }
+});
 
 it.each([
   ['Chromium', chromium],
