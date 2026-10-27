@@ -190,3 +190,78 @@ it.each([
     await browser.close();
   }
 });
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 接收确认后、首次显示提交前换色仍等待新确认', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    if (window !== window.parent) {
+      const post = MessagePort.prototype.postMessage;
+      const intercept = function (
+        this: MessagePort,
+        message: unknown,
+        options?: Transferable[] | StructuredSerializeOptions,
+      ) {
+        if (
+          (message as { kind?: string; revision?: number } | null)?.kind ===
+            'topos.surface.appearance-ready' &&
+          (message as { revision?: number }).revision === 2
+        ) {
+          (window as typeof window & { releaseSecond?: () => void }).releaseSecond = () =>
+            Reflect.apply(post, this, [message, options]);
+          return;
+        }
+        Reflect.apply(post, this, [message, options]);
+      };
+      MessagePort.prototype.postMessage = intercept as MessagePort['postMessage'];
+      return;
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
+    if (descriptor?.set === undefined || descriptor.get === undefined) {
+      throw new Error('无法截取 MessagePort 确认');
+    }
+    const original = descriptor.set;
+    Object.defineProperty(MessagePort.prototype, 'onmessage', {
+      configurable: true,
+      get: descriptor.get,
+      set(this: MessagePort, handler: ((event: MessageEvent) => void) | null) {
+        if (handler === null) {
+          original.call(this, null);
+          return;
+        }
+        original.call(this, (event: MessageEvent) => {
+          handler.call(this, event);
+          const ready = event.data as { kind?: string; revision?: number } | null;
+          if (ready?.kind === 'topos.surface.appearance-ready' && ready.revision === 1) {
+            document.documentElement.dataset['scheme'] = 'light';
+            document.documentElement.dataset['bgImage'] = 'off';
+            document.documentElement.dataset['ackSwitched'] = 'done';
+          }
+        });
+      },
+    });
+  });
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
+    const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+    await page.locator('html[data-ack-switched="done"]').waitFor();
+    await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await page.locator('[data-surface-ready="true"]').count()).toBe(0);
+    await frame.locator('html').evaluate(() => {
+      (window as typeof window & { releaseSecond?: () => void }).releaseSecond?.();
+    });
+    await page.locator('[data-surface-ready="true"]').waitFor();
+  } finally {
+    await page.close();
+    await browser.close();
+  }
+});

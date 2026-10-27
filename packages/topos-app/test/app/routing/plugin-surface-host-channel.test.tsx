@@ -207,6 +207,31 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     );
   });
 
+  it('确认被接收后到首次显示提交前换色仍保持 iframe 隐藏', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+      await Promise.resolve();
+      document.documentElement.dataset['scheme'] = 'light';
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
   it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     document.documentElement.dataset['scheme'] = 'dark';
