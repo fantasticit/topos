@@ -4,6 +4,7 @@ import { type SurfaceInstancesPush, type SurfaceReport } from '@topos/plugin-con
 
 import styles from './plugin-surface-host.module.css';
 import { bindSurfacePort, type SurfaceChannel } from './plugin-surface-port.js';
+import { pushSurfaceAppearance } from './plugin-surface-appearance-push.js';
 import { createSurfaceTopicBridge, type SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
@@ -149,6 +150,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     frameLoaded.current = false;
     frameConnected.current = false;
     let disposePort: (() => void) | undefined;
+    let stopAppearance: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
       const data = event.data as {
         kind?: unknown;
@@ -216,6 +218,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         '*',
         [channel.port2],
       );
+      stopAppearance = pushSurfaceAppearance(channel.port1, document.documentElement);
       pushInstances.current = (value) => {
         const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
         channel.port1.postMessage(push);
@@ -229,6 +232,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       pushInstances.current = undefined;
       topicBridge.current = undefined;
+      stopAppearance?.();
       disposePort?.();
     };
   }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session]);

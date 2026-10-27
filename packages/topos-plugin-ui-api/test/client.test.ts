@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 2 },
+        protocol: { major: 1, minor: 3 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,
@@ -92,6 +92,41 @@ describe('surface client', () => {
     ).toThrow('连接身份');
     expect(posted).toEqual([]);
     channel.port1.close();
+    channel.port2.close();
+  });
+
+  it('独占端口推送宿主外观，忽略无效状态并在关闭后停止同步', async () => {
+    const channel = new MessageChannel();
+    const { environment } = environmentOf(channel);
+    const received: unknown[] = [];
+    const client = await connectPluginSurface('fixture-route', {
+      ...environment,
+      applyAppearance: (appearance) => received.push(appearance),
+    });
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dark',
+      backgroundImage: 'on',
+    });
+    await until(() => received.length === 1);
+    expect(received).toEqual([
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on' },
+    ]);
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dim',
+      backgroundImage: 'on',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(received).toHaveLength(1);
+    client.close();
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(received).toHaveLength(1);
     channel.port2.close();
   });
 

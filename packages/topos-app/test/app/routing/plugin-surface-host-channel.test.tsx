@@ -38,6 +38,8 @@ class TestMessageChannel {
 afterEach(() => {
   cleanup();
   globalThis.MessageChannel = NativeMessageChannel;
+  delete document.documentElement.dataset['scheme'];
+  delete document.documentElement.dataset['bgImage'];
 });
 
 const section: PluginCatalogSurface = {
@@ -85,7 +87,7 @@ function hostWithTopics() {
   return { bridge, opened };
 }
 
-async function connectedPort(): Promise<TestPort> {
+async function connectedPort(onConnect?: (port: TestPort) => void): Promise<TestPort> {
   const frame = (await screen.findByTitle('夹具分区')) as HTMLIFrameElement;
   const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
   window.dispatchEvent(
@@ -105,6 +107,7 @@ async function connectedPort(): Promise<TestPort> {
   if (port === undefined) {
     throw new Error('握手没有转交 MessagePort。');
   }
+  onConnect?.(port);
   return port;
 }
 
@@ -113,6 +116,39 @@ function request(port: TestPort, requestId: string, capability: string, input: u
 }
 
 describe('界面容器：主题订阅与摘要上报经独占端口', () => {
+  it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    document.documentElement.dataset['bgImage'] = 'on';
+    const { bridge } = hostWithTopics();
+    const view = render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const received: unknown[] = [];
+    await connectedPort((port) => {
+      port.onmessage = (event) => received.push(event.data);
+    });
+    await waitFor(() =>
+      expect(received).toContainEqual({
+        kind: 'topos.surface.appearance',
+        scheme: 'dark',
+        backgroundImage: 'on',
+      }),
+    );
+    document.documentElement.dataset['scheme'] = 'light';
+    document.documentElement.dataset['bgImage'] = 'off';
+    await waitFor(() =>
+      expect(received.at(-1)).toEqual({
+        kind: 'topos.surface.appearance',
+        scheme: 'light',
+        backgroundImage: 'off',
+      }),
+    );
+    view.unmount();
+    const count = received.length;
+    document.documentElement.dataset['scheme'] = 'dark';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(received).toHaveLength(count);
+  });
+
   it('声明过的主题按界面所属插件订阅并把事件推回端口；未声明的被拒', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const { bridge, opened } = hostWithTopics();
@@ -281,7 +317,9 @@ describe('界面容器：实时卡实例经独占端口推给界面（design §2
     const port = calls[0]?.[2]?.[0] as TestPort;
     port.onmessage = (event) => received.push(event.data);
     await waitFor(() => {
-      expect(received).toEqual([{ kind: 'topos.surface.instances', instances: first }]);
+      expect(
+        received.filter((value) => (value as { kind: string }).kind === 'topos.surface.instances'),
+      ).toEqual([{ kind: 'topos.surface.instances', instances: first }]);
     });
 
     const next = [

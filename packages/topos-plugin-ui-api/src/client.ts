@@ -1,4 +1,9 @@
-import type { SurfaceInstancesPush, SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
+import type {
+  SurfaceAppearancePush,
+  SurfaceInstancesPush,
+  SurfaceReport,
+  SurfaceTopicPush,
+} from '@topos/plugin-contract';
 
 import {
   PLUGIN_SURFACE_PROTOCOL,
@@ -8,6 +13,7 @@ import {
 } from './index.js';
 import { randomSurfaceId } from './random-id.js';
 import { adoptDocumentStyleNonce } from './style-nonce.js';
+import { createAppearanceSync } from './appearance-sync.js';
 
 interface ParentEndpoint {
   postMessage(message: unknown, targetOrigin: string): void;
@@ -29,6 +35,8 @@ export interface PluginSurfaceEnvironment {
    * 早于界面渲染任何组件，于是组件库注入的样式都带着它。
    */
   adoptStyleNonce?(): void;
+  applyAppearance?(appearance: SurfaceAppearancePush): void;
+  stopAppearance?(): void;
   randomId(): string;
 }
 
@@ -115,6 +123,7 @@ function lateKeyListeners(): Pick<
 }
 
 function browserEnvironment(): PluginSurfaceEnvironment {
+  const appearance = createAppearanceSync(document.documentElement);
   return {
     href: window.location.href,
     parent: window.parent,
@@ -124,6 +133,8 @@ function browserEnvironment(): PluginSurfaceEnvironment {
     adoptStyleNonce: () => {
       adoptDocumentStyleNonce(document);
     },
+    applyAppearance: appearance.apply,
+    stopAppearance: appearance.stop,
     randomId: randomSurfaceId,
   };
 }
@@ -170,6 +181,18 @@ function instancesPushOf(value: unknown): SurfaceInstancesPush | null {
       'payload' in one,
   );
   return valid ? (value as SurfaceInstancesPush) : null;
+}
+
+function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  return row.kind === 'topos.surface.appearance' &&
+    (row.scheme === 'light' || row.scheme === 'dark') &&
+    (row.backgroundImage === 'on' || row.backgroundImage === 'off')
+    ? (value as SurfaceAppearancePush)
+    : null;
 }
 
 type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
@@ -246,6 +269,7 @@ function forwardEscape(
 function clientOf(
   port: MessagePort,
   randomId: () => string,
+  applyAppearance: ((appearance: SurfaceAppearancePush) => void) | undefined,
   onClose: () => void,
 ): PluginSurfaceClient {
   const pending = new Map<
@@ -256,6 +280,11 @@ function clientOf(
   const instances = createInstanceFeed();
   let closed = false;
   port.onmessage = (event) => {
+    const appearance = appearancePushOf(event.data);
+    if (appearance !== null) {
+      applyAppearance?.(appearance);
+      return;
+    }
     if (instances.receive(event.data)) {
       return;
     }
@@ -359,7 +388,15 @@ export function connectPluginSurface(
       }
       environment.removeMessageListener(connected);
       let stopForwarding = (): void => undefined;
-      const client = clientOf(event.ports[0], environment.randomId, () => stopForwarding());
+      const client = clientOf(
+        event.ports[0],
+        environment.randomId,
+        environment.applyAppearance,
+        () => {
+          stopForwarding();
+          environment.stopAppearance?.();
+        },
+      );
       stopForwarding = forwardEscape(environment, client);
       resolve(client);
     };
