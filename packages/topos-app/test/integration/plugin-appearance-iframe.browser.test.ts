@@ -253,9 +253,24 @@ it.each([
     await page.goto(`${baseUrl}test/plugin-appearance-preview.html?no-bridge`);
     const state = page.locator('[data-surface-state="degraded"]');
     await state.waitFor();
-    expect(await state.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
-      'rgba(0, 0, 0, 0)',
-    );
+    const backgrounds = await state.evaluate((node) => ({
+      wallpaper: getComputedStyle(document.documentElement).backgroundImage,
+      body: getComputedStyle(document.body).backgroundColor,
+      bodyImage: getComputedStyle(document.body).backgroundImage,
+      root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+      rootImage: getComputedStyle(document.getElementById('root')!).backgroundImage,
+      state: getComputedStyle(node).backgroundColor,
+      stateImage: getComputedStyle(node).backgroundImage,
+    }));
+    expect(backgrounds.wallpaper).not.toBe('none');
+    expect(backgrounds).toMatchObject({
+      body: 'rgba(0, 0, 0, 0)',
+      bodyImage: 'none',
+      root: 'rgba(0, 0, 0, 0)',
+      rootImage: 'none',
+      state: 'rgba(0, 0, 0, 0)',
+      stateImage: 'none',
+    });
   } finally {
     await browser.close();
   }
