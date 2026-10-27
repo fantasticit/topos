@@ -4,7 +4,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createProcessContext, mutateSystemConfig, type ProcessContext } from '@topos/core';
+import {
+  createProcessContext,
+  mutateSystemConfig,
+  type ProcessContext,
+  type ProcessRunner,
+  type SandboxSeam,
+} from '@topos/core';
 
 import {
   configuredSofficePath,
@@ -37,6 +43,36 @@ afterEach(async () => {
 });
 
 describe('createProcessDocumentRenderer', () => {
+  it('macOS 系统字体接线改变缓存签名，不复用旧环境的 PDF', async () => {
+    await configure(process.execPath);
+    const runner: ProcessRunner = {
+      run: async () => ({
+        exitCode: 0,
+        stdout: 'LibreOffice 26.8.1.2 abc',
+        stderr: '',
+        timedOut: false,
+        outputTruncated: false,
+      }),
+    };
+    const sandbox: SandboxSeam = {
+      confine: (argv) => ({
+        backend: 'fake',
+        argv,
+        enforcement: 'full',
+        denialSignatures: [],
+        runnerFailureRules: [],
+      }),
+    };
+    const facts = { home, homedir: home, docs: context.docs, runner, sandbox };
+    const old = await createProcessDocumentRenderer(facts, { platform: 'linux' }).status();
+    const current = await createProcessDocumentRenderer(facts, { platform: 'darwin' }).status();
+    expect(old.available).toBe(true);
+    expect(current.available).toBe(true);
+    if (!old.available || !current.available) {
+      throw new Error('测试用转换器未就绪');
+    }
+    expect(current.cacheSignature).not.toBe(old.cacheSignature);
+  });
   it('显式路径从用户级 config.json 的扩展命名空间读', async () => {
     expect(await configuredSofficePath(context.docs)).toBeUndefined();
     await configure('/nowhere/soffice');

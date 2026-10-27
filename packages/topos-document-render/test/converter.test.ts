@@ -135,6 +135,24 @@ describe('createSofficePdfConverter', () => {
     await expect(lstat(socketPath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it.runIf(process.platform === 'darwin')('macOS 转换在受限作业里发现系统中文字体', async () => {
+    const recorded: Recorded = { policies: [], requests: [] };
+    await converterWith(
+      recorded,
+      fakeRunner(recorded, async (request) => {
+        const config = request.env.FONTCONFIG_FILE;
+        expect(config?.startsWith(request.cwd)).toBe(true);
+        const xml = await readFile(config ?? '', 'utf8');
+        expect(xml).toContain('/System/Library/Fonts');
+        expect(xml).toContain('/System/Library/Fonts/Supplemental');
+        expect(xml).toContain(path.join(request.cwd, 'font-cache'));
+        const outdir = request.argv[request.argv.indexOf('--outdir') + 1] ?? '';
+        await writeFile(path.join(outdir, 'input.pdf'), '%PDF');
+        return OK;
+      }),
+    ).toPdf({ name: 'a.docx', bytes: new Uint8Array([1]) });
+  });
+
   it('子进程环境只给白名单里的键，HOME 与临时目录指进作业目录', async () => {
     const recorded: Recorded = { policies: [], requests: [] };
     await converterWith(recorded).toPdf({ name: 'a.xlsx', bytes: new Uint8Array([1]) });
