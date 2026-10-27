@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="dark" data-bg-image="on">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; color: hsl(var(--foreground)); }
+      .scene { position: relative; width: 1380px; min-height: 850px; padding: 38px; background: hsl(var(--background)); }
+      .scene.wallpaper { background: linear-gradient(130deg, hsl(var(--background)), hsl(var(--tone-blue) / .25) 38%, hsl(var(--tone-violet) / .24) 72%, hsl(var(--background))), hsl(var(--background)); }
+      .heading { margin: 0 0 12px; font-size: 27px; }
+      .note { margin: 0 0 27px; color: hsl(var(--subtle)); }
+      .tabs { display: flex; gap: 28px; margin-bottom: 24px; border-bottom: 1px solid hsl(var(--border)); }
+      .tabs span { padding-bottom: 12px; }
+      .tabs .active { border-bottom: 2px solid hsl(var(--tone-blue)); color: hsl(var(--tone-blue)); }
+      .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+      .group { padding: 18px; border: 1px solid hsl(var(--border)); border-radius: 14px; background: var(--surface-content); }
+      .group h2 { margin: 0 0 14px; font-size: 17px; }
+      .group p { margin: 8px 0; color: hsl(var(--subtle)); }
+      .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+      .card { min-height: 112px; padding: 16px; border: 1px solid hsl(var(--border)); border-radius: 14px; background: var(--surface-content); }
+      .card strong { display: block; margin-bottom: 10px; }
+      .card small { color: hsl(var(--subtle)); }
+      .drawer { position: absolute; top: 0; right: 0; width: 410px; height: 100%; padding: 28px; border-left: 1px solid hsl(var(--border)); background: var(--material-thick-background); box-shadow: var(--material-thick-shadow); }
+      .drawer h2 { margin: 0 0 36px; font-size: 20px; }
+      .drawer .fact { display: grid; grid-template-columns: 110px 1fr; padding: 12px 0; border-bottom: 1px solid hsl(var(--border)); }
+      .drawer .fact span { color: hsl(var(--subtle)); }
+      .drawer .close { float: right; border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 4px 10px; background: var(--material-background); color: inherit; }
+      .scene.wallpaper .layout { width: 840px; }
+      .scene.standard .drawer { display: none; }
+      .scene.standard .layout { width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main class="scene wallpaper">
+      <h1 class="heading">内容面与弹层的主题规则</h1>
+      <p class="note">设计初稿：内容面让出图片；弹层独立承载文字。所有页面共用同一角色区分。</p>
+      <nav class="tabs"><span class="active">我的任务</span><span>任务模板</span><span>运行记录</span></nav>
+      <div class="layout">
+        <section class="group"><h2>定时任务</h2><div class="card"><strong>每日简报</strong><small>每天 09:00 · 运行中</small></div></section>
+        <section class="group"><h2>智能体</h2><div class="cards"><div class="card"><strong>内容创作</strong><small>生成与编辑内容</small></div><div class="card"><strong>数据分析</strong><small>整理数据并生成报告</small></div></div></section>
+        <section class="group"><h2>技能</h2><div class="cards"><div class="card"><strong>文档生成</strong><small>创建和编辑文档</small></div><div class="card"><strong>浏览器访问</strong><small>浏览网页内容</small></div></div></section>
+        <section class="group"><h2>连接器</h2><div class="card"><strong>服务概况</strong><small>连接状态与可用工具</small></div></section>
+      </div>
+      <aside class="drawer"><button class="close" type="button">关闭</button><h2>定时任务详情</h2><div class="fact"><span>任务</span><strong>每日简报</strong></div><div class="fact"><span>下一次</span><strong>明天 09:00</strong></div><div class="fact"><span>工作区</span><strong>当前工作区</strong></div><p>抽屉使用当前主题的实色表面，文字与背景保持清晰。</p></aside>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.dataset.scheme = params.get('scheme') === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.bgImage = params.has('wallpaper') ? 'on' : 'off';
+      document.querySelector('.scene').className = params.has('wallpaper') ? 'scene wallpaper' : 'scene standard';
+    </script>
+  </body>
+</html>
