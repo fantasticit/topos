@@ -33,6 +33,12 @@
   min-height: max(100%, 320px);
 }
 
+/* iframe 的缺省高度是 150px；页面型界面必须把宿主高度传进隔离文档。 */
+.surface[data-surface-layout='page'] > .frame,
+.surface[data-surface-layout='workspace'] > .frame {
+  height: 100%;
+}
+
 .surface[data-surface-ready='false'] > .frame,
 .surface[data-surface-ready='false'] > .embedded {
   visibility: hidden;
