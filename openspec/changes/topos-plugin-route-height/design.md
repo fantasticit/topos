@@ -6,9 +6,13 @@
 
 ## UX 初稿
 
-屏幕 S-ROUTE-HEIGHT-01，v1，2026-10-26，状态：初稿／待确认。可编辑源：[preview-height-v1.html](assets/preview-height-v1.html)。示意文件名与幻灯片内容均为虚构，不取用户原件。
+屏幕 S-ROUTE-HEIGHT-01，v1，2026-10-26，状态：实现前初稿。可编辑源：[preview-height-v1.html](assets/preview-height-v1.html)。原版覆盖亮暗主题就绪态；下方三个文字框描述点击前、加载中、就绪。示意文件名与幻灯片内容均为虚构，不取用户原件。
 
 ![S-ROUTE-HEIGHT-01 暗色和亮色初稿](assets/preview-height-v1.png)
+
+v2 是实现提交之后按独立审查意见补绘的状态图，不能算作事前设计。它保留亮暗主题的就绪态，并画出点击前、加载中、就绪、空态、读取失败五种内容区状态。可编辑源：[preview-height-v2.html](assets/preview-height-v2.html)。
+
+![S-ROUTE-HEIGHT-01 五种状态补图](assets/preview-height-v2.png)
 
 入口：打开「我的文件」，选中演示文稿。目标：预览正文持续占用页面剩余高度，列表和预览各自滚动。动作前为完整高度的文件列表；选中后同一内容区出现稳定的预览框，加载态只在框内；完成后阅读器替换加载内容，不移动栏位。关闭预览回到文件列表。减少动态效果时不做位移动画，状态直接替换。
 

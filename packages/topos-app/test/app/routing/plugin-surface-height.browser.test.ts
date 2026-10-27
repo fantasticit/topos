@@ -19,7 +19,7 @@ it.each(['page', 'workspace'])('插件 %s 路由的 iframe 填满宿主提供的
       <main style="height: 700px; padding: 20px">
         <div class="retainedRoute" style="height: 100%">
           <div class="surface" data-surface-layout="${layout}" data-surface-ready="true">
-            <iframe class="frame" title="测试界面" srcdoc="<!doctype html><html><body style='margin:0;height:100vh'>内容</body></html>"></iframe>
+            <iframe class="frame" title="测试界面" srcdoc="<!doctype html><html style='height:100%'><body style='margin:0;height:100%'><div id='reader' style='height:100%'>内容</div></body></html>"></iframe>
           </div>
         </div>
       </main>
@@ -32,6 +32,9 @@ it.each(['page', 'workspace'])('插件 %s 路由的 iframe 填满宿主提供的
     expect(frame).not.toBeNull();
     expect(surface!.height).toBeGreaterThanOrEqual(host!.height - 1);
     expect(frame!.height).toBeGreaterThanOrEqual(host!.height - 1);
+    const reader = await page.frameLocator('iframe').locator('#reader').boundingBox();
+    expect(reader).not.toBeNull();
+    expect(reader!.height).toBeGreaterThanOrEqual(host!.height - 1);
   } finally {
     await browser.close();
   }
