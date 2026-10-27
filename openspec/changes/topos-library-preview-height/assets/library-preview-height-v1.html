@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<style>
+  body { margin: 0; padding: 28px; font: 15px -apple-system, BlinkMacSystemFont, sans-serif; background: #e9ebef; color: #1e2530; }
+  h1 { margin: 0 0 20px; font-size: 20px; }
+  .row { display: flex; gap: 24px; }
+  .sample { flex: 1; }
+  .label { margin-bottom: 8px; font-weight: 650; }
+  .window { height: 430px; padding: 22px; border-radius: 14px; background: #fff; }
+  .dark .window { background: #181a20; color: #f1f1f4; }
+  .title { font-size: 23px; font-weight: 700; margin-bottom: 28px; }
+  .tools, .actions { height: 34px; color: #727983; border-bottom: 1px solid #d7dbe2; margin-bottom: 16px; }
+  .dark .tools, .dark .actions { color: #adb2bb; border-color: #424650; }
+  .preview { height: 265px; border: 1px solid #d7dbe2; border-radius: 14px; overflow: hidden; }
+  .dark .preview { border-color: #424650; }
+  .head { padding: 16px; border-bottom: 1px solid #d7dbe2; }
+  .dark .head { border-color: #424650; }
+  .meta { margin-top: 6px; color: #737b87; font-size: 13px; }
+  .dark .meta { color: #afb4bd; }
+  .page { width: 130px; height: 155px; margin: 18px auto; background: #f6f7f9; border: 1px solid #e3e5e9; padding: 14px; box-sizing: border-box; }
+  .dark .page { background: #292d37; border-color: #424650; }
+  .line { height: 6px; background: #bdc5d0; margin-bottom: 10px; border-radius: 3px; }
+  .line.short { width: 62%; }
+  footer { color: #68707d; margin-top: 14px; font-size: 13px; }
+</style>
+<h1>我的文件 · 预览高度初稿 v1</h1>
+<div class="row">
+  <section class="sample"><div class="label">亮色 · 常规窗口</div><div class="window"><div class="title">我的文件</div><div class="tools">全部类型　　搜索文件名称</div><div class="actions">已选 0 项　　全选筛选结果</div><div class="preview"><div class="head"><strong>南京旅游攻略.docx</strong><div class="meta">可用　·　文档　·　44.3 KB</div></div><div class="page"><div class="line"></div><div class="line short"></div><div class="line"></div><div class="line short"></div></div></div></div><footer>预览区填满剩余高度；页内内容可滚动。</footer></section>
+  <section class="sample dark"><div class="label">暗色 · 常规窗口</div><div class="window"><div class="title">我的文件</div><div class="tools">全部类型　　搜索文件名称</div><div class="actions">已选 0 项　　全选筛选结果</div><div class="preview"><div class="head"><strong>南京旅游攻略.docx</strong><div class="meta">可用　·　文档　·　44.3 KB</div></div><div class="page"><div class="line"></div><div class="line short"></div><div class="line"></div><div class="line short"></div></div></div></div><footer>窄窗口保持同一高度，文件表让位给预览区。</footer></section>
+</div>
+</html>
