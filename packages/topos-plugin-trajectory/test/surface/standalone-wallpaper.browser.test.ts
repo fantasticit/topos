@@ -9,6 +9,17 @@ const css = readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/surface/standalone.css'),
   'utf8',
 );
+const paneCss = readFileSync(
+  path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../src/surface/ui/trajectory-pane.module.css',
+  ),
+  'utf8',
+);
+const detailRule = paneCss.match(/\.detail\s*\{[^}]*\}/u)?.[0];
+if (detailRule === undefined) {
+  throw new Error('轨迹详情内容面样式未找到。');
+}
 
 function alpha(value: string): number {
   return value.startsWith('rgba') ? Number(value.match(/[\d.]+/gu)?.[3]) : 1;
@@ -22,22 +33,26 @@ it.each([
   const page = await browser.newPage();
   try {
     await page.setContent(
-      '<html data-scheme="dark" data-bg-image="on"><body><div id="root"><section id="content">内容</section></div></body></html>',
+      '<html data-scheme="dark" data-bg-image="on"><body><div id="root"><section id="content">内容</section><aside class="detail">详情</aside></div></body></html>',
     );
-    await page.addStyleTag({ content: `${css}\n#content { background: var(--surface-content); }` });
+    await page.addStyleTag({
+      content: `${css}\n#content { background: var(--surface-content); }\n${detailRule}`,
+    });
     const colors = await page.evaluate(() =>
-      ['html', 'body', '#root', '#content'].map(
+      ['html', 'body', '#root', '#content', '.detail'].map(
         (selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor,
       ),
     );
-    expect(colors.map(alpha)).toEqual([0, 0, 0, 0]);
+    expect(colors.map(alpha)).toEqual([0, 0, 0, 0, 0]);
     await page.locator('html').evaluate((root) => {
       delete (root as HTMLElement).dataset['bgImage'];
     });
-    const solid = await page
-      .locator('#content')
-      .evaluate((node) => getComputedStyle(node).backgroundColor);
-    expect(alpha(solid)).toBe(1);
+    const solid = await page.evaluate(() =>
+      ['#content', '.detail'].map(
+        (selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor,
+      ),
+    );
+    expect(solid.map(alpha)).toEqual([1, 1]);
   } finally {
     await browser.close();
   }

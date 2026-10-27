@@ -147,6 +147,34 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     );
   });
 
+  it('首次外观确认后、iframe 加载前切换主题时等待新确认', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort(undefined, 3);
+    const frame = screen.getByTitle('夹具分区');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'dark',
+      backgroundImage: 'off',
+    });
+    await Promise.resolve();
+    document.documentElement.dataset['scheme'] = 'light';
+    fireEvent.load(frame);
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
   it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     document.documentElement.dataset['scheme'] = 'dark';
@@ -154,7 +182,7 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     const { bridge } = hostWithTopics();
     const view = render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
     const received: unknown[] = [];
-    await connectedPort((port) => {
+    const port = await connectedPort((port) => {
       port.onmessage = (event) => received.push(event.data);
     });
     await waitFor(() =>
@@ -174,10 +202,10 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
       }),
     );
     view.unmount();
-    const count = received.length;
+    const post = vi.spyOn(port.peer as TestPort, 'postMessage');
     document.documentElement.dataset['scheme'] = 'dark';
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(received).toHaveLength(count);
+    await Promise.resolve();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('声明过的主题按界面所属插件订阅并把事件推回端口；未声明的被拒', async () => {
@@ -221,11 +249,11 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     await waitFor(() => expect(received).toHaveLength(1));
 
     view.rerender(<PluginSurfaceHost active={false} bridge={bridge} surface={section} />);
+    const post = vi.spyOn(port.peer as TestPort, 'postMessage');
     await opened[0]?.request.listener({ cursor: 'late', payload: {} });
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(opened[0]?.closed()).toBe(true);
-    expect(received).toHaveLength(1);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('摘要只在外层接收时交付，否则拒收', async () => {

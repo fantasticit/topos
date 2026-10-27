@@ -1,11 +1,12 @@
 import { Button } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { type SurfaceInstancesPush, type SurfaceReport } from '@topos/plugin-contract';
+import type { SurfaceInstancesPush, SurfaceReport } from '@topos/plugin-contract';
 
 import styles from './plugin-surface-host.module.css';
 import { bindSurfacePort, type SurfaceChannel } from './plugin-surface-port.js';
 import { pushSurfaceAppearance } from './plugin-surface-appearance-push.js';
-import { appearanceReadySignal } from './plugin-surface-appearance-ready.js';
+import { appearanceCanReveal, appearanceReadySignal } from './plugin-surface-appearance-ready.js';
+import type { AppearanceConfirmation } from './plugin-surface-appearance-ready.js';
 import { createSurfaceTopicBridge, type SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
@@ -62,7 +63,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const [readyNonce, setReadyNonce] = useState<string | null>(null);
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
-  const appearanceReady = useRef(false);
+  const appearanceReady = useRef<AppearanceConfirmation>(null);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -149,7 +150,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       return;
     }
     frameLoaded.current = false;
-    appearanceReady.current = false;
+    appearanceReady.current = null;
     let disposePort: (() => void) | undefined;
     let stopAppearance: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
@@ -171,10 +172,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         return;
       }
       window.removeEventListener('message', connect);
-      appearanceReady.current = !(
-        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 3
-      );
-      if (frameLoaded.current && appearanceReady.current) {
+      appearanceReady.current =
+        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 3 ? null : 'legacy';
+      if (frameLoaded.current && appearanceReady.current === 'legacy') {
         setReadyNonce(session.nonce);
       }
       const channel = new MessageChannel();
@@ -210,8 +210,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             ),
           ),
         () => topics.dispose(),
-        appearanceReadySignal(document.documentElement, () => {
-          appearanceReady.current = true;
+        appearanceReadySignal(document.documentElement, (ready) => {
+          appearanceReady.current = ready;
           if (frameLoaded.current) {
             setReadyNonce(session.nonce);
           }
@@ -352,7 +352,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         title={props.surface.title}
         onLoad={() => {
           frameLoaded.current = true;
-          if (appearanceReady.current) {
+          if (appearanceCanReveal(document.documentElement, appearanceReady.current)) {
             setReadyNonce(session.nonce);
           }
         }}

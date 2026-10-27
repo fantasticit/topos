@@ -59,7 +59,18 @@ describe('界面侧随机标识', () => {
       },
       removeEventListener: () => undefined,
     });
-    vi.stubGlobal('document', { querySelector: () => null, createElement: () => ({}) });
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('document', {
+      documentElement: { dataset: {}, style: { colorScheme: '' } },
+      querySelector: () => null,
+      createElement: () => ({}),
+    });
 
     const client = await connectPluginSurface('fixture');
     await client.call('workspace.list');

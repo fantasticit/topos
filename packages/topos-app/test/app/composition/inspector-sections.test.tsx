@@ -174,7 +174,11 @@ describe('会话检视分区槽', () => {
     const port = handshake('workspace-bound');
     ports.set('workspace-bound', port);
     const response = new Promise<unknown>((resolve) => {
-      port.onmessage = (event) => resolve(event.data);
+      port.onmessage = (event) => {
+        if ((event.data as { kind?: unknown }).kind === 'topos.surface.response') {
+          resolve(event.data);
+        }
+      };
     });
     port.postMessage({
       kind: 'topos.surface.request',
@@ -212,7 +216,11 @@ describe('会话检视分区槽', () => {
     );
     const port = handshake('changing-workspace');
     const response = new Promise<unknown>((resolve) => {
-      port.onmessage = (event) => resolve(event.data);
+      port.onmessage = (event) => {
+        if ((event.data as { kind?: unknown }).kind === 'topos.surface.response') {
+          resolve(event.data);
+        }
+      };
     });
     port.postMessage({
       kind: 'topos.surface.request',

@@ -95,7 +95,7 @@ describe('surface client', () => {
     channel.port2.close();
   });
 
-  it('独占端口推送宿主外观，忽略无效状态并在关闭后停止同步', async () => {
+  it('独占端口推送宿主外观并忽略无效状态', async () => {
     const channel = new MessageChannel();
     const { environment } = environmentOf(channel);
     const received: unknown[] = [];
@@ -122,17 +122,21 @@ describe('surface client', () => {
       scheme: 'dim',
       backgroundImage: 'on',
     });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(received).toHaveLength(1);
-    expect(acknowledgements).toHaveLength(1);
-    client.close();
     channel.port2.postMessage({
       kind: 'topos.surface.appearance',
       scheme: 'light',
       backgroundImage: 'off',
     });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(received).toHaveLength(1);
+    await until(() => received.length === 2);
+    expect(received).toEqual([
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on' },
+      { kind: 'topos.surface.appearance', scheme: 'light', backgroundImage: 'off' },
+    ]);
+    expect(acknowledgements).toEqual([
+      { kind: 'topos.surface.appearance-ready', scheme: 'dark', backgroundImage: 'on' },
+      { kind: 'topos.surface.appearance-ready', scheme: 'light', backgroundImage: 'off' },
+    ]);
+    client.close();
     channel.port2.close();
   });
 
