@@ -58,7 +58,9 @@ describe('记忆设置界面的清单声明', () => {
     );
     const html = await readFile(path.join(process.cwd(), 'surface/index.html'), 'utf8');
 
-    expect(standalone).toContain(`connectPluginSurface('${row?.id ?? ''}')`);
+    expect(standalone).toContain(
+      `connectPluginSurface('${row?.id ?? ''}', { waitForThemeCommit: true })`,
+    );
     expect(MEMORY_SETTINGS_SURFACE.id).toBe(row?.id);
     expect(html).toContain('src="../src/surface/standalone.tsx"');
   });
