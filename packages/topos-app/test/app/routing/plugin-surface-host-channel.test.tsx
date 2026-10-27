@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
@@ -87,7 +87,10 @@ function hostWithTopics() {
   return { bridge, opened };
 }
 
-async function connectedPort(onConnect?: (port: TestPort) => void): Promise<TestPort> {
+async function connectedPort(
+  onConnect?: (port: TestPort) => void,
+  protocolMinor = 0,
+): Promise<TestPort> {
   const frame = (await screen.findByTitle('夹具分区')) as HTMLIFrameElement;
   const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
   window.dispatchEvent(
@@ -96,7 +99,7 @@ async function connectedPort(onConnect?: (port: TestPort) => void): Promise<Test
       data: {
         kind: 'topos.surface.connect',
         nonce: 'section-nonce',
-        protocol: { major: 1, minor: 0 },
+        protocol: { major: 1, minor: protocolMinor },
         surfaceId: 'fixture-section',
         generation: 1,
       },
@@ -116,6 +119,34 @@ function request(port: TestPort, requestId: string, capability: string, input: u
 }
 
 describe('界面容器：主题订阅与摘要上报经独占端口', () => {
+  it('新版隔离界面在确认首次外观前保持隐藏', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort(undefined, 3);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    document.documentElement.dataset['scheme'] = 'dark';
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await Promise.resolve();
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'dark',
+      backgroundImage: 'off',
+    });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
   it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     document.documentElement.dataset['scheme'] = 'dark';

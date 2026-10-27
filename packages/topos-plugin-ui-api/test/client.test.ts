@@ -99,6 +99,8 @@ describe('surface client', () => {
     const channel = new MessageChannel();
     const { environment } = environmentOf(channel);
     const received: unknown[] = [];
+    const acknowledgements: unknown[] = [];
+    channel.port2.onmessage = (event) => acknowledgements.push(event.data);
     const client = await connectPluginSurface('fixture-route', {
       ...environment,
       applyAppearance: (appearance) => received.push(appearance),
@@ -112,6 +114,9 @@ describe('surface client', () => {
     expect(received).toEqual([
       { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on' },
     ]);
+    expect(acknowledgements).toEqual([
+      { kind: 'topos.surface.appearance-ready', scheme: 'dark', backgroundImage: 'on' },
+    ]);
     channel.port2.postMessage({
       kind: 'topos.surface.appearance',
       scheme: 'dim',
@@ -119,6 +124,7 @@ describe('surface client', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(received).toHaveLength(1);
+    expect(acknowledgements).toHaveLength(1);
     client.close();
     channel.port2.postMessage({
       kind: 'topos.surface.appearance',

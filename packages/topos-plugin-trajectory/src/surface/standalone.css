@@ -53,6 +53,16 @@ body,
   background: transparent;
 }
 
+:root[data-bg-image='on'] {
+  --surface-content: transparent;
+}
+
+:root[data-bg-image='on'],
+:root[data-bg-image='on'] body,
+:root[data-bg-image='on'] #root {
+  background: transparent;
+}
+
 *,
 *::before,
 *::after {

@@ -1,5 +1,6 @@
 import type {
   SurfaceAppearancePush,
+  SurfaceAppearanceReady,
   SurfaceInstancesPush,
   SurfaceReport,
   SurfaceTopicPush,
@@ -195,6 +196,23 @@ function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
     : null;
 }
 
+function applyAppearancePush(
+  port: MessagePort,
+  apply: ((appearance: SurfaceAppearancePush) => void) | undefined,
+  appearance: SurfaceAppearancePush,
+): void {
+  if (apply === undefined) {
+    return;
+  }
+  apply(appearance);
+  const ready: SurfaceAppearanceReady = {
+    kind: 'topos.surface.appearance-ready',
+    scheme: appearance.scheme,
+    backgroundImage: appearance.backgroundImage,
+  };
+  port.postMessage(ready);
+}
+
 type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
 
 /** 实时卡实例的收件处：留住最新一组，后到的监听立刻拿到它。 */
@@ -282,7 +300,7 @@ function clientOf(
   port.onmessage = (event) => {
     const appearance = appearancePushOf(event.data);
     if (appearance !== null) {
-      applyAppearance?.(appearance);
+      applyAppearancePush(port, applyAppearance, appearance);
       return;
     }
     if (instances.receive(event.data)) {

@@ -5,6 +5,7 @@ import { type SurfaceInstancesPush, type SurfaceReport } from '@topos/plugin-con
 import styles from './plugin-surface-host.module.css';
 import { bindSurfacePort, type SurfaceChannel } from './plugin-surface-port.js';
 import { pushSurfaceAppearance } from './plugin-surface-appearance-push.js';
+import { appearanceReadySignal } from './plugin-surface-appearance-ready.js';
 import { createSurfaceTopicBridge, type SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
@@ -61,7 +62,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const [readyNonce, setReadyNonce] = useState<string | null>(null);
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
-  const frameConnected = useRef(false);
+  const appearanceReady = useRef(false);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -148,7 +149,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       return;
     }
     frameLoaded.current = false;
-    frameConnected.current = false;
+    appearanceReady.current = false;
     let disposePort: (() => void) | undefined;
     let stopAppearance: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
@@ -170,8 +171,10 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         return;
       }
       window.removeEventListener('message', connect);
-      frameConnected.current = true;
-      if (frameLoaded.current) {
+      appearanceReady.current = !(
+        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 3
+      );
+      if (frameLoaded.current && appearanceReady.current) {
         setReadyNonce(session.nonce);
       }
       const channel = new MessageChannel();
@@ -207,6 +210,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             ),
           ),
         () => topics.dispose(),
+        appearanceReadySignal(document.documentElement, () => {
+          appearanceReady.current = true;
+          if (frameLoaded.current) {
+            setReadyNonce(session.nonce);
+          }
+        }),
       );
       frame.current?.contentWindow?.postMessage(
         {
@@ -343,7 +352,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         title={props.surface.title}
         onLoad={() => {
           frameLoaded.current = true;
-          if (frameConnected.current) {
+          if (appearanceReady.current) {
             setReadyNonce(session.nonce);
           }
         }}

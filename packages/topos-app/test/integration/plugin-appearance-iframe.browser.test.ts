@@ -15,7 +15,12 @@ beforeAll(async () => {
     root,
     configFile: false,
     cacheDir: browserTestCacheDir(import.meta.url),
-    resolve: { alias: { '@': path.join(root, 'src') } },
+    resolve: {
+      alias: {
+        '@topos/plugin-ui-api': path.resolve(root, '../topos-plugin-ui-api/src/index.ts'),
+        '@': path.join(root, 'src'),
+      },
+    },
     server: { host: '127.0.0.1', port: 0, cors: true },
   });
   await server.listen();
@@ -48,6 +53,7 @@ it.each([
         await frame
           .locator('html[data-late-paint="done"][data-scheme="dark"][data-bg-image="on"]')
           .waitFor({ timeout: 5_000 });
+        await page.locator('[data-surface-ready="true"]').waitFor();
       } catch {
         throw new Error(
           JSON.stringify({

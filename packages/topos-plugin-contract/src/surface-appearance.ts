@@ -4,3 +4,10 @@ export interface SurfaceAppearancePush {
   readonly scheme: 'light' | 'dark';
   readonly backgroundImage: 'on' | 'off';
 }
+
+/** 界面已把首次外观写入自己的文档，宿主此后才显示 iframe。 */
+export interface SurfaceAppearanceReady {
+  readonly kind: 'topos.surface.appearance-ready';
+  readonly scheme: SurfaceAppearancePush['scheme'];
+  readonly backgroundImage: SurfaceAppearancePush['backgroundImage'];
+}
