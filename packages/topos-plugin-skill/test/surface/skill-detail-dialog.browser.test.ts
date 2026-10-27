@@ -23,9 +23,11 @@ const skillRoot = path.resolve(here, '../..');
 const require = (id: string) => path.resolve(skillRoot, '..', '..', 'node_modules', id);
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
+<style>html[data-bg-image='on'] { --surface-content: transparent; }</style>
 <link rel="stylesheet" href="/reset.css"></head>
 <body><div id="host"></div><script type="module">
 import * as surface from '/embedded.js';
+if (location.search.includes('wallpaper')) document.documentElement.dataset.bgImage = 'on';
 const host = document.getElementById('host');
 const root = document.createElement('div');
 root.dataset.pluginSurfaceRoot = 'skills';
@@ -156,6 +158,23 @@ describe.each(engines)('技能详情弹窗几何（%s）', (_name, type) => {
     await page.locator('.skill-reader h1').waitFor();
     return page;
   }
+
+  it('图片主题下技能卡露出工作面，详情弹窗仍是不透明表面', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    await page.goto(`${baseUrl}?wallpaper`);
+    await page.waitForFunction('window.__ready === true');
+    const card = page.locator('.skill-card').first();
+    expect(await card.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    await page.getByRole('button', { name: '查看deck' }).click();
+    const modal = page.locator('.skill-reader-modal .ant-modal-container');
+    await modal.waitFor();
+    expect(await modal.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    await page.close();
+  });
 
   it.each(['light', 'dark'])('本地目录选择器在 560px %s 主题下可选路径且不溢出', async (scheme) => {
     const page = await browser.newPage({ viewport: { width: 560, height: 700 } });

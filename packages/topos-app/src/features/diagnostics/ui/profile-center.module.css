@@ -80,7 +80,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 
 .tileValue {
@@ -104,7 +104,7 @@
   padding: 14px 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 
 .tokenTotal {
@@ -203,7 +203,7 @@
   padding: var(--card-padding-compact) var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   transition: border-color var(--motion);
 }
 

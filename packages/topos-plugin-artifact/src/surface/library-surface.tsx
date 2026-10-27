@@ -1,9 +1,8 @@
-import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import type { ListedWorkspace } from '@topos/ui/surface.js';
 import { AppStatics, appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
@@ -146,12 +145,13 @@ export function LibrarySurfaceApp(props: {
     },
     [service],
   );
-  const theme = useMemo(
-    () => antdTheme(props.scheme, props.typeSize),
-    [props.scheme, props.typeSize],
-  );
   return (
-    <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
+    <SurfaceConfigProvider
+      locale={zhCN}
+      scheme={props.scheme}
+      typeSize={props.typeSize}
+      button={BUTTON_CONFIG}
+    >
       <AppStatics>
         <LibraryPane
           items={page.rows}
@@ -167,7 +167,7 @@ export function LibrarySurfaceApp(props: {
           onAddToTask={onAddToTask}
         />
       </AppStatics>
-    </ConfigProvider>
+    </SurfaceConfigProvider>
   );
 }
 

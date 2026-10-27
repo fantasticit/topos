@@ -4,12 +4,11 @@
  *
  * 黑板随会话推进重读（平台的 `conversation.current` 带脉冲）：成员收场、团长写板都会让转录前进。
  */
-import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useMemo, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { avatarsByAgentOf, type SummonCard } from '@topos/ui/agent.js';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { AgentAvatarProvider } from '@topos/ui/shared/ui/AgentAvatar.js';
 
 import { memberCardPayloadOf } from '../protocol/member-cards.js';
@@ -51,15 +50,16 @@ export function MemberCardsApp(props: {
     });
   }, [summons]);
   const source = useMemo(() => surfaceAvatarSource(client), [client]);
-  const theme = useMemo(
-    () => antdTheme(props.appearance.scheme, props.appearance.typeSize),
-    [props.appearance.scheme, props.appearance.typeSize],
-  );
   return (
-    <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
+    <SurfaceConfigProvider
+      locale={zhCN}
+      scheme={props.appearance.scheme}
+      typeSize={props.appearance.typeSize}
+      button={BUTTON_CONFIG}
+    >
       <AgentAvatarProvider source={source} avatars={avatars}>
         <MemberBoardView client={client} members={members} />
       </AgentAvatarProvider>
-    </ConfigProvider>
+    </SurfaceConfigProvider>
   );
 }

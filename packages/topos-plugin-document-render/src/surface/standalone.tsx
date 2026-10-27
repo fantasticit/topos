@@ -1,10 +1,9 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { paintSurfaceRoot, surfaceAppearanceOf } from './appearance.js';
 import { createSettingsPort } from './settings-port.js';
@@ -23,13 +22,14 @@ export async function mountDocumentRenderSurface(
     paintSurfaceRoot(document.documentElement, appearance);
   }
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
       button={{ autoInsertSpace: false }}
     >
       <DocumentRenderSettings port={createSettingsPort(client)} />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
   return () => {
     root.unmount();

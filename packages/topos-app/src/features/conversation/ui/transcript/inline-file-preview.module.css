@@ -51,7 +51,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   overflow: hidden;
 }
 

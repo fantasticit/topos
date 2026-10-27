@@ -1,11 +1,10 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
 import type { InputRequest } from '@topos/core/protocol';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { paintSurfaceRoot, surfaceAppearanceOf, type McpSurfaceAppearance } from './appearance.js';
 import { createMcpPort } from './data/mcp-port.js';
@@ -62,9 +61,10 @@ async function renderSetup(
     throw new Error('配置请求无法识别。');
   }
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
       button={{ autoInsertSpace: false }}
     >
       <main className="mcp-setup-page">
@@ -81,7 +81,7 @@ async function renderSetup(
           }}
         />
       </main>
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
 }
 

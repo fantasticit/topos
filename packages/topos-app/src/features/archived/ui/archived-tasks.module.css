@@ -10,7 +10,7 @@
   align-items: center;
   gap: 10px;
   padding-bottom: 4px;
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 
 .search {

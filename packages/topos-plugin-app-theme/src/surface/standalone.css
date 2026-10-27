@@ -253,7 +253,7 @@ section h2 {
   overflow: hidden;
   border: 1px solid hsl(var(--surface-border));
   border-radius: 10px;
-  background: hsl(var(--surface-card));
+  background: var(--surface-content, hsl(var(--surface-card)));
 }
 
 .theme-card[data-active='true'] {
@@ -402,7 +402,7 @@ section h2 {
   overflow: hidden;
   border: 1px solid hsl(var(--surface-border));
   border-radius: 10px;
-  background: hsl(var(--surface-card));
+  background: var(--surface-content, hsl(var(--surface-card)));
 }
 
 .setting-row {

@@ -1,10 +1,9 @@
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { SessionReplay } from '@topos/core/observability';
-import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import { TrajectoryPane } from './ui/TrajectoryPane.js';
@@ -119,9 +118,9 @@ function ThemedTrajectory(props: {
 }) {
   const scheme = useColorScheme();
   return (
-    <ConfigProvider locale={zhCN} theme={antdTheme(scheme, props.typeSize)}>
+    <SurfaceConfigProvider locale={zhCN} scheme={scheme} typeSize={props.typeSize}>
       <TrajectorySurfaceApp client={props.client} initial={props.initial} />
-    </ConfigProvider>
+    </SurfaceConfigProvider>
   );
 }
 

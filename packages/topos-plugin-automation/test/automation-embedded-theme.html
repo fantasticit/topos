@@ -6,6 +6,7 @@
     <style>
       :root {
         --card: 0 0% 100%;
+        --surface-content: hsl(var(--card));
         --foreground: 240 6% 11%;
         --border: 240 6% 88%;
         --subtle: 240 4% 46%;
@@ -22,6 +23,10 @@
         background: hsl(var(--card));
         color: hsl(var(--foreground));
       }
+      :root[data-bg-image='on'] body {
+        background:
+          linear-gradient(125deg, hsl(var(--card)), hsl(var(--foreground) / 0.18)), hsl(var(--card));
+      }
     </style>
   </head>
   <body>
@@ -31,6 +36,9 @@
         new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
       document.documentElement.dataset.scheme = scheme;
       document.documentElement.style.colorScheme = scheme;
+      if (new URLSearchParams(location.search).has('wallpaper')) {
+        document.documentElement.dataset.bgImage = 'on';
+      }
       const pendingAppearance = new URLSearchParams(location.search).has('pendingAppearance');
       const bundleUrl = '/embedded-build.js';
       const surface = await import(/* @vite-ignore */ bundleUrl);
@@ -44,7 +52,29 @@
               ? new Promise(() => undefined)
               : { appearance: { scheme } }
             : {},
-        callControl: async () => ({ tasks: [], scheduler: {} }),
+        callControl: async (method) =>
+          method === 'automation.list' && new URLSearchParams(location.search).has('task')
+            ? {
+                tasks: [
+                  {
+                    task: {
+                      taskId: 'daily-brief',
+                      name: '每日简报',
+                      enabled: true,
+                      timeZone: 'America/Los_Angeles',
+                      approvedMode: 'read-only',
+                      trigger: {
+                        kind: 'calendar',
+                        cadence: { unit: 'daily' },
+                        at: { hour: 9, minute: 0 },
+                      },
+                    },
+                    nextRun: { state: 'scheduled', atEpochMs: 1793116800000 },
+                  },
+                ],
+                scheduler: { state: 'running', detail: '' },
+              }
+            : { tasks: [], scheduler: {} },
         subscribe: () => () => undefined,
         report: async () => undefined,
         onInstances: () => () => undefined,

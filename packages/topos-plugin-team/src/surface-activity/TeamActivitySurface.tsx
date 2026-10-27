@@ -6,7 +6,6 @@
  * 可见时报 `absorbsActivity`：App 自带的「任务」分区因此不再重复列本插件与它依赖插件的活动行
  * （与迁移前「有团队时任务行交给团队分区」同一个外观）。
  */
-import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -17,7 +16,7 @@ import {
   type SummonCard,
   type SummonCatalog,
 } from '@topos/ui/agent.js';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { AgentAvatarProvider } from '@topos/ui/shared/ui/AgentAvatar.js';
 
 import type { BlackboardCursor } from '../blackboard-cursor.js';
@@ -149,15 +148,16 @@ export function TeamActivitySurface(props: {
   }, [client, card]);
   const avatars = useMemo(() => avatarsByAgentOf(catalog), [catalog]);
   const source = useMemo(() => surfaceAvatarSource(client), [client]);
-  const theme = useMemo(
-    () => antdTheme(props.appearance.scheme, props.appearance.typeSize),
-    [props.appearance.scheme, props.appearance.typeSize],
-  );
   if (card === undefined) {
     return null;
   }
   return (
-    <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
+    <SurfaceConfigProvider
+      locale={zhCN}
+      scheme={props.appearance.scheme}
+      typeSize={props.appearance.typeSize}
+      button={BUTTON_CONFIG}
+    >
       <AgentAvatarProvider source={source} avatars={avatars}>
         <div className={styles.inspector}>
           <TeamActivityPanel
@@ -173,6 +173,6 @@ export function TeamActivitySurface(props: {
           />
         </div>
       </AgentAvatarProvider>
-    </ConfigProvider>
+    </SurfaceConfigProvider>
   );
 }

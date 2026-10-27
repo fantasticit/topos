@@ -10,6 +10,7 @@
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;
   --card: 0 0% 100%;
+  --surface-content: hsl(var(--card));
   --border: 240 6% 88%;
   --subtle: 240 4% 46%;
   --tone-slate: 215 14% 46%;
