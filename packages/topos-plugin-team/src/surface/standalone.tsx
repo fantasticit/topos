@@ -160,7 +160,10 @@ export async function mountTeamSurface(
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client =
-      providedClient ?? (ownedClient = await connectPluginSurface('agent-collaboration'));
+      providedClient ??
+      (ownedClient = await connectPluginSurface('agent-collaboration', {
+        waitForThemeCommit: true,
+      }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownedClient !== undefined) {
       paintSurfaceRoot(document.documentElement, appearance);

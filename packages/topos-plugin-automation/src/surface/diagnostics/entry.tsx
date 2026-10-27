@@ -28,7 +28,9 @@ export async function mountAutomationDiagnosticsSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('automation-diagnostics'));
+  const client =
+    providedClient ??
+    (await connectPluginSurface('automation-diagnostics', { waitForThemeCommit: true }));
   const scheme = await surfaceSchemeOf(client);
   if (ownsClient) {
     paintSurfaceScheme(document.documentElement, scheme);

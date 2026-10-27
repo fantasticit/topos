@@ -35,7 +35,8 @@ export async function mountMcpSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('mcp'));
+  const client =
+    providedClient ?? (await connectPluginSurface('mcp', { waitForThemeCommit: true }));
   const appearance = await surfaceAppearanceOf(client);
   if (providedClient === undefined) {
     paintSurfaceRoot(document.documentElement, appearance);

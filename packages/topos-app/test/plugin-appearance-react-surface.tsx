@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-void connectPluginSurface('fixture-appearance').then(() => {
+void connectPluginSurface('fixture-appearance', { waitForThemeCommit: true }).then(() => {
   document.documentElement.dataset['connected'] = 'true';
   window.releaseThemeRender = () => {
     createRoot(document.getElementById('root')!).render(

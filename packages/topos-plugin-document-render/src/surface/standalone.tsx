@@ -16,7 +16,9 @@ export async function mountDocumentRenderSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('document-render-settings'));
+  const client =
+    providedClient ??
+    (await connectPluginSurface('document-render-settings', { waitForThemeCommit: true }));
   const appearance = await surfaceAppearanceOf(client);
   if (ownsClient) {
     paintSurfaceRoot(document.documentElement, appearance);

@@ -132,7 +132,9 @@ export async function mountAutomationSurface(
   const root = createRoot(element);
   let ownedClient: PluginSurfaceClient | undefined;
   try {
-    const client = providedClient ?? (ownedClient = await connectPluginSurface('automation'));
+    const client =
+      providedClient ??
+      (ownedClient = await connectPluginSurface('automation', { waitForThemeCommit: true }));
     await renderAutomation(root, client, ownedClient !== undefined);
     return () => {
       root.unmount();

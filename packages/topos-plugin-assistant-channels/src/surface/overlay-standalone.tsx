@@ -31,7 +31,10 @@ export async function mountAssistantChannelOverlay(
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
   const client =
-    providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_OVERLAY_SURFACE.id));
+    providedClient ??
+    (await connectPluginSurface(ASSISTANT_CHANNEL_OVERLAY_SURFACE.id, {
+      waitForThemeCommit: true,
+    }));
   if (ownsClient) {
     document.documentElement.dataset.scheme = (
       await loadAssistantChannelSurfaceContext(client)

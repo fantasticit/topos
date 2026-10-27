@@ -87,7 +87,7 @@ async function renderSetup(
 
 export async function mountMcpSetupSurface(element: HTMLElement): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('setup-request');
+  const client = await connectPluginSurface('setup-request', { waitForThemeCommit: true });
   const appearance = await surfaceAppearanceOf(client);
   paintSurfaceRoot(document.documentElement, appearance);
   await renderSetup(root, client, appearance);

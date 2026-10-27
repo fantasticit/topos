@@ -17,7 +17,9 @@ export async function mountWebSettingsSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface(WEB_SETTINGS_SURFACE.id));
+  const client =
+    providedClient ??
+    (await connectPluginSurface(WEB_SETTINGS_SURFACE.id, { waitForThemeCommit: true }));
   const appearance = await surfaceAppearanceOf(client);
   if (ownsClient) {
     paintSurfaceRoot(document.documentElement, appearance);

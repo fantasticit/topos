@@ -37,6 +37,7 @@ export {
   type PluginSurfaceClient,
   type PluginSurfaceTopicMessage,
   type PluginSurfaceEnvironment,
+  type PluginSurfaceConnectionOptions,
 } from './client.js';
 
 export { randomSurfaceId } from './random-id.js';

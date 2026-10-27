@@ -156,7 +156,8 @@ export async function mountTrajectorySurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('trajectory'));
+  const client =
+    providedClient ?? (await connectPluginSurface('trajectory', { waitForThemeCommit: true }));
   await renderTrajectory(root, client, ownsClient);
   return () => {
     root.unmount();

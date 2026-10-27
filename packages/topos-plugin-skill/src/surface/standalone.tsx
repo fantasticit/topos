@@ -280,7 +280,9 @@ export async function mountSkillSurface(
   const root = createRoot(element);
   let ownedClient: PluginSurfaceClient | undefined;
   try {
-    const client = providedClient ?? (ownedClient = await connectPluginSurface('skills'));
+    const client =
+      providedClient ??
+      (ownedClient = await connectPluginSurface('skills', { waitForThemeCommit: true }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownedClient !== undefined) {
       paintSurfaceRoot(document.documentElement, appearance);

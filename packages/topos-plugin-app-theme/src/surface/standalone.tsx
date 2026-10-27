@@ -332,7 +332,9 @@ export async function mountAppearanceSurface(
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('appearance-settings'));
+  const client =
+    providedClient ??
+    (await connectPluginSurface('appearance-settings', { waitForThemeCommit: true }));
   const root = createRoot(element);
   root.render(
     <ConfigProvider locale={zhCN}>

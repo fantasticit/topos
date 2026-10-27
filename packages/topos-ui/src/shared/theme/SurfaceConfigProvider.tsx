@@ -6,21 +6,16 @@ import type { ColorScheme } from './theme.js';
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
-// 独立界面在连接宿主之前已加载此模块，因此可等待组件主题实际提交再确认外观。
-if (typeof document !== 'undefined') {
-  document.documentElement.dataset['themeCommitRequired'] = 'true';
-}
-
 function hostThemeState(): string {
   const root = document.documentElement;
-  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}`;
+  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}`;
 }
 
 function subscribeHostTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-scheme', 'data-bg-image'],
+    attributeFilter: ['data-scheme', 'data-bg-image', 'data-theme-request'],
   });
   return () => observer.disconnect();
 }
@@ -37,11 +32,12 @@ export function SurfaceConfigProvider(
 /** 需要附加品牌 token 的插件也复用同一份实时宿主主题快照。 */
 export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: number) {
   const hostState = useSyncExternalStore(subscribeHostTheme, hostThemeState, hostThemeState);
-  const [hostScheme, backgroundImage] = hostState.split(':');
+  const [hostScheme, backgroundImage, requestSequence] = hostState.split(':');
   const scheme = hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
   const wallpaper = backgroundImage === 'on';
   useLayoutEffect(() => {
-    document.documentElement.dataset['themeCommitted'] = `${scheme}:${wallpaper ? 'on' : 'off'}`;
-  }, [scheme, wallpaper]);
+    document.documentElement.dataset['themeCommitted'] =
+      `${scheme}:${wallpaper ? 'on' : 'off'}:${requestSequence}`;
+  }, [scheme, wallpaper, requestSequence]);
   return useMemo(() => antdTheme(scheme, typeSize, wallpaper), [scheme, typeSize, wallpaper]);
 }

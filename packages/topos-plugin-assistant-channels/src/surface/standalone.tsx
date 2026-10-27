@@ -52,7 +52,8 @@ export async function mountAssistantChannelSurface(
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
   const client =
-    providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_CONFIG_SURFACE.id));
+    providedClient ??
+    (await connectPluginSurface(ASSISTANT_CHANNEL_CONFIG_SURFACE.id, { waitForThemeCommit: true }));
   if (ownsClient) {
     document.documentElement.dataset.scheme = (
       await loadAssistantChannelSurfaceContext(client)

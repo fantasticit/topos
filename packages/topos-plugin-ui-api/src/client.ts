@@ -41,6 +41,11 @@ export interface PluginSurfaceEnvironment {
   randomId(): string;
 }
 
+export interface PluginSurfaceConnectionOptions {
+  /** React 主题 Provider 提交本次外观后才向宿主确认。 */
+  readonly waitForThemeCommit?: true;
+}
+
 export interface PluginSurfaceTopicMessage {
   readonly seq: number;
   readonly payload: unknown;
@@ -123,8 +128,11 @@ function lateKeyListeners(): Pick<
   };
 }
 
-function browserEnvironment(): PluginSurfaceEnvironment {
-  const appearance = createAppearanceSync(document.documentElement);
+function browserEnvironment(options?: PluginSurfaceConnectionOptions): PluginSurfaceEnvironment {
+  const appearance = createAppearanceSync(
+    document.documentElement,
+    options?.waitForThemeCommit === true,
+  );
   return {
     href: window.location.href,
     parent: window.parent,
@@ -218,8 +226,9 @@ function applyAppearancePush(
     };
     port.postMessage(ready);
   };
-  if (applied instanceof Promise) {
-    void applied.then(acknowledge).catch(() => undefined);
+  if (applied !== undefined && applied !== null && typeof applied.then === 'function') {
+    // 提交失败时不回确认；宿主的加载失败路径会在超时后给出重试入口。
+    void applied.then(acknowledge, () => undefined);
   } else {
     acknowledge();
   }
@@ -414,11 +423,15 @@ function clientOf(
 
 export function connectPluginSurface(
   surfaceId: string,
-  environment: PluginSurfaceEnvironment = browserEnvironment(),
+  environmentOrOptions: PluginSurfaceEnvironment | PluginSurfaceConnectionOptions = {},
 ): Promise<PluginSurfaceClient> {
   if (surfaceId.trim() === '') {
     throw new Error('插件界面标识不能为空。');
   }
+  const environment =
+    'href' in environmentOrOptions
+      ? environmentOrOptions
+      : browserEnvironment(environmentOrOptions);
   const identity = identityOf(environment.href);
   environment.adoptStyleNonce?.();
   return new Promise((resolve) => {

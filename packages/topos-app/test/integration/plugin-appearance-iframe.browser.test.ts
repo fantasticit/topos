@@ -41,13 +41,85 @@ it.each([
     await page.goto(`${baseUrl}test/plugin-appearance-preview.html?react=1`);
     const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
     await frame.locator('html[data-connected="true"][data-scheme="dark"]').waitFor();
-    await frame.locator('html[data-theme-commit-required="true"]').waitFor();
+    await frame.locator('html[data-theme-request="1"]').waitFor();
     expect(await page.locator('[data-surface-ready="true"]').count()).toBe(0);
     expect(await frame.locator('[data-themed-control]').count()).toBe(0);
     await frame.locator('html').evaluate(() => window.releaseThemeRender?.());
-    await frame.locator('html[data-theme-committed="dark:on"]').waitFor();
+    await frame.locator('html[data-theme-committed="dark:on:1"]').waitFor();
     await page.locator('[data-surface-ready="true"]').waitFor();
     expect(await frame.locator('[data-themed-control]').count()).toBe(1);
+  } finally {
+    await page.close();
+    await browser.close();
+  }
+});
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 已提交同值主题后仍确认新的推送序号', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const state = window as typeof window & { appearancePort?: MessagePort };
+    const original = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (
+      message: unknown,
+      transfer?: Transferable[] | StructuredSerializeOptions,
+    ) {
+      if (
+        window.top === window &&
+        (message as { kind?: string } | null)?.kind === 'topos.surface.appearance' &&
+        state.appearancePort === undefined
+      ) {
+        state.appearancePort = this;
+        this.addEventListener('message', (event) => {
+          const revision = (event.data as { revision?: number }).revision;
+          if (revision === 999) {
+            document.documentElement.dataset['repeatAck'] = 'true';
+          }
+          if (revision === 1001) {
+            document.documentElement.dataset['burstAck'] = 'true';
+          }
+        });
+      }
+      Reflect.apply(original, this, [message, transfer]);
+    };
+  });
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html?react=1`);
+    const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+    await frame.locator('html[data-connected="true"]').waitFor();
+    await frame.locator('html').evaluate(() => window.releaseThemeRender?.());
+    await frame.locator('html[data-theme-committed="dark:on:1"]').waitFor();
+    await page.locator('[data-surface-ready="true"]').waitFor();
+    await page.evaluate(() => {
+      const state = window as typeof window & { appearancePort?: MessagePort };
+      state.appearancePort?.postMessage({
+        kind: 'topos.surface.appearance',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 999,
+      });
+    });
+    await page.locator('html[data-repeat-ack="true"]').waitFor({ timeout: 2_000 });
+    await page.evaluate(() => {
+      const state = window as typeof window & { appearancePort?: MessagePort };
+      state.appearancePort?.postMessage({
+        kind: 'topos.surface.appearance',
+        scheme: 'light',
+        backgroundImage: 'off',
+        revision: 1000,
+      });
+      state.appearancePort?.postMessage({
+        kind: 'topos.surface.appearance',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1001,
+      });
+    });
+    await page.locator('html[data-burst-ack="true"]').waitFor({ timeout: 2_000 });
+    await frame.locator('html[data-theme-committed="dark:on:4"]').waitFor();
   } finally {
     await page.close();
     await browser.close();

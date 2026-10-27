@@ -13,7 +13,7 @@ import { TeamActivitySurface } from './TeamActivitySurface.js';
 import '../surface-cards/standalone.css';
 
 export async function mountTeamActivity(element: HTMLElement): Promise<() => void> {
-  const client = await connectPluginSurface(TEAM_ACTIVITY_SURFACE);
+  const client = await connectPluginSurface(TEAM_ACTIVITY_SURFACE, { waitForThemeCommit: true });
   const appearance = await surfaceAppearanceOf(client);
   paintSurfaceRoot(document.documentElement, appearance);
   const root = createRoot(element);

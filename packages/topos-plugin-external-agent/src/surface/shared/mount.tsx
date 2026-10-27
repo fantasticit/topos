@@ -33,7 +33,7 @@ export async function mountSurface<Data = undefined>(
     return;
   }
   try {
-    const client = await connectPluginSurface(surfaceId);
+    const client = await connectPluginSurface(surfaceId, { waitForThemeCommit: true });
     const prepared = preload?.(client) as Prepared<Data>;
     void prepared?.catch(() => undefined);
     const appearance = await surfaceAppearanceOf(client);

@@ -91,7 +91,9 @@ export async function mountWikiSurface(
   const ownsClient = providedClient === undefined;
   let ownedClient: PluginSurfaceClient | undefined;
   try {
-    const client = providedClient ?? (ownedClient = await connectPluginSurface('wiki'));
+    const client =
+      providedClient ??
+      (ownedClient = await connectPluginSurface('wiki', { waitForThemeCommit: true }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownsClient) {
       paintSurfaceRoot(document.documentElement, appearance);
