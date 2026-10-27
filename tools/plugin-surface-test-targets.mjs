@@ -5,6 +5,17 @@ const THEME_BROWSER_TESTS = [
 ];
 
 export const PLUGIN_SURFACE_TEST_TARGETS = [
+  ...['plugin-surface-token.ts', 'plugin-surface-session.ts', 'plugin-surface-request.ts'].map(
+    (file) => [
+      `packages/topos-app/src/app/routing/${file}`,
+      [
+        'test/app/routing/plugin-surface-token.test.ts',
+        'test/app/routing/plugin-surface-session.test.ts',
+        'test/app/routing/plugin-surface-renewal.test.tsx',
+        'test/app/routing/plugin-surface-host.test.tsx',
+      ],
+    ],
+  ),
   ...[
     'plugin-appearance-preview.html',
     'plugin-appearance-preview.tsx',
@@ -50,7 +61,11 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/app/routing/PluginSurfaceHost.tsx',
-    ['test/app/routing/plugin-surface-host.test.tsx', ...THEME_BROWSER_TESTS],
+    [
+      'test/app/routing/plugin-surface-host.test.tsx',
+      'test/app/routing/plugin-surface-renewal.test.tsx',
+      ...THEME_BROWSER_TESTS,
+    ],
   ],
   [
     'packages/topos-app/src/app/routing/plugin-surface-host.module.css',

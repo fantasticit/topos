@@ -56,7 +56,7 @@ function performPreferenceAndNavigation(
 export function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
-  sessionToken: string,
+  sessionToken: string | (() => Promise<string>),
   platform: SurfacePlatform,
   request: { readonly capability: string; readonly input: Record<string, unknown> },
   channel: SurfaceChannel,
@@ -129,10 +129,16 @@ export function performRequest(
   if (parsed.capability !== 'control.call') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
   }
-  return bridge.call('plugin.call', {
-    pluginId: surface.pluginId,
-    method: parsed.input.method,
-    params: parsed.input.params,
-    surfaceSession: sessionToken,
-  });
+  return resolveSessionToken(sessionToken).then((token) =>
+    bridge.call('plugin.call', {
+      pluginId: surface.pluginId,
+      method: parsed.input.method,
+      params: parsed.input.params,
+      surfaceSession: token,
+    }),
+  );
+}
+
+function resolveSessionToken(token: string | (() => Promise<string>)): Promise<string> {
+  return typeof token === 'string' ? Promise.resolve(token) : token();
 }

@@ -81,6 +81,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.js',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
       execution: 'embedded',
       exportName: 'mountPluginSurface',
@@ -119,6 +120,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -181,6 +183,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -239,6 +242,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -286,6 +290,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -333,6 +338,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -374,6 +380,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -421,6 +428,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -468,6 +476,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -553,6 +562,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.js',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
       execution: 'embedded',
       exportName: 'mountPluginSurface',
@@ -586,6 +596,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -609,6 +620,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.js',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
       execution: 'embedded',
       exportName: 'mountPluginSurface',
@@ -652,6 +664,7 @@ describe('通用插件界面容器', () => {
         path: '/plugin-surface/opaque/dist/surface.js',
         nonce: 'surface-nonce',
         sessionToken: 'surface-session',
+        expiresAt: Date.now() + 300000,
         generation: 1,
         execution: 'embedded',
         exportName: 'mountPluginSurface',
@@ -718,6 +731,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.js',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
       execution: 'embedded',
       exportName: 'mountPluginSurface',
@@ -755,6 +769,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -798,6 +813,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
         }))}
@@ -811,12 +827,16 @@ describe('通用插件界面容器', () => {
   });
 
   it('界面打开失败后可从失败态重新请求会话', async () => {
-    const call = vi.fn().mockRejectedValueOnce(new Error('暂不可用')).mockResolvedValue({
-      path: '/plugin-surface/opaque/dist/surface.html',
-      nonce: 'retry-nonce',
-      sessionToken: 'retry-session',
-      generation: 2,
-    });
+    const call = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('暂不可用'))
+      .mockResolvedValue({
+        path: '/plugin-surface/opaque/dist/surface.html',
+        nonce: 'retry-nonce',
+        sessionToken: 'retry-session',
+        expiresAt: Date.now() + 300000,
+        generation: 2,
+      });
     render(<PluginSurfaceHost active bridge={bridgeOf(call)} surface={surface} />);
 
     await screen.findByRole('alert');
@@ -826,14 +846,18 @@ describe('通用插件界面容器', () => {
   });
 
   it('重试成功后不会夺走嵌入式页面子控件的焦点', async () => {
-    const call = vi.fn().mockRejectedValueOnce(new Error('暂不可用')).mockResolvedValue({
-      path: '/plugin-surface/opaque/dist/surface.js',
-      nonce: 'retry-nonce',
-      sessionToken: 'retry-session',
-      generation: 2,
-      execution: 'embedded',
-      exportName: 'mountPluginSurface',
-    });
+    const call = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('暂不可用'))
+      .mockResolvedValue({
+        path: '/plugin-surface/opaque/dist/surface.js',
+        nonce: 'retry-nonce',
+        sessionToken: 'retry-session',
+        expiresAt: Date.now() + 300000,
+        generation: 2,
+        execution: 'embedded',
+        exportName: 'mountPluginSurface',
+      });
     let child!: HTMLButtonElement;
     render(
       <PluginSurfaceHost
@@ -865,6 +889,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -888,6 +913,7 @@ describe('通用插件界面容器', () => {
           path: '/plugin-surface/opaque/dist/surface.js',
           nonce: 'surface-nonce',
           sessionToken: 'surface-session',
+          expiresAt: Date.now() + 300000,
           generation: 1,
           execution: 'embedded',
           exportName: 'mountPluginSurface',
@@ -914,6 +940,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.html',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
           })),
           previewOrigin: undefined,
@@ -933,6 +960,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -997,6 +1025,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -1053,6 +1082,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.js',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
             execution: 'embedded',
             exportName: 'mountPluginSurface',
@@ -1083,6 +1113,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.html',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
     }));
 
@@ -1105,6 +1136,7 @@ describe('通用插件界面容器', () => {
       path: '/plugin-surface/opaque/dist/surface.html',
       nonce: 'surface-nonce',
       sessionToken: 'surface-session',
+      expiresAt: Date.now() + 300000,
       generation: 1,
     }));
     const view = render(<PluginSurfaceHost active bridge={bridge} surface={surface} />);
@@ -1159,6 +1191,7 @@ describe('通用插件界面容器', () => {
             path: '/plugin-surface/opaque/dist/surface.html',
             nonce: 'surface-nonce',
             sessionToken: 'surface-session',
+            expiresAt: Date.now() + 300000,
             generation: 1,
           }
         : { value: 9 },
@@ -1510,6 +1543,7 @@ describe('统一加载时限', () => {
     path: '/plugin-surface/opaque/dist/surface.html',
     nonce: 'surface-nonce',
     sessionToken: 'surface-session',
+    expiresAt: Date.now() + 300000,
     generation: 1,
   };
 

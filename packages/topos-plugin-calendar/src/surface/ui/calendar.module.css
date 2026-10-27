@@ -273,9 +273,9 @@
 .reminders {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  top: calc(var(--titlebar-inset, 0px) + 24px);
   width: min(380px, calc(100vw - 48px));
-  max-height: 50vh;
+  max-height: min(50vh, calc(100vh - 96px));
   z-index: 1000;
   overflow: auto;
 }
@@ -433,4 +433,11 @@
     height: 44px;
     color: hsl(var(--foreground));
   }
+}
+
+.reminderActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }

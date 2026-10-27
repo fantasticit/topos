@@ -128,3 +128,76 @@ function reminder(revision = 1) {
     updatedAt: 0,
   };
 }
+
+it('关闭错误后持续轮询不反复弹出，新的事项到达后重新显示', async () => {
+  vi.useFakeTimers();
+  try {
+    const { act, fireEvent } = await import('@testing-library/react');
+    let recovered = false;
+    let revision = 1;
+    const call = vi.fn(async (method: string, _params?: Record<string, unknown>) => {
+      if (method !== 'calendar.reminders') {
+        return {};
+      }
+      if (!recovered) {
+        throw new Error('offline');
+      }
+      return { items: [reminder(revision)] };
+    });
+    await act(async () => {
+      render(
+        <CalendarReminders notifications={notifications} bridge={{ call }} onOpen={vi.fn()} />,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: '关闭提醒' }));
+    expect(screen.queryByRole('region')).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.queryByRole('region')).toBeNull();
+    recovered = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.getByRole('region')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭提醒' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.queryByRole('region')).toBeNull();
+    revision = 2;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.getByRole('region')).toBeTruthy();
+    expect(
+      call.mock.calls.some(
+        ([method, ...rest]) =>
+          method === 'calendar.receipt' &&
+          (rest[0] as { kind?: string } | undefined)?.kind === 'acknowledged',
+      ),
+    ).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('已读确认失败后保留事项，再次确认成功立即清除错误与事项', async () => {
+  const { fireEvent } = await import('@testing-library/react');
+  let attempts = 0;
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'calendar.reminders') {
+      return { items: [{ ...reminder(), notifiedAt: 100 }] };
+    }
+    if (params?.kind === 'acknowledged' && ++attempts === 1) {
+      throw new Error('offline');
+    }
+    return {};
+  });
+  render(<CalendarReminders notifications={notifications} bridge={{ call }} onOpen={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: '标记已读' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: '标记已读' }));
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  expect(attempts).toBe(2);
+});
