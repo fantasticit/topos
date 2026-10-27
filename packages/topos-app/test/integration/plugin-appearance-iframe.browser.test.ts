@@ -148,6 +148,30 @@ it.each([
     try {
       await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
       const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+      const expectWallpaperLayers = async () => {
+        const backgrounds = await page
+          .locator('[data-surface-ready="true"]')
+          .evaluate((surface) => ({
+            wallpaper: getComputedStyle(document.documentElement).backgroundImage,
+            body: getComputedStyle(document.body).backgroundColor,
+            root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+            surface: getComputedStyle(surface).backgroundColor,
+            frame: getComputedStyle(surface.querySelector('iframe')!).backgroundColor,
+          }));
+        expect(backgrounds.wallpaper).not.toBe('none');
+        expect(backgrounds).toMatchObject({
+          body: 'rgba(0, 0, 0, 0)',
+          root: 'rgba(0, 0, 0, 0)',
+          surface: 'rgba(0, 0, 0, 0)',
+          frame: 'rgba(0, 0, 0, 0)',
+        });
+        expect(
+          await frame.locator('html').evaluate((root) => ({
+            root: getComputedStyle(root).backgroundColor,
+            body: getComputedStyle(root.ownerDocument.body).backgroundColor,
+          })),
+        ).toEqual({ root: 'rgba(0, 0, 0, 0)', body: 'rgba(0, 0, 0, 0)' });
+      };
       try {
         await frame
           .locator('html[data-late-paint="done"][data-scheme="dark"][data-bg-image="on"]')
@@ -174,26 +198,7 @@ it.each([
           }),
         );
       }
-      const backgrounds = await page.locator('[data-surface-ready="true"]').evaluate((surface) => ({
-        wallpaper: getComputedStyle(document.documentElement).backgroundImage,
-        body: getComputedStyle(document.body).backgroundColor,
-        root: getComputedStyle(document.getElementById('root')!).backgroundColor,
-        surface: getComputedStyle(surface).backgroundColor,
-        frame: getComputedStyle(surface.querySelector('iframe')!).backgroundColor,
-      }));
-      expect(backgrounds.wallpaper).not.toBe('none');
-      expect(backgrounds).toMatchObject({
-        body: 'rgba(0, 0, 0, 0)',
-        root: 'rgba(0, 0, 0, 0)',
-        surface: 'rgba(0, 0, 0, 0)',
-        frame: 'rgba(0, 0, 0, 0)',
-      });
-      expect(
-        await frame.locator('html').evaluate((root) => ({
-          root: getComputedStyle(root).backgroundColor,
-          body: getComputedStyle(root.ownerDocument.body).backgroundColor,
-        })),
-      ).toEqual({ root: 'rgba(0, 0, 0, 0)', body: 'rgba(0, 0, 0, 0)' });
+      await expectWallpaperLayers();
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
@@ -214,9 +219,7 @@ it.each([
         document.documentElement.dataset['bgImage'] = 'on';
       });
       await frame.locator('html[data-scheme="dark"][data-bg-image="on"]').waitFor();
-      expect(
-        await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage),
-      ).not.toBe('none');
+      await expectWallpaperLayers();
       expect(await page.locator('[data-surface-ready="true"]').count()).toBe(1);
     } finally {
       await page.close();
