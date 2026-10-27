@@ -28,6 +28,7 @@ import {
 } from './plugin-surface-session.js';
 import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
 import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
+import { assembleSurfacePlatform } from './plugin-surface-platform.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
@@ -64,6 +65,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
   const appearanceReady = useRef<AppearanceConfirmation>(null);
+  const latestAppearanceRevision = useRef(0);
+  const revisionRequired = useRef(false);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -151,6 +154,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     }
     frameLoaded.current = false;
     appearanceReady.current = null;
+    latestAppearanceRevision.current = 0;
+    revisionRequired.current = false;
     let disposePort: (() => void) | undefined;
     let stopAppearance: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
@@ -174,6 +179,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       appearanceReady.current =
         typeof data.protocol?.minor === 'number' && data.protocol.minor >= 3 ? null : 'legacy';
+      revisionRequired.current =
+        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 4;
       if (frameLoaded.current && appearanceReady.current === 'legacy') {
         setReadyNonce(session.nonce);
       }
@@ -210,12 +217,16 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             ),
           ),
         () => topics.dispose(),
-        appearanceReadySignal(document.documentElement, (ready) => {
-          appearanceReady.current = ready;
-          if (frameLoaded.current) {
-            setReadyNonce(session.nonce);
-          }
-        }),
+        appearanceReadySignal(
+          document.documentElement,
+          (ready) => {
+            appearanceReady.current = ready;
+            if (frameLoaded.current) {
+              setReadyNonce(session.nonce);
+            }
+          },
+          () => (revisionRequired.current ? latestAppearanceRevision.current : undefined),
+        ),
       );
       frame.current?.contentWindow?.postMessage(
         {
@@ -227,7 +238,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         '*',
         [channel.port2],
       );
-      stopAppearance = pushSurfaceAppearance(channel.port1, document.documentElement);
+      stopAppearance = pushSurfaceAppearance(
+        channel.port1,
+        document.documentElement,
+        (revision) => {
+          latestAppearanceRevision.current = revision;
+        },
+      );
       pushInstances.current = (value) => {
         const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
         channel.port1.postMessage(push);
@@ -352,7 +369,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         title={props.surface.title}
         onLoad={() => {
           frameLoaded.current = true;
-          if (appearanceCanReveal(document.documentElement, appearanceReady.current)) {
+          if (
+            appearanceCanReveal(
+              document.documentElement,
+              appearanceReady.current,
+              revisionRequired.current ? latestAppearanceRevision.current : undefined,
+            )
+          ) {
             setReadyNonce(session.nonce);
           }
         }}
@@ -360,40 +383,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       {processGrants.dialog}
     </LoadingSurface>
   );
-}
-
-function assembleSurfacePlatform(
-  props: PluginSurfaceHostProps,
-  ownRoutes: SurfacePlatform['navigation'],
-  openPanel: SurfacePlatform['openPanel'],
-  onAuthorizeProcesses: NonNullable<SurfacePlatform['onAuthorizeProcesses']>,
-  folderPicker: SurfacePlatform['onPickFolder'],
-): SurfacePlatform {
-  return {
-    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
-    ...(openPanel === undefined ? {} : { openPanel }),
-    onAuthorizeProcesses,
-    ...(props.composer === undefined ? {} : { composer: props.composer }),
-    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
-    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
-    ...(props.assets === undefined ? {} : { assets: props.assets }),
-    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
-    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
-    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
-    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
-    ...(props.models === undefined ? {} : { models: props.models }),
-    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
-    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
-    onPickFolder: props.onPickFolder ?? folderPicker,
-    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
-    onCreateConversation: props.onCreateConversation,
-    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
-    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
-    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
-    ...(props.summons === undefined ? {} : { summons: props.summons }),
-    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
-    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
-  };
 }
 
 function LoadingSurface(props: {

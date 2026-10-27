@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
@@ -175,6 +175,38 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     );
   });
 
+  it('暗亮暗快速切换时旧确认不能揭开尚未应用最新外观的 iframe', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    document.documentElement.dataset['scheme'] = 'light';
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    document.documentElement.dataset['scheme'] = 'dark';
+    await waitFor(() => expect(pushes).toHaveLength(3));
+
+    const first = pushes[0];
+    const latest = pushes[2];
+    expect(pushes.map((push) => push['revision'])).toEqual([1, 2, 3]);
+    await act(async () => {
+      port.postMessage({ ...first, kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({ ...latest, kind: 'topos.surface.appearance-ready' });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
   it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     document.documentElement.dataset['scheme'] = 'dark';
@@ -190,6 +222,7 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
         kind: 'topos.surface.appearance',
         scheme: 'dark',
         backgroundImage: 'on',
+        revision: 1,
       }),
     );
     document.documentElement.dataset['scheme'] = 'light';
@@ -199,6 +232,7 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
         kind: 'topos.surface.appearance',
         scheme: 'light',
         backgroundImage: 'off',
+        revision: 2,
       }),
     );
     view.unmount();

@@ -209,6 +209,7 @@ function applyAppearancePush(
     kind: 'topos.surface.appearance-ready',
     scheme: appearance.scheme,
     backgroundImage: appearance.backgroundImage,
+    ...(appearance.revision === undefined ? {} : { revision: appearance.revision }),
   };
   port.postMessage(ready);
 }

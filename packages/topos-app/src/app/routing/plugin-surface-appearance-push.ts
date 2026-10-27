@@ -1,8 +1,13 @@
 import type { SurfaceAppearancePush } from '@topos/plugin-contract';
 
 /** 已连接的隔离界面随宿主文档根节点更新外观；关闭端口时一并撤销观察。 */
-export function pushSurfaceAppearance(port: MessagePort, root: HTMLElement): () => void {
+export function pushSurfaceAppearance(
+  port: MessagePort,
+  root: HTMLElement,
+  onPush: (revision: number) => void,
+): () => void {
   let last = '';
+  let revision = 0;
   const push = () => {
     const scheme = root.dataset['scheme'] === 'dark' ? 'dark' : 'light';
     const backgroundImage = root.dataset['bgImage'] === 'on' ? 'on' : 'off';
@@ -11,10 +16,13 @@ export function pushSurfaceAppearance(port: MessagePort, root: HTMLElement): () 
       return;
     }
     last = next;
+    revision += 1;
+    onPush(revision);
     const message: SurfaceAppearancePush = {
       kind: 'topos.surface.appearance',
       scheme,
       backgroundImage,
+      revision,
     };
     port.postMessage(message);
   };

@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 3 },
+        protocol: { major: 1, minor: 4 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,
@@ -109,13 +109,19 @@ describe('surface client', () => {
       kind: 'topos.surface.appearance',
       scheme: 'dark',
       backgroundImage: 'on',
+      revision: 1,
     });
     await until(() => received.length === 1);
     expect(received).toEqual([
-      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on' },
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on', revision: 1 },
     ]);
     expect(acknowledgements).toEqual([
-      { kind: 'topos.surface.appearance-ready', scheme: 'dark', backgroundImage: 'on' },
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1,
+      },
     ]);
     channel.port2.postMessage({
       kind: 'topos.surface.appearance',
@@ -129,11 +135,16 @@ describe('surface client', () => {
     });
     await until(() => received.length === 2);
     expect(received).toEqual([
-      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on' },
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on', revision: 1 },
       { kind: 'topos.surface.appearance', scheme: 'light', backgroundImage: 'off' },
     ]);
     expect(acknowledgements).toEqual([
-      { kind: 'topos.surface.appearance-ready', scheme: 'dark', backgroundImage: 'on' },
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1,
+      },
       { kind: 'topos.surface.appearance-ready', scheme: 'light', backgroundImage: 'off' },
     ]);
     client.close();

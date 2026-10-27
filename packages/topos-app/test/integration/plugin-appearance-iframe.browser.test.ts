@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 
@@ -91,3 +91,102 @@ it.each([
     }
   },
 );
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 首次显示时拒绝暗亮暗切换中的旧确认', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const state = window as typeof window & {
+      appearanceGate?: {
+        pushes: number;
+        ready: Array<() => void>;
+        releaseThird: (() => void) | undefined;
+      };
+    };
+    const gate = {
+      pushes: 0,
+      ready: [] as Array<() => void>,
+      releaseThird: undefined as (() => void) | undefined,
+    };
+    state.appearanceGate = gate;
+    const post = MessagePort.prototype.postMessage;
+    const intercept = function (
+      this: MessagePort,
+      message: unknown,
+      transfer?: Transferable[] | StructuredSerializeOptions,
+    ) {
+      const kind = (message as { kind?: string } | null)?.kind;
+      const send = () => Reflect.apply(post, this, [message, transfer]);
+      if (window === window.parent && kind === 'topos.surface.appearance') {
+        gate.pushes += 1;
+        if (gate.pushes === 3) {
+          gate.releaseThird = send;
+          return;
+        }
+      }
+      if (window !== window.parent && kind === 'topos.surface.appearance-ready') {
+        gate.ready.push(send);
+        return;
+      }
+      send();
+    };
+    MessagePort.prototype.postMessage = intercept as MessagePort['postMessage'];
+  });
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
+    const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+    await frame.locator('html[data-late-paint="done"][data-scheme="dark"]').waitFor();
+    await frame.locator('html').evaluate(() => {
+      const gate = (window as typeof window & { appearanceGate?: { ready: Array<() => void> } })
+        .appearanceGate;
+      if (gate?.ready.length !== 1) {
+        throw new Error('首次确认未被截留');
+      }
+    });
+    await page.evaluate(() => {
+      document.documentElement.dataset['scheme'] = 'light';
+      document.documentElement.dataset['bgImage'] = 'off';
+    });
+    await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
+    await page.evaluate(() => {
+      document.documentElement.dataset['scheme'] = 'dark';
+      document.documentElement.dataset['bgImage'] = 'on';
+    });
+    await page.waitForFunction(
+      () =>
+        (window as typeof window & { appearanceGate?: { pushes: number } }).appearanceGate
+          ?.pushes === 3,
+    );
+    await frame.locator('html').evaluate(() => {
+      (
+        window as typeof window & { appearanceGate?: { ready: Array<() => void> } }
+      ).appearanceGate?.ready[0]?.();
+    });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await page.locator('[data-surface-ready="true"]').count()).toBe(0);
+    expect(await frame.locator('html[data-scheme="light"]').count()).toBe(1);
+    await page.evaluate(() => {
+      (
+        window as typeof window & { appearanceGate?: { releaseThird?: () => void } }
+      ).appearanceGate?.releaseThird?.();
+    });
+    await frame.locator('html[data-scheme="dark"][data-bg-image="on"]').waitFor();
+    await frame.locator('html').evaluate(() => {
+      (
+        window as typeof window & { appearanceGate?: { ready: Array<() => void> } }
+      ).appearanceGate?.ready[2]?.();
+    });
+    await page.locator('[data-surface-ready="true"]').waitFor();
+  } finally {
+    await page.close();
+    await browser.close();
+  }
+});
