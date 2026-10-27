@@ -75,16 +75,24 @@ it.each([
           }),
         );
       }
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
       await page.evaluate(() => {
         document.documentElement.dataset['scheme'] = 'light';
         document.documentElement.dataset['bgImage'] = 'off';
       });
       await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
+      expect(await page.locator('[data-surface-ready="true"]').count()).toBe(1);
       await page.evaluate(() => {
         document.documentElement.dataset['scheme'] = 'dark';
         document.documentElement.dataset['bgImage'] = 'on';
       });
       await frame.locator('html[data-scheme="dark"][data-bg-image="on"]').waitFor();
+      expect(await page.locator('[data-surface-ready="true"]').count()).toBe(1);
     } finally {
       await page.close();
       await browser.close();
@@ -248,6 +256,75 @@ it.each([
     await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
     const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
     await page.locator('html[data-ack-switched="done"]').waitFor();
+    await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await page.locator('[data-surface-ready="true"]').count()).toBe(0);
+    await frame.locator('html').evaluate(() => {
+      (window as typeof window & { releaseSecond?: () => void }).releaseSecond?.();
+    });
+    await page.locator('[data-surface-ready="true"]').waitFor();
+  } finally {
+    await page.close();
+    await browser.close();
+  }
+});
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 首次可见提交后、首次绘制前换色会撤下旧确认', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    if (window !== window.parent) {
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (
+        message: unknown,
+        options?: Transferable[] | StructuredSerializeOptions,
+      ) {
+        if (
+          (message as { kind?: string; revision?: number } | null)?.kind ===
+            'topos.surface.appearance-ready' &&
+          (message as { revision?: number }).revision === 2
+        ) {
+          (window as typeof window & { releaseSecond?: () => void }).releaseSecond = () =>
+            Reflect.apply(post, this, [message, options]);
+          return;
+        }
+        Reflect.apply(post, this, [message, options]);
+      };
+      return;
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const observer = new MutationObserver(() => {
+        const root = document.documentElement;
+        if (root.dataset['switchedBeforePaint'] === 'done') {
+          return;
+        }
+        if (document.querySelector('[data-surface-ready="true"]') === null) {
+          return;
+        }
+        root.dataset['switchedBeforePaint'] = 'done';
+        root.dataset['scheme'] = 'light';
+        root.dataset['bgImage'] = 'off';
+        observer.disconnect();
+      });
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-surface-ready'],
+        subtree: true,
+      });
+    });
+  });
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
+    const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+    await page.locator('html[data-switched-before-paint="done"]').waitFor();
     await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
     await page.evaluate(
       () =>

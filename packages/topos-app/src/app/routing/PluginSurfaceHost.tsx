@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceInstancesPush, SurfaceReport } from '@topos/plugin-contract';
 
@@ -27,6 +28,7 @@ import {
   type SurfaceSession,
 } from './plugin-surface-session.js';
 import { LoadingSurface } from './plugin-surface-loading.js';
+import { afterFirstPaint } from './plugin-surface-after-paint.js';
 import { useSurfaceAppearanceIntent } from './surface-appearance-intent.js';
 import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
 import { assembleSurfacePlatform } from './plugin-surface-platform.js';
@@ -149,18 +151,20 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     if (!ready || session?.execution === 'embedded' || revealed.current) {
       return;
     }
-    if (
-      !appearanceCanReveal(
+    const canReveal = () =>
+      appearanceCanReveal(
         document.documentElement,
         readyState?.appearance ?? null,
         revisionRequired.current ? latestAppearanceRevision.current : undefined,
-        appearanceIntent,
-      )
-    ) {
+        appearanceIntentRef.current,
+      );
+    if (!canReveal()) {
       setReadyState(null);
       return;
     }
-    revealed.current = true;
+    return afterFirstPaint(() => {
+      revealed.current = canReveal();
+    });
   }, [appearanceIntent, ready, readyState, session]);
 
   const loading =
@@ -283,6 +287,10 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         document.documentElement,
         (revision) => {
           latestAppearanceRevision.current = revision;
+          const confirmed = appearanceReady.current;
+          if (!revealed.current && confirmed && confirmed !== 'legacy') {
+            flushSync(() => setReadyState(null));
+          }
         },
       );
       pushInstances.current = (value) => {

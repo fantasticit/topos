@@ -120,6 +120,20 @@ function request(port: TestPort, requestId: string, capability: string, input: u
 }
 
 describe('界面容器：主题订阅与摘要上报经独占端口', () => {
+  it('旧协议的 iframe 若先完成加载，首次外观推送不会撤掉兼容就绪状态', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const frame = await screen.findByTitle('夹具分区');
+    fireEvent.load(frame);
+    await connectedPort(undefined, 2);
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
   it('新版隔离界面在确认首次外观前保持隐藏', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const { bridge } = hostWithTopics();
@@ -259,6 +273,64 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
 
     document.documentElement.dataset['scheme'] = 'light';
     await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('首次可见状态提交后、浏览器绘制前再次切色时仍不显示旧外观', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    const host = (scheme: 'dark' | 'light') => (
+      <SurfaceAppearanceIntentProvider value={{ scheme, backgroundImage: 'off' }}>
+        <PluginSurfaceHost active bridge={bridge} surface={section} />
+      </SurfaceAppearanceIntentProvider>
+    );
+    const view = render(host('dark'));
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+
+    view.rerender(host('light'));
+    document.documentElement.dataset['scheme'] = 'light';
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('独立预览的根节点在首次绘制前变色时立即撤下旧确认', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+
+    document.documentElement.dataset['scheme'] = 'light';
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
     await act(async () => {
       port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
     });
