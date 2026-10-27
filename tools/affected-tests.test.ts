@@ -887,6 +887,51 @@ describe('推送涉及的测试范围', () => {
     expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
 
+  test('插件页面宿主变化必须运行真实浏览器的主题提交与背景回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/app/routing/PluginSurfaceHost.tsx',
+      'packages/topos-app/src/app/routing/plugin-surface-host.module.css',
+    ];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: [
+        'test/integration/plugin-appearance-iframe.browser.test.ts',
+        'test/integration/plugin-route-themes.browser.test.ts',
+      ],
+    });
+  });
+
+  test('插件路由预览变化必须运行图片主题回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/plugin-route-cache-preview.tsx'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: [
+        'test/integration/plugin-loading-preview.browser.test.ts',
+        'test/integration/plugin-route-themes.browser.test.ts',
+      ],
+    });
+  });
+
+  test('外观预览夹具变化必须运行 iframe 主题回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/plugin-appearance-preview.tsx'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: ['test/integration/plugin-appearance-iframe.browser.test.ts'],
+    });
+  });
+
   test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = [

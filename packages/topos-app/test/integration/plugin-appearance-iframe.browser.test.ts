@@ -148,6 +148,45 @@ it.each([
     try {
       await page.goto(`${baseUrl}test/plugin-appearance-preview.html`);
       const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+      const expectWallpaperLayers = async () => {
+        const backgrounds = await page
+          .locator('[data-surface-ready="true"]')
+          .evaluate((surface) => ({
+            wallpaper: getComputedStyle(document.documentElement).backgroundImage,
+            body: getComputedStyle(document.body).backgroundColor,
+            bodyImage: getComputedStyle(document.body).backgroundImage,
+            root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+            rootImage: getComputedStyle(document.getElementById('root')!).backgroundImage,
+            surface: getComputedStyle(surface).backgroundColor,
+            surfaceImage: getComputedStyle(surface).backgroundImage,
+            frame: getComputedStyle(surface.querySelector('iframe')!).backgroundColor,
+            frameImage: getComputedStyle(surface.querySelector('iframe')!).backgroundImage,
+          }));
+        expect(backgrounds.wallpaper).not.toBe('none');
+        expect(backgrounds).toMatchObject({
+          body: 'rgba(0, 0, 0, 0)',
+          bodyImage: 'none',
+          root: 'rgba(0, 0, 0, 0)',
+          rootImage: 'none',
+          surface: 'rgba(0, 0, 0, 0)',
+          surfaceImage: 'none',
+          frame: 'rgba(0, 0, 0, 0)',
+          frameImage: 'none',
+        });
+        expect(
+          await frame.locator('html').evaluate((root) => ({
+            root: getComputedStyle(root).backgroundColor,
+            rootImage: getComputedStyle(root).backgroundImage,
+            body: getComputedStyle(root.ownerDocument.body).backgroundColor,
+            bodyImage: getComputedStyle(root.ownerDocument.body).backgroundImage,
+          })),
+        ).toEqual({
+          root: 'rgba(0, 0, 0, 0)',
+          rootImage: 'none',
+          body: 'rgba(0, 0, 0, 0)',
+          bodyImage: 'none',
+        });
+      };
       try {
         await frame
           .locator('html[data-late-paint="done"][data-scheme="dark"][data-bg-image="on"]')
@@ -174,6 +213,7 @@ it.each([
           }),
         );
       }
+      await expectWallpaperLayers();
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
@@ -185,12 +225,16 @@ it.each([
         document.documentElement.dataset['bgImage'] = 'off';
       });
       await frame.locator('html[data-scheme="light"][data-bg-image="off"]').waitFor();
+      expect(
+        await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage),
+      ).toBe('none');
       expect(await page.locator('[data-surface-ready="true"]').count()).toBe(1);
       await page.evaluate(() => {
         document.documentElement.dataset['scheme'] = 'dark';
         document.documentElement.dataset['bgImage'] = 'on';
       });
       await frame.locator('html[data-scheme="dark"][data-bg-image="on"]').waitFor();
+      await expectWallpaperLayers();
       expect(await page.locator('[data-surface-ready="true"]').count()).toBe(1);
     } finally {
       await page.close();
@@ -198,6 +242,39 @@ it.each([
     }
   },
 );
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 图片主题下插件状态层保持透明', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html?no-bridge`);
+    const state = page.locator('[data-surface-state="degraded"]');
+    await state.waitFor();
+    const backgrounds = await state.evaluate((node) => ({
+      wallpaper: getComputedStyle(document.documentElement).backgroundImage,
+      body: getComputedStyle(document.body).backgroundColor,
+      bodyImage: getComputedStyle(document.body).backgroundImage,
+      root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+      rootImage: getComputedStyle(document.getElementById('root')!).backgroundImage,
+      state: getComputedStyle(node).backgroundColor,
+      stateImage: getComputedStyle(node).backgroundImage,
+    }));
+    expect(backgrounds.wallpaper).not.toBe('none');
+    expect(backgrounds).toMatchObject({
+      body: 'rgba(0, 0, 0, 0)',
+      bodyImage: 'none',
+      root: 'rgba(0, 0, 0, 0)',
+      rootImage: 'none',
+      state: 'rgba(0, 0, 0, 0)',
+      stateImage: 'none',
+    });
+  } finally {
+    await browser.close();
+  }
+});
 
 it.each([
   ['Chromium', chromium],

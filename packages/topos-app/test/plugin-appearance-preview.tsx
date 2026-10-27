@@ -32,5 +32,9 @@ const bridge = {
 };
 
 createRoot(document.getElementById('root')!).render(
-  <PluginSurfaceHost active bridge={bridge} surface={surface} />,
+  <PluginSurfaceHost
+    active
+    bridge={new URLSearchParams(location.search).has('no-bridge') ? undefined : bridge}
+    surface={surface}
+  />,
 );
