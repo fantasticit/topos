@@ -7,7 +7,6 @@ import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const packages = path.resolve(root, '..');
 let server: ViteDevServer;
 let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
@@ -18,7 +17,6 @@ beforeAll(async () => {
     plugins: [react()],
     resolve: {
       alias: {
-        '@topos/ui': path.join(packages, 'topos-ui/src'),
         '@': path.join(root, 'src'),
       },
     },
