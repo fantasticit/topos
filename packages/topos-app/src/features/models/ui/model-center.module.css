@@ -153,7 +153,7 @@
   padding: 14px 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--muted));
+  background: var(--surface-content);
 }
 
 .configTitle {
@@ -324,7 +324,7 @@
   padding: 14px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--muted));
+  background: var(--surface-content);
 }
 
 .defaultChoice p {

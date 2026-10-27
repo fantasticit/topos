@@ -13,7 +13,7 @@ import { MemberCardsApp } from './MemberCardsApp.js';
 import './standalone.css';
 
 export async function mountMemberCards(element: HTMLElement): Promise<() => void> {
-  const client = await connectPluginSurface(MEMBER_CARDS_SURFACE);
+  const client = await connectPluginSurface(MEMBER_CARDS_SURFACE, { waitForThemeCommit: true });
   const appearance = await surfaceAppearanceOf(client);
   paintSurfaceRoot(document.documentElement, appearance);
   const root = createRoot(element);

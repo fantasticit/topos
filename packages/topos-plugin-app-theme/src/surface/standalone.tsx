@@ -14,7 +14,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import {
@@ -51,7 +51,7 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.trim() !== '' ? error.message : fallback;
 }
 
-/** embedded 控件跟随宿主已渲染档位；独立页才以自己的快照为准。 */
+/** embedded 控件跟随宿主已渲染档位；独立页在宿主状态到达前以自己的快照为准。 */
 export function controlSchemeOf(
   inheritHostTheme: boolean,
   hostScheme: SurfaceAppearance['scheme'],
@@ -89,6 +89,12 @@ function AppearanceSurface(props: {
     await saveAndInstallThemePack(props.client, pack);
     setSnapshot((current) => (current === null ? current : installedThemePack(current, pack)));
   };
+  const controlScheme = controlSchemeOf(
+    props.inheritHostTheme,
+    hostScheme,
+    snapshot?.appearance.scheme ?? hostScheme,
+  );
+  const surfaceTheme = useSurfaceAntdTheme(controlScheme, snapshot?.appearance.typeSize);
   if (snapshot === null) {
     return <div className="state">{error ?? '正在读取外观设置…'}</div>;
   }
@@ -99,9 +105,8 @@ function AppearanceSurface(props: {
       setError(messageOf(reason, '主题未能保存。请稍后重试。')),
     );
   };
-  const controlScheme = controlSchemeOf(props.inheritHostTheme, hostScheme, current.scheme);
   return (
-    <ConfigProvider theme={antdTheme(controlScheme, current.typeSize)}>
+    <ConfigProvider theme={surfaceTheme}>
       <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
         <header>
           <h1>外观</h1>
@@ -327,7 +332,9 @@ export async function mountAppearanceSurface(
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('appearance-settings'));
+  const client =
+    providedClient ??
+    (await connectPluginSurface('appearance-settings', { waitForThemeCommit: true }));
   const root = createRoot(element);
   root.render(
     <ConfigProvider locale={zhCN}>

@@ -3,8 +3,7 @@ import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import type { AgentProfile } from '../agent-profile.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -133,15 +132,16 @@ async function renderTeam(
     }));
   await new Promise<void>((resolve) => {
     root.render(
-      <ConfigProvider
+      <SurfaceConfigProvider
         locale={zhCN}
-        theme={antdTheme(appearance.scheme, appearance.typeSize)}
+        scheme={appearance.scheme}
+        typeSize={appearance.typeSize}
         button={{ autoInsertSpace: false }}
       >
         <Mounted onReady={resolve}>
           <TeamSurfaceApp client={client} context={context} initial={initial} />
         </Mounted>
-      </ConfigProvider>,
+      </SurfaceConfigProvider>,
     );
   });
 }
@@ -160,7 +160,10 @@ export async function mountTeamSurface(
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client =
-      providedClient ?? (ownedClient = await connectPluginSurface('agent-collaboration'));
+      providedClient ??
+      (ownedClient = await connectPluginSurface('agent-collaboration', {
+        waitForThemeCommit: true,
+      }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownedClient !== undefined) {
       paintSurfaceRoot(document.documentElement, appearance);

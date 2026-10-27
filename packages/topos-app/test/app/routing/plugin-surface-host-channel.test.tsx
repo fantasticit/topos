@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearance-intent.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type {
   OpenPluginTopicRequest,
@@ -38,6 +39,8 @@ class TestMessageChannel {
 afterEach(() => {
   cleanup();
   globalThis.MessageChannel = NativeMessageChannel;
+  delete document.documentElement.dataset['scheme'];
+  delete document.documentElement.dataset['bgImage'];
 });
 
 const section: PluginCatalogSurface = {
@@ -85,7 +88,10 @@ function hostWithTopics() {
   return { bridge, opened };
 }
 
-async function connectedPort(): Promise<TestPort> {
+async function connectedPort(
+  onConnect?: (port: TestPort) => void,
+  protocolMinor = 0,
+): Promise<TestPort> {
   const frame = (await screen.findByTitle('夹具分区')) as HTMLIFrameElement;
   const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
   window.dispatchEvent(
@@ -94,7 +100,7 @@ async function connectedPort(): Promise<TestPort> {
       data: {
         kind: 'topos.surface.connect',
         nonce: 'section-nonce',
-        protocol: { major: 1, minor: 0 },
+        protocol: { major: 1, minor: protocolMinor },
         surfaceId: 'fixture-section',
         generation: 1,
       },
@@ -105,6 +111,7 @@ async function connectedPort(): Promise<TestPort> {
   if (port === undefined) {
     throw new Error('握手没有转交 MessagePort。');
   }
+  onConnect?.(port);
   return port;
 }
 
@@ -113,6 +120,258 @@ function request(port: TestPort, requestId: string, capability: string, input: u
 }
 
 describe('界面容器：主题订阅与摘要上报经独占端口', () => {
+  it('旧协议的 iframe 若先完成加载，首次外观推送不会撤掉兼容就绪状态', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const frame = await screen.findByTitle('夹具分区');
+    fireEvent.load(frame);
+    await connectedPort(undefined, 2);
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
+  it('新版隔离界面在确认首次外观前保持隐藏', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort(undefined, 3);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    document.documentElement.dataset['scheme'] = 'dark';
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await Promise.resolve();
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'dark',
+      backgroundImage: 'off',
+    });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
+  it('首次外观确认后、iframe 加载前切换主题时等待新确认', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort(undefined, 3);
+    const frame = screen.getByTitle('夹具分区');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'dark',
+      backgroundImage: 'off',
+    });
+    await Promise.resolve();
+    document.documentElement.dataset['scheme'] = 'light';
+    fireEvent.load(frame);
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({
+      kind: 'topos.surface.appearance-ready',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
+  it('暗亮暗快速切换时旧确认不能揭开尚未应用最新外观的 iframe', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    document.documentElement.dataset['scheme'] = 'light';
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    document.documentElement.dataset['scheme'] = 'dark';
+    await waitFor(() => expect(pushes).toHaveLength(3));
+
+    const first = pushes[0];
+    const latest = pushes[2];
+    expect(pushes.map((push) => push['revision'])).toEqual([1, 2, 3]);
+    await act(async () => {
+      port.postMessage({ ...first, kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    port.postMessage({ ...latest, kind: 'topos.surface.appearance-ready' });
+    await waitFor(() =>
+      expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+  });
+
+  it('确认被接收后到首次显示提交前换色仍保持 iframe 隐藏', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+      await Promise.resolve();
+      document.documentElement.dataset['scheme'] = 'light';
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('应用状态已切换但根节点的被动同步尚未执行时不显示旧外观', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    const host = (scheme: 'dark' | 'light') => (
+      <SurfaceAppearanceIntentProvider value={{ scheme, backgroundImage: 'off' }}>
+        <PluginSurfaceHost active bridge={bridge} surface={section} />
+      </SurfaceAppearanceIntentProvider>
+    );
+    const view = render(host('dark'));
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+
+    view.rerender(host('light'));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+
+    document.documentElement.dataset['scheme'] = 'light';
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('首次可见状态提交后、浏览器绘制前再次切色时仍不显示旧外观', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    const host = (scheme: 'dark' | 'light') => (
+      <SurfaceAppearanceIntentProvider value={{ scheme, backgroundImage: 'off' }}>
+        <PluginSurfaceHost active bridge={bridge} surface={section} />
+      </SurfaceAppearanceIntentProvider>
+    );
+    const view = render(host('dark'));
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+
+    view.rerender(host('light'));
+    document.documentElement.dataset['scheme'] = 'light';
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('独立预览的根节点在首次绘制前变色时立即撤下旧确认', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    const { bridge } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const pushes: Array<Record<string, unknown>> = [];
+    const port = await connectedPort((connected) => {
+      connected.onmessage = (event) => pushes.push(event.data as Record<string, unknown>);
+    }, 4);
+    const frame = screen.getByTitle('夹具分区');
+    fireEvent.load(frame);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    await act(async () => {
+      port.postMessage({ ...pushes[0], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+
+    document.documentElement.dataset['scheme'] = 'light';
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('false');
+    await act(async () => {
+      port.postMessage({ ...pushes[1], kind: 'topos.surface.appearance-ready' });
+    });
+    expect(frame.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+  });
+
+  it('初次连接与宿主实时切换都向隔离界面推送外观，卸载后停止', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    document.documentElement.dataset['scheme'] = 'dark';
+    document.documentElement.dataset['bgImage'] = 'on';
+    const { bridge } = hostWithTopics();
+    const view = render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const received: unknown[] = [];
+    const port = await connectedPort((port) => {
+      port.onmessage = (event) => received.push(event.data);
+    });
+    await waitFor(() =>
+      expect(received).toContainEqual({
+        kind: 'topos.surface.appearance',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1,
+      }),
+    );
+    document.documentElement.dataset['scheme'] = 'light';
+    document.documentElement.dataset['bgImage'] = 'off';
+    await waitFor(() =>
+      expect(received.at(-1)).toEqual({
+        kind: 'topos.surface.appearance',
+        scheme: 'light',
+        backgroundImage: 'off',
+        revision: 2,
+      }),
+    );
+    view.unmount();
+    const post = vi.spyOn(port.peer as TestPort, 'postMessage');
+    document.documentElement.dataset['scheme'] = 'dark';
+    await Promise.resolve();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('声明过的主题按界面所属插件订阅并把事件推回端口；未声明的被拒', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const { bridge, opened } = hostWithTopics();
@@ -154,11 +413,11 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     await waitFor(() => expect(received).toHaveLength(1));
 
     view.rerender(<PluginSurfaceHost active={false} bridge={bridge} surface={section} />);
+    const post = vi.spyOn(port.peer as TestPort, 'postMessage');
     await opened[0]?.request.listener({ cursor: 'late', payload: {} });
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(opened[0]?.closed()).toBe(true);
-    expect(received).toHaveLength(1);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('摘要只在外层接收时交付，否则拒收', async () => {
@@ -281,7 +540,9 @@ describe('界面容器：实时卡实例经独占端口推给界面（design §2
     const port = calls[0]?.[2]?.[0] as TestPort;
     port.onmessage = (event) => received.push(event.data);
     await waitFor(() => {
-      expect(received).toEqual([{ kind: 'topos.surface.instances', instances: first }]);
+      expect(
+        received.filter((value) => (value as { kind: string }).kind === 'topos.surface.instances'),
+      ).toEqual([{ kind: 'topos.surface.instances', instances: first }]);
     });
 
     const next = [

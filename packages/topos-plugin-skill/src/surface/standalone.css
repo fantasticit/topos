@@ -82,12 +82,12 @@ body,
   min-width: 0;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   transition: background-color 120ms ease;
 }
 
 .skill-card:hover {
-  background: linear-gradient(var(--hover-bg), var(--hover-bg)), hsl(var(--card));
+  background: linear-gradient(var(--hover-bg), var(--hover-bg)), var(--surface-content);
 }
 
 .skill-card[data-state='off'] {

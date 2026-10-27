@@ -1,10 +1,9 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { ASSISTANT_CHANNEL_CONFIG_SURFACE } from '../browser.js';
 import {
@@ -18,9 +17,10 @@ async function renderAssistantChannels(root: Root, client: PluginSurfaceClient):
   const context = await loadAssistantChannelSurfaceContext(client);
   const port = assistantChannelSurfacePort(client);
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(context.scheme, 14)}
+      scheme={context.scheme}
+      typeSize={14}
       button={{ autoInsertSpace: false }}
     >
       <ChannelAssistants
@@ -41,7 +41,7 @@ async function renderAssistantChannels(root: Root, client: PluginSurfaceClient):
         port={port}
         sessionId=""
       />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
 }
 
@@ -52,7 +52,8 @@ export async function mountAssistantChannelSurface(
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
   const client =
-    providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_CONFIG_SURFACE.id));
+    providedClient ??
+    (await connectPluginSurface(ASSISTANT_CHANNEL_CONFIG_SURFACE.id, { waitForThemeCommit: true }));
   if (ownsClient) {
     document.documentElement.dataset.scheme = (
       await loadAssistantChannelSurfaceContext(client)

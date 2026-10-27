@@ -1242,7 +1242,11 @@ describe('通用插件界面容器', () => {
       throw new Error('握手没有转交 MessagePort。');
     }
     const response = vi.fn();
-    clientPort.onmessage = response;
+    clientPort.onmessage = (event) => {
+      if ((event.data as { kind: string }).kind === 'topos.surface.response') {
+        response(event);
+      }
+    };
     clientPort.postMessage({
       kind: 'topos.surface.request',
       requestId: 'request-1',

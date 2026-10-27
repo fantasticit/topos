@@ -12,7 +12,7 @@
   border: 1px solid hsl(var(--border));
   border-left: 3px solid hsl(var(--danger));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   color: hsl(var(--foreground));
 }
 

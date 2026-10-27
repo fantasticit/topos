@@ -12,6 +12,7 @@ import { FilePageTitleProvider } from '@/shared/ui/FilePageTitleProvider.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
 import { AppStatics } from '@/shared/ui/app-statics.js';
+import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearance-intent.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
@@ -105,7 +106,14 @@ export function AppProviders(props: {
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
               <BrandIconProvider icons={brandIcons}>
                 <FilePageTitleProvider title={filePageTitle}>
-                  {props.children}
+                  <SurfaceAppearanceIntentProvider
+                    value={{
+                      scheme: props.scheme,
+                      backgroundImage: props.wallpaper ? 'on' : 'off',
+                    }}
+                  >
+                    {props.children}
+                  </SurfaceAppearanceIntentProvider>
                 </FilePageTitleProvider>
               </BrandIconProvider>
             </AgentAvatarProvider>

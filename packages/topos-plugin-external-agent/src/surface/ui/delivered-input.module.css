@@ -16,7 +16,7 @@
   border: 1px solid hsl(var(--border));
   border-left: 2px solid hsl(var(--tone-teal));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   overflow-wrap: anywhere;
 }
 .instruction h4 {
@@ -58,7 +58,7 @@
   padding: 8px 10px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 /* 助理侧压一层浅底，谁说的一眼分得开——不靠颜色本身传达状态。 */
 .message[data-message-role='assistant'] {

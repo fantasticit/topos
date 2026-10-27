@@ -44,10 +44,14 @@ export function bindSurfacePort(
   port: MessagePort,
   perform: (request: SurfacePortRequest) => Promise<unknown>,
   onClose?: () => void,
+  onSignal?: (value: unknown) => boolean,
 ): () => void {
   const inFlight = new Set<string>();
   let closed = false;
   port.onmessage = (event) => {
+    if (onSignal?.(event.data) === true) {
+      return;
+    }
     const request = requestOf(event.data);
     if (request === null) {
       return;

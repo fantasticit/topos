@@ -145,7 +145,11 @@ describe('会话检视分区槽接进 App 检视列', () => {
       throw new Error('分区握手没有交付端口。');
     }
     const response = new Promise<unknown>((resolve) => {
-      port.onmessage = (event) => resolve(event.data);
+      port.onmessage = (event) => {
+        if ((event.data as { kind?: unknown }).kind === 'topos.surface.response') {
+          resolve(event.data);
+        }
+      };
     });
     port.postMessage({
       kind: 'topos.surface.request',

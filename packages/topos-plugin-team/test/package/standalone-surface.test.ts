@@ -34,6 +34,8 @@ describe('智能体独立界面', () => {
     expect(source).toContain("import '@topos/ui/shared/theme/tokens.css'");
     expect(source).toContain('await surfaceAppearanceOf(client)');
     expect(source).toContain('paintSurfaceRoot(document.documentElement, appearance)');
-    expect(source).toContain('theme={antdTheme(appearance.scheme, appearance.typeSize)}');
+    expect(source).toContain('<SurfaceConfigProvider');
+    expect(source).toContain('scheme={appearance.scheme}');
+    expect(source).toContain('typeSize={appearance.typeSize}');
   });
 });

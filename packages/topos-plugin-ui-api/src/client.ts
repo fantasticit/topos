@@ -1,4 +1,10 @@
-import type { SurfaceInstancesPush, SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
+import type {
+  SurfaceAppearancePush,
+  SurfaceAppearanceReady,
+  SurfaceInstancesPush,
+  SurfaceReport,
+  SurfaceTopicPush,
+} from '@topos/plugin-contract';
 
 import {
   PLUGIN_SURFACE_PROTOCOL,
@@ -8,6 +14,7 @@ import {
 } from './index.js';
 import { randomSurfaceId } from './random-id.js';
 import { adoptDocumentStyleNonce } from './style-nonce.js';
+import { createAppearanceSync } from './appearance-sync.js';
 
 interface ParentEndpoint {
   postMessage(message: unknown, targetOrigin: string): void;
@@ -29,7 +36,14 @@ export interface PluginSurfaceEnvironment {
    * 早于界面渲染任何组件，于是组件库注入的样式都带着它。
    */
   adoptStyleNonce?(): void;
+  applyAppearance?(appearance: SurfaceAppearancePush): void | Promise<void>;
+  stopAppearance?(): void;
   randomId(): string;
+}
+
+export interface PluginSurfaceConnectionOptions {
+  /** React 主题 Provider 提交本次外观后才向宿主确认。 */
+  readonly waitForThemeCommit?: true;
 }
 
 export interface PluginSurfaceTopicMessage {
@@ -114,7 +128,11 @@ function lateKeyListeners(): Pick<
   };
 }
 
-function browserEnvironment(): PluginSurfaceEnvironment {
+function browserEnvironment(options?: PluginSurfaceConnectionOptions): PluginSurfaceEnvironment {
+  const appearance = createAppearanceSync(
+    document.documentElement,
+    options?.waitForThemeCommit === true,
+  );
   return {
     href: window.location.href,
     parent: window.parent,
@@ -124,6 +142,8 @@ function browserEnvironment(): PluginSurfaceEnvironment {
     adoptStyleNonce: () => {
       adoptDocumentStyleNonce(document);
     },
+    applyAppearance: appearance.apply,
+    stopAppearance: appearance.stop,
     randomId: randomSurfaceId,
   };
 }
@@ -170,6 +190,66 @@ function instancesPushOf(value: unknown): SurfaceInstancesPush | null {
       'payload' in one,
   );
   return valid ? (value as SurfaceInstancesPush) : null;
+}
+
+function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  return row.kind === 'topos.surface.appearance' &&
+    (row.scheme === 'light' || row.scheme === 'dark') &&
+    (row.backgroundImage === 'on' || row.backgroundImage === 'off')
+    ? (value as SurfaceAppearancePush)
+    : null;
+}
+
+function applyAppearancePush(
+  port: MessagePort,
+  apply: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
+  appearance: SurfaceAppearancePush,
+  current: () => boolean,
+): void {
+  if (apply === undefined) {
+    return;
+  }
+  const applied = apply(appearance);
+  const acknowledge = () => {
+    if (!current()) {
+      return;
+    }
+    const ready: SurfaceAppearanceReady = {
+      kind: 'topos.surface.appearance-ready',
+      scheme: appearance.scheme,
+      backgroundImage: appearance.backgroundImage,
+      ...(appearance.revision === undefined ? {} : { revision: appearance.revision }),
+    };
+    port.postMessage(ready);
+  };
+  if (applied !== undefined && applied !== null && typeof applied.then === 'function') {
+    // 提交失败时不回确认；宿主的加载失败路径会在超时后给出重试入口。
+    void applied.then(acknowledge, () => undefined);
+  } else {
+    acknowledge();
+  }
+}
+
+function appearanceReceiver(
+  port: MessagePort,
+  apply: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
+  isClosed: () => boolean,
+): (value: unknown) => boolean {
+  let sequence = 0;
+  return (value) => {
+    const appearance = appearancePushOf(value);
+    if (appearance === null) {
+      return false;
+    }
+    sequence += 1;
+    const currentSequence = sequence;
+    applyAppearancePush(port, apply, appearance, () => !isClosed() && sequence === currentSequence);
+    return true;
+  };
 }
 
 type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
@@ -246,6 +326,7 @@ function forwardEscape(
 function clientOf(
   port: MessagePort,
   randomId: () => string,
+  applyAppearance: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
   onClose: () => void,
 ): PluginSurfaceClient {
   const pending = new Map<
@@ -255,7 +336,11 @@ function clientOf(
   const topics = new Map<string, TopicListener>();
   const instances = createInstanceFeed();
   let closed = false;
+  const receiveAppearance = appearanceReceiver(port, applyAppearance, () => closed);
   port.onmessage = (event) => {
+    if (receiveAppearance(event.data)) {
+      return;
+    }
     if (instances.receive(event.data)) {
       return;
     }
@@ -338,11 +423,15 @@ function clientOf(
 
 export function connectPluginSurface(
   surfaceId: string,
-  environment: PluginSurfaceEnvironment = browserEnvironment(),
+  environmentOrOptions: PluginSurfaceEnvironment | PluginSurfaceConnectionOptions = {},
 ): Promise<PluginSurfaceClient> {
   if (surfaceId.trim() === '') {
     throw new Error('插件界面标识不能为空。');
   }
+  const environment =
+    'href' in environmentOrOptions
+      ? environmentOrOptions
+      : browserEnvironment(environmentOrOptions);
   const identity = identityOf(environment.href);
   environment.adoptStyleNonce?.();
   return new Promise((resolve) => {
@@ -359,7 +448,15 @@ export function connectPluginSurface(
       }
       environment.removeMessageListener(connected);
       let stopForwarding = (): void => undefined;
-      const client = clientOf(event.ports[0], environment.randomId, () => stopForwarding());
+      const client = clientOf(
+        event.ports[0],
+        environment.randomId,
+        environment.applyAppearance,
+        () => {
+          stopForwarding();
+          environment.stopAppearance?.();
+        },
+      );
       stopForwarding = forwardEscape(environment, client);
       resolve(client);
     };

@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 2 },
+        protocol: { major: 1, minor: 4 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,
@@ -92,6 +92,105 @@ describe('surface client', () => {
     ).toThrow('连接身份');
     expect(posted).toEqual([]);
     channel.port1.close();
+    channel.port2.close();
+  });
+
+  it('独占端口推送宿主外观并忽略无效状态', async () => {
+    const channel = new MessageChannel();
+    const { environment } = environmentOf(channel);
+    const received: unknown[] = [];
+    const acknowledgements: unknown[] = [];
+    channel.port2.onmessage = (event) => acknowledgements.push(event.data);
+    const client = await connectPluginSurface('fixture-route', {
+      ...environment,
+      applyAppearance: (appearance) => received.push(appearance),
+    });
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dark',
+      backgroundImage: 'on',
+      revision: 1,
+    });
+    await until(() => received.length === 1);
+    expect(received).toEqual([
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on', revision: 1 },
+    ]);
+    expect(acknowledgements).toEqual([
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1,
+      },
+    ]);
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dim',
+      backgroundImage: 'on',
+    });
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'light',
+      backgroundImage: 'off',
+    });
+    await until(() => received.length === 2);
+    expect(received).toEqual([
+      { kind: 'topos.surface.appearance', scheme: 'dark', backgroundImage: 'on', revision: 1 },
+      { kind: 'topos.surface.appearance', scheme: 'light', backgroundImage: 'off' },
+    ]);
+    expect(acknowledgements).toEqual([
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'dark',
+        backgroundImage: 'on',
+        revision: 1,
+      },
+      { kind: 'topos.surface.appearance-ready', scheme: 'light', backgroundImage: 'off' },
+    ]);
+    client.close();
+    channel.port2.close();
+  });
+
+  it('等待界面主题提交后才确认最新外观，过期提交不回确认', async () => {
+    const channel = new MessageChannel();
+    const { environment } = environmentOf(channel);
+    const acknowledgements: unknown[] = [];
+    const commits: Array<() => void> = [];
+    channel.port2.onmessage = (event) => acknowledgements.push(event.data);
+    const client = await connectPluginSurface('fixture-route', {
+      ...environment,
+      applyAppearance: () => new Promise<void>((resolve) => commits.push(resolve)),
+    });
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dark',
+      backgroundImage: 'on',
+      revision: 1,
+    });
+    await until(() => commits.length === 1);
+    expect(acknowledgements).toEqual([]);
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'light',
+      backgroundImage: 'off',
+      revision: 2,
+    });
+    await until(() => commits.length === 2);
+    commits[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(acknowledgements).toEqual([]);
+    commits[1]?.();
+    await until(() => acknowledgements.length === 1);
+    expect(acknowledgements).toEqual([
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'light',
+        backgroundImage: 'off',
+        revision: 2,
+      },
+    ]);
+    client.close();
     channel.port2.close();
   });
 

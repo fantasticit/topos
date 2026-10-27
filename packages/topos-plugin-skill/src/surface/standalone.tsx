@@ -2,12 +2,12 @@ import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import '@topos/ui/shared/ui/markdown.css';
 import { MagnifyingGlass } from '@phosphor-icons/react';
-import { Alert, Button, ConfigProvider, Empty, Input, Select, Spin } from 'antd';
+import { Alert, Button, Empty, Input, Select, Spin } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 
 import {
   skillWorkspaceListingOf,
@@ -262,13 +262,14 @@ async function renderSkillSurface(
     throw new Error('当前工作区信息不可用。');
   }
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
       button={{ autoInsertSpace: false }}
     >
       <SkillCatalog client={client} listing={listing} />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
 }
 
@@ -279,7 +280,9 @@ export async function mountSkillSurface(
   const root = createRoot(element);
   let ownedClient: PluginSurfaceClient | undefined;
   try {
-    const client = providedClient ?? (ownedClient = await connectPluginSurface('skills'));
+    const client =
+      providedClient ??
+      (ownedClient = await connectPluginSurface('skills', { waitForThemeCommit: true }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownedClient !== undefined) {
       paintSurfaceRoot(document.documentElement, appearance);

@@ -1,7 +1,7 @@
-import { ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 
 import {
   exportDiagnostics,
@@ -28,18 +28,17 @@ export async function mountAutomationDiagnosticsSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface('automation-diagnostics'));
+  const client =
+    providedClient ??
+    (await connectPluginSurface('automation-diagnostics', { waitForThemeCommit: true }));
   const scheme = await surfaceSchemeOf(client);
   if (ownsClient) {
     paintSurfaceScheme(document.documentElement, scheme);
   }
   root.render(
-    <ConfigProvider
-      locale={zhCN}
-      theme={{ algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }}
-    >
+    <SurfaceConfigProvider locale={zhCN} scheme={scheme}>
       <AutomationDiagnostics client={client} />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
   return () => {
     root.unmount();

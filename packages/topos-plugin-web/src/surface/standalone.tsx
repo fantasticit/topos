@@ -1,10 +1,9 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { WEB_SETTINGS_SURFACE } from '../settings-contract.js';
 import { paintSurfaceRoot, surfaceAppearanceOf } from './appearance.js';
@@ -18,19 +17,22 @@ export async function mountWebSettingsSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface(WEB_SETTINGS_SURFACE.id));
+  const client =
+    providedClient ??
+    (await connectPluginSurface(WEB_SETTINGS_SURFACE.id, { waitForThemeCommit: true }));
   const appearance = await surfaceAppearanceOf(client);
   if (ownsClient) {
     paintSurfaceRoot(document.documentElement, appearance);
   }
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
       button={{ autoInsertSpace: false }}
     >
       <WebSettings port={createWebSettingsPort(client)} />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
   return () => {
     root.unmount();

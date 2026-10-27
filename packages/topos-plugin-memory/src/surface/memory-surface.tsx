@@ -1,8 +1,9 @@
-import { ConfigProvider, theme as antdTheme } from 'antd';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 
 import { createMemoryPort } from './data/memory-port.js';
 import { MemoryCenter } from './ui/MemoryCenter.js';
@@ -63,13 +64,17 @@ export function MemorySurfaceApp(props: {
     [props.client, props.workspaceId],
   );
   const brand = brandColor();
+  const surfaceTheme = useSurfaceAntdTheme(props.scheme ?? 'light');
   return (
     <ConfigProvider
       locale={zhCN}
       button={{ autoInsertSpace: false }}
       theme={{
-        algorithm: props.scheme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-        token: { ...(brand === undefined ? {} : { colorPrimary: brand, colorLink: brand }) },
+        ...surfaceTheme,
+        token: {
+          ...surfaceTheme.token,
+          ...(brand === undefined ? {} : { colorPrimary: brand, colorLink: brand }),
+        },
       }}
     >
       <MemoryCenter port={port} />

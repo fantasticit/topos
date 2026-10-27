@@ -1,11 +1,10 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { createWikiService } from './data/wiki-service.js';
 import { paintSurfaceRoot, surfaceAppearanceOf, type WikiSurfaceAppearance } from './appearance.js';
 import { WikiRoute } from './ui/WikiPane.js';
@@ -73,13 +72,14 @@ async function renderWiki(
     throw new Error('当前工作区信息不可用。');
   }
   root.render(
-    <ConfigProvider
+    <SurfaceConfigProvider
       locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
       button={{ autoInsertSpace: false }}
     >
       <WikiSurfaceApp client={client} listing={listing} />
-    </ConfigProvider>,
+    </SurfaceConfigProvider>,
   );
 }
 
@@ -91,7 +91,9 @@ export async function mountWikiSurface(
   const ownsClient = providedClient === undefined;
   let ownedClient: PluginSurfaceClient | undefined;
   try {
-    const client = providedClient ?? (ownedClient = await connectPluginSurface('wiki'));
+    const client =
+      providedClient ??
+      (ownedClient = await connectPluginSurface('wiki', { waitForThemeCommit: true }));
     const appearance = await surfaceAppearanceOf(client);
     if (ownsClient) {
       paintSurfaceRoot(document.documentElement, appearance);

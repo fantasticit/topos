@@ -1,4 +1,4 @@
-export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 2 });
+export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 4 });
 
 export type {
   PluginSurfaceDeclaration,
@@ -37,6 +37,7 @@ export {
   type PluginSurfaceClient,
   type PluginSurfaceTopicMessage,
   type PluginSurfaceEnvironment,
+  type PluginSurfaceConnectionOptions,
 } from './client.js';
 
 export { randomSurfaceId } from './random-id.js';

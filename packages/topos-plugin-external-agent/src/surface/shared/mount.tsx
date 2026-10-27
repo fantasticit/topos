@@ -5,12 +5,11 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import '@topos/ui/shared/ui/markdown.css';
-import { ConfigProvider } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { paintSurfaceRoot, surfaceAppearanceOf, type SurfaceAppearance } from './platform.js';
 import './surface.css';
@@ -34,19 +33,20 @@ export async function mountSurface<Data = undefined>(
     return;
   }
   try {
-    const client = await connectPluginSurface(surfaceId);
+    const client = await connectPluginSurface(surfaceId, { waitForThemeCommit: true });
     const prepared = preload?.(client) as Prepared<Data>;
     void prepared?.catch(() => undefined);
     const appearance = await surfaceAppearanceOf(client);
     paintSurfaceRoot(document.documentElement, appearance);
     createRoot(element).render(
-      <ConfigProvider
+      <SurfaceConfigProvider
         locale={zhCN}
-        theme={antdTheme(appearance.scheme, appearance.typeSize)}
+        scheme={appearance.scheme}
+        typeSize={appearance.typeSize}
         button={BUTTON_CONFIG}
       >
         {render(client, appearance, element, prepared)}
-      </ConfigProvider>,
+      </SurfaceConfigProvider>,
     );
   } catch {
     element.dataset['surfaceState'] = 'failed';

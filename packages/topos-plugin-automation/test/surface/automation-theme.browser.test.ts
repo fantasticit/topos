@@ -312,3 +312,50 @@ for (const [entry, name] of [
     await page.close();
   });
 }
+
+it('图片主题下任务卡让出背景，而暗色详情抽屉保持可读并跟随主题切换', async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  await page.route(/\/embedded-build\.js(?:\?.*)?$/u, async (route) => {
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: readFileSync(path.join(packageRoot, 'dist/surface-app/embedded.js')),
+    });
+  });
+  await page.goto(`${baseUrl}test/automation-embedded-theme.html?scheme=dark&task&wallpaper`);
+  await page.locator('#root[data-ready="true"]').waitFor();
+  const card = page.locator('.ant-card').first();
+  expect(await page.locator('[data-automation-details="daily-brief"]').count()).toBe(1);
+  await page.locator('[data-automation-details="daily-brief"]').click({ timeout: 2000 });
+  const drawer = page.locator('.ant-drawer-section');
+  await expect.poll(() => drawer.count(), { timeout: 2000 }).toBe(1);
+  const colors = await drawer.evaluate((element) => {
+    const title = element.querySelector('.ant-drawer-title');
+    return {
+      background: getComputedStyle(element).backgroundColor,
+      foreground: title === null ? '' : getComputedStyle(title).color,
+    };
+  });
+  expect(luminance(colors.background)).toBeLessThan(0.2);
+  expect(contrast(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
+  expect(await card.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  const shots = process.env['TOPOS_THEME_SURFACE_SHOTS'];
+  if (shots !== undefined) {
+    await page.locator('.ant-drawer-content-wrapper').evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    await page.screenshot({
+      path: path.join(shots, 'implementation-automation-dark-wallpaper.png'),
+    });
+  }
+  await page.evaluate(() => {
+    document.documentElement.dataset['scheme'] = 'light';
+  });
+  await expect
+    .poll(async () =>
+      luminance(await drawer.evaluate((element) => getComputedStyle(element).backgroundColor)),
+    )
+    .toBeGreaterThan(0.8);
+  await page.close();
+});

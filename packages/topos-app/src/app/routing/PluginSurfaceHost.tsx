@@ -1,9 +1,13 @@
 import { Button } from 'antd';
+import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { type SurfaceInstancesPush, type SurfaceReport } from '@topos/plugin-contract';
+import type { SurfaceInstancesPush, SurfaceReport } from '@topos/plugin-contract';
 
 import styles from './plugin-surface-host.module.css';
 import { bindSurfacePort, type SurfaceChannel } from './plugin-surface-port.js';
+import { pushSurfaceAppearance } from './plugin-surface-appearance-push.js';
+import { appearanceCanReveal, appearanceReadySignal } from './plugin-surface-appearance-ready.js';
+import type { AppearanceConfirmation } from './plugin-surface-appearance-ready.js';
 import { createSurfaceTopicBridge, type SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
@@ -23,12 +27,18 @@ import {
   surfaceSessionOf,
   type SurfaceSession,
 } from './plugin-surface-session.js';
-import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
+import { LoadingSurface } from './plugin-surface-loading.js';
+import { afterFirstPaint } from './plugin-surface-after-paint.js';
+import { useSurfaceAppearanceIntent } from './surface-appearance-intent.js';
 import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
+import { assembleSurfacePlatform } from './plugin-surface-platform.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
+  const appearanceIntent = useSurfaceAppearanceIntent();
+  const appearanceIntentRef = useRef(appearanceIntent);
+  appearanceIntentRef.current = appearanceIntent;
   const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
@@ -57,10 +67,16 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [readyNonce, setReadyNonce] = useState<string | null>(null);
+  const [readyState, setReadyState] = useState<{
+    nonce: string;
+    appearance: AppearanceConfirmation;
+  } | null>(null);
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
-  const frameConnected = useRef(false);
+  const appearanceReady = useRef<AppearanceConfirmation>(null);
+  const latestAppearanceRevision = useRef(0);
+  const revisionRequired = useRef(false);
+  const revealed = useRef(false);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -84,7 +100,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   useEffect(() => {
     setSession(null);
     setFailure(null);
-    setReadyNonce(null);
+    setReadyState(null);
     if (!props.active || props.bridge === undefined) {
       return;
     }
@@ -119,12 +135,44 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     };
   }, [attempt, props.active, props.bridge, props.surface.id, props.surface.pluginId]);
 
+  const ready =
+    session !== null &&
+    readyState !== null &&
+    readyState.nonce === session.nonce &&
+    (session.execution === 'embedded' ||
+      revealed.current ||
+      appearanceCanReveal(
+        document.documentElement,
+        readyState.appearance,
+        revisionRequired.current ? latestAppearanceRevision.current : undefined,
+        appearanceIntent,
+      ));
+  useLayoutEffect(() => {
+    if (!ready || session?.execution === 'embedded' || revealed.current) {
+      return;
+    }
+    const canReveal = () =>
+      appearanceCanReveal(
+        document.documentElement,
+        readyState?.appearance ?? null,
+        revisionRequired.current ? latestAppearanceRevision.current : undefined,
+        appearanceIntentRef.current,
+      );
+    if (!canReveal()) {
+      setReadyState(null);
+      return;
+    }
+    return afterFirstPaint(() => {
+      revealed.current = canReveal();
+    });
+  }, [appearanceIntent, ready, readyState, session]);
+
   const loading =
     props.active &&
     props.bridge !== undefined &&
     props.visible !== false &&
     failure === null &&
-    readyNonce === null;
+    !ready;
   useEffect(() => {
     if (!loading) {
       return;
@@ -147,8 +195,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       return;
     }
     frameLoaded.current = false;
-    frameConnected.current = false;
+    appearanceReady.current = null;
+    latestAppearanceRevision.current = 0;
+    revisionRequired.current = false;
+    revealed.current = false;
     let disposePort: (() => void) | undefined;
+    let stopAppearance: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
       const data = event.data as {
         kind?: unknown;
@@ -168,9 +220,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         return;
       }
       window.removeEventListener('message', connect);
-      frameConnected.current = true;
-      if (frameLoaded.current) {
-        setReadyNonce(session.nonce);
+      appearanceReady.current =
+        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 3 ? null : 'legacy';
+      revisionRequired.current =
+        typeof data.protocol?.minor === 'number' && data.protocol.minor >= 4;
+      if (frameLoaded.current && appearanceReady.current === 'legacy') {
+        setReadyState({ nonce: session.nonce, appearance: 'legacy' });
       }
       const channel = new MessageChannel();
       const bridge = props.bridge as PluginSurfaceBridge;
@@ -205,6 +260,17 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             ),
           ),
         () => topics.dispose(),
+        appearanceReadySignal(
+          document.documentElement,
+          (ready) => {
+            appearanceReady.current = ready;
+            if (frameLoaded.current) {
+              setReadyState({ nonce: session.nonce, appearance: ready });
+            }
+          },
+          () => (revisionRequired.current ? latestAppearanceRevision.current : undefined),
+          () => appearanceIntentRef.current,
+        ),
       );
       frame.current?.contentWindow?.postMessage(
         {
@@ -215,6 +281,17 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         },
         '*',
         [channel.port2],
+      );
+      stopAppearance = pushSurfaceAppearance(
+        channel.port1,
+        document.documentElement,
+        (revision) => {
+          latestAppearanceRevision.current = revision;
+          const confirmed = appearanceReady.current;
+          if (!revealed.current && confirmed && confirmed !== 'legacy') {
+            flushSync(() => setReadyState(null));
+          }
+        },
       );
       pushInstances.current = (value) => {
         const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
@@ -229,6 +306,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       pushInstances.current = undefined;
       topicBridge.current = undefined;
+      stopAppearance?.();
       disposePort?.();
     };
   }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session]);
@@ -264,7 +342,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       </LoadingSurface>
     );
   }
-  const ready = readyNonce === session.nonce;
   const src = pluginSurfaceUrl(props.bridge.previewOrigin, session.path, session.execution);
   if (session.execution === 'embedded') {
     const bridge = props.bridge;
@@ -289,7 +366,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           onDismiss={props.onDismiss}
           onFailure={() => setFailure('resource')}
           onReady={() => {
-            setReadyNonce(session.nonce);
+            setReadyState({ nonce: session.nonce, appearance: 'legacy' });
           }}
           onReport={props.onReport}
           perform={(request, channel) =>
@@ -339,88 +416,20 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         title={props.surface.title}
         onLoad={() => {
           frameLoaded.current = true;
-          if (frameConnected.current) {
-            setReadyNonce(session.nonce);
+          if (
+            appearanceCanReveal(
+              document.documentElement,
+              appearanceReady.current,
+              revisionRequired.current ? latestAppearanceRevision.current : undefined,
+              appearanceIntentRef.current,
+            )
+          ) {
+            setReadyState({ nonce: session.nonce, appearance: appearanceReady.current });
           }
         }}
       />
       {processGrants.dialog}
     </LoadingSurface>
-  );
-}
-
-function assembleSurfacePlatform(
-  props: PluginSurfaceHostProps,
-  ownRoutes: SurfacePlatform['navigation'],
-  openPanel: SurfacePlatform['openPanel'],
-  onAuthorizeProcesses: NonNullable<SurfacePlatform['onAuthorizeProcesses']>,
-  folderPicker: SurfacePlatform['onPickFolder'],
-): SurfacePlatform {
-  return {
-    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
-    ...(openPanel === undefined ? {} : { openPanel }),
-    onAuthorizeProcesses,
-    ...(props.composer === undefined ? {} : { composer: props.composer }),
-    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
-    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
-    ...(props.assets === undefined ? {} : { assets: props.assets }),
-    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
-    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
-    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
-    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
-    ...(props.models === undefined ? {} : { models: props.models }),
-    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
-    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
-    onPickFolder: props.onPickFolder ?? folderPicker,
-    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
-    onCreateConversation: props.onCreateConversation,
-    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
-    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
-    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
-    ...(props.summons === undefined ? {} : { summons: props.summons }),
-    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
-    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
-  };
-}
-
-function LoadingSurface(props: {
-  readonly ready: boolean;
-  readonly layout: string;
-  readonly delayFeedback: boolean;
-  readonly focus: boolean;
-  readonly children: ReactNode;
-}) {
-  const container = useRef<HTMLDivElement>(null);
-  const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.delayFeedback);
-  useEffect(() => {
-    if (props.focus && !props.ready) {
-      container.current?.focus();
-    }
-  }, [props.focus, props.ready]);
-  return (
-    <div
-      ref={container}
-      className={styles.surface}
-      data-surface-layout={props.layout}
-      data-surface-ready={props.ready}
-      aria-busy={!props.ready}
-      tabIndex={props.focus ? -1 : undefined}
-    >
-      {props.children}
-      {showSkeleton ? <SurfaceSkeleton /> : null}
-    </div>
-  );
-}
-
-function SurfaceSkeleton() {
-  return (
-    <section className={styles.skeleton} data-surface-state="loading" role="status">
-      <span>正在加载界面…</span>
-      <i />
-      <i />
-      <i />
-      <i />
-    </section>
   );
 }
 
