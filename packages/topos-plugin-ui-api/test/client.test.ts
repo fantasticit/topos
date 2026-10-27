@@ -151,6 +151,49 @@ describe('surface client', () => {
     channel.port2.close();
   });
 
+  it('等待界面主题提交后才确认最新外观，过期提交不回确认', async () => {
+    const channel = new MessageChannel();
+    const { environment } = environmentOf(channel);
+    const acknowledgements: unknown[] = [];
+    const commits: Array<() => void> = [];
+    channel.port2.onmessage = (event) => acknowledgements.push(event.data);
+    const client = await connectPluginSurface('fixture-route', {
+      ...environment,
+      applyAppearance: () => new Promise<void>((resolve) => commits.push(resolve)),
+    });
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'dark',
+      backgroundImage: 'on',
+      revision: 1,
+    });
+    await until(() => commits.length === 1);
+    expect(acknowledgements).toEqual([]);
+    channel.port2.postMessage({
+      kind: 'topos.surface.appearance',
+      scheme: 'light',
+      backgroundImage: 'off',
+      revision: 2,
+    });
+    await until(() => commits.length === 2);
+    commits[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(acknowledgements).toEqual([]);
+    commits[1]?.();
+    await until(() => acknowledgements.length === 1);
+    expect(acknowledgements).toEqual([
+      {
+        kind: 'topos.surface.appearance-ready',
+        scheme: 'light',
+        backgroundImage: 'off',
+        revision: 2,
+      },
+    ]);
+    client.close();
+    channel.port2.close();
+  });
+
   it('界面里没人接手的 Esc 经独占端口转成 surface.dismiss；被 preventDefault / stopPropagation 认领的、组字中的与关闭后的都不转', async () => {
     const channel = new MessageChannel();
     const { environment } = environmentOf(channel);

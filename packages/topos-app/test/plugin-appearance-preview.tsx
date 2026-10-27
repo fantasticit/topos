@@ -17,8 +17,11 @@ const bridge = {
   previewOrigin: location.origin,
   async call(method: string) {
     if (method === 'plugin.surface.open') {
+      const documentName = new URLSearchParams(location.search).has('react')
+        ? 'plugin-appearance-react-surface.html'
+        : 'plugin-appearance-surface.html';
       return {
-        path: '/test/plugin-appearance-surface.html?nonce=appearance-nonce&generation=1',
+        path: `/test/${documentName}?nonce=appearance-nonce&generation=1`,
         nonce: 'appearance-nonce',
         sessionToken: 'appearance-session',
         generation: 1,

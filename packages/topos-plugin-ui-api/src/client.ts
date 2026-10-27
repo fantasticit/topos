@@ -36,7 +36,7 @@ export interface PluginSurfaceEnvironment {
    * 早于界面渲染任何组件，于是组件库注入的样式都带着它。
    */
   adoptStyleNonce?(): void;
-  applyAppearance?(appearance: SurfaceAppearancePush): void;
+  applyAppearance?(appearance: SurfaceAppearancePush): void | Promise<void>;
   stopAppearance?(): void;
   randomId(): string;
 }
@@ -198,20 +198,49 @@ function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
 
 function applyAppearancePush(
   port: MessagePort,
-  apply: ((appearance: SurfaceAppearancePush) => void) | undefined,
+  apply: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
   appearance: SurfaceAppearancePush,
+  current: () => boolean,
 ): void {
   if (apply === undefined) {
     return;
   }
-  apply(appearance);
-  const ready: SurfaceAppearanceReady = {
-    kind: 'topos.surface.appearance-ready',
-    scheme: appearance.scheme,
-    backgroundImage: appearance.backgroundImage,
-    ...(appearance.revision === undefined ? {} : { revision: appearance.revision }),
+  const applied = apply(appearance);
+  const acknowledge = () => {
+    if (!current()) {
+      return;
+    }
+    const ready: SurfaceAppearanceReady = {
+      kind: 'topos.surface.appearance-ready',
+      scheme: appearance.scheme,
+      backgroundImage: appearance.backgroundImage,
+      ...(appearance.revision === undefined ? {} : { revision: appearance.revision }),
+    };
+    port.postMessage(ready);
   };
-  port.postMessage(ready);
+  if (applied instanceof Promise) {
+    void applied.then(acknowledge).catch(() => undefined);
+  } else {
+    acknowledge();
+  }
+}
+
+function appearanceReceiver(
+  port: MessagePort,
+  apply: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
+  isClosed: () => boolean,
+): (value: unknown) => boolean {
+  let sequence = 0;
+  return (value) => {
+    const appearance = appearancePushOf(value);
+    if (appearance === null) {
+      return false;
+    }
+    sequence += 1;
+    const currentSequence = sequence;
+    applyAppearancePush(port, apply, appearance, () => !isClosed() && sequence === currentSequence);
+    return true;
+  };
 }
 
 type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
@@ -288,7 +317,7 @@ function forwardEscape(
 function clientOf(
   port: MessagePort,
   randomId: () => string,
-  applyAppearance: ((appearance: SurfaceAppearancePush) => void) | undefined,
+  applyAppearance: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
   onClose: () => void,
 ): PluginSurfaceClient {
   const pending = new Map<
@@ -298,10 +327,9 @@ function clientOf(
   const topics = new Map<string, TopicListener>();
   const instances = createInstanceFeed();
   let closed = false;
+  const receiveAppearance = appearanceReceiver(port, applyAppearance, () => closed);
   port.onmessage = (event) => {
-    const appearance = appearancePushOf(event.data);
-    if (appearance !== null) {
-      applyAppearancePush(port, applyAppearance, appearance);
+    if (receiveAppearance(event.data)) {
       return;
     }
     if (instances.receive(event.data)) {

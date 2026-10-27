@@ -1,10 +1,15 @@
 import { ConfigProvider } from 'antd';
-import { useMemo, useSyncExternalStore, type ComponentProps } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ComponentProps } from 'react';
 
 import { antdTheme } from './antd-theme.js';
 import type { ColorScheme } from './theme.js';
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
+
+// 独立界面在连接宿主之前已加载此模块，因此可等待组件主题实际提交再确认外观。
+if (typeof document !== 'undefined') {
+  document.documentElement.dataset['themeCommitRequired'] = 'true';
+}
 
 function hostThemeState(): string {
   const root = document.documentElement;
@@ -35,5 +40,8 @@ export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: numb
   const [hostScheme, backgroundImage] = hostState.split(':');
   const scheme = hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
   const wallpaper = backgroundImage === 'on';
+  useLayoutEffect(() => {
+    document.documentElement.dataset['themeCommitted'] = `${scheme}:${wallpaper ? 'on' : 'off'}`;
+  }, [scheme, wallpaper]);
   return useMemo(() => antdTheme(scheme, typeSize, wallpaper), [scheme, typeSize, wallpaper]);
 }

@@ -18,6 +18,10 @@ beforeAll(async () => {
     resolve: {
       alias: {
         '@topos/plugin-ui-api': path.resolve(root, '../topos-plugin-ui-api/src/index.ts'),
+        '@topos/ui/shared/theme/SurfaceConfigProvider.js': path.resolve(
+          root,
+          '../topos-ui/src/shared/theme/SurfaceConfigProvider.tsx',
+        ),
         '@': path.join(root, 'src'),
       },
     },
@@ -25,6 +29,29 @@ beforeAll(async () => {
   });
   await server.listen();
   baseUrl = server.resolvedUrls?.local[0] ?? '';
+});
+
+it.each([
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const)('%s 等待隔离界面的 React 主题提交才显示首帧', async (_name, engine) => {
+  const browser = await engine.launch();
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseUrl}test/plugin-appearance-preview.html?react=1`);
+    const frame = page.frameLocator('[data-plugin-surface="fixture-appearance"]');
+    await frame.locator('html[data-connected="true"][data-scheme="dark"]').waitFor();
+    await frame.locator('html[data-theme-commit-required="true"]').waitFor();
+    expect(await page.locator('[data-surface-ready="true"]').count()).toBe(0);
+    expect(await frame.locator('[data-themed-control]').count()).toBe(0);
+    await frame.locator('html').evaluate(() => window.releaseThemeRender?.());
+    await frame.locator('html[data-theme-committed="dark:on"]').waitFor();
+    await page.locator('[data-surface-ready="true"]').waitFor();
+    expect(await frame.locator('[data-themed-control]').count()).toBe(1);
+  } finally {
+    await page.close();
+    await browser.close();
+  }
 });
 
 afterAll(async () => {
