@@ -27,6 +27,8 @@ export function CalendarReminders({
     [onItems],
   );
   const [error, setError] = useState('');
+  const [dismissed, setDismissed] = useState(false);
+  const known = useRef(new Set<string>());
   const [permissionMissing, setPermissionMissing] = useState(false);
   const [retry, setRetry] = useState(0);
   const sent = useRef(new Set<string>());
@@ -42,6 +44,11 @@ export function CalendarReminders({
         if (!active) {
           return;
         }
+        const keys = new Set(result.map((one) => JSON.stringify([one.id, one.revision])));
+        if ([...keys].some((key) => !known.current.has(key))) {
+          setDismissed(false);
+        }
+        known.current = keys;
         setItems(result);
         setError('');
         for (const one of result) {
@@ -95,22 +102,28 @@ export function CalendarReminders({
         kind: 'acknowledged',
       });
       setItems((current) => current.filter((item) => item.id !== one.id));
+      setError('');
     } catch {
       setError('未能更新提醒状态，请重试。');
     }
   };
-  if (items.length === 0 && !error) {
+  if (dismissed || (items.length === 0 && !error)) {
     return null;
   }
   return (
     <section className={styles.reminders ?? ''} aria-label="事项提醒" aria-live="polite">
       <Card
         size="small"
-        title={`事项提醒 · ${items.length} 项待处理`}
+        title={items.length === 0 ? '事项提醒' : `事项提醒 · ${items.length} 项待处理`}
         extra={
-          <Button type="text" size="small" onClick={() => onOpen(items[0])}>
-            查看日历
-          </Button>
+          <div className={styles.reminderActions ?? ''}>
+            <Button type="text" size="small" onClick={() => onOpen(items[0])}>
+              查看日历
+            </Button>
+            <Button type="text" size="small" onClick={() => setDismissed(true)}>
+              关闭提醒
+            </Button>
+          </div>
         }
       >
         <div className={styles.reminderBody ?? ''}>

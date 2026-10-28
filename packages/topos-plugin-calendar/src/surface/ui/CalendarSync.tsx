@@ -147,6 +147,8 @@ function Connection({ provider, bridge }: { provider: CalendarProvider; bridge: 
               </Form.Item>
               <Typography.Paragraph type="secondary">
                 首次使用需在 Microsoft Entra 注册应用并允许公共客户端登录，仅申请日历读取权限。
+              </Typography.Paragraph>
+              <Typography.Paragraph>
                 <a
                   href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app"
                   target="_blank"

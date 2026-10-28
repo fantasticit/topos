@@ -111,6 +111,7 @@ export function openPluginSurface(
   path: string;
   nonce: string;
   sessionToken: string;
+  expiresAt: number;
   generation: number;
   execution: 'embedded' | 'isolated';
   exportName?: string | undefined;
@@ -165,6 +166,7 @@ export function openPluginSurface(
     path: `${PREFIX}${token}/${surface.entry}?${query.toString()}`,
     nonce: session.nonce,
     sessionToken: token,
+    expiresAt: session.expiresAt,
     generation: 1,
     execution,
     ...(embedded === undefined ? {} : { exportName: embedded.exportName }),

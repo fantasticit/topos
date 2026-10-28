@@ -15,6 +15,7 @@ import { PLUGIN_SURFACE_PROTOCOL } from '@topos/plugin-ui-api';
 import { PluginSurfaceEmbedded } from './PluginSurfaceEmbedded.js';
 import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
 import { useProcessGrantPrompt } from './plugin-surface-process-grants.js';
+import { useSurfaceSessionToken } from './plugin-surface-token.js';
 import { performRequest } from './plugin-surface-request.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 import type {
@@ -65,6 +66,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     folderPicker,
   );
   const [session, setSession] = useState<SurfaceSession | null>(null);
+  const sessionToken = useSurfaceSessionToken(props.bridge, props.surface, session, activity);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [readyState, setReadyState] = useState<{
@@ -253,7 +255,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             performRequest(
               bridge,
               currentSurface.current,
-              session.sessionToken,
+              sessionToken ?? session.sessionToken,
               platform.current,
               request,
               channelOf(),
@@ -309,7 +311,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       stopAppearance?.();
       disposePort?.();
     };
-  }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session]);
+  }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session, sessionToken]);
 
   if (!props.active) {
     return null;
@@ -374,7 +376,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
               performRequest(
                 bridge,
                 props.surface,
-                session.sessionToken,
+                sessionToken ?? session.sessionToken,
                 platform.current,
                 request,
                 channel,

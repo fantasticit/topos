@@ -427,3 +427,43 @@ describe('plugin.surface.open', () => {
     );
   });
 });
+
+it('签发明确到期时间，旧凭证失效后新凭证仍可调用', async () => {
+  const catalog = await catalogOf('active');
+  await withHost(
+    async (host) => {
+      const open = () =>
+        dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 70,
+          method: 'plugin.surface.open',
+          params: { pluginId: '@fixture/surface-host', surfaceId: 'fixture-route' },
+        });
+      const first = await open();
+      if (!('result' in first)) {
+        throw new Error('签发失败');
+      }
+      const session = first.result as { sessionToken: string; expiresAt: number };
+      expect(session.expiresAt).toBeGreaterThan(Date.now());
+      const { assertPluginSurfaceControlSession } = await import('@/plugin-surface.js');
+      assertPluginSurfaceControlSession(host, session.sessionToken, '@fixture/surface-host');
+      vi.spyOn(Date, 'now').mockReturnValue(session.expiresAt);
+      expect(() =>
+        assertPluginSurfaceControlSession(host, session.sessionToken, '@fixture/surface-host'),
+      ).toThrow();
+      const second = await open();
+      if (!('result' in second)) {
+        throw new Error('签发失败');
+      }
+      const renewed = second.result as { sessionToken: string; expiresAt: number };
+      expect(renewed.sessionToken).not.toBe(session.sessionToken);
+      expect(() =>
+        assertPluginSurfaceControlSession(host, renewed.sessionToken, '@fixture/surface-host'),
+      ).not.toThrow();
+      expect(() =>
+        assertPluginSurfaceControlSession(host, renewed.sessionToken, '@fixture/other'),
+      ).toThrow();
+    },
+    { pluginCatalog: catalog },
+  );
+});
