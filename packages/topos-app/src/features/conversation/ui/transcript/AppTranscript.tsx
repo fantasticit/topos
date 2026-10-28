@@ -421,12 +421,21 @@ function historicalIndexesOf(blocks: ReturnType<typeof groupTurns>): ReadonlyMap
   const indexes = new Map<string, number>();
   let runIndex = -1;
   let nextHostStartsRun = true;
+  let seenUser = false;
+  const hasUser = blocks.some((block) => block.kind === 'user');
   for (const block of blocks) {
     if (block.kind === 'user') {
+      seenUser = true;
       nextHostStartsRun = true;
       continue;
     }
     if (block.rows[0]?.speaker !== undefined) {
+      continue;
+    }
+    // 回放时首句前的准备过程可能包含插件卡、提示或工具行，并被合并成一个块。
+    // 它不单独占运行序号，也不该凭历史结局生成重复的完成摘要。
+    // 已有正文答复的块仍按独立运行处理。
+    if (hasUser && !seenUser && block.rows.every((row) => row.kind !== 'text')) {
       continue;
     }
     if (nextHostStartsRun) {
