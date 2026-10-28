@@ -19,7 +19,10 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
   await server.listen();
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: { width: 430, height: 800 } });
+    const page = await browser.newPage({
+      viewport: { width: 430, height: 800 },
+      reducedMotion: 'no-preference',
+    });
     await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
     const transparency = page.getByRole('switch', { name: '降低侧栏透明度' });
     await expect.poll(() => transparency.isDisabled()).toBe(true);
@@ -42,6 +45,25 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
     await expect
       .poll(() => nativePage.getByRole('switch', { name: '降低侧栏透明度' }).isEnabled())
       .toBe(true);
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(
+      false,
+    );
+    expect(
+      await page
+        .locator('.scheme-preview')
+        .first()
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).transitionDuration)),
+    ).toBeGreaterThan(0.1);
+    await page.getByText('始终减少', { exact: true }).click();
+    await expect.poll(() => page.locator('html').getAttribute('data-motion')).toBe('reduce');
+    expect(
+      await page
+        .locator('.scheme-preview')
+        .first()
+        .evaluate((element) => {
+          return Number.parseFloat(getComputedStyle(element).transitionDuration);
+        }),
+    ).toBeLessThan(0.001);
     if (process.env.TOPOS_CAPTURE_APPEARANCE_DIR !== undefined) {
       const assets = path.resolve(process.env.TOPOS_CAPTURE_APPEARANCE_DIR);
       await page.screenshot({

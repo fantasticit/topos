@@ -124,11 +124,17 @@ function AppearanceSurface(props: {
   const resolvedScheme =
     snapshot === null ? hostScheme : resolvedSchemeOf(snapshot.appearance, system);
   const controlScheme = controlSchemeOf(props.inheritHostTheme, hostScheme, resolvedScheme);
+  const motion = snapshot?.appearance.motion;
   useEffect(() => {
     if (!props.inheritHostTheme) {
       document.documentElement.dataset.scheme = controlScheme;
     }
   }, [props.inheritHostTheme, controlScheme]);
+  useEffect(() => {
+    if (!props.inheritHostTheme && motion !== undefined) {
+      document.documentElement.dataset.motion = motion;
+    }
+  }, [props.inheritHostTheme, motion]);
   const surfaceTheme = useSurfaceAntdTheme(controlScheme, snapshot?.appearance.typeSize);
   if (snapshot === null) {
     return (
@@ -391,6 +397,7 @@ function NumberSetting(props: {
 export async function mountAppearanceSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
+  inheritHostTheme = providedClient !== undefined,
 ): Promise<() => void> {
   const ownsClient = providedClient === undefined;
   const client =
@@ -399,7 +406,7 @@ export async function mountAppearanceSurface(
   const root = createRoot(element);
   root.render(
     <ConfigProvider locale={zhCN}>
-      <AppearanceSurface client={client} inheritHostTheme={providedClient !== undefined} />
+      <AppearanceSurface client={client} inheritHostTheme={inheritHostTheme} />
     </ConfigProvider>,
   );
   return () => {

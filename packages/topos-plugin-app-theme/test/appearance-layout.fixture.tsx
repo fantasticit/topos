@@ -45,4 +45,4 @@ const client = {
   close: () => undefined,
 } as PluginSurfaceClient;
 
-void mountAppearanceSurface(document.getElementById('root')!, client);
+void mountAppearanceSurface(document.getElementById('root')!, client, false);

@@ -20,7 +20,7 @@ it('壳报告材质可用后才启用侧栏玻璃，并同步原生主题来源'
   (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
   document.documentElement.dataset.themeSource = 'system';
   const disconnect = connectNativeMaterial(window);
-  expect(document.documentElement.dataset.translucency).toBe('none');
+  expect(document.documentElement.dataset.translucency).toBe('pending');
   await vi.waitFor(() => expect(document.documentElement.dataset.translucency).toBe('native'));
   expect(invoke).toHaveBeenCalledWith('set_window_theme', { source: 'system' });
   document.documentElement.dataset.themeSource = 'dark';

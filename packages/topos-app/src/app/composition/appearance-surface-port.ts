@@ -118,6 +118,26 @@ function paintDocument(
   applyAppearance(document.documentElement, appearance, scheme, preference);
 }
 
+function nativeMaterialAvailable(): Promise<boolean> {
+  if (typeof document === 'undefined') {
+    return Promise.resolve(false);
+  }
+  const root = document.documentElement;
+  if (root.dataset.translucency !== 'pending') {
+    return Promise.resolve(root.dataset.translucency === 'native');
+  }
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (root.dataset.translucency === 'pending') {
+        return;
+      }
+      observer.disconnect();
+      resolve(root.dataset.translucency === 'native');
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-translucency'] });
+  });
+}
+
 /** 把 App 自有外观引擎收口成插件 surface 可用的通用、结构化能力。 */
 export function appearanceSurfacePortOf(
   state: AppState,
@@ -128,27 +148,29 @@ export function appearanceSurfacePortOf(
   getState: () => AppState = () => state,
 ) {
   return Object.freeze({
-    tokens: () => ({
-      translucencyAvailable:
-        typeof document !== 'undefined' &&
-        document.documentElement.dataset.translucency === 'native',
-      appearance: {
-        scheme: state.scheme,
-        schemePreference: state.schemePreference ?? state.scheme,
-        font: state.font,
-        typeSize: state.typeSize,
-        monoFont: state.monoFont,
-        codeSize: state.codeSize,
-        motion: state.motion,
-        fontSmoothing: state.fontSmoothing,
-        reduceTransparency: state.reduceTransparency,
-        themeId: state.skin.id,
-      },
-      themePacks: [
-        ...NATIVE_STYLES,
-        ...state.skins.filter((skin) => nativeSkinOf(skin.id) === undefined),
-      ],
-    }),
+    tokens: async () => {
+      const translucencyAvailable = await nativeMaterialAvailable();
+      const current = getState();
+      return {
+        translucencyAvailable,
+        appearance: {
+          scheme: current.scheme,
+          schemePreference: current.schemePreference ?? current.scheme,
+          font: current.font,
+          typeSize: current.typeSize,
+          monoFont: current.monoFont,
+          codeSize: current.codeSize,
+          motion: current.motion,
+          fontSmoothing: current.fontSmoothing,
+          reduceTransparency: current.reduceTransparency,
+          themeId: current.skin.id,
+        },
+        themePacks: [
+          ...NATIVE_STYLES,
+          ...current.skins.filter((skin) => nativeSkinOf(skin.id) === undefined),
+        ],
+      };
+    },
     installThemePack: async (pack: Readonly<Record<string, unknown>>) => {
       const skin = appearanceSkinOf(pack);
       if (skin === undefined) {

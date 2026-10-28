@@ -3,6 +3,7 @@ import {
   appearanceSurfacePortOf,
 } from '@/app/composition/appearance-surface-port.js';
 import { reduceApp, type AppAction, type AppState } from '@/app/composition/app-state.js';
+import { connectNativeMaterial } from '@/platform/desktop/native-material.js';
 import { NATIVE_SKIN, NATIVE_STYLES } from '@/shared/theme/skin.js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -39,10 +40,10 @@ function stateOf(): AppState {
 }
 
 describe('通用外观 surface 端口', () => {
-  it('只投影结构化外观状态，不暴露 App store', () => {
+  it('只投影结构化外观状态，不暴露 App store', async () => {
     const port = appearanceSurfacePortOf(stateOf(), vi.fn(), persist);
 
-    expect(port.tokens()).toEqual({
+    await expect(port.tokens()).resolves.toEqual({
       translucencyAvailable: false,
       appearance: {
         scheme: 'light',
@@ -60,13 +61,34 @@ describe('通用外观 surface 端口', () => {
     });
   });
 
-  it('只在原生壳确认材质可用时向设置页开放透明度控制', () => {
+  it('只在原生壳确认材质可用时向设置页开放透明度控制', async () => {
     document.documentElement.dataset.translucency = 'native';
     try {
       const port = appearanceSurfacePortOf(stateOf(), vi.fn(), persist);
-      expect(port.tokens()).toMatchObject({ translucencyAvailable: true });
+      await expect(port.tokens()).resolves.toMatchObject({ translucencyAvailable: true });
     } finally {
       delete document.documentElement.dataset.translucency;
+    }
+  });
+
+  it('设置页早于材质查询完成时等待真实能力结果', async () => {
+    let confirm!: (available: boolean) => void;
+    const status = new Promise<boolean>((resolve) => {
+      confirm = resolve;
+    });
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: (command: string) =>
+        command === 'native_material_status' ? status : Promise.resolve(undefined),
+    };
+    const disconnect = connectNativeMaterial(window);
+    try {
+      const result = appearanceSurfacePortOf(stateOf(), vi.fn(), persist).tokens();
+      expect(result).toBeInstanceOf(Promise);
+      confirm(true);
+      await expect(result).resolves.toMatchObject({ translucencyAvailable: true });
+    } finally {
+      disconnect();
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }
   });
 

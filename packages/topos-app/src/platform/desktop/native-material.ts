@@ -16,7 +16,7 @@ export function connectNativeMaterial(win: Window): () => void {
     return () => undefined;
   }
   const root = win.document.documentElement;
-  root.dataset.translucency = 'none';
+  root.dataset.translucency = 'pending';
   let disposed = false;
   void invoke('native_material_status').then(
     (available) => {
