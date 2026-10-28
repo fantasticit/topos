@@ -31,12 +31,14 @@ export function connectNativeMaterial(win: Window): () => void {
   };
   // 本机命令通常立即返回；桥接悬挂时也必须结束设置页的能力读取。
   const timeout = win.setTimeout(() => finish(false), MATERIAL_STATUS_TIMEOUT_MS);
-  void Promise.resolve()
-    .then(() => invoke('native_material_status'))
-    .then(
+  try {
+    void invoke('native_material_status').then(
       (available) => finish(available === true),
       () => finish(false),
     );
+  } catch {
+    finish(false);
+  }
   let lastSource: string | undefined;
   let pendingSource: string | undefined;
   let sending = false;
