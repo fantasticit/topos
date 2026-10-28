@@ -92,13 +92,27 @@ export function storedZip(files: Readonly<Record<string, string>>): Uint8Array {
 }
 
 /** 两页的 docx：第一段之后一个分页符。 */
-export function twoPageDocx(): Uint8Array {
+function docxWithBody(body: string): Uint8Array {
   const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   return storedZip({
     '[Content_Types].xml':
       '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     '_rels/.rels':
       '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="${w}"><w:body><w:p><w:r><w:t>第一页</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/><w:t>第二页</w:t></w:r></w:p></w:body></w:document>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="${w}"><w:body>${body}</w:body></w:document>`,
   });
+}
+
+/** 两页的 docx：第一段之后一个分页符。 */
+export function twoPageDocx(): Uint8Array {
+  return docxWithBody(
+    '<w:p><w:r><w:t>第一页</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/><w:t>第二页</w:t></w:r></w:p>',
+  );
+}
+
+/** 明确指定本机中文字体，让真实转换用例能辨别「缺字」与「正常嵌入」。 */
+export function chineseFontDocx(): Uint8Array {
+  return docxWithBody(
+    '<w:p><w:r><w:rPr><w:rFonts w:ascii="Arial Unicode MS" w:eastAsia="Arial Unicode MS"/></w:rPr><w:t>南京旅游攻略 Chinese ABC 123</w:t></w:r></w:p>',
+  );
 }

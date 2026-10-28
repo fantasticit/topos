@@ -75,6 +75,31 @@ function setup(patch: Partial<DocumentRendererOptions> & { versionOutput?: strin
 }
 
 describe('状态', () => {
+  it('转换环境版本改变后不复用旧 PDF 缓存', async () => {
+    const first = setup({ cacheRevision: 'old-font-environment' });
+    await first.renderer.toPdf({ name: 'fixture.docx', bytes: new Uint8Array([1, 2, 3]) });
+    const second = setup({ cacheRevision: 'system-fonts-v1' });
+    await second.renderer.toPdf({ name: 'fixture.docx', bytes: new Uint8Array([1, 2, 3]) });
+    expect(first.calls.toPdf).toBe(1);
+    expect(second.calls.toPdf).toBe(1);
+  });
+  it('字体清单改变后，同一进程重新转换同一文档', async () => {
+    let inventory = 'before-install';
+    const { renderer, calls } = setup({
+      cacheRevision: 'mac-system-fontconfig-v1',
+      cacheEnvironmentSignature: async () => inventory,
+    });
+    const input = { name: 'fixture.docx', bytes: new Uint8Array([4, 5, 6]) };
+    const before = await renderer.status();
+    await renderer.toPdf(input);
+    inventory = 'after-install';
+    const after = await renderer.status();
+    await renderer.toPdf(input);
+    expect(before.available && after.available && before.cacheSignature).not.toBe(
+      after.available ? after.cacheSignature : undefined,
+    );
+    expect(calls.toPdf).toBe(2);
+  });
   it('找到且版本达标 → 可用，带版本与落点', async () => {
     expect(await setup().renderer.status()).toEqual({
       available: true,

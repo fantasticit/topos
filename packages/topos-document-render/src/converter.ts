@@ -33,6 +33,7 @@ import { pathToFileURL } from 'node:url';
 import type { ProcessRunResult, ProcessRunner, SandboxSeam } from '@topos/core';
 
 import { DocumentRenderError } from './errors.js';
+import { macFontDirectories } from './font-environment.js';
 import { jobInputNameOf } from './formats.js';
 
 export const DEFAULT_CONVERT_TIMEOUT_MS = 120_000;
@@ -86,6 +87,8 @@ export interface SofficeConverterOptions {
   readonly workRoot: string;
   /** 宿主进程的环境快照；只取 {@link PASSED_ENV_KEYS}。 */
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** macOS 用户字体目录；与系统字体一起交给受限转换进程。 */
+  readonly homedir?: string | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -108,9 +111,28 @@ interface Job {
   readonly tmp: string;
   readonly out: string;
   readonly socketAlias?: string;
+  readonly fontConfig?: string;
+  readonly fontCache?: string;
 }
 
-async function openJob(workRoot: string): Promise<Job> {
+function xmlText(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function macFontConfig(job: Job, homedir: string | undefined): string {
+  return [
+    '<?xml version="1.0"?>',
+    '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">',
+    '<fontconfig>',
+    ...macFontDirectories(homedir).map((dir) => `  <dir>${xmlText(dir)}</dir>`),
+    `  <cachedir>${xmlText(job.fontCache ?? '')}</cachedir>`,
+    '</fontconfig>',
+    '',
+  ].join('\n');
+}
+
+async function openJob(options: SofficeConverterOptions): Promise<Job> {
+  const { workRoot } = options;
   await mkdir(workRoot, { recursive: true });
   // 沙箱策略要求可写根是 realpath 过的（macOS 上 /var → /private/var）。
   const dir = await realpath(await mkdtemp(path.join(workRoot, 'job-')));
@@ -122,7 +144,11 @@ async function openJob(workRoot: string): Promise<Job> {
     // LibreOffice 的 OSL pipe 忽略 TMPDIR。macOS 上用短别名把 socket 留在
     // 唯一可写的作业目录内，并避免较长的用户目录超过 Unix socket 路径上限。
     ...(process.platform === 'darwin'
-      ? { socketAlias: `/private/tmp/topos-lo-${randomBytes(6).toString('hex')}` }
+      ? {
+          socketAlias: `/private/tmp/topos-lo-${randomBytes(6).toString('hex')}`,
+          fontConfig: path.join(dir, 'fonts.conf'),
+          fontCache: path.join(dir, 'font-cache'),
+        }
       : {}),
   };
   try {
@@ -130,11 +156,15 @@ async function openJob(workRoot: string): Promise<Job> {
       mkdir(path.join(job.profile, 'user'), { recursive: true }),
       mkdir(job.tmp),
       mkdir(job.out),
+      ...(job.fontCache === undefined ? [] : [mkdir(job.fontCache)]),
     ]);
     await writeFile(
       path.join(job.profile, 'user', 'registrymodifications.xcu'),
       REGISTRY_MODIFICATIONS,
     );
+    if (job.fontConfig !== undefined) {
+      await writeFile(job.fontConfig, macFontConfig(job, options.homedir));
+    }
     if (job.socketAlias !== undefined) {
       await symlink(job.dir, job.socketAlias);
     }
@@ -165,6 +195,7 @@ function childEnv(
     TMPDIR: job.tmp,
     TMP: job.tmp,
     TEMP: job.tmp,
+    ...(job.fontConfig === undefined ? {} : { FONTCONFIG_FILE: job.fontConfig }),
   };
 }
 
@@ -226,8 +257,11 @@ async function runConfined(
   });
 }
 
-async function withJob<T>(workRoot: string, work: (job: Job) => Promise<T>): Promise<T> {
-  const job = await openJob(workRoot);
+async function withJob<T>(
+  options: SofficeConverterOptions,
+  work: (job: Job) => Promise<T>,
+): Promise<T> {
+  const job = await openJob(options);
   try {
     return await work(job);
   } finally {
@@ -308,10 +342,9 @@ export function createSofficePdfConverter(options: SofficeConverterOptions): Sof
     return next;
   }
   return {
-    toPdf: (input) =>
-      serial(() => withJob(options.workRoot, (job) => convertInJob(options, job, input))),
+    toPdf: (input) => serial(() => withJob(options, (job) => convertInJob(options, job, input))),
     // 版本探针**不排进转换队列**：它是状态探测的一部分，排在一份 120 秒的转换后面，
     // 卡片与运行装配就跟着卡 120 秒。它自带独立作业目录，与转换并行不冲突。
-    version: (signal) => withJob(options.workRoot, (job) => versionInJob(options, job, signal)),
+    version: (signal) => withJob(options, (job) => versionInJob(options, job, signal)),
   };
 }

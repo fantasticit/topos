@@ -5,7 +5,7 @@
  * 记进 `openspec/changes/topos-office-render/tasks.md` 的验收记录。探测用的就是产线那一份
  * `locateSoffice`，不另写一套。
  */
-import { accessSync, constants, readdirSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,7 @@ import { createProcessContext, type ProcessContext } from '@topos/core';
 import { locateSoffice } from '@/locate.js';
 import { createProcessDocumentRenderer } from '@/process-renderer.js';
 
-import { twoPageDocx } from './support/fixtures.js';
+import { chineseFontDocx, twoPageDocx } from './support/fixtures.js';
 
 const located = locateSoffice({
   platform: process.platform,
@@ -79,4 +79,23 @@ describe.runIf(sofficeFound)('真转换（本机 LibreOffice）', () => {
     expect(result.totalPages).toBe(2);
     expect(result.pages.map((page) => page.page)).toEqual([1, 2]);
   }, 180_000);
+
+  it.runIf(
+    process.platform === 'darwin' &&
+      existsSync('/System/Library/Fonts/Supplemental/Arial Unicode.ttf'),
+  )(
+    '中文 DOCX 转换时嵌入真实中文字体',
+    async () => {
+      const renderer = createProcessDocumentRenderer({
+        home,
+        homedir: homedir(),
+        docs: context.docs,
+        runner: context.runner,
+        sandbox: context.sandbox,
+      });
+      const pdf = await renderer.toPdf({ name: 'chinese.docx', bytes: chineseFontDocx() });
+      expect(Buffer.from(pdf).toString('latin1')).toMatch(/\/FontName\/[A-Z]{6}\+ArialUnicodeMS/u);
+    },
+    180_000,
+  );
 });
