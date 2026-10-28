@@ -60,12 +60,27 @@ for (const rubric of ['ux', 'plugin-boundary', 'behavior']) {
   const step = [
     `  - id: review/${rubric}`,
     '    use: review/rubric',
-    `    with: { rubric: ${rubric}, mode: advisory }`,
+    `    with: { rubric: ${rubric}, mode: advisory${rubric === 'behavior' ? ', validationStep: review/validation' : ''} }`,
     '    when: tier >= runtime',
   ].join('\n');
   if (!flow.includes(step)) {
     problems.push(`${rubric} 的必需 runtime 评审步骤未接入 check 流程。`);
   }
+}
+
+if (
+  !flow.includes(
+    '  - id: review/validation\n    use: review/validation\n    when: tier >= runtime\n    with:\n      suites:\n        - { id: review-scope, step: review-scope, required: true }',
+  )
+) {
+  problems.push('评审范围检查未接入当前 runtime 验证回执。');
+}
+if (
+  !flow.includes(
+    '  - id: review/omission\n    use: review/rubric\n    when: tier >= runtime\n    with:\n      rubric: omission\n      validationStep: review/validation\n      auditOf: review/behavior',
+  )
+) {
+  problems.push('遗漏评审未引用当前 runtime 验证回执。');
 }
 
 for (const sample of cases) {

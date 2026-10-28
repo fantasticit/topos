@@ -1,5 +1,5 @@
 # sumi 项目配置：兼容的 CLI 版本、档位、区域、启用的插件包与 AI 工具。规则本身写在插件、判例与准则里，不写在这里。
-sumi: '0.10.0'
+sumi: '0.10.3'
 tiers: [delta, runtime, full]
 zones:
   business:
@@ -57,5 +57,5 @@ gate:
   # 独立检出只安装仓库根依赖，供项目依赖中的 Sumi CLI 使用；不安装全部工作区包。
   prepare: [pnpm, install, --filter, ., --frozen-lockfile, --prefer-offline]
   tier: runtime
-sumiBuild: sha256:3448b2090edc4de0af704bf4adb32ce3fbe70a16cf72213aabcaf304e6dbe3b7
+sumiBuild: sha256:6b72ae31934b34c84e06cd6b53390aae380d380b7014b0024cc2a605dba4ed8d
 sumiPackage: '@fantasticit/sumi'
