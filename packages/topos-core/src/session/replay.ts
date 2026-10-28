@@ -363,6 +363,77 @@ function projectReplayRecord(
   return projectRecord(record, ctx.approvals);
 }
 
+/** 从封存的标准模型投影恢复轮次，不读取扩展私有载荷。 */
+function extensionRunIdOf(event: Extract<SessionEvent, { type: 'extension' }>): string | undefined {
+  const operation =
+    event.modelProjection?.kind === 'operation' ? event.modelProjection.operation : undefined;
+  return operation?.kind === 'slot' || operation?.kind === 'replace'
+    ? operation.audience?.runId
+    : undefined;
+}
+
+/**
+ * 运行拦截器可在用户消息落盘前写入本轮的展示事件。用户消息的 `at` 是提交时刻，
+ * 因而这段日志里的时间会倒退。只移动同时具备本轮标识与时间证据的展示事件；
+ * 事实日志及模型投影仍保持原顺序。
+ */
+function transcriptOrderOf(
+  records: readonly StoredRecord<SessionEvent>[],
+  materialized: ReplayProjectionContext['materialized'],
+): readonly StoredRecord<SessionEvent>[] {
+  const deferred = new Map<number, StoredRecord<SessionEvent>[]>();
+  const moved = new Set<number>();
+  let segmentStart = 0;
+  let runStart = -1;
+  let activeRunId: string | undefined;
+  for (let index = 0; index < records.length; index += 1) {
+    const user = records[index]?.value;
+    if (user?.type === 'run.model') {
+      runStart = index;
+      activeRunId = user.runId;
+      continue;
+    }
+    if (user?.type !== 'user.message') {
+      continue;
+    }
+    const userAt = user.at;
+    if (typeof userAt === 'number' && Number.isFinite(userAt)) {
+      for (
+        let before = Math.max(segmentStart, runStart + 1);
+        activeRunId !== undefined && runStart >= segmentStart && before < index;
+        before += 1
+      ) {
+        const record = records[before];
+        if (record === undefined) {
+          continue;
+        }
+        const event = record.value;
+        if (event.type !== 'extension') {
+          continue;
+        }
+        const presentation = materialized.uiByTarget.get(record.seq);
+        const ownerRunId = extensionRunIdOf(event);
+        if (
+          presentation?.kind !== 'descriptor' ||
+          ownerRunId !== activeRunId ||
+          typeof event.at !== 'number' ||
+          event.at < userAt
+        ) {
+          continue;
+        }
+        moved.add(before);
+        const entries = deferred.get(index) ?? [];
+        entries.push(record);
+        deferred.set(index, entries);
+      }
+    }
+    segmentStart = index + 1;
+  }
+  return records.flatMap((record, index) =>
+    moved.has(index) ? [] : [record, ...(deferred.get(index) ?? [])],
+  );
+}
+
 /** 把一整条会话日志投影成事件流。**末尾必有终态**，否则界面上永远没有收尾。 */
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
@@ -383,7 +454,9 @@ export function replayEvents(
     materialized,
     options,
   };
-  const projected = records.flatMap((record) => projectReplayRecord(record, context));
+  const projected = transcriptOrderOf(records, materialized).flatMap((record) =>
+    projectReplayRecord(record, context),
+  );
   return [
     ...projected,
     {
