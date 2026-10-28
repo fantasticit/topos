@@ -18,18 +18,28 @@ type CommitQueue = (
   persist: Persist,
   dispatch: Dispatch,
 ) => Promise<void>;
+let nextAppearanceCommitId = 0;
 
 /** 一个 surface 的外观写入按用户提交顺序执行，失败不阻断后续重试。 */
 export function appearanceCommitQueueOf(): CommitQueue {
   let tail = Promise.resolve();
-  let projected: AppState | undefined;
-  let projectedSource: AppState | undefined;
+  let committedActions: AppAction[] = [];
+  let lastCommitId: number | undefined;
   return (getState, plan, persist, dispatch) => {
     const current = tail.then(async () => {
       const actual = getState();
-      const base = projectedSource === actual ? (projected ?? actual) : actual;
-      projected = await persistActions(base, plan(base), persist, dispatch);
-      projectedSource = actual;
+      const caughtUp = lastCommitId !== undefined && actual.appearanceCommitId === lastCommitId;
+      if (caughtUp) {
+        committedActions = [];
+      }
+      const base = caughtUp ? actual : committedActions.reduce(reduceApp, actual);
+      const actions = plan(base);
+      await persistActions(base, actions, persist, dispatch);
+      if (actions.length > 0) {
+        lastCommitId = ++nextAppearanceCommitId;
+        dispatch({ type: 'appearance-commit', id: lastCommitId });
+        committedActions.push(...actions);
+      }
     });
     tail = current.catch(() => undefined);
     return current;

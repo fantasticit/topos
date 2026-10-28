@@ -43,6 +43,8 @@ export interface AppState {
   readonly fontSmoothing: Appearance['fontSmoothing'];
   readonly reduceTransparency: boolean;
   readonly skin: SkinManifest;
+  /** 最近一次已进入 reducer 的外观提交，用于识别异步写盘后的渲染进度。 */
+  readonly appearanceCommitId?: number;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
   /**
@@ -123,6 +125,7 @@ export const initialStateFrom = (value: AppState | undefined): AppState => value
 
 export type AppAction =
   | PreferenceAction
+  | { readonly type: 'appearance-commit'; readonly id: number }
   | {
       readonly type: 'open-settings';
       readonly pane?: 'appearance' | 'model';
@@ -215,6 +218,9 @@ function reducePluginConfig(state: AppState, action: AppAction): AppState | unde
 }
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
+  if (action.type === 'appearance-commit') {
+    return { ...state, appearanceCommitId: action.id };
+  }
   const opened = reducePluginConfig(state, action);
   return settlePluginConfig(opened ?? reduceAppCore(state, action), action);
 }

@@ -147,7 +147,11 @@ describe('通用外观 surface 端口', () => {
       unknown: 'ignored',
     });
 
-    expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+    expect(
+      dispatch.mock.calls
+        .map(([action]) => action)
+        .filter((action) => action.type !== 'appearance-commit'),
+    ).toEqual([
       { type: 'skin', skin: USER_THEME },
       { type: 'scheme', scheme: 'dark' },
       { type: 'appearance', appearance: { typeSize: 16 } },
@@ -366,5 +370,61 @@ describe('通用外观 surface 端口', () => {
       { scheme: 'light', typeSize: 16 },
     ]);
     expect(current.typeSize).toBe(16);
+  });
+
+  it('无关状态先渲染而前次外观派发未渲染时仍保留已写盘字段', async () => {
+    let current = stateOf();
+    const pending: AppAction[] = [];
+    const saved: { scheme: string; typeSize: number }[] = [];
+    const queue = appearanceCommitQueueOf();
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => pending.push(action),
+      async (snapshot) => {
+        saved.push({ scheme: snapshot.scheme, typeSize: snapshot.typeSize });
+      },
+      undefined,
+      queue,
+      () => current,
+    );
+
+    await port.applyTheme({ scheme: 'dark', typeSize: 16 });
+    current = reduceApp(current, { type: 'route', route: 'plugins' });
+    await port.applyTheme({ scheme: 'light' });
+    for (const action of pending) {
+      current = reduceApp(current, action);
+    }
+
+    expect(saved).toEqual([
+      { scheme: 'dark', typeSize: 16 },
+      { scheme: 'light', typeSize: 16 },
+    ]);
+    expect(current.typeSize).toBe(16);
+  });
+
+  it('前次提交已渲染后其他入口修改外观时不重放旧选择', async () => {
+    let current = stateOf();
+    const saved: { scheme: string; typeSize: number }[] = [];
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      async (snapshot) => {
+        saved.push({ scheme: snapshot.scheme, typeSize: snapshot.typeSize });
+      },
+      undefined,
+      appearanceCommitQueueOf(),
+      () => current,
+    );
+
+    await port.applyTheme({ scheme: 'dark' });
+    current = reduceApp(current, { type: 'scheme', scheme: 'light' });
+    await port.applyTheme({ typeSize: 16 });
+
+    expect(saved).toEqual([
+      { scheme: 'dark', typeSize: 14 },
+      { scheme: 'light', typeSize: 16 },
+    ]);
   });
 });
