@@ -208,6 +208,34 @@ describe('通用外观 surface 端口', () => {
     ]);
   });
 
+  it('选择已有用户主题时保留跟随系统偏好并写入持久化快照', async () => {
+    let current: AppState = {
+      ...stateOf(),
+      scheme: 'light',
+      schemePreference: 'system',
+      systemScheme: 'light',
+    };
+    const save = vi.fn(async () => undefined);
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      save,
+    );
+
+    await port.applyTheme({ themeId: 'user-one' });
+
+    expect([current.skin.id, current.schemePreference, current.scheme]).toEqual([
+      'user-one',
+      'system',
+      'light',
+    ]);
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ schemePreference: 'system', scheme: 'light' }),
+    );
+  });
+
   it('宿主持久化拒绝时不派发外观变更', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
     const persist = vi.fn(async () => {

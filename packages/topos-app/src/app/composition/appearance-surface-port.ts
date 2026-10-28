@@ -170,9 +170,19 @@ export function appearanceSurfacePortOf(
         getState,
         (base) => {
           const skin = selectedSkin(base, appearance.themeId);
+          const patch = appearancePatchOf(appearance);
           return [
             ...(skin === undefined ? [] : [{ type: 'skin' as const, skin }]),
-            ...appearancePatchOf(appearance),
+            ...(skin !== undefined &&
+            !patch.some((action) => action.type === 'scheme' || action.type === 'scheme-preference')
+              ? [
+                  {
+                    type: 'scheme-preference' as const,
+                    preference: base.schemePreference ?? base.scheme,
+                  },
+                ]
+              : []),
+            ...patch,
           ];
         },
         persist,
