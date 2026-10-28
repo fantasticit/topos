@@ -384,22 +384,25 @@ function transcriptOrderOf(
   const deferred = new Map<number, StoredRecord<SessionEvent>[]>();
   const moved = new Set<number>();
   let segmentStart = 0;
+  let runStart = -1;
+  let activeRunId: string | undefined;
   for (let index = 0; index < records.length; index += 1) {
     const user = records[index]?.value;
+    if (user?.type === 'run.model') {
+      runStart = index;
+      activeRunId = user.runId;
+      continue;
+    }
     if (user?.type !== 'user.message') {
       continue;
     }
     const userAt = user.at;
     if (typeof userAt === 'number' && Number.isFinite(userAt)) {
-      let runStart = -1;
-      for (let before = segmentStart; before < index; before += 1) {
-        if (records[before]?.value.type === 'run.model') {
-          runStart = before;
-        }
-      }
-      const startEvent = records[runStart]?.value;
-      const activeRunId = startEvent?.type === 'run.model' ? startEvent.runId : undefined;
-      for (let before = runStart + 1; activeRunId !== undefined && before < index; before += 1) {
+      for (
+        let before = Math.max(segmentStart, runStart + 1);
+        activeRunId !== undefined && before < index;
+        before += 1
+      ) {
         const record = records[before];
         if (record === undefined) {
           continue;

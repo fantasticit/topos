@@ -88,6 +88,30 @@ it('缺少标准归属的卡片即使处在新前置窗口也不移动', () => {
   expect(types).toEqual(['other', 'view', 'user', 'view']);
 });
 
+it('同一运行包含多轮时也把后续轮次的前置展示归入对应提问', () => {
+  const events = replayEvents(
+    records([
+      { type: 'run.model', runId: 'run-1', at: 110 },
+      { type: 'user.message', text: '第一轮', at: 100 },
+      { type: 'assistant.message', text: '第一轮回答', at: 130 },
+      card('run-1', 220),
+      { type: 'user.message', text: '第二轮', at: 200 },
+      { type: 'assistant.message', text: '第二轮回答', at: 240 },
+    ]),
+  );
+  const positions = events.flatMap((event) => {
+    if (event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user) {
+      return [String(event.message)];
+    }
+    if (event.type === '$unknown' && typeof event.payload === 'object' && event.payload !== null) {
+      const display = (event.payload as { display?: { title?: string } }).display;
+      return display?.title === undefined ? [] : [display.title];
+    }
+    return [];
+  });
+  expect(positions).toEqual(['第一轮', '第二轮', '过程 run-1']);
+});
+
 it('缺少提交时间时保持日志顺序，不猜测轮次', () => {
   const events = replayEvents(
     records([card('run-1', 120), { type: 'user.message', text: '提问' }]),
