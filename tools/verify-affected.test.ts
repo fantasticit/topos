@@ -126,6 +126,21 @@ describe('受影响测试与回执的联动', () => {
     expect(verifyReceipt(root, { dir }).ok).toBe(false);
   });
 
+  test('没有待推更新时沿用原路径且不写回执', () => {
+    const { root } = repositoryWithRemote();
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-affected-receipts-'));
+    temporary.push(dir);
+    const calls: string[] = [];
+    const runTests = ((input: string) => {
+      calls.push(input);
+      return { plans: [] };
+    }) as never;
+    const outcome = runAffectedWithReceipt('', root, 'origin', { dir, log: () => {}, runTests });
+    expect(calls).toEqual(['']);
+    expect(outcome).toEqual({ skipped: false, plans: [], receiptPath: null });
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
   test('没有 origin/main 时明确要求 fetch', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'verify-affected-'));
     temporary.push(root);

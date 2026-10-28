@@ -34,6 +34,11 @@
   - 无回执：`FAIL`——`tests/affected-receipt` 退出码 1，`review/validation` 「1 项必需关键验证没有通过：affected-tests」，
     九个评审 pending；`verify` 最后一行「请在工作区运行 pnpm verify:affected…」进了步骤摘要
   - 有回执：见 §6 推送前记录
+- [x] 2.8 **`pnpm verify:affected` 首次全仓运行抓到两处回归**（`tools/affected-tests.test.ts` 两条红）：
+      ① 零更新输入时 `runAffectedWithReceipt` 提前返回，吞掉了原路径的「跳过测试」输出——改为仍走 `runTests`；
+      ② 驱动 `pre-push.mjs` 的夹具把夹具仓的回执写进了用户缓存（`~/.cache/topos/test-receipts/`），夹具 tree 确定，
+      下一次运行被判「已有回执」直接跳过（期望 7 个文件得到 0）——两处调用都把 `TOPOS_TEST_RECEIPTS_DIR` 指到临时目录，
+      误写的那份回执已删除。各补一条用例
 - [x] 2.7 变异检验（逐字节还原，记录如下）：
   - M1 `receiptProblem` 不比对 tree → 红 1 · M2 不拒绝脏工作树 → 红 1 · M3 `verify` 子命令不接线 → 红 1
   - M4 同 tree 不跳过 → 红 1 · M5 通过后不写回执 → 红 2

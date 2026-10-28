@@ -30,6 +30,8 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
   const mode = options.mode ?? (process.platform === 'win32' ? 'native-windows' : 'full');
   const updates = parsePushUpdates(input);
   if (updates.length === 0) {
+    // 没有待推更新时沿用原路径（它会打印「跳过测试」），不写回执：没有 HEAD 可对应。
+    runTests(input, repoRoot, remoteName, undefined, undefined, mode);
     return { skipped: false, plans: [], receiptPath: null };
   }
   if (!options.force) {
