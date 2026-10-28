@@ -153,7 +153,8 @@
   box-shadow: var(--sidebar-edge-shadow);
 }
 
-/* 壳确认原生材质之后才让侧栏透出；正文仍是完整的不透明工作面。 */
+/* 壳确认原生材质后才让侧栏透出系统壁纸；正文由 .main 自己铺工作面。
+ * 用户另行选择应用壁纸时，正文按上面的 data-bg-image 规则使用可调薄纱。 */
 :global(html[data-translucency='native']) .root :global(.ant-layout) {
   background: transparent;
 }
