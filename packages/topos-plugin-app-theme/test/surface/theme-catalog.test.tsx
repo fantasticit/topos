@@ -63,11 +63,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-async function mount() {
+async function mount(client = fakeClient()) {
   const element = document.createElement('div');
   element.dataset.pluginSurfaceRoot = 'appearance-settings';
   document.body.append(element);
-  const client = fakeClient();
   await act(async () => {
     unmount = await mountAppearanceSurface(element, client);
   });
@@ -115,5 +114,63 @@ describe('应用主题目录', () => {
     act(() => unmount?.());
     unmount = undefined;
     expect(client.close).not.toHaveBeenCalled();
+  });
+
+  it('保存失败后重新读取权威状态并撤销乐观选择', async () => {
+    const client = fakeClient();
+    vi.mocked(client.call).mockImplementation(async (method: string) => {
+      if (method === 'appearance.tokens') {
+        return SNAPSHOT;
+      }
+      if (method === 'appearance.applyTheme') {
+        throw new Error('private transport detail');
+      }
+      return undefined;
+    });
+    const { element } = await mount(client);
+
+    await act(async () => {
+      (element.querySelector('[data-scheme-option="dark"]') as HTMLButtonElement).click();
+    });
+    await vi.waitFor(() => {
+      expect(
+        element.querySelector('[data-scheme-option="light"]')?.getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+    expect(client.call).toHaveBeenCalledWith('appearance.applyTheme', expect.any(Object));
+    expect(
+      vi.mocked(client.call).mock.calls.filter(([method]) => method === 'appearance.tokens'),
+    ).toHaveLength(2);
+    expect(element.querySelector('[role="alert"]')).not.toBeNull();
+    expect(element.textContent).not.toContain('private transport detail');
+  });
+
+  it('首次读取失败后可以主动重试', async () => {
+    const client = fakeClient();
+    let reads = 0;
+    vi.mocked(client.call).mockImplementation(async (method: string) => {
+      if (method !== 'appearance.tokens') {
+        return undefined;
+      }
+      reads += 1;
+      if (reads === 1) {
+        throw new Error('temporary failure');
+      }
+      return SNAPSHOT;
+    });
+    const element = document.createElement('div');
+    document.body.append(element);
+    await act(async () => {
+      unmount = await mountAppearanceSurface(element, client);
+    });
+    expect(element.querySelector('[data-theme-option]')).toBeNull();
+
+    await act(async () => {
+      (element.querySelector('.state button') as HTMLButtonElement).click();
+    });
+    await vi.waitFor(() => {
+      expect(element.querySelectorAll('[data-theme-option]')).toHaveLength(2);
+    });
+    expect(reads).toBe(2);
   });
 });

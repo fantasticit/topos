@@ -5,10 +5,6 @@ import { themePackFromImage } from './image-theme.js';
 import type { SurfaceAppearance, SurfaceThemePack } from './model.js';
 import { ThemePreview } from './theme-preview.js';
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.trim() !== '' ? error.message : fallback;
-}
-
 export function SchemeSection(props: {
   readonly current: SurfaceAppearance;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
@@ -82,7 +78,7 @@ export function ThemeCatalog(props: {
     void props.client
       .callControl('theme.skin.remove', { id: pack.id })
       .then(() => props.onRemove(pack.id))
-      .catch((reason: unknown) => props.onError(messageOf(reason, '主题未能删除。')));
+      .catch(() => props.onError('主题未能删除。请重试；若问题持续，请联系管理员。'));
   };
   return (
     <section data-theme-section="catalog">

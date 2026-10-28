@@ -19,6 +19,14 @@ export interface SurfaceAppearance {
   readonly themeId: string;
 }
 
+export function resolvedSchemeOf(
+  appearance: Pick<SurfaceAppearance, 'scheme' | 'schemePreference'>,
+  systemScheme: SurfaceAppearance['scheme'],
+): SurfaceAppearance['scheme'] {
+  const preference = appearance.schemePreference ?? appearance.scheme;
+  return preference === 'system' ? systemScheme : preference;
+}
+
 export interface AppearanceSurfaceSnapshot {
   readonly appearance: SurfaceAppearance;
   readonly themePacks: readonly SurfaceThemePack[];

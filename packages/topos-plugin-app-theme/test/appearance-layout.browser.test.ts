@@ -1,0 +1,61 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { expect, it } from 'vitest';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () => {
+  const server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 430, height: 800 } });
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
+    const dark = page.locator('[data-scheme-option="dark"]');
+    await dark.waitFor();
+    await dark.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => dark.getAttribute('aria-pressed')).toBe('true');
+    await expect
+      .poll(() => page.locator('html').getAttribute('data-theme-committed'))
+      .toContain('dark');
+    expect(await dark.evaluate((element) => document.activeElement === element)).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    if (process.env.TOPOS_CAPTURE_APPEARANCE === '1') {
+      const assets = path.resolve(root, '../../openspec/changes/topos-theme-system/assets');
+      await page.screenshot({
+        path: path.join(assets, 'appearance-implementation-430-dark.png'),
+        animations: 'disabled',
+      });
+      await page.setViewportSize({ width: 900, height: 800 });
+      await page.screenshot({
+        path: path.join(assets, 'appearance-implementation-900-dark.png'),
+        animations: 'disabled',
+      });
+      await page.locator('[data-scheme-option="light"]').click();
+      await expect.poll(() => page.locator('html').getAttribute('data-scheme')).toBe('light');
+      await expect
+        .poll(() => page.locator('html').getAttribute('data-theme-committed'))
+        .toContain('light');
+      await page.screenshot({
+        path: path.join(assets, 'appearance-implementation-900-light.png'),
+        animations: 'disabled',
+      });
+    }
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}, 60_000);

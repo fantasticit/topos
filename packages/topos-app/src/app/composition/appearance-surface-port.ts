@@ -109,11 +109,11 @@ export function appearanceSurfacePortOf(
     },
     applyTheme: (appearance: Readonly<Record<string, unknown>>) => {
       const skin = selectedSkin(state, appearance.themeId);
-      for (const action of appearancePatchOf(appearance)) {
-        dispatch(action);
-      }
       if (skin !== undefined) {
         dispatch({ type: 'skin', skin });
+      }
+      for (const action of appearancePatchOf(appearance)) {
+        dispatch(action);
       }
       return Promise.resolve({ accepted: true });
     },

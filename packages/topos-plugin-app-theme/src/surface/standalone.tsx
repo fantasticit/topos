@@ -11,7 +11,7 @@ import {
   Switch,
 } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
@@ -19,6 +19,7 @@ import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import {
   appearanceSnapshotOf,
+  resolvedSchemeOf,
   type AppearanceSurfaceSnapshot,
   type SurfaceAppearance,
   type SurfaceThemePack,
@@ -47,8 +48,11 @@ async function loadSnapshot(client: PluginSurfaceClient): Promise<AppearanceSurf
   return snapshot;
 }
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.trim() !== '' ? error.message : fallback;
+function systemScheme(): SurfaceAppearance['scheme'] {
+  return typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
 }
 
 /** embedded 控件跟随宿主已渲染档位；独立页在宿主状态到达前以自己的快照为准。 */
@@ -65,45 +69,79 @@ function AppearanceSurface(props: {
   readonly inheritHostTheme: boolean;
 }) {
   const hostScheme = useColorScheme();
+  const [system, setSystem] = useState(systemScheme);
   const [snapshot, setSnapshot] = useState<AppearanceSurfaceSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const applyVersion = useRef(0);
   useEffect(() => {
-    void loadSnapshot(props.client).then(setSnapshot, (reason: unknown) =>
-      setError(messageOf(reason, '外观设置暂时无法读取。')),
+    if (typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => setSystem(media.matches ? 'dark' : 'light');
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const refresh = useCallback(() => {
+    setError(null);
+    void loadSnapshot(props.client).then(setSnapshot, () =>
+      setError('外观设置暂时无法读取。请重试。'),
     );
+  }, [props.client]);
+  useEffect(() => {
+    refresh();
     return () => {
       void props.client.call('appearance.clearPreview');
     };
-  }, [props.client]);
+  }, [props.client, refresh]);
   const apply = (patch: Partial<SurfaceAppearance>) => {
     if (snapshot === null) {
       return;
     }
-    const appearance = { ...snapshot.appearance, ...patch };
+    const previous = snapshot;
+    const version = ++applyVersion.current;
+    const next = { ...snapshot.appearance, ...patch };
+    const appearance = { ...next, scheme: resolvedSchemeOf(next, system) };
+    setError(null);
     setSnapshot({ ...snapshot, appearance });
-    void props.client
-      .call('appearance.applyTheme', { appearance })
-      .catch((reason: unknown) => setError(messageOf(reason, '外观设置未能保存。请稍后重试。')));
+    void props.client.call('appearance.applyTheme', { appearance }).catch(async () => {
+      const restored = await loadSnapshot(props.client).catch(() => null);
+      if (applyVersion.current !== version) {
+        return;
+      }
+      setSnapshot(restored ?? previous);
+      setError(
+        restored === null
+          ? '外观设置未能保存，当前状态无法确认。请刷新页面后重试。'
+          : '外观设置未能保存，已恢复上次保存的设置。请重试。',
+      );
+    });
   };
   const install = async (pack: SurfaceThemePack) => {
     await saveAndInstallThemePack(props.client, pack);
     setSnapshot((current) => (current === null ? current : installedThemePack(current, pack)));
   };
-  const controlScheme = controlSchemeOf(
-    props.inheritHostTheme,
-    hostScheme,
-    snapshot?.appearance.scheme ?? hostScheme,
-  );
+  const resolvedScheme =
+    snapshot === null ? hostScheme : resolvedSchemeOf(snapshot.appearance, system);
+  const controlScheme = controlSchemeOf(props.inheritHostTheme, hostScheme, resolvedScheme);
+  useEffect(() => {
+    if (!props.inheritHostTheme) {
+      document.documentElement.dataset.scheme = controlScheme;
+    }
+  }, [props.inheritHostTheme, controlScheme]);
   const surfaceTheme = useSurfaceAntdTheme(controlScheme, snapshot?.appearance.typeSize);
   if (snapshot === null) {
-    return <div className="state">{error ?? '正在读取外观设置…'}</div>;
+    return (
+      <div className="state">
+        {error ?? '正在读取外观设置…'}
+        {error === null ? null : <Button onClick={refresh}>重试</Button>}
+      </div>
+    );
   }
-  const current = snapshot.appearance;
+  const current = { ...snapshot.appearance, scheme: resolvedScheme };
   const currentPack = snapshot.themePacks.find((pack) => pack.id === current.themeId);
   const savePack = (pack: SurfaceThemePack) => {
-    void install(pack).catch((reason: unknown) =>
-      setError(messageOf(reason, '主题未能保存。请稍后重试。')),
-    );
+    void install(pack).catch(() => setError('主题未能保存。请重试；若问题持续，请联系管理员。'));
   };
   return (
     <ConfigProvider theme={surfaceTheme}>
@@ -130,9 +168,10 @@ function AppearanceSurface(props: {
             if (next.appearance.themeId !== current.themeId) {
               void props.client
                 .call('appearance.applyTheme', { appearance: next.appearance })
-                .catch((reason: unknown) =>
-                  setError(messageOf(reason, '外观设置未能保存。请稍后重试。')),
-                );
+                .catch(() => {
+                  refresh();
+                  setError('外观设置未能保存。请刷新页面后重试。');
+                });
             }
           }}
           onError={setError}

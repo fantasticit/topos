@@ -334,6 +334,7 @@ section h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: hsl(var(--surface-foreground));
   font-size: 13px;
   font-weight: 500;
 }

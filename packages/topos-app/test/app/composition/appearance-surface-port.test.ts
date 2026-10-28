@@ -1,5 +1,5 @@
 import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
-import type { AppAction, AppState } from '@/app/composition/app-state.js';
+import { reduceApp, type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { NATIVE_SKIN, NATIVE_STYLES } from '@/shared/theme/skin.js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -78,9 +78,9 @@ describe('通用外观 surface 端口', () => {
     });
 
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: 'skin', skin: USER_THEME },
       { type: 'scheme', scheme: 'dark' },
       { type: 'appearance', appearance: { typeSize: 16 } },
-      { type: 'skin', skin: USER_THEME },
     ]);
   });
 
@@ -135,5 +135,25 @@ describe('通用外观 surface 端口', () => {
     await port.clearPreview();
 
     expect(paint.mock.calls.map((call) => call[2])).toEqual(['system', 'system']);
+  });
+
+  it('用户主题下提交跟随系统时，最终状态仍由系统明暗解析', async () => {
+    let current: AppState = {
+      ...stateOf(),
+      scheme: 'light',
+      schemePreference: 'light',
+      systemScheme: 'dark',
+    };
+    const port = appearanceSurfacePortOf(current, (action) => {
+      current = reduceApp(current, action);
+    });
+
+    await port.applyTheme({ themeId: 'user-one', schemePreference: 'system', scheme: 'light' });
+
+    expect([current.skin.id, current.schemePreference, current.scheme]).toEqual([
+      'user-one',
+      'system',
+      'dark',
+    ]);
   });
 });
