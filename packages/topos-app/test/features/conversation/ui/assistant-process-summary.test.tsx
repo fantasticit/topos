@@ -53,53 +53,62 @@ function session(phase: UiSession['phase']): UiSession {
 
 describe('助手消息完成后收敛过程', () => {
   it.each([
-    { statuses: ['ok', 'error'], completedAnswer: '第一轮答复' },
-    { statuses: ['error', 'ok'], completedAnswer: '第二轮答复' },
-  ])('首句前插件卡不占独立运行序号：$statuses', ({ statuses, completedAnswer }) => {
-    const transcript = stateOf([
-      {
-        id: 'prelude-view',
-        kind: 'view',
-        frozen: true,
-        seq: 1,
-        pluginOwner: 'example-owner',
-        view: presentationOf({ title: '准备工作', blocks: [{ kind: 'text', text: '准备完成' }] }),
-      },
-      {
-        id: 'prelude-notice',
-        kind: 'notice',
-        frozen: true,
-        seq: 2,
-        status: 'info',
-        text: '准备过程',
-      },
-      { id: 'user-1', kind: 'text', role: 'user', frozen: true, seq: 3, text: '第一轮问题' },
-      { id: 'think-1', kind: 'think', frozen: true, seq: 4, text: '第一轮过程' },
-      { id: 'answer-1', kind: 'text', frozen: true, seq: 5, text: '第一轮答复' },
-      { id: 'user-2', kind: 'text', role: 'user', frozen: true, seq: 6, text: '第二轮问题' },
-      { id: 'think-2', kind: 'think', frozen: true, seq: 7, text: '第二轮过程' },
-      { id: 'answer-2', kind: 'text', frozen: true, seq: 8, text: '第二轮答复' },
-    ]);
-    const { container } = render(
-      <TranscriptPane
-        transcript={transcript}
-        session={session('idle')}
-        historicalStatuses={statuses}
-      />,
-    );
-    const answerTurn = [...container.querySelectorAll('article[data-role="assistant"]')].find(
-      (article) => article.textContent?.includes(completedAnswer),
-    );
-    const otherAnswer = completedAnswer === '第一轮答复' ? '第二轮答复' : '第一轮答复';
-    const otherTurn = [...container.querySelectorAll('article[data-role="assistant"]')].find(
-      (article) => article.textContent?.includes(otherAnswer),
-    );
-    const preludeTurn = container.querySelector('article[data-role="assistant"]');
-    expect(answerTurn?.querySelector('[data-turn-process-summary]')).not.toBeNull();
-    expect(answerTurn?.querySelector('[data-row="text"]')).not.toBeNull();
-    expect(otherTurn?.querySelector('[data-turn-process-summary]')).toBeNull();
-    expect(preludeTurn?.querySelector('[data-turn-process-summary]')).toBeNull();
-  });
+    { statuses: ['ok', 'error'], completedAnswer: '第一轮答复', completedDuration: 1_000 },
+    { statuses: ['error', 'ok'], completedAnswer: '第二轮答复', completedDuration: 2_000 },
+  ])(
+    '首句前过程块不占独立运行序号：$statuses',
+    ({ statuses, completedAnswer, completedDuration }) => {
+      const transcript = stateOf([
+        {
+          id: 'prelude-view',
+          kind: 'view',
+          frozen: true,
+          seq: 1,
+          pluginOwner: 'example-owner',
+          view: presentationOf({ title: '准备工作', blocks: [{ kind: 'text', text: '准备完成' }] }),
+        },
+        {
+          id: 'prelude-notice',
+          kind: 'notice',
+          frozen: true,
+          seq: 2,
+          status: 'info',
+          text: '准备过程',
+        },
+        { id: 'user-1', kind: 'text', role: 'user', frozen: true, seq: 3, text: '第一轮问题' },
+        { id: 'think-1', kind: 'think', frozen: true, seq: 4, text: '第一轮过程' },
+        { id: 'answer-1', kind: 'text', frozen: true, seq: 5, text: '第一轮答复' },
+        { id: 'user-2', kind: 'text', role: 'user', frozen: true, seq: 6, text: '第二轮问题' },
+        { id: 'think-2', kind: 'think', frozen: true, seq: 7, text: '第二轮过程' },
+        { id: 'answer-2', kind: 'text', frozen: true, seq: 8, text: '第二轮答复' },
+      ]);
+      const { container } = render(
+        <TranscriptPane
+          transcript={transcript}
+          session={session('idle')}
+          historicalStatuses={statuses}
+          historicalDurations={[1_000, 2_000]}
+        />,
+      );
+      const answerTurn = [...container.querySelectorAll('article[data-role="assistant"]')].find(
+        (article) => article.textContent?.includes(completedAnswer),
+      );
+      const otherAnswer = completedAnswer === '第一轮答复' ? '第二轮答复' : '第一轮答复';
+      const otherTurn = [...container.querySelectorAll('article[data-role="assistant"]')].find(
+        (article) => article.textContent?.includes(otherAnswer),
+      );
+      const preludeTurn = container.querySelector('article[data-role="assistant"]');
+      expect(answerTurn?.querySelector('[data-turn-process-summary]')).not.toBeNull();
+      expect(
+        answerTurn
+          ?.querySelector('[data-assistant-duration]')
+          ?.getAttribute('data-assistant-duration'),
+      ).toBe(String(completedDuration));
+      expect(answerTurn?.querySelector('[data-row="text"]')).not.toBeNull();
+      expect(otherTurn?.querySelector('[data-turn-process-summary]')).toBeNull();
+      expect(preludeTurn?.querySelector('[data-turn-process-summary]')).toBeNull();
+    },
+  );
 
   it('首句前已有正文答复时仍保留它自己的运行序号', () => {
     const transcript = stateOf([
