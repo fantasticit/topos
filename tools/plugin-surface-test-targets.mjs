@@ -1,6 +1,7 @@
-/** 通用插件表面由宿主用例真实渲染；首帧主题提交与图片背景另需浏览器回归。 */
-const THEME_BROWSER_TESTS = [
+/** 通用插件表面的主题提交、图片背景和路由高度都需真实浏览器回归。 */
+const SURFACE_BROWSER_TESTS = [
   'test/integration/plugin-appearance-iframe.browser.test.ts',
+  'test/integration/plugin-loading-preview.browser.test.ts',
   'test/integration/plugin-route-themes.browser.test.ts',
 ];
 
@@ -64,7 +65,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
     [
       'test/app/routing/plugin-surface-host.test.tsx',
       'test/app/routing/plugin-surface-renewal.test.tsx',
-      ...THEME_BROWSER_TESTS,
+      ...SURFACE_BROWSER_TESTS,
     ],
   ],
   [
@@ -72,7 +73,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
     [
       'test/app/routing/plugin-surface-host.test.tsx',
       'test/shared/theme/tone-tokens-defined.test.ts',
-      ...THEME_BROWSER_TESTS,
+      ...SURFACE_BROWSER_TESTS,
     ],
   ],
 ];

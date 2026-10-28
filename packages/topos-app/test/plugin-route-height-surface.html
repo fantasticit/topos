@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        margin: 0;
+      }
+      header,
+      div {
+        height: 48px;
+        padding: 12px;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <header>文件列表</header>
+    <div>文件 1</div>
+    <div>文件 2</div>
+    <div>文件 3</div>
+    <div>文件 4</div>
+    <div data-last-file>文件 5</div>
+    <script>
+      parent.postMessage(
+        {
+          kind: 'topos.surface.connect',
+          nonce: 'route-height',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-route',
+          generation: 1,
+        },
+        '*',
+      );
+    </script>
+  </body>
+</html>
