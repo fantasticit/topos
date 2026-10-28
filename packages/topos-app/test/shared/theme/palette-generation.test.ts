@@ -48,4 +48,20 @@ describe('主题色板生成', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('对比度');
   });
+
+  it.each(['card', 'muted'] as const)('%s 承载文字时对比度不足则拒绝生成', (surface) => {
+    const directory = mkdtempSync(join(tmpdir(), 'topos-palette-'));
+    const invalid = JSON.parse(readFileSync(source, 'utf8')) as Record<string, unknown>;
+    const semantic = invalid.semantic as Record<typeof surface | 'foreground', { light: string }>;
+    semantic[surface].light = semantic.foreground.light;
+    const input = join(directory, 'palette.json');
+    writeFileSync(input, JSON.stringify(invalid));
+    const result = spawnSync(
+      process.execPath,
+      [script, '--source', input, '--output', join(directory, 'out.css')],
+      { encoding: 'utf8' },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('对比度');
+  });
 });

@@ -90,12 +90,17 @@ function generate(input) {
       }
     }
   }
-  for (const item of input.contrastChecks ?? []) {
-    for (const mode of input.modes) {
-      const fg = resolved[mode][item.fg];
-      const bg = resolved[mode][item.bg];
-      if (fg === undefined || bg === undefined || contrast(fg, bg) < item.min) {
-        fail(`${mode} ${item.fg}/${item.bg} 对比度不足 ${String(item.min)}:1`);
+  for (const [foreground, minimum] of [
+    ['foreground', 7],
+    ['subtle', 4.5],
+  ]) {
+    for (const background of ['background', 'card', 'muted']) {
+      for (const mode of input.modes) {
+        const fg = resolved[mode][foreground];
+        const bg = resolved[mode][background];
+        if (fg === undefined || bg === undefined || contrast(fg, bg) < minimum) {
+          fail(`${mode} ${foreground}/${background} 对比度不足 ${String(minimum)}:1`);
+        }
       }
     }
   }

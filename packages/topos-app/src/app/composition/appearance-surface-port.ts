@@ -11,18 +11,47 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
 type Dispatch = (action: AppAction) => void;
 type Paint = (appearance: Appearance, scheme: ColorScheme, preference: SchemePreference) => void;
 type Persist = PreferenceService['pushAppearance'];
+type ActionPlan = (state: AppState) => readonly AppAction[];
+type CommitQueue = (
+  state: AppState,
+  plan: ActionPlan,
+  persist: Persist,
+  dispatch: Dispatch,
+) => Promise<void>;
+
+/** 一个 surface 的外观写入按用户提交顺序执行，失败不阻断后续重试。 */
+export function appearanceCommitQueueOf(): CommitQueue {
+  let tail = Promise.resolve();
+  let projected: AppState | undefined;
+  let waiting = 0;
+  return (state, plan, persist, dispatch) => {
+    waiting += 1;
+    const current = tail.then(async () => {
+      const base = projected ?? state;
+      projected = await persistActions(base, plan(base), persist, dispatch);
+    });
+    tail = current.catch(() => undefined);
+    return current.finally(() => {
+      waiting -= 1;
+      if (waiting === 0) {
+        projected = undefined;
+      }
+    });
+  };
+}
 
 async function persistActions(
   state: AppState,
   actions: readonly AppAction[],
   persist: Persist,
   dispatch: Dispatch,
-): Promise<void> {
+): Promise<AppState> {
   const next = actions.reduce(reduceApp, state);
   await persist(appearanceSnapshotOf(next));
   for (const action of actions) {
     dispatch(action);
   }
+  return next;
 }
 
 function appearancePatchOf(value: Readonly<Record<string, unknown>>): AppAction[] {
@@ -96,6 +125,7 @@ export function appearanceSurfacePortOf(
   dispatch: Dispatch,
   persist: Persist,
   paint: Paint = paintDocument,
+  queue: CommitQueue = appearanceCommitQueueOf(),
 ) {
   return Object.freeze({
     tokens: () => ({
@@ -121,11 +151,11 @@ export function appearanceSurfacePortOf(
       if (skin === undefined) {
         throw new Error('主题包不符合外观能力契约。');
       }
-      await persistActions(
+      await queue(
         state,
-        [
+        (base) => [
           { type: 'skin', skin },
-          { type: 'scheme-preference', preference: state.schemePreference ?? state.scheme },
+          { type: 'scheme-preference', preference: base.schemePreference ?? base.scheme },
         ],
         persist,
         dispatch,
@@ -133,12 +163,18 @@ export function appearanceSurfacePortOf(
       return { accepted: true, themeId: skin.id };
     },
     applyTheme: async (appearance: Readonly<Record<string, unknown>>) => {
-      const skin = selectedSkin(state, appearance.themeId);
-      const actions: AppAction[] = [
-        ...(skin === undefined ? [] : [{ type: 'skin' as const, skin }]),
-        ...appearancePatchOf(appearance),
-      ];
-      await persistActions(state, actions, persist, dispatch);
+      await queue(
+        state,
+        (base) => {
+          const skin = selectedSkin(base, appearance.themeId);
+          return [
+            ...(skin === undefined ? [] : [{ type: 'skin' as const, skin }]),
+            ...appearancePatchOf(appearance),
+          ];
+        },
+        persist,
+        dispatch,
+      );
       return { accepted: true };
     },
     previewThemePack: (pack: Readonly<Record<string, unknown>>) => {

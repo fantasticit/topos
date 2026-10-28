@@ -1,4 +1,7 @@
-import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
+import {
+  appearanceCommitQueueOf,
+  appearanceSurfacePortOf,
+} from '@/app/composition/appearance-surface-port.js';
 import { reduceApp, type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { NATIVE_SKIN, NATIVE_STYLES } from '@/shared/theme/skin.js';
 import { describe, expect, it, vi } from 'vitest';
@@ -70,9 +73,11 @@ describe('通用外观 surface 端口', () => {
 
   it('提交外观只派发已知平台字段，忽略未知字段', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
-    const save = vi.fn(async () => {
-      expect(dispatch).not.toHaveBeenCalled();
-    });
+    const save = vi.fn(
+      async (_snapshot: { readonly scheme: 'light' | 'dark'; readonly typeSize: number }) => {
+        expect(dispatch).not.toHaveBeenCalled();
+      },
+    );
     const port = appearanceSurfacePortOf(stateOf(), dispatch, save);
 
     await port.applyTheme({
@@ -201,5 +206,56 @@ describe('通用外观 surface 端口', () => {
 
     await expect(port.applyTheme({ scheme: 'dark' })).rejects.toThrow('write failed');
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('连续提交按点击顺序写盘与派发，最终保留后一次选择', async () => {
+    let releaseFirst!: () => void;
+    let firstStarted!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    let current = stateOf();
+    const save = vi.fn(
+      async (_snapshot: { readonly scheme: 'light' | 'dark'; readonly typeSize: number }) => {
+        if (save.mock.calls.length === 1) {
+          firstStarted();
+          await blocked;
+        }
+      },
+    );
+    const queue = appearanceCommitQueueOf();
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      save,
+      undefined,
+      queue,
+    );
+    const first = port.applyTheme({ scheme: 'dark', typeSize: 16 });
+    await started;
+    const second = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      save,
+      undefined,
+      queue,
+    ).applyTheme({ scheme: 'light' });
+    try {
+      expect(save).toHaveBeenCalledTimes(1);
+    } finally {
+      releaseFirst();
+      await Promise.all([first, second]);
+    }
+    expect(save.mock.calls.map(([snapshot]) => snapshot.scheme)).toEqual(['dark', 'light']);
+    expect(save.mock.calls.map(([snapshot]) => snapshot.typeSize)).toEqual([16, 16]);
+    expect(current.scheme).toBe('light');
+    expect(current.typeSize).toBe(16);
   });
 });

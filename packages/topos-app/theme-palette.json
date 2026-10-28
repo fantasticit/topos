@@ -20,9 +20,5 @@
     "glass-sidebar-top-alpha": { "light": "10.2%", "dark": "7.8%" },
     "glass-sidebar-bottom-alpha": { "light": "9%", "dark": "7.1%" },
     "glass-sidebar-fill-strength": { "light": "40%", "dark": "50%" }
-  },
-  "contrastChecks": [
-    { "fg": "foreground", "bg": "background", "min": 7 },
-    { "fg": "subtle", "bg": "background", "min": 4.5 }
-  ]
+  }
 }
