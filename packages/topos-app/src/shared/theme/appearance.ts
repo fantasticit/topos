@@ -1,8 +1,16 @@
 import { type Appearance } from '@/shared/theme/appearance-types.js';
-import { NATIVE_SKIN, nativeStyleKey, skinToChannels, type SkinComposition } from './skin.js';
+import {
+  NATIVE_SKIN,
+  SKIN_ALIAS_KEYS,
+  hexToChannel,
+  nativeStyleKey,
+  skinToChannels,
+  type SkinComposition,
+} from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, type ColorScheme } from './theme.js';
 import { applyOverlay } from './wallpaper-overlay.js';
+import type { SchemePreference } from './scheme-preference.js';
 
 /**
  * 内置等宽字体栈。**必须与 `tokens.css` 的 `--font-mono` 逐字相同**——
@@ -12,6 +20,7 @@ import { applyOverlay } from './wallpaper-overlay.js';
 export const DEFAULT_MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace";
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  reduceTransparency: false,
   font: 'ui-sans-serif, system-ui, sans-serif',
   typeSize: 14,
   skin: NATIVE_SKIN,
@@ -37,6 +46,26 @@ export function snapCodeSize(value: number): number {
 
 const SIZE_MIN = 10;
 const SIZE_MAX = 32;
+const appliedAliases = new WeakMap<HTMLElement, readonly string[]>();
+
+function clearAliases(root: HTMLElement): void {
+  for (const key of appliedAliases.get(root) ?? []) {
+    root.style.removeProperty(`--${key}`);
+  }
+  appliedAliases.delete(root);
+}
+
+function applyAliases(root: HTMLElement, appearance: Appearance, scheme: ColorScheme): void {
+  const names: string[] = [];
+  for (const key of SKIN_ALIAS_KEYS) {
+    const value = appearance.skin.aliases?.[key]?.[scheme];
+    if (value !== undefined) {
+      root.style.setProperty(`--${key}`, hexToChannel(value));
+      names.push(key);
+    }
+  }
+  appliedAliases.set(root, names);
+}
 
 export const TYPE_SIZE_STEPS = [12, 14, 15, 16, 17, 18, 20, 22] as const;
 
@@ -58,7 +87,18 @@ export function applyAppearance(
   root: HTMLElement,
   appearance: Appearance,
   scheme: ColorScheme = appearance.skin.appearance,
+  preference: SchemePreference = scheme,
 ): void {
+  clearAliases(root);
+  root.dataset.scheme = scheme;
+  root.dataset.theme = scheme;
+  root.dataset.themeSource = preference;
+  root.style.colorScheme = scheme;
+  if (appearance.reduceTransparency === true) {
+    root.dataset.reducedTransparency = '';
+  } else {
+    delete root.dataset.reducedTransparency;
+  }
   root.dataset.font = appearance.font;
   root.dataset.size = String(appearance.typeSize);
   root.dataset.skin = appearance.skin.id;
@@ -90,10 +130,12 @@ export function applyAppearance(
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);
+      applyAliases(root, appearance, scheme);
       return;
     }
     delete root.dataset.nativeStyle;
     clearChannels(root);
+    applyAliases(root, appearance, scheme);
     return;
   }
   delete root.dataset.nativeStyle;
@@ -115,6 +157,7 @@ export function applyAppearance(
   writeHeroComposition(root, appearance.skin.heroComposition);
   applyOverlay(root, appearance.skin.heroComposition, scheme);
   writeChannels(root, appearance.skin.colors, scheme);
+  applyAliases(root, appearance, scheme);
 }
 
 /**

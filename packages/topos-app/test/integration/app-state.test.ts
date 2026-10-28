@@ -4,6 +4,28 @@ import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { themePackFixture } from '../fixtures/theme-pack.js';
 
 describe('外观状态', () => {
+  it('跟随系统只在该偏好下响应系统明暗，手动选择保持稳定', () => {
+    const system = reduceApp(initialState(), { type: 'scheme-preference', preference: 'system' });
+    const dark = reduceApp(system, { type: 'system-scheme', scheme: 'dark' });
+    expect([dark.schemePreference, dark.scheme]).toEqual(['system', 'dark']);
+    const manual = reduceApp(dark, { type: 'scheme-preference', preference: 'light' });
+    const afterSystemChange = reduceApp(manual, { type: 'system-scheme', scheme: 'dark' });
+    expect([afterSystemChange.schemePreference, afterSystemChange.scheme]).toEqual([
+      'light',
+      'light',
+    ]);
+  });
+
+  it('宿主保存的跟随系统偏好不被旧版已解析明暗覆盖', () => {
+    const next = reduceApp(initialState(), {
+      type: 'hydrate-appearance',
+      skins: [],
+      appearance: { scheme: 'dark', schemePreference: 'system' },
+    });
+    expect(next.schemePreference).toBe('system');
+    expect(next.scheme).toBe(next.systemScheme);
+  });
+
   it('补丁只改给的字段，其余保持缺省', () => {
     const next = reduceApp(initialState(), {
       type: 'appearance',

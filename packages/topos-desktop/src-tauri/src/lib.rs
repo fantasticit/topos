@@ -67,6 +67,8 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "request_notification_permission",
   "set_window_shortcut",
   "toggle_fullscreen",
+  "native_material_status",
+  "set_window_theme",
 ];
 
 #[tauri::command]
@@ -77,6 +79,46 @@ fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
 #[tauri::command]
 fn toggle_fullscreen(app: AppHandle) -> Result<(), String> {
   shortcuts::toggle_fullscreen(&app)
+}
+
+#[tauri::command]
+fn native_material_status(status: tauri::State<'_, NativeMaterialStatus>) -> bool {
+  status.0
+}
+
+struct NativeMaterialStatus(bool);
+
+#[cfg(target_os = "macos")]
+fn install_native_material(app: &tauri::App) -> bool {
+  use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+
+  let Some(window) = app.get_webview_window("main") else {
+    return false;
+  };
+  match apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, Some(NSVisualEffectState::Active), None) {
+    Ok(()) => true,
+    Err(error) => {
+      eprintln!("原生侧栏材质安装失败：{error}");
+      false
+    }
+  }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn install_native_material(_app: &tauri::App) -> bool {
+  false
+}
+
+#[tauri::command]
+fn set_window_theme(app: AppHandle, source: String) -> Result<(), String> {
+  let theme = match source.as_str() {
+    "light" => Some(tauri::Theme::Light),
+    "dark" => Some(tauri::Theme::Dark),
+    "system" => None,
+    _ => return Err("未知的外观偏好".to_string()),
+  };
+  let window = app.get_webview_window("main").ok_or("主窗口不可用")?;
+  window.set_theme(theme).map_err(|error| error.to_string())
 }
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
@@ -1337,41 +1379,13 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
 }
 
 /*
- * **窗口不再铺系统材质，也不再透明。**
+ * macOS 窗口建成后显式安装原生材质，结果保存在 NativeMaterialStatus；
+ * 其他平台保持不透明。
+ * 主题偏好由 set_window_theme 镜像到原生窗口；网页侧栏仅在壳报告材质能力后绘制
+ * 透明渐变。若材质能力缺席，网页使用原有实色侧栏。
  *
- * 这里原先有一个 `apply_window_material`：用 `window-vibrancy` 直接给 `NSWindow` 铺一层
- * `NSVisualEffectView`（`UnderWindowBackground`），再把 webview 的背景设成透明，好让
- * 界面里侧栏与浮层的 `backdrop-filter` **有东西可折射**——不然模糊一块不透明纯色，
- * 得到的还是同一块纯色，整套玻璃在数学上等于零。
- *
- * 界面那一侧的液态玻璃已经整套撤掉（`ui-material.css` / `tokens.css`），**它要折射的
- * 东西没有了，铺给它看的那一层也就没有存在的理由**。留着的代价不是零：窗口得开
- * `transparent: true`，而透明窗口一旦材质没铺上（这台机器上用 `windowEffects` 配置层
- * 就是这个结果），透明区域直接露出黑色——一个纯装饰的特性换来一条"起来是黑屏"的
- * 失败路径。
- *
- * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`，以及
- * `Cargo.toml` 的 `window-vibrancy` 依赖。`macos-private-api` 与 `macOSPrivateApi` 后来因
- * HTML5 全屏重新启用，原因见下文。
- *
- * ## `macos-private-api` 管的不止透明窗口——**它还管 HTML5 全屏**
- *
- * 这一条差点被写成「唯一理由是 transparent」。查证下来是两件事：tauri 自己的 feature
- * 文档写的是「transparent window functionality **and the `fullScreenEnabled` preference
- * setting to `true`**」，而 `tauri-runtime-wry` 把它展开成 `wry/fullscreen` 与
- * `wry/transparent` 两个开关；`wry` 的 `fullscreen` 门后就是给 WKWebView 设那个私有
- * KVC 键 `fullScreenEnabled`——**没有它，页面里的 `requestFullscreen()` 在 macOS 上
- * 静默不工作**。
- *
- * 那为什么还是删得掉：桌面壳的「全屏」走的是 Rust 这边的 `toggle_fullscreen`
- * （原生 `NSWindow` 全屏，不经这个开关），`requestFullscreen()` 只是浏览器侧的兜底；
- * 而本仓界面里没有 `<video>` / `<audio>`，三处 `<iframe>` 也都没有 `allow="fullscreen"`。
- * **今天零影响。**
- *
- * PPTX 与 HTML 预览已经需要浏览器侧全屏，因此 `Cargo.toml` 的 `macos-private-api` feature
- * 和配置里的 `macOSPrivateApi` 已经重新启用。**不能再把它们当作透明窗口的遗留项删除**：
- * 删除后 macOS 上预览里的全屏按钮会安静地什么都不做。对应配置门禁在
- * `test/page-credentials.test.ts`。
+ * macos-private-api 仍是浏览器侧 requestFullscreen() 所需，不能随着材质配置删除；
+ * 该裁决及原先撤销材质的失败路径见 topos-desktop-client 的设计记录。
  */
 
 pub fn run() {
@@ -1436,11 +1450,15 @@ pub fn run() {
       set_background_enabled,
       request_notification_permission,
       set_window_shortcut,
-      toggle_fullscreen
+      toggle_fullscreen,
+      native_material_status,
+      set_window_theme
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       shortcuts::initialize(app.handle());
+      let available = install_native_material(app);
+      app.manage(NativeMaterialStatus(available));
       #[cfg(target_os = "windows")]
       if let Some(window) = app.get_webview_window("main") {
         let theme = window.theme().unwrap_or(tauri::Theme::Light);

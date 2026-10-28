@@ -83,11 +83,11 @@ describe('应用主题目录', () => {
     expect(controlSchemeOf(false, 'light', 'dark')).toBe('dark');
   });
 
-  it('主题模式是两张结构化预览，不再是横向拉满的分段控件', async () => {
+  it('主题模式包含浅色、深色和跟随系统，并以持久化偏好标记选中项', async () => {
     const { element } = await mount();
 
-    expect(element.querySelectorAll('[data-scheme-option]')).toHaveLength(2);
-    expect(element.querySelectorAll('[data-scheme-preview]')).toHaveLength(2);
+    expect(element.querySelectorAll('[data-scheme-option]')).toHaveLength(3);
+    expect(element.querySelectorAll('[data-scheme-preview]')).toHaveLength(3);
     expect(
       element.querySelector('[data-scheme-option="light"]')?.getAttribute('aria-pressed'),
     ).toBe('true');

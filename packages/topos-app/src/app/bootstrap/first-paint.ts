@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { SchemePreference } from '@/shared/theme/scheme-preference.js';
 
 import type { ColorScheme } from '@/shared/theme/theme.js';
 
@@ -21,7 +22,7 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  *
  *  - 拉取一到，无条件覆盖——不比较、不合并、不"以新的为准"这种需要判断的说法；
  *  - 两者不一致时以拉取为准，并当场把这一份改写成拉取说的那样；
- *  - **缺失、损坏、被清空、存储压根不让碰**，一律退回今天的行为（亮色 + 无插件入口），
+ *  - **缺失、损坏、被清空、存储压根不让碰**，一律跟随系统（无插件入口），
  *    不报错、不白屏。配色是整份提示的锚点，读不出来就整份作废。
  *
  * 旧缓存里可能还带着已移除特性留下的字段（例如桌宠的选择、显隐与倍率，design §23.28）：
@@ -43,6 +44,7 @@ export const FIRST_PAINT_KEY = 'topos.first-paint.v2';
 
 export interface FirstPaintHint {
   readonly scheme: ColorScheme;
+  readonly schemePreference?: SchemePreference | undefined;
   /** 上一次亮着的通用插件入口；只用于权威目录到达前的首帧。 */
   readonly surfaces: readonly FirstPaintSurfaceHint[];
 }
@@ -103,12 +105,21 @@ export function readFirstPaintHint(
     if (raw === null) {
       return undefined;
     }
-    const parsed = JSON.parse(raw) as { scheme?: unknown; surfaces?: unknown };
+    const parsed = JSON.parse(raw) as {
+      scheme?: unknown;
+      schemePreference?: unknown;
+      surfaces?: unknown;
+    };
     if (parsed.scheme !== 'light' && parsed.scheme !== 'dark') {
       return undefined;
     }
     return {
       scheme: parsed.scheme,
+      ...(parsed.schemePreference === 'light' ||
+      parsed.schemePreference === 'dark' ||
+      parsed.schemePreference === 'system'
+        ? { schemePreference: parsed.schemePreference }
+        : {}),
       surfaces: surfacesOf(parsed.surfaces),
     };
   } catch {
@@ -127,7 +138,11 @@ export function writeFirstPaintHint(
   try {
     storage.setItem(
       FIRST_PAINT_KEY,
-      JSON.stringify({ scheme: hint.scheme, surfaces: [...hint.surfaces] }),
+      JSON.stringify({
+        scheme: hint.scheme,
+        ...(hint.schemePreference === undefined ? {} : { schemePreference: hint.schemePreference }),
+        surfaces: [...hint.surfaces],
+      }),
     );
   } catch {
     // 记不下只影响下一次开机的第一帧，本次运行一切照常。
@@ -159,6 +174,7 @@ export function useFirstPaintHint(
   scheme: ColorScheme,
   surfaces: readonly FirstPaintSurfaceHint[],
   ready: boolean,
+  schemePreference?: SchemePreference,
 ): void {
   // 依赖表拿拼好的串，不拿数组：入口表每次渲染都是新数组，而根组件每收一帧就渲染一次。
   /*
@@ -178,6 +194,6 @@ export function useFirstPaintHint(
     if (!ready) {
       return;
     }
-    writeFirstPaintHint({ scheme, surfaces: surfacesOf(JSON.parse(key)) });
-  }, [scheme, key, ready]);
+    writeFirstPaintHint({ scheme, schemePreference, surfaces: surfacesOf(JSON.parse(key)) });
+  }, [scheme, schemePreference, key, ready]);
 }

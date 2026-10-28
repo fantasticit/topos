@@ -270,6 +270,13 @@ function TypographySection(props: {
             onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
           />
         </SettingRow>
+        <SettingRow label="降低侧栏透明度" hint="关闭侧栏透明效果，使用实色背景。">
+          <Switch
+            checked={props.current.reduceTransparency === true}
+            onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
+            aria-label="降低侧栏透明度"
+          />
+        </SettingRow>
       </div>
     </section>
   );

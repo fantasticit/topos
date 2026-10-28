@@ -24,6 +24,7 @@ import type {
 function snapshotKey(state: AppearanceSnapshot): string {
   return [
     state.scheme,
+    state.schemePreference,
     state.font,
     state.typeSize,
     state.skin.id,
@@ -32,6 +33,7 @@ function snapshotKey(state: AppearanceSnapshot): string {
     state.codeSize,
     state.motion,
     state.fontSmoothing,
+    state.reduceTransparency,
   ].join('\0');
 }
 

@@ -1,3 +1,5 @@
+@import './palette.generated.css';
+
 :root {
   /* 图片预览采用固定中性深底，避免背景页面与图片内容混在一起。 */
   --image-viewer-background: 0 0% 8%;
@@ -6,9 +8,6 @@
    * **中性轴带一点冷偏**（240 色相），与强调色同处一个色系，灰面不会在蓝按钮旁边发黄。
    * 纯灰 `0 0%` 是「没选过」，这一档是选过的。
    */
-  --background: 240 6% 95%;
-  --foreground: 240 6% 11%;
-  --muted: 240 6% 91%;
   /*
    * **主操作是前景，不另起色相。**
    *
@@ -23,11 +22,6 @@
    *
    * 苹果蓝留在两处：**焦点环**（灰环在灰底上等于没有）与 `--tone-blue`（进行中）。
    */
-  --accent: 240 6% 11%;
-  --card: 0 0% 100%;
-  --border: 240 6% 88%;
-  --brand: 240 6% 11%;
-  --subtle: 240 4% 46%;
   /*
    * 工作台三块表面。页面底、侧栏与输入区此前只借用 Layout / Card 的通用通道，
    * 暗色算法会把侧栏压得比正文更黑，视觉上像内容区在侧栏上方发亮。这里按角色命名：
@@ -48,6 +42,8 @@
    * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
    */
   --sidebar-surface: var(--background);
+  --glass-sidebar-tint-top: 222 80% 72%;
+  --glass-sidebar-tint-bottom: 259 25% 62%;
   /*
    * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
    *
@@ -748,14 +744,6 @@
 
 :root[data-scheme='dark'] {
   /* 底归零：与系统一致，面板靠明度层级浮起来，OLED 上的对比也更干净。 */
-  --background: 0 0% 0%;
-  --foreground: 240 6% 96%;
-  --muted: 240 6% 15%;
-  --accent: 240 6% 96%;
-  --card: 240 6% 11%;
-  --border: 240 6% 20%;
-  --brand: 240 6% 96%;
-  --subtle: 240 5% 62%;
   /*
    * **暗色档的读区也是 `--card`，不是窗口底。**
    *
@@ -977,8 +965,8 @@ html[data-hero-focus='on'][data-hero-safe-area='left'] {
  * 侧栏本身**，落在侧栏自己的宽度之内。这不是可以消掉的缺陷：没有余量时，任何把焦点
  * 右推的做法都要从左边借这段距离。
  *
- * 但侧栏在壁纸那一档只刷了一层薄纱（`layout.module.css`），带子会透出来。补一层
- * `--background` 垫底，露出来的就是主题自己的底色，而不是画布白——**图盖住的地方
+ * 原生材质可用时侧栏会透出这条带子。补一层 `--background` 垫底，露出来的
+ * 就是主题自己的底色，而不是画布白——**图盖住的地方
  * 这一层看不见**，所以它只在真的露了底时才有意义。
  */
 html[data-bg-image='on'][data-hero-safe-area='left'] {
@@ -996,6 +984,12 @@ html[data-bg-image='on'][data-hero-safe-area='left'] {
 html[data-bg-image='on'],
 html[data-bg-image='on'] body,
 html[data-bg-image='on'] #root {
+  background-color: transparent;
+}
+
+html[data-translucency='native'],
+html[data-translucency='native'] body,
+html[data-translucency='native'] #root {
   background-color: transparent;
 }
 

@@ -25,6 +25,7 @@ const OWNER_ONLY = 0o600;
 
 export interface DesktopAppearance {
   readonly scheme?: 'light' | 'dark' | undefined;
+  readonly schemePreference?: 'light' | 'dark' | 'system' | undefined;
   readonly font?: string | undefined;
   readonly typeSize?: number | undefined;
   readonly skinId?: string | undefined;
@@ -36,6 +37,7 @@ export interface DesktopAppearance {
   readonly motion?: 'system' | 'reduce' | undefined;
   /** 字体平滑（macOS 原生抗锯齿）。 */
   readonly fontSmoothing?: boolean | undefined;
+  readonly reduceTransparency?: boolean | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
@@ -196,9 +198,17 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
       : undefined;
   const appearance: DesktopAppearance = {
     ...(scheme === undefined ? {} : { scheme }),
+    ...(input.schemePreference === 'light' ||
+    input.schemePreference === 'dark' ||
+    input.schemePreference === 'system'
+      ? { schemePreference: input.schemePreference }
+      : {}),
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
+    ...(typeof input.reduceTransparency === 'boolean'
+      ? { reduceTransparency: input.reduceTransparency }
+      : {}),
   };
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }

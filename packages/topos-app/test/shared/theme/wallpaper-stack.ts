@@ -21,7 +21,12 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..
 
 /** 一份样式表的正文。CSS 模块的 `:global(...)` 只是个作用域标记，对层叠不贡献什么。 */
 export function sheet(relative: string): string {
-  return readFileSync(path.join(SRC, relative), 'utf8').replace(/:global\(([^)]*)\)/gu, '$1');
+  const css = readFileSync(path.join(SRC, relative), 'utf8').replace(/:global\(([^)]*)\)/gu, '$1');
+  if (relative !== 'shared/theme/tokens.css') {
+    return css;
+  }
+  const generated = readFileSync(path.join(SRC, 'shared/theme/palette.generated.css'), 'utf8');
+  return generated + css.replace(/^@import '\.\/palette\.generated\.css';\s*/u, '');
 }
 
 const TOKENS = parseCss(sheet('shared/theme/tokens.css'));

@@ -33,7 +33,7 @@
  * 那一份在 `color.ts`：认得几种写法、哪个通道收得下透明度、落盘规范成什么样，是同一
  * 件事的三个面。本模块只答「这张表上该有哪些键、缺一个算不算错」。
  */
-import { ALPHA_CHANNELS, colorProblem, normalizeColor } from './color.js';
+import { ALPHA_CHANNELS, colorProblem, contrastRatio, normalizeColor } from './color.js';
 
 /**
  * 一条字体栈的字符上限。
@@ -209,6 +209,22 @@ export interface ThemeFonts {
 export type ThemeRadius = Partial<Record<RadiusKey, number>>;
 export type ThemeTones = Partial<Record<ToneKey, string>>;
 
+/** 可覆盖的语义颜色闭集；结构尺寸、原始色与材质强度不在这里。 */
+export const ALIAS_KEYS = [
+  'background',
+  'foreground',
+  'muted',
+  'accent',
+  'card',
+  'border',
+  'brand',
+  'subtle',
+] as const;
+export type AliasKey = (typeof ALIAS_KEYS)[number];
+export type ThemeAliases = Partial<
+  Record<AliasKey, { readonly light: string; readonly dark: string }>
+>;
+
 /** 本轮补的这几组。**全都可选**，一条不给就是今天的行为。 */
 export interface ThemeExtras {
   readonly fonts?: ThemeFonts | undefined;
@@ -216,6 +232,7 @@ export interface ThemeExtras {
   readonly radius?: ThemeRadius | undefined;
   readonly tones?: ThemeTones | undefined;
   readonly heroComposition?: HeroComposition | undefined;
+  readonly aliases?: ThemeAliases | undefined;
 }
 
 /**
@@ -547,9 +564,67 @@ export function themeExtrasProblem(input: unknown): string | undefined {
       return problem;
     }
   }
+  if (row.aliases !== undefined) {
+    const problem = aliasesProblem(row.aliases);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
   return row.heroComposition === undefined
     ? undefined
     : heroCompositionProblem(row.heroComposition);
+}
+
+function aliasesProblem(value: unknown): string | undefined {
+  const entries = entriesOf(value, 'aliases');
+  if (typeof entries === 'string') {
+    return entries;
+  }
+  const aliases = value as Record<string, unknown>;
+  for (const [key, pair] of entries) {
+    if (!ALIAS_KEYS.includes(key as AliasKey)) {
+      return `aliases 不允许覆盖 ${key}。`;
+    }
+    if (typeof pair !== 'object' || pair === null || Array.isArray(pair)) {
+      return `aliases.${key} 必须同时提供 light 与 dark。`;
+    }
+    const modes = pair as Record<string, unknown>;
+    for (const mode of ['light', 'dark']) {
+      const problem = colorProblem(`aliases.${key}.${mode}`, modes[mode], false);
+      if (problem !== undefined) {
+        return problem;
+      }
+    }
+    if (Object.keys(modes).some((mode) => mode !== 'light' && mode !== 'dark')) {
+      return `aliases.${key} 只能包含 light 与 dark。`;
+    }
+  }
+  return aliasContrastProblem(aliases);
+}
+
+function aliasContrastProblem(aliases: Record<string, unknown>): string | undefined {
+  type Pair = Record<'light' | 'dark', string>;
+  const background = aliases.background as Pair | undefined;
+  const foreground = aliases.foreground as Pair | undefined;
+  const subtle = aliases.subtle as Pair | undefined;
+  if (
+    (background === undefined) !== (foreground === undefined) ||
+    (subtle !== undefined && background === undefined)
+  ) {
+    return 'aliases 中背景、前景色需要成对提供；辅助文字还需要背景色。';
+  }
+  if (background === undefined || foreground === undefined) {
+    return undefined;
+  }
+  for (const mode of ['light', 'dark'] as const) {
+    if (contrastRatio(foreground[mode], background[mode]) < 7) {
+      return `aliases.${mode} 主文字与背景对比度不足 7:1。`;
+    }
+    if (subtle !== undefined && contrastRatio(subtle[mode], background[mode]) < 4.5) {
+      return `aliases.${mode} 辅助文字与背景对比度不足 4.5:1。`;
+    }
+  }
+  return undefined;
 }
 
 function fontsProblem(value: unknown): string | undefined {
@@ -581,10 +656,23 @@ export function pickThemeExtras(input: unknown): ThemeExtras {
     ...(typeof row.typeScale === 'number' ? { typeScale: row.typeScale } : {}),
     ...(row.radius === undefined ? {} : { radius: pickTable(row.radius, RADIUS_KEYS) }),
     ...(row.tones === undefined ? {} : { tones: pickTones(row.tones) }),
+    ...(row.aliases === undefined ? {} : { aliases: pickAliases(row.aliases) }),
     ...(row.heroComposition === undefined
       ? {}
       : { heroComposition: pickComposition(row.heroComposition) }),
   };
+}
+
+function pickAliases(value: unknown): ThemeAliases {
+  const row = value as Record<string, Record<'light' | 'dark', string>>;
+  const out: ThemeAliases = {};
+  for (const key of ALIAS_KEYS) {
+    const pair = row[key];
+    if (pair !== undefined) {
+      out[key] = { light: normalizeColor(pair.light), dark: normalizeColor(pair.dark) };
+    }
+  }
+  return out;
 }
 
 function pickFonts(value: unknown): ThemeFonts | undefined {

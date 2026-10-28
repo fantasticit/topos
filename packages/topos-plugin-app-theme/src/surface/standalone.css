@@ -245,6 +245,23 @@ section h2 {
   background: #26262c;
 }
 
+.scheme-preview[data-scheme-preview='system'] {
+  background: linear-gradient(90deg, #f7f7f8 50%, #1b1b1f 50%);
+}
+
+.scheme-preview[data-scheme-preview='system'] .scheme-side {
+  background: #e8e8ec;
+}
+
+.scheme-preview[data-scheme-preview='system'] .scheme-cardlet {
+  background: #26262c;
+}
+
+.scheme-preview[data-scheme-preview='system'] .scheme-bar,
+.scheme-preview[data-scheme-preview='system'] .scheme-cardlet i {
+  background: #4a4a52;
+}
+
 .scheme-name {
   display: flex;
   align-items: center;

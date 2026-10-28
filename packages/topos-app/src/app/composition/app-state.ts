@@ -9,6 +9,11 @@ import {
 } from '@/features/preferences/model/index.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
+import {
+  resolveScheme,
+  systemScheme,
+  type SchemePreference,
+} from '@/shared/theme/scheme-preference.js';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
 import type { MainRoute } from '../routing/nav.js';
@@ -28,12 +33,15 @@ export interface AppState {
    */
   readonly pluginConfig?: { readonly pluginId: string } | undefined;
   readonly scheme: 'light' | 'dark';
+  readonly schemePreference?: SchemePreference | undefined;
+  readonly systemScheme?: 'light' | 'dark' | undefined;
   readonly font: Appearance['font'];
   readonly typeSize: Appearance['typeSize'];
   readonly monoFont: Appearance['monoFont'];
   readonly codeSize: Appearance['codeSize'];
   readonly motion: Appearance['motion'];
   readonly fontSmoothing: Appearance['fontSmoothing'];
+  readonly reduceTransparency: boolean;
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -61,27 +69,32 @@ export interface AppState {
 
 export function initialState(): AppState {
   const firstPaint = readFirstPaintHint();
+  const system = systemScheme();
+  const preference = firstPaint?.schemePreference ?? firstPaint?.scheme ?? 'system';
   return {
     currentSessionId: null,
     overlay: 'none',
     route: 'launchpad',
     /*
-     * **配色档取上一次的绘制结果，不取出厂缺省。**
+     * **首帧与预涂脚本按同一份偏好解析。**
      *
      * 缺省是亮色，而真正用哪一档要等宿主首轮拉取回话——那几百毫秒里整副外壳是亮的，
      * 随后整个换成暗色（用户原话：「先是白的，再是黑的」）。预涂脚本已经在第一帧
      * 之前把它写到根节点上了（`public/first-paint.js`），这里是同一件事在 React
      * 这一侧的那一半：两边说同一个档，才不会在挂载那一刻自己把自己改回去。
      *
-     * 没记过 / 记坏了就是 `'light'`，逐字退回今天的行为。
+     * 没记过 / 记坏了就跟随系统；无法读取系统外观时才落回亮色。
      */
-    scheme: firstPaint?.scheme ?? 'light',
+    scheme: resolveScheme(preference, system),
+    schemePreference: preference,
+    systemScheme: system,
     font: DEFAULT_APPEARANCE.font,
     typeSize: DEFAULT_APPEARANCE.typeSize,
     monoFont: DEFAULT_APPEARANCE.monoFont,
     codeSize: DEFAULT_APPEARANCE.codeSize,
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
+    reduceTransparency: false,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -232,8 +245,12 @@ function reduceAppCore(state: AppState, action: AppAction): AppState {
   if (action.type === 'route') {
     return { ...state, route: action.route };
   }
-  if (action.type === 'scheme') {
-    return { ...state, scheme: action.scheme };
+  if (
+    action.type === 'scheme' ||
+    action.type === 'scheme-preference' ||
+    action.type === 'system-scheme'
+  ) {
+    return reduceScheme(state, action);
   }
   if (action.type === 'appearance') {
     return patchAppearance(state, action.appearance);
@@ -266,6 +283,25 @@ function reduceAppCore(state: AppState, action: AppAction): AppState {
     return { ...state, appShortcuts: action.shortcuts };
   }
   return answerRequest(state, action);
+}
+
+function reduceScheme(
+  state: AppState,
+  action: Extract<PreferenceAction, { type: 'scheme' | 'scheme-preference' | 'system-scheme' }>,
+): AppState {
+  if (action.type === 'system-scheme') {
+    return {
+      ...state,
+      systemScheme: action.scheme,
+      scheme: state.schemePreference === 'system' ? action.scheme : state.scheme,
+    };
+  }
+  const preference = action.type === 'scheme' ? action.scheme : action.preference;
+  return {
+    ...state,
+    schemePreference: preference,
+    scheme: resolveScheme(preference, state.systemScheme ?? systemScheme()),
+  };
 }
 
 function answerRequest(state: AppState, action: AppAction): AppState {
@@ -381,6 +417,9 @@ function patchAppearance(state: AppState, appearance: Partial<Appearance>): AppS
     ...(appearance.codeSize === undefined ? {} : { codeSize: appearance.codeSize }),
     ...(appearance.motion === undefined ? {} : { motion: appearance.motion }),
     ...(appearance.fontSmoothing === undefined ? {} : { fontSmoothing: appearance.fontSmoothing }),
+    ...(appearance.reduceTransparency === undefined
+      ? {}
+      : { reduceTransparency: appearance.reduceTransparency }),
     ...(appearance.skin === undefined ? {} : { skin: appearance.skin }),
   };
 }
@@ -395,6 +434,7 @@ function selectSkin(state: AppState, skin: SkinManifest): AppState {
     skin,
     skins,
     scheme: skin.origin === 'native' ? state.scheme : skin.appearance,
+    schemePreference: skin.origin === 'native' ? state.schemePreference : skin.appearance,
   };
 }
 
@@ -413,13 +453,18 @@ function hydrateAppearance(
     ...state,
     skins: mergeSkins(action.skins, state.skin),
     skin,
-    scheme: appearance.scheme ?? state.scheme,
+    schemePreference: appearance.schemePreference ?? appearance.scheme ?? state.schemePreference,
+    scheme: resolveScheme(
+      appearance.schemePreference ?? appearance.scheme ?? state.schemePreference ?? 'system',
+      state.systemScheme ?? systemScheme(),
+    ),
     font: appearance.font ?? state.font,
     typeSize: appearance.typeSize ?? state.typeSize,
     monoFont: appearance.monoFont ?? state.monoFont,
     codeSize: appearance.codeSize ?? state.codeSize,
     motion: appearance.motion ?? state.motion,
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
+    reduceTransparency: appearance.reduceTransparency ?? state.reduceTransparency,
   };
 }
 

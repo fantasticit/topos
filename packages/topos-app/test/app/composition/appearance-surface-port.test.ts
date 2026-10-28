@@ -27,6 +27,7 @@ function stateOf(): AppState {
     codeSize: 13,
     motion: 'system',
     fontSmoothing: true,
+    reduceTransparency: false,
     skin: NATIVE_SKIN,
     skins: [USER_THEME],
   } as unknown as AppState;
@@ -39,12 +40,14 @@ describe('通用外观 surface 端口', () => {
     expect(port.tokens()).toEqual({
       appearance: {
         scheme: 'light',
+        schemePreference: 'light',
         font: 'sans-serif',
         typeSize: 14,
         monoFont: 'monospace',
         codeSize: 13,
         motion: 'system',
         fontSmoothing: true,
+        reduceTransparency: false,
         themeId: 'native',
       },
       themePacks: [...NATIVE_STYLES, USER_THEME],
@@ -96,8 +99,10 @@ describe('通用外观 surface 端口', () => {
         codeSize: state.codeSize,
         motion: state.motion,
         fontSmoothing: state.fontSmoothing,
+        reduceTransparency: false,
         skin: USER_THEME,
       },
+      'light',
       'light',
     );
     expect(dispatch).not.toHaveBeenCalled();
@@ -111,11 +116,24 @@ describe('通用外观 surface 端口', () => {
         codeSize: state.codeSize,
         motion: state.motion,
         fontSmoothing: state.fontSmoothing,
+        reduceTransparency: false,
         skin: state.skin,
       },
+      'light',
       'light',
     );
     expect(dispatch).not.toHaveBeenCalled();
     await expect(port.previewThemePack({ id: 'broken' })).rejects.toThrow('主题包');
+  });
+
+  it('跟随系统时预览和清除均保留原生窗口的主题来源', async () => {
+    const paint = vi.fn();
+    const state = { ...stateOf(), scheme: 'dark' as const, schemePreference: 'system' as const };
+    const port = appearanceSurfacePortOf(state, vi.fn(), paint);
+
+    await port.previewThemePack(USER_THEME);
+    await port.clearPreview();
+
+    expect(paint.mock.calls.map((call) => call[2])).toEqual(['system', 'system']);
   });
 });

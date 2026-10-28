@@ -17,20 +17,21 @@ export function SchemeSection(props: {
     <section data-theme-section="scheme">
       <h2>主题</h2>
       <div className="scheme-grid">
-        <SchemeOption scheme="light" current={props.current.scheme} apply={props.apply} />
-        <SchemeOption scheme="dark" current={props.current.scheme} apply={props.apply} />
+        <SchemeOption scheme="light" current={props.current} apply={props.apply} />
+        <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
+        <SchemeOption scheme="system" current={props.current} apply={props.apply} />
       </div>
     </section>
   );
 }
 
 function SchemeOption(props: {
-  readonly scheme: SurfaceAppearance['scheme'];
-  readonly current: SurfaceAppearance['scheme'];
+  readonly scheme: 'light' | 'dark' | 'system';
+  readonly current: SurfaceAppearance;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
-  const active = props.current === props.scheme;
-  const label = props.scheme === 'light' ? '浅色' : '深色';
+  const active = (props.current.schemePreference ?? props.current.scheme) === props.scheme;
+  const label = { light: '浅色', dark: '深色', system: '跟随系统' }[props.scheme];
   return (
     <Button
       type="text"
@@ -39,7 +40,13 @@ function SchemeOption(props: {
       data-active={String(active)}
       aria-label={label}
       aria-pressed={active}
-      onClick={() => props.apply({ scheme: props.scheme })}
+      onClick={() =>
+        props.apply(
+          props.scheme === 'system'
+            ? { schemePreference: 'system' }
+            : { scheme: props.scheme, schemePreference: props.scheme },
+        )
+      }
     >
       <span className="scheme-content">
         <span className="scheme-preview" data-scheme-preview={props.scheme} aria-hidden>

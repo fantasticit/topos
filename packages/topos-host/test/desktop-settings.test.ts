@@ -60,6 +60,8 @@ describe('桌面端设置', () => {
       await host.rememberWorkspace('ws-b');
       await host.rememberAppearance({
         scheme: 'dark',
+        schemePreference: 'system',
+        reduceTransparency: true,
         skinId: 'user-aa',
         font: 'Menlo, monospace',
         typeSize: 12,
@@ -71,7 +73,9 @@ describe('桌面端设置', () => {
           settings.workspaceId,
           settings.appearance?.skinId,
           settings.appearance?.scheme,
-        ]).toEqual(['ws-b', 'user-aa', 'dark']);
+          settings.appearance?.schemePreference,
+          settings.appearance?.reduceTransparency,
+        ]).toEqual(['ws-b', 'user-aa', 'dark', 'system', true]);
       } finally {
         again.dispose();
       }
