@@ -1,8 +1,9 @@
 # 会话历史的轮次归属
 
-![屏幕 01：过程内容归入本轮](../../assets/turn-grouping-v1.png)
+![屏幕 01：过程内容归入本轮，亮色对照修订](../../assets/turn-grouping-v2-light.png)
+![屏幕 01：过程内容归入本轮，暗色对照修订](../../assets/turn-grouping-v2-dark.png)
 
-屏幕 01，v1，2026-10-28，状态：初稿；设计源：[SVG](../../assets/turn-grouping-v1.svg)。
+屏幕 01，v2，2026-10-28，状态：实现后补录；设计源：[HTML](../../assets/turn-grouping-v2.html)。事前 v1 [初稿](../../assets/turn-grouping-v1.png) 与现有组件文案及真实主题渲染要求不一致，不能视为事前合规设计。
 
 ## 场景
 
