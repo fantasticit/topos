@@ -113,8 +113,17 @@ it('同一运行的上一轮迟到展示与下一轮前置展示无法区分时�
 
 it('缺少提交时间时保持日志顺序，不猜测轮次', () => {
   const events = replayEvents(
-    records([card('run-1', 120), { type: 'user.message', text: '提问' }]),
+    records([
+      { type: 'run.model', runId: 'run-1', at: 110 },
+      card('run-1', 120),
+      { type: 'user.message', text: '提问' },
+    ]),
   );
-  expect(events[0]?.type).toBe('$unknown');
-  expect(events[1]).toMatchObject({ type: 'notice', code: REPLAY_NOTICE_CODES.user });
+  const ordered = events.filter(
+    (event) =>
+      event.type === '$unknown' ||
+      (event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user),
+  );
+  expect(ordered[0]?.type).toBe('$unknown');
+  expect(ordered[1]).toMatchObject({ type: 'notice', code: REPLAY_NOTICE_CODES.user });
 });
