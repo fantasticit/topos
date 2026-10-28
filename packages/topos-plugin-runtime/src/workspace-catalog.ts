@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
@@ -11,6 +11,7 @@ import {
 } from './bundled-catalog.js';
 import { boundedPool, settleAll } from './bounded-concurrency.js';
 import { pluginPackageDigest } from './package-digest.js';
+import { pruneSourceMaps } from './prune-source-maps.js';
 import { stageRuntimeDependencies, type RuntimeDependencyTarget } from './runtime-dependencies.js';
 
 /** 插件级暂存同时在途的上限：每个插件内部的摘要还各自占读槽，这里只限制 cp 与回验的扇出。 */
@@ -136,6 +137,15 @@ function copyFilter(
   };
 }
 
+async function copyRuntimePackage(source: string, destination: string): Promise<void> {
+  await cp(source, destination, {
+    recursive: true,
+    dereference: true,
+    filter: copyFilter(source),
+  });
+  await pruneSourceMaps(destination);
+}
+
 export interface StageWorkspaceBundledPluginCatalogOptions {
   /**
    * 发行物要跑在哪个平台上。按平台分发的可选原生依赖（sharp、koffi 的二进制包）
@@ -194,6 +204,12 @@ export async function stageWorkspaceBundledPluginCatalog(
         if (copiedSourceDigest !== entry.digest) {
           throw new Error(`插件 ${entry.manifest.id} staging 摘要不一致。`);
         }
+        if (
+          published.has('dist') &&
+          (await stat(path.join(stagingDestination, 'dist'))).isDirectory()
+        ) {
+          await pruneSourceMaps(path.join(stagingDestination, 'dist'));
+        }
         return { entry, source, relative: stagingRelative, destination: stagingDestination };
       }),
     ),
@@ -207,12 +223,8 @@ export async function stageWorkspaceBundledPluginCatalog(
     })),
     includeWorkspaceDependencies: true,
     target: options.target,
-    copy: async (dependencySource, target) =>
-      cp(dependencySource, path.join(resolvedCatalog, target), {
-        recursive: true,
-        dereference: true,
-        filter: copyFilter(dependencySource),
-      }),
+    copy: (dependencySource, target) =>
+      copyRuntimePackage(dependencySource, path.join(resolvedCatalog, target)),
   });
   const runtimeDependencies = Object.freeze({
     root: 'node_modules',
