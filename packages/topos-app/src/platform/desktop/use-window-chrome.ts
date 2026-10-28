@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { applyNativeChrome } from './native-chrome.js';
 import { applyWindowChromeFromEnv } from './window-chrome.js';
+import { connectNativeMaterial } from './native-material.js';
 
 /**
  * 把窗口外框的结论落到根节点上。**只做一次**——平台和「在不在 Tauri 壳里」
@@ -17,6 +18,11 @@ import { applyWindowChromeFromEnv } from './window-chrome.js';
 export function useWindowChrome(): void {
   useEffect(() => {
     applyWindowChromeFromEnv(window);
-    return applyNativeChrome(window);
+    const disconnectNativeChrome = applyNativeChrome(window);
+    const disconnectNativeMaterial = connectNativeMaterial(window);
+    return () => {
+      disconnectNativeMaterial();
+      disconnectNativeChrome();
+    };
   }, []);
 }

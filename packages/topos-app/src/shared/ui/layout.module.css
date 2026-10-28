@@ -118,59 +118,16 @@
   background: hsl(var(--background));
 }
 
-/*
- * **侧栏与正文区共用同一张纸**——这一条是实际出厂的行为，不是设计意图。
- *
- * 这里原先压着一条 `.root .ant-layout-sider { background: hsl(var(--sidebar-surface)) }`，
- * 它与下面那条「侧栏属于 UI 层」**选择器逐字相同、同为 (0,2,0)**，而那一条排在后面
- * ——**同权重后者胜，这一条一个像素都没生效过**。`--sidebar-surface` 的唯一消费者就是
- * 它，于是那个 token 连同「亮色档侧栏走浅灰、与正文的白分开」这条裁决，从来没上过屏。
- *
- * 撤掉死规则时**没有改出厂外观**：亮色档侧栏照旧取 `--card`（白），与正文同色。
- * 「亮色档侧栏要不要比正文暗一档」是一个**还没被拍板的设计问题**，留给它自己的改动，
- * 不在一次「删掉一层视觉效果」里顺手改掉——那会让这次改动的外观差异说不清楚。
- *
- * 它上面原先还有 35 行注释，讲的是窗口底怎么交给系统材质、怎么自己造一个折射源给玻璃
- * 用——那一整套已经撤掉，注释跟着走。
- */
-
 :global(html[data-bg-image='on']) .root :global(.ant-layout) {
   background: transparent;
 }
 
 /*
- * **壁纸那一档：读区与侧栏同一层薄纱，不是一层不透明的纸，也不是彻底透明。**
- *
- * 这一条从前写的是 `transparent`，而它**从来没被看见过**——它的后代 `.body` 自己
- * 刷了一层不透明的 `--workspace-surface` 压在上面（见下面 `.body` 那段注释里的实测）。
- * 拆掉那一层之后这条才第一次生效，于是要重新回答"读区该透多少"这个问题。
- *
- * 答案取侧栏那一档同一个值：正文是要读的，整屏壁纸直接顶在字后面读不动
- *（实测把读区放成全透明，一张高饱和壁纸下正文与壁纸绞在一起）。而侧栏已经给出了
- * 这个产品对"壁纸透多少"的既有答案，读区照抄它——**一扇窗上只该有一种薄纱**，
- * 两边各调一个浓度，分隔线两侧就会一深一浅。
- *
- * **这层纱换了底色，也重新定了浓度**（`--surface-veil`）。换底色是因为它取的
- * `--background` 根本不是它不透明时的那个色：读区不透明时刷的是 `--workspace-surface`
- * （也就是 `--card`），而暗色档 `--background` 是纯黑、`--card` 是 11% 灰，差着一整级。
- * 亮壁纸下读区因此被顶到中灰，用户报的「对话区文字太浅」就是它。浓度怎么算的
- * 写在 `tokens.css` 那一格上。
- *
- * **内容层的面此后不再各刷各的**：它们读 `--surface-content`，壁纸档下是透明的，
- * 底由这一层画一次。浮层（弹窗、下拉、命令面板、输入坞）不在此列，那一档走
- * `--material-*`，该实的仍然实。
- *
- * **文字那一层的局部底与这层纱同生同灭**（`--text-halo`）。一层 40% 的纱挡不住一张
- * 照片：半透明文字的颜色由它底下那一层决定，于是同一档透明度压在深壁纸上就低于 AA，
- * 花壁纸的高频细节还会透进字身——用户报的「过浅」与「模糊」是同一件事的两面。
- * 局部底把那个变量消掉。判据与取值见 `tokens.css` 的 `--text-halo` 那一格。
- *
- * **写在这里而不是写在 `body` 上**：有薄纱的地方才需要局部底。浮层挂在 `body` 上，
- * 不在这两棵子树里，天然不受影响——写到 `body` 就会连弹窗里的字一起加一圈晕。
- * `text-shadow` 会继承，所以这两条覆盖得住整个内容层与侧栏。
+ * 壁纸只透过正文的薄纱；侧栏在原生材质不可用时保持实色。
+ * 正文的 `--surface-veil` 和局部文字底 `--text-halo` 维持壁纸上的可读性。
+ * 浮层不在 `.main` 内，不继承这层文字底。
  */
-:global(html[data-bg-image='on']) .main,
-:global(html[data-bg-image='on']) .root :global(.ant-layout-sider) {
+:global(html[data-bg-image='on']) .main {
   background: var(--surface-veil);
   text-shadow: var(--text-halo);
 }
@@ -194,6 +151,45 @@
   background: hsl(var(--sidebar-surface));
   /* 墨色必须按亮暗两档翻，不能直接写前景色——理由与两档取值见 `tokens.css` 那一格。 */
   box-shadow: var(--sidebar-edge-shadow);
+}
+
+/* 壳确认原生材质后才让侧栏透出系统壁纸；正文由 .main 自己铺工作面。
+ * 用户另行选择应用壁纸时，正文按上面的 data-bg-image 规则使用可调薄纱。 */
+:global(html[data-translucency='native']) .root :global(.ant-layout) {
+  background: transparent;
+}
+
+:global(html[data-translucency='native']) .root :global(.ant-layout-sider) {
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(
+        in srgb,
+        hsl(var(--glass-sidebar-tint-top)) var(--glass-sidebar-top-alpha),
+        transparent
+      ),
+      transparent 35%,
+      transparent 68%,
+      color-mix(
+        in srgb,
+        hsl(var(--glass-sidebar-tint-bottom)) var(--glass-sidebar-bottom-alpha),
+        transparent
+      )
+    ),
+    color-mix(in srgb, hsl(var(--sidebar-surface)) var(--glass-sidebar-fill-strength), transparent);
+  box-shadow: none;
+}
+
+:global(html[data-translucency='native'][data-reduced-transparency])
+  .root
+  :global(.ant-layout-sider) {
+  background: hsl(var(--sidebar-surface));
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :global(html[data-translucency='native']) .root :global(.ant-layout-sider) {
+    background: hsl(var(--sidebar-surface));
+  }
 }
 
 /* 侧栏本身已从第一层标题栏下沿开始，分隔线覆盖完整导航高度。 */

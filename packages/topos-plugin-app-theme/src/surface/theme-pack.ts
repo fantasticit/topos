@@ -14,6 +14,7 @@ export function installedThemePack(
 ): AppearanceSurfaceSnapshot {
   const exists = snapshot.themePacks.some((entry) => entry.id === pack.id);
   return {
+    ...snapshot,
     appearance: { ...snapshot.appearance, themeId: pack.id },
     themePacks: exists
       ? snapshot.themePacks.map((entry) => (entry.id === pack.id ? pack : entry))
@@ -28,6 +29,7 @@ export function removedThemePack(
   const themePacks = snapshot.themePacks.filter((entry) => entry.id !== id);
   const fallback = themePacks.find((entry) => entry.origin === 'native') ?? themePacks[0];
   return {
+    ...snapshot,
     appearance:
       snapshot.appearance.themeId === id && fallback !== undefined
         ? { ...snapshot.appearance, themeId: fallback.id }

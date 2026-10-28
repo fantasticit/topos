@@ -163,6 +163,7 @@ function listTool(config: AppThemeConfig): Tool {
           ...(skin.typeScale === undefined ? {} : { typeScale: skin.typeScale }),
           ...(skin.radius === undefined ? {} : { radius: skin.radius }),
           ...(skin.tones === undefined ? {} : { tones: skin.tones }),
+          ...(skin.aliases === undefined ? {} : { aliases: skin.aliases }),
         })),
         ...(rejected.length === 0 ? {} : { rejected }),
       };

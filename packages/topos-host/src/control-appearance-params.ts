@@ -16,6 +16,11 @@ export function appearancePatchOf(params: Record<string, unknown>): DesktopAppea
   const motion = params.motion;
   return {
     ...(params.scheme === 'light' || params.scheme === 'dark' ? { scheme: params.scheme } : {}),
+    ...(params.schemePreference === 'light' ||
+    params.schemePreference === 'dark' ||
+    params.schemePreference === 'system'
+      ? { schemePreference: params.schemePreference }
+      : {}),
     ...(motion === 'system' || motion === 'reduce' ? { motion } : {}),
     ...text('font'),
     ...text('skinId'),
@@ -23,5 +28,8 @@ export function appearancePatchOf(params: Record<string, unknown>): DesktopAppea
     ...number('typeSize'),
     ...number('codeSize'),
     ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),
+    ...(typeof params.reduceTransparency === 'boolean'
+      ? { reduceTransparency: params.reduceTransparency }
+      : {}),
   };
 }

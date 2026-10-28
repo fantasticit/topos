@@ -50,6 +50,7 @@ interface PluginNavSource {
 
 interface FirstPaintVisualHint {
   readonly scheme: ColorScheme;
+  readonly schemePreference?: 'light' | 'dark' | 'system' | undefined;
 }
 
 /**
@@ -93,6 +94,7 @@ export function usePluginNav(
       [surfaces],
     ),
     source.bootstrapped && appearanceReady,
+    visual.schemePreference,
   );
   return useMemo(
     () =>

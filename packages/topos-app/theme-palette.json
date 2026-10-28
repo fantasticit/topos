@@ -1,0 +1,24 @@
+{
+  "modes": ["light", "dark"],
+  "primitive": {
+    "lightCanvas": "240 6% 95%",
+    "darkCanvas": "0 0% 0%",
+    "lightInk": "240 6% 11%",
+    "darkInk": "240 6% 96%"
+  },
+  "semantic": {
+    "background": { "light": "{primitive.lightCanvas}", "dark": "{primitive.darkCanvas}" },
+    "foreground": { "light": "{primitive.lightInk}", "dark": "{primitive.darkInk}" },
+    "muted": { "light": "240 6% 91%", "dark": "240 6% 15%" },
+    "accent": { "light": "{primitive.lightInk}", "dark": "{primitive.darkInk}" },
+    "card": { "light": "0 0% 100%", "dark": "240 6% 11%" },
+    "border": { "light": "240 6% 88%", "dark": "240 6% 20%" },
+    "brand": { "light": "{primitive.lightInk}", "dark": "{primitive.darkInk}" },
+    "subtle": { "light": "240 4% 40%", "dark": "240 5% 68%" }
+  },
+  "component": {
+    "glass-sidebar-top-alpha": { "light": "10.2%", "dark": "7.8%" },
+    "glass-sidebar-bottom-alpha": { "light": "9%", "dark": "7.1%" },
+    "glass-sidebar-fill-strength": { "light": "40%", "dark": "50%" }
+  }
+}

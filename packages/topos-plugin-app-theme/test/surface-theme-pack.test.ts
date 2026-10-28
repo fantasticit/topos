@@ -23,6 +23,7 @@ const pack = {
 
 describe('surface 主题包操作', () => {
   const snapshot = {
+    translucencyAvailable: true,
     appearance: {
       scheme: 'dark' as const,
       font: 'Sans',

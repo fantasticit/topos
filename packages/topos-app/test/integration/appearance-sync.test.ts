@@ -387,6 +387,8 @@ describe('把外观推回宿主', () => {
     await pushAppearance(host, {
       ...DEFAULT_APPEARANCE,
       scheme: 'dark',
+      schemePreference: 'system',
+      reduceTransparency: true,
       font: 'system-ui',
       typeSize: 15,
       skin: {
@@ -405,7 +407,13 @@ describe('把外观推回宿主', () => {
       },
     });
     expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual([
-      expect.objectContaining({ params: expect.objectContaining({ skinId: 'user-aa' }) }),
+      expect.objectContaining({
+        params: expect.objectContaining({
+          skinId: 'user-aa',
+          schemePreference: 'system',
+          reduceTransparency: true,
+        }),
+      }),
     ]);
   });
 });

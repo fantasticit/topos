@@ -62,7 +62,7 @@ export function useRootVisuals(
   onError: Parameters<typeof useAppearanceReady>[3],
 ) {
   const ready = useAppearanceReady(preferenceService, state, dispatch, onError);
-  const { wallpaper, surface } = useWorkspaceAppearance(state);
+  const { wallpaper, surface } = useWorkspaceAppearance(state, dispatch);
   const pluginNav = usePluginNav(live, state, ready);
   const pluginRoute = useMemo(
     () => ({

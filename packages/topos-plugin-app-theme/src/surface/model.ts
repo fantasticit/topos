@@ -8,17 +8,28 @@ export interface SurfaceThemePack {
 
 export interface SurfaceAppearance {
   readonly scheme: 'light' | 'dark';
+  readonly schemePreference?: 'light' | 'dark' | 'system';
   readonly font: string;
   readonly typeSize: number;
   readonly monoFont: string;
   readonly codeSize: number;
   readonly motion: 'system' | 'reduce';
   readonly fontSmoothing: boolean;
+  readonly reduceTransparency?: boolean;
   readonly themeId: string;
+}
+
+export function resolvedSchemeOf(
+  appearance: Pick<SurfaceAppearance, 'scheme' | 'schemePreference'>,
+  systemScheme: SurfaceAppearance['scheme'],
+): SurfaceAppearance['scheme'] {
+  const preference = appearance.schemePreference ?? appearance.scheme;
+  return preference === 'system' ? systemScheme : preference;
 }
 
 export interface AppearanceSurfaceSnapshot {
   readonly appearance: SurfaceAppearance;
+  readonly translucencyAvailable: boolean;
   readonly themePacks: readonly SurfaceThemePack[];
 }
 
@@ -53,6 +64,12 @@ export function appearanceSnapshotOf(value: unknown): AppearanceSurfaceSnapshot 
     typeof appearance.codeSize !== 'number' ||
     (appearance.motion !== 'system' && appearance.motion !== 'reduce') ||
     typeof appearance.fontSmoothing !== 'boolean' ||
+    (appearance.reduceTransparency !== undefined &&
+      typeof appearance.reduceTransparency !== 'boolean') ||
+    (appearance.schemePreference !== undefined &&
+      appearance.schemePreference !== 'light' &&
+      appearance.schemePreference !== 'dark' &&
+      appearance.schemePreference !== 'system') ||
     typeof appearance.themeId !== 'string'
   ) {
     return null;
@@ -63,6 +80,7 @@ export function appearanceSnapshotOf(value: unknown): AppearanceSurfaceSnapshot 
   });
   return {
     appearance: appearance as unknown as SurfaceAppearance,
+    translucencyAvailable: row.translucencyAvailable === true,
     themePacks,
   };
 }

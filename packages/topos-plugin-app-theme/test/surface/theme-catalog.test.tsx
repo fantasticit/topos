@@ -63,11 +63,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-async function mount() {
+async function mount(client = fakeClient()) {
   const element = document.createElement('div');
   element.dataset.pluginSurfaceRoot = 'appearance-settings';
   document.body.append(element);
-  const client = fakeClient();
   await act(async () => {
     unmount = await mountAppearanceSurface(element, client);
   });
@@ -83,11 +82,11 @@ describe('应用主题目录', () => {
     expect(controlSchemeOf(false, 'light', 'dark')).toBe('dark');
   });
 
-  it('主题模式是两张结构化预览，不再是横向拉满的分段控件', async () => {
+  it('主题模式包含浅色、深色和跟随系统，并以持久化偏好标记选中项', async () => {
     const { element } = await mount();
 
-    expect(element.querySelectorAll('[data-scheme-option]')).toHaveLength(2);
-    expect(element.querySelectorAll('[data-scheme-preview]')).toHaveLength(2);
+    expect(element.querySelectorAll('[data-scheme-option]')).toHaveLength(3);
+    expect(element.querySelectorAll('[data-scheme-preview]')).toHaveLength(3);
     expect(
       element.querySelector('[data-scheme-option="light"]')?.getAttribute('aria-pressed'),
     ).toBe('true');
@@ -108,6 +107,16 @@ describe('应用主题目录', () => {
     );
   });
 
+  it('单个控件只提交本次修改，避免旧快照覆盖快捷键的外观变更', async () => {
+    const { client, element } = await mount();
+    await act(async () => {
+      (element.querySelector('[data-theme-option="paper"]') as HTMLButtonElement).click();
+    });
+    expect(client.call).toHaveBeenCalledWith('appearance.applyTheme', {
+      appearance: { themeId: 'paper' },
+    });
+  });
+
   it('embedded 挂载继承宿主主题，不关闭宿主持有的连接', async () => {
     const { client, element } = await mount();
 
@@ -115,5 +124,63 @@ describe('应用主题目录', () => {
     act(() => unmount?.());
     unmount = undefined;
     expect(client.close).not.toHaveBeenCalled();
+  });
+
+  it('保存失败后重新读取权威状态并撤销乐观选择', async () => {
+    const client = fakeClient();
+    vi.mocked(client.call).mockImplementation(async (method: string) => {
+      if (method === 'appearance.tokens') {
+        return SNAPSHOT;
+      }
+      if (method === 'appearance.applyTheme') {
+        throw new Error('private transport detail');
+      }
+      return undefined;
+    });
+    const { element } = await mount(client);
+
+    await act(async () => {
+      (element.querySelector('[data-scheme-option="dark"]') as HTMLButtonElement).click();
+    });
+    await vi.waitFor(() => {
+      expect(
+        element.querySelector('[data-scheme-option="light"]')?.getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+    expect(client.call).toHaveBeenCalledWith('appearance.applyTheme', expect.any(Object));
+    expect(
+      vi.mocked(client.call).mock.calls.filter(([method]) => method === 'appearance.tokens'),
+    ).toHaveLength(2);
+    expect(element.querySelector('[role="alert"]')).not.toBeNull();
+    expect(element.textContent).not.toContain('private transport detail');
+  });
+
+  it('首次读取失败后可以主动重试', async () => {
+    const client = fakeClient();
+    let reads = 0;
+    vi.mocked(client.call).mockImplementation(async (method: string) => {
+      if (method !== 'appearance.tokens') {
+        return undefined;
+      }
+      reads += 1;
+      if (reads === 1) {
+        throw new Error('temporary failure');
+      }
+      return SNAPSHOT;
+    });
+    const element = document.createElement('div');
+    document.body.append(element);
+    await act(async () => {
+      unmount = await mountAppearanceSurface(element, client);
+    });
+    expect(element.querySelector('[data-theme-option]')).toBeNull();
+
+    await act(async () => {
+      (element.querySelector('.state button') as HTMLButtonElement).click();
+    });
+    await vi.waitFor(() => {
+      expect(element.querySelectorAll('[data-theme-option]')).toHaveLength(2);
+    });
+    expect(reads).toBe(2);
   });
 });

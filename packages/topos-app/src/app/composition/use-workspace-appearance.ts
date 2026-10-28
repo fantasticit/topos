@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { systemScheme } from '@/shared/theme/scheme-preference.js';
 import type { AppState } from './app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import type { PreferenceAction, PreferenceService } from '@/features/preferences/model/index.js';
@@ -19,9 +20,11 @@ import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
  */
 export function appearanceSnapshotOf(state: AppState): Appearance & {
   readonly scheme: ColorScheme;
+  readonly schemePreference?: 'light' | 'dark' | 'system' | undefined;
 } {
   return {
     scheme: state.scheme,
+    schemePreference: state.schemePreference,
     font: state.font,
     typeSize: state.typeSize,
     skin: state.skin,
@@ -29,6 +32,7 @@ export function appearanceSnapshotOf(state: AppState): Appearance & {
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
+    reduceTransparency: state.reduceTransparency,
   };
 }
 
@@ -41,21 +45,55 @@ export function useAppearanceReady(
   return useAppearanceSync(service, appearanceSnapshotOf(state), dispatch, onError);
 }
 
-export function useWorkspaceAppearance(state: AppState) {
+export function useWorkspaceAppearance(
+  state: AppState,
+  dispatch?: (action: PreferenceAction) => void,
+) {
+  useEffect(() => {
+    if (dispatch === undefined || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => dispatch({ type: 'system-scheme', scheme: systemScheme() });
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, [dispatch]);
   /*
    * **依赖逐格列**，不是列 `state`。`applyAppearance` 会重写一整套自定义属性，
    * 而 `state` 每来一帧消息就是一个新对象——列 `state` 等于每次打字都重刷一遍主题。
    */
-  const { scheme, font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing } = state;
+  const {
+    scheme,
+    font,
+    typeSize,
+    skin,
+    monoFont,
+    codeSize,
+    motion,
+    fontSmoothing,
+    reduceTransparency,
+  } = state;
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.scheme = scheme;
     applyAppearance(
       root,
-      { font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing },
+      { font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing, reduceTransparency },
       scheme,
+      state.schemePreference ?? scheme,
     );
-  }, [scheme, font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing]);
+  }, [
+    scheme,
+    state.schemePreference,
+    font,
+    typeSize,
+    skin,
+    monoFont,
+    codeSize,
+    motion,
+    fontSmoothing,
+    reduceTransparency,
+  ]);
   const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
   /*
    * **记住，别每次渲染现算。** 它会一路进到 antd 的 `ConfigProvider`（`AppProviders`），
