@@ -46,7 +46,11 @@
 - **位置**：`kernel/dist/scope.js` `deriveTier`：`tier = requested ?? config.tiers[0]`；
   `config.yaml` 的 `gate.tier` 只被 `checkout.js` 的 `runGateFlow` 读（`args.push('--tier', gate.tier)`），
   `run` 命令不读它。`brief.js` 的 `aggregate` 把 `not-applicable` 当成不影响结论。
-- **为什么本仓解决不了**：`config.yaml` 没有「`run` 的缺省档位」字段；`tiers` 的顺序就是缺省。
+- **本仓能做到哪一步**：`tiers` 的顺序就是缺省，把 `tiers` 改成 `[runtime, full]` 即可让 `run check` 缺省 runtime。
+  本仓**暂不改**：`.husky/pre-commit` 里由 `sumi update` 生成的那段也是裸的 `run check`，不传 `--tier`，改了缺省
+  就会让每一次提交都卡在待评审；而那段是「请勿手改」的生成物。所以这条仍记为未修（见 tasks「已知口子」）。
+- **为什么还是 Sumi 的问题**：hook 模板没有可配的档位；`brief.js` 的 `aggregate` 在必需步骤全部 not-applicable 时
+  仍给 `pass`，让「一个评审都没跑」与「评审都过了」在总结论上无法区分。
 - **建议**：`run` 缺省档位取 `gate.tier`（或新增 `run.tier`）；简报在有步骤因档位不适用时把结论标成
   `pass (partial)` 并列出被跳过的必需步骤。
 
@@ -98,7 +102,7 @@
 
 ### 7.4 `human-confirmed` 的 `approve` 走 TTY 短码，无法在非交互环境完成
 
-- **位置**：`plugins-governance/dist/commands/approve.js` `confirmOnTty`。
+- **位置**：`plugins-governance/dist/state.js` 的 `confirmOnTty`（`commands/approve.js` 引用）。
 - **说明**：这是刻意设计（AI 不能替人确认），本仓遵守。但 `gate` 在 pre-push 里遇到待确认的评审时只给
   「请在工作区完成待处理项」一行，没有把 `sumi approve <id>` 的命令带出来（`gate.js` `runInCheckout` 的
   `brief.split('\nnext:')[0]` 把 next 整段切掉了）。建议把 `ask-human` 类的 next 保留。

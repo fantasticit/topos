@@ -18,7 +18,7 @@
 - [x] 2.1 `tools/affected-tests-receipt.mjs`（+ `.d.mts`、`affected-tests-receipt.test.ts` 11 条）：
       `receiptsDirOf` / `writeReceiptForHead`（脏工作树拒写）/ `verifyReceipt`（按 `HEAD^{tree}`）/ `renderReceipt`
       （输出只由回执决定）/ `runReceiptCommand`（`verify` | `write`，`write` 从 stdin 读 `{plans, base}`）
-- [x] 2.2 `tools/verify-affected.mjs`（+ `.d.mts`、`verify-affected.test.ts` 5 条）：`runAffectedWithReceipt`
+- [x] 2.2 `tools/verify-affected.mjs`（+ `.d.mts`、`verify-affected.test.ts` 6 条）：`runAffectedWithReceipt`
       （同 tree 有回执 → stderr 一行说明并跳过；`--force` 重跑；测试抛错不写回执）、`pushInputForHead`
       （HEAD 伪装成相对 `origin/main` 的新分支输入；缺 `origin/main` 明确要求 fetch）
 - [x] 2.3 根 `package.json` 加 `verify:affected`；`tools/pre-push.mjs` 改调 `runAffectedWithReceipt`；
@@ -77,6 +77,9 @@
 
 ## 需要用户执行
 
+0. 分支保护里必需检查填的是**提交状态** context `pr-report-gate`，不是工作流 job（job 名已改为 `pr-report-gate (run)`，
+   同名会让失败的 check run 永久挡住后补的成功状态）。
+
 1. **确认 `review/device-acceptance` 的评审结果**（human-confirmed，AI 不代做）：
    `node ./control/bin/sumi.cjs approve <id>`，id 见最近一次 `run check --tier runtime` 简报里的 `[ask-human]` 行。
 2. **把 `pr-report-gate` 设为 `main` 的必需状态检查**。先看现状：
@@ -108,6 +111,15 @@
 3. **建例外标签**（一次性）：`gh label create gate-exception --color B60205 --description "人工例外推送或合并：须有以「例外理由：」开头的评论"`。
 
 ## 已知口子
+
+- 诊断 §2.5（`run check` 缺省 delta 档仍给 pass）**未修**：本仓可改 `tiers` 顺序，但 pre-commit 的生成段不传档位，
+  改了就卡住每次提交；留给 Sumi（findings §4）。
+- 回执不记录运行模式：Windows 的 `native-windows` 模式（只类型检查 + 行为用例）写出的回执与 full 形状相同，
+  `verify` 不分辨；`@topos/plugin-node-api` 的 `test` 带 `--passWithNoTests`，0 用例也算通过（存量）。
+- 例外评论不看作者：任何能评论的人写「例外理由：」都算，真正的闸门只有 `gate-exception` 标签的权限；
+  「UX 判 FAIL 不得例外」是规则条款，机器不查。`pull_request` 事件的工作流与脚本取自 PR 分支，PR 自己能改
+  `tools/check-pr-report.mjs`（私有仓可接受）。
+- pre-push 里「测试通过后写回执」在当前钩子顺序下不可达（gate 在前），见 design §4。
 
 - 回执只证明本机跑过；CI 不跑测试（`AGENTS.md`「已知欠账」）。
 - pre-push 以远端分支旧 SHA 为基线时写的回执增量更小，`verify` 同样接受；`base` 字段如实记录。

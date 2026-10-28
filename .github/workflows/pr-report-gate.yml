@@ -1,4 +1,4 @@
-# PR 报告门禁：合并前置的必需状态检查（context 为 `pr-report-gate`）。
+# PR 报告门禁：合并前置的必需状态检查（必需的是提交状态 context `pr-report-gate`，不是本 job）。
 #
 # 判定在 tools/check-pr-report.mjs：PR 当前 head 必须有结论通过的 `sumi pr-report` 评论，
 # 触及界面路径时评论必须带真机截图或录屏附件；`gate-exception` 标签 + 「例外理由：」评论放行。
@@ -27,7 +27,10 @@ concurrency:
 
 jobs:
   check:
-    name: pr-report-gate
+    # job 名刻意与提交状态的 context（pr-report-gate）不同：GitHub 把同名的 check run 与 status 都算作必需，
+    # pull_request 事件下 job 一旦失败就会以 check run 的身份挂在 head 上，后到的 issue_comment 运行只能贴
+    # status、改不了那条 check run。必需检查只设 status 那一个，job 本身不进分支保护。
+    name: pr-report-gate (run)
     # issue_comment 也会因普通 issue 的评论触发；非 PR 评论直接跳过。
     if: github.event_name == 'pull_request' || github.event.issue.pull_request
     runs-on: ubuntu-latest

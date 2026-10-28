@@ -92,8 +92,7 @@ export function receiptProblem(receipt, tree) {
 export function receiptHint(tree) {
   // 最后一行必须带生成命令：Sumi 的 core/exec 只把输出的最后一行摘进步骤摘要与流程简报。
   return [
-    `当前 HEAD 的 tree（${tree.slice(0, 12)}）没有受影响测试回执；`,
-    '完成一次 git push（推送门禁通过后会写回执）也可以，否则：',
+    `当前 HEAD 的 tree（${tree.slice(0, 12)}）没有受影响测试回执（推送门禁先核回执再跑测试，git push 不会生成它）；`,
     `请在工作区运行 ${GENERATE_COMMAND}（以 origin/main 为基线跑受影响测试并写回执），再重新运行本流程。`,
   ].join('\n');
 }

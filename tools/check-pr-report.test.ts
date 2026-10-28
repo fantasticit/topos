@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   evaluatePrReport,
@@ -71,12 +73,35 @@ describe('报告评论解析', () => {
     expect(reportPassed(report(head, '⊘ 受阻'))).toBe(false);
   });
 
-  test('附件判定：用户上传链接或内嵌图片、视频', () => {
+  test('附件判定：只认 GitHub 上传附件，Markdown 图片与视频标签不算', () => {
     expect(hasAttachment('看 https://github.com/user-attachments/assets/abc')).toBe(true);
-    expect(hasAttachment('![](https://x/y.png)')).toBe(true);
-    expect(hasAttachment('![暗色](https://x/y.webp)')).toBe(true);
-    expect(hasAttachment('<video src="https://x/y.mp4"></video>')).toBe(true);
+    expect(hasAttachment('![](https://x/y.png)')).toBe(false);
+    expect(hasAttachment('![暗色](https://raw.githubusercontent.com/o/r/b/assets/draft.png)')).toBe(
+      false,
+    );
+    expect(hasAttachment('<video src="https://x/y.mp4"></video>')).toBe(false);
     expect(hasAttachment('纯文字 https://github.com/fantasticit/topos/pull/1')).toBe(false);
+  });
+
+  test('界面路径表与准则、规则正文是同一份（防漂移）', () => {
+    const rubric = readFileSync(
+      path.resolve(import.meta.dirname, '../control/rubrics/device-acceptance.yaml'),
+      'utf8',
+    );
+    const rule = readFileSync(
+      path.resolve(import.meta.dirname, '../control/rules/ux-design-workflow.md'),
+      'utf8',
+    );
+    for (const text of [rubric, rule]) {
+      expect(text).toContain('packages/topos-app/src');
+      expect(text).toContain('packages/topos-ui/src');
+      expect(text).toContain('surface');
+    }
+    expect(touchesInterface(['packages/topos-app/src/x.ts'])).toBe(true);
+    expect(touchesInterface(['packages/topos-ui/src/x.css'])).toBe(true);
+    expect(touchesInterface(['packages/topos-plugin-x/src/surface/y.ts'])).toBe(true);
+    expect(touchesInterface(['packages/topos-plugin-x/src/y.tsx'])).toBe(true);
+    expect(touchesInterface(['packages/topos-plugin-x/src/y.ts'])).toBe(false);
   });
 
   test('例外：标签加「例外理由：」评论', () => {

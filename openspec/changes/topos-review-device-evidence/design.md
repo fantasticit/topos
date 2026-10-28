@@ -49,8 +49,13 @@ blocked 会直接拦下推送。本仓最近三笔 main 提交都是纯文档。
 （`refs/heads/<branch> <head> refs/heads/<branch> 0000…`），于是基线就是与 `origin/main` 的
 merge-base——这就是「以 `origin/main` 为基线」的精确含义。
 
-注意一条口子：pre-push 的基线可能是远端分支的旧 SHA（增量更小），它写的回执同样会被 `verify`
-接受。回执只声称「这棵 tree 在某个基线下的受影响测试通过了」，`base` 字段如实记着是哪个。
+**回执在生产路径上只能由 `pnpm verify:affected` 产出。** `.husky/pre-push` 先跑 `sumi gate`（runtime 档含
+`tests/affected-receipt`），没有回执时推送在 `tools/pre-push.mjs` 之前就被拦下，pre-push 里的「测试通过后写回执」
+分支走不到；它保留下来只是为了让两条路径共用同一个入口、同一套跳过逻辑（有回执就不重跑）。`verify` 的失败提示
+因此只指向 `pnpm verify:affected`，不再说「推送一次也可以」。
+
+另一条口子：若将来 gate 的顺序变化使 pre-push 先跑测试，它的基线可能是远端分支的旧 SHA（增量更小），写出的回执
+同样会被 `verify` 接受。回执只声称「这棵 tree 在某个基线下的受影响测试通过了」，`base` 字段如实记着是哪个。
 
 ## 5. 流程接线
 
