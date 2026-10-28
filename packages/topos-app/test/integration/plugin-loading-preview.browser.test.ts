@@ -61,6 +61,7 @@ it.each([
       .locator('[data-last-file]')
       .evaluate((element) => element.getBoundingClientRect().bottom);
     expect(lastFileBottom).toBeLessThanOrEqual(frameBox!.height);
+    expect(frameBox!.y + lastFileBottom).toBeLessThanOrEqual(paneBox!.y + paneBox!.height);
   } finally {
     await page.close();
   }
@@ -75,6 +76,13 @@ it.each(['page', 'workspace'])('%s 路由加载和失败态不撑出页面', asy
         .locator(state ? '[data-surface-state="failed"]' : '[data-surface-state="loading"]')
         .waitFor();
       const pane = page.locator('[data-scroll-pane="true"]');
+      const stateBox = await page
+        .locator(state ? '[data-surface-state="failed"]' : '[data-surface-state="loading"]')
+        .boundingBox();
+      const paneBox = await pane.boundingBox();
+      expect(stateBox).not.toBeNull();
+      expect(paneBox).not.toBeNull();
+      expect(stateBox!.height).toBeGreaterThan(paneBox!.height - 40);
       const geometry = await pane.evaluate((element) => ({
         clientHeight: element.clientHeight,
         scrollHeight: element.scrollHeight,

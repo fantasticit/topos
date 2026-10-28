@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 
 import '@/shared/theme/tokens.css';
 import { PluginComposerAddons } from '@/app/composition/PluginComposerAddons.js';
+import routeStyles from '@/app/composition/workspace-routes.module.css';
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import layoutStyles from '@/shared/ui/layout.module.css';
 import type { PluginSurfaceBridge } from '@/app/routing/plugin-surface-host-types.js';
@@ -74,8 +75,11 @@ createRoot(document.getElementById('root')!).render(
       <div className={layoutStyles.workArea}>
         <div className={layoutStyles.conversationColumn}>
           <div className={layoutStyles.stage}>
-            <div className={layoutStyles.body} data-scroll-pane="true">
-              {surfaceContent}
+            <div
+              className={`${layoutStyles.body} ${layout === 'workspace' ? layoutStyles.bodyWorkbench : ''}`}
+              data-scroll-pane="true"
+            >
+              <div className={routeStyles.retainedRoute}>{surfaceContent}</div>
             </div>
           </div>
         </div>
