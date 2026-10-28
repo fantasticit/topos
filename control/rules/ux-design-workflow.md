@@ -48,6 +48,27 @@ inclusion: always
 - 独立 PR reviewer 必须检查图片与 spec 是否存在、是否一致以及是否早于对应界面实现。
   缺失时不得把界面任务标记为完成。
 
+## 真机证据（唯一正文；`control/rubrics/device-acceptance.yaml` 与 PR 报告门禁都引用这里）
+
+浏览器夹具、模拟宿主 DOM、Chromium / WebKit 自动化用例证明的是「夹具里的组件」，不是用户
+打开的那个桌面端（macOS 是 Tauri 的 WKWebView，Windows 是 WebView2）。PR #297–#334 的复盘
+里 54 份「真机验收通过」有 50 份把夹具当真机、把实机推到「合入后」，没有一份带附件。所以：
+
+**触及界面路径的改动**（`packages/topos-app/src/**`、`packages/topos-ui/src/**`、任何插件的
+`src/**/*.css` / `src/**/*.tsx`、插件 `src/` 下任何 `surface*` 目录）在评审判 pass 之前必须满足：
+
+1. change 的 `assets/` 里有**桌面端原生窗口**的真机截图或录屏（macOS 或 Windows），
+   **亮、暗主题各至少一张，窄窗至少一张**；截图要能看出是原生窗口（标题栏、窗口边框或系统外观），
+   不是浏览器标签页。
+2. 文件名或 `tasks.md` 标注**拍摄时的构建提交短 SHA**（例如 `assets/live-dark-3992efd.png`），
+   截图对应的构建必须是待评审的内容或其祖先；SHA 对不上就不算。
+3. `tasks.md` 与 PR 描述的「真机验收」段引用这些文件。
+4. 推送后 `node ./control/bin/sumi.cjs pr-report <PR 号> --attach <文件>...` 把这些文件附进
+   报告评论；`.github/workflows/pr-report-gate.yml` 核对界面改动的报告评论必须带附件。
+
+缺任一项，`review/device-acceptance` 判 fail；**不得以「推送后补」「pr-report 时再附」「夹具已
+通过」为由判 pass**。不触及界面路径的改动要在 PR「真机验收」段写明改动路径为何不触达界面。
+
 ## 存量补录与执行边界
 
 本规则从引入后适用于后续界面修改。对已经实现的存量功能补图时，必须写明
@@ -55,4 +76,6 @@ inclusion: always
 补录完成不代表该功能通过了本规则的事前设计门槛；此后的修改仍须按新流程执行。
 
 本阶段通过 AGENTS 入口、TDD 前置步骤、PR 模板和独立 review 执行，**尚无自动校验设计
-先后顺序的机器门禁**。不得把文档约束描述成已经存在的 CI 检查。
+先后顺序的机器门禁**。真机证据那一节有两道机器门禁：`review/device-acceptance`（human-confirmed，
+`sumi approve` 才放行）与 PR 报告门禁（`tools/check-pr-report.mjs`，只核对报告评论是否带附件，
+不核对附件内容）。除此之外不得把文档约束描述成已经存在的 CI 检查。

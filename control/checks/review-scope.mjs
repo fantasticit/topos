@@ -52,7 +52,14 @@ const launcher = 'control/bin/sumi.cjs';
 const problems = [];
 const flow = readFileSync('control/flows/check.flow.yaml', 'utf8');
 
-for (const rubric of ['ux', 'plugin-boundary', 'behavior']) {
+// 评审引用的测试证据只能来自 review/validation；ux 与 behavior 必须绑定它，plugin-boundary 不引用测试。
+const VALIDATION_BOUND = new Map([
+  ['ux', 'validationStep: review/validation'],
+  ['plugin-boundary', null],
+  ['behavior', 'validationStep: review/validation'],
+]);
+
+for (const [rubric, validation] of VALIDATION_BOUND) {
   const source = readFileSync(`control/rubrics/${rubric}.yaml`, 'utf8');
   if (/^\s+scope:/m.test(source)) {
     problems.push(`${rubric} 评审被路径范围限制，不能覆盖完整变更。`);
@@ -60,12 +67,35 @@ for (const rubric of ['ux', 'plugin-boundary', 'behavior']) {
   const step = [
     `  - id: review/${rubric}`,
     '    use: review/rubric',
-    `    with: { rubric: ${rubric}, mode: advisory }`,
+    `    with: { rubric: ${rubric}, mode: advisory${validation ? `, ${validation}` : ''} }`,
     '    when: tier >= runtime',
   ].join('\n');
   if (!flow.includes(step)) {
     problems.push(`${rubric} 的必需 runtime 评审步骤未接入 check 流程。`);
   }
+}
+
+// 受影响测试回执的接线：exec 步骤、validation 步骤与 device-acceptance 的人工确认档位缺一不可。
+const RECEIPT_WIRING = [
+  ['tests/affected-receipt', 'argv: [node, tools/affected-tests-receipt.mjs, verify]'],
+  ['review/validation', '- { id: affected-tests, step: tests/affected-receipt, required: true }'],
+  ['review/device-acceptance', 'mode: human-confirmed'],
+  ['review/device-acceptance', 'validationStep: review/validation'],
+];
+for (const [stepId, fragment] of RECEIPT_WIRING) {
+  const start = flow.indexOf(`  - id: ${stepId}\n`);
+  const end = start >= 0 ? flow.indexOf('\n  - ', start + 1) : -1;
+  const block = start >= 0 ? flow.slice(start, end >= 0 ? end : undefined) : '';
+  if (!block.includes(fragment)) {
+    problems.push(`check 流程的 ${stepId} 步骤缺少「${fragment}」。`);
+  }
+}
+const deviceRubric = readFileSync('control/rubrics/device-acceptance.yaml', 'utf8');
+if (/尚无新 head 报告而判失败|推送后待验收/u.test(deviceRubric)) {
+  problems.push('device-acceptance 准则仍含「推送后再验」的放行条款。');
+}
+if (!deviceRubric.includes('ux-design-workflow.md')) {
+  problems.push('device-acceptance 准则没有引用真机证据规则的唯一正文。');
 }
 
 for (const sample of cases) {

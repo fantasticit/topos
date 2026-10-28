@@ -1,0 +1,111 @@
+# 任务
+
+诊断在 `diagnosis.md`（已完成，根因六条），设计在 `design.md`。本 change 不涉及产品界面，没有 UX 初稿。
+
+## 1. 准则与流程
+
+- [x] 1.1 `control/rubrics/device-acceptance.yaml` A1 重写：删掉「不能仅因尚无新 head 报告而判失败」等放行条款；
+      界面路径表 + 真机证据条件（亮暗各一、窄窗一张、构建短 SHA、tasks.md 与 PR 引用）；夹具一律不算；
+      缺任一项 fail；不触及界面要按路径表写明。规则正文引用 `control/rules/ux-design-workflow.md`「真机证据」
+- [x] 1.2 `control/flows/check.flow.yaml`：`review/device-acceptance` 改 `mode: human-confirmed`
+- [x] 1.3 `control/checks/review-scope.mjs`：ux / behavior 步骤的逐字匹配改为带 `validationStep`；新增四处接线断言
+      （exec 步骤 argv、validation suites、device-acceptance 的 `mode: human-confirmed` 与 `validationStep`）与两处准则
+      文本断言（不含放行条款、引用规则正文）。实测：`sumi update` 把 argv 改写成 `[ node, … ]` 时本检查立即红，
+      `prettier --write` 回来即绿（`update --check` 不在乎格式，`drift: []`）
+
+## 2. 验证回执接线
+
+- [x] 2.1 `tools/affected-tests-receipt.mjs`（+ `.d.mts`、`affected-tests-receipt.test.ts` 11 条）：
+      `receiptsDirOf` / `writeReceiptForHead`（脏工作树拒写）/ `verifyReceipt`（按 `HEAD^{tree}`）/ `renderReceipt`
+      （输出只由回执决定）/ `runReceiptCommand`（`verify` | `write`，`write` 从 stdin 读 `{plans, base}`）
+- [x] 2.2 `tools/verify-affected.mjs`（+ `.d.mts`、`verify-affected.test.ts` 5 条）：`runAffectedWithReceipt`
+      （同 tree 有回执 → stderr 一行说明并跳过；`--force` 重跑；测试抛错不写回执）、`pushInputForHead`
+      （HEAD 伪装成相对 `origin/main` 的新分支输入；缺 `origin/main` 明确要求 fetch）
+- [x] 2.3 根 `package.json` 加 `verify:affected`；`tools/pre-push.mjs` 改调 `runAffectedWithReceipt`；
+      `tools/package.json` 的 `test` 列表登记三份新用例
+- [x] 2.4 `check.flow.yaml` 在 `tier >= runtime` 加 `tests/affected-receipt`（`core/exec`）与 `review/validation`
+      （`suites: [{ id: affected-tests, step: tests/affected-receipt, required: true }]`）；`review/ux`、`review/behavior`、
+      `review/device-acceptance` 绑 `validationStep: review/validation`；`sumi update` 另给 `review/omission` 补了同一
+      `validationStep`（须与 `auditOf` 目标一致，保留）
+- [x] 2.5 **裁决：空计划的回执通过**（design §3）。诊断写「plans 非空」，但纯文档 / 纯 control 改动的计划本来就是空的，
+      而 `sumi gate` 以 runtime 档跑 `check`，严格非空会把所有纯文档推送拦死。`verify` 对空计划通过并在结论行写明
+      「0 个测试计划（本次改动未触及工作区门禁）」
+- [x] 2.6 `run check --tier runtime` 前后两次（2026-10-27）：
+  - 无回执：`FAIL`——`tests/affected-receipt` 退出码 1，`review/validation` 「1 项必需关键验证没有通过：affected-tests」，
+    九个评审 pending；`verify` 最后一行「请在工作区运行 pnpm verify:affected…」进了步骤摘要
+  - 有回执：见 §6 推送前记录
+- [x] 2.7 变异检验（逐字节还原，记录如下）：
+  - M1 `receiptProblem` 不比对 tree → 红 1 · M2 不拒绝脏工作树 → 红 1 · M3 `verify` 子命令不接线 → 红 1
+  - M4 同 tree 不跳过 → 红 1 · M5 通过后不写回执 → 红 2
+  - M6 插件 `.css/.tsx` 不算界面 → 红 1 · M7 例外不看标签 → 红 1 · M8 报告不比对 head → 红 1 · M9 界面改动不要求附件 → 红 1
+
+## 3. GitHub 必需状态检查
+
+- [x] 3.1 `tools/check-pr-report.mjs`（+ `.d.mts`、`check-pr-report.test.ts` 14 条）：纯函数 `touchesInterface` /
+      `latestReport` / `reportHeadOf` / `reportPassed` / `hasAttachment` / `exceptionOf` / `evaluatePrReport` / `prNumberOfEvent`，
+      I/O `collectPrInput` / `postStatus`（REST，`GITHUB_TOKEN`）。失败时打印缺什么与下一步命令
+- [x] 3.2 `.github/workflows/pr-report-gate.yml`：`pull_request`（opened / synchronize / reopened / labeled / unlabeled）+ `issue_comment`（created / edited / deleted）；权限 `contents/pull-requests/issues: read` + `statuses: write`
+      （`issue_comment` 的运行挂在默认分支上，只有提交状态能绑到 PR head，design §7）；context `pr-report-gate`
+- [x] 3.3 没有调用任何修改仓库设置的 API（分支保护由用户执行，见「需要用户执行」）
+
+## 4. 规则与模板
+
+- [x] 4.1 `control/rules/ux-design-workflow.md` 新增「真机证据」（唯一正文）；执行边界段写明两道机器门禁的范围
+- [x] 4.2 `control/rules/git-workflow.md` 新增「合并前置条件：pr-report 与真机附件」（例外必须 `gate-exception` 标签 +
+      「例外理由：」评论；UX 判 FAIL 不得例外；`approve` 不得由 AI 代做）；「push / PR 后」一行改写
+- [x] 4.3 `.github/pull_request_template.md` 加「真机验收」段与两项检查清单
+- [x] 4.4 `AGENTS.md`（`CLAUDE.md` 是它的符号链接）「已知欠账」第一条改为如实描述；`coding-standards.md` §1.7 同步
+
+## 5. 文档
+
+- [x] 5.1 `proposal.md` / `design.md` / `tasks.md`
+- [x] 5.2 `sumi-findings.md`：六条必覆盖项 + 本次撞到的四条（`output.log` 确定性、摘要只取最后一行、`sumi update`
+      改写格式且不说明、`gate` 待确认时把 `approve` 命令切掉）。每条附源码位置，`gate --help` 与缺省 delta 档已实测复现
+
+## 6. 推送前记录
+
+- [ ] 6.1 `pnpm -r --filter '!topos-desktop' --filter '!@topos/app' run build` 与 `node packages/topos-desktop/scripts/prepare-bundle.mjs`
+- [ ] 6.2 `pnpm verify:affected` 拿回执（根 `package.json` 变了 → 全工作区回归）
+- [ ] 6.3 `run check --tier runtime`（有回执）→ 派全新上下文子代理逐步骤评审并 `submit`；`review/device-acceptance`
+      通过后进入待人工确认
+- [ ] 6.4 独立 reviewer 审整个 diff → 处理 → `node tools/guard-push-review.mjs --record` → push → PR → `pr-report`
+
+## 需要用户执行
+
+1. **确认 `review/device-acceptance` 的评审结果**（human-confirmed，AI 不代做）：
+   `node ./control/bin/sumi.cjs approve <id>`，id 见最近一次 `run check --tier runtime` 简报里的 `[ask-human]` 行。
+2. **把 `pr-report-gate` 设为 `main` 的必需状态检查**。先看现状：
+
+   ```bash
+   gh api repos/fantasticit/topos/branches/main/protection
+   ```
+
+   2026-10-27 实测返回 403「Upgrade to GitHub Pro or make this repository public to enable this feature」——
+   私有仓在 GitHub Free 上没有分支保护，工作流会运行、状态会显示在 PR 上，但**拦不住合并**。
+   转公开或升级后执行（已有保护规则时用 PATCH 只改状态检查，避免 PUT 覆盖其它设置）：
+
+   ```bash
+   # 已有保护规则：
+   gh api -X PATCH repos/fantasticit/topos/branches/main/protection/required_status_checks \
+     -H "Accept: application/vnd.github+json" \
+     -F strict=false -f 'contexts[]=pr-report-gate'
+   # 尚无保护规则：
+   gh api -X PUT repos/fantasticit/topos/branches/main/protection \
+     -H "Accept: application/vnd.github+json" --input - <<'JSON'
+   {"required_status_checks":{"strict":false,"contexts":["pr-report-gate"]},
+    "enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}
+   JSON
+   ```
+
+   `required_status_checks.contexts` 填的就是提交状态的 context：`pr-report-gate`
+   （`tools/check-pr-report.mjs` 的 `STATUS_CONTEXT`；工作流 job 的 `name` 也是它）。
+
+3. **建例外标签**（一次性）：`gh label create gate-exception --color B60205 --description "人工例外推送或合并：须有以「例外理由：」开头的评论"`。
+
+## 已知口子
+
+- 回执只证明本机跑过；CI 不跑测试（`AGENTS.md`「已知欠账」）。
+- pre-push 以远端分支旧 SHA 为基线时写的回执增量更小，`verify` 同样接受；`base` 字段如实记录。
+- `pr-report-gate` 核对的是报告评论**有没有**附件，不核对附件内容是否满足亮暗窄窗；内容由 `review/device-acceptance`
+  评审者与 `approve` 的人把关。
+- fork 工作流下 `GITHUB_TOKEN` 对 fork PR 只读，`statuses: write` 不生效；本仓按直接 Clone 工作流用。

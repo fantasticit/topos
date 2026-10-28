@@ -1,0 +1,140 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
+import { withoutGitRepositoryEnvironment } from './affected-tests.mjs';
+import { verifyReceipt } from './affected-tests-receipt.mjs';
+import { pushInputForHead, runAffectedWithReceipt } from './verify-affected.mjs';
+
+const temporary: string[] = [];
+
+afterEach(() => {
+  for (const directory of temporary.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  }).trim();
+}
+
+/** 带 origin/main 跟踪引用的仓库：HEAD 在 main 之上多一笔提交。 */
+function repositoryWithRemote(): { root: string; head: string; base: string } {
+  const root = mkdtempSync(path.join(tmpdir(), 'verify-affected-'));
+  temporary.push(root);
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.email', 'verify@***');
+  git(root, 'config', 'user.name', 'verify');
+  writeFileSync(path.join(root, 'a.txt'), 'a\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'init');
+  const base = git(root, 'rev-parse', 'HEAD');
+  git(root, 'update-ref', 'refs/remotes/origin/main', base);
+  git(root, 'checkout', '-q', '-b', 'feat/x');
+  writeFileSync(path.join(root, 'b.txt'), 'b\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'feat');
+  return { root, head: git(root, 'rev-parse', 'HEAD'), base };
+}
+
+function receiptsDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'receipts-'));
+  temporary.push(dir);
+  return dir;
+}
+
+const plan = { script: 'test', packages: ['@topos/tools'] };
+
+describe('受影响测试与回执的联动', () => {
+  test('没有回执时运行测试并按 origin/main 的合并基础写回执', () => {
+    const { root, head, base } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const calls: string[] = [];
+    const input = pushInputForHead(root, 'origin');
+    expect(input).toBe(`refs/heads/feat/x ${head} refs/heads/feat/x ${'0'.repeat(40)}\n`);
+    const outcome = runAffectedWithReceipt(input, root, 'origin', {
+      dir,
+      log: () => {},
+      mode: 'full',
+      runTests: (received) => {
+        calls.push(received);
+        return { plans: [plan] };
+      },
+    });
+    expect(calls).toEqual([input]);
+    expect(outcome.skipped).toBe(false);
+    const verified = verifyReceipt(root, { dir });
+    expect(verified.ok).toBe(true);
+    expect(verified.receipt?.base).toBe(base);
+    expect(verified.receipt?.plans).toEqual([plan]);
+  });
+
+  test('同一 tree 已有回执时跳过测试并在日志里说明', () => {
+    const { root } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const input = pushInputForHead(root, 'origin');
+    const first = { runs: 0 };
+    const runTests = () => {
+      first.runs += 1;
+      return { plans: [plan] };
+    };
+    runAffectedWithReceipt(input, root, 'origin', { dir, log: () => {}, runTests });
+    const logged: string[] = [];
+    const outcome = runAffectedWithReceipt(input, root, 'origin', {
+      dir,
+      log: (message) => logged.push(message),
+      runTests,
+    });
+    expect(first.runs).toBe(1);
+    expect(outcome.skipped).toBe(true);
+    expect(outcome.plans).toEqual([plan]);
+    expect(logged.join('')).toContain('--force');
+  });
+
+  test('--force 忽略已有回执重新运行', () => {
+    const { root } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const input = pushInputForHead(root, 'origin');
+    const first = { runs: 0 };
+    const runTests = () => {
+      first.runs += 1;
+      return { plans: [plan] };
+    };
+    runAffectedWithReceipt(input, root, 'origin', { dir, log: () => {}, runTests });
+    runAffectedWithReceipt(input, root, 'origin', { dir, log: () => {}, runTests, force: true });
+    expect(first.runs).toBe(2);
+  });
+
+  test('测试失败时不写回执', () => {
+    const { root } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const input = pushInputForHead(root, 'origin');
+    expect(() =>
+      runAffectedWithReceipt(input, root, 'origin', {
+        dir,
+        log: () => {},
+        runTests: () => {
+          throw new Error('测试失败');
+        },
+      }),
+    ).toThrow(/测试失败/u);
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
+  test('没有 origin/main 时明确要求 fetch', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'verify-affected-'));
+    temporary.push(root);
+    git(root, 'init', '-q', '-b', 'main');
+    git(root, 'config', 'user.email', 'verify@***');
+    git(root, 'config', 'user.name', 'verify');
+    writeFileSync(path.join(root, 'a.txt'), 'a\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'init');
+    expect(() => pushInputForHead(root, 'origin')).toThrow(/git fetch origin main/u);
+  });
+});

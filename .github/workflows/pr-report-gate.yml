@@ -1,0 +1,45 @@
+# PR 报告门禁：合并前置的必需状态检查（context 为 `pr-report-gate`）。
+#
+# 判定在 tools/check-pr-report.mjs：PR 当前 head 必须有结论通过的 `sumi pr-report` 评论，
+# 触及界面路径时评论必须带真机截图或录屏附件；`gate-exception` 标签 + 「例外理由：」评论放行。
+#
+# 为什么同时监听 issue_comment：报告评论在推送之后才出现，只靠 pull_request 事件的运行结果
+# 会永远停在「缺报告」。issue_comment 触发的运行挂在默认分支上，它的 job 不会成为 PR head 的
+# 检查，所以脚本把结论以提交状态贴到 PR head（需要 statuses: write；其余权限只读）。
+# 把它设为必需检查的命令见 openspec/changes/topos-review-device-evidence/tasks.md「需要用户执行」。
+name: pr-report-gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+
+concurrency:
+  group: pr-report-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: pr-report-gate
+    # issue_comment 也会因普通 issue 的评论触发；非 PR 评论直接跳过。
+    if: github.event_name == 'pull_request' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/check-pr-report.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 核对 PR 报告与真机附件
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/check-pr-report.mjs

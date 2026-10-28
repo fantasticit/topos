@@ -1,5 +1,5 @@
 id: check
-purpose: 校验项目原则送达、Sumi 接线和治理配置；包级验证沿用 Topos 门禁
+purpose: 校验项目原则送达、Sumi 接线和治理配置；包级验证沿用 Topos 门禁，评审引用受影响测试回执
 steps:
   - use: core/agent-rules
     with: { required: true }
@@ -16,9 +16,22 @@ steps:
       argv: [node, control/checks/review-scope.mjs]
   - use: core/agent-drift
   - use: gov/protected-paths
+  # 受影响测试回执：由 pnpm verify:affected 或推送门禁在测试全部通过后写到用户缓存目录，
+  # 按 HEAD 的 tree 核对；门禁与 pr-report 的独立检出同样读得到。输出只由回执决定。
+  - id: tests/affected-receipt
+    use: core/exec
+    with:
+      argv: [node, tools/affected-tests-receipt.mjs, verify]
+    when: tier >= runtime
+  - id: review/validation
+    use: review/validation
+    with:
+      suites:
+        - { id: affected-tests, step: tests/affected-receipt, required: true }
+    when: tier >= runtime
   - id: review/ux
     use: review/rubric
-    with: { rubric: ux, mode: advisory }
+    with: { rubric: ux, mode: advisory, validationStep: review/validation }
     when: tier >= runtime
   - id: review/plugin-boundary
     use: review/rubric
@@ -39,6 +52,8 @@ steps:
     when: tier >= runtime
     with:
       rubric: device-acceptance
+      mode: human-confirmed
+      validationStep: review/validation
   - id: review/domain
     use: review/rubric
     when: tier >= runtime
@@ -46,7 +61,7 @@ steps:
       rubric: domain
   - id: review/behavior
     use: review/rubric
-    with: { rubric: behavior, mode: advisory }
+    with: { rubric: behavior, mode: advisory, validationStep: review/validation }
     when: tier >= runtime
   - id: review/omission
     use: review/rubric
@@ -54,3 +69,4 @@ steps:
     with:
       rubric: omission
       auditOf: review/behavior
+      validationStep: review/validation

@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+/**
+ * `pnpm verify:affected`：以 `origin/main` 为基线跑与推送门禁同一套受影响测试，并写回执。
+ *
+ * 推送门禁（`tools/pre-push.mjs`）与本命令共用 {@link runAffectedWithReceipt}：同一棵 tree
+ * 已有回执就跳过重复运行并在 stderr 说明；没有就运行，全部通过后写回执。回执的语义与存放
+ * 位置见 `affected-tests-receipt.mjs`。
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runAffectedTestsForPush } from './affected-tests.mjs';
+import {
+  baseForUpdate,
+  git,
+  parsePushUpdates,
+  scrubGitRepositoryEnvironment,
+} from './affected-push-git.mjs';
+import { receiptsDirOf, verifyReceipt, writeReceiptForHead } from './affected-tests-receipt.mjs';
+
+const ZERO_OID = '0'.repeat(40);
+
+/**
+ * 跑受影响测试并写回执；同一 tree 已有回执时跳过。
+ * 返回 `{ skipped, plans, receiptPath }`。`runTests` 可注入，便于不起 pnpm 的单测。
+ */
+export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}) {
+  const dir = options.dir ?? receiptsDirOf();
+  const log = options.log ?? ((message) => process.stderr.write(message));
+  const runTests = options.runTests ?? runAffectedTestsForPush;
+  const mode = options.mode ?? (process.platform === 'win32' ? 'native-windows' : 'full');
+  const updates = parsePushUpdates(input);
+  if (updates.length === 0) {
+    return { skipped: false, plans: [], receiptPath: null };
+  }
+  if (!options.force) {
+    const existing = verifyReceipt(repoRoot, { dir });
+    if (existing.ok) {
+      log(
+        `当前 HEAD 的 tree（${existing.tree.slice(0, 12)}）已有受影响测试回执（${existing.receipt.finishedAt}，${existing.receipt.plans.length} 个计划），跳过重复运行；要强制重跑请加 --force。\n`,
+      );
+      return { skipped: true, plans: existing.receipt.plans, receiptPath: null };
+    }
+  }
+  const { plans } = runTests(input, repoRoot, remoteName, undefined, undefined, mode);
+  const base = baseForUpdate(repoRoot, remoteName, updates[0]);
+  const written = writeReceiptForHead(repoRoot, plans, { dir, base });
+  log(`已写入受影响测试回执：${written.path}\n`);
+  return { skipped: false, plans, receiptPath: written.path };
+}
+
+/** 把当前 HEAD 相对 `origin/main` 的范围表示成一条 pre-push 输入行。 */
+export function pushInputForHead(repoRoot, remoteName) {
+  const head = git(repoRoot, ['rev-parse', 'HEAD']).trim();
+  const branch = git(repoRoot, ['symbolic-ref', '--quiet', '--short', 'HEAD'], true)?.trim();
+  const ref = `refs/heads/${branch || 'detached'}`;
+  if (
+    git(repoRoot, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remoteName}/main`], true) ===
+    null
+  ) {
+    throw new Error(`本地没有 ${remoteName}/main；请先执行 git fetch ${remoteName} main。`);
+  }
+  return `${ref} ${head} ${ref} ${ZERO_OID}\n`;
+}
+
+const invokedDirectly =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  scrubGitRepositoryEnvironment(process.env);
+  try {
+    const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
+    const force = process.argv.includes('--force');
+    runAffectedWithReceipt(pushInputForHead(repoRoot, 'origin'), repoRoot, 'origin', { force });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`受影响测试验证失败：${message}\n`);
+    process.exit(1);
+  }
+}
