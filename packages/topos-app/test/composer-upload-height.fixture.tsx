@@ -43,7 +43,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
             fontSize: 16,
           }}
         >
-          已完成文档生成。文件保存在工作区中，可在“我的文件”中查看。
+          已完成文档生成。文件保存在当前工作区中，可从文件列表查看。
         </p>
         <AppComposer
           workspaceId="fixture"
