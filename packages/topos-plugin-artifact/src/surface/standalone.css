@@ -1,9 +1,12 @@
 /*
- * 「我的文件」隔离界面的页面基座。字体、字号、高度与溢出沿用 App 的 token 根规则（`tokens.css`
- * 经 @topos/ui 引同一份），这里只把底色交还给承载它的 App——iframe 背景透明。
+ * 「我的文件」隔离界面的页面基座。字体与字号沿用 App 的 token；独立文档
+ * 必须给 html/body/#root 明确高度，否则内部页面的 100% 只按内容高度计算，
+ * 打开文件后预览栏会塌成标题那一截。底色交还承载它的 App，iframe 背景透明。
  */
 html,
 body,
 #root {
+  height: 100%;
+  min-height: 0;
   background-color: transparent;
 }
