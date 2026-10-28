@@ -14,6 +14,12 @@ steps:
     use: core/exec
     with:
       argv: [node, control/checks/review-scope.mjs]
+  - id: review/validation
+    use: review/validation
+    when: tier >= runtime
+    with:
+      suites:
+        - { id: review-scope, step: review-scope, required: true }
   - use: core/agent-drift
   - use: gov/protected-paths
   - id: review/ux
@@ -46,11 +52,12 @@ steps:
       rubric: domain
   - id: review/behavior
     use: review/rubric
-    with: { rubric: behavior, mode: advisory }
+    with: { rubric: behavior, mode: advisory, validationStep: review/validation }
     when: tier >= runtime
   - id: review/omission
     use: review/rubric
     when: tier >= runtime
     with:
       rubric: omission
+      validationStep: review/validation
       auditOf: review/behavior

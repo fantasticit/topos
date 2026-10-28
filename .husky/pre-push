@@ -1,5 +1,5 @@
-if [ ! -f ./control/bin/sumi.cjs ]; then
-  echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+if [ ! -f ./node_modules/@fantasticit/sumi/dist/bin.js ]; then
+  echo '缺少项目依赖 @fantasticit/sumi。请在仓库根目录执行 pnpm install。' >&2
   exit 1
 fi
 # Sumi 先核对评审票据；通过后再检查最终 PR 差异的 lint、格式与行为。
@@ -22,15 +22,15 @@ EOF
 sumi_error=$(mktemp)
 if (
 # >>> sumi：由 sumi update 生成，请勿手改 >>>
-test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
-node ./control/bin/sumi.cjs gate "$@" || exit $?
+test -f ./node_modules/@fantasticit/sumi/dist/bin.js || { echo "缺少项目依赖 @fantasticit/sumi：请先在仓库根目录安装依赖（例如 pnpm install）" >&2; exit 1; }
+node ./node_modules/@fantasticit/sumi/dist/bin.js gate "$@" || exit $?
 # <<< sumi <<<
 ) 2>"$sumi_error"; then
   cat "$sumi_error" >&2
 else
   status=$?
-  if [ ! -f ./control/bin/sumi.cjs ]; then
-    echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+  if [ ! -f ./node_modules/@fantasticit/sumi/dist/bin.js ]; then
+    echo '缺少项目依赖 @fantasticit/sumi。请在仓库根目录执行 pnpm install。' >&2
   else
     cat "$sumi_error" >&2
   fi
