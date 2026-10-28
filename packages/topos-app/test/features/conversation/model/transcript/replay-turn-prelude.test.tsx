@@ -2,7 +2,7 @@ import { replayEvents } from '@topos/core';
 import { createServerJournal } from '@topos/core/protocol';
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 import {
   applyFrame,
@@ -10,8 +10,6 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model';
 import { groupTurns } from '@/features/conversation/model/transcript/transcript-turns';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript';
-
-import { afterEach } from 'vitest';
 
 afterEach(cleanup);
 
@@ -21,10 +19,15 @@ it('历史回放的每张前置展示卡都归入触发它的用户轮次', () =
     extType: 'plugin.p_Zml4dHVyZQ.context',
     payload: { runId },
     at,
+    modelProjection: {
+      version: 1,
+      kind: 'operation',
+      operation: { kind: 'slot', slot: 'fixture', role: 'user', audience: { runId }, content: [] },
+    },
     uiPresentation: {
       version: 1,
       kind: 'descriptor',
-      descriptor: { title: runId, icon: 'database', blocks: [] },
+      descriptor: { title: runId, key: runId, icon: 'database', blocks: [] },
     },
   });
   const values = [
@@ -47,10 +50,13 @@ it('历史回放的每张前置展示卡都归入触发它的用户轮次', () =
   const blocks = groupTurns(state.rows);
   const userIndexes = blocks.flatMap((block, index) => (block.kind === 'user' ? [index] : []));
   expect(userIndexes).toHaveLength(2);
-  for (const index of userIndexes) {
+  for (const [turn, index] of userIndexes.entries()) {
     expect(blocks[index + 1]?.kind).toBe('assistant');
     const next = blocks[index + 1];
-    expect(next?.kind === 'assistant' && next.rows.some((row) => row.kind === 'view')).toBe(true);
+    expect(
+      next?.kind === 'assistant' &&
+        next.rows.filter((row) => row.kind === 'view').map((row) => row.viewKey),
+    ).toEqual([`run-${String(turn + 1)}`]);
   }
   expect(
     blocks
@@ -70,6 +76,17 @@ it('完成轮次的前置卡默认收在过程摘要，展开后才显示', asyn
       extType: 'plugin.p_Zml4dHVyZQ.context',
       payload: { runId: 'run-1' },
       at: 120,
+      modelProjection: {
+        version: 1,
+        kind: 'operation',
+        operation: {
+          kind: 'slot',
+          slot: 'fixture',
+          role: 'user',
+          audience: { runId: 'run-1' },
+          content: [],
+        },
+      },
       uiPresentation: {
         version: 1,
         kind: 'descriptor',

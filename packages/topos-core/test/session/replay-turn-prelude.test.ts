@@ -20,6 +20,11 @@ function card(runId: string, at: number) {
     extType: 'plugin.p_Zml4dHVyZQ.context',
     payload: { runId },
     at,
+    modelProjection: {
+      version: 1,
+      kind: 'operation',
+      operation: { kind: 'slot', slot: 'fixture', role: 'user', audience: { runId }, content: [] },
+    },
     uiPresentation: {
       version: 1,
       kind: 'descriptor',
@@ -36,8 +41,10 @@ it('历史回放把本轮前置展示放在提问之后，且不挪动上一轮�
       card('run-1', 120),
       { type: 'user.message', text: '第一轮', at: 100 },
       { type: 'assistant.message', text: '第一轮回答', at: 130 },
+      { type: 'run.model', runId: 'run-1', at: 150 },
+      card('run-1', 205),
       { type: 'run.model', runId: 'run-2', at: 210 },
-      card('run-1', 220),
+      card('run-1', 225),
       card('run-2', 230),
       { type: 'user.message', text: '第二轮', at: 200 },
       { type: 'assistant.message', text: '第二轮回答', at: 240 },
@@ -57,9 +64,28 @@ it('历史回放把本轮前置展示放在提问之后，且不挪动上一轮�
     '第一轮',
     '过程 run-1',
     '过程 run-1',
+    '过程 run-1',
     '第二轮',
     '过程 run-2',
   ]);
+});
+
+it('缺少标准归属的卡片即使处在新前置窗口也不移动', () => {
+  const events = replayEvents(
+    records([
+      { type: 'run.model', runId: 'run-2', at: 210 },
+      { ...card('run-1', 220), modelProjection: { version: 1, kind: 'none' } },
+      card('run-2', 230),
+      { type: 'user.message', text: '第二轮', at: 200 },
+    ]),
+  );
+  const types = events.slice(0, 4).map((event) => {
+    if (event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user) {
+      return 'user';
+    }
+    return event.type === '$unknown' ? 'view' : 'other';
+  });
+  expect(types).toEqual(['other', 'view', 'user', 'view']);
 });
 
 it('缺少提交时间时保持日志顺序，不猜测轮次', () => {

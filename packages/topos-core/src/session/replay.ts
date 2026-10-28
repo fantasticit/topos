@@ -363,6 +363,15 @@ function projectReplayRecord(
   return projectRecord(record, ctx.approvals);
 }
 
+/** 从封存的标准模型投影恢复轮次，不读取扩展私有载荷。 */
+function extensionRunIdOf(event: Extract<SessionEvent, { type: 'extension' }>): string | undefined {
+  const operation =
+    event.modelProjection?.kind === 'operation' ? event.modelProjection.operation : undefined;
+  return operation?.kind === 'slot' || operation?.kind === 'replace'
+    ? operation.audience?.runId
+    : undefined;
+}
+
 /**
  * 运行拦截器可在用户消息落盘前写入本轮的展示事件。用户消息的 `at` 是提交时刻，
  * 因而这段日志里的时间会倒退。只移动同时具备本轮标识与时间证据的展示事件；
@@ -382,24 +391,28 @@ function transcriptOrderOf(
     }
     const userAt = user.at;
     if (typeof userAt === 'number' && Number.isFinite(userAt)) {
-      let activeRunId: string | undefined;
+      let runStart = -1;
       for (let before = segmentStart; before < index; before += 1) {
+        if (records[before]?.value.type === 'run.model') {
+          runStart = before;
+        }
+      }
+      const startEvent = records[runStart]?.value;
+      const activeRunId = startEvent?.type === 'run.model' ? startEvent.runId : undefined;
+      for (let before = runStart + 1; activeRunId !== undefined && before < index; before += 1) {
         const record = records[before];
         if (record === undefined) {
           continue;
         }
         const event = record.value;
-        if (event.type === 'run.model') {
-          activeRunId = event.runId;
-          continue;
-        }
-        if (event.type !== 'extension' || activeRunId === undefined) {
+        if (event.type !== 'extension') {
           continue;
         }
         const presentation = materialized.uiByTarget.get(record.seq);
+        const ownerRunId = extensionRunIdOf(event);
         if (
           presentation?.kind !== 'descriptor' ||
-          event.payload.runId !== activeRunId ||
+          ownerRunId !== activeRunId ||
           typeof event.at !== 'number' ||
           event.at < userAt
         ) {
