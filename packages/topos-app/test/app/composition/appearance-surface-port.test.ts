@@ -92,6 +92,33 @@ describe('通用外观 surface 端口', () => {
     }
   });
 
+  it('原生材质查询一直不返回时设置页可降级完成读取', async () => {
+    vi.useFakeTimers();
+    let confirm!: (available: boolean) => void;
+    const status = new Promise<boolean>((resolve) => {
+      confirm = resolve;
+    });
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: (command: string) =>
+        command === 'native_material_status' ? status : Promise.resolve(undefined),
+    };
+    const disconnect = connectNativeMaterial(window);
+    try {
+      const result = appearanceSurfacePortOf(stateOf(), vi.fn(), persist).tokens();
+      expect(document.documentElement.dataset.translucency).toBe('pending');
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(result).resolves.toMatchObject({ translucencyAvailable: false });
+      expect(document.documentElement.dataset.translucency).toBe('none');
+      confirm(true);
+      await Promise.resolve();
+      expect(document.documentElement.dataset.translucency).toBe('none');
+    } finally {
+      disconnect();
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+      vi.useRealTimers();
+    }
+  });
+
   it('安装前校验主题包，并以平台动作交给 reducer', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
     const port = appearanceSurfacePortOf(stateOf(), dispatch, persist);

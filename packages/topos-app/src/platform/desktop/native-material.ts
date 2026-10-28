@@ -1,5 +1,7 @@
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 
+const MATERIAL_STATUS_TIMEOUT_MS = 2_000;
+
 interface NativeMaterialGlobals {
   readonly __TAURI__?: { readonly core?: { readonly invoke?: Invoke } };
   readonly __TAURI_INTERNALS__?: { readonly invoke?: Invoke };
@@ -18,18 +20,23 @@ export function connectNativeMaterial(win: Window): () => void {
   const root = win.document.documentElement;
   root.dataset.translucency = 'pending';
   let disposed = false;
-  void invoke('native_material_status').then(
-    (available) => {
-      if (!disposed) {
-        root.dataset.translucency = available === true ? 'native' : 'none';
-      }
-    },
-    () => {
-      if (!disposed) {
-        root.dataset.translucency = 'none';
-      }
-    },
-  );
+  let settled = false;
+  const finish = (available: boolean) => {
+    if (disposed || settled) {
+      return;
+    }
+    settled = true;
+    win.clearTimeout(timeout);
+    root.dataset.translucency = available ? 'native' : 'none';
+  };
+  // 本机命令通常立即返回；桥接悬挂时也必须结束设置页的能力读取。
+  const timeout = win.setTimeout(() => finish(false), MATERIAL_STATUS_TIMEOUT_MS);
+  void Promise.resolve()
+    .then(() => invoke('native_material_status'))
+    .then(
+      (available) => finish(available === true),
+      () => finish(false),
+    );
   let lastSource: string | undefined;
   let pendingSource: string | undefined;
   let sending = false;
@@ -72,6 +79,7 @@ export function connectNativeMaterial(win: Window): () => void {
   sync();
   return () => {
     disposed = true;
+    win.clearTimeout(timeout);
     observer.disconnect();
     delete root.dataset.translucency;
   };
