@@ -32,6 +32,19 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       style={{ minHeight: '100vh', display: 'flex', padding: 24 }}
     >
       <div className={layout.stage} style={{ justifyContent: 'flex-end', width: '100%' }}>
+        <p
+          data-transcript-under-composer="true"
+          style={{
+            position: 'absolute',
+            bottom: 52,
+            left: 40,
+            right: 40,
+            color: 'hsl(var(--foreground))',
+            fontSize: 16,
+          }}
+        >
+          已完成文档生成。文件保存在工作区中，可在“我的文件”中查看。
+        </p>
         <AppComposer
           workspaceId="fixture"
           sandboxMode="workspace-write"

@@ -900,9 +900,21 @@ describe('推送涉及的测试范围', () => {
       packages: ['@topos/app'],
       tests: [
         'test/integration/plugin-appearance-iframe.browser.test.ts',
+        'test/integration/plugin-loading-preview.browser.test.ts',
         'test/integration/plugin-route-themes.browser.test.ts',
       ],
     });
+  });
+
+  test('插件路由宿主样式变化必须运行真实工作区高度回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/app/routing/plugin-surface-host.module.css'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+    const browserPlan = plans.find(
+      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
+    );
+
+    expect(browserPlan?.tests).toContain('test/integration/plugin-loading-preview.browser.test.ts');
   });
 
   test('插件路由预览变化必须运行图片主题回归', () => {

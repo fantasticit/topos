@@ -88,6 +88,32 @@ describe('图片主题下的输入坞', () => {
     }
   });
 
+  it('转录正文滑入输入坞背后时保留模糊衬底', async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 550 } });
+    try {
+      await page.goto(`${baseUrl}test/composer-upload-height.html?scheme=dark&wallpaper=on`);
+      const transcript = page.locator('[data-transcript-under-composer="true"]');
+      const composer = page.locator('[data-composer-body="true"]');
+      await composer.waitFor();
+      const [textBounds, composerBounds] = await Promise.all([
+        transcript.boundingBox(),
+        composer.boundingBox(),
+      ]);
+      expect(textBounds).not.toBeNull();
+      expect(composerBounds).not.toBeNull();
+      expect(textBounds!.y + textBounds!.height).toBeGreaterThan(composerBounds!.y);
+      expect(textBounds!.y).toBeLessThan(composerBounds!.y + composerBounds!.height);
+      expect(
+        await composer.evaluate((element) => getComputedStyle(element, '::before').backdropFilter),
+      ).not.toBe('none');
+      if (shots !== undefined) {
+        await page.screenshot({ path: path.join(shots, 'dark-wallpaper-transcript.png') });
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   it('窄窗口下键盘焦点仍进入输入区，输入坞不溢出视口', async () => {
     const page = await browser.newPage({ viewport: { width: 430, height: 550 } });
     try {
