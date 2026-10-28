@@ -186,6 +186,20 @@ function desktopConfigOf(raw: Readonly<Record<string, unknown>>): DesktopConfig 
  * 写配置。**合并而不是覆盖**：只记一次工作区选择的调用不该把用户名抹掉——
  * 那会让下次启动悄悄换一个用户目录。
  */
+function appearanceDetailsOf(input: Record<string, unknown>): DesktopAppearance {
+  const codeSize =
+    typeof input.codeSize === 'number' && Number.isFinite(input.codeSize)
+      ? input.codeSize
+      : undefined;
+  const monoFont = nonBlank(input.monoFont);
+  return {
+    ...(monoFont === undefined ? {} : { monoFont }),
+    ...(codeSize === undefined ? {} : { codeSize }),
+    ...(input.motion === 'system' || input.motion === 'reduce' ? { motion: input.motion } : {}),
+    ...(typeof input.fontSmoothing === 'boolean' ? { fontSmoothing: input.fontSmoothing } : {}),
+  };
+}
+
 function appearanceOf(value: unknown): DesktopAppearance | undefined {
   if (value === null || typeof value !== 'object') {
     return undefined;
@@ -206,6 +220,7 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
+    ...appearanceDetailsOf(input),
     ...(typeof input.reduceTransparency === 'boolean'
       ? { reduceTransparency: input.reduceTransparency }
       : {}),
