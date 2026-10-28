@@ -11,7 +11,7 @@ def font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(FONT, size)
 
 
-def draw_screen(name: str, dark: bool, glass: bool) -> None:
+def draw_screen(name: str, dark: bool, glass: bool, available: bool = True) -> None:
     ink = "#f2f2f4" if dark else "#22232a"
     secondary = "#b5b8bf" if dark else "#60646e"
     canvas = "#151518" if dark else "#f7f7f8"
@@ -53,12 +53,19 @@ def draw_screen(name: str, dark: bool, glass: bool) -> None:
     draw.rounded_rectangle((330, 425, 506, 475), radius=11, fill=paper, outline=border)
     draw.text((358, 437), "−      14 px      +", fill=ink, font=font(16))
     draw.text((330, 550), "侧栏透明效果", fill=ink, font=font(18))
-    draw.text((330, 588), "仅在系统支持时启用；降低透明度后自动改用实色。", fill=secondary, font=font(15))
+    hint = (
+        "仅在系统支持时启用；降低透明度后自动改用实色。"
+        if available
+        else "当前设备或窗口不支持侧栏透明效果。"
+    )
+    draw.text((330, 588), hint, fill=secondary, font=font(15))
     draw.rounded_rectangle((999, 550, 1052, 578), radius=14, fill=selected, outline=border)
-    draw.ellipse((1023, 554, 1047, 574), fill=ink)
+    knob_left = 1023 if available else 1003
+    draw.ellipse((knob_left, 554, knob_left + 24, 574), fill=ink if available else secondary)
     image.save(ROOT / name)
 
 
 draw_screen("ux-theme-light-v1.png", dark=False, glass=True)
 draw_screen("ux-theme-dark-v1.png", dark=True, glass=True)
 draw_screen("ux-theme-reduced-v1.png", dark=False, glass=False)
+draw_screen("ux-theme-unavailable-v2.png", dark=False, glass=False, available=False)
