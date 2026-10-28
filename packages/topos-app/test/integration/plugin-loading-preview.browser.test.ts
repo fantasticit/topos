@@ -67,8 +67,13 @@ it.each([
   }
 });
 
-it.each(['page', 'workspace'])('%s 路由加载和失败态不撑出页面', async (layout) => {
-  const page = await browser.newPage({ viewport: { width: 560, height: 650 } });
+it.each([
+  { layout: 'page', height: 650 },
+  { layout: 'workspace', height: 650 },
+  { layout: 'page', height: 300 },
+  { layout: 'workspace', height: 300 },
+])('$layout 路由在 $height px 高度下加载和失败态不撑出页面', async ({ layout, height }) => {
+  const page = await browser.newPage({ viewport: { width: 560, height } });
   try {
     for (const state of ['', '&error']) {
       await page.goto(`${baseUrl}test/plugin-loading-preview.html?route&layout=${layout}${state}`);

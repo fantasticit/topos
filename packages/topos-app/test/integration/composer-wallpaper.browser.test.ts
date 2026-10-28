@@ -88,6 +88,30 @@ describe('图片主题下的输入坞', () => {
     }
   });
 
+  it('降低透明度偏好时恢复实底', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${baseUrl}test/composer-upload-height.html?scheme=dark&wallpaper=on`);
+      const composer = page.locator('[data-composer-body="true"]');
+      await composer.waitFor();
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+      });
+      expect(
+        await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches),
+      ).toBe(true);
+      const fallback = await composer.evaluate((element) => {
+        const style = getComputedStyle(element, '::before');
+        return { background: style.backgroundColor, blur: style.backdropFilter };
+      });
+      expect(fallback.blur).toBe('none');
+      expect(fallback.background).not.toMatch(transparentColor);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('转录正文滑入输入坞背后时保留模糊衬底', async () => {
     const page = await browser.newPage({ viewport: { width: 1000, height: 550 } });
     try {
