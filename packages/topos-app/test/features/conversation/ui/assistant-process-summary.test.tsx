@@ -130,6 +130,44 @@ describe('助手消息完成后收敛过程', () => {
     expect(answerTurn?.querySelector('[data-turn-process-summary]')).not.toBeNull();
   });
 
+  it('首句前过程卡不会让多轮会话的最后一次成功结局越界', () => {
+    const rows: GuiRow[] = [
+      {
+        id: 'prelude-view',
+        kind: 'view',
+        frozen: true,
+        seq: 1,
+        pluginOwner: 'example-owner',
+        view: presentationOf({ title: '准备工作', blocks: [{ kind: 'text', text: '准备完成' }] }),
+      },
+    ];
+    for (let index = 0; index < 6; index += 1) {
+      const seq = index * 3 + 2;
+      rows.push(
+        { id: `user-${index}`, kind: 'text', role: 'user', frozen: true, seq, text: '继续处理' },
+        { id: `think-${index}`, kind: 'think', frozen: true, seq: seq + 1, text: '处理中' },
+        { id: `answer-${index}`, kind: 'text', frozen: true, seq: seq + 2, text: `答复 ${index}` },
+      );
+    }
+    const { container } = render(
+      <TranscriptPane
+        transcript={stateOf(rows)}
+        session={session('idle')}
+        historicalStatuses={['error', 'error', 'error', 'error', 'error', 'ok']}
+      />,
+    );
+    const answerTurns = [...container.querySelectorAll('article[data-role="assistant"]')].filter(
+      (article) => article.querySelector('[data-row="text"]') !== null,
+    );
+    expect(answerTurns).toHaveLength(6);
+    expect(
+      answerTurns
+        .slice(0, -1)
+        .every((turn) => turn.querySelector('[data-turn-process-summary]') === null),
+    ).toBe(true);
+    expect(answerTurns.at(-1)?.querySelector('[data-turn-process-summary]')).not.toBeNull();
+  });
+
   it('成功轮次默认收起过程，最终答复直接位于摘要之后', () => {
     const { container } = render(
       <TranscriptPane transcript={successfulTurn()} session={session('idle')} />,
