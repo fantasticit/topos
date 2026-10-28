@@ -31,6 +31,61 @@ afterAll(async () => {
   await server?.close();
 });
 
+it.each([
+  { layout: 'page', scheme: 'light', width: 1180, height: 760 },
+  { layout: 'page', scheme: 'dark', width: 560, height: 650 },
+  { layout: 'workspace', scheme: 'light', width: 1180, height: 760 },
+])('$layout 路由界面在 $scheme 主题下填满页面，文件行不被裁切', async (caseOf) => {
+  const page = await browser.newPage({ viewport: { width: caseOf.width, height: caseOf.height } });
+  try {
+    await page.goto(
+      `${baseUrl}test/plugin-loading-preview.html?route&ready&layout=${caseOf.layout}&scheme=${caseOf.scheme}`,
+    );
+    const surface = page.locator(
+      `[data-surface-layout="${caseOf.layout}"][data-surface-ready="true"]`,
+    );
+    await surface.waitFor();
+    const frame = surface.locator('iframe');
+    const [paneBox, surfaceBox, frameBox] = await Promise.all([
+      page.locator('[data-scroll-pane="true"]').boundingBox(),
+      surface.boundingBox(),
+      frame.boundingBox(),
+    ]);
+    expect(paneBox).not.toBeNull();
+    expect(surfaceBox).not.toBeNull();
+    expect(frameBox).not.toBeNull();
+    expect(surfaceBox!.height).toBeGreaterThan(paneBox!.height - 40);
+    expect(frameBox!.height).toBeGreaterThan(paneBox!.height - 40);
+    const lastFileBottom = await page
+      .frameLocator('iframe[data-plugin-surface="fixture-route"]')
+      .locator('[data-last-file]')
+      .evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(lastFileBottom).toBeLessThanOrEqual(frameBox!.height);
+  } finally {
+    await page.close();
+  }
+});
+
+it.each(['page', 'workspace'])('%s 路由加载和失败态不撑出页面', async (layout) => {
+  const page = await browser.newPage({ viewport: { width: 560, height: 650 } });
+  try {
+    for (const state of ['', '&error']) {
+      await page.goto(`${baseUrl}test/plugin-loading-preview.html?route&layout=${layout}${state}`);
+      await page
+        .locator(state ? '[data-surface-state="failed"]' : '[data-surface-state="loading"]')
+        .waitFor();
+      const pane = page.locator('[data-scroll-pane="true"]');
+      const geometry = await pane.evaluate((element) => ({
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+      }));
+      expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.clientHeight);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
   const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
   try {

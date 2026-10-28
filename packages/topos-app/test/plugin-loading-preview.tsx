@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@/shared/theme/tokens.css';
 import { PluginComposerAddons } from '@/app/composition/PluginComposerAddons.js';
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import layoutStyles from '@/shared/ui/layout.module.css';
 import type { PluginSurfaceBridge } from '@/app/routing/plugin-surface-host-types.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -13,7 +14,9 @@ document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 document.body.style.color = 'hsl(var(--foreground))';
 
-const layout = params.get('layout') === 'popover' ? 'popover' : 'page';
+const requestedLayout = params.get('layout');
+const layout =
+  requestedLayout === 'popover' || requestedLayout === 'workspace' ? requestedLayout : 'page';
 const surface: PluginCatalogSurface = {
   pluginId: '@fixture/unseen-plugin',
   pluginState: 'active',
@@ -30,6 +33,14 @@ const bridge = {
     document.documentElement.dataset.openAttempts = String(
       Number(document.documentElement.dataset.openAttempts ?? '0') + 1,
     );
+    if (params.has('ready')) {
+      return Promise.resolve({
+        path: '/test/plugin-route-height-surface.html',
+        nonce: 'route-height',
+        sessionToken: 'route-height-token',
+        generation: 1,
+      });
+    }
     return params.has('error')
       ? Promise.reject(new Error('界面会话不可用'))
       : new Promise<unknown>(() => undefined);
@@ -47,14 +58,37 @@ const composerCatalog: readonly PluginCatalogRow[] = [
   },
 ];
 
+const surfaceContent =
+  params.get('layout') === 'composer' ? (
+    <PluginComposerAddons bridge={bridge} catalog={composerCatalog} placement="top" />
+  ) : (
+    <PluginSurfaceHost active bridge={bridge} surface={surface} />
+  );
+
 createRoot(document.getElementById('root')!).render(
-  <main
-    style={{ width: layout === 'popover' ? 320 : '100%', height: layout === 'popover' ? 64 : 500 }}
-  >
-    {params.get('layout') === 'composer' ? (
-      <PluginComposerAddons bridge={bridge} catalog={composerCatalog} placement="top" />
-    ) : (
-      <PluginSurfaceHost active bridge={bridge} surface={surface} />
-    )}
-  </main>,
+  params.has('route') ? (
+    <div
+      className={layoutStyles.main}
+      style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}
+    >
+      <div className={layoutStyles.workArea}>
+        <div className={layoutStyles.conversationColumn}>
+          <div className={layoutStyles.stage}>
+            <div className={layoutStyles.body} data-scroll-pane="true">
+              {surfaceContent}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <main
+      style={{
+        width: layout === 'popover' ? 320 : '100%',
+        height: layout === 'popover' ? 64 : 500,
+      }}
+    >
+      {surfaceContent}
+    </main>
+  ),
 );
