@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="490" viewBox="0 0 1200 490">
+  <rect width="1200" height="490" fill="#f5f5f7"/>
+  <text x="36" y="48" font-family="sans-serif" font-size="26" fill="#232329">会话历史：参考内容归入所属轮次</text>
+  <text x="36" y="83" font-family="sans-serif" font-size="17" fill="#666672">屏幕 01 · 初稿 v1 · 2026-10-28</text>
+  <rect x="36" y="110" width="540" height="338" rx="18" fill="white" stroke="#dddddf"/>
+  <text x="62" y="150" font-family="sans-serif" font-size="20" fill="#25252a">亮色 · 宽窗口</text>
+  <rect x="295" y="180" width="245" height="52" rx="16" fill="#ececef"/>
+  <text x="315" y="213" font-family="sans-serif" font-size="18" fill="#25252a">用户提问</text>
+  <text x="62" y="270" font-family="sans-serif" font-size="20" fill="#25252a">助手</text>
+  <rect x="62" y="290" width="478" height="66" rx="12" fill="#f6f6f8" stroke="#e4e4e7"/>
+  <text x="80" y="328" font-family="sans-serif" font-size="18" fill="#5a5a65">已完成 · 查看执行过程 ▾</text>
+  <text x="62" y="399" font-family="sans-serif" font-size="18" fill="#25252a">回答正文</text>
+  <rect x="610" y="110" width="554" height="338" rx="18" fill="#1b1b20" stroke="#42424c"/>
+  <text x="636" y="150" font-family="sans-serif" font-size="20" fill="#f3f3f5">暗色 · 展开状态</text>
+  <rect x="882" y="180" width="246" height="52" rx="16" fill="#32323a"/>
+  <text x="902" y="213" font-family="sans-serif" font-size="18" fill="#f3f3f5">用户提问</text>
+  <text x="636" y="270" font-family="sans-serif" font-size="20" fill="#f3f3f5">助手</text>
+  <rect x="636" y="290" width="492" height="106" rx="12" fill="#27272e" stroke="#4a4a56"/>
+  <text x="654" y="325" font-family="sans-serif" font-size="18" fill="#c5c5ce">已完成 · 收起执行过程 ▴</text>
+  <text x="654" y="362" font-family="sans-serif" font-size="17" fill="#a9a9b5">参考内容 · 工具与思考记录</text>
+  <text x="636" y="428" font-family="sans-serif" font-size="18" fill="#f3f3f5">回答正文</text>
+</svg>
