@@ -129,6 +129,9 @@ export function appearanceSurfacePortOf(
 ) {
   return Object.freeze({
     tokens: () => ({
+      translucencyAvailable:
+        typeof document !== 'undefined' &&
+        document.documentElement.dataset.translucency === 'native',
       appearance: {
         scheme: state.scheme,
         schemePreference: state.schemePreference ?? state.scheme,

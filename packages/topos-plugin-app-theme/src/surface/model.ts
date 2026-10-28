@@ -29,6 +29,7 @@ export function resolvedSchemeOf(
 
 export interface AppearanceSurfaceSnapshot {
   readonly appearance: SurfaceAppearance;
+  readonly translucencyAvailable: boolean;
   readonly themePacks: readonly SurfaceThemePack[];
 }
 
@@ -79,6 +80,7 @@ export function appearanceSnapshotOf(value: unknown): AppearanceSurfaceSnapshot 
   });
   return {
     appearance: appearance as unknown as SurfaceAppearance,
+    translucencyAvailable: row.translucencyAvailable === true,
     themePacks,
   };
 }

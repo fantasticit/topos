@@ -25,8 +25,19 @@ describe('外观 surface DTO', () => {
       }),
     ).toEqual({
       appearance: APPEARANCE,
+      translucencyAvailable: false,
       themePacks: [{ id: 'theme-one', name: '主题一', origin: 'user', appearance: 'dark' }],
     });
+  });
+
+  it('只接纳明确声明的原生透明能力', () => {
+    expect(
+      appearanceSnapshotOf({
+        appearance: APPEARANCE,
+        translucencyAvailable: true,
+        themePacks: [],
+      })?.translucencyAvailable,
+    ).toBe(true);
   });
 
   it.each([

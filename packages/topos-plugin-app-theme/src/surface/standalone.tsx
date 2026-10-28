@@ -104,7 +104,7 @@ function AppearanceSurface(props: {
     const appearance = { ...next, scheme: resolvedSchemeOf(next, system) };
     setError(null);
     setSnapshot({ ...snapshot, appearance });
-    void props.client.call('appearance.applyTheme', { appearance }).catch(async () => {
+    void props.client.call('appearance.applyTheme', { appearance: patch }).catch(async () => {
       const restored = await loadSnapshot(props.client).catch(() => null);
       if (applyVersion.current !== version) {
         return;
@@ -167,7 +167,9 @@ function AppearanceSurface(props: {
             setSnapshot(next);
             if (next.appearance.themeId !== current.themeId) {
               void props.client
-                .call('appearance.applyTheme', { appearance: next.appearance })
+                .call('appearance.applyTheme', {
+                  appearance: { themeId: next.appearance.themeId },
+                })
                 .catch(() => {
                   refresh();
                   setError('外观设置未能保存。请刷新页面后重试。');
@@ -187,7 +189,11 @@ function AppearanceSurface(props: {
             onCommit={savePack}
           />
         )}
-        <TypographySection current={current} apply={apply} />
+        <TypographySection
+          current={current}
+          translucencyAvailable={snapshot.translucencyAvailable}
+          apply={apply}
+        />
       </main>
     </ConfigProvider>
   );
@@ -265,6 +271,7 @@ function OpacityRow(props: {
 
 function TypographySection(props: {
   readonly current: SurfaceAppearance;
+  readonly translucencyAvailable: boolean;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
@@ -309,9 +316,17 @@ function TypographySection(props: {
             onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
           />
         </SettingRow>
-        <SettingRow label="降低侧栏透明度" hint="关闭侧栏透明效果，使用实色背景。">
+        <SettingRow
+          label="降低侧栏透明度"
+          hint={
+            props.translucencyAvailable
+              ? '关闭侧栏透明效果，使用实色背景。'
+              : '当前设备或窗口不支持侧栏透明效果。'
+          }
+        >
           <Switch
             checked={props.current.reduceTransparency === true}
+            disabled={!props.translucencyAvailable}
             onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
             aria-label="降低侧栏透明度"
           />

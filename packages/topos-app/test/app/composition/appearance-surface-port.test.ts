@@ -43,6 +43,7 @@ describe('通用外观 surface 端口', () => {
     const port = appearanceSurfacePortOf(stateOf(), vi.fn(), persist);
 
     expect(port.tokens()).toEqual({
+      translucencyAvailable: false,
       appearance: {
         scheme: 'light',
         schemePreference: 'light',
@@ -57,6 +58,16 @@ describe('通用外观 surface 端口', () => {
       },
       themePacks: [...NATIVE_STYLES, USER_THEME],
     });
+  });
+
+  it('只在原生壳确认材质可用时向设置页开放透明度控制', () => {
+    document.documentElement.dataset.translucency = 'native';
+    try {
+      const port = appearanceSurfacePortOf(stateOf(), vi.fn(), persist);
+      expect(port.tokens()).toMatchObject({ translucencyAvailable: true });
+    } finally {
+      delete document.documentElement.dataset.translucency;
+    }
   });
 
   it('安装前校验主题包，并以平台动作交给 reducer', async () => {

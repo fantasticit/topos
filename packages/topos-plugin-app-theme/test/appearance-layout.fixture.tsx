@@ -3,6 +3,7 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { mountAppearanceSurface } from '@/surface/standalone.js';
 
 const snapshot = {
+  translucencyAvailable: new URLSearchParams(location.search).has('native-material'),
   appearance: {
     scheme: 'light',
     schemePreference: 'light',
@@ -31,9 +32,9 @@ const client = {
       return snapshot;
     }
     if (method === 'appearance.applyTheme') {
-      const value = input as { appearance: typeof snapshot.appearance };
-      snapshot.appearance = value.appearance;
-      document.documentElement.dataset.scheme = value.appearance.scheme;
+      const value = input as { appearance: Partial<typeof snapshot.appearance> };
+      snapshot.appearance = { ...snapshot.appearance, ...value.appearance };
+      document.documentElement.dataset.scheme = snapshot.appearance.scheme;
     }
     return undefined;
   },

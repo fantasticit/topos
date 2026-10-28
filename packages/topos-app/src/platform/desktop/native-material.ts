@@ -31,18 +31,41 @@ export function connectNativeMaterial(win: Window): () => void {
     },
   );
   let lastSource: string | undefined;
+  let pendingSource: string | undefined;
+  let sending = false;
+  const flush = async () => {
+    if (sending) {
+      return;
+    }
+    sending = true;
+    try {
+      while (!disposed && pendingSource !== undefined) {
+        const source = pendingSource;
+        pendingSource = undefined;
+        try {
+          await invoke('set_window_theme', { source });
+          lastSource = source;
+        } catch {
+          lastSource = undefined;
+        }
+        if (pendingSource === lastSource) {
+          pendingSource = undefined;
+        }
+      }
+    } finally {
+      sending = false;
+    }
+  };
   const sync = () => {
     const source = root.dataset.themeSource;
     if (source !== 'light' && source !== 'dark' && source !== 'system') {
       return;
     }
-    if (source === lastSource) {
+    if (!sending && source === lastSource) {
       return;
     }
-    lastSource = source;
-    void invoke('set_window_theme', { source }).catch(() => {
-      lastSource = undefined;
-    });
+    pendingSource = source;
+    void flush();
   };
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ['data-theme-source'] });

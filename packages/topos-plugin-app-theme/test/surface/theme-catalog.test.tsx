@@ -107,6 +107,16 @@ describe('应用主题目录', () => {
     );
   });
 
+  it('单个控件只提交本次修改，避免旧快照覆盖快捷键的外观变更', async () => {
+    const { client, element } = await mount();
+    await act(async () => {
+      (element.querySelector('[data-theme-option="paper"]') as HTMLButtonElement).click();
+    });
+    expect(client.call).toHaveBeenCalledWith('appearance.applyTheme', {
+      appearance: { themeId: 'paper' },
+    });
+  });
+
   it('embedded 挂载继承宿主主题，不关闭宿主持有的连接', async () => {
     const { client, element } = await mount();
 

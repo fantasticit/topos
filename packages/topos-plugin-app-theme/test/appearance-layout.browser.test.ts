@@ -21,6 +21,8 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
   try {
     const page = await browser.newPage({ viewport: { width: 430, height: 800 } });
     await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
+    const transparency = page.getByRole('switch', { name: '降低侧栏透明度' });
+    await expect.poll(() => transparency.isDisabled()).toBe(true);
     const dark = page.locator('[data-scheme-option="dark"]');
     await dark.waitFor();
     await dark.focus();
@@ -33,8 +35,15 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
-    if (process.env.TOPOS_CAPTURE_APPEARANCE === '1') {
-      const assets = path.resolve(root, '../../openspec/changes/topos-theme-system/assets');
+    const nativePage = await browser.newPage();
+    await nativePage.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html?native-material`,
+    );
+    await expect
+      .poll(() => nativePage.getByRole('switch', { name: '降低侧栏透明度' }).isEnabled())
+      .toBe(true);
+    if (process.env.TOPOS_CAPTURE_APPEARANCE_DIR !== undefined) {
+      const assets = path.resolve(process.env.TOPOS_CAPTURE_APPEARANCE_DIR);
       await page.screenshot({
         path: path.join(assets, 'appearance-implementation-430-dark.png'),
         animations: 'disabled',
