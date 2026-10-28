@@ -41,7 +41,6 @@ it('历史回放把本轮前置展示放在提问之后，且不挪动上一轮�
       card('run-1', 120),
       { type: 'user.message', text: '第一轮', at: 100 },
       { type: 'assistant.message', text: '第一轮回答', at: 130 },
-      { type: 'run.model', runId: 'run-1', at: 150 },
       card('run-1', 205),
       { type: 'run.model', runId: 'run-2', at: 210 },
       card('run-1', 225),
@@ -88,7 +87,7 @@ it('缺少标准归属的卡片即使处在新前置窗口也不移动', () => {
   expect(types).toEqual(['other', 'view', 'user', 'view']);
 });
 
-it('同一运行包含多轮时也把后续轮次的前置展示归入对应提问', () => {
+it('同一运行的上一轮迟到展示与下一轮前置展示无法区分时保留日志顺序', () => {
   const events = replayEvents(
     records([
       { type: 'run.model', runId: 'run-1', at: 110 },
@@ -109,7 +108,7 @@ it('同一运行包含多轮时也把后续轮次的前置展示归入对应提�
     }
     return [];
   });
-  expect(positions).toEqual(['第一轮', '第二轮', '过程 run-1']);
+  expect(positions).toEqual(['第一轮', '过程 run-1', '第二轮']);
 });
 
 it('缺少提交时间时保持日志顺序，不猜测轮次', () => {

@@ -400,7 +400,7 @@ function transcriptOrderOf(
     if (typeof userAt === 'number' && Number.isFinite(userAt)) {
       for (
         let before = Math.max(segmentStart, runStart + 1);
-        activeRunId !== undefined && before < index;
+        activeRunId !== undefined && runStart >= segmentStart && before < index;
         before += 1
       ) {
         const record = records[before];
