@@ -258,4 +258,25 @@ describe('通用外观 surface 端口', () => {
     expect(current.scheme).toBe('light');
     expect(current.typeSize).toBe(16);
   });
+
+  it('同一旧端口顺序提交时保留前一次写入的字段', async () => {
+    const saved: { scheme: string; typeSize: number }[] = [];
+    let current = stateOf();
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      async (snapshot) => {
+        saved.push({ scheme: snapshot.scheme, typeSize: snapshot.typeSize });
+      },
+    );
+    await port.applyTheme({ scheme: 'dark', typeSize: 16 });
+    await port.applyTheme({ scheme: 'light' });
+    expect(saved).toEqual([
+      { scheme: 'dark', typeSize: 16 },
+      { scheme: 'light', typeSize: 16 },
+    ]);
+    expect(current.typeSize).toBe(16);
+  });
 });

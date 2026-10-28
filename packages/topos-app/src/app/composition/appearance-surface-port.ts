@@ -13,7 +13,7 @@ type Paint = (appearance: Appearance, scheme: ColorScheme, preference: SchemePre
 type Persist = PreferenceService['pushAppearance'];
 type ActionPlan = (state: AppState) => readonly AppAction[];
 type CommitQueue = (
-  state: AppState,
+  getState: () => AppState,
   plan: ActionPlan,
   persist: Persist,
   dispatch: Dispatch,
@@ -23,20 +23,16 @@ type CommitQueue = (
 export function appearanceCommitQueueOf(): CommitQueue {
   let tail = Promise.resolve();
   let projected: AppState | undefined;
-  let waiting = 0;
-  return (state, plan, persist, dispatch) => {
-    waiting += 1;
+  let projectedSource: AppState | undefined;
+  return (getState, plan, persist, dispatch) => {
     const current = tail.then(async () => {
-      const base = projected ?? state;
+      const actual = getState();
+      const base = projectedSource === actual ? (projected ?? actual) : actual;
       projected = await persistActions(base, plan(base), persist, dispatch);
+      projectedSource = actual;
     });
     tail = current.catch(() => undefined);
-    return current.finally(() => {
-      waiting -= 1;
-      if (waiting === 0) {
-        projected = undefined;
-      }
-    });
+    return current;
   };
 }
 
@@ -46,6 +42,9 @@ async function persistActions(
   persist: Persist,
   dispatch: Dispatch,
 ): Promise<AppState> {
+  if (actions.length === 0) {
+    return state;
+  }
   const next = actions.reduce(reduceApp, state);
   await persist(appearanceSnapshotOf(next));
   for (const action of actions) {
@@ -126,6 +125,7 @@ export function appearanceSurfacePortOf(
   persist: Persist,
   paint: Paint = paintDocument,
   queue: CommitQueue = appearanceCommitQueueOf(),
+  getState: () => AppState = () => state,
 ) {
   return Object.freeze({
     tokens: () => ({
@@ -152,7 +152,7 @@ export function appearanceSurfacePortOf(
         throw new Error('主题包不符合外观能力契约。');
       }
       await queue(
-        state,
+        getState,
         (base) => [
           { type: 'skin', skin },
           { type: 'scheme-preference', preference: base.schemePreference ?? base.scheme },
@@ -164,7 +164,7 @@ export function appearanceSurfacePortOf(
     },
     applyTheme: async (appearance: Readonly<Record<string, unknown>>) => {
       await queue(
-        state,
+        getState,
         (base) => {
           const skin = selectedSkin(base, appearance.themeId);
           return [
