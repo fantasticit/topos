@@ -1,5 +1,7 @@
-import type { AppAction, AppState } from '@/app/composition/app-state.js';
+import { reduceApp, type AppAction, type AppState } from '@/app/composition/app-state.js';
+import { appearanceSnapshotOf } from '@/app/composition/use-workspace-appearance.js';
 import { appearanceSkinOf } from '@/features/preferences/data/index.js';
+import type { PreferenceService } from '@/features/preferences/model/index.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import { NATIVE_STYLES, nativeSkinOf } from '@/shared/theme/skin.js';
@@ -8,6 +10,20 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
 
 type Dispatch = (action: AppAction) => void;
 type Paint = (appearance: Appearance, scheme: ColorScheme, preference: SchemePreference) => void;
+type Persist = PreferenceService['pushAppearance'];
+
+async function persistActions(
+  state: AppState,
+  actions: readonly AppAction[],
+  persist: Persist,
+  dispatch: Dispatch,
+): Promise<void> {
+  const next = actions.reduce(reduceApp, state);
+  await persist(appearanceSnapshotOf(next));
+  for (const action of actions) {
+    dispatch(action);
+  }
+}
 
 function appearancePatchOf(value: Readonly<Record<string, unknown>>): AppAction[] {
   const actions: AppAction[] = [];
@@ -78,6 +94,7 @@ function paintDocument(
 export function appearanceSurfacePortOf(
   state: AppState,
   dispatch: Dispatch,
+  persist: Persist,
   paint: Paint = paintDocument,
 ) {
   return Object.freeze({
@@ -99,23 +116,30 @@ export function appearanceSurfacePortOf(
         ...state.skins.filter((skin) => nativeSkinOf(skin.id) === undefined),
       ],
     }),
-    installThemePack: (pack: Readonly<Record<string, unknown>>) => {
+    installThemePack: async (pack: Readonly<Record<string, unknown>>) => {
       const skin = appearanceSkinOf(pack);
       if (skin === undefined) {
-        return Promise.reject(new Error('主题包不符合外观能力契约。'));
+        throw new Error('主题包不符合外观能力契约。');
       }
-      dispatch({ type: 'skin', skin });
-      return Promise.resolve({ accepted: true, themeId: skin.id });
+      await persistActions(
+        state,
+        [
+          { type: 'skin', skin },
+          { type: 'scheme-preference', preference: state.schemePreference ?? state.scheme },
+        ],
+        persist,
+        dispatch,
+      );
+      return { accepted: true, themeId: skin.id };
     },
-    applyTheme: (appearance: Readonly<Record<string, unknown>>) => {
+    applyTheme: async (appearance: Readonly<Record<string, unknown>>) => {
       const skin = selectedSkin(state, appearance.themeId);
-      if (skin !== undefined) {
-        dispatch({ type: 'skin', skin });
-      }
-      for (const action of appearancePatchOf(appearance)) {
-        dispatch(action);
-      }
-      return Promise.resolve({ accepted: true });
+      const actions: AppAction[] = [
+        ...(skin === undefined ? [] : [{ type: 'skin' as const, skin }]),
+        ...appearancePatchOf(appearance),
+      ];
+      await persistActions(state, actions, persist, dispatch);
+      return { accepted: true };
     },
     previewThemePack: (pack: Readonly<Record<string, unknown>>) => {
       const skin = appearanceSkinOf(pack);

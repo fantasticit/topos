@@ -18,6 +18,8 @@ const USER_THEME = {
   },
 } as const;
 
+const persist = vi.fn(async () => undefined);
+
 function stateOf(): AppState {
   return {
     scheme: 'light',
@@ -35,7 +37,7 @@ function stateOf(): AppState {
 
 describe('通用外观 surface 端口', () => {
   it('只投影结构化外观状态，不暴露 App store', () => {
-    const port = appearanceSurfacePortOf(stateOf(), vi.fn());
+    const port = appearanceSurfacePortOf(stateOf(), vi.fn(), persist);
 
     expect(port.tokens()).toEqual({
       appearance: {
@@ -56,7 +58,7 @@ describe('通用外观 surface 端口', () => {
 
   it('安装前校验主题包，并以平台动作交给 reducer', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
-    const port = appearanceSurfacePortOf(stateOf(), dispatch);
+    const port = appearanceSurfacePortOf(stateOf(), dispatch, persist);
 
     await expect(port.installThemePack(USER_THEME)).resolves.toEqual({
       accepted: true,
@@ -68,7 +70,10 @@ describe('通用外观 surface 端口', () => {
 
   it('提交外观只派发已知平台字段，忽略未知字段', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
-    const port = appearanceSurfacePortOf(stateOf(), dispatch);
+    const save = vi.fn(async () => {
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+    const port = appearanceSurfacePortOf(stateOf(), dispatch, save);
 
     await port.applyTheme({
       scheme: 'dark',
@@ -82,13 +87,16 @@ describe('通用外观 surface 端口', () => {
       { type: 'scheme', scheme: 'dark' },
       { type: 'appearance', appearance: { typeSize: 16 } },
     ]);
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ scheme: 'dark', skin: USER_THEME, typeSize: 16 }),
+    );
   });
 
   it('预览只临时绘制结构化主题包，清除时恢复已提交状态', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
     const paint = vi.fn();
     const state = stateOf();
-    const port = appearanceSurfacePortOf(state, dispatch, paint);
+    const port = appearanceSurfacePortOf(state, dispatch, persist, paint);
 
     await port.previewThemePack(USER_THEME);
     expect(paint).toHaveBeenLastCalledWith(
@@ -129,7 +137,7 @@ describe('通用外观 surface 端口', () => {
   it('跟随系统时预览和清除均保留原生窗口的主题来源', async () => {
     const paint = vi.fn();
     const state = { ...stateOf(), scheme: 'dark' as const, schemePreference: 'system' as const };
-    const port = appearanceSurfacePortOf(state, vi.fn(), paint);
+    const port = appearanceSurfacePortOf(state, vi.fn(), persist, paint);
 
     await port.previewThemePack(USER_THEME);
     await port.clearPreview();
@@ -144,9 +152,13 @@ describe('通用外观 surface 端口', () => {
       schemePreference: 'light',
       systemScheme: 'dark',
     };
-    const port = appearanceSurfacePortOf(current, (action) => {
-      current = reduceApp(current, action);
-    });
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      persist,
+    );
 
     await port.applyTheme({ themeId: 'user-one', schemePreference: 'system', scheme: 'light' });
 
@@ -155,5 +167,39 @@ describe('通用外观 surface 端口', () => {
       'system',
       'dark',
     ]);
+  });
+
+  it('安装用户主题后保留跟随系统偏好', async () => {
+    let current: AppState = {
+      ...stateOf(),
+      schemePreference: 'system',
+      systemScheme: 'light',
+    };
+    const port = appearanceSurfacePortOf(
+      current,
+      (action) => {
+        current = reduceApp(current, action);
+      },
+      persist,
+    );
+
+    await port.installThemePack(USER_THEME);
+
+    expect([current.skin.id, current.schemePreference, current.scheme]).toEqual([
+      'user-one',
+      'system',
+      'light',
+    ]);
+  });
+
+  it('宿主持久化拒绝时不派发外观变更', async () => {
+    const dispatch = vi.fn<(action: AppAction) => void>();
+    const persist = vi.fn(async () => {
+      throw new Error('write failed');
+    });
+    const port = appearanceSurfacePortOf(stateOf(), dispatch, persist);
+
+    await expect(port.applyTheme({ scheme: 'dark' })).rejects.toThrow('write failed');
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

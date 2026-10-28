@@ -25,7 +25,9 @@ export function connectNativeMaterial(win: Window): () => void {
       }
     },
     () => {
-      root.dataset.translucency = 'none';
+      if (!disposed) {
+        root.dataset.translucency = 'none';
+      }
     },
   );
   let lastSource: string | undefined;

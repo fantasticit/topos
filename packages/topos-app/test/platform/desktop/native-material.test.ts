@@ -39,3 +39,29 @@ it('壳未提供材质时保持实色降级', async () => {
   expect(document.documentElement.dataset.translucency).toBe('none');
   disconnect();
 });
+
+it('旧连接的迟到失败不覆盖新连接确认的原生材质', async () => {
+  let rejectOld: ((reason: Error) => void) | undefined;
+  const oldInvoke = vi.fn(
+    () =>
+      new Promise<unknown>((_resolve, reject) => {
+        rejectOld = reject;
+      }),
+  );
+  (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+    invoke: oldInvoke,
+  };
+  const disconnectOld = connectNativeMaterial(window);
+  disconnectOld();
+
+  (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+    invoke: vi.fn(async (command: string) => command === 'native_material_status'),
+  };
+  const disconnectNew = connectNativeMaterial(window);
+  await vi.waitFor(() => expect(document.documentElement.dataset.translucency).toBe('native'));
+  rejectOld?.(new Error('late failure'));
+  await Promise.resolve();
+
+  expect(document.documentElement.dataset.translucency).toBe('native');
+  disconnectNew();
+});

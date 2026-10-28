@@ -604,24 +604,22 @@ function aliasesProblem(value: unknown): string | undefined {
 
 function aliasContrastProblem(aliases: Record<string, unknown>): string | undefined {
   type Pair = Record<'light' | 'dark', string>;
-  const background = aliases.background as Pair | undefined;
-  const foreground = aliases.foreground as Pair | undefined;
-  const subtle = aliases.subtle as Pair | undefined;
-  if (
-    (background === undefined) !== (foreground === undefined) ||
-    (subtle !== undefined && background === undefined)
-  ) {
-    return 'aliases 中背景、前景色需要成对提供；辅助文字还需要背景色。';
-  }
-  if (background === undefined || foreground === undefined) {
+  const contrastKeys = ['background', 'foreground', 'card', 'muted', 'subtle'] as const;
+  if (contrastKeys.every((key) => aliases[key] === undefined)) {
     return undefined;
   }
+  if (contrastKeys.some((key) => aliases[key] === undefined)) {
+    return 'aliases 中背景、卡片、弱底、主文字和辅助文字需要成组提供。';
+  }
+  const palette = aliases as Record<(typeof contrastKeys)[number], Pair>;
   for (const mode of ['light', 'dark'] as const) {
-    if (contrastRatio(foreground[mode], background[mode]) < 7) {
-      return `aliases.${mode} 主文字与背景对比度不足 7:1。`;
-    }
-    if (subtle !== undefined && contrastRatio(subtle[mode], background[mode]) < 4.5) {
-      return `aliases.${mode} 辅助文字与背景对比度不足 4.5:1。`;
+    for (const surface of ['background', 'card', 'muted'] as const) {
+      if (contrastRatio(palette.foreground[mode], palette[surface][mode]) < 7) {
+        return `aliases.${mode} 主文字与${surface}对比度不足 7:1。`;
+      }
+      if (contrastRatio(palette.subtle[mode], palette[surface][mode]) < 4.5) {
+        return `aliases.${mode} 辅助文字与${surface}对比度不足 4.5:1。`;
+      }
     }
   }
   return undefined;
