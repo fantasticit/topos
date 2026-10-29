@@ -141,9 +141,11 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 | 回归门禁（本地） | `git push`                         | `.husky/pre-push` 先打印执行计划；Windows 原生环境执行受影响包类型检查（无该脚本则跑包测试）与本次行为用例，不启动 POSIX/WSL 套件；其他平台保留包级契约。漏分类时在任何命令启动前阻断 | 所有人                           |
 | 人工             | 随时                               | `pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`                                                                                                                  | 所有人                           |
 
-**尚未落地的一层**：CI。仓库独立之初还没有 workflow，上面那张表里**没有任何一行在服务器上跑**——
-`pre-commit` 与 `pre-push` 是本地钩子，绕过它们只要一个 `--no-verify`。补 CI 之前，这些门禁的
-强制力全部依赖「没有人绕过本地钩子」这条纪律。**这不是可以默认的假设，是一笔明知的欠账。**
+**服务器上只有一层**：`.github/workflows/pr-report-gate.yml` 核对 PR 报告评论与真机附件
+（`tools/check-pr-report.mjs`），**不跑上面那张表里的任何一行**——`pre-commit` 与 `pre-push`
+仍是本地钩子，绕过它们只要一个 `--no-verify`。受影响测试的回执（`pnpm verify:affected`，
+`tools/affected-tests-receipt.mjs`）让 Sumi 评审能引用本机测试结果，但它证明的也只是本机跑过。
+这些门禁的强制力仍依赖「没有人绕过本地钩子」这条纪律。**这不是可以默认的假设，是一笔明知的欠账。**
 
 **插件边界门禁（`@topos/plugin-acceptance` 的 `test/package/`）**：平台不含插件知识、插件不反向侵入平台，
 两个方向都由这一组用例机检——平台标识与显示名词表从全部 `toposPlugin` manifest 自动抽取、插件路径与存储布局与

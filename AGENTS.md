@@ -118,7 +118,7 @@
 
 ## 已知欠账
 
-- **没有 CI 门禁**。`.github/workflows/` 下只有一条桌面端发版流水线（`desktop-release.yml`），它不跑 typecheck / test / lint。所有质量门禁都是本地钩子，一个 `--no-verify` 就能绕过。这是明知的欠账，不是可以默认的假设。
+- **CI 只守 PR 报告，不跑测试**。`.github/workflows/` 下有桌面端发版流水线（`desktop-release.yml`）与 PR 报告门禁（`pr-report-gate.yml`：核对 PR 当前 head 有结论通过的 `sumi pr-report` 评论、界面改动带真机附件、例外留痕；判定在 `tools/check-pr-report.mjs`）。后者要成为合并的必需检查，还需用户在仓库设置里把 `pr-report-gate` 加进 branch protection（命令见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）——工作流文件已有，必需检查未必已开。typecheck / test / lint 仍全是本地钩子，一个 `--no-verify` 就能绕过；受影响测试的回执（`pnpm verify:affected`）只证明本机跑过。这是明知的欠账，不是可以默认的假设。
 - **本机的 macOS SDK 比链接器新，冷编译必炸**。`/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk`
   里的 `.tbd` 声明了 `arm64e.x1`，而本机 `ld-1267`（2026-06 构建）不认这个架构，于是
   Foundation / AppKit / libSystem / libiconv 全部 `tapi error: malformed file`。它不是偶发：

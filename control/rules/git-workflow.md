@@ -104,6 +104,20 @@ git push -u origin "$(git branch --show-current)"
 
 然后创建 PR，base 为中心仓的 main 分支。
 
+### 合并前置条件：`pr-report` 与真机附件
+
+- 推送后必须运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号>`，让 PR 当前 head 上有一条结论为
+  「✅ 通过」的报告评论；head 变了就重跑。触及界面路径的 PR 必须以 `--attach` 附上
+  `ux-design-workflow.md`「真机证据」要求的截图或录屏。两者都由 `pr-report-gate` 核对，缺任一项
+  不得合并。
+- `review/device-acceptance` 是 human-confirmed：评审结果通过后仍要用户本人执行 `sumi approve <id>`，
+  AI 不得替用户确认。
+- **人工例外**（用户本人决定绕过门禁推送或合并）必须留痕：给 PR 打 `gate-exception` 标签，并留一条
+  以「例外理由：」开头的评论写明原因；`pr-report-gate` 据此放行并把理由与评论作者写进检查输出。
+  没有标签或没有理由评论的「例外」不是例外，是未经审查的合并。
+- **UX 评审判 FAIL 的改动不得走例外**：例外只覆盖「证据暂时拿不到」（机器不在手边、真机环境故障），
+  不覆盖「评审说它有问题」。要合并，先把 FAIL 修掉。
+
 涉及界面的 PR 必须按 `ux-design-workflow.md` 在描述中内嵌 UX 初稿并链接对应 spec；
 使用 `.github/pull_request_template.md` 记录设计版本、实现前归档和实现对照情况。
 独立 reviewer 同时核查这项前置要求，存量补录必须明确标注，不能倒填为事前设计。
@@ -191,9 +205,9 @@ git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `contr
 
 - **commit 前**：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁外键 + 禁占位内容检查，未过不允许提交。
 - **push 前**：`.husky/pre-push` 精确读取本次推送的文件，并由 pnpm 枚举实际工作区。`@topos/app` 中现存的 `*.test.*` / `*.spec.*` 只运行自身；其他包保留 `prepare-bundle`、Rust 测试等包级契约，测试删除与共享测试辅助文件也保留所属包脚本。产线、样式和工具文件仅在显式登记后运行映射用例。脚本在执行前打印完整命令计划；若界面源码未登记精确用例却将触发整包覆盖率，则在启动任何构建或测试前阻断并列出漏项，必须补 `TARGETED_TESTS_BY_FILE`；确实需要完整回归的文件才可登记到 `INTENTIONAL_FULL_COVERAGE_FILES`。产线专项仍运行生产构建；运行时反向依赖、清单化集成测试与直接读其他包源码的审计测试仍按依赖关系补跑。根依赖清单、工作区配置或无法归属的工作区 `package.json` 变化跑所有工作区测试。锁文件按待推提交的前后内容判断：已有 packages / snapshots 记录完整保留且全局设置不变时，只对变化的已知工作区 importer 及其下游回归；共享记录改写或删除、根 importer 变化、缺失基线或无法解析时仍跑全仓。Windows 原生环境不启动依赖 POSIX、Linux 内核或 WSL 的整包套件，改为对全部受影响包执行类型检查；没有类型检查脚本的包运行自身测试，同时运行本次修改或显式登记的行为用例。任一直接改动的产线包没有同行为用例时立即阻断，禁止静默跳过。为保证测试对象就是待推内容，非当前 `HEAD` 的 ref 与存在未提交改动的工作树会被拒绝，需检出并清理后分别推送；远端基线尚未 fetch 时会给出明确命令而不是猜测范围。
-- **push / PR 后**：当前没有 CI 质量门禁，`.github/workflows/` 只有桌面发版工作流；不得假定 CI 会补跑本地省略的检查。
+- **push / PR 后**：`.github/workflows/pr-report-gate.yml` 以提交状态 `pr-report-gate` 核对 PR 当前 head 是否有结论通过的 `sumi pr-report` 评论、界面改动是否带附件（判定在 `tools/check-pr-report.mjs`）。它**不跑** typecheck / test / lint，不得假定 CI 会补跑本地省略的检查；它作为必需检查生效还需在仓库设置里开启（见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）。
 - **Claude / Codex 分支门禁**：`.claude/settings.json` 与 `.codex/hooks.json` 的 `PreToolUse` 钩子在每次 Bash 执行前跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」即 `exit 2` 阻断（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。其它端仍靠 Git hook + CI + 人审兜底。
-- **Claude / Codex 推送前 review 门禁**：同一 `PreToolUse` 钩子还跑 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」时即 `exit 2` 阻断。记录存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）；**判据是「标记是 `HEAD` 的祖先，且这段 diff 全是豁免文件」**（改写到标记本身之后就不再是祖先，那时一律重审）：豁免集**正面列举且只有两类**——`openspec/` 与 `control/rules/` 下的文档和插图（`.md` / 图片），以及仓库根的说明文件（`AGENTS.md` / `README.md` …）；**其余一律算代码**，包括 `prompts/` 下的提示词、`openspec/` 里的验收脚本与配置、`.github/`、`.husky/`、`package.json` 与锁文件。豁免范围内的改动沿用上次结论并在 stderr 留声，其余重新阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行。
+- **Claude / Codex 推送前 review 门禁**：同一 `PreToolUse` 钩子还跑 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」时即 `exit 2` 阻断。记录存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）；**判据是「标记是 `HEAD` 的祖先，且这段 diff 全是豁免文件」**（改写到标记本身之后就不再是祖先，那时一律重审）：豁免集**正面列举且只有两类**——`openspec/` 与 `control/rules/` 下的文档和插图（`.md` / 图片），以及仓库根的说明文件（`AGENTS.md` / `README.md` …）；**其余一律算代码**，包括 `prompts/` 下的提示词、`openspec/` 里的验收脚本与配置、`.github/`、`.husky/`、`package.json` 与锁文件。豁免范围内的改动沿用上次结论并在 stderr 留声，其余重新阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行——它与任何人工例外推送同一留痕要求：PR 打 `gate-exception` 标签并留「例外理由：」评论（见「合并前置条件：pr-report 与真机附件」）。
 
 rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程由开发者（或 AI）手动执行。
 

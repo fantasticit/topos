@@ -1908,7 +1908,16 @@ describe('pre-push 输入', () => {
     const output = execFileSync(
       process.execPath,
       [path.join(repoRoot, 'tools/pre-push.mjs'), 'origin'],
-      { cwd: repoRoot, input: '', encoding: 'utf8' },
+      {
+        cwd: repoRoot,
+        input: '',
+        encoding: 'utf8',
+        // 回执目录指到临时位置：用例不得读写用户缓存里的真实回执。
+        env: {
+          ...process.env,
+          TOPOS_TEST_RECEIPTS_DIR: mkdtempSync(path.join(tmpdir(), 'topos-receipts-')),
+        },
+      },
     );
 
     expect(output).toContain('跳过测试');
@@ -2040,7 +2049,11 @@ describe('pre-push 输入', () => {
         cwd: directory,
         input,
         encoding: 'utf8',
-        env: fakeEnvironment,
+        // 回执目录指到临时位置：夹具仓的 tree 是确定的，写进用户缓存会让下一次运行误判「已有回执」而跳过。
+        env: {
+          ...fakeEnvironment,
+          TOPOS_TEST_RECEIPTS_DIR: mkdtempSync(path.join(tmpdir(), 'topos-receipts-')),
+        },
       });
       expect(invoked.status).toBe(0);
       /*

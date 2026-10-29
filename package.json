@@ -22,6 +22,7 @@
     "test": "pnpm -r --workspace-concurrency=4 run test && pnpm run test:tools",
     "test:tools": "pnpm --filter @topos/tools exec vitest run --root .. tools/*.test.ts",
     "verify:plugin-removal": "node tools/verify-plugin-removal.mjs",
+    "verify:affected": "node tools/verify-affected.mjs",
     "test:coverage": "pnpm -r run test:coverage",
     "lint": "pnpm -r --workspace-concurrency=4 run lint",
     "eval": "node eval/run.mjs",

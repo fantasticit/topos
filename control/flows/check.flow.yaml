@@ -1,5 +1,5 @@
 id: check
-purpose: 校验项目原则送达、Sumi 接线和治理配置；包级验证沿用 Topos 门禁
+purpose: 校验项目原则送达、Sumi 接线和治理配置；机检（评审范围与受影响测试回执）通过后才派评审，评审引用该回执
 steps:
   - use: core/agent-rules
     with: { required: true }
@@ -14,49 +14,59 @@ steps:
     use: core/exec
     with:
       argv: [node, control/checks/review-scope.mjs]
+  # 受影响测试回执：由 pnpm verify:affected 在测试全部通过后写到用户缓存目录，按 HEAD 的 tree 核对；
+  # 门禁与 pr-report 的独立检出同样读得到。输出只由回执决定。必须排在 review/validation 之前。
+  - id: tests/affected-receipt
+    use: core/exec
+    with:
+      argv: [node, tools/affected-tests-receipt.mjs, verify]
+    when: tier >= runtime
   - id: review/validation
     use: review/validation
     when: tier >= runtime
     with:
       suites:
         - { id: review-scope, step: review-scope, required: true }
+        - { id: affected-tests, step: tests/affected-receipt, required: true }
   - use: core/agent-drift
   - use: gov/protected-paths
   - id: review/ux
     use: review/rubric
-    with: { rubric: ux, mode: advisory }
-    when: tier >= runtime
+    with: { rubric: ux, mode: advisory, validationStep: review/validation }
+    when: tier >= runtime and step:review/validation == pass
   - id: review/plugin-boundary
     use: review/rubric
     with: { rubric: plugin-boundary, mode: advisory }
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
   - id: review/architecture
     use: review/rubric
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
     with:
       rubric: architecture
   - id: review/clean-code
     use: review/rubric
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
     with:
       rubric: clean-code
   - id: review/device-acceptance
     use: review/rubric
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
     with:
       rubric: device-acceptance
+      mode: human-confirmed
+      validationStep: review/validation
   - id: review/domain
     use: review/rubric
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
     with:
       rubric: domain
   - id: review/behavior
     use: review/rubric
     with: { rubric: behavior, mode: advisory, validationStep: review/validation }
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
   - id: review/omission
     use: review/rubric
-    when: tier >= runtime
+    when: tier >= runtime and step:review/validation == pass
     with:
       rubric: omission
       validationStep: review/validation
