@@ -103,6 +103,6 @@
     "noEmit": true,
     "verbatimModuleSyntax": false
   },
-  "include": ["test", "vitest.config.ts"],
+  "include": ["test", "vitest.config.ts", "vitest.browser.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

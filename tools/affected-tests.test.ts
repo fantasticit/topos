@@ -94,6 +94,13 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
     );
   });
 
+  test('插件验收整包回归包含独立的真实浏览器入口', () => {
+    const packages = repositoryWorkspaces();
+    expect(
+      testPlansForChanges(['pnpm-lock.yaml'], ['@topos/plugin-acceptance'], packages, false),
+    ).toContainEqual({ script: 'test:browser', packages: ['@topos/plugin-acceptance'] });
+  });
+
   test('Rust 救援纯函数模块变更时实际运行原生用例', () => {
     const packages = repositoryWorkspaces();
     const files = ['packages/topos-desktop/src-tauri/src/window_rescue.rs'];
