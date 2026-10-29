@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { X } from '@phosphor-icons/react';
-import { Fragment, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
@@ -63,6 +63,18 @@ function ShortcutPane(props: {
       onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
     />
   );
+}
+
+/*
+ * **关闭期间弹窗内容也要照常更新**（S3）。rc-dialog 用 `MemoChildren` 在不可见时冻结子树
+ * （`shouldUpdate: visible || forceRender`），于是 `open=false`、换连接、保留期到期这些都
+ * 传不进去。内容改由上下文递进去：上下文变化穿得过 memo。不用 `forceRender`——它会让
+ * 关闭的弹窗一直占着 Esc 栈，别的浮层按 Esc 时不再是最上层。
+ */
+const ModalBodyContext = createContext<ReactNode>(null);
+
+function LiveModalBody() {
+  return useContext(ModalBodyContext);
 }
 
 function availablePanes(props: {
@@ -136,6 +148,11 @@ function SettingsNav(props: {
 }
 
 export function AppSettings(props: {
+  /**
+   * 弹窗此刻是否打开。外壳首次打开后常驻（S3），关闭只把它置假：插件保留层留在文档里，
+   * 平台自有栏目卸载。不给即打开。
+   */
+  open?: boolean;
   initialPane?: 'user' | 'model';
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
@@ -192,7 +209,7 @@ export function AppSettings(props: {
   /** 插件那一格挂隔离界面要的平台口子。 */
   pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
-  const models = props.models ?? [];
+  const open = props.open !== false;
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
@@ -206,56 +223,15 @@ export function AppSettings(props: {
     item: current,
     notice,
     pick,
-  } = useSettingsPane(props.initialPane ?? 'user', navSections);
-  return (
-    <AppModal
-      open
-      footer={null}
-      closable={false}
-      width={1120}
-      centered
-      /*
-       * **Esc 关得掉。** 此前没有 `onCancel`，于是 antd 的键盘通道整条是死的：
-       * 关闭这一屏的唯一出口是右上角那枚按钮，而它随弹窗一起居中——窗口被拖出屏幕
-       * 之后那枚按钮就在可视区之外，用户既拖不动窗口、也够不着关闭。键盘不受窗口
-       * 位置影响，它是这种处境下唯一一条一定还在的出路。
-       */
-      onCancel={() => {
-        props.dispatch({ type: 'close-settings' });
-      }}
-      /*
-       * **点弹窗外面不关闭。**
-       *
-       * `maskClosable` 缺省是 `true`（`@rc-component/dialog`），而它走的是与 Esc
-       * 同一个 `onCancel`——补上 `onCancel` 等于同时打开了两条通道，其中一条从没被
-       * 裁决过。这一屏本来就显式选了 `closable={false}`，那个选择说的正是"不要被随手
-       * 关掉"。
-       *
-       * 更具体的冲突在下一行：`wrapProps` 把**同一个元素**标成了窗口拖拽区。同一块
-       * 空白同时承担两个语义相反的手势——按住拖窗口、点一下关设置——用户按住稍一
-       * 抖动就把设置关了，而他以为自己在挪窗口。
-       */
-      maskClosable={false}
-      /*
-       * **弹窗外的空白处要能拖动窗口。**
-       *
-       * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它
-       * 盖住工作栏，而工作栏正是平时唯一的拖拽区——于是窗口一旦被拖出屏幕，用户
-       * 既移不回来也看不全。下面 `.navDrag` 上那一处拖拽区解决不了这件事：它在弹窗
-       * 内部，弹窗跟着窗口一起出屏，够不着的东西不构成出路。
-       *
-       * `data-tauri-drag-region` **只对命中的那个元素本身生效**（论证见
-       * `Onboarding.tsx`），所以弹窗里的按钮与输入框照常可点。
-       */
-      wrapProps={{ 'data-tauri-drag-region': true }}
-      classNames={{ container: styles.shell ?? '' }}
-      styles={{ container: { padding: 0, overflow: 'hidden' } }}
-    >
+  } = useSettingsPane(props.initialPane ?? 'user', navSections, open);
+  const body = (
+    <>
       {/*
        * 弹窗内也保留一处拖拽区：窗口只剩弹窗那一块可见时，外面那层够不着。
        * 两处各管一种处境，不是重复。
        */}
-      <div data-overlay="settings" className={styles.overlay}>
+      {/* 关闭期间整块退出键盘导航与读屏，不靠动画收尾才不显示（离场事件可能不来）。 */}
+      <div data-overlay="settings" className={styles.overlay} inert={!open}>
         <aside className={styles.nav}>
           {/*
            * 这一条**不写字，只为拖拽而存在**（`.navDrag` 那段注释写着为什么不能整条
@@ -287,58 +263,13 @@ export function AppSettings(props: {
             />
           </header>
           <div className={styles.content} data-settings-scroll="true">
-            {pane === 'model' ? (
-              <ModelCenter
-                models={models}
-                channels={props.modelChannels ?? []}
-                {...(props.currentModelId === undefined
-                  ? {}
-                  : { currentModelId: props.currentModelId })}
-                {...(props.onModelAction === undefined
-                  ? {}
-                  : { onModelAction: props.onModelAction })}
-                purposeOptions={props.modelPurposeOptions}
-              />
-            ) : null}
-            <ShortcutPane
-              pane={pane}
-              composerSendShortcut={props.composerSendShortcut}
-              onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
-              appShortcuts={props.appShortcuts ?? DEFAULT_APP_SHORTCUTS}
-              onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
-            />
-            {pane === 'user' && props.onSaveName !== undefined ? (
-              <GeneralCenter
-                {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
-                keepAwake={props.keepAwake ?? false}
-                clientNotifications={props.clientNotifications ?? true}
-                onSaveName={props.onSaveName}
-                {...(props.onSaveKeepAwake === undefined
-                  ? {}
-                  : { onSaveKeepAwake: props.onSaveKeepAwake })}
-                {...(props.onSaveClientNotifications === undefined
-                  ? {}
-                  : { onSaveClientNotifications: props.onSaveClientNotifications })}
-              />
-            ) : null}
-            {pane === 'profile' && props.onLoadStats !== undefined ? (
-              <ProfileCenter onLoad={props.onLoadStats} />
-            ) : null}
-            {pane === 'diagnostics' &&
-            props.onCheckDoctor !== undefined &&
-            props.onInspectRun !== undefined ? (
-              <DiagnosticsCenter
-                onCheck={props.onCheckDoctor}
-                onInspect={props.onInspectRun}
-                failedRuns={props.failedRuns ?? []}
-                sessions={props.replaySessions ?? []}
-                onReplay={props.onReplaySession}
-                extensions={props.diagnosticsExtensions}
-              />
-            ) : null}
-            {archivedPane(pane, props)}
-            {governancePane(pane, props)}
+            {/*
+             * 平台自有的那几格**只在打开时画**：关闭即卸载，重开照旧重新取数、草稿不跨次
+             * 保留。只有下面的插件保留层常驻（S3）。
+             */}
+            {open ? <PlatformPanes pane={pane} props={props} /> : null}
             <RetainedSettingsSurfaces
+              open={open}
               nav={navSections}
               pane={pane}
               catalog={props.pluginCatalog ?? []}
@@ -353,7 +284,119 @@ export function AppSettings(props: {
           )}
         </section>
       </div>
-    </AppModal>
+    </>
+  );
+  return (
+    <ModalBodyContext.Provider value={body}>
+      <AppModal
+        open={open}
+        /*
+         * **关闭不销毁。** 这是 antd 的缺省值，写出来是因为 S3 整条依赖它：关闭时 antd 只把
+         * 弹窗设成不显示，插件页的 iframe 不离开文档；改成销毁，每次重开都会重新加载。
+         */
+        destroyOnHidden={false}
+        footer={null}
+        closable={false}
+        width={1120}
+        centered
+        /*
+         * **Esc 关得掉。** 此前没有 `onCancel`，于是 antd 的键盘通道整条是死的：
+         * 关闭这一屏的唯一出口是右上角那枚按钮，而它随弹窗一起居中——窗口被拖出屏幕
+         * 之后那枚按钮就在可视区之外，用户既拖不动窗口、也够不着关闭。键盘不受窗口
+         * 位置影响，它是这种处境下唯一一条一定还在的出路。
+         */
+        onCancel={() => {
+          props.dispatch({ type: 'close-settings' });
+        }}
+        /*
+         * **点弹窗外面不关闭。**
+         *
+         * `maskClosable` 缺省是 `true`（`@rc-component/dialog`），而它走的是与 Esc
+         * 同一个 `onCancel`——补上 `onCancel` 等于同时打开了两条通道，其中一条从没被
+         * 裁决过。这一屏本来就显式选了 `closable={false}`，那个选择说的正是"不要被随手
+         * 关掉"。
+         *
+         * 更具体的冲突在下一行：`wrapProps` 把**同一个元素**标成了窗口拖拽区。同一块
+         * 空白同时承担两个语义相反的手势——按住拖窗口、点一下关设置——用户按住稍一
+         * 抖动就把设置关了，而他以为自己在挪窗口。
+         */
+        maskClosable={false}
+        /*
+         * **弹窗外的空白处要能拖动窗口。**
+         *
+         * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它
+         * 盖住工作栏，而工作栏正是平时唯一的拖拽区——于是窗口一旦被拖出屏幕，用户
+         * 既移不回来也看不全。下面 `.navDrag` 上那一处拖拽区解决不了这件事：它在弹窗
+         * 内部，弹窗跟着窗口一起出屏，够不着的东西不构成出路。
+         *
+         * `data-tauri-drag-region` **只对命中的那个元素本身生效**（论证见
+         * `Onboarding.tsx`），所以弹窗里的按钮与输入框照常可点。
+         */
+        wrapProps={{ 'data-tauri-drag-region': true }}
+        classNames={{ container: styles.shell ?? '' }}
+        styles={{ container: { padding: 0, overflow: 'hidden' } }}
+      >
+        <LiveModalBody />
+      </AppModal>
+    </ModalBodyContext.Provider>
+  );
+}
+
+type AppSettingsProps = Parameters<typeof AppSettings>[0];
+
+/** 平台自有栏目（模型、快捷键、通用、资料、诊断、归档、安全）：每格不给端口就不画。 */
+function PlatformPanes({ pane, props }: { pane: SettingsPane; props: AppSettingsProps }) {
+  const models = props.models ?? [];
+  return (
+    <>
+      {pane === 'model' ? (
+        <ModelCenter
+          models={models}
+          channels={props.modelChannels ?? []}
+          {...(props.currentModelId === undefined ? {} : { currentModelId: props.currentModelId })}
+          {...(props.onModelAction === undefined ? {} : { onModelAction: props.onModelAction })}
+          purposeOptions={props.modelPurposeOptions}
+        />
+      ) : null}
+      <ShortcutPane
+        pane={pane}
+        composerSendShortcut={props.composerSendShortcut}
+        onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
+        appShortcuts={props.appShortcuts ?? DEFAULT_APP_SHORTCUTS}
+        onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
+      />
+      {pane === 'user' && props.onSaveName !== undefined ? (
+        <GeneralCenter
+          {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
+          keepAwake={props.keepAwake ?? false}
+          clientNotifications={props.clientNotifications ?? true}
+          onSaveName={props.onSaveName}
+          {...(props.onSaveKeepAwake === undefined
+            ? {}
+            : { onSaveKeepAwake: props.onSaveKeepAwake })}
+          {...(props.onSaveClientNotifications === undefined
+            ? {}
+            : { onSaveClientNotifications: props.onSaveClientNotifications })}
+        />
+      ) : null}
+      {pane === 'profile' && props.onLoadStats !== undefined ? (
+        <ProfileCenter onLoad={props.onLoadStats} />
+      ) : null}
+      {pane === 'diagnostics' &&
+      props.onCheckDoctor !== undefined &&
+      props.onInspectRun !== undefined ? (
+        <DiagnosticsCenter
+          onCheck={props.onCheckDoctor}
+          onInspect={props.onInspectRun}
+          failedRuns={props.failedRuns ?? []}
+          sessions={props.replaySessions ?? []}
+          onReplay={props.onReplaySession}
+          extensions={props.diagnosticsExtensions}
+        />
+      ) : null}
+      {archivedPane(pane, props)}
+      {governancePane(pane, props)}
+    </>
   );
 }
 

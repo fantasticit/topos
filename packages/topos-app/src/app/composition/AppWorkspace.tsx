@@ -445,29 +445,28 @@ export function AppWorkspace(props: AppProps) {
           }
           overlays={
             <>
-              {state.overlay === 'settings' ? (
-                <LazyAppSettings
-                  {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
-                    diagnostics: diagnostics,
-                    diagnosticsExtensions: diagnosticSurfaces,
-                    models: models,
-                    modelChannels: modelChannels,
-                    currentModelId: currentModelId,
-                    modelPurposeOptions,
-                    lastError: live.lastError,
-                    onModelAction: handleModelAction,
-                    userName: live.userName,
-                    onSaveName: handleSaveName,
-                    keepAwake: live.keepAwake,
-                    clientNotifications: live.clientNotifications,
-                    ...desktopPreferences,
-                    onSaveComposerSendShortcut: composerShortcutSaver,
-                    // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
-                    ...settingsPorts,
-                    ...pluginPlatform,
-                  })}
-                />
-              ) : null}
+              <LazyAppSettings
+                open={state.overlay === 'settings'}
+                {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
+                  diagnostics: diagnostics,
+                  diagnosticsExtensions: diagnosticSurfaces,
+                  models: models,
+                  modelChannels: modelChannels,
+                  currentModelId: currentModelId,
+                  modelPurposeOptions,
+                  lastError: live.lastError,
+                  onModelAction: handleModelAction,
+                  userName: live.userName,
+                  onSaveName: handleSaveName,
+                  keepAwake: live.keepAwake,
+                  clientNotifications: live.clientNotifications,
+                  ...desktopPreferences,
+                  onSaveComposerSendShortcut: composerShortcutSaver,
+                  // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
+                  ...settingsPorts,
+                  ...pluginPlatform,
+                })}
+              />
               <WorkspaceOverlays
                 state={state}
                 dispatch={dispatch}
