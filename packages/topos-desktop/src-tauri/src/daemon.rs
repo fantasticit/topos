@@ -1227,9 +1227,24 @@ pub(crate) mod tests {
     let listed = String::from_utf8_lossy(&listed.stdout);
 
     assert!(
-      listed.lines().any(|line| line.eq_ignore_ascii_case(IDENTITY_LOCALE)),
+      listed.lines().any(|line| same_locale_name(line, IDENTITY_LOCALE)),
       "本机没有 {IDENTITY_LOCALE}"
     );
+  }
+
+  /// glibc 的 `locale -a` 列的是规范化名（`C.utf8`、`en_US.utf8`）：比较前去掉大小写与连字符的差别。
+  fn same_locale_name(listed: &str, wanted: &str) -> bool {
+    let normalize = |name: &str| name.trim().to_ascii_lowercase().replace('-', "");
+    normalize(listed) == normalize(wanted)
+  }
+
+  #[test]
+  fn locale_名字比较认得出规范化写法() {
+    assert!(same_locale_name("C.utf8", "C.UTF-8"));
+    assert!(same_locale_name("en_US.UTF-8", "en_US.UTF-8"));
+    assert!(same_locale_name("en_US.utf8", "en_US.UTF-8"));
+    assert!(!same_locale_name("C", "C.UTF-8"));
+    assert!(!same_locale_name("zh_CN.UTF-8", "en_US.UTF-8"));
   }
 
   /// 上面那条的另一半，**只在子进程里跑**（`#[ignore]` 挡住正常那一轮）。
