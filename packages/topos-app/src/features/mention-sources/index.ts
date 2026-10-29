@@ -3,3 +3,4 @@
  */
 export * from '@/features/mention-sources/model/index.js';
 export * from '@/features/mention-sources/application/index.js';
+export { CandidateAvatar } from '@/features/mention-sources/ui/CandidateAvatar.js';

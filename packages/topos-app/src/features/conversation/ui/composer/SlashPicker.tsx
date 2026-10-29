@@ -7,6 +7,8 @@ import { expertIdentityOf, toneOfName, type AgentIdentity } from '@/shared/lib/a
 import { cx } from '@/shared/lib/cx.js';
 import { useCeilingAwareHeight } from '@/shared/lib/menu-float.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
+import { CandidateAvatar } from '@/features/mention-sources/index.js';
+import type { CandidateImageRef } from '@/features/mention-sources/model/index.js';
 import styles from '@/shared/ui/picker.module.css';
 
 function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
@@ -35,7 +37,7 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
 }
 
 /**
- * 分区顺序**必须与 `slashPicks` 拼清单的顺序一致**：这里按 kind 分组渲染，而高亮
+ * 分区顺序**必须与 `slashPicks` 拼清单的顺序一致**：置前来源在固定分区之前；这里按 kind 分组渲染，而高亮
  * 下标来自那个拍平的数组，两边顺序一旦错开，上下键就会跳着走。
  */
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
@@ -48,15 +50,22 @@ const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
 function sectionsOf(
   items: readonly SlashPick[],
 ): readonly { kind: SlashPickKind; name: string; key: string }[] {
-  const extensions = new Map<string, string>();
+  const leading = new Map<string, string>();
+  const trailing = new Map<string, string>();
   for (const item of items) {
     if (item.kind === 'extension' && item.sectionKey !== undefined) {
-      extensions.set(item.sectionKey, item.section ?? '扩展');
+      (item.placement === 'leading' ? leading : trailing).set(
+        item.sectionKey,
+        item.section ?? '扩展',
+      );
     }
   }
+  const sections = (entries: Map<string, string>) =>
+    [...entries].map(([key, name]) => ({ kind: 'extension' as const, key, name }));
   return [
+    ...sections(leading),
     ...SECTIONS.map((section) => ({ ...section, key: section.name })),
-    ...[...extensions].map(([key, name]) => ({ kind: 'extension' as const, key, name })),
+    ...sections(trailing),
   ];
 }
 
@@ -65,6 +74,9 @@ export function SlashPicker(props: {
   active: number;
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
+  readImage?: ((ref: CandidateImageRef) => Promise<string | undefined>) | undefined;
+  cachedImage?: ((ref: CandidateImageRef) => string | undefined) | undefined;
+  invalidateImage?: ((ref: CandidateImageRef) => void) | undefined;
 }) {
   /*
    * **面板向上开，所以高度由"上面还剩多少"决定**，不由一个写死的常数决定。理由整段
@@ -111,6 +123,9 @@ export function SlashPicker(props: {
                 active={index === props.active}
                 onHover={props.onHover}
                 onPick={props.onPick}
+                readImage={props.readImage}
+                cachedImage={props.cachedImage}
+                invalidateImage={props.invalidateImage}
               />
             ))}
           </div>
@@ -126,6 +141,9 @@ function SlashRow(props: {
   active: boolean;
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
+  readImage?: ((ref: CandidateImageRef) => Promise<string | undefined>) | undefined;
+  cachedImage?: ((ref: CandidateImageRef) => string | undefined) | undefined;
+  invalidateImage?: ((ref: CandidateImageRef) => void) | undefined;
 }) {
   const identity = pickIdentity(props.item.kind, props.item.id);
   return (
@@ -140,22 +158,34 @@ function SlashRow(props: {
       data-asset-kind={props.item.kind}
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
       icon={
-        <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
-          {/*
-           * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
-           * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
-           * 里、不属于任何包，只能按名去查那张全局表。
-           *
-           * **按名查只对 `expert` 那一档开**，其它档使用自己的引用。
-           */}
-          <AgentAvatar
-            {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
-            {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
-            icon={identity.icon}
-            size={14}
-            fill
+        props.item.kind === 'extension' ? (
+          <CandidateAvatar
+            id={props.item.id}
+            label={props.item.title}
+            image={props.item.image}
+            tone={props.item.tone}
+            readImage={props.readImage}
+            cachedImage={props.cachedImage}
+            invalidateImage={props.invalidateImage}
           />
-        </span>
+        ) : (
+          <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
+            {/*
+             * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
+             * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
+             * 里、不属于任何包，只能按名去查那张全局表。
+             *
+             * **按名查只对 `expert` 那一档开**，其它档使用自己的引用。
+             */}
+            <AgentAvatar
+              {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
+              {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
+              icon={identity.icon}
+              size={14}
+              fill
+            />
+          </span>
+        )
       }
       onMouseEnter={() => {
         props.onHover(props.index);

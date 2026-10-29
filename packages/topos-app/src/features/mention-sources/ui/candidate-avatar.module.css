@@ -1,0 +1,50 @@
+.avatarSlot,
+.avatar,
+.avatarImage {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: var(--radius-chip);
+}
+
+.avatarSlot {
+  display: inline-grid;
+}
+
+.avatar {
+  background: hsl(var(--tone, var(--tone-slate)) / 0.16);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.avatarImage {
+  object-fit: cover;
+}
+
+.avatar[data-tone='blue'] {
+  --tone: var(--tone-blue);
+}
+.avatar[data-tone='violet'] {
+  --tone: var(--tone-violet);
+}
+.avatar[data-tone='teal'] {
+  --tone: var(--tone-teal);
+}
+.avatar[data-tone='amber'] {
+  --tone: var(--tone-amber);
+}
+.avatar[data-tone='green'] {
+  --tone: var(--tone-green);
+}
+.avatar[data-tone='rose'] {
+  --tone: var(--tone-rose);
+}
+.avatar[data-tone='cyan'] {
+  --tone: var(--tone-cyan);
+}
+.avatar[data-tone='indigo'] {
+  --tone: var(--tone-indigo);
+}

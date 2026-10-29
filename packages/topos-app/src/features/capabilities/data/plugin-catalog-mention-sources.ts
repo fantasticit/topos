@@ -9,12 +9,29 @@ export interface PluginCatalogMentionSource {
   readonly list: string;
   readonly trigger?: 'slash' | undefined;
   readonly mentionKind?: string | undefined;
+  readonly placement?: 'leading' | undefined;
+  readonly imageRead?: string | undefined;
   /** `recipient`：选中即作为这一句的收件人放到草稿开头；缺省在光标处插一条提及。 */
   readonly insert?: 'recipient' | undefined;
 }
 
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function decorationOf(row: Record<string, unknown>, controls: readonly string[]) {
+  const imageRead = textOf(row.imageRead);
+  if (row.placement !== undefined && (row.trigger !== 'slash' || row.placement !== 'leading')) {
+    return null;
+  }
+  if (row.imageRead !== undefined && (imageRead === undefined || !controls.includes(imageRead))) {
+    return null;
+  }
+  return {
+    ...(row.placement === 'leading' ? { placement: 'leading' as const } : {}),
+    ...(imageRead === undefined ? {} : { imageRead }),
+    ...(row.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
+  };
 }
 
 function sourceOf(value: unknown, controls: readonly string[]): PluginCatalogMentionSource | null {
@@ -30,6 +47,7 @@ function sourceOf(value: unknown, controls: readonly string[]): PluginCatalogMen
   }
   const hint = textOf(row.hint);
   const mentionKind = textOf(row.mentionKind);
+  const decoration = decorationOf(row, controls);
   if (row.trigger !== undefined && row.trigger !== 'slash') {
     return null;
   }
@@ -45,13 +63,16 @@ function sourceOf(value: unknown, controls: readonly string[]): PluginCatalogMen
   ) {
     return null;
   }
+  if (decoration === null) {
+    return null;
+  }
   return {
     id,
     title,
     list,
     ...(hint === undefined ? {} : { hint }),
     ...(row.trigger === 'slash' ? { trigger: 'slash' as const, mentionKind } : {}),
-    ...(row.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
+    ...decoration,
   };
 }
 
