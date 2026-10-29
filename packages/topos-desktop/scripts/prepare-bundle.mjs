@@ -89,7 +89,7 @@ const launched =
 if (launched) {
   /*
    * 三步都按输入内容哈希复用（判据见 `incremental-build.mjs`）。输入没变时跳过构建与铺包；
-   * `--rebuild` 或 `TOPOS_REBUILD=1` 无条件全量，发版流水线设了后者。
+   * `--rebuild` 或 `TOPOS_REBUILD=1` 无条件全量。发版流水线不设它：那里每次都是干净检出，并在构建前断言没有戳（`desktop-release.yml`「确认没有增量构建戳」）。
    */
   const cache = createBuildCache({ force: rebuildRequested() });
   const { triple, runtime } = await prepareBundle(undefined, step, cache);

@@ -6,7 +6,7 @@
  * ——`prepare-bundle.mjs` 文件头记的那次事故就是这个形状。
  *
  * 戳写在 `packages/topos-desktop/.build-stamps/`（被 .gitignore 忽略）。干净检出没有戳，
- * 必然全量构建；`--rebuild` 或 `TOPOS_REBUILD=1` 无条件全量（发版流水线设了后者）。
+ * 必然全量构建；`--rebuild` 或 `TOPOS_REBUILD=1` 无条件全量（发版流水线不设它，靠干净检出加「没有戳」的断言保证全量）。
  */
 import path from 'node:path';
 

@@ -198,7 +198,9 @@ jobs:
       # **发版包必须是全量构建。** CI 每次都是干净检出，`.build-stamps/` 不可能存在；
       # 这一步把这个前提变成断言而不是假设——哪天换成自托管 runner 或开了工作区缓存，
       # 这里会先红，而不是安静地复用一份来历不明的产物。
+      # **`shell: bash` 是承重的**：Windows runner 的缺省 shell 是 pwsh，没有 `test`。
       - name: 确认没有增量构建戳
+        shell: bash
         run: test ! -e packages/topos-desktop/.build-stamps
 
       # **本平台的桌面用例**：全仓门禁已在 `gate` 跑过一次，这里只跑与平台有关的那一档
