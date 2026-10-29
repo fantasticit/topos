@@ -224,6 +224,30 @@ describe('跨平台桌面框架', () => {
     },
   );
 
+  /*
+   * 「标题栏与侧栏属于同一层窗口底」（`layout.module.css` Windows 段）。暗色档曾经一条近纯黑
+   * 的 36px 带压在深灰侧栏上（`topos-windows-titlebar-surface`）。只比两处是否**相等**，
+   * 不断言是哪个颜色——那是 token 的事。
+   */
+  it.each(['light', 'dark'] as const)('Windows %s 标题栏与侧栏同为一层窗口底', async (theme) => {
+    const page = await open('windows', { theme });
+    const surfaces = await page.evaluate(() => {
+      const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+      const sider = document.querySelector<HTMLElement>('.ant-layout-sider');
+      if (titlebar === null || sider === null) {
+        throw new Error('桌面框架夹具缺少标题栏或侧栏');
+      }
+      const of = (node: HTMLElement) => {
+        const style = getComputedStyle(node);
+        return { color: style.backgroundColor, image: style.backgroundImage };
+      };
+      return { titlebar: of(titlebar), sider: of(sider) };
+    });
+
+    expect(surfaces.titlebar).toEqual(surfaces.sider);
+    await page.close();
+  });
+
   it('Windows 主体边界不泄漏到 macOS 单层框架', async () => {
     const page = await open('macos');
     const styles = await page.locator('main').evaluate((main) => {

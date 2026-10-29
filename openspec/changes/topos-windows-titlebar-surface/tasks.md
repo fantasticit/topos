@@ -7,10 +7,11 @@
 
 ## 实现（Red → Green → Refactor → Wire）
 
-- [ ] Red：浏览器用例比较 Windows 实色档标题栏与侧栏计算背景相等（亮 / 暗）。
-- [ ] Green：`layout.module.css` Windows 分支给 `.shellTitlebar` 补 `hsl(var(--sidebar-surface))`。
-- [ ] 变异检验并记录。
-- [ ] Wire：样式由 `AppShell` 的现有模块类直接生效，无新增接线点；用例跑在真实 `AppShell` 夹具上。
+- [x] Red：浏览器用例「Windows %s 标题栏与侧栏同为一层窗口底」比较计算背景（颜色 + 图像）相等；改前亮 / 暗 2 条全红。
+  - 顺带修夹具：`test/shell-layout-preview.tsx` 原先只把 `scheme` 交给 `AppShell`，根元素没有 `data-scheme`，`:root[data-scheme='dark']` 的 token 在夹具里**从未生效**——此前所有「暗色」浏览器用例跑的其实是亮色 token。现在与真实应用的 `applyAppearance` 一样写到根元素；同文件 29 条全绿。
+- [x] Green：`layout.module.css` Windows 分支给 `.shellTitlebar` 补 `hsl(var(--sidebar-surface))`。
+- [x] 变异检验：① 删掉新加的 `background` → 亮 / 暗 2 条红；② 改读 `hsl(var(--background))` → 暗色 1 条红、亮色仍绿（亮色两 token 本就相等，符合预期）。修夹具前第②项暗色杀不死，正是它暴露了夹具缺陷。均已逐字节还原。
+- [x] Wire：样式由 `AppShell` 的现有模块类直接生效，无新增接线点；用例跑在真实 `AppShell` 夹具上。
 
 ## 真机验收
 
