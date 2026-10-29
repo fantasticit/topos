@@ -203,6 +203,25 @@ it.each(['light', 'dark'] as const)(
   90_000,
 );
 
+it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () => {
+  const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+  try {
+    await page.goto(`${baseUrl}test/pptx-preview.html?scheme=light`);
+    await page.locator('[data-preview-pptx-state="ready"]').waitFor({ timeout: 60_000 });
+    await page.getByRole('button', { name: '放映' }).first().click();
+    await page.getByText('从头演示 (F5)', { exact: true }).click();
+    await page.locator('[data-testid="player-view"]').waitFor();
+    await page.getByRole('button', { name: '进入全屏' }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
+      .toBe('player-view');
+    await page.getByRole('button', { name: '退出全屏' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  } finally {
+    await page.close();
+  }
+}, 90_000);
+
 it('PPTX 在任务对话区占满正文边界，内嵌视口展开后保持稳定', async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   try {
