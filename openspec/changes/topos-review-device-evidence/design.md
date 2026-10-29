@@ -100,7 +100,25 @@ deleted）都触发。`issue_comment` 触发的运行挂在默认分支上，它
 「Upgrade to GitHub Pro or make this repository public」。工作流照常运行、状态照常显示在 PR 上，但
 要让它**阻止合并**，用户得先把仓库转公开或升级计划，再执行 `tasks.md` 里的命令。
 
-## 8. 不做的
+## 8. 提速：机检先于评审，纯文档提交沿用回执（2026-10-28 追加）
+
+用户反馈「提一个 PR 随随便便几个小时」。复盘（本 change 的两条分支各跑了 4–5 轮评审）：慢在验证链，不在写代码。
+两处是本 change 自己能收、改动最小的：
+
+1. **机检先于评审。** 8 个 `review/rubric` 步骤的条件改为 `tier >= runtime and step:review/validation == pass`
+   （Sumi 内核 `flow.js` 的 `step:<id> == <state>` 条件）。机检没过时评审判 not-applicable、不派代理，总结论由
+   validation 的 blocked 决定，不会误判通过。此前一条红测试要先烧掉八个评审代理、每轮十几分钟才暴露；本次复盘里
+   「空 describe 让套件退出码 1」「夹具引用不存在的 CSS」都是被 LLM 评审抓到的，它们本该由回执里的测试当场拦下。
+   `review-scope.mjs` 断言每个评审步骤都挂着这个前提。
+2. **纯文档提交沿用回执。** `verify` 找不到当前 tree 的回执时，取一张「它的 tree 与当前 HEAD 只差文档」的回执沿用，
+   判据与推送前评审门禁同一个 `codeChangedIn`（`openspec/` 与 `control/rules/` 下的文档插图、根说明文件），
+   `--no-renames` 让「代码改名成文档」两边都出现。只差文档意味着代码逐字节相同，回执的证明力原样成立，所以不要求
+   祖先关系（变异检验证明祖先检查没有区分力，已删）。沿用时输出写明来源提交与改过的文档数。`verify:affected` 与
+   pre-push 共用同一个 `verifyReceipt`，于是改一行 tasks.md 不再触发一次全仓回归。
+
+没做、留给后续的（见 tasks「已知口子」）：最小 CI、worktree 间共享构建产物、受影响测试按用例而非整包选择。
+
+## 9. 不做的
 
 - 不把真机截图的内容交给机器判（截图是不是原生窗口、亮暗窄窗齐不齐）：这是 `review/device-acceptance`
   评审者的事，human-confirmed 让用户最后看一眼。

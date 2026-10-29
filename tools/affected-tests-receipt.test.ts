@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -113,8 +113,92 @@ describe('受影响测试回执', () => {
     const root = repository();
     const dir = receiptsDir();
     writeReceiptForHead(root, [plan], { dir, now: new Date() });
-    writeFileSync(path.join(root, 'a.txt'), 'changed\n');
-    git(root, 'commit', '-q', '-am', 'change');
+    // 改的必须是代码：根目录的 .md / .txt 属于说明文件，按沿用规则不会让回执失效。
+    writeFileSync(path.join(root, 'b.ts'), 'export {};\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'change');
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
+  test('沿用：回执之后只改了设计文档与规则时，沿用祖先提交的回执并写明来源', () => {
+    const root = repository();
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+    const tested = git(root, 'rev-parse', 'HEAD');
+    mkdirSync(path.join(root, 'openspec/changes/x'), { recursive: true });
+    writeFileSync(path.join(root, 'openspec/changes/x/tasks.md'), '- [x] 记一笔\n');
+    writeFileSync(path.join(root, 'README.md'), '说明\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'docs');
+
+    const outcome = verifyReceipt(root, { dir });
+    expect(outcome.ok).toBe(true);
+    expect(outcome.ok && outcome.inherited?.from).toBe(tested);
+    expect(outcome.ok && outcome.inherited?.files).toEqual([
+      'README.md',
+      'openspec/changes/x/tasks.md',
+    ]);
+  });
+
+  test('沿用：回执之后碰了代码就失效', () => {
+    const root = repository();
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+    mkdirSync(path.join(root, 'openspec/changes/x'), { recursive: true });
+    writeFileSync(path.join(root, 'openspec/changes/x/design.md'), '设计\n');
+    writeFileSync(path.join(root, 'b.ts'), 'export {};\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'code');
+
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
+  test('沿用：把代码改名成文档不算纯文档改动', () => {
+    const root = repository();
+    writeFileSync(path.join(root, 'src.ts'), 'export const a = 1;\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'src');
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+    mkdirSync(path.join(root, 'control/rules'), { recursive: true });
+    git(root, 'mv', 'src.ts', 'control/rules/moved.md');
+    git(root, 'commit', '-q', '-m', 'mv');
+
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
+  test('沿用：不要求祖先关系，代码相同就成立；代码不同就不成立', () => {
+    const root = repository();
+    git(root, 'checkout', '-q', '-b', 'side');
+    writeFileSync(path.join(root, 'side.md'), '旁支说明\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'side-docs');
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+    git(root, 'checkout', '-q', 'main');
+    writeFileSync(path.join(root, 'README.md'), '说明\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'docs');
+    expect(verifyReceipt(root, { dir }).ok).toBe(true);
+
+    writeFileSync(path.join(root, 'c.ts'), 'export {};\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'code');
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
+  test('沿用：回执记的提交在本仓库里取不到时跳过，不报错', () => {
+    const root = repository();
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+    const tree = git(root, 'rev-parse', 'HEAD^{tree}');
+    const original = JSON.parse(readFileSync(receiptPathOf(dir, tree), 'utf8'));
+    rmSync(receiptPathOf(dir, tree));
+    const orphan = 'f'.repeat(40);
+    writeFileSync(
+      receiptPathOf(dir, orphan),
+      JSON.stringify({ ...original, tree: orphan, head: 'e'.repeat(40) }),
+    );
     expect(verifyReceipt(root, { dir }).ok).toBe(false);
   });
 

@@ -15,11 +15,12 @@
  * 评审结果才能在门禁里复用。所以这里不打印运行目录、当前时间或环境变量。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
+import { codeChangedIn } from './guard-push-review.mjs';
 
 export const RECEIPT_VERSION = 1;
 const SHA = /^[0-9a-f]{40}$/u;
@@ -143,13 +144,51 @@ export function readReceipt(dir, tree) {
   }
 }
 
-/** 核对当前 HEAD 的 tree 是否有合法回执。 */
+/** 两个提交之间改过的文件（`--no-renames`）；任一提交在本仓库里取不到时给 null。 */
+function changedFilesBetween(repoRoot, from) {
+  const result = spawnSync('git', ['diff', '--name-only', '--no-renames', from, 'HEAD'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  });
+  return result.status === 0 ? result.stdout.split('\n').filter(Boolean).sort() : null;
+}
+
+/**
+ * 当前 tree 没有回执时，找一张可以沿用的：它的 tree 与当前 HEAD 的 tree 之间只差设计文档、规则与
+ * 根说明文件（判据与推送前评审门禁同一个 `codeChangedIn`，`--no-renames` 让「代码改名成文档」两边
+ * 都出现）。只差文档就意味着代码逐字节相同，回执的证明力原样成立；所以不要求祖先关系——rebase 到
+ * 同一份代码上同样可以沿用。纯文档提交不改变任何受影响测试的结果，不该再跑一遍全仓回归。
+ * 多张都可沿用时取最近完成的一张，输出因此只由仓库状态与回执决定。
+ */
+function inheritedReceipt(repoRoot, dir) {
+  if (!existsSync(dir)) {
+    return null;
+  }
+  const candidates = readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => readReceipt(dir, name.slice(0, -'.json'.length)))
+    .filter((receipt) => receipt !== null && receiptProblem(receipt, receipt.tree) === null)
+    .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
+  for (const receipt of candidates) {
+    const files = changedFilesBetween(repoRoot, receipt.head);
+    if (files !== null && !codeChangedIn(files)) {
+      return { receipt, inherited: { from: receipt.head, files } };
+    }
+  }
+  return null;
+}
+
+/** 核对当前 HEAD 的 tree 是否有合法回执；没有时尝试沿用纯文档改动之前的那一张。 */
 export function verifyReceipt(repoRoot, options = {}) {
   const dir = options.dir ?? receiptsDirOf();
   const tree = headTreeOf(repoRoot);
   const receipt = readReceipt(dir, tree);
   if (!receipt) {
-    return { ok: false, tree, message: receiptHint(tree) };
+    const found = inheritedReceipt(repoRoot, dir);
+    return found === null
+      ? { ok: false, tree, message: receiptHint(tree) }
+      : { ok: true, tree, receipt: found.receipt, inherited: found.inherited };
   }
   const problem = receiptProblem(receipt, tree);
   if (problem) {
@@ -158,14 +197,19 @@ export function verifyReceipt(repoRoot, options = {}) {
   return { ok: true, tree, receipt };
 }
 
-/** 作为验证证据打印的内容：回执原文加一行结论。只由回执决定，见文件头。 */
-export function renderReceipt(receipt) {
+/** 作为验证证据打印的内容：回执原文加一行结论。只由回执与仓库状态决定，见文件头。 */
+export function renderReceipt(receipt, inherited) {
   const count = receipt.plans.length;
+  const via =
+    inherited === undefined
+      ? ''
+      : `沿用 ${inherited.from.slice(0, 12)} 的回执（之后只改了 ${inherited.files.length} 个文档文件），`;
   const trailer =
     count === 0
-      ? `回执 ${receipt.tree.slice(0, 12)}：0 个测试计划（本次改动未触及工作区门禁，没有可运行的受影响测试），${receipt.finishedAt}`
-      : `回执 ${receipt.tree.slice(0, 12)}：${count} 个测试计划全部通过，${receipt.finishedAt}`;
-  return `${JSON.stringify(receipt, null, 2)}\n${trailer}\n`;
+      ? `${via}回执 ${receipt.tree.slice(0, 12)}：0 个测试计划（本次改动未触及工作区门禁，没有可运行的受影响测试），${receipt.finishedAt}`
+      : `${via}回执 ${receipt.tree.slice(0, 12)}：${count} 个测试计划全部通过，${receipt.finishedAt}`;
+  const evidence = inherited === undefined ? receipt : { ...receipt, inherited };
+  return `${JSON.stringify(evidence, null, 2)}\n${trailer}\n`;
 }
 
 function parseWriteInput(input) {
@@ -195,7 +239,7 @@ export function runReceiptCommand(argv, repoRoot, options = {}) {
         io.err(`${outcome.message}\n`);
         return 1;
       }
-      io.out(renderReceipt(outcome.receipt));
+      io.out(renderReceipt(outcome.receipt, outcome.inherited));
       return 0;
     }
     if (command === 'write') {

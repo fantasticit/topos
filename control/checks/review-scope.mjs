@@ -68,7 +68,7 @@ for (const [rubric, validation] of VALIDATION_BOUND) {
     `  - id: review/${rubric}`,
     '    use: review/rubric',
     `    with: { rubric: ${rubric}, mode: advisory${validation ? `, ${validation}` : ''} }`,
-    '    when: tier >= runtime',
+    '    when: tier >= runtime and step:review/validation == pass',
   ].join('\n');
   if (!flow.includes(step)) {
     problems.push(`${rubric} 的必需 runtime 评审步骤未接入 check 流程。`);
@@ -106,10 +106,20 @@ if (
 }
 if (
   !flow.includes(
-    '  - id: review/omission\n    use: review/rubric\n    when: tier >= runtime\n    with:\n      rubric: omission\n      validationStep: review/validation\n      auditOf: review/behavior',
+    '  - id: review/omission\n    use: review/rubric\n    when: tier >= runtime and step:review/validation == pass\n    with:\n      rubric: omission\n      validationStep: review/validation\n      auditOf: review/behavior',
   )
 ) {
   problems.push('遗漏评审未引用当前 runtime 验证回执。');
+}
+
+// 机检先于评审：每个 LLM 评审步骤都以 review/validation 通过为前提。机检不过时评审判不适用、不派代理，
+// 总结论仍由 validation 的 blocked 决定；否则一次红测试要先烧掉九个评审代理才暴露。
+for (const match of flow.matchAll(
+  /^ {2}- id: (review\/[\w-]+)\n {4}use: review\/rubric\n[\s\S]*?(?=^ {2}- |(?![\s\S]))/gmu,
+)) {
+  if (!match[0].includes('when: tier >= runtime and step:review/validation == pass')) {
+    problems.push(`${match[1]} 没有以 review/validation 通过为前提。`);
+  }
 }
 
 for (const sample of cases) {

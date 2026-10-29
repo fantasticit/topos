@@ -67,6 +67,17 @@
 - [x] 5.2 `sumi-findings.md`：六条必覆盖项 + 本次撞到的四条（`output.log` 确定性、摘要只取最后一行、`sumi update`
       改写格式且不说明、`gate` 待确认时把 `approve` 命令切掉）。每条附源码位置，`gate --help` 与缺省 delta 档已实测复现
 
+## 5b. 提速（2026-10-28 追加，design §8）
+
+- [x] 5b.1 回执沿用：`tools/affected-tests-receipt.mjs` 的 `verifyReceipt` 在当前 tree 无回执时沿用「只差文档」的那张，
+      输出写明来源；`.d.mts` 补 `InheritedReceipt`。新增 4 条用例（文档提交沿用、碰代码失效、代码改名成文档失效、
+      不要求祖先但代码不同即失效、回执提交取不到时跳过——共 5 条），既有「内容变了回执失效」的夹具从根 `a.txt`
+      改为 `b.ts`（根 `.txt` 本就属于说明文件）。变异检验：去掉 `codeChangedIn` 判据 → 4 红；去掉 `--no-renames` → 1 红；
+      初版的「必须是祖先」检查删掉后用例全绿，证明它没有区分力，已删除；均逐字节还原
+- [x] 5b.2 机检先于评审：`check.flow.yaml` 8 个评审步骤加 `step:review/validation == pass`；`review-scope.mjs` 断言每个
+      评审步骤都挂这个前提，并同步两处逐字断言。变异检验：去掉 `review/domain` 的前提 → `review-scope.mjs` 点名报错；还原。
+      实跑：无回执时 `run check --tier runtime` 直接 FAIL 在 `tests/affected-receipt`，没有任何评审被派发
+
 ## 6. 推送前记录
 
 - [ ] 6.1 `pnpm -r --filter '!topos-desktop' --filter '!@topos/app' run build` 与 `node packages/topos-desktop/scripts/prepare-bundle.mjs`
@@ -111,6 +122,9 @@
 3. **建例外标签**（一次性）：`gh label create gate-exception --color B60205 --description "人工例外推送或合并：须有以「例外理由：」开头的评论"`。
 
 ## 已知口子
+
+- 提速只收了本 change 能收的两处（design §8）。仍未做：最小 CI（main 可以带红用例合入，本次 #335 即是）、
+  worktree 间共享 `dist` 与 gate 独立检出复用依赖、受影响测试按用例而非整包选择、改根 `package.json` 即全仓回归。
 
 - 诊断 §2.5（`run check` 缺省 delta 档仍给 pass）**未修**：本仓可改 `tiers` 顺序，但 pre-commit 的生成段不传档位，
   改了就卡住每次提交；留给 Sumi（findings §4）。
