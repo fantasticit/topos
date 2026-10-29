@@ -85,7 +85,7 @@ async function loadInitial(
     if (error instanceof RpcError) {
       dispatch({
         type: 'error',
-        message: `部分内容暂时无法载入。您可以继续使用应用；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`,
+        message: `「插件」页信息暂时无法载入。后台服务拒绝了本次读取。您仍可完成首次设置或继续当前工作；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`,
       });
     }
     return undefined;

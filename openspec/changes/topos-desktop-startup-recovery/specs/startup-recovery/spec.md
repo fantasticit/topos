@@ -6,7 +6,13 @@
 
 ![S1 与 S2 暗色初稿](../../assets/bootstrap-recovery-v2-dark.png)
 
+![S3 首次使用错误的亮色初稿](../../assets/bootstrap-recovery-v3-light.png)
+
+![S3 首次使用错误的暗色初稿](../../assets/bootstrap-recovery-v3-dark.png)
+
 编号 S1／S2；v2；2026-10-29；状态为前一轮实现撤回后的初稿补正、待确认；设计源 [bootstrap-recovery-v2.html](../../assets/bootstrap-recovery-v2.html)。v1 形成于旧探索提交撤回之后、前一轮实现之前，但未按真实主题渲染且误画 S1；前一轮实现已由 `474b3a4e8` 撤回，v2 在最终重新实现之前单独归档，不冒充在前一轮实现之前完成。
+
+编号 S3；v3；2026-10-29；状态为遗漏评审之后、引导页修正之前的补充初稿；设计源 [bootstrap-recovery-v3.html](../../assets/bootstrap-recovery-v3.html)，在 `c4fa542bf` 单独提交，早于实现 `b7d428ea3`。该稿的引导标题误用「你」且未画出实际错误提示的关闭入口；实现沿用既有「如何称呼您」标题和可关闭的通用提示。图片保留为事前原稿，不改写成实现后的样子。
 
 ## 行为要求
 
