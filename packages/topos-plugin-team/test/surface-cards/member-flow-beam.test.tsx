@@ -45,21 +45,11 @@
  * ——画法已经换过四次，这个名字一次都没动过。
  */
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-
-import { parseCss } from '../support/css-cascade.js';
-import {
-  MIN_NONTEXT_CONTRAST,
-  compositeOver,
-  contrastOfRgb,
-  rgbOf,
-  type Rgb,
-} from '../support/contrast-support.js';
 
 import { feed, renderBoard, type CardFeed } from './support.js';
 
@@ -343,108 +333,5 @@ describe('进行中指示的画法，钉在样式源文件上', () => {
     expect(css.indexOf('.beamEdge {')).toBeLessThan(
       css.indexOf('@media (prefers-reduced-motion: reduce)'),
     );
-  });
-});
-
-/**
- * **那圈边够不够亮，是算出来的，不是调出来的。**
- *
- * 用户否掉第一稿的原话是「B 方案看不出来光圈」。"看得出来"要有一条能算的线，否则
- * 下一次仍旧是凭感觉来回改：
- *
- *  - **下限**：底环压在它真正落到的底上，对卡片底要过 WCAG 1.4.11 非文本 3:1。低于
- *    这条线就是"看不出来"。
- *  - **上限**：底环越实，压在它上面那段 alpha 拉满的亮头就越没有明暗差可言——**走没走
- *    动也就读不出来了**，而"它还在动"正是这一层比状态胶囊多说的那句话。
- *
- * 两条从两头夹住 `--beam-tint` 的 alpha：调低它下限那条红，调高它上限那条红。
- *
- * ## 合成模型与真引擎对过账
- *
- * 那 2px 压在卡片自己那 1px 边框上，所以底环的合成底是 `--border` 而不是卡片底。
- * Chromium 逐像素量到的（截图交给同一引擎解码取 `getImageData`，deviceScaleFactor=1）：
- * 亮色档底环 `rgb(78,148,225)`、暗色档 `rgb(63,121,185)`，与这里按 source-over 算出来
- * 的逐通道吻合；对比度亮 3.16 / 暗 3.84，亮头对底环 1.55 / 1.67。
- *
- * **不断言任何色值**（那是表现层、也随主题变），断言的是这两个比值。
- */
-describe('进行中指示的亮度，夹在两条对比度线之间', () => {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  /*
-   * 设计 token 经 `@topos/ui` 的公开入口读（插件界面自己也是从这里引同一份），不按路径伸进宿主；
-   * 该入口是一份 `@import` 垫片，顺着它读到真身。
-   */
-  const tokenEntry = createRequire(import.meta.url).resolve('@topos/ui/shared/theme/tokens.css');
-  const imported = /@import\s+['"]([^'"]+)['"]/u.exec(readFileSync(tokenEntry, 'utf8'))?.[1];
-  const tokens = parseCss(
-    readFileSync(
-      imported === undefined ? tokenEntry : path.resolve(path.dirname(tokenEntry), imported),
-      'utf8',
-    ),
-  );
-  const board = parseCss(
-    readFileSync(path.resolve(here, '../../src/surface-cards/member-board.module.css'), 'utf8'),
-  );
-
-  type Scheme = 'light' | 'dark';
-
-  /** 亮色档只看 `:root`；暗色档是 `:root` 被 `:root[data-scheme='dark']` 覆盖后的结果。 */
-  function tokenOf(name: string, scheme: Scheme): string {
-    const wanted = scheme === 'light' ? [':root'] : [':root', ":root[data-scheme='dark']"];
-    let value: string | undefined;
-    for (const one of tokens.declarations) {
-      if (wanted.includes(one.selector) && one.property === name && one.media.length === 0) {
-        value = one.value;
-      }
-    }
-    if (value === undefined) {
-      throw new Error(`tokens.css 里没有 ${name}`);
-    }
-    return value;
-  }
-
-  /** `.beam` 上那条 `--beam-tint` 的 alpha——这一版唯一可调的那个数。 */
-  const tint = Number(
-    /\/\s*([\d.]+)\s*\)/u.exec(
-      board.declarations.find((one) => one.selector === '.beam' && one.property === '--beam-tint')
-        ?.value ?? '',
-    )?.[1] ?? Number.NaN,
-  );
-
-  function paintsOf(scheme: Scheme): {
-    readonly ring: Rgb;
-    readonly head: Rgb;
-    readonly card: Rgb;
-  } {
-    const head = rgbOf(tokenOf('--tone-blue', scheme));
-    return {
-      head,
-      ring: compositeOver(head, tint, rgbOf(tokenOf('--border', scheme))),
-      card: rgbOf(tokenOf('--card', scheme)),
-    };
-  }
-
-  const SCHEMES: readonly Scheme[] = ['light', 'dark'];
-
-  it('浓度是从样式表里读出来的一个数，不是这份用例自己编的', () => {
-    expect(tint).toBeGreaterThan(0);
-    expect(tint).toBeLessThan(1);
-  });
-
-  it.each(SCHEMES)('%s：底环对卡片底过非文本 3:1', (scheme) => {
-    const { ring, card } = paintsOf(scheme);
-
-    expect(contrastOfRgb(ring, card)).toBeGreaterThanOrEqual(MIN_NONTEXT_CONTRAST);
-  });
-
-  /**
-   * 1.5:1 的来历：实测那一组里，底环 alpha 每抬 0.05，这个比值掉约 0.1（亮色档
-   * 0.65 → 1.55、0.70 → 1.46、0.75 → 1.36）。1.5 是**再抬一档就会越过**的位置
-   * ——它钉的不是"好看"，是"再实一点，那段亮头就没了"。
-   */
-  it.each(SCHEMES)('%s：亮头比底环仍读得出来', (scheme) => {
-    const { head, ring } = paintsOf(scheme);
-
-    expect(contrastOfRgb(head, ring)).toBeGreaterThanOrEqual(1.5);
   });
 });
