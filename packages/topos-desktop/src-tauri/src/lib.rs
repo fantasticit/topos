@@ -881,8 +881,9 @@ fn launch_failure_text(detail: &str) -> String {
  * 剩下的依据只有 `daemon.json` 里那个进程号（{@link EndpointRead::pid}）。
  * 陈旧那一档拿不到它，那是对的：写记录的进程已经没了，本来也没有什么可停的。
  *
- * **不补第二刀。** 等不到就说等不到，把这一句交给日志与界面。硬杀会中断在途运行，
- * 并在只追加的运行记录里留下一条不完整的条目，而没有任何一处会说。
+ * **够得着的这一档不补第二刀。** 等不到就说等不到，把这一句交给日志与界面。硬杀会中断在途运行，
+ * 并在只追加的运行记录里留下一条不完整的条目，而没有任何一处会说。唯一的例外在陈旧档的挂住分支
+ * （{@link stop_hung_daemon_after}）：身份核实过、端口关了超过宽限期、且不理 SIGTERM 时才硬杀。
  */
 fn stop_daemon(root: &std::path::Path, adopted: Option<&Daemon>) -> Result<(), String> {
   let Some(pid) = read_endpoint(root).pid() else {

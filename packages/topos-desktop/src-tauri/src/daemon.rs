@@ -327,10 +327,16 @@ const HOST_PROGRAM: &str = "topos-host";
  * 这个进程的身份：Unix 上是完整命令行，Windows 上是映像名。读不到（进程没了、命令不在）就是 `None`。
  *
  * Windows 只拿映像名：命令行要经 WMI 或 PowerShell，一次一秒上下，而这条判定在启动路径上。
+ *
+ * Unix 上 `ps` **清空环境、只给 UTF-8 的 locale**：macOS 打包应用装在 `/Applications/小搭.app`，
+ * 从 Finder / Dock 启动时环境里没有 `LANG`，`ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的
+ * 入口路径永远对不上。清空环境让结果不随壳是怎么被启动的而变；用绝对路径是因为环境里不再有 `PATH`。
  */
 pub fn process_identity(pid: u32) -> Option<String> {
   #[cfg(not(windows))]
-  let output = Command::new("ps")
+  let output = Command::new("/bin/ps")
+    .env_clear()
+    .env("LC_ALL", "C.UTF-8")
     .args(["-p", &pid.to_string(), "-o", "command="])
     .output()
     .ok()?;
@@ -1155,6 +1161,29 @@ mod tests {
     let identity = process_identity(std::process::id()).expect("读得到测试进程自己的身份");
 
     assert!(identity.contains("topos_desktop"), "身份是 {identity}");
+  }
+
+  /**
+   * **命令行里有中文路径时，身份照样认得出。**
+   *
+   * macOS 打包应用装在 `/Applications/小搭.app`。从 Finder / Dock 启动时环境里没有 `LANG`，
+   * 这时 `ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的入口路径永远对不上。替身的命令行带一段
+   * 中文路径，比对用的入口也是它。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 命令行含中文路径时身份认得出入口() {
+    let entry = "/tmp/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+    let pid = spawn_orphan(&format!(
+      "sh -c 'sleep 60; :' '{entry}' </dev/null >/dev/null 2>&1 & echo $!"
+    ));
+
+    let identity = process_identity(pid);
+    let _ = terminate(pid);
+
+    let identity = identity.expect("读得到替身的身份");
+    assert!(identity.contains("小搭.app"), "身份是 {identity}");
+    assert!(command_identifies_daemon(&identity, Some(Path::new(entry))));
   }
 
   #[test]
