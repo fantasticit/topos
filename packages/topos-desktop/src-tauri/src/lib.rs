@@ -910,12 +910,32 @@ fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
  * 停不掉时返回它的进程号。
  *
  * 身份对不上的一律不碰：那是进程号被复用的无关进程，正是端口探测要防的那一种。
+ *
+ * **正在正常收场的后台服务也会短暂处在这个状态**：宿主收场时先关监听、最后才删端点记录。
+ * 所以认出之后先等一段宽限期（{@link HUNG_GRACE_MS}）：进程自己退了、或者记录被删被改了，
+ * 都说明它在收场，不碰它；宽限期满仍原样，才终止。Windows 上的终止是 `taskkill /F`，
+ * 落在收场半途会打断还锁与心跳终局。
  */
 fn stop_hung_daemon(root: &std::path::Path) -> Option<u32> {
+  stop_hung_daemon_after(root, HUNG_GRACE_MS)
+}
+
+/// 认定挂住之前给它自己收场的时间。宿主的收场是几步文件操作，远小于这个数。
+const HUNG_GRACE_MS: u64 = 10_000;
+const HUNG_GRACE_TICK_MS: u64 = 200;
+
+fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> {
   let raw = endpoint_raw(root);
   let pid = daemon::hung_daemon_pid(raw.as_deref(), &process_alive, &port_answers, &|pid, entry| {
     daemon::process_identity(pid).is_some_and(|identity| daemon::command_identifies_daemon(&identity, entry))
   })?;
+  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(grace_ms);
+  while std::time::Instant::now() < deadline {
+    if !process_alive(pid) || endpoint_raw(root) != raw {
+      return None;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(HUNG_GRACE_TICK_MS));
+  }
   terminate(pid);
   (!poll_until_gone(pid, STOP_TIMEOUT_MS)).then_some(pid)
 }
@@ -1681,8 +1701,8 @@ mod tests {
     let hung = root_recording("ours", standin);
     let reused = root_recording("theirs", stranger);
 
-    let left_over = stop_hung_daemon(&hung);
-    let untouched = stop_hung_daemon(&reused);
+    let left_over = stop_hung_daemon_after(&hung, 300);
+    let untouched = stop_hung_daemon_after(&reused, 300);
     let standin_gone = !process_alive(standin);
     let stranger_alive = process_alive(stranger);
     terminate(stranger);
@@ -1693,6 +1713,34 @@ mod tests {
     assert!(standin_gone, "挂住的后台服务应当被结束");
     assert_eq!(untouched, None);
     assert!(stranger_alive, "进程号被复用的无关进程不许被终止");
+  }
+
+  /**
+   * **正在正常收场的后台服务不被终止。**
+   *
+   * 宿主收场先关监听、最后删记录：那一刻它满足「进程在、端口不应答、身份对得上」。替身在
+   * 宽限期内删掉记录（之后仍活着，便于断言它没被杀），必须原样放过。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 宽限期内删掉记录的后台服务视为正在收场_不被终止() {
+    let root = std::env::temp_dir().join(format!("topos-hung-closing-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("建临时数据根");
+    let record = root.join(daemon::ENDPOINT_FILENAME);
+    let closing = orphan(
+      &format!("sleep 0.5; rm -f {}; sleep 60; :", record.display()),
+      "topos-host-standin",
+    );
+    std::fs::write(&record, format!(r#"{{"v":2,"address":"127.0.0.1","pid":{closing},"port":1}}"#))
+      .expect("写记录");
+
+    let left_over = stop_hung_daemon_after(&root, 5_000);
+    let alive = process_alive(closing);
+    terminate(closing);
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(left_over, None);
+    assert!(alive, "正在收场的后台服务不许被终止");
   }
 
   /// 「重新启动后台服务」走的是 `stop_daemon`：挂住的那一个同样要停掉。
