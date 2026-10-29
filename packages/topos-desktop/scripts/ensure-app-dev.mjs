@@ -30,7 +30,14 @@
  * 顶上去了。宁可什么都不起，让那行错误留在最后一屏。
  */
 import { spawn } from 'node:child_process';
-import { buildSidecar } from './build-sidecar.mjs';
+import { buildSidecar, hostTriple } from './build-sidecar.mjs';
+import {
+  bundleStep,
+  createBuildCache,
+  passthroughCache,
+  rebuildRequested,
+  runtimeStep,
+} from './incremental-build.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,21 +88,28 @@ export async function prepareDevRuntime(options = {}) {
   const exec = options.run ?? run;
   const stage = options.stage ?? buildSidecar;
   const front = options.startFrontend ?? startFrontend;
+  const cache = options.cache ?? passthroughCache;
   // 与打包同一份参数：每个根带 `...`，连同工作区依赖闭包一起构建。
-  await exec('pnpm', runtimeBuildArgs());
+  const runtime = await cache.step(runtimeStep(() => exec('pnpm', runtimeBuildArgs())));
   // 铺包排在构建之后：反过来铺的是上一次那份 `dist`，与不铺没有区别。
-  await stage();
+  await cache.step(bundleStep(hostTriple(), runtime, () => stage()));
   await front();
 }
 
 export async function ensureAppDev() {
+  /*
+   * 构建与铺包按输入内容哈希复用：源码没变就不重建、不重铺；任何一项输入变了照样全量
+   * （判据见 `incremental-build.mjs`）。`TOPOS_REBUILD=1 pnpm --filter topos-desktop dev`
+   * 无条件重建。
+   */
+  const cache = createBuildCache({ force: rebuildRequested() });
   if (await portListening(DEV_PORT)) {
     // 前端已经在跑了（另一个终端里 `pnpm --filter @topos/app dev`），但**宿主照样要重建**：
     // 端口在不代表 `dist` 是新的，而这两件事此前被合成了一个判断。
-    await prepareDevRuntime({ startFrontend: async () => undefined });
+    await prepareDevRuntime({ cache, startFrontend: async () => undefined });
     return;
   }
-  await prepareDevRuntime();
+  await prepareDevRuntime({ cache });
 }
 
 const launched =

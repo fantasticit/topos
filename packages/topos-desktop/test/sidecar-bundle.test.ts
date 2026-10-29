@@ -705,9 +705,9 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
   });
 
-  it('`prepareBundle` 构建清单里每个根及其工作区依赖闭包', () => {
+  it('`prepareBundle` 构建清单里每个根及其工作区依赖闭包', async () => {
     const built: string[] = [];
-    prepareBundle(hostTriple(), (name, _command, args) => {
+    await prepareBundle(hostTriple(), (name, _command, args) => {
       if (name !== '构建 sidecar 包树') {
         return;
       }
@@ -721,18 +721,18 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     expect(built).toEqual(DESKTOP_RUNTIME_PACKAGES.map((name) => `${name}...`));
   });
 
-  it('sidecar 包树交给 pnpm 递归构建，由 workspace 拓扑决定先后', () => {
+  it('sidecar 包树交给 pnpm 递归构建，由 workspace 拓扑决定先后', async () => {
     const invocations: string[][] = [];
-    prepareBundle(hostTriple(), (_name, _command, args) => {
+    await prepareBundle(hostTriple(), (_name, _command, args) => {
       invocations.push([...args]);
     });
 
     expect(invocations[0]).toContain('--recursive');
   });
 
-  it('界面那一份也得构建——它不进 sidecar，但 `frontendDist` 指着它', () => {
+  it('界面那一份也得构建——它不进 sidecar，但 `frontendDist` 指着它', async () => {
     const built: string[] = [];
-    prepareBundle(hostTriple(), (name, _command, args) => {
+    await prepareBundle(hostTriple(), (name, _command, args) => {
       void name;
       const at = args.indexOf('--filter');
       if (at >= 0) {
