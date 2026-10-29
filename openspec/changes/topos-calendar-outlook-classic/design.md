@@ -22,3 +22,13 @@ C06-C：读取失败显示可操作说明并允许重试；非 Windows 显示支
 ## 验收
 
 亮暗使用同一主题，窄窗口自然换行，长错误文字不溢出；键盘使用原 AppModal 焦点与按钮语义。无新增动画，减少动态效果继承组件库。测试从控制入口验证连接、周期同步、取消、重复实例与完整快照导入。真实机器当前没有经典版，验证实际缺失路径；成功 COM 读取需要经典版环境补充验收。
+
+## 实现补充
+
+重复异常实例的身份取原始实例时间，避免改期产生重复记录。通过 `PidLidExceptionReplaceTime`（PSETID_Appointment / 0x8228 / PT_SYSTIME）读取原始 UTC 时间，依据[微软属性定义](https://learn.microsoft.com/en-us/office/client-developer/outlook/mapi/pidlidexceptionreplacetime-canonical-property)。读取失败拒绝整次快照。
+
+实现验收使用本机浏览器承载生产组件和真实控制入口，覆盖缺少经典版时的提示、亮暗主题和窄窗；不替代安装包真机验收。
+
+![亮色实现](assets/implementation-light.png)
+![暗色实现](assets/implementation-dark.png)
+![窄窗错误提示](assets/implementation-narrow.png)
