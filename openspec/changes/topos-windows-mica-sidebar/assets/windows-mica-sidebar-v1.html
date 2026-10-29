@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN" data-platform="windows" data-titlebar="overlay">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Windows 11 Mica 侧栏 UX v1</title>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { background: hsl(var(--muted)); color: hsl(var(--foreground)); font-family: ui-sans-serif, system-ui, sans-serif; }
+      main.sheet { width: 1290px; padding: 32px 30px 40px; }
+      h1 { margin: 0 0 6px; font-size: 24px; }
+      .intro { margin: 0 0 22px; color: hsl(var(--foreground) / 0.64); font-size: 13px; }
+      .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+      .label { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+      .label small { display: block; margin-top: 3px; font-weight: 400; color: hsl(var(--foreground) / 0.58); }
+      /*
+       * 「桌面」与「Mica」是模拟的操作系统层，不是本产品的表面，因此用字面量：
+       * Mica 由系统采样壁纸、强模糊后再按明暗压一层中性色，这里只为说明「侧栏透出的是系统材质」。
+       * 真机观感以待验收的 Windows 11 截图为准。
+       */
+      .desk { position: relative; padding: 22px 18px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, #3f6fd8 0%, #6a5acd 45%, #e08a5a 100%); }
+      .win { position: relative; display: grid; grid-template-rows: 36px 1fr; height: 360px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; box-shadow: var(--shadow-lg); }
+      .mica .win { background: rgba(243, 243, 243, 0.86); backdrop-filter: blur(60px) saturate(1.2); }
+      :root[data-scheme='dark'] .mica .win { background: rgba(32, 32, 32, 0.86); }
+      .solid .win { background: hsl(var(--background)); }
+      .titlebar { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+      /* 实色档：标题栏与侧栏读同一个侧栏底（见 topos-windows-titlebar-surface）；Mica 档两者都不铺底 */
+      .solid .titlebar, .solid .sider { background: hsl(var(--sidebar-surface)); }
+      .mica .titlebar, .mica .sider { background: transparent; }
+      .tools { display: flex; gap: 4px; }
+      .tool { width: 24px; height: 24px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 12px; }
+      .controls { display: flex; height: 100%; }
+      .controls span { width: 38px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 11px; }
+      .body { display: grid; grid-template-columns: 128px 1fr; min-height: 0; }
+      .sider { padding: 8px 6px; font-size: 12px; }
+      .sider .item { padding: 5px 7px; border-radius: 6px; color: hsl(var(--foreground) / 0.84); }
+      .sider .item.on { background: hsl(var(--foreground) / 0.07); color: hsl(var(--foreground)); font-weight: 600; }
+      .sider .group { margin: 10px 7px 3px; font-size: 11px; color: hsl(var(--foreground) / 0.56); }
+      .content { background: hsl(var(--workspace-surface)); border-top: 1px solid hsl(var(--border)); border-left: 1px solid hsl(var(--border)); border-top-left-radius: var(--radius-control); padding: 12px 14px; font-size: 12px; }
+      .content h2 { margin: 0 0 8px; font-size: 13px; }
+      .line { height: 8px; border-radius: 4px; background: hsl(var(--foreground) / 0.08); margin: 8px 0; }
+      .notes { margin: 18px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: hsl(var(--foreground) / 0.72); }
+      .setting { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); font-size: 12px; }
+      .switch { width: 30px; height: 16px; border-radius: 999px; background: hsl(var(--foreground) / 0.18); position: relative; }
+      .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: hsl(var(--card)); }
+      .switch.on { background: hsl(var(--primary)); }
+      .switch.on::after { left: 16px; }
+      .switch.off-disabled { opacity: 0.45; }
+      .reason { display: block; color: hsl(var(--foreground) / 0.56); font-size: 11px; margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <h1>WM-01 · Windows 侧栏材质：Win11 Mica / Win10 实色</h1>
+      <p class="intro">Windows（关闭系统装饰）· 主窗口缩略 · 背景的「桌面壁纸」与 Mica 为模拟的系统层。结构、高度、命中区、窗控与正文框线均不变。</p>
+      <div class="row">
+        <section class="mica">
+          <p class="label">WM-01a · Windows 11（build ≥ 22000）<small>标题栏与侧栏同为 Mica，正文保持实色工作面</small></p>
+          <div class="desk">
+            <div class="win">
+              <div class="titlebar"><div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div><div class="controls"><span>—</span><span>☐</span><span>✕</span></div></div>
+              <div class="body">
+                <nav class="sider"><div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div><div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div></nav>
+                <div class="content"><h2>季度复盘整理</h2><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="setting"><span>降低侧栏透明度<span class="reason">关闭侧栏透明效果，使用实色背景。</span></span><span class="switch"></span></div>
+        </section>
+        <section class="solid">
+          <p class="label">WM-01b · Windows 10 / 材质安装失败<small>与现行实色一致：标题栏与侧栏同为侧栏底</small></p>
+          <div class="desk">
+            <div class="win">
+              <div class="titlebar"><div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div><div class="controls"><span>—</span><span>☐</span><span>✕</span></div></div>
+              <div class="body">
+                <nav class="sider"><div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div><div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div></nav>
+                <div class="content"><h2>季度复盘整理</h2><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="setting"><span>降低侧栏透明度<span class="reason">当前设备或窗口不支持侧栏透明效果。</span></span><span class="switch off-disabled"></span></div>
+        </section>
+        <section class="solid">
+          <p class="label">WM-01c · Windows 11 + 降低透明度 / 高对比度<small>回到实色；窗口仍是 Mica 窗口，但网页整片铺实</small></p>
+          <div class="desk">
+            <div class="win">
+              <div class="titlebar"><div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div><div class="controls"><span>—</span><span>☐</span><span>✕</span></div></div>
+              <div class="body">
+                <nav class="sider"><div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div><div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div></nav>
+                <div class="content"><h2>季度复盘整理</h2><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="setting"><span>降低侧栏透明度<span class="reason">关闭侧栏透明效果，使用实色背景。</span></span><span class="switch on"></span></div>
+        </section>
+      </div>
+      <ol class="notes">
+        <li>Windows 不套用 macOS 的双色温渐变与半透明填充：Mica 自带按明暗压色，再叠一层会把壁纸色压脏；侧栏与标题栏直接露出 Mica（与 Windows 11 自带应用的导航窗格一致）。</li>
+        <li>主题切换（浅色 / 深色 / 跟随系统）时 Mica 的明暗跟随同一偏好；正文工作面始终实色，不接材质。</li>
+        <li>降级：Windows 10 不使用 Acrylic（拖动、缩放时卡顿），窗口按不透明方式创建，与现在逐像素相同；Windows 11 上材质安装失败时网页层回实色，不出现透明窗口。</li>
+        <li>「降低侧栏透明度」在 Win11 可用、Win10 禁用并说明原因（沿用 topos-theme-system 的不可用状态）。系统「透明效果」关闭时 Mica 由系统自行退为实色。</li>
+      </ol>
+    </main>
+  </body>
+</html>
