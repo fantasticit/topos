@@ -539,7 +539,8 @@ export function runAffectedTestsForPush(
     return { files, affected, plans };
   }
   const scopeProblem =
-    mode === 'native-windows' ? null : longCoverageScopeProblem(scopeFiles, workspaces);
+    // 覆盖率阻断按根清单缩小前的范围判定，与主干一致：根清单变化时主干全仓回归、不会因此阻断
+    mode === 'native-windows' ? null : longCoverageScopeProblem(lockScoped, workspaces);
   if (scopeProblem) {
     throw new Error(scopeProblem);
   }

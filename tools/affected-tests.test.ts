@@ -2894,6 +2894,25 @@ describe('根清单只新增脚本的回归范围', () => {
     }
   });
 
+  test('真实推送流程：同次推送里未登记的界面源码不因根清单缩小而新增阻断（与主干一致）', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      mkdirSync(path.join(directory, 'packages/topos-app/src'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'packages/topos-app/src/Unregistered.tsx'),
+        'export const x = 1;\n',
+      );
+      const { result } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run', 'verify:affected': 'node tools/verify-affected.mjs' }),
+      );
+      expect(result.affected).toEqual(expect.arrayContaining(['@topos/app', '@topos/tools']));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   test('真实推送流程：根清单改了依赖时仍然全部包都跑', () => {
     const { directory, base } = rootManifestRepo();
     try {
