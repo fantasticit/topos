@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>启动恢复 UX v3</title>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body { background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: ui-sans-serif, system-ui, sans-serif; }
+      main { width: 1180px; margin: 0 auto; padding: 36px 30px 48px; }
+      h1 { margin: 0 0 8px; font-size: 27px; }
+      .intro { margin: 0 0 22px; color: hsl(var(--foreground) / 0.64); font-size: 14px; }
+      .window { display: flex; align-items: center; justify-content: center; width: 1120px; height: 590px; border: 1px solid hsl(var(--border)); border-radius: 13px; background: hsl(var(--background)); }
+      .card { display: grid; gap: 22px; width: 560px; padding: 32px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-modal); background: hsl(var(--card)); box-shadow: var(--shadow-lg); }
+      .progress { display: flex; gap: 8px; font-size: 12px; }
+      .step { padding: 6px 12px; border-radius: 999px; background: hsl(var(--foreground) / 0.05); color: hsl(var(--foreground) / 0.56); }
+      .step.current { background: hsl(var(--tone-blue) / 0.14); color: hsl(var(--tone-blue)); font-weight: 600; }
+      .alert { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid hsl(var(--danger) / 0.46); border-radius: 8px; background: hsl(var(--danger) / 0.08); font-size: 13px; line-height: 1.5; }
+      .alert svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; color: hsl(var(--danger)); }
+      .head { display: grid; gap: 9px; }
+      .icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: hsl(var(--tone-blue) / 0.14); color: hsl(var(--tone-blue)); font-size: 23px; }
+      h2 { margin: 0; font-size: 22px; }
+      .hint { margin: 0; color: hsl(var(--foreground) / 0.62); font-size: 13px; }
+      .input { height: 40px; padding: 10px 13px; border: 1px solid hsl(var(--border)); border-radius: 8px; color: hsl(var(--foreground) / 0.45); font-size: 13px; }
+      .actions { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+      .primary { padding: 9px 17px; border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .note { margin: 14px 0 0; color: hsl(var(--foreground) / 0.58); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>S3 · 首次使用时的可降级读取错误</h1>
+      <p class="intro">错误出现在当前引导卡片内；用户仍可继续完成首次设置。</p>
+      <div class="window">
+        <div class="card">
+          <div class="progress"><span class="step current">称呼</span><span class="step">工作区</span><span class="step">模型</span></div>
+          <div class="alert" role="alert">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 4.5v4.25M8 11.5h.01" stroke="currentColor" stroke-linecap="round"/></svg>
+            <span>部分内容暂时无法载入。您可以继续完成首次设置；若问题持续，请完整退出并重新打开应用。</span>
+          </div>
+          <div class="head"><div class="icon" aria-hidden="true">✦</div><h2>如何称呼你？</h2><p class="hint">填写称呼，让后续交流更自然。</p></div>
+          <div class="input">输入称呼</div>
+          <div class="actions"><span>先跳过</span><span class="primary">继续</span></div>
+        </div>
+      </div>
+      <p class="note">使用现有错误提示组件；亮暗主题由同一份真实 token 渲染。关闭提示仅隐藏错误，不影响引导进度。</p>
+    </main>
+  </body>
+</html>
