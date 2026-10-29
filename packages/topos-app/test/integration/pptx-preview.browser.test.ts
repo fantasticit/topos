@@ -212,7 +212,13 @@ it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () =
     await page.getByText('从头演示 (F5)', { exact: true }).click();
     await page.locator('[data-testid="player-view"]').waitFor();
     const originalPreview = await page.locator('[data-preview-pptx-mount="true"]').elementHandle();
+    const originalPlayer = await page.locator('[data-testid="player-view"]').elementHandle();
+    const originalCanvas = await page.locator('[data-testid="player-view"] canvas').elementHandle();
+    const canvasCount = await page.locator('[data-testid="player-view"] canvas').count();
     expect(originalPreview).not.toBeNull();
+    expect(originalPlayer).not.toBeNull();
+    expect(originalCanvas).not.toBeNull();
+    expect(canvasCount).toBeGreaterThan(0);
     await page.getByRole('button', { name: '进入全屏' }).click();
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
@@ -220,10 +226,15 @@ it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () =
     await page.getByRole('button', { name: '退出全屏' }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
     expect(await page.locator('[data-preview-pptx-mount="true"]').count()).toBe(1);
+    expect(await page.locator('[data-testid="player-view"]').count()).toBe(1);
+    expect(await page.locator('[data-testid="player-view"] canvas').count()).toBe(canvasCount);
     expect(
       await page.evaluate(
-        (element) => document.querySelector('[data-preview-pptx-mount="true"]') === element,
-        originalPreview,
+        ([preview, player, canvas]) =>
+          document.querySelector('[data-preview-pptx-mount="true"]') === preview &&
+          document.querySelector('[data-testid="player-view"]') === player &&
+          document.querySelector('[data-testid="player-view"] canvas') === canvas,
+        [originalPreview, originalPlayer, originalCanvas],
       ),
     ).toBe(true);
   } finally {
