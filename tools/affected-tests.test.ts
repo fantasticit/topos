@@ -2703,7 +2703,15 @@ describe('根清单只改脚本的回归范围', () => {
       ),
     ).toEqual(['test', 'test:coverage']);
     // 按正则或通配批量调用时还原不出调用关系，保留全仓回归
-    for (const batch of ['pnpm run "/^lint:.*/"', 'npm-run-all lint:*', 'run-p lint:*']) {
+    for (const batch of [
+      'pnpm run "/^lint:.*/"',
+      'pnpm run --parallel "/^lint:.*/"',
+      'pnpm run -r /^lint:/',
+      'pnpm "/^lint:/"',
+      'npm-run-all lint:*',
+      'run-p lint:*',
+      'concurrently "pnpm:lint:*"',
+    ]) {
       expect(
         rootScriptChanges(
           manifest({ lint: batch, 'lint:a': 'eslint a' }),
@@ -2711,6 +2719,13 @@ describe('根清单只改脚本的回归范围', () => {
         ),
       ).toBeNull();
     }
+    // 相对路径里的斜杠不算批量调用，范围照常缩小
+    expect(
+      rootScriptChanges(
+        manifest({ lint: 'node tools/lint.mjs', 'lint:a': 'eslint a' }),
+        manifest({ lint: 'node tools/lint.mjs', 'lint:a': 'eslint a --fix' }),
+      ),
+    ).toEqual(['lint:a']);
     expect(
       rootScriptChanges(
         before,

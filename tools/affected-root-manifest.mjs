@@ -4,7 +4,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { baseForUpdate, git, withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
 
 const ROOT_MANIFEST = 'package.json';
-const PATTERN_RUN = /\b(?:npm-run-all2?|run-s|run-p|concurrently)\b|\brun\s+["']?\//u;
+// 批量运行工具，或任意位置上形如 `/…/` 的参数（pnpm 的正则选脚本，不管 run 前后夹了什么参数、
+// 是否省略 run）。绝对路径也会命中，只会让范围变宽
+const PATTERN_RUN = /\b(?:npm-run-all2?|run-s|run-p|concurrently)\b|(?:^|\s)["']?\/[^\s"']*\//u;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function readManifest(text) {
