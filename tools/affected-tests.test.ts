@@ -2660,7 +2660,7 @@ describe('锁文件范围的保守回退', () => {
   );
 });
 
-describe('根清单只改脚本的回归范围', () => {
+describe('根清单只新增脚本的回归范围', () => {
   const manifest = (scripts: Record<string, string>, extra: Record<string, unknown> = {}) =>
     JSON.stringify({ name: 'root', private: true, scripts, ...extra });
 
@@ -2682,28 +2682,33 @@ describe('根清单只改脚本的回归范围', () => {
       rootScriptChanges(before, manifest({ test: 'vitest run --bail', lint: 'eslint .' })),
     ).toBeNull();
     expect(rootScriptChanges(before, manifest({ test: 'vitest run' }))).toBeNull();
-    // 新增被已有根脚本调用的 b：直接与间接调用它的 a、c 一并计入
+    // 新增被已有根脚本调用的 x:b：直接与间接调用它的 a、c 一并计入
     expect(
       rootScriptChanges(
-        manifest({ a: 'pnpm run b', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
-        manifest({ a: 'pnpm run b', b: 'vitest run', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
+        manifest({ a: 'pnpm run x:b', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
+        manifest({
+          a: 'pnpm run x:b',
+          'x:b': 'vitest run',
+          c: 'pnpm a && pnpm lint',
+          lint: 'eslint .',
+        }),
       ),
-    ).toEqual(['a', 'b', 'c']);
+    ).toEqual(['a', 'c', 'x:b']);
     // 调用方定义在被调方之前：只扫一遍传不到 c，必须迭代到不再增长
     expect(
       rootScriptChanges(
-        manifest({ c: 'pnpm a', a: 'pnpm run b' }),
-        manifest({ c: 'pnpm a', a: 'pnpm run b', b: 'vitest run' }),
+        manifest({ c: 'pnpm a', a: 'pnpm run x:b' }),
+        manifest({ c: 'pnpm a', a: 'pnpm run x:b', 'x:b': 'vitest run' }),
       ),
-    ).toEqual(['a', 'b', 'c']);
-    // 按字面量包含匹配：新增 test 会带出 test:coverage，范围偏宽不偏窄
+    ).toEqual(['a', 'c', 'x:b']);
+    // 按字面量包含匹配：新增 test:unit 会带出 test:unit:watch，范围偏宽不偏窄
     expect(
       rootScriptChanges(
-        manifest({ 'test:coverage': 'pnpm test --coverage' }),
-        manifest({ test: 'vitest run', 'test:coverage': 'pnpm test --coverage' }),
+        manifest({ 'test:unit:watch': 'pnpm test:unit --watch' }),
+        manifest({ 'test:unit': 'vitest run', 'test:unit:watch': 'pnpm test:unit --watch' }),
       ),
-    ).toEqual(['test', 'test:coverage']);
-    // 生命周期钩子由包管理器隐式调用，不按名字出现：全仓
+    ).toEqual(['test:unit', 'test:unit:watch']);
+    // 允许名单之外的新增名可能被包管理器隐式调用（生命周期、pre/post 钩子、pnpm:*），或无命名空间：全仓
     for (const hook of [
       'prelint',
       'posttest',
@@ -2711,6 +2716,8 @@ describe('根清单只改脚本的回归范围', () => {
       'prepare',
       'install',
       'dependencies',
+      'pnpm:devPreinstall',
+      'release',
     ]) {
       expect(
         rootScriptChanges(
@@ -2936,7 +2943,7 @@ describe('根清单只改脚本的回归范围', () => {
       const { result, executed } = pushRootManifest(
         directory,
         base,
-        manifest({ test: 'vitest run', release: 'node x.mjs' }),
+        manifest({ test: 'vitest run', 'release:notes': 'node x.mjs' }),
       );
       expect(result.affected).toEqual([]);
       expect(executed).toEqual([]);

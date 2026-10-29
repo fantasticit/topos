@@ -117,7 +117,7 @@ export function lockfileWorkspaceFiles(
 
 /**
  * 根清单只新增了脚本时返回新增名，连同直接或间接调用它们的根脚本；已有脚本被改写或删除、
- * 新增名是生命周期钩子、根脚本按正则或通配批量调用、其它字段有变化或无法解析时返回 null。
+ * 新增名不是带命名空间冒号的普通名、根脚本按正则或通配批量调用、其它字段有变化或无法解析时返回 null。
  */
 export function rootScriptChanges(before: string, after: string): string[] | null;
 
@@ -129,7 +129,7 @@ export function workspacesReferencingScripts(
   workspaces: readonly Pick<WorkspacePackage, 'directory'>[],
 ): string[] | null;
 
-/** 根清单只改 `scripts` 时换成引用这些脚本的工作区清单；任一推送缩不了时原样返回。 */
+/** 根清单只新增了可缩小的脚本时换成引用这些脚本的工作区清单；任一推送缩不了时原样返回。 */
 export function scopeRootManifestForPush(
   files: readonly string[],
   updates: readonly PushUpdate[],

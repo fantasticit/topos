@@ -7,8 +7,10 @@ const ROOT_MANIFEST = 'package.json';
 // 批量运行工具，或任意位置上形如 `/…/` 的参数（pnpm 的正则选脚本，不管 run 前后夹了什么参数、
 // 是否省略 run）。绝对路径也会命中，只会让范围变宽
 const PATTERN_RUN = /\b(?:npm-run-all2?|run-s|run-p|concurrently)\b|(?:^|\s)["']?\/[^\s"']*\//u;
-// 包管理器隐式调用的脚本名：`pre<X>` / `post<X>` 钩子与安装、发布生命周期
-const LIFECYCLE = /^(?:pre|post)|^(?:install|dependencies|publish)$/u;
+// 允许缩小范围的新增脚本名：带命名空间冒号（`verify:affected`），且不以 pre / post / pnpm: 开头。
+// npm 与 pnpm 隐式调用的脚本名（install、prepare、pre<X>、post<X>、pnpm:devPreinstall 等）都不满足，
+// 用允许名单而非拒绝名单，包管理器新增的隐式钩子也不会被放过
+const NARROWABLE_NAME = /^(?!pre|post|pnpm:)[a-z0-9][\w.-]*:[\w.:-]+$/u;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function readManifest(text) {
@@ -27,7 +29,7 @@ function readManifest(text) {
  * （`a: 'pnpm run b'` 新增了 b 也算 a）。只有这种情况能按名字找全受影响方：新增脚本改变不了
  * 已有命令的行为，除非被已有命令按名字调用（闭包找出来），或被隐式调用（下列情况）。
  * 下列情况都返回 null，保留全仓回归：已有脚本被改写或删除（会改变已有命令，调用方式无法穷举）；
- * 新增名是生命周期钩子（`pre*` / `post*` / `install` 等，由包管理器隐式调用）；根脚本按正则或
+ * 新增名不是带命名空间冒号的普通名（可能被包管理器隐式调用，如 `prepare`、`pnpm:devPreinstall`）；根脚本按正则或
  * 通配批量调用脚本；依赖、`pnpm` 设置等其它字段有变化；无法解析。
  * 按字面量包含匹配，`test` 会带出 `test:coverage`，范围只会偏宽。
  */
@@ -48,7 +50,9 @@ export function rootScriptChanges(beforeText, afterText) {
   );
   const commands = [...Object.values(beforeScripts), ...Object.values(afterScripts)];
   if (
-    [...changed].some((name) => Object.hasOwn(beforeScripts, name) || LIFECYCLE.test(name)) ||
+    [...changed].some(
+      (name) => Object.hasOwn(beforeScripts, name) || !NARROWABLE_NAME.test(name),
+    ) ||
     commands.some((command) => typeof command === 'string' && PATTERN_RUN.test(command))
   ) {
     return null;
@@ -111,7 +115,7 @@ export function workspacesReferencingScripts(repoRoot, sha, names, workspaces) {
 }
 
 /**
- * 根清单只改了 `scripts` 时，把它换成引用这些脚本名的工作区清单，交给现有的直接改动规则；
+ * 根清单只新增了可缩小的脚本时（见 rootScriptChanges），把它换成引用这些脚本名的工作区清单，交给现有的直接改动规则；
  * 其它情况原样返回，由 `requiresEveryWorkspace` 跑全仓。
  */
 export function scopeRootManifestForPush(files, updates, repoRoot, remoteName, workspaces) {
