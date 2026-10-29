@@ -18,7 +18,8 @@ function readManifest(text) {
 }
 
 /**
- * 根清单只改了 `scripts` 时返回新增、删除或改写的脚本名（可为空数组）；
+ * 根清单只改了 `scripts` 时返回新增、删除或改写的脚本名（可为空数组），
+ * 连同前后两版里直接或间接调用它们的根脚本（`a: 'pnpm run b'` 改了 b 也算 a）；
  * 依赖、`pnpm` 设置等其它字段有变化或无法解析时返回 null，保留全仓回归。
  */
 export function rootScriptChanges(beforeText, afterText) {
@@ -32,10 +33,25 @@ export function rootScriptChanges(beforeText, afterText) {
   if (!isDeepStrictEqual(beforeRest, afterRest)) {
     return null;
   }
-  const names = new Set([...Object.keys(beforeScripts), ...Object.keys(afterScripts)]);
-  return [...names]
-    .filter((name) => !isDeepStrictEqual(beforeScripts[name], afterScripts[name]))
-    .sort();
+  const all = new Set([...Object.keys(beforeScripts), ...Object.keys(afterScripts)]);
+  const changed = new Set(
+    [...all].filter((name) => !isDeepStrictEqual(beforeScripts[name], afterScripts[name])),
+  );
+  // 按字面量向上闭包：调用了已选脚本名的根脚本也要回归引用它的工作区
+  const commandsOf = (name) =>
+    [beforeScripts[name], afterScripts[name]]
+      .filter((command) => typeof command === 'string')
+      .join('\n');
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const name of all) {
+      if (!changed.has(name) && [...changed].some((target) => commandsOf(name).includes(target))) {
+        changed.add(name);
+        grew = true;
+      }
+    }
+  }
+  return [...changed].sort();
 }
 
 /** 路径所属的工作区目录：嵌套工作区（`tools/eslint-plugin-topos`）取最长前缀。 */

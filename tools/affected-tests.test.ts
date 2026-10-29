@@ -2676,6 +2676,18 @@ describe('根清单只改脚本的回归范围', () => {
       ),
     ).toEqual(['lint', 'test', 'verify:affected']);
     expect(rootScriptChanges(before, before)).toEqual([]);
+    // 改了被其它根脚本调用的 b：直接与间接调用它的 a、c 一并计入
+    expect(
+      rootScriptChanges(
+        manifest({ a: 'pnpm run b', b: 'vitest run', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
+        manifest({
+          a: 'pnpm run b',
+          b: 'vitest run --bail',
+          c: 'pnpm a && pnpm lint',
+          lint: 'eslint .',
+        }),
+      ),
+    ).toEqual(['a', 'b', 'c']);
     expect(
       rootScriptChanges(
         before,
