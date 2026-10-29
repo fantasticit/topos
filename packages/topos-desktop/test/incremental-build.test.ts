@@ -35,7 +35,7 @@ beforeAll(() => {
   write('package.json', '{"name":"root"}');
   write('pnpm-lock.yaml', 'lockfileVersion: 9\n');
   write('README.md', '说明\n');
-  write('distribution/topos-plugin-bundles.json', '{}');
+  write('distribution/release-policy.json', '{}');
   write('tools/copy-ui-styles.mjs', '// 构建脚本\n');
   write(
     'packages/topos-host/package.json',
@@ -84,10 +84,10 @@ describe('运行时闭包构建的输入', () => {
     expect(await changes('packages/topos-ui/src/index.ts', 'export const x = 1;\n')).toBe(true);
   });
 
-  it('锁文件、发行清单、构建工具与打包脚本自身改了都算变化', async () => {
+  it('锁文件、发行目录、构建工具与打包脚本自身改了都算变化', async () => {
     expect([
       await changes('pnpm-lock.yaml', 'lockfileVersion: 9\n# x\n'),
-      await changes('distribution/topos-plugin-bundles.json', '{"x":1}'),
+      await changes('distribution/release-policy.json', '{"x":1}'),
       await changes('tools/copy-ui-styles.mjs', '// 改了\n'),
       await changes('packages/topos-desktop/scripts/prepare-bundle.mjs', '// 改了\n'),
     ]).toEqual([true, true, true, true]);
