@@ -1,4 +1,4 @@
-import { Button, Input } from 'antd';
+import { Alert, Button, Input } from 'antd';
 import { ArrowRight, Check, Cpu, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useState } from 'react';
 
@@ -49,6 +49,8 @@ export function Onboarding(props: {
   onSkipName: () => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
+  lastError?: string | undefined;
+  onDismissError?: (() => void) | undefined;
 }) {
   const skipped: readonly OnboardingStep[] = props.nameSkipped === true ? ['name'] : [];
   const step = missingSteps(props)[0];
@@ -65,6 +67,17 @@ export function Onboarding(props: {
     <section className={styles.screen} data-onboarding={step} data-tauri-drag-region>
       <div className={styles.card}>
         <Progress current={step} skipped={skipped} facts={props} />
+        {props.lastError ? (
+          <Alert
+            type="error"
+            showIcon
+            closable
+            title={props.lastError}
+            {...(props.onDismissError === undefined ? {} : { onClose: props.onDismissError })}
+            data-onboarding-error="true"
+            data-host-error="true"
+          />
+        ) : null}
         <header className={styles.head}>
           <span className={styles.icon} data-tone={TONES[step]} aria-hidden="true">
             <StepIcon step={step} />

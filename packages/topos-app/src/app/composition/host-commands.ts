@@ -12,6 +12,8 @@ import type { ComposerSendShortcut } from '@/features/preferences/model/index.js
 import { asWorkspaces } from '@/features/workspaces/data/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
+import { RpcError } from '../../platform/host/rpc-client.js';
+import { BRAND_NAME } from '../../shared/lib/brand.js';
 
 /**
  * 重读一次插件命令表，并把结果（或失败）灌回界面。
@@ -61,6 +63,8 @@ export async function bootstrapHost(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   await loadInitial(bridge, dispatch);
+  // 通道接通不等于数据已就绪；只有首轮全部读完才清除上次断线提示。
+  dispatch({ type: 'connected', connected: true });
   dispatch({ type: 'hydrate', bootstrapped: true });
 }
 
@@ -68,27 +72,33 @@ async function loadInitial(
   bridge: HostBridge,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  dispatch({ type: 'connected', connected: true });
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
   /*
    * 插件目录与开关是**进程级**的，不随工作区变，因此留在这一层拉一次：同一份 `plugin.list`
    * 投影成目录与开关两张表，不各问一次（两次之间插进一次启停，两张表就对不上）。
    *
-   * **宿主不答时给空表**，首轮拉取不该因为多问了一句而整个失败——那会让一台正常的机器
-   * 弹出建工作区的引导。
+   * **目录读取失败时保留旧表**，首轮拉取不该因为多问了一句而整个失败；宿主明确拒绝
+   * 请求时还要显示错误，不能把读取失败当成目录确实为空。
    */
-  const listed: unknown = await bridge.call('plugin.list').catch(() => []);
-  const capabilities = capabilityRowsOf(listed);
-  const pluginCatalog = pluginCatalogRowsOf(listed);
+  const listed: unknown = await bridge.call('plugin.list').catch((error: unknown) => {
+    if (error instanceof RpcError) {
+      dispatch({
+        type: 'error',
+        message: `「插件」页信息暂时无法载入。后台服务拒绝了本次读取。您仍可完成首次设置或继续当前工作；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`,
+      });
+    }
+    return undefined;
+  });
   dispatch({
     type: 'hydrate',
     workspaces,
     models: modelDoc.profiles,
     modelChannels: modelDoc.channels,
     currentModelId: modelDoc.currentId,
-    capabilities,
-    pluginCatalog,
+    ...(listed === undefined
+      ? {}
+      : { capabilities: capabilityRowsOf(listed), pluginCatalog: pluginCatalogRowsOf(listed) }),
   });
   /*
    * **开在上次那个工作区上**，而不是列表里的第一个。

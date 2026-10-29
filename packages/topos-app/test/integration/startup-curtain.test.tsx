@@ -11,11 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
 
-/** 一个"已经连上了"的替身：这一屏只关心 bridge 在不在，它答什么无所谓。 */
+/** 一个能答完首轮请求的替身。 */
 function connectedBridge(): HostBridge {
   return {
-    call: async () => undefined,
+    call: async (method) => (method === 'model.list' || method === 'desktop.settings' ? {} : []),
     attach: () => undefined,
     subscribe: () => () => undefined,
     close: () => undefined,
@@ -37,6 +38,62 @@ afterEach(() => {
 });
 
 describe('启动过渡页', () => {
+  it('通道已建立但首轮工作区尚未读完时仍遮住空界面', () => {
+    let finishWorkspace = (_value: unknown): void => undefined;
+    const pendingWorkspace = new Promise<unknown>((resolve) => {
+      finishWorkspace = resolve;
+    });
+    const bridge: HostBridge = {
+      ...connectedBridge(),
+      call: async (method) => (method === 'workspace.list' ? pendingWorkspace : []),
+    };
+    render(<App bridge={bridge} />);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(curtain()).not.toBeNull();
+    finishWorkspace([]);
+  });
+
+  it('首轮请求报连接故障后移走遮罩，让恢复提示可见', async () => {
+    let fail = (_reason: Error): void => undefined;
+    const pending = new Promise<unknown>((_resolve, reject) => {
+      fail = reject;
+    });
+    const bridge: HostBridge = {
+      ...connectedBridge(),
+      call: async (method) => (method === 'workspace.list' ? pending : []),
+    };
+    render(<App bridge={bridge} />);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(curtain()).not.toBeNull();
+    await act(async () => {
+      fail(new Error('后台服务未应答'));
+    });
+    expect(document.querySelector('[data-host-error]')).not.toBeNull();
+    expect(curtain()).toBeNull();
+  });
+
+  it('宿主明确拒绝首轮请求时移走遮罩，让操作错误可见', async () => {
+    const bridge: HostBridge = {
+      ...connectedBridge(),
+      call: async (method) => {
+        if (method === 'workspace.list') {
+          throw new RpcError(-32000, '宿主拒绝');
+        }
+        return [];
+      },
+    };
+    render(<App bridge={bridge} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(document.querySelector('[data-host-error]')).not.toBeNull();
+    expect(curtain()).toBeNull();
+  });
+
   it('还没连上后台服务、且已经等过阈值时盖住界面', () => {
     render(<App />);
 
@@ -58,11 +115,11 @@ describe('启动过渡页', () => {
     expect(curtain()).toBeNull();
   });
 
-  it('一开始就连得上时，一次都不出现', () => {
+  it('首轮数据在阈值内到齐时，一次都不出现', async () => {
     render(<App bridge={connectedBridge()} />);
 
-    act(() => {
-      vi.advanceTimersByTime(5000);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
     });
 
     expect(curtain()).toBeNull();
