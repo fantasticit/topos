@@ -89,3 +89,58 @@ it('真实浏览器可建立音视频播放器并在亮暗、窄窗保留控件'
     }
   }
 }, 60_000);
+
+it('对话内嵌视频与侧栏一样具有可播放的非零视口', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    await page.locator('[data-media-inline-fixture] [data-session-file-card]').click();
+    const media = page.locator('[data-media-inline-fixture] video');
+    await media.waitFor({ state: 'attached' });
+    await page.locator('[data-media-inline-fixture] [data-preview-media-state="ready"]').waitFor();
+    const viewport = await media.evaluate((element) => element.getBoundingClientRect());
+    expect(viewport.width).toBeGreaterThan(200);
+    expect(viewport.height).toBeGreaterThan(100);
+    await page.locator('[data-media-inline-fixture] xg-start').click();
+    await page.waitForFunction(
+      () =>
+        ((document.querySelector('[data-media-inline-fixture] video') as HTMLVideoElement | null)
+          ?.currentTime ?? 0) > 0,
+    );
+    await page.locator('[data-media-inline-audio-fixture] [data-session-file-card]').click();
+    await page
+      .locator('[data-media-inline-audio-fixture] [data-preview-media-state="ready"]')
+      .waitFor();
+    expect(
+      await page
+        .locator('[data-media-inline-audio-fixture] [data-preview-media]')
+        .evaluate((element) => element.getBoundingClientRect().height),
+    ).toBeGreaterThan(100);
+    await page.locator('[data-media-inline-audio-fixture] audio').waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: '播放音频' }).last().click();
+    await page.waitForFunction(
+      () =>
+        ((
+          document.querySelector(
+            '[data-media-inline-audio-fixture] audio',
+          ) as HTMLAudioElement | null
+        )?.currentTime ?? 0) > 0,
+    );
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await page.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-dark.png',
+        ),
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({ width: 700, height: 900 });
+    const narrow = await media.evaluate((element) => element.getBoundingClientRect());
+    expect(narrow.width).toBeGreaterThan(100);
+    expect(narrow.width).toBeLessThan(viewport.width);
+    expect(narrow.height).toBeGreaterThan(100);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

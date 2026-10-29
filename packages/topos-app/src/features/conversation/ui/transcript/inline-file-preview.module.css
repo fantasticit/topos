@@ -211,17 +211,37 @@
 }
 
 /*
- * HTML 与 PPTX 都会监听自己的容器尺寸。让它们跟着 240ms 的高度补间逐帧重排，外层任务流
- * 的虚拟列表又会逐帧重测并校正滚动位置，结果不是平滑展开，而是整页来回抖动。富预览
- * 因此直接落到固定阅读视口；普通文本、Markdown 与图片仍保留原来的展开动效。
+ * 富预览需要稳定视口。HTML 与 PPTX 跟着高度补间逐帧重排会使任务流抖动；音视频
+ * 播放器若在未定高的容器中初始化，媒体节点高度会保持为零。这里直接给它们确定高度，
+ * 普通文本、Markdown 与图片仍保留原来的展开动效。
  */
-.card:is([data-inline-file-mode='html'], [data-inline-file-mode='pptx']) .body {
+.card:is(
+    [data-inline-file-mode='html'],
+    [data-inline-file-mode='pptx'],
+    [data-inline-file-mode='audio'],
+    [data-inline-file-mode='video']
+  )
+  .body {
   transition: none;
 }
 
-.card:is([data-inline-file-mode='html'], [data-inline-file-mode='pptx']) .bodyContent {
+.card:is(
+    [data-inline-file-mode='html'],
+    [data-inline-file-mode='pptx'],
+    [data-inline-file-mode='video']
+  )
+  .bodyContent {
   height: 420px;
   max-height: 420px;
+  overflow: hidden;
+  padding: 0;
+  opacity: 1;
+  transition: none;
+}
+
+.card[data-inline-file-mode='audio'] .bodyContent {
+  height: 148px;
+  max-height: 148px;
   overflow: hidden;
   padding: 0;
   opacity: 1;
