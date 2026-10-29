@@ -45,6 +45,8 @@ async function open(
     modal?: 'open' | 'closed';
     inspector?: 'open' | 'closed';
     connected?: boolean;
+    translucency?: 'native' | 'none';
+    reduced?: boolean;
   } = {},
 ): Promise<Page> {
   const {
@@ -56,14 +58,32 @@ async function open(
     modal = 'closed',
     inspector = 'open',
     connected = true,
+    translucency = 'none',
+    reduced = false,
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}&translucency=${translucency}&reduced=${reduced}`,
   );
 
   await page.locator('[data-shell-titlebar]').waitFor();
   return page;
+}
+
+/** 标题栏、侧栏与文档根三处的计算背景（颜色 + 图像），只用于两两比较。 */
+async function readSurfaces(page: Page) {
+  return page.evaluate(() => {
+    const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+    const sider = document.querySelector<HTMLElement>('.ant-layout-sider');
+    if (titlebar === null || sider === null) {
+      throw new Error('桌面框架夹具缺少标题栏或侧栏');
+    }
+    const of = (node: Element) => {
+      const style = getComputedStyle(node);
+      return { color: style.backgroundColor, image: style.backgroundImage };
+    };
+    return { titlebar: of(titlebar), sider: of(sider), root: of(document.documentElement) };
+  });
 }
 
 function requireValue<T>(value: T | null, label: string): T {
@@ -246,6 +266,58 @@ describe('跨平台桌面框架', () => {
 
     expect(surfaces.titlebar).toEqual(surfaces.sider);
     await page.close();
+  });
+
+  /*
+   * Windows 11 Mica（`topos-windows-mica-sidebar`）：标题栏与侧栏都不铺底，露出窗口材质；
+   * 降低透明度时两者一起回到实色档那一个底。全部是两两比较，不断言色值。
+   */
+  it.each(['light', 'dark'] as const)(
+    'Windows %s 原生材质下标题栏与侧栏都不遮挡材质',
+    async (theme) => {
+      const page = await open('windows', { theme, translucency: 'native' });
+      const surfaces = await readSurfaces(page);
+
+      expect(surfaces.titlebar).toEqual(surfaces.sider);
+      expect(surfaces.sider).toEqual(surfaces.root);
+      await page.close();
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'Windows %s 降低透明度时标题栏与侧栏一起回到实色窗口底',
+    async (theme) => {
+      const reduced = await open('windows', { theme, translucency: 'native', reduced: true });
+      const solid = await open('windows', { theme });
+      const reducedSurfaces = await readSurfaces(reduced);
+      const solidSurfaces = await readSurfaces(solid);
+
+      expect(reducedSurfaces.titlebar).toEqual(reducedSurfaces.sider);
+      expect(reducedSurfaces.sider).toEqual(solidSurfaces.sider);
+      await reduced.close();
+      await solid.close();
+    },
+  );
+
+  it('Windows 系统要求更高对比度时标题栏与侧栏一起回到实色窗口底', async () => {
+    const page = await open('windows', { translucency: 'native' });
+    const solid = await open('windows');
+    await page.emulateMedia({ contrast: 'more' });
+    const surfaces = await readSurfaces(page);
+
+    expect(surfaces.titlebar).toEqual(surfaces.sider);
+    expect(surfaces.sider).toEqual((await readSurfaces(solid)).sider);
+    await page.close();
+    await solid.close();
+  });
+
+  it('Windows 的材质规则不改变 macOS 原生材质侧栏', async () => {
+    const mac = await open('macos', { translucency: 'native' });
+    const win = await open('windows', { translucency: 'native' });
+
+    expect((await readSurfaces(mac)).sider).not.toEqual((await readSurfaces(win)).sider);
+    await mac.close();
+    await win.close();
   });
 
   it('Windows 主体边界不泄漏到 macOS 单层框架', async () => {

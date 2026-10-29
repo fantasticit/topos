@@ -197,6 +197,45 @@
   }
 }
 
+/*
+ * **Windows 11 的 Mica：标题栏与侧栏都直接露出材质**（topos-windows-mica-sidebar）。
+ *
+ * 上面那套双色温渐变 + `--glass-sidebar-*` 填充是按 macOS Sidebar 材质调的；Mica 自己已按明暗
+ * 压过色，再叠一层会把壁纸色压脏，Windows 11 自带应用的导航窗格也是直接露出 Mica。所以
+ * Windows 不消费那三档，两处写在**同一条**规则里：日后真机比对要加填充，只改这一条。
+ * 三条（材质、手动降低、系统降低）必须成组：手动降低多一格属性、权重更高；系统降低那条
+ * 与材质那条同权重，**靠排在后面赢**，不能挪到它前面。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
+  .shellTitlebar,
+:global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
+  .root
+  :global(.ant-layout-sider) {
+  background: transparent;
+}
+
+:global(
+    html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'][data-reduced-transparency]
+  )
+  .shellTitlebar,
+:global(
+    html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'][data-reduced-transparency]
+  )
+  .root
+  :global(.ant-layout-sider) {
+  background: hsl(var(--sidebar-surface));
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
+    .shellTitlebar,
+  :global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
+    .root
+    :global(.ant-layout-sider) {
+    background: hsl(var(--sidebar-surface));
+  }
+}
+
 /* 侧栏本身已从第一层标题栏下沿开始，分隔线覆盖完整导航高度。 */
 .root :global(.ant-layout-sider)::after {
   position: absolute;
