@@ -13,11 +13,14 @@ let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
 
-async function waitForDrawnSlide(page: import('playwright').Page): Promise<void> {
+async function waitForDrawnSlide(
+  page: import('playwright').Page,
+  canvasSelector = '[data-testid="slide-canvas-wrap"] canvas',
+): Promise<void> {
   await expect
     .poll(
       () =>
-        page.locator('[data-testid="slide-canvas-wrap"] canvas').evaluateAll((canvases) =>
+        page.locator(canvasSelector).evaluateAll((canvases) =>
           canvases.some((canvas) => {
             const context = (canvas as HTMLCanvasElement).getContext('2d');
             if (!context || context.canvas.width === 0 || context.canvas.height === 0) {
@@ -150,12 +153,25 @@ it.each(['light', 'dark'] as const)(
         0,
       );
       await waitForDrawnSlide(page);
+      await expect
+        .poll(
+          () =>
+            page.locator('img[src^="blob:"]').evaluateAll(
+              (images) =>
+                images.filter((image) => {
+                  const thumbnail = image as HTMLImageElement;
+                  return thumbnail.complete && thumbnail.naturalWidth > 0;
+                }).length,
+            ),
+          { timeout: 20_000 },
+        )
+        .toBe(2);
       expect(pageErrors).toEqual([]);
       if (process.env.TOPOS_CAPTURE_PPTX === '1') {
         await page.screenshot({
           path: path.resolve(
             root,
-            `../../openspec/changes/topos-pptx-preview/assets/pptx-preview-qa-${scheme}.png`,
+            `../../openspec/changes/topos-nslide-preview-sdk/assets/pptx-preview-sdk-qa-${scheme}.png`,
           ),
           fullPage: true,
         });
@@ -189,6 +205,50 @@ it.each(['light', 'dark'] as const)(
   },
   90_000,
 );
+
+it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () => {
+  const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+  try {
+    await page.goto(`${baseUrl}test/pptx-preview.html?scheme=light`);
+    await page.locator('[data-preview-pptx-state="ready"]').waitFor({ timeout: 60_000 });
+    await page.getByRole('button', { name: '放映' }).first().click();
+    await page.getByText('从头演示 (F5)', { exact: true }).click();
+    await page.locator('[data-testid="player-view"]').waitFor();
+    const originalPreview = await page.locator('[data-preview-pptx-mount="true"]').elementHandle();
+    const originalPlayer = await page.locator('[data-testid="player-view"]').elementHandle();
+    const originalCanvases = await page
+      .locator('[data-testid="player-view"] canvas')
+      .elementHandles();
+    expect(originalPreview).not.toBeNull();
+    expect(originalPlayer).not.toBeNull();
+    expect(originalCanvases.length).toBeGreaterThan(0);
+    await page.getByRole('button', { name: '进入全屏' }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
+      .toBe('player-view');
+    await page.getByRole('button', { name: '退出全屏' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+    expect(await page.locator('[data-preview-pptx-mount="true"]').count()).toBe(1);
+    expect(await page.locator('[data-testid="player-view"]').count()).toBe(1);
+    expect(await page.locator('[data-testid="player-view"] canvas').count()).toBe(
+      originalCanvases.length,
+    );
+    expect(
+      await page.evaluate(
+        ([preview, player, canvases]) =>
+          document.querySelector('[data-preview-pptx-mount="true"]') === preview &&
+          document.querySelector('[data-testid="player-view"]') === player &&
+          [...document.querySelectorAll('[data-testid="player-view"] canvas')].every(
+            (canvas, index) => canvas === canvases[index],
+          ),
+        [originalPreview, originalPlayer, originalCanvases] as const,
+      ),
+    ).toBe(true);
+    await waitForDrawnSlide(page, '[data-testid="player-view"] canvas');
+  } finally {
+    await page.close();
+  }
+}, 90_000);
 
 it('PPTX 在任务对话区占满正文边界，内嵌视口展开后保持稳定', async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });

@@ -705,10 +705,12 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
   });
 
-  it('`prepareBundle` 把清单里每一个都构建了，一个不少', () => {
+  it('`prepareBundle` 构建清单里每个根及其工作区依赖闭包', () => {
     const built: string[] = [];
     prepareBundle(hostTriple(), (name, _command, args) => {
-      void name;
+      if (name !== '构建 sidecar 包树') {
+        return;
+      }
       for (let at = 0; at < args.length; at += 1) {
         if (args[at] === '--filter') {
           built.push(args[at + 1] ?? '');
@@ -716,9 +718,7 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
       }
     });
 
-    for (const name of DESKTOP_RUNTIME_PACKAGES) {
-      expect(built).toContain(name);
-    }
+    expect(built).toEqual(DESKTOP_RUNTIME_PACKAGES.map((name) => `${name}...`));
   });
 
   it('sidecar 包树交给 pnpm 递归构建，由 workspace 拓扑决定先后', () => {
