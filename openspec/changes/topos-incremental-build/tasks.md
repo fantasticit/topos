@@ -26,3 +26,8 @@
   vite 配置去读 `openspec/` 下的文件）时，必须把那个目录加进 `SHARED_BUILD_PATHSPECS`，
   否则改那个文件不会触发重建。现状下所有包的构建产物都落在各自 `dist/`、构建只读包内文件、
   根配置与 `tools/`（已逐一核对 `build` 脚本与 vite 配置）。
+
+## 与 #350 合流（2026-10-29）
+
+- [x] 「只改根 `package.json` 的 `scripts` 时不跑全仓」一项，`main` 在本分支开发期间以 #350（`fix/affected-root-manifest-scope`）独立重做并合入：只在根清单**仅新增**脚本、新增名在允许名单内（带命名空间冒号、不以 pre / post / pnpm: 开头）且没有批量调用写法时缩小，只回归引用新脚本的工作区；改写、删除脚本或新增生命周期钩子仍跑全仓；Windows 原生模式不缩小。它比本分支「去掉 scripts 后其余字段相等即只跑 tools 用例」的判据更严，也覆盖了本分支复审指出的 `postinstall` 一类漏洞。
+- [x] 合流时以 #350 为准：`tools/affected-root-manifest.mjs`、`tools/affected-tests.mjs`、`control/rules/git-workflow.md` 取 `main`；删除本分支的 `affected-root-manifest.d.mts`、`affected-root-manifest.test.ts` 与 `affected-test-scope.mjs` 里 `package.json#scripts` → tools 全部用例的映射。tools 用例 338 条全部通过。
