@@ -64,6 +64,32 @@ async function plantAt(root: string, name: string) {
 type Row = { name: string; enabled?: boolean };
 
 describe('技能启用状态的控制方法', () => {
+  it('输入框候选携带与目录同源的头像读取引用', async () => {
+    const env = await setup();
+    await env.plantWorkspace('example-card');
+    await writeFile(
+      path.join(env.workspace.scope.dir, 'skills', 'example-card', '_icon.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    );
+    const rows = (await env.call('skill.list')) as {
+      name: string;
+      avatar?: { workspaceId: string; name: string; path: string; revision: string };
+    }[];
+    const image = (
+      (await env.call('skill.composer.list')) as {
+        items: {
+          id: string;
+          image?: { params: { workspaceId: string; name: string; path: string }; revision: string };
+        }[];
+      }
+    ).items.find((item) => item.id === 'example-card')?.image;
+    expect(image).toEqual({
+      params: { workspaceId: 'w1', name: 'example-card', path: '_icon.svg' },
+      revision: rows.find((item) => item.name === 'example-card')?.avatar?.revision,
+    });
+    const actual = await env.call('skill.avatar', image?.params);
+    expect(actual).toMatchObject({ mediaType: 'image/svg+xml' });
+  });
   it('输入框候选只列当前工作区已启用的技能', async () => {
     const env = await setup();
     await env.plantWorkspace('workspace-guide');

@@ -7,6 +7,7 @@ import { type SkinManifest } from '@/shared/theme/skin.js';
  * `DesktopAppearance`）、灌回（`hydrate-appearance`）四处一起走完。
  */
 export interface Appearance {
+  readonly reduceTransparency?: boolean | undefined;
   readonly font: string;
   readonly typeSize: number;
   readonly skin: SkinManifest;

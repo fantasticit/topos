@@ -14,6 +14,8 @@ const DECLARATION_KEYS = [
   'insert',
   'trigger',
   'mentionKind',
+  'placement',
+  'imageRead',
 ] as const;
 const NAME = 'toposPlugin.declares.mentionSources';
 
@@ -30,8 +32,8 @@ function boundedText(value: unknown, limit: number, name: string): string {
 
 function slashFieldsOf(raw: Record<string, unknown>, name: string) {
   if (raw.trigger === undefined) {
-    if (raw.mentionKind !== undefined) {
-      return fail(`${name}.mentionKind 只供 slash 来源使用。`);
+    if (raw.mentionKind !== undefined || raw.placement !== undefined) {
+      return fail(`${name}.mentionKind 与 placement 只供 slash 来源使用。`);
     }
     return {};
   }
@@ -44,7 +46,14 @@ function slashFieldsOf(raw: Record<string, unknown>, name: string) {
   if (raw.hint !== undefined || raw.insert !== undefined) {
     return fail(`${name} 的 slash 来源不能设置 @ 专用字段。`);
   }
-  return { trigger: 'slash' as const, mentionKind: raw.mentionKind };
+  if (raw.placement !== undefined && raw.placement !== 'leading') {
+    return fail(`${name}.placement 只认 leading。`);
+  }
+  return {
+    trigger: 'slash' as const,
+    mentionKind: raw.mentionKind,
+    ...(raw.placement === 'leading' ? { placement: 'leading' as const } : {}),
+  };
 }
 
 function declarationOf(
@@ -72,6 +81,12 @@ function declarationOf(
   if (raw.insert !== undefined && raw.insert !== 'recipient') {
     return fail(`${name}.insert 只认 recipient。`);
   }
+  if (
+    raw.imageRead !== undefined &&
+    (typeof raw.imageRead !== 'string' || !controls.includes(raw.imageRead))
+  ) {
+    return fail(`${name}.imageRead 必须是本插件声明过的 control。`);
+  }
   return Object.freeze({
     id: raw.id,
     title: boundedText(raw.title, MENTION_SOURCE_TITLE_LIMIT, `${name}.title`),
@@ -80,6 +95,7 @@ function declarationOf(
       : { hint: boundedText(raw.hint, MENTION_SOURCE_HINT_LIMIT, `${name}.hint`) }),
     list: raw.list,
     ...slashFieldsOf(raw, name),
+    ...(typeof raw.imageRead === 'string' ? { imageRead: raw.imageRead } : {}),
     ...(raw.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
   });
 }

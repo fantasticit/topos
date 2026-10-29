@@ -35,13 +35,13 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `dayjs`：安全审计的日期范围控件使用 antd 的 `DatePicker`，其值类型就是 `Dayjs`。
  * 它本来也是 antd 的依赖；pnpm 严格依赖模式下必须在这里显式声明才能直接 import。
  *
- * `@nslide/sdk-react`：只在打开 PPTX 原件时动态加载的浏览器只读阅读器。SDK 与它的
- * `@nslide/sdk` 依赖都以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
+ * `@cloud/slide-preview-sdk`：只在打开 PPTX 原件时动态加载的浏览器只读阅读器。
+ * SDK 以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
  * 入口不在首屏图中，真实 Chromium 用例约束 React 19 宿主下的导入和画布渲染。
  */
 // 平台只依赖通用插件协议，不依赖任何具体插件的浏览器实现。
 const ALLOW = [
-  '@nslide/sdk-react',
+  '@cloud/slide-preview-sdk',
   '@streamdown/code',
   '@streamdown/mermaid',
   '@tiptap/core',

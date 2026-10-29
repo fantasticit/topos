@@ -22,6 +22,8 @@ interface CatalogRowWithMentions {
         readonly list: string;
         readonly trigger?: 'slash' | undefined;
         readonly mentionKind?: string | undefined;
+        readonly placement?: 'leading' | undefined;
+        readonly imageRead?: string | undefined;
         readonly insert?: 'recipient' | undefined;
       }[]
     | undefined;
@@ -36,6 +38,8 @@ export interface MentionSource {
   readonly list: string;
   readonly trigger?: 'slash' | undefined;
   readonly mentionKind?: string | undefined;
+  readonly placement?: 'leading' | undefined;
+  readonly imageRead?: string | undefined;
   readonly insert?: 'recipient' | undefined;
 }
 
@@ -52,6 +56,15 @@ export interface MentionCandidate {
   readonly seed?: string | undefined;
   /** 本机运行时的产品名（取品牌图标）；认不出即落通用图标。 */
   readonly product?: string | undefined;
+  readonly image?: CandidateImageRef | undefined;
+  readonly tone?: string | undefined;
+}
+
+export interface CandidateImageRef {
+  readonly owner: string;
+  readonly read: string;
+  readonly params: Readonly<Record<string, string>>;
+  readonly revision: string;
 }
 
 export interface MentionSection {
@@ -63,6 +76,7 @@ export interface MentionSection {
   readonly candidates: readonly MentionCandidate[];
   readonly mentionKind?: string | undefined;
   readonly trigger?: 'slash' | undefined;
+  readonly placement?: 'leading' | undefined;
 }
 
 /**
@@ -102,7 +116,12 @@ export function mentionSourcesOf(
         ...(source.insert === undefined ? {} : { insert: source.insert }),
         ...(source.trigger === undefined
           ? {}
-          : { trigger: source.trigger, mentionKind: source.mentionKind }),
+          : {
+              trigger: source.trigger,
+              mentionKind: source.mentionKind,
+              ...(source.placement === undefined ? {} : { placement: source.placement }),
+            }),
+        ...(source.imageRead === undefined ? {} : { imageRead: source.imageRead }),
         owner: plugin.id,
       })),
     )
@@ -155,6 +174,35 @@ function avatarOf(value: unknown): AvatarRef | undefined {
   return id === undefined || path === undefined ? undefined : { id, path };
 }
 
+function imageOf(value: unknown, source: MentionSource): CandidateImageRef | undefined {
+  if (
+    source.imageRead === undefined ||
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const params = row.params;
+  const revision = textOf(row.revision);
+  if (
+    revision === undefined ||
+    typeof params !== 'object' ||
+    params === null ||
+    Array.isArray(params) ||
+    !Object.values(params).every((part) => typeof part === 'string')
+  ) {
+    return undefined;
+  }
+  return {
+    owner: source.owner,
+    read: source.imageRead,
+    params: params as Record<string, string>,
+    revision,
+  };
+}
+
 function candidateOf(value: unknown, source: MentionSource): MentionCandidate | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
@@ -170,6 +218,8 @@ function candidateOf(value: unknown, source: MentionSource): MentionCandidate | 
     avatar: avatarOf(row.avatar),
     seed: textOf(row.seed),
     product: textOf(row.product),
+    image: imageOf(row.image, source),
+    tone: textOf(row.tone),
   };
   return {
     owner: source.owner,
@@ -210,6 +260,7 @@ export function mentionSectionOf(
     ...(source.trigger === undefined
       ? {}
       : { trigger: source.trigger, mentionKind: source.mentionKind }),
+    ...(source.placement === undefined ? {} : { placement: source.placement }),
     candidates: candidates.slice(0, limit),
   };
 }

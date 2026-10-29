@@ -4,4 +4,4 @@ declare module '*.module.css' {
 }
 
 /** 第三方包随附的样式表（副作用导入）。 */
-declare module '@nslide/sdk-react/style.css';
+declare module '@cloud/slide-preview-sdk/style.css';

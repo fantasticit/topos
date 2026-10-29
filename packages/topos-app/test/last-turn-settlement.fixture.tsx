@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { presentationOf } from '@/shared/lib/presentation.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
@@ -17,22 +18,30 @@ document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
 const transcript: TranscriptState = {
-  lastSeq: 4,
+  lastSeq: 5,
   seen: new Set<string>(),
   rows: [
-    { id: 'user', kind: 'text', role: 'user', frozen: true, seq: 1, text: '整理这份结果' },
-    { id: 'think', kind: 'think', frozen: true, seq: 2, text: '核对执行结果与产物' },
+    {
+      id: 'prelude',
+      kind: 'view',
+      frozen: true,
+      seq: 1,
+      pluginOwner: 'fixture-owner',
+      view: presentationOf({ title: '准备工作', blocks: [{ kind: 'text', text: '准备完成' }] }),
+    },
+    { id: 'user', kind: 'text', role: 'user', frozen: true, seq: 2, text: '整理这份结果' },
+    { id: 'think', kind: 'think', frozen: true, seq: 3, text: '核对执行结果与产物' },
     {
       id: 'tool',
       kind: 'tool',
       callId: 'c1',
       name: 'Inspect',
       frozen: true,
-      seq: 3,
+      seq: 4,
       preview: '读取执行记录',
       status: 'completed',
     },
-    { id: 'answer', kind: 'text', frozen: true, seq: 4, text: '结果已整理，可查看本轮产物。' },
+    { id: 'answer', kind: 'text', frozen: true, seq: 5, text: '结果已整理，可查看本轮产物。' },
   ],
 };
 

@@ -17,23 +17,39 @@
  * ## 它读的那一份不是真相
  *
  * 只是上一次的绘制结果。宿主首轮拉取一到就无条件覆盖（`use-appearance-sync.ts`）。
- * 读不出来、读出来不认识，一律**一个字都不写**，让样式表里的缺省生效——也就是今天
- * 的行为。逻辑与口径见 `src/app/bootstrap/first-paint.ts`，键在那里也有一份，
+ * 读不出来、读出来不认识就跟随系统；系统外观也读不到时才用亮色。
+ * 逻辑与口径见 `src/app/bootstrap/first-paint.ts`，键在那里也有一份，
  * 两者由 `test/app/bootstrap/first-paint-boot.test.ts` 逐字比对看着。
  */
 (function () {
+  let preference = 'system';
   try {
     const raw = localStorage.getItem('topos.first-paint.v2');
-    if (raw === null) {
-      return;
+    const hint = raw === null ? null : JSON.parse(raw);
+    const valid = hint !== null && (hint.scheme === 'light' || hint.scheme === 'dark');
+    if (valid) {
+      preference = hint.scheme;
+      if (
+        hint.schemePreference === 'light' ||
+        hint.schemePreference === 'dark' ||
+        hint.schemePreference === 'system'
+      ) {
+        preference = hint.schemePreference;
+      }
     }
-    const hint = JSON.parse(raw);
-    if (hint === null || (hint.scheme !== 'light' && hint.scheme !== 'dark')) {
-      return;
-    }
-    document.documentElement.dataset.scheme = hint.scheme;
   } catch (error) {
-    // 存储关着、内容损坏、配额异常——一律当作没记过。这里不许抛：抛出去就是白屏。
+    // 存储关着或内容损坏时用系统配色；首帧脚本绝不能抛到页面。
     void error;
   }
+  let scheme = preference;
+  if (preference === 'system') {
+    scheme =
+      typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+  }
+  document.documentElement.dataset.scheme = scheme;
+  document.documentElement.dataset.theme = scheme;
+  document.documentElement.dataset.themeSource = preference;
+  document.documentElement.style.colorScheme = scheme;
 })();

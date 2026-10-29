@@ -80,6 +80,16 @@ describe('declares.peerOnlyControls', () => {
         }),
       ),
     ).toThrow(PluginManifestError);
+    expect(() =>
+      parseToposPluginManifest(
+        manifestWith({
+          peerOnlyControls: ['items.read'],
+          mentionSources: [
+            { id: 'people', title: '候选', list: 'items.list', imageRead: 'items.read' },
+          ],
+        }),
+      ),
+    ).toThrow(PluginManifestError);
     expect(
       parseToposPluginManifest(
         manifestWith({

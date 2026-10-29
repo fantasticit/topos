@@ -4,15 +4,15 @@
  * 启动时的白有三层，这是最外面那一层：Tauri 把窗口和 WebView 都建起来了，而页面还
  * 一个像素都没画——那一刻露出来的是这一格。不设它，两个平台给的都是白
  * （`background_color` 缺省为 `None`，见 tauri-utils 的 `WindowConfig`），于是哪怕
- * 页面第一帧画得再准，前面也先闪一下画布白。
+ * 页面第一帧画得再准，前面也先闪一下画布白。macOS 平台覆盖另有透明材质窗口。
  *
  * **它只能是一个定值**：窗口比 WebView 先存在，那一刻没有任何办法知道这台机器上的
- * 用户选的是哪一档。取亮色档——出厂缺省就是亮色，新机器因此严丝合缝；暗色档的用户
- * 仍会在这一层看到极短的一帧浅色，这笔欠账记在
+ * 用户选的是哪一档。Windows 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
+ * 这笔欠账记在
  * `openspec/changes/topos-first-paint/tasks.md` 里，要清它得让壳自己把上一次的档位
  * 存在 WebView 之外的地方。
  *
- * 这条用例看住的是**两处不许漂移**：改了 `tokens.css` 的 `--background` 而忘了改
+ * 这条用例看住的是**两处不许漂移**：改了生成色板的 `--background` 而忘了改
  * `tauri.conf.json`，现象就是启动时窗口与首帧差半档——没人会为半档灰去查配置。
  *
  * Windows 那份平台覆盖（`tauri.windows.conf.json`）是**整数组替换**，这一格也得带过去；
@@ -66,19 +66,38 @@ function hexOf(channels: string): string {
     .toUpperCase()}`;
 }
 
-/** `:root` 那一段里的 `--background`。取第一次出现的那条，暗色档的覆盖排在后面。 */
+/** 生成色板里 `:root` 那一段的 `--background`。 */
 function lightBackground(): string {
   const tokens = readFileSync(
-    path.join(root, '../topos-app/src/shared/theme/tokens.css'),
+    path.join(root, '../topos-app/src/shared/theme/palette.generated.css'),
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   const found = /--background:\s*([^;]+);/.exec(tokens);
   if (found?.[1] === undefined) {
-    throw new Error('tokens.css 里找不到 --background');
+    throw new Error('palette.generated.css 里找不到 --background');
   }
   return found[1].trim();
 }
 
 it('窗口底色与界面亮色档的底色是同一个值', () => {
   expect(conf.app?.windows?.[0]?.backgroundColor).toBe(hexOf(lightBackground()));
+});
+
+it('macOS 材质窗口单独启用透明背景，其他平台保留实色基线', () => {
+  const mac = JSON.parse(
+    readFileSync(path.join(root, 'src-tauri/tauri.macos.conf.json'), 'utf8'),
+  ) as {
+    app?: {
+      windows?: readonly {
+        transparent?: boolean;
+        windowEffects?: { effects?: readonly string[] };
+      }[];
+    };
+  };
+  expect(conf.app?.windows?.[0]?.backgroundColor).toBeDefined();
+  expect(mac.app?.windows?.[0]?.transparent).toBe(true);
+  expect(mac.app?.windows?.[0]?.windowEffects).toBeUndefined();
+  const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  expect(rust).toContain('apply_vibrancy(');
+  expect(rust).toContain('NativeMaterialStatus(available)');
 });

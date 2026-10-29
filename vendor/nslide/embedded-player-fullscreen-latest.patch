@@ -1,0 +1,167 @@
+diff --git a/packages/sdk-react/src/player/FittedSlide.tsx b/packages/sdk-react/src/player/FittedSlide.tsx
+index 8c0f4f3a4..2cbececa6 100644
+--- a/packages/sdk-react/src/player/FittedSlide.tsx
++++ b/packages/sdk-react/src/player/FittedSlide.tsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useRef, useState } from 'react';
+ import type { Color, SlideData, SlideTransition } from '@nslide/sdk';
+ import { SLIDE_H, SLIDE_W } from '@nslide/sdk';
++import { Maximize2, Minimize2 } from 'lucide-react';
+ import { computeTransitionStyles } from '@/animation/transition-styles';
+ import type { ComputedSceneRenderSource } from '@/canvas/computed-scene-adapter';
+ import { MediaPlayerOverlay } from '@/media/MediaPlayerOverlay';
+@@ -154,15 +155,20 @@ export function Hud({
+   current,
+   total,
+   onExit,
++  onFullscreen,
++  isFullscreen,
+   autoState,
+   stepInfo,
+ }: {
+   current: number;
+   total: number;
+   onExit: () => void;
++  onFullscreen: () => void;
++  isFullscreen: boolean;
+   autoState?: 'playing' | 'paused';
+   stepInfo?: string;
+ }): JSX.Element {
++  const [fullscreenFocused, setFullscreenFocused] = useState(false);
+   return (
+     <div
+       onClick={(e) => e.stopPropagation()}
+@@ -212,6 +218,31 @@ export function Hud({
+           动画 {stepInfo}
+         </span>
+       )}
++      <button
++        type="button"
++        aria-label={isFullscreen ? '退出全屏' : '进入全屏'}
++        aria-pressed={isFullscreen}
++        onClick={onFullscreen}
++        onFocus={() => setFullscreenFocused(true)}
++        onBlur={() => setFullscreenFocused(false)}
++        style={{
++          padding: 0,
++          border: 0,
++          width: 32,
++          height: 32,
++          color: '#fff',
++          background: 'transparent',
++          cursor: 'pointer',
++          font: 'inherit',
++          display: 'inline-flex',
++          alignItems: 'center',
++          justifyContent: 'center',
++          outline: fullscreenFocused ? '2px solid #fff' : 'none',
++          outlineOffset: 2,
++        }}
++      >
++        {isFullscreen ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}
++      </button>
+       <span onClick={onExit} style={{ cursor: 'pointer', color: '#fff' }} title="退出（Esc）">
+         ⏏
+       </span>
+diff --git a/packages/sdk-react/src/player/PlayerView.tsx b/packages/sdk-react/src/player/PlayerView.tsx
+index a1d6a4e69..380a9545b 100644
+--- a/packages/sdk-react/src/player/PlayerView.tsx
++++ b/packages/sdk-react/src/player/PlayerView.tsx
+@@ -43,7 +43,7 @@ export interface PlayerViewProps {
+   autoAdvanceInitiallyPaused?: boolean;
+   /** 自动模式末页是否回到第 1 张继续；缺省 = 末页后退出 */
+   loop?: boolean;
+-  /** 嵌入宿主容器时禁用全屏，并将根节点限定在容器内。 */
++  /** 嵌入宿主容器时禁用自动全屏，并将根节点限定在容器内。用户仍可从放映层请求全屏。 */
+   embedded?: boolean;
+   /** iframe 内运行时传入对应 document，使事件和全屏绑定在正确窗口。 */
+   runtimeDocument?: Document;
+@@ -120,6 +120,23 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(function
+   void computedScene;
+   const rootRef = useRef<HTMLDivElement | null>(null);
+   const requestedFullscreenRef = useRef<HTMLElement | null>(null);
++  const [isFullscreen, setIsFullscreen] = useState(false);
++  const toggleFullscreen = useCallback((): void => {
++    const root = rootRef.current;
++    if (documentForRuntime.fullscreenElement) {
++      void documentForRuntime.exitFullscreen().catch(() => undefined);
++      return;
++    }
++    void root?.requestFullscreen?.().catch(() => undefined);
++  }, [documentForRuntime]);
++  useEffect(() => {
++    const syncFullscreenState = (): void => {
++      setIsFullscreen(documentForRuntime.fullscreenElement === rootRef.current);
++    };
++    syncFullscreenState();
++    documentForRuntime.addEventListener('fullscreenchange', syncFullscreenState);
++    return () => documentForRuntime.removeEventListener('fullscreenchange', syncFullscreenState);
++  }, [documentForRuntime]);
+   // P 键或宿主播放控制暂停 / 恢复自动推进。
+   const [autoPaused, setAutoPaused] = useState(autoAdvanceInitiallyPaused);
+ 
+@@ -401,6 +418,8 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(function
+         current={player.idx + 1}
+         total={slides.length}
+         onExit={onExit}
++        onFullscreen={toggleFullscreen}
++        isFullscreen={isFullscreen}
+         {...(advanceSec !== undefined ? { autoState: autoPaused ? 'paused' : 'playing' } : {})}
+         {...(runner.totalSteps > 0 ? { stepInfo: `${runner.stepIdx} / ${runner.totalSteps}` } : {})}
+       />
+diff --git a/packages/sdk-react/src/player/test/PlayerView.test.tsx b/packages/sdk-react/src/player/test/PlayerView.test.tsx
+index bb929fb24..26e660069 100644
+--- a/packages/sdk-react/src/player/test/PlayerView.test.tsx
++++ b/packages/sdk-react/src/player/test/PlayerView.test.tsx
+@@ -217,6 +217,38 @@ describe('PlayerView', () => {
+     delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
+   });
+ 
++  it('嵌入模式允许用户从放映层进入和退出全屏', () => {
++    let fullscreenElement: Element | null = null;
++    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
++    const exitFullscreen = vi.fn().mockResolvedValue(undefined);
++    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
++      configurable: true,
++      value: requestFullscreen,
++    });
++    Object.defineProperty(document, 'fullscreenElement', {
++      configurable: true,
++      get: () => fullscreenElement,
++    });
++    Object.defineProperty(document, 'exitFullscreen', {
++      configurable: true,
++      value: exitFullscreen,
++    });
++
++    render(<PlayerView embedded slides={SLIDES} startIdx={0} onExit={vi.fn()} />);
++    const root = screen.getByTestId('player-view');
++    const enterButton = screen.getByRole('button', { name: '进入全屏' });
++    fireEvent.click(enterButton);
++
++    expect(requestFullscreen).toHaveBeenCalledTimes(1);
++    fullscreenElement = root;
++    fireEvent(document, new Event('fullscreenchange'));
++    fireEvent.click(screen.getByRole('button', { name: '退出全屏' }));
++    expect(exitFullscreen).toHaveBeenCalledTimes(1);
++    delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
++    delete (document as { fullscreenElement?: unknown }).fullscreenElement;
++    delete (document as { exitFullscreen?: unknown }).exitFullscreen;
++  });
++
+   it('全屏请求尚未完成时卸载，随后成功也会退出全屏', async () => {
+     let resolveFullscreen: (() => void) | undefined;
+     let fullscreenElement: Element | null = null;
+diff --git a/packages/sdk-react/src/player/usePlayer.ts b/packages/sdk-react/src/player/usePlayer.ts
+index 5c6a7ec76..fcccb3652 100644
+--- a/packages/sdk-react/src/player/usePlayer.ts
++++ b/packages/sdk-react/src/player/usePlayer.ts
+@@ -94,7 +94,7 @@ function usePlayerKeyboard({
+         return;
+       }
+       const target = e.target as Element | null;
+-      if (target?.closest?.('input, textarea, [contenteditable="true"]')) {
++      if (target?.closest?.('button, input, select, textarea, [contenteditable="true"]')) {
+         return;
+       }
+       const consume = (): void => {

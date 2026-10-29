@@ -32,7 +32,7 @@ const cases = [
   },
   {
     path: 'distribution/topos-plugin-bundles.json',
-    present: ['ux', 'plugin-boundary', 'behavior'],
+    present: ['ux', 'plugin-boundary', 'behavior', 'device-acceptance', 'domain'],
   },
   {
     path: 'tools/guard-push-review.mjs',
@@ -48,7 +48,7 @@ const cases = [
   },
 ];
 
-const launcher = 'control/bin/sumi.cjs';
+const launcher = 'node_modules/@fantasticit/sumi/dist/bin.js';
 const problems = [];
 const flow = readFileSync('control/flows/check.flow.yaml', 'utf8');
 
@@ -96,6 +96,20 @@ if (/尚无新 head 报告而判失败|推送后待验收/u.test(deviceRubric)) 
 }
 if (!deviceRubric.includes('ux-design-workflow.md')) {
   problems.push('device-acceptance 准则没有引用真机证据规则的唯一正文。');
+}
+if (
+  !flow.includes(
+    '  - id: review/validation\n    use: review/validation\n    when: tier >= runtime\n    with:\n      suites:\n        - { id: review-scope, step: review-scope, required: true }',
+  )
+) {
+  problems.push('评审范围检查未接入当前 runtime 验证回执。');
+}
+if (
+  !flow.includes(
+    '  - id: review/omission\n    use: review/rubric\n    when: tier >= runtime\n    with:\n      rubric: omission\n      validationStep: review/validation\n      auditOf: review/behavior',
+  )
+) {
+  problems.push('遗漏评审未引用当前 runtime 验证回执。');
 }
 
 for (const sample of cases) {

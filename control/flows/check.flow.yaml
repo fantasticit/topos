@@ -14,10 +14,8 @@ steps:
     use: core/exec
     with:
       argv: [node, control/checks/review-scope.mjs]
-  - use: core/agent-drift
-  - use: gov/protected-paths
-  # 受影响测试回执：由 pnpm verify:affected 或推送门禁在测试全部通过后写到用户缓存目录，
-  # 按 HEAD 的 tree 核对；门禁与 pr-report 的独立检出同样读得到。输出只由回执决定。
+  # 受影响测试回执：由 pnpm verify:affected 在测试全部通过后写到用户缓存目录，按 HEAD 的 tree 核对；
+  # 门禁与 pr-report 的独立检出同样读得到。输出只由回执决定。必须排在 review/validation 之前。
   - id: tests/affected-receipt
     use: core/exec
     with:
@@ -25,10 +23,13 @@ steps:
     when: tier >= runtime
   - id: review/validation
     use: review/validation
+    when: tier >= runtime
     with:
       suites:
+        - { id: review-scope, step: review-scope, required: true }
         - { id: affected-tests, step: tests/affected-receipt, required: true }
-    when: tier >= runtime
+  - use: core/agent-drift
+  - use: gov/protected-paths
   - id: review/ux
     use: review/rubric
     with: { rubric: ux, mode: advisory, validationStep: review/validation }
@@ -68,5 +69,5 @@ steps:
     when: tier >= runtime
     with:
       rubric: omission
-      auditOf: review/behavior
       validationStep: review/validation
+      auditOf: review/behavior

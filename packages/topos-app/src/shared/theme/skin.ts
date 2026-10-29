@@ -46,6 +46,18 @@ export interface SkinFonts {
   readonly mono?: string | undefined;
 }
 
+/** 与生成色板的语义项保持一致；主题包不能写布局与材质强度。 */
+export const SKIN_ALIAS_KEYS = [
+  'background',
+  'foreground',
+  'muted',
+  'accent',
+  'card',
+  'border',
+  'brand',
+  'subtle',
+] as const;
+
 /**
  * 一份主题清单。
  *
@@ -71,6 +83,16 @@ export interface SkinManifest {
   readonly radius?: Readonly<Record<string, number>> | undefined;
   readonly tones?: Readonly<Record<string, string>> | undefined;
   readonly heroComposition?: SkinComposition | undefined;
+  readonly aliases?:
+    | Partial<
+        Readonly<
+          Record<
+            (typeof SKIN_ALIAS_KEYS)[number],
+            { readonly light: string; readonly dark: string }
+          >
+        >
+      >
+    | undefined;
 }
 
 function nativeStyleOf(

@@ -5,6 +5,14 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  MIN_NONTEXT_CONTRAST,
+  compositeOver,
+  contrastOfRgb,
+  rgbOf,
+  type Rgb,
+} from '../support/contrast-support.js';
+
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let server: ViteDevServer;
 let browser: Browser;
@@ -125,6 +133,60 @@ describe('内嵌成员卡的可见展开', () => {
         expect(gaps.stateToArrow).toBeLessThan(24);
         expect(gaps.arrowToEdge).toBeLessThan(24);
       }
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+/**
+ * 主题值由浏览器渲染本插件真实预览后读取，测试不穿过公开 CSS 入口去读平台源码。
+ * 底环压在卡片边框上，读取实际绘制层的背景与卡片计算样式后按 alpha 合成，
+ * 再检验对卡片底的 3:1 与亮头对底环的 1.5:1。
+ */
+function computedColor(value: string): { rgb: Rgb; alpha: number } {
+  const match = /rgba?\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\s*\)/u.exec(value);
+  if (match === null) {
+    throw new Error(`无法读取浏览器计算色值：${value}`);
+  }
+  return {
+    rgb: [Number(match[1]), Number(match[2]), Number(match[3])],
+    alpha: match[4] === undefined ? 1 : Number(match[4]),
+  };
+}
+
+describe('运行中描边在真实主题下保持可辨识', () => {
+  it.each(['light', 'dark'] as const)('%s：底环与亮头都有足够对比度', async (scheme) => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(
+        `${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards&scheme=${scheme}`,
+      );
+      const beam = page.locator('[data-member-flow]').first();
+      await beam.waitFor();
+      const paint = await beam.evaluate((node) => {
+        const card = node.closest('[data-member-name]');
+        const edge = node.lastElementChild;
+        if (card === null || edge === null) {
+          throw new Error('运行中描边或卡片未完成渲染');
+        }
+        const root = getComputedStyle(document.documentElement);
+        return {
+          head: root.getPropertyValue('--tone-blue'),
+          border: getComputedStyle(card).borderColor,
+          card: getComputedStyle(card).backgroundColor,
+          edge: getComputedStyle(edge).backgroundImage,
+        };
+      });
+      const edge = computedColor(paint.edge);
+      expect(edge.alpha).toBeGreaterThan(0);
+      expect(edge.alpha).toBeLessThan(1);
+      const head = rgbOf(paint.head);
+      const ring = compositeOver(edge.rgb, edge.alpha, computedColor(paint.border).rgb);
+      expect(contrastOfRgb(ring, computedColor(paint.card).rgb)).toBeGreaterThanOrEqual(
+        MIN_NONTEXT_CONTRAST,
+      );
+      expect(contrastOfRgb(head, ring)).toBeGreaterThanOrEqual(1.5);
     } finally {
       await page.close();
     }

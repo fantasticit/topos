@@ -202,6 +202,7 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
   await waitFor(() => {
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
+      schemePreference: 'dark',
       surfaces: [{ id: 'reader', title: '资料阅读', icon: 'book-open' }],
     });
   });

@@ -81,7 +81,7 @@
    同名会让失败的 check run 永久挡住后补的成功状态）。
 
 1. **确认 `review/device-acceptance` 的评审结果**（human-confirmed，AI 不代做）：
-   `node ./control/bin/sumi.cjs approve <id>`，id 见最近一次 `run check --tier runtime` 简报里的 `[ask-human]` 行。
+   `node ./node_modules/@fantasticit/sumi/dist/bin.js approve <id>`，id 见最近一次 `run check --tier runtime` 简报里的 `[ask-human]` 行。
 2. **把 `pr-report-gate` 设为 `main` 的必需状态检查**。先看现状：
 
    ```bash

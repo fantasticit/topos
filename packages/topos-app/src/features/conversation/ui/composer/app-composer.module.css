@@ -108,8 +108,20 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--material-background);
+  background: var(--composer-background);
   pointer-events: none;
+}
+
+:global(html[data-bg-image='on']) .body::before {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :global(html[data-bg-image='on']) .body::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* 输入区沿用主题的中性聚焦表达，不把整块玻璃染成强调色。 */

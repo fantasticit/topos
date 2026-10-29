@@ -40,8 +40,13 @@ import {
 } from './contrast-support.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const palette = readFileSync(
+  path.resolve(here, '../../../src/shared/theme/palette.generated.css'),
+  'utf8',
+);
+const tokenSheet = readFileSync(path.resolve(here, '../../../src/shared/theme/tokens.css'), 'utf8');
 const tokens = parseCss(
-  readFileSync(path.resolve(here, '../../../src/shared/theme/tokens.css'), 'utf8'),
+  palette + tokenSheet.replace(/^@import '\.\/palette\.generated\.css';\s*/u, ''),
 );
 const sidebar = parseCss(
   readFileSync(path.resolve(here, '../../../src/shared/ui/sidebar.module.css'), 'utf8'),

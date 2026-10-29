@@ -163,9 +163,15 @@ describe('桌面状态经控制面写下去', () => {
       await call(host, 'desktop.remember-workspace', { workspaceId: 'w1' });
       await call(host, 'desktop.remember-appearance', {
         scheme: 'dark',
+        schemePreference: 'system',
         typeSize: 15,
         font: 'Sans',
         skinId: 'skin-1',
+        monoFont: 'Mono',
+        codeSize: 16,
+        motion: 'reduce',
+        fontSmoothing: false,
+        reduceTransparency: true,
         petVisible: false,
         petScale: 4,
       });
@@ -175,9 +181,15 @@ describe('桌面状态经控制面写下去', () => {
       expect([config.workspaceId, config.displayName]).toEqual(['w1', '老赵']);
       expect(config.appearance).toEqual({
         scheme: 'dark',
+        schemePreference: 'system',
         typeSize: 15,
         font: 'Sans',
         skinId: 'skin-1',
+        monoFont: 'Mono',
+        codeSize: 16,
+        motion: 'reduce',
+        fontSmoothing: false,
+        reduceTransparency: true,
       });
     });
   });

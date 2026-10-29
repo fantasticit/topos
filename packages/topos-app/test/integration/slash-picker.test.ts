@@ -33,6 +33,26 @@ describe('斜杠命令位置', () => {
 });
 
 describe('斜杠清单', () => {
+  it('置前来源排在命令与专家前，候选图像引用穿过清单', () => {
+    const image = { owner: '@fixture/a', read: 'items.image', params: { id: 'a' }, revision: 'r1' };
+    const picks = slashPicks({
+      needle: '',
+      experts,
+      commands: [{ name: 'run', summary: '执行', action: { kind: 'insert', template: '执行' } }],
+      extensions: [
+        {
+          owner: '@fixture/a',
+          source: 'items',
+          title: '候选',
+          mentionKind: 'item',
+          placement: 'leading',
+          candidates: [{ id: 'a', label: '甲', image }],
+        },
+      ],
+    });
+    expect(picks.map((item) => item.id)).toEqual(['a', 'run', 'reviewer']);
+    expect(picks[0]?.image).toEqual(image);
+  });
   it('列出插件候选，过滤后保留来源与引用类型', () => {
     const picks = slashPicks({
       experts: [],
@@ -97,9 +117,9 @@ describe('斜杠清单', () => {
 });
 
 describe('键盘步进', () => {
-  it('到头不再越界', () => {
-    expect(stepActive(0, 3, -1)).toBe(0);
-    expect(stepActive(2, 3, 1)).toBe(2);
+  it('首尾循环，空清单安全', () => {
+    expect(stepActive(0, 3, -1)).toBe(2);
+    expect(stepActive(2, 3, 1)).toBe(0);
     expect(stepActive(1, 3, 1)).toBe(2);
     expect(stepActive(0, 0, 1)).toBe(0);
   });

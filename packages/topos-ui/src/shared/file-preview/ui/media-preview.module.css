@@ -87,10 +87,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 8px;
   margin: 0;
   padding: 24px;
+  overflow-y: auto;
   background: var(--surface-content);
   color: hsl(var(--foreground) / 0.68);
   text-align: center;

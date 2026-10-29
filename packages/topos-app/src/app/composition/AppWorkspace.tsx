@@ -34,7 +34,7 @@ import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { createWorkspaceCommands } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
-import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
+import { useAppearanceSurfacePort } from '@/app/composition/use-appearance-surface-port.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
@@ -318,7 +318,7 @@ export function AppWorkspace(props: AppProps) {
    * 需要自检的时候（见 `use-observability.ts`）。
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
-  const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
+  const appearance = useAppearanceSurfacePort(state, dispatch, preferenceService);
   const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
   const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。

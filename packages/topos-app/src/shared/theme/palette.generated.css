@@ -1,0 +1,28 @@
+/* 由 scripts/generate-theme-palette.mjs 生成；修改 theme-palette.json。 */
+:root {
+  --background: 240 6% 95%;
+  --foreground: 240 6% 11%;
+  --muted: 240 6% 91%;
+  --accent: 240 6% 11%;
+  --card: 0 0% 100%;
+  --border: 240 6% 88%;
+  --brand: 240 6% 11%;
+  --subtle: 240 4% 40%;
+  --glass-sidebar-top-alpha: 10.2%;
+  --glass-sidebar-bottom-alpha: 9%;
+  --glass-sidebar-fill-strength: 40%;
+}
+
+:root[data-scheme='dark'] {
+  --background: 0 0% 0%;
+  --foreground: 240 6% 96%;
+  --muted: 240 6% 15%;
+  --accent: 240 6% 96%;
+  --card: 240 6% 11%;
+  --border: 240 6% 20%;
+  --brand: 240 6% 96%;
+  --subtle: 240 5% 68%;
+  --glass-sidebar-top-alpha: 7.8%;
+  --glass-sidebar-bottom-alpha: 7.1%;
+  --glass-sidebar-fill-strength: 50%;
+}

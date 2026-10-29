@@ -38,6 +38,20 @@ function row(
 }
 
 describe('目录里的来源', () => {
+  it('将通用位置和头像读取声明从运行目录交给候选来源', () => {
+    const source = {
+      ...SOURCE,
+      trigger: 'slash' as const,
+      mentionKind: 'item',
+      placement: 'leading' as const,
+      imageRead: 'items.image',
+    };
+    expect(mentionSourcesOf([row('@fixture/a', 'active', [source])])[0]).toMatchObject({
+      placement: 'leading',
+      imageRead: 'items.image',
+      owner: '@fixture/a',
+    });
+  });
   it('只取运行中插件，按 (owner, id) 排序；停用插件的来源只留标题给提示行', () => {
     const catalog = [
       row('@fixture/b', 'active'),
@@ -70,6 +84,38 @@ describe('目录里的来源', () => {
 });
 
 describe('一份来源的答复', () => {
+  it('图像读取引用只使用来源声明的方法和归属，参数保留给插件', () => {
+    const source = {
+      ...SOURCE,
+      trigger: 'slash' as const,
+      mentionKind: 'item',
+      placement: 'leading' as const,
+      imageRead: 'items.image',
+    };
+    const section = mentionSectionOf(
+      {
+        items: [
+          {
+            id: 'a',
+            label: '甲',
+            image: {
+              read: 'foreign.read',
+              params: { name: 'a', workspaceId: 'w1' },
+              revision: 'r1',
+            },
+          },
+        ],
+      },
+      source,
+    );
+    expect(section.placement).toBe('leading');
+    expect(section.candidates[0]?.image).toEqual({
+      owner: SOURCE.owner,
+      read: 'items.image',
+      params: { name: 'a', workspaceId: 'w1' },
+      revision: 'r1',
+    });
+  });
   it('归属一律按被调来源标注，答复里自称的归属不认；缺名称或标识的整条丢；同标识只留第一条', () => {
     const section = mentionSectionOf(
       {

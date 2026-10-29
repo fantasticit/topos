@@ -11,10 +11,16 @@ export function createPreferenceService(
   if (bridge === undefined) {
     return undefined;
   }
+  let tail = Promise.resolve();
   return {
     pullAppearance: (dispatch) => pullAppearance(bridge, dispatch),
     adoptAppearance: (dispatch) => adoptAppearance(bridge, dispatch),
-    pushAppearance: (state) => pushAppearance(bridge, state),
+    pushAppearance: (state) => {
+      // 自动同步与设置页同走此队列；旧请求即使较晚完成，也不能盖住后提交的选择。
+      const current = tail.then(() => pushAppearance(bridge, state));
+      tail = current.catch(() => undefined);
+      return current;
+    },
     subscribe: (listener) => bridge.subscribe(listener),
   };
 }

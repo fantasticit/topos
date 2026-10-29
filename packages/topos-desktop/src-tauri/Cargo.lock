@@ -4586,6 +4586,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-tungstenite",
+ "window-vibrancy",
  "windows 0.61.3",
  "winreg 0.55.0",
 ]

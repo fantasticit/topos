@@ -1,3 +1,5 @@
+@import './palette.generated.css';
+
 :root {
   /* 图片预览采用固定中性深底，避免背景页面与图片内容混在一起。 */
   --image-viewer-background: 0 0% 8%;
@@ -6,9 +8,6 @@
    * **中性轴带一点冷偏**（240 色相），与强调色同处一个色系，灰面不会在蓝按钮旁边发黄。
    * 纯灰 `0 0%` 是「没选过」，这一档是选过的。
    */
-  --background: 240 6% 95%;
-  --foreground: 240 6% 11%;
-  --muted: 240 6% 91%;
   /*
    * **主操作是前景，不另起色相。**
    *
@@ -23,11 +22,6 @@
    *
    * 苹果蓝留在两处：**焦点环**（灰环在灰底上等于没有）与 `--tone-blue`（进行中）。
    */
-  --accent: 240 6% 11%;
-  --card: 0 0% 100%;
-  --border: 240 6% 88%;
-  --brand: 240 6% 11%;
-  --subtle: 240 4% 46%;
   /*
    * 工作台三块表面。页面底、侧栏与输入区此前只借用 Layout / Card 的通用通道，
    * 暗色算法会把侧栏压得比正文更黑，视觉上像内容区在侧栏上方发亮。这里按角色命名：
@@ -48,6 +42,8 @@
    * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
    */
   --sidebar-surface: var(--background);
+  --glass-sidebar-tint-top: 222 80% 72%;
+  --glass-sidebar-tint-bottom: 259 25% 62%;
   /*
    * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
    *
@@ -78,7 +74,8 @@
    * `DESIGN.md` 把界面分成内容层（工作面）与 UI 层（浮层：模态、下拉、气泡、命令面板、
    * 输入坞）。用户设了图片主题之后两层的处境完全不同：内容层底下压着的是壁纸，不让路
    * 就一个像素都看不见；浮层底下压着的是**正文**，让了不会露出壁纸，只会把两段字叠在
-   * 一起。所以浮层那一档留在 `--material-*`，与这一格分开。
+   * 一起。所以浮层那一档留在 `--material-*`，与这一格分开。输入坞后来的图片主题例外
+   * 单独走 `--composer-background`，以模糊压低背后正文细节。
    *
    * 壁纸档下这一格是 `transparent`——**底只由工作纸画一次**（`layout.module.css` 的
    * `.main`），面各自让开。这是本仓治「壁纸透不出来」的既有解法：滚动区那一层当初也是
@@ -368,9 +365,9 @@
    *     合成一遍背后内容，**而侧栏与浮层背后多半是纯色，糊出来看不出差别**。
    *
    * 第 3 条那句「背后多半是纯色」同时划出了它的例外，写清楚免得被当成一条全局禁令：
-   * **背后真的是一张图时它就付得起**。全仓现在只剩一处——图片灯箱的工具条
-   * （`image-lightbox.module.css`），它浮在用户正在看的那张图上。那里删掉磨砂，
-   * 工具条会直接读成图的一部分。
+   * **背后真的是一张图时它就付得起**。图片灯箱的工具条
+   * （`image-lightbox.module.css`）与图片主题下的输入坞是这项例外；
+   * 二者都只在有图可透时使用局部模糊，不重新启用全局玻璃。
    *
    * 留下来的三样是**真·表面**，与材质无关：底、边、影。名字保留是因为六处模块样式
    * 引着它们（命令面板、输入坞、回到最新、选择器、侧栏、弹窗），改名会把这次「删掉
@@ -378,6 +375,7 @@
    */
   --material-edge: hsl(var(--border));
   --material-background: hsl(var(--card));
+  --composer-background: var(--material-background);
   --material-shadow: var(--shadow-lg);
   /*
    * **最薄的那一档＝抬起的控件**，不是"最薄的玻璃"。
@@ -746,14 +744,6 @@
 
 :root[data-scheme='dark'] {
   /* 底归零：与系统一致，面板靠明度层级浮起来，OLED 上的对比也更干净。 */
-  --background: 0 0% 0%;
-  --foreground: 240 6% 96%;
-  --muted: 240 6% 15%;
-  --accent: 240 6% 96%;
-  --card: 240 6% 11%;
-  --border: 240 6% 20%;
-  --brand: 240 6% 96%;
-  --subtle: 240 5% 62%;
   /*
    * **暗色档的读区也是 `--card`，不是窗口底。**
    *
@@ -975,8 +965,8 @@ html[data-hero-focus='on'][data-hero-safe-area='left'] {
  * 侧栏本身**，落在侧栏自己的宽度之内。这不是可以消掉的缺陷：没有余量时，任何把焦点
  * 右推的做法都要从左边借这段距离。
  *
- * 但侧栏在壁纸那一档只刷了一层薄纱（`layout.module.css`），带子会透出来。补一层
- * `--background` 垫底，露出来的就是主题自己的底色，而不是画布白——**图盖住的地方
+ * 原生材质可用时侧栏会透出这条带子。补一层 `--background` 垫底，露出来的
+ * 就是主题自己的底色，而不是画布白——**图盖住的地方
  * 这一层看不见**，所以它只在真的露了底时才有意义。
  */
 html[data-bg-image='on'][data-hero-safe-area='left'] {
@@ -997,6 +987,12 @@ html[data-bg-image='on'] #root {
   background-color: transparent;
 }
 
+html[data-translucency='native'],
+html[data-translucency='native'] body,
+html[data-translucency='native'] #root {
+  background-color: transparent;
+}
+
 /*
  * **内容层的面跟着让开。**
  *
@@ -1009,11 +1005,17 @@ html[data-bg-image='on'] #root {
  */
 html[data-bg-image='on'] {
   --surface-content: transparent;
+  /* 输入坞是图片主题下的局部例外：只让背景图轮廓透过，菜单等浮层仍保持实底。 */
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 70%, transparent);
   /*
    * **文字这一层跟着补一块局部底。** 取值与它为什么在任意底色上都成立，见上面
    * `--text-halo` 那一格；消费者与薄纱那两处一一对应（`layout.module.css`）。
    */
   --text-halo: 0 0 2px hsl(var(--background) / 0.85), 0 0 5px hsl(var(--background) / 0.85);
+}
+
+html[data-bg-image='on'][data-scheme='dark'] {
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 42%, transparent);
 }
 
 html[data-bg-mask='on']::before {
@@ -1031,10 +1033,14 @@ html[data-bg-mask='on'] #root {
 }
 
 /*
- * **降低透明度**这一档不再需要单独取值：浮层的底早就是实色（`--material-background`
- * 取 `--card`），半透明与模糊在这一屏上一处都不剩。留一个空的媒体查询比不留更糟——
- * 它会让下一个人以为这里还有一档没调好的降级。
+ * 输入坞在图片主题下是唯一透底的浮层。系统要求实底时优先保证文字可读。
  */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html[data-bg-image='on'],
+  html[data-bg-image='on'][data-scheme='dark'] {
+    --composer-background: var(--material-background);
+  }
+}
 
 /* 提高对比度：边界由描边承担，描边本身压深一档。 */
 @media (prefers-contrast: more) {

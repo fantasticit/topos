@@ -106,7 +106,7 @@ git push -u origin "$(git branch --show-current)"
 
 ### 合并前置条件：`pr-report` 与真机附件
 
-- 推送后必须运行 `node ./control/bin/sumi.cjs pr-report <PR 号>`，让 PR 当前 head 上有一条结论为
+- 推送后必须运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号>`，让 PR 当前 head 上有一条结论为
   「✅ 通过」的报告评论；head 变了就重跑。触及界面路径的 PR 必须以 `--attach` 附上
   `ux-design-workflow.md`「真机证据」要求的截图或录屏。两者都由 `pr-report-gate` 核对，缺任一项
   不得合并。

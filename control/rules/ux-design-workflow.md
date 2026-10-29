@@ -63,7 +63,7 @@ inclusion: always
 2. 文件名或 `tasks.md` 标注**拍摄时的构建提交短 SHA**（例如 `assets/live-dark-3992efd.png`），
    截图对应的构建必须是待评审的内容或其祖先；SHA 对不上就不算。
 3. `tasks.md` 与 PR 描述的「真机验收」段引用这些文件。
-4. 推送后 `node ./control/bin/sumi.cjs pr-report <PR 号> --attach <文件>...` 把这些文件附进
+4. 推送后 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号> --attach <文件>...` 把这些文件附进
    报告评论；`.github/workflows/pr-report-gate.yml` 核对界面改动的报告评论必须带附件。
 
 缺任一项，`review/device-acceptance` 判 fail；**不得以「推送后补」「pr-report 时再附」「夹具已

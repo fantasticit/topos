@@ -1,49 +1,31 @@
-# nslide SDK 制品
+# nslide 预览 SDK 制品
 
-这些制品来自 nslide 提交 `1a97d32221cf081155b97e18f511e154c6f1e686`。
-Topos 构建不依赖开发机上的 nslide 工作树，只依赖本目录内的固定文件。
+Topos 从 nslide 的独立预览包 `@cloud/slide-preview-sdk` 安装固定 tarball，不读取开发机上的 nslide 工作树。旧版 `@nslide/sdk-react` 与 `@nslide/sdk` 的下游制品已被替换。
 
-## 制品
+- 上游仓库：`https://github.com/fantasticit/nslide.git`
+- 源提交：`23eee3b3ece59328ebf062c04684a98719c6b7da`（2026-10-28 的 main）
+- 制品：`slide-preview-sdk-0.1.0-nslide-23eee3b3.tgz`
+- SHA-256：`36bb9a407e19970e453c3952fd722c842ce8bf8b1bb4f8394530575033cf5d16`
+- 环境：Node.js 24.21.0、pnpm 10.0.0
 
-- `nslide-sdk-0.1.0.tgz`
-  - SHA-256：`02df1ad8a0ef44ace7dea5ad93cc71d5d8eff7d7e1e52e908cd96041d40ff040`
-- `nslide-sdk-react-0.1.0-topos.2.tgz`
-  - SHA-256：`d8fef339e3ac91e45cfbb85de895cc69934fcdc6fd2066120fb1ad6bf589dfd6`
-- `nslide-sdk-react-0.1.0-topos.7.tgz`
-  - SHA-256：`6b86e34237f2abd23da0dff297593efbd7a5ba9bebfd9405cd47e3cbe16b190b`
+## 重建
 
-## 构建差异
-
-`@nslide/sdk-react` 的源码使用 `new URL('./png-zip-worker.ts', import.meta.url)`，但 Vite 5
-库构建的缺省 `base` 会在发布产物中生成 `/assets/...`。这会让消费方把 Worker 误当成宿主
-public 资源。`topos.1` 不修改 SDK 源码，只在两次发布构建中传入 `--base=./`：
+在该源提交的独立检出中安装锁定依赖，将本目录的 `embedded-player-fullscreen-latest.patch` 复制到 nslide 根目录后应用。补丁把旧制品已具备的嵌入放映手动全屏按钮移植到新版源码，带有对应行为测试；不改变自动全屏限制。
 
 ```sh
+pnpm install --frozen-lockfile --filter @cloud/slide-preview-sdk...
+git apply embedded-player-fullscreen-latest.patch
 pnpm --filter @nslide/sdk build
-pnpm --filter @nslide/sdk-react exec vite build --base=./
-pnpm --filter @nslide/sdk-react exec vite build --config vite.cjs.config.ts --base=./
-cp packages/sdk-react/src/cjs.d.cts packages/sdk-react/dist/cjs.d.cts
+pnpm --filter @nslide/sdk-react build
+pnpm --filter @nslide/sdk-react exec vitest run src/player/test/PlayerView.test.tsx
+pnpm --filter @cloud/slide-preview-sdk typecheck
+pnpm --filter @cloud/slide-preview-sdk exec vite build --sourcemap false
+pnpm --filter @cloud/slide-preview-sdk exec vite build --config vite.cjs.config.ts --sourcemap false
+cd packages/slide-preview-sdk
+node tools/finalize-declarations.mjs
+pnpm pack
 ```
 
-随后把 `@nslide/sdk-react` 的包版本标为 `0.1.0-topos.2`，在包清单中公开
-`./style.css` → `./dist/style.css`，再执行 `pnpm pack`。这两项只修正发布制品的资源寻址与
-导出清单，不修改 SDK 源码。
+把生成的 `cloud-slide-preview-sdk-0.1.0.tgz` 以本目录中的制品文件名归档。`--sourcemap false` 避免发布产物泄漏构建机绝对路径。验收应检查公开的 `./style.css`、包内相对 Worker 资源、无 `*.js.map` 和无构建机路径。
 
-`topos.7` 在同一源提交上先应用 `embedded-player-fullscreen.patch`：嵌入预览仍不自动进入
-全屏，但用户开始放映后可以从放映层显式进入或退出全屏。按钮使用 SDK 已有图标库、具备
-32×32 命中区，并随全屏状态切换名称与图标。补丁同时携带上游单测，应用后
-`PlayerView.test.tsx` 为 13/13 通过。
-
-可审计重建基线是 `https://github.com/fantasticit/nslide.git` 的上述提交、Node.js 24.21.0、
-pnpm 10.0.0。应用补丁并把包版本改为 `0.1.0-topos.7` 后，沿用前述两次 `--base=./`
-构建，但额外传入 `--sourcemap=false`；这会排除 Rollup Worker sourcemap 中由依赖解析产生的
-开发机绝对路径。公开 `./style.css`、复制 `cjs.d.cts` 后执行 `pnpm pack`。制品解包后对
-`/Users/` 与 `/private/tmp/` 的扫描结果必须为空，且不得包含 `*.js.map`。
-
-```sh
-pnpm --filter @nslide/sdk build
-pnpm --filter @nslide/sdk-react exec vite build --base=./ --sourcemap=false
-pnpm --filter @nslide/sdk-react exec vite build --config vite.cjs.config.ts --base=./ --sourcemap=false
-cp packages/sdk-react/src/cjs.d.cts packages/sdk-react/dist/cjs.d.cts
-pnpm --filter @nslide/sdk-react pack
-```
+预览包声明 React 18 peer；Topos 使用 React 19.2.8。这一组合须由真实 Chromium 导入及画布渲染用例验收，不能仅凭包级类型检查判定兼容。

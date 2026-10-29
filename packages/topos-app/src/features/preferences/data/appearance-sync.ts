@@ -8,6 +8,7 @@ import {
   isChannelHex,
   isSurfaceHex,
   nativeSkinOf,
+  SKIN_ALIAS_KEYS,
   type SkinComposition,
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
@@ -89,6 +90,9 @@ export async function adoptAppearance(
   if (settings.scheme !== undefined) {
     dispatch({ type: 'scheme', scheme: settings.scheme });
   }
+  if (settings.schemePreference !== undefined) {
+    dispatch({ type: 'scheme-preference', preference: settings.schemePreference });
+  }
   /*
    * **排版那几格也要落下去。**
    *
@@ -106,6 +110,9 @@ export async function adoptAppearance(
     ...(settings.codeSize === undefined ? {} : { codeSize: settings.codeSize }),
     ...(settings.motion === undefined ? {} : { motion: settings.motion }),
     ...(settings.fontSmoothing === undefined ? {} : { fontSmoothing: settings.fontSmoothing }),
+    ...(settings.reduceTransparency === undefined
+      ? {}
+      : { reduceTransparency: settings.reduceTransparency }),
   };
   if (Object.keys(typography).length > 0) {
     dispatch({ type: 'appearance', appearance: typography });
@@ -116,6 +123,7 @@ export async function adoptAppearance(
 export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapshot): Promise<void> {
   await bridge.call('desktop.remember-appearance', {
     scheme: state.scheme,
+    schemePreference: state.schemePreference,
     font: state.font,
     typeSize: state.typeSize,
     skinId: state.skin.id,
@@ -123,6 +131,7 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
+    reduceTransparency: state.reduceTransparency,
   });
 }
 
@@ -137,6 +146,11 @@ function asSettings(value: unknown): StoredAppearance {
   const row = appearance as Record<string, unknown>;
   return {
     ...(row.scheme === 'light' || row.scheme === 'dark' ? { scheme: row.scheme } : {}),
+    ...(row.schemePreference === 'light' ||
+    row.schemePreference === 'dark' ||
+    row.schemePreference === 'system'
+      ? { schemePreference: row.schemePreference }
+      : {}),
     ...(typeof row.font === 'string' ? { font: row.font } : {}),
     ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
     ...(typeof row.skinId === 'string' ? { skinId: row.skinId } : {}),
@@ -144,6 +158,9 @@ function asSettings(value: unknown): StoredAppearance {
     ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
     ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
     ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
+    ...(typeof row.reduceTransparency === 'boolean'
+      ? { reduceTransparency: row.reduceTransparency }
+      : {}),
   };
 }
 
@@ -243,6 +260,7 @@ function isPanelColor(value: unknown): value is string {
  */
 function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
   const tones = asTable(row.tones, 'string', (entry) => isChannelHex(entry as string));
+  const aliases = asAliases(row.aliases);
   const fonts = row.fonts;
   const picked =
     typeof fonts === 'object' && fonts !== null
@@ -256,6 +274,7 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
         }
       : {};
   return {
+    ...(aliases === undefined ? {} : { aliases }),
     ...(Object.keys(picked).length === 0 ? {} : { fonts: picked }),
     ...(typeof row.typeScale === 'number' && Number.isFinite(row.typeScale)
       ? { typeScale: row.typeScale }
@@ -268,6 +287,25 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
       ? {}
       : { heroComposition: asComposition(row.heroComposition) }),
   };
+}
+
+function asAliases(value: unknown): SkinManifest['aliases'] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const aliases: Record<string, { light: string; dark: string }> = {};
+  for (const key of SKIN_ALIAS_KEYS) {
+    const pair = row[key];
+    if (typeof pair !== 'object' || pair === null || Array.isArray(pair)) {
+      continue;
+    }
+    const modes = pair as Record<string, unknown>;
+    if (isColor(modes.light) && isColor(modes.dark)) {
+      aliases[key] = { light: modes.light, dark: modes.dark };
+    }
+  }
+  return Object.keys(aliases).length === 0 ? undefined : aliases;
 }
 
 /**

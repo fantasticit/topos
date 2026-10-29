@@ -24,6 +24,9 @@ function appInvokedMethodsOf(
   }
   for (const source of mentionSources ?? []) {
     methods.add(source.list);
+    if (source.imageRead !== undefined) {
+      methods.add(source.imageRead);
+    }
   }
   return methods;
 }

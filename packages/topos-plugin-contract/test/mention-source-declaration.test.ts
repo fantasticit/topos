@@ -61,6 +61,23 @@ describe('declares.mentionSources', () => {
       PluginManifestError,
     );
   });
+  it('斜杠来源可声明置前与本插件图像读取方法', () => {
+    const source = {
+      id: 'items',
+      title: '候选',
+      list: 'candidates.list',
+      trigger: 'slash',
+      mentionKind: 'item',
+      placement: 'leading',
+      imageRead: 'other.list',
+    };
+    expect(parseToposPluginManifest(manifestWith([source])).declares.mentionSources).toEqual([
+      source,
+    ]);
+    expect(() =>
+      parseToposPluginManifest(manifestWith([{ ...source, imageRead: 'foreign.read' }])),
+    ).toThrow(PluginManifestError);
+  });
   it('缺省即没有来源；合法登记原样冻结，占位提示可缺省', () => {
     expect(
       parseToposPluginManifest(manifestWith(undefined)).declares.mentionSources,

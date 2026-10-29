@@ -36,11 +36,15 @@ function runBoot(): void {
 beforeEach(() => {
   localStorage.clear();
   delete document.documentElement.dataset.scheme;
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.themeSource;
 });
 
 afterEach(() => {
   localStorage.clear();
   delete document.documentElement.dataset.scheme;
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.themeSource;
 });
 
 it('引导脚本读的键与界面写的是同一个', () => {
@@ -77,9 +81,20 @@ it('上一次是亮色，第一帧就是亮色', () => {
   expect(document.documentElement.dataset.scheme).toBe('light');
 });
 
-it('没记过就一个字都不写——交给样式表里的缺省，也就是今天的行为', () => {
+it('跟随系统的首帧记录偏好来源并使用系统当前配色', () => {
+  localStorage.setItem(
+    FIRST_PAINT_KEY,
+    JSON.stringify({ scheme: 'light', schemePreference: 'system', surfaces: [] }),
+  );
   runBoot();
-  expect(document.documentElement.dataset.scheme).toBeUndefined();
+  expect(document.documentElement.dataset.themeSource).toBe('system');
+  expect(document.documentElement.dataset.theme).toBe('light');
+});
+
+it('没记过即跟随系统，首帧仍有确定的主题属性', () => {
+  runBoot();
+  expect(document.documentElement.dataset.scheme).toBe('light');
+  expect(document.documentElement.dataset.themeSource).toBe('system');
 });
 
 it('内容损坏时不抛，也不写', () => {
@@ -87,11 +102,11 @@ it('内容损坏时不抛，也不写', () => {
   expect(() => {
     runBoot();
   }).not.toThrow();
-  expect(document.documentElement.dataset.scheme).toBeUndefined();
+  expect(document.documentElement.dataset.scheme).toBe('light');
 });
 
 it('配色档不认识时不写——半份提示会把界面涂成一个谁都没选过的样子', () => {
   localStorage.setItem(FIRST_PAINT_KEY, JSON.stringify({ scheme: 'sepia' }));
   runBoot();
-  expect(document.documentElement.dataset.scheme).toBeUndefined();
+  expect(document.documentElement.dataset.scheme).toBe('light');
 });

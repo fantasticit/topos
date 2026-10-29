@@ -2,9 +2,11 @@ import type { AppShortcuts } from '@/features/preferences/model/app-shortcuts.js
 import type { ComposerSendShortcut } from '@/features/preferences/model/composer-shortcut.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
+import type { SchemePreference } from '@/shared/theme/scheme-preference.js';
 
 export interface AppearanceSnapshot extends Appearance {
   readonly scheme: 'light' | 'dark';
+  readonly schemePreference?: SchemePreference | undefined;
 }
 
 /**
@@ -16,6 +18,7 @@ export interface AppearanceSnapshot extends Appearance {
  */
 export interface StoredAppearance {
   readonly scheme?: AppearanceSnapshot['scheme'];
+  readonly schemePreference?: SchemePreference;
   readonly font?: string;
   readonly typeSize?: number;
   readonly skinId?: string;
@@ -23,10 +26,13 @@ export interface StoredAppearance {
   readonly codeSize?: number;
   readonly motion?: Appearance['motion'];
   readonly fontSmoothing?: boolean;
+  readonly reduceTransparency?: boolean;
 }
 
 export type PreferenceAction =
   | { readonly type: 'scheme'; readonly scheme: AppearanceSnapshot['scheme'] }
+  | { readonly type: 'scheme-preference'; readonly preference: SchemePreference }
+  | { readonly type: 'system-scheme'; readonly scheme: AppearanceSnapshot['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
   | { readonly type: 'skins'; readonly skins: readonly SkinManifest[] }

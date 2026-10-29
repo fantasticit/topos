@@ -25,6 +25,7 @@ const OWNER_ONLY = 0o600;
 
 export interface DesktopAppearance {
   readonly scheme?: 'light' | 'dark' | undefined;
+  readonly schemePreference?: 'light' | 'dark' | 'system' | undefined;
   readonly font?: string | undefined;
   readonly typeSize?: number | undefined;
   readonly skinId?: string | undefined;
@@ -36,6 +37,7 @@ export interface DesktopAppearance {
   readonly motion?: 'system' | 'reduce' | undefined;
   /** 字体平滑（macOS 原生抗锯齿）。 */
   readonly fontSmoothing?: boolean | undefined;
+  readonly reduceTransparency?: boolean | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
@@ -184,6 +186,20 @@ function desktopConfigOf(raw: Readonly<Record<string, unknown>>): DesktopConfig 
  * 写配置。**合并而不是覆盖**：只记一次工作区选择的调用不该把用户名抹掉——
  * 那会让下次启动悄悄换一个用户目录。
  */
+function appearanceDetailsOf(input: Record<string, unknown>): DesktopAppearance {
+  const codeSize =
+    typeof input.codeSize === 'number' && Number.isFinite(input.codeSize)
+      ? input.codeSize
+      : undefined;
+  const monoFont = nonBlank(input.monoFont);
+  return {
+    ...(monoFont === undefined ? {} : { monoFont }),
+    ...(codeSize === undefined ? {} : { codeSize }),
+    ...(input.motion === 'system' || input.motion === 'reduce' ? { motion: input.motion } : {}),
+    ...(typeof input.fontSmoothing === 'boolean' ? { fontSmoothing: input.fontSmoothing } : {}),
+  };
+}
+
 function appearanceOf(value: unknown): DesktopAppearance | undefined {
   if (value === null || typeof value !== 'object') {
     return undefined;
@@ -196,9 +212,18 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
       : undefined;
   const appearance: DesktopAppearance = {
     ...(scheme === undefined ? {} : { scheme }),
+    ...(input.schemePreference === 'light' ||
+    input.schemePreference === 'dark' ||
+    input.schemePreference === 'system'
+      ? { schemePreference: input.schemePreference }
+      : {}),
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
+    ...appearanceDetailsOf(input),
+    ...(typeof input.reduceTransparency === 'boolean'
+      ? { reduceTransparency: input.reduceTransparency }
+      : {}),
   };
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }

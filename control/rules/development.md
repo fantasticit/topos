@@ -35,4 +35,4 @@
 
 ## Sumi 的职责
 
-- 改动前通过 `node ./control/bin/sumi.cjs context <路径...>` 获取适用约束；改动后运行 `node ./control/bin/sumi.cjs run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。包级行为测试仍由 Topos 原有的精确用例与推送门禁执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
+- 改动前通过 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束；改动后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。包级行为测试仍由 Topos 原有的精确用例与推送门禁执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]

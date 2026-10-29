@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 
 import { FilePreviewPane } from '@topos/ui/shared/file-preview/ui/FilePreviewPane.js';
+import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/ui-material.css';
 import 'antd/dist/reset.css';
@@ -38,6 +39,44 @@ function Gallery() {
           />
         </section>
       ))}
+      {items[0] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-fixture="true">
+          <InlineFilePreview
+            fileId={items[0].id}
+            name={items[0].name}
+            onRetrieve={async () => items[0]}
+          />
+        </section>
+      )}
+      {items[1] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-audio-fixture="true">
+          <InlineFilePreview
+            fileId={items[1].id}
+            name={items[1].name}
+            onRetrieve={async () => items[1]}
+          />
+        </section>
+      )}
+      {items[0] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-versions-fixture="true">
+          <InlineFilePreview
+            fileId="revised-video"
+            name={items[0].name}
+            supersedes="previous-video"
+            onRetrieve={async () => items[0]}
+          />
+        </section>
+      )}
+      {items[1] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-audio-versions-fixture="true">
+          <InlineFilePreview
+            fileId="revised-audio"
+            name={items[1].name}
+            supersedes="previous-audio"
+            onRetrieve={async () => items[1]}
+          />
+        </section>
+      )}
     </main>
   );
 }

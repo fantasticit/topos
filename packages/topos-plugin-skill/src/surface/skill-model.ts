@@ -1,6 +1,8 @@
 /** 技能目录页的纯逻辑：页签、过滤、头像色调。组件只做呈现。 */
 import type { SkillSurfaceItem } from '../browser.js';
 
+export { AVATAR_TONES, toneOf, type AvatarTone } from '../avatar-tone.js';
+
 export type SkillOrigin = 'builtin' | 'user' | 'workspace';
 export type SkillTabId = 'all' | SkillOrigin | 'disabled';
 export interface SkillTab {
@@ -15,34 +17,6 @@ export const SKILL_TAB_LABELS: Readonly<Record<SkillTabId, string>> = {
   workspace: '工作区',
   disabled: '已停用',
 };
-
-/**
- * 头像占位的色调表，对应 `tokens.css` 的 `--tone-*`。
- *
- * 对 `control/rules/ux-design-principles.md` 2.3「颜色留给状态」的**有意豁免**（design §4）：
- * 色相只取自名称哈希，同名同色，不随任何运行状态变化，所以不会被误读成状态。
- */
-export const AVATAR_TONES = [
-  'blue',
-  'violet',
-  'teal',
-  'amber',
-  'green',
-  'rose',
-  'cyan',
-  'indigo',
-] as const;
-export type AvatarTone = (typeof AVATAR_TONES)[number];
-
-/** FNV-1a 取模八档。 */
-export function toneOf(name: string): AvatarTone {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < name.length; index += 1) {
-    hash ^= name.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return AVATAR_TONES[hash % AVATAR_TONES.length] as AvatarTone;
-}
 
 export function originOf(item: SkillSurfaceItem): SkillOrigin {
   return item.origin ?? 'builtin';

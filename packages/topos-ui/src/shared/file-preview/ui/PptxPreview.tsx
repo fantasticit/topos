@@ -11,8 +11,8 @@ const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentat
 
 /** nslide 的样式随阅读器一起按需加载，不进入 Topos 的首屏 CSS。 */
 async function loadPptxPreviewSdk() {
-  await import('@nslide/sdk-react/style.css');
-  return import('@nslide/sdk-react');
+  await import('@cloud/slide-preview-sdk/style.css');
+  return import('@cloud/slide-preview-sdk');
 }
 
 /** SDK 尚未提供主题参数；在实例建立前把 Topos 当前配色写入它公开使用的偏好键。 */
@@ -46,6 +46,7 @@ export function PptxPreview(props: {
     });
     const url = URL.createObjectURL(blob);
     let disposed = false;
+    let failed = false;
     let instance: PreviewInstance | undefined;
     let released = false;
     const releaseUrl = () => {
@@ -54,44 +55,61 @@ export function PptxPreview(props: {
         URL.revokeObjectURL(url);
       }
     };
+    const destroyInstance = () => {
+      const current = instance;
+      instance = undefined;
+      try {
+        current?.destroy();
+      } catch {
+        // SDK 销毁抛错时仍需继续回收宿主创建的资源。
+      }
+    };
+    const fail = () => {
+      if (disposed || failed) {
+        return;
+      }
+      failed = true;
+      controller.abort();
+      destroyInstance();
+      releaseUrl();
+      setState('failed');
+    };
 
     setState('loading');
     syncSdkTheme();
     void loadPptxPreviewSdk()
-      .then(({ createSlidePreview }) =>
-        createSlidePreview({
+      .then(({ createSlidePreview }) => {
+        if (disposed) {
+          return undefined;
+        }
+        return createSlidePreview({
           container,
           env: { editorUrl: url, signal: controller.signal },
           data: {
             callback: {
-              onError: () => {
-                if (!disposed) {
-                  setState('failed');
-                }
-              },
+              onError: fail,
             },
           },
-        }),
-      )
-      .then(({ api }) => {
-        if (disposed) {
+        });
+      })
+      .then((result) => {
+        if (!result) {
+          return;
+        }
+        const { api } = result;
+        if (disposed || failed) {
           api.destroy();
           return;
         }
         instance = api;
         setState('ready');
       })
-      .catch(() => {
-        if (!disposed) {
-          setState('failed');
-          releaseUrl();
-        }
-      });
+      .catch(fail);
 
     return () => {
       disposed = true;
       controller.abort();
-      instance?.destroy();
+      destroyInstance();
       releaseUrl();
     };
   }, [props.bytes, props.mediaType, props.name]);

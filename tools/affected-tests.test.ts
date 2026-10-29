@@ -900,9 +900,21 @@ describe('推送涉及的测试范围', () => {
       packages: ['@topos/app'],
       tests: [
         'test/integration/plugin-appearance-iframe.browser.test.ts',
+        'test/integration/plugin-loading-preview.browser.test.ts',
         'test/integration/plugin-route-themes.browser.test.ts',
       ],
     });
+  });
+
+  test('插件路由宿主样式变化必须运行真实工作区高度回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/app/routing/plugin-surface-host.module.css'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+    const browserPlan = plans.find(
+      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
+    );
+
+    expect(browserPlan?.tests).toContain('test/integration/plugin-loading-preview.browser.test.ts');
   });
 
   test('插件路由预览变化必须运行图片主题回归', () => {
@@ -918,6 +930,19 @@ describe('推送涉及的测试范围', () => {
         'test/integration/plugin-route-themes.browser.test.ts',
       ],
     });
+  });
+
+  test.each([
+    'packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css',
+    'packages/topos-app/src/shared/theme/tokens.css',
+  ])('输入坞材质依赖 %s 时运行真浏览器图片主题回归', (file) => {
+    const actual = repositoryWorkspaces();
+    const files = [file];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+    const browserPlan = plans.find(
+      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
+    );
+    expect(browserPlan?.tests).toContain('test/integration/composer-wallpaper.browser.test.ts');
   });
 
   test('外观预览夹具变化必须运行 iframe 主题回归', () => {
@@ -1708,7 +1733,7 @@ describe('pre-push 输入', () => {
     test('lint-staged 失败时提交钩子停止且不运行 Sumi', () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-commit-hook-'));
       try {
-        const launcher = path.join(dir, 'control/bin/sumi.cjs');
+        const launcher = path.join(dir, 'node_modules/@fantasticit/sumi/dist/bin.js');
         mkdirSync(path.dirname(launcher), { recursive: true });
         writeFileSync(launcher, '');
         const bin = path.join(dir, 'bin');
@@ -1769,15 +1794,15 @@ describe('pre-push 输入', () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-push-hook-'));
       try {
         const repo = syntheticRepository(dir, options.content);
-        mkdirSync(path.join(repo, 'control/bin'), { recursive: true });
-        writeFileSync(path.join(repo, 'control/bin/sumi.cjs'), '');
+        mkdirSync(path.join(repo, 'node_modules/@fantasticit/sumi/dist'), { recursive: true });
+        writeFileSync(path.join(repo, 'node_modules/@fantasticit/sumi/dist/bin.js'), '');
         const head = runGit(repo, 'rev-parse', 'HEAD');
         const refs = `refs/heads/feat ${head} refs/heads/feat ${'0'.repeat(40)}`;
         const bin = path.join(dir, 'bin');
         mkdirSync(bin);
         const recorder = (name: string, exit: number) =>
           `#!/bin/sh\nprintf '%s\\n' "$*" > "${dir}/${name}.args"\ncat > "${dir}/${name}.stdin"\nexit ${exit}\n`;
-        const nodeRecorder = `#!/bin/sh\nname=node\n[ "$1" = ./control/bin/sumi.cjs ] && name=sumi\nprintf '%s\\n' "$*" > "${dir}/$name.args"\ncat > "${dir}/$name.stdin"\n[ "$name" = sumi ] && exit ${options.sumiExit ?? 0}\nexit ${options.gateExit ?? 0}\n`;
+        const nodeRecorder = `#!/bin/sh\nname=node\n[ "$1" = ./node_modules/@fantasticit/sumi/dist/bin.js ] && name=sumi\nprintf '%s\\n' "$*" > "${dir}/$name.args"\ncat > "${dir}/$name.stdin"\n[ "$name" = sumi ] && exit ${options.sumiExit ?? 0}\nexit ${options.gateExit ?? 0}\n`;
         const tools: Array<[string, string]> = [['node', nodeRecorder]];
         if (options.withLfs !== false) {
           tools.push(['git-lfs', recorder('git-lfs', 0)]);
@@ -1829,7 +1854,7 @@ describe('pre-push 输入', () => {
         stdin: `${run.refs}\n`,
       });
       expect(run.sumi).toEqual({
-        args: './control/bin/sumi.cjs gate origin https://127.0.0.1/topos.git\n',
+        args: './node_modules/@fantasticit/sumi/dist/bin.js gate origin https://127.0.0.1/topos.git\n',
         stdin: `${run.refs}\n`,
       });
     });

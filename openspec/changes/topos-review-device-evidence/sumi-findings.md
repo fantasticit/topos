@@ -1,13 +1,15 @@
-# 给 Sumi 维护者的问题清单（@fantasticit/sumi@0.9.2）
+# 给 Sumi 维护者的问题清单（@fantasticit/sumi@0.10.3）
 
 每条：现象 → 源码位置 → 为什么本仓配置解决不了 → 建议。源码路径相对
-`node_modules/.pnpm/@fantasticit+sumi@0.9.2/node_modules/@fantasticit/sumi/node_modules/@sumi/`。
+`node_modules/.pnpm/@fantasticit+sumi@0.10.3/node_modules/@fantasticit/sumi/node_modules/@sumi/`。
+
+首轮在 0.9.2 上实测；2026-10-28 main 升到 0.10.3 后逐条复核，§1–§5、§7.4 仍原样存在，行号已更新为 0.10.3。
 
 ## 1. `review/rubric` 缺省 advisory；`submit` 对「全新上下文代理」零校验
 
 - **现象**：流程里不写 `mode` 的评审步骤，模型自己写一份 `review-result.json`、`sumi submit --ticket`
   就算通过，没有任何人看过。本仓 9 个评审步骤此前全是这一档（diagnosis §2.1）。
-- **位置**：`plugins-review/dist/plugins/rubric.js` 第 39 行
+- **位置**：`plugins-review/dist/plugins/rubric.js` 第 19 行（`human-confirmed` 分支在第 211 行）
   `const mode = ctx.config.mode === 'human-confirmed' ? 'human-confirmed' : 'advisory'`；
   `plugins-review/dist/commands/submit.js` 的 `consumeHostModelEvent` 包在 `try/catch` 里、失败只是
   `identity = null`，于是「同一上下文自评自审」只在 `priorReview`（漏检审查）那条路径上被拒
@@ -20,7 +22,7 @@
 ## 2. `requireEvidence` 只查字段存在，不查证据种类；准则没法声明「需要附件类证据」
 
 - **现象**：`device-acceptance` 开了 `requireEvidence: true`，评审者填一句「Chromium 夹具通过」就满足。
-- **位置**：`plugins-review/dist/review.js` `validateReviewResult` 第 529 行：
+- **位置**：`plugins-review/dist/review.js` `validateReviewResult`（第 580 行起，`requireEvidence` 的判定在第 606 行）：
   `request.requireEvidence && v.verdict === 'pass' && (typeof v.evidence !== 'string' || !v.evidence.trim())`。
   准则 YAML 的字段只有 `id / description / requireEvidence / areaDepth / items[].{id,question,pass,scope}`。
 - **为什么本仓解决不了**：准则文本再严也只是提示词；校验层不认识「文件」「截图」这种证据类型。
@@ -41,7 +43,7 @@
 
 ## 4. `run check` 缺省 delta 档把全部评审判 not-applicable，却给 `pass` 总结论
 
-- **现象**：`node ./control/bin/sumi.cjs run check` 输出 `PASS check#… tier=delta`，9 个评审步骤一个没跑。
+- **现象**：`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 输出 `PASS check#… tier=delta`，9 个评审步骤一个没跑。
   本次实测复现（2026-10-27）。PR 描述里的「Sumi check 通过」多数指这种。
 - **位置**：`kernel/dist/scope.js` `deriveTier`：`tier = requested ?? config.tiers[0]`；
   `config.yaml` 的 `gate.tier` 只被 `checkout.js` 的 `runGateFlow` 读（`args.push('--tier', gate.tier)`），
@@ -56,7 +58,7 @@
 
 ## 5. `sumi gate --help` 打印 `GATE PASS` 而不是用法
 
-- **现象**：`node ./control/bin/sumi.cjs gate --help </dev/null` → stderr `GATE PASS`，退出码 0。本次实测复现。
+- **现象**：`node ./node_modules/@fantasticit/sumi/dist/bin.js gate --help </dev/null` → stderr `GATE PASS`，退出码 0。本次实测复现。
 - **位置**：`plugins-governance/dist/commands/gate.js` 没有调用 `guardCommandArgs`（`approve.js`、`submit.js`、
   `pr-report.js` 都调了）；`const remote = argv.filter((arg) => arg !== '--force')[0] ?? 'origin'` 把
   `--help` 当成 remote 名，stdin 为空 → 零个更新 → `ok = true`。

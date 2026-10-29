@@ -28,6 +28,7 @@
 
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
+import type { CandidateImageRef } from '@/features/mention-sources/model/index.js';
 import type { SlashCommand } from '../../../shared/lib/slash.js';
 import { personLabelOf } from './asset-label.js';
 import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './summon-catalog.js';
@@ -62,6 +63,7 @@ export interface SlashPick {
   readonly summary: string;
   readonly section?: string | undefined;
   readonly sectionKey?: string | undefined;
+  readonly placement?: 'leading' | undefined;
   readonly mentionKind?: string | undefined;
   /**
    * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
@@ -72,6 +74,8 @@ export interface SlashPick {
    * （见 `SlashPicker.tsx`）。
    */
   readonly avatar?: AvatarRef | undefined;
+  readonly image?: CandidateImageRef | undefined;
+  readonly tone?: string | undefined;
 }
 
 export interface SlashPickSource {
@@ -91,10 +95,13 @@ export interface SlashPickSource {
         readonly source: string;
         readonly title: string;
         readonly mentionKind: string;
+        readonly placement?: 'leading' | undefined;
         readonly candidates: readonly {
           readonly id: string;
           readonly label: string;
           readonly detail?: string | undefined;
+          readonly image?: CandidateImageRef | undefined;
+          readonly tone?: string | undefined;
         }[];
       }[]
     | undefined;
@@ -163,14 +170,13 @@ export function slashAtLineStart(draft: string): boolean {
 }
 
 /**
- * 分区顺序：命令 → 召唤专家 → 召唤专家团 → 专家配置卡 → 插件引用候选。
+ * 分区顺序：声明置前的来源 → 命令 → 召唤专家 → 召唤专家团 → 专家配置卡 → 其他来源。
  *
- * **命令排在最前**，因为它是这一列里唯一一档"敲下 `/` 本来就是在找它"的东西：
- * 其余各档都是往正文里插一段引用或改这次运行的配法，而命令是一条指令。
+ * 来源可以声明置前；未声明的来源保持既有排序。平台不解释来源的领域含义。
  *
  * **召唤那两档排在 mention 那一档之前**，因为它们是真会改变下一轮运行的那两档。
  *
- * 固定分区顺序必须与 `SlashPicker.tsx` 的 `SECTIONS` 一致；动态分区接在其后：那边按 kind 分组渲染，而高亮下标
+ * 固定分区顺序必须与 `SlashPicker.tsx` 的 `SECTIONS` 一致；动态分区按声明置前或接在其后：那边按 kind 分组渲染，而高亮下标
  * 来自这里拍平的数组，两边一旦错开，上下键就会跳着走。
  */
 export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
@@ -201,24 +207,32 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const experts = source.experts.filter(
     (asset) => !ownAgents.has(asset.id) && matches(needle, asset.id, asset.summary ?? ''),
   );
+  const extensionPicks = (placement: 'leading' | undefined): SlashPick[] =>
+    (source.extensions ?? []).flatMap((section) =>
+      section.placement === placement
+        ? section.candidates
+            .filter((item) => matches(needle, `${item.id} ${item.label}`, item.detail ?? ''))
+            .map((item) => ({
+              kind: 'extension' as const,
+              id: item.id,
+              title: item.label,
+              summary: item.detail ?? '',
+              section: section.title,
+              sectionKey: `${section.owner}:${section.source}`,
+              ...(section.placement === undefined ? {} : { placement: section.placement }),
+              mentionKind: section.mentionKind,
+              ...(item.image === undefined ? {} : { image: item.image }),
+              ...(item.tone === undefined ? {} : { tone: item.tone }),
+            }))
+        : [],
+    );
   return [
+    ...extensionPicks('leading'),
     ...commandPicks(source.commands, needle),
     ...summonPicks(source.summonExperts, 'summon-expert', needle),
     ...summonPicks(source.summonGroups, 'summon-group', needle),
     ...experts.map((asset) => assetPick(asset)),
-    ...(source.extensions ?? []).flatMap((section) =>
-      section.candidates
-        .filter((item) => matches(needle, `${item.id} ${item.label}`, item.detail ?? ''))
-        .map((item) => ({
-          kind: 'extension' as const,
-          id: item.id,
-          title: item.label,
-          summary: item.detail ?? '',
-          section: section.title,
-          sectionKey: `${section.owner}:${section.source}`,
-          mentionKind: section.mentionKind,
-        })),
-    ),
+    ...extensionPicks(undefined),
   ];
 }
 
@@ -283,7 +297,7 @@ export function stepActive(current: number, count: number, delta: number): numbe
   if (count <= 0) {
     return 0;
   }
-  return Math.min(Math.max(current + delta, 0), count - 1);
+  return (((current + delta) % count) + count) % count;
 }
 
 export interface EdgeBox {

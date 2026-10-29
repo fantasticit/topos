@@ -94,7 +94,7 @@ export function exceptionOf(labels, comments) {
 }
 
 function reportProblems(input, report) {
-  const command = `node ./control/bin/sumi.cjs pr-report ${input.number}`;
+  const command = `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report ${input.number}`;
   if (!report) {
     return [
       `PR #${input.number} 没有 sumi 检查报告评论。`,

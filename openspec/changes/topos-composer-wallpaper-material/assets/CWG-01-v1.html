@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>CWG-01 输入坞壁纸材质初稿</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 36px; width: 1200px; height: 620px; background: #101116; color: #f7f3e9; font: 18px system-ui, sans-serif; }
+    h1 { margin: 0 0 8px; font-size: 27px; }
+    p { margin: 0 0 28px; color: #b4b2b7; font-size: 15px; }
+    .row { display: flex; gap: 20px; }
+    .scene { position: relative; width: 550px; height: 400px; overflow: hidden; border: 1px solid #575963; border-radius: 20px; background: #14151c; }
+    .scene.wallpaper { background: #171820; }
+    .wallpaper::before { content: ''; position: absolute; inset: 0; opacity: .8; background: linear-gradient(135deg, transparent 20%, #343b67 20.2%, transparent 20.5%), linear-gradient(40deg, transparent 55%, #344a50 55.2%, transparent 55.5%), radial-gradient(circle at 22% 25%, #435a68, transparent 25%), radial-gradient(circle at 80% 78%, #332d5f, transparent 35%); }
+    .scene-label { position: absolute; top: 18px; left: 20px; color: #d3d1d7; font-size: 14px; }
+    .message { position: absolute; top: 104px; left: 42px; width: 360px; height: 38px; border-bottom: 1px solid #5b5964; color: #c9c6ca; font-size: 15px; }
+    .composer { position: absolute; left: 26px; right: 26px; bottom: 24px; height: 170px; padding: 25px 25px 18px; border: 1px solid #53596b; border-radius: 24px; box-shadow: 0 13px 28px #080a10a0; }
+    .wallpaper .composer { background: #171b2bb8; backdrop-filter: blur(16px); }
+    .solid .composer { background: #20212a; }
+    .placeholder { color: #bebac1; }
+    .tools { position: absolute; left: 25px; bottom: 23px; font-size: 16px; color: #ded9d8; }
+    .send { position: absolute; right: 23px; bottom: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #e5bd5b; color: #161618; font-size: 24px; }
+    .note { position: absolute; bottom: 10px; left: 36px; color: #b4b2b7; font-size: 14px; }
+  </style>
+  <h1>CWG-01 · 输入坞与图片主题</h1>
+  <p>v1 初稿 · 2026-10-27 · 同一输入坞在普通暗色与图片主题的材质关系</p>
+  <div class="row">
+    <div class="scene solid">
+      <div class="scene-label">普通主题：维持实色</div>
+      <div class="message">上一条对话内容在输入坞后方滚动</div>
+      <div class="composer"><div class="placeholder">输入任务描述：@ 引用文件，/ 调用命令</div><div class="tools">＋　⌁　▱　工作区　⌄</div><div class="send">↑</div></div>
+    </div>
+    <div class="scene wallpaper">
+      <div class="scene-label">图片主题：背景轮廓可见，文字保持清晰</div>
+      <div class="message">上一条对话内容在输入坞后方滚动</div>
+      <div class="composer"><div class="placeholder">输入任务描述：@ 引用文件，/ 调用命令</div><div class="tools">＋　⌁　▱　工作区　⌄</div><div class="send">↑</div></div>
+    </div>
+  </div>
+  <div class="note">输入框高度、圆角、边界及操作位置不变；只改变图片主题的背景材质。</div>
+</html>

@@ -12,4 +12,4 @@ items:
       不得以「推送后补」「pr-report 时再附」「夹具已通过」为由判 pass。evidence 字段写出核对过的具体文件名与标注的构建 SHA。
       推送后 pr-report 必须以 --attach 附上这些文件；这一步由 PR 报告门禁（.github/workflows/pr-report-gate.yml）核对，不在本条替代。
       不触及界面路径时，写明改动路径为何不触达界面（按路径表逐条对照），并核对 PR 描述的「真机验收」段确实写了「不涉及界面」。
-    scope: ['**']
+    scope: ['zone:business']

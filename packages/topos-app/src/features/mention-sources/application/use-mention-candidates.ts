@@ -14,7 +14,14 @@ import {
   type DormantMentionSource,
   type MentionSection,
   type MentionSource,
+  type CandidateImageRef,
 } from '../model/mention-sources.js';
+import {
+  cachedCandidateImage,
+  invalidateCandidateImage,
+  loadCandidateImage,
+  type CandidateImageCache,
+} from './candidate-image.js';
 
 interface MentionBridge {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
@@ -32,6 +39,9 @@ export interface MentionPort {
   /** 所属插件已停用的来源：`@` 列表底部据此画一行通用提示（S-APP-17）。 */
   readonly dormant: readonly DormantMentionSource[];
   refresh(): void;
+  readImage?: ((ref: CandidateImageRef) => Promise<string | undefined>) | undefined;
+  cachedImage?: ((ref: CandidateImageRef) => string | undefined) | undefined;
+  invalidateImage?: ((ref: CandidateImageRef) => void) | undefined;
 }
 
 type CatalogRows = Parameters<typeof mentionSourcesOf>[0];
@@ -73,7 +83,13 @@ function scopeKeyOf(scope: MentionScope, sources: readonly MentionSource[]): str
     scope.sessionId ?? null,
     scope.summon?.provider ?? null,
     scope.summon?.id ?? null,
-    sources.map((source) => [source.owner, source.id, source.list]),
+    sources.map((source) => [
+      source.owner,
+      source.id,
+      source.list,
+      source.imageRead,
+      source.placement,
+    ]),
   ]);
 }
 
@@ -100,6 +116,35 @@ export function useMentionCandidates(input: {
   }>({ key: '', sections: [] });
   const latest = useRef({ key, bridge: input.bridge, scope: input.scope, sources });
   const requestId = useRef(0);
+  const imageCache = useRef<{
+    key: string;
+    bridge: MentionBridge | undefined;
+    cache: CandidateImageCache;
+  }>({
+    key: '',
+    bridge: undefined,
+    cache: new Map(),
+  });
+  if (imageCache.current.key !== key || imageCache.current.bridge !== input.bridge) {
+    imageCache.current = { key, bridge: input.bridge, cache: new Map() };
+  }
+  const scopedImageCache = imageCache.current.cache;
+  const imageBridge = input.bridge;
+  const readImage = useCallback(
+    (ref: CandidateImageRef) =>
+      imageBridge === undefined
+        ? Promise.resolve(undefined)
+        : loadCandidateImage(imageBridge, ref, scopedImageCache),
+    [imageBridge, scopedImageCache],
+  );
+  const cachedImage = useCallback(
+    (ref: CandidateImageRef) => cachedCandidateImage(ref, scopedImageCache),
+    [scopedImageCache],
+  );
+  const invalidateImage = useCallback(
+    (ref: CandidateImageRef) => invalidateCandidateImage(ref, scopedImageCache),
+    [scopedImageCache],
+  );
   latest.current = { key, bridge: input.bridge, scope: input.scope, sources };
 
   const refresh = useCallback(() => {
@@ -138,5 +183,8 @@ export function useMentionCandidates(input: {
       answer.key === key ? answer.sections.filter((section) => section.trigger === 'slash') : [],
     dormant,
     refresh,
+    readImage: imageBridge === undefined ? undefined : readImage,
+    cachedImage,
+    invalidateImage,
   };
 }
