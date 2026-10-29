@@ -19,8 +19,28 @@ export async function watchHostBridge(options: {
   onBridge: (bridge: HostBridge | undefined) => void;
   onError: (message: string) => void;
   pause?: (ms: number) => Promise<void>;
+  /**
+   * 「现在去连」的信号源：订阅后返回退订函数。
+   *
+   * **退避是「不知道什么时候好，待会儿再试」；知道了就不该再睡。** 壳连上后台服务
+   * 之后先注端口、再派一条就绪通报（`src-tauri/src/lib.rs` 的 `connect_and_report`）。
+   * 只靠退避表的话，后台服务在第 4 s 就绪、页面要到第 7.75 s 才去连——白等约 3.7 s。
+   */
+  wake?: (listener: () => void) => () => void;
 }): Promise<void> {
-  const pause = options.pause ?? sleep;
+  const alarm = wakeAlarm(options.wake);
+  try {
+    await superviseLoop(options, alarm);
+  } finally {
+    alarm.stop();
+  }
+}
+
+async function superviseLoop(
+  options: Parameters<typeof watchHostBridge>[0],
+  alarm: WakeAlarm,
+): Promise<void> {
+  const pause = (ms: number): Promise<boolean> => alarm.race((options.pause ?? sleep)(ms));
   let attempt = 0;
   while (!options.signal.aborted) {
     const endpoint = await options.resolveEndpoint();
@@ -37,8 +57,7 @@ export async function watchHostBridge(options: {
      * 退避与"连上过又断了"共用同一条：两者都是"现在连不上，待会儿再试"。
      */
     if (endpoint === undefined) {
-      await pause(backoffOf(attempt));
-      attempt += 1;
+      attempt = (await pause(backoffOf(attempt))) ? 0 : attempt + 1;
       continue;
     }
     try {
@@ -60,9 +79,46 @@ export async function watchHostBridge(options: {
     if (options.signal.aborted) {
       return;
     }
-    await pause(backoffOf(attempt));
-    attempt += 1;
+    attempt = (await pause(backoffOf(attempt))) ? 0 : attempt + 1;
   }
+}
+
+interface WakeAlarm {
+  /** 退避与唤醒谁先到。唤醒先到（或退避开始前就已到过）时兑现 `true`。 */
+  race(sleeping: Promise<void>): Promise<boolean>;
+  stop(): void;
+}
+
+/**
+ * **唤醒不许丢在两次退避之间。** 壳的就绪通报可能恰好落在循环正在读端点、或正在
+ * 连接的那一刻——那时没有退避可打断。于是先记一笔，下一次退避直接跳过。
+ */
+function wakeAlarm(subscribe: ((listener: () => void) => () => void) | undefined): WakeAlarm {
+  let pending = false;
+  let interrupt: (() => void) | undefined;
+  const stop =
+    subscribe?.(() => {
+      pending = true;
+      interrupt?.();
+    }) ?? ((): void => undefined);
+  return {
+    race: async (sleeping) => {
+      if (pending) {
+        pending = false;
+        return true;
+      }
+      const woken = new Promise<true>((resolve) => {
+        interrupt = () => {
+          resolve(true);
+        };
+      });
+      const result = await Promise.race([sleeping.then(() => false), woken]);
+      interrupt = undefined;
+      pending = false;
+      return result;
+    },
+    stop,
+  };
 }
 
 /** 第 n 次重试等多久。超出表尾就一直用最后那一档，不再往上加。 */

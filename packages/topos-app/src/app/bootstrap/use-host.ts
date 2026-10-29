@@ -81,6 +81,16 @@ export function useHostRuntime(
       onError: (message) => {
         liveDispatch({ type: 'error', message, source: 'connection' });
       },
+      /*
+       * 壳先注端口、再派就绪（`lib.rs` 的 `connect_and_report`）。收到就立刻去连，
+       * 不再等退避表的下一格——后台服务起得越慢，那一格白等得越久（最多 4 s）。
+       */
+      wake: (listener) =>
+        subscribeSidecar(window, (notice) => {
+          if (notice.state === 'ready') {
+            listener();
+          }
+        }),
     });
     return () => {
       ac.abort();
