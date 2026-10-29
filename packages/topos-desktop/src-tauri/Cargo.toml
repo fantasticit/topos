@@ -67,6 +67,5 @@ window-vibrancy = "0.6"
 dirs = "6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-window-vibrancy = "0.6"
 winreg = "0.55"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }

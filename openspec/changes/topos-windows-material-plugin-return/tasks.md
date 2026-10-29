@@ -6,6 +6,7 @@
 - [x] Red：新增 Windows 材质与重复打开行为回归用例；修改前分别失败 2 条与 1 条。
 - [x] Green／Refactor／Wire：修复 Windows 壳与设置弹窗插件栏目。
 - [x] 做变异检验：Windows 配置改回实底使 2 条变红；设置栏目取消保留使 1 条变红，均逐字节恢复。
+- [x] 独立审查发现 Windows 材质库吞掉系统调用失败；改为 DWM 调用加回读、旧系统 Acrylic BOOL 检查，并复跑 Windows 目标编译。
 - [ ] 受影响包门禁：局部用例与 lint 已过，Windows 目标 Cargo 检查已过；应用 typecheck 与主分支同报 5 项既有错误，Sumi 本地依赖缺失。
 - [ ] 初稿对照验收：目标浏览器夹具受既有 Vite 依赖扫描错误阻断，尚无实现截图。
 - [ ] 在 Windows 真机或免安装包上复验系统材质合成与页面切换。

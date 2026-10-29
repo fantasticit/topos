@@ -106,6 +106,6 @@ it('macOS 与 Windows 材质窗口启用透明背景，其他平台保留实色�
   });
   const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   expect(rust).toContain('apply_vibrancy(');
-  expect(rust).toContain('apply_acrylic(');
+  expect(rust).toContain('native_material_windows::install(&window)');
   expect(rust).toContain('NativeMaterialStatus(available)');
 });
