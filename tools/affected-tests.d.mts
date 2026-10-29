@@ -115,6 +115,9 @@ export function lockfileWorkspaceFiles(
   workspaces: readonly WorkspacePackage[],
 ): string[] | null;
 
+/** 根清单只改了 `scripts` 时返回改动的脚本名；其它字段有变化或无法解析时返回 null。 */
+export function rootScriptChanges(before: string, after: string): string[] | null;
+
 export function onlyPathsChanged(before: string | null, after: string | null): boolean;
 
 export function withTsconfigPathsOnly(

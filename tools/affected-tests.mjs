@@ -37,12 +37,14 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
+import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import { buildOverridesPathsIn, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { onlyPathsChanged, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
+export { rootScriptChanges } from './affected-root-manifest.mjs';
 
 export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 
@@ -509,7 +511,14 @@ export function runAffectedTestsForPush(
     repoRoot,
     remoteName,
   );
-  const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  // 锁文件与根清单各自缩小到真正受影响的工作区清单；缩不了时原样保留，由全仓规则兜底
+  const scopeFiles = scopeRootManifestForPush(
+    scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces),
+    updates,
+    repoRoot,
+    remoteName,
+    workspaces,
+  );
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
   const portableManifestOnly =
     !files.includes('pnpm-lock.yaml') &&

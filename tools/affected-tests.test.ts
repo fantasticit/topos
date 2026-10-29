@@ -16,6 +16,7 @@ import { describe, expect, test } from 'vitest';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import {
   lockfileWorkspaceFiles,
+  rootScriptChanges,
   affectedWorkspaceNames,
   changedFilesForPush,
   duplicatedCoverageFiles,
@@ -2655,6 +2656,134 @@ describe('锁文件范围的保守回退', () => {
       }
     },
   );
+});
+
+describe('根清单只改脚本的回归范围', () => {
+  const manifest = (scripts: Record<string, string>, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ name: 'root', private: true, scripts, ...extra });
+
+  test('只改 scripts 时返回新增、删除与改写的脚本名；其它字段有变化或无法解析时返回 null', () => {
+    const before = manifest({ test: 'vitest run', lint: 'eslint .' });
+    expect(
+      rootScriptChanges(
+        before,
+        manifest({
+          test: 'vitest run --bail',
+          'verify:affected': 'node tools/verify-affected.mjs',
+        }),
+      ),
+    ).toEqual(['lint', 'test', 'verify:affected']);
+    expect(rootScriptChanges(before, before)).toEqual([]);
+    expect(
+      rootScriptChanges(
+        before,
+        manifest({ test: 'vitest run', lint: 'eslint .' }, { devDependencies: { vite: '6.0.0' } }),
+      ),
+    ).toBeNull();
+    expect(rootScriptChanges(before, '{')).toBeNull();
+    expect(rootScriptChanges(before, JSON.stringify({ name: 'root', scripts: 'x' }))).toBeNull();
+  });
+
+  function rootManifestRepo(): { directory: string; base: string } {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-root-manifest-push-'));
+    runGit(directory, 'init', '--quiet', '--initial-branch=main');
+    runGit(directory, 'config', 'user.name', 'Topos Test');
+    runGit(directory, 'config', 'user.email', 'tester@localhost');
+    writeFileSync(path.join(directory, 'package.json'), manifest({ test: 'vitest run' }));
+    writeFileSync(
+      path.join(directory, 'pnpm-workspace.yaml'),
+      "packages: ['packages/*', 'tools']\n",
+    );
+    const scripts = { test: 'vitest run', 'test:coverage': 'vitest run --coverage' };
+    for (const name of ['app', 'core']) {
+      mkdirSync(path.join(directory, `packages/topos-${name}`), { recursive: true });
+      writeFileSync(
+        path.join(directory, `packages/topos-${name}/package.json`),
+        JSON.stringify({ name: `@topos/${name}`, scripts }),
+      );
+    }
+    mkdirSync(path.join(directory, 'tools'), { recursive: true });
+    writeFileSync(
+      path.join(directory, 'tools/package.json'),
+      JSON.stringify({ name: '@topos/tools', scripts }),
+    );
+    // 工具测试按名字引用根脚本：改这条脚本只该跑工具包
+    writeFileSync(
+      path.join(directory, 'tools/verify.test.ts'),
+      "const command = 'pnpm verify:affected';\n",
+    );
+    runGit(directory, 'add', '.');
+    runGit(directory, 'commit', '--quiet', '-m', '初始');
+    return { directory, base: runGit(directory, 'rev-parse', 'HEAD') };
+  }
+
+  function pushRootManifest(directory: string, base: string, next: string) {
+    writeFileSync(path.join(directory, 'package.json'), next);
+    runGit(directory, 'add', '.');
+    runGit(directory, 'commit', '--quiet', '-m', '改根清单');
+    const head = runGit(directory, 'rev-parse', 'HEAD');
+    const executed: unknown[] = [];
+    const result = runAffectedTestsForPush(
+      `refs/heads/main ${head} refs/heads/main ${base}\n`,
+      directory,
+      'origin',
+      (plan) => executed.push(plan),
+      () => undefined,
+    );
+    return {
+      result,
+      executed: withoutBoundaryAudit(executed as ReturnType<typeof testPlansForChanges>),
+    };
+  }
+
+  test('真实推送流程：只新增一条根脚本时只跑引用它的工作区，不再全部包都跑', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const { result, executed } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run', 'verify:affected': 'node tools/verify-affected.mjs' }),
+      );
+      expect(result.files).toEqual(['package.json']);
+      expect(result.affected.filter((name) => name !== '@topos/plugin-acceptance')).toEqual([
+        '@topos/tools',
+      ]);
+      expect(executed).toEqual([{ script: 'test:coverage', packages: ['@topos/tools'] }]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('真实推送流程：根清单改了依赖时仍然全部包都跑', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const { executed } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run' }, { devDependencies: { vite: '6.0.0' } }),
+      );
+      expect(executed).toEqual([
+        { script: 'test:coverage', packages: ['@topos/app', '@topos/core', '@topos/tools'] },
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('真实推送流程：改写的脚本名没有任何工作区引用时不跑测试', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const { result, executed } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run', release: 'node x.mjs' }),
+      );
+      expect(result.affected).toEqual([]);
+      expect(executed).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('应用模块边界的推送接线', () => {

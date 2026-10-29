@@ -1,0 +1,110 @@
+import { spawnSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
+
+import { baseForUpdate, git, withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
+
+const ROOT_MANIFEST = 'package.json';
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function readManifest(text) {
+  try {
+    const manifest = JSON.parse(text);
+    return isRecord(manifest) && (manifest.scripts === undefined || isRecord(manifest.scripts))
+      ? manifest
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 根清单只改了 `scripts` 时返回新增、删除或改写的脚本名（可为空数组）；
+ * 依赖、`pnpm` 设置等其它字段有变化或无法解析时返回 null，保留全仓回归。
+ */
+export function rootScriptChanges(beforeText, afterText) {
+  const before = readManifest(beforeText);
+  const after = readManifest(afterText);
+  if (!before || !after) {
+    return null;
+  }
+  const { scripts: beforeScripts = {}, ...beforeRest } = before;
+  const { scripts: afterScripts = {}, ...afterRest } = after;
+  if (!isDeepStrictEqual(beforeRest, afterRest)) {
+    return null;
+  }
+  const names = new Set([...Object.keys(beforeScripts), ...Object.keys(afterScripts)]);
+  return [...names]
+    .filter((name) => !isDeepStrictEqual(beforeScripts[name], afterScripts[name]))
+    .sort();
+}
+
+/** 路径所属的工作区目录：嵌套工作区（`tools/eslint-plugin-topos`）取最长前缀。 */
+function ownerDirectory(file, directories) {
+  let owner = null;
+  for (const directory of directories) {
+    if (file.startsWith(`${directory}/`) && (owner === null || directory.length > owner.length)) {
+      owner = directory;
+    }
+  }
+  return owner;
+}
+
+/**
+ * 在提交 `sha` 的工作区目录里按字面量查找脚本名，返回引用它们的工作区清单路径；
+ * 查找出错时返回 null。名字越常见（如 `build`、`test`）命中的包越多，宁多勿漏。
+ */
+export function workspacesReferencingScripts(repoRoot, sha, names, workspaces) {
+  const directories = workspaces.map(({ directory }) => directory).filter(Boolean);
+  const files = new Set();
+  for (const name of names) {
+    const result = spawnSync(
+      'git',
+      ['grep', '-l', '-z', '-F', '-e', name, sha, '--', ...directories],
+      { cwd: repoRoot, encoding: 'utf8', env: withoutGitRepositoryEnvironment(process.env) },
+    );
+    if (result.status === 1) {
+      continue;
+    }
+    if (result.status !== 0) {
+      return null;
+    }
+    for (const entry of result.stdout.split('\0').filter(Boolean)) {
+      const owner = ownerDirectory(entry.slice(sha.length + 1), directories);
+      if (owner !== null) {
+        files.add(`${owner}/package.json`);
+      }
+    }
+  }
+  return [...files].sort();
+}
+
+/**
+ * 根清单只改了 `scripts` 时，把它换成引用这些脚本名的工作区清单，交给现有的直接改动规则；
+ * 其它情况原样返回，由 `requiresEveryWorkspace` 跑全仓。
+ */
+export function scopeRootManifestForPush(files, updates, repoRoot, remoteName, workspaces) {
+  if (!files.includes(ROOT_MANIFEST)) {
+    return files;
+  }
+  const scoped = new Set(files.filter((file) => file !== ROOT_MANIFEST));
+  for (const update of updates) {
+    const base = baseForUpdate(repoRoot, remoteName, update);
+    if (!base) {
+      return files;
+    }
+    const before = git(repoRoot, ['show', `${base}:${ROOT_MANIFEST}`], true);
+    const after = git(repoRoot, ['show', `${update.localSha}:${ROOT_MANIFEST}`], true);
+    const names = before === null || after === null ? null : rootScriptChanges(before, after);
+    if (names === null) {
+      return files;
+    }
+    const referencing = workspacesReferencingScripts(repoRoot, update.localSha, names, workspaces);
+    if (referencing === null) {
+      return files;
+    }
+    for (const file of referencing) {
+      scoped.add(file);
+    }
+  }
+  return [...scoped].sort();
+}
