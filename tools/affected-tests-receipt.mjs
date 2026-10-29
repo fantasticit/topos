@@ -154,11 +154,39 @@ function changedFilesBetween(repoRoot, from) {
   return result.status === 0 ? result.stdout.split('\n').filter(Boolean).sort() : null;
 }
 
+/** 被测试读取的标识：openspec/changes 下按 change 目录名，其余按文件名。 */
+export function docReferenceToken(file) {
+  const change = /^openspec\/changes\/([^/]+)\//u.exec(file);
+  return change ? change[1] : path.posix.basename(file);
+}
+
+const TEST_PATHSPECS = [
+  ':(glob)**/test/**',
+  ':(glob)**/*.test.*',
+  ':(glob)**/*.spec.*',
+  ':(glob)control/checks/**',
+];
+
+/**
+ * 有没有测试（或 control 检查）可能读这份文档。不少用例直接读文档（规则正文、根 README、
+ * change 里的品牌图）并对内容断言，改了它们测试结果就可能变，不能沿用。按引用标识在测试文件里
+ * 做字面搜索：宁可多拦（注释里提到也算），不可漏放。
+ */
+function docReadByTests(repoRoot, file) {
+  const result = spawnSync(
+    'git',
+    ['grep', '-q', '-F', '-e', docReferenceToken(file), 'HEAD', '--', ...TEST_PATHSPECS],
+    { cwd: repoRoot, env: withoutGitRepositoryEnvironment(process.env) },
+  );
+  return result.status === 0;
+}
+
 /**
  * 当前 tree 没有回执时，找一张可以沿用的：它的 tree 与当前 HEAD 的 tree 之间只差设计文档、规则与
  * 根说明文件（判据与推送前评审门禁同一个 `codeChangedIn`，`--no-renames` 让「代码改名成文档」两边
- * 都出现）。只差文档就意味着代码逐字节相同，回执的证明力原样成立；所以不要求祖先关系——rebase 到
- * 同一份代码上同样可以沿用。纯文档提交不改变任何受影响测试的结果，不该再跑一遍全仓回归。
+ * 都出现）。只差文档意味着代码逐字节相同；但有些测试直接读文档，所以还要求被改的文档没有被任何测试
+ * 引用（`docReadByTests`）。两条都满足时回执的证明力原样成立，不要求祖先关系——rebase 到同一份代码
+ * 上同样可以沿用。
  * 多张都可沿用时取最近完成的一张，输出因此只由仓库状态与回执决定。
  */
 function inheritedReceipt(repoRoot, dir) {
@@ -172,7 +200,11 @@ function inheritedReceipt(repoRoot, dir) {
     .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
   for (const receipt of candidates) {
     const files = changedFilesBetween(repoRoot, receipt.head);
-    if (files !== null && !codeChangedIn(files)) {
+    if (
+      files !== null &&
+      !codeChangedIn(files) &&
+      !files.some((file) => docReadByTests(repoRoot, file))
+    ) {
       return { receipt, inherited: { from: receipt.head, files } };
     }
   }

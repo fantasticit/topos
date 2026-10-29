@@ -46,7 +46,7 @@
 
 ## 3. GitHub 必需状态检查
 
-- [x] 3.1 `tools/check-pr-report.mjs`（+ `.d.mts`、`check-pr-report.test.ts` 14 条）：纯函数 `touchesInterface` /
+- [x] 3.1 `tools/check-pr-report.mjs`（+ `.d.mts`、`check-pr-report.test.ts` 15 条）：纯函数 `touchesInterface` /
       `latestReport` / `reportHeadOf` / `reportPassed` / `hasAttachment` / `exceptionOf` / `evaluatePrReport` / `prNumberOfEvent`，
       I/O `collectPrInput` / `postStatus`（REST，`GITHUB_TOKEN`）。失败时打印缺什么与下一步命令
 - [x] 3.2 `.github/workflows/pr-report-gate.yml`：`pull_request`（opened / synchronize / reopened / labeled / unlabeled）+ `issue_comment`（created / edited / deleted）；权限 `contents/pull-requests/issues: read` + `statuses: write`
@@ -76,6 +76,12 @@
 - [x] 5b.2 机检先于评审：`check.flow.yaml` 8 个评审步骤加 `step:review/validation == pass`；`review-scope.mjs` 断言每个
       评审步骤都挂这个前提，并同步两处逐字断言。变异检验：去掉 `review/domain` 的前提 → `review-scope.mjs` 点名报错；还原。
       实跑：无回执时 `run check --tier runtime` 直接 FAIL 在 `tests/affected-receipt`，没有任何评审被派发
+
+- [x] 5b.3 评审抓到沿用前提不成立：有用例直接读文档（`check-pr-report.test.ts` 读 `ux-design-workflow.md`、skill 用例读根
+      `README.md`、app 用例校验 `topos-xiaoda-brand-pet` 的图片哈希），只改它们时沿用回执会放过必红的用例。补判据
+      `docReadByTests`：被改文档的引用标识（openspec/changes 下取 change 目录名，其余取文件名）在任何测试文件或
+      `control/checks` 里出现过就不沿用，宁可多拦。新增 1 条用例覆盖规则正文、change 资产与未被引用的 tasks.md 三种情形。
+      变异检验：去掉该判据 → 1 红；标识改为只取文件名 → 1 红；均还原。沿用时 `verify:affected` 的日志写明沿用来源
 
 ## 6. 推送前记录
 

@@ -140,6 +140,39 @@ describe('受影响测试回执', () => {
     ]);
   });
 
+  test('沿用：被测试读取的文档改了就不沿用（按 change 目录名或文件名认引用）', () => {
+    const root = repository();
+    mkdirSync(path.join(root, 'tools'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'tools/rules.test.ts'),
+      "readFileSync('control/rules/ux-design-workflow.md'); readFileSync('openspec/changes/topos-pet/assets');\n",
+    );
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'tests');
+    const dir = receiptsDir();
+    writeReceiptForHead(root, [plan], { dir, base: null });
+
+    mkdirSync(path.join(root, 'control/rules'), { recursive: true });
+    writeFileSync(path.join(root, 'control/rules/ux-design-workflow.md'), '改了\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'rule');
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+
+    git(root, 'reset', '-q', '--hard', 'HEAD~1');
+    mkdirSync(path.join(root, 'openspec/changes/topos-pet/assets'), { recursive: true });
+    writeFileSync(path.join(root, 'openspec/changes/topos-pet/assets/mark.png'), 'x');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'asset');
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+
+    git(root, 'reset', '-q', '--hard', 'HEAD~1');
+    mkdirSync(path.join(root, 'openspec/changes/topos-other'), { recursive: true });
+    writeFileSync(path.join(root, 'openspec/changes/topos-other/tasks.md'), '- [x]\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'unread doc');
+    expect(verifyReceipt(root, { dir }).ok).toBe(true);
+  });
+
   test('沿用：回执之后碰了代码就失效', () => {
     const root = repository();
     const dir = receiptsDir();

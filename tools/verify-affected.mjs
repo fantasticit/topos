@@ -37,8 +37,12 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
   if (!options.force) {
     const existing = verifyReceipt(repoRoot, { dir });
     if (existing.ok) {
+      const source =
+        existing.inherited === undefined
+          ? '已有受影响测试回执'
+          : `沿用 ${existing.inherited.from.slice(0, 12)} 的回执（之后只改了未被测试引用的文档）`;
       log(
-        `当前 HEAD 的 tree（${existing.tree.slice(0, 12)}）已有受影响测试回执（${existing.receipt.finishedAt}，${existing.receipt.plans.length} 个计划），跳过重复运行；要强制重跑请加 --force。\n`,
+        `当前 HEAD 的 tree（${existing.tree.slice(0, 12)}）${source}（${existing.receipt.finishedAt}，${existing.receipt.plans.length} 个计划），跳过重复运行；要强制重跑请加 --force。\n`,
       );
       return { skipped: true, plans: existing.receipt.plans, receiptPath: null };
     }

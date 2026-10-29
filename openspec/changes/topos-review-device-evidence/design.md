@@ -93,7 +93,7 @@ deleted）都触发。`issue_comment` 触发的运行挂在默认分支上，它
 工作流权限因此含 `statuses: write`（其余只读）。必需检查的 context 填 `pr-report-gate`。
 
 判定顺序：例外（标签 + 「例外理由：」评论）→ 最新报告评论 → head 绑定 → 结论行 `- 结论：✅ 通过` →
-界面改动的附件（`github.com/user-attachments/`、`![](...)`、`<video`）。每一步失败都打印缺什么、
+界面改动的附件（只认 `github.com/user-attachments/`，即 `--attach` 上传的产物；`![](...)` 与 `<video>` 不算，否则评审理由里一个指向仓内初稿的图片链接就能冒充真机附件）。每一步失败都打印缺什么、
 下一步跑什么命令。
 
 **本仓是私有仓且在 GitHub Free**：`gh api repos/fantasticit/topos/branches/main/protection` 返回 403
@@ -112,6 +112,7 @@ deleted）都触发。`issue_comment` 触发的运行挂在默认分支上，它
    `review-scope.mjs` 断言每个评审步骤都挂着这个前提。
 2. **纯文档提交沿用回执。** `verify` 找不到当前 tree 的回执时，取一张「它的 tree 与当前 HEAD 只差文档」的回执沿用，
    判据与推送前评审门禁同一个 `codeChangedIn`（`openspec/` 与 `control/rules/` 下的文档插图、根说明文件），
+   **并且被改的文档没有被任何测试引用**（有用例直接读规则正文、根 README 与 change 里的品牌图，见 tasks 5b.3），
    `--no-renames` 让「代码改名成文档」两边都出现。只差文档意味着代码逐字节相同，回执的证明力原样成立，所以不要求
    祖先关系（变异检验证明祖先检查没有区分力，已删）。沿用时输出写明来源提交与改过的文档数。`verify:affected` 与
    pre-push 共用同一个 `verifyReceipt`，于是改一行 tasks.md 不再触发一次全仓回归。
