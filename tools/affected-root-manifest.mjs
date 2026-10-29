@@ -26,12 +26,12 @@ function readManifest(text) {
 
 /**
  * 根清单只**新增**了脚本时返回新增的脚本名，连同前后两版里直接或间接按字面量调用它们的根脚本
- * （`a: 'pnpm run b'` 新增了 b 也算 a）。只有这种情况能按名字找全受影响方：新增脚本改变不了
+ * （`a: 'pnpm run x:b'` 新增了 x:b 也算 a）。只有这种情况能按名字找全受影响方：新增脚本改变不了
  * 已有命令的行为，除非被已有命令按名字调用（闭包找出来），或被隐式调用（下列情况）。
  * 下列情况都返回 null，保留全仓回归：已有脚本被改写或删除（会改变已有命令，调用方式无法穷举）；
  * 新增名不是带命名空间冒号的普通名（可能被包管理器隐式调用，如 `prepare`、`pnpm:devPreinstall`）；根脚本按正则或
  * 通配批量调用脚本；依赖、`pnpm` 设置等其它字段有变化；无法解析。
- * 按字面量包含匹配，`test` 会带出 `test:coverage`，范围只会偏宽。
+ * 按字面量包含匹配，新增 `test:unit` 会带出已有的 `test:unit:watch`，范围只会偏宽。
  */
 export function rootScriptChanges(beforeText, afterText) {
   const before = readManifest(beforeText);
