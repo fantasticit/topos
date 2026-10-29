@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>启动恢复 UX v2</title>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      .sheet { width: 1180px; margin: 0 auto; padding: 42px 30px 56px; }
+      .eyebrow { color: hsl(var(--foreground) / 0.58); font-size: 13px; letter-spacing: 0.08em; }
+      h1 { margin: 8px 0 8px; font-size: 29px; font-weight: 650; }
+      .intro { margin: 0 0 30px; color: hsl(var(--foreground) / 0.68); font-size: 14px; }
+      .state { margin-top: 30px; }
+      .state-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px; }
+      .state-head strong { font-size: 19px; }
+      .state-head span { color: hsl(var(--foreground) / 0.6); font-size: 13px; }
+      .window {
+        position: relative;
+        width: 1120px;
+        height: 590px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: 13px;
+        background: hsl(var(--card));
+      }
+      .curtain {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 32px 24px;
+        background: hsl(var(--background));
+        text-align: center;
+      }
+      .spinner {
+        width: 22px;
+        height: 22px;
+        border: 2px solid hsl(var(--foreground) / 0.18);
+        border-top-color: hsl(var(--foreground) / 0.62);
+        border-radius: 50%;
+      }
+      .curtain-title { margin: 0; font-size: 14px; font-weight: 600; }
+      .curtain-copy {
+        max-width: 34em;
+        margin: -9px 0 0;
+        color: hsl(var(--foreground) / 0.55);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .app { display: grid; grid-template-columns: 236px 1fr; height: 100%; }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding: 30px 18px;
+        background: hsl(var(--background));
+        border-right: 1px solid hsl(var(--border));
+      }
+      .brand { font-size: 19px; font-weight: 680; }
+      .nav { display: grid; gap: 15px; color: hsl(var(--foreground) / 0.78); font-size: 14px; }
+      .count { margin-top: 10px; color: hsl(var(--foreground) / 0.58); font-size: 13px; }
+      .main { position: relative; padding: 52px 56px; background: hsl(var(--card)); }
+      .headline { margin: 0; font-size: 28px; font-weight: 620; }
+      .subhead { color: hsl(var(--foreground) / 0.57); font-size: 14px; }
+      .dock { position: absolute; right: 56px; bottom: 38px; left: 56px; }
+      .alert {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding: 13px 15px;
+        border: 1px solid hsl(var(--danger) / 0.46);
+        border-radius: 8px;
+        background: hsl(var(--danger) / 0.08);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+      .alert-icon { width: 15px; height: 15px; flex: 0 0 15px; color: hsl(var(--danger)); }
+      .alert-copy { flex: 1; }
+      .dismiss { position: relative; width: 15px; height: 15px; flex: 0 0 15px; }
+      .dismiss::before, .dismiss::after {
+        position: absolute;
+        top: 7px;
+        left: 1px;
+        width: 13px;
+        height: 1px;
+        background: hsl(var(--foreground) / 0.55);
+        content: '';
+      }
+      .dismiss::before { transform: rotate(45deg); }
+      .dismiss::after { transform: rotate(-45deg); }
+      .composer {
+        min-height: 96px;
+        padding: 17px 19px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 13px;
+        background: hsl(var(--card));
+        color: hsl(var(--foreground) / 0.5);
+        font-size: 14px;
+      }
+      .connection { position: absolute; top: 34px; right: 52px; color: hsl(var(--foreground) / 0.58); font-size: 13px; }
+      .note { margin: 12px 0 0; color: hsl(var(--foreground) / 0.58); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <div class="eyebrow">TOPOS · UX 初稿 · v2 · 2026-10-29</div>
+      <h1>桌面启动恢复</h1>
+      <p class="intro">同一份真实主题 token 分别渲染亮色与暗色；展示首次等待和持续无应答后的界面。</p>
+      <section class="state">
+        <div class="state-head"><strong>S1 · 首次等待</strong><span>首轮数据尚未就绪，使用现有全屏启动遮罩</span></div>
+        <div class="window">
+          <div class="curtain">
+            <div class="spinner"></div>
+            <p class="curtain-title">正在启动</p>
+            <p class="curtain-copy">正在连接本机的后台服务，准备工作区与会话记录。首次启动或系统繁忙时会久一些。</p>
+          </div>
+        </div>
+        <p class="note">遮罩覆盖整扇应用窗口；短暂等待时不出现。</p>
+      </section>
+      <section class="state">
+        <div class="state-head"><strong>S2 · 请求无应答后重连</strong><span>沿用主栏输入区旁的错误提示</span></div>
+        <div class="window">
+          <div class="app">
+            <aside class="sidebar">
+              <div class="brand">小搭</div>
+              <div class="nav"><div>新建任务</div><div>插件</div><div class="count">工作区 (0) · 任务 (0)</div><div>设置</div></div>
+            </aside>
+            <div class="main">
+              <div class="connection">未连接</div>
+              <h2 class="headline">今天想推进什么？</h2>
+              <p class="subhead">选择工作区后，即可继续处理任务。</p>
+              <div class="dock">
+                <div class="alert" role="alert">
+                  <svg class="alert-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6.5" stroke="currentColor" />
+                    <path d="M8 4.5v4.25M8 11.5h.01" stroke="currentColor" stroke-linecap="round" />
+                  </svg>
+                  <span class="alert-copy">后台服务暂时未响应。应用正在重新连接；若仍无法载入，请在系统托盘或菜单栏选择「退出小搭」，再重新打开应用。</span>
+                  <span class="dismiss" aria-label="关闭提示"></span>
+                </div>
+                <div class="composer">描述你想推进的工作…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="note">重连成功且首轮数据到齐后，连接提示消失；同一期间发生的操作错误保留。</p>
+      </section>
+    </main>
+  </body>
+</html>

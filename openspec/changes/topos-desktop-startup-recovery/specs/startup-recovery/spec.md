@@ -2,9 +2,11 @@
 
 ## UX 初稿
 
-![S1 与 S2：首次连接、请求超时后自动重连](../../assets/bootstrap-recovery-v1.png)
+![S1 与 S2 亮色初稿](../../assets/bootstrap-recovery-v2-light.png)
 
-编号 S1／S2；v1；2026-10-28；状态为初稿、待确认；设计源 [bootstrap-recovery-v1.py](../../assets/bootstrap-recovery-v1.py)。此初稿形成于旧探索提交撤回之后，先于新的界面实现提交。
+![S1 与 S2 暗色初稿](../../assets/bootstrap-recovery-v2-dark.png)
+
+编号 S1／S2；v2；2026-10-29；状态为前一轮实现撤回后的初稿补正、待确认；设计源 [bootstrap-recovery-v2.html](../../assets/bootstrap-recovery-v2.html)。v1 形成于旧探索提交撤回之后、前一轮实现之前，但未按真实主题渲染且误画 S1；前一轮实现已由 `474b3a4e8` 撤回，v2 在最终重新实现之前单独归档，不冒充在前一轮实现之前完成。
 
 ## 行为要求
 
