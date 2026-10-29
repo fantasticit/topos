@@ -195,12 +195,16 @@ describe('壳退出时怎么带走后台服务', () => {
    * 请它收场）就是第二个。数字一改，这条用例守的东西就从"在哪儿"悄悄退回"有几次"，
    * 而收场那两条路是否干净反倒没人看了。列名字的写法把新增一个入口这件事变成一次
    * **要动这张表**的改动，改的人必须在这里写下它叫什么。
+   *
+   * 第三个是 `stop_hung_daemon`：记录里的进程还在、端口不应答、**身份核实确实是后台服务**时
+   * 结束它（它还握着单实例锁，不结束它新的起不来）。身份对不上的进程号被复用的无关进程不碰。
    */
   it('每一次终止都挂在列得出名字的入口上，收场那两条路上一个都没有', () => {
     expect(functionBody(lib, 'fn stop_daemon(')).toContain('terminate(pid)');
     expect([...functionsCalling(lib, 'terminate(')].sort()).toEqual([
       'replace_foreign_daemon',
       'stop_daemon',
+      'stop_hung_daemon',
     ]);
     for (const one of ['fn shutdown(', 'fn shutdown_from(']) {
       const body = functionBody(lib, one);

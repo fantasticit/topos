@@ -886,6 +886,10 @@ fn launch_failure_text(detail: &str) -> String {
  */
 fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
   let Some(pid) = read_endpoint(root).pid() else {
+    // 挂住的那一个也要停：陈旧档拿不到进程号，可它还握着单实例锁，新的起不来。
+    if let Some(pid) = stop_hung_daemon(root) {
+      return Err(format!("进程号 {pid} 在等待时间内没有退出"));
+    }
     // 没有够得着的后台服务：这不是失败，"停掉"这件事已经是既成事实。
     return Ok(());
   };
@@ -898,6 +902,22 @@ fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
   } else {
     Err(format!("进程号 {pid} 在等待时间内没有退出"))
   }
+}
+
+/**
+ * **结束挂住的后台服务**：进程还在、端口不应答，而且身份核实确实是这个数据根的后台服务
+ * （{@link daemon::hung_daemon_pid}）。没有这样一个进程，或者它在时限内退出了，返回 `None`；
+ * 停不掉时返回它的进程号。
+ *
+ * 身份对不上的一律不碰：那是进程号被复用的无关进程，正是端口探测要防的那一种。
+ */
+fn stop_hung_daemon(root: &std::path::Path) -> Option<u32> {
+  let raw = endpoint_raw(root);
+  let pid = daemon::hung_daemon_pid(raw.as_deref(), &process_alive, &port_answers, &|pid, entry| {
+    daemon::process_identity(pid).is_some_and(|identity| daemon::command_identifies_daemon(&identity, entry))
+  })?;
+  terminate(pid);
+  (!poll_until_gone(pid, STOP_TIMEOUT_MS)).then_some(pid)
 }
 
 /// 只读那三档的拒绝。正文取自 `daemon.rs` 里那份逐字节副本。
@@ -1008,6 +1028,9 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
   };
   let mut read = read_endpoint(&root);
   if matches!(read, EndpointRead::Missing | EndpointRead::Stale { .. }) {
+    if let Some(pid) = stop_hung_daemon(&root) {
+      log_line(app, &format!("[后台服务] 进程 {pid} 没有应答，也未能在时限内结束；仍尝试启动"));
+    }
     log_line(app, "[后台服务] 未在运行，正在启动");
     if let Err(text) = launch_daemon(app, &root) {
       return Err(Denial {
@@ -1618,6 +1641,88 @@ mod tests {
     let _ = std::fs::remove_dir_all(&root);
 
     assert_eq!(read, EndpointRead::Stale { port: 1 });
+  }
+
+  /// 一份记录指着 `pid`、端口没人听的数据根。
+  #[cfg(unix)]
+  fn root_recording(tag: &str, pid: u32) -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("topos-hung-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("建临时数据根");
+    let record = format!(r#"{{"v":2,"address":"127.0.0.1","pid":{pid},"port":1}}"#);
+    std::fs::write(root.join(daemon::ENDPOINT_FILENAME), record).expect("写记录");
+    root
+  }
+
+  /**
+   * 起一个**不是本进程子进程**的进程（双重 fork），返回它的进程号。
+   *
+   * 真实的后台服务脱离了壳；直接子进程被终止后会以僵尸留着，`kill -0` 在回收之前一直判它活着。
+   */
+  #[cfg(unix)]
+  fn orphan(script: &str, name: &str) -> u32 {
+    let out = Command::new("sh")
+      .args(["-c", &format!("sh -c '{script}' {name} >/dev/null 2>&1 & echo $!")])
+      .output()
+      .expect("起孤儿进程");
+    String::from_utf8_lossy(&out.stdout).trim().parse().expect("读进程号")
+  }
+
+  /**
+   * **挂住的后台服务被结束，进程号被复用的无关进程原样活着。**
+   *
+   * 替身的命令行里带着宿主的名字（`sh -c … topos-host-standin`，`; :` 防止 sh 把自己换成 sleep），
+   * 无关进程的命令行里没有。两份记录都指向没人听的 1 号端口。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 挂住的后台服务被结束_无关进程不被碰() {
+    let standin = orphan("sleep 60; :", "topos-host-standin");
+    let stranger = orphan("sleep 60; :", "unrelated-standin");
+    let hung = root_recording("ours", standin);
+    let reused = root_recording("theirs", stranger);
+
+    let left_over = stop_hung_daemon(&hung);
+    let untouched = stop_hung_daemon(&reused);
+    let standin_gone = !process_alive(standin);
+    let stranger_alive = process_alive(stranger);
+    terminate(stranger);
+    let _ = std::fs::remove_dir_all(&hung);
+    let _ = std::fs::remove_dir_all(&reused);
+
+    assert_eq!(left_over, None);
+    assert!(standin_gone, "挂住的后台服务应当被结束");
+    assert_eq!(untouched, None);
+    assert!(stranger_alive, "进程号被复用的无关进程不许被终止");
+  }
+
+  /// 「重新启动后台服务」走的是 `stop_daemon`：挂住的那一个同样要停掉。
+  #[cfg(unix)]
+  #[test]
+  fn 重新启动时停掉挂住的后台服务() {
+    let standin = orphan("sleep 60; :", "topos-host-standin");
+    let root = root_recording("restart", standin);
+
+    let stopped = stop_daemon(&root);
+    let gone = !process_alive(standin);
+    if !gone {
+      terminate(standin);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(stopped, Ok(()));
+    assert!(gone, "挂住的后台服务应当被停掉");
+  }
+
+  /// `connect_once` 要 `AppHandle`，单测造不出来；钉住它在拉起之前先结束挂住的那一个。
+  #[test]
+  fn 连接时先结束挂住的后台服务再拉起() {
+    let source = include_str!("lib.rs");
+    let body = &source[source.find("fn connect_once(").expect("找得到 connect_once")..];
+    let body = &body[..body.find("\n}\n").expect("找得到函数尾")];
+
+    let stop = body.find("stop_hung_daemon(&root)").expect("连接时会结束挂住的后台服务");
+    let launch = body.find("launch_daemon(app, &root)").expect("连接时会拉起后台服务");
+    assert!(stop < launch);
   }
 
   #[test]

@@ -320,6 +320,80 @@ pub fn demote_unanswered(read: EndpointRead, answers: &dyn Fn(u16) -> bool) -> E
   }
 }
 
+/// 宿主可执行文件的名字（打包的 Node 就叫这个），也是入口脚本的主名。
+const HOST_PROGRAM: &str = "topos-host";
+
+/**
+ * 这个进程的身份：Unix 上是完整命令行，Windows 上是映像名。读不到（进程没了、命令不在）就是 `None`。
+ *
+ * Windows 只拿映像名：命令行要经 WMI 或 PowerShell，一次一秒上下，而这条判定在启动路径上。
+ */
+pub fn process_identity(pid: u32) -> Option<String> {
+  #[cfg(not(windows))]
+  let output = Command::new("ps")
+    .args(["-p", &pid.to_string(), "-o", "command="])
+    .output()
+    .ok()?;
+  #[cfg(windows)]
+  let output = {
+    let mut command = Command::new("tasklist");
+    command.args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {pid}")]);
+    hide_console(&mut command);
+    command.output().ok()?
+  };
+  let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+  #[cfg(windows)]
+  let text = match text.strip_prefix('"').and_then(|rest| rest.split('"').next()) {
+    // 没有匹配时 tasklist 打的是一句不带引号的提示，不是一行记录。
+    Some(image) => image.to_string(),
+    None => String::new(),
+  };
+  (!text.is_empty()).then_some(text)
+}
+
+/**
+ * 这份身份是不是**这个数据根的**后台服务。
+ *
+ * 记录里有入口路径时，命令行里必须有它——同一台机器上另一份安装的后台服务名字一样，
+ * 但属于别的数据根，不归这里停。身份恰好是宿主的裸映像名时也认：Windows 只给映像名，
+ * 拿不到命令行。旧记录没有入口路径时，退回认宿主的名字。
+ */
+pub fn command_identifies_daemon(identity: &str, entry: Option<&Path>) -> bool {
+  let identity = identity.trim();
+  if identity.is_empty() {
+    return false;
+  }
+  let bare_image = identity == HOST_PROGRAM || identity.eq_ignore_ascii_case(&format!("{HOST_PROGRAM}.exe"));
+  match entry {
+    Some(entry) => bare_image || identity.contains(entry.to_string_lossy().as_ref()),
+    None => identity.contains(HOST_PROGRAM),
+  }
+}
+
+/**
+ * **挂住的后台服务**：记录里的进程还在、端口不应答，而且身份核实确实是后台服务。返回它的进程号。
+ *
+ * {@link demote_unanswered} 把这种记录判成陈旧，陈旧档拿不到进程号——那是为了不去终止一个
+ * 顶着旧号的无关进程。可挂住的若真是后台服务，它还握着单实例锁：不结束它，新拉起的那个会撞上
+ * 锁当场退出。身份对得上才交出进程号，对不上一律 `None`。
+ */
+pub fn hung_daemon_pid(
+  raw: Option<&str>,
+  alive: &dyn Fn(u32) -> bool,
+  answers: &dyn Fn(u16) -> bool,
+  ours: &dyn Fn(u32, Option<&Path>) -> bool,
+) -> Option<u32> {
+  let (port, pid) = match classify_endpoint(raw, alive) {
+    EndpointRead::Consumed { port, pid } | EndpointRead::Live { port, pid, .. } => (port, pid),
+    _ => return None,
+  };
+  if answers(port) {
+    return None;
+  }
+  let entry = endpoint_launcher(raw).map(|launcher| launcher.entry);
+  ours(pid, entry.as_deref()).then_some(pid)
+}
+
 /// 客户端连不上后台服务的全部形态：读盘那三档 + 兑换被拒那四档。
 ///
 /// **与 `@topos/host` 的 `BootstrapFailure` 一一对应**，因为其中四档的原因字符串是
@@ -996,6 +1070,67 @@ mod tests {
     let v1 = r#"{"v":1,"address":"127.0.0.1","pid":1,"port":51234,"token":"x"}"#;
 
     assert_eq!(classify_endpoint(Some(v1), &always_alive), EndpointRead::Malformed);
+  }
+
+  fn ours(_: u32, _: Option<&Path>) -> bool {
+    true
+  }
+
+  fn theirs(_: u32, _: Option<&Path>) -> bool {
+    false
+  }
+
+  /**
+   * **挂住的后台服务：进程还在、端口不应答，而且那个进程确实是后台服务。**
+   *
+   * 端口探测把这种记录判成陈旧（{@link demote_unanswered}），陈旧档拿不到进程号；
+   * 不另外认出它，壳就既不结束它、也拉不起新的（单实例锁还被它握着）。
+   */
+  #[test]
+  fn 进程在端口不应答且身份是后台服务时认得出挂住的那一个() {
+    let raw = record(4242, Some(GOOD));
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &never_answers, &ours), Some(4242));
+  }
+
+  /// 进程号被无关进程复用：身份对不上，**绝不能**把它交出去给终止。
+  #[test]
+  fn 身份对不上的进程不算挂住的后台服务() {
+    let raw = record(4242, None);
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &never_answers, &theirs), None);
+  }
+
+  #[test]
+  fn 端口还应答或进程已经不在都不算挂住() {
+    let raw = record(4242, Some(GOOD));
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &always_answers, &ours), None);
+    assert_eq!(hung_daemon_pid(Some(&raw), &never_alive, &never_answers, &ours), None);
+    assert_eq!(hung_daemon_pid(None, &always_alive, &never_answers, &ours), None);
+  }
+
+  #[test]
+  fn 身份判定_有入口就认入口路径_没有入口就认宿主的名字() {
+    let entry = Path::new("/Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs");
+    let bundled = "/Applications/小搭.app/Contents/MacOS/topos-host /Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+
+    assert!(command_identifies_daemon(bundled, Some(entry)));
+    assert!(!command_identifies_daemon("/usr/sbin/cupsd -l", Some(entry)));
+    // 另一份安装的后台服务：名字对得上，入口对不上——它属于别的数据根，不归这里停。
+    assert!(!command_identifies_daemon("/opt/other/topos-host /opt/other/bin/topos-host.mjs", Some(entry)));
+    assert!(command_identifies_daemon(bundled, None));
+    assert!(command_identifies_daemon("topos-host.exe", None));
+    assert!(!command_identifies_daemon("svchost.exe", None));
+    assert!(!command_identifies_daemon("", None));
+  }
+
+  /// 读得到一个真实进程的身份：测试进程自己。
+  #[test]
+  fn 读得到真实进程的身份() {
+    let identity = process_identity(std::process::id()).expect("读得到测试进程自己的身份");
+
+    assert!(identity.contains("topos_desktop"), "身份是 {identity}");
   }
 
   #[test]
