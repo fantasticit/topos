@@ -24,7 +24,7 @@ export function useHostRuntime(
       subscribeSidecar(window, (notice) => {
         const said = sidecarNoticeOf(notice);
         if (said !== '') {
-          liveDispatch({ type: 'error', message: said });
+          liveDispatch({ type: 'error', message: said, source: 'connection' });
         }
       }),
     [liveDispatch],
@@ -39,6 +39,7 @@ export function useHostRuntime(
         liveDispatch({
           type: 'error',
           message: error instanceof Error ? error.message : String(error),
+          source: 'connection',
         });
       });
       return stop;
@@ -72,11 +73,12 @@ export function useHostRuntime(
           liveDispatch({
             type: 'error',
             message: error instanceof Error ? error.message : String(error),
+            source: 'connection',
           });
         });
       },
       onError: (message) => {
-        liveDispatch({ type: 'error', message });
+        liveDispatch({ type: 'error', message, source: 'connection' });
       },
     });
     return () => {

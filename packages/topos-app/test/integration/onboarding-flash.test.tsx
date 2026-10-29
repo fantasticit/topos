@@ -5,8 +5,7 @@
  *
  * 根因是判据本身：引导要不要出现，看的是"工作区 / 模型 / 称呼是不是空的"，而
  * **"还没问过宿主"与"问过了确实是空"在状态里长得一模一样**。`bootstrapHost` 先发
- * `connected: true`、随后才逐个去拉——那几百毫秒里三样都是空，于是引导页整整齐齐地
- * 出现一次，又在数据到齐的下一帧消失。
+ * 逐个去拉——那几百毫秒里三样都是空；连接状态只有数据到齐后才变为 true。
  *
  * 判据因此不能只看"空不空"，还要看**首轮拉取有没有走完**。
  */
@@ -76,16 +75,15 @@ describe('启动时的引导页', () => {
     });
     render(<App initial={initialState()} bridge={stalledBridge(pending)} />);
 
-    // 连接已经建立（顶栏那一格已经翻成"已连接"），但工作区列表还挂着。
-    await waitFor(() => {
-      expect(document.querySelector('[data-connected="true"]')).not.toBeNull();
-    });
+    // 传输通道已经建立，工作区列表还挂着；界面仍处在首轮加载状态。
+    expect(document.querySelector('[data-connected="true"]')).toBeNull();
     expect(document.querySelector('[data-onboarding]')).toBeNull();
 
     release();
     // 数据到齐之后照旧不出现（这台机器三样都有）——顺带证明上面那条不是因为整个界面没渲染。
     await waitFor(() => {
       expect(document.querySelector('[data-view]')).not.toBeNull();
+      expect(document.querySelector('[data-connected="true"]')).not.toBeNull();
     });
     expect(document.querySelector('[data-onboarding]')).toBeNull();
   });

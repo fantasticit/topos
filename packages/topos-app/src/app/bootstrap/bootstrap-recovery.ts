@@ -1,8 +1,9 @@
 import type { LiveAction } from '../composition/live-state.js';
 import { bootstrapHost } from '../composition/host-commands.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
+import { BRAND_NAME } from '../../shared/lib/brand.js';
 
-const RECOVERY_ADVICE = '若仍无法载入，请在系统托盘或菜单栏选择「退出小搭」，再重新打开应用。';
+const RECOVERY_ADVICE = `若仍无法载入，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`;
 
 /** 首轮读取的单次请求卡住时，关闭旧通道交给连接监督循环重新建立。 */
 export async function bootstrapConnectedBridge(

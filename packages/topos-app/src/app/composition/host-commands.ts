@@ -61,6 +61,8 @@ export async function bootstrapHost(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   await loadInitial(bridge, dispatch);
+  // 通道接通不等于数据已就绪；只有首轮全部读完才清除上次断线提示。
+  dispatch({ type: 'connected', connected: true });
   dispatch({ type: 'hydrate', bootstrapped: true });
 }
 
@@ -68,7 +70,6 @@ async function loadInitial(
   bridge: HostBridge,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  dispatch({ type: 'connected', connected: true });
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
   /*
