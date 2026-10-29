@@ -52,4 +52,4 @@ for i, (head, body) in enumerate(steps):
     text(x + 18, 545, head)
     text(x + 18, 586, body, use=small)
 text(48, 675, '降低透明度／高对比度：侧栏恢复实底。减少动态效果：页面切换不增加动画。', use=small)
-im.save('openspec/changes/topos-windows-material-plugin-return/assets/ux-draft-v1.png')
+im.save('openspec/changes/topos-windows-material-plugin-return/assets/ux-draft-v2.png')

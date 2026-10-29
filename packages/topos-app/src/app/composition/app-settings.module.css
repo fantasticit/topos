@@ -147,6 +147,11 @@
   overscroll-behavior: contain;
 }
 
+.retainedSettingsSurface {
+  flex: none;
+  min-height: 100%;
+}
+
 .shortcutStack {
   display: flex;
   flex-direction: column;

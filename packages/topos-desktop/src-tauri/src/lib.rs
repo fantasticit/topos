@@ -104,7 +104,23 @@ fn install_native_material(app: &tauri::App) -> bool {
   }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+fn install_native_material(app: &tauri::App) -> bool {
+  use window_vibrancy::apply_acrylic;
+
+  let Some(window) = app.get_webview_window("main") else {
+    return false;
+  };
+  match apply_acrylic(&window, None) {
+    Ok(()) => true,
+    Err(error) => {
+      eprintln!("原生侧栏材质安装失败：{error}");
+      false
+    }
+  }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn install_native_material(_app: &tauri::App) -> bool {
   false
 }

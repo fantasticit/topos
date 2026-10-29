@@ -23,6 +23,7 @@ export interface PluginSettingsPlatform {
 export function PluginSettingsPane(props: {
   readonly surface: PluginCatalogSurface;
   readonly platform: PluginSettingsPlatform;
+  readonly visible?: boolean;
   /** 焦点在界面里按 Esc 且界面自己没认领时，收起承载它的设置弹窗。不给即拒收。 */
   readonly onDismiss?: (() => void) | undefined;
 }) {
@@ -56,6 +57,7 @@ export function PluginSettingsPane(props: {
       <PluginSurfaceHost
         key={attempt}
         active
+        visible={props.visible !== false}
         surface={props.surface}
         appearance={props.platform.appearance}
         bridge={props.platform.bridge}

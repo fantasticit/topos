@@ -55,9 +55,12 @@ describe('沉浸式标题栏', () => {
     expect(windowsPlatform).toEqual(
       windows.map((one) =>
         Object.fromEntries(
-          Object.entries({ ...one, decorations: false }).filter(
-            ([key]) => key !== 'trafficLightPosition',
-          ),
+          Object.entries({
+            ...one,
+            decorations: false,
+            transparent: true,
+            backgroundColor: '#00000000',
+          }).filter(([key]) => key !== 'trafficLightPosition'),
         ),
       ),
     );

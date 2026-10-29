@@ -1,6 +1,6 @@
 # 桌面界面规范
 
-![S1 Windows 侧栏材质与 S2 设置弹窗内外观返回，v2，2026-10-29，初稿](../../assets/ux-draft-v1.png)
+![S1 Windows 侧栏材质与 S2 设置弹窗内外观返回，v2，2026-10-29，初稿](../../assets/ux-draft-v2.png)
 
 ## 场景 S1：Windows 侧栏材质
 

@@ -4,10 +4,10 @@
  * 启动时的白有三层，这是最外面那一层：Tauri 把窗口和 WebView 都建起来了，而页面还
  * 一个像素都没画——那一刻露出来的是这一格。不设它，两个平台给的都是白
  * （`background_color` 缺省为 `None`，见 tauri-utils 的 `WindowConfig`），于是哪怕
- * 页面第一帧画得再准，前面也先闪一下画布白。macOS 平台覆盖另有透明材质窗口。
+ * 页面第一帧画得再准，前面也先闪一下画布白。macOS 与 Windows 平台覆盖另有透明材质窗口。
  *
  * **它只能是一个定值**：窗口比 WebView 先存在，那一刻没有任何办法知道这台机器上的
- * 用户选的是哪一档。Windows 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
+ * 用户选的是哪一档。Linux 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
  * 这笔欠账记在
  * `openspec/changes/topos-first-paint/tasks.md` 里，要清它得让壳自己把上一次的档位
  * 存在 WebView 之外的地方。
@@ -83,7 +83,7 @@ it('窗口底色与界面亮色档的底色是同一个值', () => {
   expect(conf.app?.windows?.[0]?.backgroundColor).toBe(hexOf(lightBackground()));
 });
 
-it('macOS 材质窗口单独启用透明背景，其他平台保留实色基线', () => {
+it('macOS 与 Windows 材质窗口启用透明背景，其他平台保留实色基线', () => {
   const mac = JSON.parse(
     readFileSync(path.join(root, 'src-tauri/tauri.macos.conf.json'), 'utf8'),
   ) as {
@@ -97,7 +97,15 @@ it('macOS 材质窗口单独启用透明背景，其他平台保留实色基线'
   expect(conf.app?.windows?.[0]?.backgroundColor).toBeDefined();
   expect(mac.app?.windows?.[0]?.transparent).toBe(true);
   expect(mac.app?.windows?.[0]?.windowEffects).toBeUndefined();
+  const windows = JSON.parse(
+    readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
+  ) as { app?: { windows?: readonly { transparent?: boolean; backgroundColor?: string }[] } };
+  expect(windows.app?.windows?.[0]).toMatchObject({
+    transparent: true,
+    backgroundColor: '#00000000',
+  });
   const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   expect(rust).toContain('apply_vibrancy(');
+  expect(rust).toContain('apply_acrylic(');
   expect(rust).toContain('NativeMaterialStatus(available)');
 });

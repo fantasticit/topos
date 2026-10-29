@@ -33,10 +33,8 @@ import {
   type SettingsPane,
 } from '@/app/composition/settings-nav.js';
 import { useSettingsPane } from '@/app/composition/use-settings-pane.js';
-import {
-  PluginSettingsPane,
-  type PluginSettingsPlatform,
-} from '@/app/composition/PluginSettingsPane.js';
+import type { PluginSettingsPlatform } from '@/app/composition/PluginSettingsPane.js';
+import { RetainedSettingsSurfaces } from '@/app/composition/RetainedSettingsSurfaces.js';
 import paneStyles from '@/app/composition/plugin-settings-pane.module.css';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
@@ -340,16 +338,13 @@ export function AppSettings(props: {
             ) : null}
             {archivedPane(pane, props)}
             {governancePane(pane, props)}
-            {current?.surface === undefined ? null : (
-              <PluginSettingsPane
-                key={current.key}
-                surface={current.surface}
-                platform={props.pluginPlatform ?? {}}
-                onDismiss={() => {
-                  props.dispatch({ type: 'close-settings' });
-                }}
-              />
-            )}
+            <RetainedSettingsSurfaces
+              nav={navSections}
+              pane={pane}
+              catalog={props.pluginCatalog ?? []}
+              platform={props.pluginPlatform ?? {}}
+              onDismiss={() => props.dispatch({ type: 'close-settings' })}
+            />
           </div>
           {notice === undefined ? null : (
             <div className={paneStyles.notice} role="status" data-settings-notice="true">
