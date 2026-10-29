@@ -50,6 +50,10 @@ import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
 import { exitWhenParentPipeCloses, outliveParent } from './parent-watchdog.js';
+import {
+  bundledCatalogVerificationOf,
+  shippedPluginCatalogRootOf,
+} from './plugin-catalog-trust.js';
 import { sweepStaleTemporaries } from './stale-temp.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
@@ -332,6 +336,11 @@ export interface DaemonOptions {
   readonly officePreview?: HostOptions['officePreview'];
   /** 独立的 bundled plugin-catalog 根；不给即只发现用户安装目录。 */
   readonly pluginCatalogRoot?: string | undefined;
+  /**
+   * 「随本服务一起安装」的那份目录在哪；缺省按本包位置推出（`plugin-catalog-trust.ts`）。
+   * 只有它走结构核对，其余目录全量。注入只为用例。
+   */
+  readonly shippedPluginCatalogRoot?: string | undefined;
   /** 已由嵌入方验证的目录快照；测试与嵌入宿主可替代文件系统发现结果。 */
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
   /** 测试或嵌入宿主可覆盖；生产缺省使用 desktop local-host 只读 ceiling。 */
@@ -430,7 +439,17 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
     const plugins = await startFilesystemPluginRuntimeHost({
-      ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
+      ...(catalogRoot === undefined
+        ? {}
+        : {
+            bundledRoot: catalogRoot,
+            // 随发行物目录不逐字节重算：理由与判据见 `topos-bundled-catalog-trust`。
+            bundledContentVerification: await bundledCatalogVerificationOf(
+              catalogRoot,
+              options.shippedPluginCatalogRoot ?? shippedPluginCatalogRootOf(),
+              options.env ?? {},
+            ),
+          }),
       // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
       onProjectionDropped: (notice) => {
         stderr.write(projectionDroppedLogLine(notice));
