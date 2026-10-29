@@ -35,6 +35,10 @@ permissions:
 env:
   # 与包里装的 Node 同一个大版本。`@topos/host` 的 engines 要求 >=22。
   NODE_VERSION: '22.17.0'
+  # 本地的 `cargo test` 包装脚本（`scripts/cargo-test.mjs`）缺省把编译目录放到
+  # git common dir 下供各 worktree 共享；CI 的 rust-cache 缓存的是 `src-tauri/target`，
+  # 显式钉回这里（包装脚本尊重显式设置），产物落点与下面「收产物」的路径也不变。
+  CARGO_TARGET_DIR: ${{ github.workspace }}/packages/topos-desktop/src-tauri/target
 
 jobs:
   # 这一趟打哪几个切包。
@@ -83,9 +87,64 @@ jobs:
           echo "targets=$picked" >> "$GITHUB_OUTPUT"
           echo "这一趟打：$(echo "$picked" | jq -r '[.[].label] | join(", ")')"
 
+  # **门禁只跑一次**（用户 2026-10-29 裁决，见 `openspec/changes/topos-incremental-build`）。
+  #
+  # 此前四个打包 job 各自跑一遍 `pnpm -r run build/lint/typecheck/test`，旧注释的判定是
+  # 「重复的代价是几分钟，漏发一个坏版本的代价是用户装上去才发现」。新判定：lint、
+  # typecheck 与绝大多数用例与平台无关，在四台机器上跑四遍得到的是同一个结论，而 macOS
+  # runner 的计费是 Linux 的十倍；真正与平台有关的那部分（sidecar 铺包、原生二进制格式、
+  # Rust 单测）留在各平台的打包 job 里照跑，见下面 `bundle` 的「本平台的桌面用例」。
+  #
+  # **选 ubuntu-22.04**：最便宜、起得最快，与 plan / release 同一种 runner；日常推送门禁
+  # 跑在开发机（macOS）上，CI 门禁放在 Linux 上等于多了一个平台的信号，而不是重复同一个。
+  # **代价如实写下**：只在 Windows 上才走得到的路径用例（盘符、反斜杠、Windows ACL）
+  # 此前在 windows-latest 上随全量 `pnpm -r test` 跑过一遍，现在只剩 Windows 打包 job
+  # 里的桌面用例与 cargo test；其余靠 Windows 原生推送门禁（`affected-tests` 的
+  # native-windows 模式）覆盖。
+  gate:
+    name: 门禁（一次）
+    needs: plan
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # 桌面用例里有 `cargo test`，Linux 上要 webkit2gtk 与 libssl（缘由见 bundle 那一步）。
+      - name: 装 Linux 的 WebView 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev librsvg2-dev \
+            build-essential curl wget file libxdo-dev libssl-dev patchelf
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/topos-desktop/src-tauri
+          key: gate
+
+      - run: pnpm install --frozen-lockfile
+
+      # 工作区包的类型入口指向 `dist`；全新检出时这些目录不存在，先按依赖拓扑构建。
+      - name: 先出 dist（门禁要读取）
+        run: pnpm -r run build
+
+      - name: 门禁
+        run: |
+          pnpm -r run lint
+          pnpm -r run typecheck
+          pnpm -r run test
+
   bundle:
     name: ${{ matrix.label }}
-    needs: plan
+    needs: [plan, gate]
     runs-on: ${{ matrix.os }}
     strategy:
       # 一个平台挂掉不该把其余三个一起取消：分发是四份独立产物。
@@ -136,23 +195,20 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # 工作区包的类型入口指向 `dist`；全新检出时这些目录不存在。先按依赖拓扑
-      # 构建全部工作区，后面的 typecheck 与桌面端 sidecar 用例才不会借到旧产物。
-      # `prepare-bundle` 稍后会重建所需包，那一步是幂等的。
-      - name: 先出 dist（门禁与桌面端用例要读取）
-        run: pnpm -r run build
+      # **发版包必须是全量构建。** CI 每次都是干净检出，`.build-stamps/` 不可能存在；
+      # 这一步把这个前提变成断言而不是假设——哪天换成自托管 runner 或开了工作区缓存，
+      # 这里会先红，而不是安静地复用一份来历不明的产物。
+      - name: 确认没有增量构建戳
+        run: test ! -e packages/topos-desktop/.build-stamps
 
-      # **先跑门禁再打包。**
-      #
-      # 桌面端那一档专门盯"sidecar 到底有没有进包"，而那正是最容易安静打出一个
-      # 坏包的地方。但只跑它不够：这是发版流水线，host 全红也照样发得出一个
-      # Release。四个包各跑一遍是重复，重复的代价是几分钟，漏发一个坏版本的代价
-      # 是用户装上去才发现。
-      - name: 门禁
-        run: |
-          pnpm -r run lint
-          pnpm -r run typecheck
-          pnpm -r run test
+      # **本平台的桌面用例**：全仓门禁已在 `gate` 跑过一次，这里只跑与平台有关的那一档
+      # ——sidecar 铺包（koffi 等原生包按目标平台裁决）、二进制格式核对、Rust 单测。
+      # 它的 prepare-bundle 是这个 job 里唯一一次全量构建（上一步保证了没有戳）；
+      # 下面 `tauri build` 的 beforeBuildCommand 按内容哈希复用它，不再重建第二遍。
+      - name: 本平台的桌面用例
+        env:
+          TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
+        run: pnpm --filter topos-desktop test
 
       - name: 打包
         working-directory: packages/topos-desktop
