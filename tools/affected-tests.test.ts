@@ -2830,6 +2830,47 @@ describe('根清单只新增脚本的回归范围', () => {
     }
   });
 
+  test('真实推送流程：新增脚本被桌面包引用时，桌面包跑整包覆盖率而不是只跑便携测试', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-root-manifest-desktop-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      writeFileSync(path.join(directory, 'package.json'), manifest({ test: 'vitest run' }));
+      writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages: ['packages/*']\n");
+      mkdirSync(path.join(directory, 'packages/topos-desktop/src'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'packages/topos-desktop/package.json'),
+        JSON.stringify({
+          name: 'topos-desktop',
+          scripts: {
+            test: 'vitest run',
+            'test:coverage': 'vitest run --coverage',
+            'test:portable': 'vitest run test/package-portable.test.ts',
+          },
+        }),
+      );
+      writeFileSync(
+        path.join(directory, 'packages/topos-desktop/src/sidecar.ts'),
+        "export const command = 'pnpm topos:sidecar';\n",
+      );
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '初始');
+      const base = runGit(directory, 'rev-parse', 'HEAD');
+      const { result, executed } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run', 'topos:sidecar': 'node sidecar.mjs' }),
+      );
+      expect(result.affected.filter((name) => name !== '@topos/plugin-acceptance')).toEqual([
+        'topos-desktop',
+      ]);
+      expect(executed).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   test('真实推送流程：根清单改了依赖时仍然全部包都跑', () => {
     const { directory, base } = rootManifestRepo();
     try {

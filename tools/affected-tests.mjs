@@ -524,8 +524,10 @@ export function runAffectedTestsForPush(
     workspaces,
   );
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+  // 锁文件与根清单缩小后可能把桌面清单换进范围；便携判定只看原始改动，看不到它，所以两者变化时都不走便携捷径
   const portableManifestOnly =
     !files.includes('pnpm-lock.yaml') &&
+    !files.includes('package.json') &&
     portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
   const plans =
     mode === 'native-windows'
