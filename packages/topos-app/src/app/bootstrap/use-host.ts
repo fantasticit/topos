@@ -5,6 +5,7 @@ import { openHostBridge, type HostBridge } from '../../platform/host/host-bridge
 import { discoverHostEndpoint } from '../../platform/host/host-endpoint.js';
 import { watchHostBridge } from '../../platform/host/host-watch.js';
 import { bootstrapHost } from '../composition/host-commands.js';
+import { bootstrapConnectedBridge } from './bootstrap-recovery.js';
 import { dispatchEnvelope } from './envelope-priority.js';
 import type { LiveAction } from '../composition/live-state.js';
 
@@ -23,7 +24,7 @@ export function useHostRuntime(
       subscribeSidecar(window, (notice) => {
         const said = sidecarNoticeOf(notice);
         if (said !== '') {
-          liveDispatch({ type: 'error', message: said });
+          liveDispatch({ type: 'error', message: said, source: 'connection' });
         }
       }),
     [liveDispatch],
@@ -38,6 +39,7 @@ export function useHostRuntime(
         liveDispatch({
           type: 'error',
           message: error instanceof Error ? error.message : String(error),
+          source: 'connection',
         });
       });
       return stop;
@@ -67,15 +69,16 @@ export function useHostRuntime(
         next.subscribe((envelope) => {
           dispatchEnvelope(envelope, liveDispatch);
         });
-        void bootstrapHost(next, liveDispatch).catch((error: unknown) => {
+        void bootstrapConnectedBridge(next, liveDispatch).catch((error: unknown) => {
           liveDispatch({
             type: 'error',
             message: error instanceof Error ? error.message : String(error),
+            source: 'connection',
           });
         });
       },
       onError: (message) => {
-        liveDispatch({ type: 'error', message });
+        liveDispatch({ type: 'error', message, source: 'connection' });
       },
     });
     return () => {
