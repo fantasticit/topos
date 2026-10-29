@@ -57,6 +57,16 @@ function Gallery() {
           />
         </section>
       )}
+      {items[0] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-versions-fixture="true">
+          <InlineFilePreview
+            fileId="revised-video"
+            name={items[0].name}
+            supersedes="previous-video"
+            onRetrieve={async () => items[0]}
+          />
+        </section>
+      )}
     </main>
   );
 }

@@ -144,3 +144,46 @@ it('对话内嵌视频与侧栏一样具有可播放的非零视口', async () =
     await page.close();
   }
 }, 60_000);
+
+it('有改前改后标签的视频仍完整显示播放器控件', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    const card = page.locator('[data-media-inline-versions-fixture]');
+    await card.locator('[data-session-file-card]').click();
+    await card.locator('[data-inline-file-state="expanded"]').waitFor();
+    await card.locator('[data-inline-file-version="after"]').click();
+    await card.locator('[data-preview-media-state="ready"]').waitFor();
+    const bounds = await card.evaluate((element) => {
+      const body = element.querySelector('[data-inline-file-body]');
+      const media = element.querySelector('[data-preview-media]');
+      if (body === null || media === null) {
+        throw new Error('播放器未挂载');
+      }
+      return {
+        bodyBottom: body.getBoundingClientRect().bottom,
+        mediaBottom: media.getBoundingClientRect().bottom,
+      };
+    });
+    expect(bounds.mediaBottom).toBeLessThanOrEqual(bounds.bodyBottom);
+    await card.locator('xg-start').click();
+    await page.waitForFunction(
+      () =>
+        ((
+          document.querySelector(
+            '[data-media-inline-versions-fixture] video',
+          ) as HTMLVideoElement | null
+        )?.currentTime ?? 0) > 0,
+    );
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await card.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-versions-dark.png',
+        ),
+      });
+    }
+  } finally {
+    await page.close();
+  }
+}, 60_000);

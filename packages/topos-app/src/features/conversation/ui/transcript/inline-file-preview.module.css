@@ -248,6 +248,20 @@
   transition: none;
 }
 
+/* 有改前／改后页签时，播放器占正文剩余高度，控件不能落到裁切区外。 */
+.card:is([data-inline-file-mode='audio'], [data-inline-file-mode='video']) .bodyContent {
+  display: flex;
+  flex-direction: column;
+}
+
+.card:is([data-inline-file-mode='audio'], [data-inline-file-mode='video'])
+  .bodyContent
+  :global([data-preview-media]) {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
 .skeleton {
   grid-column: 1 / -1;
   display: grid;
