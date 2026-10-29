@@ -44,7 +44,11 @@ import { buildOverridesPathsIn, withTsconfigPathsOnly } from './affected-tsconfi
 export { onlyPathsChanged, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
-export { rootScriptChanges } from './affected-root-manifest.mjs';
+export {
+  rootScriptChanges,
+  scopeRootManifestForPush,
+  workspacesReferencingScripts,
+} from './affected-root-manifest.mjs';
 
 export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 

@@ -17,6 +17,8 @@ import { configDependenciesOf, workspacesReferencing } from './affected-config-r
 import {
   lockfileWorkspaceFiles,
   rootScriptChanges,
+  scopeRootManifestForPush,
+  workspacesReferencingScripts,
   affectedWorkspaceNames,
   changedFilesForPush,
   duplicatedCoverageFiles,
@@ -2765,6 +2767,81 @@ describe('根清单只改脚本的回归范围', () => {
       expect(executed).toEqual([
         { script: 'test:coverage', packages: ['@topos/app', '@topos/core', '@topos/tools'] },
       ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('嵌套工作区归到最长前缀；查找出错（提交不存在）时返回 null', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      mkdirSync(path.join(directory, 'tools/eslint-plugin-topos'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'tools/eslint-plugin-topos/rule.mjs'),
+        "run('lint:rules');\n",
+      );
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '嵌套工作区');
+      const head = runGit(directory, 'rev-parse', 'HEAD');
+      const workspaces = [{ directory: 'tools' }, { directory: 'tools/eslint-plugin-topos' }];
+      expect(workspacesReferencingScripts(directory, head, ['lint:rules'], workspaces)).toEqual([
+        'tools/eslint-plugin-topos/package.json',
+      ]);
+      expect(
+        workspacesReferencingScripts(directory, head, ['verify:affected'], workspaces),
+      ).toEqual(['tools/package.json']);
+      expect(
+        workspacesReferencingScripts(directory, 'f'.repeat(40), ['test'], workspaces),
+      ).toBeNull();
+      expect(workspacesReferencingScripts(directory, base, [], workspaces)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('多个推送：任一推送的根清单改了脚本以外的字段就整体保留根清单，交给全仓规则', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const commit = (text: string) => {
+        writeFileSync(path.join(directory, 'package.json'), text);
+        runGit(directory, 'add', '.');
+        runGit(directory, 'commit', '--quiet', '-m', '改根清单');
+        return runGit(directory, 'rev-parse', 'HEAD');
+      };
+      const scriptsOnly = commit(manifest({ test: 'vitest run', 'verify:affected': 'node x.mjs' }));
+      runGit(directory, 'checkout', '--quiet', '-b', 'other', base);
+      const dependencies = commit(
+        manifest({ test: 'vitest run' }, { devDependencies: { vite: '6.0.0' } }),
+      );
+      const update = (localSha: string) => ({
+        localRef: 'refs/heads/x',
+        localSha,
+        remoteRef: 'refs/heads/x',
+        remoteSha: base,
+      });
+      const workspaces = [
+        { directory: 'packages/topos-app' },
+        { directory: 'packages/topos-core' },
+        { directory: 'tools' },
+      ];
+      expect(
+        scopeRootManifestForPush(
+          ['package.json'],
+          [update(scriptsOnly)],
+          directory,
+          'origin',
+          workspaces,
+        ),
+      ).toEqual(['tools/package.json']);
+      expect(
+        scopeRootManifestForPush(
+          ['package.json'],
+          [update(scriptsOnly), update(dependencies)],
+          directory,
+          'origin',
+          workspaces,
+        ),
+      ).toEqual(['package.json']);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

@@ -118,6 +118,23 @@ export function lockfileWorkspaceFiles(
 /** 根清单只改了 `scripts` 时返回改动的脚本名；其它字段有变化或无法解析时返回 null。 */
 export function rootScriptChanges(before: string, after: string): string[] | null;
 
+/** 在提交 `sha` 的工作区目录里按字面量查找脚本名，返回引用它们的工作区清单路径；查找出错时返回 null。 */
+export function workspacesReferencingScripts(
+  repoRoot: string,
+  sha: string,
+  names: readonly string[],
+  workspaces: readonly Pick<WorkspacePackage, 'directory'>[],
+): string[] | null;
+
+/** 根清单只改 `scripts` 时换成引用这些脚本的工作区清单；任一推送缩不了时原样返回。 */
+export function scopeRootManifestForPush(
+  files: readonly string[],
+  updates: readonly PushUpdate[],
+  repoRoot: string,
+  remoteName: string,
+  workspaces: readonly Pick<WorkspacePackage, 'directory'>[],
+): string[];
+
 export function onlyPathsChanged(before: string | null, after: string | null): boolean;
 
 export function withTsconfigPathsOnly(
