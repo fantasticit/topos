@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LiveAction } from '@/app/composition/live-state.js';
 import { bootstrapConnectedBridge } from '@/app/bootstrap/bootstrap-recovery.js';
 
-const state = vi.hoisted(() => ({ attempts: 0 }));
+const state = vi.hoisted(() => ({ attempts: 0, firstFails: false }));
 
 vi.mock('@/app/bootstrap/bootstrap-recovery.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/app/bootstrap/bootstrap-recovery.js')>();
@@ -23,12 +23,15 @@ vi.mock('@/platform/host/host-bridge.js', () => ({
     const closed = new Promise<void>((resolve) => {
       drop = resolve;
     });
-    if (round === 1) {
+    if (round === 1 && !state.firstFails) {
       queueMicrotask(drop);
     }
     return {
       call: async (method: string) => {
         if (round === 1) {
+          if (state.firstFails) {
+            throw new Error('控制通道断开');
+          }
           return new Promise<unknown>(() => undefined);
         }
         return method === 'model.list' ? {} : [];
@@ -44,6 +47,7 @@ vi.mock('@/platform/host/host-bridge.js', () => ({
 describe('首轮加载的实际接线', () => {
   it('通道在首轮请求期间断开后由 useHostRuntime 建立第二条连接', async () => {
     state.attempts = 0;
+    state.firstFails = false;
     vi.mocked(bootstrapConnectedBridge).mockClear();
     const actions: LiveAction[] = [];
     const dispatch = (action: LiveAction): void => {
@@ -59,6 +63,28 @@ describe('首轮加载的实际接线', () => {
       });
     } finally {
       unmount();
+    }
+  });
+
+  it('在飞请求先报断线时关闭旧通道并建立第二条连接', async () => {
+    state.attempts = 0;
+    state.firstFails = true;
+    vi.mocked(bootstrapConnectedBridge).mockClear();
+    const actions: LiveAction[] = [];
+    const dispatch = (action: LiveAction): void => {
+      actions.push(action);
+    };
+    const { useHostRuntime } = await import('@/app/bootstrap/use-host.js');
+    const { unmount } = renderHook(() => useHostRuntime(undefined, dispatch));
+    try {
+      await waitFor(() => {
+        expect(state.attempts).toBe(2);
+        expect(bootstrapConnectedBridge).toHaveBeenCalledTimes(2);
+        expect(actions).toContainEqual({ type: 'hydrate', bootstrapped: true });
+      });
+    } finally {
+      unmount();
+      state.firstFails = false;
     }
   });
 });

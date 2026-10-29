@@ -86,17 +86,16 @@ describe('首轮数据加载的连接恢复', () => {
     const closed = new Promise<void>((resolve) => {
       drop = resolve;
     });
+    const close = vi.fn();
     const bridge = {
-      ...bridgeFor(
-        async () => pending,
-        () => undefined,
-      ),
+      ...bridgeFor(async () => pending, close),
       closed,
     };
     const boot = bootstrapConnectedBridge(bridge, dispatch, 100);
     const failure = expect(boot).rejects.toMatchObject({ name: 'BootstrapConnectionError' });
     fail(new Error('原始断线'));
     await failure;
+    expect(close).toHaveBeenCalledOnce();
     drop();
     expect(dispatch).not.toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
   });
