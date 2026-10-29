@@ -20,6 +20,8 @@ export interface PluginRuntimeHostOptions {
     readonly catalog: BundledPluginCatalog;
     readonly root: string;
     readonly importModule?: BundledPluginLoadOptions['importModule'];
+    /** 缺省全量；只有组合根判定为随发行物目录时才给 `'structural'`。 */
+    readonly contentVerification?: BundledPluginLoadOptions['contentVerification'];
   };
   /** 可信 proof 的验证与追加导入；必须先于任何插件 manifest 读取。 */
   readonly beforeDiscovery?: () => Promise<void>;

@@ -375,6 +375,7 @@ export async function startPluginRuntimeHost(
       ? { candidates: [], rejected: [] }
       : await loadBundledPluginCandidates(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
+          contentVerification: options.bundled.contentVerification,
         });
   const candidates = bundled.candidates;
   const enabled =

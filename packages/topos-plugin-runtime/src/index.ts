@@ -124,6 +124,7 @@ export {
   type PluginDistributionProfile,
   type PluginDistributionSelection,
 } from './bundled-catalog.js';
+export type { BundledContentVerification } from './bundled-structure.js';
 export {
   loadBundledPluginCandidates,
   type BundledPluginLoadErrorCode,
