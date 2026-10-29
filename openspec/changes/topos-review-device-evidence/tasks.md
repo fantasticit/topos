@@ -70,8 +70,7 @@
 ## 5b. 提速（2026-10-28 追加，design §8）
 
 - [x] 5b.1 回执沿用：`tools/affected-tests-receipt.mjs` 的 `verifyReceipt` 在当前 tree 无回执时沿用「只差文档」的那张，
-      输出写明来源；`.d.mts` 补 `InheritedReceipt`。新增 4 条用例（文档提交沿用、碰代码失效、代码改名成文档失效、
-      不要求祖先但代码不同即失效、回执提交取不到时跳过——共 5 条），既有「内容变了回执失效」的夹具从根 `a.txt`
+      输出写明来源；`.d.mts` 补 `InheritedReceipt`。新增 5 条用例（文档提交沿用、碰代码失效、代码改名成文档失效、不要求祖先但代码不同即失效、回执提交取不到时跳过），既有「内容变了回执失效」的夹具从根 `a.txt`
       改为 `b.ts`（根 `.txt` 本就属于说明文件）。变异检验：去掉 `codeChangedIn` 判据 → 4 红；去掉 `--no-renames` → 1 红；
       初版的「必须是祖先」检查删掉后用例全绿，证明它没有区分力，已删除；均逐字节还原
 - [x] 5b.2 机检先于评审：`check.flow.yaml` 8 个评审步骤加 `step:review/validation == pass`；`review-scope.mjs` 断言每个
