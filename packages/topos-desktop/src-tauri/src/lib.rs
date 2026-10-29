@@ -648,7 +648,15 @@ fn endpoint_raw(root: &std::path::Path) -> Option<String> {
 ///
 /// **轮询，不是"睡够 N 毫秒然后当它起来了"**：后台服务要先把整个运行时装配起来，
 /// 这段时间在慢机器上是几百毫秒到几秒不等，睡一个固定值要么白等要么误判。
-const LAUNCH_TIMEOUT_MS: u128 = 30_000;
+///
+/// **上限是 180 s，不是 30 s。** 后台服务在开放监听之前要逐文件校验整个插件目录
+/// （一万六千多个文件），Windows 免安装包首轮实测单这一段就是 117,776 ms、另一次
+/// 56.7 s（`openspec/changes/topos-portable-startup/verification.md` 与同目录 design）。
+/// 上限 30 s 时冷启动**必定**先弹一次「等待超时」的失败对话框，之后才靠页面要票触发
+/// 重连连上。放宽上限不会掩盖真失败：子进程提前退出（端口被占、版本更新的实例在跑、
+/// 起不来）在下面的轮询里**当场**判失败，不等这个上限；只有「还活着、还没写出记录」
+/// 才会一直等。
+const LAUNCH_TIMEOUT_MS: u128 = 180_000;
 const LAUNCH_TICK_MS: u64 = 100;
 
 /// 停一次最多等多久。
@@ -1600,6 +1608,20 @@ mod tests {
     let _ = std::fs::remove_dir_all(&root);
 
     assert_eq!(read, EndpointRead::Stale { port: 1 });
+  }
+
+  /**
+   * **等后台服务拉起的上限必须容得下一次冷启动。**
+   *
+   * Windows 免安装包首轮实测：插件目录校验单这一段就是 117,776 ms
+   * （`openspec/changes/topos-portable-startup/verification.md`「校验耗时」第 0 轮），
+   * design 另记一次 56.7 s。上限比它小，冷启动就**必定**先弹一次「等待超时」的失败。
+   * 留一半余量：校验之后还有插件导入与开放监听。
+   */
+  #[test]
+  fn 拉起上限容得下实测最慢的冷启动() {
+    const COLD_START_WORST_OBSERVED_MS: u128 = 117_776;
+    assert!(LAUNCH_TIMEOUT_MS >= COLD_START_WORST_OBSERVED_MS * 3 / 2);
   }
 
   #[test]
