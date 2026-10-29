@@ -42,7 +42,7 @@
           "http:"
         ],
         "media-src": ["'self'", "blob:", "http://127.0.0.1:*"],
-        "font-src": ["'self'", "data:", "topos-plugin:", "http://topos-plugin.localhost"],
+        "font-src": ["'self'", "data:", "blob:", "topos-plugin:", "http://topos-plugin.localhost"],
         "connect-src": [
           "'self'",
           "blob:",

@@ -117,6 +117,55 @@ it.each(['light', 'dark'] as const)(
   90_000,
 );
 
+/**
+ * **内嵌字体经 `blob:` 地址加载，字体来源不放行它，整份演示文稿就打不开。**
+ *
+ * SDK 把 `ppt/fonts/*.fntdata` 解出来之后包成 `blob:` 地址交给浏览器。桌面主窗口的
+ * 策略曾经只放行 `'self' data:`：带内嵌字体的文件一律显示「未能显示」，而不带内嵌字体的
+ * 文件照常——上面那条用例的夹具恰好没有内嵌字体，策略也是手写的一份，于是一直是绿的。
+ * 主窗口策略本身由 `topos-desktop` 的 `font-src-csp.test.ts` 守着；这一条守的是
+ * 「为什么它必须放行 `blob:`」：SDK 哪天改用别的方式加载字体，否例会先红，提醒回头收紧。
+ */
+it.each([
+  ["'self' data: blob:", 'ready'],
+  ["'self' data:", 'failed'],
+] as const)(
+  '字体来源为 %s 时带内嵌字体的 PPTX 结果为 %s',
+  async (fontSources, expected) => {
+    const page = await browser.newPage({ viewport: { width: 720, height: 720 } });
+    try {
+      await page.route('**/test/pptx-preview.html*', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          headers: {
+            ...response.headers(),
+            'content-security-policy': [
+              "default-src 'none'",
+              // Vite 开发夹具的 React preamble 是内联脚本；生产界面由宿主 nonce 放行。
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              "connect-src 'self' blob:",
+              "img-src 'self' data: blob:",
+              `font-src ${fontSources}`,
+            ].join('; '),
+          },
+        });
+      });
+      await page.goto(`${baseUrl}test/pptx-preview.html?deck=embedded-font`);
+      await expect
+        .poll(
+          () => page.locator('[data-preview-pptx-state]').getAttribute('data-preview-pptx-state'),
+          { timeout: 60_000 },
+        )
+        .toBe(expected);
+    } finally {
+      await page.close();
+    }
+  },
+  90_000,
+);
+
 it.each(['light', 'dark'] as const)(
   '真实 SDK 在 %s 模式完成 PPTX 导入并画出页面',
   async (scheme) => {
