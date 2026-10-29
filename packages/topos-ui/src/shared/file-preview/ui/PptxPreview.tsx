@@ -55,14 +55,22 @@ export function PptxPreview(props: {
         URL.revokeObjectURL(url);
       }
     };
+    const destroyInstance = () => {
+      const current = instance;
+      instance = undefined;
+      try {
+        current?.destroy();
+      } catch {
+        // SDK 销毁抛错时仍需继续回收宿主创建的资源。
+      }
+    };
     const fail = () => {
       if (disposed || failed) {
         return;
       }
       failed = true;
       controller.abort();
-      instance?.destroy();
-      instance = undefined;
+      destroyInstance();
       releaseUrl();
       setState('failed');
     };
@@ -94,7 +102,7 @@ export function PptxPreview(props: {
     return () => {
       disposed = true;
       controller.abort();
-      instance?.destroy();
+      destroyInstance();
       releaseUrl();
     };
   }, [props.bytes, props.mediaType, props.name]);

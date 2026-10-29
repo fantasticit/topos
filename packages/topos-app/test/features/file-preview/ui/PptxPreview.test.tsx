@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createSlidePreview = vi.fn();
@@ -105,5 +105,30 @@ describe('PPTX 预览生命周期', () => {
       expect(destroy).toHaveBeenCalledOnce();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');
     });
+  });
+
+  it('已就绪实例销毁抛错时仍撤销临时地址并显示失败', async () => {
+    let onError: ((error: Error) => void) | undefined;
+    createSlidePreview.mockImplementation(async (options) => {
+      onError = options.data?.callback?.onError;
+      return {
+        root: {},
+        api: {
+          destroy: () => {
+            throw new Error('destroy failed');
+          },
+        },
+      };
+    });
+    const view = render(
+      <PptxPreview name="broken.pptx" bytes={btoa('broken')} mediaType="application/zip" />,
+    );
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-preview-pptx-state="ready"]')).not.toBeNull();
+    });
+
+    act(() => onError?.(new Error('render failed')));
+    expect(view.container.querySelector('[data-preview-pptx-state="failed"]')).not.toBeNull();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');
   });
 });
