@@ -158,6 +158,29 @@ describe('状态', () => {
     expect(calls.locate).toBe(3);
   });
 
+  /**
+   * **探测的输入变了，缓存里的结论就不作数**，不等 TTL。
+   *
+   * 后台服务启动时会预热一次探测；用户随后改了 LibreOffice 路径，30 秒内读到的若仍是
+   * 预热那一次的结论，配置页与卡片就会说反话。
+   */
+  it('状态输入键变了：TTL 内也丢掉旧结论重新探测；没变则照旧复用', async () => {
+    let key = 'a';
+    const { renderer, calls } = setup({
+      now: () => 0,
+      statusTtlMs: 1000,
+      statusInputKey: async () => key,
+    });
+    await renderer.status();
+    await renderer.status();
+    expect(calls.locate).toBe(1);
+    key = 'b';
+    await renderer.status();
+    expect(calls.locate).toBe(2);
+    await renderer.status();
+    expect(calls.locate).toBe(2);
+  });
+
   it('过期后先给旧值、后台刷新：刷新卡住时 status() 也不阻塞；只有首次才等待', async () => {
     let clock = 0;
     let release: () => void = () => undefined;

@@ -26,7 +26,8 @@ Windows 上旧 `workspace-catalog` 用例包含符号链接和 `mkfifo`，其系
 
 ### 没做的（需要新裁决或另立 change）
 
-- 发行包内置 catalog 不在关键路径上做全量摘要（诊断第 1 项，收益最大）：design 明确拒绝过文件时间戳缓存，要重新裁决威胁模型。
+- ~~发行包内置 catalog 不在关键路径上做全量摘要（诊断第 1 项，收益最大）~~：已由用户 2026-10-29 重新裁决，见 `openspec/changes/topos-bundled-catalog-trust/`。
+- 预热就绪探测曾让启动时的探测结论顶替随后改动的 LibreOffice 路径（插件验收 3 条用例红）；已改为状态缓存按「已配置路径」作键，路径变了即重新探测（`@topos/document-render` 的 `statusInputKey`）。
 - 插件并行 import / 懒激活、首屏 RPC 并行、host 打包、外部任务恢复惰性化（第 3、4.2、5、6 项）。
 - 壳在长等待期间没有「仍在启动」的界面状态：上限放宽后，冷启动的用户在最长 180 s 内看到的仍是启动幕布 / 未连接，而不是失败对话框。
 - 编译缓存没有淘汰：Node 按版本分目录，升级后旧条目留在原地；macOS / Windows 的临时目录由系统清理，Linux 的 `~/.cache` 不会自动清。
