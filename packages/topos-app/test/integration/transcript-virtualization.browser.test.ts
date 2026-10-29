@@ -19,8 +19,8 @@ beforeAll(async () => {
     plugins: [react()],
     resolve: {
       alias: {
-        '@nslide/sdk-react/style.css': path.join(root, 'test/nslide-sdk-react.stub.css'),
-        '@nslide/sdk-react': path.join(root, 'test/nslide-sdk-react.stub.ts'),
+        '@cloud/slide-preview-sdk/style.css': path.join(root, 'test/nslide-sdk-react.stub.css'),
+        '@cloud/slide-preview-sdk': path.join(root, 'test/nslide-sdk-react.stub.ts'),
         '@': path.join(root, 'src'),
       },
     },

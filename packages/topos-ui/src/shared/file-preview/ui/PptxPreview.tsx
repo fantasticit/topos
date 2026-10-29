@@ -11,8 +11,8 @@ const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentat
 
 /** nslide 的样式随阅读器一起按需加载，不进入 Topos 的首屏 CSS。 */
 async function loadPptxPreviewSdk() {
-  await import('@nslide/sdk-react/style.css');
-  return import('@nslide/sdk-react');
+  await import('@cloud/slide-preview-sdk/style.css');
+  return import('@cloud/slide-preview-sdk');
 }
 
 /** SDK 尚未提供主题参数；在实例建立前把 Topos 当前配色写入它公开使用的偏好键。 */

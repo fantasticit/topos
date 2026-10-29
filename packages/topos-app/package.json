@@ -41,7 +41,7 @@
     "format": "prettier --write src test gallery"
   },
   "dependencies": {
-    "@nslide/sdk-react": "file:../../vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz",
+    "@cloud/slide-preview-sdk": "file:../../vendor/nslide/slide-preview-sdk-0.1.0-nslide-23eee3b3.tgz",
     "@phosphor-icons/react": "^2.1.10",
     "@streamdown/code": "^1.1.1",
     "@streamdown/mermaid": "^1.0.2",

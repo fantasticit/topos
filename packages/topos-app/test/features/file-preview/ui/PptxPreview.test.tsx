@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createSlidePreview = vi.fn();
 
-vi.mock('@nslide/sdk-react', () => ({ createSlidePreview }));
+vi.mock('@cloud/slide-preview-sdk', () => ({ createSlidePreview }));
 
 const { PptxPreview } = await import('@topos/ui/shared/file-preview/ui/PptxPreview.js');
 
