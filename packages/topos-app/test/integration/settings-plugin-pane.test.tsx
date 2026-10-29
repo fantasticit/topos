@@ -95,6 +95,49 @@ describe('设置弹窗里的插件那一格', () => {
     });
   });
 
+  it('弹窗内切走后返回已就绪插件栏目，保留界面与会话且隐藏期间退出键盘导航', async () => {
+    useTestMessageChannel();
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/settings.html',
+            nonce: 'settings-nonce',
+            sessionToken: 'settings-session',
+            generation: 1,
+          }
+        : {},
+    );
+    render(
+      <AppSettings
+        dispatch={() => undefined}
+        models={[]}
+        onSaveName={() => undefined}
+        pluginCatalog={catalogIn('active')}
+        pluginPlatform={{ bridge: { previewOrigin: 'http://127.0.0.1:43110', call } }}
+      />,
+    );
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+    await connectSurface('alpha-settings', { nonce: 'settings-nonce', generation: 1 });
+    const frame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-plugin-surface="alpha-settings"]',
+    );
+    expect(frame).not.toBeNull();
+    fireEvent.load(frame as HTMLIFrameElement);
+    await waitFor(() =>
+      expect(frame?.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe(
+        'true',
+      ),
+    );
+    fireEvent.click(paneButton('user') as HTMLElement);
+    expect(frame?.closest('[hidden]')).not.toBeNull();
+    expect(frame?.closest('[inert]')).not.toBeNull();
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+    expect(document.querySelector('iframe[data-plugin-surface="alpha-settings"]')).toBe(frame);
+    expect(frame?.closest('[data-surface-ready]')?.getAttribute('data-surface-ready')).toBe('true');
+    expect(document.querySelector('[data-surface-state="loading"]')).toBeNull();
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
   it('插件停用：整格撤下，回落到同组第一格并给一次性提示；再点一格提示消失', async () => {
     const call = async () => new Promise(() => undefined);
     const view = render(settingsWith('active', call));
