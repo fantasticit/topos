@@ -10,6 +10,7 @@ import {
   type BundledPluginPackage,
 } from './bundled-catalog.js';
 import { boundedPool, settleAll } from './bounded-concurrency.js';
+import { contentAddressedPackageRoot } from './bundled-structure.js';
 import { pluginPackageDigest } from './package-digest.js';
 import { pruneSourceMaps } from './prune-source-maps.js';
 import { stageRuntimeDependencies, type RuntimeDependencyTarget } from './runtime-dependencies.js';
@@ -235,11 +236,10 @@ export async function stageWorkspaceBundledPluginCatalog(
     staged.map(({ entry, destination: stagingDestination }) =>
       stagePool.run(async () => {
         const digest = await pluginPackageDigest(stagingDestination);
-        const relative = path.posix.join(
-          'packages',
-          entry.pluginKey,
-          digest.slice('sha256:'.length),
-        );
+        const relative = contentAddressedPackageRoot(entry.pluginKey, digest);
+        if (relative === undefined) {
+          throw new Error(`插件包 ${entry.pluginKey} 的摘要形状不对：${digest}`);
+        }
         // 目录名与刚算出的完整闭包摘要必须原子对齐。
         await rename(stagingDestination, path.resolve(resolvedCatalog, relative));
         return Object.freeze({ ...entry, packageRoot: relative, digest });

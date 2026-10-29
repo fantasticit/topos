@@ -174,6 +174,13 @@ describe('workspace bundled catalog', () => {
     expect(loaded.rejected).toEqual([]);
     expect(loaded.candidates).toHaveLength(1);
     expect(catalog.entries[0]?.packageRoot).toMatch(/^packages\/p_[A-Za-z0-9_-]+\/[a-f0-9]{64}$/u);
+    // 写入方的落点必须过得了随发行物目录的结构核对：两边任何一侧改布局，这里先红。
+    const structural = await loadBundledPluginCandidates(catalog, catalogRoot, {
+      importModule: async () => ({ activate: () => undefined }),
+      contentVerification: 'structural',
+    });
+    expect(structural.rejected).toEqual([]);
+    expect(structural.candidates).toHaveLength(1);
   });
 
   it('源工作区离线后，暂存插件仍能从自己的生产依赖闭包直接加载', async () => {

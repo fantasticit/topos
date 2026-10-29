@@ -31,12 +31,19 @@ async function kindOf(target: string): Promise<'file' | 'directory' | 'other' | 
   }
 }
 
-/** 与 `stageWorkspaceBundledPluginCatalog` 的落点同一口径：`packages/<pluginKey>/<摘要十六进制>`。 */
-function contentAddressedRootOf(entry: BundledPluginCatalogEntry): string | undefined {
-  if (!entry.digest.startsWith(DIGEST_PREFIX)) {
+/**
+ * 插件包在发行目录里的落点：`packages/<pluginKey>/<摘要十六进制>`。**唯一一份**——
+ * `stageWorkspaceBundledPluginCatalog` 按它落盘，结构核对按它比对；摘要不是 `sha256:` 形状时没有落点。
+ */
+export function contentAddressedPackageRoot(pluginKey: string, digest: string): string | undefined {
+  if (!digest.startsWith(DIGEST_PREFIX)) {
     return undefined;
   }
-  return path.posix.join('packages', entry.pluginKey, entry.digest.slice(DIGEST_PREFIX.length));
+  return path.posix.join('packages', pluginKey, digest.slice(DIGEST_PREFIX.length));
+}
+
+function contentAddressedRootOf(entry: BundledPluginCatalogEntry): string | undefined {
+  return contentAddressedPackageRoot(entry.pluginKey, entry.digest);
 }
 
 function layoutIssue(reason: string): BundledStructureIssue {
