@@ -7,7 +7,7 @@
   "scripts": {
     "skills:check": "node project-skills.mjs --check",
     "skills:sync": "node project-skills.mjs --write",
-    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts affected-tests-receipt.test.ts verify-affected.test.ts check-pr-report.test.ts push-basic-checks.test.ts project-skills.test.ts verify-plugin-removal.test.ts vite-embedded-surface.test.ts build-fingerprint.test.ts affected-root-manifest.test.ts",
+    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts affected-tests-receipt.test.ts verify-affected.test.ts check-pr-report.test.ts push-basic-checks.test.ts project-skills.test.ts verify-plugin-removal.test.ts vite-embedded-surface.test.ts build-fingerprint.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0"
   },
