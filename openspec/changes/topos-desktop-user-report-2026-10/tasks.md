@@ -1,7 +1,7 @@
 # 任务
 
 - [x] 问题 1：壳读端点记录在进程号判定之后探测回环端口，进程号被复用的旧记录判为陈旧并按需拉起。
-- [x] 问题 2：Windows 标题栏与侧栏同读一个 token，原生材质下一起透明。壳侧原生材质以 `main` 上的 #348 为准（Windows 11 DWM 系统背景、Windows 10 Acrylic），本分支自己的 Mica 实现已撤掉；Windows 10 用 Acrylic 与此前「保持实色」的裁决不同，待用户确认（见 `topos-windows-mica-sidebar/tasks.md`）。
+- [x] 问题 2：实色档 Windows 标题栏与侧栏同读一个 token（`topos-windows-titlebar-surface`）。Windows 原生材质（透明侧边）以 `main` 上的 #348 为准（Windows 11 DWM 系统背景、Windows 10 Acrylic、侧栏着色沿用 `--glass-sidebar-*`），本分支自己的 Mica 实现与对应样式已撤回；Windows 10 用 Acrylic 与此前「保持实色」的裁决不同，待用户确认。
 - [x] 问题 3：随发行物插件目录只做结构核对；界面收到就绪通报立即连接；预热就绪探测（状态缓存按已配置路径作键）；V8 编译缓存。
 - [x] 问题 4、5：按输入内容哈希跳过未变的构建与铺包；打包只构建；dev 与打包共用构建清单；`cargo test` 编译目录跨 worktree 共享；浏览器验收复用产物；只改根 `scripts` 不跑全仓；发版 CI 门禁只跑一次。
 - [x] 问题 6（pptx）：主窗口 CSP 的 `font-src` 放行 `blob:`。
@@ -15,3 +15,5 @@
 
 - `@topos/host` 的 `plugin-catalog-trust.ts` 写死了 `sidecar/dist` 与 `plugin-catalog` 的相对位置，布局的真相在 `build-sidecar.mjs`，两边没有用例钉在一起（跨包读别人的常量违反包边界）。失配时判据退回逐字节校验，方向安全，代价是失去提速。
 - `@topos/host` 的 `readDaemonEndpoint` 与壳侧修复前有同一盲区（进程号复用），它不在桌面启动路径上，本次未改。
+- 挂住后台服务的身份核实在 Windows 上只看映像名（`topos-host.exe`），拿不到命令行，记录里的入口路径约束不生效：同机另一份安装的后台服务若恰好顶着本数据根记录里的进程号、且本数据根的端口无人应答，会被当成本数据根的挂住服务结束。要同时满足进程号复用与端口无人应答，概率很低，但没有排除。
+- 正常收场的后台服务会短暂处在「进程在、端口不应答」的状态（先关监听、最后删记录）：认定挂住前给 10 s 宽限期，进程自己退出或记录被删改即放过；收场若慢于 10 s 仍会被终止。

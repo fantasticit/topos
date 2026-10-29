@@ -1,5 +1,11 @@
 # Windows 11 侧栏材质
 
+> **2026-10-29 状态：本 change 未交付，已被 #348（`topos-windows-material-plugin-return`）取代。**
+> 本分支开发期间 `main` 合入了 #348，以另一套实现给 Windows 装原生材质（Windows 11 DWM 系统背景、
+> Windows 10 Acrylic、静态透明窗口，侧栏着色沿用既有的 `--glass-sidebar-*`）。合流时壳侧与网页侧都以
+> #348 为准，本 change 的 Mica 壳实现与「标题栏、侧栏不铺底」的样式均已撤回；下面的初稿、场景与设计
+> 只作过程记录，**不描述现行行为**。仍然生效的只有 `topos-windows-titlebar-surface`（实色档标题栏与侧栏同底）。
+
 设计初稿：2026-10-29，WM-01 v1，状态「初稿」，源文件 `../../assets/windows-mica-sidebar-v1.html`。
 本规格取代 `topos-theme-system/specs/appearance/spec.md` 中「Windows 默认实色」对 Windows 11 的适用部分（用户 2026-10-29 裁决）。
 

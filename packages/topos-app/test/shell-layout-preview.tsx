@@ -38,16 +38,6 @@ applyWindowChromeFromEnv(window);
  * 只把 `scheme` 交给 `AppShell` 时根上没有这一格，暗色档的 token 一个都不生效。
  */
 document.documentElement.dataset.scheme = scheme;
-/*
- * 原生材质能力位与「降低透明度」由壳与外观设置写到根元素（`native-material.ts` /
- * `applyAppearance`）；夹具没有壳，按参数直接写同两格。
- */
-if (params.get('translucency') === 'native') {
-  document.documentElement.dataset.translucency = 'native';
-}
-if (params.get('reduced') === 'true') {
-  document.documentElement.dataset.reducedTransparency = '';
-}
 
 function recordShellAction(action: string): void {
   document.documentElement.dataset.shellAction = action;
