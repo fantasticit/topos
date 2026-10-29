@@ -116,8 +116,8 @@ export function lockfileWorkspaceFiles(
 ): string[] | null;
 
 /**
- * 根清单只改了 `scripts` 时返回改动的脚本名，连同直接或间接调用它们的根脚本；
- * 其它字段有变化、根脚本按正则或通配批量调用、或无法解析时返回 null。
+ * 根清单只新增了脚本时返回新增名，连同直接或间接调用它们的根脚本；已有脚本被改写或删除、
+ * 新增名是生命周期钩子、根脚本按正则或通配批量调用、其它字段有变化或无法解析时返回 null。
  */
 export function rootScriptChanges(before: string, after: string): string[] | null;
 

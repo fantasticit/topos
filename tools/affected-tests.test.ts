@@ -2664,44 +2664,61 @@ describe('根清单只改脚本的回归范围', () => {
   const manifest = (scripts: Record<string, string>, extra: Record<string, unknown> = {}) =>
     JSON.stringify({ name: 'root', private: true, scripts, ...extra });
 
-  test('只改 scripts 时返回新增、删除与改写的脚本名；其它字段有变化或无法解析时返回 null', () => {
+  test('只新增脚本时返回新增名与按字面量调用它们的根脚本；其余情况返回 null', () => {
     const before = manifest({ test: 'vitest run', lint: 'eslint .' });
     expect(
       rootScriptChanges(
         before,
         manifest({
-          test: 'vitest run --bail',
+          test: 'vitest run',
+          lint: 'eslint .',
           'verify:affected': 'node tools/verify-affected.mjs',
         }),
       ),
-    ).toEqual(['lint', 'test', 'verify:affected']);
+    ).toEqual(['verify:affected']);
     expect(rootScriptChanges(before, before)).toEqual([]);
-    // 改了被其它根脚本调用的 b：直接与间接调用它的 a、c 一并计入
+    // 改写或删除已有脚本会改变已有命令的行为，调用方式无法穷举：全仓
+    expect(
+      rootScriptChanges(before, manifest({ test: 'vitest run --bail', lint: 'eslint .' })),
+    ).toBeNull();
+    expect(rootScriptChanges(before, manifest({ test: 'vitest run' }))).toBeNull();
+    // 新增被已有根脚本调用的 b：直接与间接调用它的 a、c 一并计入
     expect(
       rootScriptChanges(
+        manifest({ a: 'pnpm run b', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
         manifest({ a: 'pnpm run b', b: 'vitest run', c: 'pnpm a && pnpm lint', lint: 'eslint .' }),
-        manifest({
-          a: 'pnpm run b',
-          b: 'vitest run --bail',
-          c: 'pnpm a && pnpm lint',
-          lint: 'eslint .',
-        }),
       ),
     ).toEqual(['a', 'b', 'c']);
     // 调用方定义在被调方之前：只扫一遍传不到 c，必须迭代到不再增长
     expect(
       rootScriptChanges(
+        manifest({ c: 'pnpm a', a: 'pnpm run b' }),
         manifest({ c: 'pnpm a', a: 'pnpm run b', b: 'vitest run' }),
-        manifest({ c: 'pnpm a', a: 'pnpm run b', b: 'vitest run --bail' }),
       ),
     ).toEqual(['a', 'b', 'c']);
-    // 按字面量包含匹配：改 test 会带出 test:coverage，范围偏宽不偏窄
+    // 按字面量包含匹配：新增 test 会带出 test:coverage，范围偏宽不偏窄
     expect(
       rootScriptChanges(
+        manifest({ 'test:coverage': 'pnpm test --coverage' }),
         manifest({ test: 'vitest run', 'test:coverage': 'pnpm test --coverage' }),
-        manifest({ test: 'vitest run --bail', 'test:coverage': 'pnpm test --coverage' }),
       ),
     ).toEqual(['test', 'test:coverage']);
+    // 生命周期钩子由包管理器隐式调用，不按名字出现：全仓
+    for (const hook of [
+      'prelint',
+      'posttest',
+      'pretest:tools',
+      'prepare',
+      'install',
+      'dependencies',
+    ]) {
+      expect(
+        rootScriptChanges(
+          before,
+          manifest({ test: 'vitest run', lint: 'eslint .', [hook]: 'node x.mjs' }),
+        ),
+      ).toBeNull();
+    }
     // 按正则或通配批量调用时还原不出调用关系，保留全仓回归
     for (const batch of [
       'pnpm run "/^lint:.*/"',
@@ -2714,16 +2731,16 @@ describe('根清单只改脚本的回归范围', () => {
     ]) {
       expect(
         rootScriptChanges(
+          manifest({ lint: batch }),
           manifest({ lint: batch, 'lint:a': 'eslint a' }),
-          manifest({ lint: batch, 'lint:a': 'eslint a --fix' }),
         ),
       ).toBeNull();
     }
     // 相对路径里的斜杠不算批量调用，范围照常缩小
     expect(
       rootScriptChanges(
+        manifest({ lint: 'node tools/lint.mjs' }),
         manifest({ lint: 'node tools/lint.mjs', 'lint:a': 'eslint a' }),
-        manifest({ lint: 'node tools/lint.mjs', 'lint:a': 'eslint a --fix' }),
       ),
     ).toEqual(['lint:a']);
     expect(
@@ -2897,7 +2914,23 @@ describe('根清单只改脚本的回归范围', () => {
     }
   });
 
-  test('真实推送流程：改写的脚本名没有任何工作区引用时不跑测试', () => {
+  test('真实推送流程：改写已有根脚本时仍然全部包都跑', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const { executed } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run --bail' }),
+      );
+      expect(executed).toEqual([
+        { script: 'test:coverage', packages: ['@topos/app', '@topos/core', '@topos/tools'] },
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('真实推送流程：新增的脚本名没有任何工作区引用时不跑测试', () => {
     const { directory, base } = rootManifestRepo();
     try {
       const { result, executed } = pushRootManifest(

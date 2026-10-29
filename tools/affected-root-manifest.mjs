@@ -7,6 +7,8 @@ const ROOT_MANIFEST = 'package.json';
 // 批量运行工具，或任意位置上形如 `/…/` 的参数（pnpm 的正则选脚本，不管 run 前后夹了什么参数、
 // 是否省略 run）。绝对路径也会命中，只会让范围变宽
 const PATTERN_RUN = /\b(?:npm-run-all2?|run-s|run-p|concurrently)\b|(?:^|\s)["']?\/[^\s"']*\//u;
+// 包管理器隐式调用的脚本名：`pre<X>` / `post<X>` 钩子与安装、发布生命周期
+const LIFECYCLE = /^(?:pre|post)|^(?:install|dependencies|publish)$/u;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function readManifest(text) {
@@ -21,9 +23,12 @@ function readManifest(text) {
 }
 
 /**
- * 根清单只改了 `scripts` 时返回新增、删除或改写的脚本名（可为空数组），
- * 连同前后两版里直接或间接调用它们的根脚本（`a: 'pnpm run b'` 改了 b 也算 a）；
- * 依赖、`pnpm` 设置等其它字段有变化、根脚本按正则或通配批量调用脚本、或无法解析时返回 null，保留全仓回归。
+ * 根清单只**新增**了脚本时返回新增的脚本名，连同前后两版里直接或间接按字面量调用它们的根脚本
+ * （`a: 'pnpm run b'` 新增了 b 也算 a）。只有这种情况能按名字找全受影响方：新增脚本改变不了
+ * 已有命令的行为，除非被已有命令按名字调用（闭包找出来），或被隐式调用（下列情况）。
+ * 下列情况都返回 null，保留全仓回归：已有脚本被改写或删除（会改变已有命令，调用方式无法穷举）；
+ * 新增名是生命周期钩子（`pre*` / `post*` / `install` 等，由包管理器隐式调用）；根脚本按正则或
+ * 通配批量调用脚本；依赖、`pnpm` 设置等其它字段有变化；无法解析。
  * 按字面量包含匹配，`test` 会带出 `test:coverage`，范围只会偏宽。
  */
 export function rootScriptChanges(beforeText, afterText) {
@@ -38,15 +43,16 @@ export function rootScriptChanges(beforeText, afterText) {
     return null;
   }
   const all = new Set([...Object.keys(beforeScripts), ...Object.keys(afterScripts)]);
-  // 按正则或通配批量调用脚本（`pnpm run "/^lint:.*/"`、npm-run-all 的 `lint:*`）时
-  // 调用关系无法按字面量还原，宁可全仓回归
-  const commands = [...Object.values(beforeScripts), ...Object.values(afterScripts)];
-  if (commands.some((command) => typeof command === 'string' && PATTERN_RUN.test(command))) {
-    return null;
-  }
   const changed = new Set(
     [...all].filter((name) => !isDeepStrictEqual(beforeScripts[name], afterScripts[name])),
   );
+  const commands = [...Object.values(beforeScripts), ...Object.values(afterScripts)];
+  if (
+    [...changed].some((name) => Object.hasOwn(beforeScripts, name) || LIFECYCLE.test(name)) ||
+    commands.some((command) => typeof command === 'string' && PATTERN_RUN.test(command))
+  ) {
+    return null;
+  }
   // 按字面量向上闭包：调用了已选脚本名的根脚本也要回归引用它的工作区
   const commandsOf = (name) =>
     [beforeScripts[name], afterScripts[name]]
