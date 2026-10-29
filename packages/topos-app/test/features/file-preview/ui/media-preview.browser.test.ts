@@ -89,3 +89,171 @@ it('真实浏览器可建立音视频播放器并在亮暗、窄窗保留控件'
     }
   }
 }, 60_000);
+
+it('对话内嵌视频与侧栏一样具有可播放的非零视口', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    await page.locator('[data-media-inline-fixture] [data-session-file-card]').click();
+    const media = page.locator('[data-media-inline-fixture] video');
+    await media.waitFor({ state: 'attached' });
+    await page.locator('[data-media-inline-fixture] [data-preview-media-state="ready"]').waitFor();
+    const viewport = await media.evaluate((element) => element.getBoundingClientRect());
+    expect(viewport.width).toBeGreaterThan(200);
+    expect(viewport.height).toBeGreaterThan(100);
+    await page.locator('[data-media-inline-fixture] xg-start').click();
+    await page.waitForFunction(
+      () =>
+        ((document.querySelector('[data-media-inline-fixture] video') as HTMLVideoElement | null)
+          ?.currentTime ?? 0) > 0,
+    );
+    await page.locator('[data-media-inline-audio-fixture] [data-session-file-card]').click();
+    await page
+      .locator('[data-media-inline-audio-fixture] [data-preview-media-state="ready"]')
+      .waitFor();
+    expect(
+      await page
+        .locator('[data-media-inline-audio-fixture] [data-preview-media]')
+        .evaluate((element) => element.getBoundingClientRect().height),
+    ).toBeGreaterThan(100);
+    await page.locator('[data-media-inline-audio-fixture] audio').waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: '播放音频' }).last().click();
+    await page.waitForFunction(
+      () =>
+        ((
+          document.querySelector(
+            '[data-media-inline-audio-fixture] audio',
+          ) as HTMLAudioElement | null
+        )?.currentTime ?? 0) > 0,
+    );
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await page.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-dark.png',
+        ),
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({ width: 700, height: 900 });
+    const narrow = await media.evaluate((element) => element.getBoundingClientRect());
+    expect(narrow.width).toBeGreaterThan(100);
+    expect(narrow.width).toBeLessThan(viewport.width);
+    expect(narrow.height).toBeGreaterThan(100);
+  } finally {
+    await page.close();
+  }
+}, 60_000);
+
+it('有改前改后标签的视频仍完整显示播放器控件', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    const card = page.locator('[data-media-inline-versions-fixture]');
+    await card.locator('[data-session-file-card]').click();
+    await card.locator('[data-inline-file-state="expanded"]').waitFor();
+    await card.locator('[data-inline-file-version="after"]').click();
+    await card.locator('[data-preview-media-state="ready"]').waitFor();
+    const bounds = await card.evaluate((element) => {
+      const body = element.querySelector('[data-inline-file-body]');
+      const media = element.querySelector('[data-preview-media]');
+      if (body === null || media === null) {
+        throw new Error('播放器未挂载');
+      }
+      return {
+        bodyBottom: body.getBoundingClientRect().bottom,
+        mediaBottom: media.getBoundingClientRect().bottom,
+      };
+    });
+    expect(bounds.mediaBottom).toBeLessThanOrEqual(bounds.bodyBottom);
+    const controls = card.locator('.xgplayer-controls');
+    await card.locator('video').evaluate((element) => {
+      (element as HTMLVideoElement).playbackRate = 0.1;
+    });
+    await card.locator('xg-start').click();
+    await page.waitForFunction(
+      () =>
+        ((
+          document.querySelector(
+            '[data-media-inline-versions-fixture] video',
+          ) as HTMLVideoElement | null
+        )?.currentTime ?? 0) > 0,
+    );
+    const playerBox = await card.locator('.xgplayer').boundingBox();
+    if (playerBox === null) {
+      throw new Error('播放器不可见');
+    }
+    await page.mouse.move(playerBox.x + 40, playerBox.y + playerBox.height - 16);
+    await controls.waitFor({ state: 'visible' });
+    const controlBounds = await controls.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const media = element.closest('[data-preview-media]')?.getBoundingClientRect();
+      return {
+        height: bounds.height,
+        bottom: bounds.bottom,
+        mediaBottom: media?.bottom ?? 0,
+        visible: getComputedStyle(element).visibility,
+      };
+    });
+    expect(controlBounds.height).toBeGreaterThan(0);
+    expect(controlBounds.bottom).toBeLessThanOrEqual(controlBounds.mediaBottom);
+    expect(controlBounds.visible).toBe('visible');
+    await card.locator('.xgplayer-play').click();
+    expect(
+      await card.locator('video').evaluate((element) => (element as HTMLVideoElement).paused),
+    ).toBe(true);
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await card.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-versions-dark.png',
+        ),
+      });
+    }
+  } finally {
+    await page.close();
+  }
+}, 60_000);
+
+it('窄窗带版本标签的音频失败后仍能读到完整处理路径', async () => {
+  const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    const card = page.locator('[data-media-inline-audio-versions-fixture]');
+    await card.locator('[data-session-file-card]').click();
+    await card.locator('[data-inline-file-version="after"]').click();
+    await card.locator('[data-preview-media-state="ready"]').waitFor();
+    await card
+      .locator('audio')
+      .evaluate((element) => element.dispatchEvent(new Event('error', { bubbles: true })));
+    await card.locator('[data-preview-media-state="failed"]').waitFor();
+    const status = card.locator('[data-preview-next-step]').locator('..');
+    const initial = await status.evaluate((element) => {
+      const first = element.querySelector('p');
+      return {
+        statusTop: element.getBoundingClientRect().top,
+        firstTop: first?.getBoundingClientRect().top ?? 0,
+      };
+    });
+    expect(initial.firstTop).toBeGreaterThanOrEqual(initial.statusTop);
+    const bottom = await status.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return {
+        statusBottom: element.getBoundingClientRect().bottom,
+        recoveryBottom:
+          element.querySelector('[data-preview-next-step]')?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+    expect(bottom.recoveryBottom).toBeLessThanOrEqual(bottom.statusBottom);
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await card.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-audio-error-narrow.png',
+        ),
+      });
+    }
+  } finally {
+    await page.close();
+  }
+}, 60_000);
