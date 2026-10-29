@@ -320,6 +320,16 @@ pub fn demote_unanswered(read: EndpointRead, answers: &dyn Fn(u16) -> bool) -> E
   }
 }
 
+/**
+ * 读进程命令行时给 `ps` 的 UTF-8 locale。**按平台取一定存在的那个**：macOS 历来自带 `en_US.UTF-8`，
+ * `C.UTF-8` 只在较新的版本上有（发版的 x64 包在 macos-13 上打，且没设最低系统版本）；Linux 发行版
+ * 普遍有 `C.UTF-8`，却未必装了 `en_US.UTF-8`。所选的不存在时 `ps` 悄悄退回 C、照样转义中文。
+ */
+#[cfg(target_os = "macos")]
+const IDENTITY_LOCALE: &str = "en_US.UTF-8";
+#[cfg(all(not(target_os = "macos"), not(windows)))]
+const IDENTITY_LOCALE: &str = "C.UTF-8";
+
 /// 宿主可执行文件的名字（打包的 Node 就叫这个），也是入口脚本的主名。
 const HOST_PROGRAM: &str = "topos-host";
 
@@ -331,12 +341,13 @@ const HOST_PROGRAM: &str = "topos-host";
  * Unix 上 `ps` **清空环境、只给 UTF-8 的 locale**：macOS 打包应用装在 `/Applications/小搭.app`，
  * 从 Finder / Dock 启动时环境里没有 `LANG`，`ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的
  * 入口路径永远对不上。清空环境让结果不随壳是怎么被启动的而变；用绝对路径是因为环境里不再有 `PATH`。
+ * locale 取 {@link IDENTITY_LOCALE}：所选的那个不存在时 `ps` 会悄悄退回 C、照样转义。
  */
 pub fn process_identity(pid: u32) -> Option<String> {
   #[cfg(not(windows))]
   let output = Command::new("/bin/ps")
     .env_clear()
-    .env("LC_ALL", "C.UTF-8")
+    .env("LC_ALL", IDENTITY_LOCALE)
     .args(["-p", &pid.to_string(), "-o", "command="])
     .output()
     .ok()?;
@@ -1185,12 +1196,23 @@ mod tests {
       }
     }
     let child = command.output().expect("起子进程");
+    let stdout = String::from_utf8_lossy(&child.stdout);
+
+    assert!(child.status.success(), "子进程失败：{stdout}{}", String::from_utf8_lossy(&child.stderr));
+    // 过滤一条都没匹配上时测试程序照样退 0：子用例改了名而这里没跟上，就会空跑变绿。
+    assert!(stdout.contains("1 passed"), "子进程没有跑到那条用例：{stdout}");
+  }
+
+  /// 给 `ps` 的那个 locale 本机真的有：没有它 `ps` 悄悄退回 C，中文照样被转义。
+  #[cfg(unix)]
+  #[test]
+  fn 读身份所用的_locale_本机确实存在() {
+    let listed = Command::new("locale").arg("-a").output().expect("能列出本机 locale");
+    let listed = String::from_utf8_lossy(&listed.stdout);
 
     assert!(
-      child.status.success(),
-      "子进程失败：{}{}",
-      String::from_utf8_lossy(&child.stdout),
-      String::from_utf8_lossy(&child.stderr)
+      listed.lines().any(|line| line.eq_ignore_ascii_case(IDENTITY_LOCALE)),
+      "本机没有 {IDENTITY_LOCALE}"
     );
   }
 
