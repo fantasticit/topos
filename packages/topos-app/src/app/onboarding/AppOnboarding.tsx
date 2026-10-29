@@ -19,6 +19,7 @@ interface AppOnboardingProps {
   readonly currentModelId: string | null;
   readonly modelChannels: readonly import('@/platform/host/contracts/model-listings.js').ListedModelChannel[];
   readonly modelPurposeOptions: readonly ModelPurposeOption[];
+  readonly lastError: string;
   readonly dispatchLive: (action: LiveAction) => void;
 }
 export function AppOnboarding(props: AppOnboardingProps) {
@@ -33,6 +34,7 @@ export function AppOnboarding(props: AppOnboardingProps) {
     currentModelId,
     modelChannels,
     modelPurposeOptions,
+    lastError,
     dispatchLive,
   } = props;
   const onboarding =
@@ -54,6 +56,8 @@ export function AppOnboarding(props: AppOnboardingProps) {
       currentModelId={currentModelId}
       modelChannels={modelChannels}
       modelPurposeOptions={modelPurposeOptions}
+      lastError={lastError}
+      onDismissError={() => dispatchLive({ type: 'error', message: '' })}
       onSaveName={(displayName) => {
         if (bridge !== undefined) {
           void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));

@@ -40,7 +40,9 @@ describe('首轮数据加载的连接恢复', () => {
 
     await bootstrapConnectedBridge(bridge, dispatch, 100);
     expect(close).not.toHaveBeenCalled();
-    expect(dispatch).toHaveBeenCalledWith({ type: 'error', message: '目录读取失败' });
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error', message: expect.any(String) }),
+    );
     expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
     expect(
       dispatch.mock.calls.some(

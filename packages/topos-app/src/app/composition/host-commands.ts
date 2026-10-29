@@ -13,6 +13,7 @@ import { asWorkspaces } from '@/features/workspaces/data/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import { RpcError } from '../../platform/host/rpc-client.js';
+import { BRAND_NAME } from '../../shared/lib/brand.js';
 
 /**
  * 重读一次插件命令表，并把结果（或失败）灌回界面。
@@ -82,7 +83,10 @@ async function loadInitial(
    */
   const listed: unknown = await bridge.call('plugin.list').catch((error: unknown) => {
     if (error instanceof RpcError) {
-      dispatch({ type: 'error', message: error.message });
+      dispatch({
+        type: 'error',
+        message: `部分内容暂时无法载入。您可以继续使用应用；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`,
+      });
     }
     return undefined;
   });

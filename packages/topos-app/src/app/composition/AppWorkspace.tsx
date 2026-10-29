@@ -367,7 +367,6 @@ export function AppWorkspace(props: AppProps) {
     dispatch,
     liveDispatch,
   );
-  const handleNew = handleNativeNew;
   const navigation = useWorkspaceNavigation({
     files: fileState.files,
     pagePreview,
@@ -376,12 +375,12 @@ export function AppWorkspace(props: AppProps) {
     current: current,
     state: { ...state, sessions },
     dispatch: dispatch,
-    onNew: handleNew,
+    onNew: handleNativeNew,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
   const holder = useWorkspaceHolderGate(
     { bridge, state, live, current, dispatch, dispatchLive },
-    () => handleNew(),
+    () => handleNativeNew(),
   );
   return (
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
@@ -409,6 +408,7 @@ export function AppWorkspace(props: AppProps) {
           currentModelId={currentModelId}
           modelChannels={modelChannels}
           modelPurposeOptions={modelPurposeOptions}
+          lastError={live.lastError}
           dispatchLive={dispatchLive}
         />
         <AppShell
@@ -436,7 +436,7 @@ export function AppWorkspace(props: AppProps) {
               state={navigation.sidebarState}
               dispatch={dispatch}
               workspaces={workspaces}
-              onNew={handleNew}
+              onNew={handleNativeNew}
               {...workspaceManagement}
               onSelectWorkspace={handleSelectWorkspace}
               onCreateWorkspace={handleCreateWorkspace}

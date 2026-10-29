@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
 import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
@@ -109,5 +110,35 @@ describe('启动时的引导页', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-onboarding="workspace"]')).not.toBeNull();
     });
+  });
+
+  it('首次使用时目录读取被拒绝，引导卡片仍显示错误', async () => {
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    const bridge = {
+      ...host,
+      async call(method: string, params?: Record<string, unknown>) {
+        if (method === 'plugin.list') {
+          throw new RpcError(-32000, '目录读取失败');
+        }
+        if (method === 'workspace.list') {
+          return [];
+        }
+        if (method === 'model.list') {
+          return {};
+        }
+        if (method === 'desktop.settings') {
+          return {};
+        }
+        return inner(method, params);
+      },
+    } as unknown as HostBridge;
+
+    render(<App initial={initialState()} bridge={bridge} />);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-onboarding]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-onboarding] [data-host-error]')).not.toBeNull();
   });
 });
