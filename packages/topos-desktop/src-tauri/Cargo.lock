@@ -4588,7 +4588,6 @@ dependencies = [
  "tokio-tungstenite",
  "window-vibrancy",
  "windows 0.61.3",
- "windows-version",
  "winreg 0.55.0",
 ]
 

@@ -29,3 +29,11 @@
 ## 已知口子
 
 - `apply_mica` 不回报 DWM 的 HRESULT，「安装成功」只等于「系统版本支持」（见 design）。
+
+## 与 #348 合流（2026-10-29）
+
+- [x] `main` 在本分支开发期间合入了 #348（`topos-windows-material-plugin-return`），以另一套实现给 Windows 装原生材质：Windows 11 先试 DWM 系统背景并**读回核对**系统是否保留，失败再试 Acrylic；Windows 10 走 Acrylic；窗口配置静态透明。
+- [x] 壳侧以 #348 为准：撤掉本 change 的 `window_material.rs`、setup 中按 build 建窗（`create: false`）、`set_window_theme` 里的 Mica 明暗跟随，以及 `window-vibrancy` / `windows-version` 两项 Windows 依赖；`Cargo.toml`、`Cargo.lock`、`tauri.windows.conf.json` 与两份窗口用例和 `main` 逐字节一致。理由：#348 已合并，且核对 DWM 调用结果，补上了本 change「安装成功只等于系统版本够」的口子。
+- [x] 网页侧保留：Windows 下标题栏与侧栏在原生材质时一起透明露出系统材质、降低透明度与高对比度时一起回实色，与具体是 Mica 还是 DWM 背景无关。
+- [ ] 与用户此前裁决的差异待确认：用户 2026-10-29 选的是「Windows 10 保持实色、不用 Acrylic」（理由是 Win10 上 Acrylic 拖动缩放会卡），#348 在 Windows 10 上启用了 Acrylic。本次合流未改动 #348 的行为。
+- [ ] Windows 11 / 10 真机验证仍待完成；`cargo xwin check --target x86_64-pc-windows-msvc` 在合流后通过。

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 const MAX_RETAINED_ROUTES = 4;
-// 宿主签发的界面会话五分钟失效；隐藏页面提前释放，避免返回后使用过期端口。
+// 隐藏页面最多保留四分钟；计时从切走开始，避免长时间停留后立即卸载。
 const RETENTION_MS = 4 * 60 * 1_000;
 
 interface RetainedRoute {
@@ -23,7 +23,10 @@ export function useRouteSurfaceCache(activeKey: string | undefined, availableKey
       : (current?.generation ?? 0);
   const retained = new Map(
     entries
-      .filter((entry) => available.has(entry.key) && entry.expiresAt > now)
+      .filter(
+        (entry) =>
+          available.has(entry.key) && (entry.expiresAt > now || entry.key === lastActive.current),
+      )
       .map((entry) => [entry.key, entry.generation]),
   );
   if (activeKey !== undefined) {
@@ -32,15 +35,22 @@ export function useRouteSurfaceCache(activeKey: string | undefined, availableKey
 
   useEffect(() => {
     const sameActive = lastActive.current === activeKey;
+    const previousActive = lastActive.current;
     lastActive.current = activeKey;
     const nextAvailable = new Set(availableKeys.split('\n'));
     setEntries((previous) => {
       const time = Date.now();
       const existing = previous.find((entry) => entry.key === activeKey);
-      const valid = previous.filter(
-        (entry) =>
-          entry.key !== activeKey && nextAvailable.has(entry.key) && entry.expiresAt > time,
-      );
+      const valid = previous
+        .filter(
+          (entry) =>
+            entry.key !== activeKey &&
+            nextAvailable.has(entry.key) &&
+            (entry.expiresAt > time || entry.key === previousActive),
+        )
+        .map((entry) =>
+          entry.key === previousActive ? { ...entry, expiresAt: time + RETENTION_MS } : entry,
+        );
       if (activeKey === undefined) {
         return valid;
       }

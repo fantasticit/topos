@@ -4,10 +4,10 @@
  * 启动时的白有三层，这是最外面那一层：Tauri 把窗口和 WebView 都建起来了，而页面还
  * 一个像素都没画——那一刻露出来的是这一格。不设它，两个平台给的都是白
  * （`background_color` 缺省为 `None`，见 tauri-utils 的 `WindowConfig`），于是哪怕
- * 页面第一帧画得再准，前面也先闪一下画布白。macOS 平台覆盖另有透明材质窗口。
+ * 页面第一帧画得再准，前面也先闪一下画布白。macOS 与 Windows 平台覆盖另有透明材质窗口。
  *
  * **它只能是一个定值**：窗口比 WebView 先存在，那一刻没有任何办法知道这台机器上的
- * 用户选的是哪一档。Windows 的实色窗口（Windows 10，及 Windows 11 建透明窗口之前的配置值）取亮色档；系统为暗色时可能先见浅色窗口底，
+ * 用户选的是哪一档。Linux 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
  * 这笔欠账记在
  * `openspec/changes/topos-first-paint/tasks.md` 里，要清它得让壳自己把上一次的档位
  * 存在 WebView 之外的地方。
@@ -83,46 +83,29 @@ it('窗口底色与界面亮色档的底色是同一个值', () => {
   expect(conf.app?.windows?.[0]?.backgroundColor).toBe(hexOf(lightBackground()));
 });
 
-/*
- * **有意改过（topos-windows-mica-sidebar，用户 2026-10-29 裁决）。** 原题是「macOS 材质窗口单独
- * 启用透明背景，其他平台保留实色基线」；现在 Windows 11 也接材质，但**配置里的 Windows 窗口
- * 仍是不透明实色**——透明只在壳判定为 Mica 时于建窗那一刻打开，Windows 10 与 Linux 拿到的
- * 都是实色窗口。这条守的是「透明不写死进配置」：写死的话 Windows 10 会得到一个没有背景材质
- * 的透明窗口。按 build 判定、回退色不透明这几条由 `window_material.rs` 的 cargo 用例守。
- */
-it('材质平台才建透明窗口：macOS 由配置打开，Windows 由壳按系统版本打开，配置保持实色', () => {
-  const read = (name: string) =>
-    JSON.parse(readFileSync(path.join(root, `src-tauri/${name}`), 'utf8')) as {
-      app?: {
-        windows?: readonly {
-          create?: boolean;
-          transparent?: boolean;
-          backgroundColor?: string;
-          windowEffects?: { effects?: readonly string[] };
-        }[];
-      };
+it('macOS 与 Windows 材质窗口启用透明背景，其他平台保留实色基线', () => {
+  const mac = JSON.parse(
+    readFileSync(path.join(root, 'src-tauri/tauri.macos.conf.json'), 'utf8'),
+  ) as {
+    app?: {
+      windows?: readonly {
+        transparent?: boolean;
+        windowEffects?: { effects?: readonly string[] };
+      }[];
     };
-  const mac = read('tauri.macos.conf.json').app?.windows?.[0];
-  const win = read('tauri.windows.conf.json').app?.windows?.[0];
+  };
   expect(conf.app?.windows?.[0]?.backgroundColor).toBeDefined();
-  expect(mac?.transparent).toBe(true);
-  expect(mac?.windowEffects).toBeUndefined();
-  expect({
-    transparent: win?.transparent,
-    backgroundColor: win?.backgroundColor,
-    create: win?.create,
-    windowEffects: win?.windowEffects,
-  }).toEqual({
-    transparent: false,
-    backgroundColor: conf.app?.windows?.[0]?.backgroundColor,
-    create: false,
-    windowEffects: undefined,
+  expect(mac.app?.windows?.[0]?.transparent).toBe(true);
+  expect(mac.app?.windows?.[0]?.windowEffects).toBeUndefined();
+  const windows = JSON.parse(
+    readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
+  ) as { app?: { windows?: readonly { transparent?: boolean; backgroundColor?: string }[] } };
+  expect(windows.app?.windows?.[0]).toMatchObject({
+    transparent: true,
+    backgroundColor: '#00000000',
   });
   const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
-  const material = readFileSync(path.join(root, 'src-tauri/src/window_material.rs'), 'utf8');
   expect(rust).toContain('apply_vibrancy(');
+  expect(rust).toContain('native_material_windows::install(&window)');
   expect(rust).toContain('NativeMaterialStatus(available)');
-  expect(rust).toContain('window_material::create_main_window(app)?');
-  expect(material).toContain('.transparent(current_backdrop().needs_transparent_window())');
-  expect(material).toContain('apply_mica(');
 });

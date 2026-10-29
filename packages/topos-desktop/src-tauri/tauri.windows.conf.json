@@ -4,7 +4,6 @@
     "windows": [
       {
         "label": "main",
-        "create": false,
         "title": "小搭",
         "width": 1280,
         "height": 800,
@@ -12,8 +11,8 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "decorations": false,
-        "transparent": false,
-        "backgroundColor": "#F1F1F3"
+        "transparent": true,
+        "backgroundColor": "#00000000"
       }
     ]
   }

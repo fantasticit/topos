@@ -51,20 +51,16 @@ describe('沉浸式标题栏', () => {
     expect(windows.map((one) => [one.label, one.decorations ?? true])).toEqual([['main', true]]);
   });
 
-  /*
-   * **有意改过（topos-windows-mica-sidebar，用户 2026-10-29 裁决 Win11 接 Mica）。**
-   * 除了关系统标题栏，Windows 现在还多一格 `create: false`：透明与否必须在建窗时按系统
-   * build 决定（Windows 11 透明 + Mica，Windows 10 不透明），所以主窗口改由壳的 setup 用
-   * **这同一份配置**建。其余字段——包括 `transparent: false` 与实色底——仍须逐字段相等：
-   * Windows 10 的窗口就是这份配置原样建出来的，它漂了 Windows 10 就跟着漂。
-   */
-  it('Windows 平台配置完整复写窗口，只关闭系统标题栏并交给壳按系统版本建窗', () => {
+  it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {
     expect(windowsPlatform).toEqual(
       windows.map((one) =>
         Object.fromEntries(
-          Object.entries({ ...one, create: false, decorations: false }).filter(
-            ([key]) => key !== 'trafficLightPosition',
-          ),
+          Object.entries({
+            ...one,
+            decorations: false,
+            transparent: true,
+            backgroundColor: '#00000000',
+          }).filter(([key]) => key !== 'trafficLightPosition'),
         ),
       ),
     );

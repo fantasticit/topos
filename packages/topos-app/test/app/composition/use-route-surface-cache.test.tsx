@@ -62,6 +62,8 @@ describe('插件路由页面保留', () => {
     view.rerender({ active: 'one', available: 'one\ntwo\nthree' });
     expect(view.result.current.get('one')).toBe(generation);
     view.rerender({ active: 'two', available: 'one\ntwo\nthree' });
-    expect(view.result.current.has('one')).toBe(false);
+    expect(view.result.current.get('one')).toBe(generation);
+    view.rerender({ active: 'one', available: 'one\ntwo\nthree' });
+    expect(view.result.current.get('one')).toBe(generation);
   });
 });
