@@ -47,9 +47,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_autostart::MacosLauncher;
 
 use daemon::{
-  attach_plugin_catalog, bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
-  failure_from_reason, hide_console, offers_restart, poll_until_gone, process_alive,
-  read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
+  attach_plugin_catalog, bootstrap_request, classify_endpoint, daemon_command, demote_unanswered, detach,
+  endpoint_launcher, failure_from_reason, hide_console, offers_restart, poll_until_gone, port_answers,
+  process_alive, read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
 };
 
 const INVOKE_ALLOWLIST: &[&str] = &[
@@ -634,7 +634,7 @@ fn data_root(app: &AppHandle) -> Option<PathBuf> {
 
 /// 读一次端点记录并当场判定它还作数吗。
 fn read_endpoint(root: &std::path::Path) -> EndpointRead {
-  classify_endpoint(endpoint_raw(root).as_deref(), &process_alive)
+  demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), &process_alive), &port_answers)
 }
 
 /// 盘上那份记录的原文。**入口身份要从这里读**——`EndpointRead` 那五档里没有它，
@@ -1578,6 +1578,29 @@ mod tests {
   use std::process::Command;
 
   use super::*;
+
+  /**
+   * **旧数据根里那份记录的进程号被无关进程复用了：读出来必须是陈旧。**
+   *
+   * 进程号取测试进程自己——一个真实活着、但不是后台服务的进程；端口取 1 号，回环上
+   * 没有服务在听。读成够得着的话，`connect_once` 不会去拉起后台服务，界面一直停在载入。
+   */
+  #[test]
+  fn 进程号被复用的旧记录读出来是陈旧() {
+    let root = std::env::temp_dir().join(format!("topos-reused-pid-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("建临时数据根");
+    let record = format!(
+      r#"{{"v":2,"address":"127.0.0.1","pid":{},"port":1,"bootstrap":"{}"}}"#,
+      std::process::id(),
+      "0123456789abcdef".repeat(4)
+    );
+    std::fs::write(root.join(daemon::ENDPOINT_FILENAME), record).expect("写记录");
+
+    let read = read_endpoint(&root);
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(read, EndpointRead::Stale { port: 1 });
+  }
 
   #[test]
   fn 日志到顶才轮转() {

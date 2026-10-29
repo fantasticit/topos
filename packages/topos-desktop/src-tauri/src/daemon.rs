@@ -289,6 +289,37 @@ pub fn classify_endpoint(raw: Option<&str>, alive: &dyn Fn(u32) -> bool) -> Endp
   }
 }
 
+/// 探一次端口最多等多久。回环上的连接要么当场成、要么当场被拒，这个上限只挡
+/// 一个接了半截不回的异常对端。
+const PORT_PROBE_TIMEOUT_MS: u64 = 300;
+
+/// 记录指着的那个回环端口上，**此刻有没有人在听**。
+pub fn port_answers(port: u16) -> bool {
+  let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+  std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(PORT_PROBE_TIMEOUT_MS)).is_ok()
+}
+
+/**
+ * **进程号还在、端口却没人听：判陈旧。**
+ *
+ * {@link classify_endpoint} 只问进程号，而它挡不住 pid 复用（{@link process_alive}
+ * 上如实记着）。Windows 复用进程号很快：旧数据根里一份没删掉的记录，其进程号常常
+ * 已经归了一个无关进程。只靠进程号判，壳会把它当成够得着的后台服务——不去拉起新的、
+ * 去兑一个没人监听的端口，界面停在载入状态；入口不同时还会去终止那个无关进程。
+ *
+ * 后台服务先监听、后写记录（`main.ts` 里 `startListening` 在 `book.arm()` 之前），
+ * 所以一份真实记录写出来时端口一定已经在听，这道判定不会误伤刚起来的那个。
+ * 降为 `Stale` 之后凭据与进程号都不再可得，与文件头那条规矩同一个理由。
+ */
+pub fn demote_unanswered(read: EndpointRead, answers: &dyn Fn(u16) -> bool) -> EndpointRead {
+  match read {
+    EndpointRead::Consumed { port, .. } | EndpointRead::Live { port, .. } if !answers(port) => {
+      EndpointRead::Stale { port }
+    }
+    other => other,
+  }
+}
+
 /// 客户端连不上后台服务的全部形态：读盘那三档 + 兑换被拒那四档。
 ///
 /// **与 `@topos/host` 的 `BootstrapFailure` 一一对应**，因为其中四档的原因字符串是
@@ -902,6 +933,61 @@ mod tests {
     assert_eq!(read, EndpointRead::Stale { port: 51_234 });
     // 类型上就没有那个字段——这条断言真正守的是"它不可能被误用"。
     assert!(!matches!(read, EndpointRead::Live { .. }));
+  }
+
+  fn never_answers(_: u16) -> bool {
+    false
+  }
+
+  fn always_answers(_: u16) -> bool {
+    true
+  }
+
+  /**
+   * **进程号被复用时，记录指着的端口上没人在听。**
+   *
+   * 旧数据根里留着上一次没删掉的记录（崩溃、强制退出、Windows 上 `taskkill /F`），
+   * 而那个进程号已经归了一个无关进程。只问进程号会判成够得着：壳不去拉起后台服务，
+   * 去兑一个没人监听的端口，界面一直停在载入状态；版本不同时还会去终止那个无关进程。
+   */
+  #[test]
+  fn 进程号还在但端口没人听就是陈旧_并且拿不到进程号() {
+    let live = demote_unanswered(
+      classify_endpoint(Some(&record(4242, Some(GOOD))), &always_alive),
+      &never_answers,
+    );
+    let consumed = demote_unanswered(
+      classify_endpoint(Some(&record(4242, None)), &always_alive),
+      &never_answers,
+    );
+
+    assert_eq!(live, EndpointRead::Stale { port: 51_234 });
+    assert_eq!(consumed, EndpointRead::Stale { port: 51_234 });
+    assert_eq!(live.pid(), None);
+    assert!(!live.is_reachable());
+  }
+
+  #[test]
+  fn 端口有人听时结论不变() {
+    let live = classify_endpoint(Some(&record(4242, Some(GOOD))), &always_alive);
+
+    assert_eq!(demote_unanswered(live.clone(), &always_answers), live);
+    assert_eq!(
+      demote_unanswered(EndpointRead::Malformed, &never_answers),
+      EndpointRead::Malformed
+    );
+  }
+
+  #[test]
+  fn 端口探测认得出有人听和没人听() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("绑一个回环端口");
+    let port = listener.local_addr().expect("读端口").port();
+
+    assert!(port_answers(port));
+    // 负例不用"刚放掉的那个端口"：并行的用例同样在绑临时端口，可能当场把它占去。
+    // 1 号端口是保留端口，回环上不会有服务在听。
+    drop(listener);
+    assert!(!port_answers(1));
   }
 
   /// **v1 一律不认。** 那一版里的 `token` 是控制面的长期令牌。
