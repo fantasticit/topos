@@ -46,6 +46,7 @@ async function open(
     inspector?: 'open' | 'closed';
     connected?: boolean;
     translucency?: 'native';
+    reduced?: boolean;
   } = {},
 ): Promise<Page> {
   const {
@@ -58,10 +59,11 @@ async function open(
     inspector = 'open',
     connected = true,
     translucency,
+    reduced = false,
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}${translucency === undefined ? '' : `&translucency=${translucency}`}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}${translucency === undefined ? '' : `&translucency=${translucency}`}${reduced ? '&reduced=true' : ''}`,
   );
 
   await page.locator('[data-shell-titlebar]').waitFor();
@@ -277,6 +279,31 @@ describe('跨平台桌面框架', () => {
       const native = await titlebarOf('native');
 
       expect(native).not.toBe(solid);
+    },
+  );
+
+  /*
+   * 原生材质档下降低透明度（手动开关；系统降低透明度、高对比度与强制色彩走同一组样式）时侧栏
+   * 退回实色，标题栏要跟着退回同一层底，否则暗色档那条黑带原样回来。只比是否**相等**。
+   */
+  it.each(['light', 'dark'] as const)(
+    'Windows %s 原生材质档降低透明度时标题栏与侧栏同为一层窗口底',
+    async (theme) => {
+      const page = await open('windows', { theme, translucency: 'native', reduced: true });
+      const surfaces = await page.evaluate(() => {
+        const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+        const sider = document.querySelector<HTMLElement>('.ant-layout-sider');
+        if (titlebar === null || sider === null) {
+          throw new Error('桌面框架夹具缺少标题栏或侧栏');
+        }
+        return {
+          titlebar: getComputedStyle(titlebar).backgroundColor,
+          sider: getComputedStyle(sider).backgroundColor,
+        };
+      });
+
+      expect(surfaces.titlebar).toBe(surfaces.sider);
+      await page.close();
     },
   );
 

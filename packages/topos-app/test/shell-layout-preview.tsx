@@ -42,6 +42,10 @@ document.documentElement.dataset.scheme = scheme;
 if (params.get('translucency') === 'native') {
   document.documentElement.dataset.translucency = 'native';
 }
+// `reduced`：用户在外观设置里打开「降低侧栏透明度」时写到根上的那一格。
+if (params.get('reduced') === 'true') {
+  document.documentElement.dataset.reducedTransparency = '';
+}
 
 function recordShellAction(action: string): void {
   document.documentElement.dataset.shellAction = action;
