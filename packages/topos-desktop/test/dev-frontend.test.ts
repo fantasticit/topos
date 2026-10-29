@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { DESKTOP_RUNTIME_PACKAGES } from '../scripts/build-sidecar.mjs';
 import { portListening, prepareDevRuntime } from '../scripts/ensure-app-dev.mjs';
 
 describe('前端 dev 端口', () => {
@@ -55,6 +56,27 @@ describe('起 dev 之前先重建 sidecar', () => {
     expect(ran[0]).toContain('@topos/core');
     expect(ran[0]).toContain('@topos/host');
     expect(ran[0]).toContain('build');
+  });
+
+  /*
+   * dev 与打包必须构建同一份闭包：清单里的每个根都要带 `...`，否则 pnpm 只建根本身，
+   * `@topos/ui` 这类不在清单里、却被插件依赖的工作区包留着旧 `dist`，界面照样是旧的。
+   */
+  it('构建清单里每个根都连同其工作区依赖闭包一起构建，与打包一致', async () => {
+    const filters: string[] = [];
+    await prepareDevRuntime({
+      run: async (_command: string, args: readonly string[]) => {
+        args.forEach((arg, at) => {
+          if (arg === '--filter') {
+            filters.push(args[at + 1] ?? '');
+          }
+        });
+      },
+      stage: async () => undefined,
+      startFrontend: async () => undefined,
+    });
+
+    expect(filters).toEqual(DESKTOP_RUNTIME_PACKAGES.map((name) => `${name}...`));
   });
 
   it('构建失败就不起前端——起了的话用户看到的是一个跑着旧宿主的界面', async () => {

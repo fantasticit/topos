@@ -30,10 +30,12 @@
  * 顶上去了。宁可什么都不起，让那行错误留在最后一屏。
  */
 import { spawn } from 'node:child_process';
-import { buildSidecar, DESKTOP_RUNTIME_PACKAGES } from './build-sidecar.mjs';
+import { buildSidecar } from './build-sidecar.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { runtimeBuildArgs } from './prepare-bundle.mjs';
 
 const DEV_PORT = 5173;
 
@@ -79,12 +81,8 @@ export async function prepareDevRuntime(options = {}) {
   const exec = options.run ?? run;
   const stage = options.stage ?? buildSidecar;
   const front = options.startFrontend ?? startFrontend;
-  await exec('pnpm', [
-    '--recursive',
-    ...DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', name]),
-    'run',
-    'build',
-  ]);
+  // 与打包同一份参数：每个根带 `...`，连同工作区依赖闭包一起构建。
+  await exec('pnpm', runtimeBuildArgs());
   // 铺包排在构建之后：反过来铺的是上一次那份 `dist`，与不铺没有区别。
   await stage();
   await front();

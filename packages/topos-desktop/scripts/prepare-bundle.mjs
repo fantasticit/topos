@@ -46,11 +46,19 @@ export function step(name, command, args, cwd = repoRoot) {
  * `run` 可注入是为了让「清单里每一个都构建了」这条**测得到**：真去跑一遍 pnpm
  * 要几分钟，而这条断言要守的是清单有没有漏，不是构建本身成不成。
  */
+/**
+ * 运行时闭包的那一次 pnpm 构建参数。**打包与 dev 共用这一份**：dev 曾经少写 `...`，
+ * 只建清单里的根，`@topos/ui` 一类被插件依赖、却不在清单里的工作区包于是留着旧 `dist`。
+ */
+export function runtimeBuildArgs() {
+  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
+  return ['--recursive', ...filters, 'run', 'build'];
+}
+
 export function prepareBundle(
   triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
   run = step,
 ) {
-  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
   /*
    * 必须由 pnpm 按 workspace 依赖拓扑统一调度，不能按铺包清单的排列逐个构建。
    * 铺包顺序本来没有语义；若碰巧把 host 排在插件前面，全新克隆里没有旧 dist
@@ -58,7 +66,7 @@ export function prepareBundle(
    * 也让 pnpm 保证 core → 插件 → host 的真实依赖顺序。每个根的 `...`
    * 同时选入其工作区依赖；catalog 插件的共享库不一定在宿主依赖闭包里。
    */
-  run('构建 sidecar 包树', 'pnpm', ['--recursive', ...filters, 'run', 'build']);
+  run('构建 sidecar 包树', 'pnpm', runtimeBuildArgs());
   run('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build']);
   return triple;
 }
