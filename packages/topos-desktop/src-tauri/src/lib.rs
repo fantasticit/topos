@@ -923,6 +923,8 @@ fn stop_hung_daemon(root: &std::path::Path) -> Option<u32> {
 /// 认定挂住之前给它自己收场的时间。宿主的收场是几步文件操作，远小于这个数。
 const HUNG_GRACE_MS: u64 = 10_000;
 const HUNG_GRACE_TICK_MS: u64 = 200;
+/// 挂住的那一个收到 SIGTERM 之后，等它自己退出多久再升级为硬杀。
+const HUNG_TERM_WAIT_MS: u128 = 5_000;
 
 /// 此刻读到的记录是否指着一个挂住的后台服务（判据全套：记录、进程、端口、身份）。
 fn hung_daemon_now(root: &std::path::Path) -> Option<(Option<String>, u32)> {
@@ -963,6 +965,10 @@ fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> 
     return None;
   }
   terminate(pid);
+  // 卡在收场半途的宿主不再理会 SIGTERM：等一小会儿仍在，就升级为硬杀（`daemon::force_terminate`）。
+  if !poll_until_gone(pid, HUNG_TERM_WAIT_MS) {
+    daemon::force_terminate(pid);
+  }
   (!poll_until_gone(pid, STOP_TIMEOUT_MS)).then_some(pid)
 }
 
@@ -1739,6 +1745,29 @@ mod tests {
     assert!(standin_gone, "挂住的后台服务应当被结束");
     assert_eq!(untouched, None);
     assert!(stranger_alive, "进程号被复用的无关进程不许被终止");
+  }
+
+  /**
+   * **卡在收场半途、不理 SIGTERM 的挂住服务，升级为硬杀也要结束掉。**
+   *
+   * 宿主收场一开始就置上 `stopping`，此后的 SIGTERM 不再起作用；挂在那里的它还握着单实例锁。
+   * 替身用 `trap '' TERM` 忽略 SIGTERM。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 不理_sigterm_的挂住服务升级硬杀后被结束() {
+    let stubborn = orphan("trap \"\" TERM; sleep 60; :", "topos-host-standin");
+    let root = root_recording("stubborn", stubborn);
+
+    let left_over = stop_hung_daemon_after(&root, 300);
+    let gone = !process_alive(stubborn);
+    if !gone {
+      let _ = Command::new("kill").args(["-KILL", &stubborn.to_string()]).status();
+    }
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(left_over, None);
+    assert!(gone, "不理 SIGTERM 的挂住服务应当被硬杀结束");
   }
 
   /**

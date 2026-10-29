@@ -656,6 +656,30 @@ pub fn poll_until_gone(pid: u32, timeout_ms: u128) -> bool {
   }
 }
 
+/**
+ * **硬杀：只给挂住的后台服务用**（{@link crate::stop_hung_daemon}，用户 2026-10-29 裁决）。
+ *
+ * 一般的停止只发可捕获的 `SIGTERM`（{@link terminate}）：硬杀会中断在途运行、在只追加的运行
+ * 记录里留下不完整的条目。挂住的那一个已经身份核实、端口关了超过宽限期，且宿主收场一开始就置上
+ * `stopping`，此后的 `SIGTERM` 不再起作用——不硬杀，它会一直握着单实例锁，新的起不来。
+ * Windows 这一支与 {@link terminate} 相同（`taskkill /F`，那里没有可捕获的终止）。
+ */
+pub fn force_terminate(pid: u32) -> bool {
+  #[cfg(not(windows))]
+  {
+    Command::new("kill")
+      .args(["-KILL", &pid.to_string()])
+      .stdout(std::process::Stdio::null())
+      .stderr(std::process::Stdio::null())
+      .status()
+      .is_ok_and(|status| status.success())
+  }
+  #[cfg(windows)]
+  {
+    terminate(pid)
+  }
+}
+
 /// `CREATE_NO_WINDOW`（Win32 的进程创建标志）。
 ///
 /// 不写死这个数就得为一个常量拖一个 `windows-sys` 依赖进来。值取自 Win32 文档。

@@ -23,17 +23,19 @@
 - 随发行物的插件目录在启动时跳过逐字节摘要，用户安装的插件照旧全量校验；
 - 打包与测试解耦，打包只构建；
 - 只改根 `package.json` 的 `scripts` 时，推送门禁不再跑全仓；发版 CI 门禁只跑一次；
-- 修复 Windows 暗色档标题栏与侧栏不同色，并在 Windows 11 上接 Mica，Windows 10 保持实色。
+- 修复 Windows 暗色档标题栏与侧栏不同色，并在 Windows 11 上接 Mica，Windows 10 保持实色。**后被取代**：合流时 Windows 原生材质以 `main` 上的 #348 为准（Windows 11 DWM 系统背景、Windows 10 Acrylic），用户随后确认 Windows 10 与 macOS 一样保留透明度；本分支只保留实色档标题栏与侧栏同底。
 
 ## 各问题的归属
 
-| #    | 根因与处置所在的 change                                                                  |
-| ---- | ---------------------------------------------------------------------------------------- |
-| 1    | `topos-desktop-startup-recovery`（tasks「旧数据根下后台服务起不来」）                    |
-| 2    | `topos-windows-titlebar-surface`、`topos-windows-mica-sidebar`                           |
-| 3    | `topos-bundled-catalog-trust`、`topos-portable-startup`（tasks「启动关键路径：第二轮」） |
-| 4、5 | `topos-incremental-build`                                                                |
-| 6    | `topos-pptx-preview`（tasks「带内嵌字体的演示文稿在主窗口打不开」）                      |
+| #                                      | 根因与处置所在的 change                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1                                      | `topos-desktop-startup-recovery`（tasks「旧数据根下后台服务起不来」）                    |
+| 2                                      | `topos-windows-titlebar-surface`、`topos-windows-mica-sidebar`                           |
+| 3                                      | `topos-bundled-catalog-trust`、`topos-portable-startup`（tasks「启动关键路径：第二轮」） |
+| 4、5                                   | `topos-incremental-build`                                                                |
+| 6                                      | `topos-pptx-preview`（tasks「带内嵌字体的演示文稿在主窗口打不开」）                      |
+| 追加：团队分区偶发「未能加载」         | 本 change 的 tasks（插件内修复）                                                         |
+| 追加：设置弹窗插件页每次打开都重新加载 | `topos-windows-material-plugin-return`（S3）                                             |
 
 ## 非目标
 

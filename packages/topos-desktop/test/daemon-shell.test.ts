@@ -216,15 +216,22 @@ describe('壳退出时怎么带走后台服务', () => {
   });
 
   /**
-   * `daemon.rs` 里的 `kill` 有且只有两处，**各有其名**：
+   * `daemon.rs` 里的 `kill` 有且只有三处，**各有其名**：
    *
    *  - `process_alive` 的 `kill -0`——不发信号，只问内核这个 pid 在不在；
    *  - `terminate` 的裸 `kill <pid>`——即 `SIGTERM`，而**宿主自己装着那个处理器**，
    *    在里面走的是完整的收场（停止收连接 → 还会话锁 → 停心跳 → 拆运行时 → 删记录）。
    *
-   * **一处硬杀都不许有。** 硬杀会中断在途运行，并在只追加的运行记录里留下一条不完整
+   *  - `force_terminate` 的 `kill -KILL`——**唯一的硬杀，只给挂住的后台服务用**。
+   *
+   * **除此之外一处硬杀都不许有。** 硬杀会中断在途运行，并在只追加的运行记录里留下一条不完整
    * 的条目，而没有任何一处会说。（Windows 那一支是 `taskkill /F`，那里没有可捕获的
    * `SIGTERM`——那是一笔记在 `terminate` 注释里的欠账，不是这里放行的口子。）
+   *
+   * 那一处例外是用户 2026-10-29 的裁决：挂住的后台服务已经身份核实、端口关了超过宽限期，
+   * 而宿主收场一开始就置上 `stopping`，此后的 `SIGTERM` 不再起作用；不硬杀，它一直握着
+   * 单实例锁，新的起不来。所以硬杀只许出现在 `force_terminate` 里，且只许
+   * `stop_hung_daemon_after` 调它——一般的停止、版本替换、收场那两条路上都不许有。
    */
   it('端点那一侧的终止是可捕获的那一种，不是硬杀', () => {
     const terminate = daemon.slice(
@@ -236,6 +243,13 @@ describe('壳退出时怎么带走后台服务', () => {
     expect(terminate).toContain('Command::new("kill")');
     expect(terminate).not.toContain('-9');
     expect(terminate).not.toContain('SIGKILL');
+    expect(terminate).not.toContain('-KILL');
+    // 硬杀只在 force_terminate 里出现一次，且只有挂住服务那条路调它。
+    expect(daemon.split('"-KILL"').length - 1).toBe(1);
+    expect(functionBody(daemon, 'pub fn force_terminate(')).toContain('"-KILL"');
+    expect([...functionsCalling(lib, 'force_terminate(')].sort()).toEqual([
+      'stop_hung_daemon_after',
+    ]);
   });
 
   it('壳不再往后台服务里塞自己的进程号', () => {
