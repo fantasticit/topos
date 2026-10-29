@@ -67,6 +67,16 @@ function Gallery() {
           />
         </section>
       )}
+      {items[1] === undefined ? null : (
+        <section style={{ minWidth: 0 }} data-media-inline-audio-versions-fixture="true">
+          <InlineFilePreview
+            fileId="revised-audio"
+            name={items[1].name}
+            supersedes="previous-audio"
+            onRetrieve={async () => items[1]}
+          />
+        </section>
+      )}
     </main>
   );
 }

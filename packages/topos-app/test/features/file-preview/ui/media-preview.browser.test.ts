@@ -166,6 +166,10 @@ it('有改前改后标签的视频仍完整显示播放器控件', async () => {
       };
     });
     expect(bounds.mediaBottom).toBeLessThanOrEqual(bounds.bodyBottom);
+    const controls = card.locator('.xgplayer-controls');
+    await card.locator('video').evaluate((element) => {
+      (element as HTMLVideoElement).playbackRate = 0.1;
+    });
     await card.locator('xg-start').click();
     await page.waitForFunction(
       () =>
@@ -175,11 +179,77 @@ it('有改前改后标签的视频仍完整显示播放器控件', async () => {
           ) as HTMLVideoElement | null
         )?.currentTime ?? 0) > 0,
     );
+    const playerBox = await card.locator('.xgplayer').boundingBox();
+    if (playerBox === null) {
+      throw new Error('播放器不可见');
+    }
+    await page.mouse.move(playerBox.x + 40, playerBox.y + playerBox.height - 16);
+    await controls.waitFor({ state: 'visible' });
+    const controlBounds = await controls.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const media = element.closest('[data-preview-media]')?.getBoundingClientRect();
+      return {
+        height: bounds.height,
+        bottom: bounds.bottom,
+        mediaBottom: media?.bottom ?? 0,
+        visible: getComputedStyle(element).visibility,
+      };
+    });
+    expect(controlBounds.height).toBeGreaterThan(0);
+    expect(controlBounds.bottom).toBeLessThanOrEqual(controlBounds.mediaBottom);
+    expect(controlBounds.visible).toBe('visible');
+    await card.locator('.xgplayer-play').click();
+    expect(
+      await card.locator('video').evaluate((element) => (element as HTMLVideoElement).paused),
+    ).toBe(true);
     if (process.env.CAPTURE_INLINE_MEDIA === '1') {
       await card.screenshot({
         path: path.resolve(
           root,
           '../../openspec/changes/topos-inline-media-preview/assets/implementation-versions-dark.png',
+        ),
+      });
+    }
+  } finally {
+    await page.close();
+  }
+}, 60_000);
+
+it('窄窗带版本标签的音频失败后仍能读到完整处理路径', async () => {
+  const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}gallery/media-preview.html?scheme=dark`);
+    const card = page.locator('[data-media-inline-audio-versions-fixture]');
+    await card.locator('[data-session-file-card]').click();
+    await card.locator('[data-inline-file-version="after"]').click();
+    await card.locator('[data-preview-media-state="ready"]').waitFor();
+    await card
+      .locator('audio')
+      .evaluate((element) => element.dispatchEvent(new Event('error', { bubbles: true })));
+    await card.locator('[data-preview-media-state="failed"]').waitFor();
+    const status = card.locator('[data-preview-next-step]').locator('..');
+    const initial = await status.evaluate((element) => {
+      const first = element.querySelector('p');
+      return {
+        statusTop: element.getBoundingClientRect().top,
+        firstTop: first?.getBoundingClientRect().top ?? 0,
+      };
+    });
+    expect(initial.firstTop).toBeGreaterThanOrEqual(initial.statusTop);
+    const bottom = await status.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return {
+        statusBottom: element.getBoundingClientRect().bottom,
+        recoveryBottom:
+          element.querySelector('[data-preview-next-step]')?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+    expect(bottom.recoveryBottom).toBeLessThanOrEqual(bottom.statusBottom);
+    if (process.env.CAPTURE_INLINE_MEDIA === '1') {
+      await card.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-inline-media-preview/assets/implementation-audio-error-narrow.png',
         ),
       });
     }
