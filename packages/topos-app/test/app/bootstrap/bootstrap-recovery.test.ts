@@ -61,11 +61,9 @@ describe('首轮数据加载的连接恢复', () => {
     const pending = new Promise<unknown>((done) => {
       resolve = done;
     });
+    const close = vi.fn();
     const bridge = {
-      ...bridgeFor(
-        async () => pending,
-        () => undefined,
-      ),
+      ...bridgeFor(async () => pending, close),
       closed,
     };
     const boot = bootstrapConnectedBridge(bridge, dispatch, 100);
@@ -73,6 +71,7 @@ describe('首轮数据加载的连接恢复', () => {
     drop();
     resolve([]);
     await failure;
+    expect(close).toHaveBeenCalledOnce();
     expect(dispatch).not.toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
   });
 

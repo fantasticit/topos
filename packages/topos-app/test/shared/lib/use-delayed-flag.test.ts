@@ -90,13 +90,13 @@ describe('useDelayedFlag', () => {
 /**
  * 启动过渡页的判定。**这一层是它唯一测得到的地方**。
  *
- * 判定原本散在 `App` 的渲染函数里，而"连上过一次之后就不再盖"这条语义在那里杀不死：
- * 把判据换成「此刻没连上」，`App` 那几条用例照样全绿——因为从组件外部注入的桥永远
+ * 判定原本散在 `App` 的渲染函数里，而"启动状态落定后就不再盖"这条语义在那里杀不死：
+ * 把判据换成「此刻未就绪」，`App` 那几条用例照样全绿——因为从组件外部注入的桥永远
  * 不会经历断线（`useHostRuntime` 在 `injected` 有值时压根不走监听那条路）。
  * 合成一个 hook 之后，判定有了自己的名字，也才有了这一组用例。
  */
 describe('useStartupCurtain', () => {
-  it('没连上且等够久：盖', () => {
+  it('启动尚未落定且等够久：盖', () => {
     const { result } = renderHook(() => useStartupCurtain(false, 200));
 
     act(() => {
@@ -106,7 +106,7 @@ describe('useStartupCurtain', () => {
     expect(result.current).toBe(true);
   });
 
-  it('一上来就连着：一次都不盖', () => {
+  it('一上来就绪：一次都不盖', () => {
     const { result } = renderHook(() => useStartupCurtain(true, 200));
 
     act(() => {
@@ -116,12 +116,12 @@ describe('useStartupCurtain', () => {
     expect(result.current).toBe(false);
   });
 
-  it('**连上过之后再断，不盖**——那时屏幕上已经有东西，盖住等于把它抢走', () => {
-    const { result, rerender } = renderHook(({ connected }) => useStartupCurtain(connected, 200), {
-      initialProps: { connected: true },
+  it('**就绪过之后再断，不盖**——那时屏幕上已经有东西，盖住等于把它抢走', () => {
+    const { result, rerender } = renderHook(({ ready }) => useStartupCurtain(ready, 200), {
+      initialProps: { ready: true },
     });
 
-    rerender({ connected: false });
+    rerender({ ready: false });
     act(() => {
       vi.advanceTimersByTime(5000);
     });
@@ -129,12 +129,12 @@ describe('useStartupCurtain', () => {
     expect(result.current).toBe(false);
   });
 
-  it('连上之前的抖动照旧盖：断—连—断而从没成功过时，判据仍是"没连上过"', () => {
-    const { result, rerender } = renderHook(({ connected }) => useStartupCurtain(connected, 200), {
-      initialProps: { connected: false },
+  it('启动落定之前的抖动照旧盖', () => {
+    const { result, rerender } = renderHook(({ ready }) => useStartupCurtain(ready, 200), {
+      initialProps: { ready: false },
     });
 
-    rerender({ connected: false });
+    rerender({ ready: false });
     act(() => {
       vi.advanceTimersByTime(200);
     });

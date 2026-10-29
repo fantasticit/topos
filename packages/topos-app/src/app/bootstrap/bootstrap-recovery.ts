@@ -30,6 +30,7 @@ export async function bootstrapConnectedBridge(
     }
     expired = true;
     failure = disconnectedError();
+    bridge.close();
   });
   const close = (reason: unknown): void => {
     if (expired) {

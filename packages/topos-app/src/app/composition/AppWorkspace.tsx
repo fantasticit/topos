@@ -40,7 +40,7 @@ import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
-import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
+import { StartupCurtainGate, startupCurtainReady } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -397,7 +397,7 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
       >
         <NativeWindowControls />
-        <StartupCurtainGate ready={bridge !== undefined} />
+        <StartupCurtainGate ready={startupCurtainReady(live)} />
         <AppOnboarding
           bridge={bridge}
           connected={live.connected}

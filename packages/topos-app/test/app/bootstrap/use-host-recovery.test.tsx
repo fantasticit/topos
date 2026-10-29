@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LiveAction } from '@/app/composition/live-state.js';
 import { bootstrapConnectedBridge } from '@/app/bootstrap/bootstrap-recovery.js';
 
-const state = vi.hoisted(() => ({ attempts: 0, firstFails: false }));
+const state = vi.hoisted(() => ({ attempts: 0, firstFails: false, closedBridges: 0 }));
 
 vi.mock('@/app/bootstrap/bootstrap-recovery.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/app/bootstrap/bootstrap-recovery.js')>();
@@ -38,7 +38,10 @@ vi.mock('@/platform/host/host-bridge.js', () => ({
       },
       attach: () => undefined,
       subscribe: () => () => undefined,
-      close: drop,
+      close: () => {
+        state.closedBridges += 1;
+        drop();
+      },
       closed,
     };
   }),
@@ -48,6 +51,7 @@ describe('首轮加载的实际接线', () => {
   it('通道在首轮请求期间断开后由 useHostRuntime 建立第二条连接', async () => {
     state.attempts = 0;
     state.firstFails = false;
+    state.closedBridges = 0;
     vi.mocked(bootstrapConnectedBridge).mockClear();
     const actions: LiveAction[] = [];
     const dispatch = (action: LiveAction): void => {
@@ -58,6 +62,7 @@ describe('首轮加载的实际接线', () => {
     try {
       await waitFor(() => {
         expect(state.attempts).toBe(2);
+        expect(state.closedBridges).toBe(1);
         expect(actions).toContainEqual({ type: 'hydrate', bootstrapped: true });
         expect(bootstrapConnectedBridge).toHaveBeenCalledTimes(2);
       });
@@ -69,6 +74,7 @@ describe('首轮加载的实际接线', () => {
   it('在飞请求先报断线时关闭旧通道并建立第二条连接', async () => {
     state.attempts = 0;
     state.firstFails = true;
+    state.closedBridges = 0;
     vi.mocked(bootstrapConnectedBridge).mockClear();
     const actions: LiveAction[] = [];
     const dispatch = (action: LiveAction): void => {
@@ -79,6 +85,7 @@ describe('首轮加载的实际接线', () => {
     try {
       await waitFor(() => {
         expect(state.attempts).toBe(2);
+        expect(state.closedBridges).toBe(1);
         expect(bootstrapConnectedBridge).toHaveBeenCalledTimes(2);
         expect(actions).toContainEqual({ type: 'hydrate', bootstrapped: true });
       });
