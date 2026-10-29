@@ -924,17 +924,43 @@ fn stop_hung_daemon(root: &std::path::Path) -> Option<u32> {
 const HUNG_GRACE_MS: u64 = 10_000;
 const HUNG_GRACE_TICK_MS: u64 = 200;
 
-fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> {
+/// 此刻读到的记录是否指着一个挂住的后台服务（判据全套：记录、进程、端口、身份）。
+fn hung_daemon_now(root: &std::path::Path) -> Option<(Option<String>, u32)> {
   let raw = endpoint_raw(root);
   let pid = daemon::hung_daemon_pid(raw.as_deref(), &process_alive, &port_answers, &|pid, entry| {
     daemon::process_identity(pid).is_some_and(|identity| daemon::command_identifies_daemon(&identity, entry))
   })?;
+  Some((raw, pid))
+}
+
+/**
+ * 宽限期满时判定是否**原样**仍在：每一跳都重跑 `probe`（全套判据），与第一次不同就是 `false`——
+ * 记录被删改、进程退了、端口又应答了、身份对不上了，都算它自己收场或已不是那一个。
+ * 最后一跳就在返回之前，进程号在等待期间被复用也会在这里被认出来。
+ */
+fn still_hung_after<T: PartialEq>(
+  first: &T,
+  mut probe: impl FnMut() -> Option<T>,
+  grace_ms: u64,
+  tick_ms: u64,
+) -> bool {
   let deadline = std::time::Instant::now() + std::time::Duration::from_millis(grace_ms);
-  while std::time::Instant::now() < deadline {
-    if !process_alive(pid) || endpoint_raw(root) != raw {
-      return None;
+  loop {
+    if probe().as_ref() != Some(first) {
+      return false;
     }
-    std::thread::sleep(std::time::Duration::from_millis(HUNG_GRACE_TICK_MS));
+    if std::time::Instant::now() >= deadline {
+      return true;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(tick_ms));
+  }
+}
+
+fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> {
+  let first = hung_daemon_now(root)?;
+  let pid = first.1;
+  if !still_hung_after(&first, || hung_daemon_now(root), grace_ms, HUNG_GRACE_TICK_MS) {
+    return None;
   }
   terminate(pid);
   (!poll_until_gone(pid, STOP_TIMEOUT_MS)).then_some(pid)
@@ -1741,6 +1767,36 @@ mod tests {
 
     assert_eq!(left_over, None);
     assert!(alive, "正在收场的后台服务不许被终止");
+  }
+
+  /// 宽限期里任何一跳的判定变了（端口又应答、身份变了……`probe` 返回别的或 `None`）都放过；原样到期才算挂住。
+  #[test]
+  fn 宽限期内判定一变就放过_原样到期才算挂住() {
+    let mut calls = 0;
+    let recovers = still_hung_after(
+      &7,
+      || {
+        calls += 1;
+        (calls < 3).then_some(7)
+      },
+      5_000,
+      1,
+    );
+    let mut swapped = 0;
+    let reused = still_hung_after(
+      &7,
+      || {
+        swapped += 1;
+        Some(if swapped < 3 { 7 } else { 8 })
+      },
+      5_000,
+      1,
+    );
+    let persistent = still_hung_after(&7, || Some(7), 30, 1);
+
+    assert!(!recovers, "判定变成「不算挂住」就该放过");
+    assert!(!reused, "判定指向了另一个进程就该放过");
+    assert!(persistent, "原样到期才算挂住");
   }
 
   /// 「重新启动后台服务」走的是 `stop_daemon`：挂住的那一个同样要停掉。
