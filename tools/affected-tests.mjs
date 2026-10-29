@@ -515,14 +515,14 @@ export function runAffectedTestsForPush(
     repoRoot,
     remoteName,
   );
-  // 锁文件与根清单各自缩小到真正受影响的工作区清单；缩不了时原样保留，由全仓规则兜底
-  const scopeFiles = scopeRootManifestForPush(
-    scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces),
-    updates,
-    repoRoot,
-    remoteName,
-    workspaces,
-  );
+  // 锁文件与根清单各自缩小到真正受影响的工作区清单；缩不了时原样保留，由全仓规则兜底。
+  // Windows 原生模式不缩小根清单：换进来的工作区清单会被当成没有同行为用例的产线改动而阻断推送，
+  // 保持主干的「全部受影响包类型检查」
+  const lockScoped = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  const scopeFiles =
+    mode === 'native-windows'
+      ? lockScoped
+      : scopeRootManifestForPush(lockScoped, updates, repoRoot, remoteName, workspaces);
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
   // 锁文件与根清单缩小后可能把桌面清单换进范围；便携判定只看原始改动，看不到它，所以两者变化时都不走便携捷径
   const portableManifestOnly =

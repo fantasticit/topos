@@ -2793,7 +2793,12 @@ describe('根清单只新增脚本的回归范围', () => {
     return { directory, base: runGit(directory, 'rev-parse', 'HEAD') };
   }
 
-  function pushRootManifest(directory: string, base: string, next: string) {
+  function pushRootManifest(
+    directory: string,
+    base: string,
+    next: string,
+    mode: 'full' | 'native-windows' = 'full',
+  ) {
     writeFileSync(path.join(directory, 'package.json'), next);
     runGit(directory, 'add', '.');
     runGit(directory, 'commit', '--quiet', '-m', '改根清单');
@@ -2805,6 +2810,7 @@ describe('根清单只新增脚本的回归范围', () => {
       'origin',
       (plan) => executed.push(plan),
       () => undefined,
+      mode,
     );
     return {
       result,
@@ -2866,6 +2872,23 @@ describe('根清单只新增脚本的回归范围', () => {
         'topos-desktop',
       ]);
       expect(executed).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('真实推送流程：Windows 原生模式不缩小根清单，保持全部受影响包类型检查且不阻断', () => {
+    const { directory, base } = rootManifestRepo();
+    try {
+      const { result } = pushRootManifest(
+        directory,
+        base,
+        manifest({ test: 'vitest run', 'verify:affected': 'node tools/verify-affected.mjs' }),
+        'native-windows',
+      );
+      expect(result.affected).toEqual(
+        expect.arrayContaining(['@topos/app', '@topos/core', '@topos/tools']),
+      );
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
