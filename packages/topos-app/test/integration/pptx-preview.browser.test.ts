@@ -13,11 +13,14 @@ let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
 
-async function waitForDrawnSlide(page: import('playwright').Page): Promise<void> {
+async function waitForDrawnSlide(
+  page: import('playwright').Page,
+  canvasSelector = '[data-testid="slide-canvas-wrap"] canvas',
+): Promise<void> {
   await expect
     .poll(
       () =>
-        page.locator('[data-testid="slide-canvas-wrap"] canvas').evaluateAll((canvases) =>
+        page.locator(canvasSelector).evaluateAll((canvases) =>
           canvases.some((canvas) => {
             const context = (canvas as HTMLCanvasElement).getContext('2d');
             if (!context || context.canvas.width === 0 || context.canvas.height === 0) {
@@ -213,12 +216,12 @@ it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () =
     await page.locator('[data-testid="player-view"]').waitFor();
     const originalPreview = await page.locator('[data-preview-pptx-mount="true"]').elementHandle();
     const originalPlayer = await page.locator('[data-testid="player-view"]').elementHandle();
-    const originalCanvas = await page.locator('[data-testid="player-view"] canvas').elementHandle();
-    const canvasCount = await page.locator('[data-testid="player-view"] canvas').count();
+    const originalCanvases = await page
+      .locator('[data-testid="player-view"] canvas')
+      .elementHandles();
     expect(originalPreview).not.toBeNull();
     expect(originalPlayer).not.toBeNull();
-    expect(originalCanvas).not.toBeNull();
-    expect(canvasCount).toBeGreaterThan(0);
+    expect(originalCanvases.length).toBeGreaterThan(0);
     await page.getByRole('button', { name: '进入全屏' }).click();
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
@@ -227,16 +230,21 @@ it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () =
     await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
     expect(await page.locator('[data-preview-pptx-mount="true"]').count()).toBe(1);
     expect(await page.locator('[data-testid="player-view"]').count()).toBe(1);
-    expect(await page.locator('[data-testid="player-view"] canvas').count()).toBe(canvasCount);
+    expect(await page.locator('[data-testid="player-view"] canvas').count()).toBe(
+      originalCanvases.length,
+    );
     expect(
       await page.evaluate(
-        ([preview, player, canvas]) =>
+        ([preview, player, canvases]) =>
           document.querySelector('[data-preview-pptx-mount="true"]') === preview &&
           document.querySelector('[data-testid="player-view"]') === player &&
-          document.querySelector('[data-testid="player-view"] canvas') === canvas,
-        [originalPreview, originalPlayer, originalCanvas],
+          [...document.querySelectorAll('[data-testid="player-view"] canvas')].every(
+            (canvas, index) => canvas === canvases[index],
+          ),
+        [originalPreview, originalPlayer, originalCanvases] as const,
       ),
     ).toBe(true);
+    await waitForDrawnSlide(page, '[data-testid="player-view"] canvas');
   } finally {
     await page.close();
   }
