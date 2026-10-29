@@ -108,3 +108,16 @@
 - **说明**：这是刻意设计（AI 不能替人确认），本仓遵守。但 `gate` 在 pre-push 里遇到待确认的评审时只给
   「请在工作区完成待处理项」一行，没有把 `sumi approve <id>` 的命令带出来（`gate.js` `runInCheckout` 的
   `brief.split('\nnext:')[0]` 把 next 整段切掉了）。建议把 `ask-human` 类的 next 保留。
+
+### 7.5 评审结论按整份评审范围的内容摘要失效，纯文档修订也要整轮重评
+
+- **现象**：2026-10-29 实测。门禁分支一笔只改 `openspec/changes/…/tasks.md` 的提交，测试回执已按本仓规则沿用（0 秒），
+  `run check --tier runtime` 仍让 ux、plugin-boundary、clean-code、behavior 四个评审与 omission 重新待处理，每轮 5–15 分钟。
+  两条分支在本 change 期间各跑了 6–7 轮评审，多数轮次的起因只是 tasks / design 的措辞与计数修订。
+- **位置**：`plugins-review/dist/submission.js` 第 75 行 `digestOfBlobs(reviewed, blobs) !== request.contentDigest`；
+  评审请求的 `contentDigest` 覆盖准则 `scope` 命中的全部文件（含 `openspec/`），`incrementalReview` 只缩小评审者要看的差异，
+  不让旧结论在差异无关时直接生效。
+- **为什么本仓解决不了**：准则的 `scope` 只能整条收窄，收窄后文档本身就不再被评审；没有「这些路径的变化不使已接受结论失效，
+  但仍纳入下一次完整评审」的口子。本仓推送前评审守卫（`tools/guard-push-review.mjs` 的 `codeChangedIn`）已经按这个思路运行。
+- **建议**：准则或流程级配置 `stableUnder: [glob…]`——差异只落在这些路径时沿用已接受结论并在报告里注明「沿用，差异仅文档」；
+  或 `incrementalReview` 在差异文件与准则条目的 `areas` 无交集时自动沿用该条目结论。
