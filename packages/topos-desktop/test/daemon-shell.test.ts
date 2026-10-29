@@ -280,7 +280,7 @@ describe('已被取走那一档给得出的那个动作', () => {
    */
   it('用户选了重新启动，壳真的去停一次再连一次', () => {
     const asked = lib.indexOf('present(&app, &denial)');
-    const stopped = lib.indexOf('stop_daemon(&root)');
+    const stopped = lib.indexOf('stop_daemon(&root, Some(state.inner()))');
 
     expect(asked).toBeGreaterThan(0);
     // 停在问之后：先斩后奏地重启一个正在跑的后台服务不是这个入口该做的事。

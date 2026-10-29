@@ -884,10 +884,10 @@ fn launch_failure_text(detail: &str) -> String {
  * **不补第二刀。** 等不到就说等不到，把这一句交给日志与界面。硬杀会中断在途运行，
  * 并在只追加的运行记录里留下一条不完整的条目，而没有任何一处会说。
  */
-fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
+fn stop_daemon(root: &std::path::Path, adopted: Option<&Daemon>) -> Result<(), String> {
   let Some(pid) = read_endpoint(root).pid() else {
     // 挂住的那一个也要停：陈旧档拿不到进程号，可它还握着单实例锁，新的起不来。
-    if let Some(pid) = stop_hung_daemon(root) {
+    if let Some(pid) = stop_hung_daemon(root, adopted) {
       return Err(format!("进程号 {pid} 在等待时间内没有退出"));
     }
     // 没有够得着的后台服务：这不是失败，"停掉"这件事已经是既成事实。
@@ -897,7 +897,7 @@ fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
     // 信号发不出去而它也确实不在了——同样是既成事实。
     return Ok(());
   }
-  if poll_until_gone(pid, STOP_TIMEOUT_MS) {
+  if gone_within(pid, STOP_TIMEOUT_MS, adopted) {
     Ok(())
   } else {
     Err(format!("进程号 {pid} 在等待时间内没有退出"))
@@ -916,8 +916,42 @@ fn stop_daemon(root: &std::path::Path) -> Result<(), String> {
  * 都说明它在收场，不碰它；宽限期满仍原样，才终止。Windows 上的终止是 `taskkill /F`，
  * 落在收场半途会打断还锁与心跳终局。
  */
-fn stop_hung_daemon(root: &std::path::Path) -> Option<u32> {
-  stop_hung_daemon_after(root, HUNG_GRACE_MS)
+fn stop_hung_daemon(root: &std::path::Path, adopted: Option<&Daemon>) -> Option<u32> {
+  stop_hung_daemon_after(root, HUNG_GRACE_MS, adopted)
+}
+
+/**
+ * **回收壳自己收养着的那一个**：它是壳的直接子进程，结束后不 `wait` 就以僵尸留着，而 `kill -0`
+ * 对僵尸照样成功——判「已经没了」之前必须先回收。不是它（进程号对不上、没收养）就什么都不做。
+ */
+fn reap_adopted(adopted: Option<&Daemon>, pid: u32) {
+  let Some(state) = adopted else {
+    return;
+  };
+  let Ok(mut slot) = state.child.lock() else {
+    return;
+  };
+  let exited = slot
+    .as_mut()
+    .is_some_and(|child| child.id() == pid && matches!(child.try_wait(), Ok(Some(_))));
+  if exited {
+    *slot = None;
+  }
+}
+
+/// 等这个进程号空出来；每一跳先回收收养着的那一个（{@link reap_adopted}）。
+fn gone_within(pid: u32, timeout_ms: u128, adopted: Option<&Daemon>) -> bool {
+  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms as u64);
+  loop {
+    reap_adopted(adopted, pid);
+    if !process_alive(pid) {
+      return true;
+    }
+    if std::time::Instant::now() >= deadline {
+      return false;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(HUNG_GRACE_TICK_MS));
+  }
 }
 
 /// 认定挂住之前给它自己收场的时间。宿主的收场是几步文件操作，远小于这个数。
@@ -958,7 +992,11 @@ fn still_hung_after<T: PartialEq>(
   }
 }
 
-fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> {
+fn stop_hung_daemon_after(
+  root: &std::path::Path,
+  grace_ms: u64,
+  adopted: Option<&Daemon>,
+) -> Option<u32> {
   let first = hung_daemon_now(root)?;
   let pid = first.1;
   if !still_hung_after(&first, || hung_daemon_now(root), grace_ms, HUNG_GRACE_TICK_MS) {
@@ -966,10 +1004,16 @@ fn stop_hung_daemon_after(root: &std::path::Path, grace_ms: u64) -> Option<u32> 
   }
   terminate(pid);
   // 卡在收场半途的宿主不再理会 SIGTERM：等一小会儿仍在，就升级为硬杀（`daemon::force_terminate`）。
-  if !poll_until_gone(pid, HUNG_TERM_WAIT_MS) {
-    daemon::force_terminate(pid);
+  // 硬杀之前再核实一次身份：等待期间进程号若已被复用，不能落到别的进程头上。
+  if !gone_within(pid, HUNG_TERM_WAIT_MS, adopted) {
+    let entry = daemon::endpoint_launcher(first.0.as_deref()).map(|launcher| launcher.entry);
+    let still_ours = daemon::process_identity(pid)
+      .is_some_and(|identity| daemon::command_identifies_daemon(&identity, entry.as_deref()));
+    if still_ours {
+      daemon::force_terminate(pid);
+    }
   }
-  (!poll_until_gone(pid, STOP_TIMEOUT_MS)).then_some(pid)
+  (!gone_within(pid, STOP_TIMEOUT_MS, adopted)).then_some(pid)
 }
 
 /// 只读那三档的拒绝。正文取自 `daemon.rs` 里那份逐字节副本。
@@ -1080,7 +1124,8 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
   };
   let mut read = read_endpoint(&root);
   if matches!(read, EndpointRead::Missing | EndpointRead::Stale { .. }) {
-    if let Some(pid) = stop_hung_daemon(&root) {
+    let adopted = app.try_state::<Daemon>();
+    if let Some(pid) = stop_hung_daemon(&root, adopted.as_ref().map(|state| state.inner())) {
       log_line(app, &format!("[后台服务] 进程 {pid} 没有应答，也未能在时限内结束；仍尝试启动"));
     }
     log_line(app, "[后台服务] 未在运行，正在启动");
@@ -1248,7 +1293,7 @@ fn connect_and_report(app: AppHandle) {
           break;
         }
         if let Some(root) = data_root(&app) {
-          if let Err(text) = stop_daemon(&root) {
+          if let Err(text) = stop_daemon(&root, Some(state.inner())) {
             log_line(&app, &format!("[后台服务] 停止失败：{text}"));
           }
         }
@@ -1733,8 +1778,8 @@ mod tests {
     let hung = root_recording("ours", standin);
     let reused = root_recording("theirs", stranger);
 
-    let left_over = stop_hung_daemon_after(&hung, 300);
-    let untouched = stop_hung_daemon_after(&reused, 300);
+    let left_over = stop_hung_daemon_after(&hung, 300, None);
+    let untouched = stop_hung_daemon_after(&reused, 300, None);
     let standin_gone = !process_alive(standin);
     let stranger_alive = process_alive(stranger);
     terminate(stranger);
@@ -1759,7 +1804,7 @@ mod tests {
     let stubborn = orphan("trap \"\" TERM; sleep 60; :", "topos-host-standin");
     let root = root_recording("stubborn", stubborn);
 
-    let left_over = stop_hung_daemon_after(&root, 300);
+    let left_over = stop_hung_daemon_after(&root, 300, None);
     let gone = !process_alive(stubborn);
     if !gone {
       let _ = Command::new("kill").args(["-KILL", &stubborn.to_string()]).status();
@@ -1789,7 +1834,7 @@ mod tests {
     std::fs::write(&record, format!(r#"{{"v":2,"address":"127.0.0.1","pid":{closing},"port":1}}"#))
       .expect("写记录");
 
-    let left_over = stop_hung_daemon_after(&root, 5_000);
+    let left_over = stop_hung_daemon_after(&root, 5_000, None);
     let alive = process_alive(closing);
     terminate(closing);
     let _ = std::fs::remove_dir_all(&root);
@@ -1835,7 +1880,7 @@ mod tests {
     let standin = orphan("sleep 60; :", "topos-host-standin");
     let root = root_recording("restart", standin);
 
-    let stopped = stop_daemon(&root);
+    let stopped = stop_daemon(&root, None);
     let gone = !process_alive(standin);
     if !gone {
       terminate(standin);
@@ -1846,6 +1891,43 @@ mod tests {
     assert!(gone, "挂住的后台服务应当被停掉");
   }
 
+  /**
+   * **壳自己拉起、收养着的那一个挂住了：结束后要回收，不能被僵尸拖住。**
+   *
+   * 被收养的后台服务是壳的直接子进程；结束之后若不 `wait`，它会以僵尸留着，而 `kill -0` 对
+   * 僵尸照样成功——壳会白等满时限，报「未能结束」。孤儿替身绕开了这一种，这里用直接子进程。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 收养着的挂住服务被结束后回收_不被僵尸拖住() {
+    let child = Command::new("sh")
+      .args(["-c", "sleep 60; :", "topos-host-standin"])
+      .spawn()
+      .expect("起直接子进程替身");
+    let pid = child.id();
+    let state = Daemon::default();
+    adopt(&state, child);
+    let root = root_recording("adopted", pid);
+
+    let started = std::time::Instant::now();
+    let left_over = stop_hung_daemon_after(&root, 300, Some(&state));
+    let elapsed = started.elapsed();
+    let reaped = state.child.lock().map(|slot| slot.is_none()).unwrap_or(false);
+    if !reaped {
+      if let Ok(mut slot) = state.child.lock() {
+        if let Some(mut child) = slot.take() {
+          let _ = child.kill();
+          let _ = child.wait();
+        }
+      }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(left_over, None);
+    assert!(reaped, "结束之后应当回收收养着的子进程");
+    assert!(elapsed < std::time::Duration::from_secs(5), "不该被僵尸拖到时限：{elapsed:?}");
+  }
+
   /// `connect_once` 要 `AppHandle`，单测造不出来；钉住它在拉起之前先结束挂住的那一个。
   #[test]
   fn 连接时先结束挂住的后台服务再拉起() {
@@ -1853,7 +1935,7 @@ mod tests {
     let body = &source[source.find("fn connect_once(").expect("找得到 connect_once")..];
     let body = &body[..body.find("\n}\n").expect("找得到函数尾")];
 
-    let stop = body.find("stop_hung_daemon(&root)").expect("连接时会结束挂住的后台服务");
+    let stop = body.find("stop_hung_daemon(&root, ").expect("连接时会结束挂住的后台服务");
     let launch = body.find("launch_daemon(app, &root)").expect("连接时会拉起后台服务");
     assert!(stop < launch);
   }
