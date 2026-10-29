@@ -28,7 +28,7 @@
 
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
-import type { CandidateImageRef } from '../../mention-sources/model/mention-sources.js';
+import type { CandidateImageRef } from '@/features/mention-sources/model/index.js';
 import type { SlashCommand } from '../../../shared/lib/slash.js';
 import { personLabelOf } from './asset-label.js';
 import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './summon-catalog.js';

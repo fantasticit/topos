@@ -7,8 +7,11 @@ import styles from '@/features/conversation/ui/composer/composer-plus.module.css
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { SummonPicker } from '@/features/launchpad/index.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
-import type { CandidateImageRef, MentionSection } from '@/features/mention-sources/index.js';
-import { CandidateAvatar } from '@/features/mention-sources/ui/CandidateAvatar.js';
+import {
+  CandidateAvatar,
+  type CandidateImageRef,
+  type MentionSection,
+} from '@/features/mention-sources/index.js';
 import { cx } from '@/shared/lib/cx.js';
 import type { Mention } from '@/shared/lib/mention.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';

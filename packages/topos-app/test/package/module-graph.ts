@@ -139,6 +139,8 @@ export function cyclesOf(edges: readonly Edge[]): string[][] {
 /** 单向公开复用；所有权与理由登记在 topos-app-module-boundaries/design.md。 */
 const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
   capabilities: ['models'],
+  // `/` 清单仅消费候选来源的公开图像引用形状；来源仍由宿主目录提供。
+  launchpad: ['mention-sources'],
   /*
    * **`launchpad` 这一条是「这一段带着谁」只许有一个渲染落点**：会话绑到外部运行时
    * 之后那一坞也要摆召唤芯片，而显示名的取法（目录里有就用卡片上那行大字，没有就原样

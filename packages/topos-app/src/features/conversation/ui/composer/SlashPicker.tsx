@@ -7,8 +7,8 @@ import { expertIdentityOf, toneOfName, type AgentIdentity } from '@/shared/lib/a
 import { cx } from '@/shared/lib/cx.js';
 import { useCeilingAwareHeight } from '@/shared/lib/menu-float.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
-import { CandidateAvatar } from '@/features/mention-sources/ui/CandidateAvatar.js';
-import type { CandidateImageRef } from '@/features/mention-sources/model/mention-sources.js';
+import { CandidateAvatar } from '@/features/mention-sources/index.js';
+import type { CandidateImageRef } from '@/features/mention-sources/model/index.js';
 import styles from '@/shared/ui/picker.module.css';
 
 function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
