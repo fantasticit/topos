@@ -28,6 +28,27 @@ describe('首轮数据加载的连接恢复', () => {
     expect(dispatch).not.toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
   });
 
+  it('可降级目录请求被明确拒绝时继续加载，并显示操作错误', async () => {
+    const close = vi.fn();
+    const dispatch = vi.fn<(action: LiveAction) => void>();
+    const bridge = bridgeFor(async (method) => {
+      if (method === 'plugin.list') {
+        throw new RpcError(-32000, '目录读取失败');
+      }
+      return method === 'model.list' ? {} : [];
+    }, close);
+
+    await bootstrapConnectedBridge(bridge, dispatch, 100);
+    expect(close).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith({ type: 'error', message: '目录读取失败' });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
+    expect(
+      dispatch.mock.calls.some(
+        ([action]) => action.type === 'hydrate' && action.pluginCatalog !== undefined,
+      ),
+    ).toBe(false);
+  });
+
   it('请求无应答时超时并关闭通道，不让迟到结果覆盖下一轮状态', async () => {
     vi.useFakeTimers();
     try {
