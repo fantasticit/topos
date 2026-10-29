@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN" data-platform="windows" data-titlebar="overlay">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Windows 标题栏底色 UX v1</title>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { background: hsl(var(--muted)); color: hsl(var(--foreground)); font-family: ui-sans-serif, system-ui, sans-serif; }
+      main.sheet { width: 1240px; padding: 32px 30px 40px; }
+      h1 { margin: 0 0 6px; font-size: 24px; }
+      .intro { margin: 0 0 22px; color: hsl(var(--foreground) / 0.64); font-size: 13px; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .label { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+      .label small { font-weight: 400; color: hsl(var(--foreground) / 0.58); }
+      /* 窗口外框：Windows 关闭系统装饰后由应用画全部表面 */
+      .win { position: relative; display: grid; grid-template-rows: 36px 1fr; height: 400px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; box-shadow: var(--shadow-lg); background: hsl(var(--background)); }
+      /* 第一层：标题栏。before 照抄现行 layout.module.css:16，after 改用侧栏同源 token */
+      .titlebar { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+      .before .titlebar { background: hsl(var(--background) / 0.94); }
+      .after .titlebar { background: hsl(var(--sidebar-surface)); }
+      .tools { display: flex; gap: 4px; }
+      .tool { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 13px; }
+      .controls { display: flex; height: 100%; }
+      .controls span { width: 44px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 12px; }
+      .body { display: grid; grid-template-columns: 170px 1fr; min-height: 0; }
+      .sider { background: hsl(var(--sidebar-surface)); padding: 10px 8px; font-size: 12px; }
+      .sider .item { padding: 6px 8px; border-radius: 6px; color: hsl(var(--foreground) / 0.82); }
+      .sider .item.on { background: hsl(var(--foreground) / 0.07); color: hsl(var(--foreground)); font-weight: 600; }
+      .sider .group { margin: 12px 8px 4px; font-size: 11px; color: hsl(var(--foreground) / 0.5); }
+      .content { background: hsl(var(--workspace-surface)); border-top: 1px solid hsl(var(--border)); border-left: 1px solid hsl(var(--border)); border-top-left-radius: var(--radius-control); padding: 14px 18px; font-size: 13px; }
+      .content h2 { margin: 0 0 10px; font-size: 14px; }
+      .line { height: 9px; border-radius: 4px; background: hsl(var(--foreground) / 0.08); margin: 9px 0; }
+      .callout { position: absolute; top: 4px; right: 150px; padding: 3px 8px; border-radius: 999px; border: 1px solid hsl(var(--tone-rose) / 0.6); color: hsl(var(--tone-rose)); background: hsl(var(--card)); font-size: 11px; }
+      .after .callout { border-color: hsl(var(--tone-green) / 0.6); color: hsl(var(--tone-green)); }
+      .notes { margin: 18px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: hsl(var(--foreground) / 0.7); }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <h1>WT-01 · Windows 标题栏与侧栏同一层窗口底</h1>
+      <p class="intro">Windows（无原生材质）· 1280×800 主窗口缩略 · 只改第一层标题栏底色，结构、高度、命中区、窗控与正文框线不变。</p>
+      <div class="pair">
+        <section class="before">
+          <p class="label">修改前 <small>标题栏 = 窗口底 94%，侧栏 = 侧栏底</small></p>
+          <div class="win">
+            <div class="titlebar">
+              <div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div>
+              <div class="controls"><span>—</span><span>☐</span><span>✕</span></div>
+            </div>
+            <span class="callout">● 两层底色不一致（暗色可见）</span>
+            <div class="body">
+              <nav class="sider">
+                <div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div>
+                <div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div>
+              </nav>
+              <div class="content"><h2>季度复盘整理</h2><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+            </div>
+          </div>
+        </section>
+        <section class="after">
+          <p class="label">修改后 <small>标题栏与侧栏读同一个侧栏底 token</small></p>
+          <div class="win">
+            <div class="titlebar">
+              <div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div>
+              <div class="controls"><span>—</span><span>☐</span><span>✕</span></div>
+            </div>
+            <span class="callout">✓ 同一层窗口底</span>
+            <div class="body">
+              <nav class="sider">
+                <div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div>
+                <div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div>
+              </nav>
+              <div class="content"><h2>季度复盘整理</h2><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <ol class="notes">
+        <li>唯一框架线仍在正文工作面（顶 / 左边框 + 左上圆角）；标题栏与侧栏之间不画线、不画阴影。</li>
+        <li>亮色档修改前后肉眼一致（两处本就同为窗口底）；暗色档修改前顶部 36px 是近纯黑带、下方侧栏是深灰。</li>
+        <li>交互不变：标题栏空白区仍可拖动窗口、双击最大化；窗控与全局入口位置、焦点顺序不变。标注胶囊只属于设计稿，不进实现。</li>
+      </ol>
+    </main>
+  </body>
+</html>
