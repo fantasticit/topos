@@ -2688,6 +2688,29 @@ describe('根清单只改脚本的回归范围', () => {
         }),
       ),
     ).toEqual(['a', 'b', 'c']);
+    // 调用方定义在被调方之前：只扫一遍传不到 c，必须迭代到不再增长
+    expect(
+      rootScriptChanges(
+        manifest({ c: 'pnpm a', a: 'pnpm run b', b: 'vitest run' }),
+        manifest({ c: 'pnpm a', a: 'pnpm run b', b: 'vitest run --bail' }),
+      ),
+    ).toEqual(['a', 'b', 'c']);
+    // 按字面量包含匹配：改 test 会带出 test:coverage，范围偏宽不偏窄
+    expect(
+      rootScriptChanges(
+        manifest({ test: 'vitest run', 'test:coverage': 'pnpm test --coverage' }),
+        manifest({ test: 'vitest run --bail', 'test:coverage': 'pnpm test --coverage' }),
+      ),
+    ).toEqual(['test', 'test:coverage']);
+    // 按正则或通配批量调用时还原不出调用关系，保留全仓回归
+    for (const batch of ['pnpm run "/^lint:.*/"', 'npm-run-all lint:*', 'run-p lint:*']) {
+      expect(
+        rootScriptChanges(
+          manifest({ lint: batch, 'lint:a': 'eslint a' }),
+          manifest({ lint: batch, 'lint:a': 'eslint a --fix' }),
+        ),
+      ).toBeNull();
+    }
     expect(
       rootScriptChanges(
         before,

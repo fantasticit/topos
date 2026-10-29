@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { baseForUpdate, git, withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
 
 const ROOT_MANIFEST = 'package.json';
+const PATTERN_RUN = /\b(?:npm-run-all2?|run-s|run-p|concurrently)\b|\brun\s+["']?\//u;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function readManifest(text) {
@@ -20,7 +21,8 @@ function readManifest(text) {
 /**
  * 根清单只改了 `scripts` 时返回新增、删除或改写的脚本名（可为空数组），
  * 连同前后两版里直接或间接调用它们的根脚本（`a: 'pnpm run b'` 改了 b 也算 a）；
- * 依赖、`pnpm` 设置等其它字段有变化或无法解析时返回 null，保留全仓回归。
+ * 依赖、`pnpm` 设置等其它字段有变化、根脚本按正则或通配批量调用脚本、或无法解析时返回 null，保留全仓回归。
+ * 按字面量包含匹配，`test` 会带出 `test:coverage`，范围只会偏宽。
  */
 export function rootScriptChanges(beforeText, afterText) {
   const before = readManifest(beforeText);
@@ -34,6 +36,12 @@ export function rootScriptChanges(beforeText, afterText) {
     return null;
   }
   const all = new Set([...Object.keys(beforeScripts), ...Object.keys(afterScripts)]);
+  // 按正则或通配批量调用脚本（`pnpm run "/^lint:.*/"`、npm-run-all 的 `lint:*`）时
+  // 调用关系无法按字面量还原，宁可全仓回归
+  const commands = [...Object.values(beforeScripts), ...Object.values(afterScripts)];
+  if (commands.some((command) => typeof command === 'string' && PATTERN_RUN.test(command))) {
+    return null;
+  }
   const changed = new Set(
     [...all].filter((name) => !isDeepStrictEqual(beforeScripts[name], afterScripts[name])),
   );

@@ -115,7 +115,10 @@ export function lockfileWorkspaceFiles(
   workspaces: readonly WorkspacePackage[],
 ): string[] | null;
 
-/** 根清单只改了 `scripts` 时返回改动的脚本名；其它字段有变化或无法解析时返回 null。 */
+/**
+ * 根清单只改了 `scripts` 时返回改动的脚本名，连同直接或间接调用它们的根脚本；
+ * 其它字段有变化、根脚本按正则或通配批量调用、或无法解析时返回 null。
+ */
 export function rootScriptChanges(before: string, after: string): string[] | null;
 
 /** 在提交 `sha` 的工作区目录里按字面量查找脚本名，返回引用它们的工作区清单路径；查找出错时返回 null。 */
