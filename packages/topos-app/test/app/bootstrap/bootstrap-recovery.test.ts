@@ -75,6 +75,39 @@ describe('首轮数据加载的连接恢复', () => {
     expect(dispatch).not.toHaveBeenCalledWith({ type: 'hydrate', bootstrapped: true });
   });
 
+  it('部分首轮请求已完成后断线，不写入旧连接的目录快照', async () => {
+    const dispatch = vi.fn<(action: LiveAction) => void>();
+    let drop = (): void => undefined;
+    const closed = new Promise<void>((resolve) => {
+      drop = resolve;
+    });
+    let waitingForCatalog = (): void => undefined;
+    const catalogRequested = new Promise<void>((resolve) => {
+      waitingForCatalog = resolve;
+    });
+    const bridge = {
+      ...bridgeFor(
+        async (method) => {
+          if (method === 'plugin.list') {
+            waitingForCatalog();
+            return new Promise<unknown>(() => undefined);
+          }
+          return method === 'model.list' ? {} : [];
+        },
+        () => undefined,
+      ),
+      closed,
+    };
+    const boot = bootstrapConnectedBridge(bridge, dispatch, 100);
+    const failure = expect(boot).rejects.toThrow();
+    await catalogRequested;
+    drop();
+    await failure;
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'hydrate', workspaces: [] }),
+    );
+  });
+
   it('控制通道先拒绝在飞请求时仍报告统一连接故障', async () => {
     const dispatch = vi.fn<(action: LiveAction) => void>();
     let fail = (_reason: Error): void => undefined;

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
 
 /** 一个能答完首轮请求的替身。 */
 function connectedBridge(): HostBridge {
@@ -70,6 +71,24 @@ describe('启动过渡页', () => {
     expect(curtain()).not.toBeNull();
     await act(async () => {
       fail(new Error('后台服务未应答'));
+    });
+    expect(document.querySelector('[data-host-error]')).not.toBeNull();
+    expect(curtain()).toBeNull();
+  });
+
+  it('宿主明确拒绝首轮请求时移走遮罩，让操作错误可见', async () => {
+    const bridge: HostBridge = {
+      ...connectedBridge(),
+      call: async (method) => {
+        if (method === 'workspace.list') {
+          throw new RpcError(-32000, '宿主拒绝');
+        }
+        return [];
+      },
+    };
+    render(<App bridge={bridge} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
     });
     expect(document.querySelector('[data-host-error]')).not.toBeNull();
     expect(curtain()).toBeNull();

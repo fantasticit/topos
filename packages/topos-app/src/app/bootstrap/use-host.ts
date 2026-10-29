@@ -4,10 +4,19 @@ import { sidecarNoticeOf, subscribeSidecar } from '../../platform/desktop/sideca
 import { openHostBridge, type HostBridge } from '../../platform/host/host-bridge.js';
 import { discoverHostEndpoint } from '../../platform/host/host-endpoint.js';
 import { watchHostBridge } from '../../platform/host/host-watch.js';
+import { RpcError } from '../../platform/host/rpc-client.js';
 import { bootstrapHost } from '../composition/host-commands.js';
 import { bootstrapConnectedBridge } from './bootstrap-recovery.js';
 import { dispatchEnvelope } from './envelope-priority.js';
 import type { LiveAction } from '../composition/live-state.js';
+
+function bootstrapFailureAction(error: unknown): LiveAction {
+  return {
+    type: 'error',
+    message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof RpcError ? {} : { source: 'connection' as const }),
+  };
+}
 
 export function useHostRuntime(
   injected: HostBridge | undefined,
@@ -36,11 +45,7 @@ export function useHostRuntime(
         dispatchEnvelope(envelope, liveDispatch);
       });
       void bootstrapHost(injected, liveDispatch).catch((error: unknown) => {
-        liveDispatch({
-          type: 'error',
-          message: error instanceof Error ? error.message : String(error),
-          source: 'connection',
-        });
+        liveDispatch(bootstrapFailureAction(error));
       });
       return stop;
     }
@@ -70,11 +75,7 @@ export function useHostRuntime(
           dispatchEnvelope(envelope, liveDispatch);
         });
         void bootstrapConnectedBridge(next, liveDispatch).catch((error: unknown) => {
-          liveDispatch({
-            type: 'error',
-            message: error instanceof Error ? error.message : String(error),
-            source: 'connection',
-          });
+          liveDispatch(bootstrapFailureAction(error));
         });
       },
       onError: (message) => {

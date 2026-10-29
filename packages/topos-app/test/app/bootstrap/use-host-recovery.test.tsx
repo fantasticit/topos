@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { LiveAction } from '@/app/composition/live-state.js';
 import { bootstrapConnectedBridge } from '@/app/bootstrap/bootstrap-recovery.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
 
 const state = vi.hoisted(() => ({ attempts: 0, firstFails: false, closedBridges: 0 }));
 
@@ -48,6 +49,33 @@ vi.mock('@/platform/host/host-bridge.js', () => ({
 }));
 
 describe('首轮加载的实际接线', () => {
+  it('宿主明确拒绝请求时保留操作错误来源', async () => {
+    const actions: LiveAction[] = [];
+    const dispatch = (action: LiveAction): void => {
+      actions.push(action);
+    };
+    const bridge = {
+      call: async () => {
+        throw new RpcError(-32000, '宿主拒绝');
+      },
+      attach: () => undefined,
+      subscribe: () => () => undefined,
+      close: vi.fn(),
+      closed: new Promise<void>(() => undefined),
+    };
+    const { useHostRuntime } = await import('@/app/bootstrap/use-host.js');
+    const { unmount } = renderHook(() => useHostRuntime(bridge, dispatch));
+    try {
+      await waitFor(() => expect(actions.some((action) => action.type === 'error')).toBe(true));
+      expect(actions.find((action) => action.type === 'error')).not.toMatchObject({
+        source: 'connection',
+      });
+      expect(bridge.close).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+    }
+  });
+
   it('通道在首轮请求期间断开后由 useHostRuntime 建立第二条连接', async () => {
     state.attempts = 0;
     state.firstFails = false;

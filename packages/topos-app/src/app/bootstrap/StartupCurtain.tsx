@@ -4,10 +4,8 @@ import styles from './startup-curtain.module.css';
 import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
 import type { LiveState } from '../composition/live-state.js';
 
-export function startupCurtainReady(
-  live: Pick<LiveState, 'bootstrapped' | 'lastErrorSource' | 'lastError'>,
-): boolean {
-  return live.bootstrapped || (live.lastErrorSource === 'connection' && live.lastError !== '');
+export function startupCurtainReady(live: Pick<LiveState, 'bootstrapped' | 'lastError'>): boolean {
+  return live.bootstrapped || live.lastError !== '';
 }
 
 export function StartupCurtainGate(props: { readonly ready: boolean }) {
