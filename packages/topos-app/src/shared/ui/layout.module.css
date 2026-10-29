@@ -48,12 +48,18 @@
 :global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
   border-bottom: 0;
   box-shadow: none;
-  /*
-   * 与侧栏**同源**（下面那条侧栏基线读同一个 token），不是同值：通用的 `--background/0.94`
-   * 在暗色档是纯黑，侧栏是 `--card`，顶部会多出一条黑带（topos-windows-titlebar-surface）。
-   */
-  background: hsl(var(--sidebar-surface));
   pointer-events: auto;
+}
+
+/*
+ * **实色档**的标题栏与侧栏同源（下面那条侧栏基线读同一个 token），不是同值：通用的
+ * `--background/0.94` 在暗色档是纯黑，侧栏是 `--card`，顶部会多出一条黑带
+ * （topos-windows-titlebar-surface）。原生材质档的侧栏是半透明的，不在此列——那里铺上不透明的
+ * 侧栏底会在顶部多出一条实色带。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay']:not([data-translucency='native']))
+  .shellTitlebar {
+  background: hsl(var(--sidebar-surface));
 }
 
 /*

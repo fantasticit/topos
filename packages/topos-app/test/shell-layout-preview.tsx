@@ -38,6 +38,10 @@ applyWindowChromeFromEnv(window);
  * 只把 `scheme` 交给 `AppShell` 时根上没有这一格，暗色档的 token 一个都不生效。
  */
 document.documentElement.dataset.scheme = scheme;
+// `translucency=native`：壳报告原生材质可用时写到根上的那一格（`native-material.ts`）。
+if (params.get('translucency') === 'native') {
+  document.documentElement.dataset.translucency = 'native';
+}
 
 function recordShellAction(action: string): void {
   document.documentElement.dataset.shellAction = action;

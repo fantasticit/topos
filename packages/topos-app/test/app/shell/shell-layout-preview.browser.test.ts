@@ -45,6 +45,7 @@ async function open(
     modal?: 'open' | 'closed';
     inspector?: 'open' | 'closed';
     connected?: boolean;
+    translucency?: 'native';
   } = {},
 ): Promise<Page> {
   const {
@@ -56,10 +57,11 @@ async function open(
     modal = 'closed',
     inspector = 'open',
     connected = true,
+    translucency,
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}&inspector=${inspector}&connected=${connected}${translucency === undefined ? '' : `&translucency=${translucency}`}`,
   );
 
   await page.locator('[data-shell-titlebar]').waitFor();
@@ -247,6 +249,36 @@ describe('跨平台桌面框架', () => {
     expect(surfaces.titlebar).toEqual(surfaces.sider);
     await page.close();
   });
+
+  /*
+   * 同层铺底只属于实色档：原生材质档的侧栏是半透明的，标题栏若照样铺不透明的侧栏底，
+   * 顶部会多出一条实色带。只比两档是否**不同**，不断言是哪个颜色。
+   */
+  it.each(['light', 'dark'] as const)(
+    'Windows %s 原生材质档的标题栏不铺实色档的底',
+    async (theme) => {
+      const titlebarOf = async (translucency?: 'native') => {
+        const page = await open(
+          'windows',
+          translucency === undefined ? { theme } : { theme, translucency },
+        );
+        const color = await page.evaluate(() => {
+          const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+          if (titlebar === null) {
+            throw new Error('桌面框架夹具缺少标题栏');
+          }
+          return getComputedStyle(titlebar).backgroundColor;
+        });
+        await page.close();
+        return color;
+      };
+
+      const solid = await titlebarOf();
+      const native = await titlebarOf('native');
+
+      expect(native).not.toBe(solid);
+    },
+  );
 
   it('Windows 主体边界不泄漏到 macOS 单层框架', async () => {
     const page = await open('macos');
