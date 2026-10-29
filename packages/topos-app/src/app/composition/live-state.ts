@@ -146,8 +146,6 @@ export interface LiveState {
   readonly connected: boolean;
   /** 上一条失败的机器可读码（`SESSION_LOCKED` 一类）。没有就是空串。 */
   readonly lastErrorCode: string;
-  /** 仅连接故障在首轮数据成功载入后自动清除。 */
-  readonly lastErrorSource: 'connection' | 'action';
   /** 上一次失败属于哪条会话。空串表示与会话无关。见 `LiveAction` 的 `error`。 */
   readonly lastErrorSessionId: string;
   /**
@@ -171,7 +169,6 @@ export type LiveAction =
   | {
       readonly type: 'error';
       readonly message: string;
-      readonly source?: 'connection' | undefined;
       readonly code?: string | undefined;
       /**
        * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
@@ -279,7 +276,6 @@ export function emptyLive(): LiveState {
     bootstrapped: false,
     connected: false,
     lastErrorCode: '',
-    lastErrorSource: 'action',
     lastErrorSessionId: '',
     lastUserText: '',
     lastUserModelProfileId: '',
@@ -310,13 +306,11 @@ function patched(state: LiveState, action: Record<string, unknown>): LiveState {
 
 export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   if (action.type === 'connected') {
-    const clearConnectionError = action.connected && state.lastErrorSource === 'connection';
     return {
       ...state,
       connected: action.connected,
-      lastError: clearConnectionError ? '' : state.lastError,
-      lastErrorCode: clearConnectionError ? '' : state.lastErrorCode,
-      lastErrorSource: clearConnectionError ? 'action' : state.lastErrorSource,
+      lastError: action.connected ? '' : state.lastError,
+      lastErrorCode: action.connected ? '' : state.lastErrorCode,
     };
   }
   if (action.type === 'error') {
@@ -328,7 +322,6 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...state,
       lastError: action.message,
       lastErrorCode: action.code ?? '',
-      lastErrorSource: action.source ?? 'action',
       lastErrorSessionId: action.sessionId ?? '',
     };
   }
@@ -641,7 +634,6 @@ function rememberUserPreview(state: LiveState, sessionId: string, text: string):
   return {
     ...state,
     lastError: '',
-    lastErrorSource: 'action',
     sessions: state.sessions.map((session) =>
       session.sessionId === sessionId ? { ...session, preview: text } : session,
     ),
