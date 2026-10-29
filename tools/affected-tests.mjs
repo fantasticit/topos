@@ -37,12 +37,18 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
+import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import { buildOverridesPathsIn, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { onlyPathsChanged, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
+export {
+  rootScriptChanges,
+  scopeRootManifestForPush,
+  workspacesReferencingScripts,
+} from './affected-root-manifest.mjs';
 
 export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 
@@ -509,10 +515,19 @@ export function runAffectedTestsForPush(
     repoRoot,
     remoteName,
   );
-  const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  // 锁文件与根清单各自缩小到真正受影响的工作区清单；缩不了时原样保留，由全仓规则兜底。
+  // Windows 原生模式不缩小根清单：换进来的工作区清单会被当成没有同行为用例的产线改动而阻断推送，
+  // 保持主干的「全部受影响包类型检查」
+  const lockScoped = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  const scopeFiles =
+    mode === 'native-windows'
+      ? lockScoped
+      : scopeRootManifestForPush(lockScoped, updates, repoRoot, remoteName, workspaces);
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+  // 锁文件与根清单缩小后可能把桌面清单换进范围；便携判定只看原始改动，看不到它，所以两者变化时都不走便携捷径
   const portableManifestOnly =
     !files.includes('pnpm-lock.yaml') &&
+    !files.includes('package.json') &&
     portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
   const plans =
     mode === 'native-windows'
@@ -524,7 +539,8 @@ export function runAffectedTestsForPush(
     return { files, affected, plans };
   }
   const scopeProblem =
-    mode === 'native-windows' ? null : longCoverageScopeProblem(scopeFiles, workspaces);
+    // 覆盖率阻断按根清单缩小前的范围判定，与主干一致：根清单变化时主干全仓回归、不会因此阻断
+    mode === 'native-windows' ? null : longCoverageScopeProblem(lockScoped, workspaces);
   if (scopeProblem) {
     throw new Error(scopeProblem);
   }
