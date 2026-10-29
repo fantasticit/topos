@@ -184,21 +184,20 @@ describe('项目 skill 组织', () => {
     expect(packageJson.scripts.prepare).toBe('husky');
   });
 
-  test('桌面发版说明与流水线先构建依赖产物', () => {
+  /*
+   * 用户 2026-10-29 裁决（openspec/changes/topos-incremental-build）：本机打包只构建，
+   * 质量证据取推送门禁的回执；全仓门禁只在发版流水线里跑一次，且先构建依赖产物。
+   */
+  test('本机打包先核对受影响测试回执，不再重跑全仓门禁', () => {
     const skill = readFileSync(
       resolve(repositoryRoot, '.agents/skills/desktop-packaging/SKILL.md'),
       'utf8',
     );
-    const workflow = readFileSync(
-      resolve(repositoryRoot, '.github/workflows/desktop-release.yml'),
-      'utf8',
-    );
+    const verifyAt = skill.indexOf('node tools/affected-tests-receipt.mjs verify');
 
-    expect(skill).toContain('pnpm -r run build');
-    expect(skill.indexOf('pnpm -r run build')).toBeLessThan(skill.indexOf('pnpm -r run typecheck'));
-    expect(workflow).toContain('pnpm -r run build');
-    expect(workflow.indexOf('pnpm -r run build')).toBeLessThan(
-      workflow.indexOf('pnpm -r run typecheck'),
-    );
+    expect({
+      核对回执: verifyAt >= 0 && verifyAt < skill.indexOf('tauri build'),
+      重跑全仓测试: skill.includes('pnpm -r run test'),
+    }).toEqual({ 核对回执: true, 重跑全仓测试: false });
   });
 });

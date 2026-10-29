@@ -7,17 +7,34 @@ description: 要打桌面端安装包时使用——macOS 的 dmg、Windows 的�
 
 `topos-desktop` 的三种产物怎么打、打完怎么验。**本目录是唯一来源**，Claude、Codex 与 Cursor 共用。
 
-## 先跑门禁，别跳
+## 打包只构建；质量证据取回执，不在打包时重跑全仓
+
+**用户 2026-10-29 裁决**（`openspec/changes/topos-incremental-build`）：打包这条链只做构建，
+不再先跑 `pnpm -r run build && lint && typecheck && test`。质量证据改为**被打包的这棵 tree
+已经过推送门禁**，打包前按下面三步核对，任何一步不过就不打：
 
 ```bash
-pnpm -r run build && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
+git status --porcelain            # 1. 必须为空：打的就是已提交的内容，没有并行改动混进来
+node tools/affected-tests-receipt.mjs verify   # 2. 当前 HEAD 的 tree 有受影响测试回执
+git branch -r --contains HEAD     # 3. 要发给别人的包：HEAD 必须已在远端（推送门禁跑过）
 ```
 
-（全新检出没有工作区 `dist`，所以先按依赖拓扑构建；CI 也在「门禁」之前做同一步。）
+- 第 2 步失败：先跑 `pnpm verify:affected`（与推送门禁同一套受影响测试，通过后写回执），
+  再回来打包。回执按 tree 认，改任何非文档文件都会失效。
+- 第 3 步只对「要交给别人」的包是硬条件；本机自测的包可以只过前两步。
+- **回执证明的是「相对 `origin/main` 的受影响测试通过」**。在 `main` 本身上打包时回执是
+  0 个测试计划——那一份 `main` 的证据是逐个合入 PR 的推送门禁，不是这张回执。正式发版走
+  CI（`desktop-release.yml`），那里有一次完整门禁。
 
-不是形式主义：这个工作树里常有并行 agent 在改代码，实测撞到过三次——`@topos/host` 编不过、`plugin-team` 缺导出、`ProcessCard` 引用了不存在的组件。**它们都不报"打包失败"，而是让 `beforeBuildCommand` 挂在半路**，日志要翻到底才看得出真正的那行。
+旧规矩的理由是「工作树里常有并行 agent 在改代码，打包会撞上别人的中间态」（实测撞到过
+`@topos/host` 编不过、`plugin-team` 缺导出、`ProcessCard` 引用不存在的组件）。那件事现在由
+独占 worktree（`control/rules/git-workflow.md`）加第 1 步的洁净检查挡住；全仓测试本来也挡
+不住它——中间态照样会让 `beforeBuildCommand` 挂在半路。
 
-撞上了就重跑一次：多半是抓到了另一个 agent 的中间态，几分钟后自己就好。
+**构建按输入内容哈希复用**（`packages/topos-desktop/scripts/incremental-build.mjs`）：
+`beforeBuildCommand` 里那一次 `prepare-bundle` 在源码、锁文件、发行清单、打包脚本、目标三元组、
+Node 都没变、且上次产物原样还在时直接跳过构建与铺包；任何一项变了照常全量。要排除缓存因素：
+`TOPOS_REBUILD=1 pnpm exec tauri build …`（或 `node scripts/prepare-bundle.mjs --rebuild`）。
 
 ## 一、macOS（原生，最省事）
 
@@ -28,6 +45,12 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
 ```
 
 产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/小搭.app` 与 `bundle/dmg/小搭_<版本>_aarch64.dmg`（产品名取 `tauri.conf.json` 的 `productName`，现为「小搭」）。**落点随 `--target` 变**。
+
+**Cargo 编译目录**：`tauri build` / `tauri dev` 用的仍是当前 worktree 的 `src-tauri/target`，
+上面与下文的产物路径因此不变。只有桌面包 `test` 里的 `cargo test` 经 `scripts/cargo-test.mjs`
+走 `<git-common-dir>/topos-cache/cargo-target/desktop-test`，各 worktree 共享。**别把
+`CARGO_TARGET_DIR` 手动指到共享目录再打包**：`tauri-build` 把 sidecar 与 Node 拷进
+`<target>/<profile>/`，共享之后一棵树会装进另一棵树的资源（理由见 `cargo-test.mjs` 文件头）。
 
 **本机链接会撞 SDK 欠账**：凡要链接的步骤临时带上
 `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`（原因见 CLAUDE.md「已知欠账」；
@@ -210,7 +233,7 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 文件名照下面这份，别另起一套。**压包那一步千万别直接 `zip -r`**：本章末尾
 「在 macOS 上压这个 zip」那节说明了为什么，踩进去打出来的是个中文名全乱的废包。
 
-门禁通过后，在 Windows x64 上统一从仓库根目录执行：
+按开头「打包只构建」一节核对回执后，在 Windows x64 上统一从仓库根目录执行：
 
 ```bash
 pnpm --filter topos-desktop package:portable
@@ -242,8 +265,8 @@ worktree 同时请求时串行执行，异常退出遗留的死进程锁会在�
 不会因为换了 worktree 就从零编译全部 Rust 依赖。
 
 两个命令都会检查主程序、Node 宿主与 koffi 原生模块确实是 Windows x64 PE，并从 ZIP
-中抽取关键文件复验目录结构和二进制格式。这个缓存只省掉内容完全相同的 Release 重建，
-不代替本节开头的全仓门禁；同一份源码的门禁证据可以复用，源码发生变化后必须重新跑。
+中抽取关键文件复验目录结构和二进制格式。这个缓存只省掉内容完全相同的 Release 重建；
+质量证据与其它打包方式相同，按本文开头「打包只构建」那一节核对回执，源码变了回执随之失效。
 
 ### 在 macOS 上压这个 zip：文件名编码会把包直接废掉
 
