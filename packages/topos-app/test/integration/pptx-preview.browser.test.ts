@@ -168,7 +168,7 @@ it.each(['light', 'dark'] as const)(
         await page.screenshot({
           path: path.resolve(
             root,
-            `../../openspec/changes/topos-pptx-preview/assets/pptx-preview-qa-${scheme}.png`,
+            `../../openspec/changes/topos-nslide-preview-sdk/assets/pptx-preview-sdk-qa-${scheme}.png`,
           ),
           fullPage: true,
         });
