@@ -78,8 +78,11 @@ export function PptxPreview(props: {
     setState('loading');
     syncSdkTheme();
     void loadPptxPreviewSdk()
-      .then(({ createSlidePreview }) =>
-        createSlidePreview({
+      .then(({ createSlidePreview }) => {
+        if (disposed) {
+          return undefined;
+        }
+        return createSlidePreview({
           container,
           env: { editorUrl: url, signal: controller.signal },
           data: {
@@ -87,9 +90,13 @@ export function PptxPreview(props: {
               onError: fail,
             },
           },
-        }),
-      )
-      .then(({ api }) => {
+        });
+      })
+      .then((result) => {
+        if (!result) {
+          return;
+        }
+        const { api } = result;
         if (disposed || failed) {
           api.destroy();
           return;
