@@ -90,4 +90,20 @@ describe('PPTX 预览生命周期', () => {
     view.unmount();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');
   });
+
+  it('SDK 错误回调后即使导入调用返回实例也保持失败并清理资源', async () => {
+    createSlidePreview.mockImplementation(async (options) => {
+      options.data?.callback?.onError?.(new Error('broken package'));
+      return { root: {}, api: { destroy } };
+    });
+    const view = render(
+      <PptxPreview name="broken.pptx" bytes={btoa('broken')} mediaType="application/zip" />,
+    );
+
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-preview-pptx-state="failed"]')).not.toBeNull();
+      expect(destroy).toHaveBeenCalledOnce();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');
+    });
+  });
 });

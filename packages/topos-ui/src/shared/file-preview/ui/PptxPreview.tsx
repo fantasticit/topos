@@ -46,6 +46,7 @@ export function PptxPreview(props: {
     });
     const url = URL.createObjectURL(blob);
     let disposed = false;
+    let failed = false;
     let instance: PreviewInstance | undefined;
     let released = false;
     const releaseUrl = () => {
@@ -53,6 +54,17 @@ export function PptxPreview(props: {
         released = true;
         URL.revokeObjectURL(url);
       }
+    };
+    const fail = () => {
+      if (disposed || failed) {
+        return;
+      }
+      failed = true;
+      controller.abort();
+      instance?.destroy();
+      instance = undefined;
+      releaseUrl();
+      setState('failed');
     };
 
     setState('loading');
@@ -64,29 +76,20 @@ export function PptxPreview(props: {
           env: { editorUrl: url, signal: controller.signal },
           data: {
             callback: {
-              onError: () => {
-                if (!disposed) {
-                  setState('failed');
-                }
-              },
+              onError: fail,
             },
           },
         }),
       )
       .then(({ api }) => {
-        if (disposed) {
+        if (disposed || failed) {
           api.destroy();
           return;
         }
         instance = api;
         setState('ready');
       })
-      .catch(() => {
-        if (!disposed) {
-          setState('failed');
-          releaseUrl();
-        }
-      });
+      .catch(fail);
 
     return () => {
       disposed = true;
