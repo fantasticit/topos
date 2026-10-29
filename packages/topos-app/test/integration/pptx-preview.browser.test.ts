@@ -150,6 +150,19 @@ it.each(['light', 'dark'] as const)(
         0,
       );
       await waitForDrawnSlide(page);
+      await expect
+        .poll(
+          () =>
+            page.locator('img[src^="blob:"]').evaluateAll(
+              (images) =>
+                images.filter((image) => {
+                  const thumbnail = image as HTMLImageElement;
+                  return thumbnail.complete && thumbnail.naturalWidth > 0;
+                }).length,
+            ),
+          { timeout: 20_000 },
+        )
+        .toBe(2);
       expect(pageErrors).toEqual([]);
       if (process.env.TOPOS_CAPTURE_PPTX === '1') {
         await page.screenshot({
