@@ -30,6 +30,8 @@ mod system_preferences;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
 mod window_rescue;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+mod window_material;
 mod shortcuts;
 
 use std::io::Write;
@@ -104,7 +106,13 @@ fn install_native_material(app: &tauri::App) -> bool {
   }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows 11 装 Mica，Windows 10 与失败时为 false（`window_material.rs`）。
+#[cfg(target_os = "windows")]
+fn install_native_material(app: &tauri::App) -> bool {
+  window_material::install(app)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn install_native_material(_app: &tauri::App) -> bool {
   false
 }
@@ -118,7 +126,13 @@ fn set_window_theme(app: AppHandle, source: String) -> Result<(), String> {
     _ => return Err("未知的外观偏好".to_string()),
   };
   let window = app.get_webview_window("main").ok_or("主窗口不可用")?;
-  window.set_theme(theme).map_err(|error| error.to_string())
+  window.set_theme(theme).map_err(|error| error.to_string())?;
+  // Mica 的明暗跟着同一偏好走；没装上材质（Windows 10 / 失败）时什么都不做。
+  #[cfg(target_os = "windows")]
+  if app.state::<NativeMaterialStatus>().0 {
+    window_material::follow_theme(&window, theme)?;
+  }
+  Ok(())
 }
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
@@ -1388,7 +1402,8 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
 
 /*
  * macOS 窗口建成后显式安装原生材质，结果保存在 NativeMaterialStatus；
- * 其他平台保持不透明。
+ * Windows 主窗口由 setup 按系统 build 建成（Windows 11 透明 + Mica，Windows 10 不透明实色，
+ * 见 window_material.rs 与 topos-windows-mica-sidebar）；Linux 保持不透明。
  * 主题偏好由 set_window_theme 镜像到原生窗口；网页侧栏仅在壳报告材质能力后绘制
  * 透明渐变。若材质能力缺席，网页使用原有实色侧栏。
  *
@@ -1464,6 +1479,8 @@ pub fn run() {
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
+      #[cfg(target_os = "windows")]
+      window_material::create_main_window(app)?;
       shortcuts::initialize(app.handle());
       let available = install_native_material(app);
       app.manage(NativeMaterialStatus(available));

@@ -68,4 +68,7 @@ dirs = "6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.55"
+# Windows 11 的 Mica（topos-windows-mica-sidebar）；版本号判定与 window-vibrancy 内部用的是同一个库。
+window-vibrancy = "0.6"
+windows-version = "0.1"
 windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
