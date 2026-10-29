@@ -38,7 +38,7 @@
       ① 零更新输入时 `runAffectedWithReceipt` 提前返回，吞掉了原路径的「跳过测试」输出——改为仍走 `runTests`；
       ② 驱动 `pre-push.mjs` 的夹具把夹具仓的回执写进了用户缓存（`~/.cache/topos/test-receipts/`），夹具 tree 确定，
       下一次运行被判「已有回执」直接跳过（期望 7 个文件得到 0）——两处调用都把 `TOPOS_TEST_RECEIPTS_DIR` 指到临时目录，
-      误写的那份回执已删除。各补一条用例
+      误写的那份回执已删除。①补了用例（`verify-affected.test.ts`「没有待推更新时沿用原路径且不写回执」）；②**没有补守护用例**，只给两条既有用例加了 `TOPOS_TEST_RECEIPTS_DIR` 重定向，删掉重定向用例仍全绿（见「已知口子」）
 - [x] 2.7 变异检验（逐字节还原，记录如下）：
   - M1 `receiptProblem` 不比对 tree → 红 1 · M2 不拒绝脏工作树 → 红 1 · M3 `verify` 子命令不接线 → 红 1
   - M4 同 tree 不跳过 → 红 1 · M5 通过后不写回执 → 红 2
@@ -127,6 +127,14 @@
 3. **建例外标签**（一次性）：`gh label create gate-exception --color B60205 --description "人工例外推送或合并：须有以「例外理由：」开头的评论"`。
 
 ## 已知口子
+
+- 驱动 `pre-push.mjs` 的用例若不重定向 `TOPOS_TEST_RECEIPTS_DIR`，会把夹具回执写进用户缓存；目前靠两处手工重定向，
+  没有用例能区分「忘了重定向」（tasks 2.8②）。
+- `docReadByTests` 是字面搜索：测试若用 `path.join('control', 'rules', name)` 拼路径、`readdirSync` 遍历目录、或经测试
+  目录外的辅助模块读文档，就绕得过去。2026-10-29 全仓核对没有这样读规则或 change 文档的测试（遍历 `control/rules`
+  的只有每次 check 单独跑的 `rule-corpus.mjs`），属于以后的口子。
+- `docReadByTests` 只认 `git grep` 退出码 0；grep 本身出错（如坏 rev 退出 128）会被当成「没有测试读」而沿用，与「宁可
+  多拦」相反；`docReferenceToken` 已导出但 `.d.mts` 未声明。均为 Minor，下一次改回执代码时一并修。
 
 - 提速只收了本 change 能收的两处（design §8）。仍未做：最小 CI（main 可以带红用例合入，本次 #335 即是）、
   worktree 间共享 `dist` 与 gate 独立检出复用依赖、受影响测试按用例而非整包选择、改根 `package.json` 即全仓回归。
