@@ -1,5 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { ROOT_SCRIPTS_SCOPE } from './affected-root-manifest.mjs';
 
 import {
   INTENTIONAL_FULL_COVERAGE_ENTRIES,
@@ -157,7 +160,18 @@ const PROJECT_SKILL_PREFIXES = [
   '.cursor/skills/',
   '.cursor/rules/',
 ];
-const REPOSITORY_TARGETED_TESTS = new Map([['.husky/pre-push', ['affected-tests.test.ts']]]);
+/**
+ * 根清单只改了 `scripts`（见 `affected-root-manifest.mjs`）时跑的用例：`tools/` 下的全部
+ * 用例。根脚本几乎都指向这里的门禁脚本；宁可多跑这十几份，不去逐条猜哪条脚本影响哪份用例。
+ */
+const TOOLS_TESTS = readdirSync(path.dirname(fileURLToPath(import.meta.url)))
+  .filter((file) => file.endsWith('.test.ts'))
+  .sort();
+
+const REPOSITORY_TARGETED_TESTS = new Map([
+  ['.husky/pre-push', ['affected-tests.test.ts']],
+  [ROOT_SCRIPTS_SCOPE, TOOLS_TESTS],
+]);
 
 /** 登记表里重复了的键。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
 export function duplicatedTargetKeys(entries) {

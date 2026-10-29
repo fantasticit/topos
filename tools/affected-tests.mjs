@@ -37,6 +37,7 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
+import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import { buildOverridesPathsIn, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
@@ -509,7 +510,12 @@ export function runAffectedTestsForPush(
     repoRoot,
     remoteName,
   );
-  const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  const scopeFiles = scopeRootManifestForPush(
+    scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces),
+    updates,
+    repoRoot,
+    remoteName,
+  );
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
   const portableManifestOnly =
     !files.includes('pnpm-lock.yaml') &&
