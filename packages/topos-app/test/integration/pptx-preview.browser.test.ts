@@ -211,12 +211,21 @@ it('放映层使用 Chromium 原生全屏 API 进入并退出全屏', async () =
     await page.getByRole('button', { name: '放映' }).first().click();
     await page.getByText('从头演示 (F5)', { exact: true }).click();
     await page.locator('[data-testid="player-view"]').waitFor();
+    const originalPreview = await page.locator('[data-preview-pptx-mount="true"]').elementHandle();
+    expect(originalPreview).not.toBeNull();
     await page.getByRole('button', { name: '进入全屏' }).click();
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
       .toBe('player-view');
     await page.getByRole('button', { name: '退出全屏' }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+    expect(await page.locator('[data-preview-pptx-mount="true"]').count()).toBe(1);
+    expect(
+      await page.evaluate(
+        (element) => document.querySelector('[data-preview-pptx-mount="true"]') === element,
+        originalPreview,
+      ),
+    ).toBe(true);
   } finally {
     await page.close();
   }
