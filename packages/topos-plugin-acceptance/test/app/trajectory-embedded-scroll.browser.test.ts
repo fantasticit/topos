@@ -1,43 +1,21 @@
 // @vitest-environment node
-import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 
 import react from '@vitejs/plugin-react';
 import { chromium, type Browser } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 
 const packages = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', '..');
 const appRoot = path.join(packages, 'topos-app');
-const surfaceRoot = path.join(packages, 'topos-plugin-trajectory');
 let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
-let bundleDirectory: string;
-const run = promisify(execFile);
 
 beforeAll(async () => {
-  bundleDirectory = mkdtempSync(path.join(os.tmpdir(), 'trajectory-embedded-'));
-  await run(
-    process.execPath,
-    [
-      path.join(packages, 'topos-plugin-acceptance/node_modules/vite/bin/vite.js'),
-      'build',
-      '--config',
-      path.join(surfaceRoot, 'vite.surface.config.ts'),
-      '--mode',
-      'embedded',
-      '--outDir',
-      bundleDirectory,
-      '--logLevel',
-      'silent',
-    ],
-    { cwd: surfaceRoot, env: { ...process.env, NODE_ENV: 'production' }, maxBuffer: 10_000_000 },
-  );
+  const bundleDirectory = inject('trajectoryBundleDirectory');
   const bundle = readFileSync(path.join(bundleDirectory, 'embedded.js'));
   if (!bundle.includes('mountPluginSurface')) {
     throw new Error('嵌入构建产物缺少界面挂载入口');
@@ -68,9 +46,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   await server?.close();
-  if (bundleDirectory !== undefined) {
-    rmSync(bundleDirectory, { recursive: true, force: true });
-  }
 });
 
 it('真实轨迹构建产物嵌入弹窗后，账本与详情独立滚动', async () => {

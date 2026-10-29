@@ -240,6 +240,7 @@ export default defineConfig({
     ...inherited.test,
     setupFiles: [...(inherited.test?.setupFiles ?? []), 'test/setup-app-surface.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
+    exclude: ['test/**/*.browser.test.ts'],
     // 本包会真实暂存并摘要完整插件依赖闭包；四路并发会让多个 beforeAll 争抢磁盘，
     // 直至同时撞上 60 秒上限。两路仍保留并行度，也不靠放宽超时掩盖慢初始化。
     hookTimeout: 60_000,
