@@ -43,3 +43,8 @@ export interface CachedStepResult {
 }
 
 export function cachedStep(options: CachedStepOptions): Promise<CachedStepResult>;
+
+export function rebuildRequested(
+  argv?: readonly string[],
+  env?: Readonly<Record<string, string | undefined>>,
+): boolean;

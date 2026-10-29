@@ -26,6 +26,11 @@ import path from 'node:path';
 /** 戳格式版本。判据变了就抬它，旧戳自然全部失效。 */
 export const STAMP_VERSION = 1;
 
+/** `--rebuild` 或 `TOPOS_REBUILD=1`：不看戳，照建不误。所有复用戳的入口共用这一个判定。 */
+export function rebuildRequested(argv = process.argv.slice(2), env = process.env) {
+  return argv.includes('--rebuild') || env.TOPOS_REBUILD === '1';
+}
+
 const BATCH = 64;
 const MISSING = '<missing>';
 

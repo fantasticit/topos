@@ -6,7 +6,11 @@ import { promisify } from 'node:util';
 
 import type { GlobalSetupContext } from 'vitest/node';
 
-import { cachedStep, workspaceBuildInputs } from '../../../tools/build-fingerprint.mjs';
+import {
+  cachedStep,
+  rebuildRequested,
+  workspaceBuildInputs,
+} from '../../../tools/build-fingerprint.mjs';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -98,7 +102,7 @@ export async function prepareTrajectoryBundle(
       await mkdir(bundle, { recursive: true });
       await build(bundle);
     },
-    force: options.force ?? process.env.TOPOS_REBUILD === '1',
+    force: options.force ?? rebuildRequested(),
     log: () => undefined,
   });
   return bundle;

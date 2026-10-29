@@ -38,10 +38,8 @@ const DESKTOP_PATHSPECS = Object.freeze([
   'packages/topos-desktop/scripts',
 ]);
 
-/** `--rebuild` 或 `TOPOS_REBUILD=1`：不看戳，照建不误。 */
-export function rebuildRequested(argv = process.argv.slice(2), env = process.env) {
-  return argv.includes('--rebuild') || env.TOPOS_REBUILD === '1';
-}
+/** 强制全量的判定只有一份，在 `tools/build-fingerprint.mjs`；这里转出给打包与 dev 入口。 */
+export { rebuildRequested } from '../../../tools/build-fingerprint.mjs';
 
 /** 不带缓存：照原样每步都建。用例与需要无条件构建的调用方用它。 */
 export const passthroughCache = Object.freeze({

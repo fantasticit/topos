@@ -40,6 +40,15 @@ export function step(name, command, args, cwd = repoRoot) {
 }
 
 /**
+ * 运行时闭包的那一次 pnpm 构建参数。**打包与 dev 共用这一份**：dev 曾经少写 `...`，
+ * 只建清单里的根，`@topos/ui` 一类被插件依赖、却不在清单里的工作区包于是留着旧 `dist`。
+ */
+export function runtimeBuildArgs() {
+  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
+  return ['--recursive', ...filters, 'run', 'build'];
+}
+
+/**
  * 构建要进包的每一份产物。
  *
  * **要构建谁不在这里列**，而是读 `DESKTOP_RUNTIME_PACKAGES`——它合并 sidecar
@@ -54,15 +63,6 @@ export function step(name, command, args, cwd = repoRoot) {
  * `run` 可注入是为了让「清单里每一个都构建了」这条**测得到**：真去跑一遍 pnpm
  * 要几分钟，而这条断言要守的是清单有没有漏，不是构建本身成不成。
  */
-/**
- * 运行时闭包的那一次 pnpm 构建参数。**打包与 dev 共用这一份**：dev 曾经少写 `...`，
- * 只建清单里的根，`@topos/ui` 一类被插件依赖、却不在清单里的工作区包于是留着旧 `dist`。
- */
-export function runtimeBuildArgs() {
-  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
-  return ['--recursive', ...filters, 'run', 'build'];
-}
-
 export async function prepareBundle(
   triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
   run = step,
