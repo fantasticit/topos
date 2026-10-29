@@ -798,7 +798,7 @@ pub fn bootstrap_request(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
   use super::*;
 
   /// 搭档用例的完整名字；父用例靠它把自己再跑一遍。
@@ -1166,6 +1166,22 @@ mod tests {
     assert!(!command_identifies_daemon("", None));
   }
 
+  /**
+   * 轮询读身份，直到满足 `ready` 或 5 s 到期；返回最后一次读到的。
+   *
+   * 刚起的替身在 exec 完成前，`ps` 只读得到 `(sh)` 一类占位。高负载下这一窗口会被撞上。
+   */
+  pub(crate) fn identity_when(pid: u32, ready: impl Fn(&str) -> bool) -> Option<String> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+      let identity = process_identity(pid);
+      if identity.as_deref().is_some_and(&ready) || std::time::Instant::now() >= deadline {
+        return identity;
+      }
+      std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+  }
+
   /// 读得到一个真实进程的身份：测试进程自己。
   #[test]
   fn 读得到真实进程的身份() {
@@ -1226,7 +1242,9 @@ mod tests {
       "sh -c 'sleep 60; :' '{entry}' </dev/null >/dev/null 2>&1 & echo $!"
     ));
 
-    let identity = process_identity(pid);
+    // 替身刚 fork、还没 exec 完时 `ps` 只读得到 `(sh)`：轮询到命令行可读为止（有上限）。
+    // 修复前的实现永远读不出中文，到上限照样失败，区分力不受影响。
+    let identity = identity_when(pid, |identity| identity.contains("小搭.app"));
     let _ = terminate(pid);
 
     let identity = identity.expect("读得到替身的身份");

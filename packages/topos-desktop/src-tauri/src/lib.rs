@@ -1762,7 +1762,10 @@ mod tests {
       .args(["-c", &format!("sh -c '{script}' {name} >/dev/null 2>&1 & echo $!")])
       .output()
       .expect("起孤儿进程");
-    String::from_utf8_lossy(&out.stdout).trim().parse().expect("读进程号")
+    let pid: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().expect("读进程号");
+    // 等它 exec 完、命令行读得出名字再交出去：否则身份核实可能读到 `(sh)`，高负载下用例会抖。
+    let _ = daemon::tests::identity_when(pid, |identity| identity.contains(name));
+    pid
   }
 
   /**
@@ -1906,6 +1909,7 @@ mod tests {
       .spawn()
       .expect("起直接子进程替身");
     let pid = child.id();
+    let _ = daemon::tests::identity_when(pid, |identity| identity.contains("topos-host-standin"));
     let state = Daemon::default();
     adopt(&state, child);
     let root = root_recording("adopted", pid);
