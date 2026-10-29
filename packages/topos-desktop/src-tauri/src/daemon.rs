@@ -1163,16 +1163,42 @@ mod tests {
     assert!(identity.contains("topos_desktop"), "身份是 {identity}");
   }
 
+  /// 搭档用例的完整名字；父用例在去掉全部 locale 变量的环境里把它再跑一遍。
+  const CJK_IDENTITY_PROBE: &str = "daemon::tests::子进程里无_locale_读中文路径的身份";
+
   /**
-   * **命令行里有中文路径时，身份照样认得出。**
+   * **命令行里有中文路径时，身份照样认得出——在没有 locale 的环境里也一样。**
    *
    * macOS 打包应用装在 `/Applications/小搭.app`。从 Finder / Dock 启动时环境里没有 `LANG`，
-   * 这时 `ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的入口路径永远对不上。替身的命令行带一段
-   * 中文路径，比对用的入口也是它。
+   * 这时 `ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的入口路径永远对不上。终端里跑用例时
+   * 通常有 `LANG=en_US.UTF-8`，`ps` 本来就原样输出——所以断言放在子进程里，由这条父用例去掉
+   * `LANG` / `LC_*` 之后起它，模拟 Finder 启动的环境；否则把实现还原成修复前，这条照样是绿的。
    */
   #[cfg(unix)]
   #[test]
-  fn 命令行含中文路径时身份认得出入口() {
+  fn 无_locale_的环境里中文路径的身份认得出入口() {
+    let mut command = Command::new(std::env::current_exe().expect("测试二进制"));
+    command.args([CJK_IDENTITY_PROBE, "--exact", "--ignored", "--test-threads=1", "--nocapture"]);
+    for (key, _) in std::env::vars() {
+      if key == "LANG" || key.starts_with("LC_") {
+        command.env_remove(key);
+      }
+    }
+    let child = command.output().expect("起子进程");
+
+    assert!(
+      child.status.success(),
+      "子进程失败：{}{}",
+      String::from_utf8_lossy(&child.stdout),
+      String::from_utf8_lossy(&child.stderr)
+    );
+  }
+
+  /// 上面那条的另一半，**只在子进程里跑**（`#[ignore]` 挡住正常那一轮）。
+  #[cfg(unix)]
+  #[test]
+  #[ignore = "由「无_locale_的环境里中文路径的身份认得出入口」在去掉 locale 的子进程里起"]
+  fn 子进程里无_locale_读中文路径的身份() {
     let entry = "/tmp/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
     let pid = spawn_orphan(&format!(
       "sh -c 'sleep 60; :' '{entry}' </dev/null >/dev/null 2>&1 & echo $!"
