@@ -58,6 +58,11 @@
 
 全部杀死。注：「卸载时不调 close」正是前一个代理中止时遗留在工作区、未还原的那处改动（`plugin-surface-token.ts` 的 `close` 被改成 `void bridge;`），本棒接手时已还原。
 
+## 第三棒：评审缺陷修复
+
+- [x] UX 补充初稿 S3b（v2，亮暗 PNG + `ux-draft-v2.html` + `render-ux-v2.mjs`）写进 design / spec，标「初稿，待确认」，单独提交，早于任何实现这一块的提交。**本棒不实现 S3b**，等用户确认后下一棒做。
+- [ ] 实现 S3b（待用户确认初稿与两条未决）。
+
 ## 未决
 
 - 真实渲染后单个界面的内存成本（真机）；Windows WebView2 下沙箱 iframe 是否独立进程。
