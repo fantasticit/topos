@@ -584,6 +584,41 @@ describe('会话检视分区槽', () => {
   });
 
   /*
+   * 断连越过有效期再重连（design「断连与重连」失效表）：断连期间不得经已断开的桥续期或重开，
+   * 重连后经新桥续期，宿主因已过期拒绝即作废重开；分区恢复，不停在失败态，用户无需点「重新加载」。
+   */
+  it('后台服务断连越过有效期后重连：分区经新桥重开并恢复，不停在失败态', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const host = expiringHost();
+      const surfaces = [section({ id: 'lease', title: '租约分区' })];
+      const first = host.bridge();
+      const view = render(monitor({ surfaces, bridge: first }));
+      await settleFake();
+      await reportFake('lease', { count: 1 });
+      expect(sectionElement('lease')?.getAttribute('data-section-state')).toBe('ready');
+
+      host.disconnect(first);
+      view.rerender(monitor({ surfaces, bridge: undefined }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(EXPIRING_TTL + 30_000);
+      });
+      await settleFake();
+
+      const next = host.bridge();
+      view.rerender(monitor({ surfaces, bridge: next }));
+      await settleFake();
+
+      expect(sectionElement('lease')?.getAttribute('data-section-state')).not.toBe('failed');
+      expect(host.opensOn(next)).toBe(1);
+      expect(sectionElement('lease')?.querySelector('iframe')?.src).toContain('/opaque-2/');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /*
    * 让位（design §23.22）：分区报了 `absorbsActivity` 且可见时，「任务」分区不再重复它所属插件的
    * 活动行；与它无依赖关系的插件的行照常在——插件不能借这一格藏别人的行。
    */
@@ -613,6 +648,80 @@ describe('会话检视分区槽', () => {
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
   });
 });
+
+const EXPIRING_TTL = 300_000;
+
+/**
+ * 带有效期的假宿主：断开的桥上任何调用立即失败（同通道关闭后的 rpc 客户端）；续期按此刻是否
+ * 已过有效期决定延长还是拒绝。
+ */
+function expiringHost() {
+  const expiries = new Map<string, number>();
+  const dead = new Set<unknown>();
+  const opens = new Map<unknown, number>();
+  let issued = 0;
+  const host = {
+    disconnect: (bridge: unknown) => dead.add(bridge),
+    opensOn: (bridge: unknown) => opens.get(bridge) ?? 0,
+    bridge() {
+      const bridge = {
+        previewOrigin: 'http://127.0.0.1:43110',
+        call: async (method: string, params?: Record<string, unknown>): Promise<unknown> => {
+          if (dead.has(bridge)) {
+            throw new Error('连接已关闭');
+          }
+          const token = String(params?.sessionToken);
+          if (method === 'plugin.surface.renew') {
+            if (Date.now() >= (expiries.get(token) ?? 0)) {
+              throw Object.assign(new Error('rejected'), {
+                data: { code: 'PLUGIN_SURFACE_RENEWAL_REJECTED', reason: 'expired' },
+              });
+            }
+            expiries.set(token, Date.now() + EXPIRING_TTL);
+            return { expiresAt: expiries.get(token) };
+          }
+          if (method !== 'plugin.surface.open') {
+            return {};
+          }
+          issued += 1;
+          opens.set(bridge, host.opensOn(bridge) + 1);
+          const sessionToken = `session-${String(issued)}`;
+          expiries.set(sessionToken, Date.now() + EXPIRING_TTL);
+          return {
+            path: `/plugin-surface/opaque-${String(issued)}/dist/section.html`,
+            nonce: `nonce-${String(params?.surfaceId)}`,
+            sessionToken,
+            generation: 1,
+            expiresAt: expiries.get(sessionToken),
+          };
+        },
+      };
+      return bridge;
+    },
+  };
+  return host;
+}
+
+/** 假时钟下不能用 waitFor：推进几轮微任务与零时长定时器让提交落定。 */
+async function settleFake(): Promise<void> {
+  for (let round = 0; round < 6; round += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+}
+
+async function reportFake(surfaceId: string, summary: Record<string, unknown>): Promise<void> {
+  const port = ports.get(surfaceId) ?? handshake(surfaceId);
+  ports.set(surfaceId, port);
+  port.postMessage({
+    kind: 'topos.surface.request',
+    requestId: `report-${String((reports += 1))}`,
+    capability: 'surface.report',
+    input: summary,
+  });
+  await settleFake();
+}
 
 function closedOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
   return bridge.call.mock.calls

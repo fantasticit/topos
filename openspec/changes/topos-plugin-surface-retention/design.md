@@ -134,8 +134,9 @@ token 从「至多 5 分钟」变为「挂载期间滑动续期」。判断可�
 
 ### 断连与重连
 
-- 断连（`bridge === undefined`）期间**冻结，不卸载**：iframe 留在文档里，整块 `inert`，顶部显示一行不靠颜色的状态说明（UX 初稿 S2）。现状是把 iframe 换成「后台服务连接中断」状态块（`PluginSurfaceHost.tsx:319-321`），iframe 离开文档，重连后必然重载。
-- 拿到新 bridge 后对每个保留条目续期：成功则把 bridge 换绑（`performRequest` 与 topics 的 `source` 改读 ref，再 `topics.refresh`），**不重开**；失败才作废。`InspectorSections` 的 `useLastBridge` 是现成先例。
+- 断连（`bridge === undefined`）期间**冻结，不卸载**：iframe 留在文档里，整块 `inert`、降对比度，尺寸不变。说明放在哪里按布局与容器区分，见 UX S3b：页面型顶部一条说明（S3）；非页面型不出说明条，由工作栏「未连接」表达；检视分区整组一条。（改动前是把 iframe 换成「后台服务连接中断」状态块，iframe 离开文档，重连后必然重载。）
+- 拿到新 bridge 后对每个保留条目续期：成功则把 bridge 换绑（`performRequest` 与 topics 的 `source` 改读 ref，再 `topics.refresh`），**不重开**；被拒或已过期才作废，可见的立即重开。
+- **断连期间承载器拿到的必须是「无桥」**，所有槽位一致。检视分区曾用 `useLastBridge` 把断开前的旧桥继续交给承载器（S-APP-06 时代的做法：那时承载器无桥即卸 iframe，沿用旧桥是为了冻结而不卸载）；本 change 让承载器自己能冻结之后，它反成缺陷——租约经已关闭的旧桥续期每次立即失败，越过有效期即作废，再经旧桥重开又失败，分区停在失败态，重连后不自愈（评审 behavior 2026-10-30）。已删除，检视分区与其他槽位走同一条冻结路径。
 - `previewOrigin`（当轮端点端口）变化意味着宿主换了进程，iframe 的源已失效，直接作废，不必等续期结果。
 
 ### `PluginSurfaceHost.tsx` 先拆

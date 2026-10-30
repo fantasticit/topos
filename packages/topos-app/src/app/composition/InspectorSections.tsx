@@ -63,15 +63,6 @@ export interface InspectorNativeNode extends InspectorNativeModule {
 
 type StatusUpdate = (previous: InspectorSectionStatus) => InspectorSectionStatus;
 
-/** 断连期间沿用上一次的桥：分区冻结而不是卸载，重连拿到新桥后自然换新会话与端口。 */
-function useLastBridge(bridge: SectionBridge | undefined): SectionBridge | undefined {
-  const last = useRef(bridge);
-  if (bridge !== undefined) {
-    last.current = bridge;
-  }
-  return last.current;
-}
-
 /** 本次打开期间见过处于可用状态的分区；检视列卸载即清空（停用脚注不常驻）。 */
 function useSeenSections(surfaces: readonly PluginInspectorSurface[]): ReadonlyMap<string, string> {
   const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
@@ -114,8 +105,13 @@ export function InspectorSections(props: {
   readonly visible?: boolean | undefined;
 }) {
   const { input } = props;
-  const bridge = useLastBridge(input.bridge);
-  const frozen = input.bridge === undefined;
+  /*
+   * 断连时承载器拿到的就是「无桥」，与其他槽位走同一条冻结路径：会话保留、不经已断开的桥续期或重开，
+   * 重连后经新桥续期（成功换绑，被拒或已过期作废重开）。不得沿用旧桥——经死桥续期越过有效期会
+   * 作废并重开失败，分区停在失败态（评审 behavior 2026-10-30）。
+   */
+  const bridge = input.bridge;
+  const frozen = bridge === undefined;
   const { statuses, update } = useSectionStatuses();
   const seen = useSeenSections(input.surfaces);
   const layout = inspectorLayoutOf({
