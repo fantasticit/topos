@@ -147,9 +147,21 @@
   overscroll-behavior: contain;
 }
 
+/*
+ * 常驻保留层夹在滚动区与插件那一格之间，必须把确定高度传下去：只给 `min-height` 的块盒不构成
+ * 确定高度，下面 `height: 100%` 的链条在这里断掉，iframe 版插件格退回 iframe 缺省的 150px，
+ * 表单下半截被裁掉。做成竖向 flex 与插件那一格同一个写法，高度才传得到 iframe。
+ */
 .retainedSettingsSurface {
   flex: none;
   min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 作者样式的 `display` 盖过浏览器给 `[hidden]` 的 `display: none`：被保留、此刻不显示的那几格必须显式藏起来。 */
+.retainedSettingsSurface[hidden] {
+  display: none;
 }
 
 .shortcutStack {
