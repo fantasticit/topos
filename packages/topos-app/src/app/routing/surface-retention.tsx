@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
 
 /*
  * 插件界面统一保留层（design「App 侧保留机制」）。
@@ -139,7 +147,11 @@ export function useRetainedSurfaces<T>(
 ): readonly RetainedSurface<T>[] {
   const known = useContext(ContextsContext);
   const store = useRef(new Map<string, StoredEntry<T>>());
-  const entries = store.current;
+  // 渲染期只在已提交的那一份上派生新表，提交后才落回 ref：并发渲染丢弃的那一次不留痕迹。
+  const entries = new Map(store.current);
+  useLayoutEffect(() => {
+    store.current = entries;
+  });
   const active = new Set<string>(typeof activeKey === 'string' ? [activeKey] : (activeKey ?? []));
   for (const candidate of candidates) {
     if (active.has(candidate.key) || entries.has(candidate.key)) {

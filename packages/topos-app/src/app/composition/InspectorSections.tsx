@@ -92,7 +92,7 @@ function useSectionStatuses() {
       return updated;
     });
   }, []);
-  // 重连不再清空状态：承载器经新桥续期同一会话，界面不重载，上次的计数与高度仍然成立。
+  // 状态不随换桥清空：承载器经新桥续期同一会话，界面不重载，上次的计数与高度仍然成立。
   return { statuses, update };
 }
 
@@ -107,8 +107,8 @@ export function InspectorSections(props: {
   const { input } = props;
   /*
    * 断连时承载器拿到的就是「无桥」，与其他槽位走同一条冻结路径：会话保留、不经已断开的桥续期或重开，
-   * 重连后经新桥续期（成功换绑，被拒或已过期作废重开）。不得沿用旧桥——经死桥续期越过有效期会
-   * 作废并重开失败，分区停在失败态（评审 behavior 2026-10-30）。
+   * 重连后经新桥续期（成功换绑，被拒或已过期作废重开）。不沿用旧桥：经已断开的桥续期会在越过
+   * 有效期时作废并重开失败，分区停在失败态。
    */
   const bridge = input.bridge;
   const frozen = bridge === undefined;
