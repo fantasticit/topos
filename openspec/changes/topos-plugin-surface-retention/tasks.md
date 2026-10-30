@@ -61,7 +61,7 @@
 ## 第三棒：评审缺陷修复
 
 - [x] UX 补充初稿 S3b（v2，亮暗 PNG + `ux-draft-v2.html` + `render-ux-v2.mjs`）写进 design / spec，标「初稿，待确认」，单独提交，早于任何实现这一块的提交。**本棒不实现 S3b**，等用户确认后下一棒做。
-- [ ] 实现 S3b（待用户确认初稿与两条未决）。在此之前实现仍是 v1 的「所有槽位都插说明条」，评审 ux 项指出的小槽位截断、上方扩展叠在输入框上、同屏重复、检视分区旧文案**都还在**。
+- [x] 实现 S3b：用户于 2026-10-30 确认初稿与两条未决，第四棒实现，见下。
 
 评审 `r20261030051408104` 其余缺陷（提交：`632ea5857`、`d03dfc263`、`ee3b6c082`、`1a310ec1e`、`de0e0c665`、`eba792bc1`、`3313b281a`、`dc845a22c`，以及本文档提交）：
 
@@ -73,6 +73,43 @@
 - [x] 漏跑发现：`d03dfc263` 之后 `transcript-preview-resize.test.tsx` 一条一直是红的（它钉的前提「经起始页回来换了一棵树」被这次修法推翻），当时只跑了 `test/app` 与 `test/integration`；`3313b281a` 改为钉「同一节点在换会话后仍夹紧」。`plugin-diagnostics-surfaces.module.css` 的删除误随这个提交进了历史（本应在 `dc845a22c`）。
 - [x] 整洁代码（`dc845a22c`）：删 `DiagnosticsCenter` 的 `extensions`、`lease.stop()`、`isRenewalRejection` 与宿主 `PluginSurfaceRenewalRejection` 的多余导出；三份「曾经为真」并为 `shared/lib/use-latched.ts`（不在渲染期改 ref）；两份摘要取法、两份静默 close、宿主签发与续期的查找判定各收成一处；`digestOf` / `surfaceIdentity` / `surfaceKey` 挪到 `routing/surface-identity.ts`；`ConversationMonitor` 改用 `RetainedSurfaceFrame`；`PluginSurfaceHost` 冗余 `visible` 与重复失败态块合并；`plugin-diagnostics-surfaces.module.css` 并入 `app-settings.module.css`（`.diagnosticsSurface`）；`PluginComposerToolbar` 去掉多余 `display:none`。
 - [x] 文档：`App.tsx` 过期「计数」注释；design「组件」「续期调度」按实现改写（Provider 挂 `App.tsx` 只登记 close 集合、续期由承载器租约调度、`useRetainedSurfaces(activeKey, candidates, available?)`）；「B 类外观无变化」改为如实描述断连时的可见变化。
+
+## 第四棒：S3b 实现（用户 2026-10-30 确认）
+
+提交：`f6a58203e`（design / spec 状态改「用户已确认」并记裁决 2、3，早于实现）、`8876979ff`（实现与用例）、`c2ca9acc2`（既有整机预览用例的断言收窄）。
+
+- [x] 说明条只给页面型布局：`plugin-surface-loading.tsx` 的 `LoadingSurface` 在 `frozen` 且 `layout ∈ {page, workspace, panel}` 时才出 `FrozenNotice`；判据只看目录 `layout`，不看槽位、不看插件。冻结的降对比度（`data-surface-frozen`）对所有布局生效，flex 列只在出说明条时（`data-surface-notice`）生效，非页面型不改版面。浮层开着时断连保持打开（浮层开合与连接无关，原本就成立，用例钉住），只有界面本身 `inert`；浮层标题行的关闭钮仍可用。
+- [x] 检视分区整组一条，改用同一个 `FrozenNotice`（导出自 `plugin-surface-loading.tsx`，`className` 与定位标记由挂载处给），旧句「重新连接后将恢复此界面」从检视分区退役；样式 `.degraded` 改为顶对齐、可换行。`PluginSurfaceHost` 里「首开就没连上、没有内容」的降级状态块仍用那句旧话——那里确实没有内容可留，「重新连接后将恢复此界面」成立，不在本次范围。
+- [x] 工作栏「未连接」放进常驻的 `role="status"` 区域（连上时为空，`:empty` 时绝对定位脱离排版，不在标题旁留空隙）。区域常驻而不是随断开挂上，因为读屏只可靠地播报已有区域里的变化。
+- [x] 先红（旧实现上全部红，均为行为红）：`test/app/routing/plugin-surface-loading.test.tsx` 新文件 6 条（页面型 3 种出一条、非页面型 2 种不出且冻结、同屏 3 小块 + 1 页面只一条）——旧实现页面型 3 条本来就绿，非页面型与同屏 3 条红；`plugin-composer-addons.test.tsx` 2 条（框内顶部、上方：同一 iframe、`inert`、不出说明、行高不变）；`plugin-composer-toolbar.test.tsx` 1 条（浮层开着断连保持打开、冻结、不出说明）；`inspector-sections.test.tsx` 1 条（检视分区说明与页面型说明读出来是同一句，且 `role="status"`；不断言字面）；`workbar.test.tsx` 1 条（连上时已有空的状态区域，断开后标记出现在同一区域里）。
+- [x] 真浏览器：`test/integration/frozen-layout.browser.test.ts`（新，夹具 `test/frozen-layout.{html,fixture.tsx}` + `frozen-layout-surface.html`），chromium + webkit × 720 / 390 px 共 4 条：真实 `PluginComposerAddons`（上方、框内顶部按上报定高 40 px）、真实工具条浮层（点开、等进场动画落定）与一张页面型界面；断连后整页只有页面那一条说明、输入框一侧零条，框内那一行、三块 iframe 与输入框的包围盒逐项不变，浮层仍可见，四块 iframe 都 `inert`；页面型说明条自身无横向溢出、右缘不出视口、整页无横向滚动。旧实现上 4 条全红（说明 4 条而非 1 条），新实现连跑 3 次全绿。
+- [x] 既有用例调整：`plugin-loading-preview.browser.test.ts`「切走再返回」断言「整页 `role=status` 为 0」，工作栏区域常驻后恒有一个空区域；改为数有文字的状态区域（加载占位一出仍红）。
+
+### 第四棒变异检验
+
+逐处改坏 → 跑单元（与 `frozen-layout.browser.test.ts`）→ 原字节写回 → shasum 核对。
+
+| 变异                                                                | 单元红 | 浏览器红 |
+| ------------------------------------------------------------------- | ------ | -------- |
+| 说明条判据改回全部槽位（`notice = frozen`）                         | 6      | 4        |
+| 冻结时 flex 列改回对所有冻结生效（旧 CSS 结构，说明条仍按布局）     | 0      | 0        |
+| 非页面型冻结时容器多占一块（`padding-top: 72px`，近似旧说明条占位） | 0      | 4        |
+| 去掉工作栏 `role="status"`                                          | 1      | —        |
+| `role="status"` 挪到断开时才挂上的内层标记                          | 1      | —        |
+| 检视分区回旧文案来源（手写 `<p>` 旧句）                             | 1      | —        |
+
+**如实说明**：第二行没杀死，是等价变异——不出说明条时 flex 列里只有内容一项，`flex: 1 1 auto; min-height: 0` 不改变任何尺寸（框内那一行的高度由外层 `section` 钉死），所以「尺寸保持」真正的承载点是「不出说明条」，由第一行与第三行证明。jsdom 没有布局，尺寸类变异只有真浏览器杀得死。
+
+### 评审 `r20261030051408104` ux 三项的处置
+
+- **design-evidence**：S3b 初稿（v2，亮暗 PNG + 源）补出 B / C 类断连外观，经用户确认（2026-10-30）后才实现，状态与裁决单独提交（`f6a58203e`）早于实现提交；design「B 类外观无变化」一句第三棒已改为如实描述并指向 S3b；检视分区旧文案的偏离已消除（与 S3 同源）。**仍未做**：对照初稿逐项验收的真机截图（见下）。
+- **user-flow**：(1) 框内那一行被说明条挤没——非页面型不再出说明条，行高与 iframe 包围盒不变（真浏览器钉住）；(2) 上方扩展说明条叠在输入框上——同上，输入框一侧零说明；上方扩展 `.surface` 的 64 px 最小高度仍向下溢出到输入框卡上（空白、透明、`pointer-events: none` 继承，不挡点击），这是既有布局，本次未动；(3) 同屏重复——整屏只剩页面型一条（检视分区一条与工作栏「未连接」并存按裁决 3 不算重复）；同一状态两套措辞已消除；(4) 窄窗 390 px 说明条换行、冻结不可聚焦——真浏览器覆盖窄窗不溢出与 `inert`。
+- **copy-and-theme**：检视分区改用 S3 三段式，旧句「将恢复此界面」在内容仍显示处退役；颜色仍全走 token。**仍未做**：亮暗主题与减少动态效果的截图对照（浏览器用例未切主题，夹具支持 `?scheme=dark` 但用例只跑亮色）。
+
+### 仍需真机对照
+
+- macOS（WKWebView）与 Windows（WebView2）原生窗口：亮 / 暗、窄窗 390 px 下，断连时对话页（检视分区一条 + 工作栏「未连接」）、输入框三处（上方、框内顶部 / 底部、工具条浮层开着）与插件页的外观，逐项对照 S3b 图，标构建 SHA。
+- 读屏实测：VoiceOver（macOS）与讲述人 / NVDA（Windows）断开时是否播报工作栏「未连接」与页面型说明条；常驻空区域在 WKWebView 下是否被播报（jsdom 与无头浏览器测不到播报）。
 
 ## 未决
 
