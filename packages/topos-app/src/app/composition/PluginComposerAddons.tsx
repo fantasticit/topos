@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { digestOf } from '@/app/routing/surface-identity.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -85,9 +86,8 @@ export function PluginComposerAddons(props: {
 }) {
   const placement = props.placement ?? 'above';
   // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
-  const connectedOnce = useRef(false);
-  connectedOnce.current ||= props.bridge !== undefined;
-  if (!connectedOnce.current) {
+  const connectedOnce = useLatched(props.bridge !== undefined);
+  if (!connectedOnce) {
     return null;
   }
   // 浮层布局的那几块画在工具条上（`PluginComposerToolbar`），不在这一行里。

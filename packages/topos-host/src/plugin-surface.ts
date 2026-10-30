@@ -105,6 +105,17 @@ function available(state: string, lifecycle: 'runtime' | 'management'): boolean 
   return lifecycle === 'management' || state === 'active' || state === 'degraded';
 }
 
+/** 目录里这块界面此刻是否可用：插件与界面都在、且按生命周期判可用。签发与续期共用这一个判据。 */
+function availableSurfaceOf(host: ToposHost, pluginId: string, surfaceId: string) {
+  const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
+  const surface = plugin?.manifest.declares.surfaces.find((entry) => entry.id === surfaceId);
+  return plugin === undefined ||
+    surface === undefined ||
+    !available(plugin.state, surface.lifecycle)
+    ? undefined
+    : { plugin, surface };
+}
+
 export function openPluginSurface(
   host: ToposHost,
   pluginId: string,
@@ -118,18 +129,14 @@ export function openPluginSurface(
   execution: 'embedded' | 'isolated';
   exportName?: string | undefined;
 }> {
-  const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
-  const surface = plugin?.manifest.declares.surfaces.find((entry) => entry.id === surfaceId);
-  if (
-    plugin === undefined ||
-    surface === undefined ||
-    !available(plugin.state, surface.lifecycle)
-  ) {
+  const found = availableSurfaceOf(host, pluginId, surfaceId);
+  if (found === undefined) {
     throw new HostError(
       'PLUGIN_SURFACE_UNAVAILABLE',
       '此插件界面当前不可用。请检查插件状态或返回插件页重新启用。',
     );
   }
+  const { plugin, surface } = found;
   const execution = surface.execution ?? 'isolated';
   const embedded =
     execution === 'embedded' ? embeddedSurfaceContribution(host, pluginId, surfaceId) : undefined;
@@ -223,7 +230,7 @@ function liveSession(host: ToposHost, token: string): SurfaceSession | null {
 /**
  * 续期被拒的原因（闭集）。App 只据它诊断，不据它分支——拒绝一律作废该界面（design「续期」）。
  */
-export type PluginSurfaceRenewalRejection =
+type PluginSurfaceRenewalRejection =
   'unknown' | 'expired' | 'unavailable' | 'digest-changed' | 'contribution-changed';
 
 /** 会话签发后，目录与贡献表是否仍是签发时那一份；不是则给出原因。 */
@@ -231,18 +238,11 @@ function renewalRejectionOf(
   host: ToposHost,
   session: SurfaceSession,
 ): Exclude<PluginSurfaceRenewalRejection, 'unknown' | 'expired'> | null {
-  const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === session.pluginId);
-  const surface = plugin?.manifest.declares.surfaces.find(
-    (entry) => entry.id === session.surfaceId,
-  );
-  if (
-    plugin === undefined ||
-    surface === undefined ||
-    !available(plugin.state, surface.lifecycle)
-  ) {
+  const found = availableSurfaceOf(host, session.pluginId, session.surfaceId);
+  if (found === undefined) {
     return 'unavailable';
   }
-  if (plugin.digest !== session.digest) {
+  if (found.plugin.digest !== session.digest) {
     return 'digest-changed';
   }
   if (session.execution === 'embedded') {

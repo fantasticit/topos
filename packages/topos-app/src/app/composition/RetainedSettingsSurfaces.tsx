@@ -10,7 +10,6 @@ import type { PluginSettingsPlatform } from './PluginSettingsPane.js';
 import { PluginSettingsPane } from './PluginSettingsPane.js';
 import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import styles from './app-settings.module.css';
-import diagnosticsStyles from './plugin-diagnostics-surfaces.module.css';
 
 interface Props {
   /** 弹窗关闭时没有活动栏目：全部隐藏。 */
@@ -88,7 +87,7 @@ export function RetainedSettingsSurfaces(props: Props) {
             onDismiss={props.onDismiss}
           />
         ) : (
-          <section className={diagnosticsStyles.surface} data-plugin-diagnostics-surface="true">
+          <section className={styles.diagnosticsSurface} data-plugin-diagnostics-surface="true">
             <PluginSurfaceHost
               active
               visible={entry.visible}

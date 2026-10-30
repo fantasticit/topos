@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { digestOf } from '@/app/routing/surface-identity.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -152,7 +153,6 @@ function ComposerPopoverAddon(props: {
         htmlType="button"
         data-composer-addon-trigger={surface.id}
         hidden={!visible}
-        {...(visible ? {} : { style: { display: 'none' } })}
         aria-label={report.label ?? surface.title}
         aria-expanded={open}
         title={surface.title}
@@ -186,9 +186,8 @@ export function PluginComposerToolbar(props: {
 }) {
   const { bridge, conversation } = props;
   // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
-  const connectedOnce = useRef(false);
-  connectedOnce.current ||= bridge !== undefined;
-  if (!connectedOnce.current || conversation === undefined) {
+  const connectedOnce = useLatched(bridge !== undefined);
+  if (!connectedOnce || conversation === undefined) {
     return null;
   }
   const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(

@@ -21,8 +21,9 @@ import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
@@ -228,12 +229,6 @@ function retainedOverlaysOf(
   );
 }
 
-function useMountedOnce(visible: boolean): boolean {
-  const seen = useRef(false);
-  seen.current ||= visible;
-  return seen.current;
-}
-
 function routeIsTranscript(route: MainRoute): boolean {
   return route === 'transcript';
 }
@@ -354,7 +349,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   });
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   // 检视列第一次打开之后常驻（关右栏、离开对话页只隐藏），插件分区因此不随开合重载。
-  const inspectorMounted = useMountedOnce(inspectorVisible);
+  const inspectorMounted = useLatched(inspectorVisible);
   const sessionKey = props.sessionId ?? '';
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——

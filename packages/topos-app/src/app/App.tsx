@@ -22,7 +22,7 @@ export function App(props: AppProps) {
    */
   return (
     <IconContext.Provider value={{ weight: 'regular', size: 16 }}>
-      {/* 插件界面保留登记挂在工作台根部：计数，以及窗口关闭时吊销全部界面会话。 */}
+      {/* 插件界面会话登记挂在工作台根部：窗口关闭（pagehide）时吊销全部界面会话。 */}
       <SurfaceRetentionProvider>
         <AppWorkspace {...props} />
       </SurfaceRetentionProvider>

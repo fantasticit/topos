@@ -4,7 +4,7 @@ import styles from './plugin-surface-host.module.css';
 import { appearanceCanReveal } from './plugin-surface-appearance-ready.js';
 import type { SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
-import { SURFACE_LOAD_TIMEOUT_MS } from './plugin-surface-load.js';
+import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
 import { PluginSurfaceEmbedded } from './PluginSurfaceEmbedded.js';
 import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
 import { useProcessGrantPrompt } from './plugin-surface-process-grants.js';
@@ -66,7 +66,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const processGrants = useProcessGrantPrompt(
     props.bridge,
     props.surface.pluginId,
-    props.active && props.visible !== false,
+    props.active && visible,
   );
   const report = useRef(props.onReport);
   report.current = props.onReport;
@@ -141,11 +141,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   }, [appearanceIntent, ready, readyState, session]);
 
   const loading =
-    props.active &&
-    props.bridge !== undefined &&
-    props.visible !== false &&
-    failure === null &&
-    !ready;
+    props.active && props.bridge !== undefined && visible && failure === null && !ready;
   useEffect(() => {
     if (!loading) {
       return;
@@ -179,18 +175,19 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (!props.active) {
     return null;
   }
+  const failed = (reason: SurfaceFailureReason) => (
+    <FailedState
+      reason={reason}
+      title={props.surface.title}
+      focusRetry={focusAfterRetry.current}
+      onRetry={() => {
+        focusAfterRetry.current = true;
+        retry();
+      }}
+    />
+  );
   if (failure !== null) {
-    return (
-      <FailedState
-        reason={failure}
-        title={props.surface.title}
-        focusRetry={focusAfterRetry.current}
-        onRetry={() => {
-          focusAfterRetry.current = true;
-          retry();
-        }}
-      />
-    );
+    return failed(failure);
   }
   if (session === null && props.bridge === undefined) {
     return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
@@ -258,15 +255,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     );
   }
   return src === null ? (
-    <FailedState
-      reason="address"
-      title={props.surface.title}
-      focusRetry={focusAfterRetry.current}
-      onRetry={() => {
-        focusAfterRetry.current = true;
-        retry();
-      }}
-    />
+    failed('address')
   ) : (
     <LoadingSurface
       frozen={frozen}
