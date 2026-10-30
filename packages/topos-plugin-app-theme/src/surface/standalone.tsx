@@ -322,21 +322,16 @@ function TypographySection(props: {
             onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
           />
         </SettingRow>
-        <SettingRow
-          label="降低侧栏透明度"
-          hint={
-            props.translucencyAvailable
-              ? '关闭侧栏透明效果，使用实色背景。'
-              : '当前设备或窗口不支持侧栏透明效果。'
-          }
-        >
-          <Switch
-            checked={props.current.reduceTransparency === true}
-            disabled={!props.translucencyAvailable}
-            onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
-            aria-label="降低侧栏透明度"
-          />
-        </SettingRow>
+        {/* 没有侧栏原生材质时侧栏本就是实色，不摆一个恒为禁用的开关（topos-windows-solid-sidebar）。 */}
+        {props.translucencyAvailable ? (
+          <SettingRow label="降低侧栏透明度" hint="关闭侧栏透明效果，使用实色背景。">
+            <Switch
+              checked={props.current.reduceTransparency === true}
+              onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
+              aria-label="降低侧栏透明度"
+            />
+          </SettingRow>
+        ) : null}
       </div>
     </section>
   );

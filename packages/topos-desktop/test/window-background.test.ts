@@ -4,10 +4,10 @@
  * 启动时的白有三层，这是最外面那一层：Tauri 把窗口和 WebView 都建起来了，而页面还
  * 一个像素都没画——那一刻露出来的是这一格。不设它，两个平台给的都是白
  * （`background_color` 缺省为 `None`，见 tauri-utils 的 `WindowConfig`），于是哪怕
- * 页面第一帧画得再准，前面也先闪一下画布白。macOS 与 Windows 平台覆盖另有透明材质窗口。
+ * 页面第一帧画得再准，前面也先闪一下画布白。macOS 平台覆盖另有透明材质窗口。
  *
  * **它只能是一个定值**：窗口比 WebView 先存在，那一刻没有任何办法知道这台机器上的
- * 用户选的是哪一档。Linux 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
+ * 用户选的是哪一档。Windows 与 Linux 的无材质窗口取亮色档；系统为暗色时可能先见浅色窗口底，
  * 这笔欠账记在
  * `openspec/changes/topos-first-paint/tasks.md` 里，要清它得让壳自己把上一次的档位
  * 存在 WebView 之外的地方。
@@ -83,7 +83,12 @@ it('窗口底色与界面亮色档的底色是同一个值', () => {
   expect(conf.app?.windows?.[0]?.backgroundColor).toBe(hexOf(lightBackground()));
 });
 
-it('macOS 与 Windows 材质窗口启用透明背景，其他平台保留实色基线', () => {
+/*
+ * 侧栏原生材质只在 macOS 申请（topos-windows-solid-sidebar，用户 2026-10-30 裁决）。
+ * Windows 窗口不透明且底色与主配置同值：只改壳判定而窗口仍透明，首帧前会露出桌面；
+ * 壳是否申请材质由 `lib.rs` 的 `sidebar_material_for` 判定，那一格由 `cargo test` 守着。
+ */
+it('只有 macOS 材质窗口启用透明背景，Windows 与其他平台保留实色基线', () => {
   const mac = JSON.parse(
     readFileSync(path.join(root, 'src-tauri/tauri.macos.conf.json'), 'utf8'),
   ) as {
@@ -101,11 +106,11 @@ it('macOS 与 Windows 材质窗口启用透明背景，其他平台保留实色�
     readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
   ) as { app?: { windows?: readonly { transparent?: boolean; backgroundColor?: string }[] } };
   expect(windows.app?.windows?.[0]).toMatchObject({
-    transparent: true,
-    backgroundColor: '#00000000',
+    transparent: false,
+    backgroundColor: conf.app?.windows?.[0]?.backgroundColor,
   });
   const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   expect(rust).toContain('apply_vibrancy(');
-  expect(rust).toContain('native_material_windows::install(&window)');
+  expect(rust).toContain('sidebar_material_for(std::env::consts::OS)');
   expect(rust).toContain('NativeMaterialStatus(available)');
 });

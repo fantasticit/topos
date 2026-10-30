@@ -24,10 +24,13 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
       reducedMotion: 'no-preference',
     });
     await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
-    const transparency = page.getByRole('switch', { name: '降低侧栏透明度' });
-    await expect.poll(() => transparency.isDisabled()).toBe(true);
     const dark = page.locator('[data-scheme-option="dark"]');
     await dark.waitFor();
+    /*
+     * 没有侧栏原生材质的窗口里不摆一个恒为禁用的开关（topos-windows-solid-sidebar WS-01b）：
+     * 这一行只在能力位为真时出现。
+     */
+    await expect.poll(() => page.getByRole('switch', { name: '降低侧栏透明度' }).count()).toBe(0);
     await dark.focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => dark.getAttribute('aria-pressed')).toBe('true');

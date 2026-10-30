@@ -91,39 +91,62 @@ fn native_material_status(status: tauri::State<'_, NativeMaterialStatus>) -> boo
 
 struct NativeMaterialStatus(bool);
 
-#[cfg(target_os = "macos")]
-fn install_native_material(app: &tauri::App) -> bool {
-  use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+/// 侧栏用不用系统材质。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SidebarMaterial {
+  /// 申请系统材质，成功才向网页报告可用。
+  Native,
+  /// 不申请任何材质 API，窗口不透明，网页走实色档。
+  Solid,
+}
 
+/**
+ * **按平台判定侧栏材质，全壳只此一处。**
+ *
+ * 只有 macOS 申请（Sidebar 材质）。Windows 全系实色——用户 2026-10-30 裁决推翻了 #348 的
+ * Windows 材质（topos-windows-solid-sidebar）；`native-material-windows.rs` 原样保留，回退时把
+ * `"windows"` 加回 `Native` 一格，并把 `tauri.windows.conf.json` 改回透明窗口。两格必须一起改：
+ * 只改这里会在不透明窗口上报材质可用，只改配置会在没有材质的透明窗口里露出桌面。
+ */
+fn sidebar_material_for(os: &str) -> SidebarMaterial {
+  match os {
+    "macos" => SidebarMaterial::Native,
+    _ => SidebarMaterial::Solid,
+  }
+}
+
+fn install_native_material(app: &tauri::App) -> bool {
+  if sidebar_material_for(std::env::consts::OS) == SidebarMaterial::Solid {
+    return false;
+  }
   let Some(window) = app.get_webview_window("main") else {
     return false;
   };
-  match apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, Some(NSVisualEffectState::Active), None) {
+  match apply_native_material(&window) {
     Ok(()) => true,
     Err(error) => {
       eprintln!("原生侧栏材质安装失败：{error}");
       false
     }
   }
+}
+
+#[cfg(target_os = "macos")]
+fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
+  use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+
+  apply_vibrancy(window, NSVisualEffectMaterial::Sidebar, Some(NSVisualEffectState::Active), None)
+    .map_err(|error| error.to_string())
 }
 
 #[cfg(target_os = "windows")]
-fn install_native_material(app: &tauri::App) -> bool {
-  let Some(window) = app.get_webview_window("main") else {
-    return false;
-  };
-  match native_material_windows::install(&window) {
-    Ok(()) => true,
-    Err(error) => {
-      eprintln!("原生侧栏材质安装失败：{error}");
-      false
-    }
-  }
+fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
+  native_material_windows::install(window)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn install_native_material(_app: &tauri::App) -> bool {
-  false
+fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
+  Err("当前平台没有侧栏原生材质".to_string())
 }
 
 #[tauri::command]
@@ -1518,8 +1541,8 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
 
 /*
  * macOS 窗口建成后显式安装原生材质，结果保存在 NativeMaterialStatus；
- * Windows 在 setup 里先试 DWM 系统背景、再试 Acrylic，系统调用结果都要核对
- * （native-material-windows.rs）；Linux 保持不透明。
+ * Windows 与 Linux 不申请材质、窗口不透明（判定见 sidebar_material_for；Windows 的 DWM / Acrylic
+ * 实现留在 native-material-windows.rs 作回退路径，topos-windows-solid-sidebar）。
  * 主题偏好由 set_window_theme 镜像到原生窗口；网页侧栏仅在壳报告材质能力后绘制
  * 透明渐变。若材质能力缺席，网页使用原有实色侧栏。
  *
@@ -1985,6 +2008,25 @@ mod tests {
   #[test]
   fn 不给后台服务分配控制台窗口的那个标志值() {
     assert_eq!(daemon::CREATE_NO_WINDOW, 0x0800_0000);
+  }
+
+  /**
+   * **侧栏材质只在 macOS 申请**（topos-windows-solid-sidebar，用户 2026-10-30 裁决）。
+   * Windows 判为实色时壳不调任何材质 API，能力位报 false，网页走实色档与标题栏同底。
+   */
+  #[test]
+  fn windows_侧栏用实色不申请原生材质() {
+    assert_eq!(sidebar_material_for("windows"), SidebarMaterial::Solid);
+  }
+
+  #[test]
+  fn macos_侧栏保留原生材质() {
+    assert_eq!(sidebar_material_for("macos"), SidebarMaterial::Native);
+  }
+
+  #[test]
+  fn linux_侧栏用实色() {
+    assert_eq!(sidebar_material_for("linux"), SidebarMaterial::Solid);
   }
 
   #[test]

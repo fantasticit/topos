@@ -7,10 +7,33 @@
 
 ## 实现（Red → Green → Refactor → Wire）
 
-- [ ] Red：壳判定纯函数的 `cargo test`、Windows 窗口配置的 vitest、外观设置项的浏览器用例。
-- [ ] Green：`sidebar_material_for` + 合并 `install_native_material`；Windows 窗口配置不透明；设置项按能力位渲染。
-- [ ] 变异检验：Windows 判定改回原生材质；Windows 窗口配置改回透明；设置项改回禁用态。
-- [ ] 受影响测试、typecheck、lint、Sumi check。
+- [x] Red：
+  - `window-chrome.test.ts`「Windows 平台配置完整复写窗口……」改为只差 `decorations: false`；`window-background.test.ts`
+    改为「只有 macOS 材质窗口启用透明背景……」（Windows `transparent: false`、底色等于主配置、`lib.rs` 经
+    `sidebar_material_for(std::env::consts::OS)` 判定）。改前 2 条红。
+  - `lib.rs` 新增 `windows_侧栏用实色不申请原生材质`、`macos_侧栏保留原生材质`、`linux_侧栏用实色` 三条 `cargo test`。
+    **如实记录**：等 `prepare-bundle` 期间先写了实现，所以 cargo 的先红是事后把实现块换回 `HEAD` 版本、保留新用例复现的：
+    编译失败（`cannot find function sidebar_material_for` / `cannot find type SidebarMaterial`，6 处）。
+  - `appearance-layout.browser.test.ts`：无原生材质时「降低侧栏透明度」开关数量为 0。改前红 1 条（`expected 1 to be +0`）。
+- [x] Green：`sidebar_material_for` 判定 + 三平台 `install_native_material` 合成一个、平台差异只剩 `apply_native_material`；
+      `tauri.windows.conf.json` 改回 `transparent: false`、`backgroundColor: #F1F1F3`；设置项只在 `translucencyAvailable` 时渲染。
+- [x] Wire：`install_native_material` 仍在 `setup` 里调用，判定在它的第一行；设置项走既有 `translucencyAvailable` 能力位，无新接线点。
+      旧路径：Windows 的 `install_native_material` 与 macOS 版合并，`native-material-windows.rs` 作回退路径保留（经 `apply_native_material` 编译期引用）。
+      `cargo xwin check --target x86_64-pc-windows-msvc` 通过（唯一告警是既有的 `system_preferences.rs` 未用变体）。
+- [x] 变异检验（均逐字节还原，`cmp` 确认）：
+  - Windows 窗口配置改回 `transparent: true` + `#00000000`：desktop vitest 红 2 条。
+  - `sidebar_material_for` 对 `"windows"` 判 `Native`（壳仍申请材质）：`cargo test` 红 1 条；desktop vitest 0 条（它只看接线不看判定，符合预期）。
+  - 删掉 `install_native_material` 里的判定（判定函数对、但没人问它）：desktop vitest 红 1 条；`cargo test` 0 条但出现两条 dead_code 告警。
+  - 设置项恒渲染：浏览器用例红 1 条；设置项恒不渲染：红 1 条（macOS 有材质那一页找不到开关）。
+  - `"macos"` 不再判 `Native`：`cargo test` 红 1 条（macOS 不受影响的守卫）。
+- [x] 受影响测试、typecheck、lint、Sumi check（结果见交接与提交说明）。
+
+## 已知口子
+
+- 网页侧没有新增会变红的用例：前端只认能力位、不推断平台，Windows 实色由壳的能力位 false 驱动；
+  「能力位 false → 标题栏与侧栏同一 token」由 WT-01 的既有浏览器用例守着（亮 / 暗），本次复跑通过。
+- 窗口底色是定值亮色，暗色档用户首帧前可能见一帧浅色窗口底，与 Linux 及 #348 之前的 Windows 相同（`topos-first-paint` 欠账）。
+- 本机无 Windows，以上全部是源码、配置与交叉编译层面的证据。
 
 ## 真机验收
 

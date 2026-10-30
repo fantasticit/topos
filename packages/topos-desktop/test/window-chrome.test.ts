@@ -51,16 +51,17 @@ describe('沉浸式标题栏', () => {
     expect(windows.map((one) => [one.label, one.decorations ?? true])).toEqual([['main', true]]);
   });
 
+  /*
+   * Windows 全系侧栏实色（topos-windows-solid-sidebar）：窗口不透明、底色与主配置同值，
+   * 与主配置相比只差「关掉系统标题栏」一格。
+   */
   it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {
     expect(windowsPlatform).toEqual(
       windows.map((one) =>
         Object.fromEntries(
-          Object.entries({
-            ...one,
-            decorations: false,
-            transparent: true,
-            backgroundColor: '#00000000',
-          }).filter(([key]) => key !== 'trafficLightPosition'),
+          Object.entries({ ...one, decorations: false }).filter(
+            ([key]) => key !== 'trafficLightPosition',
+          ),
         ),
       ),
     );
