@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 配色只取真实 tokens.css，零颜色字面量（control/rules/ux-design-principles.md §6.2）。 -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 36px 40px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 15px/1.6 var(--font);
+      }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      .meta { margin: 0 0 24px; color: hsl(var(--subtle)); font-size: 13px; }
+      .screen { margin: 0 0 34px; }
+      .screen > h2 { margin: 0 0 4px; font-size: 16px; }
+      .screen > .lede { margin: 0 0 14px; color: hsl(var(--subtle)); font-size: 13px; }
+      .window {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 520px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        overflow: hidden;
+        min-height: 340px;
+      }
+      .window.single { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+      .transcript { padding: 22px 28px; }
+      .reply { max-width: 640px; }
+      .reply p { margin: 0 0 12px; }
+      .reply ul { margin: 0 0 12px; padding-left: 20px; }
+      .reply li { margin: 0 0 6px; }
+
+      /* 外链：现状不变——蓝字 + 实线下划线。 */
+      .ext {
+        color: hsl(var(--tone-blue));
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+        text-decoration-color: hsl(var(--tone-blue) / 0.4);
+      }
+      /* 文件链接：前置文件字形 + 虚线下划线。与外链靠「字形 + 线型」两处区分，颜色只是第三重。 */
+      .file {
+        display: inline;
+        padding: 1px 3px 1px 2px;
+        margin: 0 -1px;
+        border-radius: var(--radius-chip);
+        color: hsl(var(--tone-blue));
+        text-decoration: underline dashed;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.24em;
+        text-decoration-color: hsl(var(--tone-blue) / 0.55);
+        cursor: pointer;
+      }
+      .file svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
+      .file.hover { background: var(--hover-bg); text-decoration-style: solid; text-decoration-color: hsl(var(--tone-blue)); }
+      .file.focus { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+      /* 越出工作区：不是链接，不摆点了没反应的东西；路径原样降一档给出，便于用户自己去找。 */
+      .outside-path {
+        font-family: var(--font-mono);
+        font-size: 0.86em;
+        padding: 0.08em 0.4em;
+        border-radius: 5px;
+        background: hsl(var(--foreground) / 0.05);
+        color: hsl(var(--foreground) / 0.62);
+      }
+      .tooltip {
+        display: inline-block;
+        margin: 4px 0 0 18px;
+        padding: 6px 10px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.86);
+        color: hsl(var(--background));
+        font-size: 12px;
+        line-height: 1.5;
+        max-width: 380px;
+      }
+      .callout {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 0 7px;
+        border-radius: var(--radius-pill);
+        border: 1px dashed hsl(var(--tone-violet) / 0.7);
+        color: hsl(var(--tone-violet));
+        font-size: 11px;
+        line-height: 18px;
+        vertical-align: 1px;
+        white-space: nowrap;
+      }
+
+      /* 右栏：沿用现有侧边栏页签与「工作区文件」面板的结构。 */
+      .inspector { border-left: 1px solid hsl(var(--border)); display: flex; flex-direction: column; min-width: 0; }
+      .tabs { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .tab { padding: 4px 10px; border-radius: var(--radius-control); color: hsl(var(--subtle)); }
+      .tab.on { background: var(--active-bg); color: hsl(var(--foreground)); font-weight: 600; }
+      .tabs .x { margin-left: auto; color: hsl(var(--subtle)); padding: 0 6px; }
+      .fb-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .fb-head .ro { color: hsl(var(--subtle)); font-size: 12px; }
+      .fb-body { display: grid; grid-template-columns: 186px minmax(0, 1fr); flex: 1; min-height: 250px; }
+      .tree { padding: 8px 6px; font-size: 13px; }
+      .search { margin: 0 4px 8px; padding: 4px 8px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); color: hsl(var(--subtle)); font-size: 12px; }
+      .row { padding: 3px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .row.d1 { padding-left: 22px; }
+      .row.sel { background: var(--active-bg); font-weight: 600; }
+      .pv { border-left: 1px solid hsl(var(--border)); display: flex; flex-direction: column; min-width: 0; }
+      .pv-head { display: flex; justify-content: space-between; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid hsl(var(--border)); }
+      .pv-head span { color: hsl(var(--subtle)); }
+      .pv-img {
+        margin: 14px; flex: 1; min-height: 150px; border-radius: var(--radius-card);
+        background:
+          linear-gradient(160deg, hsl(var(--tone-indigo) / 0.35), hsl(var(--tone-teal) / 0.25)),
+          hsl(var(--foreground) / 0.06);
+        display: grid; place-items: center; color: hsl(var(--foreground) / 0.55); font-size: 12px;
+      }
+      .placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; text-align: center; }
+      .placeholder .what { font-weight: 600; }
+      .placeholder .why, .placeholder .next { color: hsl(var(--foreground) / 0.66); font-size: 13px; max-width: 260px; }
+      .placeholder .actions { display: flex; gap: 8px; }
+      .btn { padding: 3px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); font-size: 13px; }
+      .status { display: flex; justify-content: space-between; padding: 3px 12px; border-top: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.55); font-size: 11px; }
+      .glyph-warn { width: 22px; height: 22px; color: hsl(var(--tone-amber)); }
+
+      .notes { margin: 12px 0 0; padding-left: 18px; color: hsl(var(--subtle)); font-size: 12.5px; }
+      .notes li { margin: 0 0 3px; }
+      .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+      .frame { border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); padding: 12px 14px; background: hsl(var(--card)); font-size: 12.5px; }
+      .frame b { display: block; margin-bottom: 4px; }
+      .frame span { color: hsl(var(--subtle)); }
+    </style>
+    <title>工作区文件链接 UX 初稿</title>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <!-- 线形字形，只用 currentColor。 -->
+      <symbol id="g-image" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M3.5 1.8h6l3 3v9.4h-9z M9.5 1.8v3h3"/><path fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" d="M5 12.6l2-2.6 1.6 1.7 1.2-1.3 1.7 2.2z"/><circle cx="6.4" cy="7.4" r="0.9" fill="currentColor"/></symbol>
+      <symbol id="g-doc" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M3.5 1.8h6l3 3v9.4h-9z M9.5 1.8v3h3"/><path stroke="currentColor" stroke-width="1.2" d="M5.6 8.4h4.8M5.6 10.6h4.8"/></symbol>
+      <symbol id="g-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3.5l9 16h-18z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 10v4.6"/><circle cx="12" cy="17.3" r="1.1" fill="currentColor"/></symbol>
+    </svg>
+
+    <h1>工作区文件链接</h1>
+    <p class="meta">topos-workspace-file-links · 初稿 v0.1 · 2026-10-30 · <b>状态：初稿，待确认</b> · 设计源：本文件（同目录 PNG 由无头 Chrome 截出）</p>
+
+    <section class="screen">
+      <h2>UX-01 · 正文里的三类引用</h2>
+      <p class="lede">外链现状不变；指向工作区的文件链接加前置文件字形与虚线下划线；越出工作区的路径不再是链接。</p>
+      <div class="window single">
+        <div class="transcript">
+          <div class="reply">
+            <p>已用生图模型重做。这版是月下云海中的白衣女修士，身旁有悬浮飞剑。</p>
+            <p>
+              <span class="file"><svg><use href="#g-image"/></svg>查看新图片</span>
+              <span class="callout">① 文件链接 · 常态</span>
+            </p>
+            <ul>
+              <li>
+                参考了 <span class="ext">配色指南</span>
+                <span class="callout">② 外链 · 现状不变</span>
+              </li>
+              <li>
+                设定稿见 <span class="file hover"><svg><use href="#g-doc"/></svg>notes/设定.md</span>
+                <span class="callout">③ 文件链接 · 悬停（实线 + 浅底）</span>
+              </li>
+              <li>
+                上一版在 <span class="file focus"><svg><use href="#g-image"/></svg>out/修仙美女-初版.png</span>
+                <span class="callout">④ 文件链接 · 键盘聚焦</span>
+              </li>
+              <li>
+                背景沿用 共享背景 <span class="outside-path">../shared/背景.png</span>
+                <span class="callout">⑤ 越出工作区 · 纯文本 + 原路径</span>
+                <br /><span class="tooltip">无法在应用内预览：此路径不在当前工作区内。可在文件管理器中按此路径查找。</span>
+              </li>
+              <li>
+                <span class="file"><svg><use href="#g-image"/></svg>月下云海</span>
+                <span class="callout">⑥ 图片语法 <code>![月下云海](out/a.png)</code> · 按文件链接显示</span>
+              </li>
+            </ul>
+          </div>
+          <ul class="notes">
+            <li>①③④ 悬停提示：「在侧边栏中预览 out/修仙美女-生图版.png」；读屏同文。</li>
+            <li>字形按扩展名分两种：图片文件用图片字形，其余用文档字形。不再细分，避免一行一个图标。</li>
+            <li>⑤ 绝对路径、<code>~/</code>、<code>../</code> 越界、<code>file:</code> 与 Windows 盘符路径都落这一档；没有工作区上下文的正文（插件页面等）同样落这一档。</li>
+            <li>⑥ 不内联取图：理由见 design.md D5（同一张图在转录里已有交付卡片，内联等于出现两次）。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen">
+      <h2>UX-02 · 点击后：右栏「工作区文件」页签打开并预览</h2>
+      <p class="lede">与在「工作区文件」目录里点这个文件完全一致：目录选中该行，右侧预览，底栏显示路径。</p>
+      <div class="window">
+        <div class="transcript">
+          <div class="reply">
+            <p>已用生图模型重做。这版是月下云海中的白衣女修士，身旁有悬浮飞剑。</p>
+            <p><span class="file focus"><svg><use href="#g-image"/></svg>查看新图片</span> <span class="callout">点击</span></p>
+          </div>
+        </div>
+        <aside class="inspector">
+          <div class="tabs"><span class="tab">任务监控</span><span class="tab on">工作区文件</span><span class="tab">浏览器</span><span class="x">×</span></div>
+          <div class="fb-head"><b>文件</b><span class="ro">只读</span></div>
+          <div class="fb-body">
+            <div class="tree">
+              <div class="search">搜索文件</div>
+              <div class="row">▾ 工作区</div>
+              <div class="row d1">▸ notes</div>
+              <div class="row d1">▾ out</div>
+              <div class="row d1" style="padding-left:36px">修仙美女-初版.png</div>
+              <div class="row d1 sel" style="padding-left:36px">修仙美女-生图版.png</div>
+            </div>
+            <div class="pv">
+              <div class="pv-head"><b>修仙美女-生图版.png</b><span>×</span></div>
+              <div class="pv-img">图片预览（沿用现有文件预览）</div>
+            </div>
+          </div>
+          <div class="status"><span>out/修仙美女-生图版.png</span><span>image/png</span></div>
+        </aside>
+      </div>
+      <div class="frames">
+        <div class="frame"><b>帧 1 · 点击前</b><span>右栏关闭或停在别的页签。触发：单击 / Enter / 空格。</span></div>
+        <div class="frame"><b>帧 2 · 过渡</b><span>沿用右栏现有的展开与页签切换，不新增动效；超过 180 ms 未返回时预览区显示「正在读取文件…」（现有）。</span></div>
+        <div class="frame"><b>帧 3 · 打开</b><span>目录逐级展开到该文件并选中；焦点留在正文里被点的链接上，再按一次 Tab 进入右栏。减少动态效果：无补间，直接切换。</span></div>
+      </div>
+    </section>
+
+    <section class="screen">
+      <h2>UX-03 · 文件不存在</h2>
+      <p class="lede">右栏照常打开到同一处，预览区给三段式说明；不弹全局提示，不显示宿主原文与本机绝对路径。</p>
+      <div class="window">
+        <div class="transcript">
+          <div class="reply">
+            <p>旧的分镜在 <span class="file focus"><svg><use href="#g-image"/></svg>out/分镜-03.png</span> <span class="callout">点击</span></p>
+          </div>
+        </div>
+        <aside class="inspector">
+          <div class="tabs"><span class="tab">任务监控</span><span class="tab on">工作区文件</span><span class="tab">浏览器</span><span class="x">×</span></div>
+          <div class="fb-head"><b>文件</b><span class="ro">只读</span></div>
+          <div class="fb-body">
+            <div class="tree">
+              <div class="search">搜索文件</div>
+              <div class="row">▾ 工作区</div>
+              <div class="row d1">▸ notes</div>
+              <div class="row d1">▾ out</div>
+              <div class="row d1" style="padding-left:36px">修仙美女-初版.png</div>
+              <div class="row d1" style="padding-left:36px">修仙美女-生图版.png</div>
+            </div>
+            <div class="pv">
+              <div class="placeholder" role="alert">
+                <svg class="glyph-warn"><use href="#g-warn"/></svg>
+                <div class="what">未找到文件 out/分镜-03.png</div>
+                <div class="why">它可能已被移动、重命名或删除。</div>
+                <div class="next">请在左侧目录中查找该文件；若刚刚生成，可刷新目录后重试。</div>
+                <div class="actions"><span class="btn">重试</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="status"><span>out/分镜-03.png</span><span>只读</span></div>
+        </aside>
+      </div>
+      <ul class="notes">
+        <li>「重试」是现有按钮；「刷新目录」是面板头部现有按钮——指路只指已存在的动作。</li>
+        <li>宿主为「不存在」给出独立错误码，文案由界面按码给出；不再把含本机绝对路径的系统原文透给界面（现状会透，见 design.md D6）。</li>
+      </ul>
+    </section>
+  </body>
+</html>
