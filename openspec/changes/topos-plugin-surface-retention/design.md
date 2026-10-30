@@ -1,0 +1,167 @@
+# 插件界面保留与会话续期
+
+- 日期：2026-10-29
+- 状态：裁决已由用户拍板（见「用户裁决」）；UX 初稿见「界面可见变化」一节，**待确认**。
+- 基线：`fix/settings-plugin-pane-height`（`4a36d908a`）。行号以该基线为准，`app/` = `packages/topos-app/src/app/`，`host/` = `packages/topos-host/src/`。
+
+## 背景与根因
+
+插件界面（surface）每次挂载都经 `plugin.surface.open` 向宿主要一张会话：
+
+- `host/plugin-surface.ts:13`：`SESSION_TTL_MS = 5 min`；`:106-174` 每次 open 签一枚新 token 与新 nonce，路径是 `/plugin-surface/<token>/<entry>`；`:204-211` 的 `liveSession` 过期即删，**访问不滑动**；`servePluginSurface` 遇到未知或过期 token 一律 404。`host/control.ts:105` 只有 `open` 一条 RPC。
+- iframe 文档 URL 与嵌入模块的 `import(src)` URL 都带着这枚 token。桌面壳的 `topos-plugin://…/plugin-surface/<token>/…` 原样转给宿主（`packages/topos-desktop/src-tauri/src/lib.rs:383-…`），受同一约束。
+- App 的 `app/routing/plugin-surface-token.ts:7-32` 在到期前 5 秒重新 open 一次、换一张新 token，**只喂给 control 调用**；iframe 的 `src` 与模块 URL 不变。
+- 因此 App 只能在 token 过期前把隐藏的界面丢掉：`app/composition/use-route-surface-cache.ts` 每处最多 4 个、隐藏 4 分钟。主窗口 route 与设置弹窗的插件栏目各用一份，其余槽位卸载即丢。
+
+结论：**取消时限的唯一出路是宿主对同一 token 滑动续期**。换一张新 token 不行——iframe 的文档 URL 换不掉，换了就等于重载。
+
+## 用户裁决（2026-10-29）
+
+1. 宿主对同一 token 滑动续期，取消缓存时限；补「卸载时吊销」。
+2. 保留范围：A 页面型 + B 常驻型纳入；C 实例型不纳入（见下表）。
+3. **不设上限**：不按数量淘汰、不按时间释放；只按失效条件作废。
+4. 下列既有裁决被推翻或替代，被推翻的 change 里各加一行注记指向本 change，不改其原文论证。
+
+## 推翻的既有裁决
+
+| #   | 出处                                                                                                                            | 原裁决                                                                                          | 原理由                   | 现在                                                                                                                  | 为什么                                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 1   | `topos-plugin-route-cache/design.md`「交互裁决」第 3 条；同 change spec「缓存失效」                                             | 只保留少量最近访问的路由页；隐藏页必须在会话五分钟有效期前失效                                  | token 不能续期           | **推翻**：不按数量、不按时间淘汰                                                                                      | 前提（token 不能续期）由本 change 的 `plugin.surface.renew` 移除；用户裁决不设上限                           |
+| 2   | `topos-plugin-route-cache/design.md`「实现边界」                                                                                | 路由层保留近期页面，不改变其他槽位的 `active=false` 卸载契约                                    | 控制范围                 | **推翻**：A 类槽位全部进入统一保留层，B 类改为隐藏                                                                    | 用户报告的正是其他槽位重开即重载；范围由用户裁决扩到 A + B                                                   |
+| 3   | `topos-windows-material-plugin-return/design.md` S3「复用钩子，缓存算法与上限不改」及失效表；`specs/desktop-ui/spec.md` 场景 S3 | 设置与主窗口各 4 个、合计 8 个；隐藏 4 分钟；「想保留更久须先让宿主支持滑动续期，不在本次范围」 | 同上                     | **推翻**：两张表合并为一个统一保留层，无数量、无时间上限；连接代次不再进键                                            | 该裁决自己写明的前提（宿主滑动续期）由本 change 兑现；连接代次改由重连后的续期结果判定，宿主没重启时不必重载 |
+| 4   | `topos-calendar-reminder-recovery/design.md`「根因与范围」                                                                      | 凭证到期时按需**重新签发**，不重挂载界面                                                        | 修 control 调用 403      | **替代**：改为同一 token 滑动续期                                                                                     | 重新签发只救得了 control 调用，救不了资源路径；新机制同时覆盖两者，行为更强，不是倒退                        |
+| 5   | `topos-unified-plugin-boundary/design.md` §12.6；`specs/plugin-application-surface/spec.md:106、184`                            | 会话 URL「短期、不可猜」                                                                        | 防止地址泄露后被长期复用 | **改写语义**：「不可猜；挂载期间由 App 经 control 通道滑动续期，卸载或失效即吊销；App 停止续期后至多 5 分钟自然过期」 | 见下「安全面」                                                                                               |
+
+裁决 6（检视分区按会话 key 强制重建，commit `62440498a`）不推翻其目的，只换手段：从「key 变化即重建」改为「按 `sessionId` 多实例保留」，插件仍不需要监听上下文变化。裁决 7（`openPanel` 每次换代）属于 C 类，**维持不变**。
+
+## 宿主续期协议
+
+### RPC
+
+两条都只在 control 通道（长期凭证）上注册，与 `plugin.surface.open` 并列在 `host/control.ts` 的 `METHODS` 表里。iframe 与嵌入模块经界面端口能发的只有 `control.call` 等平台请求，**够不到这两条**。control 方法名是字符串，`@topos/app` 的宿主桥 `call(method, params)` 直接透传，不需要另登记类型表；也不涉及协议版本（control RPC 不在 `protocol/version.ts` 的帧与日志版本里）。
+
+```
+plugin.surface.renew  { sessionToken: string }  → { expiresAt: number }
+plugin.surface.close  { sessionToken: string }  → { closed: boolean }
+```
+
+参数名用 `sessionToken`，与 `plugin.surface.open` 结果里的字段同名（App 手里拿的就是它），不另起一个 `token`。
+
+### 续期
+
+- 成功：同一 token 的 `expiresAt` 延到 `now + SESSION_TTL_MS`（仍是 5 分钟），返回新的 `expiresAt`。路径、nonce、token 都不变。
+- 拒绝：抛 `PLUGIN_SURFACE_RENEWAL_REJECTED`，`error.data.reason` 是下面的闭集之一，**并且同时吊销该会话**（拒绝后资源立刻 404，不再活到原到期时间）：
+
+| `reason`               | 判据                                                                                                                       | App 侧含义                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `unknown`              | 表里没有这枚 token（从未签发、已吊销、已被清扫、宿主已重启）                                                               | 作废条目；可见的立即重开       |
+| `expired`              | token 还在表里但 `expiresAt <= now`（App 续晚了）                                                                          | 同上                           |
+| `unavailable`          | 插件或该界面已不在目录里，或 runtime 界面所属插件不再 `active`/`degraded`（management 界面不受停用影响，与 open 同一判据） | 作废；不再重开（导航会撤下它） |
+| `digest-changed`       | 目录里该插件的包摘要与签发时记录的不一致（升级、重装）                                                                     | 作废；重开会拿到新摘要的会话   |
+| `contribution-changed` | 嵌入界面：当前活动 generation 的贡献不存在，或 generation / entry / export 与签发时不同                                    | 作废；重开                     |
+
+原因只用于诊断与区分「要不要重开」；App 对前两者与后三者唯一的区别是「这个界面还在不在导航里」，而那由目录决定，不由 reason 决定。所以 **App 不得按 reason 写分支去「修复」续期**，拒绝即作废。
+
+- 摘要比对的是**目录**（`pluginCatalogOf`）里的摘要，不重新哈希磁盘。磁盘上的包内容被改动而目录未刷新时，`safeResource` 每次取资源仍会重算摘要并 403——资源层的守卫不变，续期不重复它。
+- 嵌入贡献的 generation 在 open 时记进会话（原先不记）；续期按同一 owner、同一 surface 重新取当前活动 generation 的贡献比对。
+
+### 吊销
+
+- `close` 立刻从表里删掉该 token，之后资源 404、control 调用 `PLUGIN_SURFACE_CONTROL_FORBIDDEN`。
+- 幂等：未知 token 返回 `{ closed: false }`，不报错——App 在卸载、作废、页面关闭时都可以无条件调一次，不必先确认它还活着。
+- 不校验调用方是否「拥有」该 token：control 通道本身已是长期凭证鉴权的单一客户端，token 不可猜；吊销一枚别人的 token 需要先知道它。
+
+### 不变量
+
+- 表的大小以「当前保留的界面数 + 最近 5 分钟内被丢弃但未吊销的数」为界。签发前的 `sweepExpired` 不变，续期过的会话因 `expiresAt` 已延长而不会被清。
+- App 停止续期（崩溃、强杀、断网后不再重连）后，所有 token 至多 5 分钟自然过期——这是「不设上限」在宿主侧的兜底，**宿主不另设数量上限**。
+- 宿主重启：表在进程内存里，随进程消失；重连后续期一律 `unknown`。
+
+### 安全面
+
+token 从「至多 5 分钟」变为「挂载期间滑动续期」。判断可接受，理由：
+
+1. token 只出现在该界面自己的文档 URL、模块 URL 与 App 内存里；`Referrer-Policy: no-referrer` 不变，CSP 禁止 iframe 直连网络与子 frame。
+2. 续期只走 control 通道；界面自己续不了自己的命。泄露的地址若脱离 App，没有人续期，5 分钟后失效——与现状相同。
+3. 现状下 App 卸载后 token 还活满 5 分钟；加了 `close` 之后，卸载即吊销，**这一面比现状更紧**。
+4. 资源层每次取资源仍校验摘要；停用或升级时续期被拒并吊销，旧地址不会因续期而跨代存活。
+
+## App 侧保留机制（下一棒实现）
+
+### 原则
+
+- **只认声明，不点名插件**：保留策略只按 manifest 已有的 `slot`、`layout`、`execution`、`lifecycle`，以及平台自己的上下文（工作区、会话、连接）取值。不出现任何插件 id（`control/rules/plugin-boundary.md`）。
+- **iframe 不能搬家**：iframe 节点离开文档再插回就会重载（WebKit 不支持 `moveBefore`）。所以统一机制是「**容器不卸载，只隐藏**」，不做全局停放层再按坐标盖回去（会和弹窗焦点陷阱、滚动裁剪、z 序冲突）。嵌入界面理论上可以挪 DOM，但不为它单开一条路径。
+
+### 三类
+
+| 类       | 槽位                                                                                                       | 处理                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| A 页面型 | route；settings（pane / plugin / diagnostics）；conversation-overlay（工作栏弹窗）；conversation-inspector | 进入统一保留层，按键命中；离开时隐藏                                                                 |
+| B 常驻型 | composer-addon（inline、popover）；app-feedback                                                            | 不进保留表；「不满足可见条件就 `return null`」改为 `hidden` + `inert` + `visible=false`；键补 digest |
+| C 实例型 | transcript-card、input-request、`openPanel` 抽屉                                                           | **不纳入**，维持现状                                                                                 |
+
+### 组件
+
+1. `SurfaceRetentionProvider`（`app/routing/` 新建，挂在 `AppWorkspace` 根部，与 `PluginFeedbackLayer` 同层）：一张保留表，条目 `{ key, scope, session, expiresAt, state }`。**无数量上限、无时间淘汰。**
+2. 统一键：`[scope, slot, pluginId, surfaceId, digest, workspaceId, contextKey]`。`contextKey` 对会话绑定的槽（工作栏弹窗、检视分区）是 `sessionId`，其余为空。**连接代次不进键**，改由重连后续期判定。
+3. `useRetainedSurfaces(scope, activeKey, candidates)` 取代 `use-route-surface-cache.ts`（删除旧文件与 `MAX_RETAINED_ROUTES` / `RETENTION_MS`）。
+4. `<RetainedSurfaceFrame>`：抽出 `WorkspaceRoutes.tsx:139-146` 与 `RetainedSettingsSurfaces.tsx:76-88` 两处逐字相同的 `hidden` / `inert` / `visible` 包装。
+
+### 续期调度
+
+- Provider 对**每个保留条目**（可见与隐藏都算）在 `expiresAt - 60 s` 调 `plugin.surface.renew`；成功更新 `expiresAt`，被拒即作废该条目。
+- `plugin-surface-token.ts` 不再 open 换签：control 调用使用的 token 与资源路径同一枚，它的到期由 Provider 的续期维持。
+- 条目作废、所在容器真正卸载（例如工作区被删除）、窗口 `pagehide` 时调 `plugin.surface.close`。
+
+### 失效条件（穷举）
+
+| 条件                          | 判据住在哪                                    | 结果                                             |
+| ----------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| 插件停用 / 界面从运行清单消失 | 目录（导航不再给出该候选）                    | 立即卸载并 close                                 |
+| 包摘要变化                    | 键含 digest                                   | 旧条目卸载并 close；新键重开                     |
+| 工作区变化                    | 键含 workspaceId                              | 旧工作区条目**保留**（切回命中）；不跨工作区复用 |
+| 会话变化（会话绑定槽）        | 键含 contextKey                               | 旧会话条目保留；切回命中                         |
+| 续期被拒（任一 reason）       | 宿主                                          | 作废；可见的立即重开，隐藏的下次进入重开         |
+| 宿主重启                      | 重连后续期 `unknown`，或 `previewOrigin` 变化 | 同上                                             |
+| 界面处于失败态                | 承载器                                        | 失败的不保留；重试走重新 open                    |
+
+「工作区 / 会话变化」不作废旧条目，只是不命中——这正是「不设上限」的代价所在，见下节。
+
+### 断连与重连
+
+- 断连（`bridge === undefined`）期间**冻结，不卸载**：iframe 留在文档里，整块 `inert`，顶部显示一行不靠颜色的状态说明（UX 初稿 S2）。现状是把 iframe 换成「后台服务连接中断」状态块（`PluginSurfaceHost.tsx:319-321`），iframe 离开文档，重连后必然重载。
+- 拿到新 bridge 后对每个保留条目续期：成功则把 bridge 换绑（`performRequest` 与 topics 的 `source` 改读 ref，再 `topics.refresh`），**不重开**；失败才作废。`InspectorSections` 的 `useLastBridge` 是现成先例。
+- `previewOrigin`（当轮端点端口）变化意味着宿主换了进程，iframe 的源已失效，直接作废，不必等续期结果。
+
+### `PluginSurfaceHost.tsx` 先拆
+
+它已 525 行，贴着 `max-lines`。要加「bridge 经 ref」「冻结态」「续期改道」三件事，必须先在测试保护下拆：建议把会话签发与续期（`:102-138` 一段与 `useSurfaceSessionToken`）抽成 `use-surface-session.ts`，把握手与端口（`:180-314` 的 `connect` effect）抽成 `use-surface-channel.ts`，把状态块（失败、加载、断连）抽成 `PluginSurfaceStates.tsx`。拆分单独一个提交，行为零变化。
+
+## 内存与「不设上限」的风险
+
+实测下界（诊断 §2.5；Playwright 1.62.1，`sandbox="allow-scripts"` iframe 载入仓内已构建的界面产物，完成握手但不应答任何平台请求，DOM 只有根节点；取浏览器整棵进程树 RSS）：
+
+| 引擎                           | 界面   | N=0    | 1   | 4   | 8   | 边际 / 个（4→8）        |
+| ------------------------------ | ------ | ------ | --- | --- | --- | ----------------------- |
+| Chromium（≈ Windows WebView2） | 界面 A | 389 MB | 440 | 517 | 624 | ≈27 MB                  |
+| Chromium                       | 界面 B | 390    | 448 | 541 | 651 | ≈28 MB                  |
+| WebKit（≈ macOS WKWebView）    | 界面 A | 318    | 369 | 414 | 441 | ≈7 MB（第一个约 50 MB） |
+| WebKit                         | 界面 B | 319    | 369 | 396 | 447 | ≈13 MB                  |
+
+如实说明：
+
+- 这是**下界**：没有渲染、没有数据；同一 bundle 重复 N 次可能共享字节码缓存。真实界面渲染并载入数据后的单个成本**证据不足**，需要真机（WKWebView / WebView2）用活动监视器或 `memory` 面板量。
+- 嵌入界面没有独立文档，成本是模块 + DOM，**没测**。另有一个与保留无关的现存问题：每次重开都以新 URL 重新 `import` 整张模块图，旧模块实例留在文档的模块表里不回收（ESM 语义）——保留反而减轻它。
+- **最坏情形不封顶**：保留条目数 = 进程生命期内访问过的不同（界面 × 工作区 × 会话绑定上下文）组合数。检视分区与工作栏弹窗按会话多实例保留，在多个会话之间来回切的用户会让它们**按会话数线性增长**。以 WebKit 边际 10 MB、Chromium 边际 28 MB 粗算，50 个隔离 iframe 就是 0.5–1.4 GB 的下界。
+- 用户已裁决接受这个风险，**不设上限、不设空闲释放**。本 change 不偷偷加兜底。作为可观测性，App 应在诊断里暴露当前保留条目数（按 isolated / embedded 分开），宿主已有 `pluginSurfaceSessionCount`；若真机出现内存问题，回到用户重新裁决上限，而不是在实现里自定一个数。
+
+## 界面可见变化
+
+UX 初稿与 spec 单独一个提交，早于任何界面实现（`control/rules/ux-design-workflow.md`）。本节在该提交里补齐图片。纯宿主的续期与吊销不可见。
+
+## Wire 与验证计划
+
+- 宿主：`test/plugin-surface-renewal.test.ts` 起真实监听端口，经 control WebSocket（与 App 的宿主桥同一通道）调 open / renew / close，用可控时钟推进：续期过的会话越过原 TTL 后懒加载子资源仍 200；不续期则 404；close 后 404；各拒绝原因可区分且拒绝即吊销。
+- App（下一棒）：见 tasks.md。
+- 变异检验：续期不延长、摘要校验失效、close 不删除，各记红几条，记进 tasks.md。

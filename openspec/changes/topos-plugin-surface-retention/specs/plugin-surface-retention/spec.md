@@ -1,0 +1,91 @@
+# 插件界面保留与会话续期
+
+本规格替代 `topos-plugin-route-cache` spec「缓存失效」中「临近会话有效期时重新加载」、
+`topos-windows-material-plugin-return` spec 场景 S3 中的数量与时间上限，以及
+`topos-unified-plugin-boundary` `specs/plugin-application-surface/spec.md` 中「短期 session」的字面含义
+（用户裁决 2026-10-29，理由见本 change design.md「推翻的既有裁决」）。
+
+## 宿主
+
+### Requirement: 同一会话滑动续期
+
+宿主 SHALL 提供 `plugin.surface.renew { sessionToken } → { expiresAt }`，只在 control 通道上可调用。
+续期 SHALL 延长同一 token 的到期时间，路径、token、nonce 均不变。
+
+#### Scenario: 续期过的界面越过原有效期仍能取资源
+
+- **GIVEN** App 打开一个界面，取得 token 与到期时间 T
+- **WHEN** App 在 T 之前续期，时间随后越过 T
+- **THEN** 该 token 下的文档与子资源 SHALL 仍以 200 交付
+- **AND** 同一 token 的 control 调用 SHALL 仍被接受
+
+#### Scenario: 未续期的界面到期失效
+
+- **GIVEN** App 打开一个界面后从未续期
+- **WHEN** 时间越过到期时间
+- **THEN** 该 token 下的资源 SHALL 返回 404
+
+#### Scenario: 续期被拒时给出可区分的原因并吊销
+
+- **WHEN** token 未知、已过期、插件或界面已不可用、目录摘要与签发时不同，或嵌入界面的活动贡献换代
+- **THEN** 宿主 SHALL 以 `PLUGIN_SURFACE_RENEWAL_REJECTED` 拒绝，`reason` 分别为
+  `unknown` / `expired` / `unavailable` / `digest-changed` / `contribution-changed`
+- **AND** 被拒的 token SHALL 立即失效，其资源返回 404
+
+#### Scenario: 管理界面不受停用影响
+
+- **GIVEN** 一个 `lifecycle: 'management'` 的界面
+- **WHEN** 其插件被停用后 App 续期
+- **THEN** 续期 SHALL 成功（与签发同一判据）
+
+### Requirement: 吊销
+
+宿主 SHALL 提供 `plugin.surface.close { sessionToken } → { closed }`，只在 control 通道上可调用，幂等。
+
+#### Scenario: 吊销后立即不可用
+
+- **WHEN** App 吊销一个仍有效的 token
+- **THEN** 该 token 下的资源 SHALL 立即返回 404，control 调用 SHALL 被拒绝
+- **AND** 再次吊销 SHALL 返回 `closed: false` 而不报错
+
+## App（界面侧，下一棒实现；UX 初稿见本 change design.md「界面可见变化」）
+
+### Requirement: 页面型与常驻型界面保留
+
+A 页面型（route；settings 的 pane / plugin / diagnostics；工作栏弹窗；检视分区）与 B 常驻型
+（输入框扩展 inline / popover；app-feedback）界面 SHALL 在离开后保留原 DOM、会话与界面内状态，
+重开时直接显示，不再签发会话、不显示加载占位。保留 SHALL NOT 按数量或时间淘汰。
+C 实例型（转录卡、输入请求、`openPanel` 抽屉）维持现状。
+
+#### Scenario: 重开直接显示原状态
+
+- **GIVEN** 用户打开过一个页面型插件界面并已就绪，在其中滚动或输入
+- **WHEN** 用户离开并在任意时长之后返回（期间未发生失效条件）
+- **THEN** 界面 SHALL 显示离开前的状态，`plugin.surface.open` 调用次数 SHALL 不增加
+
+#### Scenario: 隐藏期间续期
+
+- **GIVEN** 一个保留中的隐藏界面
+- **WHEN** 其会话临近到期
+- **THEN** App SHALL 续期同一 token，而不是重新签发
+
+#### Scenario: 失效条件作废
+
+- **WHEN** 插件停用、包摘要变化、续期被拒、宿主重启，或界面处于失败态
+- **THEN** 对应条目 SHALL 作废并吊销；下次进入重新加载
+- **AND** 工作区或会话变化 SHALL 只让旧条目不被命中，不作废它
+
+#### Scenario: 检视分区按会话保留
+
+- **GIVEN** 用户在会话甲、乙的检视分区都打开过插件分区
+- **WHEN** 用户从乙切回甲，或关闭右栏后重开
+- **THEN** 甲的分区 SHALL 直接显示原状态，不重新加载
+
+### Requirement: 断连冻结
+
+后台服务连接中断期间，已显示的插件界面 SHALL 保留在原位、不可交互，并以文字（不只靠颜色）说明
+内容可能不是最新；重连后续期成功 SHALL 直接恢复交互，不重新加载。
+
+### Requirement: 加载占位延迟
+
+所有槽位首次加载时 SHALL 在约 150 ms 内不显示加载占位；超过阈值才显示。
