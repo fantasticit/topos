@@ -1,6 +1,6 @@
 # 桌面界面规范：Windows 侧栏实色
 
-设计初稿：WS-01 v1，2026-10-30，状态「初稿，待用户确认」，源文件 `../../assets/windows-solid-sidebar-v1.html`。
+设计初稿：WS-01 v1，2026-10-30，状态「用户已确认（2026-10-30）」，源文件 `../../assets/windows-solid-sidebar-v1.html`。
 按用户 2026-10-30 裁决落图。本规格取代 `topos-windows-material-plugin-return/specs/desktop-ui/spec.md`
 场景 S1（Windows 侧栏材质）。
 
