@@ -19,7 +19,7 @@ const T0 = Date.parse('2026-10-29T08:00:00Z');
 const POLL = { timeout: 15_000 } as const;
 
 /** 界面文档：报到一次，按平台协议握手，收到探测就按相对地址拉一张子资源。 */
-const CHILD = `<!doctype html><meta charset="utf-8"><body>示例界面<script>
+const CHILD = `<!doctype html><meta charset="utf-8"><body>示例界面<div style="height:5000px"></div><script>
 const q = new URLSearchParams(location.search);
 const surfaceId = q.get('surface');
 parent.postMessage({ kind: 'fixture.loaded', surfaceId }, '*');
@@ -27,6 +27,11 @@ parent.postMessage({ kind: 'topos.surface.connect', nonce: q.get('nonce'),
   protocol: { major: 1, minor: 0 }, surfaceId, generation: 1 }, '*');
 addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.kind === 'fixture.scroll') {
+    if (typeof data.y === 'number') scrollTo(0, data.y);
+    parent.postMessage({ kind: 'fixture.scrolled', n: data.n, y: scrollY }, '*');
+    return;
+  }
   if (data.kind !== 'fixture.probe') return;
   const image = new Image();
   const reply = (ok) => parent.postMessage({ kind: 'fixture.probed', n: data.n, ok }, '*');
@@ -35,6 +40,13 @@ addEventListener('message', (event) => {
   image.src = 'lazy-chunk.png?n=' + data.n + '&now=' + data.now;
 });
 </script></body>`;
+/** 嵌入界面模块：在宿主文档里画一块可滚动的区域，报到一次。 */
+const EMBEDDED = `export function mountPluginSurface(element) {
+  element.innerHTML = '<div data-fixture-scroller style="height:200px;overflow:auto">' +
+    '<div style="height:3000px">示例嵌入界面</div></div>';
+  window.postMessage({ kind: 'fixture.loaded', surfaceId: 'e' }, '*');
+  return () => {};
+}`;
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
@@ -76,14 +88,18 @@ function rpc(method: string, params: Record<string, unknown>, now: number) {
     const sessionToken = `token-${String(host.issued)}`;
     const surfaceId = String(params['surfaceId']);
     host.sessions.set(sessionToken, { expiresAt: now + TTL });
+    const embedded = surfaceId.startsWith('e');
     return {
       result: {
-        path: `/plugin-surface/${sessionToken}/index.html?nonce=n-${sessionToken}&surface=${surfaceId}`,
+        path: embedded
+          ? `/plugin-surface/${sessionToken}/surface.js`
+          : `/plugin-surface/${sessionToken}/index.html?nonce=n-${sessionToken}&surface=${surfaceId}`,
         nonce: `n-${sessionToken}`,
         sessionToken,
         generation: 1,
         expiresAt: now + TTL,
-        execution: 'isolated',
+        execution: embedded ? 'embedded' : 'isolated',
+        ...(embedded ? { exportName: 'mountPluginSurface' } : {}),
       },
     };
   }
@@ -119,6 +135,11 @@ function serveSurface(request: IncomingMessage, response: ServerResponse): boole
   if (session === undefined || session.expiresAt <= now) {
     response.statusCode = 404;
     response.end();
+    return true;
+  }
+  if (match[2] === 'surface.js') {
+    response.setHeader('content-type', 'text/javascript; charset=utf-8');
+    response.end(EMBEDDED);
     return true;
   }
   const html = match[2] === 'index.html';
@@ -236,6 +257,21 @@ for (const [name, engine] of engines) {
         host.closed.filter((token) => Number(token.slice('token-'.length)) > host.base);
       await expect.poll(ours, POLL).toEqual([first]);
       expect(host.sessions.has(first)).toBe(false);
+    });
+
+    it('隐藏再显示：iframe 文档与嵌入界面的滚动位置都保持', async () => {
+      expect(await page.evaluate(() => window.fixture?.scroll('a', 1200))).toBe(1200);
+      await page.evaluate(() => window.fixture?.show('e'));
+      await waitLoads(page, { a: 1, e: 1 });
+      const scroller = page.locator('[data-fixture-scroller]');
+      await scroller.evaluate((element) => {
+        element.scrollTop = 900;
+      });
+      await page.evaluate(() => window.fixture?.show('a'));
+      await expect.poll(() => page.evaluate(() => window.fixture?.scroll('a')), POLL).toBe(1200);
+      await page.evaluate(() => window.fixture?.show('e'));
+      await expect.poll(() => scroller.evaluate((element) => element.scrollTop), POLL).toBe(900);
+      expect(await loadsOf(page)).toEqual({ a: 1, e: 1 });
     });
 
     afterEach(async () => {

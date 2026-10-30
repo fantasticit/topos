@@ -21,6 +21,8 @@ interface FixtureControls {
   disable(id: string): void;
   loads(): Record<string, number>;
   probe(id: string): Promise<boolean>;
+  /** 让 iframe 文档滚到 `y`（不给只读），答复它此刻的滚动位置。 */
+  scroll(id: string, y?: number): Promise<number>;
 }
 
 declare global {
@@ -59,27 +61,37 @@ function surfaceOf(id: string): PluginCatalogSurface {
     slot: 'route',
     layout: 'page',
     lifecycle: 'runtime',
-    execution: 'isolated',
+    execution: id.startsWith('e') ? 'embedded' : 'isolated',
   };
 }
 
 const loads: Record<string, number> = {};
 const probes = new Map<number, (ok: boolean) => void>();
+const scrolls = new Map<number, (y: number) => void>();
 let probeSeq = 0;
 window.addEventListener('message', (event) => {
-  const data = event.data as { kind?: string; surfaceId?: string; n?: number; ok?: boolean };
+  const data = event.data as {
+    kind?: string;
+    surfaceId?: string;
+    n?: number;
+    ok?: boolean;
+    y?: number;
+  };
   if (data.kind === 'fixture.loaded' && data.surfaceId !== undefined) {
     loads[data.surfaceId] = (loads[data.surfaceId] ?? 0) + 1;
   }
   if (data.kind === 'fixture.probed' && data.n !== undefined) {
     probes.get(data.n)?.(data.ok === true);
   }
+  if (data.kind === 'fixture.scrolled' && data.n !== undefined) {
+    scrolls.get(data.n)?.(data.y ?? -1);
+  }
 });
 
 function Harness() {
   const [active, setActive] = useState('a');
   const [bridge, setBridge] = useState<PluginSurfaceBridge | undefined>(makeBridge);
-  const [available, setAvailable] = useState(['a', 'b']);
+  const [available, setAvailable] = useState(['a', 'b', 'e']);
   useEffect(() => {
     window.fixture = {
       show: setActive,
@@ -98,6 +110,15 @@ function Harness() {
             { kind: 'fixture.probe', n: probeSeq, now: Date.now() },
             '*',
           );
+        }),
+      scroll: (id, y) =>
+        new Promise<number>((resolve) => {
+          const frame = document.querySelector<HTMLIFrameElement>(
+            `iframe[data-plugin-surface="${id}"]`,
+          );
+          probeSeq += 1;
+          scrolls.set(probeSeq, resolve);
+          frame?.contentWindow?.postMessage({ kind: 'fixture.scroll', n: probeSeq, y }, '*');
         }),
     };
   }, []);
