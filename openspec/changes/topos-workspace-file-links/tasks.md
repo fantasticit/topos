@@ -29,7 +29,14 @@
 - [x] `@topos/app`：按错误码给三段式提示（UX-03）
 - [x] Wire（浏览器用例）：`topos-app/test/integration/workspace-file-links.browser.test.ts`，真实会话视图 + 真实文件栏 hook，宿主为内存替身；亮 1280 / 暗 700 两档
 - [ ] Wire（桌面真机）：未做，见下一条
-- [x] 变异检验：结果记在本 change 的实现交接里（去掉 local-ref 转换 / harden 恢复默认 / 宿主不做 realpath 复验 / NOT_FOUND 退回原文）
+- [x] 变异检验（改坏 → 跑 → `git checkout` 还原，shasum 与 diff 双确认）：
+  - 去掉 `rehypeLocalReferences`：单元 7/9 红，浏览器 Wire 2/2 红；
+  - `harden` 恢复默认策略：单元 1 红（`test/shared/ui` 145 条中「javascript: / file: / data: 只剩文字」），浏览器 Wire 2/2 红；
+  - `locateInWorkspace` 去掉 realpath 复验：1 红（符号链接逃逸）。**如实说明**：去掉之后逃逸仍被随后的 `confinedPath` 以
+    `WORKSPACE_BROWSER_LINK` 拒绝，杀死它的是错误码断言，不是「放行了外部文件」；
+  - `confinedPath` 去掉末尾 realpath 复验：**存活**（0 红）。这道复验只防「逐段 lstat 之后被并发换成外部软链」的竞态，
+    确定性复现需要注入文件系统，本 change 未做；它是既有代码，行为未改；
+  - `WORKSPACE_BROWSER_NOT_FOUND` 退回原文透传：3 红。
 - [ ] 对照初稿逐项验收，真机截图亮 / 暗 / 窄窗各一，文件名带构建短 SHA
 
 ## 已知口子
