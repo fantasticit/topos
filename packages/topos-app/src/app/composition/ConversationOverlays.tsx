@@ -40,6 +40,8 @@ export function RetainedConversationOverlays(props: {
   /** 全目录：身份带包摘要；可用身份不受当前会话是否固定的影响。 */
   readonly catalog?: readonly PluginCatalogRow[] | undefined;
   readonly conversation: OverlayConversation | undefined;
+  /** 当前会话所在的工作区：会话或工作区被删除时，保留着的弹窗随之释放。 */
+  readonly workspaceId?: string | undefined;
   /** 此刻打开的那一个；只有停在对话页时才显示。 */
   readonly open: PluginCatalogSurface | undefined;
   readonly onClose: () => void;
@@ -55,6 +57,7 @@ export function RetainedConversationOverlays(props: {
             key: surfaceKey(identity, undefined, conversation.sessionId),
             identity,
             value: { surface, conversation },
+            context: { workspaceId: props.workspaceId, sessionId: conversation.sessionId },
           };
         });
   const available = new Set(

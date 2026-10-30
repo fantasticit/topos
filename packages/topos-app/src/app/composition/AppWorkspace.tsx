@@ -80,6 +80,7 @@ import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
+import { useSurfaceContexts } from './use-surface-contexts.js';
 
 /**
  * 等多久才画那张启动过渡页。
@@ -392,6 +393,7 @@ export function AppWorkspace(props: AppProps) {
         avatars={agentAvatars}
         pluginCatalog={live.pluginCatalog}
         onOpenLocalPage={onOpenLocalPage}
+        surfaceContexts={useSurfaceContexts(live)}
       >
         <NativeWindowControls />
         <StartupCurtainGate ready={startupCurtainReady(live)} />

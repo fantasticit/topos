@@ -5,7 +5,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
  *
  * - **不设上限**：不按数量淘汰、不按时间释放。条目只在失效时作废：身份（槽位、插件、界面、包摘要）
  *   不再出现在可用集合里——插件停用、界面撤下、摘要变化——即卸载，承载器卸载时吊销会话。
- * - 工作区、会话这类上下文只决定「命中哪一条」，不作废旧条目：切回去直接命中。
+ * - 工作区、会话这类上下文只决定「命中哪一条」，不作废旧条目：切回去直接命中。只有它们**已不存在**
+ *   （删除、归档出清单）时，隐藏着的条目才释放（`SurfaceContextsProvider` 给出存在性）。
  * - 只认 manifest 字段与平台上下文，不认识任何具体插件。
  * - 续期由每个承载器自己的租约维持（隐藏的也续）；这里登记活着的会话，供页面关闭时吊销。
  */
@@ -56,6 +57,48 @@ export function useSurfaceRetentionRegistry(): SurfaceRetentionRegistry | null {
   return useContext(RegistryContext);
 }
 
+/**
+ * 平台此刻知道还存在的工作区与会话（`workspace.list` 与会话清单）。只在连上且开场完成后给；
+ * 不给（`null`）即不按存在性释放任何条目——没连上时的「没列出」不等于「已删除」。
+ */
+export interface SurfaceContexts {
+  readonly workspaces: ReadonlySet<string>;
+  readonly sessions: ReadonlySet<string>;
+  /** 会话清单已经列过的工作区；只有在这些工作区里，「清单里没有」才算会话已不存在。 */
+  readonly listedWorkspaces: ReadonlySet<string>;
+}
+
+const ContextsContext = createContext<SurfaceContexts | null>(null);
+
+export function SurfaceContextsProvider(props: {
+  readonly value: SurfaceContexts | null;
+  readonly children: ReactNode;
+}) {
+  return <ContextsContext.Provider value={props.value}>{props.children}</ContextsContext.Provider>;
+}
+
+/** 条目所在的上下文：工作区或会话已被删除（或归档出清单）时，隐藏着的条目即释放。 */
+export interface RetentionContext {
+  readonly workspaceId?: string | undefined;
+  readonly sessionId?: string | undefined;
+}
+
+function contextGone(context: RetentionContext | undefined, known: SurfaceContexts): boolean {
+  const workspaceId = context?.workspaceId;
+  if (workspaceId === undefined || workspaceId === '') {
+    return false;
+  }
+  if (!known.workspaces.has(workspaceId)) {
+    return true;
+  }
+  const sessionId = context?.sessionId;
+  return (
+    sessionId !== undefined &&
+    known.listedWorkspaces.has(workspaceId) &&
+    !known.sessions.has(sessionId)
+  );
+}
+
 export interface RetentionCandidate<T> {
   /** 统一键：身份 + 上下文（工作区、会话）。 */
   readonly key: string;
@@ -67,12 +110,21 @@ export interface RetentionCandidate<T> {
    * 即释放，而不是作为一条「无工作区」的旧条目与之并存。
    */
   readonly transient?: boolean | undefined;
+  /** 所在的工作区与会话；缺省即不随它们的删除释放。 */
+  readonly context?: RetentionContext | undefined;
 }
 
 export interface RetainedSurface<T> {
   readonly key: string;
   readonly value: T;
   readonly visible: boolean;
+}
+
+interface StoredEntry<T> {
+  readonly identity: string;
+  readonly value: T;
+  readonly transient: boolean;
+  readonly context: RetentionContext | undefined;
 }
 
 /**
@@ -85,7 +137,8 @@ export function useRetainedSurfaces<T>(
   candidates: readonly RetentionCandidate<T>[],
   available: ReadonlySet<string> = new Set(candidates.map((candidate) => candidate.identity)),
 ): readonly RetainedSurface<T>[] {
-  const store = useRef(new Map<string, { identity: string; value: T; transient: boolean }>());
+  const known = useContext(ContextsContext);
+  const store = useRef(new Map<string, StoredEntry<T>>());
   const entries = store.current;
   const active = new Set<string>(typeof activeKey === 'string' ? [activeKey] : (activeKey ?? []));
   for (const candidate of candidates) {
@@ -94,6 +147,7 @@ export function useRetainedSurfaces<T>(
         identity: candidate.identity,
         value: candidate.value,
         transient: candidate.transient === true,
+        context: candidate.context,
       });
     }
   }
@@ -104,9 +158,11 @@ export function useRetainedSurfaces<T>(
     }),
   );
   for (const [key, entry] of entries) {
+    const hidden = !active.has(key);
     if (
       !available.has(entry.identity) ||
-      (entry.transient && !active.has(key) && activeIdentities.has(entry.identity))
+      (entry.transient && hidden && activeIdentities.has(entry.identity)) ||
+      (hidden && known !== null && contextGone(entry.context, known))
     ) {
       entries.delete(key);
     }

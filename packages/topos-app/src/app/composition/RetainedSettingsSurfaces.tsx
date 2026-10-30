@@ -57,6 +57,7 @@ export function RetainedSettingsSurfaces(props: Props) {
       identity,
       value: { item, workspace },
       transient: workspace === undefined,
+      context: { workspaceId: workspace?.id },
     };
   });
   const active = props.open

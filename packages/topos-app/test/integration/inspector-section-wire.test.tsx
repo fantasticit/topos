@@ -69,6 +69,8 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
   Object.defineProperty(host, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
   const original = host.call.bind(host);
   const opened: Array<Record<string, unknown> | undefined> = [];
+  const closed: string[] = [];
+  const sessions = ['a', 'b'];
   host.call = async (method, params) => {
     if (method === 'workspace.list') {
       return [{ id: 'main', name: 'main' }];
@@ -83,20 +85,35 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
       return catalog(state.current);
     }
     if (method === 'session.list' || method === 'session.list-all') {
-      return [{ sessionId: 'a', workspaceId: 'main', phase: 'idle', pendingRequests: [] }];
+      return sessions.map((sessionId) => ({
+        sessionId,
+        workspaceId: 'main',
+        phase: 'idle',
+        pendingRequests: [],
+      }));
+    }
+    if (method === 'session.archive') {
+      sessions.splice(sessions.indexOf(String(params?.sessionId)), 1);
+      return {};
+    }
+    if (method === 'plugin.surface.close') {
+      closed.push(String(params?.sessionToken));
+      return { closed: true };
     }
     if (method === 'plugin.surface.open') {
       opened.push(params);
       return {
         path: '/plugin-surface/opaque/dist/section.html',
         nonce: 'section-nonce',
-        sessionToken: 'section-session',
+        // 第一枚沿用固定值（上面那条握手用例按它对答），之后每次签发带序号，便于分辨吊销的是哪一份。
+        sessionToken:
+          opened.length === 1 ? 'section-session' : `section-session-${String(opened.length)}`,
         generation: 1,
       };
     }
     return original(method, params);
   };
-  return Object.assign(host, { opened });
+  return Object.assign(host, { opened, closed });
 }
 
 describe('会话检视分区槽接进 App 检视列', () => {
@@ -228,6 +245,33 @@ describe('会话检视分区槽接进 App 检视列', () => {
     await waitFor(() => expect(frame()?.closest('[hidden]')).toBeNull());
     expect(frame()).toBe(first);
     expect(host.opened).toHaveLength(1);
+  });
+
+  it('归档一个会话：它保留着的分区立即卸下并吊销，其余会话的不受影响', async () => {
+    const host = hostWith({ current: 'active' });
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('[data-inspector-toggle]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    const frames = () =>
+      document.querySelectorAll('[data-inspector-section="fixture-section"] iframe');
+    await waitFor(() => expect(frames()).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector('[data-session="b"]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-session="b"]') as HTMLElement);
+    if (
+      document.querySelector('[data-work-area]')?.getAttribute('data-inspector-open') !== 'true'
+    ) {
+      fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    }
+    await waitFor(() => expect(frames()).toHaveLength(2));
+
+    fireEvent.click(document.querySelector('[data-archive-session="a"]') as HTMLElement);
+    await waitFor(() => expect(frames()).toHaveLength(1));
+    expect(host.closed).toEqual(['section-session']);
   });
 
   it('插件停用后分区撤下并出现指向「插件」页的脚注', async () => {

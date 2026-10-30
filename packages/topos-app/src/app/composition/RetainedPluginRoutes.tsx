@@ -36,6 +36,7 @@ export function RetainedRouteSurfaces(props: {
       identity,
       value: { surface, workspace: props.workspace },
       transient: props.workspaceId === undefined || props.workspaceId === '',
+      context: { workspaceId: props.workspaceId },
     };
   });
   const activeKey = candidates.find((candidate) => candidate.value.surface.id === props.route)?.key;
@@ -78,6 +79,7 @@ export function RetainedConfigPages(props: {
         identity,
         value: { entry, workspace: props.workspace },
         transient: props.workspaceId === undefined || props.workspaceId === '',
+        context: { workspaceId: props.workspaceId },
       },
     ];
   });

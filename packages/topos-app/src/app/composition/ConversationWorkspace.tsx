@@ -221,6 +221,7 @@ function retainedOverlaysOf(
       surfaces={props.overlays?.surfaces ?? []}
       catalog={props.overlays?.catalog}
       conversation={conversation}
+      workspaceId={props.workspace?.id}
       open={routeIsTranscript(props.route) ? overlays.surface : undefined}
       onClose={overlays.onClose}
     />

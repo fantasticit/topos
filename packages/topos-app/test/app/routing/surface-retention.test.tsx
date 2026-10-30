@@ -3,7 +3,9 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  SurfaceContextsProvider,
   SurfaceRetentionProvider,
+  type SurfaceContexts,
   useRetainedSurfaces,
   useSurfaceRetentionRegistry,
   type RetentionCandidate,
@@ -105,5 +107,85 @@ describe('保留登记', () => {
       window.dispatchEvent(new Event('pagehide'));
     });
     expect(closes.map((close) => close.mock.calls.length)).toEqual([1, 1, 0]);
+  });
+});
+
+describe('工作区或会话已不存在', () => {
+  type ContextProps = Props & { readonly contexts: SurfaceContexts };
+  const scoped = (identity: string, workspaceId: string, sessionId?: string) => ({
+    key: JSON.stringify([identity, workspaceId, sessionId ?? null]),
+    identity,
+    value: identity,
+    context: { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) },
+  });
+  /** 存在性由上层提供方给出：每次 rerender 连同提供方一起换值。 */
+  function retainedWith(initialProps: ContextProps) {
+    const result: { current: readonly { key: string }[] } = { current: [] };
+    function Probe(props: Props) {
+      result.current = useRetainedSurfaces(props.active, props.candidates);
+      return null;
+    }
+    const tree = (props: ContextProps) => (
+      <SurfaceContextsProvider value={props.contexts}>
+        <Probe active={props.active} candidates={props.candidates} />
+      </SurfaceContextsProvider>
+    );
+    const view = render(tree(initialProps));
+    return { result, rerender: (props: ContextProps) => view.rerender(tree(props)) };
+  }
+  const contextsOf = (
+    workspaces: string[],
+    sessions: string[] = [],
+    listed: string[] = workspaces,
+  ): SurfaceContexts => ({
+    workspaces: new Set(workspaces),
+    sessions: new Set(sessions),
+    listedWorkspaces: new Set(listed),
+  });
+
+  it('所在工作区被删除：隐藏条目立即释放；此刻显示着的不受影响', () => {
+    const a = scoped('page', 'w1');
+    const b = scoped('page', 'w2');
+    const view = retainedWith({
+      active: a.key,
+      candidates: [a],
+      contexts: contextsOf(['w1', 'w2']),
+    });
+    view.rerender({ active: b.key, candidates: [b], contexts: contextsOf(['w1', 'w2']) });
+    expect(view.result.current).toHaveLength(2);
+    view.rerender({ active: b.key, candidates: [b], contexts: contextsOf(['w2']) });
+    expect(view.result.current.map((entry) => entry.key)).toEqual([b.key]);
+    view.rerender({ active: b.key, candidates: [b], contexts: contextsOf([]) });
+    expect(view.result.current.map((entry) => entry.key)).toEqual([b.key]);
+  });
+
+  it('所属会话被删除（其工作区的会话清单已知且不含它）：隐藏条目立即释放', () => {
+    const s1 = scoped('overlay', 'w1', 's1');
+    const s2 = scoped('overlay', 'w1', 's2');
+    const view = retainedWith({
+      active: s1.key,
+      candidates: [s1],
+      contexts: contextsOf(['w1'], ['s1', 's2']),
+    });
+    view.rerender({ active: s2.key, candidates: [s2], contexts: contextsOf(['w1'], ['s1', 's2']) });
+    expect(view.result.current).toHaveLength(2);
+    view.rerender({ active: s2.key, candidates: [s2], contexts: contextsOf(['w1'], ['s2']) });
+    expect(view.result.current.map((entry) => entry.key)).toEqual([s2.key]);
+  });
+
+  it('会话清单还不知道的工作区里的会话条目不释放（不把「没列出」当成「已删除」）', () => {
+    const s1 = scoped('overlay', 'w1', 's1');
+    const s2 = scoped('overlay', 'w2', 's2');
+    const view = retainedWith({
+      active: s1.key,
+      candidates: [s1],
+      contexts: contextsOf(['w1', 'w2'], ['s1'], ['w1']),
+    });
+    view.rerender({
+      active: s2.key,
+      candidates: [s2],
+      contexts: contextsOf(['w1', 'w2'], ['s2'], ['w2']),
+    });
+    expect(view.result.current.map((entry) => entry.key)).toEqual([s1.key, s2.key]);
   });
 });

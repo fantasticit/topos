@@ -170,7 +170,15 @@ function useRetainedSessionSections(
   const context = { conversation: sections.conversation, workspace: sections.workspace };
   return useRetainedSurfaces(
     shown ? key : undefined,
-    [{ key, identity: 'conversation-inspector', value: context, transient: sessionId === null }],
+    [
+      {
+        key,
+        identity: 'conversation-inspector',
+        value: context,
+        transient: sessionId === null,
+        context: { workspaceId: sections.workspace?.id, sessionId: sessionId ?? undefined },
+      },
+    ],
     INSPECTOR_SESSIONS,
   );
 }
