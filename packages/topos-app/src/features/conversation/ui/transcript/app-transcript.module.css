@@ -596,14 +596,6 @@
   white-space: pre-wrap;
 }
 
-/* 码给排障用，压得比正文更淡：它不是给用户读的那一句。 */
-.noticeCode {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.38);
-}
-
 /* 工具与单行提示属于同一活动流，连续出现时共用间距；正文和错误卡仍保留分隔。 */
 .body
   > :is(:global([data-process-open]), .noticeLine)

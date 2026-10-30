@@ -876,6 +876,11 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
 
 const PROCESS_KINDS = new Set(['think', 'tool']);
 const TURN_PROCESS_KINDS = PROCESS_KINDS;
+/**
+ * 成功轮次里收进摘要的告示级别（用户裁决 2026-10-30，`topos-assistant-process-summary`
+ * 裁决 5）。失败级不在其列：它必须直接可见；收场帧那一行没有级别，也不在其列。
+ */
+const PROCESS_NOTICE_LEVELS = new Set(['warn', 'info']);
 
 /**
  * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
@@ -884,6 +889,7 @@ const TURN_PROCESS_KINDS = PROCESS_KINDS;
 function isProcessRow(row: GuiRow): boolean {
   return (
     TURN_PROCESS_KINDS.has(row.kind) ||
+    (row.kind === 'notice' && PROCESS_NOTICE_LEVELS.has(row.status ?? '')) ||
     (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
   );
 }
@@ -998,6 +1004,9 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
 /**
  * 一条提示或一次报错。
  *
+ * **只显示正文，不显示码**（用户裁决 2026-10-30）：`RUN_UNCONFINED` 一类是内部标识，
+ * 用户读不懂也用不上。码只留在 `data-notice-code` 上供排障读取。
+ *
  * 用 antd 的 `Alert`：级别（`error` / `warn` / `info`）本来就该长得不一样，
  * 而这套映射由主题 Provider 管，不必在这里自己画一套颜色。
  */
@@ -1010,7 +1019,7 @@ function NoticeRow(props: { row: GuiRow }) {
     'data-notice-code': props.row.name,
     'data-notice-level': props.row.status,
     'data-notice-count': String(repeats),
-    // 排障时码比文案有用（下面 Alert 那支自己的注释这么说）：码得抄得走，桌面壳整页禁选。
+    // 正文要抄得走，桌面壳整页禁选。
     'data-selectable': true,
     /*
      * **占一块还是占一行**，用我们自己的词说出来。
@@ -1038,8 +1047,6 @@ function NoticeRow(props: { row: GuiRow }) {
         // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
         // 而合并之后只剩最后那一条正文。
         title={`${text}${times}`}
-        // 排障时码比文案有用：文案会改，码是拿去搜的那个。
-        {...(props.row.name === undefined ? {} : { description: props.row.name })}
       />
     );
   }
@@ -1052,9 +1059,6 @@ function NoticeRow(props: { row: GuiRow }) {
         {text}
         {times}
       </span>
-      {props.row.name === undefined ? null : (
-        <span className={styles.noticeCode}>{props.row.name}</span>
-      )}
     </div>
   );
 }

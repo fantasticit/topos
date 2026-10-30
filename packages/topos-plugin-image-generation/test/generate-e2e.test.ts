@@ -32,6 +32,7 @@ import {
   type AgentEvent,
   type EventFrame,
 } from '@topos/core/protocol';
+import { replayEvents } from '@topos/core';
 import { PRESENTATION_FIELD } from '@topos/core/extension';
 import { makeAgentFixture, textStep, toolStep, userInput } from '@topos/core/testing';
 import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
@@ -174,6 +175,21 @@ describe('模型画完图，转录里看得见那张图', () => {
     const blocks = display.blocks as readonly Record<string, unknown>[];
 
     expect(blocks.find((block) => block.kind === 'text')?.text).toBe(PROMPT);
+  });
+
+  it('结果卡写进会话日志：重开会话时由日志回放出同一张卡', async () => {
+    const made = await runOnce();
+
+    const replayed = replayEvents(await made.session.log.records()).find(
+      (event) => isUnknownAgentEvent(event) && event.unknownType === IMAGE_GENERATED_EVENT_TYPE,
+    );
+    const payload =
+      replayed !== undefined && isUnknownAgentEvent(replayed)
+        ? (replayed.payload as Record<string, unknown>)
+        : {};
+    const display = payload[PRESENTATION_FIELD] as Record<string, unknown> | undefined;
+
+    expect(String(display?.title)).toContain('out/cat.webp');
   });
 
   it('组合根没给事件出口时照样落盘——「没人看」与「工具炸了」必须分得开', async () => {

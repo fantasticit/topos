@@ -22,11 +22,19 @@
  * 撒谎的文件。所以扩展名换成真实格式的那一个，**并且把这件事写进返回给模型的那句话**
  * ——静默改名和静默写错一样坏：模型下一步会去读它以为写出来的那个路径。
  */
-import type { AgentEventSink, Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
+import type {
+  AgentEventSink,
+  SessionEvent,
+  Tool,
+  ToolContext,
+  ToolInputSchema,
+  ToolResult,
+} from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 import { guardWriteMode, guardWritePath } from '@topos/core/tool-guard';
 
-import { imageGeneratedEvent } from './events.js';
+import type { ImageDelivery, LandedImageFile } from './delivery.js';
+import { imageGeneratedEvent, imageGeneratedSessionEvent, type GeneratedImage } from './events.js';
 import { retargetExtension } from './media.js';
 import type { ImageBytes, ImageGenerateInput, ImageGenerationPort } from './types.js';
 
@@ -57,16 +65,31 @@ const SCHEMA: ToolInputSchema = {
   required: ['prompt', 'path'],
 };
 
+export type { LandedImageFile } from './delivery.js';
+
+/**
+ * 落盘之后的三个出口，**各自缺省即各自不做**：命令行今天一个都不给，而"没人看"必须与
+ * "工具炸了"分得开。
+ */
+export interface GenerateOutlets {
+  /** 宿主可见事件的出口：结果卡的实时帧、资料库交回的发布帧都从这里上线。 */
+  readonly emit?: AgentEventSink | undefined;
+  /** 把结果卡写进会话日志（`run.session.log.append`），重开会话由它回放。 */
+  readonly record?: ((event: SessionEvent) => Promise<unknown>) | undefined;
+  /** 把字节交给资料库，换回带文件块的发布帧（`delivery.ts`）。 */
+  readonly deliver?: ImageDelivery | undefined;
+}
+
 /**
  * 造出 `image_generate`。**给了本包那份配置就有它，没给就整块不装**（`runtime.ts` 判）。
  *
- * `emit` 是宿主可见事件的出口，用来在转录里留下**画完那张图的卡**（`events.ts`）。
- * 缺省即不发：命令行今天就不给，而"没人看"必须与"工具炸了"分得开。
+ * 第二个参数也接受一个裸事件出口——那是只要实时卡的旧形态，等价于 `{ emit }`。
  */
 export function createGenerateTool(
   generate: ImageGenerationPort['generate'],
-  emit?: AgentEventSink | undefined,
+  outlets: GenerateOutlets | AgentEventSink = {},
 ): Tool {
+  const resolved: GenerateOutlets = typeof outlets === 'function' ? { emit: outlets } : outlets;
   return {
     name: NAME,
     uiPresentation: { title: '生成图像', tone: 'violet', icon: 'image' },
@@ -95,17 +118,17 @@ export function createGenerateTool(
       } catch (error) {
         return endpointFailure(error);
       }
-      return land(context, { at, prompt, image, ...(emit === undefined ? {} : { emit }) });
+      return land(context, { at, prompt, image, outlets: resolved });
     },
   };
 }
 
-/** 一次落盘要用到的全部：写哪儿、画的是什么、字节、以及那张卡发给谁。 */
+/** 一次落盘要用到的全部：写哪儿、画的是什么、字节、以及落盘之后交给谁。 */
 interface Landing {
   readonly at: string;
   readonly prompt: string;
   readonly image: ImageBytes;
-  readonly emit?: AgentEventSink | undefined;
+  readonly outlets: GenerateOutlets;
 }
 
 function callOf(prompt: string, size: string | undefined): ImageGenerateInput {
@@ -139,15 +162,49 @@ async function land(context: ToolContext, landing: Landing): Promise<ToolResult>
    * **卡上的落点是 `finalAt`，不是模型给的 `at`。** 扩展名按实际字节校正过了；
    * 照模型给的那个画，用户点过去会扑空——而那正是这张卡要消灭的那种体验。
    */
-  landing.emit?.(
-    imageGeneratedEvent({
-      at: finalAt,
-      mediaType: image.mediaType,
-      byteLength: image.bytes.byteLength,
-      prompt: landing.prompt,
-    }),
-  );
+  const generated: GeneratedImage = {
+    at: finalAt,
+    mediaType: image.mediaType,
+    byteLength: image.bytes.byteLength,
+    prompt: landing.prompt,
+  };
+  await announce(landing.outlets, generated, {
+    name: baseNameOf(finalAt),
+    at: finalAt,
+    path: guarded.path,
+    mediaType: image.mediaType,
+    content: image.bytes,
+  });
   return { ok: true, output: landedText(at, finalAt, image) };
+}
+
+/** 落点的最后一段。落点是工作区相对路径，两种分隔符都认。 */
+function baseNameOf(at: string): string {
+  return at.split(/[\\/]/).filter(Boolean).at(-1) ?? at;
+}
+
+/**
+ * 落盘之后的呈现：结果卡（实时 + 会话日志）与本轮产物。**都只是呈现**——写日志失败、
+ * 资料库不可用，都不改变工具的结局：字节已经落盘，模型拿到的那句话照样成立。
+ */
+async function announce(
+  outlets: GenerateOutlets,
+  generated: GeneratedImage,
+  file: LandedImageFile,
+): Promise<void> {
+  const key = `image:${globalThis.crypto.randomUUID()}`;
+  outlets.emit?.(imageGeneratedEvent(generated, key));
+  await outlets.record?.(imageGeneratedSessionEvent(generated, key)).catch(() => undefined);
+  if (outlets.deliver === undefined) {
+    return;
+  }
+  try {
+    for (const frame of await outlets.deliver(file)) {
+      outlets.emit?.(frame);
+    }
+  } catch {
+    // 资料库缺席或拒收：只有结果卡，没有产物行——明确降级，不是错误。
+  }
 }
 
 /**
