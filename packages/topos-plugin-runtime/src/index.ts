@@ -67,6 +67,7 @@ export {
   type PluginPipelineResult,
   type PluginPipelineOptions,
 } from './candidate-pipeline.js';
+export { PLUGIN_IMPORT_CONCURRENCY } from './plugin-import-schedule.js';
 export {
   createPluginContributionRegistry,
   type OwnedPluginContribution,

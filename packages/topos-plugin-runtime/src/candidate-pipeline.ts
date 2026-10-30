@@ -17,6 +17,7 @@ import {
 } from './activation-failure.js';
 import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-graph.js';
 import { nativeCapabilityUnavailable } from './native-capability-policy.js';
+import { schedulePluginImports, type PluginImportResult } from './plugin-import-schedule.js';
 import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 /** 插件只认发行 catalog（design §23.2）；非内置安装来源已删除。 */
@@ -62,6 +63,8 @@ export interface PluginPipelineResult {
 
 export interface PluginPipelineOptions {
   readonly contributionSink?: PluginContributionSink;
+  /** 同时在途的插件入口 import 上限；缺省 `PLUGIN_IMPORT_CONCURRENCY`。 */
+  readonly importConcurrency?: number;
 }
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
@@ -139,6 +142,21 @@ function activated(outcome: PluginActivationOutcome | undefined): boolean {
   return outcome?.state === 'active' || outcome?.state === 'degraded';
 }
 
+/** 把调度器的落定结果还原成串行时 `await candidate.load()` 的语义：失败就抛出原错误。 */
+async function importedModule(
+  pending: Promise<PluginImportResult> | undefined,
+): Promise<ToposPluginModule> {
+  const result = await pending;
+  if (result?.kind === 'loaded') {
+    return result.module;
+  }
+  if (result?.kind === 'failed') {
+    throw result.error;
+  }
+  /* 必需依赖 import 失败时依赖方被跳过；走到这里说明依赖判定与调度不一致，按入口失败处理。 */
+  throw new Error('插件入口未加载：必需依赖的入口加载失败。');
+}
+
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
@@ -169,6 +187,8 @@ export async function activateCandidates(
     );
   }
 
+  /* import 按依赖分层并发进行；激活仍按拓扑序逐个进行，注册表与诊断顺序与串行时相同。 */
+  const imports = schedulePluginImports(graph.ordered, candidatesById, options.importConcurrency);
   const activations: PluginActivation[] = [];
   for (const manifest of graph.ordered) {
     const dependencyFailure = manifest.capability.dependencies.find(
@@ -194,7 +214,7 @@ export async function activateCandidates(
       continue;
     }
     try {
-      const module = await candidate.load();
+      const module = await importedModule(imports.get(manifest.id));
       const activation = await activatePlugin({
         manifest,
         generation: 1,
@@ -219,6 +239,9 @@ export async function activateCandidates(
       outcomes.set(manifest.id, failed(manifest.id, error));
     }
   }
+
+  /* 依赖方的 import 可能先于被依赖方 activate() 失败就已发出；管线返回前等它们落定，不留迟到的模块求值。 */
+  await Promise.all(imports.values());
 
   let revoking: Promise<void> | undefined;
   return Object.freeze({
