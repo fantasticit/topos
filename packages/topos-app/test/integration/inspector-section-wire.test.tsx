@@ -271,7 +271,8 @@ describe('会话检视分区槽接进 App 检视列', () => {
 
     fireEvent.click(document.querySelector('[data-archive-session="a"]') as HTMLElement);
     await waitFor(() => expect(frames()).toHaveLength(1));
-    expect(host.closed).toEqual(['section-session']);
+    // 吊销经桥异步送达宿主：卸下与送达不在同一拍，按送达等。
+    await waitFor(() => expect(host.closed).toEqual(['section-session']));
   });
 
   it('插件停用后分区撤下并出现指向「插件」页的脚注', async () => {
