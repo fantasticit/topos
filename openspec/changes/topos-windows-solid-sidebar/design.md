@@ -1,0 +1,80 @@
+# 设计：Windows 恢复侧栏实色
+
+裁决来源：**用户 2026-10-30「Windows 恢复侧边栏实体背景色」**，范围 Windows 全系（11 与 10），macOS 不变。
+推翻的原文与出处见 `proposal.md`「推翻了哪条裁决」。
+
+## UX 初稿（WS-01，v1，2026-10-30，状态：初稿，待用户确认）
+
+设计源：[windows-solid-sidebar-v1.html](assets/windows-solid-sidebar-v1.html)。产品表面全部读真实
+`packages/topos-app/src/shared/theme/tokens.css`，由无头 Chrome 以 `?scheme=light|dark` 各渲染一张。
+「修改前」那格的桌面渐变与模糊是**模拟的操作系统层**，只说明「侧栏透出桌面」；图上标注「按用户 2026-10-30 裁决落图」。
+
+![WS-01 亮色初稿](assets/windows-solid-sidebar-v1-light.png)
+
+![WS-01 暗色初稿](assets/windows-solid-sidebar-v1-dark.png)
+
+- **WS-01a 主窗口**：Windows 11 与 Windows 10 相同——窗口不透明，标题栏与侧栏同为一层实色窗口底
+  （沿用 `topos-windows-titlebar-surface` WT-01 v1，已有规则，本 change 不改样式）；唯一框架线仍在正文工作面。
+- **WS-01b 设置「外观」**：没有侧栏透明效果的窗口里，「降低侧栏透明度」整行不出现。
+
+## 交互约定
+
+- 入口：无新入口。WS-01a 是主窗口常态；WS-01b 在设置弹窗「外观」栏目末尾。
+- 加载：能力位查询期间 `data-translucency=pending`，CSS 只在 `native` 时透明，所以按实色绘制，不会先透后实。
+- 失败 / 降级：Windows 上没有「材质安装失败」这条路了——壳根本不申请材质。macOS 材质安装失败时与
+  Windows 同为实色，且同样不出现那一行。
+- 主题：亮 / 暗 / 跟随系统切换只改 token，标题栏与侧栏一起变（WT-01 已覆盖）。
+- 窄窗口（≤ 760px 侧栏自动收起）：标题栏仍读侧栏底 token，与现状相同。
+- 键盘：WS-01b 少了一个**本就不可聚焦**的禁用开关，焦点顺序中其余控件不变。
+
+## 改法（最小、可回退）
+
+### 壳（`packages/topos-desktop/src-tauri`）
+
+1. **判定只有一处**：`lib.rs` 新增平台无关的纯函数 `sidebar_material_for(os) -> SidebarMaterial`，
+   `"macos"` → `Native`，其余（含 `"windows"`）→ `Solid`。`install_native_material` 先问它，`Solid` 时**直接返回
+   false，不取窗口、不调任何材质 API**；只有 `Native` 才进入各平台的 `apply_native_material`。三个平台的
+   `install_native_material` 因此合成一个，平台差异只剩 `apply_native_material` 的 cfg 分支。
+   `cargo test` 在 macOS 上就能测到这个判定（Windows 目标的 `native-material-windows.rs` 在本机编不了）。
+2. **窗口不透明**：`tauri.windows.conf.json` 回到 `transparent: false`，`backgroundColor` 与主配置同为亮色档
+   `--background`（`#F1F1F3`）。只改壳判定而窗口仍透明，会在 WebView2 首帧前露出桌面（「CSS 实色但窗口仍透」）；
+   只改窗口而壳仍申请材质，能力位会报 true，网页按透明侧栏绘制，侧栏变成半透明色压在不透明窗口底上——两格必须一起改。
+3. **保留 `native-material-windows.rs`**：实现与系统调用核对原样保留，`apply_native_material` 的 Windows 分支
+   仍调用它，所以不是死代码。回退 = `sidebar_material_for` 加回 `"windows"` 一格 + Windows 窗口配置改回透明两格。
+
+已知代价（不是本次引入的新欠账）：窗口底色是定值亮色，暗色档用户在页面首帧前可能看到一帧浅色窗口底。
+这与 Linux、以及 #348 之前的 Windows 完全相同，欠账记在 `topos-first-paint/tasks.md`。
+
+### 网页（`packages/topos-app`）——不改
+
+前端只认能力位（`native_material_status` → `data-translucency`），不推断平台。能力位为 false 时
+`data-translucency=none`，`layout.module.css` 的实色档规则（`:not([data-translucency='native'])`）让标题栏与
+侧栏同读 `--sidebar-surface`。按能力位写的 Windows 原生材质档规则保留——它们在 Windows 上已不会命中，
+但删掉它们会让回退多一步、且不是本次裁决要求的；它们不按平台分支，也不会泄漏到 macOS（既有用例守着）。
+
+### 设置项（`packages/topos-plugin-app-theme`）
+
+「降低侧栏透明度」在没有原生材质的窗口里是一个**恒为禁用的开关**加一句原因
+（TS-04 v2）。本 change 之后，所有 Windows 用户都会恒看到它，而它：
+
+- 永远点不动——`ux-design-principles.md` §5.4「拿不到那一格就不摆那个按钮」；
+- 那句「当前设备或窗口不支持侧栏透明效果」在 Windows 上**不再真实**：不是设备不支持，是产品决定不用；
+- 没有任何可降低的东西——侧栏本来就是实色。
+
+所以裁决为：**这一行只在 `translucencyAvailable` 为真时渲染**。判据仍只有一处（壳上报的能力位），
+设置页不推断平台；顺带覆盖 Linux、浏览器与 macOS 材质安装失败。macOS 正常时这一行与现在完全相同。
+已持久化的 `reduceTransparency` 值不清除——它在无材质窗口里本来就不起作用，日后能力恢复时仍按用户上次的选择。
+
+## 验收映射
+
+| 屏             | 行为场景                                                             | 用例                                                                                               |
+| -------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| WS-01a         | Windows 侧栏判为实色，壳不申请材质；macOS 仍判原生材质；Linux 实色   | `src-tauri/src/lib.rs` 单元测试（`cargo test`）                                                    |
+| WS-01a         | Windows 窗口配置不透明，底色与主配置同为亮色档底色，其余字段完整复写 | `packages/topos-desktop/test/window-chrome.test.ts`、`window-background.test.ts`                   |
+| WS-01a 亮 / 暗 | 能力位为 false 时 Windows 标题栏与侧栏计算背景相等（同一 token）     | `packages/topos-app/test/app/shell/shell-layout-preview.browser.test.ts`（WT-01 既有，继续生效）   |
+| —              | Windows 规则不泄漏到 macOS                                           | 同上「Windows 主体边界不泄漏到 macOS 单层框架」；macOS 窗口配置由 `window-background.test.ts` 守着 |
+| WS-01b         | 无原生材质时没有「降低侧栏透明度」开关；有原生材质时开关可用         | `packages/topos-plugin-app-theme/test/appearance-layout.browser.test.ts`                           |
+
+用例只比较计算背景是否相等、档位属性与控件是否存在，不断言具体色值或文案。
+
+Windows 真机效果（窗口实际不透明、启动无透出、亮暗与窄窗）无法在本机验证，列为真机验收项。

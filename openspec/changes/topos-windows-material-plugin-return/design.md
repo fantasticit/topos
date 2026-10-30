@@ -1,5 +1,8 @@
 # Windows 侧栏材质与插件页面返回
 
+> **2026-10-30 状态：S1（Windows 侧栏材质）已被 `topos-windows-solid-sidebar` 取代**——用户裁决 Windows 全系恢复侧栏实色，
+> 壳不再申请系统材质、窗口不再透明。S2 / S3（设置弹窗插件栏目保留）不受影响。
+
 ## 根因证据
 
 - Windows 平台窗口配置把 `transparent` 设为 `false`，背景为不透明色；`install_native_material` 在非 macOS 平台恒返回 `false`。前端只在原生材质状态为真时使用透明侧栏，因此 Windows 不可能出现 macOS 的侧栏透底。
