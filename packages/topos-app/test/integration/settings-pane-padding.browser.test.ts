@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
@@ -88,4 +88,44 @@ describe('设置右栏的插件面板底部留白', () => {
       await page.close();
     }
   });
+});
+
+/**
+ * **iframe 版插件那一格要撑满滚动区的可用高度，不能退回 iframe 的缺省 150px。**
+ *
+ * 设置弹窗常驻（`RetainedSettingsSurfaces`）在滚动区与插件那一格之间多了一层保留层；它若只给
+ * `min-height` 不传确定高度，`height: 100%` 的链条在它这里断掉，iframe 只剩 150px，表单下半截被裁掉
+ * （用户截图：只剩三个标签，输入框与保存按钮都不见）。macOS 桌面端是 WebKit，两个引擎都量。
+ */
+describe('iframe 版插件那一格的高度', () => {
+  for (const engine of ['chromium', 'webkit'] as const) {
+    it(`撑满滚动区的可用高度（${engine}）`, async () => {
+      const launched = engine === 'chromium' ? browser : await webkit.launch();
+      const page = await launched.newPage({ viewport: { width: 900, height: 700 } });
+      try {
+        await page.goto(`${baseUrl}test/settings-pane-padding.html?mode=frame`, {
+          timeout: 20_000,
+        });
+        const frame = page.locator('iframe[data-plugin-surface="fixture"]');
+        await frame.waitFor();
+        const sizes = await page.evaluate(() => {
+          const scroll = document.querySelector<HTMLElement>('[data-settings-scroll]')!;
+          const style = getComputedStyle(scroll);
+          const available =
+            scroll.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+          const iframe = document.querySelector<HTMLIFrameElement>('iframe[data-plugin-surface]')!;
+          return { available, iframe: iframe.getBoundingClientRect().height };
+        });
+
+        expect(sizes.iframe).toBeGreaterThanOrEqual(sizes.available - 1);
+        // 被保留但不显示的那一格不占版面：保留层的 `display: flex` 不许盖掉 `hidden`。
+        expect(await page.locator('[data-fixture-hidden]').isVisible()).toBe(false);
+      } finally {
+        await page.close();
+        if (engine === 'webkit') {
+          await launched.close();
+        }
+      }
+    }, 60_000);
+  }
 });

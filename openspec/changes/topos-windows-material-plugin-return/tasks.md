@@ -27,3 +27,11 @@
 - [x] 验证：`test/integration`、`test/app`、`test/features/{security,preferences,diagnostics}` 共 237 个文件 1473 条通过；浏览器用例 `settings-pane-padding`、`modal-titlebar` 17 条通过；app `tsc --noEmit` 与 `pnpm lint` 通过。
 - [ ] 已知口子：主窗口 `WorkspaceRoutes` 的路由缓存键没有连接代次，重连后旧 iframe 仍靠 `PluginSurfaceHost` 随桥重开，不在本次范围。宿主 token 5 分钟 TTL 未改，保留期仍是 4 分钟。
 - [ ] 真机：macOS／Windows 原生窗口亮暗与窄窗截图（本次未做）。
+
+## S3 回归：iframe 版插件设置页只剩 150px（2026-10-29）
+
+- [x] 现场：用户安装 #349 的 dmg 后，设置弹窗「Agent 对话」一格只显示到三个标签，输入框、说明与保存按钮全被裁掉。
+- [x] 根因：S3 在滚动区 `.content` 与插件那一格之间加了常驻保留层 `.retainedSettingsSurface`，它只有 `min-height: 100%`、不是 flex 容器，不构成确定高度；页面布局插件格下 `height: 100%` 的链条在它这里断掉，iframe 退回缺省 150px。内嵌执行的插件格不走 iframe，不受影响，所以只有 iframe + 页面布局的那一格中招。既有几何夹具不含 iframe 也不含保留层，没拦住。
+- [x] 修复：保留层改为竖向 flex（与插件那一格同一写法），并补 `.retainedSettingsSurface[hidden] { display: none; }`——作者样式的 `display` 会盖过浏览器给 `[hidden]` 的 `display: none`，不补则被保留、此刻不显示的那几格会叠出来。
+- [x] 用例：`settings-pane-padding` 夹具新增 `mode=frame`，按真实五层（滚动区、保留层、插件格、宿主外框、iframe）摆放；断言 iframe 撑满滚动区可用高度、被隐藏的保留层不可见，Chromium 与 WebKit 各一条。修复前两条红（iframe 150px 对 655px）。变异：去掉 `display: flex` 红 2 条；去掉 `[hidden]` 规则红 2 条；均已还原。
+- [ ] 真机：macOS 打包应用里打开「Agent 对话」确认完整显示；标题被裁一截的现象另查（不在这条高度链上，诊断未复现）。
