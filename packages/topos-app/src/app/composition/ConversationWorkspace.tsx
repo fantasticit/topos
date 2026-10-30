@@ -21,7 +21,7 @@ import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
@@ -29,9 +29,9 @@ import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
-import { ConversationOverlays } from './ConversationOverlays.js';
+import { RetainedConversationOverlays } from './ConversationOverlays.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import type { DockPluginInfo } from '@/features/conversation/index.js';
@@ -114,6 +114,8 @@ export interface ConversationWorkspaceProps {
         readonly appearance?: AppearancePlatformPort | undefined;
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
+        /** 全目录：保留层按包摘要判身份。 */
+        readonly catalog?: readonly PluginCatalogRow[] | undefined;
         readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
         /** 实时卡实例的界面（design §23.22）。 */
         readonly transcriptCards?:
@@ -197,6 +199,38 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
   }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
   const onClose = useCallback(() => setSelection(null), []);
   return { actions, surface, onClose };
+}
+
+/** 观察面弹窗的保留层：在会话键与对话页分支之外挂载，切会话、离开对话页都不卸载。 */
+function retainedOverlaysOf(
+  props: ConversationWorkspaceProps,
+  overlays: ReturnType<typeof useConversationOverlays>,
+) {
+  const conversation =
+    props.sessionId === null
+      ? undefined
+      : {
+          sessionId: props.sessionId,
+          title: props.current?.preview ?? '',
+          pulse: props.transcript.lastSeq,
+        };
+  return (
+    <RetainedConversationOverlays
+      appearance={props.overlays?.appearance}
+      bridge={props.overlays?.bridge}
+      surfaces={props.overlays?.surfaces ?? []}
+      catalog={props.overlays?.catalog}
+      conversation={conversation}
+      open={routeIsTranscript(props.route) ? overlays.surface : undefined}
+      onClose={overlays.onClose}
+    />
+  );
+}
+
+function useMountedOnce(visible: boolean): boolean {
+  const seen = useRef(false);
+  seen.current ||= visible;
+  return seen.current;
 }
 
 function routeIsTranscript(route: MainRoute): boolean {
@@ -318,6 +352,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     overlayActions: overlays.actions,
   });
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
+  // 检视列第一次打开之后常驻（关右栏、离开对话页只隐藏），插件分区因此不随开合重载。
+  const inspectorMounted = useMountedOnce(inspectorVisible);
+  const sessionKey = props.sessionId ?? '';
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
@@ -330,15 +367,22 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const pending = props.route === 'transcript' ? head : undefined;
   return (
     <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+      {/*
+       * 会话一换，对话这一侧整体重来（抬头、正文、输入坞各自带会话键）；检视列不在会话键之下，
+       * 它的插件分区按会话多实例保留（A 类）。
+       */}
       <RequestInteractionProvider
-        key={props.sessionId}
         pending={props.onAnswer === undefined ? undefined : pending}
         onAnswer={props.onAnswer ?? (async () => false)}
         sendShortcut={props.sendShortcut}
       >
-        {monitorOpen ? null : header}
+        <Fragment key={sessionKey}>{monitorOpen ? null : header}</Fragment>
         {props.composerPlacement === 'launchpad' ? (
-          <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
+          <div
+            key={sessionKey}
+            className={cx(styles.body, styles.bodyCentered)}
+            data-scroll-pane="true"
+          >
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}
@@ -368,37 +412,27 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
               data-conversation-column="true"
               {...overlay.column}
             >
-              {monitorOpen ? header : null}
-              <div className={styles.stage} data-scroll-stage="true">
-                <div
-                  className={cx(
-                    styles.body,
-                    props.route === 'transcript' ? styles.bodyTranscript : undefined,
-                    props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
-                  )}
-                  {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
-                  ref={props.route === 'transcript' ? undefined : view.setPane}
-                >
-                  {props.route === 'transcript' ? (
-                    /*
-                     * **缩略图的提供方在这里接上。**
-                     *
-                     * 与 `preview.seam` 同一条纪律：定义在下游、提供方由装配点传、
-                     * 缺省一个都不接，不接的结果是图片产物退回内嵌文件行——那是明确的
-                     * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
-                     * 所以走上下文而不是再加一格 prop。
-                     */
-                    <ConversationOverlays
-                      appearance={props.overlays?.appearance}
-                      bridge={props.overlays?.bridge}
-                      conversation={{
-                        sessionId: props.sessionId ?? '',
-                        title: props.current?.preview ?? '',
-                        pulse: props.transcript.lastSeq,
-                      }}
-                      onClose={overlays.onClose}
-                      surface={overlays.surface}
-                    >
+              <Fragment key={sessionKey}>
+                {monitorOpen ? header : null}
+                <div className={styles.stage} data-scroll-stage="true">
+                  <div
+                    className={cx(
+                      styles.body,
+                      props.route === 'transcript' ? styles.bodyTranscript : undefined,
+                      props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
+                    )}
+                    {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
+                    ref={props.route === 'transcript' ? undefined : view.setPane}
+                  >
+                    {props.route === 'transcript' ? (
+                      /*
+                       * **缩略图的提供方在这里接上。**
+                       *
+                       * 与 `preview.seam` 同一条纪律：定义在下游、提供方由装配点传、
+                       * 缺省一个都不接，不接的结果是图片产物退回内嵌文件行——那是明确的
+                       * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
+                       * 所以走上下文而不是再加一格 prop。
+                       */
                       <ThumbnailSourceProvider source={props.onThumbnail}>
                         <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
                           <DerivedSessionLogProvider port={props.derivedSessionLog}>
@@ -438,20 +472,20 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                           </DerivedSessionLogProvider>
                         </PluginPresenceProvider>
                       </ThumbnailSourceProvider>
-                    </ConversationOverlays>
+                    ) : null}
+                  </div>
+                  {props.route === 'transcript' ? (
+                    <>
+                      <ScrollToLatest
+                        pane={view.pane}
+                        stickKey={props.transcript.lastSeq}
+                        jumpKey={userSignal}
+                      />
+                    </>
                   ) : null}
                 </div>
-                {props.route === 'transcript' ? (
-                  <>
-                    <ScrollToLatest
-                      pane={view.pane}
-                      stickKey={props.transcript.lastSeq}
-                      jumpKey={userSignal}
-                    />
-                  </>
-                ) : null}
-              </div>
-              {props.composer}
+                {props.composer}
+              </Fragment>
             </div>
             {/*
              * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
@@ -462,8 +496,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 而下一个人读注释会以为判据在这里。
              */}
             {resizable ? resize.handle : null}
-            {inspectorVisible ? (
+            {inspectorMounted ? (
               <ConversationInspector
+                hidden={!inspectorVisible}
                 state={inspector}
                 sessionId={props.sessionId}
                 paneRef={resize.paneRef}
@@ -481,6 +516,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
           </div>
         )}
       </RequestInteractionProvider>
+      {/* 观察面弹窗在会话键与对话页分支之外：切会话、离开对话页都不卸载（A 类保留）。 */}
+      {retainedOverlaysOf(props, overlays)}
       <ManagementArea
         visible={props.composerPlacement === 'hidden'}
         workbench={props.routeLayout === 'workspace'}

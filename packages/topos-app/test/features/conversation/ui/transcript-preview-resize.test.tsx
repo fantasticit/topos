@@ -308,11 +308,11 @@ describe('对话区与预览区的分隔条', () => {
   it('窄窗口从标题打开侧栏并用侧栏标题的关闭按钮返回对话', () => {
     resizeWindow(700);
     render(<ConversationWorkspace {...workspaceProps(false)} />);
-    expect(document.querySelector('[data-preview-column]')).toBeNull();
+    expect(visibleColumn()).toBeNull();
     openInspector();
     expect(document.querySelector('[data-preview-column]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-inspector-close]') as HTMLElement);
-    expect(document.querySelector('[data-preview-column]')).toBeNull();
+    expect(visibleColumn()).toBeNull();
   });
 
   it('标题入口打开监控列后可以调宽', () => {
@@ -402,6 +402,14 @@ describe('对话区与预览区的分隔条', () => {
     drag(900, 300);
     expect(widthVariable()).toBe('972px');
 
+    // 换会话不再重建这一列（检视列不在会话键之下）；经起始页再回来才真的换一棵树。
+    view.rerender(
+      <ConversationWorkspace
+        {...workspaceProps(true)}
+        sessionId="s2"
+        composerPlacement="launchpad"
+      />,
+    );
     view.rerender(<ConversationWorkspace {...workspaceProps(true)} sessionId="s2" />);
     // 先把「真的换了一棵树」钉死，否则下面那条夹紧断言测的是另一回事。
     expect(workArea()).not.toBe(first);
@@ -454,3 +462,9 @@ describe('对话区与预览区的分隔条', () => {
     expect(handle()?.getAttribute('aria-valuenow')).toBe('690');
   });
 });
+
+/** 检视列关上后隐藏而不卸载（插件分区保留）：只算此刻看得见的那一列。 */
+function visibleColumn(): Element | null {
+  const column = document.querySelector('[data-preview-column]');
+  return column !== null && column.closest('[hidden]') === null ? column : null;
+}

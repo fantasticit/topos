@@ -119,7 +119,7 @@ describe('目录声明的输入区扩展面', () => {
       },
     ];
     const view = (holder: string) => (
-      <ComposerAddressContext.Provider value={{ holder }}>
+      <ComposerAddressContext.Provider value={{ holder, annotate: () => undefined }}>
         <PluginComposerAddons
           bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
           catalog={catalog}

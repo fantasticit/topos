@@ -102,6 +102,8 @@ export function InspectorSections(props: {
   readonly natives: readonly InspectorNativeNode[];
   /** 此刻替活动行说话的分区所属插件（design §23.22）；App 自带的「任务」分区据此让位。 */
   readonly onAbsorbingOwners?: ((owners: ReadonlySet<string>) => void) | undefined;
+  /** 这一份分区此刻显示着（当前会话且检视列打开）；隐藏时界面保留但暂停活动、不计加载时限。 */
+  readonly visible?: boolean | undefined;
 }) {
   const { input } = props;
   const bridge = useLastBridge(input.bridge);
@@ -153,6 +155,7 @@ export function InspectorSections(props: {
             surface={entry.surface}
             status={statuses.get(entry.key) ?? LOADING_STATUS}
             visible={entry.visible}
+            shown={props.visible !== false}
             frozen={frozen}
             bridge={bridge}
             conversation={input.conversation}
@@ -190,6 +193,8 @@ function InspectorSection(props: {
   readonly surface: PluginInspectorSurface;
   readonly status: InspectorSectionStatus;
   readonly visible: boolean;
+  /** 整份分区（会话、检视列）此刻显示着。 */
+  readonly shown: boolean;
   readonly frozen: boolean;
   readonly bridge: SectionBridge | undefined;
   readonly conversation: InspectorSectionsInput['conversation'];
@@ -226,8 +231,10 @@ function InspectorSection(props: {
     [onStatus],
   );
   // 分区以「首次上报」为就绪：握手了却一直不上报的，同样在统一加载时限后转失败态。断连冻结期间不计时。
-  useSurfaceLoadTimeout(status.phase === 'loading' && !props.frozen, generation, () =>
-    onFailure('timeout'),
+  useSurfaceLoadTimeout(
+    status.phase === 'loading' && !props.frozen && props.shown,
+    generation,
+    () => onFailure('timeout'),
   );
   const reload = () => {
     focusAfterReload.current = true;
@@ -285,6 +292,8 @@ function InspectorSection(props: {
             <PluginSurfaceHost
               key={generation}
               active
+              /* 按需分区自报有内容前也要能上报，所以只看整份分区是否显示，不看本分区是否占版面。 */
+              visible={props.shown}
               bridge={props.bridge}
               {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
               {...(props.workspace === undefined ? {} : { workspace: props.workspace })}

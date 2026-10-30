@@ -104,8 +104,18 @@ function monitor(
   sections: InspectorSectionsInput,
   files: readonly FileEntry[] = [],
   rows: readonly GuiRow[] = [],
+  sessionId = 's1',
+  visible = true,
 ) {
-  return <ConversationMonitor rows={rows} files={files} sessionId="s1" sections={sections} />;
+  return (
+    <ConversationMonitor
+      rows={rows}
+      files={files}
+      sessionId={sessionId}
+      sections={sections}
+      visible={visible}
+    />
+  );
 }
 
 const ports = new Map<string, TestPort>();
@@ -128,9 +138,7 @@ async function report(surfaceId: string, summary: Record<string, unknown>): Prom
 }
 
 function handshake(surfaceId: string): TestPort {
-  const frame = document.querySelector<HTMLIFrameElement>(
-    `iframe[data-plugin-surface="${surfaceId}"]`,
-  );
+  const frame = currentOrAny<HTMLIFrameElement>(`iframe[data-plugin-surface="${surfaceId}"]`);
   if (frame?.contentWindow === null || frame === null) {
     throw new Error(`分区 ${surfaceId} 没有 iframe。`);
   }
@@ -157,7 +165,15 @@ function handshake(surfaceId: string): TestPort {
 }
 
 function sectionElement(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-inspector-section="${id}"]`);
+  return currentOrAny<HTMLElement>(`[data-inspector-section="${id}"]`);
+}
+
+/** 分区按会话保留：先找当前会话那一份，没有再退回任意一份。 */
+function currentOrAny<T extends Element>(selector: string): T | null {
+  return (
+    document.querySelector<T>(`[data-inspector-session="current"] ${selector}`) ??
+    document.querySelector<T>(selector)
+  );
 }
 
 describe('会话检视分区槽', () => {
@@ -193,6 +209,24 @@ describe('会话检视分区槽', () => {
     });
     await report('workspace-bound', { active: false });
     expect(sectionElement('workspace-bound')?.getAttribute('data-section-state')).toBe('ready');
+  });
+
+  it('切到别的会话再切回、关右栏再打开：分区仍是同一个 iframe，不再打开会话', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    const frame = sectionElement('per-session')?.querySelector('iframe');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+    expect(frame?.isConnected).toBe(true);
+    expect(frame?.closest('[hidden]')).not.toBeNull();
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's1', false));
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    expect(sectionElement('per-session')?.querySelector('iframe')).toBe(frame);
+    expect(frame?.closest('[hidden]')).toBeNull();
+    expect(opensOf(bridge)).toBe(2);
   });
 
   it('切换工作区后重新打开分区并等待新工作区的答复', async () => {

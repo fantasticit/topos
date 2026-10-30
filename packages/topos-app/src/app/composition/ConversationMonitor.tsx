@@ -11,6 +11,7 @@ import {
 } from '@/features/conversation/model/index.js';
 import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
+import { useRetainedSurfaces } from '@/app/routing/surface-retention.js';
 
 import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
@@ -61,6 +62,8 @@ export function ConversationMonitor(props: {
   sections?: InspectorSectionsInput | undefined;
   /** 插件的依赖图、停用态与插件名（活动行的去重、移除与说明）。 */
   plugins?: DockPluginInfo | undefined;
+  /** 检视列此刻显示着；关右栏、离开对话页时为假，分区界面隐藏保留并暂停活动。 */
+  visible?: boolean | undefined;
 }) {
   const [absorbing, setAbsorbing] = useState<ReadonlySet<string>>(NO_OWNERS);
   const plugins = useMemo(() => withAbsorbed(props.plugins, absorbing), [props.plugins, absorbing]);
@@ -126,14 +129,41 @@ export function ConversationMonitor(props: {
     node: nodes[key],
   }));
 
+  const sessions = useRetainedSessionSections(props.sessionId, props.sections ?? NO_SECTIONS);
   return (
     <div className={styles.monitor} data-monitor-pane="true">
-      <InspectorSections
-        key={JSON.stringify([props.sessionId, props.sections?.workspace?.id])}
-        input={props.sections ?? NO_SECTIONS}
-        natives={natives}
-        onAbsorbingOwners={setAbsorbing}
-      />
+      {sessions.map((entry) => (
+        <div
+          key={entry.key}
+          className={styles.sessionSections}
+          data-inspector-session={entry.visible ? 'current' : 'retained'}
+          hidden={!entry.visible}
+          inert={!entry.visible}
+        >
+          <InspectorSections
+            input={entry.value}
+            natives={entry.visible ? natives : []}
+            visible={entry.visible && props.visible !== false}
+            onAbsorbingOwners={entry.visible ? setAbsorbing : undefined}
+          />
+        </div>
+      ))}
     </div>
+  );
+}
+
+const INSPECTOR_SESSIONS = new Set(['conversation-inspector']);
+
+/**
+ * 检视分区按会话多实例保留（design 裁决 6 换手段）：每个会话一份分区实例，切走隐藏、切回直接显示，
+ * 插件仍不需要监听上下文变化。插件停用由各分区自己按目录卸下；不按数量、不按时间淘汰。
+ * 没有会话时的那一份是临时的，有了会话即释放。
+ */
+function useRetainedSessionSections(sessionId: string | null, sections: InspectorSectionsInput) {
+  const key = JSON.stringify([sessionId, sections.workspace?.id ?? null]);
+  return useRetainedSurfaces(
+    key,
+    [{ key, identity: 'conversation-inspector', value: sections, transient: sessionId === null }],
+    INSPECTOR_SESSIONS,
   );
 }

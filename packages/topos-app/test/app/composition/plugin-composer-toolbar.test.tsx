@@ -340,7 +340,7 @@ describe('工具条浮层扩展：B 类常驻', () => {
       },
     ];
     const view = (holder: string) => (
-      <ComposerAddressContext.Provider value={{ holder }}>
+      <ComposerAddressContext.Provider value={{ holder, annotate: () => undefined }}>
         <PluginComposerToolbar
           bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
           catalog={catalog}

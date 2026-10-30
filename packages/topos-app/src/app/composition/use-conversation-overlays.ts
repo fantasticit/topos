@@ -27,6 +27,7 @@ export function useConversationOverlays(
     const onManagePlugins = () => dispatch({ type: 'route', route: 'plugins' });
     return {
       surfaces: conversationOverlaySurfaces(catalog, pinned),
+      catalog,
       inspector: { surfaces: catalogInspectorSurfaces(catalog), onManagePlugins },
       // 实时卡实例的界面（design §23.22）：转录里一组实例交给 owner 的哪个界面画。
       transcriptCards: { surfaces: catalogTranscriptCardSurfaces(catalog), onManagePlugins },
