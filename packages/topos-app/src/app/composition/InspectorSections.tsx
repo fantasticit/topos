@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { useDelayedSurfaceFeedback } from '@/app/routing/use-delayed-surface-feedback.js';
 import {
   SURFACE_LOAD_TIMEOUT_MS,
   useSurfaceLoadTimeout,
@@ -236,6 +237,8 @@ function InspectorSection(props: {
     generation,
     () => onFailure('timeout'),
   );
+  // 自带占位同样延迟 150 ms（UX S4）：很快就绪的分区不闪一下骨架。
+  const placeholder = useDelayedSurfaceFeedback(status.phase !== 'loading', true);
   const reload = () => {
     focusAfterReload.current = true;
     onStatus((previous) => ({ phase: 'loading', height: previous.height }));
@@ -280,7 +283,7 @@ function InspectorSection(props: {
           data-inspector-body="true"
           style={{ height: `${String(status.height ?? FIRST_LOAD_HEIGHT)}px` }}
         >
-          {status.phase === 'loading' ? (
+          {placeholder ? (
             <div className={styles.skeleton} role="status">
               <i />
               <i />

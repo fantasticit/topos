@@ -308,7 +308,9 @@ describe('会话检视分区槽', () => {
 
     expect(sectionElement('counted')?.getAttribute('data-section-state')).toBe('loading');
     expect(sectionElement('counted')?.querySelector('[data-inspector-count]')).toBeNull();
-    expect(sectionElement('counted')?.querySelector('[role="status"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(sectionElement('counted')?.querySelector('[role="status"]')).not.toBeNull(),
+    );
 
     await report('counted', { count: 4, height: 132 });
 
@@ -318,6 +320,17 @@ describe('会话检视分区槽', () => {
     expect(element?.querySelector<HTMLElement>('[data-inspector-body]')?.style.height).toBe(
       '132px',
     );
+  });
+
+  it('分区自带的占位与其余槽位同样延迟出现：首帧只有标题，持续加载才显示占位（UX S4）', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    render(monitor({ surfaces: [section({ id: 'slow', title: '缓慢' })], bridge: okBridge() }));
+    const placeholder = () =>
+      sectionElement('slow')?.querySelector('[data-inspector-body] > [role="status"]');
+
+    expect(sectionElement('slow')?.getAttribute('data-section-state')).toBe('loading');
+    expect(placeholder()).toBeNull();
+    await waitFor(() => expect(placeholder()).not.toBeNull());
   });
 
   it('when-active 分区自报有内容前不占版面；未答复时整页签只显示一组占位', async () => {
