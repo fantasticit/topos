@@ -50,7 +50,7 @@
 
 ## App（界面侧，下一棒实现；UX 初稿见本 change design.md「界面可见变化」）
 
-屏幕 S1–S4，v1，2026-10-29，状态：初稿，待确认（未经用户确认）。设计源：[ux-draft-v1.html](../../assets/ux-draft-v1.html)。
+屏幕 S1–S4，v1，2026-10-29，状态：用户已确认（2026-10-29）；图内页脚的「初稿（待确认）」是出图时的字样，以本行为准。设计源：[ux-draft-v1.html](../../assets/ux-draft-v1.html)。
 
 ![S1、S2 亮色](../../assets/ux-draft-v1-a-light.png)
 

@@ -1,7 +1,7 @@
 # 插件界面保留与会话续期
 
 - 日期：2026-10-29
-- 状态：裁决已由用户拍板（见「用户裁决」）；UX 初稿见「界面可见变化」一节，**待确认**。
+- 状态：裁决已由用户拍板（见「用户裁决」）；UX 初稿 v1 见「界面可见变化」一节，**用户已确认（2026-10-29）**。
 - 基线：`fix/settings-plugin-pane-height`（`4a36d908a`）。行号以该基线为准，`app/` = `packages/topos-app/src/app/`，`host/` = `packages/topos-host/src/`。
 
 ## 背景与根因
@@ -160,19 +160,19 @@ token 从「至多 5 分钟」变为「挂载期间滑动续期」。判断可�
 
 UX 初稿与 spec 单独一个提交，早于任何界面实现（`control/rules/ux-design-workflow.md`）。纯宿主的续期与吊销不可见。
 
-屏幕 S1–S4，版本 v1，2026-10-29，状态：**初稿，待确认（未经用户确认）**。设计源：[ux-draft-v1.html](assets/ux-draft-v1.html)（引真实 `tokens.css`，`?scheme=dark` 切暗色，`?part=a|b` 分两张），出图脚本 [render-ux-v1.mjs](assets/render-ux-v1.mjs)（Playwright 1.62.1 无头 Chromium）。图中「示例插件」代表任何插件界面，不指具体插件。
+屏幕 S1–S4，版本 v1，2026-10-29，状态：**用户已确认（2026-10-29）**（图内页脚仍印着出图时的「初稿（待确认）」字样，以本行为准；图本身未改）。设计源：[ux-draft-v1.html](assets/ux-draft-v1.html)（引真实 `tokens.css`，`?scheme=dark` 切暗色，`?part=a|b` 分两张），出图脚本 [render-ux-v1.mjs](assets/render-ux-v1.mjs)（Playwright 1.62.1 无头 Chromium）。图中「示例插件」代表任何插件界面，不指具体插件。
 
 S1（重开保留原状态）与 S2（检视分区跨会话、关右栏后保留）：
 
-![S1、S2，v1，2026-10-29，初稿待确认，亮色](assets/ux-draft-v1-a-light.png)
+![S1、S2，v1，2026-10-29，用户已确认（2026-10-29），亮色](assets/ux-draft-v1-a-light.png)
 
-![S1、S2，v1，2026-10-29，初稿待确认，暗色](assets/ux-draft-v1-a-dark.png)
+![S1、S2，v1，2026-10-29，用户已确认（2026-10-29），暗色](assets/ux-draft-v1-a-dark.png)
 
 S3（断连冻结）与 S4（加载占位 150 ms 延迟推广到全部槽位）：
 
-![S3、S4，v1，2026-10-29，初稿待确认，亮色](assets/ux-draft-v1-b-light.png)
+![S3、S4，v1，2026-10-29，用户已确认（2026-10-29），亮色](assets/ux-draft-v1-b-light.png)
 
-![S3、S4，v1，2026-10-29，初稿待确认，暗色](assets/ux-draft-v1-b-dark.png)
+![S3、S4，v1，2026-10-29，用户已确认（2026-10-29），暗色](assets/ux-draft-v1-b-dark.png)
 
 ### 交互约定
 
