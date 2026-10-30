@@ -373,10 +373,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
         onAnswer={props.onAnswer ?? (async () => false)}
         sendShortcut={props.sendShortcut}
       >
-        <Fragment key={sessionKey}>{monitorOpen ? null : header}</Fragment>
+        {/*
+         * 抬头与起始页正文是同级节点，各自按会话键重挂，键必须带各自的前缀：同级同键时 React
+         * 只认其中一个，会话键一变，另一个的旧 DOM（连同工作栏）就脱离树留在原地。
+         */}
+        <Fragment key={`header:${sessionKey}`}>{monitorOpen ? null : header}</Fragment>
         {launchpad ? (
           <div
-            key={sessionKey}
+            key={`launchpad:${sessionKey}`}
             className={cx(styles.body, styles.bodyCentered)}
             data-scroll-pane="true"
           >

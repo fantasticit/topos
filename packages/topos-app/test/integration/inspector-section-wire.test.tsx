@@ -5,7 +5,7 @@
  * → `ConversationWorkspace` → `ConversationInspector` → `ConversationMonitor`。
  */
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
@@ -33,9 +33,24 @@ class TestMessageChannel {
   }
 }
 
+/**
+ * 同级重复 key 不是无害的告警：键一变，React 会把同键的旧节点留成脱离树的 DOM。
+ * 这里的整机路径会穿过起始页与换会话，所以把「同 key」告警当失败。
+ */
+let consoleError: ReturnType<typeof vi.spyOn> | undefined;
+
+beforeEach(() => {
+  consoleError = vi.spyOn(console, 'error');
+});
+
 afterEach(() => {
   cleanup();
   globalThis.MessageChannel = NativeMessageChannel;
+  const duplicateKeys = (consoleError?.mock.calls ?? []).filter((call) =>
+    call.some((part) => String(part).includes('same key')),
+  );
+  consoleError?.mockRestore();
+  expect(duplicateKeys).toEqual([]);
 });
 
 function catalog(state: 'active' | 'disabled') {
