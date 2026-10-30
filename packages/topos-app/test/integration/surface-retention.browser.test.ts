@@ -15,6 +15,8 @@ import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TTL = 5 * 60_000;
 const T0 = Date.parse('2026-10-29T08:00:00Z');
+/** 轮询上限（不是等待时长）：WebKit 冷启动开发服务器的首屏比 Chromium 慢。 */
+const POLL = { timeout: 15_000 } as const;
 
 /** 界面文档：报到一次，按平台协议握手，收到探测就按相对地址拉一张子资源。 */
 const CHILD = `<!doctype html><meta charset="utf-8"><body>示例界面<script>
@@ -45,9 +47,14 @@ const host = {
   rejectRenewal: false,
   calls: [] as string[],
   lastNow: T0,
+  /** 本条用例签发的第一枚凭证之前的序号。凭证跨用例不复用：上一页关闭时（pagehide）的吊销
+   * 可能晚到，不能误伤这一条用例刚签发的同名凭证。 */
+  base: 0,
+  closed: [] as string[],
   reset() {
     this.sessions.clear();
-    this.issued = 0;
+    this.base = this.issued;
+    this.closed = [];
     this.rejectRenewal = false;
     this.calls = [];
     this.lastNow = T0;
@@ -59,7 +66,10 @@ const host = {
 
 function rpc(method: string, params: Record<string, unknown>, now: number) {
   host.calls.push(method);
-  host.lastNow = Math.max(host.lastNow, now);
+  if (method !== 'plugin.surface.close') {
+    // 上一页关闭时的吊销可能晚到，带的是上一条用例的页面时钟，不拿它推进这一条的时间。
+    host.lastNow = Math.max(host.lastNow, now);
+  }
   const token = String(params['sessionToken'] ?? '');
   if (method === 'plugin.surface.open') {
     host.issued += 1;
@@ -92,6 +102,7 @@ function rpc(method: string, params: Record<string, unknown>, now: number) {
     return { result: { expiresAt: session.expiresAt } };
   }
   if (method === 'plugin.surface.close') {
+    host.closed.push(token);
     return { result: { closed: host.sessions.delete(token) } };
   }
   return { result: {} };
@@ -189,7 +200,7 @@ for (const [name, engine] of engines) {
       await page.evaluate(() => window.fixture?.show('b'));
       await waitLoads(page, { a: 1, b: 1 });
       await page.clock.runFor(TTL + 60_000);
-      await expect.poll(() => host.count('plugin.surface.renew')).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => host.count('plugin.surface.renew'), POLL).toBeGreaterThanOrEqual(2);
       await page.evaluate(() => window.fixture?.show('a'));
       expect(await page.evaluate(() => window.fixture?.probe('a'))).toBe(true);
       expect(await loadsOf(page)).toEqual({ a: 1, b: 1 });
@@ -220,8 +231,11 @@ for (const [name, engine] of engines) {
       await waitLoads(page, { a: 1, b: 1 });
       await page.evaluate(() => window.fixture?.disable('a'));
       await page.locator('iframe[data-plugin-surface="a"]').waitFor({ state: 'detached' });
-      await expect.poll(() => host.count('plugin.surface.close')).toBe(1);
-      expect(host.sessions.has('token-1')).toBe(false);
+      const first = `token-${String(host.base + 1)}`;
+      const ours = () =>
+        host.closed.filter((token) => Number(token.slice('token-'.length)) > host.base);
+      await expect.poll(ours, POLL).toEqual([first]);
+      expect(host.sessions.has(first)).toBe(false);
     });
 
     afterEach(async () => {
@@ -235,5 +249,5 @@ async function loadsOf(page: Page): Promise<Record<string, number>> {
 }
 
 async function waitLoads(page: Page, expected: Record<string, number>): Promise<void> {
-  await expect.poll(() => loadsOf(page)).toEqual(expected);
+  await expect.poll(() => loadsOf(page), POLL).toEqual(expected);
 }
