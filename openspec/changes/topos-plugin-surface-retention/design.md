@@ -103,28 +103,32 @@ token 从「至多 5 分钟」变为「挂载期间滑动续期」。判断可�
 
 ### 组件
 
-1. `SurfaceRetentionProvider`（`app/routing/` 新建，挂在 `AppWorkspace` 根部，与 `PluginFeedbackLayer` 同层）：一张保留表，条目 `{ key, scope, session, expiresAt, state }`。**无数量上限、无时间淘汰。**
-2. 统一键：`[scope, slot, pluginId, surfaceId, digest, workspaceId, contextKey]`。`contextKey` 对会话绑定的槽（工作栏弹窗、检视分区）是 `sessionId`，其余为空。**连接代次不进键**，改由重连后续期判定。
-3. `useRetainedSurfaces(scope, activeKey, candidates)` 取代 `use-route-surface-cache.ts`（删除旧文件与 `MAX_RETAINED_ROUTES` / `RETENTION_MS`）。
-4. `<RetainedSurfaceFrame>`：抽出 `WorkspaceRoutes.tsx:139-146` 与 `RetainedSettingsSurfaces.tsx:76-88` 两处逐字相同的 `hidden` / `inert` / `visible` 包装。
+（第二、三棒实现后按实际改写；与最初设想的差异见文末。）
+
+1. `SurfaceRetentionProvider`（`app/routing/surface-retention.tsx`，挂在 `App.tsx`，包住 `AppWorkspace`）：**只登记活着的界面会话的 close 集合**，窗口 `pagehide` 时逐一吊销。它不持有保留表、不调度续期。**无数量上限、无时间淘汰。**
+2. 统一键：身份 `[scope, slot, pluginId, surfaceId, digest]` + 上下文 `[workspaceId, contextKey]`（`app/routing/surface-identity.ts` 的 `surfaceIdentity` / `surfaceKey` / `digestOf`，所有挂载点共用）。`contextKey` 对会话绑定的槽（工作栏弹窗、检视分区）是 `sessionId`，其余为空。**连接代次不进键**，改由重连后续期判定。
+3. `useRetainedSurfaces(activeKey, candidates, available?)`：每个挂载点自己持有一份保留表（组件内 `useRef`）。`activeKey` 可为一组（同一栏目里的几块）；候选 `{ key, identity, value, transient?, context? }`；`available` 缺省取候选的身份集合，候选只列当前上下文的调用方传完整可用身份。身份不在 `available` 里即释放；`context`（工作区、会话）已不存在时隐藏条目即释放，存在性由 `SurfaceContextsProvider`（组合根经 `AppProviders` 给出，取 `workspace.list` 与会话清单；没连上、开场未完成时为 `null`，不判）提供。`use-route-surface-cache.ts` 与 `MAX_RETAINED_ROUTES` / `RETENTION_MS` 已删除。
+4. `<RetainedSurfaceFrame>`：`hidden` / `inert` / `data-retained-surface` 包装，route、设置栏目与诊断块、配置二级页、检视分区共用；工作栏弹窗的隐藏走弹窗自己的 `open=false` + `destroyOnHidden={false}`。
+5. 检视分区的保留条目只记会话与工作区两样上下文；目录、桥、外观每次取此刻的，所以隐藏会话里的分区同样随插件停用、包摘要变化立即卸下，重连后经新桥续期。检视列隐藏（关右栏、起始页）时不设当前条目，不为没看过的会话签发。
 
 ### 续期调度
 
-- Provider 对**每个保留条目**（可见与隐藏都算）在 `expiresAt - 60 s` 调 `plugin.surface.renew`；成功更新 `expiresAt`，被拒即作废该条目。
-- `plugin-surface-token.ts` 不再 open 换签：control 调用使用的 token 与资源路径同一枚，它的到期由 Provider 的续期维持。
-- 条目作废、所在容器真正卸载（例如工作区被删除）、窗口 `pagehide` 时调 `plugin.surface.close`。
+- **每个承载器一份租约**（`app/routing/plugin-surface-token.ts` 的 `createSurfaceSessionLease`），可见与隐藏都续：在 `expiresAt - 60 s` 调 `plugin.surface.renew`；成功更新 `expiresAt`，被拒即作废该界面；没送达每 10 s 经**此刻最新的桥**重试，直到真正到期才作废。重连后那一次续期同样走租约，成功（`onRenewed`）即换绑到新桥。
+- control 调用使用的 token 与资源路径同一枚，不再 open 换签；control 调用前剩不到 5 s 先续一次。
+- 条目作废、所在容器真正卸载（插件停用、摘要变化、工作区或会话被删除）、窗口 `pagehide` 时调 `plugin.surface.close`。
 
 ### 失效条件（穷举）
 
-| 条件                          | 判据住在哪                                    | 结果                                             |
-| ----------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| 插件停用 / 界面从运行清单消失 | 目录（导航不再给出该候选）                    | 立即卸载并 close                                 |
-| 包摘要变化                    | 键含 digest                                   | 旧条目卸载并 close；新键重开                     |
-| 工作区变化                    | 键含 workspaceId                              | 旧工作区条目**保留**（切回命中）；不跨工作区复用 |
-| 会话变化（会话绑定槽）        | 键含 contextKey                               | 旧会话条目保留；切回命中                         |
-| 续期被拒（任一 reason）       | 宿主                                          | 作废；可见的立即重开，隐藏的下次进入重开         |
-| 宿主重启                      | 重连后续期 `unknown`，或 `previewOrigin` 变化 | 同上                                             |
-| 界面处于失败态                | 承载器                                        | 失败的不保留；重试走重新 open                    |
+| 条件                               | 判据住在哪                                                                            | 结果                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 插件停用 / 界面从运行清单消失      | 目录（导航不再给出该候选）                                                            | 立即卸载并 close                                 |
+| 包摘要变化                         | 键含 digest                                                                           | 旧条目卸载并 close；新键重开                     |
+| 工作区变化                         | 键含 workspaceId                                                                      | 旧工作区条目**保留**（切回命中）；不跨工作区复用 |
+| 会话变化（会话绑定槽）             | 键含 contextKey                                                                       | 旧会话条目保留；切回命中                         |
+| 工作区或会话被删除（含归档出清单） | 平台的工作区列表与会话清单（`SurfaceContextsProvider`，组合根经 `AppProviders` 给出） | 隐藏条目立即卸载并 close；没连上时不判           |
+| 续期被拒（任一 reason）            | 宿主                                                                                  | 作废；可见的立即重开，隐藏的下次进入重开         |
+| 宿主重启                           | 重连后续期 `unknown`，或 `previewOrigin` 变化                                         | 同上                                             |
+| 界面处于失败态                     | 承载器                                                                                | 失败的不保留；重试走重新 open                    |
 
 「工作区 / 会话变化」不作废旧条目，只是不命中——这正是「不设上限」的代价所在，见下节。
 
@@ -187,7 +191,7 @@ S3 说明条措辞（三段式）：「与后台服务的连接已中断（发�
 
 运动：不新增过渡。弹窗、右栏开合沿用既有动画；保留界面的隐藏与显示、说明条的出现与消失都是即时的。减少动态效果时只有占位转圈一处需要换成静态，其余本来就是静态表达。
 
-B 类（输入框扩展条件切换改为隐藏而非卸载）外观无变化，不单独出图。
+B 类（输入框扩展条件切换改为隐藏而非卸载）在**可见状态下**外观无变化，不单独出图。但断连冻结经承载器统一提供后，B 类与 C 类槽位在断连时也插入了 S3 说明条，这是 v1 初稿没有画到的可见变化，且在输入框框内那一行、输入框上方扩展里放不下、同屏重复（见上文 S3b）；S3b 初稿已补，待用户确认后再改实现。
 
 ### S3b 断连冻结按布局区分说明位置（v2 初稿，待确认）
 
