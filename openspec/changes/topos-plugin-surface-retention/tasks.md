@@ -5,7 +5,8 @@
 - [x] 诊断（只读，2026-10-29）：只有 route 与设置插件栏目两处保留，各 4 个、4 分钟；时限源于宿主 5 分钟不可续期的 token。
 - [x] 用户裁决（2026-10-29）：同一 token 滑动续期 + 卸载吊销；A + B 类纳入，C 类不纳入；不设上限。
 - [x] 写本 change 的 proposal / design / spec / tasks，逐条列出推翻的既有裁决，并在被推翻的 change 里加注记。
-- [ ] UX 初稿（亮暗 PNG + 可编辑源）写进 design / spec，标「待确认」，单独提交。
+- [x] UX 初稿 v1（S1–S4，亮暗各两张 PNG + `ux-draft-v1.html` + `render-ux-v1.mjs`）写进 design / spec，标「待确认」，单独提交。未用 `impeccable` 技能，照 `topos-windows-material-plugin-return` v3 的做法手写 HTML 引真实 tokens.css。出图踩到 tokens.css 把文档根钉成视口高并裁溢出，整页截图只画出上半截；设计源里把 `html, body` 改回按内容撑开后正常。
+- [ ] 用户确认 UX 初稿（界面实现前）。
 - [ ] 宿主 `plugin.surface.renew` / `plugin.surface.close`：Red → Green → Refactor → Wire，变异检验。
 
 ## 第二棒：界面侧（未开始）

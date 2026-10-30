@@ -50,6 +50,16 @@
 
 ## App（界面侧，下一棒实现；UX 初稿见本 change design.md「界面可见变化」）
 
+屏幕 S1–S4，v1，2026-10-29，状态：初稿，待确认（未经用户确认）。设计源：[ux-draft-v1.html](../../assets/ux-draft-v1.html)。
+
+![S1、S2 亮色](../../assets/ux-draft-v1-a-light.png)
+
+![S1、S2 暗色](../../assets/ux-draft-v1-a-dark.png)
+
+![S3、S4 亮色](../../assets/ux-draft-v1-b-light.png)
+
+![S3、S4 暗色](../../assets/ux-draft-v1-b-dark.png)
+
 ### Requirement: 页面型与常驻型界面保留
 
 A 页面型（route；settings 的 pane / plugin / diagnostics；工作栏弹窗；检视分区）与 B 常驻型
