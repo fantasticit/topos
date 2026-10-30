@@ -11,12 +11,12 @@ import { WORK_EXECUTOR_SLOT } from './executors.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_PROMPT_FLAG,
-  workAgentExtension,
   workInjectionInterceptor,
   workPromptDir,
   workRunContribution,
   workToolExtension,
 } from './runtime.js';
+import { workAgentExtension } from './agent-extension.js';
 import { WORK_TOOL_NAMES } from './tools.js';
 
 const plugin: ToposPluginModule = Object.freeze({

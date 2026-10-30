@@ -6,7 +6,8 @@
  *
  *  - **清单卡**（键 `run:<运行标识>`）：一张卡装下这一轮建出来的那几项，条目带闭集标记、
  *    状态字、至多两枚标签（执行者在前、受阻原因在后）与焦点；卡头「任务列表 n/m」，还有没
- *    干完的就展开、卡头转圈。同键后到者整张替换、位置取首帧（G2 / U6）。
+ *    干完的就展开；**只有真有执行者在做时卡头才转**（见 `executing`），没人在做而仍有没干完的
+ *    换静态清单图标，都收场了换对勾。同键后到者整张替换、位置取首帧（G2 / U6）。
  *  - **活动行**（键 `item:<工作项标识>`，`placement: 'activity'`）：只喂活动面板，不在转录里
  *    画卡。条目键与它相同，面板点那一行滚到清单卡里那一条。
  */
@@ -29,6 +30,18 @@ export function workCardKeyOf(runId: string): string {
 
 /** 「做完了没有」：完成、失败、取消都算收场（卡头 n/m 的分子，与现状同一判据）。 */
 const SETTLED: ReadonlySet<WorkViewStatus> = new Set(['done', 'failed', 'cancelled']);
+
+/**
+ * 「此刻真有执行者在做」（`topos-work-card-settled-state`，用户 2026-10-30 裁决）：只有进行中的项算，
+ * 待办、受阻不算；后台作业的执行者是独立进程，不随运行结束；其余（本会话、用户）要本会话有活着的运行。
+ * 派给能力块执行者的项开工即离开清单卡（`presenter.ts` 的 `representable`），轮不到这里。
+ */
+function executing(item: WorkItemView, live: boolean): boolean {
+  return item.status === 'in_progress' && (item.assignee === 'job' || live);
+}
+
+/** 停在进行中却没人在做：静态待办图形 + 「已中断」。数据不改，模型下一轮看到的仍是进行中。 */
+const INTERRUPTED = { mark: 'pending', label: '已中断' } as const;
 
 function byIdOf(tree: readonly WorkItemView[]): ReadonlyMap<string, WorkItemView> {
   return new Map(tree.map((item) => [item.id, item]));
@@ -67,8 +80,12 @@ function cardItemOf(
   item: WorkItemView,
   byId: ReadonlyMap<string, WorkItemView>,
   focusId: string | undefined,
+  live: boolean,
 ): DisplayItem {
-  const shape = STATUS_DISPLAY[item.status];
+  const shape =
+    item.status === 'in_progress' && !executing(item, live)
+      ? INTERRUPTED
+      : STATUS_DISPLAY[item.status];
   const tags = tagsOf(item, byId);
   return {
     label: item.title,
@@ -80,25 +97,41 @@ function cardItemOf(
   };
 }
 
+/** 卡头三态：有人在做才转；没人在做而仍有没干完的用静态清单图标；都收场了对勾。 */
+function headIconOf(busy: boolean, unsettled: boolean): string {
+  if (busy) {
+    return 'circle-notch';
+  }
+  return unsettled ? 'list-checks' : 'check';
+}
+
 /** 一张清单卡。条目按它们进这张卡的先后排（与现状「位置取首次出现」一致）。 */
 export function workCardDisplayOf(input: {
   readonly runId: string;
   readonly items: readonly WorkItemView[];
   readonly tree: readonly WorkItemView[];
   readonly focusId?: string | undefined;
+  /** 本会话此刻有没有活着的运行（缺省视为有：发卡多半发生在运行里）。 */
+  readonly live?: boolean | undefined;
 }): ExtensionDisplay {
   const byId = byIdOf(input.tree);
+  const live = input.live ?? true;
   const settled = input.items.filter((item) => SETTLED.has(item.status)).length;
-  const running = settled < input.items.length;
+  const unsettled = settled < input.items.length;
+  const busy = input.items.some((item) => executing(item, live));
   return {
     title: TASK_LIST_TITLE,
-    icon: running ? 'circle-notch' : 'check',
+    icon: headIconOf(busy, unsettled),
     tone: 'green',
     state: `${String(settled)}/${String(input.items.length)}`,
-    initiallyExpanded: running,
+    // 展开仍按「还有没干完的」：一张还挂着待办的卡新到达时不该默认收起。
+    initiallyExpanded: unsettled,
     key: workCardKeyOf(input.runId),
     blocks: [
-      { kind: 'items', items: input.items.map((item) => cardItemOf(item, byId, input.focusId)) },
+      {
+        kind: 'items',
+        items: input.items.map((item) => cardItemOf(item, byId, input.focusId, live)),
+      },
     ],
   };
 }

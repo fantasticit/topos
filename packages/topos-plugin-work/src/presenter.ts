@@ -17,7 +17,10 @@
  *     （执行者的卡要等开工才到）。这替代了界面从前「看见执行者的卡才撤掉任务行」的判据——
  *     owner 看不见别人的卡，但看得见自己的状态；
  *  3. **焦点以该插件最新一张转录卡为准**（design §23.9 第二轮裁决 3）：每次发卡，持有焦点的
- *     那张总是最后一个发。
+ *     那张总是最后一个发；
+ *  4. **卡头转不转要看本会话有没有活着的运行**（`topos-work-card-settled-state`）：某次运行在这里
+ *     第一次发布 / 换焦点即记为活着，收场（`settle`）即移出并记进「已收场」——同一运行标识的迟到写入
+ *     不会把它复活。活着与否翻转时，本会话全部清单卡重算一遍，只发变了的那几张。
  */
 import type { AgentEvent } from '@topos/core/protocol';
 import { PRESENTATION_FIELD, type ExtensionDisplay } from '@topos/core/extension';
@@ -58,6 +61,8 @@ export interface WorkPresenter {
   publish(runId: string, items: readonly WorkItemView[], baseline: boolean): void;
   /** 焦点挪动（与注入正文里标的「当前焦点」同源）。 */
   focus(runId: string, id: string | undefined): void;
+  /** 这次运行收场：它不再算本会话活着的运行，停在进行中的本会话项随之停转。 */
+  settle(runId: string): void;
 }
 
 interface SessionState {
@@ -69,6 +74,10 @@ interface SessionState {
   focusId: string | undefined;
   readonly sentCards: Map<string, string>;
   readonly sentActivity: Map<string, string>;
+  /** 本会话此刻活着的运行。 */
+  readonly liveRuns: Set<string>;
+  /** 已收场的运行：它们的迟到写入不再把会话记成活着。 */
+  readonly settledRuns: Set<string>;
 }
 
 const sessions = new WeakMap<object, SessionState>();
@@ -85,6 +94,8 @@ function stateOf(session: object): SessionState {
     focusId: undefined,
     sentCards: new Map(),
     sentActivity: new Map(),
+    liveRuns: new Set(),
+    settledRuns: new Set(),
   };
   sessions.set(session, fresh);
   return fresh;
@@ -181,7 +192,13 @@ function cardFrames(state: SessionState, touched: ReadonlySet<string>): readonly
     if (items.length === 0) {
       return retractedCard(state, runId);
     }
-    const display = workCardDisplayOf({ runId, items, tree: state.tree, focusId: state.focusId });
+    const display = workCardDisplayOf({
+      runId,
+      items,
+      tree: state.tree,
+      focusId: state.focusId,
+      live: state.liveRuns.size > 0,
+    });
     const wire = JSON.stringify(display);
     if (state.sentCards.get(runId) === wire && runId !== focusCard) {
       return [];
@@ -219,6 +236,18 @@ function activityFrames(
   return [...gone, ...live];
 }
 
+/** 把一次运行记进 / 移出活着的运行。返回活着与否是否翻转（翻转了就得重算全部卡）。 */
+function markRun(state: SessionState, runId: string, live: boolean): boolean {
+  const before = state.liveRuns.size > 0;
+  if (live && !state.settledRuns.has(runId)) {
+    state.liveRuns.add(runId);
+  } else if (!live) {
+    state.liveRuns.delete(runId);
+    state.settledRuns.add(runId);
+  }
+  return before !== state.liveRuns.size > 0;
+}
+
 /** 一条会话的展示生产者。事件出口按运行给（每次运行一个出口）。 */
 export function workPresenterFor(
   session: object,
@@ -232,23 +261,40 @@ export function workPresenterFor(
   };
   return {
     publish(runId, items, baseline) {
+      const flipped = markRun(state, runId, true);
       const before = state.tree;
       const touched = reconcile(state, runId, items, baseline);
+      if (flipped) {
+        for (const card of state.cards.keys()) {
+          touched.add(card);
+        }
+      }
       send(activityFrames(state, before));
       send(cardFrames(state, touched));
     },
-    focus(_runId, id) {
-      if (state.focusId === id) {
+    focus(runId, id) {
+      const flipped = markRun(state, runId, true);
+      if (state.focusId === id && !flipped) {
         return;
       }
       const previous = state.focusId === undefined ? undefined : state.cardOf.get(state.focusId);
       state.focusId = id;
       const touched = new Set<string>(previous === undefined ? [] : [previous]);
+      if (flipped) {
+        for (const card of state.cards.keys()) {
+          touched.add(card);
+        }
+      }
       const next = id === undefined ? undefined : state.cardOf.get(id);
       if (next !== undefined) {
         touched.add(next);
       }
       send(cardFrames(state, touched));
+    },
+    settle(runId) {
+      if (markRun(state, runId, false)) {
+        send(cardFrames(state, new Set(state.cards.keys())));
+      }
     },
   };
 }
@@ -273,6 +319,20 @@ export function presentedWorkStore(
     emit: events,
     onPublished: (items, baseline) => presenter.publish(run.runId, items, baseline),
   });
+}
+
+/**
+ * 运行收场：重发本会话的清单卡，让停在进行中的本会话项停转（`AgentInstallation.settle` 调它，
+ * 位于终态之前，帧经同一条事件出口到达界面）。没有事件出口时什么都不做。
+ */
+export function settleWorkPresentation(
+  run: RunLike,
+  events: ((event: AgentEvent) => void) | undefined,
+): Promise<void> {
+  if (events !== undefined) {
+    workPresenterFor(run.session, events).settle(run.runId);
+  }
+  return Promise.resolve();
 }
 
 /** 焦点挪动：先发线上焦点帧（团队面板等仍在读它），再让清单卡跟着换焦点。 */

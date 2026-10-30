@@ -205,7 +205,6 @@ export {
   WORK_PROMPT_FLAG,
   WorkGenerationSnapshotMismatchError,
   createWorkStoreFor,
-  workAgentExtension,
   workConfigOf,
   workInjectionInterceptor,
   workPromptDir,
@@ -215,6 +214,7 @@ export {
   type WorkConfig,
   type WorkHostConfig,
 } from './runtime.js';
+export { workAgentExtension } from './agent-extension.js';
 
 /**
  * 后台作业收场时转录里那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。

@@ -1,0 +1,82 @@
+/**
+ * 工作项插件交给平台的**派生运行扩展**（`AgentInstallation`，插件公共 API）：
+ *
+ *  - `prepare`：起跑前收孤儿工作项。**不给 `lifecycleId` 即不装**（分不清孤儿与在跑的活）。
+ *    它此前是 core 的 `BUILTIN_AGENT_EXTENSIONS` 三条之一；回收用的是**本次运行那一份**存储，
+ *    写入因此照常发 `work.delta`。
+ *  - `settle`：运行收场、终态之前重发本会话的清单卡，没人在做的项随之停转
+ *    （`topos-work-card-settled-state`）。只要配了工作项面就装，与 `lifecycleId` 无关。
+ *
+ * 从 `runtime.ts` 拆出来只因为那个文件到了行数上限，行为一字未改。
+ */
+import type { AgentExtension, RunContext } from '@topos/core';
+
+import { settleWorkPresentation } from './presenter.js';
+import { reclaimOrphanWork } from './reclaim.js';
+import {
+  ORPHAN_RECLAIM_FAILED_CODE,
+  workConfigOf,
+  workStoreFor,
+  type WorkHostConfig,
+} from './runtime.js';
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 起跑之前先收掉上一个实例留下的孤儿工作项。
+ *
+ * **顺序有意如此：先回收，再干活。** `layer-busy` 认的是 `in_progress`，一批没人收场
+ * 的孤儿会挡住新项，而现象是「模型建了个项，说有人占着位，但那个人早就不在了」。
+ *
+ * **挡住的到底是谁，两档不同**（`gates.ts` 的 D4）：没有实例身份的孤儿挡的是**同一层**；
+ * 而带 `ref` 的（成员项）完全退出层锁，它挡的是**那一位**——且 `busyPeer` 扫的是整份
+ * 索引，因此那一位在**整个工作区范围**内一件新活都接不了。后一种更隐蔽：同层其余项
+ * 照常推进，屏幕上只有那一位恒显示"未开始"。
+ *
+ * **不传 `jobs`。** 孤儿按定义握在**别的**实例手里，那些进程随那个实例一起没了，
+ * 本进程没有可掐的东西；而本进程刚起来，自己的 `JobManager` 里本来就是空的。
+ * 真正需要掐进程的是级联取消那条路，现在由执行体注册表的 `cancel` 回答。
+ *
+ * **失败不挡起跑。** 回收是清理，不是前提；一次写入被拒不该让这次运行起不来。
+ */
+async function reclaimOrphans(
+  run: RunContext,
+  config: WorkHostConfig,
+  lifecycleId: string,
+): Promise<void> {
+  const store = workStoreFor(run, config);
+  if (store === undefined) {
+    return;
+  }
+  const notify = (message: string): void => {
+    config.events?.({ type: 'notice', level: 'warn', code: ORPHAN_RECLAIM_FAILED_CODE, message });
+  };
+  try {
+    await reclaimOrphanWork({
+      store,
+      lifecycleId,
+      onFailure: (failure) => {
+        notify(`回收孤儿工作项 ${failure.workId} 失败：${failure.message}`);
+      },
+    });
+  } catch (error) {
+    notify(`回收孤儿工作项整批失败，本次运行照常起跑：${messageOf(error)}`);
+  }
+}
+
+/** 派生运行扩展本身：见文件头。 */
+export function workAgentExtension(): AgentExtension {
+  return ({ run, config }) => {
+    const work = workConfigOf(config);
+    if (work === undefined) {
+      return undefined;
+    }
+    const { lifecycleId } = work;
+    const settle = () => settleWorkPresentation(run, config.events);
+    return lifecycleId === undefined
+      ? { settle }
+      : { settle, prepare: () => reclaimOrphans(run, config, lifecycleId) };
+  };
+}

@@ -2466,10 +2466,13 @@ interface ExtensionActivity {
   `placement: 'activity'` 描述符即从转录撤下那张卡、也从面板移除那一行（键控替换无删除语义，这是唯一不新增字段的撤下方式）。
   ③图标闭集增 `circle-notch` / `check` 两枚状态图形：清单卡卡头「还在跑 / 都收场了」沿用卡片级 `icon`（不由标记推导），
   `circle-notch` 在呈现卡里随运动偏好旋转，所属插件停用即停转。
+  **（2026-10-30 已被 `topos-work-card-settled-state` 修订：「还在跑」改为「有进行中的项且执行者活着」，
+  新增静态 `list-checks` 一态；运行收场时 owner 重发。）**
 - **焦点**：同一插件以「最新一张转录卡」（按到达次序 `viewArrival`，帧序号按运行计数、跨运行不可比）里文档序第一条为准；
   只喂活动面板的描述符不算卡。owner 侧保证持有焦点的那张卡总是最后一个发。
 - **插件卡并入过程摘要**：命名空间插件的转录卡与工具卡同属「过程」，轮次收场后收进过程摘要；卡上仍有未终结标记时该轮
-  不收（与现状任务清单卡一致）。
+  不收（与现状任务清单卡一致）。**（2026-10-30 已被 `topos-work-card-settled-state` 修订：条目块只认 `running`
+  标记。）**
 - **活动面板**：通用投影见 `active-dock.ts`；依赖图来自目录行新增的 `dependencies`（Host `plugin.list` 投影
   `capability.dependencies` 的 id）。过渡期子代理 / 成员两类仍由 App 从转录行与工作项树算（`active-dock-legacy.ts`，C5 / C6
   删除），与通用行同关联键时一律留过渡行、且仅在替下通用行时计进总进度。

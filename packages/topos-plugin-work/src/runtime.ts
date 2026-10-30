@@ -37,11 +37,7 @@ import {
   type PluginRunAttachmentContext,
   type PluginRunContribution,
 } from '@topos/plugin-node-api';
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  type AgentExtension,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
+import { RUN_INTERCEPTOR_ORDERS, type RunInterceptorContext } from '@topos/core/extension';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -54,7 +50,6 @@ import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled
 import { createJobManager, type JobManager } from './job.js';
 import { workRootOf } from './path.js';
 import { emitWorkFocus, presentedWorkStore } from './presenter.js';
-import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
 import {
   createWorkMutationCoordinator,
@@ -375,7 +370,7 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
       ? published
       : dispatchingWorkStore({ store: published, registry: executors });
   /*
-   * **装配条件与 `workAgentExtension` 是同一个**（都盯着 `lifecycleId`）：不给它的部署
+   * **装配条件与 `workAgentExtension` 的 `prepare` 是同一个**（都盯着 `lifecycleId`）：不给它的部署
    * 既不盖章也不回收。两处条件不同的话会出现"盖了章没人收"或"要收却没章"这种中间态，
    * 而两种中间态的现象一模一样——一条永远停在进行中的项。
    */
@@ -640,66 +635,6 @@ export const workInjectionInterceptor = Object.freeze({
   order: RUN_INTERCEPTOR_ORDERS['inject-early'],
   attach: withWorkToolCards(attachWorkInjection, workStoreFor),
 });
-
-/**
- * 起跑之前先收掉上一个实例留下的孤儿工作项。
- *
- * **顺序有意如此：先回收，再干活。** `layer-busy` 认的是 `in_progress`，一批没人收场
- * 的孤儿会挡住新项，而现象是「模型建了个项，说有人占着位，但那个人早就不在了」。
- *
- * **挡住的到底是谁，两档不同**（`gates.ts` 的 D4）：没有实例身份的孤儿挡的是**同一层**；
- * 而带 `ref` 的（成员项）完全退出层锁，它挡的是**那一位**——且 `busyPeer` 扫的是整份
- * 索引，因此那一位在**整个工作区范围**内一件新活都接不了。后一种更隐蔽：同层其余项
- * 照常推进，屏幕上只有那一位恒显示"未开始"。
- *
- * **不传 `jobs`。** 孤儿按定义握在**别的**实例手里，那些进程随那个实例一起没了，
- * 本进程没有可掐的东西；而本进程刚起来，自己的 `JobManager` 里本来就是空的。
- * 真正需要掐进程的是级联取消那条路，现在由执行体注册表的 `cancel` 回答。
- *
- * **失败不挡起跑。** 回收是清理，不是前提；一次写入被拒不该让这次运行起不来。
- */
-async function reclaimOrphans(
-  run: RunContext,
-  config: WorkHostConfig,
-  lifecycleId: string,
-): Promise<void> {
-  const store = workStoreFor(run, config);
-  if (store === undefined) {
-    return;
-  }
-  const notify = (message: string): void => {
-    config.events?.({ type: 'notice', level: 'warn', code: ORPHAN_RECLAIM_FAILED_CODE, message });
-  };
-  try {
-    await reclaimOrphanWork({
-      store,
-      lifecycleId,
-      onFailure: (failure) => {
-        notify(`回收孤儿工作项 ${failure.workId} 失败：${failure.message}`);
-      },
-    });
-  } catch (error) {
-    notify(`回收孤儿工作项整批失败，本次运行照常起跑：${messageOf(error)}`);
-  }
-}
-
-/**
- * 起跑前收孤儿工作项。**不给 `lifecycleId` 即整块不装**（分不清孤儿与在跑的活）。
- *
- * 它此前是 core 的 `BUILTIN_AGENT_EXTENSIONS` 三条之一；搬过来一行未改，
- * 只是回收用的存储从 `config.work.store ?? createWorkStoreFor(run)` 换成了
- * **本次运行那一份**——顺手补上了那边记着的一条账：孤儿回收的写入此前发不出
- * `work.delta`，界面上那几条被收成 `failed` 的项要等下一次 `work_*` 调用才追上。
- */
-export function workAgentExtension(): AgentExtension {
-  return ({ run, config }) => {
-    const lifecycleId = workConfigOf(config)?.lifecycleId;
-    if (lifecycleId === undefined) {
-      return undefined;
-    }
-    return { prepare: () => reclaimOrphans(run, config, lifecycleId) };
-  };
-}
 
 /**
  * 本包自带的提示词节所在目录（`50-work.md` / `51-approval.md`）。

@@ -45,7 +45,6 @@ import {
   LatestCardsProvider,
   latestCardArrivalOf,
 } from '@/features/conversation/ui/transcript/plugin-card-context.js';
-import { hasUnsettledMark } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
 import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
@@ -888,14 +887,19 @@ function isProcessRow(row: GuiRow): boolean {
   );
 }
 
-/** 过程还在走：未冻结的过程行，或插件卡的活动摘要 / 条目标记仍未终结。 */
+/**
+ * 过程还在走：未冻结的过程行，插件卡的活动摘要仍未终结，或卡上还有条目标着在跑。
+ *
+ * 条目块只认 `running`（`topos-work-card-settled-state`）：待办、受阻是「还没做完」，不是「正在做」，
+ * 成功结束的一轮不该因为卡上留着它们就把整轮过程钉在正文里。判据只看闭集标记，不认插件。
+ */
 function isActiveProcess(row: GuiRow): boolean {
   if (row.kind === 'view') {
     const status = row.view?.activity?.status;
     return (
       (status !== undefined && UNSETTLED_ACTIVITY.has(status)) ||
       (row.view?.blocks ?? []).some(
-        (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+        (block) => block.kind === 'items' && block.items.some((item) => item.mark === 'running'),
       )
     );
   }
