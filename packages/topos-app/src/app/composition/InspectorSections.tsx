@@ -1,9 +1,10 @@
-import { LinkBreak, Warning } from '@phosphor-icons/react';
+import { Warning } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { FrozenNotice } from '@/app/routing/plugin-surface-loading.js';
 import { useDelayedSurfaceFeedback } from '@/app/routing/use-delayed-surface-feedback.js';
 import {
   SURFACE_LOAD_TIMEOUT_MS,
@@ -135,11 +136,12 @@ export function InspectorSections(props: {
 
   return (
     <>
+      {/* 整组只一条，措辞与页面型界面的断连说明同源（UX S3b）。 */}
       {frozen && hasSections ? (
-        <p className={styles.degraded} data-inspector-disconnected="true" role="status">
-          <LinkBreak aria-hidden="true" size={16} />
-          后台服务连接中断。重新连接后将恢复此界面。
-        </p>
+        <FrozenNotice
+          className={styles.degraded}
+          marker={{ 'data-inspector-disconnected': 'true' }}
+        />
       ) : null}
       {layout.empty ? (
         <p className={monitorStyles.globalEmpty} data-monitor-empty="true">

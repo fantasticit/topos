@@ -126,7 +126,7 @@
 
 .degraded {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   margin: 10px 0 2px;
   padding: 8px 10px;
@@ -134,10 +134,12 @@
   border-radius: var(--radius-control);
   color: hsl(var(--foreground));
   font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }
 
 .degraded svg {
   flex: none;
+  margin-top: 1px;
   color: hsl(var(--tone-amber));
 }
 

@@ -365,3 +365,31 @@ describe('工具条浮层扩展：B 类常驻', () => {
     expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 });
+
+describe('断连冻结（UX S3b：浮层是非页面型布局）', () => {
+  it('浮层开着时断连：保持打开，界面冻结不可交互，不插说明条', async () => {
+    const bridge = bridgeOf();
+    const view = (connected: boolean) => (
+      <PluginComposerToolbar
+        {...(connected ? { bridge } : {})}
+        catalog={catalogOf('active')}
+        conversation={CONVERSATION}
+      />
+    );
+    const { rerender } = render(view(true));
+    fireEvent.click(trigger());
+    await waitFor(() => expect(trigger().getAttribute('aria-expanded')).toBe('true'));
+    const frame = await waitFor(() => {
+      const found = document.querySelector('iframe[data-plugin-surface="fixture-meter"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+
+    rerender(view(false));
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('iframe[data-plugin-surface="fixture-meter"]')).toBe(frame);
+    expect(frame?.hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('[data-surface-state="disconnected"]')).toBeNull();
+  });
+});

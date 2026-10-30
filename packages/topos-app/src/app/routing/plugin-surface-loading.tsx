@@ -4,17 +4,25 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './plugin-surface-host.module.css';
 import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
 
+/**
+ * 断连时在内容顶部出说明条的布局（UX S3b）：页面型自有一整块版面，说明条放得下、也只此一处。
+ * 非页面型（inline / popover）嵌在别人的版面里——输入框那一行、浮层、转录卡——只冻结、尺寸不变，
+ * 断连由工作栏「未连接」统一表达。判据只看目录里的 `layout`，不看槽位、不看插件。
+ */
+const NOTICE_LAYOUTS: ReadonlySet<string> = new Set(['page', 'workspace', 'panel']);
+
 export function LoadingSurface(props: {
   readonly ready: boolean;
   readonly layout: string;
   readonly delayFeedback: boolean;
   readonly focus: boolean;
-  /** 断连冻结（UX S3）：内容留在原位、不可交互，顶部一条说明。 */
+  /** 断连冻结（UX S3 / S3b）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
   readonly frozen?: boolean | undefined;
   readonly children: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.delayFeedback);
+  const notice = props.frozen === true && NOTICE_LAYOUTS.has(props.layout);
   useEffect(() => {
     if (props.focus && !props.ready) {
       container.current?.focus();
@@ -27,20 +35,33 @@ export function LoadingSurface(props: {
       data-surface-layout={props.layout}
       data-surface-ready={props.ready}
       data-surface-frozen={props.frozen === true ? 'true' : undefined}
+      data-surface-notice={notice ? 'true' : undefined}
       aria-busy={!props.ready}
       tabIndex={props.focus ? -1 : undefined}
     >
-      {props.frozen === true ? <FrozenNotice /> : null}
+      {notice ? <FrozenNotice /> : null}
       {props.children}
       {showSkeleton ? <SurfaceSkeleton /> : null}
     </div>
   );
 }
 
-/** 判据只有一处（连接状态）；以断链图标的形状与文字表达，细边颜色只是第三重冗余。 */
-function FrozenNotice() {
+/**
+ * 断连说明（UX S3 三段式）。判据只有一处（连接状态）；以断链图标的形状与文字表达，细边颜色只是
+ * 第三重冗余。检视分区整组那一条也用它（S3b 裁决）：同一状态只有这一句措辞。
+ */
+export function FrozenNotice(props: {
+  readonly className?: string | undefined;
+  /** 挂载处自己的标记（如检视分区的定位属性）。 */
+  readonly marker?: Readonly<Record<`data-${string}`, string>> | undefined;
+}) {
   return (
-    <p className={styles.frozenNotice} data-surface-state="disconnected" role="status">
+    <p
+      className={props.className ?? styles.frozenNotice}
+      data-surface-state="disconnected"
+      role="status"
+      {...props.marker}
+    >
       <LinkBreak aria-hidden="true" size={16} />
       与后台服务的连接已中断，以下为中断前的内容，可能不是最新。连接恢复后将自动更新，无需操作。
     </p>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
+import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
@@ -553,6 +554,33 @@ describe('会话检视分区槽', () => {
     expect(sectionElement('two')?.hasAttribute('inert')).toBe(true);
     expect(sectionElement('one')?.querySelector('[data-inspector-count]')?.textContent).toBe('2');
     expect(sectionElement('one')?.querySelector('iframe')).not.toBeNull();
+  });
+
+  /*
+   * UX S3b 裁决：检视分区的整组说明与页面型界面的断连说明是同一句（同一来源），不另立一套措辞。
+   * 不断言字面，只比两处读出来的是否同一句。
+   */
+  it('后台服务断连：检视分区那一条说明与页面型界面的断连说明是同一句', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const surfaces = [section({ id: 'one', title: '一' })];
+    const view = render(monitor({ surfaces, bridge: okBridge() }));
+    await screen.findByTitle('一');
+    view.rerender(monitor({ surfaces, bridge: undefined }));
+    const inspectorNotice = view.container.querySelector('[data-inspector-disconnected]');
+
+    const page = {
+      ...section({ id: 'page', title: '页面' }),
+      slot: 'route' as const,
+      layout: 'page' as const,
+    };
+    const host = render(<PluginSurfaceHost active bridge={okBridge()} surface={page} />);
+    await waitFor(() => expect(host.container.querySelector('iframe')).not.toBeNull());
+    host.rerender(<PluginSurfaceHost active bridge={undefined} surface={page} />);
+    const pageNotice = host.container.querySelector('[data-surface-state="disconnected"]');
+
+    expect(pageNotice?.textContent).toBeTruthy();
+    expect(inspectorNotice?.getAttribute('role')).toBe('status');
+    expect(inspectorNotice?.textContent).toBe(pageNotice?.textContent);
   });
 
   /*

@@ -207,6 +207,16 @@
   outline-offset: 2px;
 }
 
+/* 读屏状态区域：断开时装着「未连接」；连上时为空，脱离排版，不在标题旁留出空隙。 */
+.statusRegion {
+  display: flex;
+  min-width: 0;
+}
+
+.statusRegion:empty {
+  position: absolute;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
