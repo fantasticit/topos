@@ -29,3 +29,6 @@ third
 # pre-push 用 `git status --porcelain --untracked-files=all` 判洁净，不忽略就会永久堵死推送。
 .claude/worktrees/
 .sumi/
+
+# 桌面打包与 dev 的增量构建戳（scripts/incremental-build.mjs）：按输入内容哈希判定复用。
+packages/topos-desktop/.build-stamps/

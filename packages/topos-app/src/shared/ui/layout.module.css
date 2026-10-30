@@ -52,6 +52,17 @@
 }
 
 /*
+ * **实色档**的标题栏与侧栏同源（下面那条侧栏基线读同一个 token），不是同值：通用的
+ * `--background/0.94` 在暗色档是纯黑，侧栏是 `--card`，顶部会多出一条黑带
+ * （topos-windows-titlebar-surface）。原生材质档的侧栏是半透明的，不在此列——那里铺上不透明的
+ * 侧栏底会在顶部多出一条实色带。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay']:not([data-translucency='native']))
+  .shellTitlebar {
+  background: hsl(var(--sidebar-surface));
+}
+
+/*
  * Windows 的标题栏与侧栏属于同一层无边界窗口底，唯一框架线迁到正文工作面。
  * 三条必须成组：只关掉伪元素却保留阴影仍会看到竖缝；只给正文加线则会形成双边界。
  */
@@ -188,6 +199,25 @@
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :global(html[data-translucency='native']) .root :global(.ant-layout-sider) {
+    background: hsl(var(--sidebar-surface));
+  }
+}
+
+/*
+ * Windows 原生材质档降低透明度时，侧栏按上面两条退回实色；标题栏与它同属一层窗口底，跟着
+ * 退回同一个 token（topos-windows-titlebar-surface），否则暗色档的黑带原样回来。两条与侧栏
+ * 那两条逐一对应：手动开关一条、系统偏好一条。
+ */
+:global(
+    html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'][data-reduced-transparency]
+  )
+  .shellTitlebar {
+  background: hsl(var(--sidebar-surface));
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
+    .shellTitlebar {
     background: hsl(var(--sidebar-surface));
   }
 }

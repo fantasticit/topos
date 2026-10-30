@@ -15,6 +15,7 @@ import {
 } from './settings.js';
 import { documentRenderSettingsControl } from './settings-control.js';
 import { RENDER_DOCUMENT_TOOL_NAME } from './tool.js';
+import { DOCUMENT_RENDER_WARMUP_SERVICE, documentRenderWarmupService } from './warmup.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -44,6 +45,12 @@ const plugin: ToposPluginModule = Object.freeze({
         entry: 'dist/surface-app/embedded.js',
         export: 'mountPluginSurface',
       }),
+    );
+    // 进程一起来就先探测一次，首屏那次就绪询问拿到的是在途或已落定的结果（`warmup.ts`）。
+    registrar.register(
+      'background-service',
+      DOCUMENT_RENDER_WARMUP_SERVICE,
+      documentRenderWarmupService(renderers),
     );
   },
 });

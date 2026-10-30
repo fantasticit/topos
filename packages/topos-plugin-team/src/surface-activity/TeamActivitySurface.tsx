@@ -148,9 +148,11 @@ export function TeamActivitySurface(props: {
   }, [client, card]);
   const avatars = useMemo(() => avatarsByAgentOf(catalog), [catalog]);
   const source = useMemo(() => surfaceAvatarSource(client), [client]);
-  if (card === undefined) {
-    return null;
-  }
+  /*
+   * **Provider 无论有没有团队都要挂上。** 入口开了 `waitForThemeCommit`，平台等这里写下的
+   * `data-theme-committed` 才算界面就绪；没有团队时若整个返回 `null`，确认永远发不出来，
+   * 宿主 10 秒后判超时，把本该隐藏的分区改成「未能加载」。
+   */
   return (
     <SurfaceConfigProvider
       locale={zhCN}
@@ -158,21 +160,23 @@ export function TeamActivitySurface(props: {
       typeSize={props.appearance.typeSize}
       button={BUTTON_CONFIG}
     >
-      <AgentAvatarProvider source={source} avatars={avatars}>
-        <div className={styles.inspector}>
-          <TeamActivityPanel
-            card={card}
-            tree={activity.tree}
-            board={activity.board}
-            onReveal={async (key) => {
-              const reply = (await client
-                .call('conversation.reveal', { key })
-                .catch(() => undefined)) as { readonly revealed?: unknown } | undefined;
-              return reply?.revealed === true;
-            }}
-          />
-        </div>
-      </AgentAvatarProvider>
+      {card === undefined ? null : (
+        <AgentAvatarProvider source={source} avatars={avatars}>
+          <div className={styles.inspector}>
+            <TeamActivityPanel
+              card={card}
+              tree={activity.tree}
+              board={activity.board}
+              onReveal={async (key) => {
+                const reply = (await client
+                  .call('conversation.reveal', { key })
+                  .catch(() => undefined)) as { readonly revealed?: unknown } | undefined;
+                return reply?.revealed === true;
+              }}
+            />
+          </div>
+        </AgentAvatarProvider>
+      )}
     </SurfaceConfigProvider>
   );
 }

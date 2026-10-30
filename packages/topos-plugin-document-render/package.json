@@ -62,7 +62,11 @@
       "appActions": [],
       "events": [],
       "interceptors": [],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "document-render-warmup"
+        }
+      ],
       "previewProviders": [
         {
           "id": "document-render"

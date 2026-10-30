@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { lazy, Suspense, useState, type ComponentProps } from 'react';
 
 import type { AppSettings } from '@/app/composition/AppSettings.js';
 
@@ -16,7 +16,19 @@ const Settings = lazy(async () => {
   return { default: module.AppSettings };
 });
 
+/**
+ * **首次打开之后常驻**（`topos-windows-material-plugin-return` S3）：关闭只把 `open` 置假，
+ * 不卸载。插件栏目的 iframe 一旦离开文档就会重新加载，保留表因此必须连同承载它的节点
+ * 一起活过「关闭—重开」。首次打开之前仍一个字节都不加载。
+ */
 export function LazyAppSettings(props: ComponentProps<typeof AppSettings>) {
+  const [opened, setOpened] = useState(props.open !== false);
+  if (props.open !== false && !opened) {
+    setOpened(true);
+  }
+  if (!opened) {
+    return null;
+  }
   return (
     <Suspense fallback={null}>
       <Settings {...props} />

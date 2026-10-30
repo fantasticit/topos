@@ -18,6 +18,8 @@
 
 本次用户提供的新设计要求恢复**有原生材质能力时的侧栏玻璃**。它取代 `topos-hig-global-ux` 中对侧栏一律实色的旧裁决，但仅限侧栏，不恢复已撤销的全局液态玻璃、输入区材质或装饰性受触发光。macOS 主窗口建成后由 `window-vibrancy` 显式安装 Sidebar 材质；仅在安装返回成功时向网页声明 `data-translucency=native`，安装失败则使用实色侧栏。Windows、Linux 和浏览器默认实色。主题、壁纸、插件外观入口仍由现有 `Appearance`、`SkinManifest` 与 sidecar 配置承载，不能并排新造一个权威设置库。
 
+> 2026-10-29 更新：上句「Windows 默认实色」已被 #348（`topos-windows-material-plugin-return`）取代：Windows 11 装 DWM 系统背景、Windows 10 装 Acrylic，安装成功才声明原生材质，侧栏着色沿用 `--glass-sidebar-*`。Linux 与浏览器仍按本句执行。
+
 外部方案的 `--ui-*` 名称是参考契约；仓库现有 HSL 通道和组件 token 已有消费者，采用新增语义映射并逐步迁移，不能一次重命名造成全应用失配。现有主题包允许壁纸、字体和圆角，不能因本次新增的颜色覆盖规则而静默删除这些能力。
 
 ## 交互

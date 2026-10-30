@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>S3 关闭设置弹窗后重新打开 · UX 初稿 v3</title>
+    <!--
+      配色一律引真实的 tokens.css，零颜色字面量（control/rules/ux-design-principles.md §6.2）。
+      暗色档由 `:root[data-scheme='dark']` 驱动；同一份设计源用 `?scheme=dark` 切换。
+      出图：PLAYWRIGHT_MODULE=<...>/node_modules/playwright node render-ux-v3.mjs
+    -->
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+        document.title += '（暗色）';
+      }
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 28px 32px 32px;
+        width: 1216px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+        font-size: var(--fs-sm);
+      }
+      h1 {
+        font-size: var(--fs-xl);
+        margin: 0 0 4px;
+      }
+      .meta {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        margin-bottom: 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px 20px;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .step {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+      }
+      .no {
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--subtle));
+      }
+      .trigger {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        line-height: 1.55;
+        min-height: 2.9em;
+      }
+      /* ---- 设置弹窗缩略（照 app-settings.module.css 的两栏结构简化） ---- */
+      .desk {
+        position: relative;
+        height: 196px;
+        border-radius: var(--radius-card);
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--muted));
+        overflow: hidden;
+      }
+      .titlebar {
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 10px;
+        border-bottom: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+      }
+      .gear {
+        font-size: var(--fs-2xs);
+        padding: 1px 8px;
+        border-radius: var(--radius-chip);
+        color: hsl(var(--foreground));
+      }
+      .gear.focused {
+        outline: var(--focus-ring);
+        outline-offset: 1px;
+      }
+      .modal {
+        position: absolute;
+        inset: 38px 18px 14px;
+        display: flex;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+      }
+      .nav {
+        width: 82px;
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        background: hsl(var(--foreground) / 0.03);
+        border-right: 1px solid hsl(var(--border));
+        font-size: var(--fs-2xs);
+      }
+      .nav span {
+        padding: 3px 6px;
+        border-radius: var(--radius-chip);
+      }
+      .nav span.on {
+        background: var(--active-bg);
+        font-weight: 600;
+      }
+      .body {
+        flex: 1;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .head {
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+      }
+      .line {
+        height: 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.1);
+      }
+      .swatches {
+        display: flex;
+        gap: 6px;
+      }
+      .swatch {
+        width: 34px;
+        height: 24px;
+        border-radius: var(--radius-chip);
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--background));
+      }
+      .swatch.picked {
+        outline: 2px solid hsl(var(--foreground) / 0.7);
+        outline-offset: 1px;
+      }
+      .swatch.dark {
+        background: hsl(var(--foreground));
+      }
+      .loading {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.04);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+      }
+      .spinner {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid hsl(var(--foreground) / 0.15);
+        border-top-color: hsl(var(--foreground) / 0.6);
+        margin: 0 auto 4px;
+      }
+      .closed {
+        position: absolute;
+        inset: 38px 18px 14px;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-panel);
+        border: 1px dashed hsl(var(--border));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        text-align: center;
+        line-height: 1.6;
+      }
+      .tag {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 1px 6px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.06);
+        color: hsl(var(--foreground) / 0.75);
+      }
+      .notes {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 28px;
+        font-size: var(--fs-2xs);
+        line-height: 1.65;
+        color: hsl(var(--foreground) / 0.8);
+      }
+      .notes strong {
+        color: hsl(var(--foreground));
+      }
+      .notes ul {
+        margin: 4px 0 0;
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>S3 关闭设置弹窗后重新打开</h1>
+    <div class="meta">
+      v3 · 2026-10-29 · 初稿（未经用户确认）· 设计源 ux-draft-v3.html · 承接 v2 的 S2；
+      静态外观不变，只画状态序列。图中「外观」代表任何插件提供的设置栏目。
+    </div>
+    <div class="grid">
+      <div class="frame">
+        <div class="step"><span class="no">①</span>首次打开，进入「外观」</div>
+        <div class="trigger">触发：点「设置」→ 点左栏「外观」。允许出现既有加载占位。</div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear">设置</span></div>
+          <div class="modal">
+            <div class="nav">
+              <span>通用</span><span>快捷键</span><span>模型</span><span class="on">外观</span>
+            </div>
+            <div class="body">
+              <div class="head">外观</div>
+              <div class="loading">
+                <div><div class="spinner"></div>正在加载界面…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">②</span>页面就绪</div>
+        <div class="trigger">插件页面完成握手与外观确认后显示。</div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear">设置</span></div>
+          <div class="modal">
+            <div class="nav">
+              <span>通用</span><span>快捷键</span><span>模型</span><span class="on">外观</span>
+            </div>
+            <div class="body">
+              <div class="head">外观</div>
+              <div class="swatches">
+                <div class="swatch picked"></div>
+                <div class="swatch dark"></div>
+              </div>
+              <div class="line" style="width: 80%"></div>
+              <div class="line" style="width: 62%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">③</span>关闭整个弹窗</div>
+        <div class="trigger">
+          触发：Esc 或右上角关闭。开合沿用既有弹窗动画，不新增。焦点回到「设置」入口。
+        </div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear focused">设置</span></div>
+          <div class="closed">
+            <div>
+              弹窗不可见；插件页面在后台保留<br />
+              <span class="tag">不可聚焦 · 读屏不可见 · 暂停界面活动</span><br />
+              平台自有栏目已卸载
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">④</span>4 分钟内重新打开</div>
+        <div class="trigger">
+          触发：点「设置」。落在本次打开指定的栏目（缺省「通用」），不沿用上次停留的栏目。
+        </div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear">设置</span></div>
+          <div class="modal">
+            <div class="nav">
+              <span class="on">通用</span><span>快捷键</span><span>模型</span><span>外观</span>
+            </div>
+            <div class="body">
+              <div class="head">通用</div>
+              <div class="line" style="width: 70%"></div>
+              <div class="line" style="width: 54%"></div>
+              <div class="line" style="width: 64%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">⑤</span>再点「外观」：直接显示就绪内容</div>
+        <div class="trigger">
+          不出现加载占位，不重新打开插件会话。关闭期间改过外观（如切暗色）时，显示的是改后的外观。
+        </div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear">设置</span></div>
+          <div class="modal">
+            <div class="nav">
+              <span>通用</span><span>快捷键</span><span>模型</span><span class="on">外观</span>
+            </div>
+            <div class="body">
+              <div class="head">外观</div>
+              <div class="swatches">
+                <div class="swatch picked"></div>
+                <div class="swatch dark"></div>
+              </div>
+              <div class="line" style="width: 80%"></div>
+              <div class="line" style="width: 62%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">⑥</span>保留已失效：回到 ① 的加载</div>
+        <div class="trigger">
+          关闭超过 4 分钟、后台服务重连、插件停用或升级、切换工作区，任一发生后重开都重新加载。
+        </div>
+        <div class="desk">
+          <div class="titlebar"><span class="gear">设置</span></div>
+          <div class="modal">
+            <div class="nav">
+              <span>通用</span><span>快捷键</span><span>模型</span><span class="on">外观</span>
+            </div>
+            <div class="body">
+              <div class="head">外观</div>
+              <div class="loading">
+                <div><div class="spinner"></div>正在加载界面…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div>
+        <strong>运动与减少动态效果</strong>
+        <ul>
+          <li>弹窗开合沿用既有动画；本次不新增任何过渡，栏目切换与重开后的显示都是即时的。</li>
+          <li>减少动态效果时，开合由弹窗出现／消失本身表达，不改时长为 0 冒充过渡。</li>
+          <li>不新增任何文字；加载占位与失败重试沿用既有样式与措辞。</li>
+        </ul>
+      </div>
+      <div>
+        <strong>上限与失效</strong>
+        <ul>
+          <li>设置弹窗最多保留 4 个插件栏目；主窗口另有 4 个，合计最多 8 个隐藏页面。</li>
+          <li>隐藏保留 4 分钟，从关闭或切走时计时；受后台服务 5 分钟的界面会话期限约束。</li>
+          <li>首次加载失败仍显示既有错误与「重试」；键盘焦点只在可见弹窗内移动。</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>

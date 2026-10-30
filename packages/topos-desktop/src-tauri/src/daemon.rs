@@ -289,6 +289,128 @@ pub fn classify_endpoint(raw: Option<&str>, alive: &dyn Fn(u32) -> bool) -> Endp
   }
 }
 
+/// 探一次端口最多等多久。回环上的连接要么当场成、要么当场被拒，这个上限只挡
+/// 一个接了半截不回的异常对端。
+const PORT_PROBE_TIMEOUT_MS: u64 = 300;
+
+/// 记录指着的那个回环端口上，**此刻有没有人在听**。
+pub fn port_answers(port: u16) -> bool {
+  let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+  std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(PORT_PROBE_TIMEOUT_MS)).is_ok()
+}
+
+/**
+ * **进程号还在、端口却没人听：判陈旧。**
+ *
+ * {@link classify_endpoint} 只问进程号，而它挡不住 pid 复用（{@link process_alive}
+ * 上如实记着）。Windows 复用进程号很快：旧数据根里一份没删掉的记录，其进程号常常
+ * 已经归了一个无关进程。只靠进程号判，壳会把它当成够得着的后台服务——不去拉起新的、
+ * 去兑一个没人监听的端口，界面停在载入状态；入口不同时还会去终止那个无关进程。
+ *
+ * 后台服务先监听、后写记录（`main.ts` 里 `startListening` 在 `book.arm()` 之前），
+ * 所以一份真实记录写出来时端口一定已经在听，这道判定不会误伤刚起来的那个。
+ * 降为 `Stale` 之后凭据与进程号都不再可得，与文件头那条规矩同一个理由。
+ */
+pub fn demote_unanswered(read: EndpointRead, answers: &dyn Fn(u16) -> bool) -> EndpointRead {
+  match read {
+    EndpointRead::Consumed { port, .. } | EndpointRead::Live { port, .. } if !answers(port) => {
+      EndpointRead::Stale { port }
+    }
+    other => other,
+  }
+}
+
+/**
+ * 读进程命令行时给 `ps` 的 UTF-8 locale。**按平台取一定存在的那个**：macOS 历来自带 `en_US.UTF-8`，
+ * `C.UTF-8` 只在较新的版本上有（发版的 x64 包在 macos-13 上打，且没设最低系统版本）；Linux 发行版
+ * 普遍有 `C.UTF-8`，却未必装了 `en_US.UTF-8`。所选的不存在时 `ps` 悄悄退回 C、照样转义中文。
+ */
+#[cfg(target_os = "macos")]
+const IDENTITY_LOCALE: &str = "en_US.UTF-8";
+#[cfg(all(not(target_os = "macos"), not(windows)))]
+const IDENTITY_LOCALE: &str = "C.UTF-8";
+
+/// 宿主可执行文件的名字（打包的 Node 就叫这个），也是入口脚本的主名。
+const HOST_PROGRAM: &str = "topos-host";
+
+/**
+ * 这个进程的身份：Unix 上是完整命令行，Windows 上是映像名。读不到（进程没了、命令不在）就是 `None`。
+ *
+ * Windows 只拿映像名：命令行要经 WMI 或 PowerShell，一次一秒上下，而这条判定在启动路径上。
+ *
+ * Unix 上 `ps` **清空环境、只给 UTF-8 的 locale**：macOS 打包应用装在 `/Applications/小搭.app`，
+ * 从 Finder / Dock 启动时环境里没有 `LANG`，`ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的
+ * 入口路径永远对不上。清空环境让结果不随壳是怎么被启动的而变；用绝对路径是因为环境里不再有 `PATH`。
+ * locale 取 {@link IDENTITY_LOCALE}：所选的那个不存在时 `ps` 会悄悄退回 C、照样转义。
+ */
+pub fn process_identity(pid: u32) -> Option<String> {
+  #[cfg(not(windows))]
+  let output = Command::new("/bin/ps")
+    .env_clear()
+    .env("LC_ALL", IDENTITY_LOCALE)
+    .args(["-p", &pid.to_string(), "-o", "command="])
+    .output()
+    .ok()?;
+  #[cfg(windows)]
+  let output = {
+    let mut command = Command::new("tasklist");
+    command.args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {pid}")]);
+    hide_console(&mut command);
+    command.output().ok()?
+  };
+  let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+  #[cfg(windows)]
+  let text = match text.strip_prefix('"').and_then(|rest| rest.split('"').next()) {
+    // 没有匹配时 tasklist 打的是一句不带引号的提示，不是一行记录。
+    Some(image) => image.to_string(),
+    None => String::new(),
+  };
+  (!text.is_empty()).then_some(text)
+}
+
+/**
+ * 这份身份是不是**这个数据根的**后台服务。
+ *
+ * 记录里有入口路径时，命令行里必须有它——同一台机器上另一份安装的后台服务名字一样，
+ * 但属于别的数据根，不归这里停。身份恰好是宿主的裸映像名时也认：Windows 只给映像名，
+ * 拿不到命令行。旧记录没有入口路径时，退回认宿主的名字。
+ */
+pub fn command_identifies_daemon(identity: &str, entry: Option<&Path>) -> bool {
+  let identity = identity.trim();
+  if identity.is_empty() {
+    return false;
+  }
+  let bare_image = identity == HOST_PROGRAM || identity.eq_ignore_ascii_case(&format!("{HOST_PROGRAM}.exe"));
+  match entry {
+    Some(entry) => bare_image || identity.contains(entry.to_string_lossy().as_ref()),
+    None => identity.contains(HOST_PROGRAM),
+  }
+}
+
+/**
+ * **挂住的后台服务**：记录里的进程还在、端口不应答，而且身份核实确实是后台服务。返回它的进程号。
+ *
+ * {@link demote_unanswered} 把这种记录判成陈旧，陈旧档拿不到进程号——那是为了不去终止一个
+ * 顶着旧号的无关进程。可挂住的若真是后台服务，它还握着单实例锁：不结束它，新拉起的那个会撞上
+ * 锁当场退出。身份对得上才交出进程号，对不上一律 `None`。
+ */
+pub fn hung_daemon_pid(
+  raw: Option<&str>,
+  alive: &dyn Fn(u32) -> bool,
+  answers: &dyn Fn(u16) -> bool,
+  ours: &dyn Fn(u32, Option<&Path>) -> bool,
+) -> Option<u32> {
+  let (port, pid) = match classify_endpoint(raw, alive) {
+    EndpointRead::Consumed { port, pid } | EndpointRead::Live { port, pid, .. } => (port, pid),
+    _ => return None,
+  };
+  if answers(port) {
+    return None;
+  }
+  let entry = endpoint_launcher(raw).map(|launcher| launcher.entry);
+  ours(pid, entry.as_deref()).then_some(pid)
+}
+
 /// 客户端连不上后台服务的全部形态：读盘那三档 + 兑换被拒那四档。
 ///
 /// **与 `@topos/host` 的 `BootstrapFailure` 一一对应**，因为其中四档的原因字符串是
@@ -551,6 +673,30 @@ pub fn poll_until_gone(pid: u32, timeout_ms: u128) -> bool {
   }
 }
 
+/**
+ * **硬杀：只给挂住的后台服务用**（{@link crate::stop_hung_daemon}，用户 2026-10-29 裁决）。
+ *
+ * 一般的停止只发可捕获的 `SIGTERM`（{@link terminate}）：硬杀会中断在途运行、在只追加的运行
+ * 记录里留下不完整的条目。挂住的那一个已经身份核实、端口关了超过宽限期，且宿主收场一开始就置上
+ * `stopping`，此后的 `SIGTERM` 不再起作用——不硬杀，它会一直握着单实例锁，新的起不来。
+ * Windows 这一支与 {@link terminate} 相同（`taskkill /F`，那里没有可捕获的终止）。
+ */
+pub fn force_terminate(pid: u32) -> bool {
+  #[cfg(not(windows))]
+  {
+    Command::new("kill")
+      .args(["-KILL", &pid.to_string()])
+      .stdout(std::process::Stdio::null())
+      .stderr(std::process::Stdio::null())
+      .status()
+      .is_ok_and(|status| status.success())
+  }
+  #[cfg(windows)]
+  {
+    terminate(pid)
+  }
+}
+
 /// `CREATE_NO_WINDOW`（Win32 的进程创建标志）。
 ///
 /// 不写死这个数就得为一个常量拖一个 `windows-sys` 依赖进来。值取自 Win32 文档。
@@ -652,7 +798,7 @@ pub fn bootstrap_request(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
   use super::*;
 
   /// 搭档用例的完整名字；父用例靠它把自己再跑一遍。
@@ -904,12 +1050,221 @@ mod tests {
     assert!(!matches!(read, EndpointRead::Live { .. }));
   }
 
+  fn never_answers(_: u16) -> bool {
+    false
+  }
+
+  fn always_answers(_: u16) -> bool {
+    true
+  }
+
+  /**
+   * **进程号被复用时，记录指着的端口上没人在听。**
+   *
+   * 旧数据根里留着上一次没删掉的记录（崩溃、强制退出、Windows 上 `taskkill /F`），
+   * 而那个进程号已经归了一个无关进程。只问进程号会判成够得着：壳不去拉起后台服务，
+   * 去兑一个没人监听的端口，界面一直停在载入状态；版本不同时还会去终止那个无关进程。
+   */
+  #[test]
+  fn 进程号还在但端口没人听就是陈旧_并且拿不到进程号() {
+    let live = demote_unanswered(
+      classify_endpoint(Some(&record(4242, Some(GOOD))), &always_alive),
+      &never_answers,
+    );
+    let consumed = demote_unanswered(
+      classify_endpoint(Some(&record(4242, None)), &always_alive),
+      &never_answers,
+    );
+
+    assert_eq!(live, EndpointRead::Stale { port: 51_234 });
+    assert_eq!(consumed, EndpointRead::Stale { port: 51_234 });
+    assert_eq!(live.pid(), None);
+    assert!(!live.is_reachable());
+  }
+
+  #[test]
+  fn 端口有人听时结论不变() {
+    let live = classify_endpoint(Some(&record(4242, Some(GOOD))), &always_alive);
+
+    assert_eq!(demote_unanswered(live.clone(), &always_answers), live);
+    assert_eq!(
+      demote_unanswered(EndpointRead::Malformed, &never_answers),
+      EndpointRead::Malformed
+    );
+  }
+
+  #[test]
+  fn 端口探测认得出有人听和没人听() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("绑一个回环端口");
+    let port = listener.local_addr().expect("读端口").port();
+
+    assert!(port_answers(port));
+    // 负例不用"刚放掉的那个端口"：并行的用例同样在绑临时端口，可能当场把它占去。
+    // 1 号端口是保留端口，回环上不会有服务在听。
+    drop(listener);
+    assert!(!port_answers(1));
+  }
+
   /// **v1 一律不认。** 那一版里的 `token` 是控制面的长期令牌。
   #[test]
   fn 老版本的记录一律认不出() {
     let v1 = r#"{"v":1,"address":"127.0.0.1","pid":1,"port":51234,"token":"x"}"#;
 
     assert_eq!(classify_endpoint(Some(v1), &always_alive), EndpointRead::Malformed);
+  }
+
+  fn ours(_: u32, _: Option<&Path>) -> bool {
+    true
+  }
+
+  fn theirs(_: u32, _: Option<&Path>) -> bool {
+    false
+  }
+
+  /**
+   * **挂住的后台服务：进程还在、端口不应答，而且那个进程确实是后台服务。**
+   *
+   * 端口探测把这种记录判成陈旧（{@link demote_unanswered}），陈旧档拿不到进程号；
+   * 不另外认出它，壳就既不结束它、也拉不起新的（单实例锁还被它握着）。
+   */
+  #[test]
+  fn 进程在端口不应答且身份是后台服务时认得出挂住的那一个() {
+    let raw = record(4242, Some(GOOD));
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &never_answers, &ours), Some(4242));
+  }
+
+  /// 进程号被无关进程复用：身份对不上，**绝不能**把它交出去给终止。
+  #[test]
+  fn 身份对不上的进程不算挂住的后台服务() {
+    let raw = record(4242, None);
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &never_answers, &theirs), None);
+  }
+
+  #[test]
+  fn 端口还应答或进程已经不在都不算挂住() {
+    let raw = record(4242, Some(GOOD));
+
+    assert_eq!(hung_daemon_pid(Some(&raw), &always_alive, &always_answers, &ours), None);
+    assert_eq!(hung_daemon_pid(Some(&raw), &never_alive, &never_answers, &ours), None);
+    assert_eq!(hung_daemon_pid(None, &always_alive, &never_answers, &ours), None);
+  }
+
+  #[test]
+  fn 身份判定_有入口就认入口路径_没有入口就认宿主的名字() {
+    let entry = Path::new("/Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs");
+    let bundled = "/Applications/小搭.app/Contents/MacOS/topos-host /Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+
+    assert!(command_identifies_daemon(bundled, Some(entry)));
+    assert!(!command_identifies_daemon("/usr/sbin/cupsd -l", Some(entry)));
+    // 另一份安装的后台服务：名字对得上，入口对不上——它属于别的数据根，不归这里停。
+    assert!(!command_identifies_daemon("/opt/other/topos-host /opt/other/bin/topos-host.mjs", Some(entry)));
+    assert!(command_identifies_daemon(bundled, None));
+    assert!(command_identifies_daemon("topos-host.exe", None));
+    assert!(!command_identifies_daemon("svchost.exe", None));
+    assert!(!command_identifies_daemon("", None));
+  }
+
+  /**
+   * 轮询读身份，直到满足 `ready` 或 5 s 到期；返回最后一次读到的。
+   *
+   * 刚起的替身在 exec 完成前，`ps` 只读得到 `(sh)` 一类占位。高负载下这一窗口会被撞上。
+   */
+  pub(crate) fn identity_when(pid: u32, ready: impl Fn(&str) -> bool) -> Option<String> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+      let identity = process_identity(pid);
+      if identity.as_deref().is_some_and(&ready) || std::time::Instant::now() >= deadline {
+        return identity;
+      }
+      std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+  }
+
+  /// 读得到一个真实进程的身份：测试进程自己。
+  #[test]
+  fn 读得到真实进程的身份() {
+    let identity = process_identity(std::process::id()).expect("读得到测试进程自己的身份");
+
+    assert!(identity.contains("topos_desktop"), "身份是 {identity}");
+  }
+
+  /// 搭档用例的完整名字；父用例在去掉全部 locale 变量的环境里把它再跑一遍。
+  const CJK_IDENTITY_PROBE: &str = "daemon::tests::子进程里无_locale_读中文路径的身份";
+
+  /**
+   * **命令行里有中文路径时，身份照样认得出——在没有 locale 的环境里也一样。**
+   *
+   * macOS 打包应用装在 `/Applications/小搭.app`。从 Finder / Dock 启动时环境里没有 `LANG`，
+   * 这时 `ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的入口路径永远对不上。终端里跑用例时
+   * 通常有 `LANG=en_US.UTF-8`，`ps` 本来就原样输出——所以断言放在子进程里，由这条父用例去掉
+   * `LANG` / `LC_*` 之后起它，模拟 Finder 启动的环境；否则把实现还原成修复前，这条照样是绿的。
+   */
+  #[cfg(unix)]
+  #[test]
+  fn 无_locale_的环境里中文路径的身份认得出入口() {
+    let mut command = Command::new(std::env::current_exe().expect("测试二进制"));
+    command.args([CJK_IDENTITY_PROBE, "--exact", "--ignored", "--test-threads=1", "--nocapture"]);
+    for (key, _) in std::env::vars() {
+      if key == "LANG" || key.starts_with("LC_") {
+        command.env_remove(key);
+      }
+    }
+    let child = command.output().expect("起子进程");
+    let stdout = String::from_utf8_lossy(&child.stdout);
+
+    assert!(child.status.success(), "子进程失败：{stdout}{}", String::from_utf8_lossy(&child.stderr));
+    // 过滤一条都没匹配上时测试程序照样退 0：子用例改了名而这里没跟上，就会空跑变绿。
+    assert!(stdout.contains("1 passed"), "子进程没有跑到那条用例：{stdout}");
+  }
+
+  /// 给 `ps` 的那个 locale 本机真的有：没有它 `ps` 悄悄退回 C，中文照样被转义。
+  #[cfg(unix)]
+  #[test]
+  fn 读身份所用的_locale_本机确实存在() {
+    let listed = Command::new("locale").arg("-a").output().expect("能列出本机 locale");
+    let listed = String::from_utf8_lossy(&listed.stdout);
+
+    assert!(
+      listed.lines().any(|line| same_locale_name(line, IDENTITY_LOCALE)),
+      "本机没有 {IDENTITY_LOCALE}"
+    );
+  }
+
+  /// glibc 的 `locale -a` 列的是规范化名（`C.utf8`、`en_US.utf8`）：比较前去掉大小写与连字符的差别。
+  fn same_locale_name(listed: &str, wanted: &str) -> bool {
+    let normalize = |name: &str| name.trim().to_ascii_lowercase().replace('-', "");
+    normalize(listed) == normalize(wanted)
+  }
+
+  #[test]
+  fn locale_名字比较认得出规范化写法() {
+    assert!(same_locale_name("C.utf8", "C.UTF-8"));
+    assert!(same_locale_name("en_US.UTF-8", "en_US.UTF-8"));
+    assert!(same_locale_name("en_US.utf8", "en_US.UTF-8"));
+    assert!(!same_locale_name("C", "C.UTF-8"));
+    assert!(!same_locale_name("zh_CN.UTF-8", "en_US.UTF-8"));
+  }
+
+  /// 上面那条的另一半，**只在子进程里跑**（`#[ignore]` 挡住正常那一轮）。
+  #[cfg(unix)]
+  #[test]
+  #[ignore = "由「无_locale_的环境里中文路径的身份认得出入口」在去掉 locale 的子进程里起"]
+  fn 子进程里无_locale_读中文路径的身份() {
+    let entry = "/tmp/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+    let pid = spawn_orphan(&format!(
+      "sh -c 'sleep 60; :' '{entry}' </dev/null >/dev/null 2>&1 & echo $!"
+    ));
+
+    // 替身刚 fork、还没 exec 完时 `ps` 只读得到 `(sh)`：轮询到命令行可读为止（有上限）。
+    // 修复前的实现永远读不出中文，到上限照样失败，区分力不受影响。
+    let identity = identity_when(pid, |identity| identity.contains("小搭.app"));
+    let _ = terminate(pid);
+
+    let identity = identity.expect("读得到替身的身份");
+    assert!(identity.contains("小搭.app"), "身份是 {identity}");
+    assert!(command_identifies_daemon(&identity, Some(Path::new(entry))));
   }
 
   #[test]

@@ -11,3 +11,19 @@
 - [ ] 受影响包门禁：局部用例与 lint 已过，Windows 目标 Cargo 检查已过；应用 typecheck 与主分支同报 5 项既有错误，Sumi 本地依赖缺失。
 - [ ] 初稿对照验收：目标浏览器夹具受既有 Vite 依赖扫描错误阻断，尚无实现截图。
 - [ ] 在 Windows 真机或免安装包上复验系统材质合成与页面切换。
+
+## S3：关闭整个设置弹窗后重新打开（2026-10-29 用户报告）
+
+- [x] 诊断：设置弹窗在 `AppWorkspace` 中按浮层状态条件渲染，关闭即卸载保留表与 iframe；重开 `plugin.surface.open` 从 1 次变 2 次并出现加载占位。
+- [x] 生成 S3 状态序列 UX 初稿 v3（亮／暗，真实 tokens.css + 无头 Chromium），写入 design 与 spec，删除「关闭仍卸载」「不属于本场景」两处排除句；状态为初稿，未取得用户确认。
+- [x] Red：新增 `test/integration/settings-reopen.test.tsx`（穿过真实 `App`，5 条）与 `settings-plugin-pane` 中「带指定栏目重开」1 条。修改前 settings-reopen 失败 3 条（同一 iframe、inert 与焦点、关闭期间改外观）；「重开落在缺省栏目」与「重连」两条在旧代码上因整树卸载而平凡通过，作为新路径的守卫保留，区分力由下面的变异检验证明。
+- [x] Green／Refactor／Wire：`LazyAppSettings` 首次打开后常驻，`AppWorkspace` 只传 `open`；`AppModal` 的 `open` 跟随浮层并显式 `destroyOnHidden={false}`；平台自有栏目只在打开时渲染，关闭时整块 `inert`，重开回到 `initialPane`；保留层关闭时活动键为空，复用 `useRouteSurfaceCache`（算法与上限未改）；保留键新增连接代次（宿主桥对象身份）。实现中发现 rc-dialog 的 `MemoChildren` 在不可见时冻结子树，`open=false` 传不进去，改为经上下文递入弹窗内容；未用 `forceRender`，因为它会让关闭的弹窗一直占着 rc-portal 的 Esc 栈。
+- [x] 既有用例调整：`app.behavior.test.tsx`「打开设置后关闭」的关闭判据由「`[data-overlay="settings"]` 不在文档里」改为「整块 `inert`」，因为外壳按新裁决常驻。
+- [x] 变异检验（均逐字节还原，`git diff --quiet` 确认）：
+  - 改回条件渲染（`AppWorkspace` 恢复 `state.overlay === 'settings' && …`）：settings-reopen 红 4 条（同一 iframe、inert 与焦点、重开落点与重新取数、改外观）。
+  - 去掉保留键里的连接代次：红 1 条（重连用例，新连接在关闭期间被悄悄打开 1 次）。
+  - 去掉重开回到 `initialPane`：红 2 条。
+  - 去掉上下文绕过、直接把内容作为 `AppModal` 子节点：settings-reopen 红 5 条。
+- [x] 验证：`test/integration`、`test/app`、`test/features/{security,preferences,diagnostics}` 共 237 个文件 1473 条通过；浏览器用例 `settings-pane-padding`、`modal-titlebar` 17 条通过；app `tsc --noEmit` 与 `pnpm lint` 通过。
+- [ ] 已知口子：主窗口 `WorkspaceRoutes` 的路由缓存键没有连接代次，重连后旧 iframe 仍靠 `PluginSurfaceHost` 随桥重开，不在本次范围。宿主 token 5 分钟 TTL 未改，保留期仍是 4 分钟。
+- [ ] 真机：macOS／Windows 原生窗口亮暗与窄窗截图（本次未做）。

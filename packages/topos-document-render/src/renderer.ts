@@ -61,6 +61,11 @@ export interface DocumentRendererOptions {
   readonly rasterizer: PdfRasterizer;
   readonly now?: (() => number) | undefined;
   readonly statusTtlMs?: number | undefined;
+  /**
+   * 探测所依赖的可变输入（例如用户配置的可执行文件路径）的摘要；每次取状态都重新读取，
+   * 与上一次不同就丢掉缓存的结论、重新探测，不等 TTL。
+   */
+  readonly statusInputKey?: (() => Promise<string>) | undefined;
   readonly maxInputBytes?: number | undefined;
   readonly maxCacheBytes?: number | undefined;
 }
@@ -311,7 +316,15 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     options.now ?? Date.now,
     options.statusTtlMs ?? DEFAULT_STATUS_TTL_MS,
   );
+  let statusInput: string | undefined;
   async function currentStatus(): Promise<DocumentRenderStatus> {
+    if (options.statusInputKey !== undefined) {
+      const input = await options.statusInputKey();
+      if (statusInput !== undefined && input !== statusInput) {
+        status.clear();
+      }
+      statusInput = input;
+    }
     const current = await status.get();
     if (!current.available || options.cacheEnvironmentSignature === undefined) {
       return current;

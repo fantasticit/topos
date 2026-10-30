@@ -16,7 +16,12 @@ function base64Of(bytes: Uint8Array): string {
 }
 
 async function main(): Promise<void> {
-  const response = await fetch('./fixtures/pptx-preview.pptx');
+  // `deck=embedded-font`：带一份内嵌字体（ppt/fonts/*.fntdata）的演示文稿。
+  const deck =
+    new URLSearchParams(location.search).get('deck') === 'embedded-font'
+      ? 'pptx-embedded-font.pptx'
+      : 'pptx-preview.pptx';
+  const response = await fetch(`./fixtures/${deck}`);
   if (!response.ok) {
     throw new Error(`测试演示文稿读取失败：${response.status}`);
   }

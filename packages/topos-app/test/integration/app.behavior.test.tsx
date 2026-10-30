@@ -85,7 +85,12 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-session-id]')?.getAttribute('data-session-id')).toBe(
       'sess-a',
     );
-    expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
+    // 外壳首次打开后常驻（S3）：关闭的判据是整块退出交互，不是从文档里消失。
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-overlay="settings"]')?.closest('[inert]'),
+      ).not.toBeNull(),
+    );
   });
 
   /**

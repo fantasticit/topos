@@ -7,6 +7,11 @@ import {
   duplicateCapabilityIdentities,
   pluginModelSlotIssueOf,
 } from './capability-declarations.js';
+import {
+  bundledDependencyRootPresent,
+  bundledPackageStructureIssue,
+  type BundledContentVerification,
+} from './bundled-structure.js';
 import type { BundledExecutablePluginCandidate } from './candidate-pipeline.js';
 import { pluginPackageDigest } from './package-digest.js';
 import {
@@ -24,7 +29,8 @@ export type BundledPluginLoadErrorCode =
   | 'PLUGIN_DIGEST_MISMATCH'
   | 'PLUGIN_DIGEST_FAILED'
   | 'PLUGIN_ENTRY_INVALID'
-  | 'PLUGIN_MANIFEST_INVALID';
+  | 'PLUGIN_MANIFEST_INVALID'
+  | 'PLUGIN_PACKAGE_LAYOUT_INVALID';
 
 export interface RejectedBundledPlugin {
   readonly pluginId: string;
@@ -40,6 +46,18 @@ export interface BundledPluginLoadResult {
 
 export interface BundledPluginLoadOptions {
   readonly importModule?: ((entryPath: string) => Promise<unknown>) | undefined;
+  /**
+   * 缺省 `'full'`：逐文件摘要与目录记录比对。`'structural'` 只给与宿主代码同处一个安装目录的
+   * 随发行物目录（判据在组合根），见 `openspec/changes/topos-bundled-catalog-trust`。
+   */
+  readonly contentVerification?: BundledContentVerification | undefined;
+  /** 内容摘要的实现；注入只为用例计数。 */
+  readonly packageDigest?: ((root: string) => Promise<string>) | undefined;
+}
+
+interface ContentCheck {
+  readonly verification: BundledContentVerification;
+  readonly packageDigest: (root: string) => Promise<string>;
 }
 
 function within(root: string, candidate: string): boolean {
@@ -69,10 +87,33 @@ function rejected(
   });
 }
 
+/** 包内容核对：全量比摘要，结构模式只看目录名与入口；通过返回 `undefined`。 */
+async function contentRejection(
+  entry: BundledPluginCatalogEntry,
+  catalogRoot: string,
+  packageRoot: string,
+  check: ContentCheck,
+): Promise<RejectedBundledPlugin | undefined> {
+  if (check.verification === 'structural') {
+    const issue = await bundledPackageStructureIssue(entry, catalogRoot);
+    return issue === undefined ? undefined : rejected(entry, issue.code, issue.reason);
+  }
+  let actualDigest: string;
+  try {
+    actualDigest = await check.packageDigest(packageRoot);
+  } catch (error) {
+    return rejected(entry, 'PLUGIN_DIGEST_FAILED', messageOf(error));
+  }
+  return actualDigest === entry.digest
+    ? undefined
+    : rejected(entry, 'PLUGIN_DIGEST_MISMATCH', '插件包内容摘要与发行目录不一致。');
+}
+
 async function candidateOf(
   entry: BundledPluginCatalogEntry,
   catalogRoot: string,
   importModule: (entryPath: string) => Promise<unknown>,
+  check: ContentCheck,
 ): Promise<BundledExecutablePluginCandidate | RejectedBundledPlugin> {
   const packageRoot = path.resolve(catalogRoot, entry.packageRoot);
   if (!within(catalogRoot, packageRoot)) {
@@ -82,14 +123,9 @@ async function candidateOf(
   if (!within(packageRoot, entryPath)) {
     return rejected(entry, 'PLUGIN_ENTRY_INVALID', '插件入口不在插件包根内。');
   }
-  let actualDigest: string;
-  try {
-    actualDigest = await pluginPackageDigest(packageRoot);
-  } catch (error) {
-    return rejected(entry, 'PLUGIN_DIGEST_FAILED', messageOf(error));
-  }
-  if (actualDigest !== entry.digest) {
-    return rejected(entry, 'PLUGIN_DIGEST_MISMATCH', '插件包内容摘要与发行目录不一致。');
+  const contentFailure = await contentRejection(entry, catalogRoot, packageRoot, check);
+  if (contentFailure !== undefined) {
+    return contentFailure;
   }
   const migrationPath =
     entry.manifest.migration === undefined
@@ -133,6 +169,7 @@ function isCandidate(
 async function runtimeDependencyFailure(
   catalog: BundledPluginCatalog,
   catalogRoot: string,
+  check: ContentCheck,
 ): Promise<
   Readonly<{ readonly code: BundledPluginLoadErrorCode; readonly reason: string }> | undefined
 > {
@@ -146,9 +183,17 @@ async function runtimeDependencyFailure(
       reason: '插件生产依赖不在发行目录根内。',
     });
   }
+  if (check.verification === 'structural') {
+    return (await bundledDependencyRootPresent(dependencyRoot))
+      ? undefined
+      : Object.freeze({
+          code: 'PLUGIN_DEPENDENCY_ROOT_VIOLATION',
+          reason: '插件生产依赖目录不存在或不是普通目录。',
+        });
+  }
   let digest: string;
   try {
-    digest = await pluginPackageDigest(dependencyRoot);
+    digest = await check.packageDigest(dependencyRoot);
   } catch (error) {
     return Object.freeze({
       code: 'PLUGIN_DEPENDENCY_DIGEST_FAILED',
@@ -168,7 +213,11 @@ export async function loadBundledPluginCandidates(
   catalogRoot: string,
   options: BundledPluginLoadOptions = {},
 ): Promise<BundledPluginLoadResult> {
-  const dependencyFailure = await runtimeDependencyFailure(catalog, catalogRoot);
+  const check: ContentCheck = Object.freeze({
+    verification: options.contentVerification ?? 'full',
+    packageDigest: options.packageDigest ?? ((root: string) => pluginPackageDigest(root)),
+  });
+  const dependencyFailure = await runtimeDependencyFailure(catalog, catalogRoot, check);
   if (dependencyFailure !== undefined) {
     return Object.freeze({
       candidates: Object.freeze([]),
@@ -185,7 +234,7 @@ export async function loadBundledPluginCandidates(
     catalog.entries.map(async (entry) => {
       const issue = duplicates.get(entry.manifest.id) ?? pluginModelSlotIssueOf(entry.manifest);
       return issue === undefined
-        ? candidateOf(entry, catalogRoot, importModule)
+        ? candidateOf(entry, catalogRoot, importModule, check)
         : rejected(entry, 'PLUGIN_MANIFEST_INVALID', issue);
     }),
   );

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseBundledPluginCatalog } from './bundled-catalog.js';
+import type { BundledContentVerification } from './bundled-structure.js';
 import {
   startPluginRuntimeHost,
   type PluginRuntimeHost,
@@ -13,6 +14,8 @@ export interface FilesystemPluginRuntimeHostOptions extends Omit<
   'bundled'
 > {
   readonly bundledRoot?: string;
+  /** 随发行物目录的内容核对方式；缺省全量（`topos-bundled-catalog-trust`）。 */
+  readonly bundledContentVerification?: BundledContentVerification;
 }
 
 export async function startFilesystemPluginRuntimeHost(
@@ -23,6 +26,9 @@ export async function startFilesystemPluginRuntimeHost(
       ? undefined
       : {
           root: options.bundledRoot,
+          ...(options.bundledContentVerification === undefined
+            ? {}
+            : { contentVerification: options.bundledContentVerification }),
           catalog: parseBundledPluginCatalog(
             await readFile(path.join(options.bundledRoot, 'plugin-catalog.json'), 'utf8'),
           ),

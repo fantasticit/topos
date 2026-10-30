@@ -13,6 +13,7 @@ import {
   READINESS_METHOD,
 } from '@/settings.js';
 import { RENDER_DOCUMENT_TOOL_NAME } from '@/tool.js';
+import { DOCUMENT_RENDER_WARMUP_SERVICE } from '@/warmup.js';
 
 async function registered() {
   const register = vi.fn<PluginRegistrar['register']>(
@@ -34,7 +35,7 @@ async function manifest() {
 }
 
 describe('统一插件入口', () => {
-  it('注册工具、运行贡献、配置与就绪 control、配置页；运行贡献不申请平台专用资源', async () => {
+  it('注册工具、运行贡献、配置与就绪 control、配置页、就绪预热；运行贡献不申请平台专用资源', async () => {
     const calls = await registered();
 
     expect(calls.map((call) => call.slice(0, 2))).toEqual([
@@ -44,6 +45,7 @@ describe('统一插件入口', () => {
       ...DOCUMENT_RENDER_SETTINGS_METHODS.map((method) => ['control', method]),
       ['control', READINESS_METHOD],
       ['surface', DOCUMENT_RENDER_SETTINGS_SURFACE.id],
+      ['background-service', DOCUMENT_RENDER_WARMUP_SERVICE],
     ]);
     expect(calls[0]?.[2]).toEqual({ toolExtension: expect.any(Function) });
     expect((calls[1]?.[2] as { platformNeeds?: unknown }).platformNeeds).toBeUndefined();
@@ -58,6 +60,7 @@ describe('统一插件入口', () => {
     expect(parsed.declares.controls).toEqual(controls);
     expect(parsed.declares.readiness).toEqual({ status: READINESS_METHOD });
     expect(parsed.declares.previewProviders).toEqual([{ id: 'document-render' }]);
+    expect(parsed.declares.backgroundServices).toEqual([{ id: DOCUMENT_RENDER_WARMUP_SERVICE }]);
     expect(parsed.declares.prompts).toEqual([]);
     expect(parsed.capability.dependencies).toEqual([]);
     expect(parsed.capability.requires).toEqual([]);

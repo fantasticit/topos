@@ -125,6 +125,14 @@ const ASSET_AUDIT_TESTS = new Map([
     'packages/topos-experts/assets/',
     [['@topos/host', ['test/prebuilt-expert-persona.test.ts']]],
   ],
+  [
+    // 构建指纹是打包、dev 与浏览器验收「跳不跳过构建」的唯一判据；判坏了包里装的是旧产物。
+    'tools/build-fingerprint.mjs',
+    [
+      ['topos-desktop', ['test/incremental-build.test.ts']],
+      ['@topos/plugin-acceptance', ['test/prepare-trajectory-browser.test.ts']],
+    ],
+  ],
 ]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);

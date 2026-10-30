@@ -17,6 +17,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildSidecar, DESKTOP_RUNTIME_PACKAGES, hostTriple, repoRoot } from './build-sidecar.mjs';
+import {
+  appStep,
+  bundleStep,
+  createBuildCache,
+  passthroughCache,
+  rebuildRequested,
+  runtimeStep,
+} from './incremental-build.mjs';
 
 /** 一步。失败即整条中止——半个包比没有包更糟，它看起来是成功的。 */
 export function step(name, command, args, cwd = repoRoot) {
@@ -29,6 +37,15 @@ export function step(name, command, args, cwd = repoRoot) {
   if (done.status !== 0) {
     throw new Error(`${name} 失败（退出码 ${String(done.status ?? 'null')}）`);
   }
+}
+
+/**
+ * 运行时闭包的那一次 pnpm 构建参数。**打包与 dev 共用这一份**：dev 曾经少写 `...`，
+ * 只建清单里的根，`@topos/ui` 一类被插件依赖、却不在清单里的工作区包于是留着旧 `dist`。
+ */
+export function runtimeBuildArgs() {
+  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
+  return ['--recursive', ...filters, 'run', 'build'];
 }
 
 /**
@@ -46,11 +63,11 @@ export function step(name, command, args, cwd = repoRoot) {
  * `run` 可注入是为了让「清单里每一个都构建了」这条**测得到**：真去跑一遍 pnpm
  * 要几分钟，而这条断言要守的是清单有没有漏，不是构建本身成不成。
  */
-export function prepareBundle(
+export async function prepareBundle(
   triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
   run = step,
+  cache = passthroughCache,
 ) {
-  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', `${name}...`]);
   /*
    * 必须由 pnpm 按 workspace 依赖拓扑统一调度，不能按铺包清单的排列逐个构建。
    * 铺包顺序本来没有语义；若碰巧把 host 排在插件前面，全新克隆里没有旧 dist
@@ -58,16 +75,29 @@ export function prepareBundle(
    * 也让 pnpm 保证 core → 插件 → host 的真实依赖顺序。每个根的 `...`
    * 同时选入其工作区依赖；catalog 插件的共享库不一定在宿主依赖闭包里。
    */
-  run('构建 sidecar 包树', 'pnpm', ['--recursive', ...filters, 'run', 'build']);
-  run('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build']);
-  return triple;
+  const runtime = await cache.step(
+    runtimeStep(() => run('构建 sidecar 包树', 'pnpm', runtimeBuildArgs())),
+  );
+  await cache.step(
+    appStep(() => run('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build'])),
+  );
+  return { triple, runtime };
 }
 
 const launched =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (launched) {
-  const triple = prepareBundle();
-  process.stdout.write(`[prepare-bundle] 铺 sidecar（${triple}）\n`);
-  const made = await buildSidecar(triple);
-  process.stdout.write(`[prepare-bundle] 就绪：${made.binary}\n`);
+  /*
+   * 三步都按输入内容哈希复用（判据见 `incremental-build.mjs`）。输入没变时跳过构建与铺包；
+   * `--rebuild` 或 `TOPOS_REBUILD=1` 无条件全量。发版流水线不设它：那里每次都是干净检出，并在构建前断言没有戳（`desktop-release.yml`「确认没有增量构建戳」）。
+   */
+  const cache = createBuildCache({ force: rebuildRequested() });
+  const { triple, runtime } = await prepareBundle(undefined, step, cache);
+  await cache.step(
+    bundleStep(triple, runtime, async () => {
+      process.stdout.write(`[prepare-bundle] 铺 sidecar（${triple}）\n`);
+      await buildSidecar(triple);
+    }),
+  );
+  process.stdout.write(`[prepare-bundle] 就绪（${triple}）\n`);
 }

@@ -81,6 +81,14 @@ export function createProcessDocumentRenderer(
       ? { cacheEnvironmentSignature: () => macFontEnvironmentSignature(facts.homedir) }
       : {}),
     configFile: path.join(facts.home, 'config.json'),
+    // 用户改了 LibreOffice 路径就重新探测：启动预热留下的结论不能顶替新配置。
+    statusInputKey: async () => {
+      try {
+        return `path:${(await configuredSofficePath(facts.docs)) ?? ''}`;
+      } catch {
+        return 'unreadable';
+      }
+    },
     locate: async () => {
       let configuredPath: string | undefined;
       try {

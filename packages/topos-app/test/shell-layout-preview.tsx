@@ -33,6 +33,19 @@ const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac O
 Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
 Object.assign(window, { __TAURI_INTERNALS__: {} });
 applyWindowChromeFromEnv(window);
+/*
+ * 主题 token 挂在 `:root[data-scheme]` 上，真实应用由 `applyAppearance` 写到根元素；
+ * 只把 `scheme` 交给 `AppShell` 时根上没有这一格，暗色档的 token 一个都不生效。
+ */
+document.documentElement.dataset.scheme = scheme;
+// `translucency=native`：壳报告原生材质可用时写到根上的那一格（`native-material.ts`）。
+if (params.get('translucency') === 'native') {
+  document.documentElement.dataset.translucency = 'native';
+}
+// `reduced`：用户在外观设置里打开「降低侧栏透明度」时写到根上的那一格。
+if (params.get('reduced') === 'true') {
+  document.documentElement.dataset.reducedTransparency = '';
+}
 
 function recordShellAction(action: string): void {
   document.documentElement.dataset.shellAction = action;

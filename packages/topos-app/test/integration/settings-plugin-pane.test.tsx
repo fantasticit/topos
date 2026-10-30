@@ -138,6 +138,29 @@ describe('设置弹窗里的插件那一格', () => {
     expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 
+  it('带指定栏目重开：落在这次指定的那一格，不沿用上次停留的插件栏目', () => {
+    const bridge = { call: async () => new Promise(() => undefined) };
+    const view = (open: boolean, initialPane?: 'model') => (
+      <AppSettings
+        open={open}
+        {...(initialPane === undefined ? {} : { initialPane })}
+        dispatch={() => undefined}
+        models={[]}
+        onSaveName={() => undefined}
+        pluginCatalog={catalogIn('active')}
+        pluginPlatform={{ bridge }}
+      />
+    );
+    const { rerender } = render(view(true));
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+    expect(paneButton(KEY)?.getAttribute('data-active')).toBe('true');
+
+    rerender(view(false));
+    rerender(view(true, 'model'));
+    expect(paneButton('model')?.getAttribute('data-active')).toBe('true');
+    expect(paneButton(KEY)?.getAttribute('data-active')).toBe('false');
+  });
+
   it('插件停用：整格撤下，回落到同组第一格并给一次性提示；再点一格提示消失', async () => {
     const call = async () => new Promise(() => undefined);
     const view = render(settingsWith('active', call));

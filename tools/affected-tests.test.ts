@@ -586,6 +586,27 @@ describe('推送涉及的测试范围', () => {
     ).toEqual(['@topos/core']);
   });
 
+  test('构建指纹判据变化会运行两个消费方的增量构建用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['tools/build-fingerprint.mjs'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+
+    expect(plans).toEqual(
+      expect.arrayContaining([
+        {
+          script: 'test:audit',
+          packages: ['topos-desktop'],
+          tests: ['test/incremental-build.test.ts'],
+        },
+        {
+          script: 'test:audit',
+          packages: ['@topos/plugin-acceptance'],
+          tests: ['test/prepare-trajectory-browser.test.ts'],
+        },
+      ]),
+    );
+  });
+
   test('内置资产正文变化只运行所属包与读它的那条跨包审计', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-experts/assets/content-creator/skills/humanizer/SKILL.md'];

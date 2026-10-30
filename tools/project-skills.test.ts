@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { parseSkillDocument, syncProjectSkills, type ProjectSkill } from './project-skills.mjs';
 
@@ -184,21 +185,36 @@ describe('项目 skill 组织', () => {
     expect(packageJson.scripts.prepare).toBe('husky');
   });
 
-  test('桌面发版说明与流水线先构建依赖产物', () => {
+  /*
+   * 用户 2026-10-29 裁决（openspec/changes/topos-incremental-build）：本机打包只构建，
+   * 质量证据取推送门禁的回执；全仓门禁只在发版流水线里跑一次，且先构建依赖产物。
+   */
+  test('本机打包先核对受影响测试回执，不再重跑全仓门禁', () => {
     const skill = readFileSync(
       resolve(repositoryRoot, '.agents/skills/desktop-packaging/SKILL.md'),
       'utf8',
     );
-    const workflow = readFileSync(
-      resolve(repositoryRoot, '.github/workflows/desktop-release.yml'),
-      'utf8',
-    );
+    const verifyAt = skill.indexOf('node tools/affected-tests-receipt.mjs verify');
 
-    expect(skill).toContain('pnpm -r run build');
-    expect(skill.indexOf('pnpm -r run build')).toBeLessThan(skill.indexOf('pnpm -r run typecheck'));
-    expect(workflow).toContain('pnpm -r run build');
-    expect(workflow.indexOf('pnpm -r run build')).toBeLessThan(
-      workflow.indexOf('pnpm -r run typecheck'),
-    );
+    expect({
+      核对回执: verifyAt >= 0 && verifyAt < skill.indexOf('tauri build'),
+      重跑全仓测试: skill.includes('pnpm -r run test'),
+    }).toEqual({ 核对回执: true, 重跑全仓测试: false });
+  });
+
+  test('发版流水线的门禁只跑一次，四个打包 job 都等它', () => {
+    const workflow = parse(
+      readFileSync(resolve(repositoryRoot, '.github/workflows/desktop-release.yml'), 'utf8'),
+    ) as { jobs: Record<string, { needs?: string | string[]; steps?: { run?: string }[] }> };
+    const runs = (job: string) => (workflow.jobs[job]?.steps ?? []).map((step) => step.run ?? '');
+    const gate = runs('gate').join('\n');
+
+    expect({
+      门禁先构建再类型检查:
+        gate.includes('pnpm -r run build') &&
+        gate.indexOf('pnpm -r run build') < gate.indexOf('pnpm -r run typecheck'),
+      打包等门禁: ([] as string[]).concat(workflow.jobs.bundle?.needs ?? []).includes('gate'),
+      打包不重跑全仓测试: !runs('bundle').some((run) => run.includes('pnpm -r run test')),
+    }).toEqual({ 门禁先构建再类型检查: true, 打包等门禁: true, 打包不重跑全仓测试: true });
   });
 });

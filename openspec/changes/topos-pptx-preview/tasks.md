@@ -50,3 +50,12 @@
   未先展开终态卡片便读取折叠内容，与 `defaultOpenOf` 已锁定的「所有终态默认收起」契约
   冲突。用例按真实交互展开后再验证失败原因，定向复跑 3/3 通过；完整复跑交由预推送
   门禁执行。
+
+## 带内嵌字体的演示文稿在主窗口打不开（2026-10-29）
+
+- [x] 现场：约 1.6 MB 的演示文稿在应用内显示「未能显示，文件可能已损坏」，同一份文件在 nslide 与 Microsoft PowerPoint 中正常。
+- [x] 根因：SDK 把 `ppt/fonts/*.fntdata` 解出后以 `blob:` 地址加载字体，桌面主窗口 CSP（`tauri.conf.json`）的 `font-src` 只放行 `'self' data:` 与插件来源，字体加载被拒后 SDK 整份报错。插件界面的策略（`plugin-surface.ts`）与 `pptx-preview.browser.test.ts` 手写的夹具策略都含 `blob:`，现有夹具又没有内嵌字体，所以测试一直是绿的；「我的文件」能打开、工作区与对话里打不开。
+- [x] 证据：同一 SDK、同一文件在 Chromium 中对照——不加策略 3/3 就绪；套用 `tauri.conf.json` 原样策略，两份带内嵌字体的文件失败，控制台为 `font-src` 拒绝 `blob:`；仅给 `font-src` 加 `blob:`，5/5 就绪、无策略报错。
+- [x] 修复：主窗口 `font-src` 增加 `blob:`。`blob:` 只指向本页自己创建的对象，不引入外部来源。
+- [x] 用例：`topos-desktop/test/font-src-csp.test.ts`（主窗口策略放行 `blob:`，修复前红）；`topos-app` 浏览器用例新增内嵌字体夹具 `pptx-embedded-font.pptx`（在现有夹具中加入 KaTeX_Main-Regular，MIT 许可），放行 `blob:` 时就绪、不放行时失败。变异：去掉 `blob:` 后 desktop 用例红 1 条，已还原。
+- [ ] 真机：macOS / Windows 打包应用中复测用户原文件。

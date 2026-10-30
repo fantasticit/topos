@@ -9,8 +9,8 @@
     "package:portable": "node ./scripts/package-portable.mjs",
     "test:portable": "vitest run test/package-portable.test.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node ./scripts/prepare-bundle.mjs && vitest run && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
-    "test:coverage": "node ./scripts/prepare-bundle.mjs && vitest run --coverage && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
+    "test": "node ./scripts/prepare-bundle.mjs && vitest run && node ./scripts/cargo-test.mjs",
+    "test:coverage": "node ./scripts/prepare-bundle.mjs && vitest run --coverage && node ./scripts/cargo-test.mjs",
     "lint": "eslint test --ext .ts --max-warnings=0"
   },
   "devDependencies": {
