@@ -28,14 +28,30 @@
   - `"macos"` 不再判 `Native`：`cargo test` 红 1 条（macOS 不受影响的守卫）。
 - [x] 受影响测试、typecheck、lint、Sumi check（结果见交接与提交说明）。
 
+## 裁决 2：Windows 暗色启动白闪（Red → Green → Refactor → Wire）
+
+- [x] 来源调查：外观偏好的真相是宿主的 `<数据根>/desktop/config.json`（壳建窗前读得到）；`localStorage` 的首帧提示读不到也不是真相；
+      跟随系统时读 `AppsUseLightTheme`。口径与 `first-paint.js` / `appearance-sync.ts` 一致（design「暗色启动白闪（裁决 2）」）。
+- [x] Red：`window_background.rs` 8 条 `cargo test`，骨架恒取亮色档时红 6 条（亮色偏好与「都读不到取亮」两条按定义先绿）；
+      `window-background.test.ts` 新增 3 条、`window-chrome.test.ts` 改 1 条，改前红 3 条（字面量对账那条因骨架已写对值而先绿，
+      区分力由变异补证）。Refactor 中把读文件下沉到 `background_for_data_root` 并先补 1 条用例，改前红 1 条。
+- [x] Green：`tauri.windows.conf.json` 主窗口 `create: false`；`create_main_window` 在 `setup` 第一步按偏好建窗。
+- [x] Wire：`create_main_window(app)?` 在 `setup` 里（`cfg(target_os = "windows")`）；`cargo xwin check --target x86_64-pc-windows-msvc` 通过。
+- [x] 变异检验（均逐字节还原，`cmp` 确认），见交接「第二棒」。
+
 ## 已知口子
 
 - 网页侧没有新增会变红的用例：前端只认能力位、不推断平台，Windows 实色由壳的能力位 false 驱动；
   「能力位 false → 标题栏与侧栏同一 token」由 WT-01 的既有浏览器用例守着（亮 / 暗），本次复跑通过。
-- 窗口底色是定值亮色，暗色档用户首帧前可能见一帧浅色窗口底，与 Linux 及 #348 之前的 Windows 相同（`topos-first-paint` 欠账）。
+- ~~窗口底色是定值亮色，暗色档用户首帧前可能见一帧浅色窗口底~~：Windows 已按裁决 2 修掉；Linux 仍是定值亮色（`topos-first-paint` 欠账）。
+- 运行中切换配色不更新原生窗口底色；只在建窗到首帧之间可见，拖动缩放时 WebView2 跟不上才可能露出建窗那一档。
+- 建窗走 `create_main_window` 的接线只有源码层用例（`window-background.test.ts` 按调用形状匹配）与交叉编译证据；
+  `create_main_window` 本身是 `cfg(windows)`，本机 `cargo test` 测不到，变异「建窗不传数据根」只有那条源码层用例能杀。
 - 本机无 Windows，以上全部是源码、配置与交叉编译层面的证据。
 
 ## 真机验收
 
+- [ ] **待 Windows 真机（裁决 2）**：系统亮 + 应用选暗、系统暗 + 应用选亮、系统暗 + 跟随系统、全新安装（无 `desktop/config.json`）+ 系统暗，
+      四种组合各录一段启动录屏，窗口出现那一帧底色与首帧同档、不闪浅色；带 `--background` 自启后从托盘拉起窗口正常。
 - [ ] **待 Windows 11 与 Windows 10 真机**：亮、暗、窄窗各一张原生窗口截图（文件名带构建短 SHA）；启动瞬间不透出桌面；拖动、缩放窗口时侧栏不透；设置「外观」不出现「降低侧栏透明度」。
 - [ ] macOS 真机回归：侧栏仍透明，「降低侧栏透明度」仍可用。

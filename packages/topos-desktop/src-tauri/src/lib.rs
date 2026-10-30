@@ -32,6 +32,9 @@ mod system_preferences;
 mod native_material_windows;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
+// 建窗底色只在 Windows 上接线（其余平台的窗口仍由配置建），纯函数在各平台都编译以便 `cargo test`。
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+mod window_background;
 mod window_rescue;
 mod shortcuts;
 
@@ -147,6 +150,34 @@ fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
   Err("当前平台没有侧栏原生材质".to_string())
+}
+
+/**
+ * **Windows 主窗口由壳建，建之前按外观偏好算好底色。**
+ *
+ * `tauri.windows.conf.json` 里这扇窗口是 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
+ * 那时再改底色已经晚了一帧——暗色档用户启动时先见的那一帧浅色正是它（topos-windows-solid-sidebar
+ * 裁决 2）。其余字段原样取自配置，只多一格底色；取色规则全在 `window_background.rs`。
+ *
+ * 数据根与后台服务同一条解析（{@link data_root}）：盘上那份 `desktop/config.json` 就是界面写回外观偏好的地方。
+ */
+#[cfg(target_os = "windows")]
+fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+  let config = app
+    .config()
+    .app
+    .windows
+    .iter()
+    .find(|one| one.label == "main")
+    .ok_or("配置里没有主窗口")?
+    .clone();
+  tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+    .background_color(window_background::background_for_data_root(
+      data_root(app.handle()).as_deref(),
+      window_background::system_scheme(),
+    ))
+    .build()?;
+  Ok(())
 }
 
 #[tauri::command]
@@ -1618,6 +1649,9 @@ pub fn run() {
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
+      // 必须是第一步：其后的材质、任务栏图标、窗口拉回都要拿 `main` 窗口。
+      #[cfg(target_os = "windows")]
+      create_main_window(app)?;
       shortcuts::initialize(app.handle());
       let available = install_native_material(app);
       app.manage(NativeMaterialStatus(available));

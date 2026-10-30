@@ -52,8 +52,47 @@
 3. **保留 `native-material-windows.rs`**：实现与系统调用核对原样保留，`apply_native_material` 的 Windows 分支
    仍调用它，所以不是死代码。回退 = `sidebar_material_for` 加回 `"windows"` 一格 + Windows 窗口配置改回透明两格。
 
-已知代价（不是本次引入的新欠账）：窗口底色是定值亮色，暗色档用户在页面首帧前可能看到一帧浅色窗口底。
-这与 Linux、以及 #348 之前的 Windows 完全相同，欠账记在 `topos-first-paint/tasks.md`。
+配置里的窗口底色是定值亮色；Windows 上它已不再决定建窗底色——壳按外观偏好建窗，见下一节「暗色启动白闪（裁决 2）」。
+
+### 暗色启动白闪（裁决 2）
+
+**现象**：窗口不透明、`backgroundColor` 定值 `#F1F1F3` 之后，暗色档用户启动时窗口出现到 WebView 画出第一帧之间先见一帧浅色。
+这正是 `topos-first-paint` 已知口子「第一层只治了一半」，#348 之前的 Windows 与 Linux 一直如此。
+
+**外观偏好的来源与优先级**（调查结论）：
+
+| 来源                                                          | 谁写                                                           | 壳建窗前读得到吗                     | 地位                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------ | ------------------------------ |
+| `<数据根>/desktop/config.json` 的 `appearance`                | 宿主（`@topos/host` 的 `desktop-config.ts`），界面每次切换写回 | **读得到**（文件在 WebView 之外）    | **真相**                       |
+| WebView `localStorage` 的 `topos.first-paint.v2`              | 界面（`first-paint.ts`），只在首轮拉取之后写                   | 读不到（WebView 数据目录）           | 上一次的绘制结果，不是真相     |
+| 系统外观（`HKCU\...\Themes\Personalize` `AppsUseLightTheme`） | 操作系统                                                       | 读得到（`winreg` 已是 Windows 依赖） | 用户选「跟随系统」或没选过时用 |
+
+`appearance` 里两格的口径与首帧预涂（`first-paint.js`）、界面同步（`appearance-sync.ts` → `reduceScheme`）一致：
+`schemePreference` 为 `light` / `dark` 即用它，为 `system` 即跟随系统；没有 `schemePreference` 而有 `scheme`（只记了配色档的旧配置）
+时 `scheme` 就是用户的选择；文件不在、损坏、取值不认识一律当作没选过、跟随系统；系统外观也读不到时取亮色档（即改动前的定值）。
+
+**实现**：
+
+1. `tauri.windows.conf.json` 的主窗口加 `create: false`。配置里的窗口在 `setup` 之前就已建好并显示，那时再改底色晚了一帧，所以必须由壳建。
+2. `lib.rs` 的 `create_main_window`（仅 Windows）是 `setup` 第一步：取配置里 `main` 那一份 `WindowConfig` 原样
+   `WebviewWindowBuilder::from_config`，只多一格 `background_color`（tauri 2.11.5 把它同时交给窗口层与 WebView 层）。
+   数据根与连后台服务同一条解析（`data_root`：`TOPOS_HOME`，否则 `~/.topos`）。
+3. `src-tauri/src/window_background.rs`：取色规则全在这里，平台无关、`cargo test` 在 macOS 上就测得到；只有读注册表的
+   `system_scheme` 是 Windows 专属。
+4. **颜色真相**：`frontend-theming` 规定的唯一入口是 `theme-palette.json` → `palette.generated.css`。Rust 拿不到 CSS，所以有
+   `WINDOW_BACKGROUND_LIGHT = #F1F1F3` / `WINDOW_BACKGROUND_DARK = #000000` 两个字面量（两档 `--background`）；
+   `test/window-background.test.ts` 逐档按 CSS Color 4 换算对账。壳抄的 `desktop/config.json` 目录名与文件名也由同一份用例
+   与宿主的常量对账。
+
+**范围**：
+
+- 只改 Windows。macOS 走透明材质窗口，不受影响（它的窗口仍由 `tauri.macos.conf.json` 建）。
+- **Linux 没改**，但同一机制能用：`window_background.rs` 的纯函数平台无关，用户在应用里明确选了亮 / 暗时可直接复用；
+  「跟随系统」那一档在 Linux 上要读 xdg 桌面门户的 `org.freedesktop.appearance color-scheme`（或 GTK 设置），各桌面环境
+  行为不一，需要单独的 Linux 真机验收，所以不在本次范围。
+- 运行中切换配色不改原生窗口底色：WebView 已经画满窗口，原生底色只在建窗到首帧之间可见。拖动缩放时若 WebView2 跟不上、
+  露出的是建窗时那一档——这是已知口子，记在 tasks。
+- 界面不改。
 
 ### 网页（`packages/topos-app`）——不改
 
@@ -77,13 +116,15 @@
 
 ## 验收映射
 
-| 屏             | 行为场景                                                             | 用例                                                                                               |
-| -------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| WS-01a         | Windows 侧栏判为实色，壳不申请材质；macOS 仍判原生材质；Linux 实色   | `src-tauri/src/lib.rs` 单元测试（`cargo test`）                                                    |
-| WS-01a         | Windows 窗口配置不透明，底色与主配置同为亮色档底色，其余字段完整复写 | `packages/topos-desktop/test/window-chrome.test.ts`、`window-background.test.ts`                   |
-| WS-01a 亮 / 暗 | 能力位为 false 时 Windows 标题栏与侧栏计算背景相等（同一 token）     | `packages/topos-app/test/app/shell/shell-layout-preview.browser.test.ts`（WT-01 既有，继续生效）   |
-| —              | Windows 规则不泄漏到 macOS                                           | 同上「Windows 主体边界不泄漏到 macOS 单层框架」；macOS 窗口配置由 `window-background.test.ts` 守着 |
-| WS-01b         | 无原生材质时没有「降低侧栏透明度」开关；有原生材质时开关可用         | `packages/topos-plugin-app-theme/test/appearance-layout.browser.test.ts`                           |
+| 屏             | 行为场景                                                                                 | 用例                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| WS-01a         | Windows 侧栏判为实色，壳不申请材质；macOS 仍判原生材质；Linux 实色                       | `src-tauri/src/lib.rs` 单元测试（`cargo test`）                                                    |
+| WS-01a         | Windows 窗口配置不透明，底色与主配置同为亮色档底色，其余字段完整复写                     | `packages/topos-desktop/test/window-chrome.test.ts`、`window-background.test.ts`                   |
+| WS-01a 亮 / 暗 | 能力位为 false 时 Windows 标题栏与侧栏计算背景相等（同一 token）                         | `packages/topos-app/test/app/shell/shell-layout-preview.browser.test.ts`（WT-01 既有，继续生效）   |
+| —              | Windows 规则不泄漏到 macOS                                                               | 同上「Windows 主体边界不泄漏到 macOS 单层框架」；macOS 窗口配置由 `window-background.test.ts` 守着 |
+| WS-01b         | 无原生材质时没有「降低侧栏透明度」开关；有原生材质时开关可用                             | `packages/topos-plugin-app-theme/test/appearance-layout.browser.test.ts`                           |
+| 裁决 2         | 暗色偏好建窗为暗色档；亮色或跟随系统亮为亮色档；读不到偏好退回系统外观；都读不到取亮色档 | `src-tauri/src/window_background.rs` 单元测试（`cargo test`）                                      |
+| 裁决 2         | Rust 两档底色字面量与色板 `--background` 同值；配置位置与宿主同名；Windows 窗口由壳建    | `packages/topos-desktop/test/window-background.test.ts`、`window-chrome.test.ts`                   |
 
 用例只比较计算背景是否相等、档位属性与控件是否存在，不断言具体色值或文案。
 
