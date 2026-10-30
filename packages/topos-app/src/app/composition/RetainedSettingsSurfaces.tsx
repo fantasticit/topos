@@ -90,6 +90,8 @@ export function RetainedSettingsSurfaces(props: Props) {
           <section className={styles.diagnosticsSurface} data-plugin-diagnostics-surface="true">
             <PluginSurfaceHost
               active
+              /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+              coversWorkbar
               visible={entry.visible}
               appearance={platform.appearance}
               bridge={platform.bridge}

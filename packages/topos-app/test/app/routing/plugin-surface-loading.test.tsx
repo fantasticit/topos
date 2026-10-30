@@ -52,10 +52,16 @@ function surfaceOf(id: string, layout: Layout): PluginCatalogSurface {
 function Hosts(props: {
   readonly bridge: PluginSurfaceBridge | undefined;
   readonly surfaces: readonly PluginCatalogSurface[];
+  readonly coversWorkbar?: boolean | undefined;
 }) {
   return props.surfaces.map((surface) => (
     <div key={surface.id} data-fixture-slot={surface.id}>
-      <PluginSurfaceHost active bridge={props.bridge} surface={surface} />
+      <PluginSurfaceHost
+        active
+        bridge={props.bridge}
+        surface={surface}
+        coversWorkbar={props.coversWorkbar}
+      />
     </div>
   ));
 }
@@ -65,16 +71,19 @@ const notices = (root: ParentNode = document) =>
 const frameOf = (id: string) =>
   document.querySelector<HTMLIFrameElement>(`iframe[data-plugin-surface="${id}"]`);
 
-async function disconnectAfterOpen(surfaces: readonly PluginCatalogSurface[]) {
+async function disconnectAfterOpen(
+  surfaces: readonly PluginCatalogSurface[],
+  coversWorkbar?: boolean,
+) {
   const bridge = bridgeOf();
-  const view = render(<Hosts bridge={bridge} surfaces={surfaces} />);
+  const view = render(<Hosts bridge={bridge} surfaces={surfaces} coversWorkbar={coversWorkbar} />);
   await waitFor(() => {
     for (const surface of surfaces) {
       expect(frameOf(surface.id)).not.toBeNull();
     }
   });
   const frames = surfaces.map((surface) => frameOf(surface.id));
-  view.rerender(<Hosts bridge={undefined} surfaces={surfaces} />);
+  view.rerender(<Hosts bridge={undefined} surfaces={surfaces} coversWorkbar={coversWorkbar} />);
   return frames;
 }
 
@@ -97,6 +106,16 @@ describe('断连冻结：说明条只给页面型布局', () => {
       expect(frame?.hasAttribute('inert')).toBe(true);
       expect(frame?.closest('[data-surface-frozen="true"]')).not.toBeNull();
       expect(notices()).toHaveLength(0);
+    },
+  );
+
+  it.each<Layout>(['inline', 'popover'])(
+    '非页面型（%s）挂载点声明处在遮挡工作栏的弹窗里：断连时同样出一条说明（S3b 补充规则）',
+    async (layout) => {
+      const [frame] = await disconnectAfterOpen([surfaceOf('m', layout)], true);
+      expect(frameOf('m')).toBe(frame);
+      expect(frame?.hasAttribute('inert')).toBe(true);
+      expect(notices()).toHaveLength(1);
     },
   );
 

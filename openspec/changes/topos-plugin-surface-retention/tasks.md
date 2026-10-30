@@ -116,6 +116,9 @@
 - [x] **behavior / end-to-end-wire：检视分区断连越过有效期后停在失败态。** 根因：`InspectorSections` 的 `useLastBridge`（S-APP-06，`e528d5a0d` 引入；那时承载器无桥即卸 iframe，沿用旧桥是为了「冻结而不卸载」）在断连时把已关闭的旧桥继续交给承载器；本 change 让承载器自己能在无桥时冻结后，它反成缺陷——租约经旧桥续期每次立即失败（没送达），越过有效期即作废，可见的立即经旧桥重开又失败，分区转失败态；「换桥即重置为加载中」的旧逻辑已删，重连后不自愈。修法：删除 `useLastBridge`，断连时承载器收到「无桥」，与其他槽位走同一条冻结路径（定时器无桥不续，重连那一刻经新桥续期，被拒或已过期作废重开）。分区组的结构、计数、冻结标记不依赖桥，断连时不消失、不重排（既有「整页签只提示一次…保留计数」用例仍绿）。design「断连与重连」那句与 S3b 矛盾的过期陈述已改写；spec 补「断连越过有效期后重连」场景。
   - 先红：`inspector-sections.test.tsx`「后台服务断连越过有效期后重连：分区经新桥重开并恢复，不停在失败态」（可控时钟；假宿主断开的桥立即失败、续期按有效期判拒）。旧实现上红（`data-section-state` 为 `failed`），新实现绿。
   - 变异：把旧桥交回承载器（恢复 `useLastBridge`）→ composition + routing 单元红 1 条（即上条），逐字节还原、shasum 核对。
+- [x] **ux / user-flow：弹窗里的非页面型界面断连无说明。** 契约（`surface-declaration.ts`）允许设置栏目、诊断块与工作栏弹窗声明 `layout: "inline"`，它们挂在带遮罩的弹窗里（`AppSettings.tsx` 的 `AppModal`、`ConversationOverlays.tsx` 的 `AppModal`），工作栏「未连接」被盖住，用户只看到变灰、点不动的内容。修法：承载器新增平台语义属性 `coversWorkbar`（挂载点陈述「我在遮挡工作栏的弹窗里」）；说明条判据改为「`layout` 是页面型，或 `coversWorkbar`」，不按槽位、不按插件，外观沿用 S3b-1 页面型那条，不新增视觉。传它的挂载点：`PluginSettingsPane`（设置弹窗插件栏目）、`RetainedSettingsSurfaces` 的诊断块、`ConversationOverlayDialog`（工作栏弹窗）。**没传** `PluginConfigPage`：它是插件页正文的一个状态（组件注释「不弹窗」，挂在 `WorkspaceRoutes` / `RetainedPluginRoutes`），工作栏可见；任务说明里把「配置二级页」列入设置弹窗，与代码不符，按容器事实不传。抽屉式插件面板（`PluginPanelLayer`）断连时整块卸下（`props.bridge === undefined` 即不画），不走冻结，不在本条范围。design / spec 的 S3b 一节补规则与理由。
+  - 先红：新文件 `test/app/composition/frozen-notice-covered-workbar.test.tsx` 4 条（设置栏目、诊断块、工作栏弹窗里的 inline 界面断连：同一 iframe、`inert`、一条说明；同一 inline 界面挂在输入框上方扩展：不出说明）；`plugin-surface-loading.test.tsx` +2（inline / popover 带 `coversWorkbar` 出一条说明）。src 回旧实现：红 5 条（三处挂载点 + 两条判据），输入框那条本来就绿（对照组）。
+  - 变异：去掉三处挂载点的 `coversWorkbar` 传参 → composition + routing 单元红 3 条（三处挂载点各一），逐字节还原、shasum 核对。
 
 ## 未决
 

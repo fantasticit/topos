@@ -210,6 +210,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     return (
       <LoadingSurface
         frozen={frozen}
+        coversWorkbar={props.coversWorkbar}
         ready={ready}
         layout={props.surface.layout}
         delayFeedback
@@ -259,6 +260,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   ) : (
     <LoadingSurface
       frozen={frozen}
+      coversWorkbar={props.coversWorkbar}
       ready={ready}
       layout={props.surface.layout}
       delayFeedback

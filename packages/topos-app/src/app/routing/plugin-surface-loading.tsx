@@ -7,7 +7,9 @@ import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
 /**
  * 断连时在内容顶部出说明条的布局（UX S3b）：页面型自有一整块版面，说明条放得下、也只此一处。
  * 非页面型（inline / popover）嵌在别人的版面里——输入框那一行、浮层、转录卡——只冻结、尺寸不变，
- * 断连由工作栏「未连接」统一表达。判据只看目录里的 `layout`，不看槽位、不看插件。
+ * 断连由工作栏「未连接」统一表达；但挂载点声明自己处在遮挡工作栏的弹窗里（`coversWorkbar`）时
+ * 工作栏看不见，同样出说明条（S3b 补充规则，ux 评审 2026-10-30）。判据只看目录里的 `layout` 与
+ * 这一个容器事实，不看槽位、不看插件。
  */
 const NOTICE_LAYOUTS: ReadonlySet<string> = new Set(['page', 'workspace', 'panel']);
 
@@ -18,11 +20,14 @@ export function LoadingSurface(props: {
   readonly focus: boolean;
   /** 断连冻结（UX S3 / S3b）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
   readonly frozen?: boolean | undefined;
+  /** 挂载点处在遮挡工作栏的弹窗里：非页面型断连也出说明条。 */
+  readonly coversWorkbar?: boolean | undefined;
   readonly children: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.delayFeedback);
-  const notice = props.frozen === true && NOTICE_LAYOUTS.has(props.layout);
+  const notice =
+    props.frozen === true && (NOTICE_LAYOUTS.has(props.layout) || props.coversWorkbar === true);
   useEffect(() => {
     if (props.focus && !props.ready) {
       container.current?.focus();

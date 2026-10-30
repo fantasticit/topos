@@ -119,6 +119,8 @@ export function ConversationOverlayDialog(props: {
     <div className={styles.dialogBody} data-conversation-overlay-content="true">
       <PluginSurfaceHost
         active
+        /* 工作栏弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+        coversWorkbar
         visible={open}
         appearance={props.appearance}
         bridge={props.bridge}
