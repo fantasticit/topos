@@ -409,6 +409,65 @@
 }
 
 /*
+ * **正文里的工作区文件链接**（topos-workspace-file-links，UX-01 ①③④）。
+ *
+ * 与外链靠**形状**区分：前置文件字形 + 虚线下划线；颜色同外链，只是第三重。悬停变实线并加浅底，
+ * 键盘聚焦画焦点环。它是 `<button>`（没有地址），所以先把按钮的默认外观整个还给正文：字体、
+ * 行高、内边距一律继承，排出来与一个行内链接同宽同高，长路径照常折行。
+ */
+.markdown-flow [data-md-file-link] {
+  all: unset;
+  display: inline;
+  padding: 1px 3px 1px 2px;
+  margin: 0 -1px;
+  border-radius: var(--radius-chip);
+  color: hsl(var(--tone-blue));
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  text-decoration-color: hsl(var(--tone-blue) / 0.55);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    text-decoration-color var(--motion);
+}
+
+.markdown-flow [data-md-file-link] > svg {
+  margin-inline-end: 3px;
+  vertical-align: -0.14em;
+}
+
+.markdown-flow [data-md-file-link]:hover {
+  background: var(--hover-bg);
+  text-decoration-style: solid;
+  text-decoration-color: hsl(var(--tone-blue));
+}
+
+.markdown-flow [data-md-file-link]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * **越出工作区 / 无法在此处打开**（UX-01 ⑤）：不是可点元素；原路径降一档给出，便于用户自己去找。
+ * 点击后才被宿主判越界时它会被程序聚焦（UX-04），那一下不画焦点环——它不在 Tab 序列里。
+ */
+.markdown-flow [data-md-local-ref='unavailable']:focus {
+  outline: none;
+}
+
+.markdown-flow [data-md-local-path] {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.08em 0.4em;
+  border-radius: 5px;
+  background: hsl(var(--foreground) / 0.05);
+  color: hsl(var(--foreground) / 0.62);
+  overflow-wrap: anywhere;
+}
+
+/*
  * **代码块的复制按钮**（Streamdown 的 `controls.code.copy`）。
  *
  * 它自带的类名是 Tailwind（`p-1 text-muted-foreground hover:text-foreground` 之类），

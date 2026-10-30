@@ -19,19 +19,24 @@
 
 ## 实现（确认后进行，Red → Green → Refactor → Wire）
 
-- [ ] `@topos/ui`：`rehypeLocalReferences` 插件 + 显式 `rehypePlugins` 常量（含 harden `text-only`）；用例覆盖 D1 整张表
-- [ ] `@topos/ui`：`LocalReferenceProvider` / `useLocalReferenceResolver` 与 `MarkdownLocalReference` 组件；无解析器降级
-- [ ] `@topos/app`：路径判定纯函数（design.md D3），用例覆盖越界、规范化、锚点与查询串
-- [ ] `@topos/app`：会话视图注入解析器；`useWorkspaceFileColumn` 支持带序号的打开请求；`WorkspaceFileBrowser` 消费请求并展开目录
-- [ ] `@topos/host`：`confinedPath` 把 `ENOENT` / `ENOTDIR` 转为 `WORKSPACE_BROWSER_NOT_FOUND`
-- [ ] `@topos/host`：`workspace.browser.locate`——绝对路径 → 工作区相对路径或拒绝（与读取同一道 `confinedPath`）
+- [x] `@topos/ui`：`rehypeLocalReferences` 插件 + 显式 `rehypePlugins` 常量（含 harden `text-only`）；用例 `topos-ui/test/shared/ui/markdown-local-references.test.ts`（树变换）与 `topos-app/test/shared/ui/markdown-local-reference.test.tsx`（经真实 Streamdown 渲染）
+- [x] `@topos/ui`：`LocalReferenceProvider` / `useLocalReferenceResolver` 与 `MarkdownLocalReference` 组件；无解析器降级
+- [x] `@topos/app`：路径判定纯函数（design.md D3），用例覆盖越界、规范化、锚点与查询串
+- [x] `@topos/app`：会话视图注入解析器；`useWorkspaceFileColumn` 支持带序号的打开请求；`WorkspaceFileBrowser` 消费请求并展开目录
+- [x] `@topos/host`：`confinedPath` 把 `ENOENT` / `ENOTDIR` 转为 `WORKSPACE_BROWSER_NOT_FOUND`
+- [x] `@topos/host`：`workspace.browser.locate`——绝对路径 → 工作区相对路径或拒绝（与读取同一道 `confinedPath`）
 - [x] UX-04 补帧（点击后宿主判定越界），单独提交，先于界面实现（初稿 v0.2）
-- [ ] `@topos/app`：按错误码给三段式提示（UX-03）
-- [ ] Wire：转录里点 `out/x.png` 真正打开右栏预览（浏览器用例 + 桌面真机）
-- [ ] 变异检验：去掉插件 / 去掉越界判定 / 去掉错误码映射，各记录红了几条
+- [x] `@topos/app`：按错误码给三段式提示（UX-03）
+- [x] Wire（浏览器用例）：`topos-app/test/integration/workspace-file-links.browser.test.ts`，真实会话视图 + 真实文件栏 hook，宿主为内存替身；亮 1280 / 暗 700 两档
+- [ ] Wire（桌面真机）：未做，见下一条
+- [x] 变异检验：结果记在本 change 的实现交接里（去掉 local-ref 转换 / harden 恢复默认 / 宿主不做 realpath 复验 / NOT_FOUND 退回原文）
 - [ ] 对照初稿逐项验收，真机截图亮 / 暗 / 窄窗各一，文件名带构建短 SHA
 
 ## 已知口子
 
 - 本地引用在没有解析器的插件页面里只能降级显示；插件若要打开自己的文件，需要另行提供解析器。
 - 行号锚点（`#L10`）被忽略，只打开文件。
+- Windows 盘符绝对路径（`C:\…`、`C:/…`）在 sanitize 一步被当作未知协议剥掉，只剩文字，不走宿主判定。
+- 相对路径里经过符号链接（`out/link.png`）不预先请宿主判定：右栏照常打开，预览区显示宿主既有的「无法打开符号链接」。
+- 越界结论只在当次渲染内记住；重进会话后绝对路径仍先画成文件链接（判定权在宿主，界面不缓存）。
+- 「文件链接」样式写在 `topos-app` 的 `markdown.css`；插件页面若不加载这份样式，降级档的原路径没有等宽底色（行为不受影响）。

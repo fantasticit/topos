@@ -26,8 +26,15 @@ import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
-import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
+import type {
+  WorkspaceBrowserPort,
+  WorkspaceFileOpenRequest,
+} from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
+import {
+  LocalReferenceProvider,
+  type LocalReferenceResolver,
+} from '@/shared/ui/LocalReferenceProvider.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
 import { ConversationOverlays } from './ConversationOverlays.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
@@ -106,6 +113,7 @@ export interface ConversationWorkspaceProps {
         workspaceId: string;
         onClose: () => void;
         onRevealWorkspace?: (() => void) | undefined;
+        request?: WorkspaceFileOpenRequest | undefined;
       }
     | undefined;
   readonly composer: ReactNode;
@@ -132,6 +140,11 @@ export interface ConversationWorkspaceProps {
   /** 「在……中查看」：打开文件来源所属插件的界面；不给即不摆这个入口。 */
   readonly onOpenLibrary?: (() => void) | undefined;
   readonly onOpenWorkspaceFiles: () => void;
+  /**
+   * 正文里的本地路径怎么判、怎么开（design.md D2，topos-workspace-file-links）。只包住转录：
+   * 右栏里预览的 Markdown 文件、插件界面里的正文不在工作区根目录的语境里，照旧降级为文字。
+   */
+  readonly localReferences?: LocalReferenceResolver | undefined;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
@@ -400,43 +413,45 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       surface={overlays.surface}
                     >
                       <ThumbnailSourceProvider source={props.onThumbnail}>
-                        <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
-                          <DerivedSessionLogProvider port={props.derivedSessionLog}>
-                            <LiveInstanceProvider port={liveInstances}>
-                              <TranscriptPane
-                                key={props.current?.sessionId ?? 'empty-transcript'}
-                                transcript={props.transcript}
-                                {...(props.historicalDurations === undefined
-                                  ? {}
-                                  : { historicalDurations: props.historicalDurations })}
-                                {...(props.historicalStatuses === undefined
-                                  ? {}
-                                  : { historicalStatuses: props.historicalStatuses })}
-                                {...(props.historicalFinishedAts === undefined
-                                  ? {}
-                                  : { historicalFinishedAts: props.historicalFinishedAts })}
-                                {...(props.historicalRunIds === undefined
-                                  ? {}
-                                  : { historicalRunIds: props.historicalRunIds })}
-                                session={props.current}
-                                files={transcriptFiles}
-                                filesOmitted={props.filesOmitted}
-                                scrollPaneRef={view.setPane}
-                                {...(props.onOpenLibrary === undefined
-                                  ? {}
-                                  : { onOpenLibrary: openLibrary })}
-                                onOpenFile={openTranscriptArtifact}
-                                {...(visiblePreview === null
-                                  ? {}
-                                  : { sidePreviewId: visiblePreview.id })}
-                                onCloseSidePreview={closeTranscriptPreview}
-                                {...(props.onRetrieve === undefined
-                                  ? {}
-                                  : { onRetrieve: props.onRetrieve })}
-                              />
-                            </LiveInstanceProvider>
-                          </DerivedSessionLogProvider>
-                        </PluginPresenceProvider>
+                        <LocalReferenceProvider resolver={props.localReferences}>
+                          <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
+                            <DerivedSessionLogProvider port={props.derivedSessionLog}>
+                              <LiveInstanceProvider port={liveInstances}>
+                                <TranscriptPane
+                                  key={props.current?.sessionId ?? 'empty-transcript'}
+                                  transcript={props.transcript}
+                                  {...(props.historicalDurations === undefined
+                                    ? {}
+                                    : { historicalDurations: props.historicalDurations })}
+                                  {...(props.historicalStatuses === undefined
+                                    ? {}
+                                    : { historicalStatuses: props.historicalStatuses })}
+                                  {...(props.historicalFinishedAts === undefined
+                                    ? {}
+                                    : { historicalFinishedAts: props.historicalFinishedAts })}
+                                  {...(props.historicalRunIds === undefined
+                                    ? {}
+                                    : { historicalRunIds: props.historicalRunIds })}
+                                  session={props.current}
+                                  files={transcriptFiles}
+                                  filesOmitted={props.filesOmitted}
+                                  scrollPaneRef={view.setPane}
+                                  {...(props.onOpenLibrary === undefined
+                                    ? {}
+                                    : { onOpenLibrary: openLibrary })}
+                                  onOpenFile={openTranscriptArtifact}
+                                  {...(visiblePreview === null
+                                    ? {}
+                                    : { sidePreviewId: visiblePreview.id })}
+                                  onCloseSidePreview={closeTranscriptPreview}
+                                  {...(props.onRetrieve === undefined
+                                    ? {}
+                                    : { onRetrieve: props.onRetrieve })}
+                                />
+                              </LiveInstanceProvider>
+                            </DerivedSessionLogProvider>
+                          </PluginPresenceProvider>
+                        </LocalReferenceProvider>
                       </ThumbnailSourceProvider>
                     </ConversationOverlays>
                   ) : null}

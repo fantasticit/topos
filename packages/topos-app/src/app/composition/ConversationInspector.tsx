@@ -7,7 +7,10 @@ import type { BackgroundProcessPort, GuiRow } from '@/features/conversation/mode
 import { FilePreviewPane, PendingFilePreview } from '@/features/file-preview/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
-import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
+import type {
+  WorkspaceBrowserPort,
+  WorkspaceFileOpenRequest,
+} from '@/features/workspaces/model/index.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 
@@ -54,6 +57,7 @@ export function useConversationInspector(props: {
         workspaceId: string;
         onClose: () => void;
         onRevealWorkspace?: (() => void) | undefined;
+        request?: WorkspaceFileOpenRequest | undefined;
       }
     | undefined;
   readonly view: InspectorView;
@@ -87,6 +91,17 @@ export function useConversationInspector(props: {
       setActiveTab('files');
     }
   }, [filesOpen, props.sessionId]);
+  /*
+   * 正文里的文件链接每点一次带一个新序号（design.md D4）：文件栏早已开着、用户停在别的页签时，
+   * 上面那条按「开没开」触发的切换不会再跑，所以按序号再切一次。
+   */
+  const fileRequestSeq = props.workspaceFiles?.request?.seq;
+  useEffect(() => {
+    if (fileRequestSeq !== undefined) {
+      setRequestedVisible(true);
+      setActiveTab('files');
+    }
+  }, [fileRequestSeq]);
   useEffect(() => {
     if (pageEventKey === null || activatedPage.current === pageEventKey) {
       return;
@@ -174,6 +189,7 @@ export function ConversationInspector(props: {
         workspaceId: string;
         onClose: () => void;
         onRevealWorkspace?: (() => void) | undefined;
+        request?: WorkspaceFileOpenRequest | undefined;
       }
     | undefined;
   readonly view: InspectorView;

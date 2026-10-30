@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
-import { Streamdown, defaultRemarkPlugins } from 'streamdown';
+import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
 
 import { useColorScheme } from '../theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
+import { MarkdownLocalReference } from './MarkdownLocalReference.js';
 import { createLazyCodePlugin } from './lazy-code-plugin.js';
 import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import { liveSegmentsOf } from './markdown-live-segments.js';
+import { LOCAL_REFERENCE_TAG, rehypeLocalReferences } from './markdown-local-references.js';
 import {
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
@@ -81,6 +83,28 @@ const REMARK_PLUGINS = [
   remarkTrimAutolinks,
 ];
 
+/**
+ * **rehype 链同样显式摊开，在中间插一条本地引用识别。**
+ *
+ * 次序是方案的全部（design.md D2，topos-workspace-file-links）：`raw` → `sanitize` →
+ * `rehypeLocalReferences` → `harden`。识别排在 `sanitize` 之后，正文里手写的 `<local-ref>` 原始 HTML
+ * 先被它删掉，伪造不出来；排在 `harden` 之前，`out/a.png` 才没被拦成「[blocked]」、`../a.png`
+ * 才没被改写成 `/a.png`。
+ *
+ * `harden` 两档都改成 `text-only`：它仍拦 `javascript:` / `data:` / `file:` 这些（`sanitize` 已先拦过
+ * 一遍，它是第二道），只是被拦下的链接与图片显示它们自己的文字，不再在正文里摆一个英文的
+ * 「[blocked]」——那几个字对用户既不说明发生了什么，也不说明下一步。
+ *
+ * 与 `REMARK_PLUGINS` 同一条理由钉在模块级。
+ */
+const [HARDEN, HARDEN_OPTIONS] = defaultRehypePlugins.harden as [unknown, object];
+const REHYPE_PLUGINS = [
+  defaultRehypePlugins.raw,
+  defaultRehypePlugins.sanitize,
+  rehypeLocalReferences,
+  [HARDEN, { ...HARDEN_OPTIONS, linkBlockPolicy: 'text-only', imageBlockPolicy: 'text-only' }],
+] as NonNullable<Parameters<typeof Streamdown>[0]['rehypePlugins']>;
+
 /** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
 const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
 
@@ -105,6 +129,8 @@ const COMPONENTS = {
   a: MarkdownLink,
   /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
   img: MarkdownImage,
+  /* 本地引用：能打开的是文件链接，打不开的是带原路径的文字。理由在 `MarkdownLocalReference` 上。 */
+  [LOCAL_REFERENCE_TAG]: MarkdownLocalReference,
 };
 const PLAIN_EMAIL_COMPONENTS = { ...COMPONENTS, a: PlainEmailLink };
 
@@ -188,6 +214,7 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
       lineNumbers={false}
       /* 两条变换各自的理由写在 `markdown-remark.ts` 上，都是冲着"外部程序写的正文"去的。 */
       remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
       components={props.plainEmailLinks ? PLAIN_EMAIL_COMPONENTS : COMPONENTS}
       /*
        * **流式期间不挂高亮，定稿之后才挂。**
