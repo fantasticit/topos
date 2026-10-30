@@ -150,9 +150,36 @@ describe('插件配置二级页：下钻与返回', () => {
 
     fireEvent.click(document.querySelector(selector) as Element);
 
-    await waitFor(() => expect(document.querySelector('[data-plugin-config-page]')).toBeNull());
+    // 配置页离开后隐藏保留（不再卸载），列表回到前台。
+    await waitFor(() => expect(visibleConfigPage()).toBeNull());
     await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
     expect(document.querySelector('[data-workbar-back]')).toBeNull();
+  });
+
+  it('返回列表再进入同一配置页：仍是同一个 iframe，不再打开会话', async () => {
+    const bridge = hostOf();
+    const opens: string[] = [];
+    const call = bridge.call;
+    bridge.call = async (method, params) => {
+      if (method === 'plugin.surface.open') {
+        opens.push(String((params as { surfaceId?: unknown } | undefined)?.surfaceId));
+      }
+      return call(method, params);
+    };
+    render(<App bridge={bridge} initial={{ ...openedConfig(), workspaceId: 'main' }} />);
+    const frame = await waitFor(() => {
+      const found = document.querySelector('iframe[data-plugin-surface="owner-config"]');
+      expect(found).not.toBeNull();
+      return found as Element;
+    });
+    fireEvent.click(document.querySelector('[data-workbar-back]') as Element);
+    await waitFor(() => expect(visibleConfigPage()).toBeNull());
+    expect(frame.isConnected).toBe(true);
+
+    fireEvent.click(await waitFor(() => document.querySelector(opener(OWNER)) as Element));
+    await waitFor(() => expect(visibleConfigPage()).not.toBeNull());
+    expect(document.querySelector('iframe[data-plugin-surface="owner-config"]')).toBe(frame);
+    expect(opens.filter((id) => id === 'owner-config')).toHaveLength(1);
   });
 
   it('Esc 不返回（场景 3.3）', async () => {
@@ -277,7 +304,7 @@ describe('插件配置二级页：程序直达（navigation）', () => {
       handle: 'platform-route:plugin-config:@fixture/plain',
     });
     expect(rejected.ok).toBe(false);
-    expect(document.querySelector('[data-plugin-config-page]')).toBeNull();
+    expect(visibleConfigPage()).toBeNull();
 
     const accepted = await request(port, 't3', 'navigation.open', {
       handle: 'platform-route:plugin-config:@fixture/modelled',
@@ -291,3 +318,12 @@ describe('插件配置二级页：程序直达（navigation）', () => {
     expect(document.querySelector('[data-plugin-config-model-section]')).not.toBeNull();
   });
 });
+
+/** 此刻显示着的配置二级页；保留层里隐藏的那些不算。 */
+function visibleConfigPage(): Element | null {
+  return (
+    [...document.querySelectorAll('[data-plugin-config-page]')].find(
+      (page) => page.closest('[hidden]') === null,
+    ) ?? null
+  );
+}

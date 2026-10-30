@@ -107,6 +107,11 @@ export interface RetentionCandidate<T> {
   /** 身份：槽位、插件、界面、包摘要。不在可用集合里即作废。 */
   readonly identity: string;
   readonly value: T;
+  /**
+   * 上下文还没确定（例如启动时工作区尚未选定）：同一身份在确定的上下文里成为当前条目时，这一条
+   * 即释放，而不是作为一条「无工作区」的旧条目与之并存。
+   */
+  readonly transient?: boolean | undefined;
 }
 
 export interface RetainedSurface<T> {
@@ -116,31 +121,45 @@ export interface RetainedSurface<T> {
 }
 
 /**
- * 只保留访问过的条目；当前条目首次渲染即挂载。`candidates` 是此刻上下文下的候选（带最新的值）；
+ * 只保留访问过的条目；当前条目（可以是一组，例如同一栏目里的几块）首次渲染即挂载。`candidates` 是此刻上下文下的候选（带最新的值）；
  * 上下文换了以后，旧上下文的条目沿用它最后一次的值隐藏着。`available` 缺省取候选的身份集合；
  * 上下文不影响身份的调用方（例如候选只列当前会话的）应传入完整的可用身份。
  */
 export function useRetainedSurfaces<T>(
-  activeKey: string | undefined,
+  activeKey: string | readonly string[] | undefined,
   candidates: readonly RetentionCandidate<T>[],
   available: ReadonlySet<string> = new Set(candidates.map((candidate) => candidate.identity)),
 ): readonly RetainedSurface<T>[] {
-  const store = useRef(new Map<string, { identity: string; value: T }>());
+  const store = useRef(new Map<string, { identity: string; value: T; transient: boolean }>());
   const entries = store.current;
+  const active = new Set<string>(typeof activeKey === 'string' ? [activeKey] : (activeKey ?? []));
   for (const candidate of candidates) {
-    if (candidate.key === activeKey || entries.has(candidate.key)) {
-      entries.set(candidate.key, { identity: candidate.identity, value: candidate.value });
+    if (active.has(candidate.key) || entries.has(candidate.key)) {
+      entries.set(candidate.key, {
+        identity: candidate.identity,
+        value: candidate.value,
+        transient: candidate.transient === true,
+      });
     }
   }
+  const activeIdentities = new Set(
+    [...active].flatMap((key) => {
+      const entry = entries.get(key);
+      return entry === undefined || entry.transient ? [] : [entry.identity];
+    }),
+  );
   for (const [key, entry] of entries) {
-    if (!available.has(entry.identity)) {
+    if (
+      !available.has(entry.identity) ||
+      (entry.transient && !active.has(key) && activeIdentities.has(entry.identity))
+    ) {
       entries.delete(key);
     }
   }
   return [...entries].map(([key, entry]) => ({
     key,
     value: entry.value,
-    visible: key === activeKey,
+    visible: active.has(key),
   }));
 }
 

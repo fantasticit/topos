@@ -8,6 +8,7 @@ import '@/shared/theme/antd-modal.css';
 import type { AppProps } from './app-props.js';
 import { AppWorkspace } from './composition/AppWorkspace.js';
 import { useIdlePreload } from './composition/idle-preload.js';
+import { SurfaceRetentionProvider } from './routing/surface-retention.js';
 export function App(props: AppProps) {
   useWindowChrome();
   usePointerModality();
@@ -21,7 +22,10 @@ export function App(props: AppProps) {
    */
   return (
     <IconContext.Provider value={{ weight: 'regular', size: 16 }}>
-      <AppWorkspace {...props} />
+      {/* 插件界面保留登记挂在工作台根部：计数，以及窗口关闭时吊销全部界面会话。 */}
+      <SurfaceRetentionProvider>
+        <AppWorkspace {...props} />
+      </SurfaceRetentionProvider>
     </IconContext.Provider>
   );
 }

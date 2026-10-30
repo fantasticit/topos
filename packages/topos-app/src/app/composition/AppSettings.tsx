@@ -194,7 +194,6 @@ export function AppSettings(props: {
   onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
-  diagnosticsExtensions?: ReactNode;
   /** 已归档任务那一格。**不给即不摆那一格**（`availablePanes`）。 */
   archived?: ArchivedPort | undefined;
   /** 归档页要它把工作区标识画成名字，也要它知道"当前工作区"是哪一个。 */
@@ -391,7 +390,6 @@ function PlatformPanes({ pane, props }: { pane: SettingsPane; props: AppSettings
           failedRuns={props.failedRuns ?? []}
           sessions={props.replaySessions ?? []}
           onReplay={props.onReplaySession}
-          extensions={props.diagnosticsExtensions}
         />
       ) : null}
       {archivedPane(pane, props)}
