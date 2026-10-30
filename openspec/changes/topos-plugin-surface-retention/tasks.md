@@ -113,6 +113,8 @@
 
 ## 第五棒：评审 `r20261030085912835` 两项缺陷
 
+提交：`b28f7fba2`（检视分区断连越过有效期）、`9e6f757d8`（弹窗里的非页面型界面断连说明）。各自带先红用例与文档改动。验证：`@topos/app` 单元全量 540 文件 / 3378 条通过；浏览器 surface-retention、frozen-layout、chrome-alignment、settings-pane-padding 4 文件 40 条通过；`tsc --noEmit`、`lint`、`sumi run check` 通过。
+
 - [x] **behavior / end-to-end-wire：检视分区断连越过有效期后停在失败态。** 根因：`InspectorSections` 的 `useLastBridge`（S-APP-06，`e528d5a0d` 引入；那时承载器无桥即卸 iframe，沿用旧桥是为了「冻结而不卸载」）在断连时把已关闭的旧桥继续交给承载器；本 change 让承载器自己能在无桥时冻结后，它反成缺陷——租约经旧桥续期每次立即失败（没送达），越过有效期即作废，可见的立即经旧桥重开又失败，分区转失败态；「换桥即重置为加载中」的旧逻辑已删，重连后不自愈。修法：删除 `useLastBridge`，断连时承载器收到「无桥」，与其他槽位走同一条冻结路径（定时器无桥不续，重连那一刻经新桥续期，被拒或已过期作废重开）。分区组的结构、计数、冻结标记不依赖桥，断连时不消失、不重排（既有「整页签只提示一次…保留计数」用例仍绿）。design「断连与重连」那句与 S3b 矛盾的过期陈述已改写；spec 补「断连越过有效期后重连」场景。
   - 先红：`inspector-sections.test.tsx`「后台服务断连越过有效期后重连：分区经新桥重开并恢复，不停在失败态」（可控时钟；假宿主断开的桥立即失败、续期按有效期判拒）。旧实现上红（`data-section-state` 为 `failed`），新实现绿。
   - 变异：把旧桥交回承载器（恢复 `useLastBridge`）→ composition + routing 单元红 1 条（即上条），逐字节还原、shasum 核对。
