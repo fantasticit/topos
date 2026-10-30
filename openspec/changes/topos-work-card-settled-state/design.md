@@ -42,7 +42,7 @@ executing(item, live) = item.status === 'in_progress' && (item.assignee === 'job
 条目：in_progress 且不 executing → mark 'pending'，state「已中断」；其余照 STATUS_DISPLAY
 ```
 
-`live` = 本会话此刻有没有活着的运行，由插件自己记（`presenter.ts` 的会话状态）：
+`live` = 本会话此刻有没有活着的运行，由插件自己记（`presenter.ts` 的会话状态，按「工作区对象 + 会话标识」记——宿主每一轮新开一个会话上下文对象，按对象记会每轮清零）：
 
 - 某次运行**起跑**（`AgentInstallation.prepare`，裁决 6）时记为活着；第一次发布 / 换焦点时也记（兜底：没装派生运行扩展的路径）；
 - 该运行收场（`AgentInstallation.settle`）时移出，且记进「已收场」集合——之后同一运行标识的迟到写入

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@topos/core/protocol';
 
 import { workPresenterFor } from '@/presenter';
-import { WORK_CARD_EVENT } from '@/wire/events';
+import { WORK_ACTIVITY_EVENT, WORK_CARD_EVENT } from '@/wire/events';
 import type { WorkItemView } from '@/wire/view';
 
 interface CardDisplay {
@@ -22,6 +22,11 @@ interface CardDisplay {
   readonly blocks?: readonly {
     readonly items: readonly { readonly mark?: string; readonly state?: string }[];
   }[];
+}
+
+interface ActivityDisplay {
+  readonly key?: string;
+  readonly activity?: { readonly status?: string; readonly statusLabel?: string };
 }
 
 function item(id: string, patch: Partial<WorkItemView> = {}): WorkItemView {
@@ -37,15 +42,32 @@ function item(id: string, patch: Partial<WorkItemView> = {}): WorkItemView {
 
 function harness() {
   const frames: AgentEvent[] = [];
-  const presenter = workPresenterFor({}, (event) => frames.push(event));
+  const presenter = workPresenterFor({ workspace: {}, sessionId: 's1' }, (event) =>
+    frames.push(event),
+  );
   const cards = (): readonly CardDisplay[] =>
     frames.flatMap((event) =>
       event.type === '$unknown' && event.unknownType === WORK_CARD_EVENT
         ? [(event.payload as { readonly display: CardDisplay }).display]
         : [],
     );
-  return { presenter, cards, last: () => cards().at(-1) };
+  const activity = (id: string): ActivityDisplay | undefined =>
+    frames
+      .flatMap((event) =>
+        event.type === '$unknown' && event.unknownType === WORK_ACTIVITY_EVENT
+          ? [(event.payload as { readonly display: ActivityDisplay }).display]
+          : [],
+      )
+      .filter((display) => display.key === `item:${id}`)
+      .at(-1);
+  return { presenter, cards, activity, last: () => cards().at(-1) };
 }
+
+/** 活动行的 [图形, 状态字]，与 `marksOf` 同形，便于直接比对。 */
+const rowOf = (display: ActivityDisplay | undefined) => [
+  display?.activity?.status,
+  display?.activity?.statusLabel,
+];
 
 const marksOf = (card: CardDisplay | undefined) =>
   (card?.blocks?.[0]?.items ?? []).map((one) => [one.mark, one.state]);
@@ -101,5 +123,83 @@ describe('卡头只在有执行者在做时转', () => {
     h.presenter.focus('r2', 'b');
 
     expect(h.last()?.icon).toBe('circle-notch');
+  });
+});
+
+describe('活动面板与清单卡同一判据（用户 2026-10-30 裁决 5）', () => {
+  it('运行收场后停在进行中的本会话项：活动行与卡上条目同为静态待办图形、「已中断」', () => {
+    const h = harness();
+    h.presenter.publish('r1', [item('b', { status: 'in_progress' })], false);
+    expect(rowOf(h.activity('b'))).toEqual(['running', '运行中']);
+
+    h.presenter.settle('r1');
+
+    expect(rowOf(h.activity('b'))).toEqual(marksOf(h.last())[0]);
+    expect(rowOf(h.activity('b'))).toEqual(['pending', '已中断']);
+  });
+
+  it('后台作业项收场后活动行照旧运行中，与卡上条目一致', () => {
+    const h = harness();
+    h.presenter.publish('r1', [item('j', { status: 'in_progress', assignee: 'job' })], false);
+    h.presenter.settle('r1');
+
+    expect(rowOf(h.activity('j'))).toEqual(marksOf(h.last())[0]);
+    expect(rowOf(h.activity('j'))).toEqual(['running', '运行中']);
+  });
+});
+
+describe('新一轮起跑即重算（用户 2026-10-30 裁决 6）', () => {
+  it('收场后新运行起跑、尚未动工作项：卡头、条目与活动行立即重新转', () => {
+    const h = harness();
+    h.presenter.publish('r1', [item('b', { status: 'in_progress' })], false);
+    h.presenter.settle('r1');
+    expect(h.last()?.icon).toBe('list-checks');
+
+    h.presenter.begin('r2');
+
+    expect(h.last()?.icon).toBe('circle-notch');
+    expect(marksOf(h.last())).toEqual([['running', '运行中']]);
+    expect(rowOf(h.activity('b'))).toEqual(['running', '运行中']);
+  });
+
+  it('已收场的运行再报起跑不复活', () => {
+    const h = harness();
+    h.presenter.publish('r1', [item('b', { status: 'in_progress' })], false);
+    h.presenter.settle('r1');
+    h.presenter.begin('r1');
+
+    expect(h.last()?.icon).toBe('list-checks');
+  });
+});
+
+describe('会话状态跨轮次接续', () => {
+  it('宿主每一轮新开一个会话上下文：同一工作区、同一会话标识仍是同一份状态', () => {
+    const frames: AgentEvent[] = [];
+    const workspace = {};
+    const icons = () =>
+      frames.flatMap((event) =>
+        event.type === '$unknown' && event.unknownType === WORK_CARD_EVENT
+          ? [(event.payload as { readonly display: CardDisplay }).display.icon]
+          : [],
+      );
+    const first = workPresenterFor({ workspace, sessionId: 's1' }, (event) => frames.push(event));
+    first.publish('r1', [item('b', { status: 'in_progress' })], false);
+    first.settle('r1');
+
+    workPresenterFor({ workspace, sessionId: 's1' }, (event) => frames.push(event)).begin('r2');
+
+    expect(icons()).toEqual(['circle-notch', 'list-checks', 'circle-notch']);
+  });
+
+  it('另一条会话不受影响', () => {
+    const frames: AgentEvent[] = [];
+    const workspace = {};
+    const first = workPresenterFor({ workspace, sessionId: 's1' }, () => undefined);
+    first.publish('r1', [item('b', { status: 'in_progress' })], false);
+    first.settle('r1');
+
+    workPresenterFor({ workspace, sessionId: 's2' }, (event) => frames.push(event)).begin('r2');
+
+    expect(frames).toEqual([]);
   });
 });

@@ -1,10 +1,11 @@
 /**
- * 运行收场重发清单卡的**接线**：`workAgentExtension` 交出的 `settle` 在真实 `createAgent`
- * 的终态之前被调，重发的卡走的是同一条事件出口；不给 `lifecycleId`（不装孤儿回收）也照装。
+ * 运行收场 / 起跑重发清单卡的**接线**：`workAgentExtension` 交出的 `settle` 在真实 `createAgent`
+ * 的终态之前被调，`prepare` 在进入主循环之前被调（用户 2026-10-30 裁决 6），重发的卡走的是
+ * 同一条事件出口；不给 `lifecycleId`（不装孤儿回收）也照装。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgent } from '@topos/core';
+import { beginRun, createAgent } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { WORK_CONFIG_KEY, workAgentExtension, workStoreFor } from '@/index';
 import { WORK_CARD_EVENT } from '@/wire/events';
@@ -67,5 +68,49 @@ describe('运行收场重发清单卡', () => {
     const finished = events.findIndex((event) => event.type === 'run.finished');
     expect(finished).toBeGreaterThan(-1);
     expect(lastCardIcon(events.slice(0, finished))).toBe('list-checks');
+  });
+});
+
+describe('新一轮起跑重发清单卡', () => {
+  it('上一轮收场后停在进行中：同一会话下一次运行起跑、模型尚未开口，卡头已重新转', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好'), textStep('接着来')] });
+    const events: AgentEvent[] = [];
+    const config = {
+      modelName: 'm',
+      deploymentMode: 'workspace-write' as const,
+      requiredEnforcement: 'full' as const,
+      agentExtensions: [workAgentExtension()],
+      events: (event: AgentEvent) => events.push(event),
+      extensions: { [WORK_CONFIG_KEY]: {} },
+    };
+    const store = workStoreFor(fixture.run, config);
+    if (store === undefined) {
+      throw new Error('这条用例要一份工作项存储');
+    }
+    await store.apply([
+      {
+        kind: 'create',
+        item: {
+          id: 'w1',
+          title: '整理交付稿',
+          status: 'in_progress',
+          scope: 'session',
+          assignee: { kind: 'self' },
+          origin: { kind: 'model' },
+        },
+      },
+    ]);
+    await createAgent(fixture.run, config).start({ input: userInput('继续') });
+    expect(lastCardIcon(events)).toBe('list-checks');
+    const firstEnd = events.length;
+
+    const second = beginRun(fixture.session, { runId: 'r2' });
+    await createAgent(second, config).start({ input: userInput('再继续') });
+
+    const run2 = events.slice(firstEnd);
+    const modelSpoke = run2.findIndex((event) => event.type === 'message.delta');
+    expect(modelSpoke).toBeGreaterThan(-1);
+    expect(lastCardIcon(run2.slice(0, modelSpoke))).toBe('circle-notch');
+    expect(lastCardIcon(run2)).toBe('list-checks');
   });
 });

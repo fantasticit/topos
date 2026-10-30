@@ -59,7 +59,9 @@ function item(id: string, patch: Partial<WorkItemView> = {}): WorkItemView {
 
 function harness() {
   const frames: AgentEvent[] = [];
-  const presenter = workPresenterFor({}, (event) => frames.push(event));
+  const presenter = workPresenterFor({ workspace: {}, sessionId: 's1' }, (event) =>
+    frames.push(event),
+  );
   const of = (type: string): readonly Display[] =>
     frames.flatMap((event) =>
       event.type === '$unknown' && event.unknownType === type

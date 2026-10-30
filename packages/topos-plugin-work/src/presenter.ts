@@ -5,7 +5,10 @@
  *
  * 清单卡的归属是「这一项**第一次**在这条会话里被建出来（或改动）的那一轮」：上一轮建的项
  * 在下一轮推进，更新落在上一轮那张卡上，不在新的一轮里另起一张（与现状转录「位置取首次
- * 出现」一致）。这份归属跨运行存在，于是按会话对象记一份（`WeakMap`，会话没了跟着回收）。
+ * 出现」一致）。这份归属跨运行存在，于是按**会话标识**记一份，挂在工作区对象上（`WeakMap`，
+ * 工作区没了跟着回收）。不按会话对象记：宿主每一轮都新开一个会话上下文（`openSessionContext`
+ * 返回新对象），按对象记的话每一轮都是一份空状态——上一轮的卡既不会被新一轮接着更新，
+ * 也不会在新一轮起跑时重发（`topos-work-card-settled-state` 裁决 6 的集成用例正是撞上这一点）。
  * 进程重启后归属丢失：之后再动的旧项会落进新一轮的卡里——转录卡本来就不进会话日志，
  * 重放时一张都看不见，丢的只是这一点连续性。
  *
@@ -18,9 +21,10 @@
  *     owner 看不见别人的卡，但看得见自己的状态；
  *  3. **焦点以该插件最新一张转录卡为准**（design §23.9 第二轮裁决 3）：每次发卡，持有焦点的
  *     那张总是最后一个发；
- *  4. **卡头转不转要看本会话有没有活着的运行**（`topos-work-card-settled-state`）：某次运行在这里
- *     第一次发布 / 换焦点即记为活着，收场（`settle`）即移出并记进「已收场」——同一运行标识的迟到写入
- *     不会把它复活。活着与否翻转时，本会话全部清单卡重算一遍，只发变了的那几张。
+ *  4. **卡头转不转要看本会话有没有活着的运行**（`topos-work-card-settled-state`）：某次运行起跑
+ *     （`begin`）即记为活着，第一次发布 / 换焦点也记（兜底），收场（`settle`）即移出并记进「已收场」——
+ *     同一运行标识的迟到写入不会把它复活。活着与否翻转时，本会话全部清单卡与活动行重算一遍
+ *     （活动行与卡上条目同一判据，裁决 5），只发变了的那几张 / 那几行。
  */
 import type { AgentEvent } from '@topos/core/protocol';
 import { PRESENTATION_FIELD, type ExtensionDisplay } from '@topos/core/extension';
@@ -61,6 +65,8 @@ export interface WorkPresenter {
   publish(runId: string, items: readonly WorkItemView[], baseline: boolean): void;
   /** 焦点挪动（与注入正文里标的「当前焦点」同源）。 */
   focus(runId: string, id: string | undefined): void;
+  /** 这次运行起跑：本会话有了活着的运行，停在进行中的本会话项随之重新转（裁决 6）。 */
+  begin(runId: string): void;
   /** 这次运行收场：它不再算本会话活着的运行，停在进行中的本会话项随之停转。 */
   settle(runId: string): void;
 }
@@ -80,10 +86,21 @@ interface SessionState {
   readonly settledRuns: Set<string>;
 }
 
-const sessions = new WeakMap<object, SessionState>();
+/** 认一条会话要的两样：它所在的工作区对象（宿主按工作区缓存，跨轮次是同一个）与会话标识。 */
+export interface SessionLike {
+  readonly workspace: object;
+  readonly sessionId: string;
+}
 
-function stateOf(session: object): SessionState {
-  const hit = sessions.get(session);
+const sessions = new WeakMap<object, Map<string, SessionState>>();
+
+function stateOf(session: SessionLike): SessionState {
+  let byId = sessions.get(session.workspace);
+  if (byId === undefined) {
+    byId = new Map();
+    sessions.set(session.workspace, byId);
+  }
+  const hit = byId.get(session.sessionId);
   if (hit !== undefined) {
     return hit;
   }
@@ -97,7 +114,7 @@ function stateOf(session: object): SessionState {
     liveRuns: new Set(),
     settledRuns: new Set(),
   };
-  sessions.set(session, fresh);
+  byId.set(session.sessionId, fresh);
   return fresh;
 }
 
@@ -212,6 +229,7 @@ function activityFrames(
   state: SessionState,
   before: readonly WorkItemView[],
 ): readonly AgentEvent[] {
+  const running = state.liveRuns.size > 0;
   const present = new Set(state.tree.map((item) => item.id));
   const gone = before
     .filter((item) => !present.has(item.id) && state.sentActivity.has(item.id))
@@ -222,7 +240,7 @@ function activityFrames(
   const live = state.tree.flatMap((item) => {
     const display = isContainer(item)
       ? workActivityGoneOf(item.id, item.title)
-      : workActivityDisplayOf(item, state.tree);
+      : workActivityDisplayOf(item, state.tree, running);
     const wire = JSON.stringify(display);
     if (
       state.sentActivity.get(item.id) === wire ||
@@ -248,9 +266,14 @@ function markRun(state: SessionState, runId: string, live: boolean): boolean {
   return before !== state.liveRuns.size > 0;
 }
 
+/** 活着与否翻转之后：活动行与全部清单卡都重算（各自只发变了的）。 */
+function relivedFrames(state: SessionState): readonly AgentEvent[] {
+  return [...activityFrames(state, state.tree), ...cardFrames(state, new Set(state.cards.keys()))];
+}
+
 /** 一条会话的展示生产者。事件出口按运行给（每次运行一个出口）。 */
 export function workPresenterFor(
-  session: object,
+  session: SessionLike,
   emit: (event: AgentEvent) => void,
 ): WorkPresenter {
   const state = stateOf(session);
@@ -274,6 +297,9 @@ export function workPresenterFor(
     },
     focus(runId, id) {
       const flipped = markRun(state, runId, true);
+      if (flipped) {
+        send(activityFrames(state, state.tree));
+      }
       if (state.focusId === id && !flipped) {
         return;
       }
@@ -291,9 +317,14 @@ export function workPresenterFor(
       }
       send(cardFrames(state, touched));
     },
+    begin(runId) {
+      if (markRun(state, runId, true)) {
+        send(relivedFrames(state));
+      }
+    },
     settle(runId) {
       if (markRun(state, runId, false)) {
-        send(cardFrames(state, new Set(state.cards.keys())));
+        send(relivedFrames(state));
       }
     },
   };
@@ -301,7 +332,7 @@ export function workPresenterFor(
 
 interface RunLike {
   readonly runId: string;
-  readonly session: object;
+  readonly session: SessionLike;
 }
 
 /** 包一层会发帧、会出展示描述符的存储。没有事件出口时原样返回（那时没人看得见）。 */
@@ -322,7 +353,20 @@ export function presentedWorkStore(
 }
 
 /**
- * 运行收场：重发本会话的清单卡，让停在进行中的本会话项停转（`AgentInstallation.settle` 调它，
+ * 运行起跑：本会话有了活着的运行，重发清单卡与活动行，让停在进行中的本会话项重新转
+ * （`AgentInstallation.prepare` 调它，位于进入主循环之前；用户 2026-10-30 裁决 6）。
+ */
+export function beginWorkPresentation(
+  run: RunLike,
+  events: ((event: AgentEvent) => void) | undefined,
+): void {
+  if (events !== undefined) {
+    workPresenterFor(run.session, events).begin(run.runId);
+  }
+}
+
+/**
+ * 运行收场：重发本会话的清单卡与活动行，让停在进行中的本会话项停转（`AgentInstallation.settle` 调它，
  * 位于终态之前，帧经同一条事件出口到达界面）。没有事件出口时什么都不做。
  */
 export function settleWorkPresentation(

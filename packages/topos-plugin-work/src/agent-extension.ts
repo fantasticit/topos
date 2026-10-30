@@ -1,17 +1,18 @@
 /**
  * 工作项插件交给平台的**派生运行扩展**（`AgentInstallation`，插件公共 API）：
  *
- *  - `prepare`：起跑前收孤儿工作项。**不给 `lifecycleId` 即不装**（分不清孤儿与在跑的活）。
- *    它此前是 core 的 `BUILTIN_AGENT_EXTENSIONS` 三条之一；回收用的是**本次运行那一份**存储，
- *    写入因此照常发 `work.delta`。
+ *  - `prepare`：起跑前先把本次运行记成本会话活着的运行、重发清单卡与活动行，停在进行中的
+ *    本会话项随之重新转（`topos-work-card-settled-state` 裁决 6，与 `settle` 对称）；再收孤儿
+ *    工作项——**不给 `lifecycleId` 即不收**（分不清孤儿与在跑的活）。回收此前是 core 的
+ *    `BUILTIN_AGENT_EXTENSIONS` 三条之一；用的是**本次运行那一份**存储，写入因此照常发 `work.delta`。
  *  - `settle`：运行收场、终态之前重发本会话的清单卡，没人在做的项随之停转
  *    （`topos-work-card-settled-state`）。只要配了工作项面就装，与 `lifecycleId` 无关。
  *
- * 从 `runtime.ts` 拆出来只因为那个文件到了行数上限，行为一字未改。
+ * 从 `runtime.ts` 拆出来是因为那个文件到了行数上限。
  */
 import type { AgentExtension, RunContext } from '@topos/core';
 
-import { settleWorkPresentation } from './presenter.js';
+import { beginWorkPresentation, settleWorkPresentation } from './presenter.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import {
   ORPHAN_RECLAIM_FAILED_CODE,
@@ -75,8 +76,12 @@ export function workAgentExtension(): AgentExtension {
     }
     const { lifecycleId } = work;
     const settle = () => settleWorkPresentation(run, config.events);
-    return lifecycleId === undefined
-      ? { settle }
-      : { settle, prepare: () => reclaimOrphans(run, config, lifecycleId) };
+    const prepare = async (): Promise<void> => {
+      beginWorkPresentation(run, config.events);
+      if (lifecycleId !== undefined) {
+        await reclaimOrphans(run, config, lifecycleId);
+      }
+    };
+    return { settle, prepare };
   };
 }

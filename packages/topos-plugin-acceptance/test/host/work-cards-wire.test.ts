@@ -198,14 +198,17 @@ interface CardView {
 }
 
 /** 真实 Host 跑完一轮（或被停止）之后，App 转录折叠出的那张清单卡。 */
-async function cardAfterRun(
-  turns: (stop: () => void) => readonly Turn[],
-): Promise<{ readonly card: CardView; readonly status: unknown }> {
+async function cardAfterRun(turns: (stop: () => void) => readonly Turn[]): Promise<{
+  readonly card: CardView;
+  readonly status: unknown;
+  readonly activity: unknown;
+}> {
   const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
   let stopRun: () => void = () => undefined;
   const transport = createTransport(turns(() => stopRun()));
   let view: CardView | undefined;
   let status: unknown;
+  let activity: unknown;
   try {
     await withHost(
       async (host) => {
@@ -225,6 +228,7 @@ async function cardAfterRun(
           finished?.kind === 'event' && finished.event.type === 'run.finished'
             ? finished.event.status
             : undefined;
+        activity = lastActivityOf(frames, 'item:w1');
         const transcript = frames.reduce(applyFrame, emptyTranscript());
         view = transcript.rows.find(
           (row) =>
@@ -245,14 +249,26 @@ async function cardAfterRun(
   if (view === undefined) {
     throw new Error('转录里没有清单卡');
   }
-  return { card: view, status };
+  return { card: view, status, activity };
 }
+
+/** 线上最后一帧那一行活动（活动面板据它画「谁在干、到哪了」）。 */
+function lastActivityOf(frames: readonly ServerFrame[], key: string): unknown {
+  return displaysOf(frames, WORK_ACTIVITY_EVENT)
+    .filter((display) => (display as { readonly key?: unknown }).key === key)
+    .map((display) => (display as { readonly activity?: unknown }).activity)
+    .at(-1);
+}
+
+/** 活动面板与清单卡同一判据（裁决 5）：停在进行中没人在做 → 静态待办图形、「已中断」。 */
+const INTERRUPTED_ROW = expect.objectContaining({ status: 'pending', statusLabel: '已中断' });
 
 describe('运行收场后清单卡停转（用户 2026-10-30 裁决）', () => {
   it('正常结束时停在进行中的本会话项：收场重发的帧到达界面，卡头与条目都不转', async () => {
-    const { card, status } = await cardAfterRun(() => [CREATE, START, END]);
+    const { card, status, activity } = await cardAfterRun(() => [CREATE, START, END]);
 
     expect(status).toBe('ok');
+    expect(activity).toEqual(INTERRUPTED_ROW);
     expect(card.icon).toBe('list-checks');
     expect(card.blocks[0]?.items).toEqual([
       expect.objectContaining({ key: 'item:w1', mark: 'pending', state: '已中断' }),
@@ -260,16 +276,142 @@ describe('运行收场后清单卡停转（用户 2026-10-30 裁决）', () => {
   });
 
   it('用户手动停止时停在进行中的本会话项：卡头与条目都不转', async () => {
-    const { card, status } = await cardAfterRun((stop) => [
+    const { card, status, activity } = await cardAfterRun((stop) => [
       CREATE,
       START,
       { kind: 'hang', onHang: stop },
     ]);
 
     expect(status).toBe('interrupted');
+    expect(activity).toEqual(INTERRUPTED_ROW);
     expect(card.icon).toBe('list-checks');
     expect(card.blocks[0]?.items).toEqual([
       expect.objectContaining({ key: 'item:w1', mark: 'pending', state: '已中断' }),
     ]);
+  });
+});
+
+/** 同一个监听者跟着这条会话跑若干轮：每一轮等它从运行中回到空闲。 */
+function watchSession(host: ToposHost): {
+  readonly seen: AgentEnvelope[];
+  turn(text: string): Promise<void>;
+  stop(): void;
+} {
+  const seen: AgentEnvelope[] = [];
+  let running = false;
+  let settle: { resolve: () => void; reject: (error: unknown) => void } | undefined;
+  const listener = (envelope: AgentEnvelope): void => {
+    seen.push(envelope);
+    if (envelope.type !== 'status' || envelope.sessionId !== SESSION_ID) {
+      return;
+    }
+    if (envelope.phase === 'running') {
+      running = true;
+    } else if (running && envelope.phase === 'idle') {
+      running = false;
+      settle?.resolve();
+    } else if (running && envelope.phase === 'error') {
+      running = false;
+      settle?.reject(new Error('工作项清单卡纵切运行失败。'));
+    }
+  };
+  const stop = host.onEnvelope(listener);
+  host.attach(listener, SESSION_ID);
+  return {
+    seen,
+    async turn(text) {
+      const done = new Promise<void>((resolve, reject) => {
+        settle = { resolve, reject };
+      });
+      await host.submit(SESSION_ID, text, 'workspace-write');
+      await done;
+    },
+    stop,
+  };
+}
+
+/** App 转录折叠出的全部清单卡（不含只喂活动面板的那些）。 */
+function taskCardsOf(frames: readonly ServerFrame[]): readonly CardView[] {
+  return frames
+    .reduce(applyFrame, emptyTranscript())
+    .rows.filter(
+      (row) =>
+        row.kind === 'view' &&
+        row.view?.placement !== 'activity' &&
+        row.viewKey?.startsWith('run:'),
+    )
+    .map((row) => row.view as CardView);
+}
+
+function cardIconsOf(frames: readonly ServerFrame[]): readonly unknown[] {
+  return displaysOf(frames, WORK_CARD_EVENT).map(
+    (display) => (display as { readonly icon?: unknown }).icon,
+  );
+}
+
+describe('新一轮起跑即重算（用户 2026-10-30 裁决 6）', () => {
+  it('上一轮收场后停在进行中，新一轮起跑、尚未动工作项：真实 Host 送到界面的卡头与活动行已重新转', async () => {
+    const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
+    let stopRun: () => void = () => undefined;
+    // 第二轮模型一开口就挂起、随即被用户停止：这一轮从头到尾没碰过工作项。
+    const transport = createTransport([
+      CREATE,
+      START,
+      END,
+      { kind: 'hang', onHang: () => stopRun() },
+    ]);
+    try {
+      await withHost(
+        async (host) => {
+          await provisionModel(host);
+          await openWorkspace(host);
+          await host.createSession(SESSION_ID, 'w1');
+          stopRun = () => {
+            host.interruptSession(SESSION_ID);
+          };
+          const session = watchSession(host);
+          try {
+            await session.turn('建一项并开工');
+            const firstRun = framesOf(session.seen).length;
+            expect(cardIconsOf(framesOf(session.seen)).at(-1)).toBe('list-checks');
+
+            await session.turn('接着做');
+            const secondRun = framesOf(session.seen).slice(firstRun);
+
+            expect(cardIconsOf(secondRun)).toContain('circle-notch');
+            // 界面那一侧：第二轮 run.started 之前（模型尚未开口），App 转录折叠出的仍是同一张卡，卡头已在转。
+            const all = framesOf(session.seen);
+            const started = all.findIndex(
+              (frame, index) =>
+                index >= firstRun && frame.kind === 'event' && frame.event.type === 'run.started',
+            );
+            expect(started).toBeGreaterThan(-1);
+            const before = taskCardsOf(all.slice(0, started + 1));
+            expect(before.map((card) => card.icon)).toEqual(['circle-notch']);
+            expect(
+              displaysOf(secondRun, WORK_ACTIVITY_EVENT).map(
+                (display) => (display as { readonly activity?: unknown }).activity,
+              ),
+            ).toContainEqual(expect.objectContaining({ status: 'running', statusLabel: '运行中' }));
+            // 第二轮被停止：收场重发让它再停下来；整条会话仍只有那一张卡。
+            expect(taskCardsOf(all).map((card) => card.icon)).toEqual(['list-checks']);
+            expect(
+              secondRun.some(
+                (frame) => frame.kind === 'event' && frame.event.type === 'tool.started',
+              ),
+            ).toBe(false);
+          } finally {
+            session.stop();
+          }
+        },
+        {
+          transport,
+          pluginCatalog: plugins.host.catalog,
+          pluginContributions: plugins.host.registry,
+        },
+      );
+    } finally {
+      await plugins.dispose();
+    }
   });
 });

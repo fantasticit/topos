@@ -11,7 +11,7 @@
  *  - **活动行**（键 `item:<工作项标识>`，`placement: 'activity'`）：只喂活动面板，不在转录里
  *    画卡。条目键与它相同，面板点那一行滚到清单卡里那一条。
  */
-import type { DisplayItem, ExtensionDisplay } from '@topos/core/extension';
+import type { DisplayItem, DisplayMark, ExtensionDisplay } from '@topos/core/extension';
 
 import { STATUS_DISPLAY, assigneeTagOf, blockedReasonOf, plainMention } from './display-labels.js';
 import type { WorkItemView, WorkViewStatus } from './wire/view.js';
@@ -42,6 +42,19 @@ function executing(item: WorkItemView, live: boolean): boolean {
 
 /** 停在进行中却没人在做：静态待办图形 + 「已中断」。数据不改，模型下一轮看到的仍是进行中。 */
 const INTERRUPTED = { mark: 'pending', label: '已中断' } as const;
+
+/**
+ * 一项此刻该画成什么（图形 + 状态字）。**清单卡条目与活动行共用这一份**（用户 2026-10-30 裁决 5）：
+ * 活动面板是平台组件，只画这里写进活动摘要的 `status` / `statusLabel`，不自己推断。
+ */
+function itemShapeOf(
+  item: WorkItemView,
+  live: boolean,
+): { readonly mark: DisplayMark; readonly label: string } {
+  return item.status === 'in_progress' && !executing(item, live)
+    ? INTERRUPTED
+    : STATUS_DISPLAY[item.status];
+}
 
 function byIdOf(tree: readonly WorkItemView[]): ReadonlyMap<string, WorkItemView> {
   return new Map(tree.map((item) => [item.id, item]));
@@ -82,10 +95,7 @@ function cardItemOf(
   focusId: string | undefined,
   live: boolean,
 ): DisplayItem {
-  const shape =
-    item.status === 'in_progress' && !executing(item, live)
-      ? INTERRUPTED
-      : STATUS_DISPLAY[item.status];
+  const shape = itemShapeOf(item, live);
   const tags = tagsOf(item, byId);
   return {
     label: item.title,
@@ -169,12 +179,13 @@ export function dependsDetailOf(
   return waiting === undefined ? counted : `${counted}，当前等待「${waiting}」`;
 }
 
-/** 面板里的那一行。终态的照样带活动摘要（总进度要数它），平台据终态把它移出面板。 */
+/** 面板里的那一行（`live` 同清单卡：本会话此刻有没有活着的运行）。终态的照样带活动摘要（总进度要数它），平台据终态把它移出面板。 */
 export function workActivityDisplayOf(
   item: WorkItemView,
   tree: readonly WorkItemView[],
+  live: boolean,
 ): ExtensionDisplay {
-  const shape = STATUS_DISPLAY[item.status];
+  const shape = itemShapeOf(item, live);
   const detail = dependsDetailOf(item, byIdOf(tree));
   // 「谁在干」那枚徽章：与清单卡条目的第一枚标签同一份措辞与色调；`self` 不标。
   const assignee = assigneeTagOf(item.assignee);
