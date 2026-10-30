@@ -26,14 +26,14 @@
 
 - [x] 先拆 `PluginSurfaceHost.tsx`（525 行）：拆成 `use-surface-session.ts`、`use-surface-channel.ts`、`PluginSurfaceStates.tsx`，行为零变化，单独提交（`33a212bca`）。
 - [x] `SurfaceRetentionProvider` + `useRetainedSurfaces` + `<RetainedSurfaceFrame>`（`app/routing/surface-retention.tsx`，Provider 挂在 `App.tsx`）；`use-route-surface-cache.ts` 及其用例已删除。
-- [x] `plugin-surface-token.ts` 改为续期同一 token；作废、卸载、`pagehide` 时 close。**偏离 design**：续期不是由 Provider 统一调度，而是每个承载器一份租约（`createSurfaceSessionLease`），可见与隐藏都续；Provider 只登记活会话（计数、页面关闭时逐一吊销）。效果相同，少一层跨组件的定时器表。
+- [x] `plugin-surface-token.ts` 改为续期同一 token；作废、卸载、`pagehide` 时 close。**偏离 design**：续期不是由 Provider 统一调度，而是每个承载器一份租约（`createSurfaceSessionLease`），可见与隐藏都续；Provider 只登记活会话（页面关闭时逐一吊销）。效果相同，少一层跨组件的定时器表。
 - [x] 承载器 bridge 经 ref（转发桥 `useForwardingBridge`，身份稳定）；断连冻结不卸载；重连后续期成功换绑、失败作废；`previewOrigin` 变化直接作废。
 - [x] 加载占位 150 ms 延迟推广到全部槽位（承载器三处 `delayFeedback` 恒真）。**第一次核对发现漏了一处**：检视分区自带骨架仍首帧出现（design S2 写明「沿用自带骨架，但同样延迟」），`fb02d7424` 补上，用例先红后绿。
 - [x] 挂载点接线：route（`RetainedPluginRoutes.tsx` 的 `RetainedRouteSurfaces`）、settings pane 与 diagnostics（`RetainedSettingsSurfaces.tsx`，`connectionOf` 已删，诊断块并入，`PluginDiagnosticsSurfaces.tsx` 删除）、settings plugin（`RetainedConfigPages`）、工作栏弹窗（`RetainedConversationOverlays`，`destroyOnHidden={false}` + 上下文递入）、检视分区（`ConversationMonitor` 按 `[sessionId, workspaceId]` 多实例，检视列关闭时隐藏不卸载，只留「任务监控」页签）、输入框扩展（inline 与 popover 都改 `hidden`，键补 digest，首次连上后断连不再卸载）、app-feedback（键补 digest；断连冻结由承载器统一提供）。#352 的设置保留层高度链（`.retainedSettingsSurface` flex 列 + `[hidden]{display:none}`）保持不变。C 类（transcript-card、input-request、`openPanel` 抽屉）的挂载与键未动；但它们同样经承载器，所以也得到了 150 ms 延迟与断连冻结（见交接「偏离」）。
 - [x] 用例：各挂载点「关闭→重开 open 次数不增、iframe 同一身份」——route（`plugin-route.test.tsx`、整机浏览器 `plugin-loading-preview.browser.test.ts`）、设置栏目（`settings-plugin-pane`、`settings-reopen`）、配置二级页（`plugin-config-subpage`）、工作栏弹窗（`conversation-overlays`）、检视分区（`inspector-sections`）、输入框扩展两种（`plugin-composer-addons`、`plugin-composer-toolbar`）；保留层「无数量 / 时间淘汰、身份不可用即释放、上下文变化不作废」（`surface-retention.test.tsx`）；续期、拒绝即作废、重连换绑、`previewOrigin` 变化重开（`plugin-surface-renewal.test.tsx`、`plugin-surface-token.test.ts`）。app-feedback 没有单独的保留用例（它本来就常驻，只改了键）。
 - [x] 真浏览器（App 侧）：`test/integration/surface-retention.browser.test.ts`，chromium + webkit 各 4 条，页面时钟越过 TTL。
 - [x] 真浏览器（真实 Host）：`plugin-acceptance/test/host/surface-browser-isolation-wire.test.ts` 加一条：宿主进程时钟可控，有效期内续期，越过原有效期后在界面文档里 `import()` 一张首屏不引用的分块仍 200；同时签发未续期的会话同一分块 404。变异「宿主续期不延长」红 1 条。踩坑：写成 `frame.evaluate(() => import(url))` 时，测试运行器把回调里的 `import()` 改写成 `__vite_ssr_dynamic_import__`，浏览器里不存在；改为字符串表达式求值。
-- [ ] 诊断面暴露保留条目数（isolated / embedded 分开）：**未做完**。`useRetainedSurfaceCounts` 已实现并有用例，但**产线零调用者**（Wire 未完成）。在诊断栏目里加一行是界面改动，UX 初稿 v1 没有画它，按 `ux-design-workflow.md` 需先补初稿并经用户确认，本棒不越过。
+- [ ] 诊断面暴露保留条目数（isolated / embedded 分开）：**不在本 change 交付**。界面侧曾实现 `useRetainedSurfaceCounts` 但产线零调用者，属孤儿实现，已删除（连同用例）；用户本轮只要求缓存，诊断面加一行是新的界面改动，须另出初稿经用户确认。真机若出现内存问题，回到用户重新裁决上限。
 - [x] 变异检验（见下）。
 - [ ] 对照初稿验收；真机截图（macOS / Windows 原生窗口，亮、暗、窄窗，标构建 SHA）：未做，需要真机。
 

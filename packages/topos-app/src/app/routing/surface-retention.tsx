@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 /*
  * 插件界面统一保留层（design「App 侧保留机制」）。
@@ -15,11 +7,10 @@ import {
  *   不再出现在可用集合里——插件停用、界面撤下、摘要变化——即卸载，承载器卸载时吊销会话。
  * - 工作区、会话这类上下文只决定「命中哪一条」，不作废旧条目：切回去直接命中。
  * - 只认 manifest 字段与平台上下文，不认识任何具体插件。
- * - 续期由每个承载器自己的租约维持（隐藏的也续）；这里登记活着的会话，供计数与页面关闭时吊销。
+ * - 续期由每个承载器自己的租约维持（隐藏的也续）；这里登记活着的会话，供页面关闭时吊销。
  */
 
 export interface RetainedSurfaceSession {
-  readonly execution: 'embedded' | 'isolated';
   close(): void;
 }
 
@@ -27,14 +18,7 @@ export interface SurfaceRetentionRegistry {
   register(session: RetainedSurfaceSession): () => void;
 }
 
-export interface RetainedSurfaceCounts {
-  readonly isolated: number;
-  readonly embedded: number;
-}
-
 interface RetentionStore extends SurfaceRetentionRegistry {
-  subscribe(listener: () => void): () => void;
-  counts(): RetainedSurfaceCounts;
   closeAll(): void;
 }
 
@@ -42,33 +26,13 @@ const RegistryContext = createContext<RetentionStore | null>(null);
 
 function createRetentionStore(): RetentionStore {
   const sessions = new Set<RetainedSurfaceSession>();
-  const listeners = new Set<() => void>();
-  let snapshot: RetainedSurfaceCounts = { isolated: 0, embedded: 0 };
-  const changed = () => {
-    let embedded = 0;
-    for (const session of sessions) {
-      embedded += session.execution === 'embedded' ? 1 : 0;
-    }
-    snapshot = { isolated: sessions.size - embedded, embedded };
-    for (const listener of listeners) {
-      listener();
-    }
-  };
   return {
     register(session) {
       sessions.add(session);
-      changed();
       return () => {
-        if (sessions.delete(session)) {
-          changed();
-        }
+        sessions.delete(session);
       };
     },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    counts: () => snapshot,
     closeAll() {
       for (const session of sessions) {
         session.close();
@@ -90,15 +54,6 @@ export function SurfaceRetentionProvider(props: { readonly children: ReactNode }
 
 export function useSurfaceRetentionRegistry(): SurfaceRetentionRegistry | null {
   return useContext(RegistryContext);
-}
-
-const NO_COUNTS: RetainedSurfaceCounts = { isolated: 0, embedded: 0 };
-const noSubscribe = () => () => undefined;
-
-/** 当前保留着的界面会话数，按隔离与嵌入分开（可观测性：内存问题回到用户重新裁决上限）。 */
-export function useRetainedSurfaceCounts(): RetainedSurfaceCounts {
-  const store = useContext(RegistryContext);
-  return useSyncExternalStore(store?.subscribe ?? noSubscribe, store?.counts ?? (() => NO_COUNTS));
 }
 
 export interface RetentionCandidate<T> {

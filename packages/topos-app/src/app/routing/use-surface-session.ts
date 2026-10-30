@@ -239,7 +239,6 @@ function useRegistration(
       return;
     }
     return registry.register({
-      execution: session.execution,
       close: () => lease.current?.close(bridge.current),
     });
   }, [registry, session, lease, bridge]);

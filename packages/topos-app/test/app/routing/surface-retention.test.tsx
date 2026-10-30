@@ -1,10 +1,9 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   SurfaceRetentionProvider,
-  useRetainedSurfaceCounts,
   useRetainedSurfaces,
   useSurfaceRetentionRegistry,
   type RetentionCandidate,
@@ -81,41 +80,30 @@ describe('统一保留层', () => {
 });
 
 describe('保留登记', () => {
-  function Session(props: {
-    readonly execution: 'embedded' | 'isolated';
-    readonly close: () => void;
-  }) {
+  function Session(props: { readonly close: () => void }) {
     const registry = useSurfaceRetentionRegistry();
     useEffect(() => registry?.register(props), [registry, props]);
     return null;
   }
-  function Counts(props: { readonly onCounts: (value: unknown) => void }) {
-    props.onCounts(useRetainedSurfaceCounts());
-    return null;
-  }
 
-  it('按隔离与嵌入分开计数；窗口关闭时吊销全部会话', () => {
+  it('窗口关闭时吊销全部登记着的会话；已卸载的不再吊销', () => {
     const closes = [vi.fn(), vi.fn(), vi.fn()];
-    let counts: unknown;
-    const wrap = (children: ReactNode) => (
+    const view = render(
       <SurfaceRetentionProvider>
-        {children}
-        <Counts onCounts={(value) => (counts = value)} />
-      </SurfaceRetentionProvider>
+        <Session close={closes[0]!} />
+        <Session close={closes[1]!} />
+        <Session close={closes[2]!} />
+      </SurfaceRetentionProvider>,
     );
-    render(
-      wrap(
-        <>
-          <Session execution="isolated" close={closes[0]!} />
-          <Session execution="embedded" close={closes[1]!} />
-          <Session execution="embedded" close={closes[2]!} />
-        </>,
-      ),
+    view.rerender(
+      <SurfaceRetentionProvider>
+        <Session close={closes[0]!} />
+        <Session close={closes[1]!} />
+      </SurfaceRetentionProvider>,
     );
-    expect(counts).toEqual({ isolated: 1, embedded: 2 });
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
-    expect(closes.every((close) => close.mock.calls.length === 1)).toBe(true);
+    expect(closes.map((close) => close.mock.calls.length)).toEqual([1, 1, 0]);
   });
 });
