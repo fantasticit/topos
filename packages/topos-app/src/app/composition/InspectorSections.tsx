@@ -10,7 +10,11 @@ import {
   useSurfaceLoadTimeout,
   type SurfaceFailureReason,
 } from '@/app/routing/plugin-surface-load.js';
-import type { PluginInspectorSurface } from '@/features/capabilities/data/index.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
+import type {
+  PluginCatalogRow,
+  PluginInspectorSurface,
+} from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /** 分区只用到宿主桥的这三格；结构化取用，便于替身与组合根各自提供。 */
@@ -35,6 +39,8 @@ const FIRST_LOAD_HEIGHT = 96;
 export interface InspectorSectionsInput {
   /** 目录里全部 conversation-inspector 分区，含停用插件的（供停用脚注取标题）。 */
   readonly surfaces: readonly PluginInspectorSurface[];
+  /** 包摘要取这一份：插件升级后分区卸下并按新摘要重开（隐藏会话里的同样）。 */
+  readonly catalog?: readonly Pick<PluginCatalogRow, 'id' | 'digest'>[] | undefined;
   readonly bridge?: SectionBridge | undefined;
   readonly conversation?: SectionConversation | undefined;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
@@ -158,6 +164,7 @@ export function InspectorSections(props: {
             visible={entry.visible}
             shown={props.visible !== false}
             frozen={frozen}
+            digest={digestOf(input.catalog ?? [], entry.surface.pluginId)}
             bridge={bridge}
             conversation={input.conversation}
             workspace={input.workspace}
@@ -197,6 +204,7 @@ function InspectorSection(props: {
   /** 整份分区（会话、检视列）此刻显示着。 */
   readonly shown: boolean;
   readonly frozen: boolean;
+  readonly digest: string;
   readonly bridge: SectionBridge | undefined;
   readonly conversation: InspectorSectionsInput['conversation'];
   readonly workspace: InspectorSectionsInput['workspace'];
@@ -237,6 +245,15 @@ function InspectorSection(props: {
     generation,
     () => onFailure('timeout'),
   );
+  /*
+   * 包摘要变了（插件升级）：显示着的按新摘要重开；隐藏着的先卸下并吊销，下次显示再按新摘要开，
+   * 不为看不见的分区签发。
+   */
+  const [mountedDigest, setMountedDigest] = useState(props.digest);
+  if (props.shown && mountedDigest !== props.digest) {
+    setMountedDigest(props.digest);
+  }
+  const outdated = mountedDigest !== props.digest;
   // 自带占位同样延迟 150 ms（UX S4）：很快就绪的分区不闪一下骨架。
   const placeholder = useDelayedSurfaceFeedback(status.phase !== 'loading', true);
   const reload = () => {
@@ -293,8 +310,8 @@ function InspectorSection(props: {
           ) : null}
           <div className={styles.frame} data-ready={String(status.phase === 'ready')}>
             <PluginSurfaceHost
-              key={generation}
-              active
+              key={`${String(generation)}:${mountedDigest}`}
+              active={!outdated}
               /* 按需分区自报有内容前也要能上报，所以只看整份分区是否显示，不看本分区是否占版面。 */
               visible={props.shown}
               bridge={props.bridge}

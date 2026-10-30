@@ -171,7 +171,7 @@ function sectionElement(id: string): HTMLElement | null {
 /** 分区按会话保留：先找当前会话那一份，没有再退回任意一份。 */
 function currentOrAny<T extends Element>(selector: string): T | null {
   return (
-    document.querySelector<T>(`[data-inspector-session="current"] ${selector}`) ??
+    document.querySelector<T>(`[data-retained-surface="visible"] ${selector}`) ??
     document.querySelector<T>(selector)
   );
 }
@@ -227,6 +227,62 @@ describe('会话检视分区槽', () => {
     expect(sectionElement('per-session')?.querySelector('iframe')).toBe(frame);
     expect(frame?.closest('[hidden]')).toBeNull();
     expect(opensOf(bridge)).toBe(2);
+  });
+
+  it('隐藏会话里的分区随当前目录走：插件停用即卸下并吊销，不等续期被拒', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(2);
+
+    const disabled = { ...surface, pluginState: 'disabled' as const };
+    view.rerender(monitor({ surfaces: [disabled], bridge }, [], [], 's2'));
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(0);
+    expect(closedOf(bridge).sort()).toEqual(['session-1', 'session-2']);
+  });
+
+  it('隐藏会话里的分区随包摘要变化卸下并吊销；当前会话的按新摘要重开', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const catalog = (digest: string) => [{ id: surface.pluginId, digest }];
+    const input = (digest: string) => ({ surfaces: [surface], bridge, catalog: catalog(digest) });
+    const view = render(monitor(input('sha256:1'), [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    view.rerender(monitor(input('sha256:1'), [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+
+    view.rerender(monitor(input('sha256:2'), [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(3));
+    expect(closedOf(bridge).sort()).toEqual(['session-1', 'session-2']);
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(1);
+  });
+
+  it('隐藏会话里的分区重连后经新桥续期，切回直接显示、不重新打开', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    const frame = sectionElement('per-session')?.querySelector('iframe');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+
+    view.rerender(monitor({ surfaces: [surface] }, [], [], 's2'));
+    const next = okBridge();
+    view.rerender(monitor({ surfaces: [surface], bridge: next }, [], [], 's2'));
+    await waitFor(() =>
+      expect(
+        next.call.mock.calls.filter(([method]) => method === 'plugin.surface.renew'),
+      ).toHaveLength(2),
+    );
+    view.rerender(monitor({ surfaces: [surface], bridge: next }, [], [], 's1'));
+    expect(sectionElement('per-session')?.querySelector('iframe')).toBe(frame);
+    expect(opensOf(next)).toBe(0);
   });
 
   it('切换工作区后重新打开分区并等待新工作区的答复', async () => {
@@ -529,6 +585,12 @@ describe('会话检视分区槽', () => {
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
   });
 });
+
+function closedOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
+  return bridge.call.mock.calls
+    .filter(([method]) => method === 'plugin.surface.close')
+    .map(([, params]) => String((params as { sessionToken?: unknown }).sessionToken));
+}
 
 function opensOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
   return bridge.call.mock.calls.filter(([method]) => method === 'plugin.surface.open').length;

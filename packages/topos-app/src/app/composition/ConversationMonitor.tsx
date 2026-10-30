@@ -11,7 +11,7 @@ import {
 } from '@/features/conversation/model/index.js';
 import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
-import { useRetainedSurfaces } from '@/app/routing/surface-retention.js';
+import { RetainedSurfaceFrame, useRetainedSurfaces } from '@/app/routing/surface-retention.js';
 
 import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
@@ -129,28 +129,24 @@ export function ConversationMonitor(props: {
     node: nodes[key],
   }));
 
-  const sessions = useRetainedSessionSections(
-    props.sessionId,
-    props.sections ?? NO_SECTIONS,
-    props.visible !== false,
-  );
+  const current = props.sections ?? NO_SECTIONS;
+  const sessions = useRetainedSessionSections(props.sessionId, current, props.visible !== false);
   return (
     <div className={styles.monitor} data-monitor-pane="true">
       {sessions.map((entry) => (
-        <div
+        <RetainedSurfaceFrame
           key={entry.key}
+          visible={entry.visible}
           className={styles.sessionSections}
-          data-inspector-session={entry.visible ? 'current' : 'retained'}
-          hidden={!entry.visible}
-          inert={!entry.visible}
         >
           <InspectorSections
-            input={entry.value}
+            /* 目录、桥、外观取此刻的（隐藏会话同样随插件停用、升级、重连走）；会话与工作区取它自己的。 */
+            input={{ ...current, ...entry.value }}
             natives={entry.visible ? natives : []}
-            visible={entry.visible && props.visible !== false}
+            visible={entry.visible}
             onAbsorbingOwners={entry.visible ? setAbsorbing : undefined}
           />
-        </div>
+        </RetainedSurfaceFrame>
       ))}
     </div>
   );
@@ -160,7 +156,8 @@ const INSPECTOR_SESSIONS = new Set(['conversation-inspector']);
 
 /**
  * 检视分区按会话多实例保留（design 裁决 6 换手段）：每个会话一份分区实例，切走隐藏、切回直接显示，
- * 插件仍不需要监听上下文变化。插件停用由各分区自己按目录卸下；不按数量、不按时间淘汰。
+ * 插件仍不需要监听上下文变化。条目只记会话与工作区这两样上下文；目录、桥、外观每次取此刻的，所以
+ * 隐藏会话里的分区同样随插件停用、包摘要变化立即卸下，重连后经新桥续期。不按数量、不按时间淘汰。
  * 只有检视列显示着时当前会话才成为当前条目：列隐藏（关右栏、起始页、新建对话的那一刻）时全部条目
  * 隐藏保留，也不为一个还没看过的会话打开界面（只保留访问过的）。没有会话时的那一份是临时的。
  */
@@ -170,9 +167,10 @@ function useRetainedSessionSections(
   shown: boolean,
 ) {
   const key = JSON.stringify([sessionId, sections.workspace?.id ?? null]);
+  const context = { conversation: sections.conversation, workspace: sections.workspace };
   return useRetainedSurfaces(
     shown ? key : undefined,
-    [{ key, identity: 'conversation-inspector', value: sections, transient: sessionId === null }],
+    [{ key, identity: 'conversation-inspector', value: context, transient: sessionId === null }],
     INSPECTOR_SESSIONS,
   );
 }
