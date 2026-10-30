@@ -7,7 +7,18 @@
 - [x] 写本 change 的 proposal / design / spec / tasks，逐条列出推翻的既有裁决，并在被推翻的 change 里加注记。
 - [x] UX 初稿 v1（S1–S4，亮暗各两张 PNG + `ux-draft-v1.html` + `render-ux-v1.mjs`）写进 design / spec，标「待确认」，单独提交。未用 `impeccable` 技能，照 `topos-windows-material-plugin-return` v3 的做法手写 HTML 引真实 tokens.css。出图踩到 tokens.css 把文档根钉成视口高并裁溢出，整页截图只画出上半截；设计源里把 `html, body` 改回按内容撑开后正常。
 - [ ] 用户确认 UX 初稿（界面实现前）。
-- [ ] 宿主 `plugin.surface.renew` / `plugin.surface.close`：Red → Green → Refactor → Wire，变异检验。
+- [x] 宿主 `plugin.surface.renew` / `plugin.surface.close`（`packages/topos-host/src/plugin-surface.ts`、`control.ts`）：
+  - Red：`test/plugin-surface-renewal.test.ts` 起真实监听端口、经 control WebSocket 调用，可控时钟（`vi.spyOn(Date, 'now')`）。第一条「续期后越过原有效期懒加载分块仍 200、不续期 404」在改动前红（renew 返回 method not found）；close 一条同样先红。该用例同时在宿主侧证实了诊断 §2.1 的推断：不续期的会话越过 5 分钟后，同一地址的懒加载子资源 404。
+  - Green：续期拒绝原因闭集 `unknown | expired | unavailable | digest-changed | contribution-changed`，错误码 `PLUGIN_SURFACE_RENEWAL_REJECTED`，`error.data.reason`；拒绝即吊销。嵌入会话在 open 时记下贡献 generation。
+  - 如实记录：拒绝原因的判据（停用、摘要、换代）是与续期主路径一起写的，三条原因用例是写完实现后补的，没有各自先红；它们的区分力由下面的变异检验证明。
+  - Wire：control 方法表登记两条；用例走的是与 App 宿主桥 `rpc-client.ts` 同形的 JSON-RPC 帧和同一条 WebSocket，协议可达。**App 侧尚无产线调用者**（下一棒把 `plugin-surface-token.ts` 改为续期、Provider 调 close）。界面端口只能发固定的几条平台请求（`plugin.call`、`plugin.catalog.read` 等），够不到这两条。
+- [x] 变异检验（`test/plugin-surface-renewal.test.ts` + `test/plugin-surface-rpc.test.ts`，共 15 条；每次改坏后 `cp` 回备份，`shasum` 确认与改前一致）：
+  - 续期不延长（`{ ...session, expiresAt: now + TTL }` → `{ ...session }`）：红 1 条（越过原有效期仍 200）。
+  - 摘要校验失效（`plugin.digest !== session.digest` → 恒假）：红 1 条（digest-changed）。
+  - close 不删除（`delete` → `has`）：红 1 条（吊销后 404）。
+  - 拒绝不吊销（去掉拒绝分支里的 `table.delete`）：红 2 条（unavailable、digest-changed 之后仍 200）。
+  - 不校验贡献换代（删掉 generation 比较）：红 1 条（contribution-changed）。
+- [x] 验证：`@topos/host` 全量 222 个文件 1241 条通过；`tsc --noEmit` 与改动文件 ESLint 通过。
 
 ## 第二棒：界面侧（未开始）
 

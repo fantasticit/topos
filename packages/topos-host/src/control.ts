@@ -42,7 +42,7 @@ import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './obser
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { readPluginSharedCatalog } from './plugin-shared-catalog-rpc.js';
 import { callPluginControl } from './plugin-call-rpc.js';
-import { openPluginSurface } from './plugin-surface.js';
+import { closePluginSurface, openPluginSurface, renewPluginSurface } from './plugin-surface.js';
 import {
   cancelProcessGrants,
   confirmProcessGrants,
@@ -108,6 +108,12 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'pluginId'),
       requiredString(params, 'surfaceId'),
     ),
+  // 同一会话滑动续期；只在 control 通道上，界面自己续不了自己的命（topos-plugin-surface-retention）。
+  'plugin.surface.renew': (host, params) =>
+    renewPluginSurface(host, requiredString(params, 'sessionToken')),
+  // 吊销，幂等：界面被丢弃时调用，不必等 token 自然过期。
+  'plugin.surface.close': (host, params) =>
+    closePluginSurface(host, requiredString(params, 'sessionToken')),
   'plugin.process-grants.preview': (host, params) =>
     previewProcessGrants(host, requiredString(params, 'pluginId'), params.requests),
   'plugin.process-grants.confirm': (host, params) =>

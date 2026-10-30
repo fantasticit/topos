@@ -56,6 +56,8 @@ interface SurfaceSession {
   readonly execution: 'embedded' | 'isolated';
   readonly exportName?: string | undefined;
   readonly lifecycle: 'runtime' | 'management';
+  /** 嵌入界面签发时那一代贡献的 generation；续期据它判断贡献是否换代。 */
+  readonly contributionGeneration?: number | undefined;
   readonly expiresAt: number;
 }
 
@@ -153,7 +155,9 @@ export function openPluginSurface(
     digest: plugin.digest,
     entry: embedded?.entry ?? surface.entry,
     execution,
-    ...(embedded === undefined ? {} : { exportName: embedded.exportName }),
+    ...(embedded === undefined
+      ? {}
+      : { exportName: embedded.exportName, contributionGeneration: embedded.generation }),
     lifecycle: surface.lifecycle,
     expiresAt: now + SESSION_TTL_MS,
   });
@@ -173,11 +177,17 @@ export function openPluginSurface(
   });
 }
 
+interface EmbeddedContribution {
+  readonly entry: string;
+  readonly exportName: string;
+  readonly generation: number;
+}
+
 function embeddedSurfaceContribution(
   host: ToposHost,
   pluginId: string,
   surfaceId: string,
-): { readonly entry: string; readonly exportName: string } | undefined {
+): EmbeddedContribution | undefined {
   const active = new Set(
     host.pluginContributions?.activePlugins().map((plugin) => `${plugin.id}\0${plugin.generation}`),
   );
@@ -197,7 +207,7 @@ function embeddedSurfaceContribution(
     value.entry.trim() !== '' &&
     typeof value.export === 'string' &&
     value.export.trim() !== ''
-    ? { entry: value.entry, exportName: value.export }
+    ? { entry: value.entry, exportName: value.export, generation: record.plugin.generation }
     : undefined;
 }
 
@@ -208,6 +218,90 @@ function liveSession(host: ToposHost, token: string): SurfaceSession | null {
     return null;
   }
   return session;
+}
+
+/**
+ * 续期被拒的原因（闭集）。App 只据它诊断，不据它分支——拒绝一律作废该界面（design「续期」）。
+ */
+export type PluginSurfaceRenewalRejection =
+  'unknown' | 'expired' | 'unavailable' | 'digest-changed' | 'contribution-changed';
+
+/** 会话签发后，目录与贡献表是否仍是签发时那一份；不是则给出原因。 */
+function renewalRejectionOf(
+  host: ToposHost,
+  session: SurfaceSession,
+): Exclude<PluginSurfaceRenewalRejection, 'unknown' | 'expired'> | null {
+  const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === session.pluginId);
+  const surface = plugin?.manifest.declares.surfaces.find(
+    (entry) => entry.id === session.surfaceId,
+  );
+  if (
+    plugin === undefined ||
+    surface === undefined ||
+    !available(plugin.state, surface.lifecycle)
+  ) {
+    return 'unavailable';
+  }
+  if (plugin.digest !== session.digest) {
+    return 'digest-changed';
+  }
+  if (session.execution === 'embedded') {
+    const current = embeddedSurfaceContribution(host, session.pluginId, session.surfaceId);
+    if (
+      current === undefined ||
+      current.generation !== session.contributionGeneration ||
+      current.entry !== session.entry ||
+      current.exportName !== session.exportName
+    ) {
+      return 'contribution-changed';
+    }
+  }
+  return null;
+}
+
+function rejectRenewal(reason: PluginSurfaceRenewalRejection): never {
+  throw new HostError(
+    'PLUGIN_SURFACE_RENEWAL_REJECTED',
+    '此插件界面的连接已失效，需要重新打开。请关闭后重新打开该界面。',
+    { details: { reason } },
+  );
+}
+
+/**
+ * 对**同一枚** token 滑动续期：路径、nonce、token 都不变，只把到期时间推到 `now + TTL`。
+ * 界面文档与子资源的地址都带着这枚 token，换一枚新的等于重载界面，所以保留界面只能靠它。
+ * 被拒时同时吊销：插件已停用、已升级或贡献已换代的会话不该再活到原到期时间。
+ */
+export function renewPluginSurface(
+  host: ToposHost,
+  token: string,
+): Readonly<{ expiresAt: number }> {
+  const table = sessionsOf(host);
+  const session = table.get(token);
+  if (session === undefined) {
+    return rejectRenewal('unknown');
+  }
+  const now = Date.now();
+  if (session.expiresAt <= now) {
+    table.delete(token);
+    return rejectRenewal('expired');
+  }
+  const rejection = renewalRejectionOf(host, session);
+  if (rejection !== null) {
+    table.delete(token);
+    return rejectRenewal(rejection);
+  }
+  const renewed: SurfaceSession = Object.freeze({ ...session, expiresAt: now + SESSION_TTL_MS });
+  table.set(token, renewed);
+  return Object.freeze({ expiresAt: renewed.expiresAt });
+}
+
+/**
+ * 吊销：界面被丢弃（作废、卸载、页面关闭）时由 App 调用，之后资源 404、control 调用被拒。
+ * 幂等——未知 token 回 `closed: false` 而不报错，App 不必先确认它还活着。
+ */
+export function closePluginSurface(host: ToposHost, token: string): Readonly<{ closed: boolean }> {
+  return Object.freeze({ closed: sessionsOf(host).delete(token) });
 }
 
 /** 把 surface 发来的 control 调用锁回签发时的插件身份与 runtime 生命周期。 */
