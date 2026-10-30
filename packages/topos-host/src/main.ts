@@ -55,6 +55,8 @@ import {
   shippedPluginCatalogRootOf,
 } from './plugin-catalog-trust.js';
 import { sweepStaleTemporaries } from './stale-temp.js';
+import { createPhaseLog, type PhaseMark } from './startup-timeline.js';
+import { scheduleCompileCacheFlush } from './compile-cache.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
 
@@ -208,20 +210,33 @@ interface DaemonStopTasks {
   stopLogging(): void | Promise<void>;
 }
 
-/** 真实 daemon 外层收场门闩；分离出来让七阶段的顺序与 once 语义可直接验证。 */
-export function createDaemonStop(tasks: DaemonStopTasks): () => Promise<void> {
+const DAEMON_STOP_ORDER: readonly (keyof DaemonStopTasks)[] = [
+  'closeBackgroundServices',
+  'revokePlugins',
+  'sealBook',
+  'shutdownHost',
+  'restoreRoot',
+  'releaseLock',
+  'stopLogging',
+];
+
+/**
+ * 真实 daemon 外层收场门闩；分离出来让七阶段的顺序与 once 语义可直接验证。
+ *
+ * `onStage` 在**每一阶段开始之前**被告知（阶段日志用它）：记在开始之前而不是结束之后，
+ * 最后一段「关日志」才也有一行，相邻两行相减就是上一段的耗时。
+ */
+export function createDaemonStop(
+  tasks: DaemonStopTasks,
+  onStage: (stage: keyof DaemonStopTasks) => void = () => undefined,
+): () => Promise<void> {
   let stopping: Promise<void> | undefined;
   return () => {
     stopping ??= settleCleanup(
-      [
-        tasks.closeBackgroundServices,
-        tasks.revokePlugins,
-        tasks.sealBook,
-        tasks.shutdownHost,
-        tasks.restoreRoot,
-        tasks.releaseLock,
-        tasks.stopLogging,
-      ],
+      DAEMON_STOP_ORDER.map((stage) => () => {
+        onStage(stage);
+        return tasks[stage]();
+      }),
       { message: '后台服务收场未能完整释放。' },
     );
     return stopping;
@@ -379,6 +394,9 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
   const log = options.log ?? createRotatingLog({ path: daemonLogPath(target.home) });
   const stderr = options.stderr ?? process.stderr;
   const stopCapture = captureStderr({ log, stream: stderr });
+  // 阶段日志（`startup-timeline.ts`）：第一行的单调时间就是 Node 冷启动 + 载入宿主那一段。
+  const mark = createPhaseLog((line) => stderr.write(line));
+  mark('startup.begin');
   /*
    * **收场阶梯。** 装配每往前一步就把它的撤销压进来，出岔子时倒着全跑一遍。
    *
@@ -408,6 +426,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    * "它为什么没起来"的东西。
    */
   const lock = await holdSingleInstance(target.home, stderr, () => unwind.run());
+  mark('startup.lock');
   /*
    * **第三步：扫掉上一次没写完的原子写留下的中间文件。**
    *
@@ -438,18 +457,13 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(restoreRoot);
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
+    // 随发行物目录不逐字节重算：理由与判据见 `topos-bundled-catalog-trust`。判错会退回冷启动
+    // 几十秒的旧行为而没有任何一处会说，所以这次走的是哪一种要进日志。
+    const verification = await catalogVerificationOf(options, catalogRoot, mark);
     const plugins = await startFilesystemPluginRuntimeHost({
-      ...(catalogRoot === undefined
+      ...(catalogRoot === undefined || verification === undefined
         ? {}
-        : {
-            bundledRoot: catalogRoot,
-            // 随发行物目录不逐字节重算：理由与判据见 `topos-bundled-catalog-trust`。
-            bundledContentVerification: await bundledCatalogVerificationOf(
-              catalogRoot,
-              options.shippedPluginCatalogRoot ?? shippedPluginCatalogRootOf(),
-              options.env ?? {},
-            ),
-          }),
+        : { bundledRoot: catalogRoot, bundledContentVerification: verification }),
       // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
       onProjectionDropped: (notice) => {
         stderr.write(projectionDroppedLogLine(notice));
@@ -463,6 +477,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
         }
       },
     });
+    mark('startup.plugins', { plugins: plugins.catalog.length });
     const hostRef: { current?: ToposHost } = {};
     unwind.push(async () => {
       await hostRef.current?.closePluginBackgroundServices();
@@ -481,6 +496,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     await refreshPluginBackgroundServices(host);
     // 启用集合兑现之后：提供方加载失败的那些召唤在后台取消（不拖住开放监听）。
     sweepOrphanedSummons(host);
+    mark('startup.host');
     return await wireDaemon({
       options,
       target,
@@ -492,6 +508,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       stderr,
       unwind,
       stopLogging,
+      mark,
     });
   } catch (error: unknown) {
     /*
@@ -519,6 +536,27 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     await unwind.run();
     throw error;
   }
+}
+
+/**
+ * 这次插件目录走哪种校验，并把结论记进阶段日志。随发行物目录不逐字节重算（理由与判据见
+ * `topos-bundled-catalog-trust`）；判错会退回冷启动几十秒的旧行为而没有任何一处会说，所以要进日志。
+ */
+async function catalogVerificationOf(
+  options: DaemonOptions,
+  catalogRoot: string | undefined,
+  mark: PhaseMark,
+): Promise<'structural' | 'full' | undefined> {
+  if (catalogRoot === undefined) {
+    return undefined;
+  }
+  const verification = await bundledCatalogVerificationOf(
+    catalogRoot,
+    options.shippedPluginCatalogRoot ?? shippedPluginCatalogRootOf(),
+    options.env ?? {},
+  );
+  mark('startup.catalog', { mode: verification });
+  return verification;
 }
 
 /** 装配到一半出岔子时要倒着做的那些。 */
@@ -563,6 +601,8 @@ interface WiringParts {
   readonly unwind: Unwind;
   /** 阶梯最底下那一步：撤销 stderr 接管并关掉轮转日志。**收场时最后一个跑。** */
   readonly stopLogging: () => void;
+  /** 阶段日志（`startup-timeline.ts`）。 */
+  readonly mark: PhaseMark;
 }
 
 function startDaemonHeartbeat(
@@ -591,7 +631,7 @@ function startDaemonHeartbeat(
  * 就绪通知排在最后一行：否则"可以来连了"这句话会在通用进程健康尚未装好时发出去。
  */
 async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
-  const { options, target, host, plugins, lock, restoreRoot, stderr, unwind } = parts;
+  const { options, target, host, plugins, lock, restoreRoot, stderr, unwind, mark } = parts;
   const now = options.now ?? Date.now;
   const token = mintToken();
   /*
@@ -606,6 +646,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     bootstrap: () => holder.book,
   });
   unwind.push(() => listening.close());
+  mark('startup.listening');
   /*
    * **arm() 排在就绪通知之前。** `arm()` 落地之前盘上那份记录里没有可兑的凭据，
    * 而壳看到就绪通知的下一件事就是去读它。顺序写反的现象是壳第一次连接必然失败，
@@ -642,6 +683,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   // 下一个客户端会照着它连过去，而那个端口上没有任何人。
   unwind.push(() => removeDaemonEndpoint(target.home));
   await book.arm();
+  mark('startup.armed');
   /*
    * 心跳起在**取到单实例锁之后**（清单上写的就是这个）。
    *
@@ -676,21 +718,27 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 那个"探针排在开端口之前"堵住，两处一起才是完整的。）
    */
   stderr.write(daemonReadyLine(listening));
-  const stop = createDaemonStop({
-    closeBackgroundServices: () => host.closePluginBackgroundServices(),
-    revokePlugins: () => plugins.revoke(),
-    sealBook: () => book.seal(),
-    shutdownHost: () =>
-      shutdownHost({
-        host,
-        listening,
-        heartbeat,
-        endpoint: () => removeDaemonEndpoint(target.home),
-      }),
-    restoreRoot,
-    releaseLock: () => lock.release(),
-    stopLogging: parts.stopLogging,
-  });
+  mark('startup.ready');
+  const stop = createDaemonStop(
+    {
+      closeBackgroundServices: () => host.closePluginBackgroundServices(),
+      revokePlugins: () => plugins.revoke(),
+      sealBook: () => book.seal(),
+      shutdownHost: () =>
+        shutdownHost({
+          host,
+          listening,
+          heartbeat,
+          endpoint: () => removeDaemonEndpoint(target.home),
+        }),
+      restoreRoot,
+      releaseLock: () => lock.release(),
+      stopLogging: parts.stopLogging,
+    },
+    (stage) => {
+      mark(`stop.${stage}`);
+    },
+  );
   return {
     host,
     plugins,
@@ -762,6 +810,11 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
     });
   }
   await starting;
+  /*
+   * **就绪之后把编译缓存落盘**（Q2）。从前缓存只在进程正常退出时写：每次退出都要付一次写盘，
+   * 被壳 8 s 硬杀、被任务管理器结束的那一次一个字节都不写，缓存就永远建不起来。
+   */
+  scheduleCompileCacheFlush(createPhaseLog((line) => process.stderr.write(line)));
 }
 
 /**

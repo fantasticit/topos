@@ -25,6 +25,7 @@ interface CompileCacheStatus {
 export interface CompileCacheApi {
   readonly enableCompileCache?: (dir?: string) => { readonly status: number };
   readonly constants?: { readonly compileCacheStatus?: CompileCacheStatus };
+  readonly flushCompileCache?: () => void;
 }
 
 const CACHE_DIRNAME = 'topos-compile-cache';
@@ -77,6 +78,55 @@ export function enableSidecarCompileCache(
     }
     // 用户用 `NODE_DISABLE_COMPILE_CACHE` 关掉时 Node 自己报这一档，照办。
     return result === status?.DISABLED ? 'disabled' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+export type CompileCacheFlushOutcome = 'flushed' | 'unsupported' | 'failed';
+
+/**
+ * 就绪之后推迟多久再落盘。落盘是**同步**写一批文件（首次或缓存变脏时上千个），而就绪那一刻
+ * 正是界面首轮请求涌进来的时候；推到首轮请求过去之后，不与它们抢事件循环。在这之前退出的，
+ * Node 照旧在退出时落盘，与改动之前相同。
+ */
+const FLUSH_DELAY_MS = 5_000;
+
+export interface CompileCacheFlushDeps {
+  readonly api?: CompileCacheApi;
+  /** 把落盘排到以后。缺省是一个不拖住进程退出的定时器。 */
+  readonly defer?: (job: () => void) => void;
+}
+
+function deferUnref(job: () => void): void {
+  setTimeout(job, FLUSH_DELAY_MS).unref();
+}
+
+/**
+ * **就绪之后主动把编译缓存落盘**（`module.flushCompileCache()`，Node ≥ 22.10 / 23.0）。
+ *
+ * 从前缓存只在进程正常退出时写：每一次退出都要付这次写盘（macOS 实测缓存为空时退出多 0.56 s），
+ * 而被壳 8 s 硬杀、被任务管理器结束的那一次一个字节都不写，缓存就可能永远建不起来。
+ * 打包的 Node：macOS 原生包 v24、Windows 包 v22.17，都有这个接口；没有时如实记「不支持」。
+ */
+export function scheduleCompileCacheFlush(
+  mark: (phase: string, detail?: Readonly<Record<string, CompileCacheFlushOutcome>>) => void,
+  deps: CompileCacheFlushDeps = {},
+): void {
+  const api = deps.api ?? (nodeModule as CompileCacheApi);
+  const defer = deps.defer ?? deferUnref;
+  defer(() => {
+    mark('compile-cache.flush', { outcome: flushOnce(api) });
+  });
+}
+
+function flushOnce(api: CompileCacheApi): CompileCacheFlushOutcome {
+  if (typeof api.flushCompileCache !== 'function') {
+    return 'unsupported';
+  }
+  try {
+    api.flushCompileCache();
+    return 'flushed';
   } catch {
     return 'failed';
   }
