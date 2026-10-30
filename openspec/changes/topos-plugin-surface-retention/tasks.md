@@ -123,6 +123,17 @@
   - 变异：去掉三处挂载点的 `coversWorkbar` 传参 → composition + routing 单元红 3 条（三处挂载点各一），逐字节还原、shasum 核对。
   - **顺序违规（如实记录）**：这条规则改变了已确认 S3b 裁决 1 的判据，却没有先出初稿、取得用户确认；实现与 design / spec 的文字同在 `9e6f757d8` 一个提交里，违反 `ux-design-workflow.md`「初稿与 spec 单独成一个提交，界面实现在其后」。事后补齐：S3b 补充初稿 v3（亮暗 PNG + `ux-draft-v3.html` + `render-ux-v3.mjs`），用户已确认（2026-10-30）；v2 源里被推翻的「设置里的插件界面全是页面型」一句旁注已被 v3 取代。补齐不冒充事前设计。
 
+## 第六棒：评审 `r20261030104608765` 三项
+
+提交：`45ee01846`（同级重复 key）、`8ce01f7d8`（clean-code 两项观察）、`49a95227c`（S3b 补充初稿 v3 与用户确认，单独一个提交）。验证：`@topos/app` 单元全量 541 文件 / 3379 条通过；浏览器 surface-retention、frozen-layout、chrome-alignment、settings-pane-padding 4 文件 40 条通过；`tsc --noEmit`、`lint`、`sumi run check` 通过。
+
+- [x] **domain / behavior：抬头与起始页正文同级同键，旧工作栏 DOM 残留。** 根因：`3a57e3e0c` 把会话键从 `RequestInteractionProvider` 下移到抬头的 `<Fragment key={sessionKey}>` 与起始页正文的 `<div key={sessionKey}>`，两者是同级节点、键相同。起始页期间会话键一变（「新建任务」时宿主新建会话、从起始页点开另一会话），React 按键对账时同键后者覆盖前者，旧抬头既不复用也不进删除表，连同工作栏留在 `<main>` 下成为脱离树的孤儿 DOM——仍可聚焦点击、连接状态永不更新，多走几次即累积。修法：两个同级节点的键加各自前缀（`header:` / `launchpad:`）。检视列仍不在会话键之下，起始页下只隐藏、不卸载的意图不变（「新建对话再回到原会话：分区仍是同一个 iframe」仍绿）。
+  - 先红：新文件 `test/integration/workbar-session-switch-wire.test.tsx`（整机：a →「新建任务」起始页、会话键变化 → 侧栏点 b，工作栏始终一份且显示 b），旧实现上红在起始页那一步（工作栏 2 份）；`inspector-section-wire.test.tsx` 加告警守卫，React「same key」告警即失败，旧实现上「新建对话再回到原会话」红（告警 a 3 次、s1 2 次）。仓里没有全局告警守卫，守卫放在这份用例文件的 `afterEach`。
+  - 变异：两个键改回同值 → integration + composition 1099 条红 2 条（即上两条），逐字节还原、`cmp` 核对。
+- [x] **clean-code 观察：保留层渲染期改写 ref。** `useRetainedSurfaces` 改为渲染期从已提交的表复制出新表再派生，`useLayoutEffect` 提交后才落回 ref，与 `use-latched.ts` 同一原则：并发渲染丢弃的那一次不留下条目。首次成为当前的条目仍在同一次渲染里挂载（派生仍在渲染期）。变异：去掉落回 ref → routing + composition + integration 1274 条红 26 条，还原、`cmp` 核对。「被丢弃的渲染不留痕迹」本身在 jsdom 里构造不出，没有专门用例。
+- [x] **clean-code 观察：`InspectorSections` 注释写评审史。** 两处改成描述代码本身。
+- [x] **ux / design-evidence：`coversWorkbar` 补充规则缺初稿与用户确认。** 出 S3b 补充初稿 v3（亮暗 PNG + `ux-draft-v3.html` + `render-ux-v3.mjs`），用户已确认（2026-10-30）；v2 源里被推翻的前提旁注已被 v3 取代；design / spec 记录确认并嵌图；顺序违规如实记在第五棒该条下。
+
 ## 未决
 
 - 真实渲染后单个界面的内存成本（真机）；Windows WebView2 下沙箱 iframe 是否独立进程。
