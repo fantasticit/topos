@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PluginComposerAddons } from '@/app/composition/PluginComposerAddons.js';
 import { PluginComposerToolbar } from '@/app/composition/PluginComposerToolbar.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import { ComposerAddressContext } from '@/features/conversation/ui/composer/composer-address.js';
 
 const NativeMessageChannel = globalThis.MessageChannel;
 
@@ -313,5 +314,54 @@ describe('平台浮层', () => {
     await waitFor(() => expect(trigger().getAttribute('aria-expanded')).toBe('false'));
     expect(document.activeElement).toBe(trigger());
     expect(outcomes).toEqual([false, true]);
+  });
+});
+
+describe('工具条浮层扩展：B 类常驻', () => {
+  it('会话不归它时触发钮隐藏、界面不卸载；切回不再打开会话', async () => {
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/meter.html',
+            nonce: 'meter-nonce',
+            sessionToken: 'meter-session',
+            generation: 1,
+          }
+        : {},
+    );
+    const [plugin] = catalogOf('active');
+    const catalog: readonly PluginCatalogRow[] = [
+      {
+        ...plugin!,
+        surfaces: plugin!.surfaces.map((surface) => ({
+          ...surface,
+          composerVisibility: 'held' as const,
+        })),
+      },
+    ];
+    const view = (holder: string) => (
+      <ComposerAddressContext.Provider value={{ holder }}>
+        <PluginComposerToolbar
+          bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
+          catalog={catalog}
+          conversation={{ sessionId: 's1', title: '会话', pulse: 1, phase: 'idle' }}
+        />
+      </ComposerAddressContext.Provider>
+    );
+    const { rerender } = render(view(OWNER));
+    const frame = await waitFor(() => {
+      const found = document.querySelector('iframe[data-plugin-surface="fixture-meter"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    rerender(view('@fixture/other'));
+    expect(
+      document
+        .querySelector('[data-composer-addon-trigger="fixture-meter"]')
+        ?.hasAttribute('hidden'),
+    ).toBe(true);
+    rerender(view(OWNER));
+    expect(document.querySelector('iframe[data-plugin-surface="fixture-meter"]')).toBe(frame);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 });

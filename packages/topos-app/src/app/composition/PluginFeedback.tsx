@@ -6,6 +6,7 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { ownRoutesOf, PluginPanelLayer } from '@/app/composition/PluginPanelLayer.js';
 import type { ComponentProps } from 'react';
+import { digestOf } from './PluginComposerAddons.js';
 import styles from './plugin-feedback.module.css';
 
 /** 面板与全局反馈共用运行期平台端口，由这一层统一挂载。 */
@@ -33,7 +34,10 @@ export function PluginFeedback(props: {
   return (
     <>
       {activeCatalogSurfaces(props.catalog, 'app-feedback').map((surface) => (
-        <section key={`${surface.pluginId}:${surface.id}`} className={styles.feedback}>
+        <section
+          key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
+          className={styles.feedback}
+        >
           <PluginSurfaceHost
             active
             surface={surface}

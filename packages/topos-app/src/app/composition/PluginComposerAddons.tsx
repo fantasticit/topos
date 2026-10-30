@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
@@ -27,7 +27,7 @@ type ComposerPlacement = 'above' | 'top' | 'bottom';
 /** 一块 inline 扩展：交给它所属插件时才画；读草稿与写附注的口子按这块的插件绑好。 */
 function ComposerAddon(props: {
   readonly appearance?: AppearancePlatformPort | undefined;
-  readonly bridge: ComposerAddonBridge;
+  readonly bridge: ComposerAddonBridge | undefined;
   readonly conversation?: ComposerConversation | undefined;
   readonly placement: ComposerPlacement;
   readonly surface: ReturnType<typeof activeCatalogSurfaces>[number];
@@ -37,18 +37,19 @@ function ComposerAddon(props: {
   const [height, setHeight] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const band = props.placement !== 'above';
-  if (!visible) {
-    return null;
-  }
+  // 不满足显示条件时隐藏而不卸载（B 类常驻）：条件来回切换不再重新加载界面。
   return (
     <section
       className={band ? styles.band : styles.addon}
       data-plugin-composer-addon={props.surface.id}
       data-composer-placement={props.placement}
+      hidden={!visible}
+      inert={!visible}
       {...(band ? { style: { height: failed ? 'auto' : `${String(height ?? 64)}px` } } : {})}
     >
       <PluginSurfaceHost
         active
+        visible={visible}
         appearance={props.appearance}
         bridge={props.bridge}
         composer={composer}
@@ -82,7 +83,10 @@ export function PluginComposerAddons(props: {
   readonly placement?: ComposerPlacement | undefined;
 }) {
   const placement = props.placement ?? 'above';
-  if (props.bridge === undefined) {
+  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
+  const connectedOnce = useRef(false);
+  connectedOnce.current ||= props.bridge !== undefined;
+  if (!connectedOnce.current) {
     return null;
   }
   // 浮层布局的那几块画在工具条上（`PluginComposerToolbar`），不在这一行里。
@@ -101,9 +105,9 @@ export function PluginComposerAddons(props: {
     >
       {surfaces.map((surface) => (
         <ComposerAddon
-          key={`${surface.pluginId}:${surface.id}`}
+          key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
           appearance={props.appearance}
-          bridge={props.bridge as ComposerAddonBridge}
+          bridge={props.bridge}
           {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
           placement={placement}
           surface={surface}
@@ -111,6 +115,11 @@ export function PluginComposerAddons(props: {
       ))}
     </div>
   );
+}
+
+/** 键里带包摘要：插件升级后旧界面卸下、按新摘要重开，而不是挂着旧资源路径。 */
+export function digestOf(catalog: readonly PluginCatalogRow[], pluginId: string): string {
+  return catalog.find((plugin) => plugin.id === pluginId)?.digest ?? '';
 }
 
 /** 根组合只传会话事实；对象形态与缺席分支由通用插件界面模块收口。 */

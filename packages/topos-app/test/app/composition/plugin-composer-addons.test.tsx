@@ -2,6 +2,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginComposerAddons } from '@/app/composition/PluginComposerAddons.js';
+import { ComposerAddressContext } from '@/features/conversation/ui/composer/composer-address.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
 afterEach(cleanup);
@@ -94,5 +95,49 @@ describe('目录声明的输入区扩展面', () => {
     expect(
       container.querySelector('iframe[data-plugin-surface="composer-companion"]'),
     ).not.toBeNull();
+  });
+
+  it('交给别家时隐藏而不卸载：条件来回切换不再打开会话，iframe 仍是同一个', async () => {
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/composer.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : {},
+    );
+    const [plugin] = catalogOf('active');
+    const catalog: readonly PluginCatalogRow[] = [
+      {
+        ...plugin!,
+        surfaces: plugin!.surfaces.map((surface) => ({
+          ...surface,
+          composerVisibility: 'held' as const,
+        })),
+      },
+    ];
+    const view = (holder: string) => (
+      <ComposerAddressContext.Provider value={{ holder }}>
+        <PluginComposerAddons
+          bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
+          catalog={catalog}
+        />
+      </ComposerAddressContext.Provider>
+    );
+    const { container, rerender } = render(view('@fixture/composer-addon'));
+    const frame = await waitFor(() => {
+      const found = container.querySelector('iframe');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    rerender(view('@fixture/other'));
+    expect(container.querySelector('[data-plugin-composer-addon]')?.hasAttribute('hidden')).toBe(
+      true,
+    );
+    rerender(view('@fixture/composer-addon'));
+    expect(container.querySelector('iframe')).toBe(frame);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 });
