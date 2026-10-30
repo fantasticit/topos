@@ -164,6 +164,33 @@ describe('会话检视分区槽接进 App 检视列', () => {
     });
   });
 
+  it('关右栏时分区隐藏而不卸载；再打开仍是同一个 iframe，不再打开会话', async () => {
+    const host = hostWith({ current: 'active' });
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('[data-inspector-toggle]')).not.toBeNull());
+    const toggle = () =>
+      fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    const frame = () => document.querySelector('[data-inspector-section="fixture-section"] iframe');
+    toggle();
+    await waitFor(() => expect(frame()).not.toBeNull());
+    const first = frame();
+
+    toggle();
+    await waitFor(() => expect(frame()?.closest('[hidden]')).not.toBeNull());
+    expect(frame()).toBe(first);
+    expect(frame()?.closest('[inert]')).not.toBeNull();
+
+    toggle();
+    await waitFor(() => expect(frame()?.closest('[hidden]')).toBeNull());
+    expect(frame()).toBe(first);
+    expect(host.opened).toHaveLength(1);
+  });
+
   it('插件停用后分区撤下并出现指向「插件」页的脚注', async () => {
     const state = { current: 'active' as 'active' | 'disabled' };
     const host = hostWith(state);

@@ -20,19 +20,43 @@
   - 不校验贡献换代（删掉 generation 比较）：红 1 条（contribution-changed）。
 - [x] 验证：`@topos/host` 全量 222 个文件 1241 条通过；`tsc --noEmit` 与改动文件 ESLint 通过。
 
-## 第二棒：界面侧（未开始）
+## 第二棒：界面侧
 
-- [ ] 先拆 `PluginSurfaceHost.tsx`（525 行）：会话签发与续期、握手与端口、状态块三块，行为零变化，单独提交。
-- [ ] `SurfaceRetentionProvider` + `useRetainedSurfaces` + `<RetainedSurfaceFrame>`；删除 `use-route-surface-cache.ts`。
-- [ ] `plugin-surface-token.ts` 改为续期同一 token；Provider 对可见与隐藏条目统一调度续期；作废与卸载时 close。
-- [ ] 承载器 bridge 经 ref；断连冻结不卸载；重连后续期成功换绑、失败作废；`previewOrigin` 变化直接作废。
-- [ ] 加载占位 150 ms 延迟推广到全部槽位（去掉 `slot === 'route'` 判据）。
-- [ ] 挂载点接线：route（`WorkspaceRoutes.tsx`）、settings pane（`RetainedSettingsSurfaces.tsx`，删 `connectionOf`）、settings plugin（`PluginConfigPage.tsx` 改由保留层渲染）、settings diagnostics（并入设置保留层）、工作栏弹窗（`ConversationOverlays.tsx`，`destroyOnHidden={false}` + 上下文递入，提到 `route === 'transcript'` 分支之外）、检视分区（去掉 `ConversationMonitor.tsx:132` 的 key 重建，按 `sessionId` 多实例；提到右栏条件之外）、输入框扩展（`PluginComposerAddons.tsx:40`、`PluginComposerToolbar.tsx:127` 改隐藏，键补 digest）、app-feedback（核对断连冻结）。
-- [ ] 用例：各挂载点「关闭→重开后 open 次数不增、iframe 同一身份、无加载态」；保留层「无数量与时间淘汰、续期被拒即作废、重连续期成功不重开、`previewOrigin` 变化即重开」；`plugin-surface-renewal.test.tsx` 改断言 renew。
-- [ ] 真浏览器：`plugin-acceptance/test/host/surface-browser-isolation-wire.test.ts` 加一条，可控时钟越过 TTL 后懒加载分块仍 200。
-- [ ] 诊断面暴露保留条目数（isolated / embedded 分开）。
-- [ ] 变异检验：去掉续期调用、把保留改回只留当前、把隐藏改回卸载、去掉断连冻结，各有用例变红。
-- [ ] 对照初稿验收；真机截图（macOS / Windows 原生窗口，亮、暗、窄窗，标构建 SHA）。
+提交：`33a212bca`（拆分）、`6386478f1`（续期、冻结、换绑、吊销）、`2c9c633a2`（route / 设置保留层）、`e51cfb675`（B 类常驻）、`3a57e3e0c`（工作栏弹窗与检视分区）、`14ce40034`（真浏览器验收）、`fb02d7424`（检视分区占位延迟）、`dbd227dd6`（浏览器用例去抖）、`0a65a2412`（验收包续期用例）。
+
+- [x] 先拆 `PluginSurfaceHost.tsx`（525 行）：拆成 `use-surface-session.ts`、`use-surface-channel.ts`、`PluginSurfaceStates.tsx`，行为零变化，单独提交（`33a212bca`）。
+- [x] `SurfaceRetentionProvider` + `useRetainedSurfaces` + `<RetainedSurfaceFrame>`（`app/routing/surface-retention.tsx`，Provider 挂在 `App.tsx`）；`use-route-surface-cache.ts` 及其用例已删除。
+- [x] `plugin-surface-token.ts` 改为续期同一 token；作废、卸载、`pagehide` 时 close。**偏离 design**：续期不是由 Provider 统一调度，而是每个承载器一份租约（`createSurfaceSessionLease`），可见与隐藏都续；Provider 只登记活会话（计数、页面关闭时逐一吊销）。效果相同，少一层跨组件的定时器表。
+- [x] 承载器 bridge 经 ref（转发桥 `useForwardingBridge`，身份稳定）；断连冻结不卸载；重连后续期成功换绑、失败作废；`previewOrigin` 变化直接作废。
+- [x] 加载占位 150 ms 延迟推广到全部槽位（承载器三处 `delayFeedback` 恒真）。**第一次核对发现漏了一处**：检视分区自带骨架仍首帧出现（design S2 写明「沿用自带骨架，但同样延迟」），`fb02d7424` 补上，用例先红后绿。
+- [x] 挂载点接线：route（`RetainedPluginRoutes.tsx` 的 `RetainedRouteSurfaces`）、settings pane 与 diagnostics（`RetainedSettingsSurfaces.tsx`，`connectionOf` 已删，诊断块并入，`PluginDiagnosticsSurfaces.tsx` 删除）、settings plugin（`RetainedConfigPages`）、工作栏弹窗（`RetainedConversationOverlays`，`destroyOnHidden={false}` + 上下文递入）、检视分区（`ConversationMonitor` 按 `[sessionId, workspaceId]` 多实例，检视列关闭时隐藏不卸载，只留「任务监控」页签）、输入框扩展（inline 与 popover 都改 `hidden`，键补 digest，首次连上后断连不再卸载）、app-feedback（键补 digest；断连冻结由承载器统一提供）。#352 的设置保留层高度链（`.retainedSettingsSurface` flex 列 + `[hidden]{display:none}`）保持不变。C 类（transcript-card、input-request、`openPanel` 抽屉）的挂载与键未动；但它们同样经承载器，所以也得到了 150 ms 延迟与断连冻结（见交接「偏离」）。
+- [x] 用例：各挂载点「关闭→重开 open 次数不增、iframe 同一身份」——route（`plugin-route.test.tsx`、整机浏览器 `plugin-loading-preview.browser.test.ts`）、设置栏目（`settings-plugin-pane`、`settings-reopen`）、配置二级页（`plugin-config-subpage`）、工作栏弹窗（`conversation-overlays`）、检视分区（`inspector-sections`）、输入框扩展两种（`plugin-composer-addons`、`plugin-composer-toolbar`）；保留层「无数量 / 时间淘汰、身份不可用即释放、上下文变化不作废」（`surface-retention.test.tsx`）；续期、拒绝即作废、重连换绑、`previewOrigin` 变化重开（`plugin-surface-renewal.test.tsx`、`plugin-surface-token.test.ts`）。app-feedback 没有单独的保留用例（它本来就常驻，只改了键）。
+- [x] 真浏览器（App 侧）：`test/integration/surface-retention.browser.test.ts`，chromium + webkit 各 4 条，页面时钟越过 TTL。
+- [x] 真浏览器（真实 Host）：`plugin-acceptance/test/host/surface-browser-isolation-wire.test.ts` 加一条：宿主进程时钟可控，有效期内续期，越过原有效期后在界面文档里 `import()` 一张首屏不引用的分块仍 200；同时签发未续期的会话同一分块 404。变异「宿主续期不延长」红 1 条。踩坑：写成 `frame.evaluate(() => import(url))` 时，测试运行器把回调里的 `import()` 改写成 `__vite_ssr_dynamic_import__`，浏览器里不存在；改为字符串表达式求值。
+- [ ] 诊断面暴露保留条目数（isolated / embedded 分开）：**未做完**。`useRetainedSurfaceCounts` 已实现并有用例，但**产线零调用者**（Wire 未完成）。在诊断栏目里加一行是界面改动，UX 初稿 v1 没有画它，按 `ux-design-workflow.md` 需先补初稿并经用户确认，本棒不越过。
+- [x] 变异检验（见下）。
+- [ ] 对照初稿验收；真机截图（macOS / Windows 原生窗口，亮、暗、窄窗，标构建 SHA）：未做，需要真机。
+
+### 第二棒变异检验
+
+脚本逐处改坏 → 跑 `test/app/routing`、`test/app/composition`、`test/integration`、`test/shared` 的单元用例与 `surface-retention.browser.test.ts`（chromium + webkit）→ 原字节写回 → sha256 核对一致。
+
+| 变异                                                                       | 单元红 | 浏览器红 |
+| -------------------------------------------------------------------------- | ------ | -------- |
+| 去掉续期调用（租约定时器到点不续）                                         | 6      | 2        |
+| 保留改回只留当前（`useRetainedSurfaces` 只返回当前条目）                   | 16     | 2        |
+| 隐藏改回卸载（`RetainedSurfaceFrame` 不可见即 `return null`）              | 8      | 2        |
+| 去掉断连冻结（断连即换成状态块）                                           | 1      | 3        |
+| B 类输入框扩展改回 `return null`                                           | 1      | 0        |
+| B 类浮层扩展改回 `return null`                                             | 1      | 0        |
+| 卸载时不调 close                                                           | 2      | 2        |
+| 工作栏弹窗关闭即销毁（`destroyOnHidden`）                                  | 1      | 0        |
+| 检视分区只留当前会话                                                       | 1      | 0        |
+| 关右栏即卸下检视分区（`ConversationInspector` 列隐藏时连「任务监控」也卸） | 0 → 1  | 0        |
+
+最后一处第一次**没杀死**：既有用例在 `ConversationMonitor` 层只翻 `visible`，碰不到检视列自己的 `hidden` 分支。把断言挪到有区分力的那一层——整机接线用例 `inspector-section-wire.test.tsx` 加「关右栏时分区隐藏而不卸载；再打开仍是同一个 iframe，不再打开会话」，经真实的右栏开关；重做变异红 1 条。如实说明：这条用例是实现之后补的，没有先红。
+
+全部杀死。注：「卸载时不调 close」正是前一个代理中止时遗留在工作区、未还原的那处改动（`plugin-surface-token.ts` 的 `close` 被改成 `void bridge;`），本棒接手时已还原。
 
 ## 未决
 
