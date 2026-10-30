@@ -87,10 +87,65 @@
   display: none;
 }
 
+/* 减少动态效果时：圆环静止、占位条不脉冲，只剩静态表达（UX S4）。 */
+.spinner {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid hsl(var(--foreground) / 0.18);
+  border-top-color: hsl(var(--foreground) / 0.56);
+  border-radius: 50%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .skeleton i {
     animation: surface-pulse 1.4s ease-in-out infinite alternate;
   }
+
+  .spinner {
+    animation: surface-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes surface-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 断连冻结（UX S3）：说明条占一行，内容在其下原位保留、降对比度。说明条出现与消失都是即时的。 */
+.surface[data-surface-frozen='true'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.surface[data-surface-frozen='true'] > .frame,
+.surface[data-surface-frozen='true'] > .embedded {
+  flex: 1 1 auto;
+  min-height: 0;
+  opacity: 0.55;
+}
+
+.frozenNotice {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--tone-amber) / 0.45);
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.frozenNotice svg {
+  flex: none;
+  margin-top: 1px;
+  color: hsl(var(--tone-amber));
 }
 
 @keyframes surface-pulse {

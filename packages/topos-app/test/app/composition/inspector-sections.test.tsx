@@ -204,13 +204,13 @@ describe('会话检视分区槽', () => {
     );
     await screen.findByTitle('工作区分区');
     await report('changing-workspace', { active: true, count: 1 });
-    const opens = bridge.call.mock.calls.length;
+    const opens = opensOf(bridge);
 
     view.rerender(monitor({ surfaces: [surface], bridge, workspace: { id: 'w2', name: '乙' } }));
     expect(sectionElement('changing-workspace')?.getAttribute('data-section-state')).toBe(
       'loading',
     );
-    await waitFor(() => expect(bridge.call.mock.calls.length).toBe(opens + 1));
+    await waitFor(() => expect(opensOf(bridge)).toBe(opens + 1));
     await waitFor(() =>
       expect(sectionElement('changing-workspace')?.querySelector('iframe')).not.toBeNull(),
     );
@@ -461,7 +461,8 @@ describe('会话检视分区槽', () => {
     const owner = '@fixture/section-owner';
     const surfaces = [section({ id: 'absorbing', title: '替身', visibleWhen: 'when-active' })];
     const own = activityRows([{ key: 'a', owner, status: 'running' }]);
-    const view = render(monitor({ surfaces, bridge: okBridge() }, [], own));
+    const bridge = okBridge();
+    const view = render(monitor({ surfaces, bridge }, [], own));
     await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
 
@@ -473,11 +474,15 @@ describe('会话检视分区槽', () => {
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).toBeNull();
 
     const others = activityRows([{ key: 'b', owner: '@fixture/unrelated', status: 'running' }]);
-    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], [...own, ...others]));
+    view.rerender(monitor({ surfaces, bridge }, [], [...own, ...others]));
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
 
     await report('absorbing', { active: false, absorbsActivity: true });
-    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], own));
+    view.rerender(monitor({ surfaces, bridge }, [], own));
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
   });
 });
+
+function opensOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
+  return bridge.call.mock.calls.filter(([method]) => method === 'plugin.surface.open').length;
+}

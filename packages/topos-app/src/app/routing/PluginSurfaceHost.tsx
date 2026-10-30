@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import styles from './plugin-surface-host.module.css';
 import { appearanceCanReveal } from './plugin-surface-appearance-ready.js';
@@ -32,7 +32,35 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
-  const activity = useSurfaceActivity(props.active, props.visible !== false, topicBridge);
+  const visible = props.visible !== false;
+  const [readyState, setReadyState] = useState<SurfaceReadyState>(null);
+  const {
+    session,
+    sessionToken: leaseToken,
+    failure,
+    setFailure,
+    attempt,
+    retry,
+    connected,
+    previewOrigin,
+    bridge,
+  } = useSurfaceSession({
+    active: props.active,
+    visible,
+    bridge: props.bridge,
+    surface: props.surface,
+    onReset: () => setReadyState(null),
+  });
+  // 断连冻结期间与隐藏同样处理：不收平台请求、释放主题订阅；换绑成功后恢复并要求界面重新同步。
+  const activity = useSurfaceActivity(
+    props.active,
+    visible && (session === null || connected),
+    topicBridge,
+  );
+  const sessionToken = useMemo(
+    () => (leaseToken === undefined ? undefined : () => activity.run(leaseToken)),
+    [leaseToken, activity],
+  );
   const currentSurface = useRef(props.surface);
   currentSurface.current = props.surface;
   const processGrants = useProcessGrantPrompt(
@@ -54,14 +82,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     processGrants.authorize,
     folderPicker,
   );
-  const [readyState, setReadyState] = useState<SurfaceReadyState>(null);
-  const { session, sessionToken, failure, setFailure, attempt, retry } = useSurfaceSession({
-    active: props.active,
-    bridge: props.bridge,
-    surface: props.surface,
-    activity,
-    onReset: () => setReadyState(null),
-  });
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
   const appearanceReady = useRef<AppearanceConfirmation>(null);
@@ -140,7 +160,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   useSurfaceChannel({
     frame,
     session,
-    bridge: props.bridge,
+    bridge,
     surface: props.surface,
     currentSurface,
     activity,
@@ -159,9 +179,6 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (!props.active) {
     return null;
   }
-  if (props.bridge === undefined) {
-    return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
-  }
   if (failure !== null) {
     return (
       <FailedState
@@ -175,26 +192,30 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       />
     );
   }
-  if (session === null) {
+  if (session === null && props.bridge === undefined) {
+    return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
+  }
+  if (session === null || bridge === undefined) {
     return (
       <LoadingSurface
         ready={false}
         layout={props.surface.layout}
-        delayFeedback={props.surface.slot === 'route'}
+        delayFeedback
         focus={focusAfterRetry.current}
       >
         {null}
       </LoadingSurface>
     );
   }
-  const src = pluginSurfaceUrl(props.bridge.previewOrigin, session.path, session.execution);
+  const src = pluginSurfaceUrl(previewOrigin, session.path, session.execution);
+  const frozen = !connected;
   if (session.execution === 'embedded') {
-    const bridge = props.bridge;
     return (
       <LoadingSurface
+        frozen={frozen}
         ready={ready}
         layout={props.surface.layout}
-        delayFeedback={props.surface.slot === 'route'}
+        delayFeedback
         focus={focusAfterRetry.current}
       >
         <PluginSurfaceEmbedded
@@ -229,7 +250,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           source={bridge}
           src={src}
           surface={props.surface}
-          visible={props.visible !== false}
+          visible={visible && connected}
+          inert={frozen}
         />
         {processGrants.dialog}
       </LoadingSurface>
@@ -247,13 +269,15 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     />
   ) : (
     <LoadingSurface
+      frozen={frozen}
       ready={ready}
       layout={props.surface.layout}
-      delayFeedback={props.surface.slot === 'route'}
+      delayFeedback
       focus={focusAfterRetry.current}
     >
       <iframe
         ref={frame}
+        inert={frozen}
         className={styles.frame}
         data-plugin-surface={props.surface.id}
         sandbox="allow-scripts"

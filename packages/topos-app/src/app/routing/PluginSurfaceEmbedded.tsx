@@ -24,6 +24,7 @@ interface PluginSurfaceEmbeddedProps {
   readonly src: string | null;
   readonly surface: PluginCatalogSurface;
   readonly visible?: boolean | undefined;
+  readonly inert?: boolean | undefined;
 }
 
 /** 嵌入式执行形态的通用装载分支；不含任何具体插件知识。 */
@@ -44,6 +45,7 @@ export function PluginSurfaceEmbedded(props: PluginSurfaceEmbeddedProps) {
       src={props.src}
       surface={props.surface}
       visible={props.visible !== false}
+      inert={props.inert === true}
     />
   );
 }

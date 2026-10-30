@@ -84,7 +84,7 @@ function useSeenSections(surfaces: readonly PluginInspectorSurface[]): ReadonlyM
   return seen;
 }
 
-function useSectionStatuses(bridge: SectionBridge | undefined) {
+function useSectionStatuses() {
   const [statuses, setStatuses] = useState<ReadonlyMap<string, InspectorSectionStatus>>(new Map());
   const update = useCallback((key: string, next: StatusUpdate) => {
     setStatuses((previous) => {
@@ -93,16 +93,7 @@ function useSectionStatuses(bridge: SectionBridge | undefined) {
       return updated;
     });
   }, []);
-  // 新连接即新会话：去掉计数与答复，保留高度作占位。
-  useEffect(() => {
-    setStatuses((previous) => {
-      const reset = new Map<string, InspectorSectionStatus>();
-      for (const [key, status] of previous) {
-        reset.set(key, { phase: 'loading', height: status.height });
-      }
-      return reset;
-    });
-  }, [bridge]);
+  // 重连不再清空状态：承载器经新桥续期同一会话，界面不重载，上次的计数与高度仍然成立。
   return { statuses, update };
 }
 
@@ -115,7 +106,7 @@ export function InspectorSections(props: {
   const { input } = props;
   const bridge = useLastBridge(input.bridge);
   const frozen = input.bridge === undefined;
-  const { statuses, update } = useSectionStatuses(bridge);
+  const { statuses, update } = useSectionStatuses();
   const seen = useSeenSections(input.surfaces);
   const layout = inspectorLayoutOf({
     surfaces: input.surfaces,
