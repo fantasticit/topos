@@ -38,11 +38,11 @@ const isolated: PluginCatalogSurface = {
   execution: 'isolated',
 };
 
-/** 假宿主：每次 open 签一枚新凭证；renew 按 `renewal` 决定延长或拒绝。 */
+/** 假宿主：每次 open 签一枚新凭证；renew 按 `renewal` 决定延长、拒绝或没送达（普通错误）。 */
 function fakeHost(origin = ORIGIN) {
   let opened = 0;
   const host = {
-    renewal: 'renew' as 'renew' | 'reject',
+    renewal: 'renew' as 'renew' | 'reject' | 'unreachable',
     calls: [] as { method: string; params: Record<string, unknown> | undefined }[],
     opens: () => host.calls.filter(({ method }) => method === 'plugin.surface.open').length,
     of: (method: string) => host.calls.filter((call) => call.method === method),
@@ -67,6 +67,9 @@ function fakeHost(origin = ORIGIN) {
           if (method === 'plugin.surface.renew') {
             if (host.renewal === 'reject') {
               throw rejection();
+            }
+            if (host.renewal === 'unreachable') {
+              throw new Error('调用超时');
             }
             return { expiresAt: Date.now() + TTL };
           }
@@ -211,6 +214,59 @@ describe('断连冻结与重连换绑', () => {
     view.rerender(<PluginSurfaceHost active bridge={host.bridge()} surface={isolated} />);
     await waitFor(() => expect(host.opens()).toBe(2));
     await waitFor(() => expect(frameOf()?.src).toContain('/plugin-surface/token-2/'));
+  });
+
+  // 用隐藏的界面：这里只看续期与冻结，不让沙箱页面没握手触发的加载时限混进来。
+  it('重连后那次续期没送达：按重试间隔经新桥继续续期，成功即解冻，不重新打开', async () => {
+    fakeClock();
+    const host = fakeHost();
+    const hidden = (bridge: PluginSurfaceBridge | undefined) => (
+      <PluginSurfaceHost active visible={false} bridge={bridge} surface={isolated} />
+    );
+    const view = render(hidden(host.bridge()));
+    await settle();
+    const frame = frameOf();
+    view.rerender(hidden(undefined));
+    host.renewal = 'unreachable';
+    view.rerender(hidden(host.bridge()));
+    await settle();
+    expect(document.querySelector('[data-surface-state="disconnected"]')).not.toBeNull();
+    host.renewal = 'renew';
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    await settle();
+    expect(document.querySelector('[data-surface-state="disconnected"]')).toBeNull();
+    expect(host.of('plugin.surface.renew').length).toBeGreaterThanOrEqual(2);
+    expect(host.opens()).toBe(1);
+    expect(frameOf()).toBe(frame);
+  });
+
+  it('重连后续期一直没送达：越过有效期即作废，再次显示时重新打开', async () => {
+    fakeClock();
+    const host = fakeHost();
+    const bridge = host.bridge();
+    const view = render(
+      <PluginSurfaceHost active visible={false} bridge={bridge} surface={isolated} />,
+    );
+    await settle();
+    view.rerender(
+      <PluginSurfaceHost active visible={false} bridge={undefined} surface={isolated} />,
+    );
+    host.renewal = 'unreachable';
+    const next = host.bridge();
+    view.rerender(<PluginSurfaceHost active visible={false} bridge={next} surface={isolated} />);
+    await settle();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TTL + 20_000);
+    });
+    await settle();
+    expect(frameOf()).toBeNull();
+    expect(host.opens()).toBe(1);
+    host.renewal = 'renew';
+    view.rerender(<PluginSurfaceHost active visible bridge={next} surface={isolated} />);
+    await settle();
+    expect(host.opens()).toBe(2);
   });
 
   it('端点变了（宿主换了进程）不必等续期，直接重新打开', async () => {

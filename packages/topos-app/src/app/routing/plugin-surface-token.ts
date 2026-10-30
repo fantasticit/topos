@@ -18,10 +18,8 @@ export interface SurfaceSessionLease {
   token(): Promise<string>;
   /** 经给定的桥续一次（重连后用新桥确认旧会话是否仍被宿主承认）。 */
   renew(bridge: CallBridge): Promise<SurfaceRenewal>;
-  /** 吊销这枚凭证并停止续期；幂等，失败不报。 */
+  /** 吊销这枚凭证并停止续期；幂等，失败不报。没有桥时只停续期。 */
   close(bridge: CallBridge | undefined): void;
-  /** 只停定时器，不吊销。 */
-  stop(): void;
 }
 
 /**
@@ -29,12 +27,15 @@ export interface SurfaceSessionLease {
  * 这枚凭证寻址，换一张新的就等于重新加载；所以只在宿主拒绝（任一原因）时作废，交给承载器重开。
  *
  * 定时器在到期前 `SURFACE_RENEW_LEAD_MS` 触发，隐藏的界面同样续；当时没有桥（断连）就不排下一次，
- * 由重连那一刻的 `renew(newBridge)` 接上。窗口挂起导致定时器迟到时，control 调用前的检查兜底。
+ * 由重连那一刻的 `renew(newBridge)` 接上。没送达（宿主忙、超时）每 `RENEW_RETRY_MS` 经**此刻最新的桥**
+ * 重试，直到真正到期才作废——重连后那一次没送达也照此重试，不会停在冻结态。窗口挂起导致定时器迟到
+ * 时，control 调用前的检查兜底。续期成功时经 `onRenewed` 告诉调用方是哪条桥确认的（据此换绑）。
  */
 export function createSurfaceSessionLease(input: {
   readonly session: SurfaceSession;
   readonly bridge: () => CallBridge | undefined;
   readonly onRejected: () => void;
+  readonly onRenewed?: ((bridge: CallBridge) => void) | undefined;
 }): SurfaceSessionLease {
   const { session } = input;
   const state: LeaseState = { expiresAt: session.expiresAt, finished: false };
@@ -50,13 +51,14 @@ export function createSurfaceSessionLease(input: {
       state.timer = setTimeout(onTimer, Math.max(0, delay));
     }
   };
-  const settle = ({ result, expiresAt }: RenewOutcome): SurfaceRenewal => {
+  const settle = (bridge: CallBridge, { result, expiresAt }: RenewOutcome): SurfaceRenewal => {
     if (state.finished) {
       return result;
     }
     if (result === 'renewed' && expiresAt !== undefined) {
       state.expiresAt = expiresAt;
       schedule(expiresAt - Date.now() - SURFACE_RENEW_LEAD_MS);
+      input.onRenewed?.(bridge);
     } else if (result === 'rejected') {
       reject();
     } else if (state.expiresAt !== undefined && Date.now() >= state.expiresAt) {
@@ -70,7 +72,7 @@ export function createSurfaceSessionLease(input: {
     pending ??= renewOnce(bridge, session.sessionToken).finally(() => {
       pending = undefined;
     });
-    return pending.then(settle);
+    return pending.then((outcome) => settle(bridge, outcome));
   };
   function onTimer() {
     state.timer = undefined;
@@ -98,11 +100,10 @@ export function createSurfaceSessionLease(input: {
     renew,
     close(bridge) {
       finish(state);
-      void bridge
-        ?.call('plugin.surface.close', { sessionToken: session.sessionToken })
-        .catch(() => undefined);
+      if (bridge !== undefined) {
+        closeSurfaceSession(bridge, session.sessionToken);
+      }
     },
-    stop: () => finish(state),
   };
 }
 
@@ -141,8 +142,13 @@ async function renewOnce(bridge: CallBridge, sessionToken: string): Promise<Rene
   }
 }
 
+/** 吊销一枚凭证：通知宿主，失败不报（宿主那边幂等，凭证也会自然到期）。 */
+export function closeSurfaceSession(bridge: CallBridge, sessionToken: string): void {
+  void bridge.call('plugin.surface.close', { sessionToken }).catch(() => undefined);
+}
+
 /** 宿主明确拒绝（任一原因）。原因只供诊断，App 不按原因分支（design「续期」）。 */
-export function isRenewalRejection(error: unknown): boolean {
+function isRenewalRejection(error: unknown): boolean {
   const data = (error as { data?: unknown } | null)?.data;
   return (
     typeof data === 'object' &&

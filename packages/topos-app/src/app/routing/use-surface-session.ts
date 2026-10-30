@@ -7,7 +7,11 @@ import {
   surfaceSessionOf,
   type SurfaceSession,
 } from './plugin-surface-session.js';
-import { createSurfaceSessionLease, type SurfaceSessionLease } from './plugin-surface-token.js';
+import {
+  closeSurfaceSession,
+  createSurfaceSessionLease,
+  type SurfaceSessionLease,
+} from './plugin-surface-token.js';
 import { useSurfaceRetentionRegistry, type SurfaceRetentionRegistry } from './surface-retention.js';
 
 const DISCONNECTED = '与后台服务的连接已中断，请在连接恢复后重试。';
@@ -87,7 +91,7 @@ export function useSurfaceSession(input: {
     void openSession(bridge, target).then((opened) => {
       if (disposed) {
         if (typeof opened !== 'string') {
-          closeQuietly(bridge, opened.sessionToken);
+          closeSurfaceSession(bridge, opened.sessionToken);
         }
         return;
       }
@@ -95,11 +99,7 @@ export function useSurfaceSession(input: {
         setFailure(opened);
         return;
       }
-      lease.current = createSurfaceSessionLease({
-        session: opened,
-        bridge: () => (latestBridge.current === boundRef.current ? boundRef.current : undefined),
-        onRejected: () => invalidate.current(),
-      });
+      lease.current = leaseOf(opened, latestBridge, boundRef, invalidate, setBound);
       setBound(bridge);
       setSession(opened);
     });
@@ -108,7 +108,7 @@ export function useSurfaceSession(input: {
     };
   }, [wanted, bridge, attempt, surface.id, surface.pluginId]);
 
-  useReconnect({ bridge, bound, session, lease, invalidate, setBound });
+  useReconnect({ bridge, bound, session, lease, invalidate });
   useRegistration(useSurfaceRetentionRegistry(), session, lease, latestBridge);
 
   const forward = useForwardingBridge(boundRef);
@@ -135,6 +135,30 @@ export function useSurfaceSession(input: {
   };
 }
 
+/**
+ * 会话的租约。续期一律经此刻最新的桥：重连后那一次没送达时，重试同样落在新桥上；
+ * 续期成功且确认它的正是最新的桥，即换绑过去。
+ */
+function leaseOf(
+  session: SurfaceSession,
+  latestBridge: Ref<PluginSurfaceBridge | undefined>,
+  boundRef: Ref<PluginSurfaceBridge | undefined>,
+  invalidate: Ref<() => void>,
+  setBound: (bridge: PluginSurfaceBridge) => void,
+): SurfaceSessionLease {
+  return createSurfaceSessionLease({
+    session,
+    bridge: () => latestBridge.current,
+    onRejected: () => invalidate.current(),
+    onRenewed: (renewedBy) => {
+      const latest = latestBridge.current;
+      if (latest !== undefined && renewedBy === latest && latest !== boundRef.current) {
+        setBound(latest);
+      }
+    },
+  });
+}
+
 async function openSession(
   bridge: PluginSurfaceBridge,
   surface: { readonly pluginId: string; readonly id: string },
@@ -150,17 +174,13 @@ async function openSession(
       return 'open';
     }
     if (pluginSurfaceUrl(bridge.previewOrigin, parsed.path, parsed.execution) === null) {
-      closeQuietly(bridge, parsed.sessionToken);
+      closeSurfaceSession(bridge, parsed.sessionToken);
       return 'address';
     }
     return parsed;
   } catch {
     return 'open';
   }
-}
-
-function closeQuietly(bridge: PluginSurfaceBridge, sessionToken: string): void {
-  void bridge.call('plugin.surface.close', { sessionToken }).catch(() => undefined);
 }
 
 /** 隐藏期间作废的，再次显示时才重开（不为看不见的界面签发）。 */
@@ -198,16 +218,18 @@ function useFailureRelease(
   }, [failure, visible, lease, bridge, setStale]);
 }
 
-/** 重连：同一端点先续期确认，成功换绑；端点变了（宿主换了进程）直接作废。 */
+/**
+ * 重连：同一端点先续期确认（成功由租约的 `onRenewed` 换绑；没送达由租约按重试间隔经最新的桥继续，
+ * 直到到期作废）；端点变了（宿主换了进程）直接作废。
+ */
 function useReconnect(input: {
   readonly bridge: PluginSurfaceBridge | undefined;
   readonly bound: PluginSurfaceBridge | undefined;
   readonly session: SurfaceSession | null;
   readonly lease: Ref<SurfaceSessionLease | undefined>;
   readonly invalidate: Ref<() => void>;
-  readonly setBound: (bridge: PluginSurfaceBridge) => void;
 }) {
-  const { bridge, bound, session, lease, invalidate, setBound } = input;
+  const { bridge, bound, session, lease, invalidate } = input;
   useEffect(() => {
     if (bridge === undefined || bound === undefined || session === null || bridge === bound) {
       return;
@@ -216,16 +238,8 @@ function useReconnect(input: {
       invalidate.current();
       return;
     }
-    let disposed = false;
-    void lease.current?.renew(bridge).then((outcome) => {
-      if (!disposed && outcome === 'renewed') {
-        setBound(bridge);
-      }
-    });
-    return () => {
-      disposed = true;
-    };
-  }, [bridge, bound, session, lease, invalidate, setBound]);
+    void lease.current?.renew(bridge);
+  }, [bridge, bound, session, lease, invalidate]);
 }
 
 function useRegistration(

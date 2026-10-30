@@ -44,7 +44,7 @@ it('到期前续期同一枚凭证，之后按新到期时间继续续，从不�
   expect(call).toHaveBeenCalledTimes(2);
   expect(call.mock.calls.every(([method]) => method === 'plugin.surface.renew')).toBe(true);
   expect(await lease.token()).toBe('same');
-  lease.stop();
+  lease.close(undefined);
 });
 
 it('宿主拒绝续期即作废，不再续也不交出凭证', async () => {
@@ -80,7 +80,7 @@ it('定时器迟到时 control 调用先续期再交出凭证；并发调用共�
   });
   expect(await Promise.all([late.token(), late.token()])).toEqual(['same', 'same']);
   expect(call).toHaveBeenCalledTimes(1);
-  late.stop();
+  late.close(undefined);
 });
 
 it('吊销后不再续期，并经桥通知宿主', async () => {
