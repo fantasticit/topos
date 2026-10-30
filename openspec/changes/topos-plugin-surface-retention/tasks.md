@@ -121,6 +121,7 @@
 - [x] **ux / user-flow：弹窗里的非页面型界面断连无说明。** 契约（`surface-declaration.ts`）允许设置栏目、诊断块与工作栏弹窗声明 `layout: "inline"`，它们挂在带遮罩的弹窗里（`AppSettings.tsx` 的 `AppModal`、`ConversationOverlays.tsx` 的 `AppModal`），工作栏「未连接」被盖住，用户只看到变灰、点不动的内容。修法：承载器新增平台语义属性 `coversWorkbar`（挂载点陈述「我在遮挡工作栏的弹窗里」）；说明条判据改为「`layout` 是页面型，或 `coversWorkbar`」，不按槽位、不按插件，外观沿用 S3b-1 页面型那条，不新增视觉。传它的挂载点：`PluginSettingsPane`（设置弹窗插件栏目）、`RetainedSettingsSurfaces` 的诊断块、`ConversationOverlayDialog`（工作栏弹窗）。**没传** `PluginConfigPage`：它是插件页正文的一个状态（组件注释「不弹窗」，挂在 `WorkspaceRoutes` / `RetainedPluginRoutes`），工作栏可见；任务说明里把「配置二级页」列入设置弹窗，与代码不符，按容器事实不传。抽屉式插件面板（`PluginPanelLayer`）断连时整块卸下（`props.bridge === undefined` 即不画），不走冻结，不在本条范围。design / spec 的 S3b 一节补规则与理由。
   - 先红：新文件 `test/app/composition/frozen-notice-covered-workbar.test.tsx` 4 条（设置栏目、诊断块、工作栏弹窗里的 inline 界面断连：同一 iframe、`inert`、一条说明；同一 inline 界面挂在输入框上方扩展：不出说明）；`plugin-surface-loading.test.tsx` +2（inline / popover 带 `coversWorkbar` 出一条说明）。src 回旧实现：红 5 条（三处挂载点 + 两条判据），输入框那条本来就绿（对照组）。
   - 变异：去掉三处挂载点的 `coversWorkbar` 传参 → composition + routing 单元红 3 条（三处挂载点各一），逐字节还原、shasum 核对。
+  - **顺序违规（如实记录）**：这条规则改变了已确认 S3b 裁决 1 的判据，却没有先出初稿、取得用户确认；实现与 design / spec 的文字同在 `9e6f757d8` 一个提交里，违反 `ux-design-workflow.md`「初稿与 spec 单独成一个提交，界面实现在其后」。事后补齐：S3b 补充初稿 v3（亮暗 PNG + `ux-draft-v3.html` + `render-ux-v3.mjs`），用户已确认（2026-10-30）；v2 源里被推翻的「设置里的插件界面全是页面型」一句旁注已被 v3 取代。补齐不冒充事前设计。
 
 ## 未决
 
