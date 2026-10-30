@@ -2,7 +2,7 @@
 
 ## 屏幕
 
-S1 · v1 · 2026-10-30 · **状态：初稿（按用户 2026-10-30 裁决落图）** · 设计源：[`assets/prototype.html`](assets/prototype.html)
+S1 · v1 · 2026-10-30 · **状态：用户已确认（2026-10-30）** · 设计源：[`assets/prototype.html`](assets/prototype.html)
 （`assets/render-ux.mjs` 用 Playwright 截图）
 
 ![S1 亮色](assets/ux-01-card-states-light.png)
@@ -22,6 +22,14 @@ S1 · v1 · 2026-10-30 · **状态：初稿（按用户 2026-10-30 裁决落图�
 （未改，避免一张还有待办的卡在新到达时被默认收起）。被用户停止的一轮不是成功结局，按既有规则本就不收进摘要（S1-f 只覆盖成功结束）。
 减少动态效果：旋转本来就随运动偏好关闭；本改动只减少旋转，不新增运动。亮 / 暗主题沿用现有 token，无新颜色。
 
+## 用户确认时追加的两条裁决（2026-10-30）
+
+- **裁决 5 · 活动面板与卡片同一判据**：被停止、停在进行中、且没有人在做的本会话项，右栏活动面板里不再显示「运行中」，
+  与卡片一样显示「已中断」（静态待办图形）。判据只有一处（下节 `executing`），活动行与清单卡条目读同一个派生函数；
+  活动面板是平台组件，它只画插件写进活动摘要的 `status` / `statusLabel`，平台不推断、不点名插件。
+- **裁决 6 · 新一轮开始就重算**：本会话出现新的活着的运行时，立即重算并重发本会话的清单卡（与活动行），让停在进行中的项
+  重新转起来，不必等这一轮第一次改动工作项。挂在与 `settle` 对称的插件公共 API 起跑时机上（见「运行起跑与收场：挂在哪里」）。
+
 ## 判据（唯一一处）
 
 `@topos/plugin-work` 的 `presentation.ts`：
@@ -36,10 +44,13 @@ executing(item, live) = item.status === 'in_progress' && (item.assignee === 'job
 
 `live` = 本会话此刻有没有活着的运行，由插件自己记（`presenter.ts` 的会话状态）：
 
-- 某次运行在本会话第一次发布 / 换焦点时记为活着；
+- 某次运行**起跑**（`AgentInstallation.prepare`，裁决 6）时记为活着；第一次发布 / 换焦点时也记（兜底：没装派生运行扩展的路径）；
 - 该运行收场（`AgentInstallation.settle`）时移出，且记进「已收场」集合——之后同一运行标识的迟到写入
   （例如后台作业收场经那一次运行的存储写回）不会把它复活；
-- 活着与否翻转的那一刻，把本会话全部清单卡重算一遍，只发生变化的那几张。
+- 活着与否翻转的那一刻，把本会话全部清单卡与活动行重算一遍，只发生变化的那几张 / 那几行。
+
+活动行（`placement: 'activity'`）与清单卡条目共用同一个派生函数（`presentation.ts` 的 `itemShapeOf`）：
+停在进行中而没人在做的项，活动摘要的 `status` 是 `pending`、`statusLabel` 是「已中断」（裁决 5）。
 
 只有 `job` 不看运行：后台作业的执行者是独立进程，运行结束后照跑（裁决 2）。`self` 与 `user` 一样要求本会话有活着的运行——
 `user` 项的「执行者」是人，回复要经由运行回来；其余执行者（子代理、团队成员、Agent 运行时）的项开工即离开清单卡
@@ -57,15 +68,19 @@ executing(item, live) = item.status === 'in_progress' && (item.assignee === 'job
 只用图形会和真正的待办混淆，因此状态字写「已中断」（术语表「收场 → 已完成 / 已中断 / 执行出错」），
 图形答「此刻没人在做」，文字答「做到一半停下的」。读屏读到的是状态字。
 
-## 运行收场时重发：挂在哪里、能不能到界面
+## 运行起跑与收场：挂在哪里、能不能到界面
 
-挂在 `AgentInstallation.settle`：它是插件公共 API（`@topos/plugin-node-api` 的 `agentExtensionContribution`），
+起跑挂在 `AgentInstallation.prepare`（裁决 6）：插件公共 API 里与 `settle` 对称的那一个——`createAgent` 的 `start`
+在记完本次模型与工具之后、进入主循环之前调它，用的同样是 `config.events`。插件在这里把本次运行记成活着，
+翻转了就重发本会话全部清单卡与活动行。这不是新增 API，平台一字不改。
+
+收场挂在 `AgentInstallation.settle`：它是插件公共 API（`@topos/plugin-node-api` 的 `agentExtensionContribution`），
 在 `runAgentLoop` 里**先于** `run.settled` / `run.finished` 调用（`loop/run.ts`），用的是同一条 `config.events`。
 因此收场帧排在终态之前，宿主仍在转发这次运行的帧。由 `@topos/plugin-acceptance` 的 `work-cards-wire` 集成用例证明：
 真实 Host 跑到 idle 后，App 转录折叠出的那张卡卡头已是静态。
 
-`workAgentExtension` 此前只在给了 `lifecycleId` 时才装（只为孤儿回收）。现在只要配了工作项面就装，`prepare`（回收）
-仍只在有 `lifecycleId` 时装，`settle`（重发）总是装。平台一字不改：core / host 不认识这条扩展做什么。
+`workAgentExtension` 此前只在给了 `lifecycleId` 时才装（只为孤儿回收）。现在只要配了工作项面就装：`prepare` 总是先记活着、
+重发，再在有 `lifecycleId` 时回收孤儿；`settle`（重发）总是装。平台一字不改：core / host 不认识这条扩展做什么。
 
 ## 轮次收纳（App）
 
