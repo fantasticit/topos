@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { surfaceIdentity, surfaceKey } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import { useRetainedSurfaces } from '@/app/routing/surface-retention.js';
 import {
@@ -18,7 +19,6 @@ import {
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 
-import { surfaceIdentity, surfaceKey } from './RetainedPluginRoutes.js';
 import styles from './conversation-views.module.css';
 
 interface OverlayConversation {

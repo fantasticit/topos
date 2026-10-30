@@ -1,3 +1,4 @@
+import { surfaceIdentity, surfaceKey } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import { RetainedSurfaceFrame, useRetainedSurfaces } from '@/app/routing/surface-retention.js';
 import {
@@ -7,7 +8,6 @@ import {
 } from '@/features/capabilities/data/index.js';
 import type { PluginSettingsPlatform } from './PluginSettingsPane.js';
 import { PluginSettingsPane } from './PluginSettingsPane.js';
-import { surfaceIdentity, surfaceKey } from './RetainedPluginRoutes.js';
 import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import styles from './app-settings.module.css';
 import diagnosticsStyles from './plugin-diagnostics-surfaces.module.css';

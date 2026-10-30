@@ -1,4 +1,5 @@
 import type { HostBridge } from '@topos/ui/rpc.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -6,7 +7,6 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { ownRoutesOf, PluginPanelLayer } from '@/app/composition/PluginPanelLayer.js';
 import type { ComponentProps } from 'react';
-import { digestOf } from './PluginComposerAddons.js';
 import styles from './plugin-feedback.module.css';
 
 /** 面板与全局反馈共用运行期平台端口，由这一层统一挂载。 */

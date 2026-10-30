@@ -3,6 +3,7 @@ import { X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
+import { digestOf } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -12,7 +13,6 @@ import {
 import { iconKeyOf } from '@/shared/lib/agent-identity.js';
 import { AgentIcon } from '@/shared/ui/AgentIcon.js';
 
-import { digestOf } from './PluginComposerAddons.js';
 import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';
 import styles from './plugin-composer-toolbar.module.css';
 

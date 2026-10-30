@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { surfaceIdentity, surfaceKey } from '@/app/routing/surface-identity.js';
 import { RetainedSurfaceFrame, useRetainedSurfaces } from '@/app/routing/surface-retention.js';
 import type {
   PluginCatalogRow,
@@ -15,21 +16,6 @@ type HostProps = Omit<
   'surface' | 'active' | 'visible' | 'onDismiss' | 'onFailure'
 >;
 type Workspace = Readonly<{ id: string; name: string }> | undefined;
-
-/** 统一键的身份一半：槽位、插件、界面、包摘要。只认 manifest 与目录，不认识具体插件。 */
-export function surfaceIdentity(
-  scope: string,
-  surface: PluginCatalogSurface,
-  catalog: readonly PluginCatalogRow[],
-): string {
-  const digest = catalog.find((plugin) => plugin.id === surface.pluginId)?.digest;
-  return JSON.stringify([scope, surface.slot, surface.pluginId, surface.id, digest]);
-}
-
-/** 统一键：身份 + 上下文（工作区、会话）。 */
-export function surfaceKey(identity: string, workspaceId?: string, contextKey?: string): string {
-  return JSON.stringify([identity, workspaceId ?? null, contextKey ?? null]);
-}
 
 /**
  * 主窗口插件页（route 槽）：访问过的页面隐藏保留，不按数量、不按时间淘汰；换工作区后旧工作区的

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
+import { digestOf } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -115,11 +116,6 @@ export function PluginComposerAddons(props: {
       ))}
     </div>
   );
-}
-
-/** 键里带包摘要：插件升级后旧界面卸下、按新摘要重开，而不是挂着旧资源路径。 */
-export function digestOf(catalog: readonly PluginCatalogRow[], pluginId: string): string {
-  return catalog.find((plugin) => plugin.id === pluginId)?.digest ?? '';
 }
 
 /** 根组合只传会话事实；对象形态与缺席分支由通用插件界面模块收口。 */
