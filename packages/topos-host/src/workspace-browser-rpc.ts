@@ -4,6 +4,7 @@ import type { ToposHost } from './host.js';
 import { optionalString, requiredString, requiredText } from './json-rpc.js';
 import {
   listWorkspaceDirectoryFor,
+  locateInWorkspaceFor,
   readWorkspacePreviewFor,
   readWorkspacePreviewRevisionFor,
 } from './workspace-browser.js';
@@ -38,6 +39,13 @@ export const workspaceBrowserMethods: Record<
     ),
   'workspace.browser.revision': (host, params) =>
     readWorkspacePreviewRevisionFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      requiredString(params, 'path'),
+    ),
+  /** 正文里写成绝对路径的链接：换算成工作区相对路径或拒绝（design.md D3，用户裁决 3）。 */
+  'workspace.browser.locate': (host, params) =>
+    locateInWorkspaceFor(
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'path'),
