@@ -402,7 +402,8 @@ describe('对话区与预览区的分隔条', () => {
     drag(900, 300);
     expect(widthVariable()).toBe('972px');
 
-    // 换会话不再重建这一列（检视列不在会话键之下）；经起始页再回来才真的换一棵树。
+    // 换会话、经起始页再回来都不再重建这一格（检视列住在里面，插件分区要保留）：夹紧必须
+    // 对同一个节点在换会话之后继续生效，而不是靠重建时重新挂观察者。
     view.rerender(
       <ConversationWorkspace
         {...workspaceProps(true)}
@@ -411,8 +412,7 @@ describe('对话区与预览区的分隔条', () => {
       />,
     );
     view.rerender(<ConversationWorkspace {...workspaceProps(true)} sessionId="s2" />);
-    // 先把「真的换了一棵树」钉死，否则下面那条夹紧断言测的是另一回事。
-    expect(workArea()).not.toBe(first);
+    expect(workArea()).toBe(first);
 
     Object.defineProperty(workArea(), 'clientWidth', { configurable: true, value: 900 });
     act(() => notifyResize(workArea()));
