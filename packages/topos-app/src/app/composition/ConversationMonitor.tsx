@@ -129,7 +129,11 @@ export function ConversationMonitor(props: {
     node: nodes[key],
   }));
 
-  const sessions = useRetainedSessionSections(props.sessionId, props.sections ?? NO_SECTIONS);
+  const sessions = useRetainedSessionSections(
+    props.sessionId,
+    props.sections ?? NO_SECTIONS,
+    props.visible !== false,
+  );
   return (
     <div className={styles.monitor} data-monitor-pane="true">
       {sessions.map((entry) => (
@@ -157,12 +161,17 @@ const INSPECTOR_SESSIONS = new Set(['conversation-inspector']);
 /**
  * 检视分区按会话多实例保留（design 裁决 6 换手段）：每个会话一份分区实例，切走隐藏、切回直接显示，
  * 插件仍不需要监听上下文变化。插件停用由各分区自己按目录卸下；不按数量、不按时间淘汰。
- * 没有会话时的那一份是临时的，有了会话即释放。
+ * 只有检视列显示着时当前会话才成为当前条目：列隐藏（关右栏、起始页、新建对话的那一刻）时全部条目
+ * 隐藏保留，也不为一个还没看过的会话打开界面（只保留访问过的）。没有会话时的那一份是临时的。
  */
-function useRetainedSessionSections(sessionId: string | null, sections: InspectorSectionsInput) {
+function useRetainedSessionSections(
+  sessionId: string | null,
+  sections: InspectorSectionsInput,
+  shown: boolean,
+) {
   const key = JSON.stringify([sessionId, sections.workspace?.id ?? null]);
   return useRetainedSurfaces(
-    key,
+    shown ? key : undefined,
     [{ key, identity: 'conversation-inspector', value: sections, transient: sessionId === null }],
     INSPECTOR_SESSIONS,
   );

@@ -365,6 +365,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
+  const launchpad = props.composerPlacement === 'launchpad';
   return (
     <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
       {/*
@@ -377,7 +378,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
         sendShortcut={props.sendShortcut}
       >
         <Fragment key={sessionKey}>{monitorOpen ? null : header}</Fragment>
-        {props.composerPlacement === 'launchpad' ? (
+        {launchpad ? (
           <div
             key={sessionKey}
             className={cx(styles.body, styles.bodyCentered)}
@@ -389,29 +390,34 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
               {props.composer}
             </div>
           </div>
-        ) : (
+        ) : null}
+        {/*
+         * 工作区这一格在起始页下同样挂着（隐藏），只是不画对话列：检视列住在它里面，新建对话、
+         * 切工作区（都会回到起始页）时插件分区因此不随之卸载（A 类保留）。
+         */}
+        <div
+          ref={resize.contentRef}
+          className={styles.workArea}
+          hidden={props.composerPlacement !== 'transcript'}
+          data-work-area="true"
+          data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
+          data-inspector-open={String(inspectorVisible)}
+          /*
+           * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
+           * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
+           * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
+           * 整块预览压成八个像素宽。
+           */
+          data-transcript-preview-resizable={String(resizable)}
+          {...overlay.workArea}
+          style={resize.style}
+        >
           <div
-            ref={resize.contentRef}
-            className={styles.workArea}
-            hidden={props.composerPlacement === 'hidden'}
-            data-work-area="true"
-            data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
-            data-inspector-open={String(inspectorVisible)}
-            /*
-             * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
-             * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
-             * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
-             * 整块预览压成八个像素宽。
-             */
-            data-transcript-preview-resizable={String(resizable)}
-            {...overlay.workArea}
-            style={resize.style}
+            className={styles.conversationColumn}
+            data-conversation-column="true"
+            {...overlay.column}
           >
-            <div
-              className={styles.conversationColumn}
-              data-conversation-column="true"
-              {...overlay.column}
-            >
+            {launchpad ? null : (
               <Fragment key={sessionKey}>
                 {monitorOpen ? header : null}
                 <div className={styles.stage} data-scroll-stage="true">
@@ -486,35 +492,35 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 </div>
                 {props.composer}
               </Fragment>
-            </div>
-            {/*
-             * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
-             * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
-             *
-             * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
-             * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
-             * 而下一个人读注释会以为判据在这里。
-             */}
-            {resizable ? resize.handle : null}
-            {inspectorMounted ? (
-              <ConversationInspector
-                hidden={!inspectorVisible}
-                state={inspector}
-                sessionId={props.sessionId}
-                paneRef={resize.paneRef}
-                rows={props.transcript.rows}
-                background={background}
-                workspaceFiles={props.workspaceFiles}
-                view={props.view}
-                files={props.files}
-                fileActions={props.fileActions}
-                onOpenExternally={props.onOpenExternally}
-                sections={inspectorSectionsOf(props)}
-                {...activityPluginsOf(props)}
-              />
-            ) : null}
+            )}
           </div>
-        )}
+          {/*
+           * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
+           * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
+           *
+           * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
+           * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
+           * 而下一个人读注释会以为判据在这里。
+           */}
+          {resizable ? resize.handle : null}
+          {inspectorMounted ? (
+            <ConversationInspector
+              hidden={!inspectorVisible}
+              state={inspector}
+              sessionId={props.sessionId}
+              paneRef={resize.paneRef}
+              rows={props.transcript.rows}
+              background={background}
+              workspaceFiles={props.workspaceFiles}
+              view={props.view}
+              files={props.files}
+              fileActions={props.fileActions}
+              onOpenExternally={props.onOpenExternally}
+              sections={inspectorSectionsOf(props)}
+              {...activityPluginsOf(props)}
+            />
+          ) : null}
+        </div>
       </RequestInteractionProvider>
       {/* 观察面弹窗在会话键与对话页分支之外：切会话、离开对话页都不卸载（A 类保留）。 */}
       {retainedOverlaysOf(props, overlays)}

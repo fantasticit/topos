@@ -82,6 +82,9 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
     if (method === 'plugin.list') {
       return catalog(state.current);
     }
+    if (method === 'session.list' || method === 'session.list-all') {
+      return [{ sessionId: 'a', workspaceId: 'main', phase: 'idle', pendingRequests: [] }];
+    }
     if (method === 'plugin.surface.open') {
       opened.push(params);
       return {
@@ -186,6 +189,42 @@ describe('会话检视分区槽接进 App 检视列', () => {
     expect(frame()?.closest('[inert]')).not.toBeNull();
 
     toggle();
+    await waitFor(() => expect(frame()?.closest('[hidden]')).toBeNull());
+    expect(frame()).toBe(first);
+    expect(host.opened).toHaveLength(1);
+  });
+
+  it('新建对话（回到起始页）再回到原会话：分区仍是同一个 iframe，不再打开会话', async () => {
+    const host = hostWith({ current: 'active' });
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('[data-inspector-toggle]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    const frame = () => document.querySelector('[data-inspector-section="fixture-section"] iframe');
+    await waitFor(() => expect(frame()).not.toBeNull());
+    const first = frame();
+
+    fireEvent.click(document.querySelector('[data-new-task]') as HTMLElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('launchpad'),
+    );
+    expect(frame()).toBe(first);
+    expect(frame()?.closest('[hidden]')).not.toBeNull();
+
+    fireEvent.click(document.querySelector('[data-session="a"]') as HTMLElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('transcript'),
+    );
+    // 右栏开合是否随换会话复位不归这条用例管：没开着就打开它。
+    if (
+      document.querySelector('[data-work-area]')?.getAttribute('data-inspector-open') !== 'true'
+    ) {
+      fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    }
     await waitFor(() => expect(frame()?.closest('[hidden]')).toBeNull());
     expect(frame()).toBe(first);
     expect(host.opened).toHaveLength(1);
