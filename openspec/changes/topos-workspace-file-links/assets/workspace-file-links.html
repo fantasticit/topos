@@ -129,6 +129,16 @@
       .status { display: flex; justify-content: space-between; padding: 3px 12px; border-top: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.55); font-size: 11px; }
       .glyph-warn { width: 22px; height: 22px; color: hsl(var(--tone-amber)); }
 
+      .toast {
+        display: inline-flex; align-items: flex-start; gap: 8px;
+        padding: 9px 14px; border-radius: var(--radius-control);
+        background: hsl(var(--card)); color: hsl(var(--foreground));
+        border: 1px solid hsl(var(--border)); box-shadow: var(--shadow-md);
+        font-size: 13px; line-height: 1.55; max-width: 520px;
+      }
+      .toast svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: hsl(var(--tone-amber)); }
+      .toast-row { display: flex; justify-content: center; align-items: center; padding: 10px 0 2px; }
+      .then { color: hsl(var(--subtle)); font-size: 12px; margin: 0 6px; }
       .notes { margin: 12px 0 0; padding-left: 18px; color: hsl(var(--subtle)); font-size: 12.5px; }
       .notes li { margin: 0 0 3px; }
       .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
@@ -147,7 +157,7 @@
     </svg>
 
     <h1>工作区文件链接</h1>
-    <p class="meta">topos-workspace-file-links · 初稿 v0.1 · 2026-10-30 · <b>状态：初稿，待确认</b> · 设计源：本文件（同目录 PNG 由无头 Chrome 截出）</p>
+    <p class="meta">topos-workspace-file-links · 初稿 v0.2 · 2026-10-30 · <b>状态：UX-01～03 用户已确认（2026-10-30）；UX-04 为按用户裁决 3 补画的一帧</b> · 设计源：本文件（同目录 PNG 由无头 Chrome 截出）</p>
 
     <section class="screen">
       <h2>UX-01 · 正文里的三类引用</h2>
@@ -187,7 +197,7 @@
           <ul class="notes">
             <li>①③④ 悬停提示：「在侧边栏中预览 out/修仙美女-生图版.png」；读屏同文。</li>
             <li>字形按扩展名分两种：图片文件用图片字形，其余用文档字形。不再细分，避免一行一个图标。</li>
-            <li>⑤ 绝对路径、<code>~/</code>、<code>../</code> 越界、<code>file:</code> 与 Windows 盘符路径都落这一档；没有工作区上下文的正文（插件页面等）同样落这一档。</li>
+            <li>⑤ <code>~/</code>、<code>../</code> 越界、<code>file:</code> 与 Windows 盘符路径都落这一档；没有工作区上下文的正文（插件页面等）同样落这一档。<b>以 <code>/</code> 开头的绝对路径不再直接落这一档</b>（用户裁决 3，偏离 v0.1）：先按 ① 显示，点击后由宿主判定，见 UX-04。</li>
             <li>⑥ 不内联取图：理由见 design.md D5（同一张图在转录里已有交付卡片，内联等于出现两次）。</li>
           </ul>
         </div>
@@ -269,6 +279,38 @@
         <li>「重试」是现有按钮；「刷新目录」是面板头部现有按钮——指路只指已存在的动作。</li>
         <li>宿主为「不存在」给出独立错误码，文案由界面按码给出；不再把含本机绝对路径的系统原文透给界面（现状会透，见 design.md D6）。</li>
       </ul>
+    </section>
+    <section class="screen">
+      <h2>UX-04 · 绝对路径：点击后宿主判定在工作区外（用户裁决 3 补画）</h2>
+      <p class="lede">绝对路径渲染时界面判不了（拿不到工作区根目录），先按文件链接显示；点击后由宿主判定。在工作区内 → 同 UX-02；在工作区外或经符号链接 → 不打开右栏，链接原地转为 ⑤ 越界档，并在窗口顶部给出越界说明。</p>
+      <div class="window single">
+        <div class="transcript">
+          <div class="toast-row">
+            <span class="toast"><svg><use href="#g-warn"/></svg><span>无法在应用内预览：此路径不在当前工作区内。可在文件管理器中按此路径查找。</span></span>
+            <span class="callout">沿用应用现有的顶部提示（与「无法打开文件位置」同一组件）</span>
+          </div>
+          <div class="reply">
+            <p>
+              点击前：参考图在
+              <span class="file focus"><svg><use href="#g-image"/></svg>/Volumes/素材/参考.png</span>
+              <span class="callout">帧 1 · 按文件链接显示</span>
+            </p>
+            <p>
+              点击后：参考图在 <span class="outside-path">/Volumes/素材/参考.png</span>
+              <span class="callout">帧 3 · 原地转为 ⑤ 越界档，悬停同 ⑤</span>
+            </p>
+          </div>
+          <div class="frames">
+            <div class="frame"><b>帧 1 · 点击前</b><span>与 ① 相同的文件链接；可访问名「在侧边栏中预览 /Volumes/素材/参考.png」。</span></div>
+            <div class="frame"><b>帧 2 · 判定中</b><span>不加载态：宿主判定只做一次 realpath，通常在一帧内返回；期间链接保持原样，重复点击不重复发起。</span></div>
+            <div class="frame"><b>帧 3 · 越界</b><span>原地换成 ⑤（文字 + 降一档原路径），焦点留在原位（该元素可被程序聚焦）；顶部提示照现有组件自动消失。减少动态效果：无补间。</span></div>
+          </div>
+          <ul class="notes">
+            <li>在工作区内但文件不存在：照常打开右栏，走 UX-03（与相对路径一致）。</li>
+            <li>越界只在本次渲染内记住；重新进入会话后仍先按文件链接显示——判定权在宿主，界面不缓存结论。</li>
+          </ul>
+        </div>
+      </div>
     </section>
   </body>
 </html>

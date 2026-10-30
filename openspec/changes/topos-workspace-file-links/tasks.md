@@ -25,7 +25,7 @@
 - [ ] `@topos/app`：会话视图注入解析器；`useWorkspaceFileColumn` 支持带序号的打开请求；`WorkspaceFileBrowser` 消费请求并展开目录
 - [ ] `@topos/host`：`confinedPath` 把 `ENOENT` / `ENOTDIR` 转为 `WORKSPACE_BROWSER_NOT_FOUND`
 - [ ] `@topos/host`：`workspace.browser.locate`——绝对路径 → 工作区相对路径或拒绝（与读取同一道 `confinedPath`）
-- [ ] UX-04 补帧（点击后宿主判定越界），单独提交，先于界面实现
+- [x] UX-04 补帧（点击后宿主判定越界），单独提交，先于界面实现（初稿 v0.2）
 - [ ] `@topos/app`：按错误码给三段式提示（UX-03）
 - [ ] Wire：转录里点 `out/x.png` 真正打开右栏预览（浏览器用例 + 桌面真机）
 - [ ] 变异检验：去掉插件 / 去掉越界判定 / 去掉错误码映射，各记录红了几条
