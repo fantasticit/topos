@@ -51,25 +51,37 @@ describe('会话视图注入的本地引用解析器', () => {
     expect(openFile).toHaveBeenCalledWith('out/a.png');
   });
 
-  it('宿主判越界或经符号链接：不打开，回降级档并给出说明', async () => {
-    for (const code of ['WORKSPACE_BROWSER_OUTSIDE', 'WORKSPACE_BROWSER_LINK']) {
+  it('宿主判越界、经符号链接、无权限、无法读取或工作区文件夹缺失：不打开，回降级档并给出说明', async () => {
+    for (const code of [
+      'WORKSPACE_BROWSER_OUTSIDE',
+      'WORKSPACE_BROWSER_LINK',
+      'WORKSPACE_BROWSER_DENIED',
+      'WORKSPACE_BROWSER_UNREADABLE',
+      'WORKSPACE_ROOT_MISSING',
+    ]) {
       const { resolver, openFile, notify } = setup(async () => {
         throw hostRejects(code);
       });
       const verdict = await resolver.open('/etc/hosts');
-      expect(verdict.kind).toBe('unavailable');
+      expect(verdict.kind, code).toBe('unavailable');
       expect(openFile).not.toHaveBeenCalled();
       expect(notify).toHaveBeenCalledTimes(1);
+      // 说明由界面按错误码给出，不是宿主那一侧的原文。
+      expect(notify.mock.calls[0]?.[0]).not.toContain('宿主消息');
     }
   });
 
-  it('其余失败（连接断开等）只提示，不把链接判死', async () => {
-    const { resolver, openFile, notify } = setup(async () => {
-      throw new Error('与后台服务的连接已断开');
-    });
-    expect((await resolver.open('/Users/x/ws/a.png')).kind).toBe('file');
-    expect(openFile).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledTimes(1);
+  it('其余失败（连接断开等）只提示，不把链接判死，也不显示系统原文', async () => {
+    const raw = "ELOOP: too many symbolic links encountered, realpath '/Users/x/ws/loop'";
+    for (const cause of [new Error('与后台服务的连接已断开'), new RpcError(-32000, raw)]) {
+      const { resolver, openFile, notify } = setup(async () => {
+        throw cause;
+      });
+      expect((await resolver.open('/Users/x/ws/a.png')).kind).toBe('file');
+      expect(openFile).not.toHaveBeenCalled();
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0]?.[0]).not.toContain('/Users/x/ws');
+    }
   });
 
   it('越界路径即便被点到也不打开', async () => {

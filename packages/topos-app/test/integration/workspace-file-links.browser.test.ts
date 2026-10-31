@@ -108,3 +108,24 @@ it.each([
   },
   60_000,
 );
+
+it('键盘点开的绝对路径被宿主判越界后，焦点落在降级档上且看得见', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  try {
+    await page.goto(`${baseUrl}test/workspace-file-links.html?scheme=light`);
+    const link = fileLink(page, '/Volumes/素材/参考.png');
+    await link.waitFor();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    const degraded = page.locator('[data-md-local-ref="unavailable"]', { hasText: '参考.png' });
+    await degraded.waitFor();
+    await expect
+      .poll(() => degraded.evaluate((element) => element === document.activeElement))
+      .toBe(true);
+    // 键盘用户要能看见焦点停在哪：降级档被聚焦时画焦点环，而不是一个看不见的焦点。
+    const outline = await degraded.evaluate((element) => getComputedStyle(element).outlineStyle);
+    expect(outline).not.toBe('none');
+  } finally {
+    await page.close();
+  }
+}, 60_000);

@@ -451,10 +451,17 @@
 
 /*
  * **越出工作区 / 无法在此处打开**（UX-01 ⑤）：不是可点元素；原路径降一档给出，便于用户自己去找。
- * 点击后才被宿主判越界时它会被程序聚焦（UX-04），那一下不画焦点环——它不在 Tab 序列里。
+ * 点击后才被宿主判越界时它会被程序聚焦（UX-04，焦点留在原位）。它不在 Tab 序列里，但键盘用户
+ * 刚按下 Enter，得看得见焦点停在哪：键盘触发时画与文件链接同一个焦点环；鼠标点的不画。
  */
 .markdown-flow [data-md-local-ref='unavailable']:focus {
   outline: none;
+}
+
+.markdown-flow [data-md-local-ref='unavailable']:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--radius-chip);
 }
 
 .markdown-flow [data-md-local-path] {
