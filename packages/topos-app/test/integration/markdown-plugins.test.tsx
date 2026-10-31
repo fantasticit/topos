@@ -18,8 +18,14 @@ vi.mock('streamdown', () => ({
    * `MarkdownBody` 把 Streamdown 自己那份默认 remark 表摊开再接两条自己的
    * （理由见 `MarkdownBody.tsx`）。替身也得给出这个导出，否则模块一加载就炸——
    * 它不需要是真的插件，这两条用例断的是"正文有没有交到渲染器手上"。
+   * rehype 那一份同理（本地引用识别插在它中间，`harden` 要能解构出 `[插件, 选项]`）。
    */
   defaultRemarkPlugins: {},
+  defaultRehypePlugins: {
+    raw: () => undefined,
+    sanitize: () => undefined,
+    harden: [() => undefined, {}],
+  },
   Streamdown: (props: Record<string, unknown>) => {
     seen.push(props);
     return <div data-fake-streamdown="true" />;

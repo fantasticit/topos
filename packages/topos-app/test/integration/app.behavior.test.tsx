@@ -970,16 +970,15 @@ describe('壳布局', () => {
     // 用户在这儿既看不懂"未知方法 desktop.settings"，也没有任何能对它做的事。
     expect(document.querySelector('[data-overlay="settings"] [data-host-error]')).toBeNull();
 
-    await user.click(document.querySelector('[data-model-channel="c1"]')!);
     const card = document.querySelector('[data-model-profile="p1"]');
     // 档案是「已保存模型」那一节里的一张卡，不是散在页面上的一行字。
     expect(document.querySelector('[data-model-center]')?.contains(card)).toBe(true);
 
-    // 保存钮在编辑器里：点了「添加模型」才有。一进模型页就摆一个保存钮，
-    // 保存的是"什么都没填"。
-    expect(document.querySelector('[data-model-channel-save]')).toBeNull();
-    await user.click(document.querySelector('[data-model-channel-add]')!);
-    expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
+    // 连接钮在添加弹窗里：点了「添加模型」才有。一进模型页就摆一个提交钮，
+    // 提交的是"什么都没填"。
+    expect(document.querySelector('[data-model-connect]')).toBeNull();
+    await user.click(document.querySelector('[data-model-add]')!);
+    expect(document.querySelector('[data-model-connect]')).not.toBeNull();
   });
 
   it('工作区与权限在输入卡页脚，不在卡外', async () => {

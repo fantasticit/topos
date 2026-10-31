@@ -1,5 +1,8 @@
 //! Windows 侧栏材质：先试 Windows 11 的公开 DWM 背景，再试 Windows 10 的 Acrylic。
 //! 两条路径都检查系统调用的结果；失败时壳不报告可用，前端保持实底。
+//!
+//! **现行不调用**：用户 2026-10-30 裁决 Windows 全系侧栏实色（topos-windows-solid-sidebar），
+//! `lib.rs` 的 `sidebar_material_for` 对 Windows 判实色，壳在进入本模块之前就返回。保留它作回退路径。
 
 use std::ffi::c_void;
 use windows::{

@@ -87,6 +87,7 @@ const DESKTOP_BLACKLIST = [
  * 用例把它钉住了：**声明了就必须有非测试的消费者**，否则它只是一份铺进产物的死重。
  */
 /**
+ * - `@topos/model-catalog`：模型资料库（快照 + 解析纯函数），由模型管理接口消费，不进运行链路。
  * - `@topos/experts`：随仓预制的专家与专家团（资产 + 一个读取函数）。**是依赖不是
  *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
@@ -95,6 +96,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
   '@topos/experts',
+  '@topos/model-catalog',
   // 组合根只读取清单契约，不读取具体插件实现。
   '@topos/plugin-contract',
   // 组合根读取统一目录与贡献表，不从这里感知具体插件清单。

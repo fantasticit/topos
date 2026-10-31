@@ -1,3 +1,4 @@
+import { SurfaceContextsProvider, type SurfaceContexts } from '@/app/routing/surface-retention.js';
 import { desktopOpenerOf, openDesktopLink } from '@/platform/desktop/open-link.js';
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
@@ -43,6 +44,8 @@ export function AppProviders(props: {
   readonly pluginCatalog?: readonly PluginCatalogRow[] | undefined;
   /** 当前会话承接本机网页的右侧预览；没有会话时不接管，交回系统浏览器。 */
   readonly onOpenLocalPage?: ((url: string) => void) | undefined;
+  /** 平台此刻知道还存在的工作区与会话：保留着的插件界面在它们被删除时释放。 */
+  readonly surfaceContexts?: SurfaceContexts | null | undefined;
   readonly children: ReactNode;
 }) {
   const bridge = props.bridge;
@@ -112,7 +115,9 @@ export function AppProviders(props: {
                       backgroundImage: props.wallpaper ? 'on' : 'off',
                     }}
                   >
-                    {props.children}
+                    <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
+                      {props.children}
+                    </SurfaceContextsProvider>
                   </SurfaceAppearanceIntentProvider>
                 </FilePageTitleProvider>
               </BrandIconProvider>

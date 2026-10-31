@@ -217,7 +217,8 @@ it('真实浏览器切走路由再返回时保留页面操作与会话，隐藏�
     expect(await page.locator('html').getAttribute('data-surface-mounts')).toBe('1');
     expect(await page.locator('html').getAttribute('data-surface-opens')).toBe('1');
     expect(await page.locator('html').getAttribute('data-surface-disposals')).toBeNull();
-    expect(await page.getByRole('status').count()).toBe(0);
+    // 命中保留时不出任何状态提示。工作栏的读屏状态区域常驻（连上时为空），不算。
+    expect(await page.getByRole('status').filter({ hasText: /\S/u }).count()).toBe(0);
     await page.setViewportSize({ width: 390, height: 700 });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('[data-cached-control]').waitFor({ state: 'visible' });

@@ -68,6 +68,7 @@ export default defineConfig({
       ),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
+      '@topos/model-catalog': path.resolve(__dirname, '../topos-model-catalog/src/index.ts'),
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。

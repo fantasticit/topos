@@ -124,11 +124,11 @@ export const OWN_NAMESPACE_PATTERN = /^topos_/i;
  */
 export const RUNTIME_NAMES = ['node', 'npm', 'npx', 'python3', 'python', 'git'] as const;
 
-/** 清单里「这台机器上没有」的写法。**必须说出来**，否则模型只能靠撞墙发现。 */
+/** 清单里「这张 `PATH` 上没有」的写法。**必须说出来**，否则模型只能靠撞墙发现。 */
 export const RUNTIME_ABSENT = 'absent';
 
 /** 同一件事在给模型读的清单里的说法；结语引用的也是这一个，两处不会漂开。 */
-export const RUNTIME_ABSENT_TEXT = '未安装';
+export const RUNTIME_ABSENT_TEXT = '未找到';
 
 /** 运行时清单落在这个键上。 */
 export const AGENT_RUNTIMES_ENV = 'TOPOS_RUNTIMES';
@@ -149,9 +149,9 @@ export const RUNTIME_INVENTORY_UNKNOWN =
  */
 const INVENTORY_PREFACE = '以下为运行开始时的探测结果：';
 const INVENTORY_RULES =
-  `标为「${RUNTIME_ABSENT_TEXT}」的命令在本机不存在，换名称或安装方式也不会出现。` +
+  `标为「${RUNTIME_ABSENT_TEXT}」的命令不在当前运行环境的 PATH 中，可能装在别处。` +
   '带绝对路径的直接使用，无需再次验证。未列出的命令先探测再使用。' +
-  '所需命令缺失时，告诉用户缺少什么，不自行安装。';
+  '所需命令缺失时，告诉用户缺少什么，或请用户提供路径，不自行安装。';
 
 /**
  * 把 {@link AGENT_RUNTIMES_ENV} 那串键值**摊成给模型读的清单**。
@@ -236,7 +236,7 @@ const POSIX_SYSTEM_DIRS = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'] as const;
  *
  * 这份名单存在的唯一理由是 GUI 启动拿不到用户 shell 的 `PATH`（见 {@link posixEnv}）。
  * 它不求全：nvm / pyenv / conda 那种带版本号的目录不在这里，靠的是宿主 `PATH`
- * 那一条（命令行宿主、以及从终端启动的桌面端都拿得到）。
+ * 那一条（命令行宿主从终端继承，桌面宿主就绪后回填）。
  */
 const POSIX_RUNTIME_DIRS = [
   '/opt/homebrew/bin',
@@ -449,9 +449,9 @@ function nodeAliasDir(input: AgentProcessEnvInput, exec: string, home: string): 
  *
  * **GUI 启动的应用拿不到你 shell 里的 `PATH`。** macOS 上 launchd 交给 `.app` 的是
  * `/usr/bin:/bin:/usr/sbin:/sbin`，homebrew、nvm、pyenv 一个都不在里头；用户装了
- * python 却「用不了」，绝大多数就是这一条。**继承补不上这个洞**——宿主进程自己拿到的
- * 就是那份最小表。所以另外去几个固定落点看一眼，判据仍是**那个可执行文件真的在那儿**，
- * 不是目录存不存在。
+ * python 却「用不了」，绝大多数就是这一条。桌面宿主就绪后会跑一次用户 shell 把 `PATH`
+ * 回填到环境表（`topos-host` 的 `user-shell-path.ts`），这里探的固定落点是回填完成之前
+ * 与回填失败时的兜底，判据仍是**那个可执行文件真的在那儿**，不是目录存不存在。
  *
  * 「删了它，谁会变成永远到不了？」——从 Finder 双击起来、用 homebrew 装了 node /
  * python 的桌面用户。答得上来，所以留着。

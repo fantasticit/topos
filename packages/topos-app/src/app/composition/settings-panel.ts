@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 
 import { type DiagnosticsPort } from '@/features/diagnostics/model/index.js';
@@ -105,7 +105,6 @@ export function settingsPanelPropsOf(
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
-    readonly diagnosticsExtensions?: ReactNode;
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
@@ -116,7 +115,6 @@ export function settingsPanelPropsOf(
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
   return {
-    diagnosticsExtensions: shell.diagnosticsExtensions,
     initialPane: state.settingsPane === 'appearance' ? 'user' : (state.settingsPane ?? 'user'),
     dispatch,
     appShortcuts: state.appShortcuts,

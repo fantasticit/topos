@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { DisabledRouteState, PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
+import { DisabledRouteState } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -25,8 +25,11 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import { useRouteSurfaceCache } from './use-route-surface-cache.js';
-import styles from './workspace-routes.module.css';
+import {
+  configPageRetained,
+  RetainedConfigPages,
+  RetainedRouteSurfaces,
+} from './RetainedPluginRoutes.js';
 interface WorkspaceRoutesProps {
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
@@ -58,18 +61,8 @@ interface WorkspaceRoutesProps {
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
   const shared = useSurfaceShared(props);
-  const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
-  const routeKeys = catalogRoutes.map((surface) =>
-    JSON.stringify([
-      state.workspaceId,
-      surface.pluginId,
-      surface.id,
-      props.pluginCatalog?.find((plugin) => plugin.id === surface.pluginId)?.digest,
-    ]),
-  );
-  const activeIndex = catalogRoutes.findIndex((surface) => surface.id === state.route);
-  const activeKey = routeKeys[activeIndex];
-  const retainedRoutes = useRouteSurfaceCache(activeKey, routeKeys.join('\n'));
+  const catalog = props.pluginCatalog ?? [];
+  const catalogRoutes = activeCatalogSurfaces(catalog, 'route');
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
   const pluginPage = state.route === 'plugins';
   const configEntries = useMemo(
@@ -90,9 +83,26 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   }, [state.pluginConfig, pluginPage]);
   const navigation = useSurfaceNavigation({ routes: catalogRoutes, configEntries, dispatch });
   const host = hostPropsOf(props, shared, navigation, currentWorkspace);
+  const workspace =
+    currentWorkspace === undefined
+      ? undefined
+      : { id: currentWorkspace.id, name: currentWorkspace.name };
+  const configPage = {
+    models: props.models,
+    onSetModel: connectorHandlers(props.actions).onSetCapabilityModel,
+  };
   return (
     <>
-      {pluginPage && configEntry !== undefined ? (
+      <RetainedConfigPages
+        entries={configEntries}
+        catalog={catalog}
+        activePluginId={pluginPage ? configEntry?.pluginId : undefined}
+        workspaceId={state.workspaceId}
+        workspace={workspace}
+        page={configPage}
+        host={host}
+      />
+      {pluginPage && configEntry !== undefined && !configPageRetained(configEntry) ? (
         <PluginConfigPage
           entry={configEntry}
           models={props.models}
@@ -128,24 +138,14 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           onOpenPlugins={() => dispatch({ type: 'route', route: 'plugins' })}
         />
       )}
-      {catalogRoutes.map((surface, index) => {
-        const cacheKey = routeKeys[index];
-        const generation = cacheKey === undefined ? undefined : retainedRoutes.get(cacheKey);
-        if (generation === undefined) {
-          return null;
-        }
-        const visible = state.route === surface.id;
-        return (
-          <div
-            key={`${cacheKey}:${generation}`}
-            className={styles.retainedRoute}
-            hidden={!visible}
-            inert={!visible}
-          >
-            <PluginSurfaceHost active visible={visible} surface={surface} {...host} />
-          </div>
-        );
-      })}
+      <RetainedRouteSurfaces
+        routes={catalogRoutes}
+        catalog={catalog}
+        route={state.route}
+        workspaceId={state.workspaceId}
+        workspace={workspace}
+        host={host}
+      />
     </>
   );
 }

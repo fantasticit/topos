@@ -40,6 +40,21 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(screen.getByTestId('workbar').getAttribute('data-connected')).toBe('false');
   });
 
+  /*
+   * UX S3b 裁决 2：非页面型插件界面断连时不各自出说明，靠这枚「未连接」统一表达；它必须是读屏状态
+   * 区域，而且区域在断开之前就在——读屏只播报已有区域里的变化，断开那一刻才挂上去的不一定播。
+   */
+  it('「未连接」标记出现在一个事先就存在的读屏状态区域里', () => {
+    const view = render(<AppWorkbar route="transcript" connected={true} />);
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+
+    view.rerender(<AppWorkbar route="transcript" connected={false} />);
+
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.contains(screen.getByTestId('workbar-status'))).toBe(true);
+  });
+
   it('不重复呈现模型信息', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
 

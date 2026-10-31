@@ -447,6 +447,11 @@
   background: transparent;
 }
 
+/* 关右栏时检视列隐藏而不卸载（插件分区保留）；作者样式的 display 会盖过 [hidden]。 */
+.previewColumn[hidden] {
+  display: none;
+}
+
 .inspectorBody {
   flex: 1;
   min-height: 0;

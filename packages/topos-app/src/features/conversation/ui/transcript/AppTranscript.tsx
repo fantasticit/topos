@@ -24,8 +24,10 @@ import {
 import {
   groupInstances,
   isInstanceGroup,
+  carriesSettlement,
   isSettlementOnly,
   mergeNotices,
+  turnRunClosed,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
 import {
   groupTurns,
@@ -38,6 +40,7 @@ import {
   type TranscriptBlock,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
+import { runInFlight } from '@/features/conversation/model/run-phase.js';
 import { LiveInstanceGroup } from '@/features/conversation/ui/transcript/LiveInstanceGroup.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
 import { PluginViewCard } from '@/features/conversation/ui/transcript/PluginViewCard.js';
@@ -96,7 +99,8 @@ export const TranscriptPane = memo(TranscriptPaneView);
  *
  * 判据是**位置**，不是行上的标志位：**用户又说话了，就意味着上面那一块已经翻篇**。
  * 于是最后一块若是用户那一句（新一轮还一帧没到），没有任何助手块与末位下标相等，
- * 这一刻一块都不显示进行中——把相位倒挂回上一块正是要修的那件事。
+ * 这一刻一块都不显示进行中——把相位倒挂回上一块正是要修的那件事。最后一块还要再问一句它
+ * 自己的运行收场没有，见 {@link turnPhaseOf}。
  *
  * 不拿"这一块的行还没定稿"当判据：被中止或出错的段**收不到 `message.end`**
  * （`loop/step.ts` 的 `endTextSegments` 明写"请求失败或被中止时不发"），那种块会永远
@@ -104,14 +108,36 @@ export const TranscriptPane = memo(TranscriptPaneView);
  *
  * **代价说清楚**：用户在上一轮还在写字时就插了下一句（`host.ts` 的 `submit` 见
  * `phase === 'running'` 就只入队、不改相位，而本机当场补一行用户消息），那一块于是
- * 不再是最后一块——它会一边继续吐字一边标着"已收场"。要修得准，判据得是"这一块的
- * 那次运行收场没有"，而客户端今天只有 `run-ledger.ts` 说得出这件事，它还没通到这里。
+ * 不再是最后一块——它会一边继续吐字一边标着"已收场"。要修得准，非末块也得问"这一块的
+ * 那次运行收场没有"，而结算帧要等收场才到，这一刻还说不出它是不是在跑。
  * 两害相权：那是一个转瞬即逝的窗口，而修掉的那个是**整屏历史长期挂着"思考中"**。
  *
  * 值本身**不是"会话闲着"**，而是"这一块自己不在跑了"：两件事恰好用同一个值表达，
  * 说的不是同一回事，所以给它一个名字而不是就地写 `'idle'`。
  */
 const SETTLED: UiSession['phase'] = 'idle';
+
+/**
+ * 这一块该用哪个相位：位置判据之外再问一句**它自己的运行收场没有**。
+ *
+ * 只看位置不够：帧走 `startTransition`，状态信封同步落地（`envelope-priority.ts`），于是
+ * 宿主明明先发用户那一句，React 却可能先提交 `running`，那一拍用户行还不在转录里，已收场
+ * 的上一轮仍是最后一块。把相位挂上去，收好的过程会整段展开、下一拍再收回去。预算占满时
+ * 窗口更长：`queued` 先发（`run-queue.ts`），用户那一句要等放行才发。
+ *
+ * 在途的三档都算：此时相位说的已经是下一次运行。`error` 不在内，那是这次运行自己的结局。
+ */
+function turnPhaseOf(
+  rows: readonly GuiRow[],
+  last: boolean,
+  phase: UiSession['phase'],
+  historicalStatus: string | undefined,
+): UiSession['phase'] {
+  if (!last) {
+    return SETTLED;
+  }
+  return runInFlight(phase) && turnRunClosed(rows, historicalStatus) ? SETTLED : phase;
+}
 
 function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
@@ -268,6 +294,8 @@ function TranscriptPaneView(props: {
                 if (block === undefined) {
                   return null;
                 }
+                const historicalStatus =
+                  block.kind === 'assistant' ? firstDefined(block.rows, statusByRowId) : undefined;
                 return (
                   <VirtualTurn
                     key={item.key}
@@ -285,11 +313,16 @@ function TranscriptPaneView(props: {
                       <AssistantTurn
                         rows={block.rows}
                         today={today}
-                        phase={item.index === blocks.length - 1 ? phase : SETTLED}
+                        phase={turnPhaseOf(
+                          block.rows,
+                          item.index === blocks.length - 1,
+                          phase,
+                          historicalStatus,
+                        )}
                         pendingIds={pendingIds}
                         outcomes={outcomes}
                         historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                        historicalStatus={firstDefined(block.rows, statusByRowId)}
+                        historicalStatus={historicalStatus}
                         historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
                         historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
                         onOpenLibrary={onOpenLibrary}
@@ -689,9 +722,7 @@ function AssistantTurn(props: {
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const state = turnStateOf(props.rows, props.phase);
-  const settlementRow = props.rows.find(
-    (row) => row.runStatus !== undefined || row.durationMs !== undefined,
-  );
+  const settlementRow = props.rows.find(carriesSettlement);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const runStatus = settlementRow?.runStatus ?? props.historicalStatus;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
@@ -876,6 +907,11 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
 
 const PROCESS_KINDS = new Set(['think', 'tool']);
 const TURN_PROCESS_KINDS = PROCESS_KINDS;
+/**
+ * 成功轮次里收进摘要的告示级别（用户裁决 2026-10-30，`topos-assistant-process-summary`
+ * 裁决 5）。失败级不在其列：它必须直接可见；收场帧那一行没有级别，也不在其列。
+ */
+const PROCESS_NOTICE_LEVELS = new Set(['warn', 'info']);
 
 /**
  * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
@@ -884,6 +920,7 @@ const TURN_PROCESS_KINDS = PROCESS_KINDS;
 function isProcessRow(row: GuiRow): boolean {
   return (
     TURN_PROCESS_KINDS.has(row.kind) ||
+    (row.kind === 'notice' && PROCESS_NOTICE_LEVELS.has(row.status ?? '')) ||
     (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
   );
 }
@@ -998,6 +1035,9 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
 /**
  * 一条提示或一次报错。
  *
+ * **只显示正文，不显示码**（用户裁决 2026-10-30）：`RUN_UNCONFINED` 一类是内部标识，
+ * 用户读不懂也用不上。码只留在 `data-notice-code` 上供排障读取。
+ *
  * 用 antd 的 `Alert`：级别（`error` / `warn` / `info`）本来就该长得不一样，
  * 而这套映射由主题 Provider 管，不必在这里自己画一套颜色。
  */
@@ -1010,7 +1050,7 @@ function NoticeRow(props: { row: GuiRow }) {
     'data-notice-code': props.row.name,
     'data-notice-level': props.row.status,
     'data-notice-count': String(repeats),
-    // 排障时码比文案有用（下面 Alert 那支自己的注释这么说）：码得抄得走，桌面壳整页禁选。
+    // 正文要抄得走，桌面壳整页禁选。
     'data-selectable': true,
     /*
      * **占一块还是占一行**，用我们自己的词说出来。
@@ -1038,8 +1078,6 @@ function NoticeRow(props: { row: GuiRow }) {
         // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
         // 而合并之后只剩最后那一条正文。
         title={`${text}${times}`}
-        // 排障时码比文案有用：文案会改，码是拿去搜的那个。
-        {...(props.row.name === undefined ? {} : { description: props.row.name })}
       />
     );
   }
@@ -1052,9 +1090,6 @@ function NoticeRow(props: { row: GuiRow }) {
         {text}
         {times}
       </span>
-      {props.row.name === undefined ? null : (
-        <span className={styles.noticeCode}>{props.row.name}</span>
-      )}
     </div>
   );
 }

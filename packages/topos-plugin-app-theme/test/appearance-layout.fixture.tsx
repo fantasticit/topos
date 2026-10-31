@@ -26,6 +26,11 @@ const snapshot = {
   ],
 };
 
+/** 经宿主写回的每一次外观补丁，按顺序记下，供浏览器用例核对「开关真的写回了」。 */
+const applied: unknown[] = [];
+(window as unknown as { __appliedAppearancePatches: unknown[] }).__appliedAppearancePatches =
+  applied;
+
 const client = {
   call: async (method: string, input?: unknown) => {
     if (method === 'appearance.tokens') {
@@ -33,6 +38,7 @@ const client = {
     }
     if (method === 'appearance.applyTheme') {
       const value = input as { appearance: Partial<typeof snapshot.appearance> };
+      applied.push(value.appearance);
       snapshot.appearance = { ...snapshot.appearance, ...value.appearance };
       document.documentElement.dataset.scheme = snapshot.appearance.scheme;
     }

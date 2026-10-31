@@ -30,18 +30,18 @@ export const calendarSyncControl = {
       throw new Error('日历同步服务未启动，请重新启动应用。');
     }
     const provider = params.provider;
-    if (provider !== 'outlook' && provider !== 'qq') {
+    if (provider !== 'outlook') {
       throw new Error('请选择邮箱类型。');
     }
     if (method === 'calendar.sync.connect') {
-      await service.connect(provider, params);
+      await service.connect();
     }
     if (method === 'calendar.sync.disconnect') {
-      await service.disconnect(provider);
+      await service.disconnect();
     }
     if (method === 'calendar.sync.now') {
-      await service.synchronize(provider);
+      await service.synchronize();
     }
-    return service.status(provider);
+    return service.status();
   },
 };

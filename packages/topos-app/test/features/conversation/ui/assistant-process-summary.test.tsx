@@ -281,6 +281,91 @@ describe('助手消息完成后收敛过程', () => {
     expect(container.querySelector('[data-row="tool"]')).not.toBeNull();
   });
 
+  it.each(['running', 'queued', 'needs-input'] as const)(
+    '相位已是下一次运行（%s）、用户那一句还没进转录时，收场的轮次保持收起',
+    (phase) => {
+      const { container } = render(
+        <TranscriptPane transcript={successfulTurn()} session={session(phase)} />,
+      );
+
+      expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+      expect(container.querySelector('[data-row="tool"]')).toBeNull();
+    },
+  );
+
+  it('结算之后到的是同一次运行的迟到帧时，这一块仍算已收场', () => {
+    const late = stateOf([
+      ...successfulTurn().rows.map((row) => ({ ...row, runId: 'r1' })),
+      {
+        id: 'tool-late',
+        kind: 'tool',
+        callId: 'c9',
+        name: 'Read',
+        frozen: true,
+        seq: 4,
+        runId: 'r1',
+      },
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={late} session={session('running')} />);
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(container.querySelector('[data-row="tool"]')).toBeNull();
+  });
+
+  it('回放的轮次结局来自记账时同样保持收起', () => {
+    const replayed = stateOf(
+      successfulTurn().rows.map((row) => ({
+        ...row,
+        durationMs: undefined,
+        runStatus: undefined,
+      })),
+    );
+
+    const { container } = render(
+      <TranscriptPane
+        transcript={replayed}
+        session={session('running')}
+        historicalStatuses={['ok']}
+      />,
+    );
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(container.querySelector('[data-row="tool"]')).toBeNull();
+  });
+
+  it('结算之后又来了另一次运行的行：这一块确实在跑，过程保持可见', () => {
+    const resumed = stateOf([
+      ...successfulTurn().rows.map((row) => ({ ...row, runId: 'r1' })),
+      {
+        id: 'tool-2',
+        kind: 'tool',
+        callId: 'c2',
+        name: 'Read',
+        frozen: false,
+        seq: 4,
+        status: 'running',
+        runId: 'r2',
+      },
+    ]);
+
+    const { container } = render(
+      <TranscriptPane transcript={resumed} session={session('running')} />,
+    );
+
+    expect(container.querySelector('[data-turn-state="thinking"]')).not.toBeNull();
+    expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+    expect(container.querySelector('[data-row="tool"]')).not.toBeNull();
+  });
+
+  it('收场之后的运行失败仍按失败呈现，不被当成上一次运行的收尾', () => {
+    const { container } = render(
+      <TranscriptPane transcript={successfulTurn()} session={session('error')} />,
+    );
+
+    expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+  });
+
   it('仍有待处理请求时不收起过程或请求入口', () => {
     const transcript = stateOf([
       {

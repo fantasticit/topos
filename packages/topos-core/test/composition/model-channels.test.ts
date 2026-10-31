@@ -185,3 +185,27 @@ describe('用途与模态兼容性', () => {
     expect(isModelCompatible(profile, requirements)).toBe(expected);
   });
 });
+
+describe('模型资料快照', () => {
+  const withChannel = () => upsertModelChannel(EMPTY_MODEL_DOC, channel, undefined);
+
+  it('资料随档案保存，保存后原样读回', () => {
+    const knowledge = {
+      maxOutputTokens: 128000,
+      toolCalls: true,
+      sources: { maxOutputTokens: 'catalog' as const },
+    };
+    const doc = upsertModelProfile(withChannel(), { ...chat('m'), knowledge });
+    expect(doc.profiles[0]?.knowledge).toEqual(knowledge);
+  });
+
+  it.each([
+    ['缺来源', { maxOutputTokens: 1 }],
+    ['来源不受支持', { sources: { contextWindow: 'guess' } }],
+    ['容量非法', { maxOutputTokens: 0, sources: {} }],
+  ])('拒绝坏资料：%s', (_label, knowledge) => {
+    expect(() =>
+      upsertModelProfile(withChannel(), { ...chat('m'), knowledge } as unknown as ModelProfile),
+    ).toThrow(TypeError);
+  });
+});

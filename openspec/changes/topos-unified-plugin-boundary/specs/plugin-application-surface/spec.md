@@ -1,5 +1,7 @@
 # 插件应用界面规范
 
+> **注记（2026-10-29）**：本规格中「短期 session」「短期 surface URL」的字面含义已被 [`topos-plugin-surface-retention`](../../../topos-plugin-surface-retention/specs/plugin-surface-retention/spec.md) 改写为「不可猜；挂载期间经 control 通道滑动续期，卸载或失效即吊销」（用户裁决 2026-10-29）。下文原文保留不改。
+
 ## ADDED Requirements
 
 ### Requirement: 通用界面槽

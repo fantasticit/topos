@@ -2,29 +2,42 @@ import { validateThinking } from '@topos/core/thinking';
 import { randomUUID } from 'node:crypto';
 
 import {
-  MAIN_MODEL_REQUIREMENTS,
   clearModelChannelSecret,
-  createOpenAITransport,
   currentModelProfile,
-  isModelCompatible,
   removeModelChannel,
   removeModelProfileWithImpact,
   selectModelProfile,
   upsertModelChannel,
   upsertModelProfile,
-  type ModelBindingSlot,
   type ModelChannel,
   type ModelDefaults,
+  type ModelKnowledge,
   type ModelModality,
   type ModelProfile,
-  type ModelProfileDoc,
   type ModelPurpose,
 } from '@topos/core';
 
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
-import { listModelsFor, mutateModelDoc, readModelDoc, selectModelFor } from './model-doc.js';
+import {
+  applyKnowledge,
+  catalogFor,
+  knowledgeStatus,
+  resolveCatalog,
+  listModelsWithKnowledge,
+  probeCatalog,
+  refreshKnowledge,
+  setKnowledgeAutoUpdate,
+} from './model-catalog-rpc.js';
+import { mutateModelDoc, selectModelFor } from './model-doc.js';
+import { withManualSources } from './model-facts.js';
+import {
+  clearIncompatible,
+  incompatibleReferenceError,
+  incompatibleReferences,
+  sameReferences,
+} from './model-references.js';
 import type { ToposHost } from './host.js';
 
 export const MODEL_METHODS = [
@@ -33,9 +46,15 @@ export const MODEL_METHODS = [
   'model.channel.upsert',
   'model.channel.remove',
   'model.catalog.list',
+  'model.catalog.probe',
   'model.profile.create-many',
   'model.profile.update',
   'model.profile.remove',
+  'model.catalog.resolve',
+  'model.profile.apply-knowledge',
+  'model.knowledge.status',
+  'model.knowledge.refresh',
+  'model.knowledge.set-auto-update',
 ] as const;
 
 const MODALITIES: readonly ModelModality[] = ['text', 'image', 'audio', 'video'];
@@ -123,6 +142,7 @@ function profileFrom(raw: unknown, id: string): ModelProfile {
     outputModalities: modalitiesOf(value.outputModalities, 'outputModalities'),
     defaults: defaultsOf(value.defaults, purpose),
     ...(value.thinking === undefined ? {} : { thinking: validateThinking(value.thinking) }),
+    ...(value.knowledge === undefined ? {} : { knowledge: value.knowledge as ModelKnowledge }),
     fillUsage,
     ...(contextWindow === undefined ? {} : { contextWindow }),
     ...(rpmLimit === undefined ? {} : { rpmLimit }),
@@ -213,37 +233,6 @@ async function removeChannel(host: ToposHost, channelId: string) {
   });
 }
 
-async function catalog(host: ToposHost, channelId: string) {
-  const doc = await readModelDoc(host.process.docs);
-  const channel = doc.channels.find((one) => one.id === channelId);
-  if (channel === undefined) {
-    throw new HostError('MODEL_CHANNEL_NOT_FOUND', '模型渠道不存在，无法同步目录。', {
-      rpcCode: -32602,
-    });
-  }
-  const apiKey = doc.channelSecrets[channelId] ?? '';
-  if (channel.auth === 'bearer' && apiKey === '') {
-    throw new HostError(
-      'MODEL_CHANNEL_AUTH_REQUIRED',
-      '该渠道尚未配置 API Key，无法同步模型目录。请补充密钥，或改用手动添加。',
-    );
-  }
-  const transport = createOpenAITransport({
-    baseUrl: channel.baseUrl,
-    apiKey,
-    auth: channel.auth,
-    timeoutMs: 15_000,
-  });
-  const entries = await transport.listModels!({ attempt: 1 });
-  const configured = new Map<string, number>();
-  for (const profile of doc.profiles.filter((one) => one.channelId === channelId)) {
-    configured.set(profile.remoteModelId, (configured.get(profile.remoteModelId) ?? 0) + 1);
-  }
-  return [...new Map(entries.map((entry) => [entry.id, entry])).values()]
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map((entry) => ({ ...entry, configuredCount: configured.get(entry.id) ?? 0 }));
-}
-
 function batchOf(params: Record<string, unknown>): readonly unknown[] {
   if (!Array.isArray(params.profiles) || params.profiles.length === 0) {
     throw invalid('profiles 必须是非空数组。');
@@ -291,62 +280,10 @@ async function createMany(host: ToposHost, params: Record<string, unknown>) {
   }
 }
 
-function incompatibleReferences(
-  doc: ModelProfileDoc,
-  profile: ModelProfile,
-  slots: readonly ModelBindingSlot[],
-): readonly string[] {
-  const references: string[] = [];
-  if (doc.currentId === profile.id && !isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS)) {
-    references.push('默认对话模型');
-  }
-  for (const slot of slots) {
-    if (doc.bindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
-      references.push(slot.label);
-    }
-  }
-  return references;
-}
-
-function sameReferences(left: readonly string[], right: readonly string[]): boolean {
-  return (
-    left.length === right.length && left.every((reference, index) => reference === right[index])
-  );
-}
-
 function confirmedReferences(params: Record<string, unknown>): readonly string[] | undefined {
   return params.confirmedIncompatibleReferences === undefined
     ? undefined
     : stringArrayOf(params.confirmedIncompatibleReferences, 'confirmedIncompatibleReferences');
-}
-
-function incompatibleReferenceError(references: readonly string[]): HostError {
-  return new HostError(
-    'MODEL_REFERENCES_INCOMPATIBLE',
-    `新的模型分类与以下引用不兼容：${references.join('、')}。请确认解除这些引用后再保存。`,
-    { details: { references } },
-  );
-}
-
-function clearIncompatible(
-  doc: ModelProfileDoc,
-  profile: ModelProfile,
-  slots: readonly ModelBindingSlot[],
-): ModelProfileDoc {
-  const nextBindings = { ...doc.bindings };
-  for (const slot of slots) {
-    if (nextBindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
-      delete nextBindings[slot.key];
-    }
-  }
-  return {
-    ...doc,
-    currentId:
-      doc.currentId === profile.id && !isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS)
-        ? null
-        : doc.currentId,
-    bindings: nextBindings,
-  };
 }
 
 async function updateProfile(host: ToposHost, params: Record<string, unknown>) {
@@ -355,7 +292,8 @@ async function updateProfile(host: ToposHost, params: Record<string, unknown>) {
     const profile = profileFrom(params, id);
     const confirmed = confirmedReferences(params);
     return await mutateModelDoc(host.process.docs, (doc) => {
-      if (!doc.profiles.some((one) => one.id === id)) {
+      const previous = doc.profiles.find((one) => one.id === id);
+      if (previous === undefined) {
         throw new HostError('MODEL_NOT_FOUND', '要修改的模型配置不存在。', {
           rpcCode: -32602,
         });
@@ -370,7 +308,7 @@ async function updateProfile(host: ToposHost, params: Record<string, unknown>) {
       }
       const base = references.length === 0 ? doc : clearIncompatible(doc, profile, slots);
       return {
-        doc: upsertModelProfile(base, profile),
+        doc: upsertModelProfile(base, withManualSources(previous, profile)),
         result: { id, clearedReferences: references },
       };
     });
@@ -400,7 +338,7 @@ export async function handleModel(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   if (method === 'model.list') {
-    return listModelsFor(host.process.docs, pluginModelSlots(host));
+    return listModelsWithKnowledge(host);
   }
   if (method === 'model.select') {
     return selectModelFor(host.process.docs, requiredString(params, 'profileId'));
@@ -412,7 +350,25 @@ export async function handleModel(
     return removeChannel(host, requiredString(params, 'channelId'));
   }
   if (method === 'model.catalog.list') {
-    return catalog(host, requiredString(params, 'channelId'));
+    return catalogFor(host, requiredString(params, 'channelId'));
+  }
+  if (method === 'model.catalog.probe') {
+    return probeCatalog(host, params);
+  }
+  if (method === 'model.catalog.resolve') {
+    return resolveCatalog(host, params);
+  }
+  if (method === 'model.profile.apply-knowledge') {
+    return applyKnowledge(host, params);
+  }
+  if (method === 'model.knowledge.status') {
+    return knowledgeStatus(host);
+  }
+  if (method === 'model.knowledge.refresh') {
+    return refreshKnowledge(host);
+  }
+  if (method === 'model.knowledge.set-auto-update') {
+    return setKnowledgeAutoUpdate(host, params);
   }
   if (method === 'model.profile.create-many') {
     return createMany(host, params);

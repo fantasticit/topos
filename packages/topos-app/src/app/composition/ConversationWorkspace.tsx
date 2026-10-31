@@ -21,17 +21,25 @@ import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
-import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
+import type {
+  WorkspaceBrowserPort,
+  WorkspaceFileOpenRequest,
+} from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
+import {
+  LocalReferenceProvider,
+  type LocalReferenceResolver,
+} from '@/shared/ui/LocalReferenceProvider.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
-import { ConversationOverlays } from './ConversationOverlays.js';
+import { RetainedConversationOverlays } from './ConversationOverlays.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import type { DockPluginInfo } from '@/features/conversation/index.js';
@@ -106,6 +114,7 @@ export interface ConversationWorkspaceProps {
         workspaceId: string;
         onClose: () => void;
         onRevealWorkspace?: (() => void) | undefined;
+        request?: WorkspaceFileOpenRequest | undefined;
       }
     | undefined;
   readonly composer: ReactNode;
@@ -114,6 +123,8 @@ export interface ConversationWorkspaceProps {
         readonly appearance?: AppearancePlatformPort | undefined;
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
+        /** 全目录：保留层按包摘要判身份。 */
+        readonly catalog?: readonly PluginCatalogRow[] | undefined;
         readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
         /** 实时卡实例的界面（design §23.22）。 */
         readonly transcriptCards?:
@@ -132,6 +143,11 @@ export interface ConversationWorkspaceProps {
   /** 「在……中查看」：打开文件来源所属插件的界面；不给即不摆这个入口。 */
   readonly onOpenLibrary?: (() => void) | undefined;
   readonly onOpenWorkspaceFiles: () => void;
+  /**
+   * 正文里的本地路径怎么判、怎么开（design.md D2，topos-workspace-file-links）。只包住转录：
+   * 右栏里预览的 Markdown 文件、插件界面里的正文不在工作区根目录的语境里，照旧降级为文字。
+   */
+  readonly localReferences?: LocalReferenceResolver | undefined;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
@@ -197,6 +213,33 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
   }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
   const onClose = useCallback(() => setSelection(null), []);
   return { actions, surface, onClose };
+}
+
+/** 观察面弹窗的保留层：在会话键与对话页分支之外挂载，切会话、离开对话页都不卸载。 */
+function retainedOverlaysOf(
+  props: ConversationWorkspaceProps,
+  overlays: ReturnType<typeof useConversationOverlays>,
+) {
+  const conversation =
+    props.sessionId === null
+      ? undefined
+      : {
+          sessionId: props.sessionId,
+          title: props.current?.preview ?? '',
+          pulse: props.transcript.lastSeq,
+        };
+  return (
+    <RetainedConversationOverlays
+      appearance={props.overlays?.appearance}
+      bridge={props.overlays?.bridge}
+      surfaces={props.overlays?.surfaces ?? []}
+      catalog={props.overlays?.catalog}
+      conversation={conversation}
+      workspaceId={props.workspace?.id}
+      open={routeIsTranscript(props.route) ? overlays.surface : undefined}
+      onClose={overlays.onClose}
+    />
+  );
 }
 
 function routeIsTranscript(route: MainRoute): boolean {
@@ -318,6 +361,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     overlayActions: overlays.actions,
   });
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
+  // 检视列第一次打开之后常驻（关右栏、离开对话页只隐藏），插件分区因此不随开合重载。
+  const inspectorMounted = useLatched(inspectorVisible);
+  const sessionKey = props.sessionId ?? '';
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
@@ -328,159 +374,171 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
+  const launchpad = props.composerPlacement === 'launchpad';
   return (
     <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+      {/*
+       * 会话一换，对话这一侧整体重来（抬头、正文、输入坞各自带会话键）；检视列不在会话键之下，
+       * 它的插件分区按会话多实例保留（A 类）。
+       */}
       <RequestInteractionProvider
-        key={props.sessionId}
         pending={props.onAnswer === undefined ? undefined : pending}
         onAnswer={props.onAnswer ?? (async () => false)}
         sendShortcut={props.sendShortcut}
       >
-        {monitorOpen ? null : header}
-        {props.composerPlacement === 'launchpad' ? (
-          <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
+        {/*
+         * 抬头与起始页正文是同级节点，各自按会话键重挂，键必须带各自的前缀：同级同键时 React
+         * 只认其中一个，会话键一变，另一个的旧 DOM（连同工作栏）就脱离树留在原地。
+         */}
+        <Fragment key={`header:${sessionKey}`}>{monitorOpen ? null : header}</Fragment>
+        {launchpad ? (
+          <div
+            key={`launchpad:${sessionKey}`}
+            className={cx(styles.body, styles.bodyCentered)}
+            data-scroll-pane="true"
+          >
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}
               {props.composer}
             </div>
           </div>
-        ) : (
+        ) : null}
+        {/*
+         * 工作区这一格在起始页下同样挂着（隐藏），只是不画对话列：检视列住在它里面，新建对话、
+         * 切工作区（都会回到起始页）时插件分区因此不随之卸载（A 类保留）。
+         */}
+        <div
+          ref={resize.contentRef}
+          className={styles.workArea}
+          hidden={props.composerPlacement !== 'transcript'}
+          data-work-area="true"
+          data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
+          data-inspector-open={String(inspectorVisible)}
+          /*
+           * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
+           * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
+           * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
+           * 整块预览压成八个像素宽。
+           */
+          data-transcript-preview-resizable={String(resizable)}
+          {...overlay.workArea}
+          style={resize.style}
+        >
           <div
-            ref={resize.contentRef}
-            className={styles.workArea}
-            hidden={props.composerPlacement === 'hidden'}
-            data-work-area="true"
-            data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
-            data-inspector-open={String(inspectorVisible)}
-            /*
-             * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
-             * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
-             * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
-             * 整块预览压成八个像素宽。
-             */
-            data-transcript-preview-resizable={String(resizable)}
-            {...overlay.workArea}
-            style={resize.style}
+            className={styles.conversationColumn}
+            data-conversation-column="true"
+            {...overlay.column}
           >
-            <div
-              className={styles.conversationColumn}
-              data-conversation-column="true"
-              {...overlay.column}
-            >
-              {monitorOpen ? header : null}
-              <div className={styles.stage} data-scroll-stage="true">
-                <div
-                  className={cx(
-                    styles.body,
-                    props.route === 'transcript' ? styles.bodyTranscript : undefined,
-                    props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
-                  )}
-                  {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
-                  ref={props.route === 'transcript' ? undefined : view.setPane}
-                >
-                  {props.route === 'transcript' ? (
-                    /*
-                     * **缩略图的提供方在这里接上。**
-                     *
-                     * 与 `preview.seam` 同一条纪律：定义在下游、提供方由装配点传、
-                     * 缺省一个都不接，不接的结果是图片产物退回内嵌文件行——那是明确的
-                     * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
-                     * 所以走上下文而不是再加一格 prop。
-                     */
-                    <ConversationOverlays
-                      appearance={props.overlays?.appearance}
-                      bridge={props.overlays?.bridge}
-                      conversation={{
-                        sessionId: props.sessionId ?? '',
-                        title: props.current?.preview ?? '',
-                        pulse: props.transcript.lastSeq,
-                      }}
-                      onClose={overlays.onClose}
-                      surface={overlays.surface}
-                    >
+            {launchpad ? null : (
+              <Fragment key={sessionKey}>
+                {monitorOpen ? header : null}
+                <div className={styles.stage} data-scroll-stage="true">
+                  <div
+                    className={cx(
+                      styles.body,
+                      props.route === 'transcript' ? styles.bodyTranscript : undefined,
+                      props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
+                    )}
+                    {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
+                    ref={props.route === 'transcript' ? undefined : view.setPane}
+                  >
+                    {props.route === 'transcript' ? (
+                      /*
+                       * **缩略图的提供方在这里接上。**
+                       *
+                       * 与 `preview.seam` 同一条纪律：定义在下游、提供方由装配点传、
+                       * 缺省一个都不接，不接的结果是图片产物退回内嵌文件行——那是明确的
+                       * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
+                       * 所以走上下文而不是再加一格 prop。
+                       */
                       <ThumbnailSourceProvider source={props.onThumbnail}>
-                        <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
-                          <DerivedSessionLogProvider port={props.derivedSessionLog}>
-                            <LiveInstanceProvider port={liveInstances}>
-                              <TranscriptPane
-                                key={props.current?.sessionId ?? 'empty-transcript'}
-                                transcript={props.transcript}
-                                {...(props.historicalDurations === undefined
-                                  ? {}
-                                  : { historicalDurations: props.historicalDurations })}
-                                {...(props.historicalStatuses === undefined
-                                  ? {}
-                                  : { historicalStatuses: props.historicalStatuses })}
-                                {...(props.historicalFinishedAts === undefined
-                                  ? {}
-                                  : { historicalFinishedAts: props.historicalFinishedAts })}
-                                {...(props.historicalRunIds === undefined
-                                  ? {}
-                                  : { historicalRunIds: props.historicalRunIds })}
-                                session={props.current}
-                                files={transcriptFiles}
-                                filesOmitted={props.filesOmitted}
-                                scrollPaneRef={view.setPane}
-                                {...(props.onOpenLibrary === undefined
-                                  ? {}
-                                  : { onOpenLibrary: openLibrary })}
-                                onOpenFile={openTranscriptArtifact}
-                                {...(visiblePreview === null
-                                  ? {}
-                                  : { sidePreviewId: visiblePreview.id })}
-                                onCloseSidePreview={closeTranscriptPreview}
-                                {...(props.onRetrieve === undefined
-                                  ? {}
-                                  : { onRetrieve: props.onRetrieve })}
-                              />
-                            </LiveInstanceProvider>
-                          </DerivedSessionLogProvider>
-                        </PluginPresenceProvider>
+                        <LocalReferenceProvider resolver={props.localReferences}>
+                          <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
+                            <DerivedSessionLogProvider port={props.derivedSessionLog}>
+                              <LiveInstanceProvider port={liveInstances}>
+                                <TranscriptPane
+                                  key={props.current?.sessionId ?? 'empty-transcript'}
+                                  transcript={props.transcript}
+                                  {...(props.historicalDurations === undefined
+                                    ? {}
+                                    : { historicalDurations: props.historicalDurations })}
+                                  {...(props.historicalStatuses === undefined
+                                    ? {}
+                                    : { historicalStatuses: props.historicalStatuses })}
+                                  {...(props.historicalFinishedAts === undefined
+                                    ? {}
+                                    : { historicalFinishedAts: props.historicalFinishedAts })}
+                                  {...(props.historicalRunIds === undefined
+                                    ? {}
+                                    : { historicalRunIds: props.historicalRunIds })}
+                                  session={props.current}
+                                  files={transcriptFiles}
+                                  filesOmitted={props.filesOmitted}
+                                  scrollPaneRef={view.setPane}
+                                  {...(props.onOpenLibrary === undefined
+                                    ? {}
+                                    : { onOpenLibrary: openLibrary })}
+                                  onOpenFile={openTranscriptArtifact}
+                                  {...(visiblePreview === null
+                                    ? {}
+                                    : { sidePreviewId: visiblePreview.id })}
+                                  onCloseSidePreview={closeTranscriptPreview}
+                                  {...(props.onRetrieve === undefined
+                                    ? {}
+                                    : { onRetrieve: props.onRetrieve })}
+                                />
+                              </LiveInstanceProvider>
+                            </DerivedSessionLogProvider>
+                          </PluginPresenceProvider>
+                        </LocalReferenceProvider>
                       </ThumbnailSourceProvider>
-                    </ConversationOverlays>
+                    ) : null}
+                  </div>
+                  {props.route === 'transcript' ? (
+                    <>
+                      <ScrollToLatest
+                        pane={view.pane}
+                        stickKey={props.transcript.lastSeq}
+                        jumpKey={userSignal}
+                      />
+                    </>
                   ) : null}
                 </div>
-                {props.route === 'transcript' ? (
-                  <>
-                    <ScrollToLatest
-                      pane={view.pane}
-                      stickKey={props.transcript.lastSeq}
-                      jumpKey={userSignal}
-                    />
-                  </>
-                ) : null}
-              </div>
-              {props.composer}
-            </div>
-            {/*
-             * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
-             * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
-             *
-             * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
-             * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
-             * 而下一个人读注释会以为判据在这里。
-             */}
-            {resizable ? resize.handle : null}
-            {inspectorVisible ? (
-              <ConversationInspector
-                state={inspector}
-                sessionId={props.sessionId}
-                paneRef={resize.paneRef}
-                rows={props.transcript.rows}
-                background={background}
-                workspaceFiles={props.workspaceFiles}
-                view={props.view}
-                files={props.files}
-                fileActions={props.fileActions}
-                onOpenExternally={props.onOpenExternally}
-                sections={inspectorSectionsOf(props)}
-                {...activityPluginsOf(props)}
-              />
-            ) : null}
+                {props.composer}
+              </Fragment>
+            )}
           </div>
-        )}
+          {/*
+           * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
+           * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
+           *
+           * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
+           * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
+           * 而下一个人读注释会以为判据在这里。
+           */}
+          {resizable ? resize.handle : null}
+          {inspectorMounted ? (
+            <ConversationInspector
+              hidden={!inspectorVisible}
+              state={inspector}
+              sessionId={props.sessionId}
+              paneRef={resize.paneRef}
+              rows={props.transcript.rows}
+              background={background}
+              workspaceFiles={props.workspaceFiles}
+              view={props.view}
+              files={props.files}
+              fileActions={props.fileActions}
+              onOpenExternally={props.onOpenExternally}
+              sections={inspectorSectionsOf(props)}
+              {...activityPluginsOf(props)}
+            />
+          ) : null}
+        </div>
       </RequestInteractionProvider>
+      {/* 观察面弹窗在会话键与对话页分支之外：切会话、离开对话页都不卸载（A 类保留）。 */}
+      {retainedOverlaysOf(props, overlays)}
       <ManagementArea
         visible={props.composerPlacement === 'hidden'}
         workbench={props.routeLayout === 'workspace'}

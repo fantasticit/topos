@@ -57,6 +57,8 @@ export function PluginSettingsPane(props: {
       <PluginSurfaceHost
         key={attempt}
         active
+        /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+        coversWorkbar
         visible={props.visible !== false}
         surface={props.surface}
         appearance={props.platform.appearance}

@@ -90,7 +90,9 @@ async function openedSession() {
 }
 
 function pane(): Element | null {
-  return document.querySelector('[data-page-preview]');
+  // 关右栏是隐藏不卸载（插件分区保留）：只算此刻看得见的那一格。
+  const found = document.querySelector('[data-page-preview]');
+  return found !== null && found.closest('[hidden]') === null ? found : null;
 }
 
 describe('本机网页一路走到预览区', () => {

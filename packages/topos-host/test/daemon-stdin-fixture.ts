@@ -9,6 +9,9 @@
  * 用法：`node <tsx> test/daemon-stdin-fixture.ts <home>`，**cwd 必须是包根**
  * （`@/` 的解析走那份 tsconfig 的 `paths`）。
  */
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { startFromArgv } from '@/main.js';
 
 const home = process.argv[2];
@@ -19,5 +22,15 @@ if (home === undefined) {
 const startup = startFromArgv(['--home', home]);
 if (process.argv[3] === 'stop-during-startup') {
   process.kill(process.pid, 'SIGTERM');
+}
+/** 回填写到的必须是这个进程的 `process.env`：下游读的都是这一张表。 */
+const reportPath = process.argv[3] === 'report-path' ? process.argv[4] : undefined;
+if (reportPath !== undefined) {
+  const watch = setInterval(() => {
+    if (process.env.PATH?.split(':').includes(reportPath)) {
+      clearInterval(watch);
+      writeFileSync(path.join(home, 'hydrated-path'), process.env.PATH);
+    }
+  }, 20);
 }
 await startup;

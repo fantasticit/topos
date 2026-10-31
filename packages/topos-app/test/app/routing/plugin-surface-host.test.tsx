@@ -541,16 +541,23 @@ describe('通用插件界面容器', () => {
     expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 
-  it('非路由页面保持原有的即时加载反馈', () => {
-    render(
-      <PluginSurfaceHost
-        active
-        bridge={bridgeOf(() => new Promise(() => undefined))}
-        surface={{ ...surface, slot: 'settings', layout: 'page' }}
-      />,
-    );
-    expect(screen.getByRole('status').getAttribute('data-surface-state')).toBe('loading');
-  });
+  it.each(['settings', 'conversation-overlay', 'composer-addon'] as const)(
+    '%s 槽同样在 150 ms 内不显示加载占位，超过才显示',
+    (slot) => {
+      vi.useFakeTimers();
+      render(
+        <PluginSurfaceHost
+          active
+          bridge={bridgeOf(() => new Promise(() => undefined))}
+          surface={{ ...surface, slot, layout: 'page' }}
+        />,
+      );
+      expect(document.querySelector('[data-surface-state="loading"]')).toBeNull();
+      act(() => vi.advanceTimersByTime(150));
+      expect(document.querySelector('[data-surface-state="loading"]')).not.toBeNull();
+      vi.useRealTimers();
+    },
+  );
 
   it('快速就绪时不显示骨架，持续加载才显示稳定占位', async () => {
     vi.useFakeTimers();

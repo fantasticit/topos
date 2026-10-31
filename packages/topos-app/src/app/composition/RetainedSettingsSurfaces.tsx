@@ -1,12 +1,18 @@
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import { surfaceIdentity, surfaceKey } from '@/app/routing/surface-identity.js';
+import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { RetainedSurfaceFrame, useRetainedSurfaces } from '@/app/routing/surface-retention.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+  type PluginCatalogSurface,
+} from '@/features/capabilities/data/index.js';
 import type { PluginSettingsPlatform } from './PluginSettingsPane.js';
 import { PluginSettingsPane } from './PluginSettingsPane.js';
 import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
-import { useRouteSurfaceCache } from './use-route-surface-cache.js';
 import styles from './app-settings.module.css';
 
 interface Props {
-  /** 弹窗关闭时没有活动栏目：全部隐藏，上一个活动栏目从此刻起计保留期。 */
+  /** 弹窗关闭时没有活动栏目：全部隐藏。 */
   readonly open: boolean;
   readonly nav: readonly SettingsNavSection[];
   readonly pane: SettingsPane;
@@ -15,77 +21,85 @@ interface Props {
   readonly onDismiss: () => void;
 }
 
-const connections = new WeakMap<object, number>();
-let lastConnection = 0;
+type Item =
+  | { readonly kind: 'pane'; readonly pane: string; readonly surface: PluginCatalogSurface }
+  | { readonly kind: 'diagnostics'; readonly surface: PluginCatalogSurface };
 
 /**
- * 连接代次：宿主桥对象的身份。重连（含宿主重启）时壳换一条新桥，旧会话的 token 与端口
- * 在新宿主那边都不认，旧页面必须整体作废，而不是挂着旧端口等用户回来。
- */
-function connectionOf(bridge: object | undefined): number {
-  if (bridge === undefined) {
-    return 0;
-  }
-  let id = connections.get(bridge);
-  if (id === undefined) {
-    lastConnection += 1;
-    id = lastConnection;
-    connections.set(bridge, id);
-  }
-  return id;
-}
-
-/**
- * 保留访问过的插件栏目，跨栏目切换，也跨「关闭—重开」（外壳首次打开后常驻，S3）。
- * 键包含插件摘要、工作区与连接代次；任一变化即丢弃旧会话。隐藏栏目暂停订阅并退出键盘导航。
+ * 设置弹窗里插件那几格的统一保留层（外壳首次打开后常驻）：左栏插件栏目，以及「诊断」栏目里
+ * 插件自有的诊断块。访问过的隐藏保留，跨栏目、跨「关闭—重开」，不按数量、不按时间淘汰；
+ * 插件停用或包摘要变化即卸载。工作区只决定命中哪一条，旧工作区的条目隐藏着、切回命中。
+ * 连接不再进键：重连后由承载器续期判定，宿主没重启时不重载。
  */
 export function RetainedSettingsSurfaces(props: Props) {
-  const connection = connectionOf(props.platform.bridge);
-  const items = props.nav
-    .flatMap((section) => section.items)
-    .flatMap((item) => {
-      const surface = item.surface;
-      if (surface === undefined) {
-        return [];
-      }
-      const digest = props.catalog.find((plugin) => plugin.id === surface.pluginId)?.digest;
-      return [
-        {
-          pane: item.key,
-          surface,
-          key: JSON.stringify([
-            item.key,
-            surface.pluginId,
-            surface.id,
-            digest,
-            props.platform.workspace?.id,
-            connection,
-          ]),
-        },
-      ];
-    });
-  const activeKey = props.open ? items.find((item) => item.pane === props.pane)?.key : undefined;
-  const retained = useRouteSurfaceCache(activeKey, items.map((item) => item.key).join('\n'));
-  return items.map((item) => {
-    const generation = retained.get(item.key);
-    if (generation === undefined) {
-      return null;
-    }
-    const visible = item.key === activeKey;
+  const workspace = props.platform.workspace;
+  const items: Item[] = [
+    ...props.nav
+      .flatMap((section) => section.items)
+      .flatMap((item) =>
+        item.surface === undefined
+          ? []
+          : [{ kind: 'pane' as const, pane: item.key, surface: item.surface }],
+      ),
+    ...activeCatalogSurfaces(props.catalog, 'settings')
+      .filter((surface) => surface.settingsPlacement === 'diagnostics')
+      .map((surface) => ({ kind: 'diagnostics' as const, surface })),
+  ];
+  const candidates = items.map((item) => {
+    const identity = surfaceIdentity(
+      item.kind === 'pane' ? `settings:${item.pane}` : 'settings:diagnostics',
+      item.surface,
+      props.catalog,
+    );
+    return {
+      key: surfaceKey(identity, workspace?.id),
+      identity,
+      value: { item, workspace },
+      transient: workspace === undefined,
+      context: { workspaceId: workspace?.id },
+    };
+  });
+  const active = props.open
+    ? candidates
+        .filter(({ value: { item } }) =>
+          item.kind === 'pane' ? item.pane === props.pane : props.pane === 'diagnostics',
+        )
+        .map((candidate) => candidate.key)
+    : [];
+  const retained = useRetainedSurfaces(active, candidates);
+  return retained.map((entry) => {
+    const { item } = entry.value;
+    const platform = {
+      ...props.platform,
+      ...(entry.value.workspace === undefined ? {} : { workspace: entry.value.workspace }),
+    };
     return (
-      <div
-        key={`${item.key}:${generation}`}
-        className={styles.retainedSettingsSurface}
-        hidden={!visible}
-        inert={!visible}
+      <RetainedSurfaceFrame
+        key={entry.key}
+        visible={entry.visible}
+        className={item.kind === 'pane' ? styles.retainedSettingsSurface : undefined}
       >
-        <PluginSettingsPane
-          surface={item.surface}
-          platform={props.platform}
-          visible={visible}
-          onDismiss={props.onDismiss}
-        />
-      </div>
+        {item.kind === 'pane' ? (
+          <PluginSettingsPane
+            surface={item.surface}
+            platform={platform}
+            visible={entry.visible}
+            onDismiss={props.onDismiss}
+          />
+        ) : (
+          <section className={styles.diagnosticsSurface} data-plugin-diagnostics-surface="true">
+            <PluginSurfaceHost
+              active
+              /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+              coversWorkbar
+              visible={entry.visible}
+              appearance={platform.appearance}
+              bridge={platform.bridge}
+              surface={item.surface}
+            />
+          </section>
+        )}
+      </RetainedSurfaceFrame>
     );
   });
 }

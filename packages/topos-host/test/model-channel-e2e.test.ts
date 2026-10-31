@@ -161,7 +161,7 @@ describe('模型渠道真实接线冒烟', () => {
       const channelId = (channel as { result: { id: string } }).result.id;
       const catalog = await rpc(host, 'model.catalog.list', { channelId });
       expect(catalog).toMatchObject({
-        result: [{ id: 'chat-model' }, { id: 'embedding-model' }],
+        result: { entries: [{ id: 'chat-model' }, { id: 'embedding-model' }] },
       });
       const created = await rpc(host, 'model.profile.create-many', {
         profiles: [

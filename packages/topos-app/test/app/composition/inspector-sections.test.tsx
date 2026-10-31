@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
+import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
@@ -104,8 +105,18 @@ function monitor(
   sections: InspectorSectionsInput,
   files: readonly FileEntry[] = [],
   rows: readonly GuiRow[] = [],
+  sessionId = 's1',
+  visible = true,
 ) {
-  return <ConversationMonitor rows={rows} files={files} sessionId="s1" sections={sections} />;
+  return (
+    <ConversationMonitor
+      rows={rows}
+      files={files}
+      sessionId={sessionId}
+      sections={sections}
+      visible={visible}
+    />
+  );
 }
 
 const ports = new Map<string, TestPort>();
@@ -128,9 +139,7 @@ async function report(surfaceId: string, summary: Record<string, unknown>): Prom
 }
 
 function handshake(surfaceId: string): TestPort {
-  const frame = document.querySelector<HTMLIFrameElement>(
-    `iframe[data-plugin-surface="${surfaceId}"]`,
-  );
+  const frame = currentOrAny<HTMLIFrameElement>(`iframe[data-plugin-surface="${surfaceId}"]`);
   if (frame?.contentWindow === null || frame === null) {
     throw new Error(`分区 ${surfaceId} 没有 iframe。`);
   }
@@ -157,7 +166,15 @@ function handshake(surfaceId: string): TestPort {
 }
 
 function sectionElement(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-inspector-section="${id}"]`);
+  return currentOrAny<HTMLElement>(`[data-inspector-section="${id}"]`);
+}
+
+/** 分区按会话保留：先找当前会话那一份，没有再退回任意一份。 */
+function currentOrAny<T extends Element>(selector: string): T | null {
+  return (
+    document.querySelector<T>(`[data-retained-surface="visible"] ${selector}`) ??
+    document.querySelector<T>(selector)
+  );
 }
 
 describe('会话检视分区槽', () => {
@@ -195,6 +212,80 @@ describe('会话检视分区槽', () => {
     expect(sectionElement('workspace-bound')?.getAttribute('data-section-state')).toBe('ready');
   });
 
+  it('切到别的会话再切回、关右栏再打开：分区仍是同一个 iframe，不再打开会话', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    const frame = sectionElement('per-session')?.querySelector('iframe');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+    expect(frame?.isConnected).toBe(true);
+    expect(frame?.closest('[hidden]')).not.toBeNull();
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's1', false));
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    expect(sectionElement('per-session')?.querySelector('iframe')).toBe(frame);
+    expect(frame?.closest('[hidden]')).toBeNull();
+    expect(opensOf(bridge)).toBe(2);
+  });
+
+  it('隐藏会话里的分区随当前目录走：插件停用即卸下并吊销，不等续期被拒', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(2);
+
+    const disabled = { ...surface, pluginState: 'disabled' as const };
+    view.rerender(monitor({ surfaces: [disabled], bridge }, [], [], 's2'));
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(0);
+    expect(closedOf(bridge).sort()).toEqual(['session-1', 'session-2']);
+  });
+
+  it('隐藏会话里的分区随包摘要变化卸下并吊销；当前会话的按新摘要重开', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const catalog = (digest: string) => [{ id: surface.pluginId, digest }];
+    const input = (digest: string) => ({ surfaces: [surface], bridge, catalog: catalog(digest) });
+    const view = render(monitor(input('sha256:1'), [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    view.rerender(monitor(input('sha256:1'), [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+
+    view.rerender(monitor(input('sha256:2'), [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(3));
+    expect(closedOf(bridge).sort()).toEqual(['session-1', 'session-2']);
+    expect(document.querySelectorAll('iframe[data-plugin-surface="per-session"]')).toHaveLength(1);
+  });
+
+  it('隐藏会话里的分区重连后经新桥续期，切回直接显示、不重新打开', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'per-session', title: '会话分区' });
+    const view = render(monitor({ surfaces: [surface], bridge }, [], [], 's1'));
+    await screen.findByTitle('会话分区');
+    const frame = sectionElement('per-session')?.querySelector('iframe');
+    view.rerender(monitor({ surfaces: [surface], bridge }, [], [], 's2'));
+    await waitFor(() => expect(opensOf(bridge)).toBe(2));
+
+    view.rerender(monitor({ surfaces: [surface] }, [], [], 's2'));
+    const next = okBridge();
+    view.rerender(monitor({ surfaces: [surface], bridge: next }, [], [], 's2'));
+    await waitFor(() =>
+      expect(
+        next.call.mock.calls.filter(([method]) => method === 'plugin.surface.renew'),
+      ).toHaveLength(2),
+    );
+    view.rerender(monitor({ surfaces: [surface], bridge: next }, [], [], 's1'));
+    expect(sectionElement('per-session')?.querySelector('iframe')).toBe(frame);
+    expect(opensOf(next)).toBe(0);
+  });
+
   it('切换工作区后重新打开分区并等待新工作区的答复', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const bridge = okBridge();
@@ -204,13 +295,13 @@ describe('会话检视分区槽', () => {
     );
     await screen.findByTitle('工作区分区');
     await report('changing-workspace', { active: true, count: 1 });
-    const opens = bridge.call.mock.calls.length;
+    const opens = opensOf(bridge);
 
     view.rerender(monitor({ surfaces: [surface], bridge, workspace: { id: 'w2', name: '乙' } }));
     expect(sectionElement('changing-workspace')?.getAttribute('data-section-state')).toBe(
       'loading',
     );
-    await waitFor(() => expect(bridge.call.mock.calls.length).toBe(opens + 1));
+    await waitFor(() => expect(opensOf(bridge)).toBe(opens + 1));
     await waitFor(() =>
       expect(sectionElement('changing-workspace')?.querySelector('iframe')).not.toBeNull(),
     );
@@ -274,7 +365,9 @@ describe('会话检视分区槽', () => {
 
     expect(sectionElement('counted')?.getAttribute('data-section-state')).toBe('loading');
     expect(sectionElement('counted')?.querySelector('[data-inspector-count]')).toBeNull();
-    expect(sectionElement('counted')?.querySelector('[role="status"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(sectionElement('counted')?.querySelector('[role="status"]')).not.toBeNull(),
+    );
 
     await report('counted', { count: 4, height: 132 });
 
@@ -284,6 +377,17 @@ describe('会话检视分区槽', () => {
     expect(element?.querySelector<HTMLElement>('[data-inspector-body]')?.style.height).toBe(
       '132px',
     );
+  });
+
+  it('分区自带的占位与其余槽位同样延迟出现：首帧只有标题，持续加载才显示占位（UX S4）', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    render(monitor({ surfaces: [section({ id: 'slow', title: '缓慢' })], bridge: okBridge() }));
+    const placeholder = () =>
+      sectionElement('slow')?.querySelector('[data-inspector-body] > [role="status"]');
+
+    expect(sectionElement('slow')?.getAttribute('data-section-state')).toBe('loading');
+    expect(placeholder()).toBeNull();
+    await waitFor(() => expect(placeholder()).not.toBeNull());
   });
 
   it('when-active 分区自报有内容前不占版面；未答复时整页签只显示一组占位', async () => {
@@ -453,6 +557,68 @@ describe('会话检视分区槽', () => {
   });
 
   /*
+   * UX S3b 裁决：检视分区的整组说明与页面型界面的断连说明是同一句（同一来源），不另立一套措辞。
+   * 不断言字面，只比两处读出来的是否同一句。
+   */
+  it('后台服务断连：检视分区那一条说明与页面型界面的断连说明是同一句', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const surfaces = [section({ id: 'one', title: '一' })];
+    const view = render(monitor({ surfaces, bridge: okBridge() }));
+    await screen.findByTitle('一');
+    view.rerender(monitor({ surfaces, bridge: undefined }));
+    const inspectorNotice = view.container.querySelector('[data-inspector-disconnected]');
+
+    const page = {
+      ...section({ id: 'page', title: '页面' }),
+      slot: 'route' as const,
+      layout: 'page' as const,
+    };
+    const host = render(<PluginSurfaceHost active bridge={okBridge()} surface={page} />);
+    await waitFor(() => expect(host.container.querySelector('iframe')).not.toBeNull());
+    host.rerender(<PluginSurfaceHost active bridge={undefined} surface={page} />);
+    const pageNotice = host.container.querySelector('[data-surface-state="disconnected"]');
+
+    expect(pageNotice?.textContent).toBeTruthy();
+    expect(inspectorNotice?.getAttribute('role')).toBe('status');
+    expect(inspectorNotice?.textContent).toBe(pageNotice?.textContent);
+  });
+
+  /*
+   * 断连越过有效期再重连（design「断连与重连」失效表）：断连期间不得经已断开的桥续期或重开，
+   * 重连后经新桥续期，宿主因已过期拒绝即作废重开；分区恢复，不停在失败态，用户无需点「重新加载」。
+   */
+  it('后台服务断连越过有效期后重连：分区经新桥重开并恢复，不停在失败态', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const host = expiringHost();
+      const surfaces = [section({ id: 'lease', title: '租约分区' })];
+      const first = host.bridge();
+      const view = render(monitor({ surfaces, bridge: first }));
+      await settleFake();
+      await reportFake('lease', { count: 1 });
+      expect(sectionElement('lease')?.getAttribute('data-section-state')).toBe('ready');
+
+      host.disconnect(first);
+      view.rerender(monitor({ surfaces, bridge: undefined }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(EXPIRING_TTL + 30_000);
+      });
+      await settleFake();
+
+      const next = host.bridge();
+      view.rerender(monitor({ surfaces, bridge: next }));
+      await settleFake();
+
+      expect(sectionElement('lease')?.getAttribute('data-section-state')).not.toBe('failed');
+      expect(host.opensOn(next)).toBe(1);
+      expect(sectionElement('lease')?.querySelector('iframe')?.src).toContain('/opaque-2/');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /*
    * 让位（design §23.22）：分区报了 `absorbsActivity` 且可见时，「任务」分区不再重复它所属插件的
    * 活动行；与它无依赖关系的插件的行照常在——插件不能借这一格藏别人的行。
    */
@@ -461,7 +627,8 @@ describe('会话检视分区槽', () => {
     const owner = '@fixture/section-owner';
     const surfaces = [section({ id: 'absorbing', title: '替身', visibleWhen: 'when-active' })];
     const own = activityRows([{ key: 'a', owner, status: 'running' }]);
-    const view = render(monitor({ surfaces, bridge: okBridge() }, [], own));
+    const bridge = okBridge();
+    const view = render(monitor({ surfaces, bridge }, [], own));
     await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
 
@@ -473,11 +640,95 @@ describe('会话检视分区槽', () => {
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).toBeNull();
 
     const others = activityRows([{ key: 'b', owner: '@fixture/unrelated', status: 'running' }]);
-    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], [...own, ...others]));
+    view.rerender(monitor({ surfaces, bridge }, [], [...own, ...others]));
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
 
     await report('absorbing', { active: false, absorbsActivity: true });
-    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], own));
+    view.rerender(monitor({ surfaces, bridge }, [], own));
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
   });
 });
+
+const EXPIRING_TTL = 300_000;
+
+/**
+ * 带有效期的假宿主：断开的桥上任何调用立即失败（同通道关闭后的 rpc 客户端）；续期按此刻是否
+ * 已过有效期决定延长还是拒绝。
+ */
+function expiringHost() {
+  const expiries = new Map<string, number>();
+  const dead = new Set<unknown>();
+  const opens = new Map<unknown, number>();
+  let issued = 0;
+  const host = {
+    disconnect: (bridge: unknown) => dead.add(bridge),
+    opensOn: (bridge: unknown) => opens.get(bridge) ?? 0,
+    bridge() {
+      const bridge = {
+        previewOrigin: 'http://127.0.0.1:43110',
+        call: async (method: string, params?: Record<string, unknown>): Promise<unknown> => {
+          if (dead.has(bridge)) {
+            throw new Error('连接已关闭');
+          }
+          const token = String(params?.sessionToken);
+          if (method === 'plugin.surface.renew') {
+            if (Date.now() >= (expiries.get(token) ?? 0)) {
+              throw Object.assign(new Error('rejected'), {
+                data: { code: 'PLUGIN_SURFACE_RENEWAL_REJECTED', reason: 'expired' },
+              });
+            }
+            expiries.set(token, Date.now() + EXPIRING_TTL);
+            return { expiresAt: expiries.get(token) };
+          }
+          if (method !== 'plugin.surface.open') {
+            return {};
+          }
+          issued += 1;
+          opens.set(bridge, host.opensOn(bridge) + 1);
+          const sessionToken = `session-${String(issued)}`;
+          expiries.set(sessionToken, Date.now() + EXPIRING_TTL);
+          return {
+            path: `/plugin-surface/opaque-${String(issued)}/dist/section.html`,
+            nonce: `nonce-${String(params?.surfaceId)}`,
+            sessionToken,
+            generation: 1,
+            expiresAt: expiries.get(sessionToken),
+          };
+        },
+      };
+      return bridge;
+    },
+  };
+  return host;
+}
+
+/** 假时钟下不能用 waitFor：推进几轮微任务与零时长定时器让提交落定。 */
+async function settleFake(): Promise<void> {
+  for (let round = 0; round < 6; round += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+}
+
+async function reportFake(surfaceId: string, summary: Record<string, unknown>): Promise<void> {
+  const port = ports.get(surfaceId) ?? handshake(surfaceId);
+  ports.set(surfaceId, port);
+  port.postMessage({
+    kind: 'topos.surface.request',
+    requestId: `report-${String((reports += 1))}`,
+    capability: 'surface.report',
+    input: summary,
+  });
+  await settleFake();
+}
+
+function closedOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
+  return bridge.call.mock.calls
+    .filter(([method]) => method === 'plugin.surface.close')
+    .map(([, params]) => String((params as { sessionToken?: unknown }).sessionToken));
+}
+
+function opensOf(bridge: { readonly call: { readonly mock: { readonly calls: unknown[][] } } }) {
+  return bridge.call.mock.calls.filter(([method]) => method === 'plugin.surface.open').length;
+}

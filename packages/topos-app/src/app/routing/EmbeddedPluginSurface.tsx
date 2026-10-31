@@ -35,6 +35,8 @@ interface EmbeddedPluginSurfaceProps {
   readonly src: string;
   readonly surface: PluginCatalogSurface;
   readonly visible?: boolean | undefined;
+  /** 断连冻结：内容留在原位、不可交互。 */
+  readonly inert?: boolean | undefined;
   readonly onDismiss?: (() => boolean) | undefined;
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
 }
@@ -205,7 +207,14 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   }, [exportName, loadModule, source, src, surface.id, surface.pluginId]);
   useEffect(() => topicBridge.current?.refresh());
 
-  return <div ref={container} className={styles.embedded} data-plugin-surface={surface.id} />;
+  return (
+    <div
+      ref={container}
+      className={styles.embedded}
+      data-plugin-surface={surface.id}
+      inert={props.inert === true}
+    />
+  );
 }
 
 async function waitForInitialRequests(

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>成功轮次折叠收齐 v3</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 40px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+      }
+
+      .stamp {
+        max-width: 1240px;
+        margin: 0 auto 18px;
+        color: hsl(var(--foreground) / 0.55);
+        font-size: var(--fs-xs);
+      }
+
+      .boards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 20px;
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+
+      .board {
+        padding: 22px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+
+      .label {
+        margin: 0 0 18px;
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-xs);
+      }
+
+      .identity {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 12px;
+      }
+
+      .avatar {
+        width: 26px;
+        height: 26px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 50%;
+        background: hsl(var(--muted));
+      }
+
+      .name {
+        font-size: var(--fs-md);
+        font-weight: 650;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 38px;
+        padding: 6px 4px;
+        border-bottom: 1px solid hsl(var(--border));
+        color: hsl(var(--foreground) / 0.62);
+      }
+
+      .state {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+
+      .duration,
+      .overview {
+        color: hsl(var(--foreground) / 0.45);
+        font-size: var(--fs-2xs);
+      }
+
+      .caret {
+        width: 8px;
+        height: 8px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+
+      .caret.up {
+        transform: rotate(-135deg);
+      }
+
+      .process {
+        display: grid;
+        gap: 8px;
+        margin: 10px 0 0 6px;
+        padding-left: 12px;
+        border-left: 1px solid hsl(var(--border));
+      }
+
+      .card {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 8px;
+        font-size: var(--fs-xs);
+      }
+
+      .glyph {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: hsl(var(--foreground) / 0.35);
+      }
+
+      .tag {
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+
+      .notice {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        color: hsl(var(--foreground) / 0.62);
+        font-size: var(--fs-xs);
+        line-height: 1.6;
+      }
+
+      .notice::before {
+        content: '!';
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 13px;
+        height: 13px;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font-size: 9px;
+        font-weight: 700;
+      }
+
+      .code {
+        padding: 0 4px;
+        border-radius: 4px;
+        background: hsl(var(--muted));
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: var(--fs-2xs);
+      }
+
+      .strike {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+
+      .outside {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .answer {
+        margin: 14px 0 0;
+        font-size: var(--fs-sm);
+        line-height: 1.75;
+      }
+
+      .shelf {
+        margin-top: 14px;
+      }
+
+      .shelf-title {
+        margin-bottom: 6px;
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+
+      .tile {
+        display: grid;
+        place-items: end start;
+        width: 132px;
+        height: 96px;
+        padding: 6px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 8px;
+        background: linear-gradient(135deg, hsl(var(--muted)), hsl(var(--foreground) / 0.25));
+        font-size: var(--fs-2xs);
+      }
+
+      .mark {
+        margin-top: 12px;
+        padding: 8px 10px;
+        border: 1px dashed hsl(var(--foreground) / 0.3);
+        border-radius: 8px;
+        color: hsl(var(--foreground) / 0.6);
+        font-size: var(--fs-2xs);
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="stamp">
+      S1-E · 成功轮次折叠收齐 · v3 · 2026-10-30 · 初稿（按用户 2026-10-30 裁决落图）
+    </p>
+    <div class="boards">
+      <section class="board">
+        <p class="label">A · 修改前（现状）</p>
+        <div class="identity"><span class="avatar"></span><span class="name">小搭</span></div>
+        <div class="summary">
+          <span class="state">已完成</span><span class="duration">用时 48 秒</span
+          ><span class="overview">查看执行过程</span><span class="caret"></span>
+        </div>
+        <div class="outside">
+          <div class="card">
+            <span class="glyph"></span><span>已生成 images/sample.png</span
+            ><span class="tag">画图 · 已写入</span>
+          </div>
+          <div class="notice">
+            <span>这一轮在完全访问下运行……</span><span class="code">RUN_UNCONFINED</span>
+          </div>
+        </div>
+        <p class="answer">已按描述生成一张示意图，保存在 images/sample.png。</p>
+        <div class="mark">
+          结果卡与警告漏在折叠条外；末尾露出内部码。图片不在「本轮产物」中，重开会话后结果卡消失。
+        </div>
+      </section>
+      <section class="board">
+        <p class="label">B · 修改后 · 默认收起</p>
+        <div class="identity"><span class="avatar"></span><span class="name">小搭</span></div>
+        <div class="summary">
+          <span class="state">已完成</span><span class="duration">用时 48 秒</span
+          ><span class="overview">查看执行过程</span><span class="caret"></span>
+        </div>
+        <p class="answer">已按描述生成一张示意图，保存在 images/sample.png。</p>
+        <div class="shelf">
+          <div class="shelf-title">本轮产物</div>
+          <div class="tile">sample.png</div>
+        </div>
+        <div class="mark">
+          过程、结果卡与警告级告示全部收进摘要；生成的图进入「本轮产物」，与最终答复一样直接可见。
+        </div>
+      </section>
+      <section class="board">
+        <p class="label">C · 修改后 · 展开过程</p>
+        <div class="identity"><span class="avatar"></span><span class="name">小搭</span></div>
+        <div class="summary">
+          <span class="state">已完成</span><span class="duration">用时 48 秒</span
+          ><span class="overview">查看执行过程</span><span class="caret up"></span>
+        </div>
+        <div class="process">
+          <div class="notice"><span>这一轮在完全访问下运行……</span></div>
+          <div class="card">
+            <span class="glyph"></span><span>生成图像</span><span class="tag">已完成</span>
+          </div>
+          <div class="card">
+            <span class="glyph"></span><span>已生成 images/sample.png</span
+            ><span class="tag">画图 · 已写入</span>
+          </div>
+        </div>
+        <p class="answer">已按描述生成一张示意图，保存在 images/sample.png。</p>
+        <div class="shelf">
+          <div class="shelf-title">本轮产物</div>
+          <div class="tile">sample.png</div>
+        </div>
+        <div class="mark">
+          告示只显示正文，不再显示 <span class="strike">RUN_UNCONFINED</span>
+          一类内部码；失败提示、审批与提问仍在摘要外直接可见。
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

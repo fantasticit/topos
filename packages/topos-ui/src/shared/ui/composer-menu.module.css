@@ -242,3 +242,22 @@
 .hoverRow .row {
   padding-inline-end: 34px;
 }
+
+/* 模型菜单行尾的能力摘要：只回答上下文与思考，靠右、降一档。 */
+.capability {
+  flex: none;
+  margin-inline-start: auto;
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.capability + .trail {
+  margin-left: 6px;
+}
+
+/* 模型菜单比其他菜单多一列能力摘要，单独加宽，不动共用的 `.panel`。 */
+.modelPanel {
+  width: min(360px, 70vw);
+}

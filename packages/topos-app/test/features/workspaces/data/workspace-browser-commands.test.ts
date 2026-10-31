@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createWorkspaceBrowserPort } from '@/features/workspaces/data/workspace-browser-commands.js';
+import {
+  createWorkspaceBrowserPort,
+  locateWorkspaceFile,
+} from '@/features/workspaces/data/workspace-browser-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 describe('工作区文件分块预览', () => {
@@ -119,4 +122,17 @@ it('媒体读取晚于取消返回时撤销凭据', async () => {
     } as unknown as HostBridge).read('w1', 'recording.mp3', controller.signal),
   ).rejects.toMatchObject({ name: 'AbortError' });
   expect(call).toHaveBeenCalledWith('workspace.browser.release', { token: 'late-token' });
+});
+
+describe('绝对路径换算', () => {
+  it('把绝对路径交给宿主，取回工作区相对路径', async () => {
+    const call = vi.fn(async () => ({ path: 'out/a.png' }));
+    await expect(
+      locateWorkspaceFile({ call } as unknown as HostBridge, 'w1', '/Users/x/ws/out/a.png'),
+    ).resolves.toBe('out/a.png');
+    expect(call).toHaveBeenCalledWith('workspace.browser.locate', {
+      workspaceId: 'w1',
+      path: '/Users/x/ws/out/a.png',
+    });
+  });
 });

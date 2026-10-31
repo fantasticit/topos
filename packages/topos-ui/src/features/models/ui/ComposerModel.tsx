@@ -7,6 +7,7 @@ import styles from '../../../shared/ui/composer-menu.module.css';
 import { cx } from '../../../shared/lib/cx.js';
 import { useDismiss } from '../../../shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '../../../shared/ui/DocumentOverlay.js';
+import { composerCapabilityLabel } from '../model/model-capability.js';
 import { compatibleChatModels } from '../model/model-compatibility.js';
 
 /**
@@ -88,6 +89,7 @@ export function ComposerModel(props: {
         <div
           className={cx(
             styles.panel,
+            styles.modelPanel,
             placement === 'up-end' && styles.fromEnd,
             placement === 'down-start' && styles.fromBelow,
           )}
@@ -120,6 +122,9 @@ export function ComposerModel(props: {
                       }}
                     >
                       <span className={styles.name}>{model.displayName}</span>
+                      <span className={styles.capability} data-model-capability={model.id}>
+                        {composerCapabilityLabel(model)}
+                      </span>
                       {selected ? <Check size={14} className={styles.trail ?? ''} /> : null}
                     </Button>
                   );

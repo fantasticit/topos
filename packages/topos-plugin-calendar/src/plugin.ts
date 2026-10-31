@@ -6,11 +6,11 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
-import { calendarCredentials } from './node/credentials.js';
+
 import { calendarControl, type CalendarHost } from './node/control.js';
 import { calendarToolExtension } from './node/extension.js';
 import { calendarSyncControl, startCalendarSync, stopCalendarSync } from './node/sync-control.js';
-import { createQqReader } from './node/mail/qq.js';
+import { createLocalOutlookReader } from './node/outlook/local.js';
 import { CALENDAR_SURFACE } from './browser.js';
 
 function ownerOf(context: PluginControlContext): CalendarHost {
@@ -39,20 +39,17 @@ const controls = controlContribution(
 
 const background = backgroundServiceContribution(async (context) => {
   const owner = ownerOf(context);
-  const lifetime = new AbortController();
-  const credentials = calendarCredentials(context.peers, lifetime.signal);
   startCalendarSync(owner.process, {
     docs: owner.process.docs,
     userId: owner.userId,
     enabled: async () => true,
-    fetch: (url, init) => fetch(url, init),
-    readMail: createQqReader(),
-    readSecret: credentials.readSecret,
-    writeSecret: credentials.writeSecret,
+    readCalendar: createLocalOutlookReader({
+      runner: context.runtime!.runner,
+      cwd: context.runtime!.homedir,
+    }),
   });
   return {
     close: () => {
-      lifetime.abort();
       stopCalendarSync(owner.process);
     },
   };

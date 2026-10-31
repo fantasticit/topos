@@ -1,4 +1,5 @@
 import { stopAfterStartup } from './process-shutdown.js';
+import os from 'node:os';
 import path, { resolve } from 'node:path';
 
 import {
@@ -7,6 +8,7 @@ import {
   settleCleanup,
   type BootstrapDeps,
 } from '@topos/core';
+import { createNodeProcessRunner } from '@topos/core/deploy';
 import {
   migrationBlocksOf,
   runPluginMigrations,
@@ -17,6 +19,7 @@ import {
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
+import { startShellPathHydration } from './user-shell-path.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 import {
   installHostProcessPolicy,
@@ -47,6 +50,7 @@ import {
   type RotatingLog,
   type StderrLike,
 } from './health/index.js';
+import { enableModelKnowledgeUpdates } from './model-knowledge.js';
 import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
@@ -294,6 +298,7 @@ export function createDesktopHost(
       : { pluginContributions: options.pluginContributions }),
     deferPluginBackgroundServices: true,
   });
+  enableModelKnowledgeUpdates(host, (url, init) => fetch(url, init));
   if (options.pluginCatalog !== undefined) {
     installPluginCatalog(host, options.pluginCatalog, options.pluginActivationControl);
   }
@@ -770,6 +775,25 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
   // 在启动 Promise 完成之前安装所有退出入口，避免发现记录先于信号处理器就绪。
   const starting = startDaemon({ argv, env: process.env });
+  /*
+   * **就绪之后回填用户 shell 的 `PATH`**，理由与三条决定见 `user-shell-path.ts`。
+   *
+   * 写回的是 `process.env` 本身：`host.env` 就是它，之后每一轮的环境表都从这里算。
+   * 挂在 `exit` 上是因为子进程在独立进程组里，这里不收走，卡在启动文件里的 shell 会留下来。
+   */
+  process.once(
+    'exit',
+    startShellPathHydration({
+      ready: starting,
+      platform: process.platform,
+      env: process.env,
+      homeDir: os.homedir(),
+      runner: createNodeProcessRunner(),
+      report: (line) => {
+        process.stderr.write(line);
+      },
+    }).cancel,
+  );
   const stop = stopAfterStartup(starting, {
     report: (message) => {
       process.stderr.write(message);

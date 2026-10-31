@@ -27,4 +27,20 @@ describe('工作区文件栏的预览列状态', () => {
     rerender({ nextState: state });
     expect(result.current.files).toBeUndefined();
   });
+
+  it('带路径打开时把请求交给文件栏，同一路径再开一次换新序号', () => {
+    const { result } = renderHook(() => useWorkspaceFileColumn(state, undefined));
+
+    act(() => result.current.open('out/a.png'));
+    const first = result.current.files?.request;
+    expect(first?.path).toBe('out/a.png');
+    act(() => result.current.open('out/a.png'));
+    expect(result.current.files?.request?.path).toBe('out/a.png');
+    expect(result.current.files?.request?.seq).not.toBe(first?.seq);
+  });
+
+  it('没有后台连接时不注入本地引用解析器，正文降级为文字', () => {
+    const { result } = renderHook(() => useWorkspaceFileColumn(state, undefined));
+    expect(result.current.references).toBeUndefined();
+  });
 });

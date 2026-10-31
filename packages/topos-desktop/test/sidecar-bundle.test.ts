@@ -300,6 +300,16 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true]);
   });
 
+  /** 资料库快照在 `assets/`：少了它，模型读取在运行时才炸，而打包一声不吭。 */
+  it('模型资料库的快照铺进去了', () => {
+    const catalog = path.join(staged, 'node_modules', '@topos', 'model-catalog');
+
+    expect([
+      existsSync(path.join(catalog, 'dist', 'index.js')),
+      existsSync(path.join(catalog, 'assets', 'snapshot.json')),
+    ]).toEqual([true, true]);
+  });
+
   it('内核运行入口、提示词与外部依赖都在', () => {
     const core = path.join(staged, 'node_modules', '@topos', 'core');
 
