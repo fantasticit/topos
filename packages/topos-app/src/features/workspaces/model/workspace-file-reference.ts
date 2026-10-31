@@ -9,6 +9,8 @@
  * **这里不是安全边界**：真正读文件时宿主的 `confinedPath` 仍逐段拒绝 `..`、绝对路径、反斜杠与
  * 符号链接，并用 realpath 复验。界面判错，最坏结果是一个「无法打开」。
  */
+import { localReferencePathOf } from '@/shared/lib/local-reference-path.js';
+
 export type WorkspaceReference =
   | { readonly kind: 'relative'; readonly path: string }
   | { readonly kind: 'absolute'; readonly path: string }
@@ -19,8 +21,7 @@ const OUTSIDE: WorkspaceReference = { kind: 'outside' };
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 export function classifyWorkspaceReference(raw: string): WorkspaceReference {
-  // 本期不支持行号锚点与查询串：只打开文件。
-  const clean = raw.split(/[?#]/)[0] ?? '';
+  const clean = localReferencePathOf(raw);
   if (clean.startsWith('/')) {
     return { kind: 'absolute', path: clean };
   }

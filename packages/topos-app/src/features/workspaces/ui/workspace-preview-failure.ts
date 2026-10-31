@@ -1,4 +1,4 @@
-import { codeOf } from '@/shared/lib/report-error.js';
+import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 
 /**
  * 右栏预览失败时显示什么。
@@ -21,5 +21,10 @@ export function previewFailureOf(error: unknown, path: string): PreviewFailure {
       next: '请在左侧目录中查找该文件；若刚刚生成，可刷新目录后重试。',
     };
   }
-  return { what: error instanceof Error ? error.message : '读取失败，请重试。' };
+  return { what: browserFailureMessageOf(error) };
+}
+
+/** 目录树与预览区共用的一句话：宿主给的话照用，宿主没话可说时给一句通用的。 */
+export function browserFailureMessageOf(error: unknown): string {
+  return (error instanceof Error && messageOf(error)) || '读取失败，请重试。';
 }

@@ -1,6 +1,7 @@
 import { FileImage, FileText } from '@phosphor-icons/react';
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { localReferencePathOf } from '../lib/local-reference-path.js';
 import { useLocalReferenceResolver, type LocalReferenceVerdict } from './LocalReferenceProvider.js';
 
 /** 没有注入解析器的地方（插件页面等）：说清为什么不能点，指向用户自己能做的事。 */
@@ -65,7 +66,7 @@ export function MarkdownLocalReference(props: LocalReferenceProps): ReactNode {
       </span>
     );
   }
-  const image = props['data-kind'] === 'image' || IMAGE_EXTENSIONS.test(raw.split(/[?#]/)[0] ?? '');
+  const image = props['data-kind'] === 'image' || IMAGE_EXTENSIONS.test(localReferencePathOf(raw));
   const hint = `在侧边栏中预览 ${verdict.path}`;
   return (
     <button

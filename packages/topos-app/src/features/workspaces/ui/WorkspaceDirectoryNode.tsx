@@ -7,10 +7,7 @@ import type {
   WorkspaceBrowserPort,
 } from '@/features/workspaces/model/workspace-browser.js';
 import styles from './workspace-file-browser.module.css';
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : '读取失败，请重试。';
-}
+import { browserFailureMessageOf } from './workspace-preview-failure.js';
 
 /** 「工作区文件」目录树的一层：按需展开、分页、筛选。从 `WorkspaceFileBrowser` 拆出，行为未变。 */
 export function DirectoryNode(props: {
@@ -61,7 +58,7 @@ export function DirectoryNode(props: {
         setNextOffset(result.nextOffset);
       } catch (cause) {
         if (current === request.current) {
-          setError(messageOf(cause));
+          setError(browserFailureMessageOf(cause));
         }
       } finally {
         if (current === request.current) {

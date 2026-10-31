@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
 import type { AppState } from '@/app/composition/app-state.js';
 import { createWorkspaceLocalReferences } from '@/app/composition/workspace-local-references.js';
@@ -10,6 +9,8 @@ import {
 } from '@/features/workspaces/data/index.js';
 import type { WorkspaceFileOpenRequest } from '@/features/workspaces/model/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { appMessage } from '@/shared/ui/app-statics.js';
 import type { LocalReferenceResolver } from '@/shared/ui/LocalReferenceProvider.js';
 
 export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | undefined) {
@@ -55,11 +56,10 @@ export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | und
       }
     }
   };
-  const openRef = useRef(open);
-  openRef.current = open;
+  const openFile = useStableCallback((path: string) => open(path));
   /*
    * 正文里的本地引用解析器（design.md D2）。身份只随工作区与连接变：转录是 `memo` 过的，
-   * 每帧换一个解析器等于每帧重画整份转录；打开动作经 ref 转发到最新的 `open`。
+   * 每帧换一个解析器等于每帧重画整份转录；打开动作经身份恒定的 `openFile` 转发到最新的 `open`。
    */
   const references = useMemo<LocalReferenceResolver | undefined>(
     () =>
@@ -67,11 +67,11 @@ export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | und
         ? createWorkspaceLocalReferences({
             workspaceId,
             locate: (id, absolute) => locateWorkspaceFile(bridge, id, absolute),
-            openFile: (path) => openRef.current(path),
+            openFile,
             notify: (reason) => void appMessage().warning(reason),
           })
         : undefined,
-    [bridge, workspaceId],
+    [bridge, workspaceId, openFile],
   );
   return {
     open,

@@ -13,6 +13,8 @@
  * 由注入的解析器决定（`LocalReferenceProvider`）。`@topos/ui` 不认识工作区。
  */
 
+import { localReferencePathOf } from '../lib/local-reference-path.js';
+
 /** 自定义元素名。组件表按这个键接管它（`MarkdownBody`）。 */
 export const LOCAL_REFERENCE_TAG = 'local-ref';
 
@@ -46,8 +48,7 @@ function decoded(url: string): string {
 }
 
 function basenameOf(raw: string): string {
-  const clean = raw.split(/[?#]/)[0] ?? raw;
-  return clean.split('/').filter(Boolean).at(-1) ?? raw;
+  return localReferencePathOf(raw).split('/').filter(Boolean).at(-1) ?? raw;
 }
 
 function imageText(node: HastNode, raw: string): HastNode {
