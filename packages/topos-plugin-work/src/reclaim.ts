@@ -52,6 +52,7 @@ import type {
   WorkStatus,
   WorkStore,
 } from './types.js';
+import { messageOf } from './error-message.js';
 
 /**
  * 孤儿：写着进行中、有执行体握着它、而握着它的不是当前运行时实例。
@@ -187,10 +188,6 @@ export function planOrphanReclaim(
       terminalReason: orphanReclaimReason(item.lifecycleId),
     }))
     .sort((left, right) => left.depth - right.depth);
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** 写一条回收记录。成功返回 `undefined`，被拒或抛错都如实变成一条失败。 */

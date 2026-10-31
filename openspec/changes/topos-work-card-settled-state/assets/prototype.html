@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>清单卡停转初稿</title>
+    <!--
+      UX 初稿可编辑源（topos-work-card-settled-state，S1 v2，2026-10-30）。
+      v2 按用户 2026-10-30 裁决 5（活动面板与卡片同一判据）补画 S1-g 与 S2（活动面板），
+      并按「只有本会话项看本会话运行」把非本会话执行者的项画成原样。
+      ?theme=light|dark 切换主题；render-ux.mjs 逐个截图。
+      图形是 Phosphor 同名图标的示意，不是逐像素复刻；色值只为初稿，实现走现有 token。
+    -->
+    <style>
+      :root {
+        --bg: #f6f6f4;
+        --card: #ffffff;
+        --border: #e4e4e0;
+        --fg: #1f1f1d;
+        --muted: #6b6b66;
+        --faded: #a3a39d;
+        --green: #2f8f5b;
+        --blue: #2f6fd6;
+        --slate: #7a7f87;
+        --teal: #1f8a87;
+        --note: #fff7e0;
+        --note-border: #e8d9a6;
+        --amber: #b7791f;
+        --cyan: #1b8aa6;
+        --violet: #7b5cc4;
+      }
+      :root[data-theme='dark'] {
+        --bg: #161615;
+        --card: #1f1f1e;
+        --border: #34342f;
+        --fg: #ececea;
+        --muted: #a0a09a;
+        --faded: #6c6c66;
+        --green: #5cc58a;
+        --blue: #6fa0f0;
+        --slate: #9aa0a8;
+        --teal: #4fc4c0;
+        --note: #2a2618;
+        --note-border: #4c4428;
+        --amber: #e0a94a;
+        --cyan: #5cc3dc;
+        --violet: #a991ea;
+      }
+      body {
+        margin: 0;
+        padding: 28px 32px;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.5 -apple-system,
+          'PingFang SC',
+          'Segoe UI',
+          sans-serif;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 24px;
+      }
+      .frame h2 {
+        font-size: 13px;
+        margin: 0 0 4px;
+      }
+      .frame .why {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0 0 8px;
+        min-height: 36px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .head .state {
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .head svg {
+        color: var(--green);
+      }
+      .items {
+        margin-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .item .label {
+        flex: 1;
+        min-width: 0;
+      }
+      .item .st {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .item.faded .label {
+        color: var(--faded);
+      }
+      .tag {
+        font-size: 11px;
+        padding: 0 6px;
+        border-radius: 4px;
+        color: var(--teal);
+        border: 1px solid currentColor;
+      }
+      .mk-done {
+        color: var(--green);
+      }
+      .mk-running {
+        color: var(--blue);
+      }
+      .mk-pending {
+        color: var(--slate);
+      }
+      .spin-note {
+        font-size: 11px;
+        color: var(--blue);
+        margin-left: 4px;
+      }
+      .annot {
+        margin-top: 8px;
+        font-size: 12px;
+        background: var(--note);
+        border: 1px solid var(--note-border);
+        border-radius: 6px;
+        padding: 6px 8px;
+      }
+      .tag.amber {
+        color: var(--amber);
+      }
+      .tag.cyan {
+        color: var(--cyan);
+      }
+      .tag.violet {
+        color: var(--violet);
+      }
+      .section-title {
+        font-size: 14px;
+        margin: 28px 0 4px;
+      }
+      .dock {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px 0;
+      }
+      .dock-head {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 2px 12px 6px;
+        border-bottom: 1px solid var(--border);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 12px;
+      }
+      .row + .row {
+        border-top: 1px solid var(--border);
+      }
+      .row .text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .row .title {
+        font-size: 13px;
+      }
+      .row .rmeta {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+        white-space: nowrap;
+      }
+      .badge.running {
+        color: var(--blue);
+      }
+      .badge.pending {
+        color: var(--slate);
+      }
+      .changed {
+        outline: 2px dashed var(--amber);
+        outline-offset: -2px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="notch" viewBox="0 0 16 16">
+          <path
+            d="M8 2a6 6 0 1 1-6 6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="check" viewBox="0 0 16 16">
+          <path
+            d="M3 8.5l3.2 3L13 4.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="list" viewBox="0 0 16 16">
+          <path
+            d="M7 4h7M7 8h7M7 12h7M2 4l1 1 2-2M2 8l1 1 2-2M2.5 12h1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="dashed" viewBox="0 0 16 16">
+          <circle
+            cx="8"
+            cy="8"
+            r="5.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-dasharray="2.2 2"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <h1>任务列表卡：只有真在做才转</h1>
+    <div class="meta">
+      S1 / S2 · v2 · 2026-10-30 · 状态：初稿 v2（按用户 2026-10-30 裁决 5 落图；v1 六帧用户已确认）· 设计源：assets/prototype.html
+    </div>
+    <div class="grid">
+      <section class="frame">
+        <h2>S1-a 运行中，有一项正在执行</h2>
+        <p class="why">本会话有活着的运行，「运行中」那一项由本次运行执行：卡头转圈，条目标记转圈。</p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#notch" /></svg>任务列表
+            <span class="state">1/3</span><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="items">
+            <div class="item faded">
+              <svg class="mk-done" width="13" height="13"><use href="#check" /></svg
+              ><span class="label">核对参考图</span><span class="st">已完成</span>
+            </div>
+            <div class="item">
+              <svg class="mk-running" width="13" height="13"><use href="#notch" /></svg
+              ><span class="label">整理交付稿</span><span class="st">运行中</span
+              ><span class="spin-note">（旋转）</span>
+            </div>
+            <div class="item">
+              <svg class="mk-pending" width="13" height="13"><use href="#dashed" /></svg
+              ><span class="label">发送评审</span><span class="st">待办</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-b 运行中，但只剩待办 / 受阻</h2>
+        <p class="why">没有一项在执行：待办与受阻不算在跑。卡头改用静态清单图标，展开不变。</p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#list" /></svg>任务列表
+            <span class="state">1/2</span>
+          </div>
+          <div class="items">
+            <div class="item faded">
+              <svg class="mk-done" width="13" height="13"><use href="#check" /></svg
+              ><span class="label">核对参考图</span><span class="st">已完成</span>
+            </div>
+            <div class="item">
+              <svg class="mk-pending" width="13" height="13"><use href="#dashed" /></svg
+              ><span class="label">整理交付稿</span><span class="st">待办</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-c 用户停止后（或这一轮结束后）</h2>
+        <p class="why">
+          运行收场时插件重发这张卡。停在「运行中」的本会话项不再有执行者：条目标记改为静态虚线圈，状态字「已中断」；卡头静态清单图标，x/y 不变。
+        </p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#list" /></svg>任务列表
+            <span class="state">1/3</span>
+          </div>
+          <div class="items">
+            <div class="item faded">
+              <svg class="mk-done" width="13" height="13"><use href="#check" /></svg
+              ><span class="label">核对参考图</span><span class="st">已完成</span>
+            </div>
+            <div class="item">
+              <svg class="mk-pending" width="13" height="13"><use href="#dashed" /></svg
+              ><span class="label">整理交付稿</span><span class="st">已中断</span>
+            </div>
+            <div class="item">
+              <svg class="mk-pending" width="13" height="13"><use href="#dashed" /></svg
+              ><span class="label">发送评审</span><span class="st">待办</span>
+            </div>
+          </div>
+          <div class="annot">工作项数据不改：模型下一轮看到的仍是「进行中」，可以接着做。</div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-d 运行结束，后台作业仍在执行</h2>
+        <p class="why">后台作业的执行者不随运行结束：那一项照转，卡头照转，直到作业收场。</p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#notch" /></svg>任务列表
+            <span class="state">1/2</span><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="items">
+            <div class="item faded">
+              <svg class="mk-done" width="13" height="13"><use href="#check" /></svg
+              ><span class="label">核对参考图</span><span class="st">已完成</span>
+            </div>
+            <div class="item">
+              <svg class="mk-running" width="13" height="13"><use href="#notch" /></svg
+              ><span class="label">批量转换素材</span><span class="tag">后台作业</span
+              ><span class="st">运行中</span><span class="spin-note">（旋转）</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-e 全部收场（不变）</h2>
+        <p class="why">完成、失败、取消都算收场：卡头对勾，默认收起。</p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#check" /></svg>任务列表
+            <span class="state">2/2</span>
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-f 正常结束的一轮可以收进过程摘要</h2>
+        <p class="why">
+          轮次收纳只看卡上有没有「运行中」标记：成功结束的一轮里只剩待办 / 受阻时照常收进摘要，卡在摘要里可展开查看。被用户停止的一轮按既有规则不收（不是成功结局）。
+        </p>
+        <div class="card">
+          <div class="head" style="font-weight: 400; color: var(--muted)">
+            ▸ 过程 · 4 步 · 48.6 秒
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S1-g 运行收场后，等用户处理的项（v2）</h2>
+        <p class="why">
+          只有本会话项看本会话运行。执行者是用户的进行中项不受这一轮收场影响：照原样显示「运行中」与「待处理」标签，不会出现「待处理 + 已中断」的矛盾组合。
+        </p>
+        <div class="card">
+          <div class="head">
+            <svg width="14" height="14"><use href="#notch" /></svg>任务列表
+            <span class="state">1/3</span><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="items">
+            <div class="item faded">
+              <svg class="mk-done" width="13" height="13"><use href="#check" /></svg
+              ><span class="label">核对参考图</span><span class="st">已完成</span>
+            </div>
+            <div class="item">
+              <svg class="mk-pending" width="13" height="13"><use href="#dashed" /></svg
+              ><span class="label">整理交付稿</span><span class="st">已中断</span>
+            </div>
+            <div class="item">
+              <svg class="mk-running" width="13" height="13"><use href="#notch" /></svg
+              ><span class="label">确认发布渠道</span><span class="tag amber">待处理</span
+              ><span class="st">运行中</span><span class="spin-note">（旋转）</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <h2 class="section-title">S2 活动面板（v2，用户 2026-10-30 裁决 5：与卡片同一判据）</h2>
+    <div class="meta">
+      活动面板是平台组件，只画插件写进活动摘要的状态与状态字。只有本会话项（无执行者标签）在本会话没有活着的运行时降级；后台作业、团队成员、子代理、外部 Agent 与等用户处理的项按各自状态原样显示。虚线框标出与运行中相比唯一变化的一行。
+    </div>
+    <div class="grid">
+      <section class="frame">
+        <h2>S2-a 运行中</h2>
+        <p class="why">本会话有活着的运行：四类执行者的进行中项都显示「运行中」。</p>
+        <div class="dock">
+          <div class="dock-head">活动 · 4</div>
+          <div class="row">
+            <div class="text">
+              <span class="title">整理交付稿</span
+              ><span class="rmeta">工作项</span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">批量转换素材</span
+              ><span class="rmeta">工作项<span class="tag ">后台作业</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">核对引用格式</span
+              ><span class="rmeta">工作项<span class="tag cyan">团队成员</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">确认发布渠道</span
+              ><span class="rmeta">工作项<span class="tag amber">待处理</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+        </div>
+      </section>
+      <section class="frame">
+        <h2>S2-b 用户停止后（或这一轮结束后）</h2>
+        <p class="why">只有本会话项降成静态虚线圈 +「已中断」，与卡上 S1-c 那一条同一句话；其余三行不变。</p>
+        <div class="dock">
+          <div class="dock-head">活动 · 4</div>
+          <div class="row changed">
+            <div class="text">
+              <span class="title">整理交付稿</span
+              ><span class="rmeta">工作项</span>
+            </div>
+            <span class="badge pending"
+              ><svg width="11" height="11"><use href="#dashed" /></svg>已中断</span
+            >
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">批量转换素材</span
+              ><span class="rmeta">工作项<span class="tag ">后台作业</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">核对引用格式</span
+              ><span class="rmeta">工作项<span class="tag cyan">团队成员</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span class="title">确认发布渠道</span
+              ><span class="rmeta">工作项<span class="tag amber">待处理</span></span>
+            </div>
+            <span class="badge running"
+              ><svg width="11" height="11"><use href="#notch" /></svg>运行中</span
+            ><span class="spin-note">（旋转）</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+  <script>
+    const theme = new URLSearchParams(location.search).get('theme') ?? 'light';
+    document.documentElement.dataset.theme = theme;
+  </script>
+</html>

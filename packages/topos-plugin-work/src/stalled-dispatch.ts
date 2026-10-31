@@ -1,3 +1,4 @@
+import { messageOf } from './error-message.js';
 import type { StalledWorkDispatch } from './executors.js';
 import type { WorkStore } from './types.js';
 
@@ -5,10 +6,6 @@ export type StalledWorkRollback =
   | { readonly kind: 'settled' }
   | { readonly kind: 'skipped'; readonly code: 'running' | 'unknown' | 'changed' }
   | { readonly kind: 'rejected'; readonly message: string };
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function runningState(stalled: StalledWorkDispatch): 'running' | 'stopped' | 'unknown' {
   if (stalled.kind === 'unregistered') {

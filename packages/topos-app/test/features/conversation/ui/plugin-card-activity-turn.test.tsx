@@ -132,3 +132,38 @@ describe('还在跑的插件卡算过程还在走', () => {
     expect(settled.querySelector('[data-turn-process-summary]')).not.toBeNull();
   });
 });
+
+/**
+ * 条目块只认 `running` 标记（用户 2026-10-30 裁决）：待办、受阻不是
+ * 「过程还在走」，成功结束的一轮照常收进摘要；只有卡还声明有一项在跑才扣住。判据只看闭集标记，不认插件。
+ */
+function itemsCard(seq: number, marks: readonly string[]): ServerFrame {
+  return pluginFrameOf(seq, pluginEventType(FIXTURE_OWNER, 'card'), {
+    title: '合成清单',
+    key: 'list',
+    blocks: [
+      {
+        kind: 'items',
+        items: marks.map((mark, index) => ({
+          label: `合成条目 ${String(index)}`,
+          mark,
+          key: `item:${String(index)}`,
+        })),
+      },
+    ],
+  });
+}
+
+describe('条目块只有在跑的标记才扣住过程摘要', () => {
+  it('只剩已完成与待办 / 受阻：这一轮照常收进摘要', () => {
+    const container = paint(turnWith([itemsCard(3, ['done', 'pending', 'blocked'])]));
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+  });
+
+  it('还有一项在跑：不收进摘要', () => {
+    const container = paint(turnWith([itemsCard(3, ['done', 'running'])]));
+
+    expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+  });
+});

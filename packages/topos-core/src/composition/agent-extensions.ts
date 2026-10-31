@@ -114,9 +114,59 @@ export type AgentExtension = (context: AgentExtensionContext) => AgentInstallati
 export interface InstalledAgentExtensions {
   readonly tools: readonly Tool[];
   readonly interceptors: readonly RunInterceptor[];
+  /**
+   * 逐条起跑。某一条抛错时，先收场**已经起跑的那几条**（`prepare` 已成功的；没有 `prepare` 的轮到它即算），
+   * 再上抛——抛错者自己与没轮到的不收场。
+   */
   prepare(): Promise<void>;
   claim(base: ClaimSource): ClaimSource;
+  /** 逐条收场，**彼此隔离**：一条抛错不跳过其余，跑完再汇总上抛（见 `combine`）。 */
   settle(): Promise<void>;
+  /**
+   * `prepare` 已成功、主循环还没接管 `settle` 时起跑失败：收场已起跑的那几条，再把 `error` 上抛
+   * （收场也出错时一起汇总）。**永不正常返回**。
+   */
+  abandon(error: unknown): Promise<never>;
+}
+
+/** 逐条调 `settle`，彼此隔离；返回收集到的错误（按调用顺序）。 */
+async function settleEach(installations: readonly AgentInstallation[]): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  for (const one of installations) {
+    try {
+      await one.settle?.();
+    } catch (error: unknown) {
+      errors.push(error);
+    }
+  }
+  return errors;
+}
+
+/*
+ * 汇总错误的 `message` 会被宿主原样送到界面（错误帧与失败原因），读者是用户：只说发生了什么与
+ * 下一步，不写这一层的内部叫法；逐条原因在 `errors` 里（起跑失败那一种另把起跑错误放进 `cause`），
+ * 留给日志与诊断。
+ */
+const SETTLE_FAILED_MESSAGE = '本次运行结束时，有多项后续处理未能完成。请重新发送消息重试。';
+const START_FAILED_MESSAGE = '本次运行未能开始，清理准备工作时也遇到了问题。请重新发送消息重试。';
+
+/** 一个错误原样返回，多个汇总成 `AggregateError`——不吞任何一个。首项单列，类型上保证非空。 */
+function combine(
+  first: unknown,
+  rest: readonly unknown[],
+  message: string,
+  cause?: unknown,
+): unknown {
+  if (rest.length === 0) {
+    return first;
+  }
+  return new AggregateError([first, ...rest], message, cause === undefined ? {} : { cause });
+}
+
+/** 起跑失败：收场已起跑的那几条，再把起跑错误（连同收场错误）上抛。 */
+async function failStart(error: unknown, started: readonly AgentInstallation[]): Promise<never> {
+  const errors = await settleEach(started);
+  throw combine(error, errors, START_FAILED_MESSAGE, error);
 }
 
 /**
@@ -132,21 +182,32 @@ export function installAgentExtensions(
   const installed = extensions
     .map((extend) => extend(context))
     .filter((one): one is AgentInstallation => one !== undefined);
+  // `prepare` 与 `settle` 成对：记下谁已经起跑，起跑半途失败时只收场这几条。
+  const started: AgentInstallation[] = [];
   return Object.freeze({
     tools: Object.freeze(installed.flatMap((one) => one.tools ?? [])),
     interceptors: Object.freeze(installed.flatMap((one) => one.interceptors ?? [])),
     async prepare(): Promise<void> {
       for (const one of installed) {
-        await one.prepare?.();
+        try {
+          await one.prepare?.();
+        } catch (error: unknown) {
+          return failStart(error, started);
+        }
+        started.push(one);
       }
     },
     claim(base: ClaimSource): ClaimSource {
       return installed.reduce<ClaimSource>((claim, one) => one.claim?.(claim) ?? claim, base);
     },
     async settle(): Promise<void> {
-      for (const one of installed) {
-        await one.settle?.();
+      const errors = await settleEach(installed);
+      if (errors.length > 0) {
+        throw combine(errors[0], errors.slice(1), SETTLE_FAILED_MESSAGE);
       }
+    },
+    abandon(error: unknown): Promise<never> {
+      return failStart(error, started);
     },
   });
 }
