@@ -39,6 +39,24 @@
 - [x] Wire：`create_main_window(app)?` 在 `setup` 里（`cfg(target_os = "windows")`）；`cargo xwin check --target x86_64-pc-windows-msvc` 通过。
 - [x] 变异检验（均逐字节还原，`cmp` 确认），见交接「第二棒」。
 
+## 评审修订（Sumi 评审 r20261031025902374-38d588）
+
+- [x] **回退说明与实现不符**（clean-code C1）：`create_main_window` 无条件设不透明 `background_color`（同时作用于 WebView 层），
+      照「只改两处」回退后会盖住系统材质而能力位照报 true。修法是让说明成真，而不是把第三处写进说明：新增纯函数
+      `main_window_background(material, opaque)`，建窗底色以 `sidebar_material_for` 为判据，判为原生材质返回 `None`、不覆盖配置底色，
+      判为实色才按偏好取不透明底（偏好也只在那时读）。design「壳」第 3 条与「暗色启动白闪」实现第 2 条同步。
+  - Red：`cargo test` 新增「判为原生材质时建窗不覆盖底色_判为实色时取不透明偏好底」，骨架恒覆盖时红 1 条；
+    `window-background.test.ts` 建窗那条改为要求 `create_main_window` 唯一的 `background_color` 只吃判定结果，改前红 1 条。
+  - 变异：原生材质也覆盖 → cargo 红 1；实色不覆盖 → cargo 红 1；建窗绕过判定直接设偏好底 → vitest 红 1；
+    建窗判据写死为实色 → vitest 红 1。后两项本机 `cargo test` 测不到（`create_main_window` 是 `cfg(windows)`，macOS 上不编译），
+    只能在源码层按调用形状守，如实记；Windows 目标由 `cargo xwin check` 证明编得过。
+- [x] **`window-chrome.test.ts` 注释与断言不符**：注释说与主配置只差一格，断言还要求 `create: false`；注释改为两格并写明来由。
+      纯注释，没有可变红的用例。
+- [x] **「降低侧栏透明度」只测了缺席一态**（plugin-boundary 观察）：新增浏览器用例「有侧栏原生材质时出现且可用，切换后经宿主写回」——
+      恰好一个、可用、点击后 `aria-checked` 翻到 true、补丁 `{ reduceTransparency: true }` 经宿主写回（夹具记录）。
+      先红如实说明：实现本就正确，新用例直接绿；区分力靠变异补证——开关不接 `onChange` 时旧用例存活、新用例红 1；
+      开关禁用 / 恒不渲染各红 1；恒渲染由缺席那条红 1。
+
 ## 已知口子
 
 - 网页侧没有新增会变红的用例：前端只认能力位、不推断平台，Windows 实色由壳的能力位 false 驱动；
