@@ -103,7 +103,7 @@ describe.each([
   });
 
   it('收成图标后工具栏一行放得下，读屏名称不变，点开仍是原来的菜单', async () => {
-    const page = await openWorkspace(browser, 860);
+    const page = await openWorkspace(browser, 820);
     try {
       await toggleInspector(page, true);
 
@@ -117,6 +117,9 @@ describe.each([
       const send = await frameOf(page, '[data-composer-send]');
       expect(model.right).toBeLessThanOrEqual(thinking.left);
       expect(thinking.right).toBeLessThanOrEqual(send.left);
+      // 模型是这一档唯一还显示文字的控件，要露出足够认出它的几个字。
+      const modelName = await frameOf(page, '[data-composer-model] > span');
+      expect(modelName.right - modelName.left).toBeGreaterThanOrEqual(48);
       // 图标是这一档唯一看得见的东西，不许被挤窄。
       const icon = await frameOf(page, '[data-composer-compact-icon]');
       expect(icon.right - icon.left).toBe(icon.bottom - icon.top);

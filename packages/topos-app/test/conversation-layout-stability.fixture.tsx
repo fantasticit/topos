@@ -136,6 +136,10 @@ function Dock() {
         placement="transcript"
         dispatch={() => undefined}
         {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
+        // 给了上传才有附件按钮：左组的宽度要按真实内容算。
+        onUpload={async () => ({ path: 'uploads/a.png' })}
+        // 与真实的上下文进度环同尺寸：右组的宽度要按真实内容算。
+        toolbarAddons={<span style={{ width: 28, height: 28, flex: 'none' }} />}
         models={MODELS}
         currentModelId="model"
         thinkingControl={

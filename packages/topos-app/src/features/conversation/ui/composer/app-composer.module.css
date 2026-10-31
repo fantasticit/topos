@@ -193,10 +193,20 @@
   /* 左组里只有召唤芯片能收：名字再长也只省略，不把右组的模型与发送挤出去。 */
   .toolbarLeft {
     flex: 0 1 auto;
+    gap: 2px;
   }
 
   .toolbarLeft > * {
     flex: none;
+  }
+
+  /* 图标比文字窄得多，省下来的宽度留给模型名。 */
+  .toolbar :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking]) {
+    padding-inline: 6px;
+  }
+
+  .toolbar .footer {
+    gap: 2px;
   }
 
   .toolbarLeft > :global([data-summon-bar='true']) {
@@ -214,6 +224,7 @@
   /* 右组保底放得下模型名的头几个字、上下文环、思考与发送。 */
   .toolbarRight {
     flex: 1 0 180px;
+    gap: 2px;
     justify-content: flex-end;
   }
 
