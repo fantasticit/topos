@@ -26,6 +26,8 @@
 
 mod background_notifications;
 mod daemon;
+mod log_stamp;
+mod quit;
 mod system_preferences;
 #[cfg(target_os = "windows")]
 #[path = "native-material-windows.rs"]
@@ -43,6 +45,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime};
 use tauri::path::BaseDirectory;
 use tauri::{
   menu::{Menu, MenuItem},
@@ -57,6 +60,7 @@ use daemon::{
   endpoint_launcher, failure_from_reason, hide_console, offers_restart, poll_until_gone, port_answers,
   process_alive, read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
 };
+use quit::{OpenRequest, QuitGate, QuitHost};
 
 const INVOKE_ALLOWLIST: &[&str] = &[
   "pick_path",
@@ -288,6 +292,13 @@ struct Daemon {
    * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
    */
   tray_installed: AtomicBool,
+  /**
+   * **「正在退出」门闩**（`quit.rs`）。关上之后，凡是可能把后台服务重新拉起来的入口一律不动作：
+   * `mint_ticket`、`reconnect`、`connect_and_report`、`connect_once`、`adopt`、`show_main_window`
+   * 与单实例回调。诊断第 5 条那条重拉链（页面断线重连 → 要票 → 重连 → 读不到记录 → 拉起）
+   * 就断在这里。
+   */
+  quit: QuitGate,
 }
 
 #[derive(serde::Serialize)]
@@ -433,10 +444,10 @@ struct MintedTicket {
 #[tauri::command]
 async fn mint_ticket(app: AppHandle) -> Result<String, String> {
   let Some(session) = session_of(&app) else {
-    // 手里没有会话凭证：**再连一次**，而不是就此作罢。这条路是
-    // {@link forget_session} 之后唯一的恢复机会——页面的重连退避会再来要票。
-    reconnect(&app);
-    return Err("尚未连接到后台服务。".to_string());
+    return Err(ticket_without_session(
+      app.try_state::<Daemon>().as_deref(),
+      || reconnect(&app),
+    ));
   };
   let response = get_from_daemon(&session, "/ticket").await?;
   if !response.status().is_success() {
@@ -449,6 +460,20 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
     return Err("后台服务给了一张空票。".to_string());
   }
   Ok(minted.ticket)
+}
+
+/**
+ * 手里没有会话凭证时要票：**再连一次**，而不是就此作罢。这条路是 {@link forget_session}
+ * 之后唯一的恢复机会——页面的重连退避会再来要票。
+ *
+ * **正在退出时不连。** 退出时会话凭证先被清掉，而页面在窗口隐藏之后仍在跑、仍会重连：
+ * 不拦的话，这里就是退出途中把后台服务重新拉起来的第一环（诊断第 5 条）。
+ */
+fn ticket_without_session(state: Option<&Daemon>, reconnect: impl FnOnce()) -> String {
+  if !state.is_some_and(|one| one.quit.is_closed()) {
+    reconnect();
+  }
+  "尚未连接到后台服务。".to_string()
 }
 
 /// 从自定义协议的 URI 里取出插件资源或已签发 Surface 会话路径。
@@ -731,7 +756,14 @@ fn data_root(app: &AppHandle) -> Option<PathBuf> {
 
 /// 读一次端点记录并当场判定它还作数吗。
 fn read_endpoint(root: &std::path::Path) -> EndpointRead {
-  demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), &process_alive), &port_answers)
+  read_endpoint_with(root, &process_alive)
+}
+
+/// **端点判定的唯一一条管线**：读原文 → 分档（`alive` 判记录里的进程号）→ 端口不应答的降级。
+/// 平时读记录与拉起后的轮询（{@link await_endpoint}）只在「怎么判活」上不同，其余必须是同一份——
+/// 在这里加一道判据，两条路同时生效。
+fn read_endpoint_with(root: &std::path::Path, alive: &dyn Fn(u32) -> bool) -> EndpointRead {
+  demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), alive), &port_answers)
 }
 
 /// 盘上那份记录的原文。**入口身份要从这里读**——`EndpointRead` 那五档里没有它，
@@ -745,7 +777,7 @@ fn endpoint_raw(root: &std::path::Path) -> Option<String> {
 ///
 /// **轮询，不是"睡够 N 毫秒然后当它起来了"**：后台服务要先把整个运行时装配起来，
 /// 这段时间在慢机器上是几百毫秒到几秒不等，睡一个固定值要么白等要么误判。
-const LAUNCH_TIMEOUT_MS: u128 = 30_000;
+const LAUNCH_TIMEOUT_MS: u64 = 30_000;
 const LAUNCH_TICK_MS: u64 = 100;
 
 /// 停一次最多等多久。
@@ -783,7 +815,7 @@ const STOP_TIMEOUT_MS: u128 = 30_000;
  * **它真的把记录写出来了**；子进程在那之前先退出（端口被占、版本更新的实例在跑）
  * 就是明确的失败，且退出码进日志。
  */
-fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> {
+fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<EndpointRead, String> {
   let mut command = daemon_command(&launcher_of(app), root);
   if let Some(catalog) = bundled_plugin_catalog(app) {
     attach_plugin_catalog(&mut command, &catalog);
@@ -811,25 +843,56 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> 
     .stderr(Stdio::null())
     .spawn()
     .map_err(|error| launch_failure_text(&error.to_string()))?;
-  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(LAUNCH_TIMEOUT_MS as u64);
+  let started = Instant::now();
+  let read = await_endpoint(root, &mut child, &process_alive, LAUNCH_TIMEOUT_MS)?;
+  log_line(
+    app,
+    &format!("[后台服务] 端点已出现，拉起用时 {} ms", started.elapsed().as_millis()),
+  );
+  if let Some(state) = app.try_state::<Daemon>() {
+    adopt(&state, child);
+  }
+  Ok(read)
+}
+
+/**
+ * **轮询等刚拉起的那个写出端点记录**，返回读到的那一份（调用方不必再读一次）。
+ *
+ * ## 自己拉起的那一个不问外部进程（S2）
+ *
+ * 判「记录里那个进程号还活着吗」从前一律走 {@link process_alive}——Windows 上那是一次
+ * `tasklist` 子进程，每一跳都起一个，冷启动关键路径上至少两次。而记录里的进程号正是手里
+ * 这个 `Child` 时，`try_wait` 就是权威答案：它是壳自己的子进程，进程号在它被回收之前不会
+ * 被复用。**只有记录不是它写的**（别人留下的旧记录、开发态经包装脚本拉起）才回到
+ * `alive`——进程号复用与挂住两条判据的语义都在那一侧，原样保留。判定管线与平时读记录共用
+ * {@link read_endpoint_with}，只换判活这一个参数。
+ */
+fn await_endpoint(
+  root: &std::path::Path,
+  child: &mut std::process::Child,
+  alive: &dyn Fn(u32) -> bool,
+  timeout_ms: u64,
+) -> Result<EndpointRead, String> {
+  let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+  let own = child.id();
   loop {
-    if read_endpoint(root).is_reachable() {
-      if let Some(state) = app.try_state::<Daemon>() {
-        adopt(&state, child);
-      }
-      return Ok(());
+    let exited = child.try_wait().ok().flatten();
+    let alive_now = |pid: u32| if pid == own { exited.is_none() } else { alive(pid) };
+    let read = read_endpoint_with(root, &alive_now);
+    if read.is_reachable() {
+      return Ok(read);
     }
-    if let Ok(Some(status)) = child.try_wait() {
+    if let Some(status) = exited {
       let code = match status.code() {
         Some(one) => format!("退出码 {one}"),
         None => "被信号终止".to_string(),
       };
       return Err(launch_failure_text(&code));
     }
-    if std::time::Instant::now() >= deadline {
+    if Instant::now() >= deadline {
       return Err(launch_failure_text("等待超时"));
     }
-    std::thread::sleep(std::time::Duration::from_millis(LAUNCH_TICK_MS));
+    std::thread::sleep(Duration::from_millis(LAUNCH_TICK_MS));
   }
 }
 
@@ -850,7 +913,13 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> 
  * 那时旧的那个多半已经退了——`request_shutdown` 对一个已退的进程是当场返回。而**换**
  * 掉一个还活着的句柄意味着那个进程此后没人够得着，正是本轮要拆的形态。
  */
-fn adopt(state: &Daemon, child: std::process::Child) {
+fn adopt(state: &Daemon, mut child: std::process::Child) {
+  // 退出途中才拉起来的那一个（拉起早于门闩关上、写出记录晚于它）：收尾线程已经取过句柄了，
+  // 留下它就没人停得掉。当场请它收场。这里在连接线程上，等它不占 UI 线程。
+  if state.quit.is_closed() {
+    request_shutdown(&mut child);
+    return;
+  }
   let Ok(mut slot) = state.child.lock() else {
     return;
   };
@@ -891,7 +960,7 @@ const SHUTDOWN_TICK_MS: u64 = 20;
  * 写端随进程消失，宿主在 stdin 上读到 EOF，同样收场（`parent-watchdog.ts` 的
  * `exitWhenParentPipeCloses`）。
  */
-fn request_shutdown(child: &mut std::process::Child) {
+fn request_shutdown(child: &mut std::process::Child) -> ShutdownOutcome {
   if let Some(mut pipe) = child.stdin.take() {
     // 写不进去不是失败的理由：最常见的成因是它已经先退了，下面的等待会看到这件事。
     let _ = pipe.write_all(b"shutdown\n");
@@ -901,17 +970,38 @@ fn request_shutdown(child: &mut std::process::Child) {
   let deadline = std::time::Instant::now() + std::time::Duration::from_millis(SHUTDOWN_WAIT_MS);
   loop {
     match child.try_wait() {
-      Ok(Some(_)) => return,
+      Ok(Some(_)) => return ShutdownOutcome::Exited,
       Ok(None) => {}
       // 等不了它了（句柄坏了）：再硬杀也没有依据，而这条路上没有第二个人接手。
-      Err(_) => return,
+      Err(_) => return ShutdownOutcome::Lost,
     }
     if std::time::Instant::now() >= deadline {
       let _ = child.kill();
       let _ = child.wait();
-      return;
+      return ShutdownOutcome::Forced;
     }
     std::thread::sleep(std::time::Duration::from_millis(SHUTDOWN_TICK_MS));
+  }
+}
+
+/// 一次收场的结局。只进日志：Windows 上「退出要几秒」由哪一档构成，要靠它分辨。
+#[derive(Debug, PartialEq, Eq)]
+enum ShutdownOutcome {
+  /// 收到关停行后自己退出。
+  Exited,
+  /// 等满 {@link SHUTDOWN_WAIT_MS} 仍在，被强制结束。下次启动会多走一轮陈旧判定。
+  Forced,
+  /// 句柄坏了，等不了。
+  Lost,
+}
+
+impl ShutdownOutcome {
+  fn describe(&self) -> &'static str {
+    match self {
+      ShutdownOutcome::Exited => "已退出",
+      ShutdownOutcome::Forced => "超时未退出，已强制结束",
+      ShutdownOutcome::Lost => "状态无法读取",
+    }
   }
 }
 
@@ -1204,19 +1294,27 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
     return Err(read_side_denial(Failure::Missing));
   };
   let mut read = read_endpoint(&root);
+  log_line(app, &format!("[启动] 端点记录：{}", endpoint_kind(&read)));
   if matches!(read, EndpointRead::Missing | EndpointRead::Stale { .. }) {
+    // 正在退出：不停别人、不拉起（诊断第 5 条那条重拉链的最后一环）。
+    if app.try_state::<Daemon>().is_some_and(|state| state.quit.is_closed()) {
+      return Err(read_side_denial(Failure::Missing));
+    }
     let adopted = app.try_state::<Daemon>();
     if let Some(pid) = stop_hung_daemon(&root, adopted.as_ref().map(|state| state.inner())) {
       log_line(app, &format!("[后台服务] 进程 {pid} 没有应答，也未能在时限内结束；仍尝试启动"));
     }
     log_line(app, "[后台服务] 未在运行，正在启动");
-    if let Err(text) = launch_daemon(app, &root) {
-      return Err(Denial {
-        failure: Failure::Missing,
-        message: text,
-      });
-    }
-    read = read_endpoint(&root);
+    // 拉起那一步已经判过一次了，**不再读一次**：Windows 上每读一次都要起一次 `tasklist`（S2）。
+    read = match launch_daemon(app, &root) {
+      Ok(one) => one,
+      Err(text) => {
+        return Err(Denial {
+          failure: Failure::Missing,
+          message: text,
+        })
+      }
+    };
   }
   read = replace_foreign_daemon(app, &root, read);
   match read {
@@ -1288,10 +1386,24 @@ fn replace_foreign_daemon(
     log_line(app, "[后台服务] 另一个版本未能在超时内停下，本次仍与它连接");
     return read;
   }
-  if let Err(text) = launch_daemon(app, root) {
-    log_line(app, &format!("[后台服务] 已停止另一个版本，但本版本未能启动：{text}"));
+  match launch_daemon(app, root) {
+    Ok(one) => one,
+    Err(text) => {
+      log_line(app, &format!("[后台服务] 已停止另一个版本，但本版本未能启动：{text}"));
+      read_endpoint(root)
+    }
   }
-  read_endpoint(root)
+}
+
+/// 端点记录读成了哪一档。**只给档名**：`Live` 里带着引导凭据，整份 `Debug` 不许进日志。
+fn endpoint_kind(read: &EndpointRead) -> &'static str {
+  match read {
+    EndpointRead::Missing => "没有记录",
+    EndpointRead::Malformed => "无法识别",
+    EndpointRead::Stale { .. } => "陈旧",
+    EndpointRead::Consumed { .. } => "凭据已被取走",
+    EndpointRead::Live { .. } => "可连接",
+  }
 }
 
 /// 这一档摆几个按钮。
@@ -1329,8 +1441,22 @@ fn present(app: &AppHandle, denial: &Denial) -> bool {
  * 这里的形状是"有人来问的时候顺手试一次"。
  */
 fn reconnect(app: &AppHandle) {
+  let Some(state) = app.try_state::<Daemon>() else {
+    return;
+  };
   let handle = app.clone();
-  std::thread::spawn(move || connect_and_report(handle));
+  reconnect_with(&state, move || {
+    std::thread::spawn(move || connect_and_report(handle));
+  });
+}
+
+/// 起一轮连接，除非正在退出。返回是否起了。
+fn reconnect_with(state: &Daemon, spawn: impl FnOnce()) -> bool {
+  if state.quit.is_closed() {
+    return false;
+  }
+  spawn();
+  true
 }
 
 /**
@@ -1345,7 +1471,7 @@ fn connect_and_report(app: AppHandle) {
   let Some(state) = app.try_state::<Daemon>() else {
     return;
   };
-  if state.connecting.swap(true, Ordering::SeqCst) {
+  if state.quit.is_closed() || state.connecting.swap(true, Ordering::SeqCst) {
     return;
   }
   loop {
@@ -1357,6 +1483,10 @@ fn connect_and_report(app: AppHandle) {
         break;
       }
       Err(denial) => {
+        // 正在退出时连不上是预期之内的：窗口已隐藏，不派通报、不弹对话框。
+        if state.quit.is_closed() {
+          break;
+        }
         log_line(
           &app,
           &format!(
@@ -1397,7 +1527,7 @@ fn connect_and_report(app: AppHandle) {
 /// 追加句柄还指着那个已经被改名的 inode——B 之后写的每一行都进了一个谁都不会去看的
 /// 文件。**这种丢日志不报错**，且恰好丢在出事那一段。换个名字，这件事在结构上就没了。
 fn log_line(app: &AppHandle, line: &str) {
-  let stamped = format!("{line}\n");
+  let stamped = log_stamp::stamp_line(line, log_stamp::shell_elapsed(), SystemTime::now());
   eprint!("{stamped}");
   let Ok(dir) = app.path().app_log_dir() else {
     return;
@@ -1488,23 +1618,106 @@ fn inject_port(app: &AppHandle, port: u16) {
  * 走的就是 `adopt` → `shutdown` 这一对真代码。收 `AppHandle` 的话这条路在单测里
  * 造不出来，而它恰恰是最需要被守住的那一条。
  */
-fn shutdown(state: &Daemon) {
+fn shutdown(state: &Daemon) -> Option<ShutdownOutcome> {
   if let Ok(mut slot) = state.session.lock() {
     *slot = None;
   };
   let taken = state.child.lock().ok().and_then(|mut slot| slot.take());
-  let Some(mut child) = taken else {
-    // 没拉起过就没有句柄，也就没有可以拿来停它的材料。
-    return;
-  };
-  request_shutdown(&mut child);
+  // 没拉起过就没有句柄，也就没有可以拿来停它的材料。
+  let mut child = taken?;
+  Some(request_shutdown(&mut child))
 }
 
-/// 从 `AppHandle` 上取到状态再收场。两个 Tauri 回调各调一次。
+/// 从 `AppHandle` 上取到状态再收场，并把结局与用时记进日志。
+///
+/// 退出流程里它跑在收尾线程上（{@link ShellQuit}）；`RunEvent::Exit` 那一次走到时句柄
+/// 已经被取走，当场返回。
 fn shutdown_from(app: &AppHandle) {
-  if let Some(state) = app.try_state::<Daemon>() {
-    shutdown(&state);
+  let Some(state) = app.try_state::<Daemon>() else {
+    return;
+  };
+  let started = Instant::now();
+  if let Some(outcome) = shutdown(&state) {
+    log_line(
+      app,
+      &format!(
+        "[退出] 后台服务{}，用时 {} ms",
+        outcome.describe(),
+        started.elapsed().as_millis()
+      ),
+    );
   }
+}
+
+/**
+ * 退出流程在 Tauri 上的那几样动作（编排与判定在 `quit.rs`，那里有用例）。
+ *
+ * 收尾线程拿着它：隐藏在 UI 线程上当场做，`shutdown_daemon` 在收尾线程上等后台服务。
+ */
+struct ShellQuit(AppHandle);
+
+impl QuitHost for ShellQuit {
+  fn gate(&self) -> &QuitGate {
+    &self.0.state::<Daemon>().inner().quit
+  }
+
+  fn hide_windows(&self) {
+    for (_, window) in self.0.webview_windows() {
+      let _ = window.hide();
+    }
+    log_line(&self.0, "[退出] 窗口已隐藏，等待后台服务收场");
+  }
+
+  fn shutdown_daemon(&self) {
+    shutdown_from(&self.0);
+  }
+
+  fn exit(&self) {
+    log_line(&self.0, "[退出] 收尾结束，壳退出");
+    self.0.exit(0);
+  }
+
+  fn reopen(&self) {
+    reopen_in_place(&self.0);
+  }
+}
+
+/**
+ * **退出：先隐藏所有窗口，再在收尾线程上请后台服务收场，最后退出。**
+ *
+ * 关窗退出、托盘「退出」与 Windows 自绘关闭钮（`plugin:window|close` 触发同一个
+ * `CloseRequested`）都走这里。从前那两处是在 UI 线程上同步等后台服务（最多 8 s）之后才
+ * `exit`：窗口一直显示，用户先看到一整屏「连接中断」，Windows 上还会被标成「未响应」。
+ * 8 s 超时后强制结束那一手原样保留，只是挪到了收尾线程上（{@link request_shutdown}）。
+ */
+fn quit_app(app: &AppHandle) {
+  log_line(app, "[退出] 收到退出请求");
+  quit::begin_quit(ShellQuit(app.clone()), |job| {
+    std::thread::spawn(job);
+  });
+}
+
+/**
+ * **收尾期间有人要求打开（用户裁决 2026-10-30）：后台服务退干净之后，在本进程里重新走一遍启动。**
+ *
+ * 不用 `AppHandle::restart` 重新起一个进程，理由写在 change 的 design：它沿用原进程的命令行
+ * （开机自启带的 `--background` 会让新进程藏着窗口起来）、要重新冷启动 WebView，且新进程能否
+ * 起来取决于单实例锁在旧进程里释放的先后。这里不退出进程，只把「启动」重走一遍：页面重载
+ * （等于一次干净的首屏，连启动遮罩在内）、窗口拉回来、重新连接——连接时后台服务已经退了，
+ * 读不到记录，于是按需拉起一个新的。
+ */
+fn reopen_in_place(app: &AppHandle) {
+  log_line(app, "[退出] 收尾期间收到打开请求，重新打开");
+  if let Some(state) = app.try_state::<Daemon>() {
+    // 与进程刚起来时一样：首次失败仍弹一次对话框，版本核对也按新的一轮重做。
+    state.announced.store(false, Ordering::SeqCst);
+    state.version_checked.store(false, Ordering::SeqCst);
+  }
+  for (_, window) in app.webview_windows() {
+    let _ = window.reload();
+  }
+  reveal_main_window(app);
+  reconnect(app);
 }
 
 /**
@@ -1567,7 +1780,25 @@ fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavi
   }
 }
 
+/**
+ * 有人要求把窗口拉回来（再次双击、托盘「打开」、Dock 图标）。**正在退出时只记下来**，
+ * 收尾结束后重新打开（{@link reopen_in_place}）——此刻把窗口拉回来，用户看到的是一个
+ * 连接正在断开的界面，而页面一重连就会撞上门闩。
+ */
 fn show_main_window(app: AppHandle) {
+  let deferred = app
+    .try_state::<Daemon>()
+    .is_some_and(|state| state.quit.request_open() == OpenRequest::Deferred);
+  if deferred {
+    log_line(&app, "[退出] 收尾期间收到打开请求，收尾结束后重新打开");
+    return;
+  }
+  reveal_main_window(&app);
+}
+
+/// 把窗口拉回用户面前。三步缺一不可——`unminimize` 管"缩在任务栏里"，`show` 管"被隐藏了"，
+/// `set_focus` 管"在别的窗口后面"。
+fn reveal_main_window(app: &AppHandle) {
   if let Some(window) = app.get_webview_window("main") {
     let _ = window.unminimize();
     let _ = window.show();
@@ -1586,10 +1817,7 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
   tray
     .on_menu_event(|app, event| match event.id().as_ref() {
       "open" => show_main_window(app.clone()),
-      "quit" => {
-        shutdown_from(app);
-        app.exit(0);
-      }
+      "quit" => quit_app(app),
       _ => {}
     })
     .build(app)?;
@@ -1608,22 +1836,21 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
  */
 
 pub fn run() {
+  log_stamp::mark_shell_started();
   tauri::Builder::default()
     /*
      * **单实例必须第一个注册**（插件自己的要求）：它要在其余初始化之前判断这台机器上
      * 是不是已经有一个自己在跑。
      *
      * 回调发生在**已经存在的那个实例**里，参数是新进程带来的命令行。这里不解析参数，
-     * 只做一件事：把窗口拉回用户面前。三步缺一不可——`unminimize` 管"缩在任务栏里"，
-     * `show` 管"被隐藏了"，`set_focus` 管"在别的窗口后面"。只调 `set_focus` 的话，
+     * 只做一件事：把窗口拉回用户面前（{@link reveal_main_window}）。只调 `set_focus` 的话，
      * 一个最小化的窗口在 Windows 上不会自己弹出来。
+     *
+     * **正在退出时这一次启动不能立即生效**：旧进程正在等后台服务收场，新进程被单实例插件
+     * 转给了它。经 {@link show_main_window} 过门闩——记下来，收尾结束后重新打开。
      */
     .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-      if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-      }
+      show_main_window(app.clone());
     }))
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_autostart::init(
@@ -1675,7 +1902,8 @@ pub fn run() {
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
-      // 必须是第一步：其后的材质、任务栏图标、窗口拉回都要拿 `main` 窗口。
+      log_line(app.handle(), "[启动] 壳开始装配窗口");
+      // 必须先于其后的材质、任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       #[cfg(target_os = "windows")]
       create_main_window(app)?;
       shortcuts::initialize(app.handle());
@@ -1770,8 +1998,10 @@ pub fn run() {
             let _ = window.hide();
           }
           CloseBehavior::Exit => {
-            shutdown_from(window.app_handle());
-            window.app_handle().exit(0);
+            // 拦下这次关闭：窗口由退出流程隐藏（收尾期间有人要求打开时还要把它拉回来），
+            // 不让它在这里被销毁——最后一扇窗销毁会触发一次同步的退出。
+            api.prevent_close();
+            quit_app(window.app_handle());
           }
         }
       }
@@ -1780,7 +2010,20 @@ pub fn run() {
     .expect("error while building topos-desktop")
     .run(|app, event| {
       match event {
-        RunEvent::Exit => shutdown_from(app),
+        RunEvent::Exit => {
+          /*
+           * 进程级退出（macOS 的 Cmd+Q、退出流程最后那次 `exit`）：门闩永久关上。
+           *
+           * 退出流程走到这里时句柄早已被收尾线程取走，`shutdown_from` 当场返回。Cmd+Q 这一路
+           * 仍在这里同步等后台服务：走到 `Exit` 时窗口已被 Tauri 拆掉，事件循环也只剩这最后
+           * 一次回调，等在这里与「等完再退出」是一回事；挪到别的线程反而会让进程先退、
+           * 关停行发不出去（理由见 change 的 design）。
+           */
+          if let Some(state) = app.try_state::<Daemon>() {
+            state.quit.seal();
+          }
+          shutdown_from(app);
+        }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_main_window(app.clone()),
         _ => {}
@@ -2515,5 +2758,145 @@ mod tests {
     assert_ne!(theirs, ours, "它还在壳的进程组里，一次组信号就能把它带走");
     // 而且它自己就是组长：`process_group(0)` 的语义。
     assert_eq!(theirs, pid.to_string());
+  }
+
+  // ---- 「正在退出」门闩：诊断第 5 条那条重拉链 ----
+  //
+  // 链条：窗口隐藏后页面仍在跑 → 断线重连 → `mint_ticket` 发现会话凭证已被清掉 → `reconnect`
+  // → `connect_once` 读不到记录 → `launch_daemon` 在退出途中又拉起一个后台服务。
+  // `mint_ticket` / `reconnect` / `connect_once` 要 `AppHandle`，判定抽在下面这几个函数里测。
+
+  /// 一个已经开始退出的壳状态。
+  fn quitting() -> Daemon {
+    let state = Daemon::default();
+    assert!(state.quit.begin());
+    state
+  }
+
+  #[test]
+  fn 正在退出时页面来要票不会触发重连() {
+    let state = quitting();
+    let mut reconnected = false;
+
+    let _ = ticket_without_session(Some(&state), || reconnected = true);
+
+    assert!(!reconnected, "退出途中要票触发了重连——那正是把后台服务重新拉起来的第一环");
+  }
+
+  #[test]
+  fn 正常运行时要票没有会话凭证就重连一轮() {
+    let state = Daemon::default();
+    let mut reconnected = false;
+
+    let _ = ticket_without_session(Some(&state), || reconnected = true);
+
+    assert!(reconnected, "会话凭证失效之后要票是唯一的恢复机会");
+  }
+
+  #[test]
+  fn 正在退出时不再起连接线程() {
+    let state = quitting();
+
+    let started = reconnect_with(&state, || panic!("退出途中不许再起一轮连接"));
+
+    assert!(!started);
+    assert!(reconnect_with(&Daemon::default(), || {}), "正常运行时照常起");
+  }
+
+  /**
+   * **拉起早于门闩、写出记录晚于门闩的那一个：交到 `adopt` 手里时当场请它收场。**
+   *
+   * 收尾线程已经取过句柄了；把它收进状态里，此后就没人停得掉它。
+   */
+  #[test]
+  fn 退出途中才拉起来的那个当场请它收场_不留句柄() {
+    let markfile = std::env::temp_dir().join(format!("topos-late-adopt-{}", std::process::id()));
+    let _ = std::fs::remove_file(&markfile);
+    let child = standin_daemon_awaiting_shutdown(&markfile)
+      .stdin(Stdio::piped())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("拉不起替身");
+    let state = quitting();
+
+    adopt(&state, child);
+    let kept = state.child.lock().map(|slot| slot.is_some()).unwrap_or(true);
+    let mark = std::fs::read_to_string(&markfile).unwrap_or_default();
+    let _ = std::fs::remove_file(&markfile);
+
+    assert!(!kept, "退出途中拉起来的那个被留在了状态里，此后没人停得掉");
+    assert_eq!(mark.trim(), "shutdown", "它应当是收到关停行才走的");
+  }
+
+  // ---- S2：自己拉起的那一个用句柄判活 ----
+
+  /// 一份指着 `pid`、端口 `port`、带着可兑凭据的记录。
+  fn root_with_live_record(tag: &str, pid: u32, port: u16) -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("topos-await-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("建临时数据根");
+    let record = format!(
+      r#"{{"v":2,"address":"127.0.0.1","pid":{pid},"port":{port},"bootstrap":"{}"}}"#,
+      "0123456789abcdef".repeat(4)
+    );
+    std::fs::write(root.join(daemon::ENDPOINT_FILENAME), record).expect("写记录");
+    root
+  }
+
+  fn sleeper() -> std::process::Child {
+    Command::new("sh")
+      .args(["-c", "sleep 30"])
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("起不来替身")
+  }
+
+  /**
+   * **记录是自己拉起的那个写的：用 `try_wait` 判活，一次外部进程查询都不起。**
+   *
+   * Windows 上那次查询是 `tasklist` 子进程，从前每一跳都起一个，冷启动关键路径上至少两次。
+   * 替身判活函数一被调用就失败。
+   */
+  #[test]
+  fn 自己拉起的那个用句柄判活_不起外部进程查询() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("绑端口");
+    let port = listener.local_addr().expect("取端口").port();
+    let mut child = sleeper();
+    let root = root_with_live_record("own", child.id(), port);
+
+    let read = await_endpoint(&root, &mut child, &|_| panic!("自己拉起的那个不该再问外部进程"), 2_000);
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert!(matches!(read, Ok(EndpointRead::Live { .. })), "{:?}", read.map(|one| endpoint_kind(&one)));
+  }
+
+  /// **记录不是它写的（别人留下的旧记录）：仍按进程号核实**——进程号复用与挂住两条判据都在那一侧。
+  #[test]
+  fn 记录不是自己拉起的那个写的_仍按进程号核实() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("绑端口");
+    let port = listener.local_addr().expect("取端口").port();
+    let mut child = sleeper();
+    let root = root_with_live_record("foreign", std::process::id(), port);
+    let asked = std::cell::Cell::new(false);
+
+    let read = await_endpoint(
+      &root,
+      &mut child,
+      &|_| {
+        asked.set(true);
+        false
+      },
+      300,
+    );
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert!(asked.get(), "别人留下的记录必须按进程号核实");
+    assert!(read.is_err(), "核实为不在的记录不许当成可连接");
   }
 }

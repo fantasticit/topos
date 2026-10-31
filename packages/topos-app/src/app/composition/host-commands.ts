@@ -68,28 +68,49 @@ export async function bootstrapHost(
   dispatch({ type: 'hydrate', bootstrapped: true });
 }
 
+/** `plugin.list` 被宿主明确拒绝时的提示。**放在其余首轮请求成功之后再派**，见 {@link loadInitial}。 */
+const PLUGIN_LIST_REFUSED = `「插件」页信息暂时无法载入。后台服务拒绝了本次读取。您仍可完成首次设置或继续当前工作；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`;
+
+/**
+ * 插件目录与开关是**进程级**的，不随工作区变，因此留在这一层拉一次：同一份 `plugin.list`
+ * 投影成目录与开关两张表，不各问一次（两次之间插进一次启停，两张表就对不上）。
+ *
+ * **目录读取失败时保留旧表**，首轮拉取不该因为多问了一句而整个失败；宿主明确拒绝
+ * 请求时还要显示错误，不能把读取失败当成目录确实为空。
+ */
+async function readPluginList(
+  bridge: HostBridge,
+): Promise<{ readonly listed: unknown; readonly refused: boolean }> {
+  try {
+    return { listed: await bridge.call('plugin.list'), refused: false };
+  } catch (error: unknown) {
+    return { listed: undefined, refused: error instanceof RpcError };
+  }
+}
+
+/**
+ * 首轮拉取。**互不依赖的四个请求同时发出**（S1，`topos-desktop-quit-and-startup-latency`）：
+ * 从前它们一个接一个，最慢的 `plugin.list`（要问每个插件的就绪状态）排在第三跳，后面全等它。
+ *
+ * 派发仍然**等四个全部到齐**、按从前的先后：任何一个失败都在派发任何东西之前整个抛出，
+ * 于是「部分请求成功之后断线」时不会留下半份快照（`topos-desktop-startup-recovery`）。
+ */
 async function loadInitial(
   bridge: HostBridge,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const workspaces = asWorkspaces(await bridge.call('workspace.list'));
-  const modelDoc = asModelDoc(await bridge.call('model.list'));
-  /*
-   * 插件目录与开关是**进程级**的，不随工作区变，因此留在这一层拉一次：同一份 `plugin.list`
-   * 投影成目录与开关两张表，不各问一次（两次之间插进一次启停，两张表就对不上）。
-   *
-   * **目录读取失败时保留旧表**，首轮拉取不该因为多问了一句而整个失败；宿主明确拒绝
-   * 请求时还要显示错误，不能把读取失败当成目录确实为空。
-   */
-  const listed: unknown = await bridge.call('plugin.list').catch((error: unknown) => {
-    if (error instanceof RpcError) {
-      dispatch({
-        type: 'error',
-        message: `「插件」页信息暂时无法载入。后台服务拒绝了本次读取。您仍可完成首次设置或继续当前工作；若问题持续，请在系统托盘或菜单栏选择「退出${BRAND_NAME}」，再重新打开应用。`,
-      });
-    }
-    return undefined;
-  });
+  const [rawWorkspaces, rawModels, plugins, settings] = await Promise.all([
+    bridge.call('workspace.list'),
+    bridge.call('model.list'),
+    readPluginList(bridge),
+    bridge.call('desktop.settings'),
+  ]);
+  const workspaces = asWorkspaces(rawWorkspaces);
+  const modelDoc = asModelDoc(rawModels);
+  const { listed } = plugins;
+  if (plugins.refused) {
+    dispatch({ type: 'error', message: PLUGIN_LIST_REFUSED });
+  }
   dispatch({
     type: 'hydrate',
     workspaces,
@@ -113,7 +134,6 @@ async function loadInitial(
    * **一次调用取两样**：上次开的工作区，与用户希望被怎么称呼。后者是引导页的判据
    * （`onboarding.ts`），问两次等于让启动多等一个来回。
    */
-  const settings = await bridge.call('desktop.settings');
   dispatch({
     type: 'hydrate',
     userName: displayNameOf(settings),
@@ -167,14 +187,20 @@ export async function loadWorkspaceScope(
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  await bridge.call('workspace.select', { workspaceId });
   /*
-   * **选中之后重读命令表**：宿主按「当前工作区」合入工作区级保留名，选中之前读到的
+   * **选中与两份带工作区标识的读取同时发出**：会话与专家每一问都自己带着 `workspaceId`
+   * （见上文），不依赖宿主那边「当前工作区」已经切过去。
+   *
+   * **命令表仍在选中之后读**：宿主按「当前工作区」合入工作区级保留名，选中之前读到的
    * 那一份可能把此刻该拒的命令放进了输入框。
    */
-  await refreshPluginCommands(bridge, dispatch);
-  const sessions = await listAllSessions(bridge, workspaceId);
-  const { experts } = await loadWorkspaceAssets(bridge, workspaceId);
+  const [sessions, { experts }] = await Promise.all([
+    listAllSessions(bridge, workspaceId),
+    loadWorkspaceAssets(bridge, workspaceId),
+    bridge
+      .call('workspace.select', { workspaceId })
+      .then(() => refreshPluginCommands(bridge, dispatch)),
+  ]);
   /*
    * **这里不拉资料库。**
    *

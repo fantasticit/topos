@@ -13,7 +13,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { compileCacheDirOf, enableSidecarCompileCache } from '@/compile-cache.js';
+import {
+  compileCacheDirOf,
+  enableSidecarCompileCache,
+  scheduleCompileCacheFlush,
+  type CompileCacheApi,
+} from '@/compile-cache.js';
+import type { PhaseValue } from '@/startup-timeline.js';
 
 const STATUS = { FAILED: 0, ENABLED: 1, ALREADY_ENABLED: 2, DISABLED: 3 } as const;
 const constants = { compileCacheStatus: STATUS };
@@ -74,6 +80,65 @@ describe('开编译缓存', () => {
         '/cache/here',
       ),
     ).toBe('disabled');
+  });
+});
+
+/**
+ * **就绪之后主动落盘（Q2）。** 从前缓存只在进程正常退出时写：每次退出都付一次写盘，
+ * 被硬杀的那一次一个字节都不写。落盘是同步写一批文件，所以**推迟到首轮请求过去之后**，
+ * 不许塞在就绪那一刻——那正是界面首轮请求涌进来的时候。
+ */
+describe('就绪之后落盘', () => {
+  function harness(api: CompileCacheApi) {
+    const jobs: (() => void)[] = [];
+    const marks: { phase: string; detail?: Readonly<Record<string, PhaseValue>> }[] = [];
+    scheduleCompileCacheFlush(
+      (phase, detail) => {
+        marks.push({ phase, ...(detail === undefined ? {} : { detail }) });
+      },
+      { api, defer: (job) => jobs.push(job) },
+    );
+    return { jobs, marks };
+  }
+
+  it('推迟执行：排上之前一次都不写，排到之后写一次并记一行', () => {
+    let flushed = 0;
+    const { jobs, marks } = harness({
+      flushCompileCache: () => {
+        flushed += 1;
+      },
+    });
+
+    expect([flushed, jobs.length]).toEqual([0, 1]);
+    jobs.forEach((job) => {
+      job();
+    });
+    expect(flushed).toBe(1);
+    expect(marks).toEqual([{ phase: 'compile-cache.flush', detail: { outcome: 'flushed' } }]);
+  });
+
+  it('Node 没有这个接口时如实记下不支持，不抛', () => {
+    const { jobs, marks } = harness({});
+
+    jobs.forEach((job) => {
+      job();
+    });
+    expect(marks[0]?.detail).toEqual({ outcome: 'unsupported' });
+  });
+
+  it('落盘抛错只记失败，不把后台服务带倒', () => {
+    const { jobs, marks } = harness({
+      flushCompileCache: () => {
+        throw new Error('EPERM');
+      },
+    });
+
+    expect(() => {
+      jobs.forEach((job) => {
+        job();
+      });
+    }).not.toThrow();
+    expect(marks[0]?.detail).toEqual({ outcome: 'failed' });
   });
 });
 

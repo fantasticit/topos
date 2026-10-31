@@ -137,17 +137,41 @@ describe('只读那三档的失败文案两边逐字节相同', () => {
 
 describe('壳退出时怎么带走后台服务', () => {
   /**
-   * **两个收场回调里不许有任何直接终止进程的动作。**
+   * **三个退出入口都走 `quit_app`：先隐藏、后台收尾，UI 线程上不等后台服务。**
+   * （`openspec/changes/topos-desktop-quit-and-startup-latency`）
    *
-   * 被拆掉的 `kill_sidecar` 就挂在这两处。壳现在**要**停掉自己拉起来的那个后台服务，
-   * 但停法是走 `shutdown` → 一行关停行 → 等它自己收场；把这两处改成一刀砍死是"改回去
-   * 之后现象看着一样、而会话锁与 `daemon.json` 全留在盘上"的头号候选。跨进程那条真
-   * 用例（`壳退出之后后台服务跟着走了`）证明的是机制，这一条守的是**接线**。
+   * 从前关窗退出与托盘「退出」在 UI 线程上直接 `shutdown_from` 再 `exit`：窗口在后台服务收场的
+   * 那几秒里一直显示断线状态。编排本身由 `quit.rs` 的用例守着；这里守**接线**——Tauri 回调在单测里
+   * 造不出来，而「把同步等待放回回调里」是改回去之后现象看着差不多、没有任何一处会红的头号候选。
+   *
+   * Windows 自绘关闭钮走 `plugin:window|close`，触发的是同一个 `CloseRequested`。
    */
-  it('关窗与退出两条路都只调 shutdown，不调任何终止', () => {
-    expect(lib).toContain('shutdown_from(window.app_handle())');
-    expect(lib).toContain('shutdown_from(app)');
+  it('关窗退出与托盘退出都走退出流程，不在回调里同步收场', () => {
+    const run = functionBody(lib, 'pub fn run(');
+    const exitBranch = run.slice(
+      run.indexOf('CloseBehavior::Exit =>'),
+      run.indexOf('.build(tauri::generate_context'),
+    );
+    // 托盘之后紧跟的是 `pub fn run`，`functionBody` 只认 `\nfn ` 为界，这里截到它为止。
+    const trayAndRest = functionBody(lib, 'fn install_tray(');
+    const tray = trayAndRest.slice(0, trayAndRest.indexOf('pub fn run('));
+
+    expect(exitBranch).toContain('api.prevent_close()');
+    expect(exitBranch).toContain('quit_app(window.app_handle())');
+    expect(exitBranch).not.toContain('shutdown_from');
+    expect(tray).toContain('quit_app(app)');
+    expect(tray).not.toContain('shutdown_from');
     expect(lib).not.toContain('kill_sidecar');
+  });
+
+  /**
+   * **同步等后台服务的那一处只剩进程级退出（`RunEvent::Exit`）**，其余一律经收尾线程
+   * （`ShellQuit::shutdown_daemon`，写在 `shutdown_from` 之后、同一段里）。名字的集合，不是次数。
+   */
+  it('直接调 shutdown_from 的只有进程级退出与收尾线程', () => {
+    expect([...functionsCalling(lib, 'shutdown_from(')].sort()).toEqual(['run', 'shutdown_from']);
+    const run = functionBody(lib, 'pub fn run(');
+    expect(run.indexOf('shutdown_from(app)')).toBeGreaterThan(run.indexOf('RunEvent::Exit'));
   });
 
   it('页面拿不到整应用退出命令', () => {
@@ -256,6 +280,82 @@ describe('壳退出时怎么带走后台服务', () => {
     // `--parent-pid` 是 sidecar 时代的自杀开关：父没了子就收场。
     expect(lib).not.toContain('parent-pid');
     expect(daemon).not.toContain('parent-pid');
+  });
+});
+
+/**
+ * **「正在退出」门闩的登记表**（诊断第 5 条那条重拉链）。
+ *
+ * 判定由 Rust 用例守着（`ticket_without_session` / `reconnect_with` / `adopt` / `quit.rs`）；
+ * 这些入口要 `AppHandle`，接线只能在这里守。新增一个可能拉起后台服务的入口，就得在这张表上写下它。
+ */
+describe('正在退出时不许把后台服务重新拉起来', () => {
+  it.each([
+    ['fn mint_ticket(', 'ticket_without_session('],
+    ['fn reconnect(', 'reconnect_with('],
+    ['fn connect_and_report(', 'quit.is_closed()'],
+    ['fn show_main_window(', 'quit.request_open()'],
+  ])('%s 经过门闩', (signature, gate) => {
+    expect(functionBody(lib, signature)).toContain(gate);
+  });
+
+  it('连接时门闩排在按需拉起之前', () => {
+    const body = functionBody(lib, 'fn connect_once(');
+    const gate = body.indexOf('quit.is_closed()');
+
+    expect(gate).toBeGreaterThan(0);
+    expect(body.indexOf('launch_daemon(app, &root)')).toBeGreaterThan(gate);
+  });
+
+  it('收养排在门闩之后：退出途中拉起来的那个不进状态', () => {
+    const body = functionBody(lib, 'fn adopt(');
+
+    expect(body.indexOf('slot.replace(child)')).toBeGreaterThan(body.indexOf('quit.is_closed()'));
+  });
+
+  it('单实例回调、托盘「打开」与 Dock 图标都经 show_main_window', () => {
+    const run = functionBody(lib, 'pub fn run(');
+    const singleInstance = run.slice(
+      run.indexOf('tauri_plugin_single_instance::init('),
+      run.indexOf('.plugin(tauri_plugin_dialog'),
+    );
+
+    expect(singleInstance).toContain('show_main_window(app.clone())');
+    expect(singleInstance).not.toContain('.show()');
+    expect(functionBody(lib, 'fn install_tray(')).toContain('"open" => show_main_window(');
+    expect(run).toContain('RunEvent::Reopen { .. } => show_main_window(');
+  });
+});
+
+/**
+ * **S2：自己拉起的那一个不在关键路径上起外部进程查询。** 判定由 Rust 用例
+ * `自己拉起的那个用句柄判活_不起外部进程查询` 守着；这里守接线：拉起走 `await_endpoint`，
+ * 连接那条路拉起之后不再读第二次（Windows 上每读一次就是一次 `tasklist`）。
+ */
+describe('启动关键路径上的存活判定', () => {
+  it('拉起之后的轮询走句柄判活，连接时不再重读一次', () => {
+    const launch = functionBody(lib, 'fn launch_daemon(');
+    const connect = functionBody(lib, 'fn connect_once(');
+
+    expect(launch).toContain('await_endpoint(root, &mut child, &process_alive');
+    expect(launch).not.toContain('read_endpoint(');
+    expect(connect.split('read_endpoint(&root)').length - 1).toBe(1);
+    expect(functionBody(lib, 'fn await_endpoint(')).toContain('child.try_wait()');
+  });
+
+  /**
+   * 拉起时的轮询只换「怎么判活」这一个参数，端点判定（读原文 → 分档 → 端口应答降级）与平时
+   * 读记录是**同一条管线**：日后在那里加一道判据，拉起路径必须跟着生效，不许各写一份。
+   */
+  it('拉起时的轮询与平时读记录共用同一条端点判定', () => {
+    const awaiting = functionBody(lib, 'fn await_endpoint(');
+
+    expect(functionBody(lib, 'fn read_endpoint(')).toContain(
+      'read_endpoint_with(root, &process_alive)',
+    );
+    expect(awaiting).toContain('read_endpoint_with(root, &alive_now)');
+    expect(awaiting).not.toContain('classify_endpoint(');
+    expect(lib.split('classify_endpoint(').length - 1).toBe(1);
   });
 });
 
