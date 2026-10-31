@@ -24,9 +24,11 @@ export function spawnDaemonFixture(
   home: string,
   stdin: 'pipe' | 'ignore',
   extra: readonly string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
 ): ChildProcess {
   return spawn(process.execPath, ['--import', 'tsx', FIXTURE, home, ...extra], {
     cwd: PACKAGE_ROOT,
+    env,
     stdio: [stdin, 'ignore', 'pipe'],
   });
 }

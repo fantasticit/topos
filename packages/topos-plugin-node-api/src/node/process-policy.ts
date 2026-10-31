@@ -76,8 +76,8 @@ export interface NodeProcessPolicyDependencies {
   readonly backend: NodeProcessBackendPort;
   readonly deployment: ProcessDeploymentCeilingV1;
   readonly catalogOf: (plugin: PluginIdentity) => NodeProcessCatalogEntryV1 | undefined;
-  readonly pathValue?: string | undefined;
   readonly home: string;
+  /** **每次解析时现读 `PATH`**：宿主在就绪之后才回填用户 shell 的那份，装配时取值就过期了。 */
   readonly environment: Readonly<Record<string, string | undefined>>;
 }
 
@@ -251,7 +251,7 @@ async function launchAuthorized(
       packageRoot: catalog.packageRoot,
       request: executable,
       grant,
-      pathValue: options.pathValue,
+      pathValue: options.environment.PATH,
     });
     activeScope = request.scope.assertActive();
   } catch {

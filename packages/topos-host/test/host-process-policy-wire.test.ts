@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ProcessPermissionsV1, ToposPluginManifest } from '@topos/plugin-contract';
 import {
@@ -262,6 +262,35 @@ describe('Host process policy 生产 Wire', () => {
       }),
     ).resolves.toBeDefined();
     expect(backendCwd).toBe('/trusted/run-1');
+    await host.dispose();
+  });
+
+  it('解析可执行文件时读的是此刻的 PATH：就绪后回填的那份不能因装配时取值而失效', async () => {
+    const runScope = controlledScope({ ...scopeIdentity, kind: 'run' as const, id: 'run-1' });
+    vi.stubEnv('PATH', '/usr/bin');
+    const seen: (string | undefined)[] = [];
+    const host = createDesktopHost(
+      { home: await tempHome(), userId: 'local' },
+      {
+        pluginCatalog: [catalog],
+        processPolicy: {
+          deployment,
+          resolver: {
+            resolve: async ({ pathValue }) => {
+              seen.push(pathValue);
+              return draft.executable;
+            },
+          },
+          backend: { launch: async () => stoppedProcess(async () => undefined) },
+        },
+      },
+    );
+    await createProcessGrantLedger(host.process.docs).issue(draft, 0);
+    vi.stubEnv('PATH', '/from/user/shell:/usr/bin');
+    const access = hostPluginProcessAccessProvider(host)?.access(plugin, runScope.scope);
+    await access?.launch(launch);
+    vi.unstubAllEnvs();
+    expect(seen).toEqual(['/from/user/shell:/usr/bin']);
     await host.dispose();
   });
 
