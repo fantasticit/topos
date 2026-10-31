@@ -15,7 +15,8 @@ import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import { servePluginSurface } from '@/plugin-surface.js';
 
-import { openWorkspace, withHost } from '@host-test/support.js';
+import { MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
+import { assignModel, provisionModel, openWorkspace, withHost } from '@host-test/support.js';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -144,8 +145,11 @@ describe('记忆设置界面经通用插件边界接线', () => {
         expect(
           await surfaceCall('memory.proposals.list', { workspaceId: 'w1', status: 'pending' }),
         ).toEqual({ proposals: [], problems: [] });
+        await provisionModel(host);
+        await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, 'p1');
         expect(await surfaceCall('memory.settings.update', { proposalFormation: true })).toEqual({
           proposalFormation: true,
+          proposalFormationBlockedReason: null,
         });
 
         await plugins.host.revoke();

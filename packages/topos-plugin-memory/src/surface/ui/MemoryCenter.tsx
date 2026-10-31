@@ -1,5 +1,4 @@
-/* eslint-disable max-lines -- 记忆编辑、提案与历史记录共享同一快照事务。 */
-import { Alert, Button, Input, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, ConfigProvider, Spin, Switch, Tag } from 'antd';
 import {
   ArrowsClockwise,
   CaretDown,
@@ -13,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { type MemoryPort } from '../model/memory-port.js';
+import { replaceRecord, upsertRecord, removeRecord } from '../model/memory-snapshot.js';
 import { memoryProposalSummaryOf } from '../model/memory-proposal-summary.js';
 import {
   type EditableMemoryRecord,
@@ -27,11 +27,12 @@ import {
   memoryMomentOf,
   memoryOperationLabelOf,
   memorySourceLabelOf,
-  memoryTagsOf,
 } from '../model/memory-center-view.js';
 import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 import styles from './memory-center.module.css';
+import { MemoryEditor, type EditorState } from './MemoryEditor.js';
+import { useMemoryAction } from './use-memory-action.js';
 
 const EMPTY: MemorySnapshot = {
   user: [],
@@ -40,14 +41,11 @@ const EMPTY: MemorySnapshot = {
   proposals: [],
   proposalProblems: [],
   proposalFormationEnabled: false,
+  proposalFormationBlockedReason: null,
 };
 
-interface EditorState {
-  readonly scope: PersistentMemoryScope;
-  readonly record?: EditableMemoryRecord | undefined;
-}
-
 export function MemoryCenter(props: { readonly port: MemoryPort }) {
+  const action = useMemoryAction();
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -78,17 +76,32 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   const replace = (updated: EditableMemoryRecord) => {
     setSnapshot((current) => replaceRecord(current, updated.id, updated));
   };
-  const remove = async (record: EditableMemoryRecord) => {
-    await props.port.remove(record);
-    setSnapshot((current) => removeRecord(current, record));
-  };
-  const review = async (proposal: MemoryProposalView, decision: 'accept' | 'reject') => {
-    await props.port.review(proposal.id, decision);
-    await load();
-  };
-  const showHistory = async (record: EditableMemoryRecord) => {
-    setHistory({ record, result: await props.port.history(record) });
-  };
+  const remove = (record: EditableMemoryRecord) =>
+    action.execute('删除记忆', async () => {
+      await props.port.remove(record);
+      setSnapshot((current) => removeRecord(current, record));
+    });
+  const review = (proposal: MemoryProposalView, decision: 'accept' | 'reject') =>
+    action.execute('审核候选', async () => {
+      await props.port.review(proposal.id, decision);
+      setSnapshot((current) => ({
+        ...current,
+        proposals: current.proposals.filter((item) => item.id !== proposal.id),
+      }));
+      try {
+        setSnapshot(await props.port.load());
+      } catch {
+        throw new Error('审核已提交，但列表刷新失败。请点击「刷新状态」重新读取。');
+      }
+    });
+  const showHistory = (record: EditableMemoryRecord) =>
+    action.execute('读取修订历史', async () => {
+      setHistory({ record, result: await props.port.history(record) });
+    });
+  const toggle = (record: EditableMemoryRecord, always: boolean) =>
+    action.execute('更新记忆带入方式', async () => {
+      replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
+    });
 
   if (loading) {
     return <Spin data-memory-loading="true" />;
@@ -105,77 +118,104 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
     );
   }
   return (
-    <div className={styles.center} data-memory-center="true">
-      <p className={styles.intro}>
-        正式记忆仅由您或模型的显式操作产生。后台整理只生成待审核候选，接受前不会改变正式记忆。
-      </p>
-      <div className={styles.cardHead}>
-        <div>
-          <strong>生成待审核候选</strong>
-          <p className={styles.editorHint}>
-            成功轮次结束后在后台整理候选；必须审核后才会写入正式记忆。
-          </p>
+    <ConfigProvider componentDisabled={action.pending}>
+      <div className={styles.center} data-memory-center="true" aria-busy={action.pending}>
+        <p className={styles.intro}>
+          正式记忆仅由您或模型的显式操作产生。后台整理只生成待审核候选，接受前不会改变正式记忆。
+        </p>
+        <Button
+          data-memory-refresh
+          loading={action.pending}
+          onClick={() =>
+            void action.execute('刷新记忆', async () => setSnapshot(await props.port.load()))
+          }
+        >
+          刷新状态
+        </Button>
+        {action.error === '' ? null : (
+          <Alert
+            role="alert"
+            type="error"
+            showIcon
+            data-memory-operation-error
+            title={action.error}
+          />
+        )}
+        {snapshot.proposalFormationBlockedReason === null ? null : (
+          <Alert type="warning" showIcon title={snapshot.proposalFormationBlockedReason} />
+        )}
+        <div className={styles.cardHead}>
+          <div>
+            <strong>生成待审核候选</strong>
+            <p className={styles.editorHint}>
+              成功轮次结束后在后台整理候选；必须审核后才会写入正式记忆。
+            </p>
+          </div>
+          <Switch
+            checked={snapshot.proposalFormationEnabled}
+            disabled={
+              action.pending ||
+              (!snapshot.proposalFormationEnabled &&
+                snapshot.proposalFormationBlockedReason !== null)
+            }
+            data-memory-proposal-formation
+            onChange={(enabled) => {
+              void action.execute('保存候选生成设置', async () => {
+                await props.port.setProposalFormation(enabled);
+                setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
+              });
+            }}
+          />
         </div>
-        <Switch
-          checked={snapshot.proposalFormationEnabled}
-          data-memory-proposal-formation
-          onChange={(enabled) => {
-            void props.port.setProposalFormation(enabled).then(() => {
-              setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
-            });
-          }}
+        <ProposalSection
+          proposals={snapshot.proposals}
+          problems={snapshot.proposalProblems}
+          onReview={review}
         />
+        <MemoryProblemsAlert problems={snapshot.recordProblems} />
+        <MemorySection
+          scope="user"
+          records={snapshot.user}
+          onCreate={() => setEditing({ scope: 'user' })}
+          onEdit={(record) => setEditing({ scope: record.scope, record })}
+          onRemove={remove}
+          onHistory={showHistory}
+          onToggle={toggle}
+        />
+        <MemorySection
+          scope="workspace"
+          records={snapshot.workspace}
+          onCreate={() => setEditing({ scope: 'workspace' })}
+          onEdit={(record) => setEditing({ scope: record.scope, record })}
+          onRemove={remove}
+          onHistory={showHistory}
+          onToggle={toggle}
+        />
+        {editing === null ? null : (
+          <MemoryEditor
+            state={editing}
+            onClose={() => setEditing(null)}
+            onSave={(draft) =>
+              action.run(async () => {
+                const saved =
+                  editing.record === undefined
+                    ? await props.port.create(draft)
+                    : await props.port.update({
+                        ...draft,
+                        id: editing.record.id,
+                        revision: editing.record.revision,
+                      });
+                setSnapshot((current) => upsertRecord(current, saved));
+                setEditing(null);
+              })
+            }
+          />
+        )}
+        {history === null ? null : (
+          <HistoryModal history={history} onClose={() => setHistory(null)} />
+        )}
       </div>
-      <ProposalSection
-        proposals={snapshot.proposals}
-        problems={snapshot.proposalProblems}
-        onReview={review}
-      />
-      <MemoryProblemsAlert problems={snapshot.recordProblems} />
-      <MemorySection
-        scope="user"
-        records={snapshot.user}
-        onCreate={() => setEditing({ scope: 'user' })}
-        onEdit={(record) => setEditing({ scope: record.scope, record })}
-        onRemove={remove}
-        onHistory={showHistory}
-        onToggle={async (record, always) => {
-          replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
-        }}
-      />
-      <MemorySection
-        scope="workspace"
-        records={snapshot.workspace}
-        onCreate={() => setEditing({ scope: 'workspace' })}
-        onEdit={(record) => setEditing({ scope: record.scope, record })}
-        onRemove={remove}
-        onHistory={showHistory}
-        onToggle={async (record, always) => {
-          replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
-        }}
-      />
-      {editing === null ? null : (
-        <MemoryEditor
-          state={editing}
-          onClose={() => setEditing(null)}
-          onSave={async (draft) => {
-            const saved =
-              editing.record === undefined
-                ? await props.port.create(draft)
-                : await props.port.update({
-                    ...draft,
-                    id: editing.record.id,
-                    revision: editing.record.revision,
-                  });
-            setSnapshot((current) => upsertRecord(current, saved));
-            setEditing(null);
-          }}
-        />
-      )}
-      {history === null ? null : (
-        <HistoryModal history={history} onClose={() => setHistory(null)} />
-      )}
-    </div>
+    </ConfigProvider>
   );
 }
 
@@ -205,7 +245,7 @@ function MemorySection(props: {
           <Button
             size="small"
             icon={<Plus size={14} />}
-            disabled={props.records === null}
+            {...(props.records === null ? { disabled: true } : {})}
             data-memory-create={props.scope}
             onClick={props.onCreate}
           >
@@ -352,93 +392,6 @@ function MemoryCard(props: {
   );
 }
 
-function MemoryEditor(props: {
-  readonly state: EditorState;
-  readonly onClose: () => void;
-  readonly onSave: (draft: {
-    scope: PersistentMemoryScope;
-    recall: 'always' | 'relevant';
-    text: string;
-    tags: readonly string[];
-  }) => Promise<void>;
-}) {
-  const record = props.state.record;
-  const [text, setText] = useState(record?.text ?? '');
-  const [tags, setTags] = useState((record?.tags ?? []).join(', '));
-  const [always, setAlways] = useState(record?.recall === 'always');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const save = async () => {
-    setSaving(true);
-    setError('');
-    try {
-      await props.onSave({
-        scope: props.state.scope,
-        recall: always ? 'always' : 'relevant',
-        text: text.trim(),
-        tags: memoryTagsOf(tags),
-      });
-    } catch (cause) {
-      setError(
-        `记忆未保存：${cause instanceof Error ? cause.message : String(cause)} 请刷新后重试。`,
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <AppModal
-      open
-      centered
-      width={620}
-      title={record === undefined ? '新建记忆' : '修改记忆'}
-      onCancel={props.onClose}
-      footer={
-        <Button
-          type="primary"
-          loading={saving}
-          disabled={text.trim() === ''}
-          data-memory-save
-          onClick={() => void save()}
-        >
-          保存
-        </Button>
-      }
-    >
-      <div className={styles.editor} data-memory-editor={record?.id ?? 'new'}>
-        <label>
-          <span>内容</span>
-          <Input.TextArea
-            rows={7}
-            value={text}
-            data-memory-editor-text
-            onChange={(event) => setText(event.currentTarget.value)}
-          />
-        </label>
-        <label>
-          <span>标签</span>
-          <Input
-            value={tags}
-            data-memory-editor-tags
-            placeholder="使用逗号分隔多个标签"
-            onChange={(event) => setTags(event.currentTarget.value)}
-          />
-        </label>
-        <label className={styles.inline}>
-          <span>每轮始终带入</span>
-          <Switch checked={always} onChange={setAlways} />
-        </label>
-        <p className={styles.editorHint}>
-          相关记忆仅在与本轮意图匹配时带入；稳定偏好和硬约束可设为始终带入。
-        </p>
-        {error === '' ? null : (
-          <Alert type="error" showIcon data-memory-save-error message={error} />
-        )}
-      </div>
-    </AppModal>
-  );
-}
-
 function ProposalSection(props: {
   readonly proposals: readonly MemoryProposalView[];
   readonly problems: MemorySnapshot['proposalProblems'];
@@ -529,40 +482,4 @@ function HistoryModal(props: {
       </div>
     </AppModal>
   );
-}
-
-function replaceRecord(
-  snapshot: MemorySnapshot,
-  id: string,
-  updated: EditableMemoryRecord,
-): MemorySnapshot {
-  const replace = (records: readonly EditableMemoryRecord[]) =>
-    records.map((record) => (record.id === id ? updated : record));
-  return updated.scope === 'user'
-    ? { ...snapshot, user: replace(snapshot.user) }
-    : { ...snapshot, workspace: snapshot.workspace === null ? null : replace(snapshot.workspace) };
-}
-
-function upsertRecord(snapshot: MemorySnapshot, record: EditableMemoryRecord): MemorySnapshot {
-  const exists = (record.scope === 'user' ? snapshot.user : (snapshot.workspace ?? [])).some(
-    (item) => item.id === record.id,
-  );
-  if (exists) {
-    return replaceRecord(snapshot, record.id, record);
-  }
-  return record.scope === 'user'
-    ? { ...snapshot, user: [...snapshot.user, record] }
-    : {
-        ...snapshot,
-        workspace: snapshot.workspace === null ? null : [...snapshot.workspace, record],
-      };
-}
-
-function removeRecord(snapshot: MemorySnapshot, record: EditableMemoryRecord): MemorySnapshot {
-  return record.scope === 'user'
-    ? { ...snapshot, user: snapshot.user.filter((item) => item.id !== record.id) }
-    : {
-        ...snapshot,
-        workspace: snapshot.workspace?.filter((item) => item.id !== record.id) ?? null,
-      };
 }

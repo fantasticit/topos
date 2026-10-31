@@ -116,3 +116,10 @@ export function pluginModelBindingStatusOf(config: {
     ? (candidate as PluginModelBindingStatus)
     : undefined;
 }
+
+export interface PluginModelProfileAccess {
+  /** 校验点名档案或当前默认档案可用于运行；不向插件泄露密钥。 */
+  require(profileId?: string): Promise<void>;
+  /** 查询当前活动模型槽是否有可解析且兼容的绑定；不返回模型凭据。 */
+  isBound?(key: string): Promise<boolean>;
+}

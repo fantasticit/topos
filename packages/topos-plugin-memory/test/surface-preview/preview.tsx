@@ -39,7 +39,7 @@ const REPLIES: Readonly<Record<string, (params: Record<string, unknown>) => unkn
     problems: [],
   }),
   'memory.proposals.list': () => ({ proposals: [], problems: [] }),
-  'memory.settings.get': () => ({ proposalFormation: true }),
+  'memory.settings.get': () => ({ proposalFormation: true, proposalFormationBlockedReason: null }),
 };
 
 const query = new URLSearchParams(location.search);

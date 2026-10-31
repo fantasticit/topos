@@ -23,7 +23,7 @@ import {
   type PersistentMemoryScope,
 } from '../index.js';
 import { createFileMemoryMutationCoordinator } from './mutation-coordinator.js';
-import { readMemorySettings, writeMemorySettings } from '../settings.js';
+import { memorySettingsControl } from './settings-control.js';
 
 export const MEMORY_CONTROL_METHODS = [
   'memory.list',
@@ -342,20 +342,9 @@ async function handleMemoryControl(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   try {
-    if (method === 'memory.settings.get') {
-      const { process } = runtimeOf(context);
-      const settings = await readMemorySettings(process.docs);
-      return { proposalFormation: settings.proposalFormation };
-    }
-    if (method === 'memory.settings.update') {
-      if (typeof params.proposalFormation !== 'boolean') {
-        throw new ControlError('INVALID_PARAMS', '记忆候选设置格式无效。请重新切换该选项后重试。', {
-          rpcCode: -32602,
-        });
-      }
-      const { process } = runtimeOf(context);
-      const settings = await writeMemorySettings(process.docs, params.proposalFormation);
-      return { proposalFormation: settings.proposalFormation };
+    if (method === 'memory.settings.get' || method === 'memory.settings.update') {
+      runtimeOf(context);
+      return await memorySettingsControl(context, method, params);
     }
     return method.startsWith('memory.proposals.')
       ? await handleProposal(context, method, params)

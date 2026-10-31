@@ -65,6 +65,7 @@ export interface MemorySnapshot {
   readonly proposals: readonly MemoryProposalView[];
   readonly proposalProblems: readonly MemoryProposalProblemView[];
   readonly proposalFormationEnabled: boolean;
+  readonly proposalFormationBlockedReason: string | null;
 }
 
 export interface MemoryRecordProblemView {
