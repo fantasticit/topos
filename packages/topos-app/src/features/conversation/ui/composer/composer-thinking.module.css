@@ -25,3 +25,8 @@
     min-height: 44px;
   }
 }
+
+/* 缺省不显示。什么时候显示只判一处：`app-composer.module.css` 的容器查询。 */
+.compactIcon {
+  display: none;
+}

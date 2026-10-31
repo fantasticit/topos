@@ -1,0 +1,230 @@
+/**
+ * 对话区布局稳定性（topos-conversation-layout-stability）：真实的会话视图 + 真实的输入框，
+ * 只把后台服务换成内存替身。量右侧栏开合前后输入框的几何。`?part=image` 只摆一张图片卡片。
+ */
+import 'antd/dist/reset.css';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { createRoot } from 'react-dom/client';
+import { useDockHeight } from '@/features/conversation/application/activity/use-dock-height.js';
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import { ComposerThinking } from '@/features/conversation/ui/composer/ComposerThinking.js';
+import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
+import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
+import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
+import layout from '@/shared/ui/layout.module.css';
+
+import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
+import { WorkspaceHeader } from '@/app/composition/WorkspaceHeader.js';
+import { initialState } from '@/app/composition/app-state.js';
+import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
+import type { TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+import '@/shared/theme/tokens.css';
+import '@/shared/theme/ui-material.css';
+import '@/shared/theme/antd-button.css';
+import '@/shared/ui/markdown.css';
+
+const query = new URLSearchParams(location.search);
+const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset['scheme'] = scheme;
+document.body.style.margin = '0';
+
+/** 内存里的工作区。根目录在宿主那一侧叫 `/ws`，界面从头到尾拿不到它。 */
+const FILES: Record<string, string> = {
+  'out/a.png': 'iVBORw0KGgo=',
+  'notes/b.md': btoa('# Notes'),
+};
+
+function rejectWith(code: string): never {
+  throw new RpcError(-32000, '宿主消息', { code });
+}
+
+const bridge = {
+  async call(method: string, params: Record<string, unknown> = {}) {
+    const path = String(params['path'] ?? '');
+    if (method === 'workspace.browser.list') {
+      const prefix = path === '' ? '' : `${path}/`;
+      const names = new Map<string, 'file' | 'directory'>();
+      for (const file of Object.keys(FILES).filter((name) => name.startsWith(prefix))) {
+        const [head, ...tail] = file.slice(prefix.length).split('/');
+        names.set(head ?? '', tail.length > 0 ? 'directory' : 'file');
+      }
+      return {
+        entries: [...names].map(([name, kind]) => ({ name, kind, path: `${prefix}${name}` })),
+        nextOffset: null,
+      };
+    }
+    if (method === 'workspace.browser.read') {
+      const bytes = FILES[path] ?? rejectWith('WORKSPACE_BROWSER_NOT_FOUND');
+      const mediaType = path.endsWith('.png') ? 'image/png' : 'text/markdown';
+      return { name: path.split('/').at(-1), mediaType, bytes, revision: 'r1', nextOffset: null };
+    }
+    if (method === 'workspace.browser.revision') {
+      return 'r1';
+    }
+    if (method === 'workspace.browser.locate') {
+      return path.startsWith('/ws/')
+        ? { path: path.slice('/ws/'.length) }
+        : rejectWith('WORKSPACE_BROWSER_OUTSIDE');
+    }
+    throw new Error(`夹具收到了未声明的调用：${method}`);
+  },
+} as unknown as HostBridge;
+
+const rows = Array.from({ length: 24 }, (_, index) => [
+  {
+    id: `u${index}`,
+    kind: 'text' as const,
+    role: 'user' as const,
+    frozen: true,
+    seq: index * 2 + 1,
+    text: '继续',
+  },
+  {
+    id: `a${index}`,
+    kind: 'text' as const,
+    frozen: true,
+    seq: index * 2 + 2,
+    text: `第 ${index} 段。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。`,
+  },
+]).flat();
+const transcript = { lastSeq: 48, seen: new Set<string>(), rows } as unknown as TranscriptState;
+
+const MODELS = [
+  {
+    id: 'model',
+    channelId: 'channel',
+    displayName: 'gpt-6-sol-with-a-very-long-profile-name',
+    channelDisplayName: '渠道',
+  },
+] as unknown as readonly ListedModel[];
+
+const LONG_SUMMON = {
+  experts: [],
+  groups: [],
+  summoned: { provider: 'expert', id: '一位名字特别特别特别长的专家成员用于验证' },
+} as never;
+
+const PIXEL =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function ImageTile() {
+  return (
+    <ThumbnailSourceProvider
+      source={async () => ({ state: 'ready', mediaType: 'image/png', bytes: PIXEL })}
+    >
+      <div style={{ width: 760, padding: 40 }}>
+        <ImageFileGrid
+          rows={[{ id: 'image', kind: 'file', frozen: true, seq: 1, name: '海报.png' }] as never}
+        />
+      </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
+function Dock() {
+  const ref = useDockHeight(true);
+  return (
+    <div ref={ref} className={`${layout.dockBottom ?? ''}`} data-composer-dock="bottom">
+      <AppComposer
+        workspaceId="fixture"
+        workspaces={[{ id: 'fixture', name: '一个名字很长的工作区' }]}
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={() => undefined}
+        {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
+        // 给了上传才有附件按钮：左组的宽度要按真实内容算。
+        onUpload={async () => ({ path: 'uploads/a.png' })}
+        // 工具条扩展位占一个 28px 的格子：右组的宽度要按真实内容算。
+        toolbarAddons={<span style={{ width: 28, height: 28, flex: 'none' }} />}
+        onComposerSendShortcutChange={() => undefined}
+        models={MODELS}
+        currentModelId="model"
+        thinkingControl={
+          <ComposerThinking
+            invalid={query.get('thinking') === 'invalid'}
+            config={{ kind: 'toggle', mapping: 'thinking.type', defaultValue: 'disabled' } as never}
+            value={undefined}
+            onChange={() => undefined}
+            onConfigure={() => undefined}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+const state = {
+  ...initialState(),
+  route: 'transcript' as const,
+  currentSessionId: 'fixture-session',
+  workspaceId: 'fixture-workspace',
+};
+
+function Fixture() {
+  const column = useWorkspaceFileColumn(state, bridge);
+  return (
+    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
+      <ConversationWorkspace
+        composerPlacement="transcript"
+        userName="我"
+        current={undefined}
+        transcript={transcript}
+        files={[]}
+        filesOmitted={0}
+        fileActions={{
+          canReveal: () => false,
+          reveal: async () => undefined,
+          readOriginal: async () => undefined,
+          canDownloadOriginal: () => false,
+        }}
+        route="transcript"
+        sessionId="fixture-session"
+        management={null}
+        header={({ inspectorOpen, onToggleInspector }) => (
+          <WorkspaceHeader
+            connected
+            current={{ sessionId: 'fixture-session', preview: '重做插图' }}
+            navigation={{ state }}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={onToggleInspector}
+          />
+        )}
+        composer={<Dock />}
+        error={null}
+        view={{
+          visiblePreview: null,
+          visiblePending: null,
+          visiblePage: null,
+          dismissPagePreview: () => undefined,
+          pane: null,
+          setPane: () => undefined,
+          openTranscriptArtifact: () => undefined,
+          openFileEntry: () => undefined,
+          setTranscriptPreview: () => undefined,
+        }}
+        workspaceFiles={column.files}
+        onOpenWorkspaceFiles={column.open}
+        localReferences={column.references}
+      />
+    </ConfigProvider>
+  );
+}
+
+// 左侧导航展开时对话区少这么宽。
+if (query.get('nav') === 'open') {
+  document.getElementById('root')!.style.paddingLeft = '236px';
+}
+
+createRoot(document.getElementById('root')!).render(
+  query.get('part') === 'image' ? (
+    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
+      <ImageTile />
+    </ConfigProvider>
+  ) : (
+    <Fixture />
+  ),
+);

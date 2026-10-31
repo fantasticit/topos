@@ -1,5 +1,5 @@
 import { Button, Dropdown } from 'antd';
-import { CaretDown, Check } from '@phosphor-icons/react';
+import { Brain, CaretDown, Check } from '@phosphor-icons/react';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 
 import styles from '@/shared/ui/composer-menu.module.css';
@@ -15,8 +15,19 @@ export function ComposerThinking(props: {
   const { config, value } = props;
   if (props.invalid === true) {
     return (
-      <Button type="text" className={styles.pill ?? ''} onClick={props.onConfigure}>
-        思考：需要配置
+      <Button
+        type="text"
+        className={styles.pill ?? ''}
+        data-composer-thinking
+        title="思考：需要配置"
+        onClick={props.onConfigure}
+      >
+        <Brain
+          size={14}
+          className={thinkingStyles.compactIcon ?? ''}
+          data-composer-compact-icon="true"
+        />
+        <span className={styles.label}>思考：需要配置</span>
       </Button>
     );
   }
@@ -69,7 +80,13 @@ export function ComposerThinking(props: {
         className={styles.pill ?? ''}
         data-composer-thinking
         aria-label={`思考：${currentLabel}`}
+        title={`思考：${currentLabel}`}
       >
+        <Brain
+          size={14}
+          className={thinkingStyles.compactIcon ?? ''}
+          data-composer-compact-icon="true"
+        />
         <span className={styles.label}>
           思考：
           {config.kind === 'toggle' || selected?.off === true
