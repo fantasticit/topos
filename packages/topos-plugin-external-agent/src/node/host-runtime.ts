@@ -318,12 +318,24 @@ function ownedProcessAccess(processes: ExternalOwnedRuntimeOptions['processes'])
   return { supervisor, close: () => supervisor.dispose() };
 }
 
-function cleanEnvironment(
+/**
+ * 去掉空值的环境表。**`PATH` 不是快照，每次读都取宿主那张表的现值**：这份表随用户作用域
+ * 打开一次、用到进程结束，而桌面宿主就绪后才回填用户 shell 的 `PATH`，先打开的话这里会一直
+ * 停在最小表上，装在用户目录的命令行工具全部判成未安装。
+ */
+export function cleanEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
-): Record<string, string> {
-  return Object.fromEntries(
+): Readonly<Record<string, string>> {
+  const clean = Object.fromEntries(
     Object.entries(environment).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
+  if (Object.hasOwn(clean, 'PATH')) {
+    Object.defineProperty(clean, 'PATH', {
+      enumerable: true,
+      get: () => environment['PATH'] ?? '',
+    });
+  }
+  return clean;
 }
