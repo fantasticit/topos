@@ -77,3 +77,21 @@ PowerShell 快速提取：
 
 见 design §4。另：`startFromArgv` 里那一行落盘接线没有单元用例能杀死（入口有进程级副作用，测不了），
 靠 macOS 实跑 `daemon.log` 中出现 `compile-cache.flush outcome=flushed` 证明接上了。
+
+## 评审修订（Sumi 评审 r20261031025955176-0299ad）
+
+- [x] 平台注释点名插件领域知识（architecture R1 / plugin-boundary platform-neutrality）：`bootstrap-concurrency.test.ts`
+      头注释把 `plugin.list` 的耗时归因于某个插件就绪探测所依赖的本机软件，改成与插件无关的说法。平台五包全树复查，
+      本分支没有别的同类点名（host 的 Office 预览提供方是平台自己的预览接缝实现，没装任何插件也成立，不算）。
+      **没有先红用例**：现有中性词门禁按 manifest 抽词，抽不到这类外部依赖名；把它登记成词会连带命中平台自己的预览
+      提供方，只能整词豁免，豁免之后就拦不住这一处，写一条只 grep 这个文件的用例则是垃圾测试。证据是评审给的复现
+      命令修前一处命中、修后零命中。
+- [x] 端点判定两份（clean-code C1-1）：抽出 `read_endpoint_with(root, alive)`，`read_endpoint` 与 `await_endpoint`
+      共用；`daemon-shell.test.ts` 新增守卫断言两处共用这一条、全文件只有一处分档调用，原有「拉起后不重读、用
+      `try_wait` 判活」守卫保留。
+- [x] 日志模块写死调用方档位（clean-code C1-2）：`PhaseValue = number | string`，写出时由 `phaseValueText` 兜底
+      （不像档位名的字符串写 `<redacted>`）；`scheduleCompileCacheFlush` 改收 `PhaseMark`，`catalogVerificationOf`
+      复用 `BundledContentVerification`。design「Q3 / S3」一节同步。
+- [x] 组合根堆通用时间格式化（clean-code C1-3）：`SHELL_STARTED` / `stamp_line` / `iso_utc` / `civil_from_days`
+      连同用例挪进 `log_stamp.rs`。`ShutdownOutcome` / `ShellQuit` / `reopen_in_place` 未挪：它们是对 `AppHandle`
+      的接线，依赖 `lib.rs` 里一串私有函数，挪进 `quit.rs` 会把 Tauri 带进那个刻意不碰 Tauri 的判定文件。
