@@ -190,24 +190,47 @@
  * 只是视觉隐藏，读屏名称不变。
  */
 @container (max-width: 480px) {
+  /* 左组里只有召唤芯片能收：名字再长也只省略，不把右组的模型与发送挤出去。 */
   .toolbarLeft {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
   }
 
+  .toolbarLeft > * {
+    flex: none;
+  }
+
+  .toolbarLeft > :global([data-summon-bar='true']) {
+    flex: 0 1 auto;
+  }
+
+  .toolbarLeft > :global([data-summon-bar='true']) > div {
+    min-width: 0;
+  }
+
+  .toolbarLeft :global([data-summon-chip='true']) {
+    max-width: 100%;
+  }
+
+  /* 右组保底放得下模型名的头几个字、上下文环、思考与发送。 */
   .toolbarRight {
-    flex: 1 1 0;
+    flex: 1 0 180px;
     justify-content: flex-end;
   }
 
   /* 外层收得动不等于按钮收得动：按钮要跟着外层的宽度走，长模型名才会省略而不是压到发送钮。 */
   .toolbarRight :global([data-composer-model='true']) {
     width: 100%;
-    max-width: 100%;
     min-width: 0;
   }
 
   /* 文字省略就够了，箭头不跟着压扁。 */
   .toolbarRight :global([data-composer-model='true']) > svg {
+    flex: none;
+  }
+
+  /* 只在这一档出现的思考图标：宽的时候标签已经说清了。 */
+  .toolbar :global([data-composer-compact-icon='true']) {
+    display: block;
     flex: none;
   }
 

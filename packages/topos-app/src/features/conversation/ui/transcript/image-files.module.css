@@ -137,8 +137,10 @@
 /*
  * **悬停不改几何。** 格子在 `overflow` 的轨里，放大会被裁切：边角与位置都跟着跳，
  * 独张图尤其明显（宽约 770px，放大 2% 每侧外扩约 8px，轨只留 2px）。
+ *
+ * 选择器要写到 antd 那一长串：它的悬停规则特异性更高，会把描边改回透明。
  */
-.hit:hover {
+.hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover) {
   border-color: hsl(var(--foreground) / 0.45);
   background: hsl(var(--muted));
 }
@@ -259,7 +261,7 @@
 }
 
 /*
- * **减少动态效果那一档：撤掉补间与位移。**
+ * **减少动态效果那一档：撤掉补间。**
  *
  * 不写 `transition: 0ms` 假装还有过渡（§3.3）。这一轨在那一档里仍然读得出来：
  * 格子之间有边框、当前那一格有焦点环、翻页钮照旧在两端。

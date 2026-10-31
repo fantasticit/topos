@@ -71,7 +71,11 @@ export function ComposerThinking(props: {
         aria-label={`思考：${currentLabel}`}
         title={`思考：${currentLabel}`}
       >
-        <Brain size={14} className={thinkingStyles.compactIcon ?? ''} />
+        <Brain
+          size={14}
+          className={thinkingStyles.compactIcon ?? ''}
+          data-composer-compact-icon="true"
+        />
         <span className={styles.label}>
           思考：
           {config.kind === 'toggle' || selected?.off === true

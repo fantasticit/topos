@@ -42,15 +42,30 @@ function frameOf(page: Page, selector: string) {
   });
 }
 
-async function openWorkspace(browser: Browser, width: number) {
+async function openWorkspace(browser: Browser, width: number, extra = '') {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
-  await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark`);
+  await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark${extra}`);
   await page.locator(composerBody).waitFor();
   return page;
 }
 
-async function toggleInspector(page: Page) {
+async function toggleInspector(page: Page, open: boolean) {
   await page.locator('[data-inspector-toggle]').click();
+  await expect
+    .poll(() => page.locator('[data-work-area]').getAttribute('data-inspector-open'))
+    .toBe(String(open));
+}
+
+/** 这个控件的中心点点得到它自己：几何不重叠，也没有被别的东西盖住。 */
+async function clickable(page: Page, selector: string) {
+  return page.$eval(selector, (element) => {
+    const frame = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      frame.left + frame.width / 2,
+      frame.top + frame.height / 2,
+    );
+    return hit !== null && (element === hit || element.contains(hit));
+  });
 }
 
 describe.each([
@@ -72,15 +87,9 @@ describe.each([
     try {
       const before = await frameOf(page, composerBody);
 
-      await toggleInspector(page);
-      await expect
-        .poll(() => page.locator('[data-work-area]').getAttribute('data-inspector-open'))
-        .toBe('true');
+      await toggleInspector(page, true);
       const opened = await frameOf(page, composerBody);
-      await toggleInspector(page);
-      await expect
-        .poll(() => page.locator('[data-work-area]').getAttribute('data-inspector-open'))
-        .toBe('false');
+      await toggleInspector(page, false);
       const closed = await frameOf(page, composerBody);
 
       expect(opened.right - opened.left).toBeLessThanOrEqual(480);
@@ -96,10 +105,7 @@ describe.each([
   it('收成图标后工具栏一行放得下，读屏名称不变，点开仍是原来的菜单', async () => {
     const page = await openWorkspace(browser, 860);
     try {
-      await toggleInspector(page);
-      await expect
-        .poll(() => page.locator('[data-work-area]').getAttribute('data-inspector-open'))
-        .toBe('true');
+      await toggleInspector(page, true);
 
       const workspace = await frameOf(page, '[data-workspace-pick]');
       const thinking = await frameOf(page, '[data-composer-thinking]');
@@ -111,6 +117,10 @@ describe.each([
       const send = await frameOf(page, '[data-composer-send]');
       expect(model.right).toBeLessThanOrEqual(thinking.left);
       expect(thinking.right).toBeLessThanOrEqual(send.left);
+      // 图标是这一档唯一看得见的东西，不许被挤窄。
+      const icon = await frameOf(page, '[data-composer-compact-icon]');
+      expect(icon.right - icon.left).toBe(icon.bottom - icon.top);
+      expect(icon.right - icon.left).toBeGreaterThan(0);
       await page.getByRole('button', { name: '思考：关闭思考' }).waitFor();
       await page.locator('[data-permission-pick]').click();
       await page.locator('[data-permission-menu]').waitFor();
@@ -119,10 +129,27 @@ describe.each([
     }
   });
 
+  it.each([1000, 860])('窗口 %i：长名字的召唤芯片只省略，不遮挡模型与发送', async (width) => {
+    const page = await openWorkspace(browser, width, '&summon=long');
+    try {
+      await toggleInspector(page, true);
+      await page.locator('[data-summon-chip]').waitFor();
+
+      const body = await frameOf(page, composerBody);
+      const send = await frameOf(page, '[data-composer-send]');
+      expect(send.right).toBeLessThanOrEqual(body.right);
+      for (const control of ['[data-composer-model]', '[data-composer-send]']) {
+        expect(await clickable(page, control)).toBe(true);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   it('输入框够宽时标签全部显示', async () => {
     const page = await openWorkspace(browser, 1440);
     try {
-      await toggleInspector(page);
+      await toggleInspector(page, true);
       const label = await frameOf(page, '[data-workspace-pick] > span');
       expect(label.right - label.left).toBeGreaterThan(1);
     } finally {
@@ -130,24 +157,30 @@ describe.each([
     }
   });
 
-  it('悬停图片卡片时几何不变', async () => {
+  it('悬停图片卡片时几何不变，描边确实变了', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
     try {
       await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark&part=image`);
       const tile = page.locator('[data-image-grid] button').first();
       await tile.waitFor();
       await page.locator('[data-image-grid] img').first().waitFor();
-      const box = async () => tile.evaluate((node) => node.getBoundingClientRect().toJSON());
-      const before = await box();
+      const settled = async () => {
+        await page.waitForFunction(
+          (node) => (node?.getAnimations() ?? []).length === 0,
+          await tile.elementHandle(),
+        );
+        return tile.evaluate((node) => ({
+          box: node.getBoundingClientRect().toJSON() as unknown,
+          border: getComputedStyle(node).borderTopColor,
+        }));
+      };
+      const before = await settled();
 
       await tile.hover();
-      // 过渡时长取整到足够结束：判据是落定之后的几何，这一下不是在等某个具体时刻。
-      await page.waitForFunction(
-        (node) => (node?.getAnimations() ?? []).length === 0,
-        await tile.elementHandle(),
-      );
+      const hovered = await settled();
 
-      expect(await box()).toEqual(before);
+      expect(hovered.box).toEqual(before.box);
+      expect(hovered.border).not.toBe(before.border);
     } finally {
       await page.close();
     }

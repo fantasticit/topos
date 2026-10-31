@@ -102,6 +102,12 @@ const MODELS = [
   },
 ] as unknown as readonly ListedModel[];
 
+const LONG_SUMMON = {
+  experts: [],
+  groups: [],
+  summoned: { kind: 'expert', id: '一位名字特别特别特别长的专家成员用于验证' },
+} as never;
+
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -129,6 +135,7 @@ function Dock() {
         sandboxMode="workspace-write"
         placement="transcript"
         dispatch={() => undefined}
+        {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
         models={MODELS}
         currentModelId="model"
         thinkingControl={
