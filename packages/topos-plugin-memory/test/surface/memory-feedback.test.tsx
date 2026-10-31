@@ -35,13 +35,83 @@ function portOf() {
     update: vi.fn(async () => record),
     remove: vi.fn(async () => undefined),
     history: vi.fn(async () => ({ revisions: [], problems: [] })),
-    review: vi.fn(async () => undefined),
+    review: vi.fn<MemoryPort['review']>(async () => undefined),
     setProposalFormation: vi.fn<MemoryPort['setProposalFormation']>(async () => undefined),
   } satisfies MemoryPort;
 }
 afterEach(cleanup);
 
 describe('记忆设置的失败恢复', () => {
+  it('删除建议展示对应作用域的目标内容，确认后提交原目标建议', async () => {
+    const port = portOf();
+    let finish!: () => void;
+    port.review.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const target = { ...record, scope: 'workspace' as const, text: '此项目使用独立配置' };
+    port.load.mockResolvedValue({
+      ...snapshot,
+      workspace: [target],
+      proposals: [
+        {
+          id: 'candidate',
+          operation: 'remove',
+          reason: '已不适用',
+          status: 'pending',
+          target: { id: target.id, scope: target.scope, expectedRevision: target.revision },
+        },
+      ],
+    });
+    render(
+      <ConfigProvider button={{ autoInsertSpace: false }}>
+        <MemoryCenter port={port} />
+      </ConfigProvider>,
+    );
+    const user = userEvent.setup();
+    const apply = await screen.findByRole('button', { name: '应用' });
+    expect(document.querySelector('[data-memory-proposal="candidate"]')?.textContent).toContain(
+      target.text,
+    );
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    await user.click(apply);
+    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', 'accept'));
+    expect((apply as HTMLButtonElement).disabled).toBe(true);
+    finish();
+    await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it.each(['missing', 'changed'] as const)('目标 %s 时不能应用，仍可忽略建议', async (state) => {
+    const port = portOf();
+    port.load.mockResolvedValue({
+      ...snapshot,
+      workspace: state === 'missing' ? [] : [{ ...record, scope: 'workspace', revision: 2 }],
+      proposals: [
+        {
+          id: 'candidate',
+          operation: 'remove',
+          reason: '已不适用',
+          status: 'pending',
+          target: { id: record.id, scope: 'workspace', expectedRevision: 1 },
+        },
+      ],
+    });
+    render(
+      <ConfigProvider button={{ autoInsertSpace: false }}>
+        <MemoryCenter port={port} />
+      </ConfigProvider>,
+    );
+    const user = userEvent.setup();
+    const apply = await screen.findByRole('button', { name: '应用' });
+    expect((apply as HTMLButtonElement).disabled).toBe(true);
+    await user.click(apply);
+    expect(port.review).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '忽略' }));
+    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', 'reject'));
+  });
+
   it.each(['create', 'update'] as const)('%s 保存失败保留草稿并允许原样重试', async (kind) => {
     const port = portOf();
     const operation = port[kind];

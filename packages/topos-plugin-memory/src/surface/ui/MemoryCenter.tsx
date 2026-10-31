@@ -178,6 +178,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
         <ProposalSection
           proposals={snapshot.proposals}
           problems={snapshot.proposalProblems}
+          records={[...snapshot.user, ...(snapshot.workspace ?? [])]}
           onReview={review}
         />
         <MemoryProblemsAlert problems={snapshot.recordProblems} />
@@ -403,6 +404,7 @@ function MemoryCard(props: {
 function ProposalSection(props: {
   readonly proposals: readonly MemoryProposalView[];
   readonly problems: MemorySnapshot['proposalProblems'];
+  readonly records: readonly EditableMemoryRecord[];
   readonly onReview: (proposal: MemoryProposalView, decision: 'accept' | 'reject') => Promise<void>;
 }) {
   if (props.proposals.length === 0 && props.problems.length === 0) {
@@ -418,7 +420,13 @@ function ProposalSection(props: {
       {props.proposals.map((proposal) => {
         const summary = memoryProposalSummaryOf(proposal);
         const operation = memoryOperationLabelOf(summary.operation);
-        const detail = summary.text ?? summary.targetId;
+        const target = props.records.find(
+          (record) => record.id === proposal.target?.id && record.scope === proposal.target.scope,
+        );
+        const stale =
+          proposal.operation !== 'add' &&
+          (target === undefined || target.revision !== proposal.target?.expectedRevision);
+        const detail = summary.text ?? target?.text;
         const tags = summary.tags.length === 0 ? '' : `标签：${summary.tags.join('、')}`;
         return (
           <article
@@ -428,7 +436,9 @@ function ProposalSection(props: {
             data-memory-proposal-operation={summary.operation}
           >
             <p className={styles.text}>{[operation, detail, tags].filter(Boolean).join(' · ')}</p>
-            <p className={styles.editorHint}>{proposal.reason}</p>
+            <p className={styles.editorHint}>
+              {stale ? '原记忆已更新或删除，此建议已失效。' : proposal.reason}
+            </p>
             <div className={styles.actions}>
               <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
                 忽略
@@ -436,6 +446,7 @@ function ProposalSection(props: {
               <Button
                 type="primary"
                 size="small"
+                {...(stale ? { disabled: true } : {})}
                 onClick={() => void props.onReview(proposal, 'accept')}
               >
                 应用
