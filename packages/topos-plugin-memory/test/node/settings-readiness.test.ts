@@ -1,13 +1,32 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { memoryControl } from '@/node/control.js';
 
 let fixture: AgentFixture | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fixture?.cleanup();
 });
 
 describe('候选整理启用条件', () => {
+  it('开启写入成功即返回成功，不因后续读取故障误报失败', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const context = {
+      home: fixture.runtime.home,
+      runtime: fixture.runtime,
+      userId: fixture.workspace.scope.userId,
+      models: { require: async () => undefined, isBound: async () => true },
+      capabilities: { isEnabled: async () => true, isAvailable: async () => true },
+    };
+    const read = vi.spyOn(fixture.runtime.docs, 'read').mockRejectedValue(new Error('读取故障'));
+    await expect(
+      memoryControl.handle(context, 'memory.settings.update', { proposalFormation: true }),
+    ).resolves.toEqual({ proposalFormation: true, proposalFormationBlockedReason: null });
+    read.mockRestore();
+    await expect(memoryControl.handle(context, 'memory.settings.get', {})).resolves.toMatchObject({
+      proposalFormation: true,
+    });
+  });
   it('未绑定整理模型时拒绝开启且不改变持久设置，关闭仍然允许', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const context = {

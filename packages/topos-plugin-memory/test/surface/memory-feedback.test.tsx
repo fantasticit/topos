@@ -42,6 +42,38 @@ function portOf() {
 afterEach(cleanup);
 
 describe('记忆设置的失败恢复', () => {
+  it.each(['create', 'update'] as const)('%s 保存失败保留草稿并允许原样重试', async (kind) => {
+    const port = portOf();
+    const operation = port[kind];
+    operation.mockRejectedValueOnce(new Error('写入失败'));
+    render(<MemoryCenter port={port} />);
+    const user = userEvent.setup();
+    await waitFor(() =>
+      expect(document.querySelector('[data-memory-record="one"]')).not.toBeNull(),
+    );
+    await user.click(
+      kind === 'create'
+        ? document.querySelector('[data-memory-create="user"]')!
+        : screen.getByRole('button', { name: '修改记忆' }),
+    );
+    const text = document.querySelector('[data-memory-editor-text]') as HTMLTextAreaElement;
+    const tags = document.querySelector('[data-memory-editor-tags]') as HTMLInputElement;
+    await user.clear(text);
+    await user.type(text, '保留的草稿');
+    await user.type(tags, '项目,偏好');
+    await user.click(document.querySelector('[data-memory-save]')!);
+    await waitFor(() => expect(document.querySelector('[data-memory-save-error]')).not.toBeNull());
+    expect(text.value).toBe('保留的草稿');
+    expect(tags.value).toBe('项目,偏好');
+    expect(document.querySelector('[data-memory-record="one"]')).not.toBeNull();
+    await user.click(document.querySelector('[data-memory-save]')!);
+    await waitFor(() => expect(document.querySelector('[data-memory-editor]')).toBeNull());
+    expect(operation).toHaveBeenCalledTimes(2);
+    expect(operation.mock.calls[0]).toEqual(operation.mock.calls[1]);
+    expect(operation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: '保留的草稿', tags: ['项目', '偏好'] }),
+    );
+  });
   it('编辑保存未完成时不能关闭、刷新或新建，完成后保留保存结果', async () => {
     const port = portOf();
     let finish!: (value: typeof record) => void;

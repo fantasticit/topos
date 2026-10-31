@@ -34,7 +34,8 @@ export async function memorySettingsControl(
     if (params.proposalFormation === true && proposalFormationBlockedReason !== null) {
       throw new ControlError('MEMORY_ORGANIZER_UNAVAILABLE', proposalFormationBlockedReason);
     }
-    await writeMemorySettings(docs, params.proposalFormation as boolean);
+    const settings = await writeMemorySettings(docs, params.proposalFormation as boolean);
+    return { proposalFormation: settings.proposalFormation, proposalFormationBlockedReason };
   }
   const settings = await readMemorySettings(docs);
   return { proposalFormation: settings.proposalFormation, proposalFormationBlockedReason };
