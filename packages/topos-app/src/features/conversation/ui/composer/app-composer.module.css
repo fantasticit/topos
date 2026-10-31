@@ -199,6 +199,13 @@
     justify-content: flex-end;
   }
 
+  /* 外层收得动不等于按钮收得动：按钮要跟着外层的宽度走，长模型名才会省略而不是压到发送钮。 */
+  .toolbarRight :global([data-composer-model='true']) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
   .toolbar :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking]) > span {
     position: absolute;
     width: 1px;

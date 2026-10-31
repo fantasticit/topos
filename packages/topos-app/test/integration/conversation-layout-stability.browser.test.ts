@@ -106,6 +106,11 @@ describe.each([
       const body = await frameOf(page, composerBody);
       expect(thinking.top).toBe(workspace.top);
       expect(thinking.right).toBeLessThan(body.right);
+      // 长模型名只能省略，不能压到发送钮底下。
+      const model = await frameOf(page, '[data-composer-model]');
+      const send = await frameOf(page, '[data-composer-send]');
+      expect(model.right).toBeLessThanOrEqual(thinking.left);
+      expect(thinking.right).toBeLessThanOrEqual(send.left);
       await page.getByRole('button', { name: '思考：关闭思考' }).waitFor();
       await page.locator('[data-permission-pick]').click();
       await page.locator('[data-permission-menu]').waitFor();
