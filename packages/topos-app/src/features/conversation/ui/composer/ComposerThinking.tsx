@@ -15,8 +15,19 @@ export function ComposerThinking(props: {
   const { config, value } = props;
   if (props.invalid === true) {
     return (
-      <Button type="text" className={styles.pill ?? ''} onClick={props.onConfigure}>
-        思考：需要配置
+      <Button
+        type="text"
+        className={styles.pill ?? ''}
+        data-composer-thinking
+        title="思考：需要配置"
+        onClick={props.onConfigure}
+      >
+        <Brain
+          size={14}
+          className={thinkingStyles.compactIcon ?? ''}
+          data-composer-compact-icon="true"
+        />
+        <span className={styles.label}>思考：需要配置</span>
       </Button>
     );
   }

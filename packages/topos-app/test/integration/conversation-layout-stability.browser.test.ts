@@ -117,6 +117,8 @@ describe.each([
       const send = await frameOf(page, '[data-composer-send]');
       expect(model.right).toBeLessThanOrEqual(thinking.left);
       expect(thinking.right).toBeLessThanOrEqual(send.left);
+      const shortcut = await frameOf(page, '[data-composer-shortcut]');
+      expect(send.right).toBeLessThanOrEqual(shortcut.left);
       // 模型是这一档唯一还显示文字的控件，要露出足够认出它的几个字。
       const modelName = await frameOf(page, '[data-composer-model] > span');
       expect(modelName.right - modelName.left).toBeGreaterThanOrEqual(48);
@@ -132,18 +134,53 @@ describe.each([
     }
   });
 
-  it.each([1000, 860])('窗口 %i：长名字的召唤芯片只省略，不遮挡模型与发送', async (width) => {
-    const page = await openWorkspace(browser, width, '&summon=long');
+  const everyControl = [
+    '[data-workspace-pick]',
+    '[data-permission-pick]',
+    '[data-composer-model]',
+    '[data-composer-thinking]',
+    '[data-composer-send]',
+    '[data-composer-shortcut]',
+  ];
+
+  async function expectAllReachable(page: Page) {
+    const body = await frameOf(page, composerBody);
+    for (const control of everyControl) {
+      expect(await clickable(page, control), control).toBe(true);
+      expect((await frameOf(page, control)).right).toBeLessThanOrEqual(body.right);
+    }
+  }
+
+  it.each([
+    ['长芯片', 1000, '&summon=long'],
+    ['长芯片', 860, '&summon=long'],
+    ['长芯片', 820, '&summon=long'],
+    ['左导航展开', 1280, '&nav=open'],
+    ['左导航展开', 1000, '&nav=open'],
+    ['左导航展开且长芯片', 1000, '&nav=open&summon=long'],
+    ['左导航展开，折行兜底', 860, '&nav=open'],
+    ['思考需要配置', 1000, '&thinking=invalid'],
+    ['思考需要配置', 820, '&thinking=invalid'],
+  ])(
+    '%s，窗口 %i：每个控件都点得到，不伸出输入框',
+    { timeout: 60_000 },
+    async (_state, width, extra) => {
+      const page = await openWorkspace(browser, width, extra);
+      try {
+        await toggleInspector(page, true);
+        await expectAllReachable(page);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  it('工作区按钮打开的是工作区菜单，不是被压住的权限菜单', async () => {
+    const page = await openWorkspace(browser, 1000, '&summon=long');
     try {
       await toggleInspector(page, true);
-      await page.locator('[data-summon-chip]').waitFor();
-
-      const body = await frameOf(page, composerBody);
-      const send = await frameOf(page, '[data-composer-send]');
-      expect(send.right).toBeLessThanOrEqual(body.right);
-      for (const control of ['[data-composer-model]', '[data-composer-send]']) {
-        expect(await clickable(page, control)).toBe(true);
-      }
+      await page.locator('[data-workspace-pick]').click();
+      await page.locator('[data-workspace-menu]').waitFor();
     } finally {
       await page.close();
     }

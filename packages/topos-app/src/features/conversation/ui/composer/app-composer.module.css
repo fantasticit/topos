@@ -176,6 +176,8 @@
   height: 24px;
   margin-left: -8px;
   padding-inline: 0;
+  /* antd 缺省 `transition: all`：外边距随输入框宽度变化时这颗钮会滑一下。 */
+  transition-property: background-color, color;
 }
 
 .toolbarRight > div {
@@ -183,14 +185,16 @@
 }
 
 /*
- * 右侧预览打开后，对话列会缩成半宽。此时按输入框自身宽度收成图标，**不许换行**：折成两行
+ * 右侧预览打开后，对话列会缩成半宽。此时按输入框自身宽度收成图标，**不折行**：折成两行
  * 会让输入框在开合右栏时高度跳 44px（`topos-conversation-layout-stability`）。
  *
- * 判据只有这一处，不用 JS 量：量要等一帧以上，会把同一帧的变化拆开。标签留在 DOM 里，
+ * 判据只有这里，不用 JS 量：量要等一帧以上，会把同一帧的变化拆开。标签留在 DOM 里，
  * 只是视觉隐藏，读屏名称不变。
+ *
+ * 宽度预算：图标排满左组，召唤芯片与模型名是仅有的两个能收的东西。
  */
 @container (max-width: 480px) {
-  /* 左组里只有召唤芯片能收：名字再长也只省略，不把右组的模型与发送挤出去。 */
+  /* 左组里只有召唤芯片能收：名字再长也只省略。 */
   .toolbarLeft {
     flex: 0 1 auto;
     gap: 2px;
@@ -205,7 +209,9 @@
     padding-inline: 6px;
   }
 
+  /* 写两层类：`.footer` 的基础规则排在这个块后面，一层类会被它盖掉。 */
   .toolbar .footer {
+    flex: none;
     gap: 2px;
   }
 
@@ -221,11 +227,16 @@
     max-width: 100%;
   }
 
-  /* 右组保底放得下模型名的头几个字、上下文环、思考与发送。 */
+  /* 右组保底放得下工具条扩展位、思考、发送，以及模型名的头几个字。 */
   .toolbarRight {
-    flex: 1 0 180px;
+    flex: 1 0 150px;
     gap: 2px;
     justify-content: flex-end;
+  }
+
+  /* 与上面的 2px 配平：基础规则的 -8px 是按 8px 间距写的，留着会压住发送钮。 */
+  .toolbarRight :global([data-composer-shortcut='true']) {
+    margin-left: -2px;
   }
 
   /* 外层收得动不等于按钮收得动：按钮要跟着外层的宽度走，长模型名才会省略而不是压到发送钮。 */
@@ -258,6 +269,20 @@
     :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking])
     > svg:last-child {
     display: none;
+  }
+}
+
+/*
+ * 比图标档还窄就真放不下了，退回折行：高度跳一次也好过控件伸出输入框、点不到发送。
+ * 要到窗口约 950px 以下且左侧导航与右栏同时打开才走到这里。
+ */
+@container (max-width: 320px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+
+  .toolbarRight {
+    flex-basis: 100%;
   }
 }
 

@@ -138,12 +138,14 @@ function Dock() {
         {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
         // 给了上传才有附件按钮：左组的宽度要按真实内容算。
         onUpload={async () => ({ path: 'uploads/a.png' })}
-        // 与真实的上下文进度环同尺寸：右组的宽度要按真实内容算。
+        // 工具条扩展位占一个 28px 的格子：右组的宽度要按真实内容算。
         toolbarAddons={<span style={{ width: 28, height: 28, flex: 'none' }} />}
+        onComposerSendShortcutChange={() => undefined}
         models={MODELS}
         currentModelId="model"
         thinkingControl={
           <ComposerThinking
+            invalid={query.get('thinking') === 'invalid'}
             config={{ kind: 'toggle', mapping: 'thinking.type', defaultValue: 'disabled' } as never}
             value={undefined}
             onChange={() => undefined}
@@ -210,6 +212,11 @@ function Fixture() {
       />
     </ConfigProvider>
   );
+}
+
+// 左侧导航展开时对话区少这么宽。
+if (query.get('nav') === 'open') {
+  document.getElementById('root')!.style.paddingLeft = '236px';
 }
 
 createRoot(document.getElementById('root')!).render(
