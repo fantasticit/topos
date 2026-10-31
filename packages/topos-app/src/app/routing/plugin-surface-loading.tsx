@@ -8,7 +8,7 @@ import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
  * 断连时在内容顶部出说明条的布局（UX S3b）：页面型自有一整块版面，说明条放得下、也只此一处。
  * 非页面型（inline / popover）嵌在别人的版面里——输入框那一行、浮层、转录卡——只冻结、尺寸不变，
  * 断连由工作栏「未连接」统一表达；但挂载点声明自己处在遮挡工作栏的弹窗里（`coversWorkbar`）时
- * 工作栏看不见，同样出说明条（S3b 补充规则，ux 评审 2026-10-30）。判据只看目录里的 `layout` 与
+ * 工作栏看不见，同样出说明条（S3b 补充规则，初稿 v3）。判据只看目录里的 `layout` 与
  * 这一个容器事实，不看槽位、不看插件。
  */
 const NOTICE_LAYOUTS: ReadonlySet<string> = new Set(['page', 'workspace', 'panel']);
