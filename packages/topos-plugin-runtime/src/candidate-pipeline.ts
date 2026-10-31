@@ -63,8 +63,6 @@ export interface PluginPipelineResult {
 
 export interface PluginPipelineOptions {
   readonly contributionSink?: PluginContributionSink;
-  /** 同时在途的插件入口 import 上限；缺省 `PLUGIN_IMPORT_CONCURRENCY`。 */
-  readonly importConcurrency?: number;
 }
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
@@ -153,8 +151,13 @@ async function importedModule(
   if (result?.kind === 'failed') {
     throw result.error;
   }
-  /* 必需依赖 import 失败时依赖方被跳过；走到这里说明依赖判定与调度不一致，按入口失败处理。 */
-  throw new Error('插件入口未加载：必需依赖的入口加载失败。');
+  /*
+   * 被调度器跳过（或没有调度结果）的插件，激活循环本应在依赖判定那一步就拦下；走到这里是运行时内部
+   * 不变式被破坏，不是哪个依赖插件的问题，文案据实说明，不把原因归给依赖方。
+   */
+  throw new Error(
+    '该插件未加载：插件运行时内部状态不一致，与它依赖的插件无关。请重新启动应用；仍出现时请向产品维护方反馈。',
+  );
 }
 
 export async function activateCandidates(
@@ -188,7 +191,7 @@ export async function activateCandidates(
   }
 
   /* import 按依赖分层并发进行；激活仍按拓扑序逐个进行，注册表与诊断顺序与串行时相同。 */
-  const imports = schedulePluginImports(graph.ordered, candidatesById, options.importConcurrency);
+  const imports = schedulePluginImports(graph.ordered, candidatesById);
   const activations: PluginActivation[] = [];
   for (const manifest of graph.ordered) {
     const dependencyFailure = manifest.capability.dependencies.find(
