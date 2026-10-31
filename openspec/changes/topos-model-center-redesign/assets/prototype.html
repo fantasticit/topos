@@ -62,8 +62,8 @@ ${rowHtml({ n: 'chatgpt-image-latest', p: 'OpenAI', ctx: '—', out: '—', th: 
     const notice = `<div class="notice">${ICON.warn}<div class="txt"><b>16 个模型的资料不完整，其中 4 个的用途需要确认。</b><div class="dim">上下文窗口、最大输出和思考能力可从模型资料库补全；您手动填写的内容不会被覆盖。</div></div><span class="btn sm">查看并补全</span></div>`;
     const c = (n, s, why) => `<div class="row"><div class="name"><div><b>${n}</b></div><div class="sub">${s}</div></div><div class="faint" style="grid-column: 2 / 6">${why}</div><div class="more">⋯</div></div>`;
     const u = `<div class="group">待确认 <small>4</small></div>
-${c('tts-1-hd-1106', 'OpenAI · 标记为对话，名称显示为语音合成模型', 'Topos 当前没有使用语音合成模型的功能')}
-${c('gpt-audio-1.5', 'OpenAI · 标记为对话，名称显示为音频模型', 'Topos 当前没有使用音频模型的功能')}
+${c('tts-1-hd-1106', 'OpenAI · 标记为对话，名称显示为语音合成模型', '建议改为「语音合成」；当前没有功能使用此类模型')}
+${c('gpt-audio-1.5', 'OpenAI · 标记为对话，名称显示为音频模型', '建议改为「语音合成」；当前没有功能使用此类模型')}
 ${c('chatgpt-image-latest', 'OpenAI · 标记为对话，资料库记录为生成图像', '建议改为「生成图像」')}
 ${c('gpt-image-2.5-sunburst', 'OpenAI · 标记为对话，资料库记录为生成图像', '建议改为「生成图像」')}`;
     const e = (n, p, def, th = '—') => rowHtml({ n, p, ctx: '<span class="faint">—</span>', out: '<span class="faint">—</span>', th, inp: '—', def });
@@ -101,7 +101,7 @@ ${p(0, 'GPT-4o', 'gpt-4o', '128K', '16K', '不支持', '图像')}
 <div class="group">向量嵌入 <small>3</small></div>
 ${p(1, 'text-embedding-3-small', '1536 维 · 8K 输入', '—', '—', '—', '文本')}
 <div class="group">其他 <small>1</small></div>
-${p(0, 'GPT-Realtime-2.1', 'Topos 当前没有使用实时语音模型的功能', '128K', '32K', '—', '音频 · 图像', { off: true })}
+${p(0, 'GPT-Realtime-2.1', '当前没有功能使用此类模型', '128K', '32K', '—', '音频 · 图像')}
 </div></div>
 <div class="mfoot"><span class="grow dim">已选 3 个，默认对话模型保持 GPT-6 Sol　<u>更改</u></span><span class="btn ghost">手动输入模型 ID</span><span class="btn">上一步</span><span class="btn primary">添加 3 个模型</span></div></div>`;
     return board('UX-04', '添加模型 · 第 2 步 · 无需逐个填表 · 亮色', shell(library(), m));
@@ -137,8 +137,8 @@ ${r('深度求索', 'api.deepseek.com', 1, '已配置密钥', '今天 14:02 已�
 ${r('华为', 'api.modelarts-maas.com', 3, `<span style="color:hsl(var(--tone-rose))">${ICON.err.replace('15', '12').replace('15', '12')} 密钥无效</span>`, '读取失败')}
 </div>
 <div class="group" style="border:0;padding-left:0">模型资料库</div>
-<div class="dim">内置资料版本 2026-10-30，收录约 2,500 个模型的上下文、思考与输入输出能力。更新时仅从 models.dev 下载公开数据，不发送密钥和模型列表。</div>
-<div><span class="btn sm">检查更新</span></div>`));
+<div class="dim">当前版本 2026-10-30，收录约 2,500 个模型的上下文、思考与输入输出能力。更新时仅从 models.dev 下载公开数据，不发送密钥和模型列表。</div>
+<div style="display:flex;align-items:center;gap:10px"><span class="chip on">✓ 读取模型时自动更新</span><span class="btn sm">立即更新</span><span class="dim">上次更新：今天 14:02</span></div>`));
   },
   /* UX-07 状态集 */
   states() {
@@ -173,7 +173,7 @@ ${r('华为', 'api.modelarts-maas.com', 3, `<span style="color:hsl(var(--tone-ro
   },
 };
 function board(id, title, body) {
-  return `<div class="board"><div class="board-title"><b>${id}</b><span>${title}</span><span>v1 · 2026-10-30 · 初稿，待确认</span></div>${body}</div>`;
+  return `<div class="board"><div class="board-title"><b>${id}</b><span>${title}</span><span>v2 · 2026-10-30 · 已确认</span></div>${body}</div>`;
 }
 document.getElementById('app').innerHTML = SCREEN[q.get('screen') ?? 'library']();
 </script>

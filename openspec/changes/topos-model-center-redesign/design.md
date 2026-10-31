@@ -1,6 +1,6 @@
 # 设计
 
-> 状态：**UX 初稿 v1 · 2026-10-30 · 待确认**。设计源：`assets/prototype.html`、`assets/prototype.css`；渲染：`assets/render-ux.mjs`。
+> 状态：**UX 初稿 v2 · 2026-10-30 · 用户已确认**（v1 → v2：资料库改为读取模型时自动更新；无消费者的类型允许添加）。设计源：`assets/prototype.html`、`assets/prototype.css`；渲染：`assets/render-ux.mjs`。
 > 初稿数值取自 2026-10-30 的 models.dev；「用于」关系与读取时间是示意。
 
 ## 一、数据：一个模型的资料从哪来
@@ -27,7 +27,7 @@
 优先用 `type`（`image` / `embedding` / `video` / `speech` / `transcription` / `reranking` / `realtime`），其次输出模态，最后名称规则。
 
 - 平台不写任何插件用途名。分类产出开放的 `kind`；`kind = image` 时到 `purposeOptions`（由插件模型槽投影，`modelPurposeOptionsOf`）里找输出模态匹配的用途。没有插件声明时该类模型显示为不可用，这是正确的降级。
-- `speech` / `transcription` / `video` / `realtime` 目前无消费者：列出但不可勾选，并说明原因（UX-04、UX-02）。
+- `speech` / `transcription` / `video` / `realtime` 目前无消费者：可以添加，归入「其他」组并注明「当前没有功能使用此类模型」，不进入输入框菜单（UX-04、UX-02）。用途取同名开放键，不再落入 `chat`。
 - 模态只映射 core 已有的 `text | image | audio | video`；`pdf` 丢弃，不新增模态。
 - 嵌入模型的 `limit.output` 在资料里是**向量维度**，不是最大输出；解析器必须分开（`text-embedding-3-small` 为 1536）。
 
@@ -74,17 +74,17 @@ interface ModelProfile {
 
 - 新包 `@topos/model-catalog`（`packages/topos-model-catalog`）：与 doctor 同类的共享库，无运行时依赖。`data/snapshot.json` 由 `tools/update-model-catalog.mjs` 从 models.dev 投影生成，附 MIT 署名。只由 `@topos/host` 依赖，不进 webview，不进 core。
 - 提供商匹配：先 `channel.providerId` 别名（`zhipu → zhipuai`、`moonshot → moonshotai-cn`），再按 `baseUrl` 主机匹配，所以自定义渠道指向 `api.deepseek.com` 也能命中。
-- 手动更新：「检查更新」下载到 `<home>/cache/model-catalog/`，限 16MB、校验结构，失败继续用内置快照。**默认不联网**，企业环境下出网必须是用户动作。请求只是公开 GET，不带密钥和模型列表。
+- 自动更新（用户裁决）：读取模型（`model.catalog.list` / `probe`）时，若本地资料超过 24 小时，后台以 `If-None-Match` 请求 models.dev，**不阻塞读取**：本次用现有资料，下次生效。下载写入 `<home>/cache/model-catalog/`，限 16MB、校验结构；失败静默保留现有资料，只在「立即更新」时报错。开关在提供商页，缺省开启，存于 `ModelProfileDoc.catalogAutoUpdate`。关闭后完全不出网；「立即更新」始终可用。请求是公开 GET，不带密钥和模型列表。应用启动不触发。
 
 ## 二、RPC
 
-| 方法                            | 变化                                                                                                           |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `model.catalog.list`            | 候选增加 `name`、`kind`、能力、`sources`；端点失败但资料库收录时返回目录候选并带 `degraded`                    |
-| `model.catalog.probe`           | **新增**。保存前用表单里的端点与密钥探测，不写盘（对应 dsh 的 `llm/discoverModels`）。取消添加不再留下空渠道   |
-| `model.list`                    | 档案附 `suggestion`；附资料库版本                                                                              |
-| `model.profile.apply-knowledge` | **新增**。批量应用建议，一次写盘；沿用 `confirmedIncompatibleReferences`，用途变更若破坏默认模型或绑定先要确认 |
-| `model.knowledge.refresh`       | **新增**。手动更新资料库                                                                                       |
+| 方法                            | 变化                                                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `model.catalog.list`            | 候选增加 `name`、`kind`、能力、`sources`；端点失败但资料库收录时返回目录候选并带 `degraded`                           |
+| `model.catalog.probe`           | **新增**。保存前用表单里的端点与密钥探测，不写盘（对应 dsh 的 `llm/discoverModels`）。取消添加不再留下空渠道          |
+| `model.list`                    | 档案附 `suggestion`；附资料库版本                                                                                     |
+| `model.profile.apply-knowledge` | **新增**。批量应用建议，一次写盘；沿用 `confirmedIncompatibleReferences`，用途变更若破坏默认模型或绑定先要确认        |
+| `model.knowledge.refresh`       | **新增**。立即更新资料库；`model.knowledge.status` 返回版本、上次更新与开关；`model.knowledge.set-auto-update` 改开关 |
 
 `ModelCatalogEntry` 增加可选元数据；`listModels` 按 dsh 的字段集合解析（`context_length`、`context_window`、`max_input_tokens`、`limit.context`、`max_output_tokens`、`top_provider.max_completion_tokens` 等）。OpenAI SDK 的 `models.list` 类型不含这些字段，读时按未知对象收窄。
 
@@ -166,3 +166,53 @@ interface ModelProfile {
 | UX-07     | 空 / 读取中 / 两种失败 / 未识别 / 无结果 | 亮                |
 | UX-08     | 窄窗、长 ID                              | 窄窗              |
 | UX-09     | 菜单能力、运动三帧、减少动态效果         | 亮 / 暗           |
+
+## 六、接口契约（前后端唯一约定）
+
+```ts
+// @topos/model-catalog
+type ModelKind =
+  | 'chat'
+  | 'embedding'
+  | 'rerank'
+  | 'image'
+  | 'video'
+  | 'speech'
+  | 'transcription'
+  | 'realtime'
+  | 'unknown';
+type FactSource = 'manual' | 'endpoint' | 'catalog' | 'canonical' | 'name';
+
+interface ModelFacts {
+  readonly displayName?: string;
+  readonly kind: ModelKind;
+  readonly inputModalities?: readonly ModelModality[];
+  readonly outputModalities?: readonly ModelModality[];
+  readonly contextWindow?: number;
+  readonly maxOutputTokens?: number;
+  readonly dimensions?: number;
+  readonly toolCalls?: boolean;
+  readonly thinking?: {
+    readonly levels?: readonly string[];
+    readonly toggle?: boolean;
+    readonly budget?: boolean;
+  };
+  readonly releaseDate?: string;
+  /** 键为上面的字段名。 */
+  readonly sources: Readonly<Record<string, FactSource>>;
+}
+```
+
+- `model.catalog.list({ channelId })` 与 `model.catalog.probe({ baseUrl, auth, apiKey?, providerId? })` 返回
+  `{ entries: CatalogCandidate[]; degraded?: string; catalogVersion: string }`。**这是破坏性变化**：`model.catalog.list` 从前返回数组，前后端同步改。
+- `CatalogCandidate = ModelFacts & { id; purpose?: string; hasConsumer: boolean; suggestedThinking?: ThinkingConfig; configuredCount: number }`。`purpose` 缺席表示用途未识别，界面必须要求选择；`hasConsumer: false` 归入「其他」组。
+- `model.profile.create-many` 的每个 profile 可带 `knowledge`（类型见第一节，含 `sources`）。
+- `model.list` 增加根字段 `knowledge: { version: string; updatedAt?: string; autoUpdate: boolean }`，档案增加 `knowledge?` 与 `suggestion?: { purpose?; inputModalities?; outputModalities?; contextWindow?; thinking?; knowledge; sources }`。`suggestion` 只含与存量不同、且来源不是 `manual` 的字段。
+- `model.profile.apply-knowledge({ items: { profileId; fields: string[] }[]; confirmedIncompatibleReferences?: string[] })` 返回 `{ applied: number; clearedReferences: string[] }`；引用不兼容时与 `model.profile.update` 同样抛 `MODEL_REFERENCES_INCOMPATIBLE`。
+- `model.knowledge.status()`、`model.knowledge.refresh()` 返回 `{ version; updatedAt?; autoUpdate }`；`model.knowledge.set-auto-update({ enabled })`。
+
+### 必须守住的三处
+
+- `system-config.ts` 的 `modelsOf` 按字段重建文档：`catalogAutoUpdate` 不接进去就会在每次读盘时丢失，且 `EMPTY_MODEL_DOC` 的缺省语义是开启（`undefined` 视为 `true`）。
+- `models-parse.ts` 的 `asModelDoc` 按字段挑选，`upsertModelProfile` 又是整条替换：`knowledge` 必须读回并由 `profileDraftOf` 带回，否则一次改名就清空资料。
+- 所有保留键（`fillUsage`、`usageScope` 等）沿用既有「界面不编辑、原样带回」做法。
