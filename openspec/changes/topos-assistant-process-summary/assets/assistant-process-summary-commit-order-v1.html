@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>S1-E 发送新消息时已完成轮次保持收起</title>
+<style>
+  :root { font: 14px/1.5 -apple-system, "PingFang SC", sans-serif; }
+  body { margin: 0; padding: 24px; width: 1120px; background: #f4f4f5; color: #18181b; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 0 0 16px; color: #52525b; }
+  .theme { padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+  .light { background: #fff; color: #18181b; --line: #e4e4e7; --mute: #71717a; --bad: #dc2626; --good: #16a34a; }
+  .dark { background: #18181b; color: #f4f4f5; --line: #3f3f46; --mute: #a1a1aa; --bad: #f87171; --good: #4ade80; }
+  .row { display: grid; grid-template-columns: 96px repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .label { font-weight: 600; align-self: center; } .head { color: var(--mute); }
+  .cell { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 86px; }
+  .sum { color: var(--mute); border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 6px; }
+  .tool { color: var(--mute); } .flash { border: 2px solid var(--bad); }
+  .ok { color: var(--good); } .bad { color: var(--bad); }
+  .bubble { text-align: right; color: var(--mute); margin-top: 6px; }
+</style>
+<h1>S1-E · 发送新消息时已完成轮次保持收起（局部图 v1）</h1>
+<p>布局与文案不变；只改「用户那一句进入转录之前」那一次提交里，上一轮的呈现。</p>
+<section class="theme light" data-theme="light"></section>
+<section class="theme dark" data-theme="dark"></section>
+<script>
+  const closed = '<div class="sum">已完成 · 用时 8 秒 · 查看执行过程 ⌄</div>最终答复';
+  const open = '<div class="tool">⧗ 查看后台进程 ⌄</div><div class="tool">⧗ 查看后台进程 ⌄</div><div class="tool">⧗ 查看后台进程 ⌄</div>最终答复';
+  const bubble = '<div class="bubble">下一句</div>';
+  for (const el of document.querySelectorAll('.theme')) {
+    el.innerHTML = `<div class="row head"><span></span><span>① 发送之前</span><span>② 相位已切换，用户那一句未到</span><span>③ 用户那一句进入转录</span></div>
+    <div class="row"><span class="label bad">修复前</span><div class="cell">${closed}</div><div class="cell flash">${open}<div class="bad">整段展开：闪烁</div></div><div class="cell">${closed}${bubble}</div></div>
+    <div class="row"><span class="label ok">修复后</span><div class="cell">${closed}</div><div class="cell">${closed}</div><div class="cell">${closed}${bubble}</div></div>`;
+  }
+</script>
