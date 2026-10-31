@@ -162,18 +162,31 @@ it('壳读的外观偏好位置与宿主的桌面配置是同一个文件', () =
 /*
  * 配置里建的窗口在 `setup` 之前就出现了，那时改底色已经晚了一帧；所以 Windows 主窗口
  * 不由配置自动建，而由壳在 `setup` 第一步按偏好算好底色再建（`create_main_window`）。
+ *
+ * 评审修订：建窗底色同样以 `sidebar_material_for` 为判据，经 `main_window_background` 取——判为原生材质时
+ * 不覆盖配置底色（`background_color` 同时作用于 WebView 层，不透明色会盖住系统材质）。所以 `create_main_window`
+ * 里唯一一处 `background_color` 只能吃那个判定的结果，不许直接吃偏好取色。判定本身由 `cargo test` 守着；
+ * `create_main_window` 是 `cfg(windows)`，本机测不到，接线只能在这一层按调用形状看。
  */
-it('Windows 主窗口不由配置自动建，由壳按外观偏好算好底色再建', () => {
+it('Windows 主窗口不由配置自动建，由壳按材质判定与外观偏好算好底色再建', () => {
   const windows = JSON.parse(
     readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
   ) as { app?: { windows?: readonly { create?: boolean }[] } };
   const rust = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const start = rust.indexOf('fn create_main_window(');
+  const body = start < 0 ? '' : rust.slice(start, rust.indexOf('\n}\n', start));
   expect({
     create: windows.app?.windows?.[0]?.create,
     wired: rust.includes('create_main_window(app)?;'),
-    colored:
-      /\.background_color\(window_background::background_for_data_root\(\s*data_root\(app\.handle\(\)\)\.as_deref\(\),\s*window_background::system_scheme\(\),?\s*\)\)/.test(
-        rust,
+    judged:
+      /main_window_background\(\s*sidebar_material_for\(std::env::consts::OS\),\s*\|\|\s*\{?\s*window_background::background_for_data_root\(\s*data_root\(app\.handle\(\)\)\.as_deref\(\),\s*window_background::system_scheme\(\),?\s*\)/.test(
+        body,
       ),
-  }).toEqual({ create: false, wired: true, colored: true });
+    backgroundCalls: body.match(/background_color\([^)]*\)/g),
+  }).toEqual({
+    create: false,
+    wired: true,
+    judged: true,
+    backgroundCalls: ['background_color(color)'],
+  });
 });

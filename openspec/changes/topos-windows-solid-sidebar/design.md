@@ -51,6 +51,8 @@
    只改窗口而壳仍申请材质，能力位会报 true，网页按透明侧栏绘制，侧栏变成半透明色压在不透明窗口底上——两格必须一起改。
 3. **保留 `native-material-windows.rs`**：实现与系统调用核对原样保留，`apply_native_material` 的 Windows 分支
    仍调用它，所以不是死代码。回退 = `sidebar_material_for` 加回 `"windows"` 一格 + Windows 窗口配置改回透明两格。
+   壳建窗的底色（下一节 `create_main_window`）同样以 `sidebar_material_for` 为判据，判为原生材质时不覆盖配置底色，
+   所以回退不必另改建窗（评审修订，见下一节实现第 2 条）。
 
 配置里的窗口底色是定值亮色；Windows 上它已不再决定建窗底色——壳按外观偏好建窗，见下一节「暗色启动白闪（裁决 2）」。
 
@@ -77,6 +79,10 @@
 2. `lib.rs` 的 `create_main_window`（仅 Windows）是 `setup` 第一步：取配置里 `main` 那一份 `WindowConfig` 原样
    `WebviewWindowBuilder::from_config`，只多一格 `background_color`（tauri 2.11.5 把它同时交给窗口层与 WebView 层）。
    数据根与连后台服务同一条解析（`data_root`：`TOPOS_HOME`，否则 `~/.topos`）。
+   **这一格以 `sidebar_material_for` 为判据**（评审修订）：经纯函数 `main_window_background(material, opaque)` 取，
+   判为实色才按偏好取不透明底（偏好也只在那时读），判为原生材质返回 `None`、不覆盖配置底色。否则回退 Windows 材质后，
+   不透明的建窗底色会经 WebView 层盖住系统材质，而能力位照报 true——正是第 2 条警告的那种错误状态。
+   判定由 `cargo test` 守；`create_main_window` 是 `cfg(windows)`，接线由 `window-background.test.ts` 按调用形状守。
 3. `src-tauri/src/window_background.rs`：取色规则全在这里，平台无关、`cargo test` 在 macOS 上就测得到；只有读注册表的
    `system_scheme` 是 Windows 专属。
 4. **颜色真相**：`frontend-theming` 规定的唯一入口是 `theme-palette.json` → `palette.generated.css`。Rust 拿不到 CSS，所以有

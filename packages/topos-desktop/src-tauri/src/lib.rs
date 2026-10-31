@@ -110,6 +110,7 @@ enum SidebarMaterial {
  * Windows 材质（topos-windows-solid-sidebar）；`native-material-windows.rs` 原样保留，回退时把
  * `"windows"` 加回 `Native` 一格，并把 `tauri.windows.conf.json` 改回透明窗口。两格必须一起改：
  * 只改这里会在不透明窗口上报材质可用，只改配置会在没有材质的透明窗口里露出桌面。
+ * 壳建窗的底色（`create_main_window`）也以这里为判据（{@link main_window_background}），回退时不必另改。
  */
 fn sidebar_material_for(os: &str) -> SidebarMaterial {
   match os {
@@ -131,6 +132,24 @@ fn install_native_material(app: &tauri::App) -> bool {
       eprintln!("原生侧栏材质安装失败：{error}");
       false
     }
+  }
+}
+
+/**
+ * **壳建主窗口时覆盖不覆盖配置里的底色，同样以 {@link sidebar_material_for} 为判据。**
+ *
+ * 判为实色：按外观偏好取不透明底（`opaque` 只在这时才调，偏好也只在这时才读），治暗色启动白闪。
+ * 判为原生材质：返回 `None`，不覆盖——`background_color` 同时作用于窗口层与 WebView 层，不透明色会盖住系统材质，
+ * 透明窗口配置里的 `#00000000` 必须原样留给材质。有了这一格，回退 Windows 材质才真的只改判定与窗口配置两处。
+ */
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn main_window_background(
+  material: SidebarMaterial,
+  opaque: impl FnOnce() -> tauri::window::Color,
+) -> Option<tauri::window::Color> {
+  match material {
+    SidebarMaterial::Native => None,
+    SidebarMaterial::Solid => Some(opaque()),
   }
 }
 
@@ -157,7 +176,8 @@ fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
  *
  * `tauri.windows.conf.json` 里这扇窗口是 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
  * 那时再改底色已经晚了一帧——暗色档用户启动时先见的那一帧浅色正是它（topos-windows-solid-sidebar
- * 裁决 2）。其余字段原样取自配置，只多一格底色；取色规则全在 `window_background.rs`。
+ * 裁决 2）。其余字段原样取自配置，判为实色时只多一格底色（判为原生材质时不覆盖，见 {@link main_window_background}）；
+ * 取色规则全在 `window_background.rs`。
  *
  * 数据根与后台服务同一条解析（{@link data_root}）：盘上那份 `desktop/config.json` 就是界面写回外观偏好的地方。
  */
@@ -171,12 +191,18 @@ fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
     .find(|one| one.label == "main")
     .ok_or("配置里没有主窗口")?
     .clone();
-  tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
-    .background_color(window_background::background_for_data_root(
+  let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+  let background = main_window_background(sidebar_material_for(std::env::consts::OS), || {
+    window_background::background_for_data_root(
       data_root(app.handle()).as_deref(),
       window_background::system_scheme(),
-    ))
-    .build()?;
+    )
+  });
+  match background {
+    Some(color) => builder.background_color(color),
+    None => builder,
+  }
+  .build()?;
   Ok(())
 }
 
@@ -2061,6 +2087,20 @@ mod tests {
   #[test]
   fn linux_侧栏用实色() {
     assert_eq!(sidebar_material_for("linux"), SidebarMaterial::Solid);
+  }
+
+  /**
+   * **判为原生材质时，壳建窗不覆盖配置里的底色**（评审修订）。`background_color` 同时作用于窗口层与 WebView 层，
+   * 不透明色会盖住系统材质；回退 Windows 材质时只该改判定与窗口配置两处，不该还要记得改建窗这一格。
+   * 判为实色时才按外观偏好取不透明底，且偏好只在那时才去读。
+   */
+  #[test]
+  fn 判为原生材质时建窗不覆盖底色_判为实色时取不透明偏好底() {
+    use tauri::window::Color;
+    let dark = Color(0, 0, 0, 0xFF);
+    let native = main_window_background(SidebarMaterial::Native, || panic!("原生材质不该读外观偏好"));
+    let solid = main_window_background(SidebarMaterial::Solid, || dark);
+    assert_eq!((native, solid), (None, Some(dark)));
   }
 
   #[test]
