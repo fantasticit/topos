@@ -6,7 +6,6 @@
  * 只给服务商用的那一点形状（`SearchHttp`）：POST 一次、读完整个正文。不跟随重定向（3xx 即非 2xx，
  * 服务商按「服务返回错误状态」处理，与原先 `redirect: 'error'` 同义）。
  */
-import { request } from 'undici';
 
 import { routeFor, wireTarget, type RouteOptions } from './route.js';
 
@@ -33,6 +32,7 @@ export function routedHttp(options: RouteOptions): SearchHttp {
     const route = await routeFor(url, options);
     try {
       const wire = wireTarget(url, route);
+      const { request } = await import('undici');
       const response = await request(wire.url, {
         method: init.method,
         dispatcher: route.dispatcher,

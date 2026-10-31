@@ -28,9 +28,19 @@
  * 删除规则用 `addRule` 加在最前面，而不是 `remove()`：turndown 先套内置规则、最后才看
  * `remove` 表，一个带 `hidden` 的 `<p>` 会先被段落规则接走，`remove` 永远轮不到它。
  */
-import domino from '@mixmark-io/domino';
-import TurndownService from 'turndown';
-import { gfm } from '@joplin/turndown-plugin-gfm';
+import { createRequire } from 'node:module';
+
+import type Domino from '@mixmark-io/domino';
+import type TurndownService from 'turndown';
+import type { gfm as Gfm } from '@joplin/turndown-plugin-gfm';
+
+/*
+ * **转换库只在转换时才载入。** `convert.ts` 要这里的常量与深度检查，于是主线程在插件激活时
+ * 就会载入本文件，而转换本身只在 worker 里跑：静态 import 会让这几个包拖慢每一次启动
+ * （Windows 实测单这一个插件 6 秒，全部耗在读文件上）。用同步的 `require`，
+ * 因为 `convertHtml` 是同步接口。
+ */
+const require = createRequire(import.meta.url);
 
 export const MAX_HTML_DEPTH = 512;
 export const UNCONVERTIBLE_HTML = '[HTML 内容已省略：无法安全转换]';
@@ -158,7 +168,9 @@ export function isInvisible(node: ElementLike): boolean {
 }
 
 function createConverter(): TurndownService {
-  const service = new TurndownService({
+  const Turndown = require('turndown') as typeof TurndownService;
+  const { gfm } = require('@joplin/turndown-plugin-gfm') as { gfm: typeof Gfm };
+  const service = new Turndown({
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
@@ -176,6 +188,7 @@ export function convertHtml(html: string): string {
   if (htmlDepth(html) > MAX_HTML_DEPTH) {
     return UNCONVERTIBLE_HTML;
   }
+  const domino = require('@mixmark-io/domino') as typeof Domino;
   const document = domino.createDocument(html);
   const root = document.body ?? document.documentElement;
   if (root === null || domDepth(root as unknown as NodeLike) > MAX_HTML_DEPTH) {

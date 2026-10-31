@@ -40,7 +40,17 @@ export interface PluginRuntimeHostOptions {
   ) => Promise<readonly PluginPreActivationBlock[]>;
   /** 插件投影被守卫丢弃时的诊断出口（组合根接到自己的日志）；缺席即静默降级。 */
   readonly onProjectionDropped?: PluginProjectionDroppedListener;
+  /**
+   * 只做发现与迁移，不激活任何插件；由调用方稍后经 `setEnabledPluginIds` 激活。
+   * 这段时间里本该激活的插件报 `activating`，不报 `disabled`：它们没有被停用。
+   */
+  readonly deferActivation?: boolean;
+  /** 启动耗时的诊断出口（组合根接到自己的日志）：逐步报发现与每个插件的载入、激活；缺席即不记。 */
+  readonly onStartupTrace?: PluginStartupTraceListener;
 }
+
+/** 收一行不带换行的启动诊断。只含插件标识与耗时，不含插件载荷。 */
+export type PluginStartupTraceListener = (line: string) => void;
 
 export interface PluginPreActivationBlock {
   readonly pluginId: string;

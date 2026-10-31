@@ -19,10 +19,12 @@
  * 脱敏就等于只擦了看得见的那一半。排障要用的是状态码、码、类型、参数名与请求标识，
  * 这五项都在，一项没丢。
  */
-import { APIError, APIUserAbortError, APIConnectionError } from 'openai';
+import type { APIError } from 'openai';
 
 import { redactSecrets } from '../redact.js';
 import { isModelError } from '../types.js';
+
+import { loadedOpenAISdk } from './sdk.js';
 
 /** 沿 `cause` 链往下找的最大深度。再深就不是"包了一层"而是别的问题了。 */
 const MAX_CAUSE_DEPTH = 5;
@@ -153,10 +155,11 @@ export function toEndpointError(raw: unknown, options: EndpointErrorOptions): un
     return raw;
   }
   const safe = (text: string): string => redactSecrets(text, { secrets: [options.apiKey] });
-  if (raw instanceof APIUserAbortError) {
+  const sdk = loadedOpenAISdk();
+  if (sdk !== undefined && raw instanceof sdk.APIUserAbortError) {
     return new OpenAIEndpointError(safe(raw.message), { code: 'MODEL_ABORTED' });
   }
-  if (raw instanceof APIConnectionError) {
+  if (sdk !== undefined && raw instanceof sdk.APIConnectionError) {
     // SDK 把连接失败的原文整个丢掉，只留一句 `Connection error.`——排障时
     // 「读取时连接被重置」与「代理拒绝了这次隧道」看起来一模一样。原文从 `cause`
     // 链里取回来，与挖错误码是同一趟。
@@ -168,7 +171,7 @@ export function toEndpointError(raw: unknown, options: EndpointErrorOptions): un
     const message = detail === undefined ? raw.message : `${raw.message} ${detail}`;
     return new OpenAIEndpointError(safe(`${message}（${code}）`), { code });
   }
-  if (raw instanceof APIError) {
+  if (sdk !== undefined && raw instanceof sdk.APIError) {
     return fromApiError(raw, safe);
   }
   const message = raw instanceof Error ? raw.message : String(raw);

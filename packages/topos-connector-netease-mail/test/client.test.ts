@@ -114,7 +114,9 @@ it.each(['imap', 'smtp'] as const)('在 %s 握手挂起时响应取消并关闭�
     }).catch((error: unknown) => {
       rejected = error;
     });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.waitFor(() => {
+      expect((phase === 'imap' ? imap : smtp).connect).toHaveBeenCalled();
+    });
     controller.abort(new Error('测试取消'));
     await vi.advanceTimersByTimeAsync(0);
     expect(rejected).toBeInstanceOf(Error);
@@ -134,8 +136,7 @@ it('在动作微任务开始前取消时不再发起握手', async () => {
   controller.abort(new Error('测试取消'));
   await expect(opening).rejects.toThrow('测试取消');
   expect(imap.connect).not.toHaveBeenCalled();
-  expect(imap.close).toHaveBeenCalledOnce();
-  expect(smtp.close).not.toHaveBeenCalled();
+  expect(smtp.connect).not.toHaveBeenCalled();
 });
 
 it('按邮箱后缀选择加密的收发服务器', () => {

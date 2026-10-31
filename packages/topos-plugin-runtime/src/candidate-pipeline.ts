@@ -63,6 +63,8 @@ export interface PluginPipelineResult {
 
 export interface PluginPipelineOptions {
   readonly contributionSink?: PluginContributionSink;
+  /** 启动诊断出口：每个插件的载入与激活耗时各报一行。 */
+  readonly onStartupTrace?: (line: string) => void;
 }
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
@@ -160,6 +162,33 @@ async function importedModule(
   );
 }
 
+/** 单个插件载入与激活的计时；没有诊断出口时只是几次空操作。 */
+function activationClock(pluginId: string, trace: ((line: string) => void) | undefined) {
+  const startedAt = performance.now();
+  const sinceStart = (): number => Math.round(performance.now() - startedAt);
+  let loadMs = 0;
+  return {
+    loaded<T>(module: T): T {
+      loadMs = sinceStart();
+      return module;
+    },
+    activated() {
+      trace?.(
+        `插件 ${pluginId}：载入 ${String(loadMs)}ms，激活 ${String(sinceStart() - loadMs)}ms`,
+      );
+    },
+    failed() {
+      trace?.(`插件 ${pluginId}：载入或激活失败，耗时 ${String(sinceStart())}ms`);
+    },
+  };
+}
+
+function sinkOf(options: PluginPipelineOptions) {
+  return options.contributionSink === undefined
+    ? {}
+    : { contributionSink: options.contributionSink };
+}
+
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
@@ -216,16 +245,16 @@ export async function activateCandidates(
       );
       continue;
     }
+    const clock = activationClock(manifest.id, options.onStartupTrace);
     try {
-      const module = await importedModule(imports.get(manifest.id));
+      const module = clock.loaded(await importedModule(imports.get(manifest.id)));
       const activation = await activatePlugin({
         manifest,
         generation: 1,
         activate: module.activate.bind(module),
-        ...(options.contributionSink === undefined
-          ? {}
-          : { contributionSink: options.contributionSink }),
+        ...sinkOf(options),
       });
+      clock.activated();
       activations.push(activation);
       outcomes.set(
         manifest.id,
@@ -235,6 +264,7 @@ export async function activateCandidates(
         ),
       );
     } catch (error) {
+      clock.failed();
       options.contributionSink?.failActivation?.(
         { id: manifest.id, version: manifest.version, generation: 1 },
         activationFailureHasLeaks(error) ? 'disabled-with-leaks' : 'failed',
