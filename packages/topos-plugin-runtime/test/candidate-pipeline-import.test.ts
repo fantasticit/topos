@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   activateCandidates,
   createPluginContributionRegistry,
-  PLUGIN_IMPORT_CONCURRENCY,
   type PluginCandidate,
   type PluginContributionSink,
 } from '@/index.js';
+import { PLUGIN_IMPORT_CONCURRENCY, schedulePluginImports } from '@/plugin-import-schedule.js';
 
 /*
  * 插件入口 import 的调度：同层并发、依赖方等被依赖方 import 完、激活仍按拓扑序逐个进行。
@@ -242,6 +242,56 @@ describe('插件入口 import 调度', () => {
     ]);
   });
 
+  it('必需依赖落在依赖环里（被依赖图剔除）时，环外的依赖方不 import，与串行时一致', async () => {
+    const left = fixture('@fixture/a-loop', [{ id: '@fixture/b-loop', required: true }]);
+    const right = fixture('@fixture/b-loop', [{ id: '@fixture/a-loop', required: true }]);
+    const consumer = fixture('@fixture/c-consumer', [{ id: '@fixture/a-loop', required: true }]);
+    for (const one of [left, right, consumer]) {
+      one.finish();
+    }
+
+    const result = await activateCandidates([left.candidate, right.candidate, consumer.candidate]);
+
+    expect(consumer.load).not.toHaveBeenCalled();
+    expect(left.load).not.toHaveBeenCalled();
+    expect(right.load).not.toHaveBeenCalled();
+    expect(result.outcomes.map((one) => [one.pluginId, one.state, one.code])).toEqual([
+      ['@fixture/a-loop', 'unavailable', 'PLUGIN_DEPENDENCY_CYCLE'],
+      ['@fixture/b-loop', 'unavailable', 'PLUGIN_DEPENDENCY_CYCLE'],
+      ['@fixture/c-consumer', 'unavailable', 'PLUGIN_DEPENDENCY_UNAVAILABLE'],
+    ]);
+  });
+
+  it.each([
+    ['排在消费方前面', '@fixture/a-target'],
+    ['排在消费方后面', '@fixture/z-target'],
+  ])(
+    '只在 requires 里的目标（%s）不挡 import，入口失败也不连累消费方，与串行时一致',
+    async (_, targetId) => {
+      const target = fixture(targetId);
+      const consumer = fixture('@fixture/m-consumer');
+      const candidate: PluginCandidate = {
+        ...consumer.candidate,
+        manifest: {
+          ...consumer.candidate.manifest,
+          capability: { ...consumer.candidate.manifest.capability, requires: [targetId] },
+        },
+      };
+
+      const running = activateCandidates([candidate, target.candidate]);
+      await settle();
+      expect(consumer.load).toHaveBeenCalledTimes(1);
+      expect(target.load).toHaveBeenCalledTimes(1);
+
+      target.fail(new Error('入口损坏'));
+      consumer.finish();
+      const result = await running;
+      expect(result.outcomes.find((one) => one.pluginId === '@fixture/m-consumer')?.state).toBe(
+        'active',
+      );
+    },
+  );
+
   it('被依赖方 activate() 失败时依赖方不激活，且管线等它在途的 import 落定后才返回', async () => {
     const base = fixture('@fixture/a-base', [], [], true);
     const consumer = fixture('@fixture/b-consumer', [{ id: '@fixture/a-base', required: true }]);
@@ -269,9 +319,10 @@ describe('插件入口 import 调度', () => {
     const fixtures = ['a', 'b', 'c', 'd', 'e', 'f'].map((one) => fixture(`@fixture/${one}`));
     const inFlight = () => fixtures.filter((one) => one.load.mock.calls.length > 0).length;
 
-    const running = activateCandidates(
-      fixtures.map((one) => one.candidate),
-      { importConcurrency: 2 },
+    const imports = schedulePluginImports(
+      fixtures.map((one) => one.candidate.manifest),
+      new Map(fixtures.map((one) => [one.candidate.manifest.id, one.candidate])),
+      2,
     );
     await settle();
     expect(inFlight()).toBe(2);
@@ -284,7 +335,7 @@ describe('插件入口 import 调度', () => {
     for (const one of fixtures) {
       one.finish();
     }
-    await running;
+    await Promise.all(imports.values());
   });
 
   it('不指定上限时同时在途的 import 不超过缺省上限', async () => {
