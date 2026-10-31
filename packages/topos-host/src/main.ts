@@ -46,6 +46,7 @@ import {
   type RotatingLog,
   type StderrLike,
 } from './health/index.js';
+import { enableModelKnowledgeUpdates } from './model-knowledge.js';
 import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
@@ -278,6 +279,7 @@ export function createDesktopHost(
       : { pluginContributions: options.pluginContributions }),
     deferPluginBackgroundServices: true,
   });
+  enableModelKnowledgeUpdates(host, (url, init) => fetch(url, init));
   if (options.pluginCatalog !== undefined) {
     installPluginCatalog(host, options.pluginCatalog, options.pluginActivationControl);
   }

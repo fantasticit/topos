@@ -17,7 +17,7 @@ describe('模型配置表单可访问名称', () => {
     );
 
     expect(screen.getByRole('textbox', { name: '模型 ID' })).not.toBeNull();
-    expect(screen.getByRole('textbox', { name: '配置名称' })).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: '模型名称' })).not.toBeNull();
     expect(screen.getByRole('combobox', { name: '模型类型' })).not.toBeNull();
     expect(screen.getByRole('group', { name: '可接收' })).not.toBeNull();
     expect(screen.getByRole('group', { name: '可生成' })).not.toBeNull();

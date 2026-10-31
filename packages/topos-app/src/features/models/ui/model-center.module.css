@@ -1,7 +1,9 @@
 .center {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 8px;
+  container-type: inline-size;
 }
 
 .pageHead {
@@ -12,386 +14,580 @@
 }
 
 .hint {
-  margin: 5px 0 0;
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-
-.channels {
-  background: transparent;
-  container-type: inline-size;
-}
-
-.channels :global(.ant-collapse-title) {
-  min-width: 0;
-}
-
-/*
- * **折叠箭头与渠道名要在同一条水平线上。**
- *
- * antd 的折叠头把展开图标与标题排在一起，但没有让两者垂直居中——实测箭头中心比渠道名
- * 中心高 5px（两者都是 22px 高，差的是对齐方式不是尺寸）。差 5px 不足以让人说出哪里
- * 不对，只会觉得这一行"歪着"。
- */
-.channels :global(.ant-collapse-item) > :global(.ant-collapse-header) {
-  /* 特异性要压过 antd 自己那条（它写的是三级选择器），否则这一行改不动。 */
-  align-items: center;
-}
-
-.channelHeader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-}
-
-/*
- * 渠道摘要排**两行**，不是一横排。
- *
- * 一行里要同时容下渠道名、来源、端点地址、两枚状态标记，右边还紧跟着三颗操作按钮。
- * 全挤在一条线上时最先被牺牲的是地址——它被压到只剩 `http://…`，既不是地址也不是
- * 信息，而"连的是哪台机器"恰恰是用户在这一行最想确认的事。
- *
- * 拆开之后每一格各自成立：名字独占第一行（它是这张卡的标题，不该和状态抢宽度），
- * 地址与状态并排在第二行，地址拿到那一行的剩余空间。这也把"这是什么"与"它现在
- * 怎么样"分成了两层，扫一眼就分得开。
- */
-.channelSummary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: 3px 10px;
-  min-width: 0;
-}
-
-/** 名字独占第一行。 */
-.channelSummary > strong {
-  grid-column: 1 / -1;
-}
-
-.channelSummary > strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.channelSummary > span:nth-child(2) {
-  overflow: hidden;
-  color: hsl(var(--foreground) / 0.58);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/*
- * 三颗图标钮排成紧凑的一组。
- *
- * 这里一度插过一道分隔线，想把「管模型的」与「管渠道的」分开——实测那条线是
- * `rgb(235,235,235)`，在白底上几乎看不见，却让两组之间撑出 20px（另一处只有 8px）。
- * 空间的代价付了，分组的效果没拿到。只有三颗钮，本来也不需要靠一条线来读懂。
- *
- * 间隔 8px，**与下面每条配置行那组图标钮取同一个值**。这一屏上下两处是同一种控件、
- * 同样三颗、同样的尺寸，间距却不一样的话，眼睛会以为它们是两类东西。一度收到 4px，
- * 结果上紧下松，反而比原来更显眼——同形的东西要么一起改，要么都别动。
- *
- * 尺寸保持 32px 不再压缩：那已经是舒适点击的下界。
- */
-.channelActions {
-  align-items: center;
-  justify-self: end;
-  gap: 8px;
-}
-
-/*
- * **危险动作只在被指到时才变红。**
- *
- * 常驻的红边会让删除成为这一行里最显眼的东西（它是唯一有颜色的），而它恰恰是最不该
- * 被先看到的。平时与同伴同权重，指向它时再说清后果——真正的闸在点下去之后那句确认。
- *
- * `:focus-visible` 一并给上：只在悬停时提示等于把键盘用户漏在外面，而他们更需要
- * 「我现在停在删除上」这个信号。
- */
-.dangerAction:not(:disabled):hover,
-.dangerAction:not(:disabled):focus-visible {
-  border-color: hsl(var(--danger));
-  color: hsl(var(--danger));
-}
-
-@container (max-width: 520px) {
-  .channelHeader {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .channelActions {
-    justify-self: end;
-  }
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.heading {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.config {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: var(--surface-content);
-}
-
-.configTitle {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
-.configHint {
   margin: 4px 0 0;
+  color: hsl(var(--foreground) / 0.58);
   font-size: var(--fs-xs);
   line-height: 1.5;
-  color: hsl(var(--foreground) / 0.56);
 }
 
-.configHint code {
-  margin: 0 4px;
-  padding: 0;
-  font-size: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 160px;
-  padding: 24px;
-  border: 1px dashed hsl(var(--border));
-  border-radius: var(--radius-card);
-  text-align: center;
-}
-
-.empty p {
-  margin: 0;
+.mono {
+  font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: hsl(var(--foreground) / 0.56);
 }
 
-/*
- * 渠道底下的那几份配置，是**行不是卡**。
- *
- * 它们此前每份都套着自己的边框与圆角，而外面那个渠道本身也是一张带边框的卡——卡里
- * 套卡。两层边框各自宣告一次"这是一个独立的东西"，于是屏幕上有两套边界在争同一段
- * 注意力，而真正的层级只有一层：这几份配置**属于**上面那个渠道。
- *
- * 行与行之间用一条分隔线就够。边界交给外层那张卡去表达，里面只负责把同一族的东西
- * 排整齐——这也让"当前在用的是哪一个"有机会成为这一屏唯一的着色点。
- */
-.list {
-  display: flex;
-  flex-direction: column;
-}
-
-/*
- * 一行档案：**左边说它是什么，右边是能对它做什么**。
- *
- * 此前整行是纵向 flex，于是两个操作按钮各自被拉成整行、居中——一行看起来像两个主
- * 操作，而它真正要回答的是"这个档案是什么、在不在用"。
- */
-.item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: var(--card-padding-compact) var(--card-padding);
-  border-top: 1px solid hsl(var(--border) / 0.6);
-  transition: background var(--motion);
-}
-
-.item:first-child {
-  border-top: 0;
-}
-
-.item:hover {
-  background: hsl(var(--foreground) / 0.03);
-}
-
-/*
- * 正在用的那一档：**一条左边的实线，不是一整圈边框**。
- *
- * 这一屏最该一眼答出的就是"现在用的是哪个"。整圈描边会让它退回成一张卡（正是上面
- * 拆掉的那层），而一条起止清楚的竖线只标记"就是这一行"，不重新引入边界。
- */
-.item[data-model-current='true'] {
-  box-shadow: inset 2px 0 0 hsl(var(--tone-green) / 0.7);
-  background: hsl(var(--tone-green) / 0.05);
-}
-
-.itemMain {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.tabs {
   min-width: 0;
-  flex: 1;
 }
 
-.itemName {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-/* 状态徽标：使用中、看图用它。它们是**事实**，不是按钮，别做成可点的样子。 */
-.badge {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  height: var(--card-tag-height);
-  padding: 0 var(--card-tag-padding);
-  border-radius: var(--radius-pill);
-  background: hsl(var(--tone) / 0.14);
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  color: hsl(var(--tone));
-}
-
-.itemMeta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.56);
-}
-
-.references {
-  font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.58);
-}
-
-.remoteId {
-  font-family: var(--font-mono);
-  overflow-wrap: anywhere;
-}
-
-.catalogTools {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 16px 0 12px;
-}
-
-.catalogList {
-  display: grid;
-  gap: 8px;
-  max-height: 220px;
-  padding: 12px;
-  overflow: auto;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-}
-
-.bulkBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 16px 0 10px;
-}
-
-.defaultChoice {
-  margin-top: 14px;
-  padding: 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: var(--surface-content);
-}
-
-.defaultChoice p {
-  margin: 4px 0 10px;
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-xs);
-}
-
-/* 模型名走等宽：它是拿去和端点对的那个字符串，不是一句话。 */
-.model {
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 没配密钥是**要人处理的事**，配了只是常态——两者不该同一种灰。 */
-.key {
-  flex-shrink: 0;
-  color: hsl(var(--tone));
-}
-
-.itemActions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.editorBody {
+.tabBody,
+.modelTable,
+.providerPane {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-tab-body);
+  min-width: 0;
 }
 
-.editorHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.editorTitle {
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.form {
-  margin: 0;
+.tools .search {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 150px;
 }
 
-.providerLabel {
-  display: inline-flex;
+/*
+ * 表格用 grid 而不是 `<table>`：窄窗时列要收进第二行，同一份 DOM 换布局，不渲染两遍
+ * （同一份内容同一时刻只出现一次）。列宽是这张表唯一的一处定义。
+ */
+.table {
+  --model-columns: minmax(0, 1fr) 72px 72px 132px 96px 28px;
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: var(--model-columns);
+  column-gap: 12px;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
+  padding-inline: 8px;
+}
+
+.columns {
+  height: 26px;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+}
+
+.columns > :nth-child(2),
+.columns > :nth-child(3) {
+  text-align: right;
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 16px 8px 6px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.groupHead small {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+section:first-of-type > .groupHead {
+  padding-top: 6px;
+}
+
+.row {
+  position: relative;
+  min-height: 46px;
+  padding-block: 5px;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+  transition: background var(--motion);
+}
+
+.row:hover {
+  background: hsl(var(--muted) / 0.65);
+}
+
+.rowOpen,
+.rowOpen:hover {
+  background: hsl(var(--muted));
+}
+
+.rowName {
+  min-width: 0;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 行内容不用包进按钮：按钮只承载名称，`::after` 把点击区铺满整行。 */
+.rowLink:global(.ant-btn) {
+  min-width: 0;
+  height: auto;
+  margin-inline-start: calc(var(--ant-btn-border-width, 1px) * -1);
+  padding: 0;
+  border-width: var(--ant-btn-border-width);
+  border-color: transparent;
+  background: transparent;
+  font-weight: 500;
+}
+
+.rowLink:global(.ant-btn):hover,
+.rowLink:global(.ant-btn):active {
+  border-color: transparent;
+  background: transparent;
+}
+
+.rowLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.rowLinkText {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMore {
+  position: relative;
+  z-index: 1;
+}
+
+.rowSub {
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowNote {
+  grid-column: 2 / 6;
+  color: hsl(var(--foreground) / 0.46);
+  text-align: right;
+}
+
+.defaultMark {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: hsl(var(--muted));
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.rowOpen .defaultMark {
+  background: hsl(var(--card));
+}
+
+/* 宽窗时这一层不存在，四格直接落进表格的列；窄窗时才成为一行。 */
+.facts {
+  display: contents;
+}
+
+.fact,
+.factDim,
+.factNumber {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factDim,
+.factMuted {
+  color: hsl(var(--foreground) / 0.54);
+}
+
+.factNumber {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 推断值同时有 `≈` 字形与虚线：不只靠颜色或字形其一。 */
+.estimated {
+  border-bottom: 1px dotted hsl(var(--foreground) / 0.45);
+}
+
+.warnText {
+  color: hsl(var(--tone-amber));
+}
+
+.providerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 124px 124px 28px;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 5px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+}
+
+.knowledge {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.knowledgeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
 
-.providerLabel a {
-  color: hsl(var(--foreground) / 0.72);
+.knowledgeActions .hint {
+  margin: 0;
 }
 
-.actions {
+.switchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 添加弹窗 */
+.steps {
+  margin-top: 2px;
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+.steps [data-active='true'] {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.dialogBody {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(560px, 68vh);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dialogFooter {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.footerNote {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+}
+
+.defaultSelect {
+  min-width: 160px;
+}
+
+.providers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.providerCard:global(.ant-btn) {
+  justify-content: flex-start;
+  height: auto;
+  padding: 9px 11px;
+  text-align: left;
+}
+
+.providerCard[aria-pressed='true'] {
+  border-color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground));
+}
+
+.providerCardBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.providerCardBody strong {
+  font-weight: 500;
+}
+
+.providerCardBody small {
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+}
+
+.connectForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.connectItem:global(.ant-form-item) {
+  margin-bottom: 0;
+}
+
+.fieldHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+}
+
+.pickTable {
+  --model-columns: 22px minmax(0, 1fr) 62px 62px 120px 74px;
+}
+
+.pickTable .columns > :nth-child(2) {
+  text-align: left;
+}
+
+.pickTable .columns > :nth-child(3),
+.pickTable .columns > :nth-child(4) {
+  text-align: right;
+}
+
+.pickRow {
+  display: grid;
+  grid-template-columns: var(--model-columns);
+  column-gap: 12px;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+}
+
+.purposeSelect {
+  grid-column: 3 / 7;
+  justify-self: end;
+  width: 150px;
+}
+
+.manualRow {
+  display: flex;
+  gap: 8px;
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.skeleton {
+  width: 72%;
+  height: 10px;
+  border-radius: 5px;
+  background: hsl(var(--muted));
+}
+
+.skeleton:nth-child(2) {
+  width: 84%;
+}
+
+.skeleton:nth-child(3) {
+  width: 64%;
+}
+
+/* 详情抽屉 */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.detail > section > .hint {
+  margin-top: 0;
+}
+
+.detailTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detailHead {
+  margin: 0 0 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.factRow {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 29px;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+}
+
+.factRowLabel {
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.factRowValue {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.factRowSource {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+}
+
+.detailActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* 补全清单 */
+.backfill {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(520px, 62vh);
+  overflow-y: auto;
+}
+
+.backfill .hint {
+  margin-top: 0;
+}
+
+.backfillRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+
+/* 减少动态效果：不位移，改由左缘描边表达抽屉与选中行的从属。 */
+@media (prefers-reduced-motion: reduce) {
+  .detailRoot * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .detail {
+    padding-left: 8px;
+    border-left: 2px solid hsl(var(--foreground) / 0.4);
+  }
+}
+
+/*
+ * 窄窗：列收进第二行，靠 `data-label` 带上列名，页面不横向滚动。
+ * 判据是容器宽度而不是视口：设置页与引导页的可用宽度不同。
+ */
+@container (max-width: 640px) {
+  .columns {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 28px;
+    row-gap: 2px;
+  }
+
+  .rowName {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rowMore {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 10px;
+    grid-column: 1;
+    color: hsl(var(--foreground) / 0.54);
+    font-size: var(--fs-xs);
+  }
+
+  .facts > [data-label] {
+    overflow: visible;
+    color: inherit;
+  }
+
+  .facts > [data-label]::before {
+    content: attr(data-label) ' ';
+  }
+
+  .rowNote {
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .pickRow {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .pickRow > .facts,
+  .purposeSelect {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .providerRow {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+
+  .providerRow > .rowName {
+    grid-column: 1;
+  }
+
+  .providerRow > .fact,
+  .providerRow > .factDim,
+  .providerRow > .warnText {
+    grid-column: 1;
+    font-size: var(--fs-xs);
+  }
+
+  .providerRow > .rowMore {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .providers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialogFooter {
+    flex-wrap: wrap;
+  }
 }

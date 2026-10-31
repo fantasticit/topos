@@ -111,6 +111,7 @@ export {
   type ResolvedModelProfile,
   type UnclassifiedModelDefaults,
 } from './model-profiles.js';
+export type { ModelFactSource, ModelKnowledge } from './model-knowledge.js';
 export {
   createEmbeddingProvider,
   createPromptCompletion,

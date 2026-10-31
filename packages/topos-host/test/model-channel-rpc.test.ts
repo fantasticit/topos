@@ -605,10 +605,12 @@ describe('模型渠道 RPC', () => {
         });
 
         expect(catalog).toMatchObject({
-          result: [
-            { id: 'a-model', ownedBy: 'local', configuredCount: 2 },
-            { id: 'z-model', ownedBy: 'local', configuredCount: 0 },
-          ],
+          result: {
+            entries: [
+              { id: 'a-model', ownedBy: 'local', configuredCount: 2 },
+              { id: 'z-model', ownedBy: 'local', configuredCount: 0 },
+            ],
+          },
         });
         expect(denied).toHaveProperty('error');
       });
