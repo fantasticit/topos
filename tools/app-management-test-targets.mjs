@@ -1,5 +1,17 @@
 /** 管理页的精确回归登记；保留每项判定与变异证据。 */
 export const APP_MANAGEMENT_TARGETS = [
+  ['tools/app-management-test-targets.mjs', ['affected-tests.test.ts']],
+  [
+    'packages/topos-app/src/features/models/ui/model-pick-step.tsx',
+    [
+      'test/features/models/ui/model-pick-step.test.tsx',
+      'test/integration/model-add-flow.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/model-add-dialog.tsx',
+    ['test/integration/model-add-flow.test.tsx'],
+  ],
   [
     'packages/topos-app/src/app/composition/McpSetupRequests.tsx',
     ['test/integration/mcp-setup-answer.test.tsx', 'test/package/module-boundaries.test.ts'],

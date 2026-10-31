@@ -221,6 +221,9 @@ export function ModelAddDialog(props: {
             existingAliases={props.models
               .filter((model) => model.channelId === channelId)
               .map((model) => model.displayName.trim())}
+            existingModelIds={props.models
+              .filter((model) => model.channelId === channelId)
+              .map((model) => model.remoteModelId)}
             purposeOptions={props.purposeOptions}
             saveError={saveError}
             saving={saving}

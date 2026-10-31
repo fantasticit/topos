@@ -102,6 +102,38 @@ function saveButton(): HTMLButtonElement {
 }
 
 describe('添加模型', () => {
+  it('目录缺项时手动输入当前渠道已有模型，解析结果不能绕过跳过判定', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async (method: string) => ({
+      entries: method === 'model.catalog.resolve' ? [{ ...CHAT, id: MODEL.remoteModelId }] : [],
+    }));
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={action}
+      />,
+    );
+    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector('[data-model-provider="openai"]')!);
+    await user.type(
+      await waitForElement('[data-model-manual-id]'),
+      `${MODEL.remoteModelId}{Enter}`,
+    );
+    await waitFor(() =>
+      expect(action).toHaveBeenCalledWith(
+        'model.catalog.resolve',
+        expect.objectContaining({ ids: [MODEL.remoteModelId] }),
+      ),
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-pick-group="chat"]')).not.toBeNull(),
+    );
+    expect(saveButton().disabled).toBe(true);
+    expect(writes(action)).toEqual([]);
+  });
+
   it('选提供商、填密钥、勾选模型，资料随模型一次写入', async () => {
     const user = userEvent.setup();
     const action = actionWith([CHAT]);
@@ -183,7 +215,7 @@ describe('添加模型', () => {
 
   it('已连接的提供商跳过第 1 步，直接读取现有连接', async () => {
     const user = userEvent.setup();
-    const action = actionWith([CHAT]);
+    const action = actionWith([CHAT, { ...CHAT, id: MODEL.remoteModelId, configuredCount: 1 }]);
     render(
       <ModelCenter
         models={[MODEL]}
@@ -199,9 +231,12 @@ describe('添加模型', () => {
     await waitFor(() =>
       expect(action).toHaveBeenCalledWith('model.catalog.list', { channelId: 'c1' }),
     );
-    await user.click(await waitForElement('[data-catalog-model="deepseek-flash"]'));
+    await user.click(await waitForElement('[data-model-select-all]'));
     await user.click(saveButton());
     await waitFor(() => expect(writes(action)).toEqual(['model.profile.create-many']));
+    expect(action).toHaveBeenCalledWith('model.profile.create-many', {
+      profiles: [expect.objectContaining({ channelId: CHANNEL.id, remoteModelId: CHAT.id })],
+    });
   });
 
   it('用途未识别的模型选定用途之前不能添加', async () => {
