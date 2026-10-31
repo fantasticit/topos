@@ -206,6 +206,11 @@
     min-width: 0;
   }
 
+  /* 文字省略就够了，箭头不跟着压扁。 */
+  .toolbarRight :global([data-composer-model='true']) > svg {
+    flex: none;
+  }
+
   .toolbar :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking]) > span {
     position: absolute;
     width: 1px;
