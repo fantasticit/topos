@@ -35,9 +35,27 @@ interface ListingTarget {
   readonly providerId?: string | undefined;
 }
 
-function degradedMessage(error: unknown): string {
-  const reason = error instanceof Error ? error.message : String(error);
-  return `无法读取此提供商的模型列表：${reason} 下方是模型资料库收录的模型，未经此服务确认。您可以重试，或直接选择。`;
+/**
+ * 读取失败的原因，给界面拼进错误标题。
+ *
+ * 不透传服务端原文：那是英文，还带 `request_id` 一类用户用不上的东西；界面按这句话决定
+ * 下一步说什么。排障用的原文留在 `cause` 上。
+ */
+function readFailureOf(error: unknown): string {
+  const status = (error as { status?: unknown }).status;
+  if (typeof status !== 'number') {
+    return '无法连接到服务';
+  }
+  if (status === 401 || status === 403) {
+    return '服务拒绝了 API 密钥';
+  }
+  if (status === 404 || status === 405 || status === 501) {
+    return '服务未提供模型目录接口';
+  }
+  if (status === 429) {
+    return '请求过于频繁';
+  }
+  return status >= 500 ? '服务暂时不可用' : '服务未返回可识别的模型列表';
 }
 
 async function listedEntries(
@@ -55,9 +73,9 @@ async function listedEntries(
   } catch (error: unknown) {
     const known = providerModelIds(snapshot, target);
     if (known.length === 0) {
-      throw error;
+      throw new HostError('MODEL_CATALOG_READ_FAILED', readFailureOf(error), { cause: error });
     }
-    return { entries: known.map((id) => ({ id })), degraded: degradedMessage(error) };
+    return { entries: known.map((id) => ({ id })), degraded: readFailureOf(error) };
   }
 }
 

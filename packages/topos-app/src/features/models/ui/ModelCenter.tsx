@@ -116,7 +116,6 @@ export function ModelCenter(props: {
     <div data-model-center="true" className={styles.center}>
       <header className={styles.pageHead}>
         <div>
-          <h3 className={styles.heading}>模型</h3>
           <p className={styles.hint} data-model-summary="true">
             {summaryOf(props.models, props.channels, currentModelId)}
           </p>
@@ -143,6 +142,7 @@ export function ModelCenter(props: {
                   <Alert
                     type="warning"
                     showIcon
+                    className={styles.notice ?? ''}
                     data-model-backfill-notice={String(incomplete.length)}
                     title={backfillTitle(incomplete)}
                     description="上下文窗口、最大输出和思考能力可从模型资料库补全；您手动填写的内容不会被覆盖。"

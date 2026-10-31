@@ -53,6 +53,7 @@ export function ProviderPane(props: {
         <Alert
           type="error"
           showIcon
+          className={styles.notice ?? ''}
           data-model-read-failure={failed.id}
           title={`无法读取 ${failed.displayName} 的模型列表：${props.reads[failed.id]?.error ?? ''}`}
           description="已添加的模型不受影响。请更新此提供商的连接后重新读取。"

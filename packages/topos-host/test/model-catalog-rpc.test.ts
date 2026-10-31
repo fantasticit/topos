@@ -183,6 +183,26 @@ describe('model.catalog.list', () => {
     });
   });
 
+  it('失败原因是用户读得懂的一句话，不带服务端原文', async () => {
+    await withHost(async (host) => {
+      await useFixture(host);
+      const denied = { error: { message: 'Authentication Fails request_id: abc' } };
+      const channelId = await addChannel(host, await endpoint(denied, 401));
+      const listing = await call<Listing>(host, 'model.catalog.list', { channelId });
+      expect(listing.degraded).toBe('服务拒绝了 API 密钥');
+    });
+  });
+
+  it('资料库未收录时同样只抛这句话', async () => {
+    await withHost(async (host) => {
+      await useFixture(host);
+      const channelId = await addChannel(host, await endpoint({ error: 'x' }, 404), 'custom');
+      await expect(call(host, 'model.catalog.list', { channelId })).rejects.toThrow(
+        /^服务未提供模型目录接口$/u,
+      );
+    });
+  });
+
   it('端点失败且资料库未收录时如实报错', async () => {
     await withHost(async (host) => {
       await useFixture(host);
