@@ -56,3 +56,23 @@
   `fe8c34cbfd85ad51d56dda4ae288e8f3a04b20506523b9c12cfb7922ce1e8e5a`。
 - 实现截图：亮色默认收起与暗色 480px 展开态均由真实 `TranscriptPane` 固定样例生成；无
   横向溢出，未连接真实后台服务。
+
+## S1-E 发送新消息时的闪烁
+
+- [x] 归档局部 UX 图 `assets/assistant-process-summary-commit-order-v1.png` 与 HTML 源，写入 design 与 spec。
+- [x] Red：`turn-fold-commit-order.test.tsx` 走真实 reducer 与派发优先级，逐次提交记录上一轮；未修复时
+      捕捉到一次 `{ summary: false, toolRows: 1 }`。
+- [x] Green：`turnPhaseOf` 与 `turnRunClosed`，覆盖实时结算、回放记账结局、同块新运行、同运行迟到帧，
+      以及运行中、排队、等待输入三档相位。
+- [x] Wire：`TranscriptPane` 的块渲染处调用，无其他相位入口。
+- [ ] 真机验收：在桌面端发送新消息录屏，确认上一轮不再闪烁。
+
+过程记录：本修复先调查根因并同轮完成实现，局部图在实现收尾时绘制，属于补录；提交顺序为图在前、
+实现在后，但这不代表图先于实现画出。
+
+已知口子：
+
+- 回放的结局按序号对齐（`historicalIndexesOf`）。运行数多于助手块数时，运行中的轮次可能拿到别的运行
+  的结局而被判为已收场。未找到产线触发路径：每次运行都有用户帧。
+- 打开历史会话时 `useHistoryRuns` 先返回空数组，读码推断转录会先展开再收起。触发时机是打开会话，
+  不是新消息，本修复不覆盖，未实测。
