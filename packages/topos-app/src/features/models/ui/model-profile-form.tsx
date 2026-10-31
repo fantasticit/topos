@@ -9,7 +9,11 @@ import {
   type ModelPurposeOption,
 } from '../model/model-purpose-options.js';
 
-import { type ListedModel, type ModelModality } from '@/platform/host/contracts/model-listings.js';
+import {
+  type ListedModel,
+  type ModelKnowledge,
+  type ModelModality,
+} from '@/platform/host/contracts/model-listings.js';
 import styles from './model-profile-form.module.css';
 
 export type EditablePurpose = Exclude<ListedModel['purpose'], 'unclassified'>;
@@ -28,6 +32,7 @@ export interface ProfileDraft {
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
   readonly usageScope?: string | undefined;
+  readonly knowledge?: ModelKnowledge | undefined;
 }
 
 const MODALITY_OPTIONS = [
@@ -77,6 +82,7 @@ export function profileDraftOf(model: ListedModel): ProfileDraft {
     ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
     ...(model.rpmLimit === undefined ? {} : { rpmLimit: model.rpmLimit }),
     ...(model.usageScope === undefined ? {} : { usageScope: model.usageScope }),
+    ...(model.knowledge === undefined ? {} : { knowledge: model.knowledge }),
   };
 }
 
@@ -182,7 +188,7 @@ export function ProfileFields(props: {
   };
   return (
     <Form layout="vertical" className={styles.profileForm ?? ''}>
-      <FormSection title="基本信息" description="用于识别远端模型及区分同一模型的不同配置。">
+      <FormSection title="基本信息" description="用于识别远端模型，并区分同一模型的不同设置。">
         <Form.Item label="模型 ID" htmlFor={idOf('remote-model-id')} required>
           <Input
             id={idOf('remote-model-id')}
@@ -193,7 +199,7 @@ export function ProfileFields(props: {
           />
         </Form.Item>
         <div className={styles.profileGrid}>
-          <Form.Item label="配置名称" htmlFor={idOf('display-name')} required>
+          <Form.Item label="模型名称" htmlFor={idOf('display-name')} required>
             <Input
               id={idOf('display-name')}
               data-model-display-name="true"
@@ -215,7 +221,7 @@ export function ProfileFields(props: {
         </div>
       </FormSection>
 
-      <FormSection title="输入与输出" description="声明该配置可接收和生成的内容类型。">
+      <FormSection title="输入与输出" description="声明该模型可接收和生成的内容类型。">
         <div className={styles.modalityGrid}>
           {/*
            * **不标必填星。**

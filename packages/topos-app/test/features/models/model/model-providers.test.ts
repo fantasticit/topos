@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { baseUrlProblemOf, providerOf } from '@/features/models/model/model-providers.js';
+import {
+  authOfProvider,
+  baseUrlProblemOf,
+  presetProviders,
+  providerOf,
+} from '@/features/models/model/model-providers.js';
 
 describe('模型提供商预设', () => {
   it('预设登记可用于目录同步的标准端点', () => {
@@ -51,5 +56,24 @@ describe('端点地址的合法性', () => {
 
   it('说得出哪里不对，而不是只回一个真假', () => {
     expect(baseUrlProblemOf('api.example')).toContain('http');
+  });
+});
+
+describe('提供商预设的扩展', () => {
+  it('新增预设带固定地址，原有 id 不变', () => {
+    const presets = presetProviders().map((provider) => provider.id);
+
+    expect(presets).toEqual(
+      expect.arrayContaining(['ollama', 'openai', 'deepseek', 'zhipu', 'moonshot']),
+    );
+    expect(presets).toEqual(
+      expect.arrayContaining(['dashscope', 'volcengine', 'siliconflow', 'openrouter']),
+    );
+    expect(presets).not.toContain('custom');
+  });
+
+  it('本机服务无需密钥', () => {
+    expect(authOfProvider('ollama')).toBe('none');
+    expect(authOfProvider('openai')).toBe('bearer');
   });
 });
