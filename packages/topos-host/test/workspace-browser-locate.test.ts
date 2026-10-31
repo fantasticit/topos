@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import { locateInWorkspace } from '@/workspace-browser.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -71,6 +72,21 @@ describe('工作区文件：绝对路径由宿主换算', () => {
         path: `${root}/notes/../out/./a.png`,
       });
       expect(dotted.result).toEqual({ path: 'out/a.png' });
+    });
+  });
+
+  it('名字以 .. 开头的普通文件与目录仍在工作区内，与相对路径链接结论一致', async () => {
+    await withRoot(async (host, root) => {
+      await mkdir(path.join(root, '..cache'));
+      await writeFile(path.join(root, '..cache', 'a.png'), 'png');
+      await writeFile(path.join(root, '..env'), 'x');
+      for (const relative of ['..cache/a.png', '..env']) {
+        const reply = await call(host, 'workspace.browser.locate', {
+          workspaceId: 'w1',
+          path: path.join(root, relative),
+        });
+        expect(reply.result).toEqual({ path: relative });
+      }
     });
   });
 
@@ -150,6 +166,81 @@ describe('工作区文件：绝对路径由宿主换算', () => {
         path: root,
       });
       expect(itself.error?.data?.code).toBe('WORKSPACE_BROWSER_NOT_FILE');
+    });
+  });
+});
+
+describe('工作区文件：系统错误一律转成宿主错误码', () => {
+  /** 拒绝必须带宿主错误码，且整段错误里没有本机路径与系统错误名。 */
+  async function expectRejected(reply: Reply, code: string, root: string, ...system: string[]) {
+    expect(reply.error?.data?.code).toBe(code);
+    expectNoLocalPath(reply, root, await realpath(root), ...system);
+  }
+
+  it('自环的符号链接按符号链接拒绝，不透出 ELOOP 原文', async () => {
+    await withRoot(async (host, root) => {
+      await symlink('loop', path.join(root, 'loop'));
+      const reply = await call(host, 'workspace.browser.locate', {
+        workspaceId: 'w1',
+        path: path.join(root, 'loop', 'a.png'),
+      });
+      await expectRejected(reply, 'WORKSPACE_BROWSER_LINK', root, 'ELOOP');
+    });
+  });
+
+  it('没有读权限的目录：换算、读取与列目录都回权限错误码，不透出 EACCES 原文', async () => {
+    await withRoot(async (host, root) => {
+      const locked = path.join(root, 'locked');
+      await mkdir(locked);
+      await writeFile(path.join(locked, 'a.png'), 'png');
+      await chmod(locked, 0o000);
+      try {
+        const located = await call(host, 'workspace.browser.locate', {
+          workspaceId: 'w1',
+          path: path.join(locked, 'a.png'),
+        });
+        await expectRejected(located, 'WORKSPACE_BROWSER_DENIED', root, 'EACCES');
+        const read = await call(host, 'workspace.browser.read', {
+          workspaceId: 'w1',
+          path: 'locked/a.png',
+        });
+        await expectRejected(read, 'WORKSPACE_BROWSER_DENIED', root, 'EACCES');
+        const listed = await call(host, 'workspace.browser.list', {
+          workspaceId: 'w1',
+          path: 'locked',
+        });
+        await expectRejected(listed, 'WORKSPACE_BROWSER_DENIED', root, 'EACCES');
+      } finally {
+        await chmod(locked, 0o755);
+      }
+    });
+  });
+
+  /*
+   * 经 RPC 复现不了：每次取工作区都会先把根目录建回来（`restoreSandboxRoot`）。但那一步建失败是
+   * 静默的（外置磁盘没接上时 `/Volumes/…` 建不出来），所以换算这一层自己也必须守住。
+   */
+  it('工作区文件夹已不在原处：回工作区缺失错误码，不透出根目录', async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), 'topos-locate-gone-'));
+    const root = path.join(parent, 'unplugged');
+    try {
+      const failure = await locateInWorkspace(root, path.join(root, 'out', 'a.png')).catch(
+        (cause: unknown) => cause,
+      );
+      expect((failure as { code?: string }).code).toBe('WORKSPACE_ROOT_MISSING');
+      expect(String((failure as Error).message)).not.toContain(parent);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('其余系统错误（名字过长等）回「无法读取」错误码，不透出系统原文', async () => {
+    await withRoot(async (host, root) => {
+      const reply = await call(host, 'workspace.browser.locate', {
+        workspaceId: 'w1',
+        path: path.join(root, 'x'.repeat(300)),
+      });
+      await expectRejected(reply, 'WORKSPACE_BROWSER_UNREADABLE', root, 'ENAMETOOLONG');
     });
   });
 });

@@ -37,40 +37,79 @@ function segmentsOf(relative: string): string[] {
 }
 
 const OUTSIDE_MESSAGE = '无法打开文件：路径不属于当前工作区。';
-const NOT_FOUND_MESSAGE = '未找到该项：它可能已被移动、重命名或删除。请刷新目录后重试。';
+const LINK_MESSAGE = '无法打开符号链接。请选择工作区内的普通文件或目录。';
 
 /**
- * 「不存在」翻成宿主自己的错误码。
+ * 文件系统错误一律翻成宿主自己的错误码。
  *
- * Node 原生的 `ENOENT` 消息里带着本机绝对路径（`lstat '/Users/…'`），`control.ts` 的 `failure`
- * 会把非 `HostError` 的消息原样回给界面——所以必须在这里截住，不能指望下游去剥。
+ * Node 原生错误的消息里带着本机绝对路径（`lstat '/Users/…'`、`realpath '/Users/…'`），`control.ts`
+ * 的 `failure` 会把非 `HostError` 的消息原样回给界面——所以必须在这里截住，不能指望下游去剥。
+ * 只认得出「不存在」是不够的：循环符号链接（`ELOOP`）、没有权限（`EACCES` / `EPERM`）、名字过长
+ * 一样带路径。认不出的系统错误收进「无法读取」，不让任何一种漏过去。
  */
-function notFoundOr(cause: unknown): unknown {
+type FsFailure = readonly [code: string, message: string];
+const NOT_FOUND: FsFailure = [
+  'WORKSPACE_BROWSER_NOT_FOUND',
+  '未找到该项：它可能已被移动、重命名或删除。请刷新目录后重试。',
+];
+const DENIED: FsFailure = [
+  'WORKSPACE_BROWSER_DENIED',
+  '无法读取此项：应用没有访问它的权限。请在系统设置中为应用授予该文件夹的访问权限后重试。',
+];
+const FS_FAILURES: Readonly<Record<string, FsFailure>> = {
+  ENOENT: NOT_FOUND,
+  ENOTDIR: NOT_FOUND,
+  ELOOP: ['WORKSPACE_BROWSER_LINK', LINK_MESSAGE],
+  EACCES: DENIED,
+  EPERM: DENIED,
+};
+const UNREADABLE: FsFailure = [
+  'WORKSPACE_BROWSER_UNREADABLE',
+  '无法读取此项：系统未能完成这次读取。请在文件管理器中确认它可以打开后重试。',
+];
+
+function fsFailureOf(cause: unknown): unknown {
   const code = (cause as { code?: unknown } | null)?.code;
-  return code === 'ENOENT' || code === 'ENOTDIR'
-    ? new HostError('WORKSPACE_BROWSER_NOT_FOUND', NOT_FOUND_MESSAGE)
-    : cause;
+  if (isHostError(cause) || typeof code !== 'string') {
+    return cause;
+  }
+  const [hostCode, message] = FS_FAILURES[code] ?? UNREADABLE;
+  return new HostError(hostCode, message);
+}
+
+/** 工作区根自己的真实位置；根不在了是「工作区缺失」，不是「这个文件不存在」。 */
+async function realRoot(root: string): Promise<string> {
+  try {
+    return await realpath(root);
+  } catch (cause) {
+    const failure = fsFailureOf(cause);
+    if (isHostError(failure) && failure.code === 'WORKSPACE_BROWSER_NOT_FOUND') {
+      throw new HostError(
+        'WORKSPACE_ROOT_MISSING',
+        '这个工作区的文件夹已不在原来的位置。它可能被移动或删除了，也可能它所在的磁盘没有连接。' +
+          '请确认该文件夹仍然存在，或新建一个工作区。',
+      );
+    }
+    throw failure;
+  }
 }
 
 async function confinedPath(root: string, relative: string): Promise<string> {
   try {
     return await confinedPathUnchecked(root, relative);
   } catch (cause) {
-    throw notFoundOr(cause);
+    throw fsFailureOf(cause);
   }
 }
 
 async function confinedPathUnchecked(root: string, relative: string): Promise<string> {
-  const base = await realpath(root);
+  const base = await realRoot(root);
   let target = base;
   for (const segment of segmentsOf(relative)) {
     target = path.join(target, segment);
     const info = await lstat(target);
     if (info.isSymbolicLink()) {
-      throw new HostError(
-        'WORKSPACE_BROWSER_LINK',
-        '无法打开符号链接。请选择工作区内的普通文件或目录。',
-      );
+      throw new HostError('WORKSPACE_BROWSER_LINK', LINK_MESSAGE);
     }
   }
   // 并发改名仍可能发生；再次解析可挡住在逐段检查之后已变成外部软链的路径。
@@ -80,13 +119,17 @@ async function confinedPathUnchecked(root: string, relative: string): Promise<st
   return target;
 }
 
-/** 绝对路径词法上相对某个根的位置；落在根外（含根本身之外的 `..`）回 `undefined`。 */
+/**
+ * 绝对路径词法上相对某个根的位置；落在根外回 `undefined`。
+ *
+ * 「在不在根里」只问 `containsPath`：自己拿 `relative.startsWith('..')` 判，会把根下名字以 `..`
+ * 开头的普通文件（`..env`、`..cache/a.png`）误判成越界——同一个文件写成相对路径却打得开。
+ */
 function lexicalRelative(base: string, absolute: string): string | undefined {
-  const relative = path.relative(base, absolute);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!containsPath(base, absolute)) {
     return undefined;
   }
-  return relative.split(path.sep).join('/');
+  return path.relative(base, absolute).split(path.sep).join('/');
 }
 
 /**
@@ -109,7 +152,7 @@ export async function locateInWorkspace(root: string, absolute: string): Promise
     throw new HostError('INVALID_PARAMS', '无法打开文件：路径格式无效。', { rpcCode: -32602 });
   }
   const resolved = path.resolve(absolute);
-  const base = await realpath(root);
+  const base = await realRoot(root);
   const relative = lexicalRelative(root, resolved) ?? lexicalRelative(base, resolved);
   if (relative === undefined) {
     throw new HostError('WORKSPACE_BROWSER_OUTSIDE', OUTSIDE_MESSAGE);
@@ -118,11 +161,11 @@ export async function locateInWorkspace(root: string, absolute: string): Promise
     throw new HostError('WORKSPACE_BROWSER_NOT_FILE', '无法预览此项：请选择普通文件。');
   }
   const real = await realpath(resolved).catch((cause: unknown) => {
-    const error = notFoundOr(cause);
-    if (isHostError(error)) {
+    const failure = fsFailureOf(cause);
+    if (isHostError(failure) && failure.code === 'WORKSPACE_BROWSER_NOT_FOUND') {
       return undefined;
     }
-    throw error;
+    throw failure;
   });
   if (real !== undefined && !containsPath(base, real)) {
     throw new HostError('WORKSPACE_BROWSER_OUTSIDE', OUTSIDE_MESSAGE);
@@ -174,7 +217,10 @@ export async function listWorkspaceDirectory(
   if (!(await lstat(directory)).isDirectory()) {
     throw new HostError('WORKSPACE_BROWSER_NOT_DIRECTORY', '无法展开此项：它不是目录。');
   }
-  const entries = await readdir(directory, { withFileTypes: true });
+  // 目录本身可见但不可读（没有权限）时，系统原文同样带路径。
+  const entries = await readdir(directory, { withFileTypes: true }).catch((cause: unknown) => {
+    throw fsFailureOf(cause);
+  });
   // 为稳定分页仍须排序整层目录；只对当前页中 d_type 未知的项目做 lstat。
   // 网络盘上的未知类型排在末尾，避免为排序触发整层目录的元数据读取。
   const order = { directory: 0, file: 1, link: 2, other: 3 };
@@ -236,7 +282,7 @@ export async function openPreviewFile(root: string, relative: string) {
   const target = await confinedPath(root, relative);
   // 逐段检查与打开之间文件仍可能被删：同样不许把带路径的系统原文透出去。
   const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW).catch((cause) => {
-    throw notFoundOr(cause);
+    throw fsFailureOf(cause);
   });
   try {
     const info = await file.stat({ bigint: true });
