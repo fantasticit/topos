@@ -6,12 +6,14 @@
 - [x] 图片悬停改描边。
 - [x] 输入框窄宽度收成图标，工具栏不再折行。
 - [x] 浏览器用例：UX-01、UX-02、UX-03（Chromium、WebKit）。
-- [x] 真机证据：macOS 原生窗口，亮、暗、窄窗（见下，构建 `37a87b998`）。
+- [x] 真机证据：macOS 原生窗口，亮、暗、窄窗（见下，构建 `1342d43d5`）。
 - [x] 按初稿逐项对照：工具栏一行、标签收成图标、悬停只加深描边均与 UX-01、UX-03 一致；思考图标用图标库的 `Brain`，初稿里是示意符号。
 
 ## 未决问题
 
 - 真机只比对了开合前后的稳定状态，没有逐帧录制；开合过程中是否有多帧抖动，仍只有夹具探针的证据。
+- 窗口约 1000px 以下且左侧导航与右栏同时打开时，输入框窄于 320px，走折行兜底，开合右栏时高度仍会变化。这是取舍：放不下时不让控件伸出输入框。
+- 召唤芯片只在夹具里验证过，真机示例会话没有召唤。
 
 ## 变异检验
 
@@ -21,16 +23,18 @@
 - 左组不收缩：长召唤芯片用例红 4。
 - 思考图标可被压缩：红 2。思考图标不显示：红 2。
 - 退回收紧间距之前的样式：模型名只有 23.6px，红 2。
+- 页脚可被压缩：红 4。发送方式钮负边距不配平：红 2。去掉折行兜底：红 2。需配置态不收：红 4。
 - 标签改 `display: none`：杀不死，是等价变异。`title` 同样提供读屏名称，读屏行为不变。
 
 ## 真机验收
 
-macOS 原生窗口，构建 `37a87b998`。数据是隔离目录里经真实控制面生成的示例会话，不含用户数据。
+macOS 原生窗口，构建 `1342d43d5`。数据是隔离目录里经真实控制面生成的示例会话，不含用户数据。
 
-- `assets/live-dark-sidebar-closed-1000-37a87b998.png`、`assets/live-dark-sidebar-open-1000-37a87b998.png`：暗色，窗口 1000px，开合右侧栏。按截图量输入框上下边界，开合前后相同（2 倍像素 1269、1559）。
-- `assets/live-light-sidebar-closed-1000-37a87b998.png`、`assets/live-light-sidebar-open-1000-37a87b998.png`：亮色同上，上下边界同样不变。
-- `assets/live-dark-narrow-820-37a87b998.png`：窄窗 820px，工具栏一行，模型名可辨认。
-- `assets/live-dark-image-rest-37a87b998.png`、`assets/live-dark-image-hover-37a87b998.png`：暗色悬停前后。逐像素比对，差异全部在卡片四边，边缘像素 (36,36,41) → (131,131,134)，内部无变化。
-- `assets/live-light-image-rest-37a87b998.png`、`assets/live-light-image-hover-37a87b998.png`：亮色悬停前后，边缘像素 (231,231,233) → (147,147,149)。
+- `assets/live-dark-sidebar-closed-1000-1342d43d5.png`、`assets/live-dark-sidebar-open-1000-1342d43d5.png`：暗色，窗口 1000px，开合右侧栏。按截图量输入框上下边界，开合前后相同（2 倍像素 1269、1559）。
+- `assets/live-light-sidebar-closed-1000-1342d43d5.png`、`assets/live-light-sidebar-open-1000-1342d43d5.png`：亮色同上，上下边界同样不变。
+- `assets/live-dark-narrow-820-1342d43d5.png`：窄窗 820px，工具栏一行，模型名可辨认。
+- `assets/live-dark-nav-open-1000-1342d43d5.png`：窗口 1000px，左侧导航与右栏同时打开，走折行兜底，控件都在输入框内。
+- `assets/live-dark-image-rest-1342d43d5.png`、`assets/live-dark-image-hover-1342d43d5.png`：暗色悬停前后。逐像素比对，差异全部在卡片四边，边缘像素 (36,36,41) → (131,131,134)，内部无变化。
+- `assets/live-light-image-rest-1342d43d5.png`、`assets/live-light-image-hover-1342d43d5.png`：亮色悬停前后，边缘像素 (231,231,233) → (147,147,149)。
 
 真机只比对了开合前后的稳定状态，没有逐帧录制；开合过程中的多帧行为只有夹具探针的证据。
