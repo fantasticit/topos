@@ -2,7 +2,7 @@
 
 ## 屏幕
 
-S1 / S2 · v2 · 2026-10-30 · **状态：S1-a～f 用户已确认（2026-10-30）；S1-g 与 S2 为 v2 初稿，按用户 2026-10-30 裁决落图** · 设计源：[`assets/prototype.html`](assets/prototype.html)
+S1 / S2 · v2 · 2026-10-30 · **状态：S1-a～f 用户已确认（2026-10-30）；S1-g 与 S2（v2）用户已确认（2026-10-31）** · 设计源：[`assets/prototype.html`](assets/prototype.html)
 （`assets/render-ux.mjs` 用 Playwright 截图）
 
 ![S1 亮色](assets/ux-01-card-states-light.png)
