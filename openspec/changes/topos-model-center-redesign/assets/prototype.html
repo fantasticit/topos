@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>模型管理初稿</title>
+<link rel="stylesheet" href="prototype.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* 数值取自 2026-10-30 的 models.dev 快照；「≈」行是跨提供商匹配，「—」行是目录未收录。不是实机数据。 */
+const q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+const ICON = {
+  warn: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 1.5 13.5h13L8 2Z"/><path d="M8 6.5v3.2M8 11.5v.3"/></svg>',
+  err: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.8v3.6M8 10.8v.3"/></svg>',
+  check: '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.3 2.4 2.4 4.6-5"/></svg>',
+  search: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3 3"/></svg>',
+};
+const LV3 = '低 · 高 · 最高';
+const LV6 = '关闭 · 低 → 最高';
+const NAV = ['通用', '外观', '模型', '插件', '快捷键', '安全', '诊断'];
+const R = {
+  sol61: { n: 'GPT-6.1 Sol', p: 'OpenAI', ctx: '1.05M', out: '128K', th: '低 → 最高', inp: '图像' },
+  sol6: { n: 'GPT-6 Sol', p: 'OpenAI', ctx: '1.05M', out: '128K', th: LV6, inp: '图像', def: true, use: '默认对话模型' },
+  astra: { n: 'GPT-6 Astra', p: 'OpenAI', ctx: '1.05M', out: '128K', th: '低 → 最高', inp: '图像' },
+  luna: { n: 'GPT-6 Luna', p: 'OpenAI', ctx: '1.05M', out: '128K', th: LV6, inp: '图像', use: '图像理解' },
+  flash: { n: 'DeepSeek V4.1 Flash 1017', p: '深度求索', ctx: '1.05M', out: '393K', th: LV3, inp: '图像' },
+  g4o: { n: 'GPT-4o', p: 'OpenAI', ctx: '128K', out: '16K', th: '不支持', inp: '图像' },
+  glm52: { n: 'glm-5.2', p: '华为', ctx: '≈1M', out: '≈131K', th: '≈支持', inp: '—', est: true },
+  glm51: { n: 'glm-5.1', p: '华为', ctx: '≈200K', out: '≈131K', th: '≈支持', inp: '—', est: true },
+};
+const rowHtml = (m, o = {}) => `<div class="row ${o.cls ?? ''}">
+  <div class="name"><div><b>${m.n}</b>${m.def ? '<span class="tag">默认</span>' : ''}</div>
+  <div class="sub">${[o.noProvider ? '' : m.p, m.use && !m.def ? '用于' + m.use : '', m.noTool ? '<span class="warn">不支持工具调用</span>' : ''].filter(Boolean).join(' · ') || m.p}</div></div>
+  <div class="num ${m.est ? 'hint-mark' : ''}" style="${m.est ? 'justify-self:end' : ''}">${m.ctx}</div>
+  <div class="num ${m.est ? 'hint-mark' : ''}" style="${m.est ? 'justify-self:end' : ''}">${m.out}</div>
+  <div class="${m.th === '不支持' ? 'faint' : ''}">${m.th}</div>
+  <div class="dim">${m.inp}</div>
+  <div class="more">⋯</div></div>`;
+const cols = (a = ['模型', '上下文', '最大输出', '思考', '可接收', '']) => `<div class="cols">${a.map((c) => `<span>${c}</span>`).join('')}</div>`;
+const shell = (body, overlay = '', cls = '') => `<div class="win ${cls}">${cls.includes('narrow') ? '' : `<div class="nav">${NAV.map((n) => `<span class="${n === '模型' ? 'on' : ''}">${n}</span>`).join('')}`}${cls.includes('narrow') ? '' : '</div>'}<div class="pane">${body}</div>${overlay}</div>`;
+const head = (s) => `<div class="head"><div><h1>模型</h1><div class="summary">${s}</div></div><span class="btn primary">＋ 添加模型</span></div>`;
+const tabs = (t) => `<div class="tabs"><span class="${t === 'm' ? 'on' : ''}">模型</span><span class="${t === 'p' ? 'on' : ''}">提供商</span></div>`;
+const tools = () => `<div class="tools"><div class="search">${ICON.search} 搜索模型名称或标识</div><span class="seg"><span class="on">按用途</span><span>按提供商</span></span><span class="chip">支持思考</span><span class="chip">可看图</span></div>`;
+const library = (notice = '', extra = '') => `${head('已添加 10 个模型，来自 3 个提供商 · 默认对话模型：GPT-6 Sol')}${tabs('m')}${notice}${tools()}
+<div class="table">${cols()}
+<div class="group">对话 <small>8</small></div>
+${['sol6', 'sol61', 'astra', 'luna', 'flash', 'g4o', 'glm52', 'glm51'].map((k) => rowHtml(R[k])).join('')}
+${extra}</div>`;
+
+const SCREEN = {
+  /* UX-01 模型库 */
+  library() {
+    return board('UX-01', '模型库 · 按用途 · 资料已补全 · 亮色', shell(library('', `
+<div class="group">生成图像 <small>2</small></div>
+${rowHtml({ n: 'gpt-image-2.5-sunburst', p: 'OpenAI', ctx: '—', out: '—', th: '—', inp: '图像', use: '图像生成' })}
+${rowHtml({ n: 'chatgpt-image-latest', p: 'OpenAI', ctx: '—', out: '—', th: '—', inp: '图像' })}`)));
+  },
+  /* UX-02 存量数据：待确认 + 一键补全 */
+  backfill() {
+    const notice = `<div class="notice">${ICON.warn}<div class="txt"><b>16 个模型的资料不完整，其中 4 个的用途需要确认。</b><div class="dim">上下文窗口、最大输出和思考能力可从模型资料库补全；您手动填写的内容不会被覆盖。</div></div><span class="btn sm">查看并补全</span></div>`;
+    const c = (n, s, why) => `<div class="row"><div class="name"><div><b>${n}</b></div><div class="sub">${s}</div></div><div class="faint" style="grid-column: 2 / 6">${why}</div><div class="more">⋯</div></div>`;
+    const u = `<div class="group">待确认 <small>4</small></div>
+${c('tts-1-hd-1106', 'OpenAI · 标记为对话，名称显示为语音合成模型', 'Topos 当前没有使用语音合成模型的功能')}
+${c('gpt-audio-1.5', 'OpenAI · 标记为对话，名称显示为音频模型', 'Topos 当前没有使用音频模型的功能')}
+${c('chatgpt-image-latest', 'OpenAI · 标记为对话，资料库记录为生成图像', '建议改为「生成图像」')}
+${c('gpt-image-2.5-sunburst', 'OpenAI · 标记为对话，资料库记录为生成图像', '建议改为「生成图像」')}`;
+    const e = (n, p, def, th = '—') => rowHtml({ n, p, ctx: '<span class="faint">—</span>', out: '<span class="faint">—</span>', th, inp: '—', def });
+    return board('UX-02', '升级后的存量配置 · 不自动改写 · 暗色', shell(`${head('已添加 16 个模型，来自 3 个提供商 · 默认对话模型：gpt-6-sol')}${tabs('m')}${notice}
+<div class="table">${cols()}${u}
+<div class="group">对话 <small>12</small></div>
+${e('gpt-6-sol', 'OpenAI', true, '已配置')}
+${e('gpt-6.1-sol', 'OpenAI')}
+${e('glm-5.2', '华为')}
+${e('deepseek-flash', '深度求索')}
+</div>`));
+  },
+  /* UX-03 添加：选提供商 + 密钥 */
+  add1() {
+    const provs = [['深度求索', 'DeepSeek', 1], ['OpenAI', '已连接'], ['智谱', 'GLM'], ['Kimi', '月之暗面'], ['阿里云百炼', '通义千问'], ['火山方舟', '豆包'], ['硅基流动', 'SiliconFlow'], ['OpenRouter', '聚合服务'], ['Ollama', '本机模型']];
+    const m = `<div class="scrim"></div><div class="modal small"><div class="mhead"><h2>添加模型</h2><div class="steps"><b>1 连接提供商</b> · 2 选择模型</div></div>
+<div class="mbody"><div class="search" style="flex:none">${ICON.search} 搜索提供商</div>
+<div class="providers">${provs.map(([a, b, on]) => `<div class="prov ${on ? 'on' : ''}"><b>${a}</b><small>${b}</small></div>`).join('')}</div>
+<span class="btn sm" style="align-self:flex-start">连接其他 OpenAI 兼容服务（中转站、自建网关）</span>
+<div><div class="label">API 密钥</div><div class="input focus mono">sk-••••••••••••••••••••</div><div class="field-hint">密钥只保存在本机。服务地址 <span class="mono">https://api.deepseek.com</span>　<u>修改</u></div></div></div>
+<div class="mfoot"><span class="grow"></span><span class="btn">取消</span><span class="btn primary">连接并读取模型</span></div></div>`;
+    return board('UX-03', '添加模型 · 第 1 步 · 选提供商即填好地址与认证 · 亮色', shell(library(), m));
+  },
+  /* UX-04 添加：选模型 */
+  add2() {
+    const p = (b, n, s, ctx, out, th, inp, o = {}) => `<div class="row"><span class="box ${b ? 'on' : ''} ${o.off ? 'off' : ''}">${b ? ICON.check : ''}</span><div class="name"><div><b>${n}</b></div><div class="sub">${s}</div></div><div class="num">${ctx}</div><div class="num">${out}</div><div class="${th === '不支持' ? 'faint' : ''}">${th}</div><div class="dim">${inp}</div></div>`;
+    const m = `<div class="scrim"></div><div class="modal"><div class="mhead"><h2>添加模型</h2><div class="steps">1 连接提供商 · <b>2 选择模型</b>　|　OpenAI 返回 51 个模型</div></div>
+<div class="mbody"><div class="tools"><div class="search">${ICON.search} 搜索模型</div><span class="chip on">全部 51</span><span class="chip">对话 43</span><span class="chip">向量嵌入 3</span><span class="chip">生成图像 4</span><span class="chip">其他 1</span></div>
+<div class="table pick"><div class="cols"><span></span><span>模型</span><span>上下文</span><span>最大输出</span><span>思考</span><span>可接收</span></div>
+<div class="group">对话 <small>43</small></div>
+${p(1, 'GPT-6.1 Terra', 'gpt-6.1-terra · 2026-10 发布', '1.05M', '128K', LV6, '图像')}
+${p(1, 'GPT-6.1 Sol', 'gpt-6.1-sol · 2026-09 发布', '1.05M', '128K', '低 → 最高', '图像')}
+${p(0, 'GPT-6 Luna', 'gpt-6-luna · 已添加 1 个', '1.05M', '128K', LV6, '图像')}
+${p(0, 'GPT-4o', 'gpt-4o', '128K', '16K', '不支持', '图像')}
+<div class="group">向量嵌入 <small>3</small></div>
+${p(1, 'text-embedding-3-small', '1536 维 · 8K 输入', '—', '—', '—', '文本')}
+<div class="group">其他 <small>1</small></div>
+${p(0, 'GPT-Realtime-2.1', 'Topos 当前没有使用实时语音模型的功能', '128K', '32K', '—', '音频 · 图像', { off: true })}
+</div></div>
+<div class="mfoot"><span class="grow dim">已选 3 个，默认对话模型保持 GPT-6 Sol　<u>更改</u></span><span class="btn ghost">手动输入模型 ID</span><span class="btn">上一步</span><span class="btn primary">添加 3 个模型</span></div></div>`;
+    return board('UX-04', '添加模型 · 第 2 步 · 无需逐个填表 · 亮色', shell(library(), m));
+  },
+  /* UX-05 详情抽屉 */
+  detail() {
+    const kv = (k, v, s, cls = '') => `<div class="kv"><span>${k}</span><span class="num ${cls}">${v}</span><span class="src">${s}</span></div>`;
+    const d = `<div class="drawer"><div class="dhead"><h2>glm-5.2<span class="tag">对话</span></h2><div class="dim">华为 · <span class="mono">glm-5.2</span></div></div>
+<div class="dbody">
+<div class="notice">${ICON.warn}<div class="txt">此提供商未返回模型资料。下列数值来自原厂（智谱）的同名模型，实际上限以华为为准。</div></div>
+<div class="dsec"><h3>能力</h3>
+${kv('上下文窗口', '≈1,000,000', '原厂资料')}
+${kv('最大输出', '≈131,072', '原厂资料')}
+${kv('思考', '支持 · 未启用', '原厂资料')}
+${kv('工具调用', '支持', '原厂资料')}
+${kv('可接收', '文本', '原厂资料')}
+${kv('可生成', '文本', '原厂资料')}
+<div style="margin-top:8px;display:flex;gap:8px"><span class="btn sm">修改</span><span class="btn sm">重新获取资料</span></div></div>
+<div class="dsec"><h3>思考设置</h3><div class="dim">原厂的思考参数在此提供商上未经验证，因此不会自动启用。</div><span class="btn sm" style="margin-top:6px">配置思考</span></div>
+<div class="dsec"><h3>使用情况</h3><div class="dim">未被任何功能使用</div><div style="margin-top:6px"><span class="btn sm">设为默认对话模型</span></div></div>
+<div class="dsec"><h3>生成参数</h3><div class="dim">未设置，由模型服务决定</div></div>
+</div></div>`;
+    return board('UX-05', '模型详情抽屉 · 每个数值标明来源 · 亮色', shell(library(), d));
+  },
+  /* UX-06 提供商页 */
+  providers() {
+    const r = (n, h, c, k, t) => `<div class="row" style="grid-template-columns:minmax(0,1fr) 84px 124px 124px 28px"><div class="name"><div><b>${n}</b></div><div class="sub mono">${h}</div></div><div class="dim">${c} 个模型</div><div>${k}</div><div class="dim">${t}</div><div class="more">⋯</div></div>`;
+    return board('UX-06', '提供商页 · 只管连接，不重复模型列表 · 暗色', shell(`${head('已添加 16 个模型，来自 3 个提供商 · 默认对话模型：GPT-6 Sol')}${tabs('p')}
+<div class="notice err">${ICON.err}<div class="txt"><b>无法读取华为的模型列表：服务拒绝了 API 密钥。</b><div class="dim">已添加的模型不受影响。请更新此提供商的 API 密钥后重新读取。</div></div><span class="btn sm">修改连接</span></div>
+<div class="table">
+${r('OpenAI', 'api.openai.com', 12, '已配置密钥', '今天 14:02 已读取')}
+${r('深度求索', 'api.deepseek.com', 1, '已配置密钥', '今天 14:02 已读取')}
+${r('华为', 'api.modelarts-maas.com', 3, `<span style="color:hsl(var(--tone-rose))">${ICON.err.replace('15', '12').replace('15', '12')} 密钥无效</span>`, '读取失败')}
+</div>
+<div class="group" style="border:0;padding-left:0">模型资料库</div>
+<div class="dim">内置资料版本 2026-10-30，收录约 2,500 个模型的上下文、思考与输入输出能力。更新时仅从 models.dev 下载公开数据，不发送密钥和模型列表。</div>
+<div><span class="btn sm">检查更新</span></div>`));
+  },
+  /* UX-07 状态集 */
+  states() {
+    return board('UX-07', '空态 / 读取中 / 读取失败 / 无目录 / 未识别 · 亮色', `<div class="state-grid">
+<div class="state"><h3>首次使用（也用于引导页）</h3><div class="empty"><b>添加第一个模型</b><div class="dim">选择提供商并填写 API 密钥，Topos 会自动读取可用模型及其能力。</div><div style="margin-top:12px"><span class="btn primary">＋ 添加模型</span></div></div></div>
+<div class="state"><h3>读取中</h3><div class="dim">正在连接 OpenAI 并读取模型列表…</div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:64%"></div><div class="skeleton" style="width:72%"></div><div><span class="btn sm">取消</span></div></div>
+<div class="state"><h3>端点读取失败，但内置资料库收录此提供商</h3><div class="notice err">${ICON.err}<div class="txt"><b>无法读取 OpenAI 的模型列表：连接超时。</b><div class="dim">下方列出内置资料库收录的模型，未经此服务确认。您可以重试，或直接选择。</div></div><span class="btn sm">重试</span></div></div>
+<div class="state"><h3>端点读取失败，资料库也未收录</h3><div class="notice err">${ICON.err}<div class="txt"><b>无法读取此服务的模型列表：服务未提供模型目录接口。</b><div class="dim">请手动输入模型 ID 后继续；Topos 会在资料库中查找匹配的能力信息。</div></div></div><div class="input mono faint">输入模型 ID，例如 my-model-v1</div></div>
+<div class="state"><h3>资料库未收录且名称无法判断：添加时必须选用途</h3><div class="row" style="grid-template-columns:minmax(0,1fr) 124px"><div class="name"><div><b>openpangu-2.0-pro</b></div><div class="sub">未收录，能力未知</div></div><span class="btn sm">选择用途 ▾</span></div><div class="row" style="grid-template-columns:minmax(0,1fr) 124px"><div class="name"><div><b>bge-reranker-v2-m3</b></div><div class="sub">根据名称判断为重排序</div></div><span class="btn sm">重排序 ▾</span></div></div>
+<div class="state"><h3>筛选无结果</h3><div class="empty"><b>没有匹配的模型</b><div class="dim">请调整搜索词或清除筛选条件。</div><div style="margin-top:10px"><span class="btn sm">清除筛选</span></div></div></div>
+</div>`);
+  },
+  /* UX-08 窄窗 */
+  narrow() {
+    const r = (m) => `<div class="row" style="grid-template-columns:minmax(0,1fr) 28px"><div class="name"><div><b>${m.n}</b>${m.def ? '<span class="tag">默认</span>' : ''}</div><div class="sub">${m.p}</div><div class="sub num">上下文 ${m.ctx} · 输出 ${m.out} · 思考 ${m.th}</div></div><div class="more">⋯</div></div>`;
+    return board('UX-08', '窄窗 · 520px · 列收进第二行，不横向滚动 · 亮色', shell(`${head('16 个模型 · 3 个提供商')}${tabs('m')}<div class="tools"><div class="search">${ICON.search} 搜索</div><span class="seg"><span class="on">用途</span><span>提供商</span></span></div>
+<div class="table"><div class="group">对话 <small>12</small></div>${['sol6', 'sol61', 'flash', 'g4o'].map((k) => r(R[k])).join('')}
+<div class="row" style="grid-template-columns:minmax(0,1fr) 28px"><div class="name"><div><b>${'a-very-long-gateway-prefix/organization-name/extremely-long-remote-model-identifier-v2-20261030'}</b></div><div class="sub">华为</div></div><div class="more">⋯</div></div></div>`, '', 'narrow short'));
+  },
+  /* UX-09 输入框菜单 + 运动三帧 */
+  motion() {
+    const it = (n, c, on) => `<div class="it ${on ? 'on' : ''}"><span>${n}</span><span class="cap num">${c}</span></div>`;
+    const stage = (d, o) => `<div class="stage"><div class="row selected"><div class="name"><div><b>glm-5.2</b></div><div class="sub">华为</div></div><div class="num">≈1M</div></div><div class="row"><div class="name"><div><b>GPT-4o</b></div><div class="sub">OpenAI</div></div><div class="num">128K</div></div>${d ? `<div class="fd" style="right:${o}px"><b>glm-5.2</b><div class="dim">能力…</div></div>` : ''}</div>`;
+    return board('UX-09', '输入框模型菜单 · 抽屉运动三帧 · 暗色', `<div style="display:flex;gap:24px;align-items:flex-start;width:1120px">
+<div class="menu"><div class="sec">OpenAI</div>${it('GPT-6 Sol', '1.05M · 思考', 1)}${it('GPT-6 Luna', '1.05M · 思考', 0)}${it('GPT-4o', '128K', 0)}<div class="sec">华为</div>${it('glm-5.2', '≈1M · 思考', 0)}${it('openpangu-2.0-pro', '上下文未知', 0)}<div class="it dim"><span>模型设置</span></div></div>
+<div class="dim" style="max-width:560px">菜单每行右侧只回答选型时最常问的两件事：上下文多大、能否思考。缺少图像输入或工具调用时才额外标记。<br/><br/>已选中的行保持在原处，抽屉从右缘滑入，表格不重排，因此关闭后视线不需要重新定位。同时只开一个抽屉；点另一行时内容原地替换。</div></div>
+<div class="frames">
+<div class="frame">${stage(0, 0)}<div class="note"><b>帧 1 点击前</b>　点击行触发；行高亮立即生效</div></div>
+<div class="frame">${stage(1, -86)}<div class="note"><b>帧 2 过渡中</b>　自右向左，220ms，cubic-bezier(.2,0,0,1)；内容延迟 50ms 淡入 120ms</div></div>
+<div class="frame">${stage(1, 0)}<div class="note"><b>帧 3 展开</b>　关闭向右退出，160ms，cubic-bezier(.4,0,1,1)。减少动态效果：无位移，抽屉直接出现，左缘描边与行高亮表达从属关系</div></div>
+</div>`);
+  },
+};
+function board(id, title, body) {
+  return `<div class="board"><div class="board-title"><b>${id}</b><span>${title}</span><span>v1 · 2026-10-30 · 初稿，待确认</span></div>${body}</div>`;
+}
+document.getElementById('app').innerHTML = SCREEN[q.get('screen') ?? 'library']();
+</script>
+</body>
+</html>
