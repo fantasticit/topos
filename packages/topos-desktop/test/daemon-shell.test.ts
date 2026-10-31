@@ -342,6 +342,21 @@ describe('启动关键路径上的存活判定', () => {
     expect(connect.split('read_endpoint(&root)').length - 1).toBe(1);
     expect(functionBody(lib, 'fn await_endpoint(')).toContain('child.try_wait()');
   });
+
+  /**
+   * 拉起时的轮询只换「怎么判活」这一个参数，端点判定（读原文 → 分档 → 端口应答降级）与平时
+   * 读记录是**同一条管线**：日后在那里加一道判据，拉起路径必须跟着生效，不许各写一份。
+   */
+  it('拉起时的轮询与平时读记录共用同一条端点判定', () => {
+    const awaiting = functionBody(lib, 'fn await_endpoint(');
+
+    expect(functionBody(lib, 'fn read_endpoint(')).toContain(
+      'read_endpoint_with(root, &process_alive)',
+    );
+    expect(awaiting).toContain('read_endpoint_with(root, &alive_now)');
+    expect(awaiting).not.toContain('classify_endpoint(');
+    expect(lib.split('classify_endpoint(').length - 1).toBe(1);
+  });
 });
 
 describe('引导凭据的走法', () => {

@@ -675,7 +675,14 @@ fn data_root(app: &AppHandle) -> Option<PathBuf> {
 
 /// 读一次端点记录并当场判定它还作数吗。
 fn read_endpoint(root: &std::path::Path) -> EndpointRead {
-  demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), &process_alive), &port_answers)
+  read_endpoint_with(root, &process_alive)
+}
+
+/// **端点判定的唯一一条管线**：读原文 → 分档（`alive` 判记录里的进程号）→ 端口不应答的降级。
+/// 平时读记录与拉起后的轮询（{@link await_endpoint}）只在「怎么判活」上不同，其余必须是同一份——
+/// 在这里加一道判据，两条路同时生效。
+fn read_endpoint_with(root: &std::path::Path, alive: &dyn Fn(u32) -> bool) -> EndpointRead {
+  demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), alive), &port_answers)
 }
 
 /// 盘上那份记录的原文。**入口身份要从这里读**——`EndpointRead` 那五档里没有它，
@@ -776,7 +783,8 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<EndpointRead
  * `tasklist` 子进程，每一跳都起一个，冷启动关键路径上至少两次。而记录里的进程号正是手里
  * 这个 `Child` 时，`try_wait` 就是权威答案：它是壳自己的子进程，进程号在它被回收之前不会
  * 被复用。**只有记录不是它写的**（别人留下的旧记录、开发态经包装脚本拉起）才回到
- * `alive`——进程号复用与挂住两条判据的语义都在那一侧，原样保留；端口应答这一道照旧。
+ * `alive`——进程号复用与挂住两条判据的语义都在那一侧，原样保留。判定管线与平时读记录共用
+ * {@link read_endpoint_with}，只换判活这一个参数。
  */
 fn await_endpoint(
   root: &std::path::Path,
@@ -789,7 +797,7 @@ fn await_endpoint(
   loop {
     let exited = child.try_wait().ok().flatten();
     let alive_now = |pid: u32| if pid == own { exited.is_none() } else { alive(pid) };
-    let read = demote_unanswered(classify_endpoint(endpoint_raw(root).as_deref(), &alive_now), &port_answers);
+    let read = read_endpoint_with(root, &alive_now);
     if read.is_reachable() {
       return Ok(read);
     }
