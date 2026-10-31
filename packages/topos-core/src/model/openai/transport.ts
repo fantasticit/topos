@@ -38,6 +38,7 @@ import {
   type UsageField,
 } from '../usage.js';
 import { argumentsText, parseToolInput } from '../tool-input.js';
+import { parseModelListing } from './model-listing.js';
 
 import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
 import { toEndpointError } from './errors.js';
@@ -306,11 +307,8 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
 
     async listModels(context: TransportContext): Promise<readonly ModelCatalogEntry[]> {
       try {
-        const response = await client.models.list(requestOptionsOf(context));
-        return response.data.map((model) => ({
-          id: model.id,
-          ...(model.owned_by === undefined ? {} : { ownedBy: model.owned_by }),
-        }));
+        /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
+        return parseModelListing(await client.get('/models', requestOptionsOf(context)));
       } catch (error: unknown) {
         throw fail(error);
       }

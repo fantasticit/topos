@@ -418,6 +418,11 @@ export interface EmbeddingTransportRequest {
 export interface ModelCatalogEntry {
   readonly id: string;
   readonly ownedBy?: string | undefined;
+  /** 以下字段只有端点在 `/models` 里自己报了才有；缺席不代表没有。 */
+  readonly displayName?: string | undefined;
+  readonly contextWindow?: number | undefined;
+  readonly maxOutputTokens?: number | undefined;
+  readonly inputModalities?: readonly ('text' | 'image' | 'audio' | 'video')[] | undefined;
 }
 
 /**
