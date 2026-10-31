@@ -9,6 +9,8 @@ import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
 import { createPluginNativeRevealAccess } from './plugin-native-reveal-access.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { isPluginModelBound } from './plugin-model-status.js';
+import { pluginEnablementOf } from './enabled-plugin-set.js';
 import { createPluginPlatform } from './plugin-platform.js';
 
 /** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
@@ -26,11 +28,20 @@ export function createPluginPlatformContext(
     userId: host.userId,
     sessions: createPluginSessionAccess(host),
     models: {
+      isBound: (key: string) => isPluginModelBound(host, key),
       async require(profileId?: string): Promise<void> {
         await host.requireModel(profileId);
       },
     },
-    capabilities: { isEnabled: platform.isCapabilityEnabled },
+    capabilities: {
+      isEnabled: platform.isCapabilityEnabled,
+      async isAvailable(key: string): Promise<boolean> {
+        const enablement = await pluginEnablementOf(host);
+        return enablement.states.some(
+          (state) => state.key === key && enablement.runnable.has(state.pluginId),
+        );
+      },
+    },
     clientAppearance: createPluginClientAppearanceAccess(host),
     workspace: createPluginWorkspaceAccess(host),
     expertPackages: { list: () => hostExpertPackagesOf(host) },

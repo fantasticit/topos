@@ -41,7 +41,7 @@ describe('记忆读取命令', () => {
         return { proposals: [], problems: [] };
       }
       if (method === 'memory.settings.get') {
-        return { proposalFormation: false };
+        return { proposalFormation: false, proposalFormationBlockedReason: null };
       }
       if (method === 'memory.history') {
         return { revisions: [], problems: [] };
@@ -83,7 +83,7 @@ describe('记忆读取命令', () => {
   it('候选设置只经 owner control 读写；control 失败时原样报给调用方，不回退旧 RPC', async () => {
     const call = vi.fn<ControlCall>(async (method) => {
       if (method === 'memory.settings.update') {
-        return { proposalFormation: true };
+        return { proposalFormation: true, proposalFormationBlockedReason: null };
       }
       throw new Error(`不应调用路由：${method}`);
     });
@@ -134,7 +134,7 @@ describe('记忆读取命令', () => {
       if (method === 'memory.proposals.list') {
         return { proposals: [], problems: [] };
       }
-      return { proposalFormation: false };
+      return { proposalFormation: false, proposalFormationBlockedReason: null };
     });
 
     const loading = readMemorySnapshot(control, 'ws-a');
@@ -149,6 +149,7 @@ describe('记忆读取命令', () => {
       proposals: [],
       proposalProblems: [],
       proposalFormationEnabled: false,
+      proposalFormationBlockedReason: null,
     });
   });
 
@@ -163,7 +164,7 @@ describe('记忆读取命令', () => {
           problems: [{ key: 'bad.json', code: 'corrupt-record', message: '候选损坏' }],
         };
       }
-      return { proposalFormation: false };
+      return { proposalFormation: false, proposalFormationBlockedReason: null };
     });
 
     await expect(readMemorySnapshot(control, 'ws-a')).resolves.toMatchObject({
@@ -201,7 +202,7 @@ describe('记忆读取命令', () => {
       if (method === 'memory.proposals.list') {
         return { proposals: [], problems: [] };
       }
-      return { proposalFormation: false };
+      return { proposalFormation: false, proposalFormationBlockedReason: null };
     });
 
     await expect(readMemorySnapshot(control, '')).resolves.toMatchObject({

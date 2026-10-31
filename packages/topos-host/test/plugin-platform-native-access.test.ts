@@ -9,6 +9,16 @@ import { mintToken } from '@/token.js';
 
 import { withHost } from './support.js';
 
+it('控制上下文区分可运行能力与未知能力，并拒绝不存在的模型槽', async () => {
+  await withHost(async (host) => {
+    const context = createPluginPlatformContext(host);
+    await expect(context.capabilities?.isAvailable?.('fixture-alpha')).resolves.toBe(true);
+    await expect(context.capabilities?.isAvailable?.('fixture-absent')).resolves.toBe(false);
+    await expect(context.models?.isBound?.('fixture.absent')).resolves.toBe(false);
+    await expect(context.models?.isBound?.('fixture.alpha:vector')).resolves.toBe(false);
+  });
+});
+
 it('原生揭示端口只接收目标与选中判据，并复用宿主的平台命令', async () => {
   const commands: RevealCommand[] = [];
   const access = createPluginNativeRevealAccess({

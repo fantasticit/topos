@@ -17,6 +17,8 @@ afterEach(async () => {
 function contextOf(agent: AgentFixture): PluginControlContext {
   return {
     home: agent.runtime.home,
+    models: { require: async () => undefined, isBound: async () => true },
+    capabilities: { isEnabled: async () => true, isAvailable: async () => true },
     runtime: agent.runtime,
     userId: agent.workspace.scope.userId,
     workspaceId: agent.workspace.scope.workspaceId,
@@ -55,25 +57,29 @@ describe('记忆插件控制面', () => {
 
     await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
       proposalFormation: false,
+      proposalFormationBlockedReason: null,
     });
     await fixture.runtime.docs.write('plugin-settings/memory.json', '{');
     await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
       proposalFormation: false,
+      proposalFormationBlockedReason: null,
     });
     await expect(
       call(context, 'memory.settings.update', { proposalFormation: true }),
-    ).resolves.toEqual({ proposalFormation: true });
+    ).resolves.toMatchObject({ proposalFormation: true });
     await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
       proposalFormation: true,
+      proposalFormationBlockedReason: null,
     });
     await expect(
       call(context, 'memory.settings.update', { proposalFormation: false }),
-    ).resolves.toEqual({ proposalFormation: false });
+    ).resolves.toMatchObject({ proposalFormation: false });
 
     const isolated = await makeAgentFixture({ attempts: [] });
     try {
       await expect(call(contextOf(isolated), 'memory.settings.get', {})).resolves.toEqual({
         proposalFormation: false,
+        proposalFormationBlockedReason: null,
       });
     } finally {
       await isolated.cleanup();
@@ -90,6 +96,7 @@ describe('记忆插件控制面', () => {
 
     await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
       proposalFormation: false,
+      proposalFormationBlockedReason: null,
     });
     await expect(
       call(context, 'memory.settings.update', { proposalFormation: 'yes' }),

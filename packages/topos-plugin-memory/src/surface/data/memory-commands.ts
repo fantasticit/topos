@@ -127,7 +127,9 @@ function workspaceParam(workspaceId: string): { workspaceId?: string } {
   return workspaceId === '' ? {} : { workspaceId };
 }
 
-function proposalFormationOf(value: unknown): boolean {
+function proposalFormationOf(
+  value: unknown,
+): Pick<MemorySnapshot, 'proposalFormationEnabled' | 'proposalFormationBlockedReason'> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw malformedReply();
   }
@@ -135,7 +137,12 @@ function proposalFormationOf(value: unknown): boolean {
   if (typeof proposalFormation !== 'boolean') {
     throw malformedReply();
   }
-  return proposalFormation;
+  const reason = (value as { proposalFormationBlockedReason?: unknown })
+    .proposalFormationBlockedReason;
+  if (reason !== null && typeof reason !== 'string') {
+    throw malformedReply();
+  }
+  return { proposalFormationEnabled: proposalFormation, proposalFormationBlockedReason: reason };
 }
 
 export async function readMemorySnapshot(
@@ -176,7 +183,7 @@ export async function readMemorySnapshot(
     recordProblems: [...userScan.problems, ...(workspaceScan?.problems ?? [])],
     proposals: proposalRecords.proposals,
     proposalProblems: proposalRecords.problems,
-    proposalFormationEnabled,
+    ...proposalFormationEnabled,
   };
 }
 

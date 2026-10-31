@@ -13,6 +13,7 @@ import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-
 import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
 import { RICH_CONTENT_TEST_TARGETS } from './rich-content-test-targets.mjs';
 import { PLUGIN_SURFACE_TEST_TARGETS } from './plugin-surface-test-targets.mjs';
+import { PLUGIN_CONTROL_TEST_TARGETS } from './plugin-control-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -129,6 +130,8 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
+  ...PLUGIN_CONTROL_TEST_TARGETS,
+  ['tools/plugin-control-test-targets.mjs', ['affected-tests.test.ts']],
   ...COMPOSER_MATERIAL_TEST_TARGETS,
   ...WORKSPACE_FILE_BROWSER_TEST_TARGETS,
   ...PLUGIN_SURFACE_TEST_TARGETS,

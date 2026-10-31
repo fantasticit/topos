@@ -60,7 +60,7 @@ function controlReply(method: string, params: Params): unknown {
     return { proposals: [], problems: [] };
   }
   if (method === 'memory.settings.get') {
-    return { proposalFormation: false };
+    return { proposalFormation: false, proposalFormationBlockedReason: null };
   }
   if (method === 'memory.update') {
     return { ...USER_MEMORY, ...params, revision: 2, source: 'user', updatedAt: 3 };

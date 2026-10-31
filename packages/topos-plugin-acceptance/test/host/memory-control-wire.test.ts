@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
-import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
+import {
+  assignModel,
+  provisionModel,
+  openWorkspace,
+  withHost as platformWithHost,
+} from '@host-test/support.js';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -27,7 +33,9 @@ const METHODS = [
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set(['@topos/plugin-memory', '@topos/plugin-work']),
+  );
 });
 
 afterAll(async () => {
@@ -208,7 +216,10 @@ describe('Memory 插件控制面装配', () => {
       ).toMatchObject({ id: 'reject-me', status: 'rejected' });
       expect(resultOf(await pluginCall(host, 'memory.settings.get', {}, 'settings-get'))).toEqual({
         proposalFormation: false,
+        proposalFormationBlockedReason: expect.any(String),
       });
+      await provisionModel(host);
+      await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, 'p1');
       expect(
         resultOf(
           await pluginCall(
@@ -218,7 +229,7 @@ describe('Memory 插件控制面装配', () => {
             'settings-update',
           ),
         ),
-      ).toEqual({ proposalFormation: true });
+      ).toMatchObject({ proposalFormation: true, proposalFormationBlockedReason: null });
 
       for (const method of METHODS) {
         const legacyReply = await dispatchControl(host, {
@@ -253,6 +264,61 @@ describe('Memory 插件控制面装配', () => {
         });
       },
       { pluginCatalog: disabledCatalog, pluginContributions: plugins.host.registry },
+    );
+  });
+
+  it('模型缺失时拒绝启用，绑定后可启用，解绑后提示缺口且仍可关闭', async () => {
+    await withHost(async (host) => {
+      expect(
+        await pluginCall(host, 'memory.settings.update', { proposalFormation: true }, 'missing'),
+      ).toMatchObject({ error: { data: { code: 'MEMORY_ORGANIZER_UNAVAILABLE' } } });
+      expect(resultOf(await pluginCall(host, 'memory.settings.get', {}, 'read'))).toMatchObject({
+        proposalFormation: false,
+        proposalFormationBlockedReason: expect.any(String),
+      });
+      await provisionModel(host);
+      await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, 'p1');
+      expect(
+        resultOf(
+          await pluginCall(host, 'memory.settings.update', { proposalFormation: true }, 'enable'),
+        ),
+      ).toEqual({ proposalFormation: true, proposalFormationBlockedReason: null });
+      await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, null);
+      expect(resultOf(await pluginCall(host, 'memory.settings.get', {}, 'unbound'))).toMatchObject({
+        proposalFormation: true,
+        proposalFormationBlockedReason: expect.any(String),
+      });
+      expect(
+        resultOf(
+          await pluginCall(host, 'memory.settings.update', { proposalFormation: false }, 'disable'),
+        ),
+      ).toMatchObject({ proposalFormation: false });
+    });
+  });
+
+  it('执行能力未安装时，已绑定整理模型也不能启用候选生成', async () => {
+    await platformWithHost(
+      async (host) => {
+        await provisionModel(host);
+        await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, 'p1');
+        expect(
+          await pluginCall(
+            host,
+            'memory.settings.update',
+            { proposalFormation: true },
+            'missing-executor',
+          ),
+        ).toMatchObject({ error: { data: { code: 'MEMORY_ORGANIZER_UNAVAILABLE' } } });
+        expect(resultOf(await pluginCall(host, 'memory.settings.get', {}, 'read'))).toMatchObject({
+          proposalFormation: false,
+        });
+      },
+      {
+        pluginCatalog: plugins.host.catalog.filter(
+          (entry) => entry.manifest.id === '@topos/plugin-memory',
+        ),
+        pluginContributions: plugins.host.registry,
+      },
     );
   });
 });
