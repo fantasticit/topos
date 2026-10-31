@@ -1,13 +1,9 @@
 import {
   ArrowClockwise,
-  CaretDown,
-  CaretRight,
-  Check,
-  File,
   Folder,
   FolderOpen,
-  LinkSimple,
   MagnifyingGlass,
+  Warning,
   X,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -17,14 +13,13 @@ import { FilePreviewPane, type RetrievedPayload } from '@/features/file-preview/
 import type {
   WorkspaceBrowserEntry as Entry,
   WorkspaceBrowserPort,
+  WorkspaceFileOpenRequest,
 } from '@/features/workspaces/model/workspace-browser.js';
+import { DirectoryNode } from './WorkspaceDirectoryNode.js';
+import { previewFailureOf, type PreviewFailure } from './workspace-preview-failure.js';
 import styles from './workspace-file-browser.module.css';
 
 type Preview = RetrievedPayload & { id: string; name: string; mediaPreviewToken?: string };
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : '读取失败，请重试。';
-}
 
 function closestVisibleDirectory(
   panel: HTMLElement | null,
@@ -45,179 +40,14 @@ function closestVisibleDirectory(
   return null;
 }
 
-function DirectoryNode(props: {
-  browser: WorkspaceBrowserPort | undefined;
-  workspaceId: string;
-  path: string;
-  name: string;
-  depth: number;
-  query: string;
-  refreshKey: number;
-  initiallyOpen?: boolean;
-  selected: string | null;
-  onSelect: (entry: Entry, element: HTMLElement) => void;
-}) {
-  const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
-  const [entries, setEntries] = useState<readonly Entry[]>([]);
-  const [nextOffset, setNextOffset] = useState<number | null>(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef(0);
-  const normalizedQuery = props.query.trim().toLocaleLowerCase();
-  const visibleEntries =
-    normalizedQuery.length === 0
-      ? entries
-      : entries.filter(
-          (entry) =>
-            entry.kind === 'directory' || entry.name.toLocaleLowerCase().includes(normalizedQuery),
-        );
-
-  const load = useCallback(
-    async (offset: number) => {
-      if (!props.browser) {
-        return;
-      }
-      const current = ++request.current;
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await props.browser.list(props.workspaceId, props.path, offset);
-        if (current !== request.current) {
-          return;
-        }
-        setEntries((previous) =>
-          offset === 0 ? result.entries : [...previous, ...result.entries],
-        );
-        setNextOffset(result.nextOffset);
-      } catch (cause) {
-        if (current === request.current) {
-          setError(messageOf(cause));
-        }
-      } finally {
-        if (current === request.current) {
-          setLoading(false);
-        }
-      }
-    },
-    [props.browser, props.workspaceId, props.path],
-  );
-
-  useEffect(() => {
-    if (expanded && nextOffset === 0 && entries.length === 0) {
-      void load(0);
-    }
-    return () => {
-      request.current += 1;
-    };
-  }, [expanded, load, nextOffset, entries.length]);
-
-  useEffect(() => {
-    if (props.query && !expanded) {
-      setExpanded(true);
-    }
-  }, [expanded, props.query]);
-
-  useEffect(() => {
-    if (props.refreshKey === 0) {
-      return;
-    }
-    request.current += 1;
-    setEntries([]);
-    setNextOffset(0);
-    setError(null);
-  }, [props.refreshKey]);
-
-  return (
-    <div>
-      {props.path === '' ? null : (
-        <Button
-          type="text"
-          htmlType="button"
-          role="treeitem"
-          data-directory-path={props.path}
-          aria-expanded={expanded}
-          className={styles.treeRow ?? ''}
-          style={{ paddingInlineStart: 8 + props.depth * 14 }}
-          title={props.name}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? <CaretDown size={14} /> : <CaretRight size={14} />}
-          <Folder size={17} />
-          <span className={styles.treeLabel}>{props.name}</span>
-        </Button>
-      )}
-      {expanded ? (
-        <div role="group">
-          {visibleEntries.map((entry) =>
-            entry.kind === 'directory' ? (
-              <DirectoryNode
-                key={entry.path}
-                browser={props.browser}
-                workspaceId={props.workspaceId}
-                path={entry.path}
-                name={entry.name}
-                depth={props.depth + 1}
-                query={props.query}
-                refreshKey={props.refreshKey}
-                selected={props.selected}
-                onSelect={props.onSelect}
-              />
-            ) : (
-              <Button
-                key={entry.path}
-                type="text"
-                htmlType="button"
-                role="treeitem"
-                aria-selected={props.selected === entry.path}
-                className={styles.treeRow ?? ''}
-                data-selected={props.selected === entry.path}
-                style={{ paddingInlineStart: 26 + props.depth * 14 }}
-                disabled={entry.kind !== 'file'}
-                title={entry.kind === 'link' ? '符号链接不可预览' : entry.name}
-                onClick={(event) => props.onSelect(entry, event.currentTarget)}
-              >
-                {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
-                <span className={styles.treeLabel}>{entry.name}</span>
-                {props.selected === entry.path ? (
-                  <Check className={styles.selectionMark} size={14} weight="bold" aria-hidden />
-                ) : null}
-              </Button>
-            ),
-          )}
-          {loading ? <p className={styles.feedback}>正在读取目录…</p> : null}
-          {error ? (
-            <div className={styles.feedback} role="alert">
-              <span>{error}</span>
-              <Button type="text" htmlType="button" onClick={() => void load(nextOffset ?? 0)}>
-                重试
-              </Button>
-            </div>
-          ) : null}
-          {!loading && !error && entries.length === 0 && nextOffset === null ? (
-            <p className={styles.feedback}>此目录没有文件</p>
-          ) : null}
-          {nextOffset !== null && nextOffset > 0 && !loading ? (
-            <Button
-              className={styles.more ?? ''}
-              type="text"
-              htmlType="button"
-              onClick={() => void load(nextOffset)}
-            >
-              加载更多
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export default function WorkspaceFileBrowser(props: {
   browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
   onClose: () => void;
   onRevealWorkspace?: (() => void) | undefined;
   embedded?: boolean;
+  /** 「打开并预览这个路径」：正文里的文件链接经文件栏递进来，序号变了就再开一次。 */
+  request?: WorkspaceFileOpenRequest | undefined;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const onClose = useRef(props.onClose);
@@ -227,7 +57,9 @@ export default function WorkspaceFileBrowser(props: {
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<PreviewFailure | null>(null);
+  const [reveal, setReveal] = useState<string | null>(null);
+  const handledRequest = useRef<number | null>(null);
   const [query, setQuery] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const request = useRef(0);
@@ -298,7 +130,7 @@ export default function WorkspaceFileBrowser(props: {
         if (current === request.current) {
           lastRevision.current = null;
           setPreview(null);
-          setPreviewError(messageOf(cause));
+          setPreviewError(previewFailureOf(cause, entry.path));
         }
       } finally {
         if (current === request.current && initial) {
@@ -308,6 +140,23 @@ export default function WorkspaceFileBrowser(props: {
     },
     [props.browser, props.workspaceId],
   );
+
+  /*
+   * 正文里的文件链接（design.md D4）：与点目录行走同一个 `loadPreview`——同一读取入口、同一预览、
+   * 同一套版本轮询与错误重试。每个序号只处理一次。
+   */
+  useEffect(() => {
+    const wanted = props.request;
+    if (wanted === undefined || handledRequest.current === wanted.seq) {
+      return;
+    }
+    handledRequest.current = wanted.seq;
+    setReveal(wanted.path);
+    void loadPreview(
+      { path: wanted.path, name: wanted.path.split('/').at(-1) ?? wanted.path },
+      true,
+    );
+  }, [props.request, loadPreview]);
 
   function select(entry: Entry, element?: HTMLElement) {
     if (element) {
@@ -351,7 +200,7 @@ export default function WorkspaceFileBrowser(props: {
           request.current += 1;
           lastRevision.current = null;
           setPreview(null);
-          setPreviewError(messageOf(cause));
+          setPreviewError(previewFailureOf(cause, selected));
         }
       } finally {
         checking = false;
@@ -399,7 +248,16 @@ export default function WorkspaceFileBrowser(props: {
   } else if (previewError) {
     placeholder = (
       <>
-        <p role="alert">{previewError}</p>
+        {previewError.why === undefined ? (
+          <p role="alert">{previewError.what}</p>
+        ) : (
+          <div className={styles.failure} role="alert">
+            <Warning size={22} aria-hidden />
+            <strong>{previewError.what}</strong>
+            <p>{previewError.why}</p>
+            <p>{previewError.next}</p>
+          </div>
+        )}
         <Button
           type="text"
           htmlType="button"
@@ -493,6 +351,7 @@ export default function WorkspaceFileBrowser(props: {
               query={query}
               refreshKey={refreshKey}
               initiallyOpen
+              reveal={reveal}
               selected={selected}
               onSelect={(entry, element) => void select(entry, element)}
             />

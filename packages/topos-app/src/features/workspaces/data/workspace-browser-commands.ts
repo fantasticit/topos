@@ -80,3 +80,19 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
     },
   };
 }
+
+/**
+ * 正文里写成绝对路径的链接：请宿主换算成工作区相对路径，不在工作区内时宿主拒绝
+ * （用户裁决 3，topos-workspace-file-links design.md D3）。界面始终拿不到工作区根目录。
+ */
+export async function locateWorkspaceFile(
+  bridge: HostBridge,
+  workspaceId: string,
+  absolute: string,
+): Promise<string> {
+  const located = (await bridge.call('workspace.browser.locate', {
+    workspaceId,
+    path: absolute,
+  })) as { readonly path: string };
+  return located.path;
+}
