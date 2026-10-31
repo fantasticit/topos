@@ -27,9 +27,88 @@ export interface ListedModel {
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
   readonly usageScope?: string | undefined;
+  /** 展示用的模型资料；界面不解释运行语义，只负责显示并原样带回。 */
+  readonly knowledge?: ModelKnowledge | undefined;
+  /** 资料库与当前配置不一致的字段。宿主读时计算，确认后才写入。 */
+  readonly suggestion?: ModelSuggestion | undefined;
 }
 
 export type ModelModality = 'text' | 'image' | 'audio' | 'video';
+
+export type ModelFactSource = 'manual' | 'endpoint' | 'catalog' | 'canonical' | 'name';
+
+export interface ModelThinkingFacts {
+  readonly levels?: readonly string[] | undefined;
+  readonly toggle?: boolean | undefined;
+  readonly budget?: boolean | undefined;
+}
+
+export interface ModelKnowledge {
+  readonly maxOutputTokens?: number | undefined;
+  readonly dimensions?: number | undefined;
+  readonly toolCalls?: boolean | undefined;
+  readonly thinking?: ModelThinkingFacts | undefined;
+  readonly displayName?: string | undefined;
+  readonly releaseDate?: string | undefined;
+  readonly sources: Readonly<Record<string, ModelFactSource>>;
+  readonly catalogVersion?: string | undefined;
+  readonly dismissed?: readonly string[] | undefined;
+}
+
+export interface ModelSuggestion {
+  readonly purpose?: string | undefined;
+  readonly inputModalities?: readonly ModelModality[] | undefined;
+  readonly outputModalities?: readonly ModelModality[] | undefined;
+  readonly contextWindow?: number | undefined;
+  readonly thinking?: import('@topos/core/thinking').ThinkingConfig | undefined;
+  readonly knowledge?: ModelKnowledge | undefined;
+  readonly sources: Readonly<Record<string, ModelFactSource>>;
+}
+
+export type ModelKind =
+  | 'chat'
+  | 'embedding'
+  | 'rerank'
+  | 'image'
+  | 'video'
+  | 'speech'
+  | 'transcription'
+  | 'realtime'
+  | 'unknown';
+
+/** `model.catalog.list` / `model.catalog.probe` 的候选。 */
+export interface CatalogCandidate {
+  readonly id: string;
+  readonly displayName?: string | undefined;
+  readonly kind: ModelKind;
+  readonly inputModalities?: readonly ModelModality[] | undefined;
+  readonly outputModalities?: readonly ModelModality[] | undefined;
+  readonly contextWindow?: number | undefined;
+  readonly maxOutputTokens?: number | undefined;
+  readonly dimensions?: number | undefined;
+  readonly toolCalls?: boolean | undefined;
+  readonly thinking?: ModelThinkingFacts | undefined;
+  readonly releaseDate?: string | undefined;
+  readonly sources: Readonly<Record<string, ModelFactSource>>;
+  /** 缺席表示用途未识别，界面必须要求用户选择。 */
+  readonly purpose?: string | undefined;
+  readonly hasConsumer: boolean;
+  readonly suggestedThinking?: import('@topos/core/thinking').ThinkingConfig | undefined;
+  readonly configuredCount: number;
+}
+
+export interface ModelCatalogListing {
+  readonly entries: readonly CatalogCandidate[];
+  readonly degraded?: string | undefined;
+  readonly catalogVersion?: string | undefined;
+}
+
+/** 资料库状态：`model.knowledge.status` / `model.knowledge.refresh` 的返回。 */
+export interface ModelKnowledgeStatus {
+  readonly version: string;
+  readonly updatedAt?: string | undefined;
+  readonly autoUpdate: boolean;
+}
 
 export interface ListedModelChannel {
   readonly id: string;

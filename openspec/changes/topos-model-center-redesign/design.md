@@ -72,7 +72,7 @@ interface ModelProfile {
 
 ### 资料库
 
-- 新包 `@topos/model-catalog`（`packages/topos-model-catalog`）：与 doctor 同类的共享库，无运行时依赖。`data/snapshot.json` 由 `tools/update-model-catalog.mjs` 从 models.dev 投影生成，附 MIT 署名。只由 `@topos/host` 依赖，不进 webview，不进 core。
+- 新包 `@topos/model-catalog`（`packages/topos-model-catalog`）：与 doctor 同类的共享库，无运行时依赖。`assets/snapshot.json` 由 `tools/update-model-catalog.mjs` 从 models.dev 投影生成，附 MIT 署名。只由 `@topos/host` 依赖，不进 webview，不进 core。
 - 提供商匹配：先 `channel.providerId` 别名（`zhipu → zhipuai`、`moonshot → moonshotai-cn`），再按 `baseUrl` 主机匹配，所以自定义渠道指向 `api.deepseek.com` 也能命中。
 - 自动更新（用户裁决）：读取模型（`model.catalog.list` / `probe`）时，若本地资料超过 24 小时，后台以 `If-None-Match` 请求 models.dev，**不阻塞读取**：本次用现有资料，下次生效。下载写入 `<home>/cache/model-catalog/`，限 16MB、校验结构；失败静默保留现有资料，只在「立即更新」时报错。开关在提供商页，缺省开启，存于 `ModelProfileDoc.catalogAutoUpdate`。关闭后完全不出网；「立即更新」始终可用。请求是公开 GET，不带密钥和模型列表。应用启动不触发。
 
@@ -146,6 +146,18 @@ interface ModelProfile {
 
 菜单行尾只显示上下文与「思考」。抽屉：220ms `cubic-bezier(.2,0,0,1)` 自右入，内容延迟 50ms 淡入 120ms；160ms `cubic-bezier(.4,0,1,1)` 退出。减少动态效果：无位移，靠左缘描边与行高亮表达从属。
 
+### 实现与初稿的偏差
+
+1. 详情的「修改」打开既有编辑弹窗，不在抽屉内编辑，以复用 `ProfileFields`。
+2. 抽屉用 `AppDrawer`，入场 220ms；缓动与退场时长跟随组件库，不是初稿写的 160ms 曲线，因为规范禁止写依赖第三方内部结构的选择器。减少动态效果版已实现。
+3. 空态不放第二颗「添加模型」，用页头那颗，避免一屏两个相同入口。
+4. 有资料的文本模型「可接收」写「文本」，无资料才写 `—`；初稿 UX-01 的 `glm-5.2` 画的是 `—`，实现更如实。
+5. 「读取失败 / 已读取」只记录本次打开期间，宿主没有持久化字段。
+6. 抽屉里的「补全资料」打开只含该模型的清单，否则会绕过推断窗口默认不勾选。
+7. 用途标签用「图像」「视频」，不用初稿的「生成图像」：平台不得出现插件显示名。
+8. 新增 `knowledge.dismissed`：补全清单里没勾选的字段记为已忽略，建议保留在详情，提示条不再为它出现。否则选择保守方案的用户会永远看着一条消不掉的提醒。
+9. 新增 `model.catalog.resolve`：手动输入的 ID 查资料库，只读快照，不访问端点。
+
 ## 四、交互约定
 
 - **入口**：设置 → 模型；引导页复用同一组件；输入框菜单「模型设置」。
@@ -210,6 +222,12 @@ interface ModelFacts {
 - `model.list` 增加根字段 `knowledge: { version: string; updatedAt?: string; autoUpdate: boolean }`，档案增加 `knowledge?` 与 `suggestion?: { purpose?; inputModalities?; outputModalities?; contextWindow?; thinking?; knowledge; sources }`。`suggestion` 只含与存量不同、且来源不是 `manual` 的字段。
 - `model.profile.apply-knowledge({ items: { profileId; fields: string[] }[]; confirmedIncompatibleReferences?: string[] })` 返回 `{ applied: number; clearedReferences: string[] }`；引用不兼容时与 `model.profile.update` 同样抛 `MODEL_REFERENCES_INCOMPATIBLE`。
 - `model.knowledge.status()`、`model.knowledge.refresh()` 返回 `{ version; updatedAt?; autoUpdate }`；`model.knowledge.set-auto-update({ enabled })`。
+
+- `model.catalog.resolve({ ids; channelId? | baseUrl?; providerId? })` 返回 `{ entries; catalogVersion }`。
+- `apply-knowledge` 的 item 可带 `dismissed: string[]`，写入 `knowledge.dismissed`；写入过的字段从中移除。
+- 思考能力三态：`thinking` 与 `sources.thinking` 都缺席为未知；`thinking` 缺席但 `sources.thinking` 在场为明确不支持；`thinking: {}` 为支持但无档位细节。
+- `kind: 'unknown'` 无 `purpose`，走「必须选用途」，不进「其他」组。
+- 联网由 `createDesktopHost` 显式装上，缺省不接：CLI、测试与嵌入方都不出网，未接时 `refresh` 抛 `MODEL_CATALOG_UPDATE_UNAVAILABLE`。
 
 ### 必须守住的三处
 

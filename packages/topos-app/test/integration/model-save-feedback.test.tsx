@@ -1,5 +1,5 @@
 /** 模型配置提交必须在当前对话框内给出明确结果，失败时不得丢弃用户草稿。 */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,8 +35,8 @@ const MODEL: ListedModel = {
 
 async function openEditor() {
   const user = userEvent.setup();
-  await user.click(document.querySelector('[data-model-channel="c1"]')!);
-  await user.click(document.querySelector('[aria-label="修改配置"]')!);
+  await user.click(document.querySelector('[data-model-more="p1"]')!);
+  await user.click(await screen.findByRole('menuitem', { name: '修改' }));
   const name = document.querySelector('[data-model-display-name]')!;
   await user.clear(name);
   await user.type(name, 'qwen3-coder');

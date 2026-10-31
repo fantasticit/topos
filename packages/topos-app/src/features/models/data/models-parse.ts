@@ -2,7 +2,14 @@ import { validateThinking } from '@topos/core/thinking';
 import {
   type ListedModel,
   type ListedModelChannel,
+  type ModelKnowledge,
+  type ModelSuggestion,
 } from '@/platform/host/contracts/model-listings.js';
+import {
+  factSourcesOf,
+  modalitiesOf,
+  thinkingFactsOf,
+} from '@/features/models/model/model-catalog.js';
 import { asRows } from '@/shared/lib/parse-rows.js';
 
 function thinkingConfigOf(raw: unknown) {
@@ -14,6 +21,61 @@ function thinkingConfigOf(raw: unknown) {
   } catch {
     return { thinkingInvalid: true };
   }
+}
+
+function numberField(key: string, value: unknown): Record<string, number> {
+  return typeof value === 'number' ? { [key]: value } : {};
+}
+
+function stringField(key: string, value: unknown): Record<string, string> {
+  return typeof value === 'string' ? { [key]: value } : {};
+}
+
+/**
+ * 档案的 `knowledge` 必须读得回来：`upsertModelProfile` 是整条替换，这里丢掉就等于一次
+ * 改名把资料清空，而屏幕上要到下一次打开才看得出来。
+ */
+export function knowledgeOf(raw: unknown): ModelKnowledge | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const value = raw as Record<string, unknown>;
+  const thinking = thinkingFactsOf(value.thinking);
+  return {
+    ...numberField('maxOutputTokens', value.maxOutputTokens),
+    ...numberField('dimensions', value.dimensions),
+    ...(typeof value.toolCalls === 'boolean' ? { toolCalls: value.toolCalls } : {}),
+    ...(thinking === undefined ? {} : { thinking }),
+    ...stringField('displayName', value.displayName),
+    ...stringField('releaseDate', value.releaseDate),
+    ...stringField('catalogVersion', value.catalogVersion),
+    ...(Array.isArray(value.dismissed)
+      ? { dismissed: value.dismissed.filter((field) => typeof field === 'string') }
+      : {}),
+    sources: factSourcesOf(value.sources),
+  };
+}
+
+function suggestionOf(raw: unknown): ModelSuggestion | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const value = raw as Record<string, unknown>;
+  const knowledge = knowledgeOf(value.knowledge);
+  const thinking = value.thinking === undefined ? {} : thinkingConfigOf(value.thinking);
+  return {
+    ...stringField('purpose', value.purpose),
+    ...(Array.isArray(value.inputModalities)
+      ? { inputModalities: modalitiesOf(value.inputModalities) }
+      : {}),
+    ...(Array.isArray(value.outputModalities)
+      ? { outputModalities: modalitiesOf(value.outputModalities) }
+      : {}),
+    ...numberField('contextWindow', value.contextWindow),
+    ...('thinking' in thinking ? { thinking: thinking.thinking } : {}),
+    ...(knowledge === undefined ? {} : { knowledge }),
+    sources: factSourcesOf(value.sources),
+  };
 }
 
 export function asModelDoc(value: unknown): {
@@ -49,6 +111,8 @@ export function asModelDoc(value: unknown): {
         contextWindow?: unknown;
         rpmLimit?: unknown;
         usageScope?: unknown;
+        knowledge?: unknown;
+        suggestion?: unknown;
       };
       if (
         typeof item.id !== 'string' ||
@@ -61,11 +125,8 @@ export function asModelDoc(value: unknown): {
         typeof item.purpose === 'string' && item.purpose.trim() !== ''
           ? item.purpose
           : 'unclassified';
-      const modalities = (raw: unknown) =>
-        (Array.isArray(raw) ? raw : []).filter(
-          (entry): entry is 'text' | 'image' | 'audio' | 'video' =>
-            entry === 'text' || entry === 'image' || entry === 'audio' || entry === 'video',
-        );
+      const knowledge = knowledgeOf(item.knowledge);
+      const suggestion = suggestionOf(item.suggestion);
       return [
         {
           id: item.id,
@@ -76,8 +137,8 @@ export function asModelDoc(value: unknown): {
           remoteModelId: item.remoteModelId,
           ...thinkingConfigOf(item.thinking),
           purpose,
-          inputModalities: modalities(item.inputModalities),
-          outputModalities: modalities(item.outputModalities),
+          inputModalities: modalitiesOf(item.inputModalities),
+          outputModalities: modalitiesOf(item.outputModalities),
           defaults:
             typeof item.defaults === 'object' && item.defaults !== null
               ? (item.defaults as Record<string, unknown> & { purpose: string })
@@ -97,6 +158,8 @@ export function asModelDoc(value: unknown): {
           ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
           ...(typeof item.rpmLimit === 'number' ? { rpmLimit: item.rpmLimit } : {}),
           ...(typeof item.usageScope === 'string' ? { usageScope: item.usageScope } : {}),
+          ...(knowledge === undefined ? {} : { knowledge }),
+          ...(suggestion === undefined ? {} : { suggestion }),
         },
       ];
     }),

@@ -1,6 +1,8 @@
 export interface ModelProvider {
   readonly id: string;
   readonly name: string;
+  /** 添加流程卡片上的第二行。 */
+  readonly note?: string;
   readonly group: 'api' | 'other';
   readonly baseUrl: string;
   readonly docsUrl?: string;
@@ -14,6 +16,7 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {
     id: 'ollama',
     name: 'Ollama 本地 / Ollama',
+    note: '本机模型',
     group: 'api',
     baseUrl: 'http://127.0.0.1:11434/v1',
     docsUrl: 'https://github.com/ollama/ollama',
@@ -21,6 +24,7 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {
     id: 'openai',
     name: 'OpenAI',
+    note: 'GPT 系列',
     group: 'api',
     baseUrl: 'https://api.openai.com/v1',
     docsUrl: 'https://platform.openai.com/docs',
@@ -28,6 +32,7 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {
     id: 'deepseek',
     name: '深度求索 / DeepSeek',
+    note: 'DeepSeek',
     group: 'api',
     baseUrl: 'https://api.deepseek.com/v1',
     docsUrl: 'https://api-docs.deepseek.com',
@@ -35,6 +40,7 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {
     id: 'zhipu',
     name: '智谱开放平台 / GLM API',
+    note: 'GLM',
     group: 'api',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     docsUrl: 'https://open.bigmodel.cn/dev/api',
@@ -42,9 +48,38 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {
     id: 'moonshot',
     name: 'Kimi 中国版 / Kimi China',
+    note: '月之暗面',
     group: 'api',
     baseUrl: 'https://api.moonshot.cn/v1',
     docsUrl: 'https://platform.moonshot.cn/docs',
+  },
+  {
+    id: 'dashscope',
+    name: '阿里云百炼 / DashScope',
+    note: '通义千问',
+    group: 'api',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  },
+  {
+    id: 'volcengine',
+    name: '火山方舟 / Ark',
+    note: '豆包',
+    group: 'api',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+  },
+  {
+    id: 'siliconflow',
+    name: '硅基流动 / SiliconFlow',
+    note: 'SiliconFlow',
+    group: 'api',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    note: '聚合服务',
+    group: 'api',
+    baseUrl: 'https://openrouter.ai/api/v1',
   },
   {
     id: 'custom',
@@ -66,6 +101,20 @@ export { SYSTEM_CONFIG_KEY as MODEL_CONFIG_KEY } from '@topos/core/protocol';
 
 export function providerOf(id: string): ModelProvider {
   return MODEL_PROVIDERS.find((provider) => provider.id === id) ?? customProvider();
+}
+
+/** 提供商的短名：列表、卡片与默认连接名共用，不带「/ 英文名」后缀。 */
+export function providerShortName(provider: ModelProvider): string {
+  return provider.name.split(' / ')[0] ?? provider.name;
+}
+
+/** 添加流程里可直接选的预设：有固定地址的那些，自定义走单独入口。 */
+export function presetProviders(): readonly ModelProvider[] {
+  return MODEL_PROVIDERS.filter((provider) => provider.baseUrl !== '');
+}
+
+export function authOfProvider(providerId: string): 'bearer' | 'none' {
+  return providerId === 'ollama' ? 'none' : 'bearer';
 }
 
 export function providerGroups(): readonly {
