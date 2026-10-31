@@ -114,9 +114,49 @@ export type AgentExtension = (context: AgentExtensionContext) => AgentInstallati
 export interface InstalledAgentExtensions {
   readonly tools: readonly Tool[];
   readonly interceptors: readonly RunInterceptor[];
+  /**
+   * 逐条起跑。某一条抛错时，先收场**已经起跑的那几条**（`prepare` 已成功的；没有 `prepare` 的轮到它即算），
+   * 再上抛——抛错者自己与没轮到的不收场。
+   */
   prepare(): Promise<void>;
   claim(base: ClaimSource): ClaimSource;
+  /** 逐条收场，**彼此隔离**：一条抛错不跳过其余，跑完再汇总上抛（见 `raiseAll`）。 */
   settle(): Promise<void>;
+  /**
+   * `prepare` 已成功、主循环还没接管 `settle` 时起跑失败：收场已起跑的那几条，再把 `error` 上抛
+   * （收场也出错时一起汇总）。**永不正常返回**。
+   */
+  abandon(error: unknown): Promise<never>;
+}
+
+/** 逐条调 `settle`，彼此隔离；返回收集到的错误（按调用顺序）。 */
+async function settleEach(installations: readonly AgentInstallation[]): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  for (const one of installations) {
+    try {
+      await one.settle?.();
+    } catch (error: unknown) {
+      errors.push(error);
+    }
+  }
+  return errors;
+}
+
+/** 一个错误原样抛，多个汇总成 `AggregateError`——不吞任何一个。 */
+function raiseAll(errors: readonly unknown[], message: string): void {
+  if (errors.length === 1) {
+    throw errors[0];
+  }
+  if (errors.length > 1) {
+    throw new AggregateError(errors, message);
+  }
+}
+
+/** 起跑失败：收场已起跑的那几条，再把起跑错误（连同收场错误）上抛。 */
+async function failStart(error: unknown, started: readonly AgentInstallation[]): Promise<never> {
+  const errors = await settleEach(started);
+  raiseAll([error, ...errors], '运行起跑失败，且已起跑的派生运行扩展收场时也出错');
+  throw error;
 }
 
 /**
@@ -132,21 +172,29 @@ export function installAgentExtensions(
   const installed = extensions
     .map((extend) => extend(context))
     .filter((one): one is AgentInstallation => one !== undefined);
+  // `prepare` 与 `settle` 成对（`topos-work-card-settled-state` 第三棒）：记下谁已经起跑。
+  const started: AgentInstallation[] = [];
   return Object.freeze({
     tools: Object.freeze(installed.flatMap((one) => one.tools ?? [])),
     interceptors: Object.freeze(installed.flatMap((one) => one.interceptors ?? [])),
     async prepare(): Promise<void> {
       for (const one of installed) {
-        await one.prepare?.();
+        try {
+          await one.prepare?.();
+        } catch (error: unknown) {
+          return failStart(error, started);
+        }
+        started.push(one);
       }
     },
     claim(base: ClaimSource): ClaimSource {
       return installed.reduce<ClaimSource>((claim, one) => one.claim?.(claim) ?? claim, base);
     },
     async settle(): Promise<void> {
-      for (const one of installed) {
-        await one.settle?.();
-      }
+      raiseAll(await settleEach(installed), '多个派生运行扩展收场时出错');
+    },
+    abandon(error: unknown): Promise<never> {
+      return failStart(error, started);
     },
   });
 }

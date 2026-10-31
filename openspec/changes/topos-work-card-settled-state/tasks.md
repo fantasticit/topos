@@ -19,6 +19,19 @@
 - [x] UX 初稿 v2（S1-g 与 S2 活动面板，亮 / 暗 PNG 重渲 + `assets/prototype.html` 可编辑源），按用户 2026-10-30 裁决落图，
       单独提交，早于第三棒的界面相关改动。**如实记录：活动面板活动行的实现（第二棒 5e2fac970）早于这一帧初稿**——
       裁决 5 当时只在 design 里写了文字，没有画面，评审 ux/design-evidence 据此判 fail；v2 是补画，不是事前设计。
+- [x] 第三棒（评审修订）：
+  - 判据改为只有 `self` 看本会话运行（`presentation.ts` 的 `executing`）；Red：插件单元 2 红（扩展执行者活动行、用户项）。
+    变异「退回只豁免作业」：插件 2 红。
+  - core：`prepare` / `settle` 成对、`settle` 彼此隔离汇总上抛（`agent-extensions.ts` 的 `failStart` / `settleEach` / `abandon`，
+    `agent.ts` 的 `start`）；插件代守卫内层 `prepare` 成功后代失效时先收场内层。Red：core 新用例 6 红 1 绿（对照）、
+    守卫 1 红、工作项接线 2 红（另 1 条为兜底去除）。变异：prepare 不回滚 core 2 / 插件 1；settle 不隔离 core 2 / 插件 1；
+    不 `abandon` core 2 / 插件 1（补「认领源合成失败」接线用例后；补之前插件 0 红）；守卫不收场 runtime 1。
+  - 去掉发布 / 换焦点顺带记活与「已收场集合」；Red：插件 2 红。变异「发布兜底记活」插件 3 红。删去用例「已收场的运行再报起跑
+    不复活」——起跑总在收场之前，这一顺序在真实路径上不会出现，去掉兜底后它不再成立也不需要成立。
+  - 会话状态有界（`SESSION_STATE_LIMIT`，最近使用，活着的不淘汰）；变异：不淘汰 1 红、淘汰不看活着 1 红、命中不刷新 1 红
+    （补「按最近使用」用例后；补之前 0 红）。
+  - 整理：`messageOf` 收进 `error-message.ts`（四处重复）；`presenter.ts` 的 `running` / `live` 改名 `live` / `rows`；
+    `workCardDisplayOf` 的 `live` 改必传；`focus` 不再收运行标识。
 - [ ] 真机验收截图（亮 / 暗 / 窄窗，注明构建短 SHA）——本次未做，需在桌面端真机补拍。
 
 ## 未决

@@ -112,6 +112,28 @@ export function guardedRunInterceptor(
   });
 }
 
+/**
+ * 内层 `prepare` 已成功而代已失效：从 core 看是「这一条起跑失败」，不会再对它收场；守卫因此在拒绝之前
+ * 自己调内层 `settle`，保持「内层 `prepare` 成功 ⇒ 内层 `settle` 必被调」（`topos-work-card-settled-state` 第三棒）。
+ * 收场也抛错时两个错误一起上抛。
+ */
+async function assertActiveAfterPrepare(
+  registry: PluginContributionRegistry | undefined,
+  records: readonly OwnedPluginContribution[],
+  installation: AgentInstallation,
+): Promise<void> {
+  try {
+    assertRecordsActive(registry, records);
+  } catch (error: unknown) {
+    try {
+      await installation.settle?.();
+    } catch (settleError: unknown) {
+      throw new AggregateError([error, settleError], '插件代已失效，且起跑回滚收场时也出错');
+    }
+    throw error;
+  }
+}
+
 function guardedInstallation(
   registry: PluginContributionRegistry | undefined,
   records: readonly OwnedPluginContribution[],
@@ -135,7 +157,7 @@ function guardedInstallation(
           async prepare() {
             assertRecordsActive(registry, records);
             await installation.prepare?.();
-            assertRecordsActive(registry, records);
+            await assertActiveAfterPrepare(registry, records, installation);
           },
         }),
     ...(installation.claim === undefined

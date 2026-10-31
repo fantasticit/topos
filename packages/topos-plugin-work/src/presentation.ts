@@ -33,11 +33,11 @@ const SETTLED: ReadonlySet<WorkViewStatus> = new Set(['done', 'failed', 'cancell
 
 /**
  * 「此刻真有执行者在做」（`topos-work-card-settled-state`，用户 2026-10-30 裁决）：只有进行中的项算，
- * 待办、受阻不算；后台作业的执行者是独立进程，不随运行结束；其余（本会话、用户）要本会话有活着的运行。
- * 派给能力块执行者的项开工即离开清单卡（`presenter.ts` 的 `representable`），轮不到这里。
+ * 待办、受阻不算。**只有本会话项（`self`）看本会话有没有活着的运行**；后台作业、扩展执行者（成员、
+ * 子代理、外部 Agent）与用户各有自己的执行者，按工作项自己的状态算，不受本会话运行收场影响。
  */
 function executing(item: WorkItemView, live: boolean): boolean {
-  return item.status === 'in_progress' && (item.assignee === 'job' || live);
+  return item.status === 'in_progress' && (item.assignee !== 'self' || live);
 }
 
 /** 停在进行中却没人在做：静态待办图形 + 「已中断」。数据不改，模型下一轮看到的仍是进行中。 */
@@ -121,11 +121,11 @@ export function workCardDisplayOf(input: {
   readonly items: readonly WorkItemView[];
   readonly tree: readonly WorkItemView[];
   readonly focusId?: string | undefined;
-  /** 本会话此刻有没有活着的运行（缺省视为有：发卡多半发生在运行里）。 */
-  readonly live?: boolean | undefined;
+  /** 本会话此刻有没有活着的运行。必传：漏传时不该安静地画成在转。 */
+  readonly live: boolean;
 }): ExtensionDisplay {
   const byId = byIdOf(input.tree);
-  const live = input.live ?? true;
+  const { live } = input;
   const settled = input.items.filter((item) => SETTLED.has(item.status)).length;
   const unsettled = settled < input.items.length;
   const busy = input.items.some((item) => executing(item, live));

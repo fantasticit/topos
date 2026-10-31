@@ -62,6 +62,8 @@ function harness() {
   const presenter = workPresenterFor({ workspace: {}, sessionId: 's1' }, (event) =>
     frames.push(event),
   );
+  // 本会话有一次活着的运行（真实路径上 `prepare` 总在第一次写入之前起跑）。
+  presenter.begin('r1');
   const of = (type: string): readonly Display[] =>
     frames.flatMap((event) =>
       event.type === '$unknown' && event.unknownType === type
@@ -190,7 +192,7 @@ describe('清单卡', () => {
     const h = harness();
     h.presenter.publish('r1', [item('a')], false);
     h.presenter.publish('r2', [item('a'), item('b')], false);
-    h.presenter.focus('r2', 'a');
+    h.presenter.focus('a');
     h.clear();
 
     h.presenter.publish('r2', [item('a'), item('b', { status: 'in_progress' })], false);

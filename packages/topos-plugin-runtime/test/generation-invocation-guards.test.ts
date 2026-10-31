@@ -97,6 +97,32 @@ describe('插件 contribution generation 调用期守卫', () => {
     expect(executed).toBe(0);
   });
 
+  it('内层 prepare 成功后 generation 失效：守卫拒绝起跑之前先调内层 settle，与 prepare 成对', async () => {
+    const registry = createPluginContributionRegistry();
+    const calls: string[] = [];
+    let draining: Promise<unknown> | undefined;
+    const extension: AgentExtension = () => ({
+      async prepare() {
+        calls.push('prepare');
+        draining = registry.drain(PLUGIN);
+      },
+      async settle() {
+        calls.push('settle');
+      },
+    });
+    registry.register(PLUGIN, 'interceptor', 'agent', agentExtensionContribution(extension));
+    const snapshot = capturePluginContributionGenerationSnapshot(registry, new Set([PLUGIN.id]));
+    const installed = materializeAgentContributions(snapshot.registry).agentExtensions[0]?.(
+      {} as never,
+    );
+
+    await expect(installed?.prepare?.()).rejects.toMatchObject({
+      code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
+    });
+    expect(calls).toEqual(['prepare', 'settle']);
+    await draining;
+  });
+
   it('同 owner 新 generation 并存时旧回调拒绝串代', async () => {
     const registry = createPluginContributionRegistry();
     let executed = 0;

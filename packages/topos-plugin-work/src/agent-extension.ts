@@ -20,10 +20,7 @@ import {
   workStoreFor,
   type WorkHostConfig,
 } from './runtime.js';
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+import { messageOf } from './error-message.js';
 
 /**
  * 起跑之前先收掉上一个实例留下的孤儿工作项。

@@ -65,6 +65,7 @@ import { withWorkToolCards } from './tool-cards.js';
 import { injectWorkView } from './view.js';
 // 本包的 id 取自线上契约那一份：提示词目录的来源标识与事件类型用的是同一个字符串。
 import { WORK_PLUGIN_ID } from './wire/events.js';
+import { messageOf } from './error-message.js';
 
 /** 标准插件目录为本包合成的能力标志；两节提示词共享同一个开关。 */
 export const WORK_CATALOG_PROMPT_FLAG = pluginPromptFlag(WORK_PLUGIN_ID);
@@ -557,10 +558,6 @@ export function workToolExtension(): ToolExtension {
       ...(work.gate === undefined ? {} : { gate: work.gate }),
     });
   };
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**

@@ -6,11 +6,14 @@
  * 清单卡的归属是「这一项**第一次**在这条会话里被建出来（或改动）的那一轮」：上一轮建的项
  * 在下一轮推进，更新落在上一轮那张卡上，不在新的一轮里另起一张（与现状转录「位置取首次
  * 出现」一致）。这份归属跨运行存在，于是按**会话标识**记一份，挂在工作区对象上（`WeakMap`，
- * 工作区没了跟着回收）。不按会话对象记：宿主每一轮都新开一个会话上下文（`openSessionContext`
+ * 工作区没了跟着回收；前提见 `SessionLike`）。不按会话对象记：宿主每一轮都新开一个会话上下文（`openSessionContext`
  * 返回新对象），按对象记的话每一轮都是一份空状态——上一轮的卡既不会被新一轮接着更新，
  * 也不会在新一轮起跑时重发（`topos-work-card-settled-state` 裁决 6 的集成用例正是撞上这一点）。
  * 进程重启后归属丢失：之后再动的旧项会落进新一轮的卡里——转录卡本来就不进会话日志，
  * 重放时一张都看不见，丢的只是这一点连续性。
+ *
+ * **释放**：插件公共 API 没有会话关闭 / 删除的钩子，因此每个工作区下的会话状态是一张有界的最近使用表
+ * （`SESSION_STATE_LIMIT`）：超出时淘汰最久未用、且此刻没有活着的运行的会话。被淘汰等同进程重启。
  *
  * ## 三条纪律
  *
@@ -21,10 +24,11 @@
  *     owner 看不见别人的卡，但看得见自己的状态；
  *  3. **焦点以该插件最新一张转录卡为准**（design §23.9 第二轮裁决 3）：每次发卡，持有焦点的
  *     那张总是最后一个发；
- *  4. **卡头转不转要看本会话有没有活着的运行**（`topos-work-card-settled-state`）：某次运行起跑
- *     （`begin`）即记为活着，第一次发布 / 换焦点也记（兜底），收场（`settle`）即移出并记进「已收场」——
- *     同一运行标识的迟到写入不会把它复活。活着与否翻转时，本会话全部清单卡与活动行重算一遍
- *     （活动行与卡上条目同一判据，裁决 5），只发变了的那几张 / 那几行。
+ *  4. **本会话项转不转要看本会话有没有活着的运行**（`topos-work-card-settled-state`）：活着与否**只由**
+ *     运行起跑（`begin`）与收场（`settle`）成对决定——发布、换焦点不记活，因此收场后的迟到写入不会复活，
+ *     没装派生运行扩展的写入方也不会留下一个永远等不到收场的「活着的运行」。core 保证 `prepare` 成功必有
+ *     `settle`（起跑失败也收场）。活着与否翻转时，本会话全部清单卡与活动行重算一遍（活动行与卡上条目同一
+ *     判据，裁决 5），只发变了的那几张 / 那几行。
  */
 import type { AgentEvent } from '@topos/core/protocol';
 import { PRESENTATION_FIELD, type ExtensionDisplay } from '@topos/core/extension';
@@ -64,7 +68,7 @@ export interface WorkPresenter {
   /** 一次发布：`baseline` 为真即对齐帧（不建卡）。 */
   publish(runId: string, items: readonly WorkItemView[], baseline: boolean): void;
   /** 焦点挪动（与注入正文里标的「当前焦点」同源）。 */
-  focus(runId: string, id: string | undefined): void;
+  focus(id: string | undefined): void;
   /** 这次运行起跑：本会话有了活着的运行，停在进行中的本会话项随之重新转（裁决 6）。 */
   begin(runId: string): void;
   /** 这次运行收场：它不再算本会话活着的运行，停在进行中的本会话项随之停转。 */
@@ -80,19 +84,38 @@ interface SessionState {
   focusId: string | undefined;
   readonly sentCards: Map<string, string>;
   readonly sentActivity: Map<string, string>;
-  /** 本会话此刻活着的运行。 */
+  /** 本会话此刻活着的运行（`begin` 加入、`settle` 移出）。 */
   readonly liveRuns: Set<string>;
-  /** 已收场的运行：它们的迟到写入不再把会话记成活着。 */
-  readonly settledRuns: Set<string>;
 }
 
-/** 认一条会话要的两样：它所在的工作区对象（宿主按工作区缓存，跨轮次是同一个）与会话标识。 */
+/**
+ * 认一条会话要的两样：它所在的工作区对象与会话标识。
+ *
+ * **前提（契约）**：宿主在同一工作区的各轮运行间交出**同一个**工作区上下文对象（两个组合根今天都按工作区缓存）。
+ * 前提不成立时不出错，只退化成「每轮一份空状态」：上一轮的卡不再被新一轮接着更新，也不在新一轮起跑时重发。
+ */
 export interface SessionLike {
   readonly workspace: object;
   readonly sessionId: string;
 }
 
+/** 每个工作区下至多保留这么多条会话的展示状态（最近使用优先；有活着的运行的不淘汰）。 */
+export const SESSION_STATE_LIMIT = 64;
+
+/** 工作区对象 → 会话标识 → 状态。`Map` 的插入序即最近使用序（命中时挪到末尾）。 */
 const sessions = new WeakMap<object, Map<string, SessionState>>();
+
+/** 超出上限时从最久未用的一端淘汰没有活着的运行的会话。 */
+function evictIdle(byId: Map<string, SessionState>): void {
+  for (const [sessionId, state] of byId) {
+    if (byId.size <= SESSION_STATE_LIMIT) {
+      return;
+    }
+    if (state.liveRuns.size === 0) {
+      byId.delete(sessionId);
+    }
+  }
+}
 
 function stateOf(session: SessionLike): SessionState {
   let byId = sessions.get(session.workspace);
@@ -102,6 +125,8 @@ function stateOf(session: SessionLike): SessionState {
   }
   const hit = byId.get(session.sessionId);
   if (hit !== undefined) {
+    byId.delete(session.sessionId);
+    byId.set(session.sessionId, hit);
     return hit;
   }
   const fresh: SessionState = {
@@ -112,9 +137,9 @@ function stateOf(session: SessionLike): SessionState {
     sentCards: new Map(),
     sentActivity: new Map(),
     liveRuns: new Set(),
-    settledRuns: new Set(),
   };
   byId.set(session.sessionId, fresh);
+  evictIdle(byId);
   return fresh;
 }
 
@@ -214,7 +239,7 @@ function cardFrames(state: SessionState, touched: ReadonlySet<string>): readonly
       items,
       tree: state.tree,
       focusId: state.focusId,
-      live: state.liveRuns.size > 0,
+      live: isLive(state),
     });
     const wire = JSON.stringify(display);
     if (state.sentCards.get(runId) === wire && runId !== focusCard) {
@@ -229,7 +254,7 @@ function activityFrames(
   state: SessionState,
   before: readonly WorkItemView[],
 ): readonly AgentEvent[] {
-  const running = state.liveRuns.size > 0;
+  const live = isLive(state);
   const present = new Set(state.tree.map((item) => item.id));
   const gone = before
     .filter((item) => !present.has(item.id) && state.sentActivity.has(item.id))
@@ -237,10 +262,10 @@ function activityFrames(
       state.sentActivity.delete(item.id);
       return displayFrame(WORK_ACTIVITY_EVENT, workActivityGoneOf(item.id, item.title));
     });
-  const live = state.tree.flatMap((item) => {
+  const rows = state.tree.flatMap((item) => {
     const display = isContainer(item)
       ? workActivityGoneOf(item.id, item.title)
-      : workActivityDisplayOf(item, state.tree, running);
+      : workActivityDisplayOf(item, state.tree, live);
     const wire = JSON.stringify(display);
     if (
       state.sentActivity.get(item.id) === wire ||
@@ -251,19 +276,22 @@ function activityFrames(
     state.sentActivity.set(item.id, wire);
     return [displayFrame(WORK_ACTIVITY_EVENT, display)];
   });
-  return [...gone, ...live];
+  return [...gone, ...rows];
+}
+
+function isLive(state: SessionState): boolean {
+  return state.liveRuns.size > 0;
 }
 
 /** 把一次运行记进 / 移出活着的运行。返回活着与否是否翻转（翻转了就得重算全部卡）。 */
 function markRun(state: SessionState, runId: string, live: boolean): boolean {
-  const before = state.liveRuns.size > 0;
-  if (live && !state.settledRuns.has(runId)) {
+  const before = isLive(state);
+  if (live) {
     state.liveRuns.add(runId);
-  } else if (!live) {
+  } else {
     state.liveRuns.delete(runId);
-    state.settledRuns.add(runId);
   }
-  return before !== state.liveRuns.size > 0;
+  return before !== isLive(state);
 }
 
 /** 活着与否翻转之后：活动行与全部清单卡都重算（各自只发变了的）。 */
@@ -284,33 +312,18 @@ export function workPresenterFor(
   };
   return {
     publish(runId, items, baseline) {
-      const flipped = markRun(state, runId, true);
       const before = state.tree;
       const touched = reconcile(state, runId, items, baseline);
-      if (flipped) {
-        for (const card of state.cards.keys()) {
-          touched.add(card);
-        }
-      }
       send(activityFrames(state, before));
       send(cardFrames(state, touched));
     },
-    focus(runId, id) {
-      const flipped = markRun(state, runId, true);
-      if (flipped) {
-        send(activityFrames(state, state.tree));
-      }
-      if (state.focusId === id && !flipped) {
+    focus(id) {
+      if (state.focusId === id) {
         return;
       }
       const previous = state.focusId === undefined ? undefined : state.cardOf.get(state.focusId);
       state.focusId = id;
       const touched = new Set<string>(previous === undefined ? [] : [previous]);
-      if (flipped) {
-        for (const card of state.cards.keys()) {
-          touched.add(card);
-        }
-      }
       const next = id === undefined ? undefined : state.cardOf.get(id);
       if (next !== undefined) {
         touched.add(next);
@@ -389,5 +402,5 @@ export function emitWorkFocus(
     return;
   }
   events(workFrame(workFocusEvent(id)));
-  workPresenterFor(run.session, events).focus(run.runId, id);
+  workPresenterFor(run.session, events).focus(id);
 }

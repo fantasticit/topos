@@ -539,53 +539,79 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       await recordRunTools(run, loopSuite, deferral, fallbacks);
       // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
       // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
+      // 失败时它自己收场已起跑的那几条再上抛（与 `settle` 成对）。
       await installed.prepare();
       /*
-       * 拦截器随本次运行来去：注册在进程级总线上，跑完必须摘掉，
-       * 否则一个跑几小时的宿主会攒下几千个指向已结束运行的收录器。
-       *
-       * **清单与顺序都不在这里**（`topos-pluggable-core` D6）：此前是一个数组字面量，
-       * 于是加一个能力块就要改这一行，而"谁在链条外层"这件事只能靠读代码顺序推出来。
-       * 现在由 `composition/interceptors.ts` 的注册表按显式 order 回答。
+       * **从这里起到主循环接管收场之前**，任何抛错都要把已起跑的扩展收场（`abandon`），
+       * 否则它们起跑时登记的东西永远等不到收场（`topos-work-card-settled-state` 第三棒）。
+       * 主循环一旦调过 `settle`，收场的责任就是它的，这里不再收第二遍。
        */
-      /*
-       * **缓存基线跟着递下去**：这张表上唯一一条改写历史前部的拦截器（自动压缩）
-       * 必须能承认自己动过前缀，否则守卫会把压缩之后的第一次模型调用当场打死。
-       * 递的是 `model.cache`（只有 `rebase` 那一个动作），不是整个客户端——
-       * 拦截器没有理由拿本次运行的客户端去发调用，那只会再污染一次同一个基线。
-       */
-      const detach = attachRunInterceptors({ run, config, cache: model.cache }, [
-        ...installed.interceptors,
-        ...(config.runInterceptors ?? []),
-      ]);
+      let settling = false;
+      const settle = (): Promise<void> => {
+        settling = true;
+        return installed.settle();
+      };
       try {
-        /*
-         * **认领源在这里合成，不在宿主那边。**
-         *
-         * `createRunState` 里 `claim` 与 `input` 是二选一的，于是任何一条"等别人"的
-         * 认领源都必须先把起始输入交出来——让每个宿主各拼一遍的话，忘拼的那个宿主的
-         * 第一句话会安静地丢掉。装饰是从里往外套的，没有人贡献 `claim` 时这里逐字
-         * 返回原来那一份（`installAgentExtensions` 的 `reduce` 初值就是它）。
-         */
-        return await runLoop(
-          run,
-          runtimeConfig,
-          model,
-          gate,
-          loopSuite,
-          {
-            ...options,
-            claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
-          },
-          () => installed.settle(),
-          deferral?.loopDeferral(loopSuite.tools),
-        );
-      } finally {
-        // **终态前已把人等回来，此处只摘钩子**：见 `runAgentLoop` 的 settle 边界。
-        detach();
+        return await runWithInterceptors(options, settle);
+      } catch (error: unknown) {
+        if (settling) {
+          throw error;
+        }
+        return await installed.abandon(error);
       }
     },
   });
+
+  /** 挂上本次运行的拦截器跑主循环，跑完摘掉；`settle` 交给主循环在终态之前调。 */
+  async function runWithInterceptors(
+    options: AgentRunOptions,
+    settle: () => Promise<void>,
+  ): Promise<LoopRunResult> {
+    /*
+     * 拦截器随本次运行来去：注册在进程级总线上，跑完必须摘掉，
+     * 否则一个跑几小时的宿主会攒下几千个指向已结束运行的收录器。
+     *
+     * **清单与顺序都不在这里**（`topos-pluggable-core` D6）：此前是一个数组字面量，
+     * 于是加一个能力块就要改这一行，而"谁在链条外层"这件事只能靠读代码顺序推出来。
+     * 现在由 `composition/interceptors.ts` 的注册表按显式 order 回答。
+     */
+    /*
+     * **缓存基线跟着递下去**：这张表上唯一一条改写历史前部的拦截器（自动压缩）
+     * 必须能承认自己动过前缀，否则守卫会把压缩之后的第一次模型调用当场打死。
+     * 递的是 `model.cache`（只有 `rebase` 那一个动作），不是整个客户端——
+     * 拦截器没有理由拿本次运行的客户端去发调用，那只会再污染一次同一个基线。
+     */
+    const detach = attachRunInterceptors({ run, config, cache: model.cache }, [
+      ...installed.interceptors,
+      ...(config.runInterceptors ?? []),
+    ]);
+    try {
+      /*
+       * **认领源在这里合成，不在宿主那边。**
+       *
+       * `createRunState` 里 `claim` 与 `input` 是二选一的，于是任何一条"等别人"的
+       * 认领源都必须先把起始输入交出来——让每个宿主各拼一遍的话，忘拼的那个宿主的
+       * 第一句话会安静地丢掉。装饰是从里往外套的，没有人贡献 `claim` 时这里逐字
+       * 返回原来那一份（`installAgentExtensions` 的 `reduce` 初值就是它）。
+       */
+      return await runLoop(
+        run,
+        runtimeConfig,
+        model,
+        gate,
+        loopSuite,
+        {
+          ...options,
+          claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
+        },
+        settle,
+        deferral?.loopDeferral(loopSuite.tools),
+      );
+    } finally {
+      // **终态前已把人等回来，此处只摘钩子**：见 `runAgentLoop` 的 settle 边界。
+      detach();
+    }
+  }
 }
 
 function withLoadTool(suite: ToolSuite, deferral: DeferralRuntime | undefined): ToolSuite {

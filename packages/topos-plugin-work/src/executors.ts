@@ -35,6 +35,7 @@
  */
 import { isDefinitelyNotStartedLeaseFailure } from './executor-start-state.js';
 import type { WorkAssignee, WorkId, WorkItem } from './types.js';
+import { messageOf } from './error-message.js';
 
 export const WORK_EXECUTOR_SLOT = '@topos/plugin-work.executors';
 
@@ -235,10 +236,6 @@ export interface WorkExecutorRegistry {
 
 /** 槽作用域只暴露查询与执行；执行体必须连同 disposer 由 provider 创建。 */
 export type WorkExecutorAccess = Omit<WorkExecutorRegistry, 'register'>;
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function failedStartProbe(
   error: unknown,
