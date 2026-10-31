@@ -40,16 +40,24 @@ for manifest of graph.ordered:      # resolvePluginGraph 的拓扑序（同层�
 `schedulePluginImports(ordered, sources, limit)` 为 `graph.ordered` 里每个插件返回一个永不拒绝的
 promise，结果是 `loaded | failed | skipped`。
 
-1. **边**：`capability.requires` 与 `capability.dependencies` 中 `required: true` 的目标。
-   只保留排在自己前面的目标（`ordered` 已是拓扑序；环里的插件已被依赖图剔除），向后指的边丢弃，
-   因此等待关系构不成环，调度不会自锁。
+1. **边**：只有 `capability.dependencies` 中 `required: true` 的目标。`ordered` 是拓扑序，在场的必需依赖
+   必然排在依赖方前面，所以等待只指向前面，构不成环，调度不会自锁。必需依赖**不在前面**只可能是它已被
+   依赖图剔除。因重复 id、缺席、版本不符被剔除时，`resolvePluginGraph` 会把依赖方一并传递剔除；依赖环
+   成员却不向环外消费方传递（传递闭包在环检测之前做），消费方仍留在 `ordered` 里。所以实际会遇到的是
+   依赖环，这时依赖方直接 `skipped`，不 import。
+   `capability.requires` **不构成边**：`resolvePluginGraph` 的拓扑序只按 `dependencies` 建边，激活循环
+   也只按必需依赖拦截，串行时 `requires` 在启动管线里既不排序也不拦截（它只参与启用级联，
+   `plugin-enablement.ts`）。早先的写法把它并进等待边，结果是目标字典序排在前面就等、排在后面就不等，
+   等不等随 id 而变（评审修订，见 tasks.md）。
 2. **可选依赖不构成边。** 理由：可选依赖缺席或失败时消费方照样 import、照样激活，在 import 阶段等它
    换不来任何正确性，只会把本可以并发的两次 import 串起来。它对**激活**顺序的约束仍然有效——激活
    循环按 `graph.ordered` 走，而 `resolvePluginGraph` 的拓扑序本来就把在场的可选依赖算作边。
 3. **依赖方等被依赖方 import 落定后才开始**（逐插件等待自己的边，不等整层最慢的那个；这是分层的
    细化，保证的不变式相同）。
-4. **必需依赖 import 失败（或被跳过）时依赖方不 import**，结果为 `skipped`。这与串行时「依赖未激活就
-   不加载」一致。`requires` 里但不在必需依赖里的目标只排序、不拦截——激活循环也不会因为它拦截。
+4. **必需依赖 import 失败、被跳过或不在 `ordered` 前面时，依赖方不 import**，结果为 `skipped`。这三种
+   情况下串行实现都在激活循环的依赖判定处跳过、从不 `load()`，这里与之一致；用例覆盖了 import 失败与
+   依赖环两种（`candidate-pipeline-import.test.ts`）。被依赖方 import 成功、`activate()` 失败是唯一
+   不一致的情况，见 §6。
 5. **并发上限 4**：`boundedPool`，等待依赖时不占名额，因此不会因名额被占而互等。
 
 ## 4. 激活与归并
@@ -70,8 +78,12 @@ promise，结果是 `loaded | failed | skipped`。
 
 ## 6. 风险
 
-- **依赖方的入口模块可能被求值，而它最终不激活**：只发生在被依赖方 import 成功、`activate()` 失败时。
-  outcome 不变（`unavailable`），`activate()` 不会被调用。依赖插件入口无实例副作用这一条（§1 引用的
+- **依赖方的入口模块可能被求值，而它最终不激活**：在必需依赖这一侧，§3 第 4 条已让 import 失败、被跳过、
+  被依赖图剔除三种情况都不 import，剩下的是被依赖方 import 成功、`activate()` 失败（用例
+  「被依赖方 activate() 失败时……」覆盖）。这是按必需依赖可能的落定情况（import 成功、失败、被跳过、
+  没有候选入口、不在 `ordered` 前面）逐项推出来的，不是形式证明；
+  可选依赖与 `requires` 本来就不拦截激活，不属于这一类。outcome 不变（`unavailable`），`activate()`
+  不会被调用。依赖插件入口无实例副作用这一条（§1 引用的
   §8、§6.3），这是可接受的；若某插件违反它，后果与串行时启用它一样，不会更坏。
 - **收益依赖 Node 版本**：见 proposal。发行包一旦升到 Node 24，本改动成为无收益的复杂度，届时应
   重新评估是否回退。

@@ -32,7 +32,8 @@ Node 24，收益随之归零。真正按文件数削减启动代价的是「host
 
 - `@topos/plugin-runtime`：新增 `plugin-import-schedule.ts`，按依赖调度插件入口 import；
   `activateCandidates` 改为从调度结果取模块，激活循环本身不变。
-- `PluginPipelineOptions.importConcurrency`（缺省 `PLUGIN_IMPORT_CONCURRENCY = 4`）。
+- 并发上限是调度器内部常量 `PLUGIN_IMPORT_CONCURRENCY = 4`，不进包的公共出口，也不作为管线选项暴露
+  （评审修订：此前的 `PluginPipelineOptions.importConcurrency` 与导出只有测试在用，已收回）。
 
 ## 不改
 
