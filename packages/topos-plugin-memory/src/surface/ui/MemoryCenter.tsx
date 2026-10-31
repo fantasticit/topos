@@ -423,7 +423,8 @@ function ProposalSection(props: {
         const target = props.records.find(
           (record) => record.id === proposal.target?.id && record.scope === proposal.target.scope,
         );
-        const stale =
+        // 目标变化也可能是写入已完成、审核状态待补齐，不能据此阻断 owner 的恢复判断。
+        const targetChanged =
           proposal.operation !== 'add' &&
           (target === undefined || target.revision !== proposal.target?.expectedRevision);
         const detail = summary.text ?? target?.text;
@@ -437,7 +438,9 @@ function ProposalSection(props: {
           >
             <p className={styles.text}>{[operation, detail, tags].filter(Boolean).join(' · ')}</p>
             <p className={styles.editorHint}>
-              {stale ? '原记忆已更新或删除，此建议已失效。' : proposal.reason}
+              {targetChanged
+                ? '原记忆已变化或暂不可用。应用时将核对处理结果，已失效的建议不会修改记忆。'
+                : proposal.reason}
             </p>
             <div className={styles.actions}>
               <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
@@ -446,7 +449,6 @@ function ProposalSection(props: {
               <Button
                 type="primary"
                 size="small"
-                {...(stale ? { disabled: true } : {})}
                 onClick={() => void props.onReview(proposal, 'accept')}
               >
                 应用

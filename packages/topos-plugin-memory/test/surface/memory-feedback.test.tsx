@@ -83,7 +83,11 @@ describe('记忆设置的失败恢复', () => {
     await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it.each(['missing', 'changed'] as const)('目标 %s 时不能应用，仍可忽略建议', async (state) => {
+  it.each([
+    ['missing', 'accept'],
+    ['changed', 'accept'],
+    ['missing', 'reject'],
+  ] as const)('目标 %s 时仍可提交 %s，由控制层确认结果', async (state, decision) => {
     const port = portOf();
     port.load.mockResolvedValue({
       ...snapshot,
@@ -105,11 +109,9 @@ describe('记忆设置的失败恢复', () => {
     );
     const user = userEvent.setup();
     const apply = await screen.findByRole('button', { name: '应用' });
-    expect((apply as HTMLButtonElement).disabled).toBe(true);
-    await user.click(apply);
-    expect(port.review).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: '忽略' }));
-    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', 'reject'));
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    await user.click(decision === 'accept' ? apply : screen.getByRole('button', { name: '忽略' }));
+    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', decision));
   });
 
   it.each(['create', 'update'] as const)('%s 保存失败保留草稿并允许原样重试', async (kind) => {
