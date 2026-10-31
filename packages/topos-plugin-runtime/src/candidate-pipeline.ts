@@ -17,6 +17,7 @@ import {
 } from './activation-failure.js';
 import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-graph.js';
 import { nativeCapabilityUnavailable } from './native-capability-policy.js';
+import { schedulePluginImports, type PluginImportResult } from './plugin-import-schedule.js';
 import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 /** 插件只认发行 catalog（design §23.2）；非内置安装来源已删除。 */
@@ -139,6 +140,26 @@ function activated(outcome: PluginActivationOutcome | undefined): boolean {
   return outcome?.state === 'active' || outcome?.state === 'degraded';
 }
 
+/** 把调度器的落定结果还原成串行时 `await candidate.load()` 的语义：失败就抛出原错误。 */
+async function importedModule(
+  pending: Promise<PluginImportResult> | undefined,
+): Promise<ToposPluginModule> {
+  const result = await pending;
+  if (result?.kind === 'loaded') {
+    return result.module;
+  }
+  if (result?.kind === 'failed') {
+    throw result.error;
+  }
+  /*
+   * 被调度器跳过（或没有调度结果）的插件，激活循环本应在依赖判定那一步就拦下；走到这里是运行时内部
+   * 不变式被破坏，不是哪个依赖插件的问题，文案据实说明，不把原因归给依赖方。
+   */
+  throw new Error(
+    '该插件未加载：插件运行时内部状态不一致，与它依赖的插件无关。请重新启动应用；仍出现时请向产品维护方反馈。',
+  );
+}
+
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
@@ -169,6 +190,8 @@ export async function activateCandidates(
     );
   }
 
+  /* import 按依赖分层并发进行；激活仍按拓扑序逐个进行，注册表与诊断顺序与串行时相同。 */
+  const imports = schedulePluginImports(graph.ordered, candidatesById);
   const activations: PluginActivation[] = [];
   for (const manifest of graph.ordered) {
     const dependencyFailure = manifest.capability.dependencies.find(
@@ -194,7 +217,7 @@ export async function activateCandidates(
       continue;
     }
     try {
-      const module = await candidate.load();
+      const module = await importedModule(imports.get(manifest.id));
       const activation = await activatePlugin({
         manifest,
         generation: 1,
@@ -219,6 +242,9 @@ export async function activateCandidates(
       outcomes.set(manifest.id, failed(manifest.id, error));
     }
   }
+
+  /* 依赖方的 import 可能先于被依赖方 activate() 失败就已发出；管线返回前等它们落定，不留迟到的模块求值。 */
+  await Promise.all(imports.values());
 
   let revoking: Promise<void> | undefined;
   return Object.freeze({
