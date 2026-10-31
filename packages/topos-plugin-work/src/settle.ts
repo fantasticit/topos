@@ -44,6 +44,7 @@
 import type { AgentEventSink, BlobLocator } from '@topos/core';
 
 import { jobSettledDisplayEvent } from './display.js';
+import { messageOf } from './error-message.js';
 import type { JobOutcome } from './job.js';
 import { isTerminalStatus } from './terminal.js';
 import type { WorkId, WorkItem, WorkRejectionCode, WorkStatus, WorkStore } from './types.js';
@@ -203,10 +204,6 @@ export interface WorkSettler {
   settleJob(attempt: WorkItem, outcome: JobOutcome): Promise<WorkSettleOutcome>;
   /** 成员收场的直接出口。启动时原 attempt 提供不可伪造的 CAS 身份。 */
   settleMember(attempt: WorkItem, outcome: MemberSettlementInput): Promise<WorkSettleOutcome>;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {

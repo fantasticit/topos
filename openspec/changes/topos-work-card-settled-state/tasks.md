@@ -30,8 +30,18 @@
     不复活」——起跑总在收场之前，这一顺序在真实路径上不会出现，去掉兜底后它不再成立也不需要成立。
   - 会话状态有界（`SESSION_STATE_LIMIT`，最近使用，活着的不淘汰）；变异：不淘汰 1 红、淘汰不看活着 1 红、命中不刷新 1 红
     （补「按最近使用」用例后；补之前 0 红）。
-  - 整理：`messageOf` 收进 `error-message.ts`（四处重复）；`presenter.ts` 的 `running` / `live` 改名 `live` / `rows`；
+  - 整理：`messageOf` 收进 `error-message.ts`（四处重复；另两处第四棒补齐）；`presenter.ts` 的 `running` / `live` 改名 `live` / `rows`；
     `workCardDisplayOf` 的 `live` 改必传；`focus` 不再收运行标识。
+- [x] 第四棒（评审修订）：
+  - 平台包（core、app、plugin-runtime 的 src 与 test）注释不再引用本 change 名（名字里含插件词），改写成机制描述；
+    `agent.ts` 起跑那一刀「今天只有一条：收孤儿」的过时注释改为不认识任何一条贡献方。
+  - core 两条汇总错误改成用户读得懂、带下一步的措辞，内部细节在 `errors` / `cause`。Red：core 2 红（消息不含内部机制词、
+    起跑错误作为 `cause`）。变异：文案改回内部词 core composition 2 红；去掉 `cause` 1 红。
+  - 工作项扩展 `prepare` 半途失败自己撤销记活（`undoBegin`，理由见 design「第四棒」）。Red：接线 1 红
+    （`expected 'circle-notch' to be 'list-checks'`）。变异：不撤销 插件全量 1 红；撤销时发帧错误外抛（顶替原错误）
+    补「原错误上抛」断言前 0 红、补后 1 红。
+  - `failStart` 末尾为类型兜底的不可达 `throw` 去掉：`combine` 首项单列、返回要抛的错误，调用处直接 `throw`。
+  - `settle.ts` / `stalled-dispatch.ts` 残留的两份 `messageOf` 改为复用 `error-message.ts`。
 - [ ] 真机验收截图（亮 / 暗 / 窄窗，注明构建短 SHA）——本次未做，需在桌面端真机补拍。
 
 ## 未决

@@ -114,7 +114,7 @@ export function guardedRunInterceptor(
 
 /**
  * 内层 `prepare` 已成功而代已失效：从 core 看是「这一条起跑失败」，不会再对它收场；守卫因此在拒绝之前
- * 自己调内层 `settle`，保持「内层 `prepare` 成功 ⇒ 内层 `settle` 必被调」（`topos-work-card-settled-state` 第三棒）。
+ * 自己调内层 `settle`，保持「内层 `prepare` 成功 ⇒ 内层 `settle` 必被调」（`prepare` 与 `settle` 成对）。
  * 收场也抛错时两个错误一起上抛。
  */
 async function assertActiveAfterPrepare(

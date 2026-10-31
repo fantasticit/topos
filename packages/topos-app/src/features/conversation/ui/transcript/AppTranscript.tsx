@@ -890,7 +890,7 @@ function isProcessRow(row: GuiRow): boolean {
 /**
  * 过程还在走：未冻结的过程行，插件卡的活动摘要仍未终结，或卡上还有条目标着在跑。
  *
- * 条目块只认 `running`（`topos-work-card-settled-state`）：待办、受阻是「还没做完」，不是「正在做」，
+ * 条目块只认 `running`：待办、受阻是「还没做完」，不是「正在做」，
  * 成功结束的一轮不该因为卡上留着它们就把整轮过程钉在正文里。判据只看闭集标记，不认插件。
  */
 function isActiveProcess(row: GuiRow): boolean {

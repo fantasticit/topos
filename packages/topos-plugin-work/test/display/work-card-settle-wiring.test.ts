@@ -170,6 +170,52 @@ describe('起跑失败与收场隔离（第三棒）', () => {
   });
 });
 
+describe('工作项扩展自己的起跑半途失败', () => {
+  it('记活之后重发卡时事件出口抛错：起跑失败，会话不再被记为在跑，之后的写入卡头不转', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const { events, config } = await seededInProgress(fixture);
+    let explode = true;
+    const thrown: Error[] = [];
+    const guarded = {
+      ...config,
+      events: (event: AgentEvent) => {
+        if (explode && event.type === '$unknown' && event.unknownType === WORK_CARD_EVENT) {
+          const error = new Error('事件出口不可用');
+          thrown.push(error);
+          throw error;
+        }
+        config.events(event);
+      },
+    };
+
+    const rejected = await createAgent(fixture.run, {
+      modelName: 'm',
+      deploymentMode: 'workspace-write',
+      requiredEnforcement: 'full',
+      agentExtensions: [workAgentExtension()],
+      ...guarded,
+    })
+      .start({ input: userInput('继续') })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    expect(rejected).toBe(thrown[0]);
+    // 撤销时重发也撞上同一个出口：那个错误不顶替原错误。
+    expect(thrown.length).toBeGreaterThan(1);
+    expect(events.map((event) => event.type)).not.toContain('run.started');
+
+    explode = false;
+    const store = workStoreFor(fixture.run, guarded);
+    if (store === undefined) {
+      throw new Error('这条用例要一份工作项存储');
+    }
+    const renamed = await store.apply([{ kind: 'update', id: 'w1', title: '整理终稿' }]);
+    expect(renamed.ok).toBe(true);
+    expect(lastCardIcon(events)).toBe('list-checks');
+  });
+});
+
 describe('新一轮起跑重发清单卡', () => {
   it('上一轮收场后停在进行中：同一会话下一次运行起跑、模型尚未开口，卡头已重新转', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好'), textStep('接着来')] });

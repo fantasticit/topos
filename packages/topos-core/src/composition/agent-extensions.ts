@@ -120,7 +120,7 @@ export interface InstalledAgentExtensions {
    */
   prepare(): Promise<void>;
   claim(base: ClaimSource): ClaimSource;
-  /** 逐条收场，**彼此隔离**：一条抛错不跳过其余，跑完再汇总上抛（见 `raiseAll`）。 */
+  /** 逐条收场，**彼此隔离**：一条抛错不跳过其余，跑完再汇总上抛（见 `combine`）。 */
   settle(): Promise<void>;
   /**
    * `prepare` 已成功、主循环还没接管 `settle` 时起跑失败：收场已起跑的那几条，再把 `error` 上抛
@@ -142,21 +142,31 @@ async function settleEach(installations: readonly AgentInstallation[]): Promise<
   return errors;
 }
 
-/** 一个错误原样抛，多个汇总成 `AggregateError`——不吞任何一个。 */
-function raiseAll(errors: readonly unknown[], message: string): void {
-  if (errors.length === 1) {
-    throw errors[0];
+/*
+ * 汇总错误的 `message` 会被宿主原样送到界面（错误帧与失败原因），读者是用户：只说发生了什么与
+ * 下一步，不写这一层的内部叫法；逐条原因在 `errors` 里（起跑失败那一种另把起跑错误放进 `cause`），
+ * 留给日志与诊断。
+ */
+const SETTLE_FAILED_MESSAGE = '本次运行结束时，有多项后续处理未能完成。请重新发送消息重试。';
+const START_FAILED_MESSAGE = '本次运行未能开始，清理准备工作时也遇到了问题。请重新发送消息重试。';
+
+/** 一个错误原样返回，多个汇总成 `AggregateError`——不吞任何一个。首项单列，类型上保证非空。 */
+function combine(
+  first: unknown,
+  rest: readonly unknown[],
+  message: string,
+  cause?: unknown,
+): unknown {
+  if (rest.length === 0) {
+    return first;
   }
-  if (errors.length > 1) {
-    throw new AggregateError(errors, message);
-  }
+  return new AggregateError([first, ...rest], message, cause === undefined ? {} : { cause });
 }
 
 /** 起跑失败：收场已起跑的那几条，再把起跑错误（连同收场错误）上抛。 */
 async function failStart(error: unknown, started: readonly AgentInstallation[]): Promise<never> {
   const errors = await settleEach(started);
-  raiseAll([error, ...errors], '运行起跑失败，且已起跑的派生运行扩展收场时也出错');
-  throw error;
+  throw combine(error, errors, START_FAILED_MESSAGE, error);
 }
 
 /**
@@ -172,7 +182,7 @@ export function installAgentExtensions(
   const installed = extensions
     .map((extend) => extend(context))
     .filter((one): one is AgentInstallation => one !== undefined);
-  // `prepare` 与 `settle` 成对（`topos-work-card-settled-state` 第三棒）：记下谁已经起跑。
+  // `prepare` 与 `settle` 成对：记下谁已经起跑，起跑半途失败时只收场这几条。
   const started: AgentInstallation[] = [];
   return Object.freeze({
     tools: Object.freeze(installed.flatMap((one) => one.tools ?? [])),
@@ -191,7 +201,10 @@ export function installAgentExtensions(
       return installed.reduce<ClaimSource>((claim, one) => one.claim?.(claim) ?? claim, base);
     },
     async settle(): Promise<void> {
-      raiseAll(await settleEach(installed), '多个派生运行扩展收场时出错');
+      const errors = await settleEach(installed);
+      if (errors.length > 0) {
+        throw combine(errors[0], errors.slice(1), SETTLE_FAILED_MESSAGE);
+      }
     },
     abandon(error: unknown): Promise<never> {
       return failStart(error, started);

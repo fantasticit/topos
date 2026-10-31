@@ -3,7 +3,8 @@
  *
  *  - `prepare`：起跑前先把本次运行记成本会话活着的运行、重发清单卡与活动行，停在进行中的
  *    本会话项随之重新转（`topos-work-card-settled-state` 裁决 6，与 `settle` 对称）；再收孤儿
- *    工作项——**不给 `lifecycleId` 即不收**（分不清孤儿与在跑的活）。回收此前是 core 的
+ *    工作项——**不给 `lifecycleId` 即不收**（分不清孤儿与在跑的活）。其中任何一步抛错，先撤销记活
+ *    再上抛（见 `undoBegin`）。回收此前是 core 的
  *    `BUILTIN_AGENT_EXTENSIONS` 三条之一；用的是**本次运行那一份**存储，写入因此照常发 `work.delta`。
  *  - `settle`：运行收场、终态之前重发本会话的清单卡，没人在做的项随之停转
  *    （`topos-work-card-settled-state`）。只要配了工作项面就装，与 `lifecycleId` 无关。
@@ -64,6 +65,21 @@ async function reclaimOrphans(
   }
 }
 
+/**
+ * `prepare` 半途失败时撤销记活。core 对抛错的那一条不调 `settle`（「`prepare` 成功 ⇒ `settle` 必被调」
+ * 只覆盖成功的），不撤销的话这次运行永远留在活着的运行里，本会话停在进行中的项从此一直转。
+ *
+ * 撤销靠 `settle` 本身：它先把运行移出活着的运行、再发帧，所以发帧再抛错时撤销也已生效。
+ * 那个错误不再上抛——它与刚才让 `prepare` 失败的多半是同一个事件出口，上抛的只是原错误。
+ */
+async function undoBegin(settle: () => Promise<void>): Promise<void> {
+  try {
+    await settle();
+  } catch {
+    // 见上：撤销已在发帧之前生效。
+  }
+}
+
 /** 派生运行扩展本身：见文件头。 */
 export function workAgentExtension(): AgentExtension {
   return ({ run, config }) => {
@@ -74,9 +90,14 @@ export function workAgentExtension(): AgentExtension {
     const { lifecycleId } = work;
     const settle = () => settleWorkPresentation(run, config.events);
     const prepare = async (): Promise<void> => {
-      beginWorkPresentation(run, config.events);
-      if (lifecycleId !== undefined) {
-        await reclaimOrphans(run, config, lifecycleId);
+      try {
+        beginWorkPresentation(run, config.events);
+        if (lifecycleId !== undefined) {
+          await reclaimOrphans(run, config, lifecycleId);
+        }
+      } catch (error) {
+        await undoBegin(settle);
+        throw error;
       }
     };
     return { settle, prepare };

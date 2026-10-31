@@ -537,13 +537,13 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
         ...demoted,
       ]);
       await recordRunTools(run, loopSuite, deferral, fallbacks);
-      // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
-      // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
+      // **起跑前的那一刀**：各派生运行扩展的 `prepare`，做什么由贡献方自己决定，core 不认识任何一条。
+      // 位置：记完这次用的模型之后、挂拦截器之前。
       // 失败时它自己收场已起跑的那几条再上抛（与 `settle` 成对）。
       await installed.prepare();
       /*
        * **从这里起到主循环接管收场之前**，任何抛错都要把已起跑的扩展收场（`abandon`），
-       * 否则它们起跑时登记的东西永远等不到收场（`topos-work-card-settled-state` 第三棒）。
+       * 否则它们起跑时登记的东西永远等不到收场（`prepare` 与 `settle` 成对）。
        * 主循环一旦调过 `settle`，收场的责任就是它的，这里不再收第二遍。
        */
       let settling = false;

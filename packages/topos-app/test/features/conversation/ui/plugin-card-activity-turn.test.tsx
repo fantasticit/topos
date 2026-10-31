@@ -134,7 +134,7 @@ describe('还在跑的插件卡算过程还在走', () => {
 });
 
 /**
- * 条目块只认 `running` 标记（`topos-work-card-settled-state`，用户 2026-10-30 裁决）：待办、受阻不是
+ * 条目块只认 `running` 标记（用户 2026-10-30 裁决）：待办、受阻不是
  * 「过程还在走」，成功结束的一轮照常收进摘要；只有卡还声明有一项在跑才扣住。判据只看闭集标记，不认插件。
  */
 function itemsCard(seq: number, marks: readonly string[]): ServerFrame {
