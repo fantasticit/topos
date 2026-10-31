@@ -299,7 +299,7 @@ describe('浮层与分栏的几何', () => {
 
     expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(true);
     await page.locator('[data-inspector-close]').click();
-    await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+    await page.locator('[data-preview-column]').waitFor({ state: 'hidden', timeout: 3_000 });
     expect(await page.locator('body').getAttribute('data-window-close-clicks')).toBeNull();
     expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(true);
     await page.close();
@@ -328,7 +328,7 @@ describe('浮层与分栏的几何', () => {
       document.documentElement.dataset.bgImage = 'on';
     });
     await page.setViewportSize({ width: 720, height: 680 });
-    await page.locator('[data-preview-column]').waitFor({ state: 'detached' });
+    await page.locator('[data-preview-column]').waitFor({ state: 'hidden' });
     await page.locator('[data-inspector-toggle]').click();
     await page.locator('[data-preview-column]').waitFor();
 
@@ -378,7 +378,7 @@ describe('浮层与分栏的几何', () => {
       expect(column.right).toBeGreaterThanOrEqual(conversation.right);
 
       await page.keyboard.press('Escape');
-      await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+      await page.locator('[data-preview-column]').waitFor({ state: 'hidden', timeout: 3_000 });
       expect(await toggle.evaluate((el) => el === document.activeElement)).toBe(true);
       await page.close();
     },
@@ -405,7 +405,7 @@ describe('浮层与分栏的几何', () => {
     }
 
     await page.locator('[data-inspector-close]').click();
-    await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+    await page.locator('[data-preview-column]').waitFor({ state: 'hidden', timeout: 3_000 });
     expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
     await page.close();
   }, 180_000);

@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>插件界面保留 · UX 初稿 v3（S3b 补充）</title>
+    <!--
+      S3b 补充初稿（v3）：遮挡工作栏的弹窗里，非页面型界面断连同样出说明条。样式沿用 v2，
+      配色一律引真实的 tokens.css，零颜色字面量
+      （control/rules/ux-design-principles.md §6.2）。暗色档由 `:root[data-scheme='dark']` 驱动；
+      同一份设计源用 `?scheme=dark` 切换。
+      出图：PLAYWRIGHT_MODULE=<...>/node_modules/playwright node render-ux-v3.mjs
+      图中「示例插件」代表任何插件提供的界面，不指具体插件。
+    -->
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+        document.title += '（暗色）';
+      }
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      /* tokens.css 把文档根钉成视口高并裁掉溢出；初稿是长页，需要按内容撑开。 */
+      html,
+      body {
+        height: auto;
+        overflow: visible;
+      }
+      body {
+        margin: 0;
+        padding: 28px 32px 32px;
+        width: 1216px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+        font-size: var(--fs-sm);
+      }
+      h1 {
+        font-size: var(--fs-xl);
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: var(--fs-md);
+        margin: 30px 0 4px;
+      }
+      .meta,
+      .lead {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        margin-bottom: 14px;
+        line-height: 1.6;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px 20px;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .step {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+      }
+      .no {
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--subtle));
+      }
+      .trigger {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        line-height: 1.55;
+        min-height: 4.4em;
+      }
+      /* ---- 桌面窗口缩略 ---- */
+      .desk {
+        position: relative;
+        height: 214px;
+        border-radius: var(--radius-card);
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--muted));
+        overflow: hidden;
+        display: flex;
+      }
+      .side {
+        width: 74px;
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border-right: 1px solid hsl(var(--border));
+        font-size: var(--fs-2xs);
+      }
+      .side span {
+        padding: 3px 6px;
+        border-radius: var(--radius-chip);
+        white-space: nowrap;
+      }
+      .side span.on {
+        background: var(--active-bg);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: hsl(var(--card));
+        min-width: 0;
+      }
+      .bar {
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 0 10px;
+        border-bottom: 1px solid hsl(var(--border));
+        font-size: var(--fs-2xs);
+      }
+      .chip {
+        padding: 1px 8px;
+        border-radius: var(--radius-chip);
+        border: 1px solid hsl(var(--border));
+      }
+      .chip.on {
+        background: var(--active-bg);
+        font-weight: 600;
+      }
+      .split {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      .transcript {
+        flex: 1;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .inspector {
+        width: 150px;
+        border-left: 1px solid hsl(var(--border));
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: var(--fs-2xs);
+      }
+      .line {
+        height: 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.1);
+      }
+      .head {
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+      }
+      /* ---- 插件界面内容（示意） ---- */
+      .plugin {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        position: relative;
+      }
+      .field {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        padding: 4px 8px;
+        font-size: var(--fs-2xs);
+        background: hsl(var(--background));
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--fs-2xs);
+        padding: 3px 0;
+        border-bottom: 1px solid hsl(var(--border) / 0.6);
+      }
+      .row.sel {
+        font-weight: 600;
+      }
+      .loading {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.04);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        min-height: 90px;
+      }
+      .spinner {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid hsl(var(--foreground) / 0.15);
+        border-top-color: hsl(var(--foreground) / 0.6);
+        margin: 0 auto 4px;
+      }
+      .blank {
+        flex: 1;
+        min-height: 90px;
+        border-radius: var(--radius-control);
+        border: 1px dashed hsl(var(--border));
+        display: grid;
+        place-items: center;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+      }
+      .modal {
+        position: absolute;
+        inset: 34px 40px 16px 120px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+        border: 1px solid hsl(var(--border));
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .modal .title {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+      }
+      .hiddenbox {
+        position: absolute;
+        inset: 34px 40px 16px 120px;
+        border-radius: var(--radius-panel);
+        border: 1px dashed hsl(var(--border));
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        line-height: 1.7;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.06);
+      }
+      /* ---- 断连冻结 ---- */
+      .notice {
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        padding: 5px 8px;
+        border-radius: var(--radius-control);
+        border: 1px solid hsl(var(--tone-amber) / 0.55);
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+      }
+      /* 形状判据：断开的两段链环；不靠颜色，文字是主判据 */
+      .glyph {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        margin-top: 1px;
+        color: hsl(var(--tone-amber));
+      }
+      .frozen {
+        opacity: 0.55;
+      }
+      .callout {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        border-left: 2px solid hsl(var(--border));
+        padding-left: 8px;
+        line-height: 1.6;
+      }
+      /* ---- 时间轴 ---- */
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        font-variant-numeric: tabular-nums;
+      }
+      .notes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        margin-top: 30px;
+        font-size: var(--fs-2xs);
+        line-height: 1.7;
+      }
+      .notes h3 {
+        font-size: var(--fs-xs);
+        margin: 0 0 6px;
+      }
+      .notes ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+    
+      /* ---- v2 补充：小槽位与全局提示 ---- */
+      .desk.narrow {
+        width: 190px;
+      }
+      .inspector.wide {
+        width: 190px;
+      }
+      .offline {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-right: auto;
+        color: hsl(var(--tone-rose));
+        font-weight: 600;
+      }
+      .wifi {
+        width: 10px;
+        height: 10px;
+        border: 1.5px solid currentColor;
+        border-radius: 50% 50% 0 0;
+        border-bottom: none;
+        position: relative;
+      }
+      .wifi::after {
+        content: '';
+        position: absolute;
+        left: -3px;
+        top: 4px;
+        width: 15px;
+        border-top: 1.5px solid currentColor;
+        transform: rotate(-40deg);
+      }
+      .composer {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--background));
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        margin-top: auto;
+      }
+      .composer .input {
+        padding: 8px 10px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+      }
+      .transcript > .input {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: 6px 10px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        margin-top: auto;
+      }
+      .band {
+        height: 26px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        border-bottom: 1px solid hsl(var(--border) / 0.6);
+        overflow: hidden;
+      }
+      .band.clipped {
+        height: 22px;
+        align-items: flex-start;
+        padding: 0;
+      }
+      .pill {
+        font-size: var(--fs-2xs);
+        padding: 1px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.06);
+      }
+      .tools {
+        display: flex;
+        justify-content: flex-end;
+        padding: 0 10px 6px;
+      }
+      .ring {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid hsl(var(--foreground) / 0.25);
+        border-top-color: hsl(var(--foreground) / 0.7);
+      }
+      .card {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        padding: 6px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .notice.mini {
+        padding: 3px 6px;
+      }
+      .notice.overlap {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        top: 6px;
+      }
+      .glyphbox {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        margin-top: 1px;
+        border: 1.5px dashed hsl(var(--tone-amber));
+        border-radius: 3px;
+      }
+
+      /* ---- v3 补充：遮挡工作栏的弹窗 ---- */
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: hsl(var(--foreground) / 0.28);
+      }
+      .dialog {
+        position: absolute;
+        inset: 18px 22px 18px 22px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+        border: 1px solid hsl(var(--border));
+        display: flex;
+        overflow: hidden;
+      }
+      .dialog .nav {
+        width: 72px;
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border-right: 1px solid hsl(var(--border));
+        font-size: var(--fs-2xs);
+      }
+      .dialog .nav span {
+        padding: 3px 6px;
+        border-radius: var(--radius-chip);
+        white-space: nowrap;
+      }
+      .dialog .nav span.on {
+        background: var(--active-bg);
+        font-weight: 600;
+      }
+      .dialog .body {
+        flex: 1;
+        min-width: 0;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .dialog .title {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+      }
+      .layout-tag {
+        font-weight: 400;
+        color: hsl(var(--subtle));
+      }
+      .superseded {
+        border: 1px solid hsl(var(--tone-amber) / 0.55);
+        border-radius: var(--radius-control);
+        padding: 8px 10px;
+        font-size: var(--fs-2xs);
+        line-height: 1.7;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>S3b 补充：遮挡工作栏的弹窗里，非页面型界面断连同样出说明条</h1>
+    <div class="meta">
+      v3 · 2026-10-30 · S3b 补充规则 · 用户已确认（2026-10-30）· 设计源 ux-draft-v3.html · change
+      topos-plugin-surface-retention。只改 S3b 的判据，说明条样式、文案、冻结方式与 v2 / S3 完全相同。图中「示例插件」代表任何插件提供的界面。
+    </div>
+
+    <h2>判据：页面型布局，或挂在遮挡工作栏的弹窗里</h2>
+    <div class="lead">
+      v2 让非页面型（inline / popover）断连只冻结、把说明交给工作栏「未连接」，前提是工作栏看得见。设置弹窗（插件栏目、诊断块）与工作栏弹窗带遮罩盖住工作栏，而契约允许这两处的界面声明 inline。挂载点只陈述「我在遮挡工作栏的弹窗里」这一个容器事实，判据不按槽位、不按插件。
+    </div>
+    <div class="grid">
+      <div class="frame">
+        <div class="step"><span class="no">①</span>设置弹窗插件栏目里的 inline 界面</div>
+        <div class="trigger">遮罩盖住工作栏，「未连接」看不见：界面顶部出与页面型相同的说明条；内容降对比度、整块不可交互、不可聚焦，尺寸不变；读屏读到说明条（role=status）。诊断块同此。</div>
+        <div class="desk">
+          <div class="side"><span class="on">会话甲</span></div>
+          <div class="main">
+            <div class="bar"><span class="offline"><span class="wifi"></span>未连接</span><span class="chip">示例插件</span></div>
+            <div class="transcript"><div class="line" style="width: 70%"></div><div class="line" style="width: 52%"></div></div>
+          </div>
+          <div class="scrim"></div>
+          <div class="dialog">
+            <div class="nav"><span>通用</span><span class="on">示例插件</span><span>诊断</span></div>
+            <div class="body">
+              <div class="title"><span>示例插件 <span class="layout-tag">· inline</span></span><span>✕</span></div>
+              <div class="notice"><span class="glyphbox"></span><span>与后台服务的连接已中断，以下为中断前的内容，可能不是最新。连接恢复后将自动更新，无需操作。</span></div>
+              <div class="plugin frozen">
+                <div class="field">示例设置项：已开启</div>
+                <div class="row"><span>条目一</span><span>已同步</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">②</span>工作栏弹窗里的 inline 界面</div>
+        <div class="trigger">工作栏按钮打开的观察面弹窗同样带遮罩：说明条在弹窗正文顶部，内容冻结；弹窗保持打开，关闭键可用。</div>
+        <div class="desk">
+          <div class="side"><span class="on">会话甲</span></div>
+          <div class="main">
+            <div class="bar"><span class="offline"><span class="wifi"></span>未连接</span><span class="chip">示例插件</span></div>
+            <div class="transcript"><div class="line" style="width: 70%"></div><div class="line" style="width: 52%"></div></div>
+          </div>
+          <div class="scrim"></div>
+          <div class="dialog">
+            <div class="body">
+              <div class="title"><span>示例观察面 <span class="layout-tag">· inline</span></span><span>✕</span></div>
+              <div class="notice"><span class="glyphbox"></span><span>与后台服务的连接已中断，以下为中断前的内容，可能不是最新。连接恢复后将自动更新，无需操作。</span></div>
+              <div class="plugin frozen">
+                <div class="row sel"><span>▸ 项一</span><span>进行中</span></div>
+                <div class="row"><span>项二</span><span>等待</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="step"><span class="no">③</span>对照：同一 inline 界面在工作栏可见处</div>
+        <div class="trigger">挂在输入框扩展等工作栏看得见的位置时，仍按 v2 只冻结、不出说明条，断连由工作栏「未连接」统一表达。整屏只有一处断连表达。</div>
+        <div class="desk">
+          <div class="side"><span class="on">会话甲</span></div>
+          <div class="main">
+            <div class="bar"><span class="offline"><span class="wifi"></span>未连接</span><span class="chip">示例插件</span></div>
+            <div class="transcript">
+              <div class="line" style="width: 70%"></div>
+              <div class="composer">
+                <div class="band frozen"><span class="pill">示例扩展：已选 2 项</span></div>
+                <div class="input">输入消息…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div>
+        <h3>交互约定与验收</h3>
+        <ul>
+          <li>说明条判据：layout 为页面型（page、workspace、panel 与检视分区），或挂载点声明处在遮挡工作栏的弹窗里。只此一处判据。</li>
+          <li>外观不新增：就是 S3 / S3b-1 页面型那一条说明条，同一图标、同一句三段式文案。</li>
+          <li>冻结方式同 v2：降对比度、整块 inert、尺寸不变；弹窗本身保持可关闭。</li>
+          <li>插件页里的配置二级页是插件页正文的一个状态，不在弹窗里，工作栏可见，不算遮挡。</li>
+          <li>亮 / 暗主题、窄窗 390 px（说明条换行不溢出）、减少动态效果：静态表达，即时出现、即时消失。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>对 v2 的更正</h3>
+        <ul>
+          <li>v2「核实到的全局提示」一条写着「设置里的插件界面全是页面型，自带 S3 说明条」。这一前提不成立：契约（surface-declaration.ts）不禁止设置与工作栏弹窗声明 inline。本稿取代 v2 的这一句，v2 其余内容不变。</li>
+          <li>顺序如实记录：这条规则的实现（提交 9e6f757d8）早于本初稿，违反「先初稿后实现」；本稿与用户确认（2026-10-30）为事后补齐。</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>

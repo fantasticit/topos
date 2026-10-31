@@ -9,7 +9,7 @@ import styles from './plugin-config-page.module.css';
 
 type HostProps = Omit<
   ComponentProps<typeof PluginSurfaceHost>,
-  'surface' | 'active' | 'onDismiss' | 'onFailure'
+  'surface' | 'active' | 'visible' | 'onDismiss' | 'onFailure'
 >;
 
 /**
@@ -29,12 +29,17 @@ export function PluginConfigPage(props: {
     | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
     | undefined;
   readonly host: HostProps;
+  /** 由保留层隐藏时为假：界面保留会话与状态，但暂停活动；重新显示时焦点回到页首。 */
+  readonly visible?: boolean | undefined;
 }) {
   const { entry } = props;
+  const visible = props.visible !== false;
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
-    root.current?.focus();
-  }, [entry.pluginId]);
+    if (visible) {
+      root.current?.focus();
+    }
+  }, [entry.pluginId, visible]);
   return (
     <section
       ref={root}
@@ -55,7 +60,7 @@ export function PluginConfigPage(props: {
       {entry.settings === null ? null : (
         <div className={styles.surface} data-plugin-config-surface="true">
           {entry.active ? (
-            <ConfigSurface surface={entry.settings} host={props.host} />
+            <ConfigSurface surface={entry.settings} host={props.host} visible={visible} />
           ) : (
             <p className={styles.state} role="status" data-plugin-config-state="inactive">
               启用该插件后才能配置。
@@ -70,6 +75,7 @@ export function PluginConfigPage(props: {
 function ConfigSurface(props: {
   readonly surface: NonNullable<PluginConfigEntry['settings']>;
   readonly host: HostProps;
+  readonly visible: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -94,6 +100,7 @@ function ConfigSurface(props: {
       key={attempt}
       {...props.host}
       active
+      visible={props.visible}
       surface={props.surface}
       onDismiss={() => false}
       onFailure={() => setFailed(true)}

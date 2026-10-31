@@ -164,6 +164,18 @@
   display: none;
 }
 
+/* 「诊断」栏目里插件自有的诊断块（保留层里的一格）。 */
+.diagnosticsSurface {
+  width: 100%;
+  min-height: 32rem;
+}
+
+@media (max-width: 640px) {
+  .diagnosticsSurface {
+    min-height: 38rem;
+  }
+}
+
 .shortcutStack {
   display: flex;
   flex-direction: column;

@@ -182,7 +182,13 @@ describe('对话标题到右侧工作区文件栏', () => {
     view.rerender(<Surface call={call as HostBridge['call']} route="plugins" />);
 
     expect(document.querySelector('[data-inspector-toggle]')).toBeNull();
-    expect(document.querySelector('[data-preview-column]')).toBeNull();
+    expect(visibleColumn()).toBeNull();
     expect(document.querySelector('[data-transcript-preview-resizable="true"]')).toBeNull();
   });
 });
+
+/** 检视列关上后隐藏而不卸载（插件分区保留）：只算此刻看得见的那一列。 */
+function visibleColumn(): Element | null {
+  const column = document.querySelector('[data-preview-column]');
+  return column !== null && column.closest('[hidden]') === null ? column : null;
+}

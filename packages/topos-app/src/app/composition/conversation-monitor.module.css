@@ -4,6 +4,15 @@
   padding: 4px 14px 18px;
 }
 
+.sessionSections {
+  display: contents;
+}
+
+/* 作者样式的 display 盖过 [hidden]：保留着、此刻不显示的会话分区显式藏起来。 */
+.sessionSections[hidden] {
+  display: none;
+}
+
 .globalEmpty {
   margin: 22px 2px;
   color: hsl(var(--foreground) / 0.58);

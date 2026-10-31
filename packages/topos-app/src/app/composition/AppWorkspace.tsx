@@ -15,7 +15,6 @@ import { transcriptOf } from '@/app/composition/conversation-selection.js';
 import { type AppProps } from '@/app/app-props.js';
 import { AppProviders } from '@/app/composition/AppProviders.js';
 import { LazyAppSettings } from '@/app/composition/lazy-overlays.js';
-import { pluginDiagnosticsSurfacesOf } from '@/app/composition/PluginDiagnosticsSurfaces.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import { PluginFeedbackLayer } from '@/app/composition/PluginFeedback.js';
@@ -81,6 +80,7 @@ import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
+import { useSurfaceContexts } from './use-surface-contexts.js';
 
 /**
  * 等多久才画那张启动过渡页。
@@ -319,7 +319,6 @@ export function AppWorkspace(props: AppProps) {
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   const appearance = useAppearanceSurfacePort(state, dispatch, preferenceService);
-  const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
   const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
@@ -394,6 +393,7 @@ export function AppWorkspace(props: AppProps) {
         avatars={agentAvatars}
         pluginCatalog={live.pluginCatalog}
         onOpenLocalPage={onOpenLocalPage}
+        surfaceContexts={useSurfaceContexts(live)}
       >
         <NativeWindowControls />
         <StartupCurtainGate ready={startupCurtainReady(live)} />
@@ -449,7 +449,6 @@ export function AppWorkspace(props: AppProps) {
                 open={state.overlay === 'settings'}
                 {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                   diagnostics: diagnostics,
-                  diagnosticsExtensions: diagnosticSurfaces,
                   models: models,
                   modelChannels: modelChannels,
                   currentModelId: currentModelId,

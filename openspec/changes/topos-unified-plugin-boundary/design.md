@@ -1004,6 +1004,8 @@ route padding 故意改回 `0 20px` 后精确红 1 条，逐字节还原后全�
 
 ### 12.6 surface 资源交付
 
+> **注记（2026-10-29）**：本节 session URL「短期」的字面含义已被 [`topos-plugin-surface-retention`](../topos-plugin-surface-retention/design.md) 改写为「不可猜；挂载期间经 control 通道滑动续期，卸载或失效即吊销」（用户裁决 2026-10-29，宿主改为同一会话滑动续期、卸载即吊销）。下文原论证保留不改。
+
 host 依据目录与 surface lifecycle 提供不可被目录遍历的资源端点：runtime surface 要求 active，management
 surface 要求 trusted + compatible 且资源摘要有效。每个 surface 文档获得独立、不可猜的
 session URL，响应附带严格 CSP，入口及子资源必须匹配 catalog 摘要：

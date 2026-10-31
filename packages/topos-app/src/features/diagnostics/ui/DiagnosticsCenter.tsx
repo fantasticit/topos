@@ -38,7 +38,6 @@ export function DiagnosticsCenter(props: {
   sessions?: readonly ReplaySessionRef[] | undefined;
 
   onReplay?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
-  extensions?: ReactNode;
 }) {
   const { onCheck, onInspect } = props;
 
@@ -195,8 +194,6 @@ export function DiagnosticsCenter(props: {
           />
         </section>
       )}
-      {}
-      {props.extensions}
     </div>
   );
 }

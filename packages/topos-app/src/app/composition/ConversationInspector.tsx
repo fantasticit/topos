@@ -185,6 +185,8 @@ export function ConversationInspector(props: {
   readonly onOpenExternally?: ((url: string) => void) | undefined;
   readonly sections?: InspectorSectionsInput | undefined;
   readonly activityPlugins?: DockPluginInfo | undefined;
+  /** 关右栏、离开对话页时为真：整列隐藏而不卸载，插件分区保留（A 类）。 */
+  readonly hidden?: boolean | undefined;
 }) {
   const tabs: InspectorTab[] = [
     {
@@ -198,6 +200,7 @@ export function ConversationInspector(props: {
           background={props.background}
           onOpenFile={props.view.openFileEntry}
           sections={props.sections}
+          visible={props.hidden !== true}
           {...(props.activityPlugins === undefined ? {} : { plugins: props.activityPlugins })}
         />
       ),
@@ -273,8 +276,10 @@ export function ConversationInspector(props: {
 
   return (
     <div
-      ref={props.paneRef}
+      ref={props.hidden === true ? undefined : props.paneRef}
       className={styles.previewColumn}
+      hidden={props.hidden === true}
+      inert={props.hidden === true}
       data-preview-column="true"
       {...(props.workspaceFiles ? { 'data-testid': 'workspace-file-column' } : {})}
     >
@@ -316,7 +321,8 @@ export function ConversationInspector(props: {
             aria-labelledby={`inspector-tab-${tab.id}`}
             hidden={props.state.activeTab !== tab.id}
           >
-            {tab.panel}
+            {/* 列隐藏时只留「任务监控」（插件分区在里面保留）；文件、网页预览等照旧随关闭卸下。 */}
+            {props.hidden === true && tab.id !== 'monitor' ? null : tab.panel}
           </div>
         ))}
       </div>

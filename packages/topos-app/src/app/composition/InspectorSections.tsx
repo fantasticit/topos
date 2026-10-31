@@ -1,15 +1,21 @@
-import { LinkBreak, Warning } from '@phosphor-icons/react';
+import { Warning } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { FrozenNotice } from '@/app/routing/plugin-surface-loading.js';
+import { useDelayedSurfaceFeedback } from '@/app/routing/use-delayed-surface-feedback.js';
 import {
   SURFACE_LOAD_TIMEOUT_MS,
   useSurfaceLoadTimeout,
   type SurfaceFailureReason,
 } from '@/app/routing/plugin-surface-load.js';
-import type { PluginInspectorSurface } from '@/features/capabilities/data/index.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
+import type {
+  PluginCatalogRow,
+  PluginInspectorSurface,
+} from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /** 分区只用到宿主桥的这三格；结构化取用，便于替身与组合根各自提供。 */
@@ -34,6 +40,8 @@ const FIRST_LOAD_HEIGHT = 96;
 export interface InspectorSectionsInput {
   /** 目录里全部 conversation-inspector 分区，含停用插件的（供停用脚注取标题）。 */
   readonly surfaces: readonly PluginInspectorSurface[];
+  /** 包摘要取这一份：插件升级后分区卸下并按新摘要重开（隐藏会话里的同样）。 */
+  readonly catalog?: readonly Pick<PluginCatalogRow, 'id' | 'digest'>[] | undefined;
   readonly bridge?: SectionBridge | undefined;
   readonly conversation?: SectionConversation | undefined;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
@@ -55,15 +63,6 @@ export interface InspectorNativeNode extends InspectorNativeModule {
 
 type StatusUpdate = (previous: InspectorSectionStatus) => InspectorSectionStatus;
 
-/** 断连期间沿用上一次的桥：分区冻结而不是卸载，重连拿到新桥后自然换新会话与端口。 */
-function useLastBridge(bridge: SectionBridge | undefined): SectionBridge | undefined {
-  const last = useRef(bridge);
-  if (bridge !== undefined) {
-    last.current = bridge;
-  }
-  return last.current;
-}
-
 /** 本次打开期间见过处于可用状态的分区；检视列卸载即清空（停用脚注不常驻）。 */
 function useSeenSections(surfaces: readonly PluginInspectorSurface[]): ReadonlyMap<string, string> {
   const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
@@ -84,7 +83,7 @@ function useSeenSections(surfaces: readonly PluginInspectorSurface[]): ReadonlyM
   return seen;
 }
 
-function useSectionStatuses(bridge: SectionBridge | undefined) {
+function useSectionStatuses() {
   const [statuses, setStatuses] = useState<ReadonlyMap<string, InspectorSectionStatus>>(new Map());
   const update = useCallback((key: string, next: StatusUpdate) => {
     setStatuses((previous) => {
@@ -93,16 +92,7 @@ function useSectionStatuses(bridge: SectionBridge | undefined) {
       return updated;
     });
   }, []);
-  // 新连接即新会话：去掉计数与答复，保留高度作占位。
-  useEffect(() => {
-    setStatuses((previous) => {
-      const reset = new Map<string, InspectorSectionStatus>();
-      for (const [key, status] of previous) {
-        reset.set(key, { phase: 'loading', height: status.height });
-      }
-      return reset;
-    });
-  }, [bridge]);
+  // 状态不随换桥清空：承载器经新桥续期同一会话，界面不重载，上次的计数与高度仍然成立。
   return { statuses, update };
 }
 
@@ -111,11 +101,18 @@ export function InspectorSections(props: {
   readonly natives: readonly InspectorNativeNode[];
   /** 此刻替活动行说话的分区所属插件（design §23.22）；App 自带的「任务」分区据此让位。 */
   readonly onAbsorbingOwners?: ((owners: ReadonlySet<string>) => void) | undefined;
+  /** 这一份分区此刻显示着（当前会话且检视列打开）；隐藏时界面保留但暂停活动、不计加载时限。 */
+  readonly visible?: boolean | undefined;
 }) {
   const { input } = props;
-  const bridge = useLastBridge(input.bridge);
-  const frozen = input.bridge === undefined;
-  const { statuses, update } = useSectionStatuses(bridge);
+  /*
+   * 断连时承载器拿到的就是「无桥」，与其他槽位走同一条冻结路径：会话保留、不经已断开的桥续期或重开，
+   * 重连后经新桥续期（成功换绑，被拒或已过期作废重开）。不沿用旧桥：经已断开的桥续期会在越过
+   * 有效期时作废并重开失败，分区停在失败态。
+   */
+  const bridge = input.bridge;
+  const frozen = bridge === undefined;
+  const { statuses, update } = useSectionStatuses();
   const seen = useSeenSections(input.surfaces);
   const layout = inspectorLayoutOf({
     surfaces: input.surfaces,
@@ -135,11 +132,12 @@ export function InspectorSections(props: {
 
   return (
     <>
+      {/* 整组只一条，措辞与页面型界面的断连说明同源（UX S3b）。 */}
       {frozen && hasSections ? (
-        <p className={styles.degraded} data-inspector-disconnected="true" role="status">
-          <LinkBreak aria-hidden="true" size={16} />
-          后台服务连接中断。重新连接后将恢复此界面。
-        </p>
+        <FrozenNotice
+          className={styles.degraded}
+          marker={{ 'data-inspector-disconnected': 'true' }}
+        />
       ) : null}
       {layout.empty ? (
         <p className={monitorStyles.globalEmpty} data-monitor-empty="true">
@@ -162,7 +160,9 @@ export function InspectorSections(props: {
             surface={entry.surface}
             status={statuses.get(entry.key) ?? LOADING_STATUS}
             visible={entry.visible}
+            shown={props.visible !== false}
             frozen={frozen}
+            digest={digestOf(input.catalog ?? [], entry.surface.pluginId)}
             bridge={bridge}
             conversation={input.conversation}
             workspace={input.workspace}
@@ -199,7 +199,10 @@ function InspectorSection(props: {
   readonly surface: PluginInspectorSurface;
   readonly status: InspectorSectionStatus;
   readonly visible: boolean;
+  /** 整份分区（会话、检视列）此刻显示着。 */
+  readonly shown: boolean;
   readonly frozen: boolean;
+  readonly digest: string;
   readonly bridge: SectionBridge | undefined;
   readonly conversation: InspectorSectionsInput['conversation'];
   readonly workspace: InspectorSectionsInput['workspace'];
@@ -235,9 +238,22 @@ function InspectorSection(props: {
     [onStatus],
   );
   // 分区以「首次上报」为就绪：握手了却一直不上报的，同样在统一加载时限后转失败态。断连冻结期间不计时。
-  useSurfaceLoadTimeout(status.phase === 'loading' && !props.frozen, generation, () =>
-    onFailure('timeout'),
+  useSurfaceLoadTimeout(
+    status.phase === 'loading' && !props.frozen && props.shown,
+    generation,
+    () => onFailure('timeout'),
   );
+  /*
+   * 包摘要变了（插件升级）：显示着的按新摘要重开；隐藏着的先卸下并吊销，下次显示再按新摘要开，
+   * 不为看不见的分区签发。
+   */
+  const [mountedDigest, setMountedDigest] = useState(props.digest);
+  if (props.shown && mountedDigest !== props.digest) {
+    setMountedDigest(props.digest);
+  }
+  const outdated = mountedDigest !== props.digest;
+  // 自带占位同样延迟 150 ms（UX S4）：很快就绪的分区不闪一下骨架。
+  const placeholder = useDelayedSurfaceFeedback(status.phase !== 'loading', true);
   const reload = () => {
     focusAfterReload.current = true;
     onStatus((previous) => ({ phase: 'loading', height: previous.height }));
@@ -282,7 +298,7 @@ function InspectorSection(props: {
           data-inspector-body="true"
           style={{ height: `${String(status.height ?? FIRST_LOAD_HEIGHT)}px` }}
         >
-          {status.phase === 'loading' ? (
+          {placeholder ? (
             <div className={styles.skeleton} role="status">
               <i />
               <i />
@@ -292,8 +308,10 @@ function InspectorSection(props: {
           ) : null}
           <div className={styles.frame} data-ready={String(status.phase === 'ready')}>
             <PluginSurfaceHost
-              key={generation}
-              active
+              key={`${String(generation)}:${mountedDigest}`}
+              active={!outdated}
+              /* 按需分区自报有内容前也要能上报，所以只看整份分区是否显示，不看本分区是否占版面。 */
+              visible={props.shown}
               bridge={props.bridge}
               {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
               {...(props.workspace === undefined ? {} : { workspace: props.workspace })}

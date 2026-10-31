@@ -2,6 +2,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginComposerAddons } from '@/app/composition/PluginComposerAddons.js';
+import { ComposerAddressContext } from '@/features/conversation/ui/composer/composer-address.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
 afterEach(cleanup);
@@ -95,4 +96,91 @@ describe('目录声明的输入区扩展面', () => {
       container.querySelector('iframe[data-plugin-surface="composer-companion"]'),
     ).not.toBeNull();
   });
+
+  it('交给别家时隐藏而不卸载：条件来回切换不再打开会话，iframe 仍是同一个', async () => {
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/composer.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : {},
+    );
+    const [plugin] = catalogOf('active');
+    const catalog: readonly PluginCatalogRow[] = [
+      {
+        ...plugin!,
+        surfaces: plugin!.surfaces.map((surface) => ({
+          ...surface,
+          composerVisibility: 'held' as const,
+        })),
+      },
+    ];
+    const view = (holder: string) => (
+      <ComposerAddressContext.Provider value={{ holder, annotate: () => undefined }}>
+        <PluginComposerAddons
+          bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
+          catalog={catalog}
+        />
+      </ComposerAddressContext.Provider>
+    );
+    const { container, rerender } = render(view('@fixture/composer-addon'));
+    const frame = await waitFor(() => {
+      const found = container.querySelector('iframe');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    rerender(view('@fixture/other'));
+    expect(container.querySelector('[data-plugin-composer-addon]')?.hasAttribute('hidden')).toBe(
+      true,
+    );
+    rerender(view('@fixture/composer-addon'));
+    expect(container.querySelector('iframe')).toBe(frame);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
+  /*
+   * UX S3b：输入框扩展是非页面型布局。断连时只冻结，不在那一行里插说明条——框内那一行高度
+   * 固定、裁溢出，说明条放不下会把界面挤没；上方那块是零高叠层，说明条会叠在输入框上。
+   */
+  it.each([['top'], ['above']] as const)(
+    '断连时（%s）只冻结：同一 iframe、不可交互、不插说明条、那一行的高度不变',
+    async (placement) => {
+      const call = vi.fn(async (method: string) =>
+        method === 'plugin.surface.open'
+          ? {
+              path: '/plugin-surface/opaque/dist/composer.html',
+              nonce: 'surface-nonce',
+              sessionToken: 'surface-session',
+              generation: 1,
+            }
+          : {},
+      );
+      const catalog = catalogOf('active', placement === 'top' ? 'top' : undefined);
+      const view = (connected: boolean) => (
+        <PluginComposerAddons
+          {...(connected ? { bridge: { previewOrigin: 'http://127.0.0.1:43110', call } } : {})}
+          catalog={catalog}
+          placement={placement}
+        />
+      );
+      const { container, rerender } = render(view(true));
+      const frame = await waitFor(() => {
+        const found = container.querySelector('iframe');
+        expect(found).not.toBeNull();
+        return found;
+      });
+      const addon = container.querySelector<HTMLElement>('[data-plugin-composer-addon]');
+      const height = addon?.style.height;
+
+      rerender(view(false));
+
+      expect(container.querySelector('iframe')).toBe(frame);
+      expect(frame?.hasAttribute('inert')).toBe(true);
+      expect(container.querySelector('[data-surface-state="disconnected"]')).toBeNull();
+      expect(addon?.style.height).toBe(height);
+    },
+  );
 });

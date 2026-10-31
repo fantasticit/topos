@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>合成界面</title>
+  </head>
+  <body style="margin: 0; font: 13px system-ui">
+    <p style="margin: 0; padding: 8px 12px">合成界面</p>
+    <script>
+      // 只按平台握手协议说话（不引任何插件包）：连上之后报一次高度，供输入框那一行定高。
+      const query = new URLSearchParams(location.search);
+      window.addEventListener('message', (event) => {
+        const port = event.ports[0];
+        if (event.data?.kind !== 'topos.surface.connected' || port === undefined) {
+          return;
+        }
+        port.start();
+        port.postMessage({
+          kind: 'topos.surface.request',
+          requestId: 'r1',
+          capability: 'surface.report',
+          input: { height: 40 },
+        });
+      });
+      window.parent.postMessage(
+        {
+          kind: 'topos.surface.connect',
+          protocol: { major: 1, minor: 0 },
+          nonce: query.get('nonce'),
+          surfaceId: query.get('surface'),
+          generation: 1,
+        },
+        '*',
+      );
+    </script>
+  </body>
+</html>

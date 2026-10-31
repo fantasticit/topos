@@ -8,7 +8,7 @@ import '@/shared/theme/ui-material.css';
 import '@/shared/theme/native-chrome.css';
 import '@/shared/theme/antd-modal.css';
 
-import { ConversationOverlays } from '@/app/composition/ConversationOverlays.js';
+import { ConversationOverlayDialog } from '@/app/composition/ConversationOverlays.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 
 const surface = {
@@ -76,13 +76,12 @@ const bridge = {
 
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN} theme={antdTheme('light')}>
-    <ConversationOverlays
+    <ConversationOverlayDialog
+      open
       bridge={bridge}
       conversation={{ sessionId: 'session-1', title: '简短运行', pulse: 1 }}
       surface={surface}
       onClose={() => undefined}
-    >
-      <div />
-    </ConversationOverlays>
+    />
   </ConfigProvider>,
 );

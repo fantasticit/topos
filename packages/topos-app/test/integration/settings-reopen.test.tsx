@@ -50,7 +50,8 @@ const FIXTURE_PLUGIN = {
   ],
 };
 
-function hostWithPane(): ReturnType<typeof createFakeHost> {
+/** `renewal`：这条连接上的宿主是否还认得此前签发的界面会话（没重启 / 已重启）。 */
+function hostWithPane(renewal: 'renew' | 'reject' = 'renew'): ReturnType<typeof createFakeHost> {
   const bridge = createFakeHost();
   Object.defineProperty(bridge, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
   const inner = bridge.call.bind(bridge);
@@ -66,6 +67,15 @@ function hostWithPane(): ReturnType<typeof createFakeHost> {
         sessionToken: 'settings-session',
         generation: 1,
       };
+    }
+    if (method === 'plugin.surface.renew') {
+      bridge.calls.push({ method });
+      if (renewal === 'reject') {
+        throw Object.assign(new Error('rejected'), {
+          data: { code: 'PLUGIN_SURFACE_RENEWAL_REJECTED', reason: 'unknown' },
+        });
+      }
+      return { expiresAt: Date.now() + 300_000 };
     }
     if (method === 'desktop.settings') {
       return { displayName: '使用者', nameSkipped: true };
@@ -206,7 +216,7 @@ describe('关闭整个设置弹窗后重新打开', () => {
     });
   });
 
-  it('后台服务重连（换了一条连接）：旧页面整体作废，重开进入时在新连接上重新打开', async () => {
+  it('后台服务重连而宿主没重启：经新连接续期同一会话，重开仍是同一个 iframe，不再打开会话', async () => {
     useTestMessageChannel();
     const first = hostWithPane();
     const view = renderApp(first);
@@ -215,7 +225,30 @@ describe('关闭整个设置弹窗后重新打开', () => {
     closeSettings();
     await waitFor(() => expect(settingsOpen()).toBe(false));
 
-    const second = hostWithPane();
+    const second = hostWithPane('renew');
+    view.rerender(<App bridge={second} initial={initialState()} />);
+    await waitFor(() =>
+      expect(second.calls.some((call) => call.method === 'plugin.surface.renew')).toBe(true),
+    );
+
+    await openSettings();
+    fireEvent.click(query(`[data-settings-pane="${PANE}"]`) as HTMLElement);
+    expect(query(`iframe[data-plugin-surface="${SURFACE}"]`)).toBe(frame);
+    expect(frame.isConnected).toBe(true);
+    expect(opens(second)).toBe(0);
+    expect(opens(first)).toBe(1);
+  });
+
+  it('后台服务重连且宿主已重启（续期被拒）：隐藏的页面作废，重开进入时在新连接上重新打开', async () => {
+    useTestMessageChannel();
+    const first = hostWithPane();
+    const view = renderApp(first);
+    await openSettings();
+    const { frame } = await readyPane();
+    closeSettings();
+    await waitFor(() => expect(settingsOpen()).toBe(false));
+
+    const second = hostWithPane('reject');
     view.rerender(<App bridge={second} initial={initialState()} />);
     await waitFor(() => expect(frame.isConnected).toBe(false));
     // 关闭期间不在新连接上悄悄重开：只有用户再次进入那一格才打开。

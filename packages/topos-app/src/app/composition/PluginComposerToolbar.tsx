@@ -3,6 +3,8 @@ import { X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
+import { digestOf } from '@/app/routing/surface-identity.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -60,7 +62,7 @@ function ProgressRing(props: { readonly progress: number }) {
 
 function ComposerPopoverAddon(props: {
   readonly appearance?: AppearancePlatformPort | undefined;
-  readonly bridge: ToolbarBridge;
+  readonly bridge: ToolbarBridge | undefined;
   readonly conversation: ToolbarConversation;
   readonly surface: PluginCatalogSurface;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
@@ -105,6 +107,7 @@ function ComposerPopoverAddon(props: {
       >
         <PluginSurfaceHost
           active
+          visible={visible}
           appearance={props.appearance}
           bridge={props.bridge}
           composer={composer}
@@ -124,14 +127,12 @@ function ComposerPopoverAddon(props: {
       </div>
     </div>
   );
-  if (!visible) {
-    return null;
-  }
+  // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
   return (
     <Popover
       trigger="click"
       placement="topRight"
-      open={open}
+      open={open && visible}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
@@ -151,6 +152,7 @@ function ComposerPopoverAddon(props: {
         type="text"
         htmlType="button"
         data-composer-addon-trigger={surface.id}
+        hidden={!visible}
         aria-label={report.label ?? surface.title}
         aria-expanded={open}
         title={surface.title}
@@ -183,7 +185,9 @@ export function PluginComposerToolbar(props: {
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
   const { bridge, conversation } = props;
-  if (bridge === undefined || conversation === undefined) {
+  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
+  const connectedOnce = useLatched(bridge !== undefined);
+  if (!connectedOnce || conversation === undefined) {
     return null;
   }
   const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(
@@ -196,7 +200,7 @@ export function PluginComposerToolbar(props: {
     <>
       {surfaces.map((surface) => (
         <ComposerPopoverAddon
-          key={`${surface.pluginId}:${surface.id}`}
+          key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
           appearance={props.appearance}
           bridge={bridge}
           conversation={conversation}

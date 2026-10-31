@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConversationOverlays } from '@/app/composition/ConversationOverlays.js';
+import { RetainedConversationOverlays } from '@/app/composition/ConversationOverlays.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
@@ -27,6 +27,29 @@ const surface: PluginCatalogSurface = {
   layout: 'panel',
   lifecycle: 'runtime',
 };
+
+/** 旧形状的薄适配：工作栏只给出「此刻打开哪一个」，保留层自己决定留哪些。 */
+function ConversationOverlays(props: {
+  readonly bridge: HostBridge;
+  readonly conversation: { sessionId: string; title: string; pulse: number };
+  readonly onClose: () => void;
+  readonly surface?: PluginCatalogSurface | undefined;
+  readonly surfaces?: readonly PluginCatalogSurface[] | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      {props.children}
+      <RetainedConversationOverlays
+        bridge={props.bridge}
+        conversation={props.conversation}
+        onClose={props.onClose}
+        open={props.surface}
+        surfaces={props.surfaces ?? [props.surface ?? surface]}
+      />
+    </>
+  );
+}
 
 function bridgeOf(call: HostBridge['call']): HostBridge {
   return {
@@ -197,5 +220,41 @@ describe('目录声明的会话观察面', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('plugin.process-grants.confirm', { token: 'grant-token' }),
     );
+  });
+
+  it('关闭再打开、切到别的会话再切回：仍是同一个 iframe，不再打开会话', async () => {
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/index.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : {},
+    );
+    const bridge = bridgeOf(call);
+    const at = (sessionId: string, open: boolean) => (
+      <ConversationOverlays
+        bridge={bridge}
+        conversation={{ sessionId, title: sessionId, pulse: 1 }}
+        onClose={() => undefined}
+        surface={open ? surface : undefined}
+        surfaces={[surface]}
+      >
+        <div />
+      </ConversationOverlays>
+    );
+    const view = render(at('session-1', true));
+    const frame = await waitFor(() => {
+      const found = document.querySelector('iframe[data-plugin-surface="records"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    view.rerender(at('session-1', false));
+    view.rerender(at('session-2', false));
+    view.rerender(at('session-1', true));
+    expect(document.querySelector('iframe[data-plugin-surface="records"]')).toBe(frame);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
   });
 });

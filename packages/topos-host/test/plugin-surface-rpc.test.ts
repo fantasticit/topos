@@ -180,6 +180,45 @@ describe('plugin.surface.open', () => {
     );
   });
 
+  it('embedded 贡献换代后，旧会话续期回 contribution-changed；同代则续期成功', async () => {
+    const catalog = await catalogOf('active');
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/surface-host', version: '1.0.0', generation: 1 };
+    const contribution = { entry: 'dist/surface.js', export: 'mountPluginSurface' };
+    const retire = registry.register(first, 'surface', 'fixture-embedded', contribution);
+    await withHost(
+      async (host) => {
+        const call = (method: string, params: Record<string, unknown>) =>
+          dispatchControl(host, { jsonrpc: '2.0', id: 41, method, params });
+        const open = async () => {
+          const reply = await call('plugin.surface.open', {
+            pluginId: first.id,
+            surfaceId: 'fixture-embedded',
+          });
+          return (reply as { result: { sessionToken: string } }).result.sessionToken;
+        };
+        const sameGeneration = await open();
+        expect(await call('plugin.surface.renew', { sessionToken: sameGeneration })).toHaveProperty(
+          'result.expiresAt',
+        );
+
+        // 插件重新激活：旧 generation 的贡献撤下，新 generation 登记同样的入口。
+        retire();
+        registry.register({ ...first, generation: 2 }, 'surface', 'fixture-embedded', contribution);
+        expect(await call('plugin.surface.renew', { sessionToken: sameGeneration })).toMatchObject({
+          error: {
+            data: { code: 'PLUGIN_SURFACE_RENEWAL_REJECTED', reason: 'contribution-changed' },
+          },
+        });
+        // 新一代签发的会话照常续期。
+        expect(await call('plugin.surface.renew', { sessionToken: await open() })).toHaveProperty(
+          'result.expiresAt',
+        );
+      },
+      { pluginCatalog: catalog, pluginContributions: registry },
+    );
+  });
+
   it('非 bundled 来源即使声明与注册完全相符，也拒绝签发 embedded 会话', async () => {
     // 来源类型眼下只有 `bundled` 一个字面量（design §23.2），这条分支只能用合成目录条目走到：
     // embedded 等于完全信任（design §23.30），来源判据是它唯一的安全门。

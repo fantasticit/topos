@@ -1,4 +1,5 @@
 import type { HostBridge } from '@topos/ui/rpc.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   activeCatalogSurfaces,
@@ -33,7 +34,10 @@ export function PluginFeedback(props: {
   return (
     <>
       {activeCatalogSurfaces(props.catalog, 'app-feedback').map((surface) => (
-        <section key={`${surface.pluginId}:${surface.id}`} className={styles.feedback}>
+        <section
+          key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
+          className={styles.feedback}
+        >
           <PluginSurfaceHost
             active
             surface={surface}
