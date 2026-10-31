@@ -50,6 +50,7 @@ export function ComposerWorkspace(props: {
         type="text"
         className={styles.pill ?? ''}
         data-workspace-pick="true"
+        title={`工作区：${current?.name ?? ''}`}
         data-workspace-id={props.workspaceId}
         aria-expanded={open}
         onClick={() => {

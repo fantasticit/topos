@@ -183,35 +183,35 @@
 }
 
 /*
- * 右侧预览打开后，对话列会缩成半宽。此时工具条按输入框自身宽度换行，
- * 而不是继续服从整扇窗口的断点：模型选择与发送仍是一组，但不再挤出容器。
+ * 右侧预览打开后，对话列会缩成半宽。此时按输入框自身宽度收成图标，**不许换行**：折成两行
+ * 会让输入框在开合右栏时高度跳 44px（`topos-conversation-layout-stability`）。
+ *
+ * 判据只有这一处，不用 JS 量：量要等一帧以上，会把同一帧的变化拆开。标签留在 DOM 里，
+ * 只是视觉隐藏，读屏名称不变。
  */
 @container (max-width: 480px) {
-  .toolbar {
-    align-items: flex-end;
-    flex-wrap: wrap;
-  }
-
-  .toolbarLeft,
-  .toolbarRight {
-    width: 100%;
+  .toolbarLeft {
+    flex: 0 0 auto;
   }
 
   .toolbarRight {
+    flex: 1 1 0;
     justify-content: flex-end;
   }
 
-  .toolbarRight > div {
-    flex: 1 1 auto;
+  .toolbar :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking]) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .toolbarRight :global([data-composer-model='true']) {
-    width: 100%;
-    max-width: none;
-  }
-
-  .footer {
-    flex: 1 1 auto;
+  .toolbar
+    :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking])
+    > svg:last-child {
+    display: none;
   }
 }
 

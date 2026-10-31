@@ -25,3 +25,14 @@
     min-height: 44px;
   }
 }
+
+/* 只在输入框收成图标时出现：宽的时候标签已经说清了。判据与 `app-composer.module.css` 同一个数。 */
+.compactIcon {
+  display: none;
+}
+
+@container (max-width: 480px) {
+  .compactIcon {
+    display: block;
+  }
+}

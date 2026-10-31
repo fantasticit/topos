@@ -43,6 +43,7 @@ export function ComposerPermission(props: {
         type="text"
         className={styles.pill ?? ''}
         data-permission-pick="true"
+        title={`权限：${sandboxModeLabelOf(props.sandboxMode)}`}
         data-sandbox-mode={props.sandboxMode}
         aria-expanded={open}
         onClick={() => {
