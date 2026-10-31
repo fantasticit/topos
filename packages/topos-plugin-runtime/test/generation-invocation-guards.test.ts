@@ -123,6 +123,39 @@ describe('插件 contribution generation 调用期守卫', () => {
     await draining;
   });
 
+  it('补调的内层 settle 也抛错：对外沿用代失效那条面向用户的说明，两个错误都留在 errors 里', async () => {
+    const registry = createPluginContributionRegistry();
+    let draining: Promise<unknown> | undefined;
+    const settleFailure = new Error('settle failed');
+    const extension: AgentExtension = () => ({
+      async prepare() {
+        draining = registry.drain(PLUGIN);
+      },
+      async settle() {
+        throw settleFailure;
+      },
+    });
+    registry.register(PLUGIN, 'interceptor', 'agent', agentExtensionContribution(extension));
+    const snapshot = capturePluginContributionGenerationSnapshot(registry, new Set([PLUGIN.id]));
+    const installed = materializeAgentContributions(snapshot.registry).agentExtensions[0]?.(
+      {} as never,
+    );
+
+    const rejection = await installed?.prepare?.().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(rejection).toBeInstanceOf(AggregateError);
+    const [drift, settled] = (rejection as AggregateError).errors as [
+      Error & { code?: string },
+      Error,
+    ];
+    expect(drift.code).toBe('PLUGIN_CONTRIBUTION_GENERATION_DRIFT');
+    expect(settled).toBe(settleFailure);
+    expect((rejection as Error).message).toBe(drift.message);
+    await draining;
+  });
+
   it('同 owner 新 generation 并存时旧回调拒绝串代', async () => {
     const registry = createPluginContributionRegistry();
     let executed = 0;
