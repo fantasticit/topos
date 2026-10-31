@@ -23,9 +23,9 @@ export function memoryTagsOf(raw: string): readonly string[] {
 
 export function memorySourceLabelOf(source: EditableMemoryRecord['source']): string {
   if (source === 'model') {
-    return '模型写入';
+    return '对话中保存';
   }
-  return source === 'user' ? '用户维护' : '候选审核通过';
+  return source === 'user' ? '手动维护' : '审核后保存';
 }
 
 /** 建一次反复用：每条记忆都要调它，现建一个格式器要二十来微秒。 */

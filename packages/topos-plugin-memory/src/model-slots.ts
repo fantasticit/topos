@@ -4,7 +4,7 @@ import type { ModelBindingSlot } from '@topos/core';
 export const MEMORY_EMBEDDING_MODEL_SLOT: ModelBindingSlot = Object.freeze({
   key: 'topos.memory:embedding',
   label: '记忆语义检索模型',
-  hint: '用于理解不同措辞表达的相同意图；未配置时继续使用本地词法检索。',
+  hint: '根据语义查找相关记忆；未配置时使用关键词检索。',
   optional: true,
   requirements: Object.freeze({
     anyOf: Object.freeze([
@@ -17,7 +17,7 @@ export const MEMORY_EMBEDDING_MODEL_SLOT: ModelBindingSlot = Object.freeze({
 export const MEMORY_ORGANIZER_MODEL_SLOT: ModelBindingSlot = Object.freeze({
   key: 'topos.memory:organizer',
   label: '记忆整理模型',
-  hint: '用于从成功轮次生成待审核候选；不会直接修改正式记忆。',
+  hint: '从已完成的对话中提取记忆建议，由您审核后应用。',
   optional: true,
   requirements: Object.freeze({
     anyOf: Object.freeze([

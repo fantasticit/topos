@@ -60,11 +60,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
     try {
       setSnapshot(await props.port.load());
     } catch (cause) {
-      setError(
-        `记忆内容读取失败，本页暂时无法呈现：${
-          cause instanceof Error ? cause.message : String(cause)
-        } 请确认后台服务可用后重试。`,
-      );
+      setError(cause instanceof Error ? cause.message : '请求未完成，请稍后重试。');
     } finally {
       setLoading(false);
     }
@@ -77,12 +73,12 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
     setSnapshot((current) => replaceRecord(current, updated.id, updated));
   };
   const remove = (record: EditableMemoryRecord) =>
-    action.execute('删除记忆', async () => {
+    action.execute('无法删除记忆', async () => {
       await props.port.remove(record);
       setSnapshot((current) => removeRecord(current, record));
     });
   const review = (proposal: MemoryProposalView, decision: 'accept' | 'reject') =>
-    action.execute('审核候选', async () => {
+    action.execute('无法提交审核', async () => {
       await props.port.review(proposal.id, decision);
       setSnapshot((current) => ({
         ...current,
@@ -91,15 +87,19 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
       try {
         setSnapshot(await props.port.load());
       } catch {
-        throw new Error('审核已提交，但列表刷新失败。请点击「刷新状态」重新读取。');
+        action.setFeedback({
+          type: 'warning',
+          title: '审核已完成，列表未更新',
+          description: '读取最新列表时出现问题。请刷新状态查看结果，无需再次审核。',
+        });
       }
     });
   const showHistory = (record: EditableMemoryRecord) =>
-    action.execute('读取修订历史', async () => {
+    action.execute('无法读取历史记录', async () => {
       setHistory({ record, result: await props.port.history(record) });
     });
   const toggle = (record: EditableMemoryRecord, always: boolean) =>
-    action.execute('更新记忆带入方式', async () => {
+    action.execute('无法更新使用方式', async () => {
       replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
     });
 
@@ -112,44 +112,52 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
         type="error"
         showIcon
         data-memory-error="true"
-        message={error}
-        action={<Button icon={<ArrowsClockwise size={14} />} onClick={() => void load()} />}
+        title="无法读取记忆"
+        description={error}
+        action={
+          <Button icon={<ArrowsClockwise size={14} />} onClick={() => void load()}>
+            重试
+          </Button>
+        }
       />
     );
   }
   return (
     <ConfigProvider componentDisabled={action.pending}>
       <div className={styles.center} data-memory-center="true" aria-busy={action.pending}>
-        <p className={styles.intro}>
-          正式记忆仅由您或模型的显式操作产生。后台整理只生成待审核候选，接受前不会改变正式记忆。
-        </p>
+        <p className={styles.intro}>管理跨对话保留的偏好、约定与背景信息。</p>
         <Button
           data-memory-refresh
           loading={action.pending}
           onClick={() =>
-            void action.execute('刷新记忆', async () => setSnapshot(await props.port.load()))
+            void action.execute('无法刷新记忆', async () => setSnapshot(await props.port.load()))
           }
         >
           刷新状态
         </Button>
-        {action.error === '' ? null : (
+        {action.feedback === null ? null : (
           <Alert
             role="alert"
-            type="error"
+            type={action.feedback.type}
             showIcon
-            data-memory-operation-error
-            title={action.error}
+            data-memory-operation-error={action.feedback.type === 'error' ? true : undefined}
+            data-memory-operation-warning={action.feedback.type === 'warning' ? true : undefined}
+            title={action.feedback.title}
+            description={action.feedback.description}
           />
         )}
         {snapshot.proposalFormationBlockedReason === null ? null : (
-          <Alert type="warning" showIcon title={snapshot.proposalFormationBlockedReason} />
+          <Alert
+            type="warning"
+            showIcon
+            title="自动整理暂不可用"
+            description={snapshot.proposalFormationBlockedReason}
+          />
         )}
         <div className={styles.cardHead}>
           <div>
-            <strong>生成待审核候选</strong>
-            <p className={styles.editorHint}>
-              成功轮次结束后在后台整理候选；必须审核后才会写入正式记忆。
-            </p>
+            <strong>自动整理记忆</strong>
+            <p className={styles.editorHint}>从已完成的对话中提取记忆建议，由您审核后应用。</p>
           </div>
           <Switch
             checked={snapshot.proposalFormationEnabled}
@@ -160,7 +168,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
             }
             data-memory-proposal-formation
             onChange={(enabled) => {
-              void action.execute('保存候选生成设置', async () => {
+              void action.execute('无法保存自动整理设置', async () => {
                 await props.port.setProposalFormation(enabled);
                 setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
               });
@@ -236,8 +244,8 @@ function MemorySection(props: {
           <h3>{userScope ? '全局记忆' : '当前工作区记忆'}</h3>
           <p>
             {userScope
-              ? '适用于全部工作区，适合长期偏好与稳定事实。'
-              : '仅在当前工作区内可见，适合项目约定与持续背景。'}
+              ? '适用于所有工作区，用于保存个人偏好和通用信息。'
+              : '仅用于当前工作区，用于保存项目约定和背景信息。'}
           </p>
         </div>
         <div className={styles.actions}>
@@ -266,8 +274,8 @@ function MemorySection(props: {
         <div data-memory-empty={props.scope}>
           <EmptyState
             compact
-            title="还没有长期记忆"
-            description="新建一条记忆，或在任务完成后审核模型整理的记忆候选。"
+            title="暂无记忆"
+            description="新建记忆，保存后续对话需要使用的偏好、约定或背景信息。"
           />
         </div>
       ) : null}
@@ -318,7 +326,7 @@ function MemoryCard(props: {
           <span>{memoryMomentOf(record.updatedAt)}</span>
         </div>
         <div className={styles.actions}>
-          <span>始终带入</span>
+          <span>始终使用</span>
           <Switch
             size="small"
             checked={record.recall === 'always'}
@@ -328,21 +336,22 @@ function MemoryCard(props: {
           <Button
             type="text"
             size="small"
-            aria-label="查看修订历史"
+            aria-label="查看历史记录"
             icon={<ClockCounterClockwise size={15} />}
             onClick={() => void props.onHistory(record)}
           />
           <Button
             type="text"
             size="small"
-            aria-label="修改记忆"
+            aria-label="编辑记忆"
             data-memory-edit={record.id}
             icon={<Pencil size={15} />}
             onClick={() => props.onEdit(record)}
           />
           <OwnedPopconfirm
             title="删除这条记忆？"
-            description="删除会生成一份可审计修订，但该记录将不再参与召回。"
+            description="删除后，新一轮对话将不再使用这条记忆。历史记录仍会保留。"
+            okText="删除"
             onConfirm={() => props.onRemove(record)}
           >
             <Button type="text" size="small" aria-label="删除记忆" icon={<Trash size={15} />} />
@@ -385,8 +394,7 @@ function MemoryCard(props: {
         </div>
       )}
       <footer className={styles.audit}>
-        <span>修订 {record.revision}</span>
-        <code className={styles.id}>{record.id}</code>
+        <span>版本 {record.revision}</span>
       </footer>
     </article>
   );
@@ -403,18 +411,10 @@ function ProposalSection(props: {
   return (
     <section className={styles.section} data-memory-proposals>
       <header>
-        <h3>待审核候选</h3>
-        <p>接受后才会写入正式记忆；目标已变化的候选会标记为过期。</p>
+        <h3>待审核</h3>
+        <p>确认后将应用以下记忆变更。</p>
       </header>
-      {props.problems.length === 0 ? null : (
-        <Alert
-          type="warning"
-          showIcon
-          data-memory-proposal-problems={props.problems.length}
-          message="部分待审核候选无法读取"
-          description="其余候选仍可正常审核。请更新应用后重试；若问题持续，请检查记忆存储中的候选文档。"
-        />
-      )}
+      <MemoryProblemsAlert kind="proposal" problems={props.problems} />
       {props.proposals.map((proposal) => {
         const summary = memoryProposalSummaryOf(proposal);
         const operation = memoryOperationLabelOf(summary.operation);
@@ -431,14 +431,14 @@ function ProposalSection(props: {
             <p className={styles.editorHint}>{proposal.reason}</p>
             <div className={styles.actions}>
               <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
-                拒绝
+                忽略
               </Button>
               <Button
                 type="primary"
                 size="small"
                 onClick={() => void props.onReview(proposal, 'accept')}
               >
-                接受
+                应用
               </Button>
             </div>
           </article>
@@ -456,16 +456,8 @@ function HistoryModal(props: {
   readonly onClose: () => void;
 }) {
   return (
-    <AppModal open title="修订历史" footer={null} onCancel={props.onClose}>
-      {props.history.result.problems.length === 0 ? null : (
-        <Alert
-          type="warning"
-          showIcon
-          data-memory-history-problems={props.history.result.problems.length}
-          message="部分修订无法读取"
-          description="其余修订仍可正常查看。请更新应用后重试；若问题持续，请检查记忆存储。"
-        />
-      )}
+    <AppModal open title="历史记录" footer={null} onCancel={props.onClose}>
+      <MemoryProblemsAlert kind="history" problems={props.history.result.problems} />
       <div className={styles.list} data-memory-history={props.history.record.id}>
         {props.history.result.revisions.map((entry) => (
           <article className={styles.card} key={`${entry.operation}:${entry.record.revision}`}>
@@ -473,7 +465,7 @@ function HistoryModal(props: {
               <span data-memory-history-operation={entry.operation}>
                 {memoryOperationLabelOf(entry.operation)}
               </span>
-              <span>修订 {entry.record.revision}</span>
+              <span>版本 {entry.record.revision}</span>
               <span>{memoryMomentOf(entry.at)}</span>
             </div>
             <p className={styles.text}>{entry.record.text}</p>

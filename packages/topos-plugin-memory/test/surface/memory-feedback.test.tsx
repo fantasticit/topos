@@ -54,7 +54,7 @@ describe('记忆设置的失败恢复', () => {
     await user.click(
       kind === 'create'
         ? document.querySelector('[data-memory-create="user"]')!
-        : screen.getByRole('button', { name: '修改记忆' }),
+        : screen.getByRole('button', { name: '编辑记忆' }),
     );
     const text = document.querySelector('[data-memory-editor-text]') as HTMLTextAreaElement;
     const tags = document.querySelector('[data-memory-editor-tags]') as HTMLInputElement;
@@ -192,14 +192,14 @@ describe('记忆设置的失败恢复', () => {
           await user.click(document.querySelector('[data-memory-always="one"]')!);
         }
         if (kind === 'history') {
-          await user.click(screen.getByRole('button', { name: '查看修订历史' }));
+          await user.click(screen.getByRole('button', { name: '查看历史记录' }));
         }
         if (kind === 'review') {
-          await user.click(screen.getByRole('button', { name: '接受' }));
+          await user.click(screen.getByRole('button', { name: '应用' }));
         }
         if (kind === 'remove') {
           await user.click(screen.getByRole('button', { name: '删除记忆' }));
-          await user.click(await screen.findByRole('button', { name: /确.*定/ }));
+          await user.click(await screen.findByRole('button', { name: '删除' }));
         }
       };
       await click();
@@ -270,13 +270,16 @@ describe('记忆设置的失败恢复', () => {
       </ConfigProvider>,
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: '接受' }));
+    await user.click(await screen.findByRole('button', { name: '应用' }));
     await waitFor(() =>
-      expect(document.querySelector('[data-memory-operation-error]')).not.toBeNull(),
+      expect(document.querySelector('[data-memory-operation-warning]')).not.toBeNull(),
     );
+    expect(document.querySelector('[data-memory-operation-error]')).toBeNull();
     expect(document.querySelector('[data-memory-proposal="candidate"]')).toBeNull();
     await user.click(document.querySelector('[data-memory-refresh]')!);
-    await waitFor(() => expect(document.querySelector('[data-memory-operation-error]')).toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-memory-operation-warning]')).toBeNull(),
+    );
     expect(port.review.mock.calls).toEqual([['candidate', 'accept']]);
   });
 });
