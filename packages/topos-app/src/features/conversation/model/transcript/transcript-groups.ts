@@ -140,6 +140,11 @@ export function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
   );
 }
 
+/** 这一行带着 `run.finished` 的结算字段。 */
+export function carriesSettlement(row: GuiRow): boolean {
+  return row.durationMs !== undefined || row.runStatus !== undefined;
+}
+
 /**
  * 这一行**只是来带结算字段的**，本身没有话说。
  *
@@ -148,9 +153,22 @@ export function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
  * 耗时由块尾那一格统一摆，这一行到此为止。
  */
 export function isSettlementOnly(row: GuiRow): boolean {
-  return (
-    (row.durationMs !== undefined || row.runStatus !== undefined) &&
-    row.kind === 'notice' &&
-    bodyOf(row) === ''
-  );
+  return carriesSettlement(row) && row.kind === 'notice' && bodyOf(row) === '';
+}
+
+/**
+ * **这一块自己的那次运行已经收场了吗。**
+ *
+ * 实时那一路看行上的结算字段；结算行之后只允许同一次运行的迟到帧，出现别的运行的行
+ * 说明这一块又接着跑了。回放那一路行上没有结算字段（`durationFields` 对回放返回空），
+ * 结局由调用方从会话记账查回来传进 `historicalStatus`，同样要求整块只属于一次运行。
+ */
+export function turnRunClosed(
+  rows: readonly GuiRow[],
+  historicalStatus: string | undefined,
+): boolean {
+  const settlement = rows.map(carriesSettlement).lastIndexOf(true);
+  const runId = rows[Math.max(settlement, 0)]?.runId;
+  const sameRun = rows.slice(settlement + 1).every((row) => row.runId === runId);
+  return sameRun && (settlement >= 0 || historicalStatus !== undefined);
 }
