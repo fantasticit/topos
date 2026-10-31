@@ -2,213 +2,157 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createCalendarSync, type CalendarSyncPorts } from '@/node/sync-service.js';
 import { calendarStore } from '@/node/store.js';
 import { userDataDocKey } from '@topos/plugin-node-api';
-afterEach(() => vi.useRealTimers());
-// 验证提供方域名约束时，按连接器既有用例组合协议字段，不使用可解析的占位邮箱字面量。
-const qqAddress = ['calendar', 'qq.com'].join('@');
+
 function fixture() {
   const files = new Map<string, string>();
-  const secrets = new Map<string, Record<string, string>>();
+  const readCalendar = vi.fn(async () => ({
+    account: 'local:calendar',
+    meetings: [
+      {
+        externalId: 'meeting',
+        title: '评审',
+        notes: '',
+        startAt: Date.now() + 3600000,
+        endAt: Date.now() + 7200000,
+        allDay: false,
+        cancelled: false,
+        remindAt: Date.now() + 2700000,
+      },
+    ],
+  }));
   const ports: CalendarSyncPorts = {
     docs: {
-      read: async (k) => files.get(k) ?? null,
-      write: async (k, v) => {
-        files.set(k, v);
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, value) => {
+        files.set(key, value);
       },
     },
-    userId: 'local',
+    userId: 'owner',
     enabled: async () => true,
-    fetch: vi.fn(async () => new Response('{}')),
-    readMail: vi.fn(async () => ({ cursor: { validity: '1', uid: 1 }, calendars: [] })),
-    readSecret: async (k) => secrets.get(k),
-    writeSecret: async (k, v) => {
-      if (v) {
-        secrets.set(k, v);
-      } else {
-        secrets.delete(k);
-      }
-    },
+    readCalendar,
   };
-  return { ports, files, secrets };
+  return {
+    files,
+    ports,
+    readCalendar,
+    service: createCalendarSync(ports),
+    store: calendarStore(ports.docs, 'owner'),
+  };
 }
-it('QQ 连接在写入配置期间关闭，不继续保存授权与导入', async () => {
-  const { ports, secrets } = fixture();
+afterEach(() => vi.useRealTimers());
+it('本地连接直接导入会议并持久化连接，断开后停止自动读取且保留事项', async () => {
+  vi.useFakeTimers();
+  const { ports, readCalendar, service, store } = fixture();
+  await service.connect();
+  expect(await service.status()).toMatchObject({ connected: true, lastSync: Date.now() });
+  expect(await createCalendarSync(ports).status()).toMatchObject({ connected: true });
+  expect((await store.list())[0]?.source).toMatchObject({
+    provider: 'outlook',
+    account: 'local:calendar',
+    externalId: 'meeting',
+  });
+  service.start();
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(readCalendar).toHaveBeenCalledTimes(2);
+  await service.disconnect();
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(readCalendar).toHaveBeenCalledTimes(2);
+  expect(await service.status()).toMatchObject({ connected: false });
+  expect(await store.list()).toHaveLength(1);
+  service.stop();
+});
+
+it('读取失败或默认日历更换时保留原快照及同步时间', async () => {
+  const { service, ports, files } = fixture();
+  await service.connect();
+  const before = [...files];
+  ports.readCalendar = async () => {
+    throw new Error('unavailable');
+  };
+  await expect(service.synchronize()).rejects.toThrow();
+  expect([...files]).toEqual(before);
+  ports.readCalendar = async () => ({ account: 'local:other', meetings: [] });
+  await expect(service.synchronize()).rejects.toThrow();
+  expect([...files]).toEqual(before);
+});
+it.each(['disconnect', 'stop', 'disable'] as const)(
+  '在途读取时 %s，迟到快照不得落库',
+  async (action) => {
+    const { service, ports, files } = fixture();
+    await service.connect();
+    const before = [...files].filter(([key]) => key.endsWith('items.json'));
+    let finish!: () => void;
+    let signal: AbortSignal | undefined;
+    ports.readCalendar = async (_from, _to, current) => {
+      signal = current;
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return { account: 'local:calendar', meetings: [] };
+    };
+    const pending = service.synchronize();
+    const rejected = expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    let disconnected: Promise<void> | undefined;
+    if (action === 'disconnect') {
+      disconnected = service.disconnect();
+    }
+    if (action === 'stop') {
+      service.stop();
+    }
+    if (action === 'disable') {
+      ports.enabled = async () => false;
+    }
+    finish();
+    await rejected;
+    await disconnected;
+    expect([...files].filter(([key]) => key.endsWith('items.json'))).toEqual(before);
+    if (action !== 'disable') {
+      expect(signal?.aborted).toBe(true);
+    }
+  },
+);
+it('首次连接失败不保存连接，旧云端状态不触发本地读取', async () => {
+  vi.useFakeTimers();
+  const { service, ports, files, readCalendar } = fixture();
+  files.set(
+    userDataDocKey('owner', 'calendar', 'outlook-sync.json'),
+    JSON.stringify({ account: 'cloud', lastSync: null }),
+  );
+  service.start();
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(readCalendar).not.toHaveBeenCalled();
+  ports.readCalendar = async () => {
+    throw new Error('unavailable');
+  };
+  await expect(service.connect()).rejects.toThrow();
+  expect(await service.status()).toMatchObject({ connected: false, lastSync: null });
+  service.stop();
+});
+
+it('排队等待事项写入时停用，拒绝提交排队同步快照', async () => {
+  const { service, ports, store, files, readCalendar } = fixture();
+  await service.connect();
   const write = ports.docs.write;
   let release!: () => void;
   ports.docs.write = async (key, value) => {
-    if (key.endsWith('qq-sync.json')) {
+    if (key.endsWith('items.json')) {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
     }
     await write(key, value);
   };
-  const service = createCalendarSync(ports);
-  const connecting = service.connect('qq', {
-    email: qqAddress,
-    authorizationCode: 'abcdefghijklmnop',
-  });
+  const manual = store.save({ title: '人工安排', date: '2026-10-29' });
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-  service.stop();
-  release();
-  await expect(connecting).rejects.toThrow();
-  expect(secrets.size).toBe(0);
-  expect(await calendarStore(ports.docs, 'local').list()).toEqual([]);
-});
-it('同步在事项写队列中等待时停用，不提交排队导入', async () => {
-  const { ports, files } = fixture();
-  let enabled = true;
-  ports.enabled = async () => enabled;
-  const service = createCalendarSync(ports);
-  await service.connect('qq', { email: qqAddress, authorizationCode: 'abcdefghijklmnop' });
-  const store = calendarStore(ports.docs, 'local');
-  const write = ports.docs.write;
-  let release!: () => void;
-  ports.docs.write = async (key, value) => {
-    if (key.endsWith('items.json')) {
-      await new Promise<void>((r) => {
-        release = r;
-      });
-    }
-    await write(key, value);
-  };
-  const manual = store.save({ title: '正在保存的事项', date: '2026-09-29' });
-  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-  const pending = service.synchronize('qq');
-  await vi.waitFor(() => expect(ports.readMail).toHaveBeenCalledTimes(2));
-  enabled = false;
+  const pending = service.synchronize();
+  const rejected = expect(pending).rejects.toThrow();
+  await vi.waitFor(() => expect(readCalendar).toHaveBeenCalledTimes(2));
+  ports.enabled = async () => false;
   ports.docs.write = write;
   release();
   await manual;
-  const before = files.get(userDataDocKey('local', 'calendar', 'items.json'));
-  await expect(pending).rejects.toThrow();
-  expect(files.get(userDataDocKey('local', 'calendar', 'items.json'))).toBe(before);
-  service.stop();
-});
-it('QQ 连接保存凭据到专用端口，定时同步和断开不污染事项', async () => {
-  vi.useFakeTimers();
-  const { ports, files, secrets } = fixture();
-  const service = createCalendarSync(ports);
-  const manual = await calendarStore(ports.docs, 'local').save({
-    title: '人工记录',
-    date: '2026-09-29',
-  });
-  await service.connect('qq', { email: qqAddress, authorizationCode: 'abcdefghijklmnop' });
-  expect(secrets.size).toBe(1);
-  expect([...files.values()].join('')).not.toContain('abcdefghijklmnop');
-  service.start();
-  await vi.advanceTimersByTimeAsync(305000);
-  expect(ports.readMail).toHaveBeenCalledTimes(2);
-  await service.disconnect('qq');
-  await vi.advanceTimersByTimeAsync(305000);
-  expect(ports.readMail).toHaveBeenCalledTimes(2);
-  expect(secrets.size).toBe(0);
-  expect(await calendarStore(ports.docs, 'local').list()).toEqual([manual]);
-  service.stop();
-});
-it('停用插件中止在途读取且不提交迟到数据', async () => {
-  const { ports, files } = fixture();
-  let enabled = true;
-  ports.enabled = async () => enabled;
-  const service = createCalendarSync(ports);
-  await service.connect('qq', { email: qqAddress, authorizationCode: 'abcdefghijklmnop' });
-  let resolve!: (value: { cursor: { validity: string; uid: number }; calendars: string[] }) => void;
-  ports.readMail = async () =>
-    new Promise((r) => {
-      resolve = r;
-    });
-  const before = [...files.entries()];
-  const pending = service.synchronize('qq');
-  await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
-  enabled = false;
-  resolve({ cursor: { validity: '1', uid: 2 }, calendars: [] });
-  await expect(pending).rejects.toThrow();
-  expect([...files.entries()]).toEqual(before);
-  service.stop();
-});
-it('微软设备码轮询遵守间隔，取消授权不留下凭据', async () => {
-  vi.useFakeTimers();
-  const { ports, secrets } = fixture();
-  ports.fetch = vi.fn(
-    async (url) =>
-      new Response(
-        JSON.stringify(
-          url.endsWith('devicecode')
-            ? {
-                device_code: 'private-code',
-                user_code: 'public-code',
-                interval: 5,
-                expires_in: 900,
-              }
-            : { error: 'authorization_pending' },
-        ),
-      ),
-  );
-  const service = createCalendarSync(ports);
-  await service.connect('outlook', { clientId: '11111111-1111-1111-1111-111111111111' });
-  expect(JSON.stringify(await service.status('outlook'))).not.toContain('private-code');
-  service.start();
-  await vi.advanceTimersByTimeAsync(4999);
-  expect(ports.fetch).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(ports.fetch).toHaveBeenCalledTimes(2);
-  await service.disconnect('outlook');
-  await vi.advanceTimersByTimeAsync(10000);
-  expect(ports.fetch).toHaveBeenCalledTimes(2);
-  expect(secrets.size).toBe(0);
-  service.stop();
-});
-it('微软授权成功后后台导入会议、刷新令牌轮换且分页失败保留原快照', async () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(Date.UTC(2026, 8, 29));
-  const { ports, files, secrets } = fixture();
-  let fail = false;
-  ports.fetch = vi.fn(async (url) => {
-    if (url.endsWith('devicecode')) {
-      return new Response(
-        JSON.stringify({
-          device_code: 'private-code',
-          user_code: 'ABCD',
-          interval: 5,
-          expires_in: 900,
-        }),
-      );
-    }
-    if (url.endsWith('/token')) {
-      return new Response(JSON.stringify({ access_token: 'access', refresh_token: 'rotated' }));
-    }
-    if (url.includes('/me/calendar?')) {
-      return new Response(JSON.stringify({ id: 'stable-calendar' }));
-    }
-    if (fail) {
-      return new Response('{}', { status: 503 });
-    }
-    return new Response(
-      JSON.stringify({
-        value: [
-          {
-            id: 'meeting',
-            subject: '日程',
-            start: { dateTime: '2026-09-29T08:00:00', timeZone: 'UTC' },
-            end: { dateTime: '2026-09-29T09:00:00', timeZone: 'UTC' },
-            isReminderOn: true,
-            reminderMinutesBeforeStart: 15,
-          },
-        ],
-      }),
-    );
-  });
-  const service = createCalendarSync(ports);
-  await service.connect('outlook', { clientId: '11111111-1111-1111-1111-111111111111' });
-  service.start();
-  await vi.advanceTimersByTimeAsync(10000);
-  expect(secrets.get('calendar-outlook')?.refreshToken).toBe('rotated');
-  const items = await calendarStore(ports.docs, 'local').list();
-  expect(items).toHaveLength(1);
-  expect(items[0]?.source).toMatchObject({ account: 'stable-calendar', provider: 'outlook' });
-  const before = files.get(userDataDocKey('local', 'calendar', 'items.json'));
-  fail = true;
-  await expect(service.synchronize('outlook')).rejects.toThrow();
-  expect(files.get(userDataDocKey('local', 'calendar', 'items.json'))).toBe(before);
-  expect(JSON.stringify(await service.status('outlook'))).not.toContain('rotated');
-  service.stop();
+  const before = files.get(userDataDocKey('owner', 'calendar', 'items.json'));
+  await rejected;
+  expect(files.get(userDataDocKey('owner', 'calendar', 'items.json'))).toBe(before);
 });
