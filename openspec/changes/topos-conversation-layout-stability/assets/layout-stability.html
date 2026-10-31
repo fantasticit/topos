@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>对话区布局稳定性 UX 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-ui/src/shared/theme/tokens.css" />
+    <style>
+      body { margin: 0; padding: 32px; font: 14px/1.5 -apple-system, 'PingFang SC', sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); width: 1236px; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      h2 { font-size: 14px; margin: 32px 0 12px; }
+      p.note { margin: 0; color: hsl(var(--muted-foreground)); }
+      .row { display: flex; gap: 32px; align-items: flex-start; }
+      .cell { flex: 1; min-width: 0; }
+      .tag { font-size: 12px; color: hsl(var(--muted-foreground)); margin-bottom: 8px; }
+      .composer { box-sizing: border-box; border: 1px solid hsl(var(--border)); border-radius: 24px; padding: 14px 20px 14px; background: hsl(var(--card)); }
+      .field { min-height: 48px; color: hsl(var(--muted-foreground)); }
+      .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+      .group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .pill { display: inline-flex; align-items: center; height: 32px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+      .icon { width: 28px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: hsl(var(--muted-foreground)); }
+      .send { width: 36px; height: 36px; border-radius: 50%; background: hsl(var(--foreground)); color: hsl(var(--background)); display: inline-flex; align-items: center; justify-content: center; }
+      .model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 84px; color: hsl(var(--muted-foreground)); }
+      .measure { margin-top: 8px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .shot { position: relative; width: 300px; height: 168px; border-radius: 12px; border: 1px solid hsl(var(--border)); background: hsl(var(--muted)); box-sizing: border-box; }
+      .shot.hover-old { transform: scale(1.02); clip-path: inset(0 0 0 2px); }
+      .shot.hover-new { border-color: hsl(var(--foreground) / 0.45); }
+      .shot span { position: absolute; inset-inline: 12px; bottom: 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+    </style>
+  </head>
+  <body>
+    <h1>对话区布局稳定性 · UX 初稿 v0.1</h1>
+    <p class="note">几何不随悬停或开合跳动。颜色全部来自 tokens.css。</p>
+
+    <h2>UX-01 输入框宽度 ≤ 480px（打开右侧栏后）</h2>
+    <div class="row">
+      <div class="cell">
+        <div class="tag">修改前：工具栏折成两行</div>
+        <div class="composer" style="width: 456px">
+          <div class="field">输入任务描述；@ 引用文件，/ 调用命令</div>
+          <div class="bar">
+            <div class="group" style="width: 100%"><span class="icon">＋</span><span class="icon">⌕</span><span class="pill">▭ topos ⌄</span><span class="pill">⛨ 完全访问 ⌄</span></div>
+            <div class="group" style="width: 100%; justify-content: space-between"><span class="pill">gpt-6-sol ⌄</span><span class="pill">思考：关闭 ⌄</span><span class="send">↑</span></div>
+          </div>
+        </div>
+        <div class="measure">高度 190px；开合时顶边移动 44px</div>
+      </div>
+      <div class="cell">
+        <div class="tag">修改后：始终一行，高度不变</div>
+        <div class="composer" style="width: 456px">
+          <div class="field">输入任务描述；@ 引用文件，/ 调用命令</div>
+          <div class="bar" style="flex-wrap: nowrap">
+            <div class="group"><span class="icon">＋</span><span class="icon">⌕</span><span class="icon" title="工作区：topos">▭</span><span class="icon" title="权限：完全访问">⛨</span></div>
+            <div class="group"><span class="model">gpt-6-sol</span><span class="icon" title="思考：关闭">✦</span><span class="send">↑</span></div>
+          </div>
+        </div>
+        <div class="measure">高度 146px；工作区、权限、思考收成图标，悬停显示全称，读屏名称不变；模型名过长时省略</div>
+      </div>
+    </div>
+
+    <h2>UX-02 输入框宽度 &gt; 480px</h2>
+    <p class="note">与现状一致，标签全部显示。</p>
+
+    <h2>UX-03 图片卡片悬停</h2>
+    <div class="row">
+      <div class="cell">
+        <div class="tag">修改前：放大 2%，被轨道裁切，边角与位置跳动</div>
+        <div class="shot hover-old"><span>汉朝发展史·两分钟海报.jpg</span></div>
+      </div>
+      <div class="cell">
+        <div class="tag">修改后：几何不变，只加深描边</div>
+        <div class="shot hover-new"><span>汉朝发展史·两分钟海报.jpg</span></div>
+      </div>
+      <div class="cell"></div>
+    </div>
+  </body>
+</html>
