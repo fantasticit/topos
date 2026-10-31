@@ -2,7 +2,7 @@
  * **首轮请求并发发出，遮罩仍等全部到齐。**（`openspec/changes/topos-desktop-quit-and-startup-latency` S1）
  *
  * 从前首轮九个请求一个接一个：最慢的 `plugin.list`（要问每个插件的就绪状态，macOS 实测
- * 0.3–0.74 s，Windows 装了 LibreOffice 时推测最多 3 s）排在第三跳，后面六跳全等它。
+ * 0.3–0.74 s；插件就绪探测依赖本机环境，在别的机器上可能更慢）排在第三跳，后面六跳全等它。
  * 用可控的 promise 证明它们不是串行的：在任何一个应答之前，互不依赖的那几个已经全部发出。
  */
 import { describe, expect, it } from 'vitest';
