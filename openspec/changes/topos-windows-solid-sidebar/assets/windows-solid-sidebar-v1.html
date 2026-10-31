@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN" data-platform="windows" data-titlebar="overlay">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Windows 侧栏实色 UX v1</title>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { background: hsl(var(--muted)); color: hsl(var(--foreground)); font-family: ui-sans-serif, system-ui, sans-serif; }
+      main.sheet { width: 1240px; padding: 28px 30px 36px; }
+      h1 { margin: 0 0 6px; font-size: 24px; }
+      .intro { margin: 0 0 4px; color: hsl(var(--foreground) / 0.64); font-size: 13px; }
+      .verdict { display: inline-block; margin: 6px 0 20px; padding: 3px 10px; border-radius: 999px; border: 1px solid hsl(var(--tone-green) / 0.6); color: hsl(var(--tone-green)); background: hsl(var(--card)); font-size: 12px; }
+      h2.screen { margin: 22px 0 10px; font-size: 15px; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .label { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+      .label small { font-weight: 400; color: hsl(var(--foreground) / 0.58); }
+      /* 窗口外框：Windows 关闭系统装饰后由应用画全部表面 */
+      .win { position: relative; display: grid; grid-template-rows: 36px 1fr; height: 330px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; box-shadow: var(--shadow-lg); background: hsl(var(--background)); }
+      /*
+       * 「修改前」的系统材质是模拟的操作系统层（壁纸 + 模糊），只用来说明「侧栏透出桌面」；
+       * 这几个渐变色是设计稿里的桌面壁纸，不属于产品表面。
+       */
+      .before .win { background: linear-gradient(135deg, hsl(var(--tone-rose) / 0.55), hsl(var(--tone-green) / 0.45)); }
+      .before .titlebar, .before .sider { background: color-mix(in srgb, hsl(var(--sidebar-surface)) 62%, transparent); backdrop-filter: blur(18px); }
+      .after .titlebar, .after .sider { background: hsl(var(--sidebar-surface)); }
+      .titlebar { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+      .tools { display: flex; gap: 4px; }
+      .tool { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 13px; }
+      .controls { display: flex; height: 100%; }
+      .controls span { width: 44px; display: grid; place-items: center; color: hsl(var(--foreground) / 0.72); font-size: 12px; }
+      .body { display: grid; grid-template-columns: 170px 1fr; min-height: 0; }
+      .sider { padding: 10px 8px; font-size: 12px; }
+      .sider .item { padding: 6px 8px; border-radius: 6px; color: hsl(var(--foreground) / 0.82); }
+      .sider .item.on { background: hsl(var(--foreground) / 0.07); color: hsl(var(--foreground)); font-weight: 600; }
+      .sider .group { margin: 12px 8px 4px; font-size: 11px; color: hsl(var(--foreground) / 0.5); }
+      .content { background: hsl(var(--workspace-surface)); border-top: 1px solid hsl(var(--border)); border-left: 1px solid hsl(var(--border)); border-top-left-radius: var(--radius-control); padding: 14px 18px; font-size: 13px; }
+      .content h3 { margin: 0 0 10px; font-size: 14px; }
+      .line { height: 9px; border-radius: 4px; background: hsl(var(--foreground) / 0.08); margin: 9px 0; }
+      .callout { position: absolute; top: 4px; right: 150px; padding: 3px 8px; border-radius: 999px; border: 1px solid hsl(var(--tone-rose) / 0.6); color: hsl(var(--tone-rose)); background: hsl(var(--card)); font-size: 11px; }
+      .after .callout { border-color: hsl(var(--tone-green) / 0.6); color: hsl(var(--tone-green)); }
+      /* S2：设置「外观」页局部 */
+      .pane { position: relative; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); padding: 8px 18px; box-shadow: var(--shadow-lg); }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .row:last-child { border-bottom: 0; }
+      .row .hint { display: block; margin-top: 3px; font-size: 12px; color: hsl(var(--foreground) / 0.58); }
+      .switch { width: 36px; height: 20px; border-radius: 999px; background: hsl(var(--foreground) / 0.18); position: relative; flex: none; }
+      .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: hsl(var(--background)); }
+      .switch.on { background: hsl(var(--brand)); }
+      .switch.on::after { left: 18px; }
+      .switch.disabled { opacity: 0.4; }
+      .row.removed { outline: 1px dashed hsl(var(--tone-rose) / 0.7); outline-offset: -1px; border-radius: 6px; padding-inline: 8px; }
+      .seg { display: flex; border: 1px solid hsl(var(--border)); border-radius: 6px; font-size: 12px; overflow: hidden; }
+      .seg span { padding: 3px 10px; }
+      .seg span.on { background: hsl(var(--foreground) / 0.08); font-weight: 600; }
+      .notes { margin: 18px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: hsl(var(--foreground) / 0.7); }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <h1>WS-01 · Windows 恢复侧栏实色</h1>
+      <p class="intro">v1 · 2026-10-30 · 状态：初稿，待用户确认 · Windows 11 与 Windows 10 表现完全相同；macOS 不在本图范围、行为不变。</p>
+      <span class="verdict">按用户 2026-10-30 裁决落图</span>
+
+      <h2 class="screen">WS-01a · 主窗口（1280×800 缩略）</h2>
+      <div class="pair">
+        <section class="before">
+          <p class="label">修改前（#348） <small>侧栏与标题栏透出系统材质；桌面与模糊为模拟的系统层</small></p>
+          <div class="win">
+            <div class="titlebar">
+              <div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div>
+              <div class="controls"><span>—</span><span>☐</span><span>✕</span></div>
+            </div>
+            <span class="callout">● 侧栏透出桌面</span>
+            <div class="body">
+              <nav class="sider">
+                <div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div>
+                <div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div>
+              </nav>
+              <div class="content"><h3>季度复盘整理</h3><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+            </div>
+          </div>
+        </section>
+        <section class="after">
+          <p class="label">修改后 <small>标题栏与侧栏读同一个侧栏底 token，窗口不透明</small></p>
+          <div class="win">
+            <div class="titlebar">
+              <div class="tools"><span class="tool">☰</span><span class="tool">⌕</span><span class="tool">＋</span></div>
+              <div class="controls"><span>—</span><span>☐</span><span>✕</span></div>
+            </div>
+            <span class="callout">✓ 同一层实色窗口底</span>
+            <div class="body">
+              <nav class="sider">
+                <div class="item on">新建任务</div><div class="item">文件</div><div class="item">插件</div>
+                <div class="group">任务</div><div class="item">季度复盘整理</div><div class="item">跨平台标题栏</div>
+              </nav>
+              <div class="content"><h3>季度复盘整理</h3><div class="line" style="width:82%"></div><div class="line" style="width:64%"></div><div class="line" style="width:74%"></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <h2 class="screen">WS-01b · 设置 ›「外观」末尾几行（没有侧栏透明效果的窗口）</h2>
+      <div class="pair">
+        <section>
+          <p class="label">修改前 <small>开关恒为禁用，只摆一句原因</small></p>
+          <div class="pane">
+            <div class="row"><span>减少动态效果</span><span class="seg"><span class="on">跟随系统</span><span>始终减少</span></span></div>
+            <div class="row"><span>字体平滑<span class="hint">使用系统字体抗锯齿。</span></span><span class="switch on"></span></div>
+            <div class="row removed"><span>降低侧栏透明度<span class="hint">当前设备或窗口不支持侧栏透明效果。</span></span><span class="switch disabled"></span></div>
+          </div>
+        </section>
+        <section>
+          <p class="label">修改后 <small>没有可降低的透明度，整行不出现</small></p>
+          <div class="pane">
+            <div class="row"><span>减少动态效果</span><span class="seg"><span class="on">跟随系统</span><span>始终减少</span></span></div>
+            <div class="row"><span>字体平滑<span class="hint">使用系统字体抗锯齿。</span></span><span class="switch on"></span></div>
+          </div>
+        </section>
+      </div>
+
+      <ol class="notes">
+        <li>WS-01a：Windows 11 与 Windows 10 都不再安装系统材质，主窗口以不透明方式创建；标题栏与侧栏同为一层实色窗口底（沿用 topos-windows-titlebar-surface 的 WT-01）。唯一框架线仍在正文工作面。拖动、双击最大化、窗控与焦点顺序不变。</li>
+        <li>WS-01b：「降低侧栏透明度」只在壳报告侧栏原生材质可用时出现。Windows、Linux、浏览器以及 macOS 材质安装失败时都不出现这一行；判据仍只有一处（壳上报的能力位），设置页不推断平台。macOS 正常安装材质时这一行与现在完全相同。</li>
+        <li>加载：能力位查询期间按实色绘制，不会先透后实；没有新增文字、过渡或错误态。标注胶囊、虚线框与「修改前」的桌面渐变只属于设计稿。</li>
+      </ol>
+    </main>
+  </body>
+</html>

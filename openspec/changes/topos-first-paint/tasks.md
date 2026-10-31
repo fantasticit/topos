@@ -42,6 +42,9 @@
 - **第一层（Tauri 原生窗口）只治了一半。** `backgroundColor` 是一个定值，取的是界面
   亮色档；暗色档用户在窗口出现到 WebView 画出第一帧之间仍有极短的一帧浅色。要清掉它
   得让壳自己把上一次的档位存在 WebView 之外（Rust 侧一个小文件），本轮不碰 Rust。
+  **更新（2026-10-30，`topos-windows-solid-sidebar` 裁决 2）**：Windows 已清掉——不用另存小文件，
+  壳在建窗前读宿主本来就写的 `<数据根>/desktop/config.json` 的外观偏好，跟随系统时读注册表，
+  按偏好取亮 / 暗两档 `--background` 建窗（`src-tauri/src/window_background.rs`）。Linux 仍是定值亮色。
 - **这一层没有在真窗口上验证过。** 浏览器量不到原生窗口层，只验到配置项存在、语义
   对得上、值与 `tokens.css` 的亮色档一致。
 - **字体与字号没有进预涂。** 它们改的是排版而不是底色，晚到几百毫秒的观感代价小得多；

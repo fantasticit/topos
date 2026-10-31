@@ -24,10 +24,13 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
       reducedMotion: 'no-preference',
     });
     await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
-    const transparency = page.getByRole('switch', { name: '降低侧栏透明度' });
-    await expect.poll(() => transparency.isDisabled()).toBe(true);
     const dark = page.locator('[data-scheme-option="dark"]');
     await dark.waitFor();
+    /*
+     * 没有侧栏原生材质的窗口里不摆一个恒为禁用的开关（topos-windows-solid-sidebar WS-01b）：
+     * 这一行只在能力位为真时出现。
+     */
+    await expect.poll(() => page.getByRole('switch', { name: '降低侧栏透明度' }).count()).toBe(0);
     await dark.focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => dark.getAttribute('aria-pressed')).toBe('true');
@@ -38,13 +41,6 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
-    const nativePage = await browser.newPage();
-    await nativePage.goto(
-      `${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html?native-material`,
-    );
-    await expect
-      .poll(() => nativePage.getByRole('switch', { name: '降低侧栏透明度' }).isEnabled())
-      .toBe(true);
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(
       false,
     );
@@ -85,6 +81,44 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
         animations: 'disabled',
       });
     }
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}, 60_000);
+
+/*
+ * 另一态（topos-windows-solid-sidebar WS-01b，评审修订补）：有侧栏原生材质时这一行出现、只出现一次，
+ * 而且真的能用——点一下，开关翻到开，补丁 `{ reduceTransparency: true }` 经宿主写回。
+ */
+it('有侧栏原生材质时「降低侧栏透明度」出现且可用，切换后经宿主写回', async () => {
+  const server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html?native-material`,
+    );
+    const toggle = page.getByRole('switch', { name: '降低侧栏透明度' });
+    await expect.poll(() => toggle.count()).toBe(1);
+    expect(await toggle.isEnabled()).toBe(true);
+    expect(await toggle.getAttribute('aria-checked')).toBe('false');
+    await toggle.click();
+    await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('true');
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __appliedAppearancePatches: unknown[] })
+            .__appliedAppearancePatches,
+      ),
+    ).toEqual([{ reduceTransparency: true }]);
   } finally {
     await browser.close();
     await server.close();

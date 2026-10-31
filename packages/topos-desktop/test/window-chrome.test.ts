@@ -51,16 +51,18 @@ describe('沉浸式标题栏', () => {
     expect(windows.map((one) => [one.label, one.decorations ?? true])).toEqual([['main', true]]);
   });
 
-  it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {
+  /*
+   * Windows 全系侧栏实色（topos-windows-solid-sidebar）：窗口不透明、底色与主配置同值，
+   * 与主配置相比只差两格：关掉系统标题栏（`decorations: false`），以及主窗口不由配置自动建、
+   * 改由壳在 `setup` 第一步按外观偏好建（`create: false`，裁决 2）；macOS 专属的红绿灯位置不带过去。
+   */
+  it('Windows 平台配置完整复写窗口，只关闭系统标题栏并改由壳建窗', () => {
     expect(windowsPlatform).toEqual(
       windows.map((one) =>
         Object.fromEntries(
-          Object.entries({
-            ...one,
-            decorations: false,
-            transparent: true,
-            backgroundColor: '#00000000',
-          }).filter(([key]) => key !== 'trafficLightPosition'),
+          Object.entries({ ...one, decorations: false, create: false }).filter(
+            ([key]) => key !== 'trafficLightPosition',
+          ),
         ),
       ),
     );
