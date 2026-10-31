@@ -12,6 +12,8 @@ import * as nodeModule from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { PhaseMark } from './startup-timeline.js';
+
 export type CompileCacheOutcome = 'enabled' | 'disabled' | 'unsupported' | 'failed';
 
 interface CompileCacheStatus {
@@ -109,10 +111,7 @@ function deferUnref(job: () => void): void {
  * 而被壳 8 s 硬杀、被任务管理器结束的那一次一个字节都不写，缓存就可能永远建不起来。
  * 打包的 Node：macOS 原生包 v24、Windows 包 v22.17，都有这个接口；没有时如实记「不支持」。
  */
-export function scheduleCompileCacheFlush(
-  mark: (phase: string, detail?: Readonly<Record<string, CompileCacheFlushOutcome>>) => void,
-  deps: CompileCacheFlushDeps = {},
-): void {
+export function scheduleCompileCacheFlush(mark: PhaseMark, deps: CompileCacheFlushDeps = {}): void {
   const api = deps.api ?? (nodeModule as CompileCacheApi);
   const defer = deps.defer ?? deferUnref;
   defer(() => {

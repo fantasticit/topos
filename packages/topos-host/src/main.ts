@@ -12,6 +12,7 @@ import {
   runPluginMigrations,
   projectionDroppedLogLine,
   startFilesystemPluginRuntimeHost,
+  type BundledContentVerification,
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
@@ -546,7 +547,7 @@ async function catalogVerificationOf(
   options: DaemonOptions,
   catalogRoot: string | undefined,
   mark: PhaseMark,
-): Promise<'structural' | 'full' | undefined> {
+): Promise<BundledContentVerification | undefined> {
   if (catalogRoot === undefined) {
     return undefined;
   }

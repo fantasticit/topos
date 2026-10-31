@@ -131,13 +131,20 @@ Windows 包是 v22.17，两者都有；本机 `node --version` 为 v24.21.0，�
   阶段为 `startup.begin / lock / catalog(mode=structural|full) / plugins(plugins=N) / host /
 listening / armed / ready`，收场七个阶段各在**开始之前**记一行 `stop.<阶段>`，以及
   `compile-cache.flush outcome=…`。`startup.begin` 的 `mono` 本身就是 Node 冷启动加载入宿主那一段。
-- 不含用户数据：附带取值的类型是数目或闭集档名（`PhaseValue`），没有路径、工作区名、会话内容。
+- 不含用户数据：附带取值只许是数目或档位名，没有路径、工作区名、会话内容。**档位的闭集归调用方**
+  （`compile-cache.ts` 的 `CompileCacheFlushOutcome`、`@topos/plugin-runtime` 的
+  `BundledContentVerification`），日志模块 `startup-timeline.ts` 不认识它们，只约束形状：
+  `PhaseValue = number | string`，写出时由 `phaseValueText` 兜底——字符串不像档位名
+  （小写 ASCII 开头、只含小写字母数字 `-` `.`、至多 32 字符）就写 `<redacted>`，非有限数同理；
+  带空格或 `=` 的文本因此伪造不出别的键。调用方一律经 `PhaseMark` 签名接入，不另造平行签名。
 
 ### S2 去掉关键路径上的 `tasklist`
 
 `launch_daemon` 的轮询抽成 `await_endpoint(root, child, alive, timeout)`：每一跳先 `try_wait`，
 记录里的进程号**等于自己的子进程号**时，存活就以句柄为准；否则（别人留下的旧记录、开发态经包装脚本
-拉起）回到注入的 `alive`（产线是 `process_alive`）。端口应答一道照旧。它返回读到的那份记录，
+拉起）回到注入的 `alive`（产线是 `process_alive`）。端点判定本身（读原文 → 分档 → 端口不应答降级）
+与平时读记录共用 `read_endpoint_with(root, alive)` 这一条管线，`read_endpoint` 就是它配上
+`process_alive`；拉起轮询只换判活这一个参数，日后加判据两条路同时生效。它返回读到的那份记录，
 `connect_once` 与 `replace_foreign_daemon` 不再拉起之后再读一次。
 
 语义保持：自己的子进程在被回收之前进程号不会被复用，`try_wait` 是比 `tasklist` 更强的判据；

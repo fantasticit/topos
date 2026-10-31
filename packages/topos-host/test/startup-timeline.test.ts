@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createPhaseLog, phaseLine } from '@/startup-timeline.js';
+import { createPhaseLog, phaseLine, REDACTED_PHASE_VALUE } from '@/startup-timeline.js';
 
 const clock = { monotonicMs: () => 1234.56, wallMs: () => Date.UTC(2026, 9, 30, 1, 2, 3, 456) };
 
@@ -37,6 +37,27 @@ describe('阶段日志的一行', () => {
     );
 
     expect([fields.mode, fields.plugins]).toEqual(['structural', '28']);
+  });
+});
+
+/**
+ * **日志模块只约束形状，取值闭集归调用方。** 档位名由各调用方自己定义（校验模式、落盘结果……），
+ * 日志模块不认识它们；它只保证写进去的是有界的档位名或数目——这份日志要请用户原样发回来，
+ * 路径、带空格或 `=` 的自由文本（会伪造出一个键）一律不落原文。
+ */
+describe('阶段日志的取值', () => {
+  it('调用方自定义的档位名原样写出，日志模块不必先认识它', () => {
+    const fields = fieldsOf(phaseLine('startup.example', clock, { outcome: 'caller-defined' }));
+
+    expect(fields.outcome).toBe('caller-defined');
+  });
+
+  it('不是有界档位名的字符串不落原文，也伪造不出别的键', () => {
+    const line = phaseLine('startup.example', clock, { mode: '/Users/someone/项目 phase=forged' });
+    const fields = fieldsOf(line);
+
+    expect([fields.mode, fields.phase]).toEqual([REDACTED_PHASE_VALUE, 'startup.example']);
+    expect(line.includes('/Users/someone')).toBe(false);
   });
 });
 
