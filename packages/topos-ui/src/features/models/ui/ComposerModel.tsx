@@ -76,6 +76,7 @@ export function ComposerModel(props: {
         type="text"
         className={styles.pill ?? ''}
         data-composer-model="true"
+        title={current?.displayName}
         data-model-id={current?.id ?? ''}
         aria-expanded={open}
         onClick={() => {

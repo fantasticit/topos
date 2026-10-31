@@ -223,13 +223,14 @@
     min-width: 0;
   }
 
+  /* 上限是给模型名留位置：两样都能收时，看不见当前模型比看不全召唤名字更糟。 */
   .toolbarLeft :global([data-summon-chip='true']) {
-    max-width: 100%;
+    max-width: min(100%, 96px);
   }
 
   /* 右组保底放得下工具条扩展位、思考、发送，以及模型名的头几个字。 */
   .toolbarRight {
-    flex: 1 0 150px;
+    flex: 1 0 170px;
     gap: 2px;
     justify-content: flex-end;
   }
@@ -245,9 +246,9 @@
     min-width: 0;
   }
 
-  /* 文字省略就够了，箭头不跟着压扁。 */
+  /* 这一档只有模型还显示文字，箭头的宽度让给它；点开仍是同一个菜单。 */
   .toolbarRight :global([data-composer-model='true']) > svg {
-    flex: none;
+    display: none;
   }
 
   /* 只在这一档出现的思考图标：宽的时候标签已经说清了。 */
@@ -274,9 +275,9 @@
 
 /*
  * 比图标档还窄就真放不下了，退回折行：高度跳一次也好过控件伸出输入框、点不到发送。
- * 要到窗口约 1000px 以下且左侧导航与右栏同时打开才走到这里。
+ * 要到窗口约 1100px 以下且左侧导航与右栏同时打开才走到这里。
  */
-@container (max-width: 320px) {
+@container (max-width: 345px) {
   .toolbar {
     flex-wrap: wrap;
   }

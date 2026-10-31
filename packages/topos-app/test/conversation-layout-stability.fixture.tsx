@@ -105,7 +105,7 @@ const MODELS = [
 const LONG_SUMMON = {
   experts: [],
   groups: [],
-  summoned: { kind: 'expert', id: '一位名字特别特别特别长的专家成员用于验证' },
+  summoned: { provider: 'expert', id: '一位名字特别特别特别长的专家成员用于验证' },
 } as never;
 
 const PIXEL =

@@ -127,6 +127,16 @@ describe.each([
       expect(icon.right - icon.left).toBe(icon.bottom - icon.top);
       expect(icon.right - icon.left).toBeGreaterThan(0);
       await page.getByRole('button', { name: '思考：关闭思考' }).waitFor();
+      // 名字来自视觉隐藏的标签：改成 display: none 时读屏听到的会变成 title 那一句。
+      await page.getByRole('button', { name: '一个名字很长的工作区', exact: true }).waitFor();
+      for (const [control, hint] of [
+        ['[data-workspace-pick]', '工作区：一个名字很长的工作区'],
+        ['[data-composer-thinking]', '思考：关闭思考'],
+      ] as const) {
+        expect(await page.locator(control).getAttribute('title')).toBe(hint);
+      }
+      expect(await page.locator('[data-permission-pick]').getAttribute('title')).toMatch(/^权限：/);
+      expect(await page.locator('[data-composer-model]').getAttribute('title')).toBeTruthy();
       await page.locator('[data-permission-pick]').click();
       await page.locator('[data-permission-menu]').waitFor();
     } finally {
@@ -169,6 +179,9 @@ describe.each([
       try {
         await toggleInspector(page, true);
         await expectAllReachable(page);
+        // 这一档只有模型还显示文字：什么状态下都要认得出是哪个模型。
+        const name = await frameOf(page, '[data-composer-model] > span');
+        expect(name.right - name.left).toBeGreaterThanOrEqual(24);
       } finally {
         await page.close();
       }
@@ -192,6 +205,7 @@ describe.each([
       await toggleInspector(page, true);
       const label = await frameOf(page, '[data-workspace-pick] > span');
       expect(label.right - label.left).toBeGreaterThan(1);
+      await expect.poll(() => page.locator('[data-composer-compact-icon]').isVisible()).toBe(false);
     } finally {
       await page.close();
     }
