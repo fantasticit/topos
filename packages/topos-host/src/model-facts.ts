@@ -165,7 +165,13 @@ function runtimeSuggestion(
   thinking: ThinkingConfig | undefined,
 ): Partial<Omit<ModelSuggestion, 'knowledge' | 'sources'>> {
   const { sources } = facts;
+  /*
+   * 只纠正落进缺省的用途。其他用途是用户或插件明确选的：提供它的插件此刻停用时，
+   * 这里算出的是通用类型，写回去就把一个正确的用途改坏了。
+   */
+  const correctable = profile.purpose === 'chat' || profile.purpose === 'unclassified';
   const nextPurpose =
+    correctable &&
     purpose !== undefined &&
     purpose !== profile.purpose &&
     isSettable(profile, 'purpose', sources.kind)

@@ -138,6 +138,21 @@ describe('suggestionOf', () => {
     expect(suggestion?.thinking).toBeUndefined();
   });
 
+  it('已是其他用途的档案不改用途：提供该用途的插件停用时不能把它写坏', () => {
+    const suggestion = suggestionOf(
+      profile({
+        displayName: 'x',
+        remoteModelId: 'painter',
+        purpose: 'acme-paint',
+        defaults: { purpose: 'acme-paint' },
+      }),
+      OPENAI,
+      SNAPSHOT,
+      [],
+    );
+    expect(suggestion?.purpose).toBeUndefined();
+  });
+
   it('用途与资料不符时给出建议并带来源', () => {
     const suggestion = suggestionOf(
       profile({ displayName: 'x', remoteModelId: 'painter' }),
