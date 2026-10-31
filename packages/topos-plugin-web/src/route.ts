@@ -31,7 +31,7 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 
-import { Agent, ProxyAgent, type Dispatcher } from 'undici';
+import type { Dispatcher } from 'undici';
 
 import { noProxyCidrMatches } from './no-proxy-cidr.js';
 import { systemNat64Prefixes, type Nat64Detector, type Nat64Prefix } from './nat64.js';
@@ -194,6 +194,8 @@ function literalAddress(hostname: string): ResolvedAddress {
  * 同一个 dispatcher 用于这个源的全部同源重定向：重定向不换主机，也就不再解析。
  */
 export async function routeFor(url: URL, options: RouteOptions): Promise<Route> {
+  // 用到才载入：这个包有几十个文件，而启动时根本不发请求。
+  const { Agent, ProxyAgent } = await import('undici');
   const hostname = bareHostname(url);
   if (isLocalhostName(hostname)) {
     throw new WebError('WEB_BLOCKED_URL', `${hostname} 指向本机，不能抓取。只能抓取公网上的网页。`);

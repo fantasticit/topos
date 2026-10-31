@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import AiBot from '@wecom/aibot-node-sdk';
+import { createRequire } from 'node:module';
+import type AiBot from '@wecom/aibot-node-sdk';
 import {
   DeliveryError,
   type ConnectorAdapter,
@@ -55,9 +56,12 @@ function objectOf(raw: unknown): Record<string, unknown> {
   return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
 }
 
+// 用到才载入：SDK 的依赖树很大，而没配置这个渠道的用户永远走不到这里。工厂是同步接口。
+const require = createRequire(import.meta.url);
+
 export function createWecomAdapter(
   factory: (credential: Credential) => Client = (credential) =>
-    new AiBot.WSClient({
+    new (require('@wecom/aibot-node-sdk') as typeof AiBot).WSClient({
       botId: credential.botId ?? '',
       secret: credential.secret ?? '',
       logger,

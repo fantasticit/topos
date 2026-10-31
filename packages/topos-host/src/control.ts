@@ -58,6 +58,7 @@ import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { forwardSessionQueue, sessionHolderFor } from './session-input-claim.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
+import { pluginsSettledFor } from './plugin-activation-gate.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -77,6 +78,7 @@ export async function dispatchControl(
     return failure(null, error);
   }
   try {
+    await pluginsSettledFor(host, request.method);
     const result = await handle(host, request.method, request.params, signal);
     return rpcSuccess(request.id, result);
   } catch (error) {

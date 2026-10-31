@@ -8,7 +8,7 @@
  */
 import { TextDecoder } from 'node:util';
 
-import { request, type Dispatcher } from 'undici';
+import type { Dispatcher } from 'undici';
 
 import { routeFor, wireTarget, type HostLookup, type ProxySettings, type Route } from './route.js';
 import { WebError } from './types.js';
@@ -140,6 +140,7 @@ interface Attempt {
 
 async function sendOnce(attempt: Attempt): Promise<Dispatcher.ResponseData> {
   const wire = wireTarget(attempt.url, attempt.route);
+  const { request } = await import('undici');
   return request(wire.url, {
     method: 'GET',
     dispatcher: attempt.route.dispatcher,

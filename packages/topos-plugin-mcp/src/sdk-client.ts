@@ -1,18 +1,7 @@
-import {
-  Client,
-  SdkErrorCode,
-  SdkHttpError,
-  SUPPORTED_PROTOCOL_VERSIONS,
-  StreamableHTTPClientTransport,
-  type CallToolResult,
-  type Tool as RemoteTool,
-  type Transport,
-} from '@modelcontextprotocol/client';
-import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
+import type { CallToolResult, Tool as RemoteTool } from '@modelcontextprotocol/client';
 import type { InputResponder } from '@topos/core';
 
-import { createMcpElicitationHandler } from './elicitation.js';
-import type { McpSecretValue, McpServerConfig } from './types.js';
+import type { McpServerConfig } from './types.js';
 
 export interface McpClientSession {
   readonly instructions: string | undefined;
@@ -36,138 +25,14 @@ export type McpClientFactory = (
 
 export const MAX_MCP_TRANSPORT_RESPONSE_BYTES = 8 * 1024 * 1024;
 
+/*
+ * **SDK 只在第一次连接时才载入。** 它连同校验器有上百个文件，而没配置服务器的用户永远走不到
+ * 这里；真正用 SDK 的代码都在 `sdk-connection.ts`，本文件不许出现它的值导入。
+ */
 export const createSdkMcpClient: McpClientFactory = async (server, options) => {
-  try {
-    return await connectSdkMcpClient(server, options, 'auto');
-  } catch (error) {
-    if (server.transport !== 'streamable-http' || !isLegacyProbeServerError(error)) {
-      throw error;
-    }
-    return connectSdkMcpClient(server, options, 'legacy');
-  }
+  const { connectWithLegacyFallback } = await import('./sdk-connection.js');
+  return connectWithLegacyFallback(server, options);
 };
-
-async function connectSdkMcpClient(
-  server: McpServerConfig,
-  options: McpClientFactoryOptions,
-  negotiationMode: 'auto' | 'legacy',
-): Promise<McpClientSession> {
-  const client = new Client(
-    { name: 'topos', version: '0.0.1' },
-    {
-      capabilities: { elicitation: { form: {}, url: {} } },
-      supportedProtocolVersions: ['2026-07-28', ...SUPPORTED_PROTOCOL_VERSIONS],
-      versionNegotiation: { mode: negotiationMode },
-      inputRequired: { autoFulfill: true, maxRounds: 10 },
-    },
-  );
-  client.setRequestHandler(
-    'elicitation/create',
-    createMcpElicitationHandler(options.input, options.signal),
-  );
-  const transport = transportOf(server, options);
-  try {
-    await client.connect(transport, {
-      timeout: server.connectTimeoutMs ?? 30_000,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-    });
-  } catch (error) {
-    await client.close().catch(() => undefined);
-    throw error;
-  }
-  return {
-    instructions: client.getInstructions(),
-    protocolVersion: client.getNegotiatedProtocolVersion(),
-    async listTools(): Promise<readonly RemoteTool[]> {
-      return (await client.listTools(undefined, requestOptions(server, options.signal))).tools;
-    },
-    callTool: (name, input, signal) =>
-      client.callTool(
-        { name, arguments: recordOrEmpty(input) },
-        requestOptions(server, signal ?? options.signal),
-      ),
-    close: () => client.close(),
-  };
-}
-
-function isLegacyProbeServerError(error: unknown): boolean {
-  return (
-    SdkHttpError.isInstance(error) &&
-    error.code === SdkErrorCode.EraNegotiationFailed &&
-    error.status >= 500
-  );
-}
-
-function transportOf(server: McpServerConfig, options: McpClientFactoryOptions): Transport {
-  if (server.transport === 'stdio') {
-    const explicit = resolveSecretMap(server.env, options.environment);
-    return new StdioClientTransport({
-      command: server.command,
-      ...(server.args === undefined ? {} : { args: [...server.args] }),
-      cwd: server.cwd ?? options.workspaceRoot,
-      env: { ...getDefaultEnvironment(), ...explicit },
-      stderr: 'pipe',
-      maxBufferSize: MAX_MCP_TRANSPORT_RESPONSE_BYTES,
-    });
-  }
-  const url = checkedHttpUrl(server.url, server.allowInsecureHttp === true);
-  const headers = resolveSecretMap(server.headers, options.environment);
-  if (server.bearer !== undefined) {
-    headers.Authorization = `Bearer ${resolveSecret(server.bearer, options.environment)}`;
-  }
-  const credentialed = Object.keys(headers).length > 0;
-  return new StreamableHTTPClientTransport(url, {
-    requestInit: { headers },
-    fetch: boundedMcpFetch(url.origin, credentialed),
-  });
-}
-
-function requestOptions(server: McpServerConfig, signal: AbortSignal | undefined) {
-  return {
-    timeout: server.callTimeoutMs ?? 60_000,
-    maxTotalTimeout: server.callTimeoutMs ?? 60_000,
-    ...(signal === undefined ? {} : { signal }),
-  };
-}
-
-function resolveSecretMap(
-  values: Readonly<Record<string, McpSecretValue>> | undefined,
-  environment: Readonly<Record<string, string | undefined>> | undefined,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(values ?? {}).map(([name, value]) => [name, resolveSecret(value, environment)]),
-  );
-}
-
-function resolveSecret(
-  value: McpSecretValue,
-  environment: Readonly<Record<string, string | undefined>> | undefined,
-): string {
-  if (value.source === 'literal') {
-    return value.value;
-  }
-  const resolved = (environment ?? process.env)[value.name];
-  if (resolved === undefined) {
-    throw new Error(`MCP 凭据引用的环境变量 ${value.name} 未设置。`);
-  }
-  return resolved;
-}
-
-function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
-  const url = new URL(raw);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('MCP URL 只支持 http 或 https。');
-  }
-  const loopback =
-    url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
-  if (url.protocol === 'http:' && !loopback && !allowInsecure) {
-    throw new Error('非本机明文 HTTP 必须显式允许。');
-  }
-  if (url.username !== '' || url.password !== '') {
-    throw new Error('MCP URL 不得内嵌凭据。');
-  }
-  return url;
-}
 
 export function boundedMcpFetch(origin: string, credentialed: boolean): typeof fetch {
   return async (input, init) => {
@@ -243,10 +108,4 @@ function requestUrl(input: Parameters<typeof fetch>[0]): URL {
     return input;
   }
   return new URL(typeof input === 'string' ? input : input.url);
-}
-
-function recordOrEmpty(input: unknown): Record<string, unknown> {
-  return typeof input === 'object' && input !== null && !Array.isArray(input)
-    ? (input as Record<string, unknown>)
-    : {};
 }

@@ -227,6 +227,43 @@ describe('通用插件 host runtime', () => {
     await runtime.revoke();
   });
 
+  it('延后激活：发现完不执行插件代码，稍后经启用集合激活', async () => {
+    const fixture = await bundledFixture();
+    const lines: string[] = [];
+
+    const runtime = await startPluginRuntimeHost({
+      bundled: fixture,
+      deferActivation: true,
+      onStartupTrace: (line) => lines.push(line),
+    });
+
+    const ids = runtime.catalog.map((entry) => entry.manifest.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(runtime.catalog.map((entry) => entry.state)).toEqual(ids.map(() => 'activating'));
+    expect(runtime.registry.list('control')).toEqual([]);
+
+    await runtime.setEnabledPluginIds(new Set(ids));
+
+    expect(runtime.snapshot().catalog.map((entry) => entry.state)).toEqual(ids.map(() => 'active'));
+    expect(lines.some((line) => line.includes('激活完成'))).toBe(true);
+    await runtime.revoke();
+  });
+
+  it('文件系统入口把启动诊断交给组合根', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-filesystem-host-'));
+    roots.push(root);
+    await writeFile(path.join(root, 'plugin-catalog.json'), JSON.stringify(emptyCatalog()));
+    const lines: string[] = [];
+
+    const runtime = await startFilesystemPluginRuntimeHost({
+      bundledRoot: root,
+      onStartupTrace: (line) => lines.push(line),
+    });
+
+    expect(lines).toEqual([expect.stringMatching(/候选 0 个，拒绝 0 个/)]);
+    await runtime.revoke();
+  });
+
   it('从 catalog 激活 synthetic 插件并在停止时回收贡献', async () => {
     const fixture = await bundledFixture();
 

@@ -44,6 +44,7 @@ export type {
   PluginRuntimeHost,
   PluginRuntimeHostOptions,
   PluginRuntimeSnapshot,
+  PluginStartupTraceListener,
 } from './host-runtime-contract.js';
 
 function throwCleanupErrors(errors: readonly unknown[], message: string): void {
@@ -60,6 +61,7 @@ class RuntimeActivationControl {
   readonly #orderedIds: readonly string[];
   readonly #generations: Map<string, number>;
   readonly #currentVerdicts: Map<string, RuntimePluginVerdict>;
+  readonly #pending: Set<string>;
   #revision = 0;
   #switching: Promise<void> = Promise.resolve();
   #pendingSwitches = 0;
@@ -73,6 +75,8 @@ class RuntimeActivationControl {
     readonly pipeline: PluginPipelineResult,
     readonly revokeCompatibility: () => void,
     initialVerdicts: ReadonlyMap<string, RuntimePluginVerdict>,
+    pending: ReadonlySet<string>,
+    readonly trace: ((line: string) => void) | undefined,
   ) {
     this.#candidatesById = new Map(
       candidates.map((candidate) => [candidate.manifest.id, candidate]),
@@ -82,6 +86,7 @@ class RuntimeActivationControl {
     ).ordered.map((manifest) => manifest.id);
     this.#generations = new Map(candidates.map((candidate) => [candidate.manifest.id, 0]));
     this.#currentVerdicts = new Map(initialVerdicts);
+    this.#pending = new Set(pending);
     const outcomesById = new Map(pipeline.outcomes.map((outcome) => [outcome.pluginId, outcome]));
     for (const candidate of active) {
       if (outcomesById.get(candidate.manifest.id)?.state === 'failed') {
@@ -160,7 +165,7 @@ class RuntimeActivationControl {
 
   #reconcileVerdicts(publish = true): void {
     for (const [pluginId] of this.#candidatesById) {
-      if (this.blocked.has(pluginId)) {
+      if (this.blocked.has(pluginId) || this.#pending.has(pluginId)) {
         continue;
       }
       const activation = this.#activations.get(pluginId);
@@ -229,6 +234,7 @@ class RuntimeActivationControl {
         }
       }
     }
+    this.#pending.clear();
     this.#reconcileVerdicts();
     throwCleanupErrors(errors, `插件能力切换期间发生 ${String(errors.length)} 个错误。`);
   }
@@ -300,6 +306,7 @@ class RuntimeActivationControl {
     this.#generations.set(pluginId, generation);
     this.identities.set(pluginId, identity);
     this.#setVerdict(pluginId, { state: 'activating' });
+    const startedAt = performance.now();
     try {
       const module = await candidate.load();
       const activation = await activatePlugin({
@@ -311,6 +318,9 @@ class RuntimeActivationControl {
       this.identities.set(pluginId, activation.plugin);
       this.#activations.set(pluginId, activation);
       this.#setVerdict(pluginId, this.#activeVerdictOf(pluginId, activation));
+      this.trace?.(
+        `插件 ${pluginId}：激活完成，耗时 ${String(Math.round(performance.now() - startedAt))}ms`,
+      );
     } catch (error) {
       const hasLeaks = activationFailureHasLeaks(error);
       this.registry.failActivation(identity, hasLeaks ? 'disabled-with-leaks' : 'failed');
@@ -350,7 +360,18 @@ function createRuntimeState(
   registry: PluginContributionRegistry,
   pipeline: PluginPipelineResult,
   revokeCompatibility: () => void,
+  deferred: boolean,
+  trace: ((line: string) => void) | undefined,
 ) {
+  const pending = new Set(deferred ? active.map((candidate) => candidate.manifest.id) : []);
+  const verdicts = new Map(
+    [...initialRuntimeVerdictsOf(candidates, active, pipeline.outcomes, blocked)].map(
+      ([id, verdict]) => [
+        id,
+        pending.has(id) ? Object.freeze({ state: 'activating' as const }) : verdict,
+      ],
+    ),
+  );
   const control = new RuntimeActivationControl(
     candidates,
     active,
@@ -358,7 +379,9 @@ function createRuntimeState(
     registry,
     pipeline,
     revokeCompatibility,
-    initialRuntimeVerdictsOf(candidates, active, pipeline.outcomes, blocked),
+    verdicts,
+    pending,
+    trace,
   );
   return Object.freeze({
     control,
@@ -370,6 +393,7 @@ export async function startPluginRuntimeHost(
   options: PluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
   await options.beforeDiscovery?.();
+  const discoveryStartedAt = performance.now();
   const bundled =
     options.bundled === undefined
       ? { candidates: [], rejected: [] }
@@ -378,6 +402,10 @@ export async function startPluginRuntimeHost(
           contentVerification: options.bundled.contentVerification,
         });
   const candidates = bundled.candidates;
+  options.onStartupTrace?.(
+    `插件发现完成：候选 ${String(candidates.length)} 个，拒绝 ${String(bundled.rejected.length)} 个，` +
+      `耗时 ${String(Math.round(performance.now() - discoveryStartedAt))}ms`,
+  );
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
   const protocolBlocks = pluginProtocolBlocks(candidates);
@@ -411,7 +439,11 @@ export async function startPluginRuntimeHost(
     registry,
     executableCompatibilityCandidatesOf(candidates, blocked),
   );
-  const pipeline = await activateCandidates(active, { contributionSink: registry });
+  const deferred = options.deferActivation === true;
+  const pipeline = await activateCandidates(deferred ? [] : active, {
+    contributionSink: registry,
+    ...(options.onStartupTrace === undefined ? {} : { onStartupTrace: options.onStartupTrace }),
+  });
   const { control, snapshots } = createRuntimeState(
     candidates,
     active,
@@ -419,6 +451,8 @@ export async function startPluginRuntimeHost(
     registry,
     pipeline,
     revokeCompatibility,
+    deferred,
+    options.onStartupTrace,
   );
   const diagnostics = bundled.rejected.map((rejected) => ({
     ...rejected,

@@ -1,6 +1,5 @@
-import { ImapFlow, type FetchMessageObject, type SearchObject } from 'imapflow';
-import { simpleParser } from 'mailparser';
-import { createNeteaseSmtpClient, type NeteaseSmtpClient } from './smtp-client.js';
+import type { FetchMessageObject, ImapFlow, SearchObject } from 'imapflow';
+import type { NeteaseSmtpClient } from './smtp-client.js';
 import type { McpClientFactoryOptions, McpClientSession, McpServerConfig } from '@topos/plugin-mcp';
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -26,6 +25,14 @@ export function validatedCredentials(fields: Record<string, unknown>) {
   return { email, authorizationCode };
 }
 
+async function mailTransports() {
+  const [{ ImapFlow: ImapClient }, { createNeteaseSmtpClient }] = await Promise.all([
+    import('imapflow'),
+    import('./smtp-client.js'),
+  ]);
+  return { ImapClient, createNeteaseSmtpClient };
+}
+
 export async function openNeteaseMailClient(
   server: McpServerConfig,
   options: McpClientFactoryOptions,
@@ -34,8 +41,11 @@ export async function openNeteaseMailClient(
   const endpoints = mailEndpoints(credentials.email);
   const connectTimeoutMs = server.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
   const callTimeoutMs = server.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
+  // 用到才载入：这几个包的依赖树很大，而没配置这个连接器的用户永远走不到这里。
+  // 排在取消检查之前：载入期间取消时，这里还没有任何传输需要关闭。
+  const { ImapClient, createNeteaseSmtpClient } = await mailTransports();
   options.signal?.throwIfAborted();
-  const imap = new ImapFlow({
+  const imap = new ImapClient({
     host: endpoints.imapHost,
     port: 993,
     secure: true,
@@ -269,6 +279,7 @@ async function readEmail(
     if (!message || !message.source) {
       throw new Error('邮件不存在或无法读取。');
     }
+    const { simpleParser } = await import('mailparser');
     const parsed = await simpleParser(message.source);
     return {
       uid,

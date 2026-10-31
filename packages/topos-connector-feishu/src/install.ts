@@ -1,8 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, rm, chmod, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { x } from 'tar';
-import { unzipSync } from 'fflate';
 import { larkRelease, LARK_VERSION } from './release.js';
 import { runLark } from './process.js';
 
@@ -65,6 +63,7 @@ async function install(root: string, signal: AbortSignal, fetcher: typeof fetch)
       throw new Error('飞书组件完整性校验失败，请重新下载。');
     }
     if (release.name.endsWith('.zip')) {
+      const { unzipSync } = await import('fflate');
       const files = unzipSync(archive, { filter: (entry) => entry.name === release.binary });
       if (!files[release.binary]) {
         throw new Error('飞书组件安装包缺少可执行文件。');
@@ -73,6 +72,7 @@ async function install(root: string, signal: AbortSignal, fetcher: typeof fetch)
     } else {
       const path = join(temporary, 'release.tar.gz');
       await writeFile(path, archive, { mode: 0o600 });
+      const { x } = await import('tar');
       await x({
         file: path,
         cwd: temporary,

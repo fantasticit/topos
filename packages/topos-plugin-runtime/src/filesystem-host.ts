@@ -43,5 +43,7 @@ export async function startFilesystemPluginRuntimeHost(
     ...(options.onProjectionDropped === undefined
       ? {}
       : { onProjectionDropped: options.onProjectionDropped }),
+    ...(options.onStartupTrace === undefined ? {} : { onStartupTrace: options.onStartupTrace }),
+    ...(options.deferActivation === undefined ? {} : { deferActivation: options.deferActivation }),
   });
 }

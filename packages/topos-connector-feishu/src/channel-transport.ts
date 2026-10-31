@@ -1,4 +1,4 @@
-import { Client, WSClient, EventDispatcher, Domain } from '@larksuiteoapi/node-sdk';
+import type { Client, WSClient } from '@larksuiteoapi/node-sdk';
 import { DeliveryError, type Credential } from '@topos/plugin-assistant-channels';
 
 export interface FeishuTransport {
@@ -18,19 +18,28 @@ const logger = {
   trace: () => undefined,
 };
 
+function once<T>(load: () => T): () => T {
+  let loaded: { readonly value: T } | undefined;
+  return () => (loaded ??= { value: load() }).value;
+}
+
 export function createFeishuTransport(credential: Credential): FeishuTransport {
-  const options = {
+  // 用到才载入：SDK 的依赖树很大，而没配置这个渠道的用户永远走不到这里。
+  const sdk = once(() => import('@larksuiteoapi/node-sdk'));
+  const optionsOf = async () => ({
     appId: credential.appId ?? '',
     appSecret: credential.appSecret ?? '',
-    domain: Domain.Feishu,
+    domain: (await sdk()).Domain.Feishu,
     logger,
-  };
-  const client = new Client(options);
+  });
+  const client = once<Promise<Client>>(async () => new (await sdk()).Client(await optionsOf()));
   let socket: WSClient | undefined;
   let failure: Error | undefined;
   return {
     identity: async (signal) => {
-      const result = await client.request<{ code?: number; bot?: { open_id?: string } }>({
+      const result = await (
+        await client()
+      ).request<{ code?: number; bot?: { open_id?: string } }>({
         method: 'GET',
         url: 'https://open.feishu.cn/open-apis/bot/v3/info',
         timeout: 15_000,
@@ -41,8 +50,10 @@ export function createFeishuTransport(credential: Credential): FeishuTransport {
       }
       return result.bot.open_id;
     },
-    listen: (onMessage, signal) =>
-      new Promise<void>((resolve, reject) => {
+    listen: async (onMessage, signal) => {
+      const { WSClient: Socket, EventDispatcher } = await sdk();
+      const options = await optionsOf();
+      return new Promise<void>((resolve, reject) => {
         const clean = (): void => {
           clearTimeout(timer);
           signal.removeEventListener('abort', fail);
@@ -59,7 +70,7 @@ export function createFeishuTransport(credential: Credential): FeishuTransport {
           return;
         }
         signal.addEventListener('abort', fail, { once: true });
-        socket = new WSClient({
+        socket = new Socket({
           ...options,
           onReady: () => {
             failure = undefined;
@@ -81,11 +92,14 @@ export function createFeishuTransport(credential: Credential): FeishuTransport {
             clean();
             fail();
           });
-      }),
+      });
+    },
     send: async (chatId, text, signal) => {
       let response;
       try {
-        response = await client.request<{ code?: number }>({
+        response = await (
+          await client()
+        ).request<{ code?: number }>({
           method: 'POST',
           url: 'https://open.feishu.cn/open-apis/im/v1/messages',
           params: { receive_id_type: 'chat_id' },

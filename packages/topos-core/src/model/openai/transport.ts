@@ -15,7 +15,7 @@ import { isMiniMaxModel, splitInlineReasoning } from './inline-reasoning.js';
  * SDK 默认会去捡 `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的
  * 机器上，本包会拿着一份谁也没打算给它的凭证去打一个谁也没指定的端点。
  */
-import OpenAI from 'openai';
+import type OpenAI from 'openai';
 
 import type { ToolCallRecord } from '../../session/types.js';
 import {
@@ -43,6 +43,7 @@ import { parseModelListing } from './model-listing.js';
 import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
 import { toEndpointError } from './errors.js';
 import { buildChatRequest, type RequestBuildOptions } from './request.js';
+import { loadOpenAISdk } from './sdk.js';
 import { createUsageMerger, type UsageObservation } from './usage.js';
 
 /**
@@ -207,12 +208,13 @@ function toolCallsOf(raw: unknown): readonly ToolCallRecord[] {
 }
 
 async function embedWithClient(
-  client: OpenAI,
+  clientOf: () => Promise<OpenAI>,
   request: EmbeddingTransportRequest,
   context: TransportContext,
   fail: (error: unknown) => unknown,
 ): Promise<readonly (readonly number[])[]> {
   try {
+    const client = await clientOf();
     const response = await client.embeddings.create(
       {
         model: request.model,
@@ -231,7 +233,7 @@ async function embedWithClient(
 }
 
 async function completePromptWithClient(
-  client: OpenAI,
+  clientOf: () => Promise<OpenAI>,
   request: AuxiliaryPromptRequest,
   context: TransportContext,
   options: OpenAITransportOptions,
@@ -240,6 +242,7 @@ async function completePromptWithClient(
 ): Promise<string> {
   let completion;
   try {
+    const client = await clientOf();
     completion = await client.chat.completions.create(
       {
         model: request.model,
@@ -271,15 +274,11 @@ function requestBuildOptionsOf(options: OpenAITransportOptions): RequestBuildOpt
   };
 }
 
-export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
-  const auth = requireConfig(options);
-  // 闸门挂在**传输层实例**上：「这个端点不回传缓存写入量」是关于端点的一句话，
-  // 说一遍就够了。挂在每次调用上，用户会在每一轮看到同一句提醒。
-  const gates: TransportGates = {
-    fill: createFillNoticeGate(options.fillUsage ?? []),
-    cacheScope: createOnceNoticeGate(),
-  };
-  const client = new OpenAI({
+function clientOptionsOf(
+  options: OpenAITransportOptions,
+  auth: ReturnType<typeof requireConfig>,
+): ConstructorParameters<typeof OpenAI>[0] {
+  return {
     baseURL: options.baseUrl,
     // SDK 构造器强制要求非空凭证；无认证渠道用一个不会出端点的
     // 内部占位值，随后由 defaultHeaders 的 null 语义清除 Authorization。
@@ -298,7 +297,23 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
             ...(auth === 'none' ? { Authorization: null } : {}),
           },
         }),
-  });
+  };
+}
+
+export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
+  const auth = requireConfig(options);
+  // 闸门挂在**传输层实例**上：「这个端点不回传缓存写入量」是关于端点的一句话，
+  // 说一遍就够了。挂在每次调用上，用户会在每一轮看到同一句提醒。
+  const gates: TransportGates = {
+    fill: createFillNoticeGate(options.fillUsage ?? []),
+    cacheScope: createOnceNoticeGate(),
+  };
+  const construct = async (): Promise<OpenAI> => {
+    const { default: Client } = await loadOpenAISdk();
+    return new Client(clientOptionsOf(options, auth));
+  };
+  let client: Promise<OpenAI> | undefined;
+  const clientOf = (): Promise<OpenAI> => (client ??= construct());
   const buildOptions = requestBuildOptionsOf(options);
   const fail = (error: unknown): unknown => toEndpointError(error, { apiKey: options.apiKey });
 
@@ -308,6 +323,7 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
     async listModels(context: TransportContext): Promise<readonly ModelCatalogEntry[]> {
       try {
         /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
+        const client = await clientOf();
         return parseModelListing(await client.get('/models', requestOptionsOf(context)));
       } catch (error: unknown) {
         throw fail(error);
@@ -318,14 +334,14 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: EmbeddingTransportRequest,
       context: TransportContext,
     ): Promise<readonly (readonly number[])[]> {
-      return embedWithClient(client, request, context, fail);
+      return embedWithClient(clientOf, request, context, fail);
     },
 
     async completePrompt(
       request: AuxiliaryPromptRequest,
       context: TransportContext,
     ): Promise<string> {
-      return completePromptWithClient(client, request, context, options, gates, fail);
+      return completePromptWithClient(clientOf, request, context, options, gates, fail);
     },
 
     async *stream(
@@ -336,6 +352,7 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       const translator = createChunkTranslator(translatorOptionsOf(options, gates, request.model));
       let stream;
       try {
+        const client = await clientOf();
         stream = await client.chat.completions.create(
           body as unknown as Parameters<typeof client.chat.completions.create>[0] & {
             stream: true;
@@ -367,6 +384,7 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       const body = buildChatRequest({ ...request, stream: false }, buildOptions);
       let completion;
       try {
+        const client = await clientOf();
         completion = await client.chat.completions.create(
           body as unknown as Parameters<typeof client.chat.completions.create>[0] & {
             stream?: false;

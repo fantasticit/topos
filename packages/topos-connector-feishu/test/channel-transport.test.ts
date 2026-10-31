@@ -37,6 +37,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 const make = () => createFeishuTransport({ appId: 'app', appSecret: 'secret' });
 const signal = () => new AbortController().signal;
+// SDK 用到才载入，`listen` 返回时长连接还没有创建。
+const connecting = () =>
+  vi.waitFor(() => {
+    expect(sdk.callbacks).toBeDefined();
+  });
 
 it('验证机器人身份，拒绝成功码但缺少稳定身份的响应', async () => {
   sdk.request.mockResolvedValueOnce({ code: 0, bot: { open_id: 'bot-id' } });
@@ -55,6 +60,7 @@ it('就绪前保持等待，消息处理返回持久化回执后才完成', asyn
   });
   const receive = vi.fn(() => saving);
   const ready = transport.listen(receive, signal());
+  await connecting();
   sdk.callbacks!.onReady();
   await ready;
   const event = { event_id: 'event-1' };
@@ -73,6 +79,7 @@ it('事件持久化失败向 SDK 传播，不能误确认消息', async () => {
   const ready = transport.listen(async () => {
     throw new Error('disk-full');
   }, signal());
+  await connecting();
   sdk.callbacks!.onReady();
   await ready;
   await expect(sdk.handlers['im.message.receive_v1']!({})).rejects.toThrow('disk-full');
@@ -90,6 +97,7 @@ it.each(['abort', 'timeout', 'error', 'start-error'] as const)(
     const transport = make();
     const ready = transport.listen(async () => undefined, controller.signal);
     const failed = expect(ready).rejects.toThrow();
+    await connecting();
     if (kind === 'abort') {
       controller.abort();
     }
@@ -116,6 +124,7 @@ it('已经中止的监听不创建长连接', async () => {
 it('就绪后的致命错误使下一次轮询检查失败', async () => {
   const transport = make();
   const ready = transport.listen(async () => undefined, signal());
+  await connecting();
   sdk.callbacks!.onReady();
   await ready;
   sdk.callbacks!.onError();
