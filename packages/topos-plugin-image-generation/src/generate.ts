@@ -23,6 +23,7 @@
  * ——静默改名和静默写错一样坏：模型下一步会去读它以为写出来的那个路径。
  */
 import type {
+  AgentEvent,
   AgentEventSink,
   SessionEvent,
   Tool,
@@ -33,8 +34,17 @@ import type {
 import { stringField, toolFailure } from '@topos/core/extension';
 import { guardWriteMode, guardWritePath } from '@topos/core/tool-guard';
 
-import type { ImageDelivery, LandedImageFile } from './delivery.js';
-import { imageGeneratedEvent, imageGeneratedSessionEvent, type GeneratedImage } from './events.js';
+import {
+  ImageLibraryUnavailableError,
+  type ImageDelivery,
+  type LandedImageFile,
+} from './delivery.js';
+import {
+  imageDeliveredSessionEvent,
+  imageGeneratedEvent,
+  imageGeneratedSessionEvent,
+  type GeneratedImage,
+} from './events.js';
 import { retargetExtension } from './media.js';
 import type { ImageBytes, ImageGenerateInput, ImageGenerationPort } from './types.js';
 
@@ -67,11 +77,19 @@ const SCHEMA: ToolInputSchema = {
 
 export type { LandedImageFile } from './delivery.js';
 
+/** 图交不进资料库（不是缺席）时那条告示的码。结构化，消费者据它分流，不必匹配文案。 */
+export const IMAGE_DELIVERY_FAILED_CODE = 'topos.image-generation.delivery-failed';
+
+/** 呈现写不进会话日志时那条告示的码。 */
+export const IMAGE_RECORD_FAILED_CODE = 'topos.image-generation.record-failed';
+
 /**
- * 落盘之后的三个出口，**各自缺省即各自不做**：命令行今天一个都不给，而"没人看"必须与
+ * 落盘之后的三个出口，**各自缺省即各自不做**：命令行今天不给事件出口，而"没人看"必须与
  * "工具炸了"分得开。
  */
 export interface GenerateOutlets {
+  /** 产出它的那一轮。交付帧落盘时据它归轮，重开会话时帧回到这一轮。 */
+  readonly runId?: string | undefined;
   /** 宿主可见事件的出口：结果卡的实时帧、资料库交回的发布帧都从这里上线。 */
   readonly emit?: AgentEventSink | undefined;
   /** 把结果卡写进会话日志（`run.session.log.append`），重开会话由它回放。 */
@@ -80,16 +98,11 @@ export interface GenerateOutlets {
   readonly deliver?: ImageDelivery | undefined;
 }
 
-/**
- * 造出 `image_generate`。**给了本包那份配置就有它，没给就整块不装**（`runtime.ts` 判）。
- *
- * 第二个参数也接受一个裸事件出口——那是只要实时卡的旧形态，等价于 `{ emit }`。
- */
+/** 造出 `image_generate`。**给了本包那份配置就有它，没给就整块不装**（`runtime.ts` 判）。 */
 export function createGenerateTool(
   generate: ImageGenerationPort['generate'],
-  outlets: GenerateOutlets | AgentEventSink = {},
+  outlets: GenerateOutlets = {},
 ): Tool {
-  const resolved: GenerateOutlets = typeof outlets === 'function' ? { emit: outlets } : outlets;
   return {
     name: NAME,
     uiPresentation: { title: '生成图像', tone: 'violet', icon: 'image' },
@@ -118,7 +131,7 @@ export function createGenerateTool(
       } catch (error) {
         return endpointFailure(error);
       }
-      return land(context, { at, prompt, image, outlets: resolved });
+      return land(context, { at, prompt, image, outlets });
     },
   };
 }
@@ -184,8 +197,17 @@ function baseNameOf(at: string): string {
 }
 
 /**
- * 落盘之后的呈现：结果卡（实时 + 会话日志）与本轮产物。**都只是呈现**——写日志失败、
- * 资料库不可用，都不改变工具的结局：字节已经落盘，模型拿到的那句话照样成立。
+ * 落盘之后的呈现：结果卡（实时 + 会话日志）与本轮产物（资料库帧，实时 + 会话日志）。
+ * **都只是呈现**——写日志失败、资料库不可用，都不改变工具的结局：字节已经落盘，模型拿到的
+ * 那句话照样成立。
+ *
+ * 但「不改变结局」不等于「不留痕迹」。失败按性质分两档：
+ *  - **资料库缺席**（`ImageLibraryUnavailableError`，平台的两种对等调用拒绝）：明确降级，
+ *    静默——没装就是没有产物行，这是可选依赖的本义；
+ *  - **其余一切**（资料库拒收、会话日志写不进）：经事件出口留一条警告告示，带结构化码。
+ *    契约断了、会话写不进的那天，用户看得到一句说得出下一步的话，排障有码可循。
+ *
+ * 事件出口自己抛错不在此列：那是宿主的缺陷，原样冒出去，不拿告示去盖它。
  */
 async function announce(
   outlets: GenerateOutlets,
@@ -194,17 +216,61 @@ async function announce(
 ): Promise<void> {
   const key = `image:${globalThis.crypto.randomUUID()}`;
   outlets.emit?.(imageGeneratedEvent(generated, key));
-  await outlets.record?.(imageGeneratedSessionEvent(generated, key)).catch(() => undefined);
+  await record(outlets, generated.at, imageGeneratedSessionEvent(generated, key));
   if (outlets.deliver === undefined) {
     return;
   }
+  let frames: readonly AgentEvent[];
   try {
-    for (const frame of await outlets.deliver(file)) {
-      outlets.emit?.(frame);
+    frames = await outlets.deliver(file);
+  } catch (error) {
+    if (!(error instanceof ImageLibraryUnavailableError)) {
+      warn(outlets, IMAGE_DELIVERY_FAILED_CODE, deliveryFailedMessage(generated.at, error));
     }
-  } catch {
-    // 资料库缺席或拒收：只有结果卡，没有产物行——明确降级，不是错误。
+    return;
   }
+  if (frames.length === 0) {
+    return;
+  }
+  for (const frame of frames) {
+    outlets.emit?.(frame);
+  }
+  await record(
+    outlets,
+    generated.at,
+    imageDeliveredSessionEvent(generated.at, frames, outlets.runId),
+  );
+}
+
+/** 写一条会话事件；写不进就留告示，不让工具失败。 */
+async function record(outlets: GenerateOutlets, at: string, event: SessionEvent): Promise<void> {
+  if (outlets.record === undefined) {
+    return;
+  }
+  try {
+    await outlets.record(event);
+  } catch (error) {
+    warn(outlets, IMAGE_RECORD_FAILED_CODE, recordFailedMessage(at, error));
+  }
+}
+
+function warn(outlets: GenerateOutlets, code: string, message: string): void {
+  outlets.emit?.({ type: 'notice', level: 'warn', code, message });
+}
+
+/** 发生了什么、为什么、下一步——`control/rules/user-facing-copy.md` 的三段式。 */
+function deliveryFailedMessage(at: string, error: unknown): string {
+  return (
+    `图片已保存到 ${at}，但未能加入本轮产物：${messageOf(error)}。` +
+    '可以直接在工作区中打开该文件；问题反复出现时，请把这条提示提供给管理员排查。'
+  );
+}
+
+function recordFailedMessage(at: string, error: unknown): string {
+  return (
+    `图片已保存到 ${at}，但这条记录未能写入会话：${messageOf(error)}。` +
+    '重新打开会话后将看不到它的结果卡片或产物条目，文件本身不受影响。'
+  );
 }
 
 /**

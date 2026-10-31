@@ -108,9 +108,13 @@ describe('成功轮次收齐告示与插件结果卡', () => {
     expect(container.querySelectorAll('[data-notice-level="warn"]')).toHaveLength(1);
   });
 
-  it('只有警告级告示的成功轮次也收进摘要', () => {
+  /*
+   * 提示级与警告级同收（裁决 5 的复核结论）：级别更低的告示反而常驻摘要外说不通。
+   * 两档各跑一遍，任何一档从收进摘要的级别集合里掉出去都会红。
+   */
+  it.each(['warn', 'info'])('只有 %s 级告示的成功轮次也收进摘要', (status) => {
     const transcript = stateOf([
-      WARN,
+      { ...WARN, status },
       { id: 'answer-1', kind: 'text', frozen: true, seq: 2, text: '答复', runStatus: 'ok' },
     ]);
     const { container } = render(

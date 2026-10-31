@@ -50,6 +50,9 @@ describe('产线代码的 import 面', () => {
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      // 回放条目的类型（诊断页那一行）与插件事件帧的构造器，都是 core 自己的入口。
+      '@topos/core/observability',
+      '@topos/core/protocol',
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
       /*

@@ -15,6 +15,23 @@
 6. **（用户裁决 2026-10-30）** 插件交出的结果卡按插件归属归入过程；插件生成的文件以文件块
    进入「本轮产物」。插件必须按 `topos-unified-plugin-boundary` §15 使用
    `plugin.<pluginKey>.<local>` 事件类型，平台判据不为任何插件开分支。
+7. **（评审修订 2026-10-31）生图插件落盘之后的呈现与失败策略。**
+   - **事件类型只由 `pluginEventType` 生成**（插件事件类型的唯一出口，local 段经它校验），两种
+     会话事件都在清单 `declares.events` 声明并登记诊断页回放条目：`…image`（结果卡，封存描述符）
+     与 `…delivered`（资料库交回的帧）。
+   - **资料库交回的帧原样记录、原样上线**（`library-files.ts` 的契约）：帧经事件出口上线，同时
+     以 `agent-events` 封存、带本轮 `runId` 写入会话日志，`modelProjection: none`。重开会话时
+     core 原样展开、归入产出它的那一轮，跨轮重画同一路径时的取代帧也随之回放——实时与重开会话
+     显示一致。
+   - **失败分两档，都不让工具失败**（图已落盘，模型拿到的那句话照样成立）：
+     - 资料库**缺席**——只认平台的 `PLUGIN_PEER_UNDECLARED` / `PLUGIN_PEER_UNAVAILABLE`（与外部
+       Agent 入库同一判据），翻成 `ImageLibraryUnavailableError`，静默降级为只有结果卡；
+     - **其余一切**（资料库拒收、契约不符、会话日志写不进）经事件出口发一条警告级告示，带结构化码
+       `topos.image-generation.delivery-failed` / `topos.image-generation.record-failed`，正文按
+       三段式说明发生了什么、影响什么、下一步。告示在成功轮次按裁决 5 收进完成摘要。
+     - 事件出口自己抛错是宿主缺陷，原样冒出，不拿告示去盖它。
+     - 命令行不给事件出口：交付与落盘照做，但没有结果卡、实时产物行与告示；失败时命令行用户看不到
+       信号，记为已知口子（tasks「已知口子」）。
 
 ## UX 初稿
 

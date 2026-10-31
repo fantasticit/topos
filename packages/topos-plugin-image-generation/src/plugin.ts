@@ -7,6 +7,12 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
+import {
+  IMAGE_DELIVERED_EVENT_TYPE,
+  IMAGE_GENERATED_EVENT_TYPE,
+  imageDeliveredReplayEntry,
+  imageGeneratedReplayEntry,
+} from './events.js';
 import { IMAGE_GENERATION_MODEL_SLOT, imageGenerationToolExtension } from './runtime.js';
 import { IMAGE_GENERATION_TOOL_NAME } from './types.js';
 
@@ -37,6 +43,13 @@ const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     const peers = new Map<string, PluginPeerAccess>();
     registrar.register('lifecycle', IMAGE_DELIVERY_LIFECYCLE, peerLifecycle(peers));
+    // 写进会话日志的两种事件：展示判定在写入时封存，这里只登记诊断页的通用条目。
+    registrar.register('event', IMAGE_GENERATED_EVENT_TYPE, {
+      replayEntry: imageGeneratedReplayEntry,
+    });
+    registrar.register('event', IMAGE_DELIVERED_EVENT_TYPE, {
+      replayEntry: imageDeliveredReplayEntry,
+    });
     registrar.register(
       'tool',
       IMAGE_GENERATION_TOOL_NAME,

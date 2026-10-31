@@ -97,7 +97,14 @@
       "controls": [],
       "surfaces": [],
       "appActions": [],
-      "events": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1pbWFnZS1nZW5lcmF0aW9u.image"
+        },
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1pbWFnZS1nZW5lcmF0aW9u.delivered"
+        }
+      ],
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],

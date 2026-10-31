@@ -103,10 +103,9 @@ export function imageGenerationToolExtension(
 }
 
 /**
- * 落盘之后交给谁：事件出口取自运行配置；会话日志与资料库取自本次运行。
- *
- * 用例与老装配给的运行上下文可能只有 `signal`，因此每一样都按「有就接、没有就不做」取。
- * 资料库那一路只认按本插件这一代签发的对等调用端口（`plugin.ts` 从用户作用域取得）。
+ * 落盘之后交给谁：事件出口取自运行配置；会话日志与资料库取自本次运行（`RunContext.session`
+ * 是必填字段，两个组合根都给）。资料库那一路只认按本插件这一代签发的对等调用端口
+ * （`plugin.ts` 从用户作用域取得），没有就不接——那是可选依赖的明确降级。
  */
 function outletsOf(
   run: RunContext,
@@ -114,12 +113,10 @@ function outletsOf(
   peersOf: ((userId: string) => PluginPeerAccess | undefined) | undefined,
 ): GenerateOutlets {
   const events = (config as ImageGenerationHostConfig).events;
-  const session = (run as Partial<RunContext>).session;
-  if (session === undefined) {
-    return { emit: events };
-  }
+  const session = run.session;
   const peers = peersOf?.(session.workspace.userId);
   return {
+    runId: run.runId,
     emit: events,
     record: (event) => session.log.append([event]),
     ...(peers === undefined

@@ -49,18 +49,26 @@ export {
  * 掉链子的现象都一样：屏幕上什么都没有，且没有任何一处报错。
  */
 export {
+  IMAGE_DELIVERED_EVENT_TYPE,
   IMAGE_GENERATED_EVENT,
   IMAGE_GENERATED_EVENT_TYPE,
+  imageDeliveredSessionEvent,
   imageDisplayOf,
   imageGeneratedEvent,
   imageGeneratedSessionEvent,
   type GeneratedImage,
 } from './events.js';
 
-export { createGenerateTool, type GenerateOutlets } from './generate.js';
+export {
+  IMAGE_DELIVERY_FAILED_CODE,
+  IMAGE_RECORD_FAILED_CODE,
+  createGenerateTool,
+  type GenerateOutlets,
+} from './generate.js';
 
 export {
   FILE_LIBRARY_PLUGIN_ID,
+  ImageLibraryUnavailableError,
   createImageDelivery,
   type DeliveryOrigin,
   type ImageDelivery,

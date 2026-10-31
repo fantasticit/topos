@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { IMAGE_DELIVERED_EVENT_TYPE, IMAGE_GENERATED_EVENT_TYPE } from '@/events.js';
 import plugin, { IMAGE_DELIVERY_LIFECYCLE } from '@/plugin.js';
 import { IMAGE_GENERATION_MODEL_SLOT } from '@/runtime.js';
 import { IMAGE_GENERATION_TOOL_NAME } from '@/types.js';
@@ -22,13 +23,19 @@ describe('图像生成插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['lifecycle', IMAGE_DELIVERY_LIFECYCLE],
+      ['event', IMAGE_GENERATED_EVENT_TYPE],
+      ['event', IMAGE_DELIVERED_EVENT_TYPE],
       ['tool', IMAGE_GENERATION_TOOL_NAME],
     ]);
+    // 声明过的事件必须有回放条目，否则平台在物化时拒绝整份贡献。
+    for (const call of register.mock.calls.filter(([kind]) => kind === 'event')) {
+      expect(typeof (call[2] as { replayEntry?: unknown }).replayEntry).toBe('function');
+    }
     const manifest = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
       toposPlugin: { declares: { lifecycles: readonly { id: string }[] } };
     };
     expect(manifest.toposPlugin.declares.lifecycles).toEqual([{ id: IMAGE_DELIVERY_LIFECYCLE }]);
-    expect(register.mock.calls[1]?.[2]).toMatchObject({
+    expect(register.mock.calls[3]?.[2]).toMatchObject({
       api: OWNER_BOUND_MODEL_TOOL_API,
       slot: IMAGE_GENERATION_MODEL_SLOT.key,
     });
@@ -57,7 +64,9 @@ describe('用户作用域签发的对等调用端口接到工具上', () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     const lifecycle = register.mock.calls[0]?.[2] as PluginLifecycleContribution;
-    const tool = register.mock.calls[1]?.[2] as OwnerBoundModelToolExtensionContribution;
+    const tool = register.mock.calls.find(
+      ([kind]) => kind === 'tool',
+    )?.[2] as OwnerBoundModelToolExtensionContribution;
     return { lifecycle, tool };
   }
 

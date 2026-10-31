@@ -8,8 +8,10 @@
  * 调用（G3 / U10）把字节交给它的 `library.publish-file`——外部 Agent 入库走的是同一条口子。
  * 版本事务（同源去重、按来源路径串版本链）归资料库，帧由它造好随结果返回，本包原样上线。
  *
- * 资料库是**可选依赖**：没装、被停用或正在换代时调用失败，由调用方降级为「只有结果卡」，
- * 图照样落盘、工具照样成功。
+ * 资料库是**可选依赖**：没装、被停用或正在换代时调用以 `ImageLibraryUnavailableError` 失败，
+ * 由调用方静默降级为「只有结果卡」，图照样落盘、工具照样成功。**缺席只认平台的两种对等调用
+ * 拒绝**（与外部 Agent 入库那一处同一判据）：资料库自己拒收（契约改了、参数不合）原样抛出，
+ * 由调用方留下可排障的信号——两者混成一条降级路径，契约断了的那天与「没装」长得一模一样。
  */
 import type { AgentEvent } from '@topos/core';
 import type { PluginPeerAccess } from '@topos/plugin-node-api';
@@ -20,6 +22,17 @@ import { IMAGE_GENERATION_TOOL_NAME } from './types.js';
 export const FILE_LIBRARY_PLUGIN_ID = '@topos/plugin-artifact';
 
 const PUBLISH_FILE_METHOD = 'library.publish-file';
+
+/** 平台判定「目标插件此刻够不着」的两种对等调用拒绝码。 */
+const PEER_REJECTIONS = new Set(['PLUGIN_PEER_UNDECLARED', 'PLUGIN_PEER_UNAVAILABLE']);
+
+/** 资料库这一侧当前够不着。**独立成类**：调用方按它分流静默降级，而不是匹配错误正文。 */
+export class ImageLibraryUnavailableError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super('资料库当前不可用，图片未加入本轮产物。', options);
+    this.name = 'ImageLibraryUnavailableError';
+  }
+}
 
 /** 一张已经落盘的图，交付所需的全部。 */
 export interface LandedImageFile {
@@ -42,6 +55,12 @@ export interface DeliveryOrigin {
 
 export type ImageDelivery = (file: LandedImageFile) => Promise<readonly AgentEvent[]>;
 
+function codeOf(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { readonly code: unknown }).code)
+    : undefined;
+}
+
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Readonly<Record<string, unknown>>)
@@ -55,14 +74,18 @@ function framesOf(value: unknown): readonly AgentEvent[] {
     : [];
 }
 
-/** 按资料库的 control 契约建一个交付口；失败原样抛给调用方降级。 */
+/**
+ * 按资料库的 control 契约建一个交付口。缺席翻成 `ImageLibraryUnavailableError`，其余失败
+ * 原样抛给调用方。
+ */
 export function createImageDelivery(
   peers: PluginPeerAccess,
   origin: DeliveryOrigin,
 ): ImageDelivery {
-  return async (file) =>
-    framesOf(
-      await peers.call(FILE_LIBRARY_PLUGIN_ID, PUBLISH_FILE_METHOD, {
+  return async (file) => {
+    let result: unknown;
+    try {
+      result = await peers.call(FILE_LIBRARY_PLUGIN_ID, PUBLISH_FILE_METHOD, {
         workspaceId: origin.workspaceId,
         sessionId: origin.sessionId,
         runId: origin.runId,
@@ -70,6 +93,13 @@ export function createImageDelivery(
         sourcePath: file.path,
         tool: IMAGE_GENERATION_TOOL_NAME,
         content: Buffer.from(file.content).toString('base64'),
-      }),
-    );
+      });
+    } catch (error) {
+      if (PEER_REJECTIONS.has(codeOf(error) ?? '')) {
+        throw new ImageLibraryUnavailableError({ cause: error });
+      }
+      throw error;
+    }
+    return framesOf(result);
+  };
 }
