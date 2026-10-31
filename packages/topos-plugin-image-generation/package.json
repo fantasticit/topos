@@ -39,7 +39,13 @@
         "name": "image-square"
       },
       "defaultEnabled": true,
-      "dependencies": [],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-artifact",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
       "requires": [],
       "modelSlots": [
         {
@@ -91,12 +97,24 @@
       "controls": [],
       "surfaces": [],
       "appActions": [],
-      "events": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1pbWFnZS1nZW5lcmF0aW9u.image"
+        },
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1pbWFnZS1nZW5lcmF0aW9u.delivered"
+        }
+      ],
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": []
+      "internalTerms": [],
+      "lifecycles": [
+        {
+          "id": "image-delivery"
+        }
+      ]
     }
   },
   "description": "Topos 图像生成插件：让用户为这一块指派的模型画一张图，落回工作区（image_generate）",

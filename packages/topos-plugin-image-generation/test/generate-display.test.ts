@@ -67,10 +67,9 @@ describe('生成的图在转录里的那张卡', () => {
   it('卡上的落点是**校正过扩展名之后**真正写下去的那个，不是模型给的那个', async () => {
     workspace = makeWorkspace();
     const sink = recorder();
-    const tool = createGenerateTool(
-      stubGenerate({ bytes: webpBytes(), mediaType: 'image/webp' }),
-      sink.emit,
-    );
+    const tool = createGenerateTool(stubGenerate({ bytes: webpBytes(), mediaType: 'image/webp' }), {
+      emit: sink.emit,
+    });
 
     await tool.execute({ prompt: '一只橘猫', path: 'out/cat.png' }, workspace.context);
 
@@ -86,10 +85,9 @@ describe('生成的图在转录里的那张卡', () => {
   it('那份描述装在一条 `topos.vision.*` 的扩展事件里，且带着降级用的一行正文', async () => {
     workspace = makeWorkspace();
     const sink = recorder();
-    const tool = createGenerateTool(
-      stubGenerate({ bytes: pngBytes(8), mediaType: 'image/png' }),
-      sink.emit,
-    );
+    const tool = createGenerateTool(stubGenerate({ bytes: pngBytes(8), mediaType: 'image/png' }), {
+      emit: sink.emit,
+    });
 
     await tool.execute({ prompt: '一只橘猫', path: 'out/cat.png' }, workspace.context);
 
@@ -104,10 +102,9 @@ describe('生成的图在转录里的那张卡', () => {
   it('整段提示词进正文块——卡上的一行小字装不下它，而那是"这张图画的是什么"唯一的说明', async () => {
     workspace = makeWorkspace();
     const sink = recorder();
-    const tool = createGenerateTool(
-      stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }),
-      sink.emit,
-    );
+    const tool = createGenerateTool(stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }), {
+      emit: sink.emit,
+    });
     const prompt = `一只坐在窗台上的橘猫，${'细节描述'.repeat(40)}`;
 
     await tool.execute({ prompt, path: 'out/cat.png' }, workspace.context);
@@ -120,10 +117,9 @@ describe('生成的图在转录里的那张卡', () => {
   it('只读运行拒了这次写入时，一个事件都不发', async () => {
     workspace = makeWorkspace({ mode: 'read-only' });
     const sink = recorder();
-    const tool = createGenerateTool(
-      stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }),
-      sink.emit,
-    );
+    const tool = createGenerateTool(stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }), {
+      emit: sink.emit,
+    });
 
     const result = await tool.execute(
       { prompt: '一只橘猫', path: 'out/cat.png' },
@@ -150,10 +146,9 @@ describe('生成的图在转录里的那张卡', () => {
     // `out` 是个文件不是目录，于是 `out/cat.png` 这一写必然 ENOTDIR。
     workspace.put('out', pngBytes(1));
     const sink = recorder();
-    const tool = createGenerateTool(
-      stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }),
-      sink.emit,
-    );
+    const tool = createGenerateTool(stubGenerate({ bytes: pngBytes(), mediaType: 'image/png' }), {
+      emit: sink.emit,
+    });
 
     const result = await tool.execute(
       { prompt: '一只橘猫', path: 'out/cat.png' },
@@ -167,9 +162,12 @@ describe('生成的图在转录里的那张卡', () => {
   it('端点没给出图时一个事件都不发——发一张「已生成」的卡比没有卡更糟', async () => {
     workspace = makeWorkspace();
     const sink = recorder();
-    const tool = createGenerateTool(async () => {
-      throw new Error('端点 401');
-    }, sink.emit);
+    const tool = createGenerateTool(
+      async () => {
+        throw new Error('端点 401');
+      },
+      { emit: sink.emit },
+    );
 
     const result = await tool.execute(
       { prompt: '一只橘猫', path: 'out/cat.png' },

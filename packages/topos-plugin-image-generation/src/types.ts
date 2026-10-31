@@ -65,21 +65,27 @@ export interface ImageGenerationPort {
 }
 
 /**
- * **本包在三个地方共用的那一个标识**：装配配置口袋里的键、模型绑定表里的键、
- * 以及扩展事件线上类型的前缀（`topos.image-generation.image`）。
+ * **本包在两个地方共用的那一个标识**：装配配置口袋里的键与模型绑定表里的键。
  *
- * **必须是同一个字符串**——那本来就是「这一块能力」的名字，两个名字会让「这条事件是谁发的」
- * 「这份配置是谁的」「这条模型指派是谁的」在三张表里各答一次，而三次迟早不一样，
- * 且不一样的那天没有任何一处会红。
+ * **必须是同一个字符串**——「这份配置是谁的」「这条模型指派是谁的」在两张表里各答一次，
+ * 两个名字迟早不一样，且不一样的那天没有任何一处会红。
  *
- * 住在 `types.ts` 是因为它必须是**叶子**：`events.ts` 在模块求值期就要用它算线上类型，
- * 而 `runtime.ts → generate.ts → events.ts` 已经是一条链——把它放在 `runtime.ts` 里再由
- * `events.ts` 引回去就成了环，那条环的失败形态是模块初始化期的 TDZ 报错。
+ * **它不再是扩展事件的前缀。** 事件类型从前是 `topos.image-generation.image`，平台解析不出
+ * 归属，结果卡因此落在完成摘要之外、也不落盘（`topos-assistant-process-summary` 裁决 6）。
+ * 事件按 `topos-unified-plugin-boundary` §15 走 `plugin.<pluginKey>.<local>`，由
+ * {@link IMAGE_GENERATION_PLUGIN_ID} 算出；这个串只剩配置与绑定两处，且已落进用户配置
+ * （`migrate.ts`），不能改。
  *
- * **与包名 `@topos/plugin-image-generation` 刻意不是同一个串**：那个是 npm 上的名字；
- * 这个是运行时命名空间。前者带斜杠与 `@`，当事件类型前缀不合适。
+ * 住在 `types.ts` 是因为它必须是**叶子**：`runtime.ts → generate.ts → events.ts` 已经是一条
+ * 链，把常量放回 `runtime.ts` 就成了环。
  */
 export const IMAGE_GENERATION_NAMESPACE = 'topos.image-generation';
 
 /** 本包装出来的那件工具的名字。**只有一件**。 */
 export const IMAGE_GENERATION_TOOL_NAME = 'image_generate';
+
+/**
+ * 本包的 id，与 `package.json` 的 `name` 逐字相同（`test/generate-outlets.test.ts` 核对）。
+ * 装配层点名贡献者、事件类型的插件命名空间都用它。
+ */
+export const IMAGE_GENERATION_PLUGIN_ID = '@topos/plugin-image-generation';

@@ -1232,6 +1232,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ### 已知口子（§10）
 
+- **旧前缀插件事件复扫（2026-10-30，`fix/completed-turn-process-fold`）**：按 `topos\.[a-z-]+\.` 复扫插件
+  `src/` 里的事件类型。`@topos/plugin-image-generation` 的结果卡曾用 `topos.image-generation.image`，平台解析
+  不出归属、也不落盘，**已在本分支迁到 `plugin.<pluginKey>.image` 并封存描述符**（裁决见
+  `topos-assistant-process-summary` design 裁决 6）。**仍未关闭一处**：`@topos/plugin-external-agent` 的
+  `src/service.ts` 往会话日志追加 `extType: \`${EXTERNAL_AGENT_NAMESPACE}.execution\``（即
+`topos.external-agent.execution`），既不走 `plugin.<pluginKey>.*`，也不带 `modelProjection`/`uiPresentation`判定。它是审计记录、不是展示事件，迁移会改变落盘字节与回放判定，需单独评估，未在本分支改动。
+其余命中均为告示码、配置键或存储键（如`topos.context.pressure`、`topos.memory.proposal`），不是事件类型。
 - **普通会话里的 `@` 提及在 External 停用后按普通文本交给主模型**（C8-3，主会话裁定可接受）：只有整条归属的
   会话（固定执行引擎，认领时 `holdSession`）写入归属事实 `topos.session.holder` 并在认领者缺席时 fail-closed；
   逐句认领的 `@` 直接指挥不写归属。

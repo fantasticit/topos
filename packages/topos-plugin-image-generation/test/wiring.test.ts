@@ -24,7 +24,16 @@ import { IMAGE_GENERATION_TOOL_NAME } from '@/types.js';
 function toolsOf(binding: PluginResolvedModelBinding | undefined, config: unknown = {}) {
   return imageGenerationToolExtension(binding)({
     config,
-    run: { signal: new AbortController().signal },
+    // 运行上下文按生产形态给全：会话是必填字段，工具装配时据它接出会话日志与交付溯源。
+    run: {
+      runId: 'r1',
+      signal: new AbortController().signal,
+      session: {
+        sessionId: 's1',
+        workspace: { userId: 'u1', workspaceId: 'w1' },
+        log: { append: async () => [] },
+      },
+    },
   } as never);
 }
 

@@ -62,6 +62,25 @@
 - **THEN** 请求入口或异常信息保持直接可见
 - **AND** 界面不把该轮标为“已完成”
 
+## Requirement: 成功轮次把非失败告示与插件结果卡一并收进摘要
+
+系统 SHALL 在成功完成的轮次中，把警告级及提示级告示、以及带插件归属的结果卡归入完成摘要；
+失败级告示、审批与提问 SHALL 保持在摘要外。告示 SHALL NOT 向用户显示内部码。
+
+### Scenario: 警告级告示收进完成摘要
+
+- **GIVEN** 一轮助手消息成功完成，过程中出现一条警告级告示
+- **WHEN** 转录渲染该轮消息
+- **THEN** 该告示位于完成摘要的过程区内
+- **AND** 告示只显示正文，不显示内部码
+
+### Scenario: 插件结果卡与生成文件
+
+- **GIVEN** 插件在成功轮次中生成一张图片并发出结果卡
+- **WHEN** 转录渲染该轮消息，或用户重新打开该会话
+- **THEN** 结果卡位于完成摘要的过程区内
+- **AND** 生成的图片出现在该轮「本轮产物」中
+
 ## UX reference
 
 ![S1 完成后过程摘要 v1](../../assets/assistant-process-summary-v1.png)
@@ -89,3 +108,13 @@
 - 日期：2026-10-30
 - 状态：补录 UX 初稿（代码基线 `dd89a590d`，真机对照验收未完成）
 - 设计源：`../../assets/assistant-process-summary-commit-order-v1.html`
+
+![S1-F 成功轮次折叠收齐 v3（亮色）](../../assets/assistant-process-summary-v3-light.png)
+
+![S1-F 成功轮次折叠收齐 v3（暗色）](../../assets/assistant-process-summary-v3-dark.png)
+
+- 屏幕：S1-F
+- 版本：v3
+- 日期：2026-10-30
+- 状态：初稿（按用户 2026-10-30 裁决落图）
+- 设计源：`../../assets/assistant-process-summary-v3.html`

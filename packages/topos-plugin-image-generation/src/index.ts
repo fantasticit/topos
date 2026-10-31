@@ -34,6 +34,7 @@ export { SUPPORTED_IMAGE_LABEL, extensionOf, mediaTypeOf, retargetExtension } fr
 
 export {
   IMAGE_GENERATION_NAMESPACE,
+  IMAGE_GENERATION_PLUGIN_ID,
   IMAGE_GENERATION_TOOL_NAME,
   type ImageBytes,
   type ImageGenerateInput,
@@ -48,14 +49,31 @@ export {
  * 掉链子的现象都一样：屏幕上什么都没有，且没有任何一处报错。
  */
 export {
+  IMAGE_DELIVERED_EVENT_TYPE,
   IMAGE_GENERATED_EVENT,
   IMAGE_GENERATED_EVENT_TYPE,
+  imageDeliveredSessionEvent,
   imageDisplayOf,
   imageGeneratedEvent,
+  imageGeneratedSessionEvent,
   type GeneratedImage,
 } from './events.js';
 
-export { createGenerateTool } from './generate.js';
+export {
+  IMAGE_DELIVERY_FAILED_CODE,
+  IMAGE_RECORD_FAILED_CODE,
+  createGenerateTool,
+  type GenerateOutlets,
+} from './generate.js';
+
+export {
+  FILE_LIBRARY_PLUGIN_ID,
+  ImageLibraryUnavailableError,
+  createImageDelivery,
+  type DeliveryOrigin,
+  type ImageDelivery,
+  type LandedImageFile,
+} from './delivery.js';
 
 export {
   IMAGE_GENERATION_CONFIG_KEY,
@@ -66,6 +84,3 @@ export {
 
 export { createImageGenerator, type ImageGenTransport } from './model-adapter.js';
 export { migrate as migrateLegacyImageGenerationConfig } from './migrate.js';
-
-/** 本包的 id。装配层要点名是谁贡献了这件工具时用它。 */
-export const IMAGE_GENERATION_PLUGIN_ID = '@topos/plugin-image-generation';

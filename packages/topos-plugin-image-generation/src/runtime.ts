@@ -9,10 +9,17 @@
  * 运行时先对贡献 owner 与 manifest 模型槽，再只解析那一格绑定；本包的
  * factory 只收到绑定结果，看不到可查其它槽的 resolver。
  */
-import type { AgentEventSink, ModelBindingSlot, Tool, ToolExtension } from '@topos/core';
-import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
+import type {
+  AgentEventSink,
+  ModelBindingSlot,
+  RunContext,
+  Tool,
+  ToolExtension,
+} from '@topos/core';
+import type { PluginPeerAccess, PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
-import { createGenerateTool } from './generate.js';
+import { createImageDelivery } from './delivery.js';
+import { createGenerateTool, type GenerateOutlets } from './generate.js';
 import { createImageGenerator } from './model-adapter.js';
 import { IMAGE_GENERATION_NAMESPACE } from './types.js';
 
@@ -21,8 +28,7 @@ import { IMAGE_GENERATION_NAMESPACE } from './types.js';
  *
  * **导出成常量**：manifest、事件与运行时声明共同使用，避免同一块能力出现多个名字。
  *
- * 值取自 `IMAGE_GENERATION_NAMESPACE`：它与本包扩展事件的线上前缀、以及模型绑定表里的键
- * 是**同一个串**（理由写在那里）。
+ * 值取自 `IMAGE_GENERATION_NAMESPACE`：它与模型绑定表里的键是**同一个串**（理由写在那里）。
  */
 export const IMAGE_GENERATION_CONFIG_KEY = IMAGE_GENERATION_NAMESPACE;
 
@@ -64,8 +70,9 @@ export interface ImageGenerationHostConfig {
  * **走 `toolExtensions` 而不是 `extraTools`**：factory 已闭包 owner 的精确绑定，扩展
  * 求值时再取本轮 `RunContext.signal` 与事件出口；缺少绑定就返回空表。
  *
- * **本包没有 `register.ts`，因为它没有一处进程级注册**：不投影任何会话事件（生成的结果
- * 以工具返回值进历史，「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
+ * **本包没有 `register.ts`，因为它没有一处进程级注册**：它写的那张结果卡自带封存的
+ * `modelProjection: none` 与描述符，不需要投影器（生成的结果以工具返回值进历史，
+ * 「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
  * 有那份文件是因为它们真的要往全局表里挂东西；这里造一个空的只会让下一个人以为
  * 「插件都得有个 register」，然后照着抄一个同样空的出来。
  *
@@ -81,6 +88,7 @@ export interface ImageGenerationHostConfig {
  */
 export function imageGenerationToolExtension(
   binding: PluginResolvedModelBinding | undefined,
+  peersOf?: (userId: string) => PluginPeerAccess | undefined,
 ): ToolExtension {
   return ({ config, run }): readonly Tool[] => {
     if (binding === undefined) {
@@ -90,6 +98,35 @@ export function imageGenerationToolExtension(
       fetchImpl: fetch,
       signal: run.signal,
     });
-    return [createGenerateTool(generate, (config as ImageGenerationHostConfig).events)];
+    return [createGenerateTool(generate, outletsOf(run, config, peersOf))];
+  };
+}
+
+/**
+ * 落盘之后交给谁：事件出口取自运行配置；会话日志与资料库取自本次运行（`RunContext.session`
+ * 是必填字段，两个组合根都给）。资料库那一路只认按本插件这一代签发的对等调用端口
+ * （`plugin.ts` 从用户作用域取得），没有就不接——那是可选依赖的明确降级。
+ */
+function outletsOf(
+  run: RunContext,
+  config: unknown,
+  peersOf: ((userId: string) => PluginPeerAccess | undefined) | undefined,
+): GenerateOutlets {
+  const events = (config as ImageGenerationHostConfig).events;
+  const session = run.session;
+  const peers = peersOf?.(session.workspace.userId);
+  return {
+    runId: run.runId,
+    emit: events,
+    record: (event) => session.log.append([event]),
+    ...(peers === undefined
+      ? {}
+      : {
+          deliver: createImageDelivery(peers, {
+            workspaceId: session.workspace.workspaceId,
+            sessionId: session.sessionId,
+            runId: run.runId,
+          }),
+        }),
   };
 }
