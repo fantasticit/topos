@@ -28,6 +28,7 @@ mod background_notifications;
 mod daemon;
 mod log_stamp;
 mod quit;
+mod startup_diagnostics;
 mod system_preferences;
 #[cfg(target_os = "windows")]
 #[path = "native-material-windows.rs"]
@@ -802,12 +803,9 @@ const STOP_TIMEOUT_MS: u128 = 30_000;
  * 它仍然不在壳的进程组里（{@link detach}）：一次组信号（`kill -TERM -<pgid>`、终端的
  * Ctrl-C）不该把它带走，"停它"必须是一个说得出口的动作。
  *
- * 两条失败的支路都**不留句柄、也不 kill**：
- *
- *  - 它先退出了——已经没有进程可留；
- *  - 等超时——它可能只是起得慢，杀掉一个正在起来的后台服务，换来的是下一次连接
- *    看到一份刚写了一半的记录。**代价如实记**：这一支拉起来的那个此后壳够不着，
- *    要停它只能靠命令行那一侧（`topos daemon stop`）。
+ * 失败的支路都**不 kill**：它先退出了就没有进程可留；等超时时它可能只是起得慢，杀掉一个
+ * 正在起来的后台服务，换来的是下一次连接看到一份刚写了一半的记录，所以留住句柄
+ * （{@link keep_if_running}）。
  *
  * ## 成功的判据是端点记录，不是"spawn 回来了"
  *
@@ -823,7 +821,7 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<EndpointRead
   detach(&mut command);
   hide_console(&mut command);
   /*
-   * **stdin 接管子，stdout / stderr 仍然接 null。**
+   * **stdin 接管子，stdout 接 `null`，stderr 接文件**（{@link startup_diagnostics::host_console_stdio}）。
    *
    * stdin 是壳唯一够得着的那条关停通道（`main.ts` 的 `watchShutdownLine`：一行
    * `shutdown`）。上一轮它也被接到 `null`，于是宿主那一侧守着一条**没有对端**的通道
@@ -837,14 +835,26 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<EndpointRead
    *
    * stdin 没有这个问题：**壳只写不读，而且只写一行。**
    */
+  let console = app
+    .path()
+    .app_log_dir()
+    .map_or_else(|_| Stdio::null(), |dir| startup_diagnostics::host_console_stdio(&dir));
   let mut child = command
     .stdin(Stdio::piped())
     .stdout(Stdio::null())
-    .stderr(Stdio::null())
+    .stderr(console)
     .spawn()
     .map_err(|error| launch_failure_text(&error.to_string()))?;
   let started = Instant::now();
-  let read = await_endpoint(root, &mut child, &process_alive, LAUNCH_TIMEOUT_MS)?;
+  let read = match await_endpoint(root, &mut child, &process_alive, LAUNCH_TIMEOUT_MS) {
+    Ok(read) => read,
+    Err(text) => {
+      if let Some(state) = app.try_state::<Daemon>() {
+        keep_if_running(&state, child);
+      }
+      return Err(text);
+    }
+  };
   log_line(
     app,
     &format!("[后台服务] 端点已出现，拉起用时 {} ms", started.elapsed().as_millis()),
@@ -853,6 +863,16 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<EndpointRead
     adopt(&state, child);
   }
   Ok(read)
+}
+
+/**
+ * **等超时时它可能只是起得慢：留住句柄，不杀也不丢。** 丢掉会关上 stdin 的写端，宿主读到
+ * EOF 就要收场，用户重开应用时什么都连不上；留着则关窗时仍能请它收场。已经退出的不留。
+ */
+fn keep_if_running(state: &Daemon, mut child: std::process::Child) {
+  if matches!(child.try_wait(), Ok(None)) {
+    adopt(state, child);
+  }
 }
 
 /**
@@ -2043,6 +2063,42 @@ mod tests {
   use std::process::Command;
 
   use super::*;
+
+  fn launched_stand_in() -> std::process::Child {
+    Command::new("sleep")
+      .arg("30")
+      .stdin(Stdio::piped())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("起不来 sleep")
+  }
+
+  /// 超时时丢掉句柄会关上 stdin 的写端，宿主读到 EOF 就要收场，而它只是起得慢。
+  #[test]
+  fn 等超时时还在运行的后台服务留住句柄() {
+    let state = Daemon::default();
+
+    keep_if_running(&state, launched_stand_in());
+
+    let mut slot = state.child.lock().expect("拿状态锁");
+    let mut kept = slot.take().expect("句柄应当留住");
+    assert!(kept.stdin.is_some(), "stdin 写端不许被关掉");
+    let _ = kept.kill();
+    let _ = kept.wait();
+  }
+
+  #[test]
+  fn 已经退出的后台服务不留句柄() {
+    let state = Daemon::default();
+    let mut child = launched_stand_in();
+    child.kill().expect("结束替身");
+    child.wait().expect("收尸");
+
+    keep_if_running(&state, child);
+
+    assert!(state.child.lock().expect("拿状态锁").is_none());
+  }
 
   /**
    * **旧数据根里那份记录的进程号被无关进程复用了：读出来必须是陈旧。**

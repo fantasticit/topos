@@ -13,7 +13,7 @@
  */
 import type { ToposHost } from './host.js';
 import type { StderrLike } from './health/index.js';
-import type { StartupTrace } from './startup-trace.js';
+import type { PhaseMark } from './startup-timeline.js';
 
 /** 第一屏要读、且插件没激活时答案仍然成立的方法。命令与资产先给已知部分，失效后重读。 */
 export const PLUGIN_INDEPENDENT_METHODS: ReadonlySet<string> = new Set([
@@ -43,7 +43,7 @@ export interface PluginSettlingOptions {
   readonly deferred: boolean;
   /** 把启用集合兑现成激活结果。 */
   readonly activate: () => Promise<void>;
-  readonly trace: StartupTrace;
+  readonly mark: PhaseMark;
   readonly stderr: StderrLike;
 }
 
@@ -58,13 +58,12 @@ export function createPluginSettling(
   host: ToposHost,
   options: PluginSettlingOptions,
 ): PluginSettling {
-  const { activate, deferred, stderr, trace } = options;
+  const { activate, deferred, mark, stderr } = options;
   let open = (): void => undefined;
   return {
     beforeListening: async () => {
       if (!deferred) {
         await activate();
-        trace.mark('插件已激活');
         return;
       }
       gates.set(
@@ -89,7 +88,7 @@ export function createPluginSettling(
         .finally(() => {
           gates.delete(host);
           open();
-          trace.mark('插件后台激活结束');
+          mark('plugins.settled');
           host.emitCatalog('plugins');
         });
     },

@@ -18,7 +18,7 @@ function settlingOf(host: ToposHost, activate: () => Promise<void>, deferred = t
   const settling: PluginSettling = createPluginSettling(host, {
     deferred,
     activate,
-    trace: { mark: () => undefined },
+    mark: () => undefined,
     stderr,
   });
   return { settling, stderr };

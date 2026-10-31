@@ -2,22 +2,9 @@ import { stopAfterStartup } from './process-shutdown.js';
 import os from 'node:os';
 import path, { resolve } from 'node:path';
 
-import {
-  createProcessContext,
-  readBootstrap,
-  settleCleanup,
-  type BootstrapDeps,
-} from '@topos/core';
+import { readBootstrap, settleCleanup, type BootstrapDeps } from '@topos/core';
 import { createNodeProcessRunner } from '@topos/core/deploy';
-import {
-  migrationBlocksOf,
-  runPluginMigrations,
-  projectionDroppedLogLine,
-  startFilesystemPluginRuntimeHost,
-  type BundledContentVerification,
-  type PluginRuntimeCatalogEntry,
-  type PluginRuntimeHost,
-} from '@topos/plugin-runtime';
+import { type PluginRuntimeCatalogEntry, type PluginRuntimeHost } from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
 import { startShellPathHydration } from './user-shell-path.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
@@ -55,11 +42,9 @@ import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
 import { exitWhenParentPipeCloses, outliveParent } from './parent-watchdog.js';
-import {
-  bundledCatalogVerificationOf,
-  shippedPluginCatalogRootOf,
-} from './plugin-catalog-trust.js';
 import { sweepStaleTemporaries } from './stale-temp.js';
+import { startDaemonPlugins } from './daemon-plugins.js';
+import { createPluginSettling } from './plugin-activation-gate.js';
 import { createPhaseLog, type PhaseMark } from './startup-timeline.js';
 import { scheduleCompileCacheFlush } from './compile-cache.js';
 import { mintToken } from './token.js';
@@ -364,6 +349,11 @@ export interface DaemonOptions {
   readonly shippedPluginCatalogRoot?: string | undefined;
   /** 已由嵌入方验证的目录快照；测试与嵌入宿主可替代文件系统发现结果。 */
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
+  /**
+   * 先开放控制面，插件在后台激活（`plugin-activation-gate.ts`）。只有真实进程入口打开它：
+   * 进程内嵌入方（`topos daemon start`、用例）拿到句柄时要的是装配完的宿主。
+   */
+  readonly deferPluginActivation?: boolean | undefined;
   /** 测试或嵌入宿主可覆盖；生产缺省使用 desktop local-host 只读 ceiling。 */
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
 }
@@ -463,26 +453,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(restoreRoot);
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
-    // 随发行物目录不逐字节重算：理由与判据见 `topos-bundled-catalog-trust`。判错会退回冷启动
-    // 几十秒的旧行为而没有任何一处会说，所以这次走的是哪一种要进日志。
-    const verification = await catalogVerificationOf(options, catalogRoot, mark);
-    const plugins = await startFilesystemPluginRuntimeHost({
-      ...(catalogRoot === undefined || verification === undefined
-        ? {}
-        : { bundledRoot: catalogRoot, bundledContentVerification: verification }),
-      // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
-      onProjectionDropped: (notice) => {
-        stderr.write(projectionDroppedLogLine(notice));
-      },
-      beforeActivation: async (catalog) => {
-        const migrationContext = createProcessContext({ home: target.home });
-        try {
-          return migrationBlocksOf(await runPluginMigrations(migrationContext.docs, catalog));
-        } finally {
-          migrationContext.dispose();
-        }
-      },
-    });
+    const plugins = await startDaemonPlugins({ options, target, catalogRoot, mark, stderr, log });
     mark('startup.plugins', { plugins: plugins.catalog.length });
     const hostRef: { current?: ToposHost } = {};
     unwind.push(async () => {
@@ -499,11 +470,19 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
         options.processPolicy ?? createLocalProcessPolicy(options.pluginCatalog ?? plugins.catalog),
     });
     hostRef.current = host;
-    await refreshPluginBackgroundServices(host);
-    // 启用集合兑现之后：提供方加载失败的那些召唤在后台取消（不拖住开放监听）。
-    sweepOrphanedSummons(host);
+    const settling = createPluginSettling(host, {
+      deferred: options.deferPluginActivation === true,
+      activate: async () => {
+        await refreshPluginBackgroundServices(host);
+        // 启用集合兑现之后：提供方加载失败的那些召唤在后台取消（不拖住开放监听）。
+        sweepOrphanedSummons(host);
+      },
+      mark,
+      stderr,
+    });
+    await settling.beforeListening();
     mark('startup.host');
-    return await wireDaemon({
+    const daemon = await wireDaemon({
       options,
       target,
       argv,
@@ -516,6 +495,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       stopLogging,
       mark,
     });
+    settling.afterListening();
+    return daemon;
   } catch (error: unknown) {
     /*
      * **失败也要在日志里留下一行**，而且要赶在 `unwind.run()` 之前——那条阶梯里有
@@ -542,27 +523,6 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     await unwind.run();
     throw error;
   }
-}
-
-/**
- * 这次插件目录走哪种校验，并把结论记进阶段日志。随发行物目录不逐字节重算（理由与判据见
- * `topos-bundled-catalog-trust`）；判错会退回冷启动几十秒的旧行为而没有任何一处会说，所以要进日志。
- */
-async function catalogVerificationOf(
-  options: DaemonOptions,
-  catalogRoot: string | undefined,
-  mark: PhaseMark,
-): Promise<BundledContentVerification | undefined> {
-  if (catalogRoot === undefined) {
-    return undefined;
-  }
-  const verification = await bundledCatalogVerificationOf(
-    catalogRoot,
-    options.shippedPluginCatalogRoot ?? shippedPluginCatalogRootOf(),
-    options.env ?? {},
-  );
-  mark('startup.catalog', { mode: verification });
-  return verification;
 }
 
 /** 装配到一半出岔子时要倒着做的那些。 */
@@ -774,7 +734,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
  */
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
   // 在启动 Promise 完成之前安装所有退出入口，避免发现记录先于信号处理器就绪。
-  const starting = startDaemon({ argv, env: process.env });
+  const starting = startDaemon({ argv, env: process.env, deferPluginActivation: true });
   /*
    * **就绪之后回填用户 shell 的 `PATH`**，理由与三条决定见 `user-shell-path.ts`。
    *

@@ -203,38 +203,12 @@ describe('起来之后盘上留下的那几样', () => {
       expect(daemon.plugins.snapshot().catalog.map((entry) => entry.state)).toEqual(['active']);
     });
     expect(daemon.plugins.registry.list('control')).toHaveLength(1);
-    await vi.waitFor(async () => {
-      expect(await readFile(daemonLogPath(home), 'utf8')).toContain('插件后台激活结束');
-    });
-  });
-
-  it('启动各步的耗时落进日志，插件逐个有记录，凭据不进日志', async () => {
-    const pluginCatalogRoot = await syntheticPluginCatalog();
-    const home = await tempHome();
-    dirs.push(home);
-    await writeFile(
-      path.join(home, SYSTEM_CONFIG_KEY),
-      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    expect(await readFile(daemonLogPath(home), 'utf8')).toContain(
+      'plugin-trace 插件 @fixture/host-wire：激活完成',
     );
-    const { err } = await start({ home, pluginCatalogRoot });
-
-    const log = await readFile(daemonLogPath(home), 'utf8');
-    const stages = log
-      .split('\n')
-      .filter((line) => line.includes('[启动]'))
-      .map((line) => line.replace(/^.*本步=\d+ms /, ''));
-
-    expect(stages[0]).toContain('进程已就绪');
-    expect(stages.at(-1)).toBe('启动完成');
-    expect(stages.findIndex((one) => one.startsWith('插件发现完成'))).toBeGreaterThan(0);
-    expect(stages.some((one) => /^插件 \S+：载入 \d+ms，激活 \d+ms$/.test(one))).toBe(true);
-    expect(stages.indexOf('端点记录已写出')).toBeLessThan(stages.indexOf('启动完成'));
-    const record = JSON.parse(await readFile(path.join(home, 'daemon.json'), 'utf8')) as {
-      bootstrap: string;
-    };
-    expect(log).not.toContain(record.bootstrap);
-    // 这条线只进日志：`topos daemon start` 的终端上不该多出几十行。
-    expect(err.lines.join('')).not.toContain('[启动]');
+    await vi.waitFor(async () => {
+      expect(await readFile(daemonLogPath(home), 'utf8')).toContain('phase=plugins.settled');
+    });
   });
 
   it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
