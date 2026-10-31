@@ -42,6 +42,19 @@
 - **THEN** 过程按现有实时路径显示
 - **AND** 界面不显示误导性的“已完成”摘要
 
+### Scenario: 发送新消息时已完成轮次不重新展开
+
+- **GIVEN** 最后一个助手轮次已经成功收场，过程已收进完成摘要
+- **WHEN** 下一次运行的相位先于用户消息到达界面
+- **THEN** 该轮次在任何一次渲染中都保持收起
+- **AND** 用户消息进入转录后，新一轮按实时路径显示
+
+### Scenario: 同一轮次出现新运行的过程时恢复实时显示
+
+- **GIVEN** 一个轮次已有结算记录
+- **WHEN** 结算之后到达属于另一次运行的过程行
+- **THEN** 该轮次按运行中显示，过程直接可见
+
 ### Scenario: 请求与异常不被完成摘要遮蔽
 
 - **GIVEN** 助手轮次正在等待用户输入，或以失败、取消结束
@@ -88,11 +101,19 @@
 - 状态：初稿
 - 设计源：`../../assets/assistant-process-summary-v2.html`
 
-![S1-E 成功轮次折叠收齐 v3（亮色）](../../assets/assistant-process-summary-v3-light.png)
-
-![S1-E 成功轮次折叠收齐 v3（暗色）](../../assets/assistant-process-summary-v3-dark.png)
+![S1-E 发送新消息时已完成轮次保持收起 v1（亮色与暗色）](../../assets/assistant-process-summary-commit-order-v1.png)
 
 - 屏幕：S1-E
+- 版本：v1
+- 日期：2026-10-30
+- 状态：补录 UX 初稿（代码基线 `dd89a590d`，真机对照验收未完成）
+- 设计源：`../../assets/assistant-process-summary-commit-order-v1.html`
+
+![S1-F 成功轮次折叠收齐 v3（亮色）](../../assets/assistant-process-summary-v3-light.png)
+
+![S1-F 成功轮次折叠收齐 v3（暗色）](../../assets/assistant-process-summary-v3-dark.png)
+
+- 屏幕：S1-F
 - 版本：v3
 - 日期：2026-10-30
 - 状态：初稿（按用户 2026-10-30 裁决落图）

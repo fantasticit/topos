@@ -67,7 +67,6 @@ export function createNodeProcessPlatform(
     catalogOf: options.catalogOf,
     home: options.home,
     environment: options.environment,
-    pathValue: options.environment.PATH,
   });
   const provider = createPluginProcessAccessProvider({
     ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),

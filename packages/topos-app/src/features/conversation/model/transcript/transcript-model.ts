@@ -23,6 +23,7 @@ import { mergedToolRow, toolRowFieldsOf } from '@topos/ui/shared/lib/tool-row.js
 /** 字节数的人读形态（与过程卡同一份，住在 `@topos/ui`）。 */
 export { formatBytes } from '@topos/ui/shared/lib/format-bytes.js';
 import { applyForeign } from './transcript-foreign.js';
+import { carriesSettlement } from './transcript-groups.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { insertRow } from './transcript-rows.js';
 import { seenWith } from './fold-batch.js';
@@ -504,7 +505,7 @@ function rowHasSurface(row: GuiRow): boolean {
    * `assistantSurface` 那一层认得出"只带结算字段、没有正文"的行并跳过它；
    * 结局用于完成态判定，耗时由这一段的块尾统一摆出来。
    */
-  if (row.durationMs !== undefined || row.runStatus !== undefined) {
+  if (carriesSettlement(row)) {
     return true;
   }
   if (row.kind === 'text' || row.kind === 'think') {

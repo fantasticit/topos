@@ -5,7 +5,11 @@ import path from 'node:path';
 import { createProcessContext, openSessionContext, openWorkspaceContext } from '@topos/core';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { createExternalHostFacade, createExternalOwnedRuntime } from '@/node/host-runtime.js';
+import {
+  cleanEnvironment,
+  createExternalHostFacade,
+  createExternalOwnedRuntime,
+} from '@/node/host-runtime.js';
 import { ExternalManager } from '@/task-manager.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -197,4 +201,19 @@ it('续接暂停写入在任务锁内复验当前 manager 所有权', async () =
     await rig.runtime.close();
     await rig.cleanup();
   }
+});
+
+it('环境表里的 PATH 是现值：宿主就绪后回填的那份，先打开的运行时也读得到', () => {
+  const host: Record<string, string | undefined> = {
+    PATH: '/usr/bin',
+    HOME: '/h',
+    UNSET: undefined,
+  };
+  const environment = cleanEnvironment(host);
+
+  host['PATH'] = '/from/user/shell:/usr/bin';
+  host['HOME'] = '/changed';
+
+  expect(environment['PATH']).toBe('/from/user/shell:/usr/bin');
+  expect({ ...environment }).toEqual({ PATH: '/from/user/shell:/usr/bin', HOME: '/h' });
 });

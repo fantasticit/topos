@@ -172,7 +172,7 @@ export function CalendarPage({
         disabled={!available}
         onClick={() => setSyncOpen(true)}
       >
-        邮箱日历同步
+        Outlook 日历同步
       </Button>
       <Button
         size="small"

@@ -17,8 +17,8 @@ export type ProfileEditorMode = 'edit' | 'copy';
 /**
  * 这次编辑对着什么。
  *
- * **从零新建不走这里**：那条路在「选择并配置模型」那个弹窗里（目录勾选或手动输入
- * 标识，`model-catalog-picker.tsx`），它本来就在渠道行那颗「添加模型」后面。
+ * **从零新建不走这里**：那条路在「添加模型」弹窗里（目录勾选或手动输入标识，
+ * `model-add-dialog.tsx`）。
  */
 export type ProfileEditorTarget = { readonly mode: ProfileEditorMode; readonly model: ListedModel };
 
@@ -92,15 +92,17 @@ export function ModelProfileEditor(props: {
           <Alert
             type="info"
             showIcon
-            title="复制会创建新的独立配置，请填写该渠道内未使用的配置名称。"
+            title="复制会创建一个独立的新模型，请填写此提供商下未使用的名称。"
           />
         ) : null}
-        {aliasAvailable ? null : <Alert type="error" showIcon title="该渠道内已存在同名配置。" />}
+        {aliasAvailable ? null : (
+          <Alert type="error" showIcon title="此提供商下已有同名模型，请换一个名称。" />
+        )}
         {saveError === '' ? null : (
           <Alert
             type="error"
             showIcon
-            title="无法保存模型配置"
+            title="无法保存模型"
             description={saveError}
             data-model-save-error="true"
           />
@@ -110,7 +112,7 @@ export function ModelProfileEditor(props: {
             type="warning"
             showIcon
             title="请先配置默认对话模型"
-            description="当前没有默认对话模型，且此配置不能用于文本对话。请先添加兼容的对话模型，或将本配置调整为可接收并生成文本的对话模型。"
+            description="当前没有默认对话模型，且此模型不能用于文本对话。请先添加兼容的对话模型，或将此模型调整为可接收并生成文本的对话模型。"
             data-model-default-required="true"
           />
         ) : null}
@@ -125,7 +127,7 @@ export function ModelProfileEditor(props: {
             checked={setAsDefault}
             onChange={(event) => setSetAsDefault(event.target.checked)}
           >
-            将此配置设为默认对话模型
+            将此模型设为默认对话模型
           </Checkbox>
         ) : null}
       </div>
@@ -139,8 +141,8 @@ function messageOf(error: unknown): string {
 
 /** 两种处境各是一句话，措辞要让用户知道保存之后会发生什么。 */
 const EDITOR_TITLES: Readonly<Record<ProfileEditorMode, string>> = {
-  copy: '复制模型配置',
-  edit: '修改模型配置',
+  copy: '复制为新模型',
+  edit: '修改模型',
 };
 
 function initialDraft(target: ProfileEditorTarget): ProfileDraft {

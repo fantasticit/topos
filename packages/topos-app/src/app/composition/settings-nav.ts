@@ -64,7 +64,7 @@ export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
 
 export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> = {
   shortcuts: '全局操作与输入方式',
-  model: '模型档案与默认模型',
+  model: '模型能力、提供商与默认模型',
   user: '后台运行、通知与称呼',
   profile: '本机任务与用量统计',
   archived: '恢复已归档的任务，或彻底删除它的对话记录',

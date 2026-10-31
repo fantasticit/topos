@@ -270,6 +270,41 @@ describe('系统配置的落点', () => {
   });
 });
 
+describe('模型资料库开关', () => {
+  const base = (catalogAutoUpdate?: boolean): SystemConfig => ({
+    version: 2,
+    models: {
+      currentId: null,
+      bindings: {},
+      channels: [],
+      profiles: [],
+      channelSecrets: {},
+      ...(catalogAutoUpdate === undefined ? {} : { catalogAutoUpdate }),
+    },
+    workspaces: [],
+  });
+
+  it('关闭状态读盘后还在——这一格漏了就等于用户关不掉出网', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await writeSystemConfig(runtime.docs, base(false));
+      expect((await readSystemConfig(runtime.docs)).models.catalogAutoUpdate).toBe(false);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it('没写过时保持缺席，由读取方按开启解释', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await writeSystemConfig(runtime.docs, base());
+      expect((await readSystemConfig(runtime.docs)).models.catalogAutoUpdate).toBeUndefined();
+    } finally {
+      await runtime.dispose();
+    }
+  });
+});
+
 describe('工作空间登记', () => {
   const empty: SystemConfig = {
     version: 2,

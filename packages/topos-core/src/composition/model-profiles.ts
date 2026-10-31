@@ -1,5 +1,6 @@
 /** 用户级模型渠道、模型配置与能力绑定。密钥只存在渠道级，任何列表接口都不得返回原文。 */
 import { validateThinking } from '../model/thinking.js';
+import { validateModelKnowledge, type ModelKnowledge } from './model-knowledge.js';
 
 export const MODEL_PURPOSES = ['chat', 'embedding', 'rerank', 'unclassified'] as const;
 export type CoreModelPurpose = (typeof MODEL_PURPOSES)[number];
@@ -57,6 +58,8 @@ export interface ModelProfile {
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: ModelDefaults;
+  /** 模型资料的展示快照。运行时不读它，`contextWindow` 等运行字段仍在档案自身。 */
+  readonly knowledge?: ModelKnowledge | undefined;
   /** 插件拥有的档案元数据口袋；core 只校验外层是对象并原样保留。 */
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   readonly fillUsage: readonly string[];
@@ -97,6 +100,8 @@ export interface ModelProfileDoc {
   readonly profiles: readonly ModelProfile[];
   /** 渠道 id → 密钥。 */
   readonly channelSecrets: Readonly<Record<string, string>>;
+  /** 读取模型时是否自动更新模型资料库。缺席即开启，`false` 时完全不出网。 */
+  readonly catalogAutoUpdate?: boolean | undefined;
 }
 
 export interface ListedModelChannel extends ModelChannel {
@@ -226,6 +231,7 @@ export function validateModelProfile(profile: ModelProfile, allowUnclassified = 
   requirePositiveInteger(profile.contextWindow, 'contextWindow');
   requirePositiveInteger(profile.rpmLimit, 'rpmLimit');
   validateDefaults(profile);
+  validateModelKnowledge(profile.knowledge);
   if (profile.thinking !== undefined) {
     if (profile.purpose !== 'chat') {
       throw new TypeError('思考设置仅适用于对话模型。请先将模型类型设为对话。');

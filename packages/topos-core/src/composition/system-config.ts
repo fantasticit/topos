@@ -203,6 +203,9 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
       typeof raw.channelSecrets === 'object' && raw.channelSecrets !== null
         ? (raw.channelSecrets as Record<string, string>)
         : {},
+    ...(typeof raw.catalogAutoUpdate === 'boolean'
+      ? { catalogAutoUpdate: raw.catalogAutoUpdate }
+      : {}),
   };
 }
 

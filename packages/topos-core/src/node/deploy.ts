@@ -24,8 +24,13 @@ export {
 export {
   AGENT_RUNTIMES_ENV,
   buildAgentProcessEnv,
+  CREDENTIAL_KEY_PATTERN,
+  OWN_NAMESPACE_PATTERN,
   type AgentProcessEnvInput,
 } from './agent-env.js';
+
+/** 宿主自己要跑一个不经沙箱的一次性进程时用（取用户 shell 的 `PATH`）。 */
+export { createNodeProcessRunner } from './process-runner.js';
 /**
  * **缺省可写集合**：与上面两条同一类知识（这台机器上，模型的命令能碰哪儿），
  * 且同样必须两个宿主共用一份——各写一份的分叉形态是"命令行里装得上依赖、

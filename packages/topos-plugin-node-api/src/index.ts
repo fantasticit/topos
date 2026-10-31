@@ -369,7 +369,7 @@ export interface PluginClientAppearanceAccess {
 
 export interface PluginBackgroundServiceContext {
   readonly home: string;
-  /** 组合根已经裁剪并固定的进程环境；插件不得回退读取全局 process.env。 */
+  /** 组合根给定的进程环境，`PATH` 可能在就绪后被回填；插件不得回退读取全局 process.env。 */
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
   /** 同信任级 Node 插件在进程生命周期内使用的通用平台上下文。 */
   readonly runtime?: ProcessContext | undefined;

@@ -37,6 +37,7 @@
     "@topos/core": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/experts": "workspace:*",
+    "@topos/model-catalog": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*"
