@@ -114,6 +114,7 @@ export function ModelPickStep(props: {
   currentModelName: string | undefined;
   requiresDefault: boolean;
   existingAliases: readonly string[];
+  existingModelIds: readonly string[];
   purposeOptions: readonly ModelPurposeOption[];
   saveError: string;
   saving: boolean;
@@ -153,28 +154,37 @@ export function ModelPickStep(props: {
     .filter((group) => group.entries.length > 0);
 
   const purposeOf = (entry: CatalogCandidate) => entry.purpose ?? purposes[entry.id];
-  const selected = entries.filter((entry) => picked.has(entry.id));
+  const visibleIds = visible.flatMap((group) => group.entries.map((entry) => entry.id));
+  const visiblePickedCount = visibleIds.filter((id) => picked.has(id)).length;
+  const existingIds = new Set(props.existingModelIds);
+  const selected = entries.filter(
+    (entry) => picked.has(entry.id) && entry.configuredCount === 0 && !existingIds.has(entry.id),
+  );
   const undecided = selected.some((entry) => purposeOf(entry) === undefined);
   const chatChoices = selected.filter((entry) => purposeOf(entry) === 'chat');
   const defaultValid = defaultId !== undefined && chatChoices.some((one) => one.id === defaultId);
   const ready =
     selected.length > 0 && !undecided && (!props.requiresDefault || defaultValid) && !props.saving;
 
-  const toggle = (id: string, checked: boolean) => {
-    const next = new Set(picked);
-    if (checked) {
-      next.add(id);
-    } else {
-      next.delete(id);
-    }
-    setPicked(next);
+  const toggle = (ids: readonly string[], checked: boolean) => {
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
   };
   const addManual = () => {
     const id = manualId.trim();
     if (id === '') {
       return;
     }
-    toggle(id, true);
+    toggle([id], true);
     setManualId('');
     if (entries.some((entry) => entry.id === id)) {
       return;
@@ -244,6 +254,20 @@ export function ModelPickStep(props: {
           </div>
         )}
         {props.loading || empty ? null : (
+          <div className={styles.tools}>
+            <Checkbox
+              data-model-select-all="true"
+              checked={visibleIds.length > 0 && visiblePickedCount === visibleIds.length}
+              indeterminate={visiblePickedCount > 0 && visiblePickedCount < visibleIds.length}
+              disabled={props.saving || visibleIds.length === 0}
+              onChange={(event) => toggle(visibleIds, event.target.checked)}
+            >
+              全选当前结果
+            </Checkbox>
+            <span className={styles.hint}>已添加的模型将自动跳过。</span>
+          </div>
+        )}
+        {props.loading || empty ? null : (
           <div className={cx(styles.table, styles.pickTable)}>
             <div className={styles.columns} aria-hidden="true">
               <span />
@@ -266,7 +290,7 @@ export function ModelPickStep(props: {
                     checked={picked.has(entry.id)}
                     purpose={purposes[entry.id]}
                     options={props.purposeOptions}
-                    onToggle={(checked) => toggle(entry.id, checked)}
+                    onToggle={(checked) => toggle([entry.id], checked)}
                     onPurpose={(value) => setPurposes({ ...purposes, [entry.id]: value })}
                   />
                 ))}

@@ -6,7 +6,7 @@
  * 本来就该在：这里全是**纯函数**——输入是行、输出还是行，一个 JSX 都不产生。分开之后
  * 它们各自测得动，也不必为了改一条合并规则去翻一整份组件。
  */
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { type GuiRow } from './transcript-types.js';
 
 /** 一行实时卡实例归哪一组：(owner, 界面, 组键)。不是实例、或没有组键即不成组。 */
 function instanceGroupOf(row: GuiRow | undefined): string | undefined {

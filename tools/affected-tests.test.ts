@@ -859,16 +859,19 @@ describe('推送涉及的测试范围', () => {
     expect(attempts).toBe(2);
   });
 
-  test('审批测试登记表单独修改时仍运行登记表的行为回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['tools/affected-test-targets.mjs'];
-    const affected = affectedWorkspaceNames(files, actual);
-    expect(nativeWindowsTestPlansForChanges(files, affected, actual)).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/tools'],
-      tests: ['affected-tests.test.ts'],
-    });
-  });
+  test.each(['tools/affected-test-targets.mjs', 'tools/app-management-test-targets.mjs'])(
+    '测试登记表 %s 单独修改时仍运行登记表的行为回归',
+    (file) => {
+      const actual = repositoryWorkspaces();
+      const files = [file];
+      const affected = affectedWorkspaceNames(files, actual);
+      expect(nativeWindowsTestPlansForChanges(files, affected, actual)).toContainEqual({
+        script: 'test:files',
+        packages: ['@topos/tools'],
+        tests: ['affected-tests.test.ts'],
+      });
+    },
+  );
 
   test('会话视图组合层改动运行组件与模块边界回归', () => {
     const actual = repositoryWorkspaces();
