@@ -5,19 +5,19 @@
 - [x] 去掉上限、纵向局部滚动与导轨贴底。
 - [x] 用例：真实浏览器里长内容不产生卡内纵向滚动；加回导轨限高时两档窗口都变红。
 - [x] 定位到比视口高的目标时顶部对齐（单元用例四档，改回一律居中时两档变红）。
-- [x] 真机证据：macOS 原生窗口，亮、暗、窄窗，构建 `c8ac4c721`。隔离目录里经真实团队流程产生的示例会话，两位成员各写回 60 段结论，不含用户数据。
+- [x] 真机证据：macOS 原生窗口，亮、暗、窄窗，构建 `68c99e1d4`。隔离目录里经真实团队流程产生的示例会话，两位成员各写回 60 段结论，不含用户数据。
 
-![暗色，窗口 1280](assets/live-dark-member-card-flat-1280-c8ac4c721.png)
+![暗色，窗口 1280](assets/live-dark-member-card-flat-1280-68c99e1d4.png)
 
-![暗色，窄窗 820](assets/live-dark-member-card-narrow-820-c8ac4c721.png)
+![暗色，窄窗 820](assets/live-dark-member-card-narrow-820-68c99e1d4.png)
 
-![亮色，窗口 1280](assets/live-light-member-card-flat-1280-c8ac4c721.png)
+![亮色，窗口 1280](assets/live-light-member-card-flat-1280-68c99e1d4.png)
 
-![亮色，窄窗 820](assets/live-light-member-card-narrow-820-c8ac4c721.png)
+![亮色，窄窗 820](assets/live-light-member-card-narrow-820-68c99e1d4.png)
 
 滚轮停在卡片上时对话区一路滚到顶，没有被卡内滚动截住。
 
-截图之后产品代码还有两处改动：活动面板定位比视口高的目标时顶部对齐，以及删掉 `.details` 一条已无作用的 `min-height: 0`。两处都不改变截图画面。定位行为只有单元用例，尚未在真机上点击验证：重拍时本机处于锁屏，窗口不渲染。
+定位修复只有单元用例，未在真机上点击验证：活动面板右栏的团队活动内容被截断，成员列表看不到。这个截断在不含本次改动的旧构建上同样存在，是存量问题。
 
 ## 已知口子
 
