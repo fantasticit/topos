@@ -91,6 +91,20 @@ const rows = Array.from({ length: 24 }, (_, index) => [
     text: `第 ${index} 段。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。`,
   },
 ]).flat();
+const imageCount = Number(query.get('images') ?? '0');
+if (imageCount > 0) {
+  rows.push(
+    ...(Array.from({ length: imageCount }, (_, index) => ({
+      id: `image-${String(index)}`,
+      kind: 'file',
+      frozen: true,
+      seq: 2,
+      fileId: `image-${String(index)}`,
+      name: `海报-${String(index)}.png`,
+      path: `out/海报-${String(index)}.png`,
+    })) as never[]),
+  );
+}
 const transcript = { lastSeq: 48, seen: new Set<string>(), rows } as unknown as TranscriptState;
 
 const MODELS = [
@@ -164,12 +178,21 @@ const state = {
   workspaceId: 'fixture-workspace',
 };
 
+/** 有真实尺寸的图：独张的宽度由图决定，一像素量不出来。 */
+function poster() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 300;
+  return canvas.toDataURL('image/png').split(',')[1] ?? '';
+}
+
 function Fixture() {
   const column = useWorkspaceFileColumn(state, bridge);
   return (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
       <ConversationWorkspace
         composerPlacement="transcript"
+        onThumbnail={async () => ({ state: 'ready', mediaType: 'image/png', bytes: poster() })}
         userName="我"
         current={undefined}
         transcript={transcript}

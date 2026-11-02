@@ -211,6 +211,125 @@ describe.each([
     }
   });
 
+  it('图片放不下一行时只有轨道滚动，对话区不横向滚动', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=12');
+    try {
+      const tile = page.locator('[data-image-grid] img').first();
+      await tile.waitFor();
+      const measured = await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-scroll-pane]');
+        const rail = document.querySelector<HTMLElement>('[data-image-rail]');
+        const grid = document.querySelector<HTMLElement>('[data-image-grid]');
+        return {
+          paneClient: pane?.clientWidth,
+          paneScroll: pane?.scrollWidth,
+          railWidth: rail?.getBoundingClientRect().width,
+          shelfWidth: rail?.parentElement?.getBoundingClientRect().width,
+          gridClient: grid?.clientWidth,
+          gridScroll: grid?.scrollWidth,
+        };
+      });
+
+      expect(measured.paneScroll).toBe(measured.paneClient);
+      expect(measured.railWidth).toBe(measured.shelfWidth);
+      expect(measured.gridScroll).toBeGreaterThan(measured.gridClient ?? 0);
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.click();
+      await page.waitForFunction(() => {
+        const grid = document.querySelector('[data-image-grid]');
+        return (grid?.scrollLeft ?? 0) > 0;
+      });
+      expect(await page.locator('[role="dialog"]').count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('翻页钮的底、描边与投影不随悬停丢失，键盘焦点看得见', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=12');
+    try {
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.waitFor();
+      const paint = () =>
+        step.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return {
+            fill: style.backgroundColor,
+            shadow: style.boxShadow,
+            edge: style.borderTopColor,
+          };
+        });
+      await page.mouse.move(0, 0);
+      const rest = await paint();
+      await step.hover();
+      await page.waitForFunction(
+        (node) => (node?.getAnimations() ?? []).length === 0,
+        await step.elementHandle(),
+      );
+      const hovered = await paint();
+
+      expect(rest.shadow).not.toBe('none');
+      expect(hovered).toEqual(rest);
+
+      await page.mouse.move(0, 0);
+      await page.keyboard.press('Shift');
+      await step.focus();
+      const focus = await step.evaluate((node) => ({
+        visible: node.matches(':focus-visible'),
+        fill: getComputedStyle(node).backgroundColor,
+        edge: getComputedStyle(node).borderTopColor,
+      }));
+      expect(focus.visible).toBe(true);
+      expect(focus.fill).toBe(rest.fill);
+      expect(focus.edge).not.toBe(rest.edge);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('减少动态效果时翻页一步到位', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark&images=12`);
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.click();
+      const samples = await page.evaluate(async () => {
+        const grid = document.querySelector('[data-image-grid]');
+        const frames: number[] = [];
+        for (let index = 0; index < 8; index += 1) {
+          frames.push(grid?.scrollLeft ?? 0);
+          await new Promise(requestAnimationFrame);
+        }
+        return frames;
+      });
+
+      expect(samples[0]).toBeGreaterThan(0);
+      expect(new Set(samples).size).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('只有一张图时宽度由图决定，不占满整列', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=1');
+    try {
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const rail = await frameOf(page, '[data-image-rail]');
+      const shelf = await page.$eval('[data-image-rail]', (node) => {
+        return node.parentElement?.getBoundingClientRect().width ?? 0;
+      });
+
+      expect(rail.right - rail.left).toBeLessThan(shelf);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('悬停图片卡片时几何不变，描边确实变了', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
     try {
