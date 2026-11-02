@@ -233,7 +233,13 @@ describe.each([
       expect(measured.paneScroll).toBe(measured.paneClient);
       expect(measured.railWidth).toBe(measured.shelfWidth);
       expect(measured.gridScroll).toBeGreaterThan(measured.gridClient ?? 0);
-      await page.locator('[data-image-rail-step="end"]').waitFor();
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.click();
+      await page.waitForFunction(() => {
+        const grid = document.querySelector('[data-image-grid]');
+        return (grid?.scrollLeft ?? 0) > 0;
+      });
+      expect(await page.locator('[role="dialog"]').count()).toBe(0);
     } finally {
       await page.close();
     }
