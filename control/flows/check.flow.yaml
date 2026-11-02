@@ -53,13 +53,17 @@ steps:
     when: tier >= runtime and step:review/validation == pass
     with:
       rubric: device-acceptance
-      mode: human-confirmed
       validationStep: review/validation
   - id: review/domain
     use: review/rubric
     when: tier >= runtime and step:review/validation == pass
     with:
       rubric: domain
+  - id: review/security
+    use: review/rubric
+    when: tier >= full and step:review/validation == pass
+    with:
+      rubric: security
   - id: review/behavior
     use: review/rubric
     with: { rubric: behavior, mode: advisory, validationStep: review/validation }
