@@ -12,6 +12,15 @@ body,
   color: hsl(var(--foreground));
 }
 
+/* 配置请求由宿主按内容落位，不能被共享的全屏根规则锁在 iframe 高度。 */
+html[data-surface-inline='true'],
+html[data-surface-inline='true'] body,
+html[data-surface-inline='true'] #root {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
 *,
 *::before,
 *::after {

@@ -3,6 +3,7 @@ import { SURFACE_IDS } from '../ids.js';
 import { mountSurface } from '../shared/mount.js';
 import { TurnFooters } from '../entries/turn.js';
 
+document.documentElement.dataset['surfaceInline'] = 'true';
 void mountSurface(SURFACE_IDS.turnFooter, (client, _appearance, root) => (
   <TurnFooters client={client} root={root} />
 ));

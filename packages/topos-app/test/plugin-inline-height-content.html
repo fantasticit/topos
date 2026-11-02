@@ -1,27 +1,64 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /></head>
-  <body style="margin:0">
-    <div style="height:700px;position:relative">
-      <div data-content-bottom style="position:absolute;bottom:0;height:24px;width:100%">末行</div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      html,
+      body,
+      #root {
+        height: auto;
+        overflow: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div data-content style="height: 700px; position: relative">
+        <div data-content-bottom style="position: absolute; bottom: 0; height: 24px; width: 100%">
+          末行
+        </div>
+      </div>
     </div>
     <script>
+      const root = document.getElementById('root');
+      let lastHeight = -1;
+      let port;
+      const reportHeight = () => {
+        const height = Math.ceil(root.getBoundingClientRect().height);
+        if (port && height !== lastHeight) {
+          lastHeight = height;
+          port.postMessage({
+            kind: 'topos.surface.request',
+            requestId: `height-report-${height}`,
+            capability: 'surface.report',
+            input: { height },
+          });
+        }
+      };
+      new ResizeObserver(reportHeight).observe(root);
       window.addEventListener('message', (event) => {
         if (event.data?.kind !== 'topos.surface.connected') return;
-        event.ports[0].postMessage({
-          kind: 'topos.surface.request',
-          requestId: 'height-report',
-          capability: 'surface.report',
-          input: { height: 700 },
-        });
+        port = event.ports[0];
+        reportHeight();
       });
-      parent.postMessage({
-        kind: 'topos.surface.connect',
-        nonce: 'inline-height',
-        protocol: { major: 1, minor: 0 },
-        surfaceId: 'fixture-section',
-        generation: 1,
-      }, '*');
+      parent.postMessage(
+        {
+          kind: 'topos.surface.connect',
+          nonce: 'inline-height',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-section',
+          generation: 1,
+        },
+        '*',
+      );
     </script>
   </body>
 </html>

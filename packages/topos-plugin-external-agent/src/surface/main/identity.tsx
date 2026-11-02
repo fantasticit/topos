@@ -3,6 +3,7 @@ import { SURFACE_IDS } from '../ids.js';
 import { mountSurface } from '../shared/mount.js';
 import { IdentityBand } from '../entries/identity.js';
 
+document.documentElement.dataset['surfaceInline'] = 'true';
 void mountSurface(SURFACE_IDS.sessionIdentity, (client, _appearance, root) => (
   <IdentityBand client={client} root={root} />
 ));

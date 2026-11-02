@@ -40,6 +40,7 @@ it('上报高度传至真实分区承载器和 iframe，内容末端可见', asy
     const body = page.locator('[data-inspector-body="true"]');
     const surface = body.locator('[data-surface-layout="inline"]');
     const frame = surface.locator('iframe');
+    await expect.poll(async () => (await frame.boundingBox())?.height).toBe(700);
     const [bodyBox, surfaceBox, frameBox] = await Promise.all([
       body.boundingBox(),
       surface.boundingBox(),
@@ -54,6 +55,16 @@ it('上报高度传至真实分区承载器和 iframe，内容末端可见', asy
       .evaluate((element) => element.getBoundingClientRect().bottom);
     expect(bottom).toBeLessThanOrEqual(frameBox!.height);
     expect(bottom).toBeGreaterThan(150);
+
+    await page
+      .frameLocator('iframe[data-plugin-surface="fixture-section"]')
+      .locator('[data-content]')
+      .evaluate((element) => {
+        (element as HTMLElement).style.height = '96px';
+      });
+    await expect.poll(async () => (await frame.boundingBox())?.height).toBe(96);
+    expect((await body.boundingBox())?.height).toBe(96);
+    expect((await surface.boundingBox())?.height).toBe(96);
   } finally {
     await page.close();
   }
