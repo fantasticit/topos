@@ -355,21 +355,33 @@ describe('添加模型', () => {
     expect(row?.textContent).toContain('8K 输入');
   });
 
-  it('用途来自名称判断时读 kind 的来源', async () => {
+  it('添加名称推断的模型时保留用途及其资料来源', async () => {
     const user = userEvent.setup();
+    const action = actionWith([{ ...SPEECH, sources: { kind: 'name' } }]);
     render(
       <ModelCenter
         models={[MODEL]}
         channels={[CHANNEL]}
         currentModelId="p1"
-        onModelAction={actionWith([{ ...SPEECH, sources: { kind: 'name' } }])}
+        onModelAction={action}
       />,
     );
 
     await connectDeepSeek(user);
 
-    expect(document.querySelector('[data-catalog-row="tts-1"]')?.textContent).toContain(
-      '根据名称判断',
+    await user.click(document.querySelector('[data-catalog-model="tts-1"]')!);
+    expect(saveButton().disabled).toBe(false);
+    await user.click(saveButton());
+    await waitFor(() =>
+      expect(action).toHaveBeenCalledWith('model.profile.create-many', {
+        profiles: [
+          expect.objectContaining({
+            remoteModelId: 'tts-1',
+            purpose: 'speech',
+            knowledge: expect.objectContaining({ sources: { kind: 'name' } }),
+          }),
+        ],
+      }),
     );
   });
 
