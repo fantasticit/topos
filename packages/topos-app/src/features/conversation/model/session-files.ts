@@ -9,7 +9,7 @@ export function transcriptFilesOf(
   files: readonly FileEntry[],
   sessionId: string | null,
 ): readonly TranscriptFileRecord[] {
-  // 来源按更新时间降序，且同一时刻后写在前；先反转，再稳定升序排序，才能还原发布顺序。
+  // 时间顺序由升序排序保证；反转后稳定排序，尽量还原当前已知来源在同一时间戳下的写入顺序。
   return [...sessionArtifactsOf(files, sessionId)]
     .reverse()
     .sort((left, right) => left.updatedAt - right.updatedAt)

@@ -7,7 +7,7 @@
  * jsdom 没有布局：`scrollWidth` / `clientWidth` 恒为 0，于是"还有没有东西"永远答不。
  * 所以这里**自己造那几个读数**——它们正是这段判断唯一的输入，造出来测的还是同一件事。
  */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
@@ -79,4 +79,18 @@ it('起点按钮卸载后聚焦已挂载的末端按钮', () => {
   document.querySelector<HTMLElement>('[data-image-rail-step="start"]')!.focus();
   layout(track, { scrollWidth: 1600, clientWidth: 400, scrollLeft: 0 });
   expect(document.activeElement).toBe(document.querySelector('[data-image-rail-step="end"]'));
+});
+
+it('边界提交前连续滚动不会抹掉待迁移焦点', () => {
+  render(<ImageFileGrid rows={[row('a'), row('b'), row('c')]} />);
+  const track = document.querySelector('[data-image-grid]')!;
+  layout(track, { scrollWidth: 1600, clientWidth: 400, scrollLeft: 0 });
+  document.querySelector<HTMLElement>('[data-image-rail-step="end"]')!.focus();
+  act(() => {
+    Object.defineProperty(track, 'scrollLeft', { value: 1200, configurable: true });
+    fireEvent.scroll(track);
+    document.querySelector<HTMLElement>('[data-image-rail-step="end"]')!.blur();
+    fireEvent.scroll(track);
+  });
+  expect(document.activeElement).toBe(document.querySelector('[data-image-rail-step="start"]'));
 });

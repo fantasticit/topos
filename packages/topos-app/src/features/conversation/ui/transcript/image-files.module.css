@@ -49,8 +49,8 @@
   width: 100%;
 }
 
-/* 全部退回文件行时直接纵向阅读；文件行的操作不再与浮动翻页钮争位置。 */
-.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile:not([data-image-tile-state='none'])))
+/* 有文件行但尚无已加载的图片时纵向阅读；屏外骨架进入视口后会继续解析。 */
+.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile[data-image-tile-state='ready']))
   .railStep {
   display: none;
 }
@@ -127,18 +127,14 @@
   outline-offset: 2px;
 }
 
-.grid:has(> .tile[data-image-tile-state='none']):not(
-    :has(> .tile:not([data-image-tile-state='none']))
-  ) {
+.grid:has(> .tile[data-image-tile-state='none']):not(:has(> .tile[data-image-tile-state='ready'])) {
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: visible;
   scroll-snap-type: none;
 }
 
-.grid:has(> .tile[data-image-tile-state='none']):not(
-    :has(> .tile:not([data-image-tile-state='none']))
-  )
+.grid:has(> .tile[data-image-tile-state='none']):not(:has(> .tile[data-image-tile-state='ready']))
   .tile {
   flex: none;
   width: 100%;
@@ -172,8 +168,8 @@
  * 否则两条文件行挤在半宽里，名字全被省略号吃掉。
  */
 .tile[data-image-tile-state='none'] {
-  /* 退回内嵌文件行的那一档是整行的东西，不进轨的节奏：让它占满可用宽度。 */
-  flex: 0 0 100%;
+  /* 混排沿 v0.2 初稿保持一张较宽的文件卡；全文件行由上方规则占满整列。 */
+  flex: 0 0 min(360px, 100%);
 }
 
 /*
@@ -205,9 +201,8 @@
   background: hsl(var(--muted));
 }
 
-.hit:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
+.hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):focus-visible) {
+  border-color: hsl(var(--tone-blue));
 }
 
 /*

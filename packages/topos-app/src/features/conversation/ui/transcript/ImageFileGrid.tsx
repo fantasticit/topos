@@ -77,6 +77,18 @@ function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
   target.focus();
 }
 
+function departingSideOf(node: HTMLDivElement, slack: number): 'start' | 'end' | null {
+  const focused = document.activeElement;
+  if (focused === null || !node.parentElement?.contains(focused)) {
+    return null;
+  }
+  const side = focused.getAttribute('data-image-rail-step');
+  if (side === 'start' && node.scrollLeft <= EDGE_SLACK) {
+    return side;
+  }
+  return side === 'end' && slack <= EDGE_SLACK ? side : null;
+}
+
 function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: number) {
   const [edges, setEdges] = useState({ start: false, end: false });
   const departingSide = useRef<'start' | 'end' | null>(null);
@@ -86,15 +98,6 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
       return;
     }
     const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
-    const focused = document.activeElement;
-    const side =
-      focused !== null && node.parentElement?.contains(focused)
-        ? focused.getAttribute('data-image-rail-step')
-        : null;
-    departingSide.current =
-      (side === 'start' && node.scrollLeft <= EDGE_SLACK) || (side === 'end' && slack <= EDGE_SLACK)
-        ? side
-        : null;
     /*
      * **留 8px 的容差，不与 0 直接比。**
      *
@@ -105,22 +108,37 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
      */
     setEdges({ start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK });
   }, [track]);
+  const captureDepartingFocus = useCallback(() => {
+    const node = track.current;
+    if (node === null) {
+      return;
+    }
+    const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
+    const side = departingSideOf(node, slack);
+    if (side !== null) {
+      departingSide.current = side;
+    }
+  }, [track]);
   useEffect(() => {
     const node = track.current;
     if (node === null) {
       return;
     }
     measure();
-    node.addEventListener('scroll', measure, { passive: true });
+    const onGeometryChange = () => {
+      captureDepartingFocus();
+      measure();
+    };
+    node.addEventListener('scroll', onGeometryChange, { passive: true });
     // 窗口宽度一变，"这一头还有没有东西"就换了答案；不听的话两颗钮会停在旧答案上。
     const observer =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(onGeometryChange);
     observer?.observe(node);
     return () => {
-      node.removeEventListener('scroll', measure);
+      node.removeEventListener('scroll', onGeometryChange);
       observer?.disconnect();
     };
-  }, [track, measure, count]);
+  }, [track, measure, captureDepartingFocus, count]);
   useEffect(() => {
     const side = departingSide.current;
     const node = track.current;

@@ -304,6 +304,7 @@ describe.each([
       await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=focus`);
       await page.locator('[data-image-grid] img').first().waitFor();
       const end = page.locator('[data-image-rail-step="end"]');
+      await page.keyboard.press('Shift');
       await end.focus();
       await page.locator('[data-image-grid]').evaluate((node) => {
         node.scrollLeft = node.scrollWidth;
@@ -326,17 +327,28 @@ describe.each([
             .evaluate((node) => node === document.activeElement),
         )
         .toBe(true);
+      const first = page.locator('[data-image-tile-open]').first();
+      expect(
+        await first.evaluate((node) => {
+          const sibling =
+            node.closest('[data-image-tile]')?.nextElementSibling?.querySelector('button') ?? null;
+          return (
+            node.matches(':focus-visible') &&
+            sibling !== null &&
+            getComputedStyle(node).borderTopColor !== getComputedStyle(sibling).borderTopColor
+          );
+        }),
+      ).toBe(true);
     } finally {
       await page.close();
     }
   });
 
-  it('全文件行纵向可见且操作无遮挡；真实混排文件行不被压缩', async () => {
+  it('七张异步无缩略图文件行纵向可见且操作无遮挡', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
     try {
       await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail`);
-      const tile = page.locator('[data-image-tile-state="none"]').first();
-      await tile.waitFor();
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(7);
       const full = await page.$eval('[data-image-grid]', (node) => {
         const rows = [...node.querySelectorAll('[data-image-tile-state="none"]')];
         const bounds = node.getBoundingClientRect();
@@ -355,6 +367,7 @@ describe.each([
         };
       });
       expect(full.visible).toBe(full.total);
+      expect(full.total).toBe(7);
       expect(full.scrollWidth).toBe(full.clientWidth);
       for (const step of await page.locator('[data-image-rail-step]').all()) {
         expect(await step.isVisible()).toBe(false);
@@ -371,13 +384,67 @@ describe.each([
           }),
         ).toBe(true);
       }
+    } finally {
+      await page.close();
+    }
+  });
 
-      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=mixed-thumbnail`);
-      const mixed = page.locator('[data-image-tile-state="none"]');
-      await mixed.waitFor();
-      expect(await mixed.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(
-        200,
+  it('已有文件行而其余缩略图仍待取时纵向堆叠，全部放行后按成功结果切回横轨', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(
+        `${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail-pending`,
       );
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(2);
+      expect(await page.locator('[data-image-tile-state="pending"]').count()).toBe(5);
+
+      const stacked = () =>
+        page.$eval('[data-image-grid]', (node) => {
+          const tiles = [...node.querySelectorAll('[data-image-tile]')];
+          const steps = [...node.parentElement!.querySelectorAll('[data-image-rail-step]')];
+          return {
+            rows: new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size,
+            horizontalOverflow: node.scrollWidth > node.clientWidth,
+            visibleSteps: steps.filter((step) => getComputedStyle(step).display !== 'none').length,
+          };
+        });
+      const vertical = { rows: 7, horizontalOverflow: false, visibleSteps: 0 };
+      await expect.poll(stacked).toEqual(vertical);
+
+      await page.evaluate(() => window.dispatchEvent(new Event('release-pending-none')));
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(6);
+      expect(await page.locator('[data-image-tile-state="pending"]').count()).toBe(1);
+      await expect.poll(stacked).toEqual(vertical);
+
+      await page.evaluate(() => window.dispatchEvent(new Event('release-pending-ready')));
+      await expect.poll(() => page.locator('[data-image-tile-state="ready"]').count()).toBe(1);
+      await expect
+        .poll(() => page.$eval('[data-image-grid]', (node) => node.scrollWidth > node.clientWidth))
+        .toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('一张异步缩略图成功后从文件行堆叠回到横轨', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=mixed-thumbnail`);
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(2);
+      expect(await page.$eval('[data-image-grid]', (node) => node.scrollWidth)).toBe(
+        await page.$eval('[data-image-grid]', (node) => node.clientWidth),
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('release-ready-thumbnail')));
+      await page.locator('[data-image-tile-state="ready"]').waitFor();
+      const widths = await page.$eval('[data-image-grid]', (node) => ({
+        scroll: node.scrollWidth,
+        client: node.clientWidth,
+      }));
+      expect(widths.scroll).toBeGreaterThan(widths.client);
+      const mixed = page.locator('[data-image-tile-state="none"]').first();
+      const mixedWidth = await mixed.evaluate((node) => node.getBoundingClientRect().width);
+      expect(mixedWidth).toBeGreaterThan(300);
+      expect(mixedWidth).toBeLessThan(500);
       await mixed.getByRole('button', { name: '展开文件预览' }).scrollIntoViewIfNeeded();
       expect(
         await clickable(page, '[data-image-tile-state="none"] [aria-label="展开文件预览"]'),

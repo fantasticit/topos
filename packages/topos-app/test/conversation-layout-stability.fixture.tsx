@@ -141,10 +141,63 @@ function ImageTile() {
 
 function NoThumbnailRail(props: { count?: number }) {
   return (
+    <ThumbnailSourceProvider source={async () => ({ state: 'none' })}>
+      <div style={{ width: 760, padding: 40 }}>
+        <ImageFileGrid
+          rows={
+            Array.from({ length: props.count ?? 7 }, (_, index) => ({
+              id: `fallback-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片文件-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
+const releasedThumbnailStages = new Set<'none' | 'ready'>();
+for (const stage of ['none', 'ready'] as const) {
+  window.addEventListener(`release-pending-${stage}`, () => releasedThumbnailStages.add(stage));
+}
+
+function waitForThumbnailStage(stage: 'none' | 'ready'): Promise<void> {
+  if (releasedThumbnailStages.has(stage)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    window.addEventListener(`release-pending-${stage}`, () => resolve(), { once: true });
+  });
+}
+
+function NoThumbnailPendingRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) => {
+        if (id === 'fallback-0' || id === 'fallback-1') {
+          return { state: 'none' };
+        }
+        const stage = id === 'fallback-6' ? 'ready' : 'none';
+        await waitForThumbnailStage(stage);
+        return stage === 'ready'
+          ? { state: 'ready', mediaType: 'image/png', bytes: PIXEL }
+          : { state: 'none' };
+      }}
+    >
+      <NoThumbnailRows />
+    </ThumbnailSourceProvider>
+  );
+}
+
+function NoThumbnailRows() {
+  return (
     <div style={{ width: 760, padding: 40 }}>
       <ImageFileGrid
         rows={
-          Array.from({ length: props.count ?? 3 }, (_, index) => ({
+          Array.from({ length: 7 }, (_, index) => ({
             id: `fallback-${index}`,
             kind: 'file',
             frozen: true,
@@ -160,13 +213,29 @@ function NoThumbnailRail(props: { count?: number }) {
 function MixedRail() {
   return (
     <ThumbnailSourceProvider
-      source={async (id) =>
-        id === 'fallback-2'
-          ? { state: 'none' }
-          : { state: 'ready', mediaType: 'image/png', bytes: PIXEL }
-      }
+      source={async (id) => {
+        if (id !== 'fallback-0') {
+          return { state: 'none' };
+        }
+        await new Promise<void>((resolve) => {
+          window.addEventListener('release-ready-thumbnail', () => resolve(), { once: true });
+        });
+        return { state: 'ready', mediaType: 'image/png', bytes: PIXEL };
+      }}
     >
-      <NoThumbnailRail />
+      <div style={{ width: 760, padding: 40 }}>
+        <ImageFileGrid
+          rows={
+            Array.from({ length: 3 }, (_, index) => ({
+              id: `fallback-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片文件-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
     </ThumbnailSourceProvider>
   );
 }
@@ -299,19 +368,21 @@ if (query.get('nav') === 'open') {
 const part = query.get('part');
 const standalone = part === 'image' ? <ImageTile /> : undefined;
 const noThumbnail = part === 'no-thumbnail' ? <NoThumbnailRail /> : undefined;
+const noThumbnailPending = part === 'no-thumbnail-pending' ? <NoThumbnailPendingRail /> : undefined;
 const mixed = part === 'mixed-thumbnail' ? <MixedRail /> : undefined;
 const single = part === 'single-no-thumbnail' ? <NoThumbnailRail count={1} /> : undefined;
 const focus = part === 'focus' ? <FocusRail /> : undefined;
 createRoot(document.getElementById('root')!).render(
   standalone === undefined &&
     noThumbnail === undefined &&
+    noThumbnailPending === undefined &&
     mixed === undefined &&
     single === undefined &&
     focus === undefined ? (
     <Fixture />
   ) : (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
-      {standalone ?? noThumbnail ?? mixed ?? single ?? focus}
+      {standalone ?? noThumbnail ?? noThumbnailPending ?? mixed ?? single ?? focus}
     </ConfigProvider>
   ),
 );
