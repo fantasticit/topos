@@ -283,6 +283,52 @@ describe.each([
       expect(focus.visible).toBe(true);
       expect(focus.fill).toBe(rest.fill);
       expect(focus.edge).not.toBe(rest.edge);
+      expect(await paint()).toMatchObject({ shadow: rest.shadow });
+
+      await page.mouse.click(0, 0);
+      await step.click();
+      await expect
+        .poll(() => step.evaluate((node) => getComputedStyle(node).boxShadow))
+        .toBe(rest.shadow);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('翻到末端后焦点留在图片轨道内', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=12');
+    try {
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const end = page.locator('[data-image-rail-step="end"]');
+      await end.focus();
+      await page.locator('[data-image-grid]').evaluate((node) => {
+        node.scrollLeft = node.scrollWidth;
+      });
+      await expect.poll(() => end.count()).toBe(0);
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('[data-image-rail]') !== null),
+      ).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('无缩略图能力时文件行保持可读宽度，混排时也不被压缩', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail`);
+      const tile = page.locator('[data-image-tile-state="none"]').first();
+      await tile.waitFor();
+      const width = await tile.evaluate((node) => node.getBoundingClientRect().width);
+      expect(width).toBeGreaterThan(200);
+
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?images=12`);
+      const mixed = page.locator('[data-image-tile]').first();
+      await mixed.waitFor();
+      await mixed.evaluate((node) => node.setAttribute('data-image-tile-state', 'none'));
+      expect(await mixed.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(
+        200,
+      );
     } finally {
       await page.close();
     }

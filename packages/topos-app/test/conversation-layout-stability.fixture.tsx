@@ -139,6 +139,24 @@ function ImageTile() {
   );
 }
 
+function NoThumbnailRail() {
+  return (
+    <div style={{ width: 760, padding: 40 }}>
+      <ImageFileGrid
+        rows={
+          [1, 2, 3].map((index) => ({
+            id: `fallback-${index}`,
+            kind: 'file',
+            frozen: true,
+            seq: index,
+            name: `图片文件-${index}.png`,
+          })) as never
+        }
+      />
+    </div>
+  );
+}
+
 function Dock() {
   const ref = useDockHeight(true);
   return (
@@ -242,12 +260,15 @@ if (query.get('nav') === 'open') {
   document.getElementById('root')!.style.paddingLeft = '236px';
 }
 
+const part = query.get('part');
+const standalone = part === 'image' ? <ImageTile /> : undefined;
+const noThumbnail = part === 'no-thumbnail' ? <NoThumbnailRail /> : undefined;
 createRoot(document.getElementById('root')!).render(
-  query.get('part') === 'image' ? (
-    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
-      <ImageTile />
-    </ConfigProvider>
-  ) : (
+  standalone === undefined && noThumbnail === undefined ? (
     <Fixture />
+  ) : (
+    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
+      {standalone ?? noThumbnail}
+    </ConfigProvider>
   ),
 );

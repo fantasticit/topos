@@ -44,6 +44,11 @@
   width: auto;
 }
 
+/* 独张降级为文件行时仍占满可用列宽。 */
+.rail[data-image-rail-count='1']:has(.tile[data-image-tile-state='none']) {
+  width: 100%;
+}
+
 /*
  * 轨两端那一颗。圆、白底、投影——它浮在图上面，必须自带一个读得出的底，
  * 否则压到一张浅色图上就只剩一个看不见的箭头。
@@ -80,6 +85,11 @@
 ) {
   border-color: hsl(var(--tone-blue));
   background: hsl(var(--card));
+}
+
+/* 全局焦点规则清掉投影；这颗浮在图上的按钮在指针点击后仍需保留投影。 */
+.railStep:focus {
+  box-shadow: var(--shadow-md) !important;
 }
 
 .railStep[data-image-rail-step='start'] {
@@ -135,7 +145,8 @@
  */
 .tile[data-image-tile-state='none'] {
   /* 退回内嵌文件行的那一档是整行的东西，不进轨的节奏：让它占满可用宽度。 */
-  flex: 1 1 100%;
+  flex: 0 0 100%;
+  min-width: min(100%, 236px);
 }
 
 /*
@@ -158,7 +169,7 @@
 
 /*
  * **悬停不改几何。** 格子在 `overflow` 的轨里，放大会被裁切：边角与位置都跟着跳，
- * 独张图尤其明显（宽约 770px，放大 2% 每侧外扩约 8px，轨只留 2px）。
+ * 独张图尤其明显（按图自身宽度显示，放大会超出轨道仅有的 2px 留白）。
  *
  * 选择器要写到 antd 那一长串：它的悬停规则特异性更高，会把描边改回透明。
  */

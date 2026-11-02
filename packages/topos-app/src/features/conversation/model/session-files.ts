@@ -9,13 +9,16 @@ export function transcriptFilesOf(
   files: readonly FileEntry[],
   sessionId: string | null,
 ): readonly TranscriptFileRecord[] {
-  return sessionArtifactsOf(files, sessionId).map((item) => ({
-    owner: item.owner,
-    id: item.id,
-    name: item.name,
-    ...(item.bytes === undefined ? {} : { bytes: item.bytes }),
-    ...(item.runId === undefined ? {} : { runId: item.runId }),
-  }));
+  return [...sessionArtifactsOf(files, sessionId)]
+    .reverse()
+    .sort((left, right) => left.updatedAt - right.updatedAt)
+    .map((item) => ({
+      owner: item.owner,
+      id: item.id,
+      name: item.name,
+      ...(item.bytes === undefined ? {} : { bytes: item.bytes }),
+      ...(item.runId === undefined ? {} : { runId: item.runId }),
+    }));
 }
 
 export function sessionFilesOf(

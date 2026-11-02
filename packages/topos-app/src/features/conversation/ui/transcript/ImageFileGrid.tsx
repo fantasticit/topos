@@ -74,6 +74,20 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
       return;
     }
     const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
+    const focused = document.activeElement;
+    const side =
+      focused !== null && node.parentElement?.contains(focused)
+        ? focused.getAttribute('data-image-rail-step')
+        : null;
+    if (side === 'start' && node.scrollLeft <= EDGE_SLACK) {
+      (
+        node.parentElement?.querySelector<HTMLElement>('[data-image-rail-step="end"]') ?? node
+      ).focus();
+    } else if (side === 'end' && slack <= EDGE_SLACK) {
+      (
+        node.parentElement?.querySelector<HTMLElement>('[data-image-rail-step="start"]') ?? node
+      ).focus();
+    }
     /*
      * **留 8px 的容差，不与 0 直接比。**
      *
@@ -172,6 +186,9 @@ export function ImageFileGrid(props: ImageGridProps) {
         className={styles.grid ?? ''}
         data-image-grid="true"
         data-image-grid-count={String(tiles.length)}
+        role="group"
+        aria-label="本轮图片轨道"
+        tabIndex={-1}
       >
         {tiles.map((row, index) => (
           <ImageFileTile
