@@ -270,7 +270,7 @@ describe.each([
       const hovered = await paint();
 
       expect(rest.shadow).not.toBe('none');
-      expect(hovered.fill).toBe(rest.fill);
+      expect(hovered).toEqual(rest);
 
       await page.mouse.move(0, 0);
       await page.keyboard.press('Shift');
