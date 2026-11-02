@@ -1,3 +1,4 @@
+import { richBodyScript } from './rich-body-script.js';
 /** 固定脚本通过宿主运行器执行；日期由已校验的整数注入，不接受用户脚本。 */
 export function localOutlookScript(from: number, to: number): string {
   return `
@@ -12,6 +13,7 @@ function Release-Com($value) {
 function Milliseconds([datetime]$value) {
   return ([datetimeoffset][datetime]::SpecifyKind($value, [DateTimeKind]::Utc)).ToUnixTimeMilliseconds()
 }
+${richBodyScript}
 $app = $null; $session = $null; $folder = $null; $items = $null; $selected = $null; $item = $null
 try {
   $app = New-Object -ComObject Outlook.Application
@@ -45,17 +47,19 @@ try {
     }
     $reminder = $null
     if ($item.ReminderSet) { $reminder = $start - ([double]$item.ReminderMinutesBeforeStart * 60000) }
-    $events.Add(@{
+    $event = @{
       externalId = $id; title = [string]$item.Subject; notes = [string]$item.Body
       startAt = $start; endAt = $end; allDay = [bool]$item.AllDayEvent
       cancelled = ([int]$item.MeetingStatus -in @(5, 7)); remindAt = $reminder
-    })
+    }
+    Read-RichBody $item $event
+    $events.Add($event)
     Release-Com $item
     $item = $null
     $item = $selected.GetNext()
   }
   $result = @{ account = 'local:' + $folder.StoreID + ':' + $folder.EntryID; meetings = @($events.ToArray()) }
-  $result | ConvertTo-Json -Depth 5 -Compress
+  Calendar-Json $result
 } catch {
   [Console]::Error.WriteLine('Local Outlook calendar read failed')
   exit 1

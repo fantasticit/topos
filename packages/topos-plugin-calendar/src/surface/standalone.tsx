@@ -5,6 +5,7 @@ import { calendarSurface } from './entry.js';
 import { CalendarReminders } from './ui/CalendarReminders.js';
 import { calendarNavigation } from './model/navigation.js';
 import { CalendarAppearance, calendarThemeOf } from './appearance.js';
+import { CalendarLinks } from './ui/CalendarLinks.js';
 
 const notifications = {
   async deliver(payload: { title: string; body: string }) {
@@ -77,23 +78,25 @@ export async function mountPluginSurface(
     const Page = calendarSurface.Component;
     root.render(
       <CalendarAppearance initialTheme={theme}>
-        <Page
-          active
-          context={{
-            bridge,
-            workspaces: listed.workspaces ?? [],
-            workspaceId: '',
-            models: [],
-            assets: [],
-            summons: [],
-            capabilities: [{ id: CALENDAR_CAPABILITY_ID, enabled: true }],
-            onWorkspace: () => undefined,
-            onConfigureModel: () => undefined,
-            onCompose: (text) => {
-              void client.call('composer.insertText', { text });
-            },
-          }}
-        />
+        <CalendarLinks client={client}>
+          <Page
+            active
+            context={{
+              bridge,
+              workspaces: listed.workspaces ?? [],
+              workspaceId: '',
+              models: [],
+              assets: [],
+              summons: [],
+              capabilities: [{ id: CALENDAR_CAPABILITY_ID, enabled: true }],
+              onWorkspace: () => undefined,
+              onConfigureModel: () => undefined,
+              onCompose: (text) => {
+                void client.call('composer.insertText', { text });
+              },
+            }}
+          />
+        </CalendarLinks>
       </CalendarAppearance>,
     );
   } catch (error) {
