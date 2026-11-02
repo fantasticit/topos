@@ -1,3 +1,4 @@
+import type { MemoryReranker } from './rerank.js';
 /**
  * 分级记忆的装配（P8 `topos-memory-plugins` §6.1）。
  *
@@ -75,6 +76,8 @@ export interface MemoryConfig {
   /** 显式预算覆盖；缺省按模型窗口的 5% 计算。 */
   readonly budgetTokens?: number | undefined;
   readonly contextWindowTokens?: number | undefined;
+  readonly reranker?: MemoryReranker | undefined;
+  readonly rerankTimeoutMs?: number | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
@@ -262,6 +265,8 @@ export interface AttachMemoryContextOptions {
   readonly repository: MemoryRepository;
   readonly budgetTokens?: number | undefined;
   readonly contextWindowTokens?: number | undefined;
+  readonly reranker?: MemoryReranker | undefined;
+  readonly rerankTimeoutMs?: number | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
@@ -290,6 +295,9 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
     if (cursor.latest?.payload.turnId !== turnId && query !== '') {
       const result = await recallMemories({
         repository: options.repository,
+        signal: run.signal,
+        reranker: options.reranker,
+        rerankTimeoutMs: options.rerankTimeoutMs,
         query,
         runId: run.runId,
         turnId,
