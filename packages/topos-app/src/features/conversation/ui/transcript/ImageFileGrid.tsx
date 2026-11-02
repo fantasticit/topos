@@ -77,16 +77,24 @@ function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
   target.focus();
 }
 
-function departingSideOf(node: HTMLDivElement, slack: number): 'start' | 'end' | null {
+function railEdgesOf(node: HTMLDivElement) {
+  const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
+  return { start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK };
+}
+
+function departingSideOf(
+  node: HTMLDivElement,
+  edges: ReturnType<typeof railEdgesOf>,
+): 'start' | 'end' | null {
   const focused = document.activeElement;
   if (focused === null || !node.parentElement?.contains(focused)) {
     return null;
   }
   const side = focused.getAttribute('data-image-rail-step');
-  if (side === 'start' && node.scrollLeft <= EDGE_SLACK) {
+  if (side === 'start' && !edges.start) {
     return side;
   }
-  return side === 'end' && slack <= EDGE_SLACK ? side : null;
+  return side === 'end' && !edges.end ? side : null;
 }
 
 function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: number) {
@@ -97,7 +105,6 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
     if (node === null) {
       return;
     }
-    const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
     /*
      * **留 8px 的容差，不与 0 直接比。**
      *
@@ -106,15 +113,14 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
      * 没滚过的轨上也亮着。加上分数像素与各家滚动条的取整，8px 是一个读得出意图的下限：
      * 不到半格的位移不算"这一头还有东西"。
      */
-    setEdges({ start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK });
+    setEdges(railEdgesOf(node));
   }, [track]);
   const captureDepartingFocus = useCallback(() => {
     const node = track.current;
     if (node === null) {
       return;
     }
-    const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
-    const side = departingSideOf(node, slack);
+    const side = departingSideOf(node, railEdgesOf(node));
     if (side !== null) {
       departingSide.current = side;
     }

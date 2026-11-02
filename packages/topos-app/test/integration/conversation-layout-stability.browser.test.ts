@@ -411,16 +411,69 @@ describe.each([
       const vertical = { rows: 7, horizontalOverflow: false, visibleSteps: 0 };
       await expect.poll(stacked).toEqual(vertical);
 
+      const geometry = () =>
+        page.$eval('[data-image-grid]', (node) => {
+          const tiles = [...node.querySelectorAll<HTMLElement>('[data-image-tile]')];
+          const fileRow = tiles.find((tile) => tile.dataset['imageTileState'] === 'none');
+          const rowHeight = fileRow?.getBoundingClientRect().height ?? 0;
+          const heights = tiles.map((tile) => tile.getBoundingClientRect().height);
+          const gap = Number.parseFloat(getComputedStyle(node).rowGap);
+          return {
+            rowHeight,
+            heights,
+            gridWidth: node.getBoundingClientRect().width,
+            gridHeight: node.getBoundingClientRect().height,
+            expectedHeight: rowHeight * tiles.length + gap * (tiles.length - 1),
+          };
+        });
+      const initial = await geometry();
+      expect(initial.rowHeight).toBeGreaterThan(0);
+      expect(initial.heights.every((height) => Math.abs(height - initial.rowHeight) < 1)).toBe(
+        true,
+      );
+      expect(Math.abs(initial.gridHeight - initial.expectedHeight)).toBeLessThan(1);
+
       await page.evaluate(() => window.dispatchEvent(new Event('release-pending-none')));
       await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(6);
       expect(await page.locator('[data-image-tile-state="pending"]').count()).toBe(1);
       await expect.poll(stacked).toEqual(vertical);
+      const released = await geometry();
+      expect(released.heights.every((height) => Math.abs(height - released.rowHeight) < 1)).toBe(
+        true,
+      );
+      expect(Math.abs(released.gridHeight - initial.gridHeight)).toBeLessThan(1);
 
       await page.evaluate(() => window.dispatchEvent(new Event('release-pending-ready')));
       await expect.poll(() => page.locator('[data-image-tile-state="ready"]').count()).toBe(1);
       await expect
         .poll(() => page.$eval('[data-image-grid]', (node) => node.scrollWidth > node.clientWidth))
         .toBe(true);
+      const horizontal = await page.$eval('[data-image-grid]', (node) => {
+        const tile = node.querySelector<HTMLElement>('[data-image-tile-state="ready"]');
+        const shot = tile?.querySelector<HTMLElement>('img');
+        return {
+          direction: getComputedStyle(node).flexDirection,
+          tileWidth: tile?.getBoundingClientRect().width ?? 0,
+          shotWidth: shot?.getBoundingClientRect().width ?? 0,
+          shotHeight: shot?.getBoundingClientRect().height ?? 0,
+        };
+      });
+      expect(horizontal.direction).toBe('row');
+      expect(horizontal.tileWidth).toBeLessThan(initial.gridWidth);
+      expect(Math.abs(horizontal.shotHeight - (horizontal.shotWidth * 9) / 16)).toBeLessThan(1);
+      const reference = await browser.newPage({ viewport: { width: 900, height: 600 } });
+      try {
+        await reference.goto(`${baseUrl}test/conversation-layout-stability.html?part=focus`);
+        await reference.locator('[data-image-tile-state="ready"]').first().waitFor();
+        const referenceSize = await reference.$eval('[data-image-tile-state="ready"]', (tile) => ({
+          tileWidth: tile.getBoundingClientRect().width,
+          shotHeight: tile.querySelector('img')?.getBoundingClientRect().height ?? 0,
+        }));
+        expect(Math.abs(horizontal.tileWidth - referenceSize.tileWidth)).toBeLessThan(1);
+        expect(Math.abs(horizontal.shotHeight - referenceSize.shotHeight)).toBeLessThan(1);
+      } finally {
+        await reference.close();
+      }
     } finally {
       await page.close();
     }

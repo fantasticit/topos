@@ -372,13 +372,14 @@ const noThumbnailPending = part === 'no-thumbnail-pending' ? <NoThumbnailPending
 const mixed = part === 'mixed-thumbnail' ? <MixedRail /> : undefined;
 const single = part === 'single-no-thumbnail' ? <NoThumbnailRail count={1} /> : undefined;
 const focus = part === 'focus' ? <FocusRail /> : undefined;
+function hasStandalonePart(): boolean {
+  return [standalone, noThumbnail, noThumbnailPending, mixed, single, focus].some(
+    (item) => item !== undefined,
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
-  standalone === undefined &&
-    noThumbnail === undefined &&
-    noThumbnailPending === undefined &&
-    mixed === undefined &&
-    single === undefined &&
-    focus === undefined ? (
+  !hasStandalonePart() ? (
     <Fixture />
   ) : (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>

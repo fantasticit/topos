@@ -49,10 +49,52 @@
   width: 100%;
 }
 
-/* 有文件行但尚无已加载的图片时纵向阅读；屏外骨架进入视口后会继续解析。 */
-.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile[data-image-tile-state='ready']))
+/* 有文件行但尚无已加载图片时纵向阅读；只在这一处决定堆叠态。 */
+.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile[data-image-tile-state='ready'])) {
   .railStep {
-  display: none;
+    display: none;
+  }
+
+  .grid {
+    flex-direction: column;
+    overflow-x: hidden;
+    scroll-snap-type: none;
+
+    .tile {
+      flex: none;
+      width: 100%;
+      height: 72px;
+    }
+
+    .skeleton,
+    .placeholder {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .placeholder {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 8px;
+      align-content: center;
+      text-align: start;
+      overflow: hidden;
+
+      > span {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .placeholderAction {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        align-self: center;
+      }
+    }
+  }
 }
 
 /*
@@ -127,19 +169,6 @@
   outline-offset: 2px;
 }
 
-.grid:has(> .tile[data-image-tile-state='none']):not(:has(> .tile[data-image-tile-state='ready'])) {
-  flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: visible;
-  scroll-snap-type: none;
-}
-
-.grid:has(> .tile[data-image-tile-state='none']):not(:has(> .tile[data-image-tile-state='ready']))
-  .tile {
-  flex: none;
-  width: 100%;
-}
-
 /* 一张的时候不成轨：横向滚动没有意义。 */
 .grid[data-image-grid-count='1'] {
   display: block;
@@ -164,8 +193,8 @@
 }
 
 /*
- * 没有提供方那一档退回内嵌文件行。它是一行，不是一格——占满整行，
- * 否则两条文件行挤在半宽里，名字全被省略号吃掉。
+ * 没有提供方那一档退回内嵌文件行。混排时宽度最多 360px；
+ * 全文件行时由堆叠态规则占满可用列宽。
  */
 .tile[data-image-tile-state='none'] {
   /* 混排沿 v0.2 初稿保持一张较宽的文件卡；全文件行由上方规则占满整列。 */
