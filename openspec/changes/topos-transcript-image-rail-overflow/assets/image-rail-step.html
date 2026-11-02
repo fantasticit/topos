@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>翻页钮状态 UX 补录</title>
+    <link rel="stylesheet" href="../../../../packages/topos-ui/src/shared/theme/tokens.css" />
+    <style>
+      body { margin: 0; padding: 32px; width: 1136px; font: 14px/1.5 -apple-system, 'PingFang SC', sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      p { margin: 0; color: hsl(var(--muted-foreground)); }
+      .row { display: flex; gap: 32px; margin-top: 24px; }
+      .cell { flex: 1; }
+      .tag { font-size: 12px; color: hsl(var(--muted-foreground)); margin-bottom: 8px; }
+      .tile { position: relative; height: 110px; border-radius: 8px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }
+      .step { position: absolute; right: 8px; top: 39px; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); box-shadow: 0 2px 8px hsl(var(--foreground) / 0.2); }
+      .focus { border-color: hsl(var(--tone-blue)); box-shadow: none; }
+    </style>
+  </head>
+  <body>
+    <h1>图片画廊翻页钮 · UX 补录 v0.2</h1>
+    <p>实现后补录，不是事前初稿。减少动态效果时翻页一步到位，无平滑滚动。</p>
+    <div class="row">
+      <div class="cell"><div class="tag">静止：圆形实底，描边与投影</div><div class="tile"><span class="step">›</span></div></div>
+      <div class="cell"><div class="tag">悬停：与静止相同</div><div class="tile"><span class="step">›</span></div></div>
+      <div class="cell"><div class="tag">键盘焦点：描边变色</div><div class="tile"><span class="step focus">›</span></div></div>
+    </div>
+  </body>
+</html>

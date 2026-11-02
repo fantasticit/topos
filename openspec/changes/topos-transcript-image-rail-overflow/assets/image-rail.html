@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>图片画廊轨道 UX 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-ui/src/shared/theme/tokens.css" />
+    <style>
+      body { margin: 0; padding: 32px; width: 1136px; font: 14px/1.5 -apple-system, 'PingFang SC', sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      p { margin: 0; color: hsl(var(--muted-foreground)); }
+      .row { display: flex; gap: 32px; margin-top: 24px; }
+      .cell { flex: 1; min-width: 0; }
+      .tag { font-size: 12px; color: hsl(var(--muted-foreground)); margin-bottom: 8px; }
+      .pane { position: relative; height: 150px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 16px; box-sizing: border-box; }
+      .track { display: flex; gap: 8px; }
+      .tile { flex: 0 0 160px; height: 90px; border-radius: 8px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }
+      .step { position: absolute; right: 24px; top: 46px; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
+      .bar { position: absolute; left: 16px; right: 16px; bottom: 8px; height: 6px; border-radius: 3px; background: hsl(var(--muted)); }
+      .bar i { display: block; width: 45%; height: 100%; border-radius: 3px; background: hsl(var(--muted-foreground)); }
+      .note { margin-top: 8px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+    </style>
+  </head>
+  <body>
+    <h1>对话里的图片画廊 · UX 初稿 v0.1</h1>
+    <p>一轮产出多张图时。沿用既有设计：一条横向滚动的轨，两端翻页钮。</p>
+    <div class="row">
+      <div class="cell">
+        <div class="tag">修改前：轨被内容撑宽，整个对话区左右滚动</div>
+        <div class="pane"><div class="track"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div><div class="bar"><i></i></div></div>
+        <div class="note">滚动条在对话区底部，正文与输入框一起被带着走；没有翻页钮</div>
+      </div>
+      <div class="cell">
+        <div class="tag">修改后：只有轨在滚动，对话区不动</div>
+        <div class="pane"><div class="track"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div><span class="step">›</span></div>
+        <div class="note">轨占满对话列宽度，翻页钮出现在有内容的那一端</div>
+      </div>
+    </div>
+  </body>
+</html>
