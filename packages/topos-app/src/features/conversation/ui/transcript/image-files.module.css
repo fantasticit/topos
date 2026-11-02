@@ -49,6 +49,12 @@
   width: 100%;
 }
 
+/* 全部退回文件行时直接纵向阅读；文件行的操作不再与浮动翻页钮争位置。 */
+.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile:not([data-image-tile-state='none'])))
+  .railStep {
+  display: none;
+}
+
 /*
  * 轨两端那一颗。圆、白底、投影——它浮在图上面，必须自带一个读得出的底，
  * 否则压到一张浅色图上就只剩一个看不见的箭头。
@@ -116,6 +122,28 @@
   margin-inline: -2px;
 }
 
+.grid:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.grid:has(> .tile[data-image-tile-state='none']):not(
+    :has(> .tile:not([data-image-tile-state='none']))
+  ) {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: visible;
+  scroll-snap-type: none;
+}
+
+.grid:has(> .tile[data-image-tile-state='none']):not(
+    :has(> .tile:not([data-image-tile-state='none']))
+  )
+  .tile {
+  flex: none;
+  width: 100%;
+}
+
 /* 一张的时候不成轨：横向滚动没有意义。 */
 .grid[data-image-grid-count='1'] {
   display: block;
@@ -146,7 +174,6 @@
 .tile[data-image-tile-state='none'] {
   /* 退回内嵌文件行的那一档是整行的东西，不进轨的节奏：让它占满可用宽度。 */
   flex: 0 0 100%;
-  min-width: min(100%, 236px);
 }
 
 /*

@@ -139,12 +139,12 @@ function ImageTile() {
   );
 }
 
-function NoThumbnailRail() {
+function NoThumbnailRail(props: { count?: number }) {
   return (
     <div style={{ width: 760, padding: 40 }}>
       <ImageFileGrid
         rows={
-          [1, 2, 3].map((index) => ({
+          Array.from({ length: props.count ?? 3 }, (_, index) => ({
             id: `fallback-${index}`,
             kind: 'file',
             frozen: true,
@@ -154,6 +154,42 @@ function NoThumbnailRail() {
         }
       />
     </div>
+  );
+}
+
+function MixedRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) =>
+        id === 'fallback-2'
+          ? { state: 'none' }
+          : { state: 'ready', mediaType: 'image/png', bytes: PIXEL }
+      }
+    >
+      <NoThumbnailRail />
+    </ThumbnailSourceProvider>
+  );
+}
+
+function FocusRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async () => ({ state: 'ready', mediaType: 'image/png', bytes: PIXEL })}
+    >
+      <div style={{ width: 'calc(100vw - 80px)', padding: 40 }}>
+        <ImageFileGrid
+          rows={
+            Array.from({ length: 5 }, (_, index) => ({
+              id: `focus-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
+    </ThumbnailSourceProvider>
   );
 }
 
@@ -263,12 +299,19 @@ if (query.get('nav') === 'open') {
 const part = query.get('part');
 const standalone = part === 'image' ? <ImageTile /> : undefined;
 const noThumbnail = part === 'no-thumbnail' ? <NoThumbnailRail /> : undefined;
+const mixed = part === 'mixed-thumbnail' ? <MixedRail /> : undefined;
+const single = part === 'single-no-thumbnail' ? <NoThumbnailRail count={1} /> : undefined;
+const focus = part === 'focus' ? <FocusRail /> : undefined;
 createRoot(document.getElementById('root')!).render(
-  standalone === undefined && noThumbnail === undefined ? (
+  standalone === undefined &&
+    noThumbnail === undefined &&
+    mixed === undefined &&
+    single === undefined &&
+    focus === undefined ? (
     <Fixture />
   ) : (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
-      {standalone ?? noThumbnail}
+      {standalone ?? noThumbnail ?? mixed ?? single ?? focus}
     </ConfigProvider>
   ),
 );

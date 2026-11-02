@@ -66,8 +66,20 @@ interface OpenAt {
  */
 const EDGE_SLACK = 8;
 
+/** 等边界状态提交、对侧钮挂载后再迁移焦点；测量时查 DOM 会查到上一帧。 */
+function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
+  const opposite = side === 'start' ? 'end' : 'start';
+  const target =
+    node.parentElement?.querySelector<HTMLElement>(`[data-image-rail-step="${opposite}"]`) ??
+    node.querySelector<HTMLElement>('[data-image-tile-open]') ??
+    node.querySelector<HTMLElement>('[data-image-tile] button') ??
+    node;
+  target.focus();
+}
+
 function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: number) {
   const [edges, setEdges] = useState({ start: false, end: false });
+  const departingSide = useRef<'start' | 'end' | null>(null);
   const measure = useCallback(() => {
     const node = track.current;
     if (node === null) {
@@ -79,15 +91,10 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
       focused !== null && node.parentElement?.contains(focused)
         ? focused.getAttribute('data-image-rail-step')
         : null;
-    if (side === 'start' && node.scrollLeft <= EDGE_SLACK) {
-      (
-        node.parentElement?.querySelector<HTMLElement>('[data-image-rail-step="end"]') ?? node
-      ).focus();
-    } else if (side === 'end' && slack <= EDGE_SLACK) {
-      (
-        node.parentElement?.querySelector<HTMLElement>('[data-image-rail-step="start"]') ?? node
-      ).focus();
-    }
+    departingSide.current =
+      (side === 'start' && node.scrollLeft <= EDGE_SLACK) || (side === 'end' && slack <= EDGE_SLACK)
+        ? side
+        : null;
     /*
      * **留 8px 的容差，不与 0 直接比。**
      *
@@ -114,6 +121,14 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
       observer?.disconnect();
     };
   }, [track, measure, count]);
+  useEffect(() => {
+    const side = departingSide.current;
+    const node = track.current;
+    if (side !== null && node !== null) {
+      keepFocusInRail(node, side);
+      departingSide.current = null;
+    }
+  }, [edges, track]);
   return edges;
 }
 
@@ -187,7 +202,7 @@ export function ImageFileGrid(props: ImageGridProps) {
         data-image-grid="true"
         data-image-grid-count={String(tiles.length)}
         role="group"
-        aria-label="本轮图片轨道"
+        aria-label="本轮图片"
         tabIndex={-1}
       >
         {tiles.map((row, index) => (
