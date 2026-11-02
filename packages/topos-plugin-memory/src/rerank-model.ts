@@ -12,16 +12,13 @@ function scoresOf(value: unknown, count: number): readonly number[] {
   }
   const scores = new Map<number, number>();
   for (const row of results) {
-    if (
-      typeof row !== 'object' ||
-      row === null ||
-      !Number.isInteger(row.index) ||
-      row.index < 0 ||
-      row.index >= count ||
-      scores.has(row.index) ||
-      typeof row.relevance_score !== 'number' ||
-      !Number.isFinite(row.relevance_score)
-    ) {
+    if (typeof row !== 'object' || row === null) {
+      throw new Error('rerank-invalid-response');
+    }
+    const validIndex = Number.isInteger(row.index) && row.index >= 0 && row.index < count;
+    const validScore =
+      typeof row.relevance_score === 'number' && Number.isFinite(row.relevance_score);
+    if (!validIndex || scores.has(row.index) || !validScore) {
       throw new Error('rerank-invalid-response');
     }
     scores.set(row.index, row.relevance_score);
