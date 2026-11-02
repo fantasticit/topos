@@ -91,6 +91,14 @@
       通过后进入待人工确认
 - [ ] 6.4 独立 reviewer 审整个 diff → 处理 → `node tools/guard-push-review.mjs --record` → push → PR → `pr-report`
 
+## 7. 报告提示框结论格式兼容（2026-11-01）
+
+- [x] 7.1 对照 PR #345、#371、#374 的真实评论：提示框结论至少在 PR #345（2026-10-29）已出现，其绑定提交 `aec4fc78` 的锁文件使用 Sumi 0.10.3；升级 0.12.0 的提交 `4b519a9b3` 日期为 2026-11-01。报告仍以原报告标记和 head 标记开头，附件仍使用 `github.com/user-attachments/`。PR #374 全文保存为 `tools/fixtures/pr-report-374.txt`。
+- [x] 7.2 先用真实全文加界面附件路径写回归用例：原实现 16 条中 1 条失败，门禁报「结论不是通过」；核对 `reportHeadOf` 与 `hasAttachment` 均识别成功。
+- [x] 7.3 正式结论只从报告开头的固定位置匹配；接受提示框和列表行格式，拒绝失败、警告以及正文后续引用的通过结论。当时相关用例 18 条通过。
+- [x] 7.4 手工变异：把 `reportPassed` 改成正文含有 `✅ 通过` 即放行后，18 条中 2 条变红（失败/警告结论、正文引用通过）；已从备份逐字节还原，`cmp` 与 `shasum` 均一致。
+- [x] 7.5 补三个结论边界反例，分别实际注入变异并运行 `pnpm --filter @topos/tools exec vitest run --root .. tools/check-pr-report.test.ts`：在原判定上叠加全文匹配旧版 `- 结论：✅ 通过` → 21 条中 1 红；给正则添加 `m` 标志 → 21 条中 1 红；移除结论行尾界定 → 21 条中 1 红。每次均从备份还原，`cmp` 一致，SHA-1 均为 `344bba0325feb8b4fde98af86581e2586dedf473`。
+
 ## 需要用户执行
 
 0. 分支保护里必需检查填的是**提交状态** context `pr-report-gate`，不是工作流 job（job 名已改为 `pr-report-gate (run)`，

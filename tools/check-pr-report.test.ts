@@ -15,6 +15,10 @@ import {
 
 const head = 'a'.repeat(40);
 const other = 'b'.repeat(40);
+const sampleReport = readFileSync(
+  path.resolve(import.meta.dirname, 'fixtures/pr-report-374.txt'),
+  'utf8',
+);
 
 function report(sha: string, conclusion = '✅ 通过', extra = ''): string {
   return [
@@ -59,6 +63,44 @@ describe('界面路径判定', () => {
 });
 
 describe('报告评论解析', () => {
+  test('真实全文报告绑定当前 head 且带附件时放行', () => {
+    const reportHead = reportHeadOf(sampleReport);
+    expect(reportHead).not.toBeNull();
+    expect(
+      evaluatePrReport({
+        number: 374,
+        head: reportHead!,
+        files: ['packages/topos-app/src/features/x/Pane.tsx'],
+        labels: [],
+        comments: [comment(sampleReport, 1)],
+      }).ok,
+    ).toBe(true);
+  });
+
+  test('提示框中的失败或警告结论不能放行', () => {
+    for (const [alert, conclusion] of [
+      ['CAUTION', '❌ 未通过'],
+      ['WARNING', '⚠️ 警告'],
+    ]) {
+      const body = sampleReport
+        .replace('> [!TIP]', `> [!${alert}]`)
+        .replace('> **结论：✅ 通过**', `> **结论：${conclusion}**`);
+      expect(reportPassed(body)).toBe(false);
+    }
+  });
+
+  test('正式结论失败时正文引用通过结论也不能放行', () => {
+    const body = sampleReport.replace('> **结论：✅ 通过**', '> **结论：❌ 未通过**');
+    const outcome = evaluatePrReport({
+      number: 374,
+      head: reportHeadOf(body)!,
+      files: ['packages/topos-app/src/features/x/Pane.tsx'],
+      labels: [],
+      comments: [comment(`${body}\n\n> [!TIP]\n> **结论：✅ 通过**`, 1)],
+    });
+    expect(outcome.ok).toBe(false);
+  });
+
   test('取最新一条报告评论，忽略非报告评论', () => {
     const comments = [comment(report(other), 1), comment('普通评论', 2), comment(report(head), 3)];
     expect(latestReport(comments)?.id).toBe(3);
@@ -113,6 +155,24 @@ describe('报告评论解析', () => {
     expect(exceptionOf([], comments)).toBeNull();
     expect(exceptionOf(['gate-exception'], [comment('没有理由', 6)])).toBeNull();
     expect(exceptionOf(['gate-exception'], [comment('例外理由：   ', 7)])).toBeNull();
+  });
+});
+
+describe('正式结论的边界', () => {
+  test('提示框结论未通过时，正文伪造旧版通过行不能放行', () => {
+    const body = sampleReport.replace('> **结论：✅ 通过**', '> **结论：❌ 未通过**');
+    expect(reportPassed(`${body}\n- 结论：✅ 通过`)).toBe(false);
+  });
+
+  test('报告正文后重复完整报告头和通过结论不能放行', () => {
+    const body = sampleReport.replace('> **结论：✅ 通过**', '> **结论：❌ 未通过**');
+    expect(reportPassed(`${body}\n${sampleReport}`)).toBe(false);
+  });
+
+  test('正式通过结论行后附加待复核文字不能放行', () => {
+    expect(
+      reportPassed(sampleReport.replace('> **结论：✅ 通过**', '> **结论：✅ 通过**（待复核）')),
+    ).toBe(false);
   });
 });
 
