@@ -46,8 +46,11 @@ export const SURFACE_SMALL_JSON_MAX_BYTES = 4096;
 
 /** 订阅标识由界面自带，便于先登记监听再发请求；长度上限防止把它当载荷通道。 */
 export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
-/** 界面上报的主体高度上限（CSS 像素）；超出即视为契约违例而不是截断。 */
-export const SURFACE_REPORT_MAX_HEIGHT = 20_000;
+/**
+ * 界面上报的主体高度上限（CSS 像素）；超出即视为契约违例而不是截断。
+ * 它只拦异常值：上报被拒时落点停在旧高度，内容较长的界面会在 iframe 里多出一条滚动条。
+ */
+export const SURFACE_REPORT_MAX_HEIGHT = 200_000;
 
 /** 界面要求转录滚到的那张卡的键长度上限（与描述符键同一档）。 */
 export const SURFACE_REVEAL_KEY_MAX_LENGTH = 128;

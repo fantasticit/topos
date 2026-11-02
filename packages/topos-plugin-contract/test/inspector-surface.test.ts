@@ -154,7 +154,8 @@ describe('分区桥：主题订阅与摘要上报的请求契约', () => {
     expect(parseSurfacePlatformRequest('surface.report', {})).toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { height: -1 })).toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { height: Infinity })).toBeNull();
-    expect(parseSurfacePlatformRequest('surface.report', { height: 20_001 })).toBeNull();
+    expect(parseSurfacePlatformRequest('surface.report', { height: 200_001 })).toBeNull();
+    expect(parseSurfacePlatformRequest('surface.report', { height: 50_000 })).not.toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { count: 1.5 })).toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { count: -1 })).toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { active: 'yes' })).toBeNull();

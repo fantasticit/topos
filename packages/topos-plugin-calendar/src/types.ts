@@ -5,6 +5,7 @@ export interface CalendarItem {
   title: string;
   date: string;
   notes: string;
+  notesHtml?: string | undefined;
   priority: 'high' | 'normal' | 'low';
   status: 'open' | 'done';
   workspaceId: string | null;

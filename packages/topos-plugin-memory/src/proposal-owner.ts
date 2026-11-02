@@ -1,3 +1,4 @@
+import { requestMemoryRerank } from './rerank-model.js';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
@@ -11,7 +12,11 @@ import {
 
 import { createFileMemoryMutationCoordinator } from './node/mutation-coordinator.js';
 import { memoryEmbeddingConfigFor } from './embedding-cache-pool.js';
-import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+import {
+  MEMORY_EMBEDDING_MODEL_SLOT,
+  MEMORY_ORGANIZER_MODEL_SLOT,
+  MEMORY_RERANK_MODEL_SLOT,
+} from './model-slots.js';
 import { createMemoryOrganizer, MEMORY_ORGANIZER_PROMPT_FILE } from './organizer-model.js';
 import { memoryLocksDirOf, memoryProposalsDirOf } from './paths.js';
 import { createMemoryProposalRepository } from './proposals.js';
@@ -61,6 +66,7 @@ async function materializeMemoryRun(
   const process = workspace.process;
   const state = states.get(process);
   const settings = await readMemorySettings(process.docs);
+  const rerank = auxiliaryModels?.bind(MEMORY_RERANK_MODEL_SLOT.key, requestMemoryRerank);
   const embedding = auxiliaryModels?.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key);
   const complete =
     state !== undefined && states.get(process) === state && settings.proposalFormation === true
@@ -85,6 +91,14 @@ async function materializeMemoryRun(
       {
         [MEMORY_CONFIG_KEY]: Object.freeze({
           ...memoryEmbeddingConfigFor(workspace, embedding),
+          ...(rerank === undefined
+            ? {}
+            : {
+                reranker: {
+                  rerank: (query: string, documents: readonly string[], signal?: AbortSignal) =>
+                    rerank({ query, documents }, signal),
+                },
+              }),
           ...(organizer !== undefined && states.get(process) === state
             ? { proposalOrganizer: organizer }
             : {}),
@@ -153,7 +167,11 @@ export function createMemoryProposalOwner(): {
     };
   });
   const run = runContribution({
-    auxiliaryModelSlots: [MEMORY_EMBEDDING_MODEL_SLOT.key, MEMORY_ORGANIZER_MODEL_SLOT.key],
+    auxiliaryModelSlots: [
+      MEMORY_EMBEDDING_MODEL_SLOT.key,
+      MEMORY_ORGANIZER_MODEL_SLOT.key,
+      MEMORY_RERANK_MODEL_SLOT.key,
+    ],
     materialize: (context) => materializeMemoryRun(states, context),
     attach(context) {
       const cell = memoryProposalOwnerCellOf(context.config);

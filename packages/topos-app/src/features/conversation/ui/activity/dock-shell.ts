@@ -88,6 +88,12 @@ function highlightElement(target: Element): void {
   }
 }
 
+/** 放得下就居中；比视口高时对齐顶部，居中会把开头滚到视口上方。 */
+function revealBlockOf(target: Element): ScrollLogicalPosition {
+  const room = target.closest('[data-scroll-pane]')?.clientHeight ?? window.innerHeight;
+  return target.getBoundingClientRect().height > room ? 'start' : 'center';
+}
+
 export type DockNavigationOutcome = 'row' | 'card' | 'missing';
 
 /**
@@ -106,14 +112,14 @@ export type DockNavigationOutcome = 'row' | 'card' | 'missing';
 export function navigateToDockTarget(rowId: string): DockNavigationOutcome {
   const row = findRowAnchor(rowId);
   if (row !== null) {
-    row.scrollIntoView({ block: 'center' });
+    row.scrollIntoView({ block: revealBlockOf(row) });
     highlightElement(row);
     return 'row';
   }
   const card = findTaskCardAnchor(rowId);
   if (card !== null) {
     expandTaskCardIfCollapsed(card);
-    card.scrollIntoView({ block: 'center' });
+    card.scrollIntoView({ block: revealBlockOf(card) });
     highlightElement(card);
     return 'card';
   }

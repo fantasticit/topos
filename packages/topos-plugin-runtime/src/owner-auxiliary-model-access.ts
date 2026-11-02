@@ -1,5 +1,7 @@
 import type {
   AuxiliaryModelBindingAccess,
+  BoundModelAdapter,
+  BoundModelCall,
   PluginAuxiliaryModelAccess,
 } from '@topos/plugin-node-api';
 
@@ -67,6 +69,25 @@ export function ownerAuxiliaryModelAccess(
 ): PluginAuxiliaryModelAccess {
   const allowed = ownerSlotKeys(registry, record);
   const facade: PluginAuxiliaryModelAccess = {
+    bind<Request, Result>(
+      key: string,
+      adapter: BoundModelAdapter<Request, Result>,
+    ): BoundModelCall<Request, Result> | undefined {
+      assertPluginContributionGenerationActive(registry, record.plugin, record);
+      if (!allowed.has(key) || access === undefined) {
+        return undefined;
+      }
+      const call = access.bind(key, adapter);
+      assertPluginContributionGenerationActive(registry, record.plugin, record);
+      return call === undefined
+        ? undefined
+        : async (request, signal) => {
+            assertPluginContributionGenerationActive(registry, record.plugin, record);
+            const result = await call(request, signal);
+            assertPluginContributionGenerationActive(registry, record.plugin, record);
+            return result;
+          };
+    },
     embedding(key: string, options?: Parameters<PluginAuxiliaryModelAccess['embedding']>[1]) {
       assertPluginContributionGenerationActive(registry, record.plugin, record);
       if (!allowed.has(key) || access === undefined) {
