@@ -165,6 +165,15 @@ describe('记忆插件控制面', () => {
         text: '过期覆盖',
       }),
     ).rejects.toMatchObject({ code: 'MEMORY_REVISION_CONFLICT', rpcCode: -32602 });
+    const conflict = await call(context, 'memory.update', {
+      scope: 'workspace',
+      id: created.id,
+      expectedRevision: 1,
+      text: '过期覆盖',
+    }).catch((error: Error) => error);
+    expect(conflict).toBeInstanceOf(Error);
+    expect((conflict as Error).message).not.toContain(created.id);
+    expect((conflict as Error).cause).toMatchObject({ code: 'revision-conflict' });
     await expect(call(context, 'memory.list', { scope: 'session' })).rejects.toMatchObject({
       code: 'MEMORY_SCOPE_NOT_PERSISTENT',
       rpcCode: -32602,
@@ -370,7 +379,7 @@ describe('记忆插件控制面', () => {
         'memory.list',
         { scope: 'workspace' },
       ),
-    ).rejects.toBe(platformFailure);
+    ).rejects.toMatchObject({ code: 'MEMORY_OPERATION_FAILED', cause: platformFailure });
 
     await expectControlError(
       call(

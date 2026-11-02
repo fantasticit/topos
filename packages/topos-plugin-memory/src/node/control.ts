@@ -15,6 +15,7 @@ import {
   MEMORY_RECALL_POLICIES,
   PERSISTENT_MEMORY_SCOPES,
   MemoryError,
+  type MemoryErrorCode,
   type MemoryProposalStatus,
   type MemoryRecallPolicy,
   type MemoryRecord,
@@ -199,6 +200,15 @@ async function proposalRepositoryFor(
   });
 }
 
+const MEMORY_FAILURE_MESSAGES: Readonly<Record<MemoryErrorCode, string>> = {
+  'scope-forbidden': '当前无法访问所选工作区的记忆，请选择对应工作区后重试。',
+  'corrupt-record': '记忆数据读取失败或内容不完整，请刷新状态后重试。',
+  'invalid-input': '提交的记忆内容无效，请检查内容和标签后重新保存。',
+  'revision-conflict': '这条记忆已被更新，请刷新状态后重试。',
+  'write-conflict': '其他操作正在更新记忆，请稍后重试。',
+  'unsupported-version': '记忆数据与当前应用不兼容，请使用支持该数据格式的应用版本打开。',
+};
+
 function asControlError(error: unknown): never {
   const candidate = error as { readonly code?: unknown };
   const isMemoryError =
@@ -207,7 +217,12 @@ function asControlError(error: unknown): never {
       error !== null &&
       MEMORY_ERROR_CODES.includes(candidate.code as never));
   if (!isMemoryError) {
-    throw error;
+    if (error instanceof ControlError) {
+      throw error;
+    }
+    throw new ControlError('MEMORY_OPERATION_FAILED', '记忆服务未能完成请求，请稍后重试。', {
+      cause: error,
+    });
   }
   const code = (error as MemoryError).code;
   let controlCode = 'MEMORY_OPERATION_FAILED';
@@ -216,7 +231,7 @@ function asControlError(error: unknown): never {
   } else if (code === 'write-conflict') {
     controlCode = 'MEMORY_WRITE_CONFLICT';
   }
-  throw new ControlError(controlCode, (error as Error).message, {
+  throw new ControlError(controlCode, MEMORY_FAILURE_MESSAGES[code], {
     cause: error,
     rpcCode: -32602,
   });

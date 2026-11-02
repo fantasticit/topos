@@ -179,7 +179,7 @@ describe('记忆设置界面', () => {
     expect(document.querySelectorAll('[data-memory-record="user-1"]')).toHaveLength(1);
 
     await user.click(
-      document.querySelector('[data-memory-record="user-1"] [aria-label="查看修订历史"]')!,
+      document.querySelector('[data-memory-record="user-1"] [aria-label="查看历史记录"]')!,
     );
     await waitFor(() => {
       expect(document.querySelector('[data-memory-history-problems="1"]')).not.toBeNull();
