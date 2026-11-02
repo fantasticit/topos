@@ -30,15 +30,15 @@
 
 ## 真机验收
 
-macOS 原生窗口，构建 `1c0cbe69f`，隔离目录里经真实团队流程产生的示例会话，不含用户数据。修复前 iframe 视口 150、内容 700，修复后成员、总进度与工作项依赖完整可见。
+macOS 原生窗口，构建 `f74475740`（定位成员一张仍是 `1c0cbe69f`），隔离目录里经真实团队流程产生的示例会话，不含用户数据。修复前 iframe 视口 150、内容 700，修复后成员、总进度与工作项依赖完整可见。
 
-![亮色，窗口 1280](assets/live-light-team-panel-1280-1c0cbe69f.png)
+![亮色，窗口 1280](assets/live-light-team-panel-1280-f74475740.png)
 
-![亮色，窄窗 820](assets/live-light-team-panel-narrow-820-1c0cbe69f.png)
+![亮色，窄窗 820](assets/live-light-team-panel-narrow-820-f74475740.png)
 
-![暗色，窗口 1280](assets/live-dark-team-panel-1280-1c0cbe69f.png)
+![暗色，窗口 1280](assets/live-dark-team-panel-1280-f74475740.png)
 
-![暗色，窄窗 820](assets/live-dark-team-panel-narrow-820-1c0cbe69f.png)
+![暗色，窄窗 820](assets/live-dark-team-panel-narrow-820-f74475740.png)
 
 点右栏成员后，转录把这位成员的抬头对齐视口顶部：
 
