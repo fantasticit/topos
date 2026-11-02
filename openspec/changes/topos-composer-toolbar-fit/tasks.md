@@ -88,3 +88,25 @@
 - 芯片收缩变异第一次只把外层改成 `flex: 0 0 auto`，完整浏览器运行 110/110，**0 条变红**；`wrapped` 档仍把芯片按钮限制到 96px，故这个变异没有破坏芯片本身的收缩。逐字节还原后，把紧凑三档芯片按钮的 `min-width: 0` 暂改为 `min-width: max-content`，完整运行 **12 条变红**，Chromium 与 WebKit 各 6 条，均为 345/400px 长芯片越出输入框。CSS 从备份还原且 `cmp` 退出码 0。
 - 相交判据变异把水平相交阈值暂改成 `Number.POSITIVE_INFINITY`，等效于撤掉该检查。完整浏览器运行 **10 条变红**，Chromium 与 WebKit 各 5 条，345px 附加件与左组控件相交，400px 双附加件与长芯片相交。判据源码从备份还原且 `cmp` 退出码 0。
 - 变异还原后的最终完整浏览器运行：`pnpm exec vitest run --config vitest.browser.config.ts test/integration/conversation-layout-stability.browser.test.ts`，Chromium 与 WebKit 共 **110/110 通过**，1 个文件通过，退出码 0，耗时 130.25 秒；这是本节变异全部还原后的结果。定向 jsdom 6/6、Sumi `run check`、改动文件 Prettier 与 `git diff --check` 均退出码 0。原生窗口亮暗主题与键盘对照仍需独立验收。
+
+## 真机验收
+
+macOS 原生窗口，构建 `4ecd7d4c2`，隔离目录里经真实团队流程产生的示例会话，不含用户数据。这是用户原始报告的场景：窗口 1280、开右侧栏、带团队标记。修复前工作区、权限、团队标记与模型名互相叠压。
+
+![亮色，开右栏 1280](assets/live-light-composer-toolbar-panel-1280-4ecd7d4c2.png)
+
+![暗色，开右栏 1280](assets/live-dark-composer-toolbar-panel-1280-4ecd7d4c2.png)
+
+![亮色，收起右栏 1280](assets/live-light-composer-toolbar-1280-4ecd7d4c2.png)
+
+![暗色，收起右栏 1280](assets/live-dark-composer-toolbar-1280-4ecd7d4c2.png)
+
+![亮色，窄窗 820 开右栏](assets/live-light-composer-toolbar-panel-820-4ecd7d4c2.png)
+
+![暗色，窄窗 820 开右栏](assets/live-dark-composer-toolbar-panel-820-4ecd7d4c2.png)
+
+截图里右栏的团队活动被截断，是另一个问题，由 `topos-team-activity-scroll` 修复，本分支不含。Windows 未验证。
+
+## 指挥验收（2026-11-02）
+
+浏览器用例 110 条（Chromium、WebKit）、jsdom 69 条、类型检查、lint 均由指挥复跑通过。用例断言未改动。
