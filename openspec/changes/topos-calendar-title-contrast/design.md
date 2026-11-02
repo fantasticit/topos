@@ -15,7 +15,7 @@ CalendarItems 将 source 非空的标题渲染为 disabled 的 Ant Design Button
 ![S1 亮色](assets/design-light.png)
 ![S1 暗色](assets/design-dark.png)
 
-同步会议改为静态 h4 标题，复用标题字号、字重、换行和空间占用，颜色使用 hsl(var(--foreground))。月列表上级 h2、当天详情上级 h3，条目使用 h4。标题不设 tabindex、事件或禁用态。本地事项仍是 Button，继续遵守 disabled 参数。
+同步会议改为静态标题，复用标题字号、字重、换行和空间占用，颜色使用 hsl(var(--foreground))。月列表上级为 h3，条目使用 h4；当天详情上级为 h2，条目使用 h3。此处纠正 v1 初稿对现有父标题层级的笔误，视觉初稿不变。标题不设 tabindex、事件或禁用态。本地事项仍是 Button，继续遵守 disabled 参数。
 
 ## 流程与状态
 
