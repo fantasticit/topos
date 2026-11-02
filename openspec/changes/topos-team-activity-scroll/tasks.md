@@ -60,3 +60,7 @@ Windows 未验证。
 - [x] MCP 失败态提升选择器优先级，保留提示居中所需的 `12rem` 下限；注释改为固定高度与 iframe 内滚动的实际语义。
 - [x] 第二轮非浏览器验证：`pnpm --filter '@topos/app^...' build` 通过；App 受影响的 7 个 jsdom 文件共 40 条用例通过；App 与 MCP 的 lint、typecheck 均通过；Prettier 与 `git diff --check` 通过。Sumi 首次因检查期间用例文件格式化而拒绝采纳结果，文件稳定后重跑 `run check` 通过。Impeccable 检测报出 4 项警告，均位于本轮未改动的既有声明（检视分区边框与三处高度过渡）；本轮不扩大范围修改。
 - [ ] 第二轮浏览器红绿与变异检验由指挥在可启动 Playwright 的环境运行并记录；本沙箱不声称通过。
+
+## 脚注提示收尾（2026-11-02）
+
+- [x] 确认 `ExternalTurnActions` 只有有数分支使用 antd `Tooltip`，其 iframe 内浮层会被一行高的视口裁切；S2 v1 局部初稿与 proposal、design、spec 已就绪，待指挥单独提交后再写回归用例和实现，变异检验结果待记录。
