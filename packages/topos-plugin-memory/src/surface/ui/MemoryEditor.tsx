@@ -37,9 +37,7 @@ export function MemoryEditor(props: {
         tags: memoryTagsOf(tags),
       });
     } catch (cause) {
-      setError(
-        `记忆未保存：${cause instanceof Error ? cause.message : String(cause)} 请刷新后重试。`,
-      );
+      setError(cause instanceof Error ? cause.message : '请求未完成，请稍后重试。');
     } finally {
       setSaving(false);
     }
@@ -49,7 +47,7 @@ export function MemoryEditor(props: {
       open
       centered
       width={620}
-      title={record === undefined ? '新建记忆' : '修改记忆'}
+      title={record === undefined ? '新建记忆' : '编辑记忆'}
       onCancel={() => {
         if (!saving) {
           props.onClose();
@@ -90,14 +88,25 @@ export function MemoryEditor(props: {
           />
         </label>
         <label className={styles.inline}>
-          <span>每轮始终带入</span>
+          <span>始终使用</span>
           <Switch checked={always} onChange={setAlways} />
         </label>
         <p className={styles.editorHint}>
-          相关记忆仅在与本轮意图匹配时带入；稳定偏好和硬约束可设为始终带入。
+          开启后，每轮对话都会使用这条记忆；关闭时，仅在内容相关时使用。
         </p>
         {error === '' ? null : (
-          <Alert type="error" showIcon data-memory-save-error message={error} />
+          <Alert
+            type="error"
+            showIcon
+            data-memory-save-error
+            title="无法保存记忆"
+            description={
+              <>
+                {error}
+                <p>当前输入已保留。如需刷新状态，请先复制输入内容，再关闭此窗口。</p>
+              </>
+            }
+          />
         )}
       </div>
     </AppModal>

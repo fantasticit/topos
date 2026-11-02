@@ -35,13 +35,85 @@ function portOf() {
     update: vi.fn(async () => record),
     remove: vi.fn(async () => undefined),
     history: vi.fn(async () => ({ revisions: [], problems: [] })),
-    review: vi.fn(async () => undefined),
+    review: vi.fn<MemoryPort['review']>(async () => undefined),
     setProposalFormation: vi.fn<MemoryPort['setProposalFormation']>(async () => undefined),
   } satisfies MemoryPort;
 }
 afterEach(cleanup);
 
 describe('记忆设置的失败恢复', () => {
+  it('删除建议展示对应作用域的目标内容，确认后提交原目标建议', async () => {
+    const port = portOf();
+    let finish!: () => void;
+    port.review.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const target = { ...record, scope: 'workspace' as const, text: '此项目使用独立配置' };
+    port.load.mockResolvedValue({
+      ...snapshot,
+      workspace: [target],
+      proposals: [
+        {
+          id: 'candidate',
+          operation: 'remove',
+          reason: '已不适用',
+          status: 'pending',
+          target: { id: target.id, scope: target.scope, expectedRevision: target.revision },
+        },
+      ],
+    });
+    render(
+      <ConfigProvider button={{ autoInsertSpace: false }}>
+        <MemoryCenter port={port} />
+      </ConfigProvider>,
+    );
+    const user = userEvent.setup();
+    const apply = await screen.findByRole('button', { name: '应用' });
+    expect(document.querySelector('[data-memory-proposal="candidate"]')?.textContent).toContain(
+      target.text,
+    );
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    await user.click(apply);
+    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', 'accept'));
+    expect((apply as HTMLButtonElement).disabled).toBe(true);
+    finish();
+    await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it.each([
+    ['missing', 'accept'],
+    ['changed', 'accept'],
+    ['missing', 'reject'],
+  ] as const)('目标 %s 时仍可提交 %s，由控制层确认结果', async (state, decision) => {
+    const port = portOf();
+    port.load.mockResolvedValue({
+      ...snapshot,
+      workspace: state === 'missing' ? [] : [{ ...record, scope: 'workspace', revision: 2 }],
+      proposals: [
+        {
+          id: 'candidate',
+          operation: 'remove',
+          reason: '已不适用',
+          status: 'pending',
+          target: { id: record.id, scope: 'workspace', expectedRevision: 1 },
+        },
+      ],
+    });
+    render(
+      <ConfigProvider button={{ autoInsertSpace: false }}>
+        <MemoryCenter port={port} />
+      </ConfigProvider>,
+    );
+    const user = userEvent.setup();
+    const apply = await screen.findByRole('button', { name: '应用' });
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    await user.click(decision === 'accept' ? apply : screen.getByRole('button', { name: '忽略' }));
+    await waitFor(() => expect(port.review).toHaveBeenCalledWith('candidate', decision));
+  });
+
   it.each(['create', 'update'] as const)('%s 保存失败保留草稿并允许原样重试', async (kind) => {
     const port = portOf();
     const operation = port[kind];
@@ -54,7 +126,7 @@ describe('记忆设置的失败恢复', () => {
     await user.click(
       kind === 'create'
         ? document.querySelector('[data-memory-create="user"]')!
-        : screen.getByRole('button', { name: '修改记忆' }),
+        : screen.getByRole('button', { name: '编辑记忆' }),
     );
     const text = document.querySelector('[data-memory-editor-text]') as HTMLTextAreaElement;
     const tags = document.querySelector('[data-memory-editor-tags]') as HTMLInputElement;
@@ -192,14 +264,14 @@ describe('记忆设置的失败恢复', () => {
           await user.click(document.querySelector('[data-memory-always="one"]')!);
         }
         if (kind === 'history') {
-          await user.click(screen.getByRole('button', { name: '查看修订历史' }));
+          await user.click(screen.getByRole('button', { name: '查看历史记录' }));
         }
         if (kind === 'review') {
-          await user.click(screen.getByRole('button', { name: '接受' }));
+          await user.click(screen.getByRole('button', { name: '应用' }));
         }
         if (kind === 'remove') {
           await user.click(screen.getByRole('button', { name: '删除记忆' }));
-          await user.click(await screen.findByRole('button', { name: /确.*定/ }));
+          await user.click(await screen.findByRole('button', { name: '删除' }));
         }
       };
       await click();
@@ -270,13 +342,16 @@ describe('记忆设置的失败恢复', () => {
       </ConfigProvider>,
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: '接受' }));
+    await user.click(await screen.findByRole('button', { name: '应用' }));
     await waitFor(() =>
-      expect(document.querySelector('[data-memory-operation-error]')).not.toBeNull(),
+      expect(document.querySelector('[data-memory-operation-warning]')).not.toBeNull(),
     );
+    expect(document.querySelector('[data-memory-operation-error]')).toBeNull();
     expect(document.querySelector('[data-memory-proposal="candidate"]')).toBeNull();
     await user.click(document.querySelector('[data-memory-refresh]')!);
-    await waitFor(() => expect(document.querySelector('[data-memory-operation-error]')).toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-memory-operation-warning]')).toBeNull(),
+    );
     expect(port.review.mock.calls).toEqual([['candidate', 'accept']]);
   });
 });
