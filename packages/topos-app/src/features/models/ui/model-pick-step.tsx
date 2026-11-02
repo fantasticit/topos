@@ -76,10 +76,10 @@ function subtitleOf(entry: CatalogCandidate): string {
       ? (embeddingDetailLabel(entry.dimensions, entry.contextWindow) ?? entry.id)
       : entry.id,
     entry.releaseDate === undefined ? undefined : `${entry.releaseDate.slice(0, 7)} 发布`,
-    entry.configuredCount > 0 ? `已添加 ${entry.configuredCount} 个` : undefined,
+    entry.configuredCount > 0 ? `已有 ${entry.configuredCount} 个配置` : undefined,
     entry.hasConsumer ? undefined : '当前没有功能使用此类模型',
-    entry.kind === 'unknown' && entry.purpose === undefined ? '未收录，能力未知' : undefined,
-    entry.sources.kind === 'name' ? '根据名称判断用途' : undefined,
+    entry.kind === 'unknown' && entry.purpose === undefined ? '模型能力待确认' : undefined,
+    entry.sources.kind === 'name' ? '用途由模型名称推断' : undefined,
   ];
   return parts.filter((part) => part !== undefined).join(' · ');
 }
@@ -264,7 +264,7 @@ export function ModelPickStep(props: {
             >
               全选当前结果
             </Checkbox>
-            <span className={styles.hint}>已添加的模型将自动跳过。</span>
+            <span className={styles.hint}>已添加到当前连接的模型不会重复添加。</span>
           </div>
         )}
         {props.loading || empty ? null : (
@@ -297,17 +297,17 @@ export function ModelPickStep(props: {
               </section>
             ))}
             {visible.length === 0 ? (
-              <p className={styles.hint}>没有匹配的模型，请调整搜索词。</p>
+              <p className={styles.hint}>未找到匹配的模型，请调整搜索条件。</p>
             ) : null}
           </div>
         )}
         {manualOpen || empty ? (
           <div className={styles.manualRow}>
             <Input
-              aria-label="模型 ID"
+              aria-label="模型标识"
               data-model-manual-id="true"
               value={manualId}
-              placeholder="输入模型 ID，例如 my-model-v1"
+              placeholder="输入提供商的模型标识"
               onChange={(event) => setManualId(event.target.value)}
               onPressEnter={addManual}
             />
@@ -321,7 +321,7 @@ export function ModelPickStep(props: {
             type="error"
             showIcon
             title="无法添加所选模型"
-            description={`${props.saveError} 已选内容已保留，请处理后重试。`}
+            description={`${props.saveError} 已保留所选模型。请根据错误提示调整后重新添加。`}
             data-model-batch-save-error="true"
           />
         )}
@@ -340,7 +340,7 @@ export function ModelPickStep(props: {
         </div>
         {manualOpen || empty ? null : (
           <Button type="text" data-model-manual-toggle="true" onClick={() => setManualOpen(true)}>
-            手动输入模型 ID
+            手动输入模型标识
           </Button>
         )}
         {props.canGoBack ? <Button onClick={props.onBack}>上一步</Button> : null}
@@ -382,8 +382,8 @@ function ReadProblem(props: {
       title={`无法读取 ${props.sourceLabel} 的模型列表：${message}`}
       description={
         props.hasEntries
-          ? '下方列出内置资料库收录的模型，未经此服务确认。您可以重试，或直接选择。'
-          : '请手动输入模型 ID 后继续，或重试读取。'
+          ? '下方为内置模型资料，尚未确认此连接是否支持。请重新读取列表，或选择已确认可用的模型。'
+          : '请重新读取列表，或输入提供商的模型标识后添加。'
       }
       action={
         <Button
@@ -392,7 +392,7 @@ function ReadProblem(props: {
           data-model-catalog-retry="true"
           onClick={props.onRetry}
         >
-          重试
+          重新读取
         </Button>
       }
     />
@@ -409,7 +409,7 @@ function DefaultSummary(props: {
   onChange: (id: string) => void;
   onChanging: () => void;
 }) {
-  const count = `已选 ${props.selectedCount} 个`;
+  const count = `待添加 ${props.selectedCount} 个模型`;
   if (props.requiresDefault || props.changing) {
     return (
       <>
@@ -434,7 +434,7 @@ function DefaultSummary(props: {
   return (
     <>
       <span>
-        {count}，默认对话模型保持 {props.currentModelName}
+        {count}，默认对话模型：{props.currentModelName}
       </span>
       <Button type="link" size="small" data-model-default-change="true" onClick={props.onChanging}>
         更改

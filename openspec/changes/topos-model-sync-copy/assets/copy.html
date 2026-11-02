@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <style>
+    body { margin: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 16px system-ui; }
+    main { max-width: 960px; padding: 24px; background: hsl(var(--card)); border-radius: 20px; }
+    section { padding: 16px 0; border-bottom: 1px solid hsl(var(--border)); }
+    p, small { color: hsl(var(--muted-foreground)); }
+    button, input { font: inherit; color: inherit; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); padding: 8px; border-radius: 8px; }
+    label { display: block; margin: 12px 0; }
+    footer { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+    input[type=checkbox] { accent-color: hsl(var(--foreground)); }
+  </style>
+  <main>
+    <h2>添加模型</h2>
+    <p>C1–C3 · v1 · 2026-10-31 · 文案设计初稿 · 示例数据</p>
+    <section>
+      <h3>C1 · 选择与数量</h3>
+      <label><input type="checkbox" checked /> 全选当前结果</label>
+      <small>已添加到当前连接的模型不会重复添加。</small>
+      <label><input type="checkbox" checked /> model-alpha <small>已有 1 个配置</small></label>
+      <label><input type="checkbox" checked /> model-beta</label>
+      <footer><span>待添加 1 个模型，默认对话模型：model-alpha</span><button>更改</button><button>取消</button><button>添加 1 个模型</button></footer>
+    </section>
+    <section>
+      <h3>C2 · 手动输入与筛选空态</h3>
+      <input placeholder="输入提供商的模型标识" /><button>添加到列表</button>
+      <p>模型能力待确认 · 用途由模型名称推断（分别显示于对应模型）</p>
+      <p>未找到匹配的模型，请调整搜索条件。</p>
+    </section>
+    <section>
+      <h3>C3 · 异常状态</h3>
+      <strong>无法读取模型列表：连接超时</strong>
+      <p>下方为内置模型资料，尚未确认此连接是否支持。请重新读取列表，或选择已确认可用的模型。</p>
+      <button>重新读取</button>
+      <p>无候选时：请重新读取列表，或输入提供商的模型标识后添加。</p>
+      <strong>无法添加所选模型</strong>
+      <p>错误原因。已保留所选模型。请根据错误提示调整后重新添加。</p>
+    </section>
+  </main>
+  <script>document.documentElement.dataset.scheme = 'light';</script>
+</html>
