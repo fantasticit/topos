@@ -20,6 +20,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
     [
       'test/surface/ui/calendar-rich-body.test.tsx',
       'test/surface/ui/calendar-items.test.tsx',
+      'test/surface/ui/calendar-title.test.tsx',
       'test/surface/ui/calendar-page.test.tsx',
       'test/surface/data/calendar-response.test.ts',
     ],

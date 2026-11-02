@@ -17,6 +17,7 @@ export function CalendarItems({
   onEdit: (item: CalendarItem) => void;
   onChange: (action: 'save' | 'remove', input: Record<string, unknown>) => Promise<void>;
 }) {
+  const ItemHeading = monthView ? 'h3' : 'h4';
   if (items.length === 0) {
     return (
       <Empty
@@ -46,14 +47,20 @@ export function CalendarItems({
               />
             )}
 
-            <Button
-              type="text"
-              className={styles.itemTitle ?? ''}
-              disabled={disabled || Boolean(one.source)}
-              onClick={() => onEdit(one)}
-            >
-              {one.title}
-            </Button>
+            {one.source ? (
+              <ItemHeading className={`${styles.itemTitle ?? ''} ${styles.meetingTitle ?? ''}`}>
+                {one.title}
+              </ItemHeading>
+            ) : (
+              <Button
+                type="text"
+                className={styles.itemTitle ?? ''}
+                disabled={disabled}
+                onClick={() => onEdit(one)}
+              >
+                {one.title}
+              </Button>
+            )}
             {one.source ? null : (
               <Dropdown
                 placement="bottomRight"
