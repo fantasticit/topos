@@ -12,6 +12,15 @@ body,
   color: hsl(var(--foreground));
 }
 
+/* 配置请求使用固定高度；内容超高时应在 iframe 内滚动，不受共享根规则的视口高度锁定。 */
+html[data-surface-inline='true'],
+html[data-surface-inline='true'] body,
+html[data-surface-inline='true'] #root {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
 *,
 *::before,
 *::after {
@@ -26,6 +35,7 @@ body,
   padding: 20px;
 }
 
+html[data-surface-inline='true'] #root[data-surface-state='failed'],
 #root[data-surface-state='failed'] {
   display: grid;
   min-height: 12rem;
