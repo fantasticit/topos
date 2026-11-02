@@ -6,10 +6,10 @@ import { readMemorySettings, writeMemorySettings } from '../settings.js';
 
 async function blockedReason(context: PluginControlContext): Promise<string | null> {
   if (!(await context.models?.isBound?.(MEMORY_ORGANIZER_MODEL_SLOT.key))) {
-    return '尚未配置可用的记忆整理模型，无法生成候选。请在记忆插件的「配置 → 模型」中选择文本对话模型后刷新。';
+    return '尚未配置可用的记忆整理模型。请打开「插件」页的「插件」页签，在「内置插件」中进入「记忆」的「配置」，选择「模型」区域的「记忆整理模型」。完成后返回本页刷新状态。';
   }
   if (!(await context.capabilities?.isAvailable?.('work'))) {
-    return '后台执行能力尚未启用，无法生成候选。请在「插件」中启用「工作项」后刷新。';
+    return '自动整理所需的「工作项」当前不可用。请打开「插件」页的「插件」页签，在「内置插件」中检查并启用「工作项」。完成后返回本页刷新状态。';
   }
   return null;
 }
