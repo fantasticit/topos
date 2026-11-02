@@ -35,6 +35,7 @@ import {
   type ImageTileProps,
 } from '@/features/conversation/ui/transcript/ImageFileTile.js';
 import { ImageLightbox, type MotionRect } from '@/shared/ui/ImageLightbox.js';
+import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import { imageMediaTypeOf, type RetrievedPayload } from '@/features/file-preview/index.js';
 import styles from '@/features/conversation/ui/transcript/image-files.module.css';
 
@@ -151,11 +152,12 @@ export function ImageFileGrid(props: ImageGridProps) {
     setOpen({ index, origin: rect, thumbnails });
     setLightboxOpen(true);
   };
+  const reducedMotion = usePrefersReducedMotion();
   /** 一次拨过去八成可视宽度：留一点重叠，用户才认得出"刚才那张的右边是这张"。 */
   const scrollBy = (direction: number) =>
     track.current?.scrollBy({
       left: direction * (track.current.clientWidth * 0.8),
-      behavior: 'smooth',
+      behavior: reducedMotion ? 'auto' : 'smooth',
     });
 
   return (

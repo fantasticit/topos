@@ -245,6 +245,76 @@ describe.each([
     }
   });
 
+  it('翻页钮的底、描边与投影不随悬停丢失，键盘焦点看得见', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=12');
+    try {
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.waitFor();
+      const paint = () =>
+        step.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return {
+            fill: style.backgroundColor,
+            shadow: style.boxShadow,
+            edge: style.borderTopColor,
+          };
+        });
+      await page.mouse.move(0, 0);
+      const rest = await paint();
+      await step.hover();
+      await page.waitForFunction(
+        (node) => (node?.getAnimations() ?? []).length === 0,
+        await step.elementHandle(),
+      );
+      const hovered = await paint();
+
+      expect(rest.shadow).not.toBe('none');
+      expect(hovered.fill).toBe(rest.fill);
+
+      await page.mouse.move(0, 0);
+      await page.keyboard.press('Shift');
+      await step.focus();
+      const focus = await step.evaluate((node) => ({
+        visible: node.matches(':focus-visible'),
+        fill: getComputedStyle(node).backgroundColor,
+        edge: getComputedStyle(node).borderTopColor,
+      }));
+      expect(focus.visible).toBe(true);
+      expect(focus.fill).toBe(rest.fill);
+      expect(focus.edge).not.toBe(rest.edge);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('减少动态效果时翻页一步到位', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark&images=12`);
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const step = page.locator('[data-image-rail-step="end"]');
+      await step.click();
+      const samples = await page.evaluate(async () => {
+        const grid = document.querySelector('[data-image-grid]');
+        const frames: number[] = [];
+        for (let index = 0; index < 8; index += 1) {
+          frames.push(grid?.scrollLeft ?? 0);
+          await new Promise(requestAnimationFrame);
+        }
+        return frames;
+      });
+
+      expect(samples[0]).toBeGreaterThan(0);
+      expect(new Set(samples).size).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('只有一张图时宽度由图决定，不占满整列', async () => {
     const page = await openWorkspace(browser, 1280, '&images=1');
     try {

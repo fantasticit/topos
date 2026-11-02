@@ -48,7 +48,7 @@
  * 轨两端那一颗。圆、白底、投影——它浮在图上面，必须自带一个读得出的底，
  * 否则压到一张浅色图上就只剩一个看不见的箭头。
  */
-.railStep:global(.ant-btn) {
+.railStep:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)) {
   position: absolute;
   z-index: 1;
   inset-block-start: 50%;
@@ -64,9 +64,22 @@
   box-shadow: var(--shadow-md);
 }
 
-.railStep:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover) {
+/* 选择器写到 antd 那一长串：文字按钮的状态规则特异性更高，会把这层底换成半透明。 */
+.railStep:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover),
+.railStep:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active) {
   background: hsl(var(--card));
   color: hsl(var(--foreground));
+}
+
+/*
+ * 键盘焦点靠描边：`antd-button.css` 全局去掉了按钮的外环与投影，而那里的焦点底色是
+ * 半透明的，浮在图上读不出来。
+ */
+.railStep:global(
+  .ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):focus-visible
+) {
+  border-color: hsl(var(--tone-blue));
+  background: hsl(var(--card));
 }
 
 .railStep[data-image-rail-step='start'] {
@@ -93,7 +106,7 @@
   margin-inline: -2px;
 }
 
-/* 一张的时候不成轨：它就该占满这一行，横向滚动没有意义。 */
+/* 一张的时候不成轨：横向滚动没有意义。 */
 .grid[data-image-grid-count='1'] {
   display: block;
 }
