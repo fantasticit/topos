@@ -14,3 +14,21 @@
 
 - 在允许写入 Git worktree 元数据的环境中，先核查设计材料，再补独立设计提交及实现提交；目前 Git 无法创建 `index.lock`。
 - 在可启动浏览器的环境中执行 `conversation-layout-stability.browser.test.ts`，并取亮、暗、窄窗及原生窗口证据。
+
+## 真机验收
+
+macOS 原生窗口，构建 `a6b760575`，隔离目录里的示例会话，不含用户数据。一轮七张图按发布顺序 1→7 显示，点翻页钮后投影保留。
+
+![亮色，窗口 1280](assets/live-light-image-rail-1280-a6b760575.png)
+
+![亮色，点翻页钮之后](assets/live-light-image-rail-scrolled-1280-a6b760575.png)
+
+![亮色，窄窗 820](assets/live-light-image-rail-narrow-820-a6b760575.png)
+
+![暗色，窗口 1280](assets/live-dark-image-rail-1280-a6b760575.png)
+
+![暗色，点翻页钮之后](assets/live-dark-image-rail-scrolled-1280-a6b760575.png)
+
+![暗色，窄窗 820](assets/live-dark-image-rail-narrow-820-a6b760575.png)
+
+翻到头后的焦点转移与无缩略图文件行只有浏览器用例，没有真机验证；Windows 未验证。
