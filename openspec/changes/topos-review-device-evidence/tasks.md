@@ -91,6 +91,13 @@
       通过后进入待人工确认
 - [ ] 6.4 独立 reviewer 审整个 diff → 处理 → `node tools/guard-push-review.mjs --record` → push → PR → `pr-report`
 
+## 7. Sumi 0.12 报告格式兼容（2026-11-01）
+
+- [x] 7.1 对照 PR #371、#374 的真实评论：两者均以原报告标记和 head 标记开头，正式结论改为 `> [!TIP]` 加粗行，附件仍使用 `github.com/user-attachments/`。PR #374 全文保存为 `tools/fixtures/pr-report-374.txt`。
+- [x] 7.2 先用真实全文加界面附件路径写回归用例：原实现 16 条中 1 条失败，门禁报「结论不是通过」；核对 `reportHeadOf` 与 `hasAttachment` 均识别成功。
+- [x] 7.3 正式结论只从报告开头的固定位置匹配；接受 Sumi 0.12 引用块和旧版列表行，拒绝失败、警告以及正文后续引用的通过结论。相关用例 18 条通过。
+- [x] 7.4 手工变异：把 `reportPassed` 改成正文含有 `✅ 通过` 即放行后，18 条中 2 条变红（失败/警告结论、正文引用通过）；已从备份逐字节还原，`cmp` 与 `shasum` 均一致。
+
 ## 需要用户执行
 
 0. 分支保护里必需检查填的是**提交状态** context `pr-report-gate`，不是工作流 job（job 名已改为 `pr-report-gate (run)`，

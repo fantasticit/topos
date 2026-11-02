@@ -96,6 +96,11 @@ deleted）都触发。`issue_comment` 触发的运行挂在默认分支上，它
 界面改动的附件（只认 `github.com/user-attachments/`，即 `--attach` 上传的产物；`![](...)` 与 `<video>` 不算，否则评审理由里一个指向仓内初稿的图片链接就能冒充真机附件）。每一步失败都打印缺什么、
 下一步跑什么命令。
 
+2026-11-01 补充：Sumi 0.12 的正式结论改在报告开头的提示引用块中，形如 `> [!TIP]` 后接
+`> **结论：✅ 通过**`。门禁只在报告头、head 标记和标题之后的正式结论位置接受这个新格式，
+同时保留旧版列表行，以便已发布的报告继续有效。正文中的通过字样或后续引用块均不能代替正式结论。
+报告标记、head 标记与 GitHub 上传附件的形状未变。
+
 **本仓是私有仓且在 GitHub Free**：`gh api repos/fantasticit/topos/branches/main/protection` 返回 403
 「Upgrade to GitHub Pro or make this repository public」。工作流照常运行、状态照常显示在 PR 上，但
 要让它**阻止合并**，用户得先把仓库转公开或升级计划，再执行 `tasks.md` 里的命令。

@@ -23,7 +23,8 @@ export const EXCEPTION_LABEL = 'gate-exception';
 const REPORT_MARKER = '<!-- sumi-pr-report -->';
 const REASON_PREFIX = '例外理由：';
 const HEAD_MARKER = /<!-- sumi-pr-report-head:([0-9a-f]{40}) -->/iu;
-const PASS_LINE = /^- 结论：✅ 通过\s*$/mu;
+const PASS_CONCLUSION =
+  /^<!-- sumi-pr-report -->\r?\n<!-- sumi-pr-report-head:[0-9a-f]{40} -->\r?\n## sumi 检查报告\r?\n\r?\n(?:- 结论：✅ 通过|> \[!TIP\]\r?\n> \*\*结论：✅ 通过\*\*)(?:\r?\n|$)/iu;
 // 只认 GitHub 上传附件（`sumi pr-report --attach` / `gh pr comment --attach` 的产物）。报告正文会把评审理由
 // 拼进来，评审者写一个指向仓内初稿 PNG 的 Markdown 图片就能冒充附件，所以 `![](…)` 与 `<video>` 一律不算。
 const ATTACHMENT = /github\.com\/user-attachments\//u;
@@ -72,7 +73,7 @@ export function reportHeadOf(body) {
 }
 
 export function reportPassed(body) {
-  return PASS_LINE.test(body);
+  return PASS_CONCLUSION.test(body);
 }
 
 export function hasAttachment(body) {
