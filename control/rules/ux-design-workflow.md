@@ -76,6 +76,6 @@ inclusion: always
 补录完成不代表该功能通过了本规则的事前设计门槛；此后的修改仍须按新流程执行。
 
 本阶段通过 AGENTS 入口、TDD 前置步骤、PR 模板和独立 review 执行，**尚无自动校验设计
-先后顺序的机器门禁**。真机证据那一节有两道机器门禁：`review/device-acceptance`（human-confirmed，
-`sumi approve` 才放行）与 PR 报告门禁（`tools/check-pr-report.mjs`，只核对报告评论是否带附件，
+先后顺序的机器门禁**。真机证据那一节有两道机器门禁：`review/device-acceptance`
+与 PR 报告门禁（`tools/check-pr-report.mjs`，只核对报告评论是否带附件，
 不核对附件内容）。除此之外不得把文档约束描述成已经存在的 CI 检查。

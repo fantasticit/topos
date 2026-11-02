@@ -86,7 +86,7 @@
 
 ## 顶层约定
 
-- 本仓已接入 `@fantasticit/sumi@0.10.3`。统一使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js`；开发前用 `context <路径...>` 查询约束，改动后用 `run check` 检查 Sumi 接线。`control/rules/development.md` 是项目原则的入口，规范正文由 `control/rules/` 纳管，架构裁决仍在相应 change。Sumi 的日常检查不启动全量测试；包级验证继续按 `control/rules/general-guidelines.md` 和现有推送门禁选择影响范围。
+- 本仓已接入 `@fantasticit/sumi@0.12.0`。统一使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js`；开发前用 `context <路径...>` 查询约束，改动后用 `run check` 检查 Sumi 接线。`control/rules/development.md` 是项目原则的入口，规范正文由 `control/rules/` 纳管，架构裁决仍在相应 change。Sumi 的日常检查不启动全量测试；包级验证继续按 `control/rules/general-guidelines.md` 和现有推送门禁选择影响范围。
 
 - 所有回复使用简体中文，包括代码注释、commit message、PR 描述等文字内容（代码本身、变量名、函数名保持英文）。
 - 用户指令始终高于本文件与 `control/rules/` 下的所有规则。

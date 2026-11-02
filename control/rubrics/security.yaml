@@ -1,0 +1,20 @@
+id: security
+description: '按生产代码的数据流核查敏感信息、注入、鉴权、资源耗尽和协议风险；场景细则见 control/rules/security/references/scenarios-catalog.md（项目有该文件时以其为准）'
+requireEvidence: true
+items:
+  - id: SEC1
+    question: 本次生产代码改动是否按安全排查场景 1–7 核对浏览器存储与脚本中的敏感数据、postMessage、Node 高危 API（文件路径、命令注入、SQL 注入、SSRF）、ReDoS、padding 与 Base64 误用？
+    pass: 逐个适用场景给出文件与调用链证据，判断外部可控性和现有防护；RISK 与 NEEDS_REVIEW 不得当作 SAFE；改动不涉及某场景时说明依据
+    scope: ['zone:business']
+  - id: SEC2
+    question: 本次生产代码改动是否按场景 8–15 核对调试入口、破解工具、不安全协议、发布包中的公网地址、弱密码学、硬编码敏感数据、安全随机数与注释中的敏感信息？
+    pass: 适用场景有实际命中与防护判定；排除项说明原因，不能只列关键字命中
+    scope: ['zone:business']
+  - id: SEC3
+    question: 本次生产代码改动是否按场景 16–20 核对敏感日志、日志注入、XSS、人机与机机接口鉴权及 SHA 用法？
+    pass: 每条候选路径核对输入来源、编码或授权边界及落点，按 RISK、NEEDS_REVIEW、SAFE、INFO 给出有证据的结论
+    scope: ['zone:business']
+  - id: SEC4
+    question: 本次生产代码改动是否按场景 21–25 核对 CSV/DDE 注入、DoS 与资源上限、文件上传、TLS/SSH 套件与 Redis 敏感数据？
+    pass: 对改动的数据流和资源边界逐项判定，有风险时写明可控性、已有校验和具体位置；不适用的场景说明原因
+    scope: ['zone:business']
