@@ -60,11 +60,14 @@ async function toggleInspector(page: Page, open: boolean) {
 async function clickable(page: Page, selector: string) {
   return page.$eval(selector, (element) => {
     const frame = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(
-      frame.left + frame.width / 2,
-      frame.top + frame.height / 2,
-    );
-    return hit !== null && (element === hit || element.contains(hit));
+    const x = frame.left + frame.width / 2;
+    const y = frame.top + frame.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return {
+      reachable: hit !== null && (element === hit || element.contains(hit)),
+      hit: hit?.outerHTML.slice(0, 160) ?? null,
+      point: { x, y },
+    };
   });
 }
 
@@ -153,10 +156,87 @@ describe.each([
     '[data-composer-shortcut]',
   ];
 
+  const toolbarControls = [
+    '[data-plus-toggle]',
+    '[data-composer-attach]',
+    '[data-workspace-pick]',
+    '[data-permission-pick]',
+    '[data-summon-chip]',
+    '[data-composer-addon]',
+    '[data-composer-model]',
+    '[data-composer-thinking]',
+    '[data-composer-send]',
+    '[data-composer-shortcut]',
+  ];
+
+  it.each(
+    [345, 400, 480, 510, 550, 640].flatMap((width) =>
+      ['none', 'present', 'double'].flatMap((addons) =>
+        ['normal', 'long'].map((summon) => [width, addons, summon] as const),
+      ),
+    ),
+  )(
+    '输入框 %i，附加件 %s，名称 %s：控件互不相交且不越界',
+    async (width, addons, summon) => {
+      const page = await openWorkspace(
+        browser,
+        1440,
+        `&composerWidth=${String(width)}&addons=${addons}&summon=${summon}`,
+      );
+      try {
+        const { body, controls, fit } = await page.evaluate(
+          ({ bodySelector, selectors }) => {
+            const rectangle = (element: Element) => {
+              const frame = element.getBoundingClientRect();
+              return { left: frame.left, right: frame.right, top: frame.top, bottom: frame.bottom };
+            };
+            const bodyElement = document.querySelector(bodySelector);
+            if (bodyElement === null) {
+              throw new Error('输入框不存在');
+            }
+            return {
+              body: rectangle(bodyElement),
+              fit: document.querySelector('[data-toolbar-fit]')?.getAttribute('data-toolbar-fit'),
+              controls: selectors.flatMap((selector) =>
+                [...document.querySelectorAll(selector)].map((element, index) => ({
+                  selector: `${selector}:${String(index)}`,
+                  frame: rectangle(element),
+                })),
+              ),
+            };
+          },
+          { bodySelector: composerBody, selectors: toolbarControls },
+        );
+        expect(['full', 'icons', 'tight', 'wrapped']).toContain(fit);
+        expect(Math.abs(body.right - body.left - width)).toBeLessThanOrEqual(0.5);
+        const addonCount = addons === 'double' ? 2 : Number(addons !== 'none');
+        expect(controls.length).toBe(8 + addonCount + Number(summon === 'long'));
+        for (const { selector, frame } of controls) {
+          expect(frame.left, selector).toBeGreaterThanOrEqual(body.left - 0.5);
+          expect(frame.right, selector).toBeLessThanOrEqual(body.right + 0.5);
+          for (const other of controls.filter((item) => item.selector !== selector)) {
+            const overlapWidth =
+              Math.min(frame.right, other.frame.right) - Math.max(frame.left, other.frame.left);
+            const overlapHeight =
+              Math.min(frame.bottom, other.frame.bottom) - Math.max(frame.top, other.frame.top);
+            expect(
+              overlapWidth <= 0.5 || overlapHeight <= 0.5,
+              `${selector} 与 ${other.selector}`,
+            ).toBe(true);
+          }
+        }
+      } finally {
+        await page.close();
+      }
+    },
+    60_000,
+  );
+
   async function expectAllReachable(page: Page) {
     const body = await frameOf(page, composerBody);
     for (const control of everyControl) {
-      expect(await clickable(page, control), control).toBe(true);
+      const { reachable, hit, point } = await clickable(page, control);
+      expect(reachable, `${control} 在 ${JSON.stringify(point)} 命中 ${hit}`).toBe(true);
       expect((await frameOf(page, control)).right).toBeLessThanOrEqual(body.right);
     }
   }

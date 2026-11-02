@@ -141,8 +141,18 @@ function ImageTile() {
 
 function Dock() {
   const ref = useDockHeight(true);
+  const composerWidth = Number(query.get('composerWidth'));
   return (
-    <div ref={ref} className={`${layout.dockBottom ?? ''}`} data-composer-dock="bottom">
+    <div
+      ref={ref}
+      className={`${layout.dockBottom ?? ''}`}
+      data-composer-dock="bottom"
+      style={
+        composerWidth > 0
+          ? { maxWidth: composerWidth, marginInline: 'auto', paddingInline: 0 }
+          : undefined
+      }
+    >
       <AppComposer
         workspaceId="fixture"
         workspaces={[{ id: 'fixture', name: '一个名字很长的工作区' }]}
@@ -153,7 +163,17 @@ function Dock() {
         // 给了上传才有附件按钮：左组的宽度要按真实内容算。
         onUpload={async () => ({ path: 'uploads/a.png' })}
         // 工具条扩展位占一个 28px 的格子：右组的宽度要按真实内容算。
-        toolbarAddons={<span style={{ width: 28, height: 28, flex: 'none' }} />}
+        toolbarAddons={
+          query.get('addons') === 'none'
+            ? null
+            : Array.from({ length: query.get('addons') === 'double' ? 2 : 1 }, (_, index) => (
+                <span
+                  key={index}
+                  data-composer-addon
+                  style={{ width: 28, height: 28, flex: 'none' }}
+                />
+              ))
+        }
         onComposerSendShortcutChange={() => undefined}
         models={MODELS}
         currentModelId="model"
