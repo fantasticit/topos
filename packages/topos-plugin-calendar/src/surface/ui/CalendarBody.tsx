@@ -59,8 +59,11 @@ export function CalendarBody({
   const open = useExternalLinkOpener();
   const html = useMemo(() => (notesHtml ? cleanBody(notesHtml) : ''), [notesHtml]);
   const followLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button > 1) {
+      return;
+    }
     const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-    if (link && open && !event.defaultPrevented && event.button <= 1) {
+    if (link && open) {
       event.preventDefault();
       open(link.href);
     }
