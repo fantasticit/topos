@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>同步会议标题设计</title>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<style>
+body{margin:0;padding:40px;font:14px/1.6 system-ui,sans-serif;background:hsl(var(--background));color:hsl(var(--foreground))}main{max-width:760px;margin:auto}h1{font-size:22px}section{padding:24px 0;border-bottom:1px solid hsl(var(--border))}h2{font-size:16px;margin:0;font-weight:600;overflow-wrap:anywhere}.facts,.label{color:hsl(var(--subtle));font-size:12px}.before{opacity:.25}.label{margin-bottom:12px}p{margin:8px 0}.annotation{margin-top:24px}
+</style>
+<script>document.documentElement.dataset.scheme=location.hash==='#dark'?'dark':'light';</script>
+<main><h1>同步会议标题 · 可读性修复</h1><p>S1 · v1 · 2026-11-02 · 设计初稿</p>
+<section><p class="label">修改前：只读会议以禁用按钮显示</p><h2 class="before">项目进度会议</h2><p class="facts">Outlook · 会议 · 14:00–15:00</p><p>本周进展与交付安排</p></section>
+<section><p class="label">修改后：使用正文前景色的静态标题</p><h2>项目进度会议</h2><p class="facts">Outlook · 会议 · 14:00–15:00</p><p>本周进展与交付安排</p><p>会议由来源日历同步，请在原日历中修改。</p></section>
+<section><p class="label">长标题自然换行，不截断会议名称</p><h2>跨部门项目进度与下一阶段交付计划会议——研发、测试与实施协同安排</h2><p class="facts">Outlook · 会议</p></section>
+<p class="annotation">同步标题不进入 Tab 顺序，也不响应点击或键盘编辑。本地事项保留编辑入口及焦点反馈。此图为局部设计示意。</p></main></html>
