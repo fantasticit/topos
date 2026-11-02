@@ -1,0 +1,406 @@
+<!-- sumi-pr-report -->
+<!-- sumi-pr-report-head:219e5a315ca119ada2a6b215bea28e84fee13f16 -->
+## sumi 检查报告
+
+> [!TIP]
+> **结论：✅ 通过**
+>
+> - 结论范围：仅覆盖本项目在本次流程和档位中配置且执行的检查步骤；未接入流程的测试不在此结论内。
+> - 范围：`6c708320..219e5a31`（与 GitHub main 当前 head 的合并基础 → PR 头提交），流程 `check`，档位 `runtime`
+> - 方式：复用同范围的独立门禁运行 r20261102051425603-69d25e（2026-11-02T05:14:26.737Z）；本次未重新执行检查（2026-11-02T05:14:53.842Z）
+> - 推送门禁耗时：14.0s（检出 2.7s、环境准备 1.6s、检查 9.7s）（被复用的门禁运行）
+> - 推送前工作区检查：本 PR 14 次运行（含各档位），检查累计 3m 2s；首次开始到末次结束相隔 233m 45s（按运行记录的基准匹配；跨度含评审与修改代码，评审等待不单独计时）
+
+### 检查步骤
+
+| 步骤 | 必需 | 状态 | 耗时 | 摘要 |
+| --- | --- | --- | --- | --- |
+| `core/agent-rules` | 是 | ✅ 通过 | <0.1s | 通用开发规则可读取 |
+| `core/control-docs` | 是 | ✅ 通过 | 0.1s | control 文档检查通过 |
+| `rule-corpus` | 是 | ✅ 通过 | <0.1s | node control/checks/rule-corpus.mjs：退出码 0，control 规范目录与入口一致（11 份正文）。 |
+| `review-scope` | 是 | ✅ 通过 | 3.5s | node control/checks/review-scope.mjs：退出码 0，评审范围样本通过（11 条路径）。 |
+| `tests/affected-receipt` | 是 | ✅ 通过 | <0.1s | node tools/affected-tests-receipt.mjs verify：退出码 0，回执 fc4d320bd340：13 个测试计划全部通过，2026-11-02T05:00:38.885Z |
+| `review/validation` | 是 | ✅ 通过 | <0.1s | 关键验证 2/2 项通过 |
+| `core/agent-drift` | 是 | ✅ 通过 | 0.2s | AI 工具适配无漂移 |
+| `gov/protected-paths` | 是 | ✅ 通过 | <0.1s | 没有 control 变更 |
+| `review/ux` | 是 | ✅ 通过 | 0.4s | 评审通过（3 个条目） |
+| `review/plugin-boundary` | 是 | ✅ 通过 | 0.4s | 评审通过（3 个条目） |
+| `review/architecture` | 是 | ✅ 通过 | 0.4s | 评审通过（2 个条目） |
+| `review/clean-code` | 是 | ✅ 通过 | 0.4s | 评审通过（2 个条目） |
+| `review/device-acceptance` | 是 | ✅ 通过 | 0.3s | 评审通过（1 个条目） |
+| `review/domain` | 是 | ✅ 通过 | 0.3s | 评审通过（1 个条目） |
+| `review/behavior` | 是 | ✅ 通过 | 0.4s | 评审通过（3 个条目） |
+| `review/omission` | 是 | ✅ 通过 | 0.4s | 评审通过（2 个条目） |
+
+另有 1 个步骤不适用于本次范围。
+
+### 关键验证
+
+| 验证 | 执行步骤 | 必需 | 本次结果 | 执行回执 |
+| --- | --- | --- | --- | --- |
+| review-scope | `review-scope` | 是 | 已通过 | node control/checks/review-scope.mjs：退出码 0，评审范围样本通过（11 条路径）。 |
+| affected-tests | `tests/affected-receipt` | 是 | 已通过 | node tools/affected-tests-receipt.mjs verify：退出码 0，回执 fc4d320bd340：13 个测试计划全部通过，2026-11-02T05:00:38.885Z |
+
+### 评审
+
+<table>
+<thead><tr><th>准则</th><th>条目</th><th>结论</th><th>问题与理由</th></tr></thead>
+<tbody>
+<tr><td rowspan="3" valign="top"><b>ux</b><br><sub>3/3 通过</sub></td><td valign="top"><b>design-evidence</b></td><td valign="top">✅ 通过</td><td>
+<b>若改动会改变产品界面，是否有事前 UX 初稿、对应 change 记录，并与实现逐项对照？</b><br>
+初稿与 spec 独立成提交 f8265c4e9，早于界面实现 ef6dcdbc7…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：design/spec 内嵌图片并标屏幕、版本、日期、状态（待用户对照，未冒充已确认）；D1 到 D6 记录裁决，D6 写明是评审发现、实现阶段补入，与实现同提交更新了 spec，偏离有理由。真机截图为亮、暗、窄窗原生窗口，SHA 68c99e1d4 是 HEAD 祖先，其后 packages 无改动。非阻断缺陷：初稿 PNG 里没有画出滚动条，card-flow.html 的 .bar 在两张图上都不可见（裁剪放大核对过），前后对比只靠卡片高度差与图下文字说明；D6 的落点没有更新图片，只有文字与 spec。</p>
+<p><b>证据</b></p>
+<ul>
+<li>git log --reverse：f8265c4e9(17:20，docs) 早于 ef6dcdbc7(17:27)。</li>
+<li>git diff 68c99e1d4 HEAD -- packages 为空。</li>
+<li>已读 design.md、spec.md、tasks.md、card-flow.html，看过 card-flow-v0.1-dark.png 及其裁剪、live-dark flat/narrow、live-light flat 三张</li>
+<li>live-light narrow 与 light 初稿只核对了存在且哈希互不相同，未逐张看。</li>
+<li>截图是否确由 68c99e1d4 构建拍摄无法独立证实，只能依据文件名与 tasks.md。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>user-flow</b></td><td valign="top">✅ 通过</td><td>
+<b>若改动影响用户流程，用户能否看懂下一步并完成操作，窄窗、空态、失败态与键盘路径是否成立？</b><br>
+开合入口与键盘路径未改（抬头整行 role=button，Enter/空格），长内容全部可达，纵向滚动只归对话区…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：放不下的目标改为顶部对齐，走 navigateToDockTarget，活动面板与 conversation.reveal 共用这条路径，对话区抬头是滚动区外的兄弟节点，不会遮住落点；D4 的横向滚动实测成立。tasks.md 已如实记录的代价不阻断但值得跟进：一组内第二位及之后的成员定位只落到组顶，平铺后离目标成员可能隔几屏（改前居中也不精确，但卡有上限时距离小）；并行运行时靠前成员的最新动态要手动翻；虚拟化重挂后收起状态复位。定位修复无真机点击验证。</p>
+<p><b>证据</b></p>
+<ul>
+<li>以 page.route 替换预览结论为 12 列宽表与 300 字符代码行，Chromium 390/1200 实测：documentElement scrollWidth 等于 clientWidth（390/390、1200/1200），pre overflow-x:auto 且 scrollWidth 2614，390 宽时表格外层 streamdown 容器可横向滚动，未撑破 iframe</li>
+<li>对照加回 overflow-y:auto 结果相同，说明横向滚动不依赖被删的声明。</li>
+<li>reveal-card.ts 调 navigateToDockTarget</li>
+<li>data-dock-card-targets 在 LiveInstanceGroup 与 PresentationCard</li>
+<li>ConversationWorkspace 中 header 是 body 的兄弟节点。</li>
+<li>受影响测试回执通过（请求文件 validation）。</li>
+<li>本次未跑真实桌面端，未实测失败卡长堆栈与定位点击。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>copy-and-theme</b></td><td valign="top">✅ 通过</td><td>
+<b>若改动影响文字或样式，是否遵守产品措辞、主题和减少动态效果的约束？</b><br>
+本次没有改任何面向用户的文字，界面改动只是删除样式声明与贴底逻辑，未新增颜色、动效或焦点样式…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：亮暗沿用既有 token，且有真机截图。运行中描边在高卡上扫不到上下两端，已记入 tasks.md，状态胶囊文字与底环仍在，状态不只靠颜色或运动表达；减少动态效果逻辑未改。</p>
+<p><b>证据</b></p>
+<ul>
+<li>git diff origin/main...HEAD 中 MemberCard.tsx 只改注释并删除 Trail 的 ref/useEffect，member-board.module.css 除注释外全部是删除行，dock-shell.ts 无文案。</li>
+<li>team-board-height.test.ts 去注释后断言整份样式表无 max-height 与纵向 auto/scroll。</li>
+<li>真机截图中的“示例回答”“第 N 段结论”是脱敏示例会话内容，不是产品文案。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="3" valign="top"><b>plugin-boundary</b><br><sub>3/3 通过</sub></td><td valign="top"><b>platform-neutrality</b></td><td valign="top">✅ 通过</td><td>
+<b>平台代码是否仍只表达通用机制，没有引入具体插件知识、特判或同义改写？</b><br>
+平台侧只有两处机制改动：dock-shell.ts 新增 revealBlockOf，按目标高度与滚动区高度选 start 或 center，对行锚点与卡锚点一视同仁…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：surface-bridge.ts 把 SURFACE_REPORT_MAX_HEIGHT 从 20000 放到 200000，对所有界面生效。两者在没装任何插件时都成立，没有插件标识、领域词或按插件分支。平台 src 与测试的注释、用例名只用「活动面板」「卡」「界面」「目标」这类通用词，没有引用带插件词的 change 名。点名插件的内容只在 openspec/changes 下，不属于平台包。</p>
+<p><b>证据</b></p>
+<ul>
+<li>git diff origin/main...HEAD 的 packages/topos-app 与 packages/topos-plugin-contract/src 新增行 grep「团队|成员|team|member|work|subagent|黑板」零命中。</li>
+<li>门禁通过：platform-plugin-ownership、platform-neutral-vocabulary、platform-test-tree-isolation、team-platform-domain-bytes。</li>
+<li>data-scroll-pane 是既有平台属性（AppTranscript.tsx:268）。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>plugin-ownership</b></td><td valign="top">✅ 通过</td><td>
+<b>插件是否只使用公开契约，且只读写自己的数据与键空间？</b><br>
+插件侧改动限于 MemberCard.tsx（删 useRef/useEffect 贴底逻辑与注释）、member-board.module.css（删上限与纵向滚动）和自己的测试，没有新增 import，没有碰存储、键空间或 peers。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：team-board-height.test.ts 只读本包 src 的样式表，浏览器用例用本包既有预览页。</p>
+<p><b>证据</b></p>
+<ul>
+<li>MemberCard.tsx 的 import 只减不增，只剩 react 的 useState 这一项变动，现有 @topos/ui/shared 引用属公开面。</li>
+<li>门禁通过：plugin-no-platform-path、plugin-cross-package-boundary、plugin-no-platform-layout。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>runtime-dependencies</b></td><td valign="top">✅ 通过</td><td>
+<b>插件清单、启用依赖与实际运行接线是否一致？</b><br>
+本次没有改 manifest、依赖、工具、control 或 surface 声明，插件的依赖与启用关系不变。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：上限常量只有一个消费点（surface-bridge.ts:517 的解析），解析经 @topos/plugin-contract 由 app 的 plugin-surface-request.ts 真实调用，放宽在运行路径上生效，app、ui 与 ui-api 里没有残留的 20000 字面量。revealBlockOf 由 navigateToDockTarget 的行、卡两条分支直接调用，真实转录有 data-scroll-pane，缺失时退回 window.innerHeight。删掉的 --board-card-max-height 全仓无残留引用，插件内也无残留 scrollTop 逻辑。</p>
+<p><b>证据</b></p>
+<ul>
+<li>grep SURFACE_REPORT_MAX_HEIGHT 只命中 surface-bridge.ts:53、:517 与 index.ts:43。</li>
+<li>packages/topos-plugin-team/package.json 不在 diff 内，bundled-manifest-contract 门禁通过。</li>
+<li>放宽上限对对话框无副作用：ConversationOverlays 写入的 --surface-dialog-height 在 conversation-views.module.css:3-7 被 min(…, 820px, 100dvh…) 封顶。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="2" valign="top"><b>architecture</b><br><sub>2/2 通过</sub></td><td valign="top"><b>R1</b></td><td valign="top">✅ 通过</td><td>
+<b>平台包是否保持领域与插件中立，不在平台代码中写入插件专有知识？</b><br>
+topos-app 的改动只新增按目标高度与滚动容器高度选 scrollIntoView 对齐方式的通用判断，不含任何插件标识、显示名或领域概念…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：未按插件分支。</p>
+<p><b>证据</b></p>
+<ul>
+<li>dock-shell.ts 的 revealBlockOf 只读平台自有的 [data-scroll-pane] 与 DOM 几何，行级与卡级两条定位路径共用</li>
+<li>dock-reveal-block.test.ts 只用通用的行/卡夹具</li>
+<li>对 app 差异新增行检索 team/member/成员/团队/专家/插件/subagent 等词零命中</li>
+<li>platform-plugin-ownership 与 platform-neutral-vocabulary 等门禁在本 worktree 运行通过。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>R2</b></td><td valign="top">✅ 通过</td><td>
+<b>插件与平台的依赖方向是否遵守公开契约和声明？</b><br>
+团队插件的改动只是删本地 CSS 限高、局部滚动与贴底逻辑，未新增对平台内部或别的插件的依赖…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：契约层只改通用常量值，依赖方向不变。</p>
+<p><b>证据</b></p>
+<ul>
+<li>MemberCard.tsx 只减少了 react 导入，未新增模块依赖</li>
+<li>member-board.module.css 与测试只动本包文件，--board-card-max-height 已无残留引用</li>
+<li>SURFACE_REPORT_MAX_HEIGHT 仍由 surface-bridge.ts 单点定义并经解析函数校验，全仓无第二份 20000 副本</li>
+<li>差异未改任何 package.json 或 distribution 清单</li>
+<li>plugin-cross-package-boundary、plugin-no-platform-path、plugin-no-platform-layout 门禁通过。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="2" valign="top"><b>clean-code</b><br><sub>2/2 通过</sub></td><td valign="top"><b>C1</b></td><td valign="top">✅ 通过</td><td>
+<b>改动是否保持清晰职责、命名、依赖方向和可维护的错误边界？</b><br>
+改动职责清晰，依赖方向正确：卡内纵向滚动只从插件样式与 Trail 删除，平台侧只动通用契约常量和通用定位判据，未出现重复逻辑、隐藏副作用或跨层依赖。
+<details><summary>证据与核查</summary>
+<p><b>证据</b></p>
+<ul>
+<li>dock-shell.ts 新增 revealBlockOf，由 row/card 两处唯一入口复用</li>
+<li>conversation.reveal 经 reveal-card.ts 走同一个 navigateToDockTarget，不存在漏改的第二条定位路径。</li>
+<li>closest('[data-scroll-pane]') 命中 AppTranscript.tsx:268 的转录滚动容器，缺失时回退 window.innerHeight。</li>
+<li>expandTaskCardIfCollapsed 后量到的可能是折叠高度，但此时判 center，卡片向下长，开头仍可见，不构成缺陷。</li>
+<li>SURFACE_REPORT_MAX_HEIGHT 全仓只在 surface-bridge.ts:517 消费，无第二处写死的上限。</li>
+<li>Trail 删除 ref/useEffect 后 running 仍传给 ProcessSteps，无死参数。</li>
+<li>surface-cards 及其测试中无限高、贴底、42vh、30rem 残留注释。</li>
+<li>非阻断观察：dock-shell.ts 文件头「搬运是逐字的…一字不差」本已是历史说明，这次修改后更不贴切</li>
+<li>dock-reveal-block.test.ts 放在 test/features/conversation/ui/，未进 activity/ 子目录，但同一实现的 active-dock-* 用例也在该层。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>openspec</code>：读过 proposal/design/tasks/spec 全文及三份旧 change 的 diff：D1～D6 与代码一致；被推翻的旧裁决（monitor-workspace-context、team-external-convergence、unified-plugin-boundary 的 20000px）都就地加了指向新 change 的说明，未删改原文；tasks 如实记录未覆盖项与已知口子；card-flow.html 引用的 tokens.css 路径存在。</li>
+<li><code>packages</code>：核对 dock-shell.ts、surface-bridge.ts、MemberCard.tsx、member-board.module.css 及调用方。D4 成立：去掉 .content/.trail 的 overflow 后，代码块与表格的横向滚动由 markdown.css 的 code-block-body、table-wrapper 自带 overflow-x:auto 接住；process-card.module.css 与 markdown.css 也无纵向 max-height。平台包的新增注释与用例不含插件 id 或领域词。team-board-height、team-card-density、dock-reveal-block、inspector-surface 四份用例本地运行通过；browser 用例未运行。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>C2</b></td><td valign="top">✅ 通过</td><td>
+<b>本次新增与改动的业务代码是否符合 ESLint、Prettier 无法判定的编程规则？</b><br>
+新增与改动的业务代码未触犯所列规则。
+<details><summary>证据与核查</summary>
+<p><b>证据</b></p>
+<ul>
+<li>逐行核对 packages 下新增行，并按关键词扫描：无 postMessage、随机数、Web Storage、parseInt/parseFloat、数组字符串键、遍历中增删、索引循环、name: T | undefined 新增声明。</li>
+<li>revealBlockOf 的 height &gt; room 是大小比较，不是浮点判等</li>
+<li>唯一条件无子条件堆叠，也无 &amp;&amp;/|| 混用</li>
+<li>未新增注释掉的代码。</li>
+<li>member-board.module.css:526 的本机路径片段是存量注释，不在本次改动行内。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>packages</code>：业务改动共 4 个文件：dock-shell.ts、surface-bridge.ts、MemberCard.tsx、member-board.module.css，其中 CSS 基本为删除，MemberCard 为删除 effect/ref 与改注释，surface-bridge 只改常量与注释。5 个测试文件同样核对，browser 用例里的 flatMap/filter 只读 DOM，不修改被遍历数组。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="1" valign="top"><b>device-acceptance</b><br><sub>1/1 通过</sub></td><td valign="top"><b>A1</b></td><td valign="top">✅ 通过</td><td>
+<b>本次改动是否触及界面路径（packages/topos-app/src、packages/topos-ui/src、任何插件 src 下的 .css/.tsx 或 surface* 目录）？若触及，change 的 assets 里是否有满足 control/rules/ux-design-workflow.md「真机证据」的桌面端真机截图或录屏，且 tasks.md 与 PR 引用了它们？</b><br>
+改动触及界面路径（packages/topos-app/src/.../dock-shell.ts；插件 src 下 member-board.module.css、MemberCard.tsx，二者…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：改动触及界面路径（packages/topos-app/src/.../dock-shell.ts；插件 src 下 member-board.module.css、MemberCard.tsx，二者同在 surface-cards 目录），规则适用。规则列出的 1–3 项在 change 的 assets、tasks.md 与 PR 草稿中全部满足；第 4 项 pr-report --attach 按条目约定由 PR 报告门禁在推送后核对，不在本条替代。四张图实际打开过：均为 macOS 原生窗口，带红黄绿窗口按钮、圆角窗框和原生标题栏，不是浏览器标签页或夹具，且画面确实是平铺后的长成员卡。</p>
+<p><b>证据</b></p>
+<ul>
+<li>核对文件（change 的 assets/）：live-dark-member-card-flat-1280-68c99e1d4.png（2560x1600）、live-dark-member-card-narrow-820-68c99e1d4.png（1640x1600）、live-light-member-card-flat-1280-68c99e1d4.png（2560x1600）、live-light-member-card-narrow-820-68c99e1d4.png（1640x1600），标注构建短 SHA 68c99e1d4，亮暗各两张，其中窄窗 820 亮暗各一张。</li>
+<li>SHA 关系：68c99e1d4 是 HEAD 219e5a315 的祖先</li>
+<li>68c99e1d4..HEAD 只动了 assets 与 tasks.md，没有产品代码，所以构建内容与待评审内容一致。</li>
+<li>引用：tasks.md 第 8 行标注构建，第 10/12/14/16 行内嵌四张图</li>
+<li>PR 草稿 pr-card-body.md 的「## 真机验收」段写明构建 68c99e1d4，并以文件名和图片链接引用四张图。</li>
+<li>重点复核的疑点：HEAD 的两张暗色图与 374872a64（19:24，当时标注 c8ac4c721）的 blob 完全相同（b3a2bfbfc、32d9149a4），早于 68c99e1d4 的提交时间 20:26:51，219e5a315 的 git 记录也显示为 R100 重命名，表面上像把旧图改名成新 SHA。</li>
+<li>逐项核查后排除：(1) scratchpad/shots-68c99e1d4/ 下有这轮的原始文件，创建时间彼此错开（亮宽 20:38:13、亮窄 20:39:07、暗宽 20:39:33、暗窄 20:39:36），全部晚于构建完成时间</li>
+<li>(2) card-build2.log 创建于 20:27:11、结束于 20:30:10，reflog 显示这段时间 HEAD 停在 68c99e1d4（下一提交在 20:31:43），产物是本 worktree 的 release 版 小搭.app，card-lib.sh 从这份 .app 启动并将 SHA 写为 68c99e1d4</li>
+<li>(3) 这个示例会话的画面是确定性的，所以相同画面重拍能逐字节相同：19:22–19:23 那批 card-shots/flat/head 三份暗色文件创建时间不同但 sha256 相同（734c5efe5b79）</li>
+<li>亮宽新旧两版像素比对只差 5 个像素、最大差值 1，是两次独立拍摄</li>
+<li>亮窄新版换了滚动位置，差异 314167 像素。</li>
+<li>两张暗色图的哈希相同是因为重拍结果未变，不是旧图冒充。</li>
+<li>仍需说明：出处依据是 scratchpad 里的本地痕迹，不在仓库内</li>
+<li>PNG 元数据里没有构建标识，画面本身无法证明构建号。</li>
+<li>非阻断观察：四张图拍到的是卡片中后段到结尾（亮窄为第 37–53 段，其余为第 50–60 段），没有拍到成员卡抬头。</li>
+<li>规则未要求，PR 证据缺口段已如实列出未覆盖的场景。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>packages</code>：packages 下的界面路径：packages/topos-app/src/features/conversation/ui/activity/dock-shell.ts 命中 topos-app/src；packages/topos-plugin-team/src/surface-cards/MemberCard.tsx 与 member-board.module.css 命中插件 src 下的 .tsx/.css 及 surface* 目录。packages/topos-plugin-contract/src/surface-bridge.ts 不是 .css/.tsx，也不在 surface* 目录，只改高度上限常量；其余文件都在 test/ 下。成员卡平铺的画面由四张 68c99e1d4 真机图覆盖：60 段结论在卡内铺开，卡内无局部滚动条，亮窄图可见对话区自身的回到底部按钮。dock-shell 的定位修复与 surface-bridge 的上限放宽没有真机画面，tasks.md 与 PR 证据缺口段均已写明，前者为单元用例，后者为契约解析层用例。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="1" valign="top"><b>domain</b><br><sub>1/1 通过</sub></td><td valign="top"><b>D1</b></td><td valign="top">✅ 通过</td><td>
+<b>本次改动是否保持对应领域的状态、权限和数据不变量，并覆盖异常与回滚路径？</b><br>
+本次改动保持了 topos-team-card-inline-flow D1-D6 与 spec 两条 Requirement 声明的不变量，未发现范围内反例：卡片不再限高、卡内无纵向滚动容器…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：上报上限只改一处常量，违例仍被拒而非截断；定位长目标时顶部对齐、放得下时仍居中。非阻断事项：topos-monitor-workspace-context/specs/monitor/spec.md 第 46、56 行仍写着卡内滚动区 SHALL，只在其 design.md 加了推翻说明，该 spec 没加；这是文档一致性问题，不在本条目 packages/** 范围内，且新 change 已明确推翻。</p>
+<p><b>证据</b></p>
+<ul>
+<li>上报链路：member-cards standalone.tsx -&gt; reportHeight -&gt; surface.report，surface-bridge.ts:517 是全仓唯一判定 SURFACE_REPORT_MAX_HEIGHT 的地方，代码里无残留 20000 钳制</li>
+<li>超限沿用 catch 吞掉后停在旧高度的既有行为，符合 D5。</li>
+<li>定位链路：ActiveDock 与 revealPluginCard 都走 navigateToDockTarget，两个 scrollIntoView 都已改</li>
+<li>真实转录的 AppTranscript.tsx:268 带 data-scroll-pane，会话区顶部无 sticky 遮盖或 scroll-padding。</li>
+<li>折叠目标在展开前量高按 center，抬头留在视口内，不违反开头可见。</li>
+<li>贴底：Trail 的 useEffect 删除后，scroll-pin.ts 的 ResizeObserver 观察 pane 首子节点，高度上报 -&gt; group 高度 -&gt; 虚拟画布高度变化时跟随，符合 D3。</li>
+<li>残留：--board-card-max-height 全仓零引用</li>
+<li>member-board.module.css 无 max-height 与纵向 overflow</li>
+<li>.assignment、.reason 仍 pre-wrap + overflow-wrap:anywhere，去掉 overflow 不产生横向裁切</li>
+<li>topos-ui 的 ProcessSteps 与 markdown 无纵向限高。</li>
+<li>实跑（评审本机，未提交回执）：plugin-contract inspector-surface 7 过，app dock-reveal-block 4 过，plugin-team test/surface-cards 65 过，member-card-height.browser 10 过。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>packages</code>：packages 区域 9 个文件逐一核对：dock-shell.ts 的 revealBlockOf 判据通用、不含插件词；surface-bridge.ts 只放宽常量；MemberCard.tsx 与 member-board.module.css 去掉限高、局部滚动和贴底，抬头 flex-shrink:0 与整行开合保留；member-board.module.css 只被 surface-cards 使用，活动面板用自己的样式，不受影响；3 份测试文件与新增 dock-reveal-block 用例覆盖新不变量，并实跑通过。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="3" valign="top"><b>behavior</b><br><sub>3/3 通过</sub></td><td valign="top"><b>scope-and-accounting</b></td><td valign="top">✅ 通过</td><td>
+<b>改动是否只解决本次需求，提交与任务说明中的完成项能否逐项在实现中找到？</b><br>
+改动集中在三件事：去掉成员卡与留言卡的限高和纵向局部滚动、放宽上报高度上限、长目标顶部对齐，都能追溯到 proposal 与 D1~D6。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：tasks 的勾选项都能在实现或提交里找到，无无关扩展。--board-card-max-height 在 packages 下已无残留，SURFACE_REPORT_MAX_HEIGHT 只有 surface-bridge.ts 一处定义和校验，没有重复事实来源。</p>
+<p><b>证据</b></p>
+<ul>
+<li>git diff origin/main...HEAD</li>
+<li>git grep board-card-max-height -- packages 无结果</li>
+<li>f8265c4e9 只含 openspec 文件，先于实现提交</li>
+<li>68c99e1d4 之后 packages 无差异，截图文件名对应的构建即最终代码</li>
+<li>member-card-store.ts:43 TEXT_LIMIT=24_000 与 D5 所述一致</li>
+<li>被推翻的两份 design 与 unified-plugin-boundary 已加改判说明</li>
+<li>活动面板 TeamRoster.tsx 用自己的 TeamMemberCard，未引用 member-board.module.css，与 proposal 的范围声明一致。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>end-to-end-wire</b></td><td valign="top">✅ 通过</td><td>
+<b>新行为是否从真实入口贯穿到用户可观察的结果，并保持相关作用域、事件与存储不变量？</b><br>
+高度链路和定位链路都贯穿到用户可见结果。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：纯文档部分不改变行为。没有事件或存储改动。</p>
+<p><b>证据</b></p>
+<ul>
+<li>高度：reportHeight（surface-shared/platform.ts）量真实高度上报，经 parseSurfacePlatformRequest（surface-bridge.ts:517 的上限），到 LiveInstanceGroup.tsx:93-94 的 onReport 与 :145 的内联 height，App 侧无其他高度封顶</li>
+<li>standalone.css 已解除文档根固定高度。</li>
+<li>跟随：对话区 scroll-pin.ts 的 watchPinned 观察 pane 首子节点增高，iframe 落点变高时触发 followPinned，所以删除 Trail 贴底后跟随由它接管。</li>
+<li>定位：活动面板经 conversation.reveal -&gt; revealPluginCard（reveal-card.ts）-&gt; navigateToDockTarget，两档都走 revealBlockOf</li>
+<li>data-scroll-pane 在 AppTranscript.tsx:268 真实存在，data-dock-card-targets 在 LiveInstanceGroup 外层节点上。</li>
+<li>失败路径：上报被拒时 client.report().catch 吞掉，停在旧高度，抬到 200000 后仅异常值触发</li>
+<li>iframe 加载失败分支不受影响。</li>
+<li>横向：去掉 overflow-y 后 .content/.trail 的隐式 overflow-x 也没了，但 markdown.css 的 code-block-body 与 table-wrapper 自带 overflow-x:auto，.assignment/.reason 有 overflow-wrap:anywhere，D4 成立。</li>
+<li>process-card.module.css 只有 overflow-x，无纵向滚动容器或 max-height。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>discriminating-evidence</b></td><td valign="top">✅ 通过</td><td>
+<b>测试与人工核对是否能区分正确实现和关键错误，未覆盖的风险是否如实说明？</b><br>
+关键失效模式都有区分力，未覆盖项在 tasks 已知口子里如实写明，结论未超出证据。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：有一处非阻断缺口：dock-reveal-block 用例的高度 400/2400 与 pane 800、jsdom window.innerHeight 768 同时成立，把 room 改成只用 window.innerHeight 不会变红，因此没有钉住「比对话区视口高」这条判据。该变异是推理得出，未实跑。只影响卡高介于 pane 与窗口高度之间的窄区间，核心的 start/center 分支仍被区分。</p>
+<p><b>证据</b></p>
+<ul>
+<li>本地复跑通过：dock-reveal-block 4/4、inspector-surface 7/7、team-board-height 与 density、trail 共 6/6、member-card-height 浏览器用例 10/10。</li>
+<li>浏览器用例在 1200/390 两档向导轨追加 4000px，同时断言卡片增高不少于该值且卡内无可滚动元素</li>
+<li>导轨加回限高时 after.card 不会增长，tasks 的变异说法在逻辑上成立（本次未实跑该变异）。</li>
+<li>team-board-height 去注释后扫整份样式表，覆盖 .content/.reason/.assignment。</li>
+<li>inspector-surface 用 50000 接受、200001 拒绝区分旧上限与新上限。</li>
+<li>截图（live-dark-member-card-flat-1280-68c99e1d4.png）显示第 60 段结论完整铺开、卡内无滚动条。</li>
+<li>tasks 明确记录：定位修复未在真机点击验证、Windows 未验证、运行中增长只有近似用例、上报上限只有解析层用例、失败卡与指令原文真机未覆盖。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td rowspan="2" valign="top"><b>omission</b><br><sub>2/2 通过</sub></td><td valign="top"><b>O1</b></td><td valign="top">✅ 通过</td><td>
+<b>首轮通过理由有哪些未经验证的假设？沿变化调用链、异步回写、持久化和错误路径寻找具体反例。</b><br>
+逐项给首轮结论找反例，没有找到规格支持范围内可触发的阻断反例。
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：本次不涉及持久化、事件、锁或票据，共享资源交错提交不适用。有两处非阻断发现：一组卡极端长时超过 200000 的降级未单独验证，以及 reveal 判据未钉死 pane 优先于 window.innerHeight。</p>
+<p><b>证据</b></p>
+<ul>
+<li>共享状态：差异只有 CSS、一个 React 卡片组件、一个常量、一个定位纯函数和文档，无存储写入、锁或异步回写，资源写入键与锁范围不适用。</li>
+<li>反例 1，定位还有别的居中路径：git grep scrollIntoView 只有 dock-shell 两处走 revealBlockOf</li>
+<li>ConversationOutline.tsx:69 与 use-transcript-virtualizer.ts 的 centerMountedTarget 也居中，但目标是大纲轮次锚点，不是活动面板定位，长轮次居中是存量行为，不在 D6 与 spec 范围。</li>
+<li>反例 2，量高早于增高：expandTaskCardIfCollapsed 的 click 后 React 未必已提交，LiveInstanceGroup 载入期高度也可能是 FIRST_LOAD_HEIGHT，于是判成 center。</li>
+<li>但目标此后向下增高，顶部留在视口中段，开头仍可见，不违反 spec。</li>
+<li>反例 3，顶部被遮挡：--activity-dock-top 全仓无赋值，pane 无 sticky 或 scroll-padding</li>
+<li>真机截图 live-light-member-card-narrow-820 显示内容在标题栏下被裁、输入框在 pane 之外，start 对齐不被遮。</li>
+<li>反例 4，贴底跟随断线：ConversationWorkspace.tsx:500 挂载 ScrollToLatest，watchPinned 观察 pane 与 .list，增高时 followPinned 接管，删除 Trail 贴底未断链。</li>
+<li>反例 5，虚拟化：use-transcript-virtualizer.ts 的 updateSize 对视口上方 item 补偿 scrollTop</li>
+<li>卸载的卡定位返回 missing 走既有反馈</li>
+<li>重挂跳变已写入 tasks 已知口子。</li>
+<li>反例 6，横向溢出：去掉 overflow-y 后隐式 overflow-x 消失。</li>
+<li>.content/.reason/.assignment 有 overflow-wrap:anywhere，markdown.css:75 同</li>
+<li>code-block-body、table-wrapper、process-card.module.css:181/228 自带横向滚动</li>
+<li>markdown.css:155/319 的 max-width:100% 管图片和 mermaid svg。</li>
+<li>.expert 是 flex 列，子项横轴拉伸，宽内容不撑卡。</li>
+<li>反例 7，卡内仍有别的纵向滚动：ProcessSteps.tsx、process-card.module.css、process-steps.module.css 无 maxHeight/max-height</li>
+<li>markdown.css 的 mermaid 块虽 overflow:auto，但无高度约束不会出纵向条。</li>
+<li>反例 8，上报链有第二道上限：20000 在 packages 的 src 下已无残留，SURFACE_REPORT_MAX_HEIGHT 只在 surface-bridge.ts:517 校验，LiveInstanceGroup 与 ConversationOverlays 不再封顶。</li>
+<li>非阻断 A：D5 写 2.4 万字依据，member-card-store.ts:43 注明实例载荷不超过 64 KiB，一组 7 到 13 张满载长卡在窄窗下才可能逼近 200000。</li>
+<li>D5 声明该上限只拦异常值，超出时停在旧高度，iframe 内出滚动条，内容不丢，属于声明的保守行为。</li>
+<li>非阻断 B：dock-reveal-block 的 400/2400 同时小于和大于 pane 800 与 jsdom 视口 768，把 room 改成只用 window.innerHeight 不变红（推理，未实跑）。</li>
+<li>仅影响卡高介于两者之间的窄区间。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>openspec</code>：核对 design D1 至 D6、spec 与 tasks 的已知口子：虚拟化重挂、一组卡只定位到组顶、并行运行贴底、描边扫不到等反例都已如实记录。tasks 中“真机示例远低于 20000px”未把 D5 的上限链路说成已验证。</li>
+<li><code>packages</code>：实读 dock-shell.ts、scroll-pin.ts、use-transcript-virtualizer.ts、LiveInstanceGroup.tsx、platform.ts reportHeight、surface-bridge.ts、member-board.module.css、standalone.css、ProcessSteps 相关样式和 markdown.css，上述 8 个反例均排除，2 处为非阻断。</li>
+</ul>
+</details>
+</td></tr>
+<tr><td valign="top"><b>O2</b></td><td valign="top">✅ 通过</td><td>
+<b>首轮是否漏检旧断言削弱、规格验收遗漏或把未运行的测试说成通过？</b><br>
+被删断言都对应 D1 明确推翻的旧行为，或已被更宽的扫描取代…
+<details><summary>完整理由与证据</summary>
+<p><b>理由</b>：spec 验收都有对应证据或已声明缺口；回执和本地复跑一致，没有把未运行的测试说成通过。唯一差异是监控 change 的旧 spec 文本未加改判说明，不影响本次验收，判为非阻断。</p>
+<p><b>证据</b></p>
+<ul>
+<li>旧断言对照：team-board-height.test.ts 删除的 max-height、.content 滚动与 min-height、.reason 上限、.entry 立列，都是 D1 推翻的“卡内限高滚动”实现</li>
+<li>两张卡不滚的断言被全表 overflow(-y) 扫描取代且更严</li>
+<li>.meta 不收缩保留在 team-card-density.test.ts。</li>
+<li>surface-preview 下无贴底用例被删，差异中只有注释改动。</li>
+<li>inspector-surface 从 20001 改为 200001 拒绝，并新增 50000 接受，能区分新旧上限。</li>
+<li>规格验收：长内容卡有 member-card-height 浏览器用例（1200/390 两档）</li>
+<li>多张卡一条滚动条与滚轮不被截住靠真机证据，tasks 已写明</li>
+<li>收起恢复由既有 96px 用例覆盖</li>
+<li>定位两个场景由 dock-reveal-block 四档覆盖，真机点击未验证已写明。</li>
+<li>回执：node tools/affected-tests-receipt.mjs verify 通过，回执 tree fc4d320bd340 与 head 219e5a315 等于当前 HEAD 及其 tree，计划含 @topos/app 与 @topos/plugin-team 的 test:browser。</li>
+<li>本次复跑：dock-reveal-block 4/4、inspector-surface 7/7、team-board-height 加 team-card-density 4/4、member-card-height 浏览器用例 10/10，plugin-team 的 test:browser 用例实际执行。</li>
+<li>未验证项：tasks 中“改回一律居中两档变红”“加回导轨限高两档变红”两条变异本次未实跑，只按用例逻辑判断成立</li>
+<li>Windows、运行中真实增长、超过 20000px 的端到端上报、失败卡与指令原文真机、定位真机点击，均已在 tasks 声明，本次也未验证。</li>
+<li>非阻断差异：openspec/changes/topos-monitor-workspace-context/specs/monitor/spec.md:46、52、56 仍写“卡内滚动”“卡片限高 SHALL”“SHALL 留在原卡内滚动区”，本分支只在同一 change 的 design.md 加了改判说明，spec 本身未标注。</li>
+<li>这是已被裁决推翻的历史文本，不是本次验收遗漏，但读 spec 的人会看到相反的 SHALL。</li>
+</ul>
+<p><b>区域核查</b></p>
+<ul>
+<li><code>openspec</code>：逐条对照 team-card-inline-flow 的 spec 场景与 design 验收映射，均有用例、真机证据或已声明缺口。真机截图文件名对应 68c99e1d4，git diff 68c99e1d4 HEAD -- packages 为空，确认是最终代码构建。旧 monitor spec 未标注改判，非阻断。</li>
+<li><code>packages</code>：逐段比对 team-board-height、team-card-density、inspector-surface 的删改，没有发现未被裁决支持的断言削弱。复跑 4 个受影响用例文件全部通过，并核对回执计划含两包浏览器用例。</li>
+</ul>
+</details>
+</td></tr>
+</tbody>
+</table>
+
+- `review/ux`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/plugin-boundary`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/architecture`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/clean-code`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/device-acceptance`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/domain`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/behavior`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）
+- `review/omission`
+  - 模型来源：宿主模型未记录（普通评审有效；模型与上下文独立性未核验）；相对首轮的代理上下文独立性未核验
+
+<sub>由 `sumi pr-report` 生成；再次运行会更新本评论。PR：https://github.com/fantasticit/topos/pull/374</sub>
+
+![暗色窗口1280](https://github.com/user-attachments/assets/192f3025-ad88-4684-8a10-3b194df8148a)
+
+![暗色窄窗820](https://github.com/user-attachments/assets/62dcc905-495a-4e22-93d1-097a277ceebd)
+
+![亮色窗口1280](https://github.com/user-attachments/assets/f41c1317-e1e1-4b20-9f3c-e9b09910aca1)
+
+![亮色窄窗820](https://github.com/user-attachments/assets/d3c2e0f1-8033-4460-b987-2b66bca74365)
