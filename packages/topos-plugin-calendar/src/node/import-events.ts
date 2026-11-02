@@ -5,6 +5,7 @@ export interface Meeting {
   externalId: string;
   title: string;
   notes: string;
+  notesHtml?: string | undefined;
   startAt: number;
   endAt: number;
   allDay: boolean;
@@ -61,6 +62,7 @@ export function importMeetings(
       source,
       title: event.title,
       notes: event.notes,
+      notesHtml: event.notesHtml,
       date: localDate(event.startAt),
       dueAt: event.endAt,
       remindAt: event.cancelled || event.endAt <= now ? null : event.remindAt,
