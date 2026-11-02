@@ -23,7 +23,7 @@
  */
 import { Button } from 'antd';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { expertIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { processState } from '@topos/ui/shared/lib/process-names.js';
@@ -171,17 +171,9 @@ function Trail(props: {
   running: boolean;
   omitted?: number | undefined;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const { running, trail } = props;
-  useEffect(() => {
-    const node = ref.current;
-    if (node === null || !running) {
-      return;
-    }
-    node.scrollTop = node.scrollHeight;
-  }, [running, trail]);
   return (
-    <div ref={ref} className={styles.trail} data-member-trail-rows={String(trail.length)}>
+    <div className={styles.trail} data-member-trail-rows={String(trail.length)}>
       {/*
        * 行由 `@topos/ui` 的 `ProcessSteps` 画：工具与思考是转录同一张过程卡，段落是同一种正文容器；
        * 收尾后封存的历史卡在回放里用的也是它。

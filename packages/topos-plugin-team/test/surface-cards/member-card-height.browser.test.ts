@@ -82,6 +82,41 @@ describe('内嵌成员卡的可见展开', () => {
     },
   );
 
+  it.each([
+    { width: 1200, scheme: 'light' },
+    { width: 390, scheme: 'dark' },
+  ])('长内容铺满卡片，卡内没有纵向滚动：$width / $scheme', async ({ width, scheme }) => {
+    const page = await browser.newPage({ viewport: { width, height: 96 } });
+    try {
+      await page.goto(
+        `${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards&scheme=${scheme}`,
+      );
+      const trail = page.locator('[data-member-trail-rows]').first();
+      await trail.waitFor();
+      const before = await cardGeometry(page);
+      const lineHeight = 20;
+      const lines = 200;
+      await trail.evaluate((node, size) => {
+        const long = document.createElement('div');
+        long.style.height = `${String(size)}px`;
+        node.append(long);
+      }, lineHeight * lines);
+      const after = await cardGeometry(page);
+      const scrollers = await page.locator('[data-member-name]').evaluateAll(
+        (cards) =>
+          cards
+            .flatMap((card) => [card, ...card.querySelectorAll('*')])
+            .filter((node) => node.scrollHeight > node.clientHeight + 1)
+            .filter((node) => /auto|scroll/.test(getComputedStyle(node).overflowY)).length,
+      );
+
+      expect(after.card).toBeGreaterThanOrEqual(before.card + lineHeight * lines);
+      expect(scrollers).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
   it.each([1200, 390])('标题行在收缩对齐的容器里仍覆盖整张卡：%ipx', async (width) => {
     const page = await browser.newPage({ viewport: { width, height: 600 } });
     try {
