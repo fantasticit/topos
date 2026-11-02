@@ -3,11 +3,15 @@ import {
   chooseToolbarFit,
   fitsToolbarGeometry,
   fitsToolbarText,
+  fitsSummonLabel,
+  geometryTolerance,
   minimumModelLabelWidth,
+  toolbarFits,
+  toolbarUpgradeSpare,
   type ToolbarFit,
+  type ToolbarLabelWidths,
 } from './composer-toolbar-fit.js';
 
-const order: readonly ToolbarFit[] = ['full', 'icons', 'tight', 'wrapped'];
 const controlSelector = [
   '[data-plus-toggle]',
   '[data-composer-attach]',
@@ -26,22 +30,35 @@ function visible(element: Element): boolean {
 }
 
 function clipped(element: Element): boolean {
-  return element.scrollWidth > element.clientWidth + 1;
+  return element.scrollWidth > element.clientWidth + geometryTolerance;
 }
 
-function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): void {
-  const right = toolbar.children[1] as HTMLElement | undefined;
+function rightAndModel(toolbar: HTMLElement) {
+  const right = toolbar.querySelector<HTMLElement>('[data-composer-tools="right"]');
   const model = right?.querySelector<HTMLElement>('[data-composer-model]');
   const label = model?.querySelector('span');
   const modelWrapper = model?.parentElement;
-  if (!right || !model || !label || !modelWrapper) {
+  return right && model && label && modelWrapper ? { right, model, label, modelWrapper } : null;
+}
+
+function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): void {
+  const right = toolbar.querySelector<HTMLElement>('[data-composer-tools="right"]');
+  if (!right) {
     return;
   }
+  right.style.minWidth = '';
+  const parts = rightAndModel(toolbar);
+  if (parts === null) {
+    return;
+  }
+  const { model, label, modelWrapper } = parts;
+  modelWrapper.style.minWidth = '';
   const fixed = [...right.children].filter((child) => child !== modelWrapper);
   const gap = Number.parseFloat(getComputedStyle(right).columnGap) || 0;
   const modelWidth = model.getBoundingClientRect().width;
   const labelWidth = label.getBoundingClientRect().width;
-  const minimumModelWidth = modelWidth - labelWidth + minimumModelLabelWidth;
+  const minimumModelWidth =
+    modelWidth - labelWidth + Math.min(label.scrollWidth, minimumModelLabelWidth);
   const minimumRightWidth =
     fixed.reduce((width, child) => width + child.getBoundingClientRect().width, minimumModelWidth) +
     gap * fixed.length;
@@ -49,9 +66,29 @@ function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): void {
   modelWrapper.style.minWidth = fit === 'wrapped' ? `${minimumModelWidth}px` : '';
 }
 
+function labelMeasurements(toolbar: HTMLElement): {
+  actual: ToolbarLabelWidths;
+  natural: ToolbarLabelWidths;
+} {
+  const labels = {
+    workspace: '[data-workspace-pick] > span',
+    permission: '[data-permission-pick] > span',
+    thinking: '[data-composer-thinking] > span',
+    model: '[data-composer-model] > span',
+  };
+  const actual = {} as Record<keyof ToolbarLabelWidths, number>;
+  const natural = {} as Record<keyof ToolbarLabelWidths, number>;
+  for (const key of Object.keys(labels) as (keyof ToolbarLabelWidths)[]) {
+    const label = toolbar.querySelector<HTMLElement>(labels[key]);
+    actual[key] = label?.getBoundingClientRect().width ?? Number.POSITIVE_INFINITY;
+    natural[key] = label?.scrollWidth ?? Number.POSITIVE_INFINITY;
+  }
+  return { actual, natural };
+}
+
 function geometryFits(toolbar: HTMLElement, fit: ToolbarFit): boolean {
   const boundary = toolbar.getBoundingClientRect();
-  const right = toolbar.children[1];
+  const right = toolbar.querySelector('[data-composer-tools="right"]');
   const controls = [
     ...toolbar.querySelectorAll(controlSelector),
     ...[...(right?.children ?? [])].filter(
@@ -59,37 +96,49 @@ function geometryFits(toolbar: HTMLElement, fit: ToolbarFit): boolean {
     ),
   ].filter(visible);
   const rectangles = controls.map((element) => element.getBoundingClientRect());
-  const labelWidths = [
-    '[data-workspace-pick] > span',
-    '[data-permission-pick] > span',
-    '[data-composer-thinking] > span',
-    '[data-composer-model] > span',
-  ].map((selector) => toolbar.querySelector(selector)?.getBoundingClientRect().width ?? Infinity);
+  const { actual, natural } = labelMeasurements(toolbar);
   const summon = toolbar.querySelector('[data-summon-chip]');
-  const textFits = fitsToolbarText(fit, labelWidths, summon !== null && clipped(summon));
-  return fitsToolbarGeometry(boundary, rectangles, !textFits);
+  const summonLabel = toolbar.querySelector('[data-summon-label]');
+  const summonClipped = summonLabel !== null && clipped(summonLabel);
+  const textFits = fitsToolbarText(fit, actual, summonClipped, natural);
+  const chipFits =
+    summon === null ||
+    (summonLabel !== null &&
+      fitsSummonLabel(summonLabel.getBoundingClientRect().width, summonLabel.scrollWidth));
+  return chipFits && fitsToolbarGeometry(boundary, rectangles, !textFits);
 }
 
-function measure(toolbar: HTMLElement, current: ToolbarFit | null): ToolbarFit {
-  const fits: boolean[] = [];
-  const spare: number[] = [];
-  const width = toolbar.clientWidth;
-  for (const fit of order) {
-    toolbar.dataset.toolbarFit = fit;
-    allocateGroups(toolbar, fit);
-    fits.push(geometryFits(toolbar, fit));
-    if (current !== null && order.indexOf(fit) < order.indexOf(current)) {
-      toolbar.style.width = `${String(Math.max(0, width - 8))}px`;
-      spare.push(geometryFits(toolbar, fit) ? 8 : 0);
-      toolbar.style.removeProperty('width');
-    } else {
-      spare.push(0);
+function measureAndWriteToolbarFit(toolbar: HTMLElement, current: ToolbarFit | null): ToolbarFit {
+  const probe = toolbar.cloneNode(true) as HTMLElement;
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.pointerEvents = 'none';
+  probe.style.width = `${toolbar.getBoundingClientRect().width}px`;
+  toolbar.parentElement?.append(probe);
+  try {
+    const fits: boolean[] = [];
+    const hasSpare: boolean[] = [];
+    for (const fit of toolbarFits) {
+      probe.dataset.toolbarFit = fit;
+      allocateGroups(probe, fit);
+      fits.push(geometryFits(probe, fit));
+      if (current !== null && toolbarFits.indexOf(fit) < toolbarFits.indexOf(current)) {
+        probe.style.width = `${Math.max(0, toolbar.clientWidth - toolbarUpgradeSpare)}px`;
+        hasSpare.push(geometryFits(probe, fit));
+        probe.style.width = `${toolbar.getBoundingClientRect().width}px`;
+      } else {
+        hasSpare.push(false);
+      }
     }
+    const next = chooseToolbarFit(current, fits, hasSpare);
+    if (toolbar.dataset.toolbarFit !== next) {
+      toolbar.dataset.toolbarFit = next;
+    }
+    allocateGroups(toolbar, next);
+    return next;
+  } finally {
+    probe.remove();
   }
-  const next = chooseToolbarFit(current, fits, spare);
-  toolbar.dataset.toolbarFit = next;
-  allocateGroups(toolbar, next);
-  return next;
 }
 
 export function useComposerToolbarFit() {
@@ -101,9 +150,7 @@ export function useComposerToolbarFit() {
       return;
     }
     const update = () => {
-      const next = measure(toolbar, current.current);
-      current.current = next;
-      toolbar.dataset.toolbarFit = next;
+      current.current = measureAndWriteToolbarFit(toolbar, current.current);
     };
     update();
     if (typeof ResizeObserver === 'undefined') {
@@ -114,14 +161,13 @@ export function useComposerToolbarFit() {
     for (const group of toolbar.children) {
       observer.observe(group);
     }
-    for (const control of toolbar.querySelectorAll(controlSelector)) {
-      observer.observe(control);
-    }
-    const modelLabel = toolbar.querySelector('[data-composer-model] > span');
-    if (modelLabel) {
-      observer.observe(modelLabel);
-    }
     return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const toolbar = ref.current;
+    if (toolbar !== null) {
+      current.current = measureAndWriteToolbarFit(toolbar, current.current);
+    }
   });
   return ref;
 }

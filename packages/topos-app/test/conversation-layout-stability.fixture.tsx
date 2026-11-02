@@ -6,8 +6,10 @@ import 'antd/dist/reset.css';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
+import { useState } from 'react';
 import { useDockHeight } from '@/features/conversation/application/activity/use-dock-height.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import { ComposerAddressContext } from '@/features/conversation/ui/composer/composer-address.js';
 import { ComposerThinking } from '@/features/conversation/ui/composer/ComposerThinking.js';
 import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
 import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
@@ -141,7 +143,9 @@ function ImageTile() {
 
 function Dock() {
   const ref = useDockHeight(true);
+  const [addressed, setAddressed] = useState(false);
   const composerWidth = Number(query.get('composerWidth'));
+  const modelName = query.get('modelName');
   return (
     <div
       ref={ref}
@@ -153,40 +157,53 @@ function Dock() {
           : undefined
       }
     >
-      <AppComposer
-        workspaceId="fixture"
-        workspaces={[{ id: 'fixture', name: '一个名字很长的工作区' }]}
-        sandboxMode="workspace-write"
-        placement="transcript"
-        dispatch={() => undefined}
-        {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
-        // 给了上传才有附件按钮：左组的宽度要按真实内容算。
-        onUpload={async () => ({ path: 'uploads/a.png' })}
-        // 工具条扩展位占一个 28px 的格子：右组的宽度要按真实内容算。
-        toolbarAddons={
-          query.get('addons') === 'none'
-            ? null
-            : Array.from({ length: query.get('addons') === 'double' ? 2 : 1 }, (_, index) => (
-                <span
-                  key={index}
-                  data-composer-addon
-                  style={{ width: 28, height: 28, flex: 'none' }}
-                />
-              ))
-        }
-        onComposerSendShortcutChange={() => undefined}
-        models={MODELS}
-        currentModelId="model"
-        thinkingControl={
-          <ComposerThinking
-            invalid={query.get('thinking') === 'invalid'}
-            config={{ kind: 'toggle', mapping: 'thinking.type', defaultValue: 'disabled' } as never}
-            value={undefined}
-            onChange={() => undefined}
-            onConfigure={() => undefined}
-          />
-        }
-      />
+      {query.get('toggleAddress') === 'true' ? (
+        <button type="button" data-toggle-address onClick={() => setAddressed((value) => !value)} />
+      ) : null}
+      <ComposerAddressContext.Provider
+        value={{ holder: addressed ? 'fixture' : undefined, annotate: () => undefined }}
+      >
+        <AppComposer
+          workspaceId="fixture"
+          workspaces={[{ id: 'fixture', name: '一个名字很长的工作区' }]}
+          sandboxMode="workspace-write"
+          placement="transcript"
+          dispatch={() => undefined}
+          {...(query.get('summon') === 'long' ? { summon: LONG_SUMMON } : {})}
+          // 给了上传才有附件按钮：左组的宽度要按真实内容算。
+          onUpload={async () => ({ path: 'uploads/a.png' })}
+          // 工具条扩展位占一个 28px 的格子：右组的宽度要按真实内容算。
+          toolbarAddons={
+            query.get('addons') === 'none'
+              ? null
+              : Array.from({ length: query.get('addons') === 'double' ? 2 : 1 }, (_, index) => (
+                  <span
+                    key={index}
+                    data-composer-addon
+                    style={{ width: 28, height: 28, flex: 'none' }}
+                  />
+                ))
+          }
+          onComposerSendShortcutChange={() => undefined}
+          models={
+            modelName === null
+              ? MODELS
+              : ([{ ...MODELS[0], displayName: modelName }] as readonly ListedModel[])
+          }
+          currentModelId="model"
+          thinkingControl={
+            <ComposerThinking
+              invalid={query.get('thinking') === 'invalid'}
+              config={
+                { kind: 'toggle', mapping: 'thinking.type', defaultValue: 'disabled' } as never
+              }
+              value={undefined}
+              onChange={() => undefined}
+              onConfigure={() => undefined}
+            />
+          }
+        />
+      </ComposerAddressContext.Provider>
     </div>
   );
 }

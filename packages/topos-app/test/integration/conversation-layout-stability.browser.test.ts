@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
 import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
+import { minimumSummonLabelWidth } from '@/features/conversation/ui/composer/composer-toolbar-fit.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let server: ViteDevServer;
@@ -286,6 +287,124 @@ describe.each([
       const label = await frameOf(page, '[data-workspace-pick] > span');
       expect(label.right - label.left).toBeGreaterThan(1);
       await expect.poll(() => page.locator('[data-composer-compact-icon]').isVisible()).toBe(false);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it.each(['gpt-5', 'Claude', ''])('短模型名在宽输入框维持完整档', async (modelName) => {
+    const baseline = await openWorkspace(browser, 1440, '&composerWidth=920&modelName=GPT-5.5');
+    const page = await openWorkspace(
+      browser,
+      1440,
+      `&composerWidth=920&modelName=${encodeURIComponent(modelName)}`,
+    );
+    try {
+      expect(await page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit')).toBe(
+        'full',
+      );
+      const shortBody = await frameOf(page, composerBody);
+      const longBody = await frameOf(baseline, composerBody);
+      expect(shortBody.bottom - shortBody.top).toBe(longBody.bottom - longBody.top);
+    } finally {
+      await page.close();
+      await baseline.close();
+    }
+  });
+
+  it('长芯片随输入框变宽不缩窄，完整与图标档不截断标签', async () => {
+    const rank = { wrapped: 0, tight: 1, icons: 2, full: 3 } as const;
+    let previousRank = -1;
+    let previousFit: keyof typeof rank | null = null;
+    let previousLabelWidth = 0;
+    let sawTight = false;
+    let sawWrapped = false;
+    for (const width of [345, 400, 480, 510, 550, 640, 660, 720, 920]) {
+      const page = await openWorkspace(
+        browser,
+        1440,
+        `&composerWidth=${String(width)}&summon=long&addons=none`,
+      );
+      try {
+        const measured = await page.evaluate(() => {
+          const toolbar = document.querySelector<HTMLElement>('[data-toolbar-fit]');
+          const chip = document.querySelector<HTMLElement>('[data-summon-chip]');
+          const label = document.querySelector<HTMLElement>('[data-summon-label]');
+          return {
+            fit: toolbar?.dataset.toolbarFit,
+            chipWidth: chip?.getBoundingClientRect().width ?? 0,
+            labelWidth: label?.getBoundingClientRect().width ?? 0,
+            naturalLabelWidth: label?.scrollWidth ?? 0,
+          };
+        });
+        const fit = measured.fit as keyof typeof rank;
+        expect(rank[fit]).toBeGreaterThanOrEqual(previousRank);
+        if (previousFit !== 'wrapped') {
+          expect(measured.labelWidth + 0.5).toBeGreaterThanOrEqual(previousLabelWidth);
+        }
+        if (fit === 'full' || fit === 'icons') {
+          expect(measured.labelWidth + 0.5).toBeGreaterThanOrEqual(measured.naturalLabelWidth);
+        }
+        if (fit === 'tight') {
+          sawTight = true;
+          expect(measured.chipWidth).toBeLessThanOrEqual(96);
+        }
+        if (fit === 'wrapped') {
+          sawWrapped = true;
+        }
+        if (fit === 'tight' || fit === 'wrapped') {
+          expect(measured.labelWidth + 0.5).toBeGreaterThanOrEqual(
+            Math.min(measured.naturalLabelWidth, minimumSummonLabelWidth),
+          );
+        }
+        previousRank = rank[fit];
+        previousFit = fit;
+        previousLabelWidth = measured.labelWidth;
+      } finally {
+        await page.close();
+      }
+    }
+    expect(sawTight).toBe(true);
+    expect(sawWrapped).toBe(true);
+  });
+
+  it('模型控件消失时清除右组旧下限', async () => {
+    const page = await openWorkspace(browser, 1440, '&composerWidth=510&toggleAddress=true');
+    try {
+      const right = page.locator('[data-composer-tools="right"]');
+      await page.evaluate(() => {
+        const group = document.querySelector<HTMLElement>('[data-composer-tools="right"]');
+        if (group) {
+          group.style.minWidth = '999px';
+        }
+        document.querySelector<HTMLButtonElement>('[data-toggle-address]')?.click();
+      });
+      await expect.poll(() => page.locator('[data-composer-model]').count()).toBe(0);
+      expect(await right.evaluate((element) => (element as HTMLElement).style.minWidth)).toBe('');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('输入文字时不反复写同一工具栏档位', async () => {
+    const page = await openWorkspace(browser, 1440, '&composerWidth=920');
+    try {
+      await page.evaluate(() => {
+        const toolbar = document.querySelector('[data-toolbar-fit]');
+        if (!toolbar) {
+          throw new Error('工具栏不存在');
+        }
+        (window as Window & { toolbarWrites?: number }).toolbarWrites = 0;
+        new MutationObserver((records) => {
+          (window as Window & { toolbarWrites?: number }).toolbarWrites! += records.length;
+        }).observe(toolbar, { attributes: true, attributeFilter: ['data-toolbar-fit'] });
+      });
+      await page
+        .locator('[data-composer-body] [contenteditable="true"]')
+        .pressSequentially('1234567890');
+      expect(
+        await page.evaluate(() => (window as Window & { toolbarWrites?: number }).toolbarWrites),
+      ).toBe(0);
     } finally {
       await page.close();
     }

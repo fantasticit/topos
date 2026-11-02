@@ -913,7 +913,7 @@ export function AppComposer(props: {
                    */}
                   <OptionalSummonChip summon={props.summon} />
                 </div>
-                <div className={styles.toolbarRight}>
+                <div className={styles.toolbarRight} data-composer-tools="right">
                   <NativeControls external={addressed}>
                     {props.toolbarAddons}
                     <ComposerModel
@@ -1037,7 +1037,7 @@ function AnsweringComposer(props: {
                   onRevealWorkspace={props.onRevealWorkspace}
                 />
               </div>
-              <div className={styles.toolbarRight}>
+              <div className={styles.toolbarRight} data-composer-tools="right">
                 <NativeControls external={props.external === true}>
                   <ComposerModel
                     models={props.models}
