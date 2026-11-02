@@ -1,4 +1,4 @@
-import { Button, Tooltip } from 'antd';
+import { Button } from 'antd';
 import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import type { ExternalTaskView } from '../model/types.js';
 import styles from './external-agent.module.css';
@@ -26,41 +26,38 @@ export function ExternalTurnActions(props: {
   return (
     <span className={styles.turnActions}>
       {turn?.usage ? (
-        <Tooltip
+        <Button
+          type="text"
+          size="small"
+          className={styles.usageButton ?? ''}
+          aria-label="查看本轮 Token 用量"
+          data-turn-usage={props.instructionId}
+          onClick={props.onOpenDetails}
           title={`输入 ${turn.usage.inputTokens.toLocaleString()} · 输出 ${turn.usage.outputTokens.toLocaleString()} · 缓存读取 ${turn.usage.cachedInputTokens.toLocaleString()} · 缓存写入 ${turn.usage.cacheWriteInputTokens.toLocaleString()}`}
         >
-          <Button
-            type="text"
-            size="small"
-            className={styles.usageButton ?? ''}
-            aria-label="查看本轮 Token 用量"
-            data-turn-usage={props.instructionId}
-            onClick={props.onOpenDetails}
-          >
-            {/*
-             * `data-usage` 标出这两格分别是输入还是输出。**不靠图标的 class 认**——
-             * 那是图标库自己生成的，换一次库就全断（换 Phosphor 时正是这么断的），
-             * 而"输入向上、输出向下"是这一行要守的语义，不该挂在表现层上。
-             */}
-            <span data-usage="input">
-              <ArrowUp size={13} aria-hidden="true" />
-              {compactTokens(turn.usage.inputTokens)}
-            </span>
-            <span data-usage="output">
-              <ArrowDown size={13} aria-hidden="true" />
-              {compactTokens(turn.usage.outputTokens)}
-            </span>
-            <span>token</span>
-            {turn.usage.inputTokens > 0 ? (
-              <span className={styles.cacheUsage}>
-                <span className={styles.cacheTrack}>
-                  <i style={{ width: `${cachePercent(turn.usage)}%` }} />
-                </span>
-                缓存 {cachePercent(turn.usage)}%
+          {/*
+           * `data-usage` 标出这两格分别是输入还是输出。**不靠图标的 class 认**——
+           * 那是图标库自己生成的，换一次库就全断（换 Phosphor 时正是这么断的），
+           * 而"输入向上、输出向下"是这一行要守的语义，不该挂在表现层上。
+           */}
+          <span data-usage="input">
+            <ArrowUp size={13} aria-hidden="true" />
+            {compactTokens(turn.usage.inputTokens)}
+          </span>
+          <span data-usage="output">
+            <ArrowDown size={13} aria-hidden="true" />
+            {compactTokens(turn.usage.outputTokens)}
+          </span>
+          <span>token</span>
+          {turn.usage.inputTokens > 0 ? (
+            <span className={styles.cacheUsage}>
+              <span className={styles.cacheTrack}>
+                <i style={{ width: `${cachePercent(turn.usage)}%` }} />
               </span>
-            ) : null}
-          </Button>
-        </Tooltip>
+              缓存 {cachePercent(turn.usage)}%
+            </span>
+          ) : null}
+        </Button>
       ) : (
         /*
          * **数字还没到，入口也得在。** 这一格此前是个不可点的 `span`——于是"还在跑、

@@ -63,4 +63,7 @@ Windows 未验证。
 
 ## 脚注提示收尾（2026-11-02）
 
-- [x] 确认 `ExternalTurnActions` 只有有数分支使用 antd `Tooltip`，其 iframe 内浮层会被一行高的视口裁切；S2 v1 局部初稿与 proposal、design、spec 已就绪，待指挥单独提交后再写回归用例和实现，变异检验结果待记录。
+- [x] 确认 `ExternalTurnActions` 只有有数分支使用 antd `Tooltip`，其 iframe 内浮层会被一行高的视口裁切；S2 v1 局部初稿与 proposal、design、spec 已单独提交（`996bfa9e3`）。
+- [x] 有数分支将原提示内容放到按钮原生 `title`，移除 antd `Tooltip`；按钮无障碍名称与点击入口保持原状。回归用例验证四项原始用量数值及悬停后没有页面浮层。旧实现下 8 条用例中新增的 1 条变红（页面出现 `role="tooltip"`），实现后 8 条通过；相邻入口用例合计 12 条通过。
+- [x] 手工变异：将按钮 `title` 暂时改成 `undefined`，8 条用例中新增的 1 条变红，其余 7 条通过；源码已逐字节还原，`diff -q` 无差异且 SHA 相同。
+- [ ] 真机验证系统原生提示能否越过单行 iframe 边界、亮暗主题及窄窗效果；本轮未验证，不把 jsdom 结果当作真机证据。

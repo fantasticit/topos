@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalTaskDetails } from '@/surface/ui/ExternalTaskDetails.js';
@@ -38,6 +38,41 @@ function TurnWithDetails(props: {
 }
 
 afterEach(cleanup);
+
+it('已有用量在脚注按钮上提供四项精确值，悬停时不生成页面浮层', async () => {
+  const usage = {
+    inputTokens: 1234,
+    outputTokens: 5678,
+    cachedInputTokens: 91011,
+    cacheWriteInputTokens: 121314,
+  };
+  const task = {
+    id: 'task',
+    sessionId: 'child',
+    ownerSessionId: 'parent',
+    revision: 1,
+    profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+    status: 'completed',
+    task: 'TASK',
+    directory: { cwd: 'C:/project', project: 'C:/project' },
+    queue: [],
+    turns: [{ id: 'turn', text: 'TASK', at: 1, status: 'completed', usage }],
+  } as ExternalTaskView;
+  vi.useFakeTimers();
+  try {
+    render(<ExternalTurnActions task={task} instructionId="turn" onOpenDetails={vi.fn()} />);
+    const button = screen.getByRole('button');
+    fireEvent.mouseEnter(button);
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    const title = button.getAttribute('title');
+    for (const value of Object.values(usage)) {
+      expect(title).toContain(value.toLocaleString());
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
 /*
  * 入口只剩用量读数之后，**"这一轮"这个身份仍要一路带到抽屉里**：从读数进去、切到
  * 发送内容，读的必须是 `old` 那一轮而不是任务最后一轮。带错的下场是屏幕上摆着
