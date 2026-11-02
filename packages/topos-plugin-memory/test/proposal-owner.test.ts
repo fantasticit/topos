@@ -92,6 +92,7 @@ describe('Memory proposal owner', () => {
     const owner = createMemoryProposalOwner();
     const embedding = { id: 'embedding', embed: vi.fn(async () => [[1]]) };
     const auxiliaryModels = {
+      bind: () => undefined,
       embedding: vi.fn(() => embedding),
       completePrompt: vi.fn(() => vi.fn(async () => '[]')),
     };
@@ -123,6 +124,7 @@ describe('Memory proposal owner', () => {
     await writeMemorySettings(fixture.process.docs, true);
     const complete = vi.fn(async () => '[]');
     const auxiliaryModels = {
+      bind: () => undefined,
       embedding: vi.fn(() => undefined),
       completePrompt: vi.fn(() => complete),
     };
@@ -164,7 +166,7 @@ describe('Memory proposal owner', () => {
 
     const materialized = await owner.run.materialize({
       workspace: fixture.run.session.workspace,
-      auxiliaryModels: { embedding: () => undefined, completePrompt },
+      auxiliaryModels: { bind: () => undefined, embedding: () => undefined, completePrompt },
       model: {},
       policy: {},
       experts: {} as never,
@@ -197,7 +199,7 @@ describe('Memory proposal owner', () => {
     const completePrompt = vi.fn(() => vi.fn(async () => '[]'));
     const pending = owner.run.materialize({
       workspace: fixture.run.session.workspace,
-      auxiliaryModels: { embedding: () => undefined, completePrompt },
+      auxiliaryModels: { bind: () => undefined, embedding: () => undefined, completePrompt },
       model: {},
       policy: {},
       experts: {} as never,

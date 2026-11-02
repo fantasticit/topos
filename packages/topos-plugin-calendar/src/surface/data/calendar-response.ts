@@ -10,6 +10,12 @@ function instant(value: unknown): boolean {
 function nullableInstant(value: unknown): boolean {
   return value === null || instant(value);
 }
+function validNotes(one: Record<string, unknown>): boolean {
+  return (
+    typeof one.notes === 'string' &&
+    (one.notesHtml === undefined || typeof one.notesHtml === 'string')
+  );
+}
 function validSource(value: unknown): boolean {
   if (value === undefined) {
     return true;
@@ -45,7 +51,7 @@ function validItem(value: unknown): value is CalendarItem {
     new Date(time).toISOString().slice(0, 10) === date &&
     Number.isSafeInteger(one.revision) &&
     Number(one.revision) > 0 &&
-    typeof one.notes === 'string' &&
+    validNotes(one) &&
     ['high', 'normal', 'low'].includes(String(one.priority)) &&
     ['open', 'done'].includes(String(one.status)) &&
     (one.workspaceId === null || typeof one.workspaceId === 'string') &&

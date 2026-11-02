@@ -104,7 +104,7 @@ describe('插件通用模型绑定资源', () => {
       new Set(['fixture.image']),
     );
 
-    expect(Object.keys(access).sort()).toEqual(['completePrompt', 'embedding']);
+    expect(Object.keys(access).sort()).toEqual(['bind', 'completePrompt', 'embedding']);
   });
 
   it('共享口袋的状态面只回答布尔，按本轮槽键快照收窄，交不出任何密钥', () => {
@@ -161,4 +161,24 @@ describe('插件通用模型绑定资源', () => {
       }),
     ).toBe(access);
   });
+});
+
+it('通用协议调用按允许槽绑定，调用时才交付凭据和入参', async () => {
+  const adapter = vi.fn(
+    async (binding: nodeApi.PluginResolvedModelBinding, input: string, signal?: AbortSignal) => ({
+      key: binding.apiKey,
+      input,
+      signal,
+    }),
+  );
+  const access = createAuxiliaryModelBindingAccess(
+    modelDoc(),
+    unsupportedTransport,
+    new Set(['fixture.image']),
+  );
+  expect(access.bind('other', adapter)).toBeUndefined();
+  const call = access.bind('fixture.image', adapter)!;
+  expect(adapter).not.toHaveBeenCalled();
+  const signal = new AbortController().signal;
+  expect(await call('request', signal)).toEqual({ key: 'secret', input: 'request', signal });
 });

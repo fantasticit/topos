@@ -44,16 +44,20 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",
+    "dompurify": "^3.4.17",
+    "iconv-lite": "^0.7.3",
     "react": "19.2.8",
-    "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-ui-api": "workspace:*",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "rtf-stream-parser": "^4.0.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
+    "@topos/plugin-contract": "workspace:*",
     "@types/node": "^22.7.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -67,9 +71,8 @@
     "jsdom": "^26.0.0",
     "react-dom": "19.2.8",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2",
     "vite": "^6.0.3",
-    "@topos/plugin-contract": "workspace:*"
+    "vitest": "^2.1.2"
   },
   "toposPlugin": {
     "runtime": {
@@ -212,7 +215,9 @@
   "topos": {
     "runtimeDependencies": [
       "@topos/core",
-      "@topos/plugin-node-api"
+      "@topos/plugin-node-api",
+      "iconv-lite",
+      "rtf-stream-parser"
     ]
   }
 }

@@ -10,15 +10,17 @@ import type {
   Tool,
   WorkspaceContext,
 } from '@topos/core';
+import type { AuxiliaryModelBindingAccess } from './model-binding-access.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginRunSummon } from './summon-provider.js';
 
 /**
  * 运行贡献可用的 owner-scoped 辅助模型调用面。
  *
- * 平台只允许访问当前插件 manifest 声明的槽；档案、协议与密钥都不进入插件 API。
+ * 平台只允许访问当前贡献声明且归本插件所有的槽；自有协议通过绑定回调调用。
  */
 export interface PluginAuxiliaryModelAccess {
+  bind: AuxiliaryModelBindingAccess['bind'];
   embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined;
   completePrompt(
     key: string,

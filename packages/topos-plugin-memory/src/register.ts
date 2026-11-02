@@ -68,6 +68,8 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
   return attachMemoryContext({
     run,
     repository: repositoryFor(run, memory),
+    reranker: memory.reranker,
+    rerankTimeoutMs: memory.rerankTimeoutMs,
     ...(memory.budgetTokens === undefined ? {} : { budgetTokens: memory.budgetTokens }),
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
     ...(memory.embedding === undefined ? {} : { embedding: memory.embedding }),
