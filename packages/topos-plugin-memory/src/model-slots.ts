@@ -25,3 +25,16 @@ export const MEMORY_ORGANIZER_MODEL_SLOT: ModelBindingSlot = Object.freeze({
     ]),
   }),
 });
+
+/** 专用重排是候选召回之后的可选增强。 */
+export const MEMORY_RERANK_MODEL_SLOT: ModelBindingSlot = Object.freeze({
+  key: 'topos.memory:rerank',
+  label: '记忆重排模型',
+  hint: '对检索到的记忆按相关性重新排序；未配置时保留原有排序。',
+  optional: true,
+  requirements: Object.freeze({
+    anyOf: Object.freeze([
+      Object.freeze({ purpose: 'rerank' as const, inputModalities: ['text'] as const }),
+    ]),
+  }),
+});

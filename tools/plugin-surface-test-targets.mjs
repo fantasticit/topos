@@ -6,6 +6,24 @@ const SURFACE_BROWSER_TESTS = [
 ];
 
 export const PLUGIN_SURFACE_TEST_TARGETS = [
+  // 日历正文从读取贯穿存储、响应与真实插件挂载入口，覆盖表格及系统链接打开。
+  ...[
+    'surface/ui/CalendarBody.tsx',
+    'surface/ui/CalendarLinks.tsx',
+    'surface/ui/CalendarItems.tsx',
+    'surface/ui/calendar-body.module.css',
+    'surface/ui/calendar.module.css',
+    'surface/data/calendar-response.ts',
+    'surface/standalone.tsx',
+  ].map((file) => [
+    `packages/topos-plugin-calendar/src/${file}`,
+    [
+      'test/surface/ui/calendar-rich-body.test.tsx',
+      'test/surface/ui/calendar-items.test.tsx',
+      'test/surface/ui/calendar-page.test.tsx',
+      'test/surface/data/calendar-response.test.ts',
+    ],
+  ]),
   ...['plugin-surface-token.ts', 'plugin-surface-session.ts', 'plugin-surface-request.ts'].map(
     (file) => [
       `packages/topos-app/src/app/routing/${file}`,

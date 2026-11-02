@@ -1335,8 +1335,10 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 
 - 工具：`ownerBoundModelToolExtensionContribution(slot, (bound) => ToolExtension)`，物化器经
   `assertOwnerBoundModelSlot` 校验归属后把 `ResolvedModelProfile + apiKey` 交给 factory；
-- 运行贡献：`auxiliaryModelSlots` 声明的槽只经封装好 transport 的 auxiliary access 调用，插件拿不到
-  apiKey。
+- 运行贡献：`auxiliaryModelSlots` 声明的槽经 owner-scoped auxiliary access 调用。文本/向量端口继续
+  封装 transport；后续裁决 [记忆重排模型](../topos-memory-rerank-model/design.md) 增加通用 `bind`
+  回调，专用协议所有者在调用时接收自己声明槽的档案与凭据，平台仍不解释其协议。调用器在调用
+  前后检查插件代有效性；共享配置口袋仍不保存凭据。
 
 所有插件共享的 `AgentConfig.extensions` **不是**权限边界，因此里面不放任何凭据：唯一与模型绑定
 有关的键是 `topos.platform.model-binding-status`，值只有 `isBound(key): boolean`，供知识库这类
@@ -2175,7 +2177,7 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
 实现差异（如实记录）：
 
 - 初稿「iframe 高度复用既有 resize 通道」——仓内并无该通道；高度改由 `surface.report.height` 上报
-  （上限 20000px）。
+  （上限 20000px，后由 `topos-team-card-inline-flow` D5 放到 200000px）。
 - 移除时的 160ms 收起动画未实现：插件停用即卸载分区、`when-active` 自报无内容即不占版面，二者都即时
   切换；载入 → 就绪的高度生长（200ms）与内容淡入（延迟 40ms、120ms）已实现，减少动态效果下即时。
 - 首版只接通 App 内的分区；`plugin.list` 在启停与目录失效后重读（此前只在首轮读一次，停用插件的

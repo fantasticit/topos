@@ -3,6 +3,7 @@ import { DotsThree } from '@phosphor-icons/react';
 import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
 import { dayDate, type CalendarItem } from '../model/calendar.js';
 import styles from './calendar.module.css';
+import { CalendarBody } from './CalendarBody.js';
 export function CalendarItems({
   items,
   monthView,
@@ -126,7 +127,7 @@ export function CalendarItems({
               <span>{new Date(one.completedAt).toLocaleDateString('zh-CN')} 完成</span>
             )}
           </div>
-          {one.notes ? <p className={styles.notes ?? ''}>{one.notes}</p> : null}
+          <CalendarBody notes={one.notes} notesHtml={one.notesHtml} />
           {one.source ? <span>会议由来源日历同步，请在原日历中修改。</span> : null}
         </article>
       ))}
