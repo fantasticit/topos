@@ -41,8 +41,24 @@ export interface PluginModelBindingStatus {
   isBound(key: string): boolean;
 }
 
-/** 仅组合根持有的辅助模型调用面；两个方法把协议与凭据封装在 transport 后。 */
+/** 插件拥有协议适配器；平台只按槽归属交付绑定。 */
+export type BoundModelAdapter<Request, Result> = (
+  binding: PluginResolvedModelBinding,
+  request: Request,
+  signal?: AbortSignal,
+) => Promise<Result>;
+
+export type BoundModelCall<Request, Result> = (
+  request: Request,
+  signal?: AbortSignal,
+) => Promise<Result>;
+
+/** 仅组合根持有；通用协议回调只交给认领该槽的 owner。 */
 export interface AuxiliaryModelBindingAccess {
+  bind<Request, Result>(
+    key: string,
+    adapter: BoundModelAdapter<Request, Result>,
+  ): BoundModelCall<Request, Result> | undefined;
   embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined;
   completePrompt(
     key: string,
@@ -89,6 +105,15 @@ export function createAuxiliaryModelBindingAccess(
 ): AuxiliaryModelBindingAccess {
   const resolve = modelBindingResolver(doc, allowedKeys);
   return Object.freeze({
+    bind<Request, Result>(
+      key: string,
+      adapter: BoundModelAdapter<Request, Result>,
+    ): BoundModelCall<Request, Result> | undefined {
+      const binding = resolve(key);
+      return binding === undefined
+        ? undefined
+        : (request, signal) => adapter(binding, request, signal);
+    },
     embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined {
       return resolve(key) === undefined
         ? undefined

@@ -89,6 +89,22 @@
           }
         },
         {
+          "key": "topos.memory:rerank",
+          "title": "记忆重排模型",
+          "hint": "对检索到的记忆按相关性重新排序；未配置时保留原有排序。",
+          "optional": true,
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "rerank",
+                "inputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        },
+        {
           "key": "topos.memory:organizer",
           "title": "记忆整理模型",
           "hint": "从已完成的对话中提取记忆建议，由您审核后应用。",

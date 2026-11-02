@@ -1335,8 +1335,10 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 
 - 工具：`ownerBoundModelToolExtensionContribution(slot, (bound) => ToolExtension)`，物化器经
   `assertOwnerBoundModelSlot` 校验归属后把 `ResolvedModelProfile + apiKey` 交给 factory；
-- 运行贡献：`auxiliaryModelSlots` 声明的槽只经封装好 transport 的 auxiliary access 调用，插件拿不到
-  apiKey。
+- 运行贡献：`auxiliaryModelSlots` 声明的槽经 owner-scoped auxiliary access 调用。文本/向量端口继续
+  封装 transport；后续裁决 [记忆重排模型](../topos-memory-rerank-model/design.md) 增加通用 `bind`
+  回调，专用协议所有者在调用时接收自己声明槽的档案与凭据，平台仍不解释其协议。调用器在调用
+  前后检查插件代有效性；共享配置口袋仍不保存凭据。
 
 所有插件共享的 `AgentConfig.extensions` **不是**权限边界，因此里面不放任何凭据：唯一与模型绑定
 有关的键是 `topos.platform.model-binding-status`，值只有 `isBound(key): boolean`，供知识库这类

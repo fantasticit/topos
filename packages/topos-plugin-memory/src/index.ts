@@ -22,7 +22,11 @@ import type { SectionOrigin } from '@topos/core';
 
 import { MEMORY_PLUGIN_ID } from './register.js';
 
-export { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+export {
+  MEMORY_EMBEDDING_MODEL_SLOT,
+  MEMORY_ORGANIZER_MODEL_SLOT,
+  MEMORY_RERANK_MODEL_SLOT,
+} from './model-slots.js';
 
 export {
   MEMORY_ERROR_CODES,
@@ -206,3 +210,5 @@ export const MEMORY_PROMPTS_DIR = path.resolve(
 export function memoryPromptDir(): { readonly dir: string; readonly origin: SectionOrigin } {
   return { dir: MEMORY_PROMPTS_DIR, origin: { kind: 'plugin', plugin: MEMORY_PLUGIN_ID } };
 }
+
+export type { MemoryReranker } from './rerank.js';

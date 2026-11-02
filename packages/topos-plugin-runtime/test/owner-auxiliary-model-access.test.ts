@@ -108,6 +108,7 @@ describe('owner-scoped 辅助模型调用面', () => {
       embed: async (texts: readonly string[]) => texts.map(() => [1]),
     }));
     const access = {
+      bind: () => undefined,
       embedding,
       completePrompt: vi.fn(() => undefined),
     } satisfies AuxiliaryModelBindingAccess;
@@ -162,13 +163,17 @@ describe('owner-scoped 辅助模型调用面', () => {
       embed: async (texts: readonly string[]) => texts.map(() => [1]),
     }));
     const completePrompt = vi.fn((key: string) => async (prompt: string) => `${key}:${prompt}`);
-    const access: AuxiliaryModelBindingAccess = { embedding, completePrompt };
+    const access: AuxiliaryModelBindingAccess = {
+      bind: () => undefined,
+      embedding,
+      completePrompt,
+    };
 
     await materializePluginRunContributions(registry, runContext(), undefined, access);
 
     const firstAccess = seen.get(first.id)!;
     const secondAccess = seen.get(second.id)!;
-    expect(Object.keys(firstAccess).sort()).toEqual(['completePrompt', 'embedding']);
+    expect(Object.keys(firstAccess).sort()).toEqual(['bind', 'completePrompt', 'embedding']);
     expect('resolve' in firstAccess).toBe(false);
     expect('apiKey' in firstAccess).toBe(false);
     expect(firstAccess.embedding('second.embedding')).toBeUndefined();
@@ -202,6 +207,7 @@ describe('owner-scoped 辅助模型调用面', () => {
       },
     );
     const access = {
+      bind: () => undefined,
       embedding,
       completePrompt: vi.fn(() => undefined),
     } satisfies AuxiliaryModelBindingAccess;
@@ -236,6 +242,7 @@ describe('owner-scoped 辅助模型调用面', () => {
       finishEmbedding = resolve;
     });
     const access = {
+      bind: () => undefined,
       embedding: vi.fn(() => ({
         id: 'generation',
         async embed() {
@@ -267,4 +274,51 @@ describe('owner-scoped 辅助模型调用面', () => {
       code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
     });
   });
+});
+
+it('自有协议调用器只绑定声明的槽，撤销前后都检查代有效性', async () => {
+  const registry = createPluginContributionRegistry();
+  const plugin = { id: '@fixture/custom', version: '1.0.0', generation: 1 };
+  let facade: PluginAuxiliaryModelAccess | undefined;
+  await activateRun(
+    registry,
+    plugin,
+    ['custom.owned', 'custom.unclaimed'],
+    ({ auxiliaryModels }) => {
+      facade = auxiliaryModels;
+      return {};
+    },
+    undefined,
+    ['custom.owned'],
+  );
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const binding = { profile: {} as never, apiKey: 'owned-key' };
+  const boundKeys: string[] = [];
+  const bind: AuxiliaryModelBindingAccess['bind'] = (key, adapter) => {
+    boundKeys.push(key);
+    return (request, signal) => adapter(binding, request, signal);
+  };
+  await materializePluginRunContributions(registry, runContext(), undefined, {
+    bind,
+    embedding: () => undefined,
+    completePrompt: () => undefined,
+  });
+  const adapter = vi.fn(async (_binding: unknown, input: string) => {
+    await pending;
+    return input;
+  });
+  expect(facade!.bind('other.slot', adapter)).toBeUndefined();
+  expect(facade!.bind('custom.unclaimed', adapter)).toBeUndefined();
+  expect(boundKeys).toEqual([]);
+  const call = facade!.bind('custom.owned', adapter)!;
+  const inFlight = call('one');
+  await registry.drain(plugin);
+  finish();
+  await expect(inFlight).rejects.toMatchObject({ code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT' });
+  await expect(call('two')).rejects.toMatchObject({ code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT' });
+  expect(adapter).toHaveBeenCalledTimes(1);
+  expect(() => facade!.bind('custom.owned', adapter)).toThrow();
 });
