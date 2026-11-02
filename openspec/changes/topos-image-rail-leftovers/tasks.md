@@ -17,23 +17,23 @@
 - [x] 收紧具体焦点落点的 jsdom 用例；旧实现下 3 条中 2 条红，实际焦点落在轨道容器。浏览器用例补减少动态效果双方向、窗口放大、全 `none` 与真实混排状态，沙箱内未运行。
 - [x] v0.2 实现将边界测量与焦点迁移分离；其全 `none` 判据、混排整轨宽度和首图焦点描边在第二轮评审中被证伪，见下节。
 - [x] 依赖包构建、定向 jsdom、类型检查、Lint 与 Sumi 检查已运行。焦点迁移变异为聚焦轨道后，3 条用例中 2 条红；从备份逐字节还原，`cmp` 退出码 0。格式检查发现 5 个文件需格式化，已运行 Prettier；最终复核结果见本轮报告。
-- [x] 指挥已重拍 v0.2 实现 `0883079ab` 的 macOS 原生窗口亮暗、窄窗和滚动状态，见下方六张图；这些图不覆盖第二轮修复。
+- [x] 指挥已在第二轮修复后重拍最终实现 `ad00b9201` 的 macOS 原生窗口亮暗、窄窗和滚动状态，见下方六张图；这些图覆盖排序、投影与普通状态，不覆盖全文件行与端点焦点。
 
 ## 真机验收（v0.2 实现，尚不覆盖第二轮修复）
 
-macOS 原生窗口，构建 `0883079ab`，隔离目录里的示例会话，不含用户数据。一轮七张图按发布顺序 1→7 显示；截图覆盖亮暗、窄窗和滚动后的普通状态。全文件行和混排不易在桌面端稳定构造，改由浏览器用例验收；这些截图也不证明第二轮修复的端点焦点与首图焦点可见。
+macOS 原生窗口，构建 `ad00b9201`（第二轮修复后的最终实现），隔离目录里的示例会话，不含用户数据。一轮七张图按发布顺序 1→7 显示；截图覆盖亮暗、窄窗和滚动后的普通状态。全文件行和混排不易在桌面端稳定构造，改由浏览器用例验收；这些截图也不证明第二轮修复的端点焦点与首图焦点可见。
 
-![亮色，窗口 1280](assets/live-light-image-rail-1280-0883079ab.png)
+![亮色，窗口 1280](assets/live-light-image-rail-1280-ad00b9201.png)
 
-![亮色，点翻页钮之后](assets/live-light-image-rail-scrolled-1280-0883079ab.png)
+![亮色，点翻页钮之后](assets/live-light-image-rail-scrolled-1280-ad00b9201.png)
 
-![亮色，窄窗 820](assets/live-light-image-rail-narrow-820-0883079ab.png)
+![亮色，窄窗 820](assets/live-light-image-rail-narrow-820-ad00b9201.png)
 
-![暗色，窗口 1280](assets/live-dark-image-rail-1280-0883079ab.png)
+![暗色，窗口 1280](assets/live-dark-image-rail-1280-ad00b9201.png)
 
-![暗色，点翻页钮之后](assets/live-dark-image-rail-scrolled-1280-0883079ab.png)
+![暗色，点翻页钮之后](assets/live-dark-image-rail-scrolled-1280-ad00b9201.png)
 
-![暗色，窄窗 820](assets/live-dark-image-rail-narrow-820-0883079ab.png)
+![暗色，窄窗 820](assets/live-dark-image-rail-narrow-820-ad00b9201.png)
 
 第二轮实现后的亮暗、窄窗与端点焦点真机证据待本轮实现后重拍；Windows 未验证。
 
