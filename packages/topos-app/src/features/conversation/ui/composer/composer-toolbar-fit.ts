@@ -1,6 +1,7 @@
 export type ToolbarFit = 'full' | 'icons' | 'tight' | 'wrapped';
 
 const fitsOrder: readonly ToolbarFit[] = ['full', 'icons', 'tight', 'wrapped'];
+export const minimumModelLabelWidth = 48;
 
 export interface ToolbarRect {
   readonly left: number;
@@ -15,12 +16,15 @@ export function fitsToolbarText(
   summonClipped: boolean,
 ): boolean {
   if (fit === 'full') {
-    return !summonClipped && labelWidths.every((width, index) => width >= (index === 3 ? 48 : 24));
+    return (
+      !summonClipped &&
+      labelWidths.every((width, index) => width >= (index === 3 ? minimumModelLabelWidth : 24))
+    );
   }
   if (fit === 'icons') {
-    return !summonClipped && (labelWidths[3] ?? Number.POSITIVE_INFINITY) >= 48;
+    return !summonClipped && (labelWidths[3] ?? Number.POSITIVE_INFINITY) >= minimumModelLabelWidth;
   }
-  return (labelWidths[3] ?? Number.POSITIVE_INFINITY) >= 48;
+  return (labelWidths[3] ?? Number.POSITIVE_INFINITY) >= minimumModelLabelWidth;
 }
 
 export function fitsToolbarGeometry(

@@ -371,6 +371,7 @@
 
 .toolbar[data-toolbar-fit='wrapped'] .toolbarRight {
   flex-basis: 100%;
+  flex-wrap: wrap;
 }
 
 .footer {

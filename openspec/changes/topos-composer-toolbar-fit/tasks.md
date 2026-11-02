@@ -79,3 +79,12 @@
 - 修正只改紧凑三档的弹性分工：左组 `flex: 0 1 auto; min-width: 0`，右组 `flex: 1 1 0; min-width: 0`；左组非芯片子项与右组非模型子项固定，芯片的容器链及按钮均允许收缩，保留标签省略和 `tight` 的 96px 上限。UX-01 v0.1 视觉方案、spec、现有用例和档位判据未改。
 - 本轮变异检验把 `wrapped` 左组暂时改回 `flex: 0 0 auto`，运行 `composer-toolbar-fit.test.ts` 六条全绿，**0 条变红**；该纯函数用例不加载 CSS，故杀不死此变异。已从临时副本逐字节还原，`BYTE_IDENTICAL_RESTORE True`。因用户要求用例不改、沙箱不运行 Playwright，本轮 CSS 几何变异尚无可杀死它的本地用例；需要指挥在浏览器环境运行现有矩形与可点击性用例并执行该变异。
 - 本地依赖构建、相关 jsdom 16 文件 75 条、`@topos/app` typecheck 与 lint、改动 CSS 的 Prettier 检查均退出码 0；Impeccable detector 返回空数组。浏览器 Green、浏览器变异检验及原生窗口亮暗/窄窗对照均未在本沙箱运行。
+
+## 本次浏览器终验与变异检验（2026-11-02）
+
+- 基线完整浏览器运行：110 条中 20 条失败，Chromium 与 WebKit 各 10 条；长芯片使左组占满工具栏，右组模型和附加件与芯片相交。右组 `flex-basis: 0` 没有为固定操作及模型名保留实际空间。
+- 改用右组自然基宽后为 102/110：长芯片用例转绿，但长模型名使普通窄窗过早折行。按固定子项实测宽度、组间距和模型标签最低宽度分配紧凑档，最窄档允许右组内部换行，得到 108/110。
+- 剩余两条的根因是几何测量先按矩形宽度过滤左右组；极窄时左组被压成 0px，`groups.length !== 2` 提前返回合格，实际相交未检查。改为始终按工具栏第二个子组收集扩展位，并检查所有可见控件的矩形。第五轮完整运行 Chromium 与 WebKit 共 110/110 通过。
+- 芯片收缩变异第一次只把外层改成 `flex: 0 0 auto`，完整浏览器运行 110/110，**0 条变红**；`wrapped` 档仍把芯片按钮限制到 96px，故这个变异没有破坏芯片本身的收缩。逐字节还原后，把紧凑三档芯片按钮的 `min-width: 0` 暂改为 `min-width: max-content`，完整运行 **12 条变红**，Chromium 与 WebKit 各 6 条，均为 345/400px 长芯片越出输入框。CSS 从备份还原且 `cmp` 退出码 0。
+- 相交判据变异把水平相交阈值暂改成 `Number.POSITIVE_INFINITY`，等效于撤掉该检查。完整浏览器运行 **10 条变红**，Chromium 与 WebKit 各 5 条，345px 附加件与左组控件相交，400px 双附加件与长芯片相交。判据源码从备份还原且 `cmp` 退出码 0。
+- 变异还原后的最终完整浏览器运行：`pnpm exec vitest run --config vitest.browser.config.ts test/integration/conversation-layout-stability.browser.test.ts`，Chromium 与 WebKit 共 **110/110 通过**，1 个文件通过，退出码 0，耗时 130.25 秒；这是本节变异全部还原后的结果。定向 jsdom 6/6、Sumi `run check`、改动文件 Prettier 与 `git diff --check` 均退出码 0。原生窗口亮暗主题与键盘对照仍需独立验收。
