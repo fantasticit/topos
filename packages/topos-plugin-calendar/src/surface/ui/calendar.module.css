@@ -227,14 +227,6 @@
 .facts :global(.ant-tag) {
   margin-inline-end: 0;
 }
-.notes {
-  margin: 10px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: hsl(var(--subtle));
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-}
 .itemAction:global(.ant-btn) {
   margin-top: 10px;
   color: hsl(var(--subtle));

@@ -19,7 +19,7 @@ function assertReadonly(context: PluginRunContext): void {
 }
 
 function assertNoCredentialSurface(access: PluginAuxiliaryModelAccess): void {
-  // @ts-expect-error owner-scoped 调用面不允许插件解析模型档案或密钥。
+  // @ts-expect-error owner-scoped 调用面没有无约束的解析入口；自有协议只能通过已授权槽的绑定回调。
   void access.resolve;
   // @ts-expect-error 调用面自身不携带凭据。
   void access.apiKey;

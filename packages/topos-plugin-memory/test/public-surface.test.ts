@@ -151,13 +151,15 @@ describe('产线代码的 import 面', () => {
   });
 });
 
-describe('本包不出网', () => {
-  it('递归扫描 src/，不持有 fetch、端点或模型凭据', async () => {
+describe('出网只限专用重排协议适配器', () => {
+  it('递归扫描 src/，仅显式协议所有者可以持有 fetch、端点或模型凭据', async () => {
     const offenders = (await sources()).filter((source) => {
       const code = stripComments(source.text);
       return /\bfetch\s*\(|apiKey|api_key|baseUrl|\/chat\/completions|\/embeddings/iu.test(code);
     });
 
-    expect(offenders.map((source) => source.name)).toEqual([]);
+    // 精确豁免：topos-memory-rerank-model/design.md；专用协议按统一插件边界归 owner，
+    // 回调只接收自己声明槽的绑定。保留原扫描并要求持续命中，不能把出网扩散到仓储或召回器。
+    expect(offenders.map((source) => source.name)).toEqual(['rerank-model.ts']);
   });
 });

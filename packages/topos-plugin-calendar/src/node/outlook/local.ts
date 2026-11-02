@@ -1,6 +1,7 @@
 import type { ProcessRunner } from '@topos/core';
 import type { Meeting } from '../import-events.js';
 import { localOutlookScript } from './local-script.js';
+import { richBody } from './rich-body.js';
 
 export interface LocalCalendarSnapshot {
   account: string;
@@ -39,7 +40,7 @@ function outlookEnvironment(): Record<string, string> {
   return env;
 }
 function meeting(value: unknown): Meeting {
-  const one = value as Meeting | null;
+  const one = value as (Meeting & { notesRtf?: unknown }) | null;
   if (
     !one ||
     typeof one.externalId !== 'string' ||
@@ -55,8 +56,13 @@ function meeting(value: unknown): Meeting {
   ) {
     throw new Error(LOCAL_OUTLOOK_ERROR);
   }
+  const fields = { ...one };
+  delete fields.notesRtf;
+  const notesHtml = richBody(one);
+  delete fields.notesHtml;
   return {
-    ...one,
+    ...fields,
+    ...(notesHtml ? { notesHtml } : {}),
     title: one.title.slice(0, 500) || '未命名会议',
     notes: one.notes.slice(0, 10000),
   };

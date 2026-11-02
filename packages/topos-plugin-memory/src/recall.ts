@@ -1,3 +1,4 @@
+import { rerankMemoryCandidates, type MemoryReranker } from './rerank.js';
 import {
   memoryContextEvent,
   type MemoryContextEvent,
@@ -62,6 +63,7 @@ export interface MemoryRecallCandidate {
   readonly record: MemoryRecord;
   readonly reasons: readonly MemoryRecallReason[];
   readonly score: number;
+  readonly rerankScore?: number;
 }
 
 export interface MemoryRecallResult {
@@ -78,6 +80,9 @@ export interface RecallMemoriesOptions {
   readonly turnId: string;
   readonly contextWindowTokens?: number | undefined;
   readonly budgetTokens?: number | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly reranker?: MemoryReranker | undefined;
+  readonly rerankTimeoutMs?: number | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
@@ -217,6 +222,11 @@ function candidateOrder(a: MemoryRecallCandidate, b: MemoryRecallCandidate): num
   const exact = compareExactSignals(a.reasons, b.reasons);
   if (exact !== 0) {
     return exact;
+  }
+  const reranked = Number(b.rerankScore !== undefined) - Number(a.rerankScore !== undefined);
+  const rerank = reranked || (b.rerankScore ?? 0) - (a.rerankScore ?? 0);
+  if (rerank !== 0) {
+    return rerank;
   }
   const relevance = b.score - a.score;
   if (relevance !== 0) {
@@ -361,6 +371,13 @@ function rankedCandidates(
   );
 }
 
+function renderOrder(a: MemoryRecallCandidate, b: MemoryRecallCandidate): number {
+  return (
+    RENDER_SCOPE_ORDER.indexOf(a.record.scope) - RENDER_SCOPE_ORDER.indexOf(b.record.scope) ||
+    candidateOrder(a, b)
+  );
+}
+
 export async function recallMemories(options: RecallMemoriesOptions): Promise<MemoryRecallResult> {
   const snapshot = await snapshotOf(options.repository);
   const relevant = snapshot.records.filter((record) => record.recall === 'relevant');
@@ -404,20 +421,19 @@ export async function recallMemories(options: RecallMemoriesOptions): Promise<Me
       : new Map(
           reciprocalRankFusion([lexicalRanking, semanticRanking]).map((hit) => [hit.id, hit.score]),
         );
-  const candidates = rankedCandidates(
+  const initialCandidates = rankedCandidates(
     snapshot.records,
     scores,
     exact,
     lexicalRanking,
     semanticRanking,
   );
+  const candidates = (
+    await rerankMemoryCandidates(initialCandidates, options, snapshot.fallback)
+  ).sort(candidateOrder);
   const limitTokens = options.budgetTokens ?? memoryContextBudget(options.contextWindowTokens);
   const budgeted = withinBudget(candidates, limitTokens);
-  const selected = [...budgeted.selected].sort(
-    (a, b) =>
-      RENDER_SCOPE_ORDER.indexOf(a.record.scope) - RENDER_SCOPE_ORDER.indexOf(b.record.scope) ||
-      candidateOrder(a, b),
-  );
+  const selected = [...budgeted.selected].sort(renderOrder);
   const payload: MemoryContextPayload = {
     text: render(selected),
     query: options.query,

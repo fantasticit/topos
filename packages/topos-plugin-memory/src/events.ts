@@ -21,6 +21,7 @@ export const MEMORY_RECALL_REASONS = [
   'always',
   'lexical',
   'semantic',
+  'rerank',
   'phrase',
   'id',
   'tag',
