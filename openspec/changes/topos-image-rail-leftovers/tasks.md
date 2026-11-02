@@ -5,7 +5,7 @@
 - [x] 调查来源顺序与既有裁决；确认文件来源按更新时间降序，时间相同时后写在前。
 - [x] 保存 UX-D v0.1 初稿与原 spec。初稿先于界面实现写出，但当时 Git 元数据写入受限，未形成独立设计提交；不能追认成事前独立提交。
 - [x] 数据排序先写红例：7→1 顺序用例红 1 条；同时间戳用例补写后红 1 条，修复后定向用例转绿。
-- [x] 第一轮实现已提交于 `a6b760575`，真机验收证据随后提交于 `4b8f3d175`。本轮评审发现端点焦点和文件行布局仍有缺陷，不能再将其记为已完成修复。
+- [x] 第一轮实现已提交于 `0883079ab`，真机验收证据随后提交于 `4b8f3d175`。本轮评审发现端点焦点和文件行布局仍有缺陷，不能再将其记为已完成修复。
 - [x] 当时定向数据与转录用例 14 条通过；`@topos/app typecheck`、改动文件 ESLint、Sumi `run check` 通过。这些是第一轮记录，不代表本轮修改已验证。浏览器用例因沙箱启动限制未运行到断言。
 - [x] 当时两次排序变异检验分别使定向用例红 1 条，均逐字节还原；本轮界面修改仍须另做变异检验。
 
@@ -21,19 +21,19 @@
 
 ## 真机验收（第一轮实现，尚不覆盖 v0.2）
 
-macOS 原生窗口，构建 `a6b760575`，隔离目录里的示例会话，不含用户数据。一轮七张图按发布顺序 1→7 显示；点翻页钮后投影保留。下列截图是第一轮实现证据，不能用来宣称 v0.2 的焦点或文件行布局通过。
+macOS 原生窗口，构建 `0883079ab`，隔离目录里的示例会话，不含用户数据。一轮七张图按发布顺序 1→7 显示；点翻页钮后投影保留。下列截图是第一轮实现证据，不能用来宣称 v0.2 的焦点或文件行布局通过。
 
-![亮色，窗口 1280](assets/live-light-image-rail-1280-a6b760575.png)
+![亮色，窗口 1280](assets/live-light-image-rail-1280-0883079ab.png)
 
-![亮色，点翻页钮之后](assets/live-light-image-rail-scrolled-1280-a6b760575.png)
+![亮色，点翻页钮之后](assets/live-light-image-rail-scrolled-1280-0883079ab.png)
 
-![亮色，窄窗 820](assets/live-light-image-rail-narrow-820-a6b760575.png)
+![亮色，窄窗 820](assets/live-light-image-rail-narrow-820-0883079ab.png)
 
-![暗色，窗口 1280](assets/live-dark-image-rail-1280-a6b760575.png)
+![暗色，窗口 1280](assets/live-dark-image-rail-1280-0883079ab.png)
 
-![暗色，点翻页钮之后](assets/live-dark-image-rail-scrolled-1280-a6b760575.png)
+![暗色，点翻页钮之后](assets/live-dark-image-rail-scrolled-1280-0883079ab.png)
 
-![暗色，窄窗 820](assets/live-dark-image-rail-narrow-820-a6b760575.png)
+![暗色，窄窗 820](assets/live-dark-image-rail-narrow-820-0883079ab.png)
 
 翻到头后的具体焦点落点、无缩略图文件行与 Windows 均未在第一轮真机验证；v0.2 实现截图待指挥重拍。
 
