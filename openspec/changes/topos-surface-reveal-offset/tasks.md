@@ -9,13 +9,24 @@
 ## 第二阶段：实施前设计材料（2026-11-02）
 
 - [x] 核对已提交设计缺少 UX 图片与 spec；补充局部前后图 `UX-01 v1`、可编辑绘图源、交互与状态规格。
-- [ ] 指挥将初稿、spec 及文档变更单独提交，留出早于界面实现的历史证据；当前沙箱按指令不执行 `git commit`。
-- [ ] 等上述独立提交后继续实现。此时尚未改源码或测试，故没有验证与变异结果，不能勾选以下实施项。
+- [x] 指挥已将初稿、spec 及文档变更独立提交（`d59a04804`）；本阶段不执行 `git commit`。
+- [x] 上述独立提交后继续实现。
 
-## 后续实施（尚未执行）
+## 第三阶段：实施（2026-11-02）
 
-- [ ] 核对 UX-01 初稿与 spec 的独立提交先于界面实现，并在实现后逐项对照。
-- [ ] Red：在 `@topos/plugin-contract`、`@topos/app` 与实例界面所属包写能区分组顶和单卡落点的行为用例；旧实现先红。浏览器用例照写，沙箱不能启动时记录「未运行」。
-- [ ] Green：可选 `revealOffsets` 解析、上限与键归属校验；界面握手次版本 1.5 与旧 App 能力判断；实例界面在布局变化时上报完整快照。
-- [ ] Wire：从活动面板和 `conversation.reveal` 两个真实入口，经当前组的报告映射滚动到组内目标；旧界面、无报告和失效组退回原行为。
-- [ ] 验证：只跑受影响包的精确用例、类型检查和边界门禁；做一次能杀死关键错误的变异检验，记录红的用例数与逐字节还原结果。按实施轮要求补浏览器及桌面端证据，未跑项目如实列出。
+- [x] 核对 UX-01 初稿与 spec 的独立提交先于界面实现；实现只改变滚动落点，未改布局、文案或样式。
+- [x] Red：契约新用例在旧实现上 8 条中红 1 条（有效位置快照被拒）；其余无效输入本来即被未知字段拒收。补了组快照、导航计算、实例键与兼容用例，以及浏览器用例。
+- [x] Green：可选 `revealOffsets` 解析、数量和键长上限、重复键与几何范围校验；界面握手次版本 1.5 与旧 App 能力判断；实例界面按布局变化合并上报完整快照。
+- [x] Wire：活动面板与 `conversation.reveal` 均走 `navigateToDockTarget`，在组内有有效位置时按当前矩形滚动；旧界面、无效报告和卸载组沿原降级链处理。
+- [x] 定向验证与变异检验；结果见下。
+
+### 验证记录
+
+- 依赖构建：`pnpm --filter '@topos/app^...' build`、`pnpm --filter '@topos/plugin-team^...' build`，均通过。
+- 定向类型检查：`@topos/plugin-contract`、`@topos/plugin-ui-api`、`@topos/app`、`@topos/plugin-team` 均通过。
+- 定向用例：契约位置 8 条、界面客户端 9 条（含实例推送 4 条与握手 5 条）、App 组内定位 3 条、原有对齐 4 条、实时组 6 条、成员位置 1 条、外层键 1 条，均通过。实例推送用例原先用单次 `setTimeout(0)` 等消息，组合运行时曾提前断言；改按实际消息投递条件等待后复跑通过。
+- 插件边界门禁：`pnpm --filter @topos/plugin-acceptance exec vitest run test/package`，47 份文件、238 条通过。
+- Sumi：`node ./node_modules/@fantasticit/sumi/dist/bin.js run check`，delta 检查通过。Impeccable detector 对改动界面文件返回空问题列表。
+- 静态文件检查：`pnpm verify`，23 个改动源码与测试文件的 ESLint、占位内容校验通过；Prettier 对改动代码文件检查通过。
+- 变异：临时把组内定位的居中偏移改成 `0`，`reveal-offset-navigation.test.ts` 2 条中红 1 条；随后逐字节还原并核对 SHA-256，复跑 2 条通过。
+- 浏览器用例首次由指挥运行时，两条均在断言前报 `__vite_ssr_dynamic_import__ is not defined`：`page.evaluate` 回调中的动态 `import()` 被 Vitest 转成只在 Node 侧存在的辅助函数。已改为 `reveal-offset.html` 加载 `.ts` 页面夹具，由页面静态导入被测模块；用例只调用 `window.revealOffsetFixture`，分别检查三张不同高度卡片中的第二张、最后一张居中，以及前卡增高后两次落点随之移动。本次沙箱未运行 Playwright，浏览器结果仍待指挥复跑；桌面端真机结果也待指挥验证。此处不把 UX 初稿当作实际截图。

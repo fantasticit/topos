@@ -60,6 +60,7 @@ export function useLiveInstancePortOf(input: {
       return undefined;
     }
     return {
+      identity: conversation.sessionId,
       stateOf: (owner, surface) => liveInstanceStateOf(surfaces, owner, surface),
       render(render) {
         const surface = surfaces.find(

@@ -6,6 +6,7 @@
  * 端口缺席（没连上后台服务）时一律按通用卡画，不摆任何说明。
  */
 import { createContext, useContext, type ReactNode } from 'react';
+import type { SurfaceReport } from '@topos/plugin-contract';
 
 export type LiveInstanceSurfaceState =
   | { readonly kind: 'available'; readonly title: string }
@@ -18,11 +19,13 @@ export interface LiveInstanceRenderInput {
   /** 每次「重新加载」加一：取新的界面会话与端口。 */
   readonly generation: number;
   readonly instances: readonly { readonly key: string; readonly payload: unknown }[];
-  readonly onReport: (report: { readonly height?: number | undefined }) => void;
+  readonly onReport: (report: SurfaceReport) => void;
   readonly onFailure: () => void;
 }
 
 export interface LiveInstancePort {
+  /** 当前会话身份；同会话的摘要脉冲不重置实例位置。 */
+  readonly identity?: string;
   stateOf(owner: string, surface: string): LiveInstanceSurfaceState;
   render(input: LiveInstanceRenderInput): ReactNode;
   readonly onManagePlugins?: (() => void) | undefined;
