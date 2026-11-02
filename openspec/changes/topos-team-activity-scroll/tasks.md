@@ -12,3 +12,21 @@
 - [ ] 指挥在可启动浏览器与桌面真机的环境验收浏览器用例、亮暗主题和窄窗口。
 
 当前沙箱不能写 git 元数据；本阶段只改工作区文件，不执行提交。Playwright 在当前沙箱不可启动，浏览器用例及其 Red → Green → 变异检验由指挥运行，不记为本地通过。
+
+## 真机验收
+
+macOS 原生窗口，构建 `1c0cbe69f`，隔离目录里经真实团队流程产生的示例会话，不含用户数据。修复前 iframe 视口 150、内容 700，修复后成员、总进度与工作项依赖完整可见。
+
+![亮色，窗口 1280](assets/live-light-team-panel-1280-1c0cbe69f.png)
+
+![亮色，窄窗 820](assets/live-light-team-panel-narrow-820-1c0cbe69f.png)
+
+![暗色，窗口 1280](assets/live-dark-team-panel-1280-1c0cbe69f.png)
+
+![暗色，窄窗 820](assets/live-dark-team-panel-narrow-820-1c0cbe69f.png)
+
+点右栏成员后，转录把这位成员的抬头对齐视口顶部：
+
+![亮色，从右栏定位成员](assets/live-light-team-reveal-1280-1c0cbe69f.png)
+
+Windows 未验证。
