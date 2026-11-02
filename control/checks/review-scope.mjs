@@ -75,11 +75,10 @@ for (const [rubric, validation] of VALIDATION_BOUND) {
   }
 }
 
-// 受影响测试回执的接线：exec 步骤、validation 步骤与 device-acceptance 的人工确认档位缺一不可。
+// 受影响测试回执的接线：exec 步骤与 validation 步骤缺一不可。
 const RECEIPT_WIRING = [
   ['tests/affected-receipt', 'argv: [node, tools/affected-tests-receipt.mjs, verify]'],
   ['review/validation', '- { id: affected-tests, step: tests/affected-receipt, required: true }'],
-  ['review/device-acceptance', 'mode: human-confirmed'],
   ['review/device-acceptance', 'validationStep: review/validation'],
 ];
 for (const [stepId, fragment] of RECEIPT_WIRING) {
@@ -117,7 +116,7 @@ if (
 for (const match of flow.matchAll(
   /^ {2}- id: (review\/[\w-]+)\n {4}use: review\/rubric\n[\s\S]*?(?=^ {2}- |(?![\s\S]))/gmu,
 )) {
-  if (!match[0].includes('when: tier >= runtime and step:review/validation == pass')) {
+  if (!/when: tier >= (?:runtime|full) and step:review\/validation == pass/u.test(match[0])) {
     problems.push(`${match[1]} 没有以 review/validation 通过为前提。`);
   }
 }

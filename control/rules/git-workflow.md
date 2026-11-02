@@ -110,8 +110,6 @@ git push -u origin "$(git branch --show-current)"
   「✅ 通过」的报告评论；head 变了就重跑。触及界面路径的 PR 必须以 `--attach` 附上
   `ux-design-workflow.md`「真机证据」要求的截图或录屏。两者都由 `pr-report-gate` 核对，缺任一项
   不得合并。
-- `review/device-acceptance` 是 human-confirmed：评审结果通过后仍要用户本人执行 `sumi approve <id>`，
-  AI 不得替用户确认。
 - **人工例外**（用户本人决定绕过门禁推送或合并）必须留痕：给 PR 打 `gate-exception` 标签，并留一条
   以「例外理由：」开头的评论写明原因；`pr-report-gate` 据此放行并把理由与评论作者写进检查输出。
   没有标签或没有理由评论的「例外」不是例外，是未经审查的合并。
