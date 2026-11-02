@@ -38,5 +38,8 @@ createRoot(document.getElementById('root')!).render(
     style={{ width: 640, height: 480, overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}
   >
     <InspectorSections input={{ surfaces: [surface], bridge }} natives={[]} />
+    <button data-following-action="true" type="button" style={{ display: 'block', height: 28 }}>
+      后续操作
+    </button>
   </main>,
 );

@@ -23,13 +23,13 @@
   min-height: 200px;
 }
 
-.surface[data-surface-layout='inline'],
-.surface[data-surface-layout='popover'] {
-  min-height: 64px;
+.surface[data-surface-layout='inline'] {
+  min-height: var(--surface-inline-min-height, 64px);
+  height: 100%;
 }
 
-.surface[data-surface-layout='inline'] {
-  height: 100%;
+.surface[data-surface-layout='popover'] {
+  min-height: 64px;
 }
 
 .surface[data-surface-layout='page'],

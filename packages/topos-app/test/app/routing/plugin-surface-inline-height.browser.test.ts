@@ -56,15 +56,27 @@ it('上报高度传至真实分区承载器和 iframe，内容末端可见', asy
     expect(bottom).toBeLessThanOrEqual(frameBox!.height);
     expect(bottom).toBeGreaterThan(150);
 
-    await page
-      .frameLocator('iframe[data-plugin-surface="fixture-section"]')
-      .locator('[data-content]')
-      .evaluate((element) => {
-        (element as HTMLElement).style.height = '96px';
-      });
-    await expect.poll(async () => (await frame.boundingBox())?.height).toBe(96);
-    expect((await body.boundingBox())?.height).toBe(96);
-    expect((await surface.boundingBox())?.height).toBe(96);
+    for (const height of [96, 30, 0]) {
+      await page
+        .frameLocator('iframe[data-plugin-surface="fixture-section"]')
+        .locator('[data-content]')
+        .evaluate((element, nextHeight) => {
+          (element as HTMLElement).style.height = `${String(nextHeight)}px`;
+        }, height);
+      await expect.poll(async () => (await body.boundingBox())?.height).toBe(height);
+      await expect.poll(async () => (await surface.boundingBox())?.height).toBe(height);
+      await expect.poll(async () => (await frame.boundingBox())?.height).toBe(height);
+      const followingAction = page.locator('[data-following-action="true"]');
+      expect(
+        await followingAction.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) ===
+            element
+          );
+        }),
+      ).toBe(true);
+    }
   } finally {
     await page.close();
   }

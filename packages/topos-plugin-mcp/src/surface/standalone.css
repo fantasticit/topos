@@ -12,7 +12,7 @@ body,
   color: hsl(var(--foreground));
 }
 
-/* 配置请求由宿主按内容落位，不能被共享的全屏根规则锁在 iframe 高度。 */
+/* 配置请求使用固定高度；内容超高时应在 iframe 内滚动，不受共享根规则的视口高度锁定。 */
 html[data-surface-inline='true'],
 html[data-surface-inline='true'] body,
 html[data-surface-inline='true'] #root {
@@ -35,6 +35,7 @@ html[data-surface-inline='true'] #root {
   padding: 20px;
 }
 
+html[data-surface-inline='true'] #root[data-surface-state='failed'],
 #root[data-surface-state='failed'] {
   display: grid;
   min-height: 12rem;
