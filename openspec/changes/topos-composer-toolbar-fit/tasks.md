@@ -4,7 +4,7 @@
 - [x] 已写 Chromium / WebKit 矩形用例：输入框宽度 345、400、480、510、550、640px，附加件 0、1、2 个，长名称有无，逐对检查控件不相交、左右不越界。指挥的首次浏览器运行出现 32 条失败，修正后待复测。
 - [x] 已调整真实工具栏的弹性收缩规则；既有高度用例保留原断言。浏览器回归待指挥运行，不能据此宣称几何验收通过。
 - [x] 旧 `min-width: 64px` 的变异方案已被内容测量方案取代，不再执行；实际变异检验及逐字节还原见下方「本次浏览器终验与变异检验」。
-- [x] 亮暗主题与原生窗口对照已由指挥提供构建 `4ecd7d4c2` 的六张截图，见下方「真机验收」；这不是本轮 v0.2 设计的实现验收，Windows 与键盘对照仍未验证。
+- [x] 亮暗主题与原生窗口对照已由指挥重拍 v0.2 实现 `8ecebe61f` 的六张截图，见下方「真机验收」；Windows 与键盘对照仍未验证。
 
 ## 第二阶段验证记录
 
@@ -45,7 +45,7 @@
 - [x] 内容驱动档位的纯函数用例曾先红后绿；既有浏览器几何、高度和可点击性用例保持原断言，并作为后续修正前的 Red 证据。原待办中的「先补升档余量与首帧无闪动的失败用例」未逐项兑现，不能追认；实现验证依靠既有用例及后续浏览器回归。下一轮实现须另补短模型名、内层芯片标签与最低芯片宽度的失败用例。
 - [x] 指挥已复跑 Chromium/WebKit，变异还原后 110/110 通过；详见下方终验记录。本沙箱未运行 Playwright。
 - [x] 已执行芯片最低宽度及相交判据变异，分别有 12 条和 10 条变红，均逐字节还原并复跑；详见下方终验记录。
-- [x] 构建 `4ecd7d4c2` 的亮暗主题、原生窗口及 820px 窄窗截图已记录于下方「真机验收」。v0.2 初稿尚未进入实现对照，不能沿用这些截图当作新实现的证据。
+- [x] v0.2 实现 `8ecebe61f` 的亮暗主题、原生窗口及 820px 窄窗截图已记录于下方「真机验收」。
 
 ## 第六轮实施记录（2026-11-02）
 
@@ -91,19 +91,19 @@
 
 ## 真机验收
 
-macOS 原生窗口，构建 `4ecd7d4c2`，隔离目录里经真实团队流程产生的示例会话，不含用户数据。这是用户原始报告的场景：窗口 1280、开右侧栏、带团队标记。修复前工作区、权限、团队标记与模型名互相叠压。
+macOS 原生窗口，构建 `8ecebe61f`，隔离目录里经真实团队流程产生的示例会话，不含用户数据。这是用户原始报告的场景：窗口 1280、开右侧栏、带团队标记。修复前工作区、权限、团队标记与模型名互相叠压。
 
-![亮色，开右栏 1280](assets/live-light-composer-toolbar-panel-1280-4ecd7d4c2.png)
+![亮色，开右栏 1280](assets/live-light-composer-toolbar-panel-1280-8ecebe61f.png)
 
-![暗色，开右栏 1280](assets/live-dark-composer-toolbar-panel-1280-4ecd7d4c2.png)
+![暗色，开右栏 1280](assets/live-dark-composer-toolbar-panel-1280-8ecebe61f.png)
 
-![亮色，收起右栏 1280](assets/live-light-composer-toolbar-1280-4ecd7d4c2.png)
+![亮色，收起右栏 1280](assets/live-light-composer-toolbar-1280-8ecebe61f.png)
 
-![暗色，收起右栏 1280](assets/live-dark-composer-toolbar-1280-4ecd7d4c2.png)
+![暗色，收起右栏 1280](assets/live-dark-composer-toolbar-1280-8ecebe61f.png)
 
-![亮色，窄窗 820 开右栏](assets/live-light-composer-toolbar-panel-820-4ecd7d4c2.png)
+![亮色，窄窗 820 开右栏](assets/live-light-composer-toolbar-panel-820-8ecebe61f.png)
 
-![暗色，窄窗 820 开右栏](assets/live-dark-composer-toolbar-panel-820-4ecd7d4c2.png)
+![暗色，窄窗 820 开右栏](assets/live-dark-composer-toolbar-panel-820-8ecebe61f.png)
 
 截图里右栏的团队活动被截断，是另一个问题，由 `topos-team-activity-scroll` 修复，本分支不含。Windows 未验证。
 
