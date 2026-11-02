@@ -28,6 +28,10 @@
   min-height: 64px;
 }
 
+.surface[data-surface-layout='inline'] {
+  height: 100%;
+}
+
 .surface[data-surface-layout='page'],
 .surface[data-surface-layout='workspace'] {
   height: 100%;
