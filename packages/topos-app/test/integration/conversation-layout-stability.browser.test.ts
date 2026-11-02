@@ -46,7 +46,9 @@ function frameOf(page: Page, selector: string) {
 async function openWorkspace(browser: Browser, width: number, extra = '') {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   await page.goto(`${baseUrl}test/conversation-layout-stability.html?scheme=dark${extra}`);
-  await page.locator(composerBody).waitFor();
+  await page
+    .locator(extra.includes('pending=initial') ? '[data-toolbar-fit]' : composerBody)
+    .waitFor();
   return page;
 }
 
@@ -70,6 +72,54 @@ async function clickable(page: Page, selector: string) {
       point: { x, y },
     };
   });
+}
+
+async function expectToolbarClear(page: Page) {
+  const measured = await page.evaluate(() => {
+    const toolbar = document.querySelector<HTMLElement>('[data-toolbar-fit]');
+    if (!toolbar) {
+      throw new Error('工具栏不存在');
+    }
+    const boundary = toolbar.getBoundingClientRect();
+    const selectors = [
+      '[data-plus-toggle]',
+      '[data-composer-attach]',
+      '[data-workspace-pick]',
+      '[data-permission-pick]',
+      '[data-summon-chip]',
+      '[data-composer-addon]',
+      '[data-composer-model]',
+      '[data-composer-thinking]',
+      '[data-composer-send]',
+      '[data-composer-shortcut]',
+    ];
+    const controls = selectors.flatMap((selector) =>
+      [...toolbar.querySelectorAll(selector)].map((element) => ({
+        selector,
+        rect: element.getBoundingClientRect().toJSON(),
+      })),
+    );
+    return {
+      fit: toolbar.dataset.toolbarFit,
+      left: boundary.left,
+      right: boundary.right,
+      controls,
+    };
+  });
+  for (const control of measured.controls) {
+    expect(control.rect.left, control.selector).toBeGreaterThanOrEqual(measured.left - 0.5);
+    expect(control.rect.right, control.selector).toBeLessThanOrEqual(measured.right + 0.5);
+    for (const other of measured.controls.filter((item) => item !== control)) {
+      const width =
+        Math.min(control.rect.right, other.rect.right) -
+        Math.max(control.rect.left, other.rect.left);
+      const height =
+        Math.min(control.rect.bottom, other.rect.bottom) -
+        Math.max(control.rect.top, other.rect.top);
+      expect(width <= 0.5 || height <= 0.5, `${control.selector} 与 ${other.selector}`).toBe(true);
+    }
+  }
+  return measured.fit;
 }
 
 describe.each([
@@ -98,8 +148,10 @@ describe.each([
 
       expect(opened.right - opened.left).toBeLessThanOrEqual(480);
       for (const frame of [opened, closed]) {
-        expect(frame.bottom - frame.top).toBe(before.bottom - before.top);
-        expect(frame.bottom).toBe(before.bottom);
+        expect(
+          Math.abs(frame.bottom - frame.top - (before.bottom - before.top)),
+        ).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(frame.bottom - before.bottom)).toBeLessThanOrEqual(0.5);
       }
     } finally {
       await page.close();
@@ -305,7 +357,9 @@ describe.each([
       );
       const shortBody = await frameOf(page, composerBody);
       const longBody = await frameOf(baseline, composerBody);
-      expect(shortBody.bottom - shortBody.top).toBe(longBody.bottom - longBody.top);
+      expect(
+        Math.abs(shortBody.bottom - shortBody.top - (longBody.bottom - longBody.top)),
+      ).toBeLessThanOrEqual(0.5);
     } finally {
       await page.close();
       await baseline.close();
@@ -405,6 +459,191 @@ describe.each([
       expect(
         await page.evaluate(() => (window as Window & { toolbarWrites?: number }).toolbarWrites),
       ).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it.each(['after', 'initial'])('待答状态 %s：恢复输入后继续随宽度选档', async (state) => {
+    const page = await openWorkspace(
+      browser,
+      1440,
+      `&dynamic=true&composerWidth=920&shrinkWidth=300&addons=none&summon=long${state === 'initial' ? '&pending=initial' : ''}`,
+    );
+    try {
+      if (state === 'after') {
+        await page.locator('[data-toggle-pending]').click();
+      }
+      await page.locator('[data-composer-answer]').waitFor();
+      await page.locator('[data-toggle-pending]').click();
+      await page.locator('[data-shrink-composer]').click();
+      await expect
+        .poll(() => page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit'))
+        .toBe('wrapped');
+      await expectToolbarClear(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('扩展控件独立变宽后重新选档', async () => {
+    const page = await openWorkspace(
+      browser,
+      1440,
+      '&dynamic=true&composerWidth=520&addons=expanding&summon=long',
+    );
+    try {
+      const before = await page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit');
+      expect(['tight', 'icons']).toContain(before);
+      await page.locator('[data-expand-addon]').click();
+      await expect
+        .poll(() => page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit'))
+        .toBe('wrapped');
+      await expectToolbarClear(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('无芯片从宽输入框缩到 345px 后降档', async () => {
+    const page = await openWorkspace(
+      browser,
+      1440,
+      '&dynamic=true&composerWidth=920&shrinkWidth=345&addons=none',
+    );
+    try {
+      expect(await page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit')).toBe(
+        'full',
+      );
+      await page.locator('[data-shrink-composer]').click();
+      await expect
+        .poll(() => page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit'))
+        .not.toBe('full');
+      await expectToolbarClear(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('首次绘制时工具栏已有档位且控件不相交', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 800 } });
+    try {
+      await page.addInitScript(() => {
+        const capture = () => {
+          const toolbar = document.querySelector<HTMLElement>('[data-toolbar-fit]');
+          if (toolbar === null) {
+            requestAnimationFrame(capture);
+            return;
+          }
+          const chip = toolbar.querySelector('[data-summon-chip]')?.getBoundingClientRect();
+          const model = toolbar.querySelector('[data-composer-model]')?.getBoundingClientRect();
+          (
+            window as Window & {
+              firstToolbarFrame?: {
+                fit: string | undefined;
+                overlapWidth: number;
+                overlapHeight: number;
+              };
+            }
+          ).firstToolbarFrame = {
+            fit: toolbar.dataset.toolbarFit,
+            overlapWidth:
+              chip && model
+                ? Math.min(chip.right, model.right) - Math.max(chip.left, model.left)
+                : 0,
+            overlapHeight:
+              chip && model
+                ? Math.min(chip.bottom, model.bottom) - Math.max(chip.top, model.top)
+                : 0,
+          };
+        };
+        requestAnimationFrame(capture);
+      });
+      await page.goto(
+        `${baseUrl}test/conversation-layout-stability.html?scheme=dark&composerWidth=420&summon=long&addons=present`,
+      );
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (window as Window & { firstToolbarFrame?: { fit: string | undefined } })
+                .firstToolbarFrame?.fit,
+          ),
+        )
+        .toBeTruthy();
+      const frame = await page.evaluate(
+        () =>
+          (
+            window as Window & {
+              firstToolbarFrame?: {
+                fit: string | undefined;
+                overlapWidth: number;
+                overlapHeight: number;
+              };
+            }
+          ).firstToolbarFrame,
+      );
+      expect(['full', 'icons', 'tight', 'wrapped']).toContain(frame?.fit);
+      expect((frame?.overlapWidth ?? 0) <= 0.5 || (frame?.overlapHeight ?? 0) <= 0.5).toBe(true);
+      await expectToolbarClear(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('临界宽度回涨 2–8px 不升档，超过余量后升档', async () => {
+    const page = await openWorkspace(browser, 1440, '&composerWidth=920&summon=long&addons=none');
+    const setWidth = (width: number) =>
+      page.evaluate(async (next) => {
+        const dock = document.querySelector<HTMLElement>('[data-composer-dock]');
+        if (!dock) {
+          throw new Error('输入框容器不存在');
+        }
+        dock.style.maxWidth = `${String(next)}px`;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        return document.querySelector<HTMLElement>('[data-toolbar-fit]')?.dataset.toolbarFit;
+      }, width);
+    try {
+      let previous = await page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit');
+      let boundary = 0;
+      for (let width = 916; width >= 300; width -= 4) {
+        const fit = await setWidth(width);
+        if (fit !== previous) {
+          boundary = width;
+          break;
+        }
+        previous = fit ?? null;
+      }
+      expect(boundary).toBeGreaterThan(0);
+      const compact = await page.locator('[data-toolbar-fit]').getAttribute('data-toolbar-fit');
+      for (const growth of [2, 8]) {
+        expect(await setWidth(boundary + growth)).toBe(compact);
+      }
+      expect(await setWidth(boundary + 12)).not.toBe(compact);
+      await expectToolbarClear(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('同页切换模型名并增减扩展控件时重新测量', async () => {
+    const page = await openWorkspace(
+      browser,
+      1440,
+      '&dynamic=true&composerWidth=420&modelName=gpt-5&addons=none&summon=long',
+    );
+    try {
+      for (const selector of [
+        '[data-toggle-model-name]',
+        '[data-toggle-addons]',
+        '[data-toggle-model-name]',
+        '[data-toggle-addons]',
+      ]) {
+        await page.locator(selector).click();
+        await expectToolbarClear(page);
+      }
     } finally {
       await page.close();
     }

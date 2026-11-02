@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import {
   chooseToolbarFit,
   fitsToolbarGeometry,
@@ -35,24 +35,41 @@ function clipped(element: Element): boolean {
 
 function rightAndModel(toolbar: HTMLElement) {
   const right = toolbar.querySelector<HTMLElement>('[data-composer-tools="right"]');
+  if (right === null) {
+    return null;
+  }
   const model = right?.querySelector<HTMLElement>('[data-composer-model]');
+  if (model === null) {
+    return null;
+  }
   const label = model?.querySelector('span');
   const modelWrapper = model?.parentElement;
-  return right && model && label && modelWrapper ? { right, model, label, modelWrapper } : null;
+  return label && modelWrapper ? { right, model, label, modelWrapper } : null;
 }
 
-function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): void {
+function writeMinWidth(element: HTMLElement, value: string): void {
+  if (element.style.minWidth !== value) {
+    element.style.minWidth = value;
+  }
+}
+
+interface GroupWidths {
+  readonly right: string;
+  readonly model: string;
+}
+
+function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): GroupWidths {
   const right = toolbar.querySelector<HTMLElement>('[data-composer-tools="right"]');
   if (!right) {
-    return;
+    return { right: '', model: '' };
   }
-  right.style.minWidth = '';
+  writeMinWidth(right, '');
   const parts = rightAndModel(toolbar);
   if (parts === null) {
-    return;
+    return { right: '', model: '' };
   }
   const { model, label, modelWrapper } = parts;
-  modelWrapper.style.minWidth = '';
+  writeMinWidth(modelWrapper, '');
   const fixed = [...right.children].filter((child) => child !== modelWrapper);
   const gap = Number.parseFloat(getComputedStyle(right).columnGap) || 0;
   const modelWidth = model.getBoundingClientRect().width;
@@ -62,8 +79,25 @@ function allocateGroups(toolbar: HTMLElement, fit: ToolbarFit): void {
   const minimumRightWidth =
     fixed.reduce((width, child) => width + child.getBoundingClientRect().width, minimumModelWidth) +
     gap * fixed.length;
-  right.style.minWidth = fit === 'icons' || fit === 'tight' ? `${minimumRightWidth}px` : '';
-  modelWrapper.style.minWidth = fit === 'wrapped' ? `${minimumModelWidth}px` : '';
+  const widths = {
+    right: fit === 'icons' || fit === 'tight' ? `${minimumRightWidth}px` : '',
+    model: fit === 'wrapped' ? `${minimumModelWidth}px` : '',
+  };
+  writeMinWidth(right, widths.right);
+  writeMinWidth(modelWrapper, widths.model);
+  return widths;
+}
+
+function applyGroupWidths(toolbar: HTMLElement, widths: GroupWidths): void {
+  const right = toolbar.querySelector<HTMLElement>('[data-composer-tools="right"]');
+  if (right === null) {
+    return;
+  }
+  writeMinWidth(right, widths.right);
+  const modelWrapper = rightAndModel(toolbar)?.modelWrapper;
+  if (modelWrapper !== undefined) {
+    writeMinWidth(modelWrapper, widths.model);
+  }
 }
 
 function labelMeasurements(toolbar: HTMLElement): {
@@ -118,9 +152,10 @@ function measureAndWriteToolbarFit(toolbar: HTMLElement, current: ToolbarFit | n
   try {
     const fits: boolean[] = [];
     const hasSpare: boolean[] = [];
+    const widths: GroupWidths[] = [];
     for (const fit of toolbarFits) {
       probe.dataset.toolbarFit = fit;
-      allocateGroups(probe, fit);
+      widths.push(allocateGroups(probe, fit));
       fits.push(geometryFits(probe, fit));
       if (current !== null && toolbarFits.indexOf(fit) < toolbarFits.indexOf(current)) {
         probe.style.width = `${Math.max(0, toolbar.clientWidth - toolbarUpgradeSpare)}px`;
@@ -134,7 +169,7 @@ function measureAndWriteToolbarFit(toolbar: HTMLElement, current: ToolbarFit | n
     if (toolbar.dataset.toolbarFit !== next) {
       toolbar.dataset.toolbarFit = next;
     }
-    allocateGroups(toolbar, next);
+    applyGroupWidths(toolbar, widths[toolbarFits.indexOf(next)] ?? { right: '', model: '' });
     return next;
   } finally {
     probe.remove();
@@ -144,8 +179,15 @@ function measureAndWriteToolbarFit(toolbar: HTMLElement, current: ToolbarFit | n
 export function useComposerToolbarFit() {
   const ref = useRef<HTMLDivElement>(null);
   const current = useRef<ToolbarFit | null>(null);
-  useLayoutEffect(() => {
-    const toolbar = ref.current;
+  const cleanup = useRef<(() => void) | null>(null);
+  const setToolbar = useCallback((toolbar: HTMLDivElement | null) => {
+    if (ref.current === toolbar) {
+      return;
+    }
+    cleanup.current?.();
+    cleanup.current = null;
+    ref.current = toolbar;
+    current.current = null;
     if (toolbar === null) {
       return;
     }
@@ -153,15 +195,43 @@ export function useComposerToolbarFit() {
       current.current = measureAndWriteToolbarFit(toolbar, current.current);
     };
     update();
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const observer = new ResizeObserver(update);
-    observer.observe(toolbar);
-    for (const group of toolbar.children) {
-      observer.observe(group);
-    }
-    return () => observer.disconnect();
+    const observed = new Set<Element>();
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    const syncTargets = () => {
+      if (resize === null) {
+        return;
+      }
+      const targets = new Set<Element>([toolbar, ...toolbar.children]);
+      const right = toolbar.querySelector('[data-composer-tools="right"]');
+      for (const element of right?.querySelectorAll('*') ?? []) {
+        targets.add(element);
+      }
+      for (const element of observed) {
+        if (!targets.has(element)) {
+          resize.unobserve(element);
+          observed.delete(element);
+        }
+      }
+      for (const element of targets) {
+        if (!observed.has(element)) {
+          resize.observe(element);
+          observed.add(element);
+        }
+      }
+    };
+    syncTargets();
+    const mutation =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(() => {
+            syncTargets();
+            update();
+          });
+    mutation?.observe(toolbar, { childList: true, subtree: true });
+    cleanup.current = () => {
+      resize?.disconnect();
+      mutation?.disconnect();
+    };
   }, []);
   useLayoutEffect(() => {
     const toolbar = ref.current;
@@ -169,5 +239,6 @@ export function useComposerToolbarFit() {
       current.current = measureAndWriteToolbarFit(toolbar, current.current);
     }
   });
-  return ref;
+  useLayoutEffect(() => () => cleanup.current?.(), []);
+  return setToolbar;
 }

@@ -50,7 +50,7 @@
 ## 第六轮实施记录（2026-11-02）
 
 - [x] 撤销工具栏旧的固定组宽、扩展位计数和 480/345px 容器断点；四档仅由 `data-toolbar-fit` 驱动样式。通用扩展位按右组真实子元素矩形参与测量。
-- [x] 输入框与待答输入框均在布局阶段同步逐档测量；`ResizeObserver` 观察工具栏和两组尺寸，React 提交后重测。降档立即执行，升档须在缩小 8px 后仍放得下。
+- [x] 输入框与待答输入框在各自布局阶段同步逐档测量；本轮改为工具栏元素更换时重建观察，元素未变时保持订阅。`ResizeObserver` 同时观察右组内部控件，`MutationObserver` 在子节点增减时同步目标；React 提交后重测。降档立即执行，升档须在缩小 8px 后仍放得下。
 - [x] 纯函数用例先因缺少模块变红，再转绿。矩形判据变异检验：将水平相交阈值从 0.5 临时改成 1000，4 条用例中 1 条变红；从临时副本逐字节还原，`cmp` 无差异，复跑 4 条全绿。
 - [x] 本地受影响 jsdom：16 个文件、73 条通过；`@topos/app` typecheck、lint、Sumi `run check` 与 `git diff --check` 均退出码 0，Impeccable detector 返回空数组。以上是第六轮实施后的本地结果。
 - [x] 第六轮之后的浏览器几何、高度和可点击性用例已由指挥复跑，最终结果见下方 110/110 记录；该项保留其当时未在沙箱运行的事实。
@@ -133,4 +133,16 @@ macOS 原生窗口，构建 `8ecebe61f`，隔离目录里经真实团队流程�
 - 本地检查（最终 CSS 选择器收敛之前）：`pnpm --filter '@topos/app^...' build` 退出码 0；相关 jsdom 16 文件、76 条通过；`@topos/app` typecheck、lint、Sumi `run check`、`git diff --check` 退出码均为 0；Impeccable detector 返回空数组。最终改动的静态复核结果需另记，以上结果不自动覆盖后续修改。
 - 最终 CSS 收敛之后：`pnpm --filter @topos/app build` 退出码 0（Vite 仅报告既有大体积 chunk 与第三方 `eval` 告警）；`@topos/app` typecheck、lint、Sumi `run check` 和 `git diff --check` 退出码 0。Prettier 首次检查指出 CSS 未格式化，已执行 `prettier --write`，最终复查见本轮命令结果。
 
-指挥验收（v0.2）：浏览器用例 122 条全过（Chromium、WebKit）。变异：芯片判据量回按钮，2 条失败；短名判据改回固定下限，6 条失败；均已逐字节还原。真机证据待重拍。
+指挥验收（v0.2，前一实现）：浏览器用例 122 条全过（Chromium、WebKit）。变异：芯片判据量回按钮，2 条失败；短名判据改回固定下限，6 条失败；均已逐字节还原。真机证据待本轮修复后重拍。
+
+## 任务 C：观察器回归修复
+
+- 根因一：`AppComposer` 待答时早返回另一棵工具栏；原 `deps=[]` effect 首次取得的元素不随该切换变化，以待答态挂载时普通工具栏甚至从未被订阅。
+- 根因二：扩展控件的状态在其子组件提交，父组件不会重测；紧凑档右组外盒不变时，原有工具栏及两组的 `ResizeObserver` 均不触发。
+- 修复：观察器随实际工具栏节点身份更换；同步订阅右组后代，子节点增减时更新目标并重测。测量副本在工具栏外，`MutationObserver` 只观察 `childList`，不会把副本或最终档位属性写入当作内容变化。真实节点的 `min-width` 只在目标值变化时写入。
+- Red/Green：新增真实 `AppComposer` 的 jsdom 观察目标用例；临时换回仓库 `HEAD` 旧 hook 时 3/3 失败，逐字节恢复当前源码后定向 11/11 通过。浏览器几何用例只写入，沙箱未运行。
+- 变异检验：临时删去 `MutationObserver` 回调中的目标同步后，3 条 jsdom 用例有 1 条变红；`finally` 恢复，`BYTE_IDENTICAL_RESTORE True`。该结果证明新增子控件订阅断言有区分力，不代替浏览器宽度验收。
+- 本轮本地验证：依赖包构建退出码 0；相关 jsdom 17 文件、80 条通过；`@topos/app` 类型检查与 lint、Sumi `run check`、Impeccable detector 均通过或无报告。浏览器用例、真机对照及浏览器层面的变异失败数待指挥验证。
+- 真机证据待本轮修复后重拍。Chromium 与 WebKit 浏览器用例由指挥运行，本沙箱不声称通过。
+
+指挥验收（观察器回归修复）：浏览器用例 136 条全过（Chromium、WebKit）。变异：观察器不跟随新工具栏元素，2 条失败；去掉子节点增减观察，浏览器用例杀不死，由 `use-composer-toolbar-fit.test.tsx` 杀死。均已逐字节还原。
