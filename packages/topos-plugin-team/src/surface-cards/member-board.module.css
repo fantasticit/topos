@@ -282,212 +282,59 @@
 }
 
 /*
- * **还在跑的那位：卡边上一圈「进行中」的描边，外加一小段紧贴亮头的辉光。**
- *
- * ## 它表达的是状态，所以它留着；而它此前拿来表达状态的东西错了，所以整圈重写
- *
- * 挂不挂这一层的条件是 `member.status === 'running'`（`TeamMemberCard.tsx`），非 running
- * 一张都不挂——它是状态，不是装饰。按 `control/rules/ux-design-principles.md` 第三节的运动三条：
- * running 不是终态，所以"一直动"这件事本身是对的；而"动效只表达状态、不装饰"与
- * "状态不能只靠颜色"这两条，上一版一条都没守住。
- *
- * 上一版是四层：九块钉死的彩色光斑（`--beam-1..8`，照抄 `@spectrumui/beam-card` 的第三方
- * 色板）绕圈 + 12s 色相漂移 + 一层 `blur(8px)` 的白雾外溢 + 被拉高的 brightness / saturate。
- * 撤掉它的三条理由都不是"不好看"：
- *
- *  1. **颜色不在语义轴上。** 本仓「进行中」是 `--tone-blue`——`topos-hig-global-ux` 那一轮
- *     明确写着苹果蓝只留两处：焦点环与 `--tone-blue`。一圈红橙粉紫蓝绿青读得出"这块在
- *     发光"，读不出"蓝＝进行中"；而它与卡上的成员身份色 `--tone`、状态胶囊的蓝同框，
- *     §2.3「颜色留给状态，不要同时用来表达身份」当场失守。
- *  2. **那层白雾是 `topos-hig-global-ux` 整套撤掉的受触发光材质**，漏在了这里。用户这一轮
- *     自己指认的也是它：「光斑的问题是太大了，可能是白雾造成的」——**光斑大是糊出来的**。
- *  3. **卡片是内容层**（HIG 两层模型里的安静工作面），而这圈光是整屏最抢眼的一处。
- *
- * ## 转的是一个真元素，**不再有 `@property`**——这是这一版的主要依据
- *
- * 画法由用户指定（他直接给了那段 CSS）：一个 200% 的方块绕中心转，外面那层用环形抠法
- * 把它裁成卡边上的一条亮弧。它**不是"另一种写法"，是少了一整类故障**：
- *
- * 上一版靠 `@property` 把 `--beam-angle` 注册成 `<angle>` 才能插值。那条路有一个安静的
- * 悬崖——引擎不认 `@property` 时属性回到未注册，`var()` 成为 guaranteed-invalid，整条
- * 带着它的声明作废；上一版的四层结构里，`.beamInner` 的背景恰好**不含 `var()`**，于是
- * mask 作废而背景有效，九块彩斑满卡铺开盖住正文（WebKitGTK < 2.40 / macOS 13.3 以下的
- * WKWebView）。当时是逐处写 fallback 把它兜住的。
- *
- * **这一版转的是 `rotate`，一个普通的可动画属性**，不注册任何自定义属性——那条悬崖
- * 连同它的兜底一起不存在了。`rotate` / `translate` 这两个独立变换属性 Safari 14.1 起支持，
- * 比 `@property`（Safari 16.4）低两代半，桌面壳踩得到的那几档 WKWebView 全都在里面。
- *
- * ## 环形抠法为什么不照抄那两条 linear-gradient 的并集
- *
- * 用户那段示例用两条 `linear-gradient` 的并集抠出边框环。**那一招在直角上成立，在圆角上
- * 会断**：它留的是"离任一条边 2px 以内"的矩形带，而圆角把四个角上的那块带子整个剪掉，
- * 屏幕上是四个角各缺一段。实测截图见 `openspec/changes/topos-team-board-beam-rewrite/assets/
- * S3-corner-probe.png`（左：并集，角上有豁口；右：这里用的 `padding` + `exclude`）。
- *
- * 所以取的是**同一件事的另一种抠法**：`padding` 撑出环宽，`mask-composite: exclude` 把
- * 内框挖掉。背景本来就被 `border-radius` 裁成圆角，于是这一圈跟着圆角走。
- *
- * **两套 mask 都要写**：`mask-composite: exclude` 是标准写法，`-webkit-mask-composite: xor`
- * 是 WebKit 的旧拼法——桌面壳在 macOS 上跑的是 WKWebView 不是 Chromium，少写一套的后果
- * 不是"没效果"，是那一侧整块糊成实心色块。
- *
- * ## 两层，各答一件事
- *
- * | 层 | 环宽 | 是什么 |
- * | -- | ---- | ------ |
- * | `.beamEdge` | 2px | 整圈 `--beam-tint` 实底（"这张在跑"）+ 转着的亮头（"它还在动"） |
- * | `.beamGlow` | 3px | 同一个楔形 `blur(3px)` 再压到 0.45，贴着亮头那一段发光 |
- *
- * **辉光这一层是 2026-09-18 用户看过实机之后明确要求加的**（原话：「再边缘再叠加发光效果
- * 看看」），不是 `topos-hig-global-ux` 撤玻璃那一轮的漏网。它与当初撤掉的那层雾差在三处，
- * 三处都是"光斑太大"的解药：**半径 8px → 3px**；**附着对象是亮头那一段，不是整张卡的外圈**；
- * **被一条 3px 的贴边带关住**——实测辉光漫进卡内 2px，远小于当初那层糊开整张卡的雾。
- *
- * ## 带宽是这一层唯一的可调项，也是"光斑大不大"的唯一决定因素
- *
- * 实测（Chromium 逐像素）1 / 2 / 3 / 5 / 8 / 12px 的带子分别漫进卡内
- * **0 / 0 / 2 / 4 / 7 / 11px**，而**模糊半径与不透明度都不改变这个数**——带子把它关住了。
- * 用例给了 4px 的上限，改回 8px 会红。
- *
- * ⚠️ **别再往下收了：2px 及以下这一层会整个消失。**
- *
- * 那两档漫入是 0 不是"很小"，线性关系在那里断掉，原因是几何的：**辉光带一旦不宽于实边
- * （实边就是 2px），它整层就压在那圈实边底下了**——亮头处实边是不透明的，压根透不出来。
- * 量过：带宽 2px 时开与关两张图逐像素比只有 45 个像素不同、三通道最大差 30，而且那 45 个
- * 全落在描边自己身上（亮头前后缘漏出来的一点提亮），没有一个落在卡片底上；对照 3px 是
- * 106 个像素、最大差 196。把 `blur` 收到 1.5px 几乎不变（41 个 / 最大差 27），所以**不是
- * 模糊的问题**。**3px 是这一层还说得出话的最小一档**，用户 2026-09-18 当轮定的就是它。
- *
- * 这一层本身是他看过实机之后要求加回来的，来龙去脉见 `design.md` D7，别当成又一处漏网
- * 顺手撤掉。
- *
- * ## 亮度是量出来的，不是调出来的
- *
- * Chromium 逐像素量过亮暗两档：底环对卡片底 3.16 / 3.84，过 WCAG 1.4.11 非文本 3:1；
- * 亮头对底环 1.55 / 1.68。`--beam-tint` 的 alpha 被这两条从两头夹住——**再淡，底环看不见；
- * 再实，亮头就压不出明暗差**，走没走动也就读不出来了。两条都有用例
- * （`test/features/conversation/ui/member-flow-beam.test.tsx`）。
- *
- * ## 渐变里一律不写裸 `transparent`
- *
- * 裸 `transparent` 在部分引擎里按 transparent **black** 插值，亮头的尾端会压出一道脏边。
- * 写成同色的 `hsl(var(--tone-blue) / 0)`，插的就只有 alpha 这一维。
- *
- * ## 几何
- *
- * `.beam` 是 `inset: -1px`——绝对定位的包含块是卡片的 padding box，往外撑 1px 正好等于
- * border box，所以那 2px 里最外侧 1px 正盖住卡片自己的边框。圆角取 `--radius-card` 本身
- * （`border-radius` 量的就是 border box），两层各自 `inherit` 它。
- *
- * 转着的那个方块取 `width: 200%` + `aspect-ratio: 1`（**不是 200% × 200%**）：名册里的卡
- * 是整行长条，高只有宽的四分之一，照 200% × 200% 写，方块转到 90° 时短边盖不住卡的长边，
- * 亮头会在左右两侧凭空缺一块。取正方形对常见的宽卡够用；卡片平铺后可以很高，这时上下两端
- * 扫不到亮头，底环与状态胶囊仍在（`topos-team-card-inline-flow`）。
+ * 运行中实边与亮头共用实测圆角矩形。底环取语义色；72px 亮头按周长移动，
+ * 高度增长、窄窗与收起后由 ResizeObserver 重算。辉光只附在亮头上。
+ * 两档减少动态效果均撤掉亮头和辉光，保留实边。
  */
-
-/* 一圈 2.4s。匀速：它是持续状态的指示，不是一次转场，忽快忽慢会读成"卡了一下"。 */
-@keyframes beam-rotate {
+/* 亮头沿实测圆角矩形周长走完一圈。 */
+@keyframes beam-travel {
   to {
-    rotate: 1turn;
+    stroke-dashoffset: calc(-1 * var(--beam-perimeter));
   }
 }
 
 .beam {
-  /* 整圈实边的浓度。这一版唯一可调的那个数，两条对比度用例从两头夹着它。 */
   --beam-tint: hsl(var(--tone-blue) / 0.65);
 
   position: absolute;
   inset: -1px;
-  border-radius: var(--radius-card);
   pointer-events: none;
 }
 
-/* 两层共用同一副环形抠法，差的只有环宽。 */
 .beamEdge,
 .beamGlow {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
+  overflow: visible;
 }
 
-.beamEdge {
-  padding: 2px;
-  background-image: linear-gradient(var(--beam-tint) 0 0);
+.beamEdge rect:first-child {
+  stroke: var(--beam-tint);
+  stroke-width: 2px;
 }
 
-.beamGlow {
-  padding: 3px;
+.beamEdge rect:last-child,
+.beamGlow rect {
+  stroke: hsl(var(--tone-blue));
+  stroke-width: 2px;
+  animation: beam-travel 2.4s linear infinite;
 }
 
-.beamEdge::after,
-.beamGlow::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 200%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: conic-gradient(
-    hsl(var(--tone-blue)) 0deg,
-    hsl(var(--tone-blue)) 34deg,
-    hsl(var(--tone-blue) / 0) 58deg,
-    hsl(var(--tone-blue) / 0) 360deg
-  );
-  animation: beam-rotate 2.4s linear infinite;
-}
-
-/*
- * 辉光那一层：同一个楔形，糊开一点、压暗一半。
- *
- * `filter` 在元素自己身上、`mask` 在父层：滤镜先作用于这个转着的方块（因此浏览器可以把它
- * 当一张缓存好的图层来转，不必每帧重新糊），再由 `.beamGlow` 那条 3px 的带子裁出来。
- */
-.beamGlow::after {
+.beamGlow rect {
+  stroke-width: 3px;
   opacity: 0.45;
   filter: blur(3px);
 }
 
-/*
- * **不喜欢动效的人：转着的那个楔形整个不画，那圈实边留着。**
- *
- * 「静止」不等于「撤掉」——这一档仍要说得出"这张在跑"，否则这层记号在这一档整个消失，
- * 而它恰恰是给不逐张去读状态徽标的人准备的。留下的是 `.beamEdge` 那圈 2px 实边（它本来
- * 就过了非文本 3:1），撤掉的是"它还在动"那句话——那句话在这一档本来也无话可说。
- *
- * **撤的是整个楔形，不是把它的动画停掉**：停掉动画只会把亮头钉死在正上方的某个相位上，
- * 那个相位没人挑过。更不写 `animation-duration: 0.01ms` 那类"假装还有动画"的写法
- * （`control/rules/ux-design-principles.md` §3.3）。
- */
 @media (prefers-reduced-motion: reduce) {
-  .beamEdge::after,
-  .beamGlow::after {
+  .beamEdge rect:last-child,
+  .beamGlow rect {
     display: none;
   }
 }
 
-/*
- * **应用内那个「始终减少动效」也要落到这里**，媒体查询接不住它。
- *
- * 设置里的「动效 · 始终减少」写的是 `html[data-motion='reduce']`，它**不会**让
- * `prefers-reduced-motion` 匹配（那个媒体查询只认系统偏好）；而全局那条降级是
- * `animation-duration: 0.01ms`，对这一层不够用——楔形会留在屏幕上，只是不转了。
- *
- * **不合并成一条选择器列表**：媒体查询与属性选择器写不进同一个前奏，重复的是两行选择器，
- * 而合并的代价是其中一档静默失效。
- */
-:global(html[data-motion='reduce']) .beamEdge::after,
-:global(html[data-motion='reduce']) .beamGlow::after {
+:global(html[data-motion='reduce']) .beamEdge rect:last-child,
+:global(html[data-motion='reduce']) .beamGlow rect {
   display: none;
 }
 

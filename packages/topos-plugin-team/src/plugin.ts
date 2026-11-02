@@ -27,6 +27,7 @@ import { teamRunContribution } from './run-contribution.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 import { TEAM_VIEW_METHODS, teamViewControl } from './node/team-views.js';
+import { MEMBER_COLLAPSE_METHODS, memberCollapseControl } from './node/member-collapse.js';
 import { packageMembersProjection, teamSummonProvider } from './node/summon-catalog.js';
 import { MEMBER_RUNTIMES_SLOT } from './member-runtimes.js';
 import { MEMBER_CARDS_SURFACE, TEAM_ACTIVITY_SURFACE } from './protocol/member-cards.js';
@@ -66,6 +67,9 @@ const plugin: ToposPluginModule = Object.freeze({
     // 平台通用界面的只读视图：`@` 候选（design §23.22）。
     for (const method of TEAM_VIEW_METHODS) {
       registrar.register('control', method, teamViewControl);
+    }
+    for (const method of MEMBER_COLLAPSE_METHODS) {
+      registrar.register('control', method, memberCollapseControl);
     }
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
     registrar.register('run', 'team-runtime', teamRunContribution());

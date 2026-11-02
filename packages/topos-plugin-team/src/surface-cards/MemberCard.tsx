@@ -23,7 +23,7 @@
  */
 import { Button } from 'antd';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { expertIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { processState } from '@topos/ui/shared/lib/process-names.js';
@@ -36,6 +36,7 @@ import { BRAND_NAME } from '../brand.js';
 import { localAgentLabelOf } from '../runtime-label.js';
 import type { MemberTrailEntry } from '../protocol/member-cards.js';
 import type { TeamMemberRow } from './model.js';
+import { beamGeometryOf } from './beam-geometry.js';
 import styles from './member-board.module.css';
 
 /**
@@ -316,14 +317,76 @@ function MemberHead(props: {
   );
 }
 
-export function TeamMemberCard(props: { member: TeamMemberRow }) {
+function RunningBeam() {
+  const beamRef = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number; radius: number }>();
+  useEffect(() => {
+    const card = beamRef.current?.parentElement;
+    if (card === undefined || card === null || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const measure = () => {
+      const rect = card.getBoundingClientRect();
+      const radius = Number.parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
+      setSize({ width: rect.width, height: rect.height, radius });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  const geometry =
+    size === undefined ? undefined : beamGeometryOf(size.width - 2, size.height - 2, size.radius);
+  const rect =
+    geometry === undefined ? null : (
+      <rect
+        x={1}
+        y={1}
+        width={Math.max(0, size!.width - 2)}
+        height={Math.max(0, size!.height - 2)}
+        rx={geometry.radius}
+        fill="none"
+      />
+    );
+  const head =
+    geometry === undefined ? null : (
+      <rect
+        x={1}
+        y={1}
+        width={Math.max(0, size!.width - 2)}
+        height={Math.max(0, size!.height - 2)}
+        rx={geometry.radius}
+        fill="none"
+        strokeDasharray={`${geometry.dash} ${geometry.gap}`}
+        style={{ '--beam-perimeter': `${geometry.perimeter}px` } as CSSProperties}
+      />
+    );
+  return (
+    <span ref={beamRef} className={styles.beam} data-member-flow="" aria-hidden="true">
+      <svg className={styles.beamGlow} width="100%" height="100%" aria-hidden="true">
+        {head}
+      </svg>
+      <svg className={styles.beamEdge} width="100%" height="100%" aria-hidden="true">
+        {rect}
+        {head}
+      </svg>
+    </span>
+  );
+}
+
+export function TeamMemberCard(props: {
+  member: TeamMemberRow;
+  collapsed?: boolean | undefined;
+  onCollapseChange?: ((id: string, collapsed: boolean) => void) | undefined;
+}) {
   const { member } = props;
   /**
    * 这张卡收起来了没有。**缺省展开**——收起是用户的动作，不是替他做的决定。
    *
    * 收的是"它干了什么、得出了什么"，留的是"这是谁、他现在怎么样"（抬头那一行）。
    */
-  const [collapsed, setCollapsed] = useState(false);
+  const [localCollapsed, setCollapsed] = useState(false);
+  const collapsed = props.collapsed ?? localCollapsed;
   const reason = failureReasonOf(member);
   const running = member.status === 'running';
   const trail = member.trail ?? [];
@@ -354,8 +417,8 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
       {/*
        * **还在跑的那位：卡边上一圈「进行中」的描边，外加一小段紧贴亮头的辉光。**
        *
-       * **两层，各答一件事**：`.beamEdge` 是那圈 2px 的语义色实边加转着的亮头
-       * （"这张在跑" + "它还在动"），`.beamGlow` 是同一个楔形糊开一点、只在亮头那一段
+       * **两层，各答一件事**：`.beamEdge` 是那圈 2px 的语义色实边加沿实测周长移动的亮头
+       * （"这张在跑" + "它还在动"），`.beamGlow` 是同一段亮头糊开一点、只在亮头那一段
        * 贴着边发光。上一版那三层里的内壁辉映与外溢白雾没有回来——**辉光是 2026-09-18
        * 用户看过实机之后明确要求加的一层**，半径、附着对象与外溢范围都与当初撤掉的那层
        * 雾不同，来龙去脉记在 `openspec/changes/topos-team-board-beam-rewrite/design.md` D7。
@@ -367,18 +430,17 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
        * 属性名仍是 `data-member-flow`：它钉的是**"这一张还在跑"这个记号在不在**，
        * 与这层记号长什么样无关——换一次画法就换一次钩子名，用例守的东西会跟着漂。
        */}
-      {running ? (
-        <span className={styles.beam} data-member-flow="" aria-hidden="true">
-          <span className={styles.beamGlow} />
-          <span className={styles.beamEdge} />
-        </span>
-      ) : null}
+      {running ? <RunningBeam /> : null}
       <MemberHead
         member={member}
         project={member.project}
         collapsed={collapsed}
         onToggle={() => {
-          setCollapsed(!collapsed);
+          if (props.onCollapseChange === undefined) {
+            setCollapsed(!collapsed);
+          } else {
+            props.onCollapseChange(member.id, !collapsed);
+          }
         }}
       />
       {collapsed ? null : (
