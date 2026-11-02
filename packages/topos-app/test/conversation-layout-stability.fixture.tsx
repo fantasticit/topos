@@ -139,11 +139,16 @@ function ImageTile() {
   );
 }
 
-function NoThumbnailRail(props: { count?: number }) {
+function NoThumbnailRail(props: { count?: number; failRetrieve?: boolean }) {
   return (
     <ThumbnailSourceProvider source={async () => ({ state: 'none' })}>
       <div style={{ width: 760, padding: 40 }}>
         <ImageFileGrid
+          onRetrieve={async (id) =>
+            props.failRetrieve
+              ? undefined
+              : { name: `${id}.png`, mediaType: 'image/png', bytes: PIXEL }
+          }
           rows={
             Array.from({ length: props.count ?? 7 }, (_, index) => ({
               id: `fallback-${index}`,
@@ -236,6 +241,24 @@ function MixedRail() {
           }
         />
       </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
+function MixedFailureRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) => {
+        if (id === 'fallback-0') {
+          return { state: 'none' };
+        }
+        if (id === 'fallback-1') {
+          throw new Error('缩略图获取失败');
+        }
+        return { state: 'unavailable' };
+      }}
+    >
+      <NoThumbnailRows />
     </ThumbnailSourceProvider>
   );
 }
@@ -370,12 +393,22 @@ const standalone = part === 'image' ? <ImageTile /> : undefined;
 const noThumbnail = part === 'no-thumbnail' ? <NoThumbnailRail /> : undefined;
 const noThumbnailPending = part === 'no-thumbnail-pending' ? <NoThumbnailPendingRail /> : undefined;
 const mixed = part === 'mixed-thumbnail' ? <MixedRail /> : undefined;
+const mixedFailure = part === 'mixed-failure' ? <MixedFailureRail /> : undefined;
 const single = part === 'single-no-thumbnail' ? <NoThumbnailRail count={1} /> : undefined;
+const retrieveFailed =
+  part === 'no-thumbnail-retrieve-failed' ? <NoThumbnailRail count={1} failRetrieve /> : undefined;
 const focus = part === 'focus' ? <FocusRail /> : undefined;
 function hasStandalonePart(): boolean {
-  return [standalone, noThumbnail, noThumbnailPending, mixed, single, focus].some(
-    (item) => item !== undefined,
-  );
+  return [
+    standalone,
+    noThumbnail,
+    noThumbnailPending,
+    mixed,
+    mixedFailure,
+    single,
+    retrieveFailed,
+    focus,
+  ].some((item) => item !== undefined);
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -383,7 +416,14 @@ createRoot(document.getElementById('root')!).render(
     <Fixture />
   ) : (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
-      {standalone ?? noThumbnail ?? noThumbnailPending ?? mixed ?? single ?? focus}
+      {standalone ??
+        noThumbnail ??
+        noThumbnailPending ??
+        mixed ??
+        mixedFailure ??
+        single ??
+        retrieveFailed ??
+        focus}
     </ConfigProvider>
   ),
 );

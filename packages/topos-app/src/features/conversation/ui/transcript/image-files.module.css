@@ -57,19 +57,18 @@
 
   .grid {
     flex-direction: column;
-    overflow-x: hidden;
+    overflow: visible;
     scroll-snap-type: none;
 
     .tile {
       flex: none;
       width: 100%;
-      height: 72px;
     }
 
     .skeleton,
     .placeholder {
       width: 100%;
-      height: 100%;
+      height: 72px;
       aspect-ratio: auto;
     }
 
@@ -82,6 +81,7 @@
       overflow: hidden;
 
       > span {
+        grid-column: 1;
         min-width: 0;
         white-space: nowrap;
         overflow: hidden;

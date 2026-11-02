@@ -140,6 +140,9 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
     const observer =
       typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(onGeometryChange);
     observer?.observe(node);
+    for (const tile of node.querySelectorAll('[data-image-tile]')) {
+      observer?.observe(tile);
+    }
     return () => {
       node.removeEventListener('scroll', onGeometryChange);
       observer?.disconnect();

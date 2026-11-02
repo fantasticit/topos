@@ -389,6 +389,120 @@ describe.each([
     }
   });
 
+  it.each([0, 6])('堆叠文件行第 %i 格展开后正文留在轨内且后续行下移', async (index) => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail`);
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(7);
+      const tiles = page.locator('[data-image-tile]');
+      const beforeGrid = await frameOf(page, '[data-image-grid]');
+      const nextBefore = index === 6 ? null : await tiles.nth(index + 1).boundingBox();
+      const card = tiles.nth(index).locator('[data-inline-file]');
+      const beforeHeight = (await card.boundingBox())!.height;
+      await tiles.nth(index).getByRole('button', { name: '展开文件预览' }).click();
+      await expect
+        .poll(async () => (await card.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(beforeHeight);
+      await card.scrollIntoViewIfNeeded();
+      const geometry = await page.$eval(
+        '[data-image-grid]',
+        (grid, selected) => {
+          const tile = grid.querySelectorAll<HTMLElement>('[data-image-tile]')[selected]!;
+          const card = tile.querySelector<HTMLElement>('[data-inline-file]')!;
+          const cardRect = card.getBoundingClientRect();
+          const gridRect = grid.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            cardRect.left + cardRect.width / 2,
+            cardRect.top + cardRect.height / 2,
+          );
+          return {
+            gridHeight: gridRect.height,
+            cardBottom: cardRect.bottom,
+            gridBottom: gridRect.bottom,
+            hit: hit !== null && card.contains(hit),
+          };
+        },
+        index,
+      );
+      expect(geometry.gridHeight).toBeGreaterThan(beforeGrid.bottom - beforeGrid.top);
+      expect(geometry.cardBottom).toBeLessThanOrEqual(geometry.gridBottom);
+      expect(geometry.hit).toBe(true);
+      if (nextBefore !== null) {
+        expect((await tiles.nth(index + 1).boundingBox())!.y).toBeGreaterThan(nextBefore.y);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('堆叠文件行取内容失败后错误提示完整留在轨内', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(
+        `${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail-retrieve-failed`,
+      );
+      await page.locator('[data-image-tile-state="none"]').waitFor();
+      await page.getByRole('button', { name: '展开文件预览' }).click();
+      await page.locator('[data-inline-file-state="failed"]').waitFor();
+      const geometry = await page.$eval('[data-image-grid]', (grid) => {
+        const failure = grid.querySelector<HTMLElement>('[data-inline-file-failure]')!;
+        const bounds = failure.getBoundingClientRect();
+        const gridBounds = grid.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          bounds.left + bounds.width / 2,
+          bounds.top + bounds.height / 2,
+        );
+        return {
+          height: bounds.height,
+          inside: bounds.bottom <= gridBounds.bottom,
+          hit: hit !== null && failure.contains(hit),
+        };
+      });
+      expect(geometry.height).toBeGreaterThan(1);
+      expect(geometry.inside).toBe(true);
+      expect(geometry.hit).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('文件行与失败和不可用格共存时等高且说明留在同一文字列', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=mixed-failure`);
+      await expect.poll(() => page.locator('[data-image-tile-state="failed"]').count()).toBe(1);
+      await expect
+        .poll(() => page.locator('[data-image-tile-state="unavailable"]').count())
+        .toBe(5);
+      const geometry = await page.$eval('[data-image-grid]', (grid) => {
+        const tiles = [...grid.querySelectorAll<HTMLElement>('[data-image-tile]')];
+        const placeholders = [
+          ...grid.querySelectorAll<HTMLElement>('[data-image-tile-placeholder]'),
+        ];
+        return {
+          heights: tiles.map((tile) => tile.getBoundingClientRect().height),
+          columns: placeholders.flatMap((placeholder) =>
+            [...placeholder.querySelectorAll(':scope > span')].map(
+              (span) => getComputedStyle(span).gridColumnStart,
+            ),
+          ),
+          titled: placeholders.every((placeholder) =>
+            [...placeholder.querySelectorAll(':scope > span')].every(
+              (span) => span.getAttribute('title') !== null,
+            ),
+          ),
+        };
+      });
+      expect(geometry.heights.every((height) => Math.abs(height - geometry.heights[0]!) < 1)).toBe(
+        true,
+      );
+      expect(geometry.columns.every((column) => column === '1')).toBe(true);
+      expect(geometry.titled).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('已有文件行而其余缩略图仍待取时纵向堆叠，全部放行后按成功结果切回横轨', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
     try {
@@ -494,6 +608,7 @@ describe.each([
         client: node.clientWidth,
       }));
       expect(widths.scroll).toBeGreaterThan(widths.client);
+      await expect.poll(() => page.locator('[data-image-rail-step="end"]').isVisible()).toBe(true);
       const mixed = page.locator('[data-image-tile-state="none"]').first();
       const mixedWidth = await mixed.evaluate((node) => node.getBoundingClientRect().width);
       expect(mixedWidth).toBeGreaterThan(300);

@@ -94,3 +94,57 @@ it('边界提交前连续滚动不会抹掉待迁移焦点', () => {
   });
   expect(document.activeElement).toBe(document.querySelector('[data-image-rail-step="start"]'));
 });
+
+it('子格从加载中变为文件行而轨道外盒不变时重新测量翻页边界', async () => {
+  const observed = new Set<Element>();
+  const previousObserver = globalThis.ResizeObserver;
+  class TestResizeObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {
+      notify = () => this.callback([], this as unknown as ResizeObserver);
+    }
+    observe(node: Element) {
+      observed.add(node);
+    }
+    disconnect() {
+      observed.clear();
+    }
+    unobserve(node: Element) {
+      observed.delete(node);
+    }
+  }
+  let notify: () => void = () => undefined;
+  globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+  let release: (() => void) | undefined;
+  const source = async (id: string) => {
+    if (id === 'c') {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return { state: 'none' as const };
+  };
+  try {
+    render(
+      <ThumbnailSourceProvider source={source}>
+        <ImageFileGrid rows={[row('a'), row('b'), row('c')]} />
+      </ThumbnailSourceProvider>,
+    );
+    const track = document.querySelector('[data-image-grid]')!;
+    layout(track, { scrollWidth: 720, clientWidth: 720, scrollLeft: 0 });
+    expect(document.querySelector('[data-image-rail-step="end"]')).toBeNull();
+    await act(async () => {
+      release?.();
+    });
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-image-tile-state="none"]')).toHaveLength(3),
+    );
+    Object.defineProperty(track, 'scrollWidth', { value: 852, configurable: true });
+    if ([...observed].some((node) => node !== track)) {
+      act(() => notify());
+    }
+    expect(document.querySelector('[data-image-rail-step="end"]')).not.toBeNull();
+  } finally {
+    cleanup();
+    globalThis.ResizeObserver = previousObserver;
+  }
+});
