@@ -14,10 +14,12 @@
 
 ## 根因（实测）
 
-`.sessionFileShelf` 是 `align-items: flex-start` 的纵向 flex，子元素宽度由内容决定；`.rail` 没有宽度，于是轨道的宽度取决于里面的格子。窗口 1280、对话列 882px，5 张图时：
+`.sessionFileShelf` 是 `align-items: flex-start` 的纵向 flex，子元素宽度由内容决定；`.rail` 没有宽度，而轨道的最小内容宽度是所有格子之和。窗口 1280、对话列 882px，5 张格子：
 
-- Chromium：轨道 2432px，对话区 `scrollWidth` 2631，整个对话区左右滚动。
-- WebKit：轨道反而收成 93px，只看得见一小条。
+- Chromium（Windows 的 WebView2 同一引擎）：轨道 2432px，对话区 `scrollWidth` 2631，整个对话区左右滚动。
+- WebKit：图解码后轨道 882px，不溢出；解码前轨道只有几十像素，图解开时宽度跳变。
+
+早先记录的「WebKit 收成 93px」是夹具图未解码时的读数，不是稳定状态。
 
 ## 决定
 

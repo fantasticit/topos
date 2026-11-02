@@ -159,7 +159,11 @@ export function ImageFileGrid(props: ImageGridProps) {
     });
 
   return (
-    <div className={styles.rail ?? ''} data-image-rail="true">
+    <div
+      className={styles.rail ?? ''}
+      data-image-rail="true"
+      data-image-rail-count={String(tiles.length)}
+    >
       {!edges.start ? null : <RailButton side="start" onClick={() => scrollBy(-1)} />}
       <div
         ref={track}

@@ -211,6 +211,49 @@ describe.each([
     }
   });
 
+  it('图片放不下一行时只有轨道滚动，对话区不横向滚动', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=12');
+    try {
+      const tile = page.locator('[data-image-grid] img').first();
+      await tile.waitFor();
+      const measured = await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-scroll-pane]');
+        const rail = document.querySelector<HTMLElement>('[data-image-rail]');
+        const grid = document.querySelector<HTMLElement>('[data-image-grid]');
+        return {
+          paneClient: pane?.clientWidth,
+          paneScroll: pane?.scrollWidth,
+          railWidth: rail?.getBoundingClientRect().width,
+          shelfWidth: rail?.parentElement?.getBoundingClientRect().width,
+          gridClient: grid?.clientWidth,
+          gridScroll: grid?.scrollWidth,
+        };
+      });
+
+      expect(measured.paneScroll).toBe(measured.paneClient);
+      expect(measured.railWidth).toBe(measured.shelfWidth);
+      expect(measured.gridScroll).toBeGreaterThan(measured.gridClient ?? 0);
+      await page.locator('[data-image-rail-step="end"]').waitFor();
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('只有一张图时宽度由图决定，不占满整列', async () => {
+    const page = await openWorkspace(browser, 1280, '&images=1');
+    try {
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const rail = await frameOf(page, '[data-image-rail]');
+      const shelf = await page.$eval('[data-image-rail]', (node) => {
+        return node.parentElement?.getBoundingClientRect().width ?? 0;
+      });
+
+      expect(rail.right - rail.left).toBeLessThan(shelf);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('悬停图片卡片时几何不变，描边确实变了', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
     try {
