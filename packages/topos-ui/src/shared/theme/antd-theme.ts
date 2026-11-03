@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd';
 
-import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import { SWITCH_BLUE, surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
@@ -25,20 +25,19 @@ export function antdTheme(
       colorBorderSecondary: surface.border,
       colorFillSecondary: surface.muted,
       /*
-       * **弱底不许从主色派生。** 主色接的是品牌色（灰阶），而 antd 按主色算色阶：
-       * 从 `#1f1f1f` 派生出的"浅色调"仍是深灰（实测 `#5e5e5e`），于是所有拿它当
-       * 选中底的组件（Select、Menu、Cascader、Tree、DatePicker）都变成深底配黑字。
-       * 这几档因此直接给值，走 `theme.ts` 那两档弱底。
+       * 选中项弱底独立于主色，保证内置蓝色和任意自定义皮肤都不会把选中行
+       * 派生成与文字对比不足的颜色。
        */
       colorPrimaryBg: surface.fill,
       colorPrimaryBgHover: surface.fillHover,
       controlItemBgActive: surface.fill,
       controlItemBgActiveHover: surface.fillHover,
       controlItemBgHover: surface.fill,
-      // **主色接在品牌色上**。不接的话界面上会同时存在两种主色：
-      // 我们自己画的锚点，和 antd 默认那个蓝。
+      // 主操作与 antd 选中控件共用皮肤的 brand；内置主题在这里提供蓝色。
       colorPrimary: surface.brand,
       colorLink: surface.brand,
+      colorLinkHover: surface.brand,
+      colorLinkActive: surface.brand,
       controlOutlineWidth: 0,
       /*
        * **圆角与投影在这一处定，不在各 module.css 里各写一遍。**
@@ -102,8 +101,8 @@ function componentTokens(
       colorPrimary: surface.brand,
       /*
        * **底设了，字也必须设。** 不设的话 antd 按"这是不是深色主题"去猜字色，
-       * 而它猜的对象是整体主题、不是这颗按钮的底——暗色档下 `--brand` 是近白，
-       * 于是白底配浅字，按钮上什么都看不见（用户实测）。
+       * 而它猜的对象是整体主题、不是这颗按钮的底。用户皮肤可能给出任意亮度的
+       * `brand`，曾出现白底配浅字而看不见的情况。
        */
       primaryColor: primaryTextOn(surface.brand),
       primaryShadow: 'none',
@@ -200,23 +199,19 @@ function componentTokens(
       itemSelectedColor: surface.foreground,
     },
     Slider: {
-      trackBg: surface.border,
-      railBg: surface.muted,
-      handleColor: surface.foreground,
-      handleActiveColor: surface.foreground,
+      // 暗色算法生成的已填充轨道过暗；轨道与手柄直接读交互主色。
+      trackBg: surface.brand,
+      trackHoverBg: surface.brand,
+      handleColor: surface.brand,
+      handleActiveColor: surface.brand,
     },
     Upload: {
       colorBorder: surface.border,
     },
     Switch: {
-      colorPrimary: surface.switchTrack,
-      colorPrimaryHover: surface.switchTrackHover,
-    },
-    Tabs: {
-      itemSelectedColor: surface.foreground,
-      inkBarColor: surface.foreground,
-      itemHoverColor: surface.foreground,
-      itemActiveColor: surface.foreground,
+      // 暗色算法会把蓝色压暗到与卡片不足 3:1，两态都保留独立蓝色。
+      colorPrimary: SWITCH_BLUE,
+      colorPrimaryHover: SWITCH_BLUE,
     },
   };
 }
@@ -225,8 +220,8 @@ function componentTokens(
  * **主按钮上那行字用什么颜色。**
  *
  * 它必须**算**，不能写死：主色接在 `--brand` 上（界面只该有一个锚点色），而那一档
- * 亮色主题里是近黑、暗色主题里是近白，用户换皮肤时更是任意值。写死白字的下场就是
- * 用户实际看到的那个 bug——暗色档下「新建任务」是白底白字，按钮上什么都没有。
+ * 内置主题里是蓝色，用户换皮肤时则可能是任意值。写死字色会在浅色主色上
+ * 得到白底白字一类不可读结果。
  *
  * 判据是**与底色的实际对比度**，在近黑与近白之间取高的那一个。
  *
