@@ -1,5 +1,17 @@
 # 任务
 
+## 2026-11-02 续作
+
+- [x] 用户裁决写入 design：目标是本轮过程摘要；成功轮次的待办、受阻项保持原状态；运行结束取消后台作业并写回 `cancelled`。S1-d 已按裁决替代。
+- [x] App 真实帧序列 Red：同轮卡片 `running → done + blocked`、失败工具、错误级告示、成功终态；有告示 1 红、无告示对照 1 绿，根因是 `hasRunError` 把局部错误当整轮错误。
+- [x] 工作项真实运行附件 Red：结束时取消作业后仍为 `in_progress`，1 红；Green 后断言 `cancelled`，并检查清单卡、活动行终态帧。
+- [x] 最小实现：摘要只以整轮成功结局判收纳；释放附件按 jobs→scope→notices 排序。
+- [x] 定向变异检验：App 恢复「错误级告示挡收纳」判断，相关 2 条中 1 红；`runtime.ts` 恢复 scope→jobs 顺序，`runtime-cleanup` 3 条全红（含工作项滞留 `in_progress`）。两处均从备份逐字节还原，`cmp` 相同，SHA-256 分别为 `21b9c6cf812cf9c6b1d90db7abe45f68f3bebf81b1cfa9e13d0039a3d000f162` 与 `cb56d3ec4d7795b2ac65f65ffadfee1a9faab3d1f82950b83559149688e48ecc`。
+- [x] 验证（2026-11-02）：`@topos/plugin-work` 全包 56 文件、742 条通过；`@topos/app` 相关 3 文件、37 条通过；`@topos/plugin-acceptance` 的 Host 纵切 4 条通过。两个受影响包的 typecheck、lint 均通过，Sumi `run check` 返回 PASS。首次 typecheck 因上游 `dist` 缺失失败，按依赖拓扑构建后重跑通过；Host 纵切有临时插件目录缺少 source map 的非致命警告。
+- [x] 旧用例适配：`stalled-runtime.test.ts` 原断言 scope 在回滚结算之前释放，与新生命周期相反；改为结算期间不释放，结算后释放，全包测试验证。
+
+本次沿用已确认的 S1-f 过程摘要与 S1-e 终态画面，复用既有组件和状态标记；不需新 UX 初稿。原 S1-d 的跨运行旋转画面与 S2-b 中后台作业保持运行的旧画面已由用户新裁决废止，design/spec 已改写。未新增标题、样式、交互或状态标记。
+
 - [x] 诊断：卡头判据只看工作项状态，运行收场无人重发（诊断记录在主会话，结论摘入 proposal）。
 - [x] UX 初稿 S1 v1（亮 / 暗 PNG + 可编辑源 `assets/prototype.html`、`assets/render-ux.mjs`），单独提交，早于实现；用户已确认（2026-10-30），确认时追加裁决 5（活动面板同一判据）、裁决 6（新一轮起跑即重算）。
 - [x] Red：插件单元（`test/display/work-card-settled.test.ts` 5 条全红；`work-card-settle-wiring.test.ts` 1 条红）。

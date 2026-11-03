@@ -10,6 +10,7 @@
  * 夹具是中性合成 owner，帧走生产里同一条 `applyFrame`。
  */
 import { cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ServerFrame } from '@topos/core/protocol';
@@ -85,6 +86,10 @@ function turnStateOf(root: ParentNode): string | null {
 
 function paint(transcript: TranscriptState) {
   return render(<TranscriptPane transcript={transcript} session={IDLE} />).container;
+}
+
+function event(seq: number, body: Record<string, unknown>): ServerFrame {
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as unknown as ServerFrame;
 }
 
 describe('还在跑的插件卡让这一轮保持未收场', () => {
@@ -165,5 +170,52 @@ describe('条目块只有在跑的标记才扣住过程摘要', () => {
     const container = paint(turnWith([itemsCard(3, ['done', 'running'])]));
 
     expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+  });
+});
+
+describe('单个工具失败后的过程收纳', () => {
+  function failedToolTurn(withNotice: boolean): TranscriptState {
+    const frames = [
+      itemsCard(1, ['running', 'pending']),
+      event(2, { type: 'tool.started', callId: 'image-1', kind: 'other', name: 'generate' }),
+      event(3, {
+        type: 'tool.finished',
+        callId: 'image-1',
+        kind: 'other',
+        name: 'generate',
+        status: 'error',
+      }),
+      ...(withNotice
+        ? [event(4, { type: 'notice', level: 'error', code: 'TOOL_FAILED', message: '生成失败' })]
+        : []),
+      itemsCard(5, ['done', 'running']),
+      itemsCard(6, ['done', 'blocked']),
+      event(7, { type: 'message.delta', channel: 'answer', text: '交付说明' }),
+      event(8, { type: 'run.finished', status: 'ok' }),
+    ];
+    return stateOf(rowsOfFrames(frames));
+  }
+
+  it('只有失败工具行时，成功轮次仍能收纳', () => {
+    const container = paint(failedToolTurn(false));
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+  });
+
+  it('失败工具产生错误级告示时，成功轮次仍应收纳过程', async () => {
+    const transcript = failedToolTurn(true);
+    expect(transcript.rows.find((row) => row.kind === 'tool')?.frozen).toBe(true);
+    expect(transcript.rows.find((row) => row.runStatus !== undefined)?.runStatus).toBe('ok');
+    const container = paint(transcript);
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(container.querySelector('[data-row="tool"]')).toBeNull();
+    expect(container.querySelector('[data-notice-level="error"]')).not.toBeNull();
+    await userEvent
+      .setup()
+      .click(container.querySelector('[data-turn-process-summary]') as HTMLElement);
+    const content = container.querySelector('[data-turn-process-content]');
+    expect(content?.querySelector('[data-row="tool"]')).not.toBeNull();
+    expect(content?.querySelector('[data-presentation-item][data-mark="blocked"]')).not.toBeNull();
   });
 });

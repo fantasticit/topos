@@ -243,8 +243,8 @@ export interface WorkRuntimeResources {
 export async function closeWorkRuntimeResources(resources: WorkRuntimeResources): Promise<void> {
   const errors: unknown[] = [];
   for (const close of [
-    () => resources.scope.close(),
     () => resources.jobs?.close(),
+    () => resources.scope.close(),
     () => resources.notices.drain(),
   ]) {
     try {

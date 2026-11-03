@@ -266,11 +266,12 @@ describe('Work 运行时统一收口停摆派发', () => {
     });
     close = undefined;
     await Promise.resolve();
-    expect(disposed).toHaveBeenCalledOnce();
+    expect(disposed).not.toHaveBeenCalled();
     expect(closed).toBe(false);
 
     release();
     await closing;
+    expect(disposed).toHaveBeenCalledOnce();
     expect(items.find((entry) => entry.id === ITEM.id)?.status).toBe('failed');
   });
 
