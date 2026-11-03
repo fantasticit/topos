@@ -34,6 +34,15 @@ const service: CollaborationService = {
 };
 
 describe('智能体页面', () => {
+  it('页签由统一页面容器呈现', () => {
+    const view = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    expect(
+      view.container.querySelector('[role="tablist"]')?.closest('[data-pane-tabs]'),
+    ).not.toBeNull();
+    expect(view.container.querySelector('[role="separator"]')).toBeNull();
+  });
   it('仅团队启用时没有运行时页签，也不渲染外部配置', () => {
     render(
       <CollaborationPane

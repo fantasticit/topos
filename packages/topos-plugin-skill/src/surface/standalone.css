@@ -27,13 +27,13 @@ body,
   grid-template-columns: minmax(180px, 1fr) auto minmax(140px, 180px);
   gap: 10px;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-card);
 }
 
 .skill-tabs {
   display: flex;
   gap: 6px;
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-card);
   padding-bottom: 2px;
   overflow-x: auto;
 }

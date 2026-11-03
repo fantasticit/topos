@@ -1,6 +1,7 @@
 import type { ConnectorPort } from '../model/connector-port.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
-import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
+import { Button, Card, Input, Select, Space, Switch, Tooltip } from 'antd';
+import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import {
   ArrowsClockwise,
   ChatCircle,
@@ -158,7 +159,7 @@ export function AutomationPane(props: {
       </AppModal>
     );
   return (
-    <section data-view="automation" className={styles.pane} style={{ marginTop: -12 }}>
+    <section data-view="automation" className={styles.pane}>
       <AutomationCapabilityNotice disabled={port.capabilityDisabled === true} />
       <AutomationServiceNotice service={port.service} />
       {/*
@@ -168,7 +169,7 @@ export function AutomationPane(props: {
        */}
       <AutomationActionFailure message={editing === undefined ? (port.actionError ?? '') : ''} />
       {editingModal}
-      <Tabs
+      <PaneTabs
         className={styles.tabs ?? ''}
         defaultActiveKey="automation-tasks"
         tabBarExtraContent={

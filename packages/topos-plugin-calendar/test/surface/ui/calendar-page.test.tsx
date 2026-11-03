@@ -3,6 +3,17 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest';
 import { CalendarPage } from '@/surface/ui/CalendarPage.js';
 afterEach(cleanup);
+it('页签由统一页面容器呈现', () => {
+  render(
+    <CalendarPage
+      bridge={{ call: async () => ({ items: [] }) }}
+      workspaces={[]}
+      onCompose={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('tablist').closest('[data-pane-tabs]')).not.toBeNull();
+  expect(screen.queryByRole('separator')).toBeNull();
+});
 it('切换月份后可通过独立返回操作重新选中系统当天', async () => {
   const today = localDay(new Date());
   const next = moveMonth(today, 1);

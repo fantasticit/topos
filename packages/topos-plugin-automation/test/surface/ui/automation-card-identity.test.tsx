@@ -61,6 +61,14 @@ function paint(task: Record<string, unknown> = {}) {
   return render(<AutomationPane automation={port} editor={EDITOR} />);
 }
 
+it('页签由统一页面容器呈现', () => {
+  const view = paint();
+  expect(
+    view.container.querySelector('[role="tablist"]')?.closest('[data-pane-tabs]'),
+  ).not.toBeNull();
+  expect(view.container.querySelector('[role="separator"]')).toBeNull();
+});
+
 /** 卡片正文里所有能读到的字。**`title` 属性不算正文**——那一格刻意只在悬停时露面。 */
 function cardText(container: HTMLElement): string {
   return container.querySelector(`[data-automation-task="${TASK_ID}"]`)?.textContent ?? '';

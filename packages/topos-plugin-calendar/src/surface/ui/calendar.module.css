@@ -6,9 +6,6 @@
 .tabs :global(.ant-tabs-nav) {
   margin-bottom: 0;
 }
-.tabs .tabBar :global(.ant-tabs-nav)::before {
-  border-bottom: 0;
-}
 .tabBody {
   display: flex;
   flex-direction: column;
@@ -307,7 +304,6 @@
   align-items: center;
   column-gap: var(--space-card);
   margin-bottom: var(--space-tab-body);
-  border-bottom: 1px solid hsl(var(--border));
 }
 .barActions {
   display: flex;
