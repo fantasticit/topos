@@ -409,6 +409,9 @@ describe('接线：界面经本插件的 control 读黑板（硬切 C6-6）', ()
         method === 'conversation.current' ? { sessionId: 's1', title: '', pulse: 1 } : undefined,
       callControl: async (method: string, params?: unknown) => {
         calls.push({ method, params });
+        if (method === 'team.cards.collapse.read') {
+          return {};
+        }
         return {
           entries: [{ seq: 1, by: '团长', topic: '收尾前的共识', content: '闸门对得上', at: 7 }],
           cursor: {},
@@ -426,7 +429,7 @@ describe('接线：界面经本插件的 control 读黑板（硬切 C6-6）', ()
     await waitUntil(
       () => document.querySelectorAll('[data-team-board] [data-entry-seq]').length > 0,
     );
-    expect(calls[0]).toEqual({
+    expect(calls.find((call) => call.method === 'team.cards.board')).toEqual({
       method: 'team.cards.board',
       params: { team: '质量小队', sessionId: 's1' },
     });

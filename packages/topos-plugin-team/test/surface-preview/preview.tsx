@@ -200,6 +200,7 @@ const BOARD = {
 
 function client(): PluginSurfaceClient {
   const instances = cardsOf();
+  const collapsed: Record<string, boolean> = {};
   return {
     async call(method, params) {
       if (method === 'conversation.current') {
@@ -216,7 +217,14 @@ function client(): PluginSurfaceClient {
       }
       throw new Error(`预览替身不认 ${method}`);
     },
-    async callControl(method) {
+    async callControl(method, params) {
+      if (method === 'team.cards.collapse.read') {
+        return { ...collapsed };
+      }
+      if (method === 'team.cards.collapse.write') {
+        collapsed[String(params?.cardId)] = params?.collapsed === true;
+        return { saved: true };
+      }
       if (method === 'team.cards.board') {
         // 与初稿那一屏同一份：黑板上还没有留言。
         return { entries: [], cursor: {}, owned: ['wi-1391874d', 'wi-77ab04', 'wi-2c1f'] };
@@ -250,11 +258,20 @@ if (element !== null) {
   paintSurfaceRoot(document.documentElement, appearance);
   document.body.style.background = 'hsl(var(--background))';
   element.dataset['previewView'] = view;
-  createRoot(element).render(
-    view === 'cards' ? (
-      <MemberCardsApp client={client()} appearance={appearance} />
-    ) : (
-      <TeamActivitySurface client={client()} appearance={appearance} root={element} />
-    ),
-  );
+  const surfaceClient = client();
+  let root = createRoot(element);
+  const paint = () =>
+    root.render(
+      view === 'cards' ? (
+        <MemberCardsApp client={surfaceClient} appearance={appearance} />
+      ) : (
+        <TeamActivitySurface client={surfaceClient} appearance={appearance} root={element} />
+      ),
+    );
+  paint();
+  (window as Window & { remountCards?: () => void }).remountCards = () => {
+    root.unmount();
+    root = createRoot(element);
+    paint();
+  };
 }

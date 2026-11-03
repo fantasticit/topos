@@ -126,6 +126,8 @@
         "team.blackboard.read",
         "team.mentions.list",
         "team.cards.board",
+        "team.cards.collapse.read",
+        "team.cards.collapse.write",
         "team.activity.read"
       ],
       "mentionSources": [

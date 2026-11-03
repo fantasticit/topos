@@ -27,6 +27,8 @@ describe('团队插件入口', () => {
       'control:team.agents.save',
       'control:team.blackboard.read',
       'control:team.cards.board',
+      'control:team.cards.collapse.read',
+      'control:team.cards.collapse.write',
       'control:team.mentions.list',
       'control:team.read',
       'control:team.remove',
