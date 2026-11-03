@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { MEMBER_CARDS_SURFACE } from '../protocol/member-cards.js';
 import { paintSurfaceRoot, reportHeight, surfaceAppearanceOf } from '../surface-shared/platform.js';
 import { MemberCardsApp } from './MemberCardsApp.js';
+import { reportMemberPositions } from './report-member-positions.js';
 import './standalone.css';
 
 export async function mountMemberCards(element: HTMLElement): Promise<() => void> {
@@ -18,7 +19,10 @@ export async function mountMemberCards(element: HTMLElement): Promise<() => void
   paintSurfaceRoot(document.documentElement, appearance);
   const root = createRoot(element);
   root.render(<MemberCardsApp client={client} appearance={appearance} />);
-  const stop = reportHeight(client, element);
+  const stop =
+    client.supportsRevealOffsets === true
+      ? reportMemberPositions(client, element)
+      : reportHeight(client, element);
   return () => {
     stop();
     root.unmount();

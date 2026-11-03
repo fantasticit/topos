@@ -52,7 +52,7 @@ export function cardBoardOf(value: unknown): CardBoard {
 
 export function MemberBoardView(props: {
   readonly client: PluginSurfaceClient;
-  readonly members: readonly TeamMemberRow[];
+  readonly members: readonly (TeamMemberRow & { readonly revealKey?: string })[];
 }) {
   const { client } = props;
   const team = props.members.find((one) => one.team !== undefined)?.team;

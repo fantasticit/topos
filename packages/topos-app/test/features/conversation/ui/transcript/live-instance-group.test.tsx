@@ -20,6 +20,7 @@ import type {
 } from '@/features/conversation/ui/transcript/live-instance-context.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { activityAnchorOf } from '@/features/conversation/ui/transcript/plugin-card-context.js';
+import { navigateToDockTarget } from '@/features/conversation/ui/activity/dock-shell.js';
 
 afterEach(cleanup);
 
@@ -75,6 +76,30 @@ function portOf(state: ReturnType<LiveInstancePort['stateOf']>) {
 }
 
 describe('一组实时卡实例', () => {
+  it('只采纳当前实例键；旧报告与无效快照立即退回组级定位', () => {
+    const { port, renders } = portOf({ kind: 'available', title: '示例卡片' });
+    const view = pane(port);
+    const group = view.container.querySelector<HTMLElement>('[data-live-instance]')!;
+    group.scrollIntoView = vi.fn();
+    const target = activityAnchorOf(OWNER, 'm2');
+    act(() =>
+      renders
+        .at(-1)
+        ?.onReport({ height: 240, revealOffsets: [{ key: 'm2', top: 100, height: 80 }] }),
+    );
+    expect(navigateToDockTarget(target)).toBe('card');
+    expect(group.scrollIntoView).not.toHaveBeenCalled();
+    act(() =>
+      renders
+        .at(-1)
+        ?.onReport({ height: 240, revealOffsets: [{ key: 'foreign', top: 100, height: 80 }] }),
+    );
+    expect(navigateToDockTarget(target)).toBe('card');
+    expect(group.scrollIntoView).toHaveBeenCalledTimes(1);
+    act(() => renders.at(-1)?.onReport({ height: 240 }));
+    expect(navigateToDockTarget(target)).toBe('card');
+    expect(group.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
   it('同组两张交给 owner 的界面画一次，载荷按转录顺序；就绪前是占位，就绪后不画通用卡', async () => {
     const { port, renders } = portOf({ kind: 'available', title: '示例卡片' });
     const view = pane(port);

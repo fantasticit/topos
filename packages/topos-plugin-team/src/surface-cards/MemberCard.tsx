@@ -316,7 +316,7 @@ function MemberHead(props: {
   );
 }
 
-export function TeamMemberCard(props: { member: TeamMemberRow }) {
+export function TeamMemberCard(props: { member: TeamMemberRow; revealKey?: string | undefined }) {
   const { member } = props;
   /**
    * 这张卡收起来了没有。**缺省展开**——收起是用户的动作，不是替他做的决定。
@@ -330,6 +330,7 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
   const body = bodyOf(member, trail.length);
   return (
     <article
+      data-reveal-key={props.revealKey}
       className={styles.expert}
       data-member-name={member.member}
       data-member-expert={member.expert}
