@@ -49,8 +49,13 @@ async function until(ready: () => boolean, budgetMs = 5_000): Promise<void> {
 
 const running: DaemonHandle[] = [];
 const dirs: string[] = [];
+const ACTIVATION_GATE_KEY = '__topos_host_activation_fixture_gate__';
+let finishActivation: (() => void) | undefined;
 
 afterEach(async () => {
+  finishActivation?.();
+  finishActivation = undefined;
+  delete (globalThis as Record<string, unknown>)[ACTIVATION_GATE_KEY];
   for (const one of running.splice(0)) {
     await one.stop();
   }
@@ -101,14 +106,14 @@ async function start(
   return { daemon, home, err, originalWrite };
 }
 
-async function syntheticPluginCatalog(): Promise<string> {
+async function syntheticPluginCatalog(waitForActivation = false): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'topos-host-plugin-catalog-'));
   dirs.push(root);
   const packageRoot = path.join(root, 'packages', 'fixture');
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
-    "export function activate(registrar) { registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => ({ ok: true }) }); }\n",
+    `export async function activate(registrar) { ${waitForActivation ? `await globalThis[${JSON.stringify(ACTIVATION_GATE_KEY)}]; ` : ''}registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => ({ ok: true }) }); }\n`,
   );
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
@@ -171,7 +176,11 @@ async function syntheticPluginCatalog(): Promise<string> {
 
 describe('起来之后盘上留下的那几样', () => {
   it('后台激活：开放控制面时插件尚未激活且不报停用，随后激活并广播', async () => {
-    const pluginCatalogRoot = await syntheticPluginCatalog();
+    const gate = new Promise<void>((resolve) => {
+      finishActivation = resolve;
+    });
+    (globalThis as Record<string, unknown>)[ACTIVATION_GATE_KEY] = gate;
+    const pluginCatalogRoot = await syntheticPluginCatalog(true);
     const home = await tempHome();
     dirs.push(home);
     await writeFile(
@@ -190,18 +199,38 @@ describe('起来之后盘上留下的那几样', () => {
     expect(daemon.listening.port).toBeGreaterThan(0);
     expect(daemon.plugins.snapshot().catalog.map((entry) => entry.state)).toEqual(['activating']);
     expect(daemon.plugins.registry.list('control')).toEqual([]);
+    const changes: string[] = [];
+    const unsubscribe = daemon.host.onEnvelope((envelope) => {
+      if (envelope.type === 'catalog') {
+        changes.push(envelope.change);
+      }
+    });
 
     // 走真实控制面：第一屏的读取当场答，调用插件要等激活结束，而不是报插件不可用。
     const rpc = (method: string, params: Record<string, unknown> = {}) =>
       dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method, params });
-    const listed = (await rpc('plugin.list')) as { result?: readonly { state?: string }[] };
+    const listed = (await rpc('plugin.list')) as {
+      result?: readonly { state?: string; enablement?: { enabled?: boolean } }[];
+    };
     expect(listed.result?.map((row) => row.state)).toEqual(['activating']);
+    expect(listed.result?.map((row) => row.enablement?.enabled)).toEqual([true]);
+    expect(changes).toEqual([]);
+    finishActivation?.();
+    finishActivation = undefined;
     const called = await rpc('plugin.call', { pluginId: '@fixture/host-wire', method: 'ping' });
     expect(called).toMatchObject({ result: { ok: true } });
 
     await vi.waitFor(() => {
       expect(daemon.plugins.snapshot().catalog.map((entry) => entry.state)).toEqual(['active']);
     });
+    await vi.waitFor(() => expect(changes).toContain('plugins'));
+    const activated = (await rpc('plugin.list')) as {
+      result?: readonly { state?: string; enablement?: { enabled?: boolean } }[];
+    };
+    expect(activated.result?.map((row) => [row.state, row.enablement?.enabled])).toEqual([
+      ['active', true],
+    ]);
+    unsubscribe();
     expect(daemon.plugins.registry.list('control')).toHaveLength(1);
     expect(await readFile(daemonLogPath(home), 'utf8')).toContain(
       'plugin-trace 插件 @fixture/host-wire：激活完成',

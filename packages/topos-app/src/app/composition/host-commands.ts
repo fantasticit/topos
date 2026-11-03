@@ -34,6 +34,14 @@ export async function refreshPluginCommands(
   }
 }
 
+/** 一次目录应答同时形成目录与能力表，供首轮读取和失效重读共用。 */
+function pluginListProjection(listed: unknown) {
+  return {
+    capabilities: capabilityRowsOf(listed),
+    pluginCatalog: pluginCatalogRowsOf(listed),
+  };
+}
+
 /**
  * 重读插件目录。启停与目录变更都会改变哪些插件界面可用（runtime 界面要求插件 active，
  * 停用即撤销）；只在首轮读一次的话，停用之后界面还挂着、启用之后界面不出现。
@@ -45,10 +53,8 @@ export async function refreshPluginCatalog(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   try {
-    dispatch({
-      type: 'hydrate',
-      pluginCatalog: pluginCatalogRowsOf(await bridge.call('plugin.list')),
-    });
+    const listed = await bridge.call('plugin.list');
+    dispatch({ type: 'hydrate', ...pluginListProjection(listed) });
   } catch {
     // 下一次失效信封或启停会再读一次。
   }
@@ -117,9 +123,7 @@ async function loadInitial(
     models: modelDoc.profiles,
     modelChannels: modelDoc.channels,
     currentModelId: modelDoc.currentId,
-    ...(listed === undefined
-      ? {}
-      : { capabilities: capabilityRowsOf(listed), pluginCatalog: pluginCatalogRowsOf(listed) }),
+    ...(listed === undefined ? {} : pluginListProjection(listed)),
   });
   /*
    * **开在上次那个工作区上**，而不是列表里的第一个。

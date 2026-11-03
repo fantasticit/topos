@@ -211,7 +211,7 @@ describe('插件管理面的启停与模型指派', () => {
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'hydrate', pluginCommandsRead: 'ok' }),
     );
-    expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', pluginCatalog: [] });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', pluginCatalog: [], capabilities: [] });
   });
 
   it('非宿主业务错误（连接断开等）不把技术文本给用户，走兜底句', async () => {
