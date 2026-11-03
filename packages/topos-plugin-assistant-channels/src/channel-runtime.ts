@@ -40,6 +40,7 @@ export const ASSISTANT_CHANNEL_TOOL = 'connector_send';
 interface ActiveRuntime {
   readonly context: RequiredRuntimeContext;
   readonly manager: ConnectorManager;
+  readonly refreshAdapters: () => Promise<void>;
   ready: Promise<void>;
   stopPendingDeliveries?: (() => Promise<void>) | undefined;
 }
@@ -81,10 +82,11 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
       throw new Error('消息通道服务已经启动。');
     }
     const required = requiredContext(context);
-    const manager = createManager(required);
+    const { manager, refreshAdapters } = createManager(required);
     const instance: ActiveRuntime = {
       context: required,
       manager,
+      refreshAdapters,
       ready: Promise.resolve(),
     };
     instance.ready = manager.engine.start().then(() => {
@@ -110,6 +112,7 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
   const run = runContribution({
     async materialize(context) {
       const runtime = await requireActive();
+      await runtime.refreshAdapters();
       const listing = await runtime.manager.list();
       return listing.bindings.some(
         (binding) => binding.workspaceId === context.workspace.workspaceId,
@@ -153,37 +156,95 @@ function requiredContext(context: PluginBackgroundServiceContext): RequiredRunti
   return context as RequiredRuntimeContext;
 }
 
-function createManager(context: RequiredRuntimeContext): ConnectorManager {
+interface ProviderEntry {
+  readonly id: string;
+  readonly generation: number;
+  readonly value: unknown;
+}
+
+function providerEntries(context: RequiredRuntimeContext): readonly ProviderEntry[] {
+  return context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).map((lease) => ({
+    id: lease.owner.id,
+    generation: lease.owner.generation,
+    value: lease.value(),
+  }));
+}
+
+function createManager(context: RequiredRuntimeContext): {
+  readonly manager: ConnectorManager;
+  readonly refreshAdapters: () => Promise<void>;
+} {
   const store = assistantRoutingStore(
     createConnectorStore(context.runtime.docs, context.userId),
     assistantStore(context.runtime.docs, context.userId),
   );
-  const adapters = context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).map((lease) => {
-    const value = lease.value();
+  let entries = providerEntries(context);
+  const adapterContext = {
+    media: context.runtime.blobs,
+    documents: context.runtime.docs,
+    documentNamespace: userDataDocKey(context.userId, 'channels'),
+  };
+  const adapters = entries.map(({ value }) => {
     assertConnectorProvider(value);
-    return createProviderAdapter(value, {
-      media: context.runtime.blobs,
-      documents: context.runtime.docs,
-      documentNamespace: userDataDocKey(context.userId, 'channels'),
-    });
+    return createProviderAdapter(value, adapterContext);
   });
   const managerRef: { current?: ConnectorManager } = {};
-  const notify = remoteNotice(() => {
-    if (managerRef.current === undefined) {
-      throw new Error('消息通道运行时尚未就绪。');
-    }
-    return managerRef.current;
-  });
+  const notify = remoteNotice(
+    () => {
+      if (managerRef.current === undefined) {
+        throw new Error('消息通道运行时尚未就绪。');
+      }
+      return managerRef.current;
+    },
+    () => refreshAdapters(),
+  );
   const manager = new ConnectorManager(
     new ConnectorEngine(store, adapters, remoteDispatch(context, notify)),
   );
   managerRef.current = manager;
-  return manager;
+  let pending = Promise.resolve();
+  const refreshAdapters = (): Promise<void> => {
+    const next = pending.then(async () => {
+      const current = providerEntries(context);
+      if (
+        current.length === entries.length &&
+        current.every(
+          (entry, index) =>
+            entry.id === entries[index]?.id &&
+            entry.generation === entries[index]?.generation &&
+            entry.value === entries[index]?.value,
+        )
+      ) {
+        return;
+      }
+      const replacements = current.map((entry) => {
+        const previousIndex = entries.findIndex(
+          (one) =>
+            one.id === entry.id && one.generation === entry.generation && one.value === entry.value,
+        );
+        if (previousIndex !== -1) {
+          return manager.engine.adapters[previousIndex]!;
+        }
+        const { value } = entry;
+        assertConnectorProvider(value);
+        return createProviderAdapter(value, adapterContext);
+      });
+      await manager.engine.replaceAdapters(replacements);
+      entries = current;
+    });
+    pending = next.catch(() => undefined);
+    return next;
+  };
+  return { manager, refreshAdapters };
 }
 
-function remoteNotice(manager: () => ConnectorManager): RemoteInteractionNotice {
+function remoteNotice(
+  manager: () => ConnectorManager,
+  refreshAdapters: () => Promise<void>,
+): RemoteInteractionNotice {
   return Object.assign(
     async (binding: Binding, text: string, deliveryId: string) => {
+      await refreshAdapters();
       await manager().engine.queueDelivery(binding.id, text, deliveryId);
       await manager().engine.flush();
     },
@@ -237,11 +298,12 @@ function remoteDispatch(
   });
 }
 
-function connectorControl(
+async function connectorControl(
   runtime: ActiveRuntime,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  await runtime.refreshAdapters();
   const { context, manager } = runtime;
   return handleConnectorControl(
     {
@@ -273,7 +335,10 @@ function connectorControl(
 function outboundPort(runtime: ActiveRuntime, workspaceId: string) {
   const { context, manager } = runtime;
   return {
-    list: () => manager.list(),
+    list: async () => {
+      await runtime.refreshAdapters();
+      return manager.list();
+    },
     attachments: (
       _workspaceId: string,
       refs: readonly string[],
@@ -304,8 +369,14 @@ function outboundPort(runtime: ActiveRuntime, workspaceId: string) {
       text: string,
       deliveryId?: string,
       attachments?: readonly import('./types.js').ConnectorAttachment[],
-    ) => manager.engine.queueDelivery(bindingId, text, deliveryId, attachments),
-    flush: () => manager.engine.flush(),
+    ) =>
+      runtime
+        .refreshAdapters()
+        .then(() => manager.engine.queueDelivery(bindingId, text, deliveryId, attachments)),
+    flush: async () => {
+      await runtime.refreshAdapters();
+      await manager.engine.flush();
+    },
   };
 }
 
@@ -346,6 +417,7 @@ function startPendingDeliveries(runtime: ActiveRuntime): () => Promise<void> {
 }
 
 async function flushPendingDeliveries(runtime: ActiveRuntime): Promise<void> {
+  await runtime.refreshAdapters();
   const { docs } = runtime.context.runtime;
   for (const key of await docs.list(pendingPrefix(runtime))) {
     await deliverPending(runtime, key).catch(() => undefined);
