@@ -17,15 +17,13 @@
  * `layout: 'page'`，根节点只负责内容布局，不再建立第二个滚动范围。向下滚动时页签与
  * 卡片一起离开视口，滚动条贴在宿主正文最右侧。
  *
- * `margin-top: -12px` 与插件页逐字相同：宿主正文已经给了 20px 上内边距，两页都抬回
- * 12px，标题底沿到页签仍取 `--space-title-tabs` 那一笔。
+ * 标题到首块的节奏由宿主工作栏与正文共同持有，插件不再反向校正。
  */
 .workbench {
   display: flex;
   width: 100%;
   min-height: 100%;
   flex-direction: column;
-  margin-top: -12px;
   overflow: visible;
   background: var(--surface-content);
   color: hsl(var(--foreground));

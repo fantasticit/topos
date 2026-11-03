@@ -1,4 +1,5 @@
-import { Alert, Button, Dropdown, Select, Spin, Tabs, Tooltip } from 'antd';
+import { Alert, Button, Dropdown, Select, Spin, Tooltip } from 'antd';
+import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { ArrowsClockwise, CaretDown, EnvelopeSimple, Info, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { HostBridge } from '@topos/ui/rpc.js';
@@ -318,7 +319,7 @@ export function CalendarPage({
           }}
         />
       ) : null}
-      <Tabs
+      <PaneTabs
         className={styles.tabs ?? ''}
         activeKey={mode}
         onChange={(key) => {

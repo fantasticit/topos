@@ -62,6 +62,11 @@ function fact(modelId: string, name: string): string | null | undefined {
 }
 
 describe('模型库', () => {
+  it('页面页签经统一容器呈现', () => {
+    render(<ModelCenter models={[]} channels={[]} currentModelId={null} />);
+    expect(document.querySelector('[role="tablist"]')?.closest('[data-pane-tabs]')).not.toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
+  });
   it('行内显示资料，推断值带 ≈，未知写 —', () => {
     render(
       <ModelCenter

@@ -1,4 +1,5 @@
-import { Alert, Button, Tabs } from 'antd';
+import { Alert, Button } from 'antd';
+import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
@@ -458,7 +459,6 @@ export function CollaborationPane(props: {
    * **那一枚动作一直在**：表单是弹窗，身后这一屏没被顶掉，把它收起来只会让用户
    * 关掉弹窗后发现按钮凭空消失了一下（`topos-agent-modal-builders` D3）。
    */
-  const actionLabel = TAB_ACTIONS[visibleTab];
   const runAction = (): void => {
     if (visibleTab === 'catalog') {
       setEditingAgent(undefined);
@@ -536,7 +536,7 @@ export function CollaborationPane(props: {
        * 主动作，降成描边等于这一页没有主动作。定时任务页那条带上的「对话创建」
        * 本来就是主按钮，同一条带上主次共存在本仓已有先例。
        */}
-      <Tabs
+      <PaneTabs
         className={styles.tabs ?? ''}
         activeKey={visibleTab}
         destroyOnHidden
@@ -548,7 +548,7 @@ export function CollaborationPane(props: {
               data-pane-action={visibleTab}
               onClick={runAction}
             >
-              {actionLabel}
+              {TAB_ACTIONS[visibleTab]}
             </Button>
           ) : null
         }

@@ -1,4 +1,5 @@
-import { Alert, Button, Tabs } from 'antd';
+import { Alert, Button } from 'antd';
+import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Plus } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 
@@ -130,7 +131,7 @@ export function ModelCenter(props: {
           添加模型
         </Button>
       </header>
-      <Tabs
+      <PaneTabs
         className={styles.tabs ?? ''}
         items={[
           {
