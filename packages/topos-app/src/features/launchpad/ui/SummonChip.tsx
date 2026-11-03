@@ -101,7 +101,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
             icon={card?.kind === 'group' ? 'users-round' : 'bot'}
             size={13}
           />
-          <span className={styles.chipLabel}>
+          <span className={styles.chipLabel} data-summon-label="true">
             {labelOf(card, summoned)}
             {props.runtime === undefined ? null : (
               <span className={styles.chipRuntime}>{` · ${props.runtime}`}</span>

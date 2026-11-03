@@ -35,6 +35,7 @@ import { ComposerSendButton as SendButton } from '@/features/conversation/ui/com
 import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
+import { useComposerToolbarFit } from '@/features/conversation/ui/composer/use-composer-toolbar-fit.js';
 import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 import { ComposerModel } from '@/features/models/index.js';
 import {
@@ -394,6 +395,7 @@ export function AppComposer(props: {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
+  const toolbarRef = useComposerToolbarFit();
   const [draft, setDraft] = useState('');
   const [cursorText, setCursorText] = useState('');
   const [dismissedAt, setDismissedAt] = useState<string>();
@@ -851,7 +853,7 @@ export function AppComposer(props: {
                 />
               </div>
               <AttachmentUploadStatus names={uploadingNames} />
-              <div className={styles.toolbar}>
+              <div ref={toolbarRef} className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <ComposerPlus
                     extensions={props.mentions?.slashSections}
@@ -911,7 +913,7 @@ export function AppComposer(props: {
                    */}
                   <OptionalSummonChip summon={props.summon} />
                 </div>
-                <div className={styles.toolbarRight}>
+                <div className={styles.toolbarRight} data-composer-tools="right">
                   <NativeControls external={addressed}>
                     {props.toolbarAddons}
                     <ComposerModel
@@ -991,6 +993,7 @@ function AnsweringComposer(props: {
   onSelectModel?: (profileId: string) => void;
 }) {
   const interaction = useRequestInteraction();
+  const toolbarRef = useComposerToolbarFit();
   return (
     <div
       className={cx(
@@ -1021,7 +1024,7 @@ function AnsweringComposer(props: {
                 />
               )}
             </div>
-            <div className={styles.toolbar}>
+            <div ref={toolbarRef} className={styles.toolbar}>
               <div className={styles.toolbarLeft} data-composer-tools="left">
                 <ComposerFooter
                   external={props.external}
@@ -1034,7 +1037,7 @@ function AnsweringComposer(props: {
                   onRevealWorkspace={props.onRevealWorkspace}
                 />
               </div>
-              <div className={styles.toolbarRight}>
+              <div className={styles.toolbarRight} data-composer-tools="right">
                 <NativeControls external={props.external === true}>
                   <ComposerModel
                     models={props.models}
