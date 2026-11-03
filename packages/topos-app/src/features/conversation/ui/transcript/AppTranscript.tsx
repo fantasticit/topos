@@ -945,7 +945,7 @@ function isActiveProcess(row: GuiRow): boolean {
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
- * `settled` 本身只表示不在运行，不能证明成功；工具失败的告示不能改写整轮结局。
+ * `settled` 本身只表示不在运行，不能证明成功；error 事件即使晚于 ok 终态，也不能被收进完成摘要。
  */
 function completedProcessRowsOf(
   rows: readonly GuiRow[],
@@ -958,13 +958,14 @@ function completedProcessRowsOf(
   if (!completed) {
     return [];
   }
+  const hasRunError = rows.some((row) => row.runError === true);
   const unresolved = rows.some(
     (row) =>
       row.kind === 'request' &&
       (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
   );
   const active = rows.some((row) => isProcessRow(row) && isActiveProcess(row));
-  if (unresolved || active) {
+  if (hasRunError || unresolved || active) {
     return [];
   }
   return rows.filter(isProcessRow);

@@ -3,12 +3,13 @@
 ## 2026-11-02 续作
 
 - [x] 用户裁决写入 design：目标是本轮过程摘要；成功轮次的待办、受阻项保持原状态；运行结束取消后台作业并写回 `cancelled`。S1-d 已按裁决替代。
-- [x] App 真实帧序列 Red：同轮卡片 `running → done + blocked`、失败工具、错误级告示、成功终态；有告示 1 红、无告示对照 1 绿，根因是 `hasRunError` 把局部错误当整轮错误。
+- [x] 独立审查纠错：上一版所谓错误级 notice 为协议不可达帧，不能据此认定截图根因；已撤掉该用例和结论。真实日志回放的各项收纳前提均满足，截图实时阻断判据未能从持久日志确认，详见 diagnosis「真实日志回放」。
+- [x] App 生产可达帧 Red：`run.finished(ok)` 后 `error(topos.host.run-failed)` 原实现误收纳，1 红；Green 后运行级错误保持直接可见、过程不收纳，失败工具但整轮成功的对照仍收纳。
 - [x] 工作项真实运行附件 Red：结束时取消作业后仍为 `in_progress`，1 红；Green 后断言 `cancelled`，并检查清单卡、活动行终态帧。
-- [x] 最小实现：摘要只以整轮成功结局判收纳；释放附件按 jobs→scope→notices 排序。
-- [x] 定向变异检验：App 恢复「错误级告示挡收纳」判断，相关 2 条中 1 红；`runtime.ts` 恢复 scope→jobs 顺序，`runtime-cleanup` 3 条全红（含工作项滞留 `in_progress`）。两处均从备份逐字节还原，`cmp` 相同，SHA-256 分别为 `21b9c6cf812cf9c6b1d90db7abe45f68f3bebf81b1cfa9e13d0039a3d000f162` 与 `cb56d3ec4d7795b2ac65f65ffadfee1a9faab3d1f82950b83559149688e48ecc`。
-- [x] 验证（2026-11-02）：`@topos/plugin-work` 全包 56 文件、742 条通过；`@topos/app` 相关 3 文件、37 条通过；`@topos/plugin-acceptance` 的 Host 纵切 4 条通过。两个受影响包的 typecheck、lint 均通过，Sumi `run check` 返回 PASS。首次 typecheck 因上游 `dist` 缺失失败，按依赖拓扑构建后重跑通过；Host 纵切有临时插件目录缺少 source map 的非致命警告。
-- [x] 旧用例适配：`stalled-runtime.test.ts` 原断言 scope 在回滚结算之前释放，与新生命周期相反；改为结算期间不释放，结算后释放，全包测试验证。
+- [x] 最小实现：仅协议 `error` 事件标记运行级错误；作业结算用不受 `run.signal` 限制但仍受执行体作用域保护的存储出口，保留 attempt 条件写与 jobs→scope→notices 关闭顺序。
+- [x] 续作变异检验：删除整个 `hasRunError` 判据，App 定向 12 条中 1 红；撤掉作业结算的独立出口，工作项定向 3 条中 1 红。两处均从临时备份逐字节还原，`cmp` 相同；SHA-256 分别为 `246212c2032c7969a5163bb7ab7b999036b9eacf8865b1861996597131092298`、`e540966a6b97e6290e7c244f3dfa059e8a2fcfd0c4858a411e91ad4a842dd31e`。
+- [x] 续作验证（2026-11-02）：`@topos/plugin-work` 56 文件、742 条通过（随后修正测试 mock 的 TypeScript 返回类型，定向 2 文件、8 条复跑通过）；`@topos/app` 相关 6 文件、58 条通过；两个包的 typecheck、lint 均通过；Sumi `run check` 返回 `PASS check#r20261103033130338-cd67d4 tier=delta`。工作项 typecheck 首跑发现新测试 mock 错误返回数字，修正后复跑通过。
+- [x] `stalled-runtime.test.ts` 删除依赖 microtask 数量的中途断言，改为核对回滚写入先于执行体释放。
 
 本次沿用已确认的 S1-f 过程摘要与 S1-e 终态画面，复用既有组件和状态标记；不需新 UX 初稿。原 S1-d 的跨运行旋转画面与 S2-b 中后台作业保持运行的旧画面已由用户新裁决废止，design/spec 已改写。未新增标题、样式、交互或状态标记。
 
@@ -60,5 +61,7 @@
 
 - 后台作业项在运行结束后收场时，收场写入经那一次运行的存储发帧；运行已结束后这条帧能否到达界面未核实
   （既有问题，不由本次引入）。若到不了，作业项的卡头会一直转到下一次有人动它。
+
+- 截图当时的在线帧未保存在会话日志中；历史回放不受任何收纳判据阻挡。需用户提供该轮在线帧诊断导出或可复现环境，才能确认截图实时界面具体被哪条判据阻挡。
 
 - ~~活动面板里停在进行中的本会话项仍显示「运行中」~~：用户 2026-10-30 裁决 5 一并处理，见上方任务。

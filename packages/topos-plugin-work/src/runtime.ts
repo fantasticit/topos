@@ -305,15 +305,19 @@ function workCoordinatorFor(run: RunContext, root: string): WorkMutationCoordina
 }
 
 const stores = new WeakMap<RunContext, WorkStore>();
+const settlementStores = new WeakMap<RunContext, WorkStore>();
 const NO_EXTENSION_SLOTS: PluginExtensionSlotAccess = Object.freeze({ consumers: () => [] });
 
 function scopeGuardedWorkStore(
   store: WorkStore,
   access: WorkExecutorAccess,
   run: RunContext,
+  ignoreRunAbort = false,
 ): WorkStore {
   const assertActive = (): void => {
-    run.signal.throwIfAborted();
+    if (!ignoreRunAbort) {
+      run.signal.throwIfAborted();
+    }
     access.registered();
   };
   return {
@@ -381,8 +385,18 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
       : claimingWorkStore({ store: dispatching, lifecycleId: work.lifecycleId });
   const scoped =
     executors === undefined ? claiming : scopeGuardedWorkStore(claiming, executors, run);
+  settlementStores.set(
+    run,
+    executors === undefined ? claiming : scopeGuardedWorkStore(claiming, executors, run, true),
+  );
   stores.set(run, scoped);
   return scoped;
+}
+
+/** 作业收场仍须通过存活的执行体作用域，但不再受已中止的运行信号阻断。 */
+function settlementWorkStoreFor(run: RunContext, config: WorkHostConfig): WorkStore | undefined {
+  const regular = workStoreFor(run, config);
+  return regular === undefined ? undefined : settlementStores.get(run);
 }
 
 function createRunJobs(
@@ -402,7 +416,7 @@ function createRunJobs(
     shell,
     onFinished: async (outcome, attempt) => {
       const active = config();
-      const store = workStoreFor(context.run, active);
+      const store = settlementWorkStoreFor(context.run, active);
       if (store === undefined) {
         safelyEmit(context.events, {
           type: 'notice',

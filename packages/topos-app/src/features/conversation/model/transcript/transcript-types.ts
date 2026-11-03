@@ -66,6 +66,8 @@ export interface GuiRow {
   readonly durationMs?: number | undefined;
   /** 运行收场的原始结局；耗时本身不能证明成功。 */
   readonly runStatus?: string | undefined;
+  /** 协议 error 事件标记；工具失败和普通 notice 不代表整轮失败。 */
+  readonly runError?: boolean | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
   readonly originalRequest?: AgentRequest | undefined;

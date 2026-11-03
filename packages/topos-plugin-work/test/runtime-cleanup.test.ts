@@ -115,6 +115,7 @@ describe('Work 运行附件释放事务', () => {
     expect(created.ok).toBe(true);
     await workConfigOf(attachment.config)?.executorAccess?.dispatch(item);
 
+    fixture.run.abort('用户手动停止');
     await attachment.close();
 
     expect(items[0]?.status).toBe('cancelled');

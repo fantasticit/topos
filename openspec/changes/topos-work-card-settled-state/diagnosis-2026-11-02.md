@@ -50,3 +50,14 @@ Core 在模型循环正常完成、用户停止或抛错之后调用扩展 settl
 2. 还有 pending/blocked 项时，「已完成」摘要是否仍表示本轮过程结束？若不接受，应改标题还是收纳规则？B 仍须保持受阻。
 3. 工作项后台作业是否必须在主运行结束后继续？正常结束、用户停止、运行错误三种结局是否同一规则？若取消，必须留下 cancelled 终态。
 4. 已结束的 Host 后台进程是否需要历史或「已完成」分组？现有活动面板只展示正在运行的进程。
+
+## 真实日志回放（2026-11-02 独立审查续查）
+
+在只读的 `~/.topos/users/local/workspaces/topos/sessions-v2/` 中定位到包含目标任务描述的会话。没有修改本机数据，也没有把消息正文或密钥写入仓库。诊断脚本仅放在 `/private/tmp/topos-replay-probe.mts`，读取原始 JSONL 后调用生产 `replayEvents`、`createServerJournal`、App 的 `applyFrameWith({ replay: true })`、`surfaceRows`、`groupTurns`。这些是**历史投影帧**，不是当时在线帧的逐字节录像。
+
+- 该会话有 414 条事实、13 个 `run.settled`；目标轮次始于最后一条 `user.message`（日志序号 345），结于序号 414 的 `run.settled(status: ok)`。最后一轮有一次 `tool.result(isError: true)`，其余工作项更新工具结果为非错误；该轮末尾的会话 notice 为 `info`。工作项自己的事件流最后两项状态分别为 `done`、`blocked`，没有被改写成完成。
+- 全会话历史投影得到 330 个协议事件、92 条原始 App 行、73 条可见行、26 个轮次块（13 个助手块）。目标助手块的 10 条可见行中，9 条符合过程行判据，失败工具行已冻结。
+- 逐项检查 `completedProcessRowsOf`：`state=settled`、对应历史 `runStatus=ok`，通过成功判据；`runError=false`；未决请求 0；未冻结过程行 0；本块活动卡 0，条目 `running` 0。因此**没有任何一条收纳判据挡住历史回放**，该块应产生过程摘要。旧诊断所谓错误级 notice 根因被证伪：协议 notice 级别仅有 `info`、`warn`，实盘亦未出现该伪造帧。
+- 会话日志封存了工具卡描述，但工作项 presenter 在线重发的键控清单卡帧并不作为完整在线帧流持久化。无法由该日志还原截图时刻清单卡最后一帧，也无法排除在线 `run.finished(ok)` 后宿主发了不入会话日志的 `topos.host.run-failed`。**截图实时状态的具体阻断判据目前未知**；不能把历史回放没有阻断误写为截图已复现。
+
+独立确认的另外两条缺陷与截图判据分开处理：删除运行级错误保护会把 `run.finished(ok)` 后的 Host 失败误收纳；用户停止后 `run.signal` 中止会阻断后台作业的取消结算。这两条均有生产可达的帧形状或运行附件路径与红例，修复不依赖推测截图缺失的在线帧。
