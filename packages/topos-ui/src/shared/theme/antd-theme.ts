@@ -209,7 +209,8 @@ function componentTokens(
       colorBorder: surface.border,
     },
     Switch: {
-      colorPrimary: surface.brand,
+      colorPrimary: surface.switchTrack,
+      colorPrimaryHover: surface.switchTrackHover,
     },
     Tabs: {
       itemSelectedColor: surface.foreground,

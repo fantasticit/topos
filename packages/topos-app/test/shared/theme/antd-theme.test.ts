@@ -36,11 +36,13 @@ describe('antd 主题', () => {
     expect(antdTheme('light').token?.colorBgBase).toBe(surfaceOf('light').card);
   });
 
-  it('Switch 主色走品牌色，不接默认成功绿', () => {
+  it('自定义皮肤不改变开关的独立蓝绿色轨道', () => {
     const surface = surfaceFromSkin(pictured, 'dark');
-    expect(antdTheme('dark', 15, false, surface).components?.Switch?.colorPrimary).toBe(
-      surface.brand,
-    );
+    const themed = antdTheme('dark', 15, false, surface).components?.Switch;
+    const native = antdTheme('dark').components?.Switch;
+    expect(themed?.colorPrimary).toBe(native?.colorPrimary);
+    expect(themed?.colorPrimaryHover).toBe(native?.colorPrimaryHover);
+    expect(themed?.colorPrimary).not.toBe(surface.brand);
   });
 
   /*
