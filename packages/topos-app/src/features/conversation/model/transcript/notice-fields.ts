@@ -83,6 +83,7 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
     const code = (error as { code?: unknown }).code;
     return {
       status: 'error',
+      runError: true,
       ...(typeof message === 'string' ? { text: message, preview: message } : {}),
       ...(typeof code === 'string' ? { name: code } : {}),
     };

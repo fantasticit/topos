@@ -227,6 +227,7 @@ describe('Work 运行时统一收口停摆派发', () => {
 
   it('close 等待已发起的回滚完成，原派发写入不等待且通知出口抛错不阻断排空', async () => {
     let items: readonly WorkItem[] = [];
+    const timeline: string[] = [];
     let entered!: () => void;
     let release!: () => void;
     const rollbackEntered = new Promise<void>((resolve) => (entered = resolve));
@@ -246,10 +247,19 @@ describe('Work 运行时统一收口停摆派发', () => {
         if (result.ok) {
           items = result.items;
         }
+        if (
+          operations.some(
+            (operation) => operation.kind === 'update' && operation.status === 'failed',
+          )
+        ) {
+          timeline.push('rollback-written');
+        }
         return result;
       },
     };
-    const disposed = vi.fn();
+    const disposed = vi.fn(() => {
+      timeline.push('disposed');
+    });
     const harness = await attach({
       store: raw,
       throwNotices: true,
@@ -260,17 +270,13 @@ describe('Work 运行时统一收口停摆派发', () => {
 
     await start(harness.store);
     await rollbackEntered;
-    let closed = false;
-    const closing = Promise.resolve(close?.()).then(() => {
-      closed = true;
-    });
+    const closing = Promise.resolve(close?.());
     close = undefined;
-    await Promise.resolve();
-    expect(disposed).toHaveBeenCalledOnce();
-    expect(closed).toBe(false);
 
     release();
     await closing;
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(timeline).toEqual(['rollback-written', 'disposed']);
     expect(items.find((entry) => entry.id === ITEM.id)?.status).toBe('failed');
   });
 

@@ -87,6 +87,10 @@ function paint(transcript: TranscriptState) {
   return render(<TranscriptPane transcript={transcript} session={IDLE} />).container;
 }
 
+function event(seq: number, body: Record<string, unknown>): ServerFrame {
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as unknown as ServerFrame;
+}
+
 describe('还在跑的插件卡让这一轮保持未收场', () => {
   it.each(['running', 'pending', 'blocked'])('活动摘要是 %s 时落 awaiting-activity', (status) => {
     const container = paint(turnWith([card(3, 'a', status)]));
@@ -165,5 +169,51 @@ describe('条目块只有在跑的标记才扣住过程摘要', () => {
     const container = paint(turnWith([itemsCard(3, ['done', 'running'])]));
 
     expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+  });
+});
+
+describe('单个工具失败后的过程收纳', () => {
+  function failedToolTurn(withRunFailure: boolean): TranscriptState {
+    const frames = [
+      itemsCard(1, ['running', 'pending']),
+      event(2, { type: 'tool.started', callId: 'image-1', kind: 'other', name: 'generate' }),
+      event(3, {
+        type: 'tool.finished',
+        callId: 'image-1',
+        kind: 'other',
+        name: 'generate',
+        status: 'error',
+      }),
+      itemsCard(5, ['done', 'running']),
+      itemsCard(6, ['done', 'blocked']),
+      event(7, { type: 'message.delta', channel: 'answer', text: '交付说明' }),
+      event(8, { type: 'run.finished', status: 'ok' }),
+      ...(withRunFailure
+        ? [
+            event(9, {
+              type: 'error',
+              error: { code: 'topos.host.run-failed', message: '收场失败', retryable: true },
+            }),
+          ]
+        : []),
+    ];
+    return stateOf(rowsOfFrames(frames));
+  }
+
+  it('只有失败工具行时，成功轮次仍能收纳', () => {
+    const container = paint(failedToolTurn(false));
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+  });
+
+  it('run.finished ok 后发生运行级错误时不收纳过程', () => {
+    const transcript = failedToolTurn(true);
+    expect(transcript.rows.find((row) => row.kind === 'tool')?.frozen).toBe(true);
+    expect(transcript.rows.find((row) => row.runStatus !== undefined)?.runStatus).toBe('ok');
+    const container = paint(transcript);
+
+    expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
+    expect(container.querySelector('[data-row="tool"]')).not.toBeNull();
+    expect(container.querySelector('[data-notice-level="error"]')).not.toBeNull();
   });
 });

@@ -908,7 +908,7 @@ const PROCESS_KINDS = new Set(['think', 'tool']);
 const TURN_PROCESS_KINDS = PROCESS_KINDS;
 /**
  * 成功轮次里收进摘要的告示级别（用户裁决 2026-10-30，`topos-assistant-process-summary`
- * 裁决 5）。失败级不在其列：它必须直接可见；收场帧那一行没有级别，也不在其列。
+ * 裁决 5）。失败级仍直接可见；收场帧那一行没有级别，也不在其列。
  */
 const PROCESS_NOTICE_LEVELS = new Set(['warn', 'info']);
 
@@ -945,7 +945,7 @@ function isActiveProcess(row: GuiRow): boolean {
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
- * `settled` 本身只表示不在运行，不能证明成功；本机轮次必须有成功结局且没有运行错误。
+ * `settled` 本身只表示不在运行，不能证明成功；error 事件即使晚于 ok 终态，也不能被收进完成摘要。
  */
 function completedProcessRowsOf(
   rows: readonly GuiRow[],
@@ -954,19 +954,18 @@ function completedProcessRowsOf(
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly GuiRow[] {
-  const hasRunError = rows.some((row) => row.kind === 'notice' && row.status === 'error');
-  const completed =
-    state === 'completed' || (state === 'settled' && runStatus === 'ok' && !hasRunError);
+  const completed = state === 'completed' || (state === 'settled' && runStatus === 'ok');
   if (!completed) {
     return [];
   }
+  const hasRunError = rows.some((row) => row.runError === true);
   const unresolved = rows.some(
     (row) =>
       row.kind === 'request' &&
       (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
   );
   const active = rows.some((row) => isProcessRow(row) && isActiveProcess(row));
-  if (unresolved || active) {
+  if (hasRunError || unresolved || active) {
     return [];
   }
   return rows.filter(isProcessRow);
