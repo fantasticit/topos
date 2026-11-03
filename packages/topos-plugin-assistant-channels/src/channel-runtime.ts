@@ -24,7 +24,7 @@ import { ConnectorEngine } from './engine.js';
 import { ConnectorManager } from './manager.js';
 import { outboundAttachments } from './outbound-files.js';
 import { createOutboundToolsFromListing, type OutboundToolListing } from './outbound-tool.js';
-import { assertConnectorProvider, createProviderAdapter } from './provider.js';
+import { createProviderAdapter } from './provider.js';
 import { createRemoteTaskDispatch } from './remote-dispatch.js';
 import { createRemoteMessageMaterializer } from './remote-message.js';
 import { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
@@ -41,6 +41,7 @@ interface ActiveRuntime {
   readonly context: RequiredRuntimeContext;
   readonly manager: ConnectorManager;
   readonly refreshAdapters: () => Promise<void>;
+  readonly stopRefreshing: () => void;
   ready: Promise<void>;
   stopPendingDeliveries?: (() => Promise<void>) | undefined;
 }
@@ -82,11 +83,12 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
       throw new Error('消息通道服务已经启动。');
     }
     const required = requiredContext(context);
-    const { manager, refreshAdapters } = createManager(required);
+    const { manager, refreshAdapters, stopRefreshing } = createManager(required);
     const instance: ActiveRuntime = {
       context: required,
       manager,
       refreshAdapters,
+      stopRefreshing,
       ready: Promise.resolve(),
     };
     instance.ready = manager.engine.start().then(() => {
@@ -99,6 +101,7 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
         if (active !== instance) {
           return;
         }
+        instance.stopRefreshing();
         active = undefined;
         await instance.ready.catch(() => undefined);
         await instance.stopPendingDeliveries?.();
@@ -162,32 +165,65 @@ interface ProviderEntry {
   readonly value: unknown;
 }
 
+function reportProviderError(id: string, error: unknown): void {
+  process.stderr.write(`[topos-plugin-assistant-channels] 提供方 ${id} 已跳过：${String(error)}\n`);
+}
+
 function providerEntries(context: RequiredRuntimeContext): readonly ProviderEntry[] {
-  return context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).map((lease) => ({
-    id: lease.owner.id,
-    generation: lease.owner.generation,
-    value: lease.value(),
-  }));
+  return context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).flatMap((lease) => {
+    try {
+      return [{ id: lease.owner.id, generation: lease.owner.generation, value: lease.value() }];
+    } catch (error) {
+      reportProviderError(lease.owner.id, error);
+      return [];
+    }
+  });
+}
+
+interface ProviderPair {
+  readonly entry: ProviderEntry;
+  readonly adapter: import('./types.js').ConnectorAdapter;
+}
+
+function selectProviderPairs(
+  entries: readonly ProviderEntry[],
+  previous: readonly ProviderPair[],
+  adapterContext: Parameters<typeof createProviderAdapter>[1],
+): ProviderPair[] {
+  const ids = new Set<string>();
+  return entries.flatMap((entry) => {
+    try {
+      const old = previous.find((one) => sameProviderEntry(entry, one.entry));
+      const adapter = old?.adapter ?? createProviderAdapter(entry.value as never, adapterContext);
+      const id = adapter.definition.id;
+      if (ids.has(id)) {
+        throw new Error(`连接器提供方标识重复：${id}。`);
+      }
+      ids.add(id);
+      return [{ entry, adapter }];
+    } catch (error) {
+      reportProviderError(entry.id, error);
+      return [];
+    }
+  });
 }
 
 function createManager(context: RequiredRuntimeContext): {
   readonly manager: ConnectorManager;
   readonly refreshAdapters: () => Promise<void>;
+  readonly stopRefreshing: () => void;
 } {
   const store = assistantRoutingStore(
     createConnectorStore(context.runtime.docs, context.userId),
     assistantStore(context.runtime.docs, context.userId),
   );
-  let entries = providerEntries(context);
+  const entries = providerEntries(context);
   const adapterContext = {
     media: context.runtime.blobs,
     documents: context.runtime.docs,
     documentNamespace: userDataDocKey(context.userId, 'channels'),
   };
-  const adapters = entries.map(({ value }) => {
-    assertConnectorProvider(value);
-    return createProviderAdapter(value, adapterContext);
-  });
+  let pairs = selectProviderPairs(entries, [], adapterContext);
   const managerRef: { current?: ConnectorManager } = {};
   const notify = remoteNotice(
     () => {
@@ -199,43 +235,57 @@ function createManager(context: RequiredRuntimeContext): {
     () => refreshAdapters(),
   );
   const manager = new ConnectorManager(
-    new ConnectorEngine(store, adapters, remoteDispatch(context, notify)),
+    new ConnectorEngine(
+      store,
+      pairs.map((one) => one.adapter),
+      remoteDispatch(context, notify),
+    ),
   );
   managerRef.current = manager;
   let pending = Promise.resolve();
+  let stopped = false;
   const refreshAdapters = (): Promise<void> => {
     const next = pending.then(async () => {
+      if (stopped) {
+        return;
+      }
       const current = providerEntries(context);
+      if (stopped) {
+        return;
+      }
+      const next = selectProviderPairs(current, pairs, adapterContext);
       if (
-        current.length === entries.length &&
-        current.every(
-          (entry, index) =>
-            entry.id === entries[index]?.id &&
-            entry.generation === entries[index]?.generation &&
-            entry.value === entries[index]?.value,
-        )
+        next.length === pairs.length &&
+        next.every((one, index) => one.adapter === pairs[index]?.adapter) &&
+        !manager.engine.needsAdapterRetirement
       ) {
         return;
       }
-      const replacements = current.map((entry) => {
-        const previousIndex = entries.findIndex(
-          (one) =>
-            one.id === entry.id && one.generation === entry.generation && one.value === entry.value,
-        );
-        if (previousIndex !== -1) {
-          return manager.engine.adapters[previousIndex]!;
+      try {
+        await manager.engine.replaceAdapters(next.map((one) => one.adapter));
+      } finally {
+        // 引擎先切换适配器，退役存储失败时仍须同步配对关系。
+        if (manager.engine.adapters.every((adapter, index) => adapter === next[index]?.adapter)) {
+          pairs = next;
         }
-        const { value } = entry;
-        assertConnectorProvider(value);
-        return createProviderAdapter(value, adapterContext);
-      });
-      await manager.engine.replaceAdapters(replacements);
-      entries = current;
+      }
     });
     pending = next.catch(() => undefined);
     return next;
   };
-  return { manager, refreshAdapters };
+  return {
+    manager,
+    refreshAdapters,
+    stopRefreshing: () => {
+      stopped = true;
+    },
+  };
+}
+
+function sameProviderEntry(left: ProviderEntry, right: ProviderEntry | undefined): boolean {
+  return (
+    left.id === right?.id && left.generation === right.generation && left.value === right.value
+  );
 }
 
 function remoteNotice(
@@ -417,7 +467,9 @@ function startPendingDeliveries(runtime: ActiveRuntime): () => Promise<void> {
 }
 
 async function flushPendingDeliveries(runtime: ActiveRuntime): Promise<void> {
-  await runtime.refreshAdapters();
+  await runtime.refreshAdapters().catch((error: unknown) => {
+    process.stderr.write(`[topos-plugin-assistant-channels] 提供方刷新失败：${String(error)}\n`);
+  });
   const { docs } = runtime.context.runtime;
   for (const key of await docs.list(pendingPrefix(runtime))) {
     await deliverPending(runtime, key).catch(() => undefined);

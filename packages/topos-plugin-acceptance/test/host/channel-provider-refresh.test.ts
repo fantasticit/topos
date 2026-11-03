@@ -13,7 +13,11 @@ import { describe, expect, it, vi } from 'vitest';
 const owner = { id: '@fixture/channels', version: '1.0.0', generation: 1 };
 const contributor = { id: '@fixture/provider', version: '1.0.0', generation: 1 };
 
-function provider(id = 'fixture', send = vi.fn(async () => undefined)): ConnectorProvider {
+function provider(
+  id = 'fixture',
+  send = vi.fn(async () => undefined),
+  close = vi.fn(),
+): ConnectorProvider {
   const definition = {
     id,
     name: '测试通道',
@@ -35,6 +39,7 @@ function provider(id = 'fixture', send = vi.fn(async () => undefined)): Connecto
       authorize: vi.fn(),
       receive: vi.fn(),
       send,
+      close,
     }),
   };
 }
@@ -226,6 +231,239 @@ describe('消息通道提供方目录', () => {
       expect(send).toHaveBeenCalledTimes(1);
     } finally {
       finishSending();
+      await service.close();
+    }
+  });
+  it('退役状态写入失败后，下一轮刷新仍可复用剩余提供方', async () => {
+    const test = fixture();
+    const first = test.registry.register(
+      contributor,
+      'consumed-slot',
+      ASSISTANT_CONNECTOR_SLOT,
+      provider('first'),
+    );
+    const second = test.registry.register(
+      { id: '@fixture/second', version: '1.0.0', generation: 1 },
+      'consumed-slot',
+      ASSISTANT_CONNECTOR_SLOT,
+      provider('second'),
+    );
+    const store = createConnectorStore(test.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push({
+        id: 'c1',
+        provider: 'first',
+        name: '已有连接',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: false,
+        send: true,
+        allowedSenders: ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'ready',
+      });
+    });
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      expect(await test.catalog()).toEqual(['first', 'second']);
+      const write = test.docs.write;
+      let fail = true;
+      test.docs.write = async (key, value) => {
+        if (fail) {
+          fail = false;
+          throw new Error('写入失败');
+        }
+        return write(key, value);
+      };
+      first();
+      await test.catalog().catch(() => undefined);
+      expect(await test.catalog()).toEqual(['second']);
+      expect((await store.read()).connections[0]?.health).toBe('configuration-required');
+      second();
+      expect(await test.catalog()).toEqual([]);
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('提供方先到时，已有待配置连接在启动后恢复为离线', async () => {
+    const test = fixture();
+    test.registry.register(contributor, 'consumed-slot', ASSISTANT_CONNECTOR_SLOT, provider());
+    const store = createConnectorStore(test.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push({
+        id: 'c1',
+        provider: 'fixture',
+        name: '已有连接',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: true,
+        send: true,
+        allowedSenders: ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'configuration-required',
+      });
+    });
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      await test.catalog();
+      expect((await store.read()).connections[0]?.health).toBe('offline');
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('同一提供方换代时关闭旧适配器且保留连接状态', async () => {
+    const test = fixture();
+    const close = vi.fn();
+    const revoke = test.registry.register(
+      contributor,
+      'consumed-slot',
+      ASSISTANT_CONNECTOR_SLOT,
+      provider('fixture', vi.fn(), close),
+    );
+    const store = createConnectorStore(test.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push({
+        id: 'c1',
+        provider: 'fixture',
+        name: '已有连接',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: false,
+        send: true,
+        allowedSenders: ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'ready',
+      });
+    });
+    await store.writeSecret('c1', { token: 'credential' });
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      await test.catalog();
+      revoke();
+      test.registry.register(
+        { ...contributor, generation: 2 },
+        'consumed-slot',
+        ASSISTANT_CONNECTOR_SLOT,
+        provider(),
+      );
+      expect(await test.catalog()).toEqual(['fixture']);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect((await store.read()).connections[0]?.health).toBe('ready');
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('槽中混入非法提供方时仍列出其余有效提供方', async () => {
+    const test = fixture();
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      test.registry.register(contributor, 'consumed-slot', ASSISTANT_CONNECTOR_SLOT, provider());
+      test.registry.register(
+        { id: '@fixture/bad', version: '1.0.0', generation: 1 },
+        'consumed-slot',
+        ASSISTANT_CONNECTOR_SLOT,
+        { invalid: true },
+      );
+      expect(await test.catalog()).toEqual(['fixture']);
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('拥有方关闭期间槽暂时变空时不改标已有连接', async () => {
+    const test = fixture();
+    test.registry.register(contributor, 'consumed-slot', ASSISTANT_CONNECTOR_SLOT, provider());
+    const store = createConnectorStore(test.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push({
+        id: 'c1',
+        provider: 'fixture',
+        name: '已有连接',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: false,
+        send: true,
+        allowedSenders: ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'ready',
+      });
+    });
+    const service = await test.runtime.background.start(test.context as never);
+    await test.catalog();
+    const access = test.context.extensionSlots;
+    let closing: Promise<void> | undefined;
+    test.context.extensionSlots = {
+      ...access,
+      consumers: (_id) => {
+        closing = Promise.resolve(service.close());
+        return [];
+      },
+    };
+    await test.catalog();
+    await closing;
+    expect((await store.read()).connections[0]?.health).toBe('ready');
+  });
+
+  it('后台检查持续刷新后到提供方，无需读取目录', async () => {
+    const test = fixture();
+    const store = createConnectorStore(test.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push({
+        id: 'c1',
+        provider: 'fixture',
+        name: '已有连接',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: false,
+        send: true,
+        allowedSenders: ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'configuration-required',
+      });
+    });
+    const list = vi.spyOn(test.docs, 'list');
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      for (let attempt = 0; attempt < 40 && list.mock.calls.length === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(list).toHaveBeenCalled();
+      test.registry.register(contributor, 'consumed-slot', ASSISTANT_CONNECTOR_SLOT, provider());
+      let health = '';
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        health = (await store.read()).connections[0]?.health ?? '';
+        if (health === 'offline') {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(health).toBe('offline');
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('重复提供方标识只保留首个有效贡献', async () => {
+    const test = fixture();
+    const service = await test.runtime.background.start(test.context as never);
+    try {
+      test.registry.register(contributor, 'consumed-slot', ASSISTANT_CONNECTOR_SLOT, provider());
+      test.registry.register(
+        { id: '@fixture/duplicate', version: '1.0.0', generation: 1 },
+        'consumed-slot',
+        ASSISTANT_CONNECTOR_SLOT,
+        provider(),
+      );
+      expect(await test.catalog()).toEqual(['fixture']);
+    } finally {
       await service.close();
     }
   });

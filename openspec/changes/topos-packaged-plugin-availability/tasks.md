@@ -23,3 +23,25 @@
 - [x] 变异检验：临时删除 `connectorControl` 的重读后，最终跨包用例 3 条中 2 条失败；从备份恢复后 `cmp` 相同，两份 SHA-256 均为 `576f8cc5fc63bab1687430dfbcb76b7f3f8eb93b9353151a35076f1fb75d4e3e`。
 - [x] Sumi `run check` 返回 `PASS`。
 - [ ] 接受包全量 typecheck 在本 worktree 报缺少其它插件的构建入口（`@topos/plugin-automation/node/dispatch`、`@topos/plugin-web` 等）及既有类型错误；当前新增测试文件无单独诊断。该包的边界与新增行为用例已运行，类型门禁仍待依赖构建产物齐备后复跑。
+
+## 消息通道目录审查修订（本 worktree）
+
+- [x] B-1：退役写入失败后配对与引擎数组保持一致，后续重试持久化；跨包用例先红后绿。
+- [x] B-2：启动时归位先到提供方的连接；关闭期禁止刷新；跨包用例先红后绿。
+- [x] C-1：逐条跳过非法或重复贡献并报告，后台刷新失败仍结算待投递；运行时与跨包用例先红后绿。
+- [x] C-2：换代时中断并关闭旧适配器，连接状态不变；跨包用例先红后绿。
+- [x] 覆盖撤销后的健康状态、暂停投递与轮询中断，以及后台持续刷新。
+- [x] 两项指定变异检验与最终包级门禁：见本轮验证记录。
+
+### 审查修订变异记录
+
+- B-1：临时恢复旧条目下标回查并取消失败后的配对同步，定向 10 条中 1 条失败（`checkedAdapters` 收到 `undefined`）；恢复后 `channel-runtime.ts` 的 SHA-256 前后均为 `2e27a95f5d1f1817c52657bf70e1d563956efcde29ce1721ec129d8f88623bb9`，`cmp` 相同。随后为满足行数门禁删去冗余的外层停止判断，最终文件哈希另计。
+- B-2：临时删去启动归位，定向 10 条中 1 条失败（健康状态仍为 `configuration-required`）；恢复后 `engine.ts` 的 SHA-256 前后均为 `3bb2e722e15c6afe5c31abdd87f6376682400ef95897a1ee15cfc82d64b1958e`，`cmp` 相同。随后将重启恢复逻辑移至 `engine-state.ts`，最终文件哈希另计。
+- 后台刷新：临时删去 tick 的刷新，定向 10 条中 1 条失败（后到提供方的连接仍为 `configuration-required`）；恢复后 `channel-runtime.ts` 的 SHA-256 前后均为 `2e27a95f5d1f1817c52657bf70e1d563956efcde29ce1721ec129d8f88623bb9`，`cmp` 相同。
+
+### 审查修订最终验证
+
+- `@topos/plugin-assistant-channels`：31 个测试文件、102 条通过；typecheck、lint 均退出 0。
+- `@topos/plugin-acceptance`：新增跨包用例与六份边界门禁共 7 个文件、72 条通过；lint 退出 0。
+- Sumi `run check`：`PASS`（delta）；`git diff --check` 退出 0。
+- 未操作 git 元数据；未改平台包。验收包全量 typecheck 与全量测试不在本轮验证范围；此前 change 已记录其依赖构建入口不足。

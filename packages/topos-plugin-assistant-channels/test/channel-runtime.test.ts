@@ -247,6 +247,40 @@ describe('消息通道 activation 运行时', () => {
     await service.close();
   });
 
+  it('提供方刷新失败时后台检查仍结算待投递结果', async () => {
+    const contributions = createAssistantChannelRuntimeContributions();
+    const runtime = context(provider());
+    const store = createConnectorStore(runtime.runtime.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push(connection('fixture'));
+      state.bindings.push(binding('b1', 'c1', 'u1'));
+    });
+    await store.writeSecret('c1', { token: 'credential' });
+    runtime.agent.readInputOutcome.mockResolvedValue({
+      seen: true,
+      settled: true,
+      text: '完成',
+      attachments: [],
+    });
+    const list = vi.spyOn(runtime.runtime.docs, 'list');
+    const service = await contributions.background.start(runtime as never);
+    try {
+      await waitFor(async () => list.mock.calls.length > 0);
+      const key = pendingDeliveryKey('u1', 'i1');
+      await runtime.runtime.docs.write(
+        key,
+        JSON.stringify({ sessionId: 's1', workspaceId: 'w1', bindingId: 'b1', inputId: 'i1' }),
+      );
+      runtime.extensionSlots.consumers = () => {
+        throw new Error('槽读取失败');
+      };
+      await waitFor(async () => (await runtime.runtime.docs.read(key)) === null, 500);
+      expect((await store.read()).deliveries.map((one) => one.id)).toContain('i1');
+    } finally {
+      await service.close();
+    }
+  });
+
   it('运行物化只在当前工作区有绑定时贡献 connector_send', async () => {
     const contributions = createAssistantChannelRuntimeContributions();
     const runtime = context();
@@ -329,8 +363,8 @@ function binding(id: string, connectionId: string, sender: string) {
   };
 }
 
-async function waitFor(predicate: () => Promise<boolean>): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+async function waitFor(predicate: () => Promise<boolean>, attempts = 50): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (await predicate()) {
       return;
     }

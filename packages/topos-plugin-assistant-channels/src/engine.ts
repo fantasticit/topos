@@ -2,6 +2,7 @@ import {
   updateConnectionHealth,
   updateDelivery,
   interruptedDeliveryState,
+  recoverInterruptedWork,
 } from './engine-state.js';
 import { settleAnswer } from './remote-answer.js';
 import { randomUUID } from 'node:crypto';
@@ -35,6 +36,7 @@ export class ConnectorEngine {
   private readonly sending = new Set<string>();
   private loop: Promise<void> | undefined;
   private adapterList: readonly ConnectorAdapter[];
+  private retirementPending?: readonly ConnectorAdapter[];
   constructor(
     readonly store: ConnectorStore,
     adapters: readonly ConnectorAdapter[],
@@ -45,6 +47,10 @@ export class ConnectorEngine {
 
   get adapters(): readonly ConnectorAdapter[] {
     return this.adapterList;
+  }
+
+  get needsAdapterRetirement(): boolean {
+    return this.retirementPending !== undefined;
   }
 
   adapter(provider: string): ConnectorAdapter {
@@ -68,9 +74,15 @@ export class ConnectorEngine {
    */
   async replaceAdapters(adapters: readonly ConnectorAdapter[]): Promise<void> {
     const next = checkedAdapters(adapters);
-    const previous = this.adapterList;
+    const previous = this.retirementPending ?? this.adapterList;
     this.adapterList = next;
-    await retireAdapters(this.store, previous, next, (id) => this.interrupt(id));
+    try {
+      await retireAdapters(this.store, previous, next, (id) => this.interrupt(id));
+      delete this.retirementPending;
+    } catch (error) {
+      this.retirementPending = previous;
+      throw error;
+    }
   }
 
   async ingest(connectionId: string, messages: InboundMessage[], cursor: string): Promise<void> {
@@ -433,18 +445,9 @@ export class ConnectorEngine {
       return;
     }
     this.controller = new AbortController();
-    await this.store.update((state) => {
-      for (const item of state.inbox) {
-        if (item.purpose === 'answer' && item.state === 'running') {
-          item.state = 'pending';
-        }
-      }
-      for (const one of state.deliveries) {
-        if (one.state === 'sending') {
-          one.state = 'uncertain';
-        }
-      }
-    });
+    await recoverInterruptedWork(this.store);
+    // 初始适配器未经过替换路径；启动时把重新可用的连接归位。
+    await retireAdapters(this.store, [], this.adapterList, (id) => this.interrupt(id));
     this.loop = this.maintain();
   }
 

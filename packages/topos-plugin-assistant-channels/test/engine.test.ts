@@ -241,22 +241,53 @@ it('替换提供方时停止已移除渠道，并保留连接等待插件恢复'
     });
   });
   await store.writeSecret('c1', { token: 'secret' });
+  await store.update((state) => {
+    state.deliveries.push({
+      id: 'd1',
+      connectionId: 'c1',
+      bindingId: 'b1',
+      text: '待投递',
+      parts: ['待投递'],
+      acceptedParts: 0,
+      attempts: 0,
+      nextAttemptAt: Date.now() + 100_000,
+      state: 'pending',
+      createdAt: 1,
+    });
+  });
+  let receiveSignal: AbortSignal | undefined;
+  const receive = vi.fn(async (_credential, _cursor, signal: AbortSignal) => {
+    receiveSignal = signal;
+    await new Promise<void>((resolve) =>
+      signal.addEventListener('abort', () => resolve(), { once: true }),
+    );
+    return { messages: [], cursor: '' };
+  });
   const close = vi.fn();
   const removable = {
     definition: { id: 'removable' },
     close,
+    receive,
   } as unknown as ConnectorAdapter;
   const replacement = {
     definition: { id: 'replacement' },
   } as unknown as ConnectorAdapter;
   const engine = new ConnectorEngine(store, [removable], vi.fn());
 
+  await engine.start();
+  for (let attempt = 0; attempt < 50 && receiveSignal === undefined; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  expect(receiveSignal).toBeDefined();
   await engine.replaceAdapters([replacement]);
 
   expect(() => engine.adapter('removable')).toThrow();
   expect(engine.adapter('replacement')).toBe(replacement);
   expect(close).toHaveBeenCalledWith({ token: 'secret' });
   expect((await store.read()).connections[0]?.health).toBe('configuration-required');
+  expect((await store.read()).deliveries[0]?.state).toBe('paused');
+  expect(receiveSignal?.aborted).toBe(true);
+  await engine.stop();
 });
 
 it('提供方标识冲突时拒绝替换，原有适配器保持可用', async () => {
