@@ -11,6 +11,14 @@ body {
   font-family: var(--font, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
 }
 
+/* 内嵌入口按内容上报高度，文档根不能沿用全屏视口尺寸。 */
+html[data-surface-inline='true'],
+html[data-surface-inline='true'] body,
+html[data-surface-inline='true'] #root {
+  height: auto;
+  overflow: visible;
+}
+
 html[data-surface-page='true'],
 html[data-surface-page='true'] body,
 html[data-surface-page='true'] #root {
