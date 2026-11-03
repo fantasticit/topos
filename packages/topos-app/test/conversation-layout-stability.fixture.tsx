@@ -141,6 +141,152 @@ function ImageTile() {
   );
 }
 
+function NoThumbnailRail(props: { count?: number; failRetrieve?: boolean }) {
+  return (
+    <ThumbnailSourceProvider source={async () => ({ state: 'none' })}>
+      <div style={{ width: 760, padding: 40 }}>
+        <ImageFileGrid
+          onRetrieve={async (id) =>
+            props.failRetrieve
+              ? undefined
+              : { name: `${id}.png`, mediaType: 'image/png', bytes: PIXEL }
+          }
+          rows={
+            Array.from({ length: props.count ?? 7 }, (_, index) => ({
+              id: `fallback-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片文件-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
+const releasedThumbnailStages = new Set<'none' | 'ready'>();
+for (const stage of ['none', 'ready'] as const) {
+  window.addEventListener(`release-pending-${stage}`, () => releasedThumbnailStages.add(stage));
+}
+
+function waitForThumbnailStage(stage: 'none' | 'ready'): Promise<void> {
+  if (releasedThumbnailStages.has(stage)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    window.addEventListener(`release-pending-${stage}`, () => resolve(), { once: true });
+  });
+}
+
+function NoThumbnailPendingRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) => {
+        if (id === 'fallback-0' || id === 'fallback-1') {
+          return { state: 'none' };
+        }
+        const stage = id === 'fallback-6' ? 'ready' : 'none';
+        await waitForThumbnailStage(stage);
+        return stage === 'ready'
+          ? { state: 'ready', mediaType: 'image/png', bytes: PIXEL }
+          : { state: 'none' };
+      }}
+    >
+      <NoThumbnailRows />
+    </ThumbnailSourceProvider>
+  );
+}
+
+function NoThumbnailRows() {
+  return (
+    <div style={{ width: 760, padding: 40 }}>
+      <ImageFileGrid
+        rows={
+          Array.from({ length: 7 }, (_, index) => ({
+            id: `fallback-${index}`,
+            kind: 'file',
+            frozen: true,
+            seq: index,
+            name: `图片文件-${index}.png`,
+          })) as never
+        }
+      />
+    </div>
+  );
+}
+
+function MixedRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) => {
+        if (id !== 'fallback-0') {
+          return { state: 'none' };
+        }
+        await new Promise<void>((resolve) => {
+          window.addEventListener('release-ready-thumbnail', () => resolve(), { once: true });
+        });
+        return { state: 'ready', mediaType: 'image/png', bytes: PIXEL };
+      }}
+    >
+      <div style={{ width: 760, padding: 40 }}>
+        <ImageFileGrid
+          rows={
+            Array.from({ length: 3 }, (_, index) => ({
+              id: `fallback-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片文件-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
+function MixedFailureRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async (id) => {
+        if (id === 'fallback-0') {
+          return { state: 'none' };
+        }
+        if (id === 'fallback-1') {
+          throw new Error('缩略图获取失败');
+        }
+        return { state: 'unavailable' };
+      }}
+    >
+      <NoThumbnailRows />
+    </ThumbnailSourceProvider>
+  );
+}
+
+function FocusRail() {
+  return (
+    <ThumbnailSourceProvider
+      source={async () => ({ state: 'ready', mediaType: 'image/png', bytes: PIXEL })}
+    >
+      <div style={{ width: 'calc(100vw - 80px)', padding: 40 }}>
+        <ImageFileGrid
+          rows={
+            Array.from({ length: 5 }, (_, index) => ({
+              id: `focus-${index}`,
+              kind: 'file',
+              frozen: true,
+              seq: index,
+              name: `图片-${index}.png`,
+            })) as never
+          }
+        />
+      </div>
+    </ThumbnailSourceProvider>
+  );
+}
+
 function ExpandingAddon() {
   const [wide, setWide] = useState(false);
   return (
@@ -343,12 +489,42 @@ if (query.get('nav') === 'open') {
   document.getElementById('root')!.style.paddingLeft = '236px';
 }
 
+const part = query.get('part');
+const standalone = part === 'image' ? <ImageTile /> : undefined;
+const noThumbnail = part === 'no-thumbnail' ? <NoThumbnailRail /> : undefined;
+const noThumbnailPending = part === 'no-thumbnail-pending' ? <NoThumbnailPendingRail /> : undefined;
+const mixed = part === 'mixed-thumbnail' ? <MixedRail /> : undefined;
+const mixedFailure = part === 'mixed-failure' ? <MixedFailureRail /> : undefined;
+const single = part === 'single-no-thumbnail' ? <NoThumbnailRail count={1} /> : undefined;
+const retrieveFailed =
+  part === 'no-thumbnail-retrieve-failed' ? <NoThumbnailRail count={1} failRetrieve /> : undefined;
+const focus = part === 'focus' ? <FocusRail /> : undefined;
+function hasStandalonePart(): boolean {
+  return [
+    standalone,
+    noThumbnail,
+    noThumbnailPending,
+    mixed,
+    mixedFailure,
+    single,
+    retrieveFailed,
+    focus,
+  ].some((item) => item !== undefined);
+}
+
 createRoot(document.getElementById('root')!).render(
-  query.get('part') === 'image' ? (
-    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
-      <ImageTile />
-    </ConfigProvider>
-  ) : (
+  !hasStandalonePart() ? (
     <Fixture />
+  ) : (
+    <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
+      {standalone ??
+        noThumbnail ??
+        noThumbnailPending ??
+        mixed ??
+        mixedFailure ??
+        single ??
+        retrieveFailed ??
+        focus}
+    </ConfigProvider>
   ),
 );

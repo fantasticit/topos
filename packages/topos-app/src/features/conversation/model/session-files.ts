@@ -9,13 +9,17 @@ export function transcriptFilesOf(
   files: readonly FileEntry[],
   sessionId: string | null,
 ): readonly TranscriptFileRecord[] {
-  return sessionArtifactsOf(files, sessionId).map((item) => ({
-    owner: item.owner,
-    id: item.id,
-    name: item.name,
-    ...(item.bytes === undefined ? {} : { bytes: item.bytes }),
-    ...(item.runId === undefined ? {} : { runId: item.runId }),
-  }));
+  // 时间顺序由升序排序保证；反转后稳定排序，尽量还原当前已知来源在同一时间戳下的写入顺序。
+  return [...sessionArtifactsOf(files, sessionId)]
+    .reverse()
+    .sort((left, right) => left.updatedAt - right.updatedAt)
+    .map((item) => ({
+      owner: item.owner,
+      id: item.id,
+      name: item.name,
+      ...(item.bytes === undefined ? {} : { bytes: item.bytes }),
+      ...(item.runId === undefined ? {} : { runId: item.runId }),
+    }));
 }
 
 export function sessionFilesOf(

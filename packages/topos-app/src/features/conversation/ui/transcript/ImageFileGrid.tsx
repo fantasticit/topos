@@ -66,14 +66,45 @@ interface OpenAt {
  */
 const EDGE_SLACK = 8;
 
+/** 等边界状态提交、对侧钮挂载后再迁移焦点；测量时查 DOM 会查到上一帧。 */
+function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
+  const opposite = side === 'start' ? 'end' : 'start';
+  const target =
+    node.parentElement?.querySelector<HTMLElement>(`[data-image-rail-step="${opposite}"]`) ??
+    node.querySelector<HTMLElement>('[data-image-tile-open]') ??
+    node.querySelector<HTMLElement>('[data-image-tile] button') ??
+    node;
+  target.focus();
+}
+
+function railEdgesOf(node: HTMLDivElement) {
+  const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
+  return { start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK };
+}
+
+function departingSideOf(
+  node: HTMLDivElement,
+  edges: ReturnType<typeof railEdgesOf>,
+): 'start' | 'end' | null {
+  const focused = document.activeElement;
+  if (focused === null || !node.parentElement?.contains(focused)) {
+    return null;
+  }
+  const side = focused.getAttribute('data-image-rail-step');
+  if (side === 'start' && !edges.start) {
+    return side;
+  }
+  return side === 'end' && !edges.end ? side : null;
+}
+
 function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: number) {
   const [edges, setEdges] = useState({ start: false, end: false });
+  const departingSide = useRef<'start' | 'end' | null>(null);
   const measure = useCallback(() => {
     const node = track.current;
     if (node === null) {
       return;
     }
-    const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
     /*
      * **留 8px 的容差，不与 0 直接比。**
      *
@@ -82,7 +113,17 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
      * 没滚过的轨上也亮着。加上分数像素与各家滚动条的取整，8px 是一个读得出意图的下限：
      * 不到半格的位移不算"这一头还有东西"。
      */
-    setEdges({ start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK });
+    setEdges(railEdgesOf(node));
+  }, [track]);
+  const captureDepartingFocus = useCallback(() => {
+    const node = track.current;
+    if (node === null) {
+      return;
+    }
+    const side = departingSideOf(node, railEdgesOf(node));
+    if (side !== null) {
+      departingSide.current = side;
+    }
   }, [track]);
   useEffect(() => {
     const node = track.current;
@@ -90,16 +131,31 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
       return;
     }
     measure();
-    node.addEventListener('scroll', measure, { passive: true });
+    const onGeometryChange = () => {
+      captureDepartingFocus();
+      measure();
+    };
+    node.addEventListener('scroll', onGeometryChange, { passive: true });
     // 窗口宽度一变，"这一头还有没有东西"就换了答案；不听的话两颗钮会停在旧答案上。
     const observer =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(onGeometryChange);
     observer?.observe(node);
+    for (const tile of node.querySelectorAll('[data-image-tile]')) {
+      observer?.observe(tile);
+    }
     return () => {
-      node.removeEventListener('scroll', measure);
+      node.removeEventListener('scroll', onGeometryChange);
       observer?.disconnect();
     };
-  }, [track, measure, count]);
+  }, [track, measure, captureDepartingFocus, count]);
+  useEffect(() => {
+    const side = departingSide.current;
+    const node = track.current;
+    if (side !== null && node !== null) {
+      keepFocusInRail(node, side);
+      departingSide.current = null;
+    }
+  }, [edges, track]);
   return edges;
 }
 
@@ -172,6 +228,9 @@ export function ImageFileGrid(props: ImageGridProps) {
         className={styles.grid ?? ''}
         data-image-grid="true"
         data-image-grid-count={String(tiles.length)}
+        role="group"
+        aria-label="本轮图片"
+        tabIndex={-1}
       >
         {tiles.map((row, index) => (
           <ImageFileTile

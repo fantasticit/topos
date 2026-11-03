@@ -44,6 +44,59 @@
   width: auto;
 }
 
+/* 独张降级为文件行时仍占满可用列宽。 */
+.rail[data-image-rail-count='1']:has(.tile[data-image-tile-state='none']) {
+  width: 100%;
+}
+
+/* 有文件行但尚无已加载图片时纵向阅读；只在这一处决定堆叠态。 */
+.rail:has(.tile[data-image-tile-state='none']):not(:has(.tile[data-image-tile-state='ready'])) {
+  .railStep {
+    display: none;
+  }
+
+  .grid {
+    flex-direction: column;
+    overflow: visible;
+    scroll-snap-type: none;
+
+    .tile {
+      flex: none;
+      width: 100%;
+    }
+
+    .skeleton,
+    .placeholder {
+      width: 100%;
+      height: 72px;
+      aspect-ratio: auto;
+    }
+
+    .placeholder {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 8px;
+      align-content: center;
+      text-align: start;
+      overflow: hidden;
+
+      > span {
+        grid-column: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .placeholderAction {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        align-self: center;
+      }
+    }
+  }
+}
+
 /*
  * 轨两端那一颗。圆、白底、投影——它浮在图上面，必须自带一个读得出的底，
  * 否则压到一张浅色图上就只剩一个看不见的箭头。
@@ -82,6 +135,11 @@
   background: hsl(var(--card));
 }
 
+/* 全局焦点规则清掉投影；这颗浮在图上的按钮在指针点击后仍需保留投影。 */
+.railStep:focus {
+  box-shadow: var(--shadow-md) !important;
+}
+
 .railStep[data-image-rail-step='start'] {
   inset-inline-start: 6px;
 }
@@ -104,6 +162,11 @@
    */
   padding-inline: 2px;
   margin-inline: -2px;
+}
+
+.grid:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* 一张的时候不成轨：横向滚动没有意义。 */
@@ -130,12 +193,12 @@
 }
 
 /*
- * 没有提供方那一档退回内嵌文件行。它是一行，不是一格——占满整行，
- * 否则两条文件行挤在半宽里，名字全被省略号吃掉。
+ * 没有提供方那一档退回内嵌文件行。混排时宽度最多 360px；
+ * 全文件行时由堆叠态规则占满可用列宽。
  */
 .tile[data-image-tile-state='none'] {
-  /* 退回内嵌文件行的那一档是整行的东西，不进轨的节奏：让它占满可用宽度。 */
-  flex: 1 1 100%;
+  /* 混排沿 v0.2 初稿保持一张较宽的文件卡；全文件行由上方规则占满整列。 */
+  flex: 0 0 min(360px, 100%);
 }
 
 /*
@@ -158,7 +221,7 @@
 
 /*
  * **悬停不改几何。** 格子在 `overflow` 的轨里，放大会被裁切：边角与位置都跟着跳，
- * 独张图尤其明显（宽约 770px，放大 2% 每侧外扩约 8px，轨只留 2px）。
+ * 独张图尤其明显（按图自身宽度显示，放大会超出轨道仅有的 2px 留白）。
  *
  * 选择器要写到 antd 那一长串：它的悬停规则特异性更高，会把描边改回透明。
  */
@@ -167,9 +230,8 @@
   background: hsl(var(--muted));
 }
 
-.hit:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
+.hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):focus-visible) {
+  border-color: hsl(var(--tone-blue));
 }
 
 /*

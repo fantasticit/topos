@@ -55,16 +55,14 @@ function Placeholder(props: {
   detail?: string | undefined;
   action?: ReactNode;
 }) {
+  const summary = `${props.lead}${props.bytes === undefined ? '' : ` · ${formatBytes(props.bytes)}`}`;
   return (
     <div className={styles.placeholder ?? ''} data-image-tile-placeholder="true">
       <span className={styles.placeholderName} title={props.name}>
         {props.name}
       </span>
-      <span>
-        {props.lead}
-        {props.bytes === undefined ? '' : ` · ${formatBytes(props.bytes)}`}
-      </span>
-      {props.detail === undefined ? null : <span>{props.detail}</span>}
+      <span title={summary}>{summary}</span>
+      {props.detail === undefined ? null : <span title={props.detail}>{props.detail}</span>}
       {props.action}
     </div>
   );

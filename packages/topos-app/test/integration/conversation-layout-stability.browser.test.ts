@@ -721,6 +721,342 @@ describe.each([
       expect(focus.visible).toBe(true);
       expect(focus.fill).toBe(rest.fill);
       expect(focus.edge).not.toBe(rest.edge);
+      expect(await paint()).toMatchObject({ shadow: rest.shadow });
+
+      await page.mouse.click(0, 0);
+      await step.click();
+      await expect
+        .poll(() => step.evaluate((node) => getComputedStyle(node).boxShadow))
+        .toBe(rest.shadow);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('减少动态效果下翻到两端，焦点落在已挂载的对侧钮；放大后落在首图', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 800 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=focus`);
+      await page.locator('[data-image-grid] img').first().waitFor();
+      const end = page.locator('[data-image-rail-step="end"]');
+      await page.keyboard.press('Shift');
+      await end.focus();
+      await page.locator('[data-image-grid]').evaluate((node) => {
+        node.scrollLeft = node.scrollWidth;
+      });
+      await expect.poll(() => end.count()).toBe(0);
+      const start = page.locator('[data-image-rail-step="start"]');
+      await expect.poll(() => start.evaluate((node) => node === document.activeElement)).toBe(true);
+      await page.locator('[data-image-grid]').evaluate((node) => {
+        node.scrollLeft = 0;
+      });
+      await expect.poll(() => start.count()).toBe(0);
+      await expect.poll(() => end.evaluate((node) => node === document.activeElement)).toBe(true);
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await expect.poll(() => end.count()).toBe(0);
+      await expect
+        .poll(() =>
+          page
+            .locator('[data-image-tile-open]')
+            .first()
+            .evaluate((node) => node === document.activeElement),
+        )
+        .toBe(true);
+      const first = page.locator('[data-image-tile-open]').first();
+      expect(
+        await first.evaluate((node) => {
+          const sibling =
+            node.closest('[data-image-tile]')?.nextElementSibling?.querySelector('button') ?? null;
+          return (
+            node.matches(':focus-visible') &&
+            sibling !== null &&
+            getComputedStyle(node).borderTopColor !== getComputedStyle(sibling).borderTopColor
+          );
+        }),
+      ).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('七张异步无缩略图文件行纵向可见且操作无遮挡', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail`);
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(7);
+      const full = await page.$eval('[data-image-grid]', (node) => {
+        const rows = [...node.querySelectorAll('[data-image-tile-state="none"]')];
+        const bounds = node.getBoundingClientRect();
+        return {
+          total: rows.length,
+          visible: new Set(
+            rows
+              .filter((row) => {
+                const rect = row.getBoundingClientRect();
+                return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+              })
+              .map((row) => row.getBoundingClientRect().top),
+          ).size,
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth,
+        };
+      });
+      expect(full.visible).toBe(full.total);
+      expect(full.total).toBe(7);
+      expect(full.scrollWidth).toBe(full.clientWidth);
+      for (const step of await page.locator('[data-image-rail-step]').all()) {
+        expect(await step.isVisible()).toBe(false);
+      }
+      for (const button of await page.getByRole('button', { name: '展开文件预览' }).all()) {
+        expect(
+          await button.evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            );
+            return node === hit || node.contains(hit);
+          }),
+        ).toBe(true);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  it.each([0, 6])('堆叠文件行第 %i 格展开后正文留在轨内且后续行下移', async (index) => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail`);
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(7);
+      const tiles = page.locator('[data-image-tile]');
+      const beforeGrid = await frameOf(page, '[data-image-grid]');
+      const nextBefore = index === 6 ? null : await tiles.nth(index + 1).boundingBox();
+      const card = tiles.nth(index).locator('[data-inline-file]');
+      const beforeHeight = (await card.boundingBox())!.height;
+      await tiles.nth(index).getByRole('button', { name: '展开文件预览' }).click();
+      await expect
+        .poll(async () => (await card.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(beforeHeight);
+      await card.scrollIntoViewIfNeeded();
+      const geometry = await page.$eval(
+        '[data-image-grid]',
+        (grid, selected) => {
+          const tile = grid.querySelectorAll<HTMLElement>('[data-image-tile]')[selected]!;
+          const card = tile.querySelector<HTMLElement>('[data-inline-file]')!;
+          const cardRect = card.getBoundingClientRect();
+          const gridRect = grid.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            cardRect.left + cardRect.width / 2,
+            cardRect.top + cardRect.height / 2,
+          );
+          return {
+            gridHeight: gridRect.height,
+            cardBottom: cardRect.bottom,
+            gridBottom: gridRect.bottom,
+            hit: hit !== null && card.contains(hit),
+          };
+        },
+        index,
+      );
+      expect(geometry.gridHeight).toBeGreaterThan(beforeGrid.bottom - beforeGrid.top);
+      expect(geometry.cardBottom).toBeLessThanOrEqual(geometry.gridBottom);
+      expect(geometry.hit).toBe(true);
+      if (nextBefore !== null) {
+        expect((await tiles.nth(index + 1).boundingBox())!.y).toBeGreaterThan(nextBefore.y);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('堆叠文件行取内容失败后错误提示完整留在轨内', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(
+        `${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail-retrieve-failed`,
+      );
+      await page.locator('[data-image-tile-state="none"]').waitFor();
+      await page.getByRole('button', { name: '展开文件预览' }).click();
+      await page.locator('[data-inline-file-state="failed"]').waitFor();
+      const geometry = await page.$eval('[data-image-grid]', (grid) => {
+        const failure = grid.querySelector<HTMLElement>('[data-inline-file-failure]')!;
+        const bounds = failure.getBoundingClientRect();
+        const gridBounds = grid.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          bounds.left + bounds.width / 2,
+          bounds.top + bounds.height / 2,
+        );
+        return {
+          height: bounds.height,
+          inside: bounds.bottom <= gridBounds.bottom,
+          hit: hit !== null && failure.contains(hit),
+        };
+      });
+      expect(geometry.height).toBeGreaterThan(1);
+      expect(geometry.inside).toBe(true);
+      expect(geometry.hit).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('文件行与失败和不可用格共存时等高且说明留在同一文字列', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=mixed-failure`);
+      await expect.poll(() => page.locator('[data-image-tile-state="failed"]').count()).toBe(1);
+      await expect
+        .poll(() => page.locator('[data-image-tile-state="unavailable"]').count())
+        .toBe(5);
+      const geometry = await page.$eval('[data-image-grid]', (grid) => {
+        const tiles = [...grid.querySelectorAll<HTMLElement>('[data-image-tile]')];
+        const placeholders = [
+          ...grid.querySelectorAll<HTMLElement>('[data-image-tile-placeholder]'),
+        ];
+        return {
+          heights: tiles.map((tile) => tile.getBoundingClientRect().height),
+          columns: placeholders.flatMap((placeholder) =>
+            [...placeholder.querySelectorAll(':scope > span')].map(
+              (span) => getComputedStyle(span).gridColumnStart,
+            ),
+          ),
+          titled: placeholders.every((placeholder) =>
+            [...placeholder.querySelectorAll(':scope > span')].every(
+              (span) => span.getAttribute('title') !== null,
+            ),
+          ),
+        };
+      });
+      expect(geometry.heights.every((height) => Math.abs(height - geometry.heights[0]!) < 1)).toBe(
+        true,
+      );
+      expect(geometry.columns.every((column) => column === '1')).toBe(true);
+      expect(geometry.titled).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('已有文件行而其余缩略图仍待取时纵向堆叠，全部放行后按成功结果切回横轨', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(
+        `${baseUrl}test/conversation-layout-stability.html?part=no-thumbnail-pending`,
+      );
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(2);
+      expect(await page.locator('[data-image-tile-state="pending"]').count()).toBe(5);
+
+      const stacked = () =>
+        page.$eval('[data-image-grid]', (node) => {
+          const tiles = [...node.querySelectorAll('[data-image-tile]')];
+          const steps = [...node.parentElement!.querySelectorAll('[data-image-rail-step]')];
+          return {
+            rows: new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size,
+            horizontalOverflow: node.scrollWidth > node.clientWidth,
+            visibleSteps: steps.filter((step) => getComputedStyle(step).display !== 'none').length,
+          };
+        });
+      const vertical = { rows: 7, horizontalOverflow: false, visibleSteps: 0 };
+      await expect.poll(stacked).toEqual(vertical);
+
+      const geometry = () =>
+        page.$eval('[data-image-grid]', (node) => {
+          const tiles = [...node.querySelectorAll<HTMLElement>('[data-image-tile]')];
+          const fileRow = tiles.find((tile) => tile.dataset['imageTileState'] === 'none');
+          const rowHeight = fileRow?.getBoundingClientRect().height ?? 0;
+          const heights = tiles.map((tile) => tile.getBoundingClientRect().height);
+          const gap = Number.parseFloat(getComputedStyle(node).rowGap);
+          return {
+            rowHeight,
+            heights,
+            gridWidth: node.getBoundingClientRect().width,
+            gridHeight: node.getBoundingClientRect().height,
+            expectedHeight: rowHeight * tiles.length + gap * (tiles.length - 1),
+          };
+        });
+      const initial = await geometry();
+      expect(initial.rowHeight).toBeGreaterThan(0);
+      expect(initial.heights.every((height) => Math.abs(height - initial.rowHeight) < 1)).toBe(
+        true,
+      );
+      expect(Math.abs(initial.gridHeight - initial.expectedHeight)).toBeLessThan(1);
+
+      await page.evaluate(() => window.dispatchEvent(new Event('release-pending-none')));
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(6);
+      expect(await page.locator('[data-image-tile-state="pending"]').count()).toBe(1);
+      await expect.poll(stacked).toEqual(vertical);
+      const released = await geometry();
+      expect(released.heights.every((height) => Math.abs(height - released.rowHeight) < 1)).toBe(
+        true,
+      );
+      expect(Math.abs(released.gridHeight - initial.gridHeight)).toBeLessThan(1);
+
+      await page.evaluate(() => window.dispatchEvent(new Event('release-pending-ready')));
+      await expect.poll(() => page.locator('[data-image-tile-state="ready"]').count()).toBe(1);
+      await expect
+        .poll(() => page.$eval('[data-image-grid]', (node) => node.scrollWidth > node.clientWidth))
+        .toBe(true);
+      const horizontal = await page.$eval('[data-image-grid]', (node) => {
+        const tile = node.querySelector<HTMLElement>('[data-image-tile-state="ready"]');
+        const shot = tile?.querySelector<HTMLElement>('img');
+        return {
+          direction: getComputedStyle(node).flexDirection,
+          tileWidth: tile?.getBoundingClientRect().width ?? 0,
+          shotWidth: shot?.getBoundingClientRect().width ?? 0,
+          shotHeight: shot?.getBoundingClientRect().height ?? 0,
+        };
+      });
+      expect(horizontal.direction).toBe('row');
+      expect(horizontal.tileWidth).toBeLessThan(initial.gridWidth);
+      expect(Math.abs(horizontal.shotHeight - (horizontal.shotWidth * 9) / 16)).toBeLessThan(1);
+      const reference = await browser.newPage({ viewport: { width: 900, height: 600 } });
+      try {
+        await reference.goto(`${baseUrl}test/conversation-layout-stability.html?part=focus`);
+        await reference.locator('[data-image-tile-state="ready"]').first().waitFor();
+        const referenceSize = await reference.$eval('[data-image-tile-state="ready"]', (tile) => ({
+          tileWidth: tile.getBoundingClientRect().width,
+          shotHeight: tile.querySelector('img')?.getBoundingClientRect().height ?? 0,
+        }));
+        expect(Math.abs(horizontal.tileWidth - referenceSize.tileWidth)).toBeLessThan(1);
+        expect(Math.abs(horizontal.shotHeight - referenceSize.shotHeight)).toBeLessThan(1);
+      } finally {
+        await reference.close();
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('一张异步缩略图成功后从文件行堆叠回到横轨', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=mixed-thumbnail`);
+      await expect.poll(() => page.locator('[data-image-tile-state="none"]').count()).toBe(2);
+      expect(await page.$eval('[data-image-grid]', (node) => node.scrollWidth)).toBe(
+        await page.$eval('[data-image-grid]', (node) => node.clientWidth),
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('release-ready-thumbnail')));
+      await page.locator('[data-image-tile-state="ready"]').waitFor();
+      const widths = await page.$eval('[data-image-grid]', (node) => ({
+        scroll: node.scrollWidth,
+        client: node.clientWidth,
+      }));
+      expect(widths.scroll).toBeGreaterThan(widths.client);
+      await expect.poll(() => page.locator('[data-image-rail-step="end"]').isVisible()).toBe(true);
+      const mixed = page.locator('[data-image-tile-state="none"]').first();
+      const mixedWidth = await mixed.evaluate((node) => node.getBoundingClientRect().width);
+      expect(mixedWidth).toBeGreaterThan(300);
+      expect(mixedWidth).toBeLessThan(500);
+      await mixed.getByRole('button', { name: '展开文件预览' }).scrollIntoViewIfNeeded();
+      const { reachable } = await clickable(
+        page,
+        '[data-image-tile-state="none"] [aria-label="展开文件预览"]',
+      );
+      expect(reachable).toBe(true);
     } finally {
       await page.close();
     }
@@ -763,6 +1099,37 @@ describe.each([
       });
 
       expect(rail.right - rail.left).toBeLessThan(shelf);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('独张无缩略图仍占满可用列宽', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+    try {
+      await page.goto(`${baseUrl}test/conversation-layout-stability.html?part=single-no-thumbnail`);
+      await page.locator('[data-image-tile-state="none"]').waitFor();
+      const widths = await page.$eval('[data-image-rail]', (rail) => {
+        const parent = rail.parentElement!;
+        const parentStyle = getComputedStyle(parent);
+        const grid = rail.querySelector<HTMLElement>('[data-image-grid]')!;
+        const gridStyle = getComputedStyle(grid);
+        const card = rail.querySelector<HTMLElement>('[data-inline-file]')!;
+        return {
+          column:
+            parent.clientWidth -
+            parseFloat(parentStyle.paddingLeft) -
+            parseFloat(parentStyle.paddingRight),
+          rail: rail.getBoundingClientRect().width,
+          grid:
+            grid.clientWidth -
+            parseFloat(gridStyle.paddingLeft) -
+            parseFloat(gridStyle.paddingRight),
+          card: card.getBoundingClientRect().width,
+        };
+      });
+      expect(widths.rail).toBe(widths.column);
+      expect(widths.card).toBe(widths.grid);
     } finally {
       await page.close();
     }
