@@ -30,3 +30,19 @@
 - 静态文件检查：`pnpm verify`，23 个改动源码与测试文件的 ESLint、占位内容校验通过；Prettier 对改动代码文件检查通过。
 - 变异：临时把组内定位的居中偏移改成 `0`，`reveal-offset-navigation.test.ts` 2 条中红 1 条；随后逐字节还原并核对 SHA-256，复跑 2 条通过。
 - 浏览器用例首次由指挥运行时，两条均在断言前报 `__vite_ssr_dynamic_import__ is not defined`：`page.evaluate` 回调中的动态 `import()` 被 Vitest 转成只在 Node 侧存在的辅助函数。已改为 `reveal-offset.html` 加载 `.ts` 页面夹具，由页面静态导入被测模块；用例只调用 `window.revealOffsetFixture`，分别检查三张不同高度卡片中的第二张、最后一张居中，以及前卡增高后两次落点随之移动。本次沙箱未运行 Playwright，浏览器结果仍待指挥复跑；桌面端真机结果也待指挥验证。此处不把 UX 初稿当作实际截图。
+
+## 真机验收
+
+macOS 原生窗口，构建 `14704b35c`（已合入 `topos-team-activity-scroll` 的修复，否则右栏成员卡被截断、点不到），隔离目录里经真实团队流程产生的示例会话，不含用户数据。展开执行过程后点第二位成员，对话区落到该成员抬头。
+
+![亮色，窗口 1280](assets/live-light-reveal-offset-1280-14704b35c.png)
+
+![亮色，窄窗 820](assets/live-light-reveal-offset-narrow-820-14704b35c.png)
+
+![暗色，窗口 1280](assets/live-dark-reveal-offset-1280-14704b35c.png)
+
+![暗色，窄窗 820](assets/live-dark-reveal-offset-narrow-820-14704b35c.png)
+
+证据缺口：这组画面走的是成员行锚点，用于确认定位路径没有回归。实时卡组内第二张的精确偏移只有浏览器用例，示例会话里没有多实例实时卡组；Windows 未验证。
+
+诊断记录：执行过程未展开时成员行未挂载，面板提示未在对话记录中出现，这是既有降级，不是本分支回归。
