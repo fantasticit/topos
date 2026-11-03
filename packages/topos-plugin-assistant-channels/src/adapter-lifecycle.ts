@@ -22,7 +22,11 @@ export async function retireAdapters(
   interrupt: (connectionId: string) => void,
 ): Promise<void> {
   const previous = new Map(previousAdapters.map((one) => [one.definition.id, one]));
-  const available = new Set(nextAdapters.map((one) => one.definition.id));
+  const nextById = new Map(nextAdapters.map((one) => [one.definition.id, one]));
+  const available = new Set(nextById.keys());
+  const replaced = new Set(
+    [...previous.keys()].filter((id) => nextById.has(id) && previous.get(id) !== nextById.get(id)),
+  );
   const removed = new Set([...previous.keys()].filter((id) => !available.has(id)));
   const added = new Set(available);
   for (const id of previous.keys()) {
@@ -30,7 +34,7 @@ export async function retireAdapters(
   }
   const snapshot = await store.read();
   for (const connection of snapshot.connections) {
-    if (!removed.has(connection.provider)) {
+    if (!removed.has(connection.provider) && !replaced.has(connection.provider)) {
       continue;
     }
     interrupt(connection.id);

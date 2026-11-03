@@ -2,8 +2,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useReducer } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { bootstrapHost } from '@/app/composition/host-commands.js';
 import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
+import { pluginConfigEntries } from '@/features/capabilities/data/plugin-config.js';
+import { capabilityRowsOf } from '@/features/capabilities/data/index.js';
 import type { AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -24,7 +27,101 @@ const FRESH_COMMAND = {
   action: { kind: 'insert', template: '新命令' },
 };
 
+const PLUGIN_ID = '@fixture/activation';
+
+function listedPlugin(state: 'activating' | 'active') {
+  return {
+    id: PLUGIN_ID,
+    version: '1.0.0',
+    digest: 'sha256:fixture',
+    source: 'bundled',
+    state,
+    capability: {
+      key: 'fixture-activation',
+      title: '夹具',
+      description: '合成状态夹具。',
+      icon: null,
+    },
+    enablement: {
+      enabled: state === 'active',
+      selfEnabled: true,
+      ...(state === 'activating' ? { needsConfig: '等待配置' } : {}),
+      models: [
+        {
+          key: 'fixture.model',
+          label: '夹具模型',
+          requirements: {
+            anyOf: [{ purpose: 'chat', inputModalities: ['text'], outputModalities: ['text'] }],
+          },
+          profileId: state === 'active' ? 'profile-1' : null,
+        },
+      ],
+    },
+    surfaces: [],
+  };
+}
+
 describe('插件资产目录失效 Wire', () => {
+  it('首轮激活中、广播后再读：目录与启用配置状态共同切换到新响应', async () => {
+    const pending: { resolve: (value: unknown) => void }[] = [];
+    const call = vi.fn((method: string) => {
+      if (method === 'plugin.list') {
+        return new Promise<unknown>((resolve) => pending.push({ resolve }));
+      }
+      if (method === 'plugin.commands') {
+        return Promise.resolve({ commands: [], rejected: [] });
+      }
+      if (method === 'session.list') {
+        return Promise.resolve([]);
+      }
+      return Promise.resolve(method === 'workspace.list' ? [] : {});
+    });
+    const bridge = bridgeOf(call);
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(reduceLive, emptyLive());
+      useCatalogInvalidation(bridge, '', state.catalogRevision, dispatch);
+      return { state, dispatch };
+    });
+
+    const boot = bootstrapHost(bridge, result.current.dispatch);
+    expect(pending).toHaveLength(1);
+    await act(async () => {
+      pending[0]?.resolve([listedPlugin('activating')]);
+      await boot;
+    });
+    expect(result.current.state.pluginCatalog[0]?.state).toBe('activating');
+    expect(result.current.state.capabilities[0]).toMatchObject({
+      enabled: false,
+      needsConfig: '等待配置',
+    });
+    expect(
+      pluginConfigEntries(result.current.state.pluginCatalog, result.current.state.capabilities)[0]
+        ?.active,
+    ).toBe(false);
+
+    act(() => {
+      result.current.dispatch({
+        type: 'envelope',
+        envelope: { type: 'catalog', change: 'plugins' } as AgentEnvelope,
+      });
+    });
+    expect(pending).toHaveLength(2);
+    await act(async () => {
+      pending[1]?.resolve([listedPlugin('active')]);
+    });
+    await waitFor(() => expect(result.current.state.pluginCatalog[0]?.state).toBe('active'));
+    expect(result.current.state.capabilities[0]).toMatchObject({
+      enabled: true,
+      selfEnabled: true,
+      models: [{ key: 'fixture.model', profileId: 'profile-1' }],
+    });
+    expect(result.current.state.capabilities[0]?.needsConfig).toBeUndefined();
+    expect(
+      pluginConfigEntries(result.current.state.pluginCatalog, result.current.state.capabilities)[0]
+        ?.active,
+    ).toBe(true);
+  });
+
   it.each(['user-skills', 'assets'])('收到兼容主题 %s 后真实重读当前工作区资产', async (change) => {
     const call = vi.fn(async (method: string) => {
       if (method === 'expert.list') {
@@ -114,9 +211,10 @@ describe('插件资产目录失效 Wire', () => {
       }
       throw new Error(`不应调用 ${method}`);
     });
+    const bridge = bridgeOf(call);
     const { result } = renderHook(() => {
       const [state, dispatch] = useReducer(reduceLive, emptyLive());
-      useCatalogInvalidation(bridgeOf(call), '', state.catalogRevision, dispatch);
+      useCatalogInvalidation(bridge, '', state.catalogRevision, dispatch);
       return { state, dispatch };
     });
 
@@ -135,28 +233,37 @@ describe('插件资产目录失效 Wire', () => {
   });
 
   it('插件目录读失败时保留原表，不以空表覆盖', async () => {
+    let rejectList: ((error: Error) => void) | undefined;
+    let rejected = false;
     const call = vi.fn(async (method: string) => {
       if (method === 'plugin.commands') {
         return { commands: [], rejected: [] };
       }
-      throw new Error('plugin.list 不可用');
+      return new Promise((_resolve, reject) => {
+        rejectList = reject;
+      }).catch((error: unknown) => {
+        rejected = true;
+        throw error;
+      });
     });
+    const oldCatalog = {
+      id: PLUGIN_ID,
+      version: '1.0.0',
+      digest: 'sha256:fixture',
+      source: 'bundled' as const,
+      state: 'active' as const,
+      capability: { title: '夹具', description: '合成状态夹具。', icon: null },
+      surfaces: [],
+    };
+    const oldCapabilities = capabilityRowsOf([listedPlugin('active')]);
+    const bridge = bridgeOf(call);
     const { result } = renderHook(() => {
       const [state, dispatch] = useReducer(reduceLive, {
         ...emptyLive(),
-        pluginCatalog: [
-          {
-            id: '@fixture/kept',
-            version: '1.0.0',
-            digest: 'sha256:kept',
-            source: 'bundled',
-            state: 'active',
-            capability: { title: '夹具', description: '合成插件夹具。', icon: null },
-            surfaces: [],
-          },
-        ],
+        pluginCatalog: [oldCatalog],
+        capabilities: oldCapabilities,
       });
-      useCatalogInvalidation(bridgeOf(call), '', state.catalogRevision, dispatch);
+      useCatalogInvalidation(bridge, '', state.catalogRevision, dispatch);
       return { state, dispatch };
     });
 
@@ -167,8 +274,11 @@ describe('插件资产目录失效 Wire', () => {
       });
     });
 
-    await waitFor(() => expect(call).toHaveBeenCalledWith('plugin.list'));
+    await waitFor(() => expect(rejectList).toBeDefined());
+    await act(async () => rejectList?.(new Error('plugin.list 不可用')));
+    expect(rejected).toBe(true);
     await waitFor(() => expect(result.current.state.pluginCommandsRead).toBe('ok'));
-    expect(result.current.state.pluginCatalog.map((row) => row.id)).toEqual(['@fixture/kept']);
+    expect(result.current.state.pluginCatalog).toEqual([oldCatalog]);
+    expect(result.current.state.capabilities).toEqual(oldCapabilities);
   });
 });
