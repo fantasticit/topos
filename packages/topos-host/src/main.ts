@@ -290,7 +290,6 @@ export function createDesktopHost(
   if (options.processPolicy !== undefined) {
     installHostProcessPolicy(host, options.processPolicy);
   }
-  host.startPluginBackgroundServices();
   return host;
 }
 

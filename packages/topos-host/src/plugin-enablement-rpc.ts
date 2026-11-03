@@ -169,9 +169,17 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
 /** 宿主开放监听前、以及每次拨动之后，把同一份判定兑现到激活控制器与后台服务。 */
 export async function refreshPluginBackgroundServices(host: ToposHost): Promise<void> {
   const disabled = await readDisabledCapabilities(host.process.docs);
-  await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested);
-  // 激活控制器可能刚改了目录状态：运行集合在它之后重算，不复用上一行的快照。
-  await host.setPluginBackgroundServicesEnabled(pluginEnablementFrom(host, disabled).runnable);
+  try {
+    await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested);
+  } finally {
+    // 即使有插件激活失败，已成功激活的后台服务仍要启动；运行集合按最新目录重算。
+    const runnable = pluginEnablementFrom(host, disabled).runnable;
+    // 先收窄启用集合，避免首次启动短暂拉起用户已停用的服务。
+    await host.setPluginBackgroundServicesEnabled(runnable);
+    host.startPluginBackgroundServices();
+    // 启动可以是异步的；再次设置同一集合以等待所有启动尝试结算。
+    await host.setPluginBackgroundServicesEnabled(runnable);
+  }
 }
 
 function catalogEntryOf(host: ToposHost, pluginId: string): PluginRuntimeCatalogEntry {
