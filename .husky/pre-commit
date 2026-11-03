@@ -7,7 +7,7 @@ sumi_error=$(mktemp)
 if (
 # >>> sumi：由 sumi update 生成，请勿手改 >>>
 test -f ./node_modules/@fantasticit/sumi/dist/bin.js || { echo "缺少项目依赖 @fantasticit/sumi：请先在仓库根目录安装依赖（例如 pnpm install）" >&2; exit 1; }
-node ./node_modules/@fantasticit/sumi/dist/bin.js run check "$@" || exit $?
+node ./node_modules/@fantasticit/sumi/dist/bin.js run check --pre-commit "$@" || exit $?
 # <<< sumi <<<
 ) 2>"$sumi_error"; then
   cat "$sumi_error" >&2

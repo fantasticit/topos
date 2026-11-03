@@ -100,6 +100,7 @@ export async function mountMcpSetupSurface(element: HTMLElement): Promise<() => 
 const element =
   typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#root');
 if (element !== null) {
+  document.documentElement.dataset.surfaceInline = 'true';
   void mountMcpSetupSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';
     element.textContent = '服务配置暂时无法打开。请检查插件状态后重试。';

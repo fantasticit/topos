@@ -26,8 +26,10 @@ function mount(attribute: string, value: string, height: number) {
 describe('定位到转录里的目标', () => {
   it.each([
     ['放得下的行', 'data-dock-target', 'row', 400, 'center'],
+    ['高于窗口但放得下对话区的行', 'data-dock-target', 'row', 780, 'center'],
     ['比视口高的行', 'data-dock-target', 'row', 2400, 'start'],
     ['放得下的卡', 'data-dock-card-targets', '["row"]', 400, 'center'],
+    ['高于窗口但放得下对话区的卡', 'data-dock-card-targets', '["row"]', 780, 'center'],
     ['比视口高的卡', 'data-dock-card-targets', '["row"]', 2400, 'start'],
   ])('%s', (_name, attribute, value, height, block) => {
     const target = mount(attribute, value, height);

@@ -35,6 +35,7 @@
 .band {
   position: relative;
   width: 100%;
+  --surface-inline-min-height: 0;
   overflow: hidden;
   transition: height 200ms var(--ease-out);
 }

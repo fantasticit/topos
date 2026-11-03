@@ -13,6 +13,7 @@
 
 .frame {
   height: 100%;
+  --surface-inline-min-height: 0;
   opacity: 0;
   visibility: hidden;
 }
