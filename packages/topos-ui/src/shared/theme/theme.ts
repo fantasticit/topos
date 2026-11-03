@@ -21,7 +21,16 @@ export type Surface = Record<ThemeRole, string> & {
   readonly fill: string;
   /** 弱底再深一档：hover 在选中项之上。 */
   readonly fillHover: string;
+  /** 开关选中轨道独立于品牌主色，白手柄与亮暗表面均须达到 3:1。 */
+  readonly switchTrack: string;
+  readonly switchTrackHover: string;
 };
+
+/** 常态对白手柄 4.63:1、暗色弱底 3.34:1；悬停分别为 3.72:1、4.15:1。 */
+export const SWITCH_TRACK = {
+  normal: 'hsl(178 70% 30%)',
+  hover: 'hsl(178 70% 34%)',
+} as const;
 
 /** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
 const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
@@ -75,6 +84,8 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     subtle: cssHsl('0 0% 54%'),
     fill: cssHsl(FILL[scheme].fill),
     fillHover: cssHsl(FILL[scheme].fillHover),
+    switchTrack: SWITCH_TRACK.normal,
+    switchTrackHover: SWITCH_TRACK.hover,
   };
 }
 

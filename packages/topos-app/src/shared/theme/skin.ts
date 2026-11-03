@@ -1,4 +1,10 @@
-import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './theme.js';
+import {
+  SWITCH_TRACK,
+  THEME_ROLES,
+  type ColorScheme,
+  type Surface,
+  type ThemeRole,
+} from './theme.js';
 
 export interface SkinColors {
   readonly accent: string;
@@ -292,6 +298,8 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
      */
     fill: `hsl(${rgbToChannel(mixRgb(surface, text, 0.08))})`,
     fillHover: `hsl(${rgbToChannel(mixRgb(surface, text, 0.14))})`,
+    switchTrack: SWITCH_TRACK.normal,
+    switchTrackHover: SWITCH_TRACK.hover,
   };
 }
 
