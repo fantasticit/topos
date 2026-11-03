@@ -18,10 +18,12 @@ import type { TeamMemberRow } from './model.js';
 
 const BUTTON_CONFIG = { autoInsertSpace: false } as const;
 
-function membersOf(instances: readonly { readonly payload: unknown }[]): readonly TeamMemberRow[] {
+export function membersOf(
+  instances: readonly { readonly key: string; readonly payload: unknown }[],
+): readonly (TeamMemberRow & { readonly revealKey: string })[] {
   return instances.flatMap((one) => {
     const card = memberCardPayloadOf(one.payload);
-    return card === undefined ? [] : [card];
+    return card === undefined ? [] : [{ ...card, revealKey: one.key }];
   });
 }
 
@@ -30,7 +32,9 @@ export function MemberCardsApp(props: {
   readonly appearance: SurfaceAppearance;
 }) {
   const { client } = props;
-  const [members, setMembers] = useState<readonly TeamMemberRow[]>([]);
+  const [members, setMembers] = useState<
+    readonly (TeamMemberRow & { readonly revealKey: string })[]
+  >([]);
   const [summons, setSummons] = useState<unknown>(undefined);
   useEffect(() => client.onInstances((instances) => setMembers(membersOf(instances))), [client]);
   useEffect(() => {

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="870" viewBox="0 0 1280 870">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; }
+    .title { fill: #f3f6fa; font-size: 28px; font-weight: 700; }
+    .sub { fill: #aab7c8; font-size: 15px; }
+    .label { fill: #dbe5f1; font-size: 17px; font-weight: 600; }
+    .body { fill: #aab7c8; font-size: 14px; }
+    .panel { fill: #202b3a; stroke: #41546b; stroke-width: 1; }
+    .card { fill: #172231; stroke: #458ac5; stroke-width: 2; }
+    .beam { fill: none; stroke: #93d5ff; stroke-width: 5; stroke-linecap: round; }
+    .muted { fill: #8495aa; }
+    .rule { stroke: #34465c; stroke-width: 1; }
+  </style>
+  <rect width="1280" height="870" fill="#111b28"/>
+  <text x="48" y="53" class="title">UX-01 · 长成员卡的状态与收起</text>
+  <text x="48" y="80" class="sub">局部初稿 v0.1 · 2026-11-02 · 示意比例；亮头实际长度固定，不随卡周长拉伸</text>
+
+  <rect x="48" y="112" width="572" height="330" rx="16" class="panel"/>
+  <text x="72" y="147" class="label">01 进入运行态 · 亮头经过上边</text>
+  <text x="72" y="171" class="body">运行开始；沿圆角外框顺时针移动，2.4 秒一圈，匀速</text>
+  <rect x="88" y="196" width="494" height="212" rx="13" class="card"/>
+  <path d="M 420 196 H 520" class="beam"/>
+  <text x="108" y="229" class="label">资料复核</text>
+  <text x="450" y="229" class="body">● 运行中　⌄</text>
+  <line x1="108" y1="245" x2="562" y2="245" class="rule"/>
+  <text x="108" y="276" class="body">正在核对来源与数据口径</text>
+  <text x="108" y="307" class="muted">━━━━━━━━━━━━━━━━━━━━━━━━</text>
+  <text x="108" y="334" class="body">……长内容继续向下铺开……</text>
+  <text x="108" y="375" class="body">结论与执行过程保持原有层级</text>
+
+  <rect x="660" y="112" width="572" height="330" rx="16" class="panel"/>
+  <text x="684" y="147" class="label">02 持续运行 · 亮头经过侧边</text>
+  <text x="684" y="171" class="body">任意长宽比均覆盖四边与圆角；头部观感不随高度放大</text>
+  <rect x="700" y="196" width="494" height="212" rx="13" class="card"/>
+  <path d="M 1194 259 V 353" class="beam"/>
+  <text x="720" y="229" class="label">资料复核</text>
+  <text x="1062" y="229" class="body">● 运行中　⌄</text>
+  <line x1="720" y1="245" x2="1174" y2="245" class="rule"/>
+  <text x="720" y="276" class="body">正在核对来源与数据口径</text>
+  <text x="720" y="307" class="muted">━━━━━━━━━━━━━━━━━━━━━━━━</text>
+  <text x="720" y="334" class="body">……长内容继续向下铺开……</text>
+  <text x="720" y="375" class="body">同一张卡继续更新；不增加卡内滚动条</text>
+
+  <rect x="48" y="464" width="572" height="330" rx="16" class="panel"/>
+  <text x="72" y="499" class="label">03 用户收起 · 离屏后再返回</text>
+  <text x="72" y="523" class="body">点标题行收起；虚拟化卸载与 iframe 重建后仍收起</text>
+  <rect x="88" y="551" width="494" height="63" rx="13" class="card"/>
+  <text x="108" y="590" class="label">资料复核</text>
+  <text x="450" y="590" class="body">● 运行中　›</text>
+  <text x="88" y="660" class="body">重新展开：再次点击同一标题行，内容从标题下沿恢复。</text>
+  <text x="88" y="691" class="body">保持范围：同一会话、同一张卡；不会影响其他成员。</text>
+  <text x="88" y="722" class="body">收场后的状态文案照常更新，收起选择不自动撤销。</text>
+
+  <rect x="660" y="464" width="572" height="330" rx="16" class="panel"/>
+  <text x="684" y="499" class="label">04 减少动态效果</text>
+  <text x="684" y="523" class="body">系统偏好或应用设置命中时，亮头与辉光整体撤掉</text>
+  <rect x="700" y="551" width="494" height="212" rx="13" class="card"/>
+  <text x="720" y="590" class="label">资料复核</text>
+  <text x="1062" y="590" class="body">● 运行中　⌄</text>
+  <line x1="720" y1="606" x2="1174" y2="606" class="rule"/>
+  <text x="720" y="638" class="body">正在核对来源与数据口径</text>
+  <text x="720" y="669" class="muted">━━━━━━━━━━━━━━━━━━━━━━━━</text>
+  <text x="720" y="700" class="body">仅保留语义色实边与文字状态</text>
+  <text x="48" y="838" class="sub">设计源：本 SVG；只展示局部状态。亮暗主题共用现有语义色与组件，不引入新的视觉主题。</text>
+</svg>

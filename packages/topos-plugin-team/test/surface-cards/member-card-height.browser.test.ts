@@ -191,6 +191,78 @@ function computedColor(value: string): { rgb: Rgb; alpha: number } {
 }
 
 describe('运行中描边在真实主题下保持可辨识', () => {
+  it('重建界面根后恢复用户收起的卡', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards`);
+      const card = page.locator('[data-member-status="running"]').first();
+      await card.waitFor();
+      await card.locator('[data-member-toggle]').click();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector('[data-member-status="running"]')
+            ?.getAttribute('data-member-collapsed') === 'true',
+      );
+      await page.evaluate(() =>
+        (window as Window & { remountCards?: () => void }).remountCards?.(),
+      );
+      await card.waitFor();
+      expect(await card.getAttribute('data-member-collapsed')).toBe('true');
+      expect(await card.locator('[data-member-details]').count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('极高卡与收起后亮头路径都按实际周长更新，减少动态效果撤掉亮头', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    try {
+      await page.goto(`${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards`);
+      const card = page.locator('[data-member-status="running"]').first();
+      const trail = card.locator('[data-member-trail-rows]');
+      await trail.waitFor();
+      await trail.evaluate((node) => {
+        const long = document.createElement('div');
+        long.style.height = '4000px';
+        node.append(long);
+      });
+      const edge = card.locator('[data-member-flow] svg:last-child rect:last-child');
+      await expect
+        .poll(async () => Number(await edge.getAttribute('height')))
+        .toBeGreaterThan(4000);
+      const expanded = await edge.evaluate((node) => {
+        const rect = node as SVGRectElement;
+        const dash = Number(rect.getAttribute('stroke-dasharray')?.split(' ')[0]);
+        return { length: rect.getTotalLength(), dash, height: Number(rect.getAttribute('height')) };
+      });
+      expect(expanded.length).toBeGreaterThan(8000);
+      expect(expanded.dash).toBe(72);
+      expect(expanded.height).toBeGreaterThan(4000);
+
+      await card.locator('[data-member-toggle]').click();
+      await expect.poll(async () => Number(await edge.getAttribute('height'))).toBeLessThan(200);
+      const collapsed = await edge.evaluate((node) => (node as SVGRectElement).getTotalLength());
+      expect(collapsed).toBeLessThan(expanded.length);
+      await page.evaluate(() => {
+        document.documentElement.dataset['motion'] = 'reduce';
+      });
+      expect(await edge.evaluate((node) => getComputedStyle(node).display)).toBe('none');
+      expect(
+        await card
+          .locator('[data-member-flow] svg:last-child rect:first-child')
+          .evaluate((node) => getComputedStyle(node).display),
+      ).not.toBe('none');
+      await page.evaluate(() => {
+        delete document.documentElement.dataset['motion'];
+      });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await edge.evaluate((node) => getComputedStyle(node).display)).toBe('none');
+    } finally {
+      await page.close();
+    }
+  });
+
   it.each(['light', 'dark'] as const)('%s：底环与亮头都有足够对比度', async (scheme) => {
     const page = await browser.newPage();
     try {
@@ -201,7 +273,7 @@ describe('运行中描边在真实主题下保持可辨识', () => {
       await beam.waitFor();
       const paint = await beam.evaluate((node) => {
         const card = node.closest('[data-member-name]');
-        const edge = node.lastElementChild;
+        const edge = node.querySelector('svg:last-child rect:first-child');
         if (card === null || edge === null) {
           throw new Error('运行中描边或卡片未完成渲染');
         }
@@ -210,7 +282,7 @@ describe('运行中描边在真实主题下保持可辨识', () => {
           head: root.getPropertyValue('--tone-blue'),
           border: getComputedStyle(card).borderColor,
           card: getComputedStyle(card).backgroundColor,
-          edge: getComputedStyle(edge).backgroundImage,
+          edge: getComputedStyle(edge).stroke,
         };
       });
       const edge = computedColor(paint.edge);

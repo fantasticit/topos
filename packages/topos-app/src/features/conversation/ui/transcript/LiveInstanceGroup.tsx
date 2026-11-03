@@ -8,9 +8,14 @@
  */
 import { ArrowClockwise, PlugsConnected, Warning } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { activityAnchorOf } from '@/features/conversation/model/activity/activity-anchor.js';
+import {
+  clearRevealOffsets,
+  setRevealOffsets,
+} from '@/features/conversation/ui/activity/reveal-offset-navigation.js';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 import { useLiveInstancePort } from './live-instance-context.js';
@@ -88,15 +93,54 @@ export function LiveInstanceGroup(props: {
   const owner = head?.pluginOwner ?? '';
   const surface = head?.viewInstance?.surface ?? '';
   const instances = useInstances(props.rows);
+  const state = useMemo(() => port?.stateOf(owner, surface), [port, owner, surface]);
   const [generation, setGeneration] = useState(0);
   const [status, setStatus] = useState<GroupStatus>({ phase: 'loading' });
-  const onReport = useCallback((report: { readonly height?: number | undefined }) => {
-    setStatus((previous) => ({ phase: 'ready', height: report.height ?? previous.height }));
-  }, []);
+  const node = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const group = node.current;
+    if (group !== null) {
+      clearRevealOffsets(group);
+    }
+    return () => {
+      if (group !== null) {
+        clearRevealOffsets(group);
+      }
+    };
+  }, [owner, surface, instances, generation, port?.identity, state?.kind]);
+  useLayoutEffect(() => {
+    setStatus({ phase: 'loading' });
+  }, [owner, surface, generation, port?.identity]);
+  const onReport = useCallback(
+    (report: SurfaceReport) => {
+      const group = node.current;
+      if (group !== null) {
+        const keys = new Set(instances.map((one) => one.key));
+        const offsets = report.revealOffsets;
+        const height = report.height;
+        const valid =
+          height !== undefined &&
+          offsets !== undefined &&
+          offsets.every((one) => keys.has(one.key) && one.top + one.height <= height + 1);
+        if (valid && offsets !== undefined) {
+          setRevealOffsets(
+            group,
+            offsets.map((one) => ({ ...one, key: activityAnchorOf(owner, one.key) })),
+          );
+        } else {
+          clearRevealOffsets(group);
+        }
+      }
+      setStatus((previous) => ({ phase: 'ready', height: report.height ?? previous.height }));
+    },
+    [instances, owner],
+  );
   const onFailure = useCallback(() => {
+    if (node.current !== null) {
+      clearRevealOffsets(node.current);
+    }
     setStatus((previous) => ({ phase: 'failed', height: previous.height }));
   }, []);
-  const state = useMemo(() => port?.stateOf(owner, surface), [port, owner, surface]);
   /*
    * 这一组装着哪些卡的锚点（平台按 (owner, key) 生成）：活动面板与 `conversation.reveal` 点到其中
    * 一张时滚到这一组（iframe 里那一张卡的位置平台看不见）。
@@ -109,6 +153,7 @@ export function LiveInstanceGroup(props: {
     const failed = state.kind === 'available';
     return (
       <div
+        ref={node}
         className={styles.group}
         data-live-instance={failed ? 'failed' : 'disabled'}
         data-live-owner={owner}
@@ -134,6 +179,7 @@ export function LiveInstanceGroup(props: {
   const ready = status.phase === 'ready';
   return (
     <div
+      ref={node}
       className={styles.group}
       data-live-instance={status.phase}
       data-live-owner={owner}

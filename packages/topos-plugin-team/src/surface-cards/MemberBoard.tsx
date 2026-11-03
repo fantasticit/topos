@@ -152,9 +152,11 @@ function groupsOf(
  */
 export function TeamBoard(props: {
   /** 这一组成员卡（平台按转录顺序推来的那一组快照）。 */
-  members: readonly TeamMemberRow[];
+  members: readonly (TeamMemberRow & { readonly revealKey?: string })[];
   /** 黑板：记录、游标与这条会话里有卡的工作项（留言区据此判哪些已在某张卡上说过）。 */
   board: CardBoard;
+  collapsed?: Readonly<Record<string, boolean>> | undefined;
+  onCollapseChange?: ((id: string, collapsed: boolean) => void) | undefined;
 }) {
   const { members } = props;
   const groups = useMemo(
@@ -175,7 +177,15 @@ export function TeamBoard(props: {
     >
       <div className={styles.roster} data-member-roster="">
         {members.map((member) => (
-          <TeamMemberCard key={member.id} member={member} />
+          <TeamMemberCard
+            key={member.id}
+            member={member}
+            revealKey={member.revealKey}
+            {...(props.collapsed === undefined
+              ? {}
+              : { collapsed: props.collapsed[member.id] ?? false })}
+            onCollapseChange={props.onCollapseChange}
+          />
         ))}
       </div>
       {/*

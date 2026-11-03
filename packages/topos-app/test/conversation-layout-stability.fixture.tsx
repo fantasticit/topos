@@ -343,6 +343,21 @@ function Dock() {
             data-toggle-addons
             onClick={() => setAddons((value) => (value === 'none' ? 'present' : 'none'))}
           />
+          />
+          <button
+            type="button"
+            data-toggle-model-name
+            onClick={() =>
+              setModelName((name) =>
+                name === 'gpt-5' ? 'gpt-6-sol-with-a-very-long-profile-name' : 'gpt-5',
+              )
+            }
+          />
+          <button
+            type="button"
+            data-toggle-addons
+            onClick={() => setAddons((value) => (value === 'none' ? 'present' : 'none'))}
+          />
         </div>
       ) : null}
       <div

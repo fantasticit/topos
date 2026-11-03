@@ -52,6 +52,8 @@ export interface PluginSurfaceTopicMessage {
 }
 
 export interface PluginSurfaceClient {
+  /** 对端支持实例位置报告时为 true；旧 App 的握手不带该能力。 */
+  readonly supportsRevealOffsets?: boolean;
   call(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   callControl(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   /**
@@ -328,6 +330,7 @@ function clientOf(
   randomId: () => string,
   applyAppearance: ((appearance: SurfaceAppearancePush) => void | Promise<void>) | undefined,
   onClose: () => void,
+  supportsRevealOffsets: boolean,
 ): PluginSurfaceClient {
   const pending = new Map<
     string,
@@ -363,6 +366,7 @@ function clientOf(
   };
   port.start();
   const client: PluginSurfaceClient = {
+    supportsRevealOffsets,
     call(method: string, params: Readonly<Record<string, unknown>> = {}) {
       if (closed || method.trim() === '') {
         return Promise.reject(new Error('插件界面连接不可用。'));
@@ -447,6 +451,9 @@ export function connectPluginSurface(
         return;
       }
       environment.removeMessageListener(connected);
+      const protocol = row.protocol as { major?: unknown; minor?: unknown } | undefined;
+      const supportsRevealOffsets =
+        protocol?.major === 1 && typeof protocol.minor === 'number' && protocol.minor >= 5;
       let stopForwarding = (): void => undefined;
       const client = clientOf(
         event.ports[0],
@@ -456,6 +463,7 @@ export function connectPluginSurface(
           stopForwarding();
           environment.stopAppearance?.();
         },
+        supportsRevealOffsets,
       );
       stopForwarding = forwardEscape(environment, client);
       resolve(client);

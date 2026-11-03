@@ -52,11 +52,55 @@ export function cardBoardOf(value: unknown): CardBoard {
 
 export function MemberBoardView(props: {
   readonly client: PluginSurfaceClient;
-  readonly members: readonly TeamMemberRow[];
+  readonly members: readonly (TeamMemberRow & { readonly revealKey?: string })[];
 }) {
   const { client } = props;
   const team = props.members.find((one) => one.team !== undefined)?.team;
   const [board, setBoard] = useState<CardBoard>(emptyCardBoard);
+  const [collapse, setCollapse] = useState<{
+    readonly cardIds: string;
+    readonly values: Readonly<Record<string, boolean>>;
+  }>();
+  const [sessionId, setSessionId] = useState<string>();
+  const cardIds = props.members.map((one) => one.id).join('\u0000');
+  useEffect(() => {
+    if (cardIds === '') {
+      return;
+    }
+    let live = true;
+    setCollapse(undefined);
+    setSessionId(undefined);
+    void client
+      .call('conversation.current')
+      .then((value) => {
+        const conversation = conversationOf(value);
+        if (live && conversation !== undefined) {
+          setSessionId(conversation.sessionId);
+          return client.callControl('team.cards.collapse.read', {
+            sessionId: conversation.sessionId,
+            cardIds: cardIds.split('\u0000'),
+          });
+        }
+        return {};
+      })
+      .then((value) => {
+        if (live) {
+          setCollapse({
+            cardIds,
+            values:
+              typeof value === 'object' && value !== null ? (value as Record<string, boolean>) : {},
+          });
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setCollapse({ cardIds, values: {} });
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [client, cardIds]);
   useEffect(() => {
     if (team === undefined) {
       return;
@@ -84,5 +128,29 @@ export function MemberBoardView(props: {
       window.clearInterval(timer);
     };
   }, [client, team]);
-  return <TeamBoard members={props.members} board={board} />;
+  if (props.members.length > 0 && collapse?.cardIds !== cardIds) {
+    return null;
+  }
+  return (
+    <TeamBoard
+      members={props.members}
+      board={board}
+      collapsed={collapse?.values}
+      onCollapseChange={(id, collapsed) => {
+        setCollapse((current) => ({
+          cardIds,
+          values: { ...current?.values, [id]: collapsed },
+        }));
+        if (sessionId !== undefined) {
+          void client
+            .callControl('team.cards.collapse.write', {
+              sessionId,
+              cardId: id,
+              collapsed,
+            })
+            .catch(() => undefined);
+        }
+      }}
+    />
+  );
 }
