@@ -2,6 +2,8 @@
 
 初稿见 `../../design.md`（UX-01、UX-02、UX-03，v0.1）。
 
+工具栏的 D2 容器断点、480px 标签判据及无条件单行／高度不变要求已由 `topos-composer-toolbar-fit` UX-01 v0.2 取代；下方工具栏场景保留为历史规范，现行验收以新 change 为准。
+
 ![暗色](../../assets/layout-stability-v0.1-dark.png)
 
 ## Requirement: 悬停图片卡片不改变几何
