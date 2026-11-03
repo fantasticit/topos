@@ -39,6 +39,7 @@ describe('后台激活的插件提供方', () => {
     const host = createDesktopHost(
       { home, userId: 'local' },
       {
+        deferPluginBackgroundServiceStart: true,
         pluginContributions: registry,
         pluginCatalog: syntheticPluginCatalog([
           syntheticPluginManifest({
@@ -79,6 +80,7 @@ describe('后台激活的插件提供方', () => {
     const host = createDesktopHost(
       { home, userId: 'local' },
       {
+        deferPluginBackgroundServiceStart: true,
         pluginContributions: registry,
         pluginCatalog: syntheticPluginCatalog([
           syntheticPluginManifest({ id: owner.id, key: 'owner' }),
@@ -120,6 +122,7 @@ describe('后台激活的插件提供方', () => {
     const host = createDesktopHost(
       { home, userId: 'local' },
       {
+        deferPluginBackgroundServiceStart: true,
         pluginContributions: registry,
         pluginCatalog: syntheticPluginCatalog(
           owners.map((key) => syntheticPluginManifest({ id: `@fixture/${key}`, key })),

@@ -268,6 +268,8 @@ export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginCont
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
   readonly pluginActivationControl?: Pick<PluginRuntimeHost, 'setEnabledPluginIds'>;
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
+  /** 后台插件激活时，等所有提供方注册后再启动后台服务。 */
+  readonly deferPluginBackgroundServiceStart?: boolean;
 };
 
 export function createDesktopHost(
@@ -289,6 +291,9 @@ export function createDesktopHost(
   }
   if (options.processPolicy !== undefined) {
     installHostProcessPolicy(host, options.processPolicy);
+  }
+  if (options.deferPluginBackgroundServiceStart !== true) {
+    host.startPluginBackgroundServices();
   }
   return host;
 }
@@ -461,6 +466,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       await hostRef.current?.dispose();
     });
     const host = createDesktopHost(target, {
+      deferPluginBackgroundServiceStart: true,
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
       pluginContributions: plugins.registry,
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
