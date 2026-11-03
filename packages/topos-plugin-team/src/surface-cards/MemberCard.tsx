@@ -376,6 +376,7 @@ function RunningBeam() {
 
 export function TeamMemberCard(props: {
   member: TeamMemberRow;
+  revealKey?: string | undefined;
   collapsed?: boolean | undefined;
   onCollapseChange?: ((id: string, collapsed: boolean) => void) | undefined;
 }) {
@@ -393,6 +394,7 @@ export function TeamMemberCard(props: {
   const body = bodyOf(member, trail.length);
   return (
     <article
+      data-reveal-key={props.revealKey}
       className={styles.expert}
       data-member-name={member.member}
       data-member-expert={member.expert}

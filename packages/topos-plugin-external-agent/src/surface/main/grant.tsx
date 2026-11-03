@@ -3,6 +3,7 @@ import { SURFACE_IDS } from '../ids.js';
 import { mountSurface } from '../shared/mount.js';
 import { GrantBand } from '../entries/grant.js';
 
+document.documentElement.dataset['surfaceInline'] = 'true';
 void mountSurface(SURFACE_IDS.grantRow, (client, _appearance, root) => (
   <GrantBand client={client} root={root} />
 ));

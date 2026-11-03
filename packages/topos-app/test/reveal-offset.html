@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <div data-scroll-pane style="height: 300px; overflow: auto">
+      <div style="height: 120px"></div>
+      <div
+        data-live-instance="ready"
+        data-dock-card-targets='["owner:first","owner:second","owner:last"]'
+      >
+        <div data-reveal-card="owner:first" style="height: 90px"></div>
+        <div data-reveal-card="owner:second" style="height: 140px"></div>
+        <div data-reveal-card="owner:last" style="height: 180px"></div>
+      </div>
+      <div style="height: 900px"></div>
+    </div>
+    <script type="module" src="./reveal-offset.fixture.ts"></script>
+  </body>
+</html>

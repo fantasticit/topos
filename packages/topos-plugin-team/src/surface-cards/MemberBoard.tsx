@@ -152,7 +152,7 @@ function groupsOf(
  */
 export function TeamBoard(props: {
   /** 这一组成员卡（平台按转录顺序推来的那一组快照）。 */
-  members: readonly TeamMemberRow[];
+  members: readonly (TeamMemberRow & { readonly revealKey?: string })[];
   /** 黑板：记录、游标与这条会话里有卡的工作项（留言区据此判哪些已在某张卡上说过）。 */
   board: CardBoard;
   collapsed?: Readonly<Record<string, boolean>> | undefined;
@@ -180,6 +180,7 @@ export function TeamBoard(props: {
           <TeamMemberCard
             key={member.id}
             member={member}
+            revealKey={member.revealKey}
             {...(props.collapsed === undefined
               ? {}
               : { collapsed: props.collapsed[member.id] ?? false })}

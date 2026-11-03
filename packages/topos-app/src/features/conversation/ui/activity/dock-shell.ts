@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 
 import styles from '@/features/conversation/ui/activity/active-dock.module.css';
+import { scrollToRevealOffset } from './reveal-offset-navigation.js';
 
 /**
  * 窄于这个视口宽度就折叠成徽章。**看视口不看容器**（design.md「已知口子」）：
@@ -119,7 +120,9 @@ export function navigateToDockTarget(rowId: string): DockNavigationOutcome {
   const card = findTaskCardAnchor(rowId);
   if (card !== null) {
     expandTaskCardIfCollapsed(card);
-    card.scrollIntoView({ block: revealBlockOf(card) });
+    if (!scrollToRevealOffset(card, rowId)) {
+      card.scrollIntoView({ block: revealBlockOf(card) });
+    }
     highlightElement(card);
     return 'card';
   }

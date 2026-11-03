@@ -1,5 +1,6 @@
 import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
+import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
 
 export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.current',
@@ -54,6 +55,8 @@ export const SURFACE_REPORT_MAX_HEIGHT = 200_000;
 
 /** 界面要求转录滚到的那张卡的键长度上限（与描述符键同一档）。 */
 export const SURFACE_REVEAL_KEY_MAX_LENGTH = 128;
+/** 单次位置快照的实例上限。 */
+export const SURFACE_REVEAL_OFFSETS_MAX_COUNT = 256;
 
 /** 界面取头像时那条相对路径的长度上限：它是一个引用，不是载荷。 */
 export const SURFACE_AVATAR_PATH_MAX_LENGTH = 512;
@@ -71,6 +74,8 @@ export const SURFACE_REPORT_CAPTION_MAX_LENGTH = 24;
  */
 export interface SurfaceReport {
   readonly height?: number | undefined;
+  readonly revealOffsets?:
+    readonly { readonly key: string; readonly top: number; readonly height: number }[] | undefined;
   readonly count?: number | undefined;
   readonly active?: boolean | undefined;
   readonly progress?: number | undefined;
@@ -508,38 +513,6 @@ function parseTopicRequest(
   return null;
 }
 
-function validReportField(key: string, value: unknown): boolean {
-  if (key === 'height') {
-    return (
-      typeof value === 'number' &&
-      Number.isFinite(value) &&
-      value >= 0 &&
-      value <= SURFACE_REPORT_MAX_HEIGHT
-    );
-  }
-  if (key === 'count') {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-  }
-  if (key === 'progress') {
-    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
-  }
-  if (key === 'caption') {
-    return (
-      typeof value === 'string' &&
-      value.trim() !== '' &&
-      value.length <= SURFACE_REPORT_CAPTION_MAX_LENGTH
-    );
-  }
-  if (key === 'label') {
-    return (
-      typeof value === 'string' &&
-      value.trim() !== '' &&
-      value.length <= SURFACE_REPORT_LABEL_MAX_LENGTH
-    );
-  }
-  return (key === 'active' || key === 'absorbsActivity') && typeof value === 'boolean';
-}
-
 function parseReportRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -559,9 +532,22 @@ function parseReportRequest(
   if (
     capability !== 'surface.report' ||
     keys.length === 0 ||
-    !keys.every((key) => validReportField(key, input[key]))
+    !keys.every((key) =>
+      validReportField(key, input[key], {
+        maxHeight: SURFACE_REPORT_MAX_HEIGHT,
+        maxCount: SURFACE_REVEAL_OFFSETS_MAX_COUNT,
+        maxKeyLength: SURFACE_REVEAL_KEY_MAX_LENGTH,
+        maxCaptionLength: SURFACE_REPORT_CAPTION_MAX_LENGTH,
+        maxLabelLength: SURFACE_REPORT_LABEL_MAX_LENGTH,
+      }),
+    )
   ) {
     return null;
+  }
+  if (input.revealOffsets !== undefined) {
+    if (!revealOffsetsFitHeight(input.revealOffsets, input.height)) {
+      return null;
+    }
   }
   return { capability, input: { ...input } as SurfaceReport };
 }
