@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 44px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 16px -apple-system, BlinkMacSystemFont, sans-serif; }
+      main { width: 1100px; margin: auto; }
+      header { margin-bottom: 28px; }
+      h1 { margin: 0 0 8px; font-size: 30px; }
+      p { margin: 0; color: hsl(var(--subtle)); line-height: 1.6; }
+      /* 用现有蓝色 token 表达拟议主色；精确明度由后续对比度用例确定。 */
+      :root { --brand: var(--tone-blue); }
+      :root[data-scheme='dark'] { --brand: var(--tone-blue); }
+      .card { padding: 30px 34px 34px; border-radius: 18px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
+      h2 { margin: 0 0 22px; font-size: 19px; }
+      .row { display: flex; align-items: center; gap: 36px; min-height: 62px; border-top: 1px solid hsl(var(--border)); }
+      .row:first-of-type { border-top: 0; }
+      .label { width: 130px; color: hsl(var(--subtle)); }
+      .item { display: inline-flex; align-items: center; gap: 10px; min-width: 175px; }
+      .radio { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 2px solid hsl(var(--brand)); border-radius: 50%; }
+      .radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--brand)); }
+      .checkbox { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: hsl(var(--brand)); color: hsl(var(--card)); font-size: 17px; line-height: 1; }
+      /* 开关轨道只从现有蓝色 token 派生，暗色下单独压深以衬托浅色手柄。 */
+      .switch { display: inline-flex; align-items: center; justify-content: flex-end; width: 46px; height: 26px; padding: 3px; border-radius: 20px; background: hsl(var(--tone-blue)); }
+      :root[data-scheme='dark'] .switch { background: color-mix(in oklch, hsl(var(--tone-blue)) 76%, hsl(var(--background))); }
+      .switch::after { content: ''; width: 20px; height: 20px; border-radius: 50%; background: hsl(var(--card)); }
+      :root[data-scheme='dark'] .switch::after { background: hsl(var(--foreground)); }
+      .slider { position: relative; width: 250px; height: 6px; border-radius: 6px; background: hsl(var(--muted)); }
+      .slider::before { content: ''; display: block; width: 57%; height: 100%; border-radius: inherit; background: hsl(var(--brand)); }
+      .slider::after { content: ''; position: absolute; left: 57%; top: 50%; width: 17px; height: 17px; transform: translate(-50%, -50%); border: 3px solid hsl(var(--brand)); border-radius: 50%; background: hsl(var(--card)); }
+      .tabs { display: flex; gap: 28px; border-bottom: 1px solid hsl(var(--border)); }
+      .tab { padding: 10px 0; }
+      .tab.active { color: hsl(var(--brand)); border-bottom: 3px solid hsl(var(--brand)); }
+      .button { padding: 10px 22px; border: 0; border-radius: 7px; background: hsl(var(--brand)); color: hsl(var(--card)); font: inherit; }
+      a { color: hsl(var(--brand)); text-decoration: underline; text-underline-offset: 3px; }
+      .link-state { display: inline-flex; gap: 28px; }
+      .link-state span { color: hsl(var(--subtle)); font-size: 13px; }
+      footer { margin-top: 24px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>DC-01 · 蓝色交互控件</h1>
+        <p>v1 · 正式实现前设计 · 2026-11-03 · <span id="scheme"></span>主题</p>
+      </header>
+      <section class="card">
+        <h2>选中态与主操作</h2>
+        <div class="row"><div class="label">单选 / 复选</div><div class="item"><span class="radio"></span>已选择</div><div class="item"><span class="checkbox">✓</span>已选择</div></div>
+        <div class="row"><div class="label">开关</div><div class="item"><span class="switch"></span>已开启</div></div>
+        <div class="row"><div class="label">滑块</div><div class="slider"></div></div>
+        <div class="row"><div class="label">标签页</div><div class="tabs"><span class="tab active">当前页</span><span class="tab">其他页</span></div></div>
+        <div class="row"><div class="label">主按钮</div><button class="button">确认操作</button></div>
+        <div class="row"><div class="label">正文链接</div><div class="link-state"><div><span>常态</span><br /><a href="#">查看详情</a></div><div><span>悬停</span><br /><a href="#">查看详情</a></div><div><span>按下</span><br /><a href="#">查看详情</a></div></div></div>
+      </section>
+      <footer><p>颜色读取工作区主题 token；状态同时由形状、位置和文字表达。链接三态在实现中共用可读主色。</p></footer>
+    </main>
+    <script>document.getElementById('scheme').textContent = document.documentElement.dataset.scheme === 'dark' ? '暗色' : '亮色';</script>
+  </body>
+</html>

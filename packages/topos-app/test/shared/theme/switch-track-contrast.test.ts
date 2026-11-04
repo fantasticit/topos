@@ -9,11 +9,15 @@ describe('开关选中态可辨', () => {
   it('亮暗两档的常态与悬停轨道都能与手柄和所在表面区分', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const surface = surfaceOf(scheme);
-      const switchTheme = antdTheme(scheme).components?.Switch;
+      const configured = antdTheme(scheme);
       const backgrounds = scheme === 'dark' ? [surface.card, surface.muted] : [surface.card];
 
-      for (const track of [switchTheme?.colorPrimary, switchTheme?.colorPrimaryHover]) {
-        expect(track, `${scheme} 开关轨道未指定`).toBeTypeOf('string');
+      const tracks = [
+        configured.components?.Switch?.colorPrimary,
+        configured.components?.Switch?.colorPrimaryHover,
+      ];
+      for (const track of tracks) {
+        expect(track, `${scheme} 开关主色未指定`).toBeTypeOf('string');
         expect(contrastOf(track as string, 'hsl(0 0% 100%)')).toBeGreaterThanOrEqual(
           MIN_NONTEXT_CONTRAST,
         );
@@ -22,8 +26,8 @@ describe('开关选中态可辨', () => {
             MIN_NONTEXT_CONTRAST,
           );
         }
-        expect(track).not.toBe(surface.brand);
       }
+      expect(configured.token?.colorPrimary).toBe(surface.brand);
     }
   });
 });

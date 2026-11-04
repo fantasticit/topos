@@ -1,20 +1,12 @@
-import {
-  SWITCH_TRACK,
-  THEME_ROLES,
-  type ColorScheme,
-  type Surface,
-  type ThemeRole,
-} from './theme.js';
+import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './theme.js';
 
 export interface SkinColors {
   readonly accent: string;
   /**
    * **第二强调色，可选。**
    *
-   * `accent` 与 `brand` 是两个独立的 role，**但那个位置从来没被填过第二个值**——
-   * 内置材质与用户主题两格填的都是同一个颜色。（这里一度写成「内置材质给的是不同值」，
-   * 那是把「亮档 vs 暗档」读成了「accent vs brand」；两档内部两者一直相等。）
-   * 不给时照旧退回 `accent`，也就是今天的行为。
+   * `accent` 与 `brand` 是两个独立的 role。用户皮肤不给第二强调色时，
+   * `brand` 退回 `accent`；内置主题则独立定义了蓝色 `brand`。
    */
   readonly accentAlt?: string | undefined;
   readonly secondary: string;
@@ -298,8 +290,6 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
      */
     fill: `hsl(${rgbToChannel(mixRgb(surface, text, 0.08))})`,
     fillHover: `hsl(${rgbToChannel(mixRgb(surface, text, 0.14))})`,
-    switchTrack: SWITCH_TRACK.normal,
-    switchTrackHover: SWITCH_TRACK.hover,
   };
 }
 

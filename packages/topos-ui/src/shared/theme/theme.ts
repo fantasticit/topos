@@ -9,28 +9,20 @@ export const THEME_ROLES = [
 ] as const;
 export type ThemeRole = (typeof THEME_ROLES)[number];
 export type ColorScheme = 'light' | 'dark';
+/** 开关的白色手柄需要独立的深蓝轨道，不跟随正文链接的亮暗主色。 */
+export const SWITCH_BLUE = 'hsl(211 100% 44%)';
 export type Surface = Record<ThemeRole, string> & {
   readonly subtle: string;
   /**
    * **弱底**：选中项、被激活的那一格。
    *
-   * 单开一档而不是让组件库从主色派生：主色接的是品牌色（灰阶），而 antd 按主色算出
-   * 的"浅色调"从近黑派生出来仍是深灰——实测 `controlItemBgActive` 是 `#5e5e5e`，
-   * 于是下拉里选中的那一项成了深灰底配黑字，对比度 2.5。
+   * 单开一档而不是让组件库从主色派生：内置蓝色与用户皮肤的主色都可能让
+   * 选中项的底与文字对比不足。弱底按表面角色固定，保证内容可读。
    */
   readonly fill: string;
   /** 弱底再深一档：hover 在选中项之上。 */
   readonly fillHover: string;
-  /** 开关选中轨道独立于品牌主色，白手柄与亮暗表面均须达到 3:1。 */
-  readonly switchTrack: string;
-  readonly switchTrackHover: string;
 };
-
-/** 常态对白手柄 4.63:1、暗色弱底 3.34:1；悬停分别为 3.72:1、4.15:1。 */
-export const SWITCH_TRACK = {
-  normal: 'hsl(178 70% 30%)',
-  hover: 'hsl(178 70% 34%)',
-} as const;
 
 /** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
 const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
@@ -47,7 +39,7 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 11%',
     card: '0 0% 100%',
     border: '240 6% 88%',
-    brand: '240 6% 11%',
+    brand: '211 100% 40%',
   },
   dark: {
     background: '0 0% 0%',
@@ -56,7 +48,7 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 96%',
     card: '240 6% 11%',
     border: '240 6% 20%',
-    brand: '240 6% 96%',
+    brand: '211 100% 64%',
   },
 };
 
@@ -84,8 +76,6 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     subtle: cssHsl('0 0% 54%'),
     fill: cssHsl(FILL[scheme].fill),
     fillHover: cssHsl(FILL[scheme].fillHover),
-    switchTrack: SWITCH_TRACK.normal,
-    switchTrackHover: SWITCH_TRACK.hover,
   };
 }
 
