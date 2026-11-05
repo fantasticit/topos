@@ -31,6 +31,9 @@ mod quit;
 mod startup_diagnostics;
 mod system_preferences;
 #[cfg(target_os = "windows")]
+#[path = "windows-notifications.rs"]
+mod windows_notifications;
+#[cfg(target_os = "windows")]
 #[path = "native-material-windows.rs"]
 mod native_material_windows;
 #[cfg(any(target_os = "windows", test))]
@@ -1923,6 +1926,8 @@ pub fn run() {
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       log_line(app.handle(), "[启动] 壳开始装配窗口");
+      #[cfg(target_os = "windows")]
+      windows_notifications::initialize(app.handle());
       // 必须先于其后的材质、任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       #[cfg(target_os = "windows")]
       create_main_window(app)?;
