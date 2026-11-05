@@ -1,4 +1,8 @@
 import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
+import {
+  isNotificationRequest,
+  performNotificationRequest,
+} from './plugin-surface-notifications.js';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import { openExternalLink } from '@/platform/desktop/open-link.js';
@@ -53,6 +57,14 @@ function performPreferenceAndNavigation(
   return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
 }
 
+function insertText(platform: SurfacePlatform, text: string): Promise<unknown> {
+  if (platform.onCompose === undefined) {
+    return Promise.reject(new Error('编写请求不可用。'));
+  }
+  platform.onCompose(text);
+  return Promise.resolve({ accepted: true });
+}
+
 export function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
@@ -68,6 +80,9 @@ export function performRequest(
   if (isChannelRequest(parsed)) {
     return performChannelRequest(channel, parsed);
   }
+  if (isNotificationRequest(parsed)) {
+    return performNotificationRequest(platform.clientNotifications === true, parsed);
+  }
   if (isHostingRequest(parsed)) {
     return performHostingRequest(surface.pluginId, platform, parsed);
   }
@@ -75,12 +90,7 @@ export function performRequest(
     return performWorkspaceRequest(platform, parsed as WorkspaceSurfaceRequest);
   }
   if (parsed.capability === 'composer.insertText') {
-    const text = parsed.input.text;
-    if (platform.onCompose === undefined) {
-      return Promise.reject(new Error('编写请求不可用。'));
-    }
-    platform.onCompose(text);
-    return Promise.resolve({ accepted: true });
+    return insertText(platform, parsed.input.text);
   }
   if (parsed.capability === 'catalog.read') {
     return performCatalogRead(

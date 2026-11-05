@@ -26,6 +26,8 @@ describe('插件界面平台能力契约', () => {
       'input-request.answer',
       'external.open',
       'folder.pick',
+      'notification.deliver',
+      'notification.requestPermission',
       'appearance.tokens',
       'appearance.installThemePack',
       'appearance.applyTheme',

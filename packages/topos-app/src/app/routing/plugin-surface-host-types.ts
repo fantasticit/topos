@@ -112,6 +112,7 @@ export type SurfacePlatform = Pick<
   | 'workspace'
   | 'workspaces'
 > & {
+  readonly clientNotifications?: boolean | undefined;
   readonly openPanel?: SurfacePanelOpener | undefined;
   readonly onAuthorizeProcesses?:
     | ((

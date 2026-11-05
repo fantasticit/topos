@@ -484,6 +484,7 @@ export function AppWorkspace(props: AppProps) {
           }
         >
           <PluginFeedbackLayer
+            clientNotifications={live.clientNotifications}
             {...panelLayerPropsOf(
               (route) => dispatch({ type: 'route', route }),
               appearance,

@@ -10,21 +10,7 @@ import { CalendarReminders } from './ui/CalendarReminders.js';
 import { calendarNavigation } from './model/navigation.js';
 import { CalendarAppearance, calendarThemeOf } from './appearance.js';
 import { CalendarLinks } from './ui/CalendarLinks.js';
-
-const notifications = {
-  async deliver(payload: { title: string; body: string }) {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
-      return false;
-    }
-    new Notification(payload.title, { body: payload.body });
-    return true;
-  },
-  async requestPermission() {
-    return (
-      typeof Notification !== 'undefined' && (await Notification.requestPermission()) === 'granted'
-    );
-  },
-};
+import { calendarNotifications } from './model/notifications.js';
 
 export async function mountCalendarRemindersSurface(
   element: HTMLElement,
@@ -43,7 +29,7 @@ export async function mountCalendarRemindersSurface(
     <CalendarAppearance initialTheme={theme}>
       <CalendarReminders
         bridge={bridge}
-        notifications={notifications}
+        notifications={calendarNotifications(client)}
         onOpen={(item) => {
           if (item !== undefined) {
             calendarNavigation.open(item.date);

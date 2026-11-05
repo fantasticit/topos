@@ -1,4 +1,5 @@
 import { parseProcessGrantRequest } from './surface-process-grants.js';
+import { parseNotificationRequest } from './surface-notifications.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
 
@@ -24,6 +25,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'input-request.answer',
   'external.open',
   'folder.pick',
+  'notification.deliver',
+  'notification.requestPermission',
   'appearance.tokens',
   'appearance.installThemePack',
   'appearance.applyTheme',
@@ -177,6 +180,14 @@ export type SurfacePlatformRequest =
     }
   | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
   | { readonly capability: 'folder.pick'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'notification.deliver';
+      readonly input: { readonly title: string; readonly body: string };
+    }
+  | {
+      readonly capability: 'notification.requestPermission';
+      readonly input: Readonly<Record<never, never>>;
+    }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'appearance.installThemePack';
@@ -567,6 +578,7 @@ export function parseSurfacePlatformRequest(
     parseConversationRequest(capability, input) ??
     parseInputRequest(capability, input) ??
     parseExternalRequest(capability, input) ??
+    parseNotificationRequest(capability, input) ??
     (capability === 'folder.pick' && exactKeys(input, []) ? { capability, input: {} } : null) ??
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??

@@ -7,20 +7,25 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { ownRoutesOf, PluginPanelLayer } from '@/app/composition/PluginPanelLayer.js';
 import type { ComponentProps } from 'react';
+import { ClientNotificationsContext } from '@/app/routing/plugin-surface-notifications.js';
 import styles from './plugin-feedback.module.css';
 
 /** 面板与全局反馈共用运行期平台端口，由这一层统一挂载。 */
-export function PluginFeedbackLayer(props: ComponentProps<typeof PluginPanelLayer>) {
+export function PluginFeedbackLayer(
+  props: ComponentProps<typeof PluginPanelLayer> & { clientNotifications?: boolean },
+) {
   return (
-    <PluginPanelLayer {...props}>
-      <PluginFeedback
-        catalog={props.catalog}
-        bridge={props.bridge}
-        appearance={props.appearance}
-        onOpenRoute={(id) => props.onOpenRoute?.(id)}
-      />
-      {props.children}
-    </PluginPanelLayer>
+    <ClientNotificationsContext.Provider value={props.clientNotifications ?? false}>
+      <PluginPanelLayer {...props}>
+        <PluginFeedback
+          catalog={props.catalog}
+          bridge={props.bridge}
+          appearance={props.appearance}
+          onOpenRoute={(id) => props.onOpenRoute?.(id)}
+        />
+        {props.children}
+      </PluginPanelLayer>
+    </ClientNotificationsContext.Provider>
   );
 }
 

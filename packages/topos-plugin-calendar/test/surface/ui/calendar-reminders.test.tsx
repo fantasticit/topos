@@ -201,3 +201,43 @@ it('已读确认失败后保留事项，再次确认成功立即清除错误与�
   await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
   expect(attempts).toBe(2);
 });
+
+it('通知关闭时保留事项且不记投递回执，恢复后清除旧失败提示并仅发送一次', async () => {
+  vi.useFakeTimers();
+  try {
+    const { act } = await import('@testing-library/react');
+    let result: boolean | 'disabled' = false;
+    const deliver = vi.fn(async () => result);
+    const call = vi.fn(async (method: string) =>
+      method === 'calendar.reminders' ? { items: [reminder()] } : {},
+    );
+    await act(async () => {
+      render(
+        <CalendarReminders
+          notifications={{ deliver, requestPermission: async () => true }}
+          bridge={{ call }}
+          onOpen={vi.fn()}
+        />,
+      );
+    });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    result = 'disabled';
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('region')).toBeTruthy();
+    expect(call.mock.calls.filter(([method]) => method === 'calendar.receipt')).toHaveLength(0);
+    result = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(call.mock.calls.filter(([method]) => method === 'calendar.receipt')).toHaveLength(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(deliver).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});

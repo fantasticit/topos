@@ -6,6 +6,21 @@ const SURFACE_BROWSER_TESTS = [
 ];
 
 export const PLUGIN_SURFACE_TEST_TARGETS = [
+  ...['model/notifications.ts', 'ui/CalendarReminders.tsx'].map((file) => [
+    `packages/topos-plugin-calendar/src/surface/${file}`,
+    ['test/surface/ui/calendar-reminders.test.tsx', 'test/surface/standalone.test.tsx'],
+  ]),
+  [
+    'packages/topos-app/src/app/composition/PluginFeedback.tsx',
+    ['test/app/routing/plugin-surface-host.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/app/routing/plugin-surface-notifications.ts',
+    [
+      'test/app/routing/plugin-surface-notifications.test.ts',
+      'test/app/routing/plugin-surface-host.test.tsx',
+    ],
+  ],
   // 日历正文从读取贯穿存储、响应与真实插件挂载入口，覆盖表格及系统链接打开。
   ...[
     'surface/ui/CalendarBody.tsx',
@@ -23,6 +38,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
       'test/surface/ui/calendar-title.test.tsx',
       'test/surface/ui/calendar-page.test.tsx',
       'test/surface/data/calendar-response.test.ts',
+      'test/surface/standalone.test.tsx',
     ],
   ]),
   ...['plugin-surface-token.ts', 'plugin-surface-session.ts', 'plugin-surface-request.ts'].map(
@@ -33,6 +49,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
         'test/app/routing/plugin-surface-session.test.ts',
         'test/app/routing/plugin-surface-renewal.test.tsx',
         'test/app/routing/plugin-surface-host.test.tsx',
+        'test/app/routing/plugin-surface-notifications.test.ts',
       ],
     ],
   ),

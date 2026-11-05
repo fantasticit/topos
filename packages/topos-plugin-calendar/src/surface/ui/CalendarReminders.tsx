@@ -51,6 +51,7 @@ export function CalendarReminders({
         known.current = keys;
         setItems(result);
         setError('');
+        let unavailable = false;
         for (const one of result) {
           const key = `${one.id}:${one.revision}`;
           if (!active || one.notifiedAt !== null) {
@@ -65,7 +66,7 @@ export function CalendarReminders({
           if (!active) {
             return;
           }
-          if (delivered) {
+          if (delivered === true) {
             sent.current.add(key);
             await bridge.call('calendar.receipt', {
               id: one.id,
@@ -73,10 +74,11 @@ export function CalendarReminders({
               revision: one.revision,
               kind: 'notified',
             });
-          } else {
-            setPermissionMissing(true);
+          } else if (delivered === false) {
+            unavailable = true;
           }
         }
+        setPermissionMissing(unavailable);
       } catch {
         if (active) {
           setError('提醒暂不可用，请检查服务连接后重试。');
