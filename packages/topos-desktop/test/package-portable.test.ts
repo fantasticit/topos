@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, test } from 'vitest';
+import { run } from '../scripts/package-portable.mjs';
 
 import {
   publishReleaseCache,
@@ -26,6 +27,17 @@ import {
 } from '../scripts/portable-package.mjs';
 
 const temporaryDirectories: string[] = [];
+
+test('完整读取超过默认缓冲区的发行包文件清单', () => {
+  const output = run(
+    process.execPath,
+    ['-e', 'process.stdout.write("x".repeat(2 * 1024 * 1024))'],
+    {
+      capture: true,
+    },
+  );
+  expect(output.length).toBe(2 * 1024 * 1024);
+});
 
 function repositoryLocalGitEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(
