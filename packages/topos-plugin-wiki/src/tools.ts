@@ -93,7 +93,7 @@ export type WikiToolName = (typeof WIKI_TOOL_NAMES)[number];
  */
 export const WIKI_IMAGE_NOT_UNDERSTOOD_NOTE =
   '图像理解能力未启用，该图片已存入知识库，内容尚未读取。' +
-  '需要把图片内容纳入知识库时，请让用户在「插件」页的「插件」页签中启用「图像理解」。';
+  '需要把图片内容纳入知识库时，请让用户在「插件」页中启用「图像理解」。';
 
 /** 图像理解开着时的对应一句：存下来了，但"读它"仍是单独的一步，不会自己发生。 */
 export const WIKI_IMAGE_UNDERSTOOD_NOTE =

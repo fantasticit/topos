@@ -90,7 +90,6 @@ export function DiagnosticsCenter(props: {
     <div className={styles.center}>
       <section className={styles.section}>
         <div className={styles.sectionHead}>
-          {}
           <h3 className={styles.heading} data-doctor-heading="">
             环境自检{report === null ? '' : ` · ${VERDICT_LABELS[doctorVerdict(report.facts)]}`}
           </h3>
@@ -116,7 +115,6 @@ export function DiagnosticsCenter(props: {
           <p className={styles.hint}>正在检测运行环境与插件……</p>
         ) : (
           <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
-            {}
             <ProbeRow
               name="endpoint"
               title="模型端点"
@@ -173,7 +171,6 @@ export function DiagnosticsCenter(props: {
       )}
       {detail === null ? null : (
         <section className={styles.section}>
-          {}
           <div className={styles.sectionHead}>
             <h3 className={styles.heading}>运行明细</h3>
             <RunIdChip runId={detail.runId} />

@@ -85,8 +85,8 @@
   min-height: var(--card-tag-height);
   padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
-  background: hsl(var(--tone) / 0.12);
-  color: hsl(var(--tone));
+  background: hsl(var(--foreground) / 0.05);
+  color: hsl(var(--foreground) / 0.6);
   font-size: var(--fs-2xs);
 }
 .empty {

@@ -17,8 +17,8 @@
   --radius-control: 8px;
   --radius-chip: 6px;
   --control-h-sm: 28px;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
+  --fs-xs: 0.8667rem;
+  --fs-sm: 0.9333rem;
   --shadow-sm: 0 1px 2px hsl(240 6% 11% / 0.08);
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }

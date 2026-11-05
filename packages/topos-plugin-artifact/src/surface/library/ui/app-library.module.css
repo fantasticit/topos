@@ -403,7 +403,7 @@
   color: hsl(var(--foreground) / 0.5);
   font-size: var(--fs-xs);
   font-weight: 500;
-  line-height: 20px;
+  line-height: var(--leading-help);
 }
 
 .fileIcon {

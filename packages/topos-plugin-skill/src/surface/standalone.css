@@ -19,15 +19,21 @@ body,
 }
 
 .skill-page {
+  container: skill-page / inline-size;
   padding: 0;
 }
 
 .skill-toolbar {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(140px, 180px);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   margin-bottom: var(--space-card);
+}
+
+/* 仅在存在工作区选择器时分配第三列。 */
+.skill-toolbar:has(.ant-select) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(140px, 180px);
 }
 
 .skill-tabs {
@@ -130,8 +136,8 @@ body,
 }
 
 .skill-copy strong {
-  font-size: var(--fs-md);
-  font-weight: 650;
+  font-size: var(--text-item-title);
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -263,9 +269,10 @@ body,
   margin-bottom: 16px;
 }
 
-@media (max-width: 620px) {
-  .skill-toolbar {
-    grid-template-columns: 1fr auto;
+@container skill-page (max-width: 620px) {
+  .skill-toolbar,
+  .skill-toolbar:has(.ant-select) {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .skill-toolbar .ant-select {

@@ -191,7 +191,7 @@ section:first-of-type > .groupHead {
   background: hsl(var(--muted));
   font-size: var(--fs-xs);
   font-weight: 500;
-  line-height: 18px;
+  line-height: var(--leading-help);
 }
 
 .rowOpen .defaultMark {

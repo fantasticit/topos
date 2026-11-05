@@ -127,6 +127,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
       <div className={styles.center} data-memory-center="true" aria-busy={action.pending}>
         <p className={styles.intro}>管理跨对话保留的偏好、约定与背景信息。</p>
         <Button
+          className={styles.refresh ?? ''}
           data-memory-refresh
           loading={action.pending}
           onClick={() =>

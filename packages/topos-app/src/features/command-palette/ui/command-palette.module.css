@@ -90,8 +90,8 @@
   transition: background-color var(--motion);
   background: transparent;
   color: hsl(var(--subtle));
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-control);
   display: grid;
   place-items: center;
@@ -441,5 +441,12 @@
 
   .footerItem:nth-child(n + 3):not(.footerRight) {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .close {
+    width: 44px;
+    height: 44px;
   }
 }

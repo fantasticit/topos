@@ -288,6 +288,7 @@ export function AppSettings(props: {
   return (
     <ModalBodyContext.Provider value={body}>
       <AppModal
+        aria-label="设置"
         open={open}
         /*
          * **关闭不销毁。** 这是 antd 的缺省值，写出来是因为 S3 整条依赖它：关闭时 antd 只把

@@ -10,7 +10,12 @@ import { describe, expect, it } from 'vitest';
 
 import { openSessionLog } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { parseDerivedSessionId, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
+import {
+  parseDerivedSessionId,
+  parseServerFrame,
+  runScopedReplayFrameOf,
+  type ServerFrame,
+} from '@topos/core/protocol';
 import { applyFrame, emptyTranscript, surfaceRows } from '@topos/app/transcript';
 import {
   SUBAGENT_CARD_EVENT,
@@ -141,11 +146,16 @@ async function runDispatch(host: ToposHost, seen: AgentEnvelope[]): Promise<void
 }
 
 function cardsOf(frames: readonly ServerFrame[], type: string): readonly Record<string, unknown>[] {
-  return frames.flatMap((frame) =>
-    frame.kind === 'event' && frame.event.type === '$unknown' && frame.event.unknownType === type
-      ? [(frame.event.payload as { readonly display: Record<string, unknown> }).display]
-      : [],
-  );
+  return frames.flatMap((frame) => {
+    if (frame.kind !== 'event') {
+      return [];
+    }
+    // 实时帧直接读取；历史描述符先按生产转录相同契约解开运行作用域信封。
+    const event = runScopedReplayFrameOf(frame.event)?.event ?? frame.event;
+    return event.type === '$unknown' && event.unknownType === type
+      ? [(event.payload as { readonly display: Record<string, unknown> }).display]
+      : [];
+  });
 }
 
 describe('子代理卡的生产 Wire', () => {

@@ -202,3 +202,7 @@
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.56);
 }
+
+.refresh {
+  align-self: flex-start;
+}

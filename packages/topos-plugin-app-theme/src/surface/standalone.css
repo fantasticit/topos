@@ -68,6 +68,7 @@ body,
 }
 
 main {
+  container: appearance-page / inline-size;
   display: grid;
   gap: 24px;
   padding: 20px;
@@ -492,7 +493,9 @@ section h2 {
   [data-plugin-surface-root] main {
     padding: 0;
   }
+}
 
+@container appearance-page (max-width: 560px) {
   .setting-row {
     grid-template-columns: 1fr;
     gap: 8px;

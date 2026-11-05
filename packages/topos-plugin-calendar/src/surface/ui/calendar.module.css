@@ -138,7 +138,7 @@
   padding: 0 2px;
   color: hsl(var(--tone-blue));
   font-size: var(--fs-xs);
-  line-height: 22px;
+  line-height: 1.6;
 }
 .dayEntry > svg {
   flex-shrink: 0;
@@ -166,7 +166,7 @@
   padding-left: 18px;
   color: hsl(var(--subtle));
   font-size: var(--fs-xs);
-  line-height: 14px;
+  line-height: 1.4;
 }
 .agenda {
   min-width: 0;

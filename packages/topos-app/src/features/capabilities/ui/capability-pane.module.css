@@ -16,7 +16,7 @@
 }
 
 .groupTitle {
-  font-size: var(--fs-sm);
+  font-size: var(--text-item-title);
   font-weight: 600;
   color: hsl(var(--foreground));
 }
@@ -87,7 +87,7 @@
 }
 
 .name {
-  font-size: var(--fs-sm);
+  font-size: var(--text-item-title);
   font-weight: 600;
   color: hsl(var(--foreground));
   overflow-wrap: anywhere;

@@ -45,7 +45,7 @@ export interface InspectorSectionsInput {
   readonly bridge?: SectionBridge | undefined;
   readonly conversation?: SectionConversation | undefined;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
-  /** 打开「插件」页的「插件」页签。 */
+  /** 打开「插件」页。 */
   readonly onManagePlugins?: (() => void) | undefined;
   /** 分区界面的外观端口（亮暗与字号以平台为准）。 */
   readonly appearance?: AppearancePlatformPort | undefined;
@@ -345,7 +345,7 @@ function SectionFailure(props: {
       </p>
       <p>
         该分区的插件界面{cause}
-        ，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页的「插件」页签查看「
+        ，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页查看「
         {props.title}」的状态。
       </p>
       <div className={styles.actions}>

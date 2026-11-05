@@ -188,6 +188,9 @@
 
 /* Ant Button 默认居中内容；段标题必须跟下方任务行共用左边线。 */
 .sectionToggle:global(.ant-btn) {
+  height: auto;
+  min-height: var(--control-h-md);
+  white-space: normal;
   justify-content: flex-start;
   text-align: left;
 }
@@ -706,4 +709,16 @@
   width: 260px;
   max-height: 60vh;
   overflow-y: auto;
+}
+
+/* 大字号下计数换行，不能压到新建与筛选操作上。 */
+.sectionToggle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .sectionToggle:global(.ant-btn) {
+    min-height: 44px;
+  }
 }

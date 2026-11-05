@@ -34,13 +34,13 @@ export function sessionHolderNotice(standing: SessionHolderStanding): SessionHol
   if (title === undefined || title === '') {
     return {
       title: '此会话暂时无法继续',
-      body: '此会话由一个已停用的插件处理。请打开「插件」页的「插件」页签，启用处理此会话的插件后重试。',
+      body: '此会话由一个已停用的插件处理。请打开「插件」页，启用处理此会话的插件后重试。',
       action: 'plugins',
     };
   }
   return {
     title: '此会话暂时无法继续',
-    body: `此会话由「${title}」插件处理，该插件已停用。请打开「插件」页的「插件」页签，在「内置插件」一组中启用「${title}」后重试。`,
+    body: `此会话由「${title}」插件处理，该插件已停用。请打开「插件」页，在「内置插件」一组中启用「${title}」后重试。`,
     action: 'plugins',
   };
 }

@@ -240,3 +240,28 @@ it('设置入口复用导航几何，跨路由保持原位', async () => {
     await page.close();
   }
 }, 60_000);
+
+it('大字号下计数与新建、筛选操作各自可见且互不重叠', async () => {
+  const page = await openSidebar();
+  try {
+    await page.evaluate(() => document.documentElement.style.setProperty('--type-size', '22px'));
+    const geometry = await page.evaluate(() => {
+      const toggle = document.querySelector('[data-task-section-toggle]') as HTMLElement;
+      const label = toggle.querySelector('[data-task-counts]') as HTMLElement;
+      const head = toggle.parentElement as HTMLElement;
+      const actions = [...head.querySelectorAll('button')].filter((button) => button !== toggle);
+      const text = label.getBoundingClientRect();
+      const trigger = toggle.getBoundingClientRect();
+      return {
+        labelInside: text.right <= trigger.right + 1,
+        textFits: label.scrollWidth <= label.clientWidth + 1,
+        actionsSeparate: actions.every(
+          (button) => button.getBoundingClientRect().left >= trigger.right - 1,
+        ),
+      };
+    });
+    expect(geometry).toEqual({ labelInside: true, textFits: true, actionsSeparate: true });
+  } finally {
+    await page.close();
+  }
+});

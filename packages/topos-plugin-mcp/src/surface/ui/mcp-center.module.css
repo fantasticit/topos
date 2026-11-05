@@ -1,4 +1,5 @@
 .form {
+  container: mcp-page / inline-size;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -10,6 +11,7 @@
  * 此前是 14px，而页签线到正文是 16px——同一屏上两跳差着 2px，没有任何一处说得出为什么。
  */
 .center {
+  container: mcp-page / inline-size;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -35,7 +37,7 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
 }
 
@@ -177,6 +179,7 @@
 }
 
 .form {
+  container: mcp-page / inline-size;
   max-width: 840px;
 }
 
@@ -360,7 +363,7 @@
   font-size: var(--fs-xs);
 }
 
-@media (max-width: 760px) {
+@container mcp-page (max-width: 640px) {
   .toolbar,
   .cardHead,
   .pageHeader,
@@ -382,6 +385,7 @@
 
 /* 任务应答区已有容器边界，内联表单不再套设置页卡片。 */
 .inline {
+  container: mcp-page / inline-size;
   display: flex;
   flex-direction: column;
   gap: 12px;

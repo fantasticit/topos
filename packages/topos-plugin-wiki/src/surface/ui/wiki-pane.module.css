@@ -1,4 +1,5 @@
 .page {
+  container: wiki-page / inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -268,7 +269,7 @@
  *（用户报过一次：那张情景表被截在窗口边上）。它们各自有横向滚动，铺满可用宽度即可。
  */
 .article > * {
-  max-width: 78ch;
+  max-width: var(--measure-prose);
 }
 
 .article > :is(table, pre, figure),
@@ -383,7 +384,7 @@
 .graph g[role='button'][aria-current='page'] text {
   font-weight: 600;
 }
-@media (max-width: 1180px) {
+@container wiki-page (max-width: 960px) {
   .navigation {
     grid-row: 1 / 3;
   }
@@ -402,7 +403,7 @@
     padding: 12px 24px 32px;
   }
 }
-@media (max-width: 700px) {
+@container wiki-page (max-width: 600px) {
   .layout {
     display: flex;
     flex-direction: column;

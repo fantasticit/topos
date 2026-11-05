@@ -102,7 +102,7 @@ function CatalogCard(props: { readonly card: SummonCard; readonly onOpen: () => 
       {tags.length === 0 ? null : (
         <span className={styles.tagRow}>
           {tags.map((tag) => (
-            <span className={styles.tag} data-tone={tone} key={tag}>
+            <span className={styles.tag} key={tag}>
               {tag}
             </span>
           ))}
@@ -162,7 +162,7 @@ function CatalogDetail(props: {
           <DetailSection title="擅长领域">
             <div className={styles.tagRow}>
               {tags.map((tag) => (
-                <span className={styles.tag} data-tone={tone} key={tag}>
+                <span className={styles.tag} key={tag}>
                   {tag}
                 </span>
               ))}

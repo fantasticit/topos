@@ -54,7 +54,7 @@ export function FailedState(props: {
 }
 
 function failureText(reason: SurfaceFailureReason, title: string): string {
-  const next = '请重新加载；如仍失败，请打开「插件」页的「插件」页签检查相关插件状态。';
+  const next = '请重新加载；如仍失败，请打开「插件」页检查相关插件状态。';
   if (reason === 'timeout') {
     return `「${title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。${next}`;
   }
