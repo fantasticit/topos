@@ -4,9 +4,14 @@ export const DESKTOP_UX_TEST_TARGETS = [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
       'test/integration/native-chrome-css.test.ts',
+      'test/integration/native-selection.browser.test.ts',
       'test/integration/scrollbar-consistency.browser.test.ts',
     ],
   ],
+  ...['tsx', 'html'].map((extension) => [
+    `packages/topos-app/test/native-selection.${extension}`,
+    ['test/integration/native-selection.browser.test.ts'],
+  ]),
   [
     'packages/topos-app/src/features/preferences/ui/use-lazy-skin-preview.ts',
     [

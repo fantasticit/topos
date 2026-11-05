@@ -6,14 +6,8 @@
  */
 :root {
   color-scheme: light;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  font-size: 14px;
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--type-size);
   line-height: 1.5;
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;

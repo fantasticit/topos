@@ -97,7 +97,7 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
     );
   }
   if (props.mode === 'text') {
-    // 这张面板存在的唯一理由就是把内容读出来、抄出去；桌面壳整页禁选，得放开。
+    // 这张面板存在的唯一理由就是把内容读出来、抄出去；显式标记为可选择的正文。
     return (
       /*
        * `data-md` **必须在**：`markdown.css` 里代码块那一整组规则

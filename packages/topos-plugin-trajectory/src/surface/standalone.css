@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: var(--font-sans, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;
   --card: 0 0% 100%;

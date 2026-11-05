@@ -14,5 +14,5 @@ body,
 
 body {
   color: hsl(var(--foreground));
-  font-family: var(--font-sans, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
 }
