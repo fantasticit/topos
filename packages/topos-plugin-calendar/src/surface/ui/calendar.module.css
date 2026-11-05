@@ -46,6 +46,7 @@
 }
 .statusSelect {
   min-width: 110px;
+  height: var(--control-h-md);
 }
 .layout {
   display: grid;
@@ -415,6 +416,16 @@
 .item:focus-within .itemMenu {
   color: hsl(var(--foreground));
 }
+@media (pointer: coarse) {
+  .toolbar :global(.ant-btn),
+  .actions :global(.ant-btn),
+  .help :global(.ant-btn),
+  .statusSelect {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 @media (hover: none), (pointer: coarse) {
   .itemHead {
     align-items: center;
