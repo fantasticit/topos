@@ -30,7 +30,7 @@ colors:
 typography:
   body:
     fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'
-    fontSize: '1.0667rem'
+    fontSize: '1rem'
     lineHeight: 1.6
   mono:
     fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace'
@@ -43,7 +43,7 @@ typography:
     letterSpacing: '-0.022em'
   caption:
     fontFamily: '-apple-system, BlinkMacSystemFont, system-ui, sans-serif'
-    fontSize: '0.8rem'
+    fontSize: 'calc(6rem / 7)'
     lineHeight: 1.5
 rounded:
   chip: '8px'

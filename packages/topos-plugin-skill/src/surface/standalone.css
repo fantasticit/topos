@@ -19,15 +19,21 @@ body,
 }
 
 .skill-page {
+  container: skill-page / inline-size;
   padding: 0;
 }
 
 .skill-toolbar {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(140px, 180px);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   margin-bottom: var(--space-card);
+}
+
+/* 仅在存在工作区选择器时分配第三列。 */
+.skill-toolbar:has(.ant-select) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(140px, 180px);
 }
 
 .skill-tabs {
@@ -54,7 +60,7 @@ body,
 }
 
 .skill-tab em {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-style: normal;
   opacity: 0.85;
 }
@@ -83,7 +89,7 @@ body,
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: var(--surface-content);
-  transition: background-color 120ms ease;
+  transition: background-color var(--motion);
 }
 
 .skill-card:hover {
@@ -130,8 +136,8 @@ body,
 }
 
 .skill-copy strong {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--text-item-title);
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -145,7 +151,7 @@ body,
   gap: 10px;
   margin-top: 4px;
   color: hsl(var(--subtle));
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .skill-origin,
@@ -166,8 +172,8 @@ body,
   right: 8px;
   bottom: 8px;
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -191,7 +197,7 @@ body,
   border-radius: 13px;
   background: hsl(var(--tone, var(--foreground)) / 0.16);
   color: hsl(var(--tone, var(--foreground)));
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 650;
 }
 
@@ -263,9 +269,10 @@ body,
   margin-bottom: 16px;
 }
 
-@media (max-width: 620px) {
-  .skill-toolbar {
-    grid-template-columns: 1fr auto;
+@container skill-page (max-width: 620px) {
+  .skill-toolbar,
+  .skill-toolbar:has(.ant-select) {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .skill-toolbar .ant-select {
@@ -281,5 +288,15 @@ body,
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .skill-detail {
+    padding-inline-end: 60px;
+  }
+  .skill-more {
+    width: 44px;
+    height: 44px;
   }
 }

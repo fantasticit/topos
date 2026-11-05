@@ -298,7 +298,7 @@ export function dormantMentionTextOf(dormant: DormantMentionSource): string {
     return '一个提供 @ 选项的插件已停用，输入的 @ 将作为普通文字发送给当前模型。';
   }
   const what = dormant.source === '' ? '' : `，暂时无法通过 @ 选择${dormant.source}`;
-  return `「${dormant.title}」插件已停用${what}，输入的 @ 将作为普通文字发送给当前模型。如需使用，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「${dormant.title}」。`;
+  return `「${dormant.title}」插件已停用${what}，输入的 @ 将作为普通文字发送给当前模型。如需使用，请打开「插件」页，在「内置插件」一组中启用「${dormant.title}」。`;
 }
 
 /**

@@ -1,0 +1,1478 @@
+[
+  {
+    "name": "command-close",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "command-close",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "command-close",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "command-close",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "command-close",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "command-close",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 32,
+        "height": 32
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "command-close",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 44,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 40.40625
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 40.40625
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 40.40625
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "sidebar",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "sidebar",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 148,
+        "height": 61.1875
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 39
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 39
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 32
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 127.140625,
+        "height": 44
+      }
+    ],
+    "font": "14px"
+  },
+  {
+    "name": "security-portal",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 39
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security-portal",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [
+      {
+        "width": 183.578125,
+        "height": 44
+      }
+    ],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "security",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "security",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "skill",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "skill",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "appearance",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "appearance",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "mcp",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "mcp",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "assistant",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "assistant",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "connector",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "connector",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "wiki",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "wiki",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "automation",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "automation",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 260,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 260,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 260,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 260,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 360,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 360,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 360,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 360,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 620,
+    "size": 14,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 620,
+    "size": 14,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "14px"
+  },
+  {
+    "name": "trajectory",
+    "width": 620,
+    "size": 22,
+    "touch": false,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  },
+  {
+    "name": "trajectory",
+    "width": 620,
+    "size": 22,
+    "touch": true,
+    "outside": [],
+    "controls": [],
+    "font": "22px"
+  }
+]

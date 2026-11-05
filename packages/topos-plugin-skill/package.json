@@ -17,7 +17,7 @@
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
-      "pinnedReason": "「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
+      "pinnedReason": "「技能」页、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
       "modelSlots": []
     },
     "declares": {

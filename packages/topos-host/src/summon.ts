@@ -150,7 +150,7 @@ function providerUnavailable(host: ToposHost, ref: SummonRef): HostError {
     'SUMMON_PROVIDER_UNAVAILABLE',
     `无法召唤「${ref.id}」：它由「${title}」提供，而该插件当前未启用。` +
       '插件未启用时它列不出、也不能在对话中工作。' +
-      `请打开「插件」页的「插件」页签，启用「${title}」后重试。`,
+      `请打开「插件」页，启用「${title}」后重试。`,
     { details: { pluginId: ref.provider } },
   );
 }
@@ -160,7 +160,7 @@ function groupsUnavailable(): HostError {
     'SUMMON_NEEDS_PROVIDER',
     '这个 Agent 小队需要提供协作能力的插件才能分工协作，当前没有启用这样的插件。' +
       '未启用时召唤只会得到主理人一人独立完成全部工作。' +
-      '请打开「插件」页的「插件」页签，启用提供协作能力的插件后重试。',
+      '请打开「插件」页，启用提供协作能力的插件后重试。',
   );
 }
 

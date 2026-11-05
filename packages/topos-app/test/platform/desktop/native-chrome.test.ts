@@ -38,7 +38,7 @@ describe('桌面壳里的原生观感', () => {
   it('外壳上的右键被拦下', () => {
     asShell();
     undo.push(applyNativeChrome(window));
-    document.body.innerHTML = '<div id="chrome">侧栏</div>';
+    document.body.innerHTML = '<div data-tauri-drag-region id="chrome">标题栏</div>';
 
     expect(rightClickOn(document.getElementById('chrome') as Element)).toBe(true);
   });
@@ -59,6 +59,31 @@ describe('桌面壳里的原生观感', () => {
       '<article data-selectable><pre><span id="tok">const</span></pre></article>';
 
     expect(rightClickOn(document.getElementById('tok') as Element)).toBe(false);
+  });
+
+  it.each([
+    '<section><h2 id="target">页面标题</h2></section>',
+    '<article><p id="target">插件说明</p></article>',
+    '<div data-preview-text><pre><span id="target">const value = 1;</span></pre></div>',
+    '<div data-monaco-preview><div id="target">编辑器内容</div></div>',
+  ])('普通内容与文件预览保留右键：%s', (html) => {
+    asShell();
+    undo.push(applyNativeChrome(window));
+    document.body.innerHTML = html;
+    expect(rightClickOn(document.getElementById('target') as Element)).toBe(false);
+  });
+
+  it('只有无选区的操作控件拦截右键，现有文本选区仍可复制', () => {
+    asShell();
+    undo.push(applyNativeChrome(window));
+    document.body.innerHTML = '<button id="target">事项标题</button>';
+    const target = document.getElementById('target') as Element;
+    expect(rightClickOn(target)).toBe(true);
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    window.getSelection()?.addRange(range);
+    expect(rightClickOn(target)).toBe(false);
+    window.getSelection()?.removeAllRanges();
   });
 
   it('挂上之后根节点带着标记，样式那一侧靠它开关', () => {

@@ -25,7 +25,7 @@ function failedText(title: string | undefined) {
   const name = title === undefined ? '处理此会话的插件' : `「${title}」`;
   return {
     title: `${name}未能启动，此会话暂时无法继续`,
-    body: `插件在启动时出错，已输入的内容会保留。请重试；仍然失败时，打开「插件」页的「插件」页签查看${name}的状态。`,
+    body: `插件在启动时出错，已输入的内容会保留。请重试；仍然失败时，打开「插件」页查看${name}的状态。`,
   };
 }
 

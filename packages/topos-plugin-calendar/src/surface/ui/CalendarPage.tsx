@@ -276,7 +276,7 @@ export function CalendarPage({
             />
           ) : null}
           {mode !== 'month' ? (
-            <section className={styles.monthList} aria-label="事项列表">
+            <section aria-label="事项列表">
               <div className={styles.agendaHeading ?? ''}>
                 {mode === 'list' ? <h3>本月事项</h3> : null}
                 <span>

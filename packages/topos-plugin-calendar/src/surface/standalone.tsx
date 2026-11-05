@@ -1,6 +1,10 @@
 import { CALENDAR_CAPABILITY_ID, CALENDAR_SURFACE } from '../browser.js';
 import { createRoot } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { calendarSurface } from './entry.js';
 import { CalendarReminders } from './ui/CalendarReminders.js';
 import { calendarNavigation } from './model/navigation.js';
@@ -28,7 +32,7 @@ export async function mountCalendarRemindersSurface(
 ) {
   const client = providedClient ?? (await connectPluginSurface('calendar-reminders'));
   const theme = await calendarThemeOf(client);
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const bridge = {
     call: (method: string, params?: Record<string, unknown>) => client.callControl(method, params),
   };
@@ -66,7 +70,7 @@ export async function mountPluginSurface(
 ) {
   const client = providedClient ?? (await connectPluginSurface(CALENDAR_SURFACE.id));
   const theme = await calendarThemeOf(client);
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   try {
     const listed = (await client.call('workspace.list')) as {
       workspaces?: { id: string; name: string }[];

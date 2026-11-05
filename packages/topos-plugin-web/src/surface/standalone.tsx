@@ -3,7 +3,11 @@ import '@topos/ui/shared/theme/tokens.css';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 
 import { WEB_SETTINGS_SURFACE } from '../settings-contract.js';
 import { paintSurfaceRoot, surfaceAppearanceOf } from './appearance.js';
@@ -15,7 +19,7 @@ export async function mountWebSettingsSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   const client =
     providedClient ??

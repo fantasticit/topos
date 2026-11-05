@@ -5,7 +5,11 @@
  * 否则触发钮上的圆环恒为 0。这里只做三件接线的事——轮询当前会话、感知浮层开合、上报
  * 进度与高度；什么时候重算、数怎么留，全在 `usage-model.ts`。
  */
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -98,7 +102,7 @@ function ComposerUsage(props: { readonly client: PluginSurfaceClient }) {
 export async function mount(element: HTMLElement): Promise<void> {
   const client = await connectPluginSurface('context-usage');
   applyAppearance(await client.call('appearance.tokens').catch(() => undefined));
-  createRoot(element).render(<ComposerUsage client={client} />);
+  createRoot(element, surfaceRootOptions()).render(<ComposerUsage client={client} />);
 }
 
 const root = document.querySelector<HTMLElement>('#root');

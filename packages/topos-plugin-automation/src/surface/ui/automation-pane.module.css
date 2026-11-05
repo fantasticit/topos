@@ -17,6 +17,7 @@
  * 不是一个数，用户两次点名的正是它。规则见 `control/rules/ux-design-principles.md`。
  */
 .pane {
+  container: automation-page / inline-size;
   display: flex;
   min-height: 100%;
   flex-direction: column;
@@ -83,7 +84,7 @@
 /* 到上一段的距离归 `.tabBody` 那一列（五之二），这两段不再自己写 `margin-top`。 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
 }
 
@@ -233,7 +234,7 @@
   -webkit-line-clamp: 2;
 }
 
-@media (max-width: 840px) {
+@container automation-page (max-width: 740px) {
   .listToolbar {
     align-items: stretch;
     flex-direction: column;
@@ -248,7 +249,7 @@
   }
 }
 
-@media (max-width: 560px) {
+@container automation-page (max-width: 560px) {
   .tabs :global(.ant-tabs-nav) {
     flex-wrap: wrap;
   }

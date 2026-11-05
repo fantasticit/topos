@@ -1,5 +1,5 @@
 import type { SummonRef } from '@topos/core/protocol';
-import { Button, Card, Popconfirm } from 'antd';
+import { Button, Card, Input, Popconfirm } from 'antd';
 import { PencilSimple, Sparkle, Trash } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -36,6 +36,19 @@ export function OwnerSummonCatalog(props: {
     () => props.cards.filter((card) => props.omits?.(card) !== true),
     [props.cards, props.omits],
   );
+  const [query, setQuery] = useState('');
+  const visible = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase();
+    return normalized === ''
+      ? cards
+      : cards.filter((card) =>
+          [card.displayName, card.profession, card.displayDescription, ...summonTagsOf(card)]
+            .filter(Boolean)
+            .join(' ')
+            .toLocaleLowerCase()
+            .includes(normalized),
+        );
+  }, [cards, query]);
   const [openRef, setOpenRef] = useState<SummonRef>();
   const open = cards.find((card) => card.provider === openRef?.provider && card.id === openRef.id);
   if (cards.length === 0) {
@@ -43,8 +56,22 @@ export function OwnerSummonCatalog(props: {
   }
   return (
     <div className={styles.catalog} data-owner-summon-catalog="true">
+      <Input
+        type="search"
+        allowClear
+        aria-label="搜索智能体"
+        placeholder="搜索名称、角色或能力"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {visible.length === 0 ? (
+        <div className={styles.empty}>
+          <span>没有匹配的智能体</span>
+          <Button onClick={() => setQuery('')}>清除搜索</Button>
+        </div>
+      ) : null}
       <div className={styles.grid}>
-        {cards.map((card) => (
+        {visible.map((card) => (
           <CatalogCard
             card={card}
             key={`${card.provider}:${card.id}`}
@@ -102,7 +129,7 @@ function CatalogCard(props: { readonly card: SummonCard; readonly onOpen: () => 
       {tags.length === 0 ? null : (
         <span className={styles.tagRow}>
           {tags.map((tag) => (
-            <span className={styles.tag} data-tone={tone} key={tag}>
+            <span className={styles.tag} key={tag}>
               {tag}
             </span>
           ))}
@@ -162,7 +189,7 @@ function CatalogDetail(props: {
           <DetailSection title="擅长领域">
             <div className={styles.tagRow}>
               {tags.map((tag) => (
-                <span className={styles.tag} data-tone={tone} key={tag}>
+                <span className={styles.tag} key={tag}>
                   {tag}
                 </span>
               ))}

@@ -1,0 +1,35 @@
+[
+  {
+    "name": "memory",
+    "initial": {
+      "font": "ui-sans-serif, system-ui, sans-serif",
+      "size": "14px"
+    },
+    "configured": {
+      "font": "monospace, system-ui, sans-serif",
+      "size": "18px"
+    }
+  },
+  {
+    "name": "automation",
+    "initial": {
+      "font": "ui-sans-serif, system-ui, sans-serif",
+      "size": "14px"
+    },
+    "configured": {
+      "font": "monospace, system-ui, sans-serif",
+      "size": "18px"
+    }
+  },
+  {
+    "name": "trajectory",
+    "initial": {
+      "font": "ui-sans-serif, system-ui, sans-serif",
+      "size": "14px"
+    },
+    "configured": {
+      "font": "monospace, system-ui, sans-serif",
+      "size": "18px"
+    }
+  }
+]

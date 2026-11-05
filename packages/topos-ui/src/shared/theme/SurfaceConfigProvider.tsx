@@ -8,14 +8,14 @@ type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
 function hostThemeState(): string {
   const root = document.documentElement;
-  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}`;
+  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}`;
 }
 
 function subscribeHostTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-scheme', 'data-bg-image', 'data-theme-request'],
+    attributeFilter: ['data-scheme', 'data-bg-image', 'data-theme-request', 'style'],
   });
   return () => observer.disconnect();
 }
@@ -32,12 +32,17 @@ export function SurfaceConfigProvider(
 /** 需要附加品牌 token 的插件也复用同一份实时宿主主题快照。 */
 export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: number) {
   const hostState = useSyncExternalStore(subscribeHostTheme, hostThemeState, hostThemeState);
-  const [hostScheme, backgroundImage, requestSequence] = hostState.split(':');
+  const [hostScheme, backgroundImage, requestSequence, hostTypeSize] = hostState.split(':');
   const scheme = hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
   const wallpaper = backgroundImage === 'on';
+  const parsedSize = Number.parseFloat(hostTypeSize ?? '');
+  const resolvedSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : typeSize;
   useLayoutEffect(() => {
     document.documentElement.dataset['themeCommitted'] =
       `${scheme}:${wallpaper ? 'on' : 'off'}:${requestSequence}`;
   }, [scheme, wallpaper, requestSequence]);
-  return useMemo(() => antdTheme(scheme, typeSize, wallpaper), [scheme, typeSize, wallpaper]);
+  return useMemo(
+    () => antdTheme(scheme, resolvedSize, wallpaper),
+    [scheme, resolvedSize, wallpaper],
+  );
 }

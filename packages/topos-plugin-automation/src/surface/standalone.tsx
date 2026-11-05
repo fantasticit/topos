@@ -1,7 +1,11 @@
 import zhCN from 'antd/locale/zh_CN';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { listedSkills } from './model/skill-assets.js';
 import { paintSurfaceScheme, surfaceSchemeOf } from './appearance.js';
@@ -129,7 +133,7 @@ export async function mountAutomationSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client =

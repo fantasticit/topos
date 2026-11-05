@@ -1,6 +1,10 @@
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 
 import {
@@ -26,7 +30,7 @@ export async function mountAutomationDiagnosticsSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   const client =
     providedClient ??

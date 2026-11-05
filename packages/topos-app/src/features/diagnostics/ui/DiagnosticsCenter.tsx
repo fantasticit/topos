@@ -31,6 +31,7 @@ function diagnosticOk(status: 'ok' | 'warning' | 'failed'): boolean | undefined 
 
 export function DiagnosticsCenter(props: {
   onCheck: () => Promise<DoctorReport>;
+  onConfigureModels?: (() => void) | undefined;
   onInspect: (query: { sessionId: string; runId: string }) => Promise<RunDetail>;
 
   failedRuns: readonly RunRecord[];
@@ -90,7 +91,6 @@ export function DiagnosticsCenter(props: {
     <div className={styles.center}>
       <section className={styles.section}>
         <div className={styles.sectionHead}>
-          {}
           <h3 className={styles.heading} data-doctor-heading="">
             环境自检{report === null ? '' : ` · ${VERDICT_LABELS[doctorVerdict(report.facts)]}`}
           </h3>
@@ -116,12 +116,13 @@ export function DiagnosticsCenter(props: {
           <p className={styles.hint}>正在检测运行环境与插件……</p>
         ) : (
           <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
-            {}
             <ProbeRow
               name="endpoint"
               title="模型端点"
               ok={report.facts.endpoint.reachable}
-              detail={<EndpointDetail report={report} />}
+              detail={
+                <EndpointDetail report={report} onConfigureModels={props.onConfigureModels} />
+              }
             />
             <ProbeRow
               name="sandbox"
@@ -143,7 +144,6 @@ export function DiagnosticsCenter(props: {
       </section>
 
       <section className={styles.section}>
-        {}
         <div className={styles.sectionHead}>
           <h3 className={styles.heading}>异常结束的运行</h3>
           {groups.length === 0 ? null : (
@@ -173,7 +173,6 @@ export function DiagnosticsCenter(props: {
       )}
       {detail === null ? null : (
         <section className={styles.section}>
-          {}
           <div className={styles.sectionHead}>
             <h3 className={styles.heading}>运行明细</h3>
             <RunIdChip runId={detail.runId} />
@@ -213,7 +212,6 @@ function ProbeRow(props: {
       <span className={styles.dot}>{probeIconOf(props.ok)}</span>
       <div className={styles.rowBody}>
         <span className={styles.rowTitle}>{props.title}</span>
-        {}
         <div className={styles.rowDetail} data-selectable>
           {props.detail}
         </div>
@@ -229,14 +227,27 @@ function probeIconOf(ok: boolean | undefined) {
   return ok ? <CheckCircle size={15} /> : <XCircle size={15} />;
 }
 
-function EndpointDetail({ report }: { report: DoctorReport }) {
+function EndpointDetail({
+  report,
+  onConfigureModels,
+}: {
+  report: DoctorReport;
+  onConfigureModels?: (() => void) | undefined;
+}) {
   const endpoint = report.facts.endpoint;
   if (!endpoint.configured) {
     return (
-      <>
-        尚未配置：{endpoint.missing.join('、')}。配置齐全之前不会发出任何请求，因此连通性显示为
-        「未检测」。请在「设置 → 模型」中补齐上述项。
-      </>
+      <div className={styles.endpointDetail}>
+        <span>
+          尚未配置：{endpoint.missing.join('、')}
+          。配置齐全之前不会发出请求。请在模型设置中补齐上述项。
+        </span>
+        {onConfigureModels === undefined ? null : (
+          <Button data-endpoint-configure-models onClick={onConfigureModels}>
+            打开模型设置
+          </Button>
+        )}
+      </div>
     );
   }
   if (endpoint.reachable === true) {
@@ -252,7 +263,15 @@ function EndpointDetail({ report }: { report: DoctorReport }) {
   }
   return (
     <div className={styles.endpointDetail}>
-      <span data-endpoint-raw-detail="">{endpoint.detail}</span>
+      <span>无法连接模型服务。请确认服务已启动，并检查提供商地址、网络与代理设置后重新检测。</span>
+      {onConfigureModels === undefined ? null : (
+        <Button data-endpoint-configure-models onClick={onConfigureModels}>
+          打开模型设置
+        </Button>
+      )}
+      <span data-endpoint-raw-detail="" data-selectable>
+        {endpoint.detail}
+      </span>
       <EndpointSources sources={endpoint.sources} />
     </div>
   );

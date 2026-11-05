@@ -16,7 +16,10 @@ import { CONTEXT_USAGE_METHOD } from '@/usage-method';
 
 const hoisted = vi.hoisted(() => ({ connect: vi.fn() }));
 
-vi.mock('@topos/plugin-ui-api', () => ({ connectPluginSurface: hoisted.connect }));
+vi.mock('@topos/plugin-ui-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@topos/plugin-ui-api')>()),
+  connectPluginSurface: hoisted.connect,
+}));
 
 const USAGE = {
   estimatedTokens: 50,

@@ -8,7 +8,7 @@ body,
 
 body {
   color: hsl(var(--foreground));
-  font-family: var(--font, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* 内嵌入口按内容上报高度，文档根不能沿用全屏视口尺寸。 */

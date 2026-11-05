@@ -4,7 +4,11 @@ import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvi
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { createWikiService } from './data/wiki-service.js';
 import { paintSurfaceRoot, surfaceAppearanceOf, type WikiSurfaceAppearance } from './appearance.js';
 import { WikiRoute } from './ui/WikiPane.js';
@@ -87,7 +91,7 @@ export async function mountWikiSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   let ownedClient: PluginSurfaceClient | undefined;
   try {

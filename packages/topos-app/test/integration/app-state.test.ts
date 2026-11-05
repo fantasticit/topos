@@ -334,3 +334,19 @@ describe('插件配置二级页状态', () => {
     expect(reduceApp(state, { type: 'close-plugin-config' })).toBe(state);
   });
 });
+
+it('从设置直达同owner配置后返回原设置栏目', () => {
+  const original = { ...initialState(), route: 'launchpad' as const, overlay: 'settings' as const };
+  const source = { pane: 'plugin:fixture.owner:settings' as const, title: '夹具设置' };
+  const opened = reduceApp(original, {
+    type: 'open-plugin-config',
+    pluginId: 'fixture.owner',
+    returnSettings: source,
+  });
+  expect(opened.overlay).toBe('none');
+  expect(opened.pluginConfig?.returnSettings).toEqual(source);
+  const returned = reduceApp(opened, { type: 'close-plugin-config' });
+  expect(returned.overlay).toBe('settings');
+  expect(returned.settingsPane).toBe(source.pane);
+  expect(returned.pluginConfig).toBeUndefined();
+});

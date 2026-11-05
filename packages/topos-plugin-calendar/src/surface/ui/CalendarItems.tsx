@@ -55,6 +55,7 @@ export function CalendarItems({
               <Button
                 type="text"
                 className={styles.itemTitle ?? ''}
+                data-selectable
                 disabled={disabled}
                 onClick={() => onEdit(one)}
               >

@@ -41,3 +41,5 @@ export {
 } from './client.js';
 
 export { randomSurfaceId } from './random-id.js';
+
+export { surfaceRootOptions } from './surface-root.js';

@@ -6,7 +6,7 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
 }
 .card {
@@ -23,7 +23,7 @@
 .heading h4 {
   margin: 0;
   flex: 1;
-  font-size: var(--fs-base);
+  font-size: var(--text-section-title);
   font-weight: 600;
 }
 .heading img {
@@ -32,7 +32,7 @@
 }
 .card > p {
   margin-top: 12px;
-  font-size: 0.875rem;
+  font-size: var(--text-item-title);
 }
 .connection {
   display: grid;
@@ -45,7 +45,7 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.875rem;
+  font-size: var(--text-item-title);
 }
 .controls {
   display: flex;
@@ -57,10 +57,10 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  font-size: 0.8125rem;
+  font-size: var(--text-help);
 }
 .note {
-  font-size: 0.8125rem;
+  font-size: var(--text-help);
 }
 @media (max-width: 720px) {
   .grid {

@@ -36,7 +36,7 @@ import { useSettingsPane } from '@/app/composition/use-settings-pane.js';
 import type { PluginSettingsPlatform } from '@/app/composition/PluginSettingsPane.js';
 import { RetainedSettingsSurfaces } from '@/app/composition/RetainedSettingsSurfaces.js';
 import paneStyles from '@/app/composition/plugin-settings-pane.module.css';
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import type { PluginCatalogRow, PluginConfigEntry } from '@/features/capabilities/data/index.js';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -153,7 +153,7 @@ export function AppSettings(props: {
    * 平台自有栏目卸载。不给即打开。
    */
   open?: boolean;
-  initialPane?: 'user' | 'model';
+  initialPane?: SettingsPane;
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
   dispatch: (action: AppAction) => void;
@@ -205,6 +205,7 @@ export function AppSettings(props: {
   sandboxMode?: AppState['sandboxMode'] | undefined;
   /** 插件目录：其中 `settingsPlacement: 'pane'` 的界面各占一格（U16）。不给即一格都没有。 */
   pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+  pluginConfigs?: readonly PluginConfigEntry[] | undefined;
   /** 插件那一格挂隔离界面要的平台口子。 */
   pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
@@ -223,6 +224,10 @@ export function AppSettings(props: {
     notice,
     pick,
   } = useSettingsPane(props.initialPane ?? 'user', navSections, open);
+  const config =
+    current?.surface === undefined
+      ? undefined
+      : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
   const body = (
     <>
       {/*
@@ -251,22 +256,40 @@ export function AppSettings(props: {
               <strong>{current?.title}</strong>
               <span>{current?.description}</span>
             </div>
-            <Button
-              type="text"
-              aria-label="关闭设置"
-              data-close-settings="true"
-              icon={<X size={16} />}
-              onClick={() => {
-                props.dispatch({ type: 'close-settings' });
-              }}
-            />
+            <div className={styles.headerActions}>
+              {config === undefined ? null : (
+                <Button
+                  data-settings-open-config
+                  onClick={() =>
+                    props.dispatch({
+                      type: 'open-plugin-config',
+                      pluginId: config.pluginId,
+                      returnSettings: { pane, title: current?.title ?? config.title },
+                    })
+                  }
+                >
+                  插件配置
+                </Button>
+              )}
+              <Button
+                type="text"
+                aria-label="关闭设置"
+                data-close-settings="true"
+                icon={<X size={16} />}
+                onClick={() => {
+                  props.dispatch({ type: 'close-settings' });
+                }}
+              />
+            </div>
           </header>
           <div className={styles.content} data-settings-scroll="true">
             {/*
              * 平台自有的那几格**只在打开时画**：关闭即卸载，重开照旧重新取数、草稿不跨次
              * 保留。只有下面的插件保留层常驻（S3）。
              */}
-            {open ? <PlatformPanes pane={pane} props={props} /> : null}
+            {open ? (
+              <PlatformPanes pane={pane} props={props} onConfigureModels={() => pick('model')} />
+            ) : null}
             <RetainedSettingsSurfaces
               open={open}
               nav={navSections}
@@ -288,6 +311,7 @@ export function AppSettings(props: {
   return (
     <ModalBodyContext.Provider value={body}>
       <AppModal
+        aria-label="设置"
         open={open}
         /*
          * **关闭不销毁。** 这是 antd 的缺省值，写出来是因为 S3 整条依赖它：关闭时 antd 只把
@@ -344,7 +368,15 @@ export function AppSettings(props: {
 type AppSettingsProps = Parameters<typeof AppSettings>[0];
 
 /** 平台自有栏目（模型、快捷键、通用、资料、诊断、归档、安全）：每格不给端口就不画。 */
-function PlatformPanes({ pane, props }: { pane: SettingsPane; props: AppSettingsProps }) {
+function PlatformPanes({
+  pane,
+  props,
+  onConfigureModels,
+}: {
+  pane: SettingsPane;
+  props: AppSettingsProps;
+  onConfigureModels: () => void;
+}) {
   const models = props.models ?? [];
   return (
     <>
@@ -386,6 +418,7 @@ function PlatformPanes({ pane, props }: { pane: SettingsPane; props: AppSettings
       props.onInspectRun !== undefined ? (
         <DiagnosticsCenter
           onCheck={props.onCheckDoctor}
+          onConfigureModels={onConfigureModels}
           onInspect={props.onInspectRun}
           failedRuns={props.failedRuns ?? []}
           sessions={props.replaySessions ?? []}

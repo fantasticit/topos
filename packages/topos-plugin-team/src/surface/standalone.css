@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,

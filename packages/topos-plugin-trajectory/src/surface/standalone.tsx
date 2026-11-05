@@ -1,4 +1,8 @@
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import type { SessionReplay } from '@topos/core/observability';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,6 +23,7 @@ interface ConversationContext {
 interface SurfaceAppearance {
   readonly scheme: 'light' | 'dark';
   readonly typeSize?: number | undefined;
+  readonly codeSize?: number | undefined;
   readonly font?: string | undefined;
   readonly monoFont?: string | undefined;
 }
@@ -35,6 +40,7 @@ function appearanceOf(value: unknown): SurfaceAppearance {
   return {
     scheme: row.scheme === 'dark' ? 'dark' : 'light',
     ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
+    ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
     ...(typeof row.font === 'string' ? { font: row.font } : {}),
     ...(typeof row.monoFont === 'string' ? { monoFont: row.monoFont } : {}),
   };
@@ -43,6 +49,12 @@ function appearanceOf(value: unknown): SurfaceAppearance {
 function paintAppearance(value: SurfaceAppearance): void {
   document.documentElement.dataset.scheme = value.scheme;
   document.documentElement.style.colorScheme = value.scheme;
+  if (value.typeSize !== undefined) {
+    document.documentElement.style.setProperty('--type-size', `${String(value.typeSize)}px`);
+  }
+  if (value.codeSize !== undefined) {
+    document.documentElement.style.setProperty('--code-size', `${String(value.codeSize)}px`);
+  }
   if (value.font !== undefined) {
     document.documentElement.style.setProperty('--font-sans', value.font);
   }
@@ -154,7 +166,7 @@ export async function mountTrajectorySurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   const client =
     providedClient ?? (await connectPluginSurface('trajectory', { waitForThemeCommit: true }));

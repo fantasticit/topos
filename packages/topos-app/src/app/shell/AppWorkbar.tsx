@@ -30,6 +30,8 @@ export interface WorkbarOverlayAction {
  */
 export interface WorkbarSubpage {
   readonly title: string;
+  readonly parentTitle?: string | undefined;
+  readonly backLabel?: string | undefined;
   readonly onBack: () => void;
 }
 
@@ -85,11 +87,19 @@ export function AppWorkbar(props: {
       >
         <div className={styles.lead} data-tauri-drag-region>
           {subpage === undefined ? null : (
-            <WorkbarBack parentTitle={title ?? ''} onBack={subpage.onBack} />
+            <WorkbarBack
+              parentTitle={subpage.parentTitle ?? title ?? ''}
+              onBack={subpage.onBack}
+              label={subpage.backLabel}
+            />
           )}
           {props.leading}
           {subpage === undefined ? null : (
-            <WorkbarCrumbs route={props.route} parentTitle={title ?? ''} subpage={subpage} />
+            <WorkbarCrumbs
+              route={props.route}
+              parentTitle={subpage.parentTitle ?? title ?? ''}
+              subpage={subpage}
+            />
           )}
           {subpage !== undefined || title === undefined ? null : (
             <span
@@ -177,18 +187,24 @@ export function AppWorkbar(props: {
   );
 }
 
-function WorkbarBack(props: { readonly parentTitle: string; readonly onBack: () => void }) {
+function WorkbarBack(props: {
+  readonly parentTitle: string;
+  readonly onBack: () => void;
+  readonly label?: string | undefined;
+}) {
   return (
     <Button
       type="default"
       htmlType="button"
       className={styles.back ?? ''}
       data-workbar-back="true"
-      aria-label={`返回${props.parentTitle}列表`}
+      aria-label={props.label ?? `返回${props.parentTitle}列表`}
       onClick={props.onBack}
     >
       <CaretLeft size={14} aria-hidden />
-      <span className={styles.backLabel}>{props.parentTitle}</span>
+      <span className={styles.backLabel}>
+        {props.label === undefined ? props.parentTitle : '返回设置'}
+      </span>
     </Button>
   );
 }

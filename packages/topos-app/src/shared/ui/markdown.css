@@ -29,8 +29,8 @@
  */
 
 [data-md] {
-  font-size: var(--fs-md);
-  line-height: 1.7;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   color: hsl(var(--foreground));
 }
 

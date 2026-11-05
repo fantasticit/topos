@@ -7,6 +7,7 @@ import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 
 import { languageForPreview } from '../model/monaco-preview-language.js';
+import { observeCodeTypography } from '../../theme/code-typography.js';
 import { useColorScheme } from '../../theme/use-scheme.js';
 import styles from './monaco-code-preview.module.css';
 
@@ -53,14 +54,14 @@ export default function MonacoCodePreview(props: { name: string; text: string })
       glyphMargin: false,
       scrollBeyondLastLine: false,
       wordWrap: 'on',
-      fontFamily: 'var(--font-mono)',
-      fontSize: 13,
       theme: scheme === 'dark' ? 'vs-dark' : 'vs',
       scrollbar: { vertical: 'hidden', horizontal: 'hidden' },
     });
+    const stopTypography = observeCodeTypography(createdEditor);
     instance.current = createdEditor;
     model.current = createdModel;
     return () => {
+      stopTypography();
       createdEditor.dispose();
       createdModel.dispose();
       instance.current = null;

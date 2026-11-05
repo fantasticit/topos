@@ -1,3 +1,4 @@
+import { surfaceRootOptions } from '@topos/plugin-ui-api';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo } from 'react';
@@ -91,7 +92,7 @@ export async function mountMemorySurface(
     currentWorkspaceIdOf(client),
     surfaceSchemeOf(client),
   ]);
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   root.render(<MemorySurfaceApp client={client} workspaceId={workspaceId} scheme={scheme} />);
   return () => {
     root.unmount();

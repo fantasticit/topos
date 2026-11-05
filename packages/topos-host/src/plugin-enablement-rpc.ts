@@ -80,7 +80,7 @@ function needsConfigTextOf(models: readonly PluginModelBinding[]): string | unde
     .filter((model) => model.profileId === null)
     .map((model) => `「${model.label}」`)
     .join('、');
-  return `尚未指定${names}，相应功能不会出现。请在本卡片中选择一个模型档案；若没有可选项，请先在「设置 → 模型」中添加。`;
+  return `尚未指定${names}，相应功能不会出现。请进入「配置」选择模型；若没有可选项，请先在「设置 → 模型」中添加。`;
 }
 
 /** 两个来源各一句：模型指派在前（卡片上就能补），插件自报的在后。 */

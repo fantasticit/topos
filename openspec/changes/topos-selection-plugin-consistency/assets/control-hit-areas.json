@@ -1,0 +1,72 @@
+[
+  {
+    "touch": false,
+    "result": [
+      {
+        "role": "BUTTON",
+        "control": "新建事项",
+        "height": 32,
+        "width": 94
+      },
+      {
+        "role": "BUTTON",
+        "control": "上一月",
+        "height": 32,
+        "width": 32
+      },
+      {
+        "role": "BUTTON",
+        "control": "回到今天",
+        "height": 32,
+        "width": 72
+      },
+      {
+        "role": "DIV",
+        "control": "全部状态",
+        "height": 32,
+        "width": 110
+      },
+      {
+        "role": "BUTTON",
+        "control": "提醒说明",
+        "height": 32,
+        "width": 80
+      }
+    ]
+  },
+  {
+    "touch": true,
+    "result": [
+      {
+        "role": "BUTTON",
+        "control": "新建事项",
+        "height": 44,
+        "width": 94
+      },
+      {
+        "role": "BUTTON",
+        "control": "上一月",
+        "height": 44,
+        "width": 44
+      },
+      {
+        "role": "BUTTON",
+        "control": "回到今天",
+        "height": 44,
+        "width": 72
+      },
+      {
+        "role": "DIV",
+        "control": "全部状态",
+        "height": 44,
+        "width": 90
+      },
+      {
+        "role": "BUTTON",
+        "control": "提醒说明",
+        "height": 44,
+        "width": 80
+      }
+    ]
+  }
+]

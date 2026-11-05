@@ -19,7 +19,7 @@
       "environmentKey": "TOPOS_ARTIFACT",
       "dependencies": [],
       "requires": [],
-      "pinnedReason": "对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。",
+      "pinnedReason": "对话中的产物卡片与「我的文件」页均依赖此项，停用后这两处将没有任何内容可显示。",
       "modelSlots": []
     },
     "declares": {

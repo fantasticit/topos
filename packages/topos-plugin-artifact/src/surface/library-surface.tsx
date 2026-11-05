@@ -1,3 +1,4 @@
+import { surfaceRootOptions } from '@topos/plugin-ui-api';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -220,7 +221,7 @@ export async function mountLibrarySurface(
   const client = await connect();
   const appearance = await surfaceAppearanceOf(client);
   paintSurfaceRoot(document.documentElement, appearance);
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   root.render(
     <LibrarySurfaceApp
       client={client}

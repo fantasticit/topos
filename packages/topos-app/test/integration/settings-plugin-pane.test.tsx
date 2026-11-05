@@ -214,3 +214,33 @@ describe('设置弹窗里的插件那一格', () => {
     expect(dispatch.mock.calls[1]).toEqual(dispatch.mock.calls[0]);
   });
 });
+
+it('同owner配置声明提供直达动作并携带来源设置栏', () => {
+  const dispatch = vi.fn();
+  render(
+    <AppSettings
+      dispatch={dispatch}
+      pluginCatalog={catalogIn('active')}
+      pluginConfigs={[
+        {
+          pluginId: 'fixture.alpha',
+          title: '甲',
+          settings: null,
+          models: [],
+          capability: null,
+          active: true,
+        },
+      ]}
+      pluginPlatform={{ bridge: { call: async () => new Promise(() => undefined) } }}
+    />,
+  );
+  fireEvent.click(paneButton(KEY) as HTMLElement);
+  const action = document.querySelector('[data-settings-open-config]');
+  expect(action).not.toBeNull();
+  fireEvent.click(action as HTMLElement);
+  expect(dispatch).toHaveBeenCalledWith({
+    type: 'open-plugin-config',
+    pluginId: 'fixture.alpha',
+    returnSettings: { pane: KEY, title: '甲能力' },
+  });
+});

@@ -1,12 +1,6 @@
 :root {
   color-scheme: light;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
   --surface-background: 0 0% 100%;
   --surface-foreground: 240 6% 11%;
   --surface-card: 240 10% 98%;
@@ -74,6 +68,7 @@ body,
 }
 
 main {
+  container: appearance-page / inline-size;
   display: grid;
   gap: 24px;
   padding: 20px;
@@ -111,7 +106,7 @@ section {
 }
 
 section h2 {
-  font-size: 14px;
+  font-size: var(--fs-md);
   letter-spacing: 0.02em;
 }
 
@@ -268,7 +263,7 @@ section h2 {
   justify-content: center;
   gap: 6px;
   color: hsl(var(--surface-foreground));
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -276,7 +271,7 @@ section h2 {
 .theme-meta small {
   flex: 0 0 auto;
   color: hsl(var(--surface-subtle));
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 400;
 }
 
@@ -335,7 +330,7 @@ section h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: hsl(var(--surface-foreground));
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -465,11 +460,11 @@ section h2 {
 }
 
 .setting-copy strong {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .hint {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   color: hsl(var(--surface-subtle));
 }
@@ -498,7 +493,9 @@ section h2 {
   [data-plugin-surface-root] main {
     padding: 0;
   }
+}
 
+@container appearance-page (max-width: 560px) {
   .setting-row {
     grid-template-columns: 1fr;
     gap: 8px;

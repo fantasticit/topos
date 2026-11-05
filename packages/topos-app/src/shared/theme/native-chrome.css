@@ -96,27 +96,20 @@ html *:not([data-primary-scroll-region])::-webkit-scrollbar {
   height: 0 !important;
 }
 
-/*
- * **不许把整屏选蓝。**
- *
- * `⌘A` 在网页上会把侧栏、按钮文字、页脚一起选中——原生应用不会这样，那是这个界面
- * 最容易露馅的地方之一。开关由 `native-chrome.ts` 写在根节点上，**只在桌面壳里挂**：
- * 在浏览器里禁选择是网页最招人烦的行为。
- *
- * **内容必须显式开回来。** 模型的回复、代码块、诊断里的报错，用户就是要复制它们；
- * 一刀切禁掉等于为了"像原生"砍掉一个真在用的功能。所以下面第二条把正文那几类
- * 重新放开——判据是 `[data-selectable]` 与输入类元素，与右键放行用的是同一套。
- */
+/* 内容默认可选；窗口拖动区和操作控件局部禁选，正文不需要逐页登记。 */
 html[data-native-chrome='on'] {
-  user-select: none;
-  -webkit-user-select: none;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-html[data-native-chrome='on'] input,
-html[data-native-chrome='on'] textarea,
-html[data-native-chrome='on'] [contenteditable='true'],
-html[data-native-chrome='on'] [data-selectable],
-html[data-native-chrome='on'] [data-selectable] * {
-  user-select: text;
+html[data-native-chrome='on']
+  :is(button, [role='button'], [role='separator'], [data-tauri-drag-region], [data-unselectable]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-native-chrome='on']
+  :is(input, textarea, [contenteditable='true'], [data-selectable], [data-selectable] *) {
   -webkit-user-select: text;
+  user-select: text;
 }
