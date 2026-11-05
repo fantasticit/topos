@@ -48,6 +48,7 @@ import {
 import { PRESENTATION_FIELD } from '../protocol/presentation.js';
 import {
   runScopedReplayFrame,
+  runScopedReplayFrameOf,
   type AgentEventsPresentationV1,
 } from '../protocol/agent-events-presentation.js';
 
@@ -206,6 +207,8 @@ export interface ReplayOptions {
    * 日志里封存的字节，不回调任何在线投影器。
    */
   readonly agentEvents?: 'native' | 'portable';
+  /** 桌面转录通过持久运行标识连接结算与产物。 */
+  readonly preserveRunScope?: boolean;
   /**
    * 宿主自己的本地投影钩子（例如命令行插在运行边界上的临时标记）。只在事件没有封存
    * 展示判定时才问它；**不得**拿它回调插件的在线投影器——插件的展示一律在写入时封存。
@@ -434,6 +437,37 @@ function transcriptOrderOf(
   );
 }
 
+/** 按日志中的运行边界补齐普通帧的归属，封存帧自带的归属优先。 */
+function scopedProjection(
+  records: readonly StoredRecord<SessionEvent>[],
+  context: ReplayProjectionContext,
+): readonly AgentEvent[] {
+  let activeRunId: string | undefined;
+  return records.flatMap((record) => {
+    const event = record.value;
+    if (event.type === 'run.model') {
+      activeRunId = event.runId;
+    }
+    const owner = event.type === 'extension' ? extensionRunIdOf(event) : undefined;
+    const runId = owner ?? activeRunId;
+    const projected = projectReplayRecord(record, context);
+    if (event.type === 'run.settled' && activeRunId === event.runId) {
+      activeRunId = undefined;
+    }
+    if (runId === undefined || !context.options.preserveRunScope) {
+      return projected;
+    }
+    return projected.map((frame) =>
+      runScopedReplayFrameOf(frame) !== undefined ||
+      (frame.type === 'notice' &&
+        (frame.code === REPLAY_NOTICE_CODES.materializationConflict ||
+          frame.code === REPLAY_NOTICE_CODES.materializationPending))
+        ? frame
+        : runScopedReplayFrame(frame, runId),
+    );
+  });
+}
+
 /** 把一整条会话日志投影成事件流。**末尾必有终态**，否则界面上永远没有收尾。 */
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
@@ -454,9 +488,7 @@ export function replayEvents(
     materialized,
     options,
   };
-  const projected = transcriptOrderOf(records, materialized).flatMap((record) =>
-    projectReplayRecord(record, context),
-  );
+  const projected = scopedProjection(transcriptOrderOf(records, materialized), context);
   return [
     ...projected,
     {

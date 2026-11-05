@@ -278,17 +278,23 @@ section:first-of-type > .groupHead {
   font-weight: 500;
 }
 
+.wizard {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
 .dialogBody {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: min(560px, 68vh);
   min-height: 0;
   overflow-y: auto;
 }
 
 .dialogFooter {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   margin-top: 12px;

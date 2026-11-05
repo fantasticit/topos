@@ -100,7 +100,30 @@ export function DiagnosticsPickerModal(props: {
     <AppModal
       open={props.open}
       onCancel={props.onClose}
-      footer={null}
+      footer={
+        <footer className={styles.foot}>
+          <span className={styles.tally} data-diagnostics-picker-tally="">
+            {picked === 0 ? '尚未选择任何内容' : `已选择 ${String(picked)} 项`}
+          </span>
+          <div className={styles.actions}>
+            <Button size="small" data-diagnostics-picker-cancel="" onClick={props.onClose}>
+              取消
+            </Button>
+            <Button
+              size="small"
+              type="primary"
+              // 导一份空包没有意义，而它与一次失败在屏幕上分不开。
+              disabled={picked === 0}
+              data-diagnostics-picker-confirm=""
+              onClick={() => {
+                props.onConfirm({ taskIds, sessionIds });
+              }}
+            >
+              导出
+            </Button>
+          </div>
+        </footer>
+      }
       closable={false}
       width={620}
       centered
@@ -214,28 +237,6 @@ export function DiagnosticsPickerModal(props: {
             </div>
           </>
         )}
-        <footer className={styles.foot}>
-          <span className={styles.tally} data-diagnostics-picker-tally="">
-            {picked === 0 ? '尚未选择任何内容' : `已选择 ${String(picked)} 项`}
-          </span>
-          <div className={styles.actions}>
-            <Button size="small" data-diagnostics-picker-cancel="" onClick={props.onClose}>
-              取消
-            </Button>
-            <Button
-              size="small"
-              type="primary"
-              // 导一份空包没有意义，而它与一次失败在屏幕上分不开。
-              disabled={picked === 0}
-              data-diagnostics-picker-confirm=""
-              onClick={() => {
-                props.onConfirm({ taskIds, sessionIds });
-              }}
-            >
-              导出
-            </Button>
-          </div>
-        </footer>
       </div>
     </AppModal>
   );

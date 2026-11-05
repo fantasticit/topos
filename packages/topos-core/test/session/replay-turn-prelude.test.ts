@@ -1,3 +1,5 @@
+import { runScopedReplayFrameOf } from '@/protocol/agent-events-presentation';
+
 import { expect, it } from 'vitest';
 
 import { replayEvents } from '@/session/replay';
@@ -126,4 +128,26 @@ it('缺少提交时间时保持日志顺序，不猜测轮次', () => {
   );
   expect(ordered[0]?.type).toBe('$unknown');
   expect(ordered[1]).toMatchObject({ type: 'notice', code: REPLAY_NOTICE_CODES.user });
+});
+
+it('桌面回放保留消息所属的运行，迟到展示仍归原运行', () => {
+  const events = replayEvents(
+    records([
+      { type: 'run.model', runId: 'run-1', at: 110 },
+      { type: 'user.message', text: '第一轮', at: 100 },
+      { type: 'assistant.message', text: '答复', at: 130 },
+      { type: 'run.model', runId: 'run-2', at: 210 },
+      { type: 'user.message', text: '第二轮', at: 200 },
+      card('run-1', 225),
+    ]),
+    { preserveRunScope: true },
+  );
+  expect(
+    events.map(runScopedReplayFrameOf).flatMap((frame) => {
+      if (frame?.event.type === 'notice' && frame.event.code === REPLAY_NOTICE_CODES.user) {
+        return [frame.runId];
+      }
+      return frame?.event.type === '$unknown' ? [frame.runId] : [];
+    }),
+  ).toEqual(['run-1', 'run-2', 'run-1']);
 });

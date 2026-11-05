@@ -185,6 +185,7 @@ export function ModelAddDialog(props: {
       open
       width={760}
       footer={null}
+      styles={{ body: { display: 'flex', flexDirection: 'column', overflow: 'hidden' } }}
       title={
         <div>
           <div>添加模型</div>
@@ -197,7 +198,11 @@ export function ModelAddDialog(props: {
       }
       onCancel={close}
     >
-      <div data-model-add-dialog="true" data-model-add-step={connection === undefined ? '1' : '2'}>
+      <div
+        className={styles.wizard}
+        data-model-add-dialog="true"
+        data-model-add-step={connection === undefined ? '1' : '2'}
+      >
         {connection === undefined ? (
           <ProviderStep
             channels={props.channels}

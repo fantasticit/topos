@@ -129,7 +129,14 @@ function CatalogDetail(props: {
     props.onClose();
   };
   return (
-    <AppModal open centered width={640} footer={null} title={null} onCancel={props.onClose}>
+    <AppModal
+      open
+      centered
+      width={640}
+      footer={<DetailActions {...props} summon={summon} />}
+      title={null}
+      onCancel={props.onClose}
+    >
       <div className={styles.detail} data-summon-detail={card.id}>
         <header className={styles.detailHead}>
           <span className={styles.detailAvatar} data-tone={tone} aria-hidden="true">
@@ -180,7 +187,6 @@ function CatalogDetail(props: {
             </div>
           </DetailSection>
         )}
-        <DetailActions {...props} summon={summon} />
       </div>
     </AppModal>
   );

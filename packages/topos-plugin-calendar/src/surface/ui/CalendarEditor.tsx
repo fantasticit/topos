@@ -51,7 +51,16 @@ export function CalendarEditor({
       open
       title={item === null ? '新建事项' : '编辑事项'}
       width={560}
-      footer={null}
+      footer={
+        <div className={styles.formFooter ?? ''}>
+          <Button disabled={busy} onClick={onCancel}>
+            取消
+          </Button>
+          <Button type="primary" onClick={() => form.submit()} loading={busy}>
+            保存
+          </Button>
+        </div>
+      }
       mask={{ closable: false }}
       onCancel={() => {
         if (!busy) {
@@ -186,14 +195,6 @@ export function CalendarEditor({
             aria-label="备注"
           />
         </Form.Item>
-        <div className={styles.formFooter ?? ''}>
-          <Button disabled={busy} onClick={onCancel}>
-            取消
-          </Button>
-          <Button type="primary" htmlType="submit" loading={busy}>
-            保存
-          </Button>
-        </div>
       </Form>
     </AppModal>
   );

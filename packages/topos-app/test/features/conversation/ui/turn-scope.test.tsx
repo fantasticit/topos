@@ -105,11 +105,13 @@ describe('产物跟着轮次走', () => {
   });
 
   it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
-    const state = fold([
-      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
-      frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
-      frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
-    ]);
+    const state = fold(
+      [
+        frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
+        frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
+        frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
+      ].map((one) => ({ ...one, runId: 'replay-s1' })),
+    );
     const rows = [
       {
         id: 'a1',

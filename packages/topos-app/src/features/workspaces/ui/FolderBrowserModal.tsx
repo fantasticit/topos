@@ -25,7 +25,21 @@ export function FolderBrowserModal(props: { readonly browser: FolderBrowserPort 
   return (
     <AppModal
       open={browser.open}
-      footer={null}
+      footer={
+        <div className={styles.actions}>
+          <Button data-folder-cancel="true" onClick={browser.onCancel}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            data-folder-confirm="true"
+            disabled={!settled || listing.path === ''}
+            onClick={browser.onConfirm}
+          >
+            选择当前目录
+          </Button>
+        </div>
+      }
       closable={false}
       width={560}
       centered
@@ -58,19 +72,6 @@ export function FolderBrowserModal(props: { readonly browser: FolderBrowserPort 
           <FolderRows browser={browser} />
         </div>
         <Footnotes browser={browser} />
-        <div className={styles.actions}>
-          <Button data-folder-cancel="true" onClick={browser.onCancel}>
-            取消
-          </Button>
-          <Button
-            type="primary"
-            data-folder-confirm="true"
-            disabled={!settled || listing.path === ''}
-            onClick={browser.onConfirm}
-          >
-            选择当前目录
-          </Button>
-        </div>
       </div>
     </AppModal>
   );

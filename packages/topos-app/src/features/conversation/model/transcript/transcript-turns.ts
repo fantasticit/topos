@@ -25,6 +25,7 @@ export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] 
   const speakers = new Map(
     rows.flatMap((row) => (row.runId && row.speaker ? [[row.runId, row.speaker] as const] : [])),
   );
+  let assistantRunId: string | undefined;
   for (const original of rows) {
     const speaker =
       original.speaker ??
@@ -35,17 +36,20 @@ export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] 
         : withSpeaker(original, speaker);
     if (row.role === 'user') {
       blocks.push({ kind: 'user', row });
+      assistantRunId = undefined;
       continue;
     }
     const last = blocks[blocks.length - 1];
     if (
       last?.kind === 'assistant' &&
       last.rows[0]?.speaker === row.speaker &&
-      (row.speaker === undefined || last.rows[0]?.runId === row.runId)
+      (assistantRunId === undefined || row.runId === undefined || assistantRunId === row.runId)
     ) {
       last.rows.push(row);
+      assistantRunId ??= row.runId;
     } else {
       blocks.push({ kind: 'assistant', rows: [row] });
+      assistantRunId = row.runId;
     }
   }
   return blocks;

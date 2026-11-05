@@ -110,9 +110,9 @@ export async function replayHistoryInto(
     return undefined;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  const frames = replayEvents(compactPresentationPending(historical)).map((event) =>
-    journal.event(event),
-  );
+  const frames = replayEvents(compactPresentationPending(historical), {
+    preserveRunScope: true,
+  }).map((event) => journal.event(event));
   const envelopes: readonly AgentEnvelope[] = [{ type: 'frames', sessionId, frames, replay: true }];
   if (!envelopes.every((envelope) => emit(envelope))) {
     return undefined;

@@ -37,7 +37,7 @@ afterAll(async () => {
 
 async function open(
   shell: 'desktop' | 'web',
-  kind: 'session' | 'plugin',
+  kind: 'session' | 'plugin' | 'model',
   size: { width: number; height: number },
 ): Promise<Page> {
   const page = await browser.newPage({ viewport: size });
@@ -112,5 +112,40 @@ describe('大弹窗与桌面标题栏安全区', () => {
         await page.close();
       });
     }
+  }
+});
+
+it('矮窗口中滚动模型列表时，标题与底部操作始终可见', async () => {
+  const page = await open('desktop', 'model', { width: 760, height: 420 });
+  try {
+    await page.locator('[data-model-pick-search]').waitFor();
+    const read = () =>
+      page.evaluate(() => {
+        const shell = document.querySelector('.ant-modal-container')!.getBoundingClientRect();
+        const title = document.querySelector('.ant-modal-title')!.getBoundingClientRect();
+        const button = document.querySelector('[data-model-batch-save]')!.getBoundingClientRect();
+        const wizard = document.querySelector('[data-model-add-dialog]')!;
+        const body = wizard.firstElementChild as HTMLElement;
+        return {
+          footerInside: button.bottom <= shell.bottom && button.top >= shell.top,
+          buttonTop: button.top,
+          titleTop: title.top,
+          scrollTop: body.scrollTop,
+          scrollRange: body.scrollHeight - body.clientHeight,
+        };
+      });
+    const before = await read();
+    expect(before.footerInside).toBe(true);
+    expect(before.scrollRange).toBeGreaterThan(0);
+    await page.locator('[data-model-add-dialog] > :first-child').evaluate((body) => {
+      body.scrollTop = body.scrollHeight;
+    });
+    const after = await read();
+    expect(after.scrollTop).toBeGreaterThan(0);
+    expect(after.buttonTop).toBe(before.buttonTop);
+    expect(after.titleTop).toBe(before.titleTop);
+    expect(after.footerInside).toBe(true);
+  } finally {
+    await page.close();
   }
 });

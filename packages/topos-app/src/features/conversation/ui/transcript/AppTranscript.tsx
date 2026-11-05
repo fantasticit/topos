@@ -411,7 +411,7 @@ function transcriptLayoutOf(input: {
   const collapsed = collapseTurnFiles(surfaceAll);
   const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
-  const historicalIndexes = historicalIndexesOf(surfaceBlocks);
+  const historicalIndexes = historicalIndexesOf(surfaceBlocks, input.runIds);
   const durationByRowId = assistantValuesByRowIdOf(
     surfaceBlocks,
     historicalIndexes,
@@ -448,8 +448,14 @@ function transcriptLayoutOf(input: {
   return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
-/** 回放按运行记账；外部发言者会拆开展示块，却不会新增一条宿主运行。 */
-function historicalIndexesOf(blocks: ReturnType<typeof groupTurns>): ReadonlyMap<string, number> {
+/** 有真实标识时只按标识匹配；旧回放缺少原始标识时保留位置匹配。 */
+function historicalIndexesOf(
+  blocks: ReturnType<typeof groupTurns>,
+  runIds: readonly (string | undefined)[],
+): ReadonlyMap<string, number> {
+  const byRun = new Map(
+    runIds.flatMap((id, index) => (id === undefined ? [] : [[id, index] as const])),
+  );
   const indexes = new Map<string, number>();
   let runIndex = -1;
   let nextHostStartsRun = true;
@@ -476,7 +482,14 @@ function historicalIndexesOf(blocks: ReturnType<typeof groupTurns>): ReadonlyMap
     }
     const blockId = block.rows[0]?.id;
     if (blockId !== undefined) {
-      indexes.set(blockId, runIndex);
+      const runId = block.rows.find((row) => row.runId !== undefined)?.runId;
+      const index =
+        runId === undefined || runId.startsWith('replay-') || byRun.size === 0
+          ? runIndex
+          : byRun.get(runId);
+      if (index !== undefined) {
+        indexes.set(blockId, index);
+      }
     }
   }
   return indexes;
@@ -520,30 +533,21 @@ function historicalFilesByBlockOf(
   live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
-  const lastBlockByRun = new Map<number, string>();
+  const lastBlockByRun = new Map<string, Extract<(typeof blocks)[number], { kind: 'assistant' }>>();
   for (const block of blocks) {
-    if (block.kind !== 'assistant') {
+    const head = block.kind === 'assistant' ? block.rows[0] : undefined;
+    if (head === undefined || block.kind !== 'assistant' || head.speaker !== undefined) {
       continue;
     }
-    const blockId = block.rows[0]?.id;
-    const index = indexes.get(blockId ?? '');
-    if (blockId !== undefined && index !== undefined) {
-      lastBlockByRun.set(index, blockId);
+    const index = indexes.get(head.id);
+    const runId =
+      (index === undefined ? undefined : historicalRunIds[index]) ??
+      block.rows.find((row) => row.runId !== undefined)?.runId;
+    if (runId !== undefined) {
+      lastBlockByRun.set(runId, block);
     }
   }
-  for (const block of blocks) {
-    if (block.kind !== 'assistant') {
-      continue;
-    }
-    const blockId = block.rows[0]?.id;
-    const index = indexes.get(blockId ?? '');
-    if (blockId === undefined || index === undefined || lastBlockByRun.get(index) !== blockId) {
-      continue;
-    }
-    const runId = historicalRunIds[index] ?? block.rows.find((row) => row.runId)?.runId;
-    if (runId === undefined) {
-      continue;
-    }
+  for (const [runId, block] of lastBlockByRun) {
     const known = live.get(runId) ?? new Set<string>();
     const rows = files
       .filter((file) => file.runId === runId && !known.has(recordKeyOf(file)))
