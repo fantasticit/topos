@@ -146,28 +146,9 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
           );
         })}
       </div>
-      <AppModal open={renaming !== null} footer={null} centered destroyOnHidden>
-        <div className={styles.workspaceDialog} data-workspace-rename-modal="true">
-          <strong>重命名工作区</strong>
-          <Input
-            autoFocus
-            data-workspace-rename-input="true"
-            value={draftName}
-            maxLength={64}
-            disabled={pending === 'rename'}
-            status={dialogError === '' ? '' : 'error'}
-            aria-invalid={dialogError === '' ? undefined : true}
-            aria-describedby={dialogError === '' ? undefined : 'workspace-rename-error'}
-            onChange={(event) => {
-              setDraftName(event.currentTarget.value);
-              setDialogError('');
-            }}
-          />
-          {dialogError === '' ? null : (
-            <p id="workspace-rename-error" className={styles.workspaceDialogError} role="alert">
-              {dialogError}
-            </p>
-          )}
+      <AppModal
+        open={renaming !== null}
+        footer={
           <div className={styles.workspaceDialogActions}>
             <Button disabled={pending === 'rename'} onClick={() => setRenaming(null)}>
               取消
@@ -196,17 +177,36 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               保存
             </Button>
           </div>
-        </div>
-      </AppModal>
-      <AppModal open={removing !== null} footer={null} centered destroyOnHidden>
-        <div className={styles.workspaceDialog} data-workspace-remove-modal="true">
-          <strong>从列表中移除工作区？</strong>
-          <p>本地目录、任务记录和文件都不会被删除。之后可重新添加这个目录。</p>
+        }
+        centered
+        destroyOnHidden
+      >
+        <div className={styles.workspaceDialog} data-workspace-rename-modal="true">
+          <strong>重命名工作区</strong>
+          <Input
+            autoFocus
+            data-workspace-rename-input="true"
+            value={draftName}
+            maxLength={64}
+            disabled={pending === 'rename'}
+            status={dialogError === '' ? '' : 'error'}
+            aria-invalid={dialogError === '' ? undefined : true}
+            aria-describedby={dialogError === '' ? undefined : 'workspace-rename-error'}
+            onChange={(event) => {
+              setDraftName(event.currentTarget.value);
+              setDialogError('');
+            }}
+          />
           {dialogError === '' ? null : (
-            <p className={styles.workspaceDialogError} role="alert">
-              {`无法移除工作区：${dialogError}`}
+            <p id="workspace-rename-error" className={styles.workspaceDialogError} role="alert">
+              {dialogError}
             </p>
           )}
+        </div>
+      </AppModal>
+      <AppModal
+        open={removing !== null}
+        footer={
           <div className={styles.workspaceDialogActions}>
             <Button disabled={pending === 'remove'} onClick={() => setRemoving(null)}>
               取消
@@ -235,6 +235,18 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               从列表移除
             </Button>
           </div>
+        }
+        centered
+        destroyOnHidden
+      >
+        <div className={styles.workspaceDialog} data-workspace-remove-modal="true">
+          <strong>从列表中移除工作区？</strong>
+          <p>本地目录、任务记录和文件都不会被删除。之后可重新添加这个目录。</p>
+          {dialogError === '' ? null : (
+            <p className={styles.workspaceDialogError} role="alert">
+              {`无法移除工作区：${dialogError}`}
+            </p>
+          )}
         </div>
       </AppModal>
     </>

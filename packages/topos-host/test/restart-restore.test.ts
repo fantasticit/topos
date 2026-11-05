@@ -11,8 +11,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, runScopedReplayFrameOf } from '@topos/core/protocol';
 
+import { decodeInnerServerFrame } from '@/envelope.js';
 import { ToposHost } from '@/host.js';
 
 import { openWorkspace, provisionModel, tempHome } from './support.js';
@@ -48,15 +49,19 @@ async function submitAndWait(host: ToposHost, sessionId: string, text: string): 
 
 function userTurnsOf(seen: readonly unknown[]): readonly string[] {
   return seen.flatMap((envelope) => {
-    const body = envelope as {
-      frame?: { event?: { code?: unknown; message?: unknown } };
-      frames?: readonly { event?: { code?: unknown; message?: unknown } }[];
-    };
+    const body = envelope as { frame?: unknown; frames?: readonly unknown[] };
     return [...(body.frame === undefined ? [] : [body.frame]), ...(body.frames ?? [])].flatMap(
-      (frame) =>
-        frame.event?.code === REPLAY_NOTICE_CODES.user && typeof frame.event.message === 'string'
-          ? [frame.event.message]
-          : [],
+      (frame) => {
+        const decoded = decodeInnerServerFrame(frame);
+        if (!decoded.ok || decoded.frame.kind !== 'event') {
+          return [];
+        }
+        const wireEvent = decoded.frame.event;
+        const event = runScopedReplayFrameOf(wireEvent)?.event ?? wireEvent;
+        return event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user
+          ? [event.message]
+          : [];
+      },
     );
   });
 }

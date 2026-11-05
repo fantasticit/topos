@@ -40,6 +40,7 @@ export function RemoteAgentDialog(props: {
       open={props.open}
       width={760}
       footer={null}
+      styles={{ body: { display: 'flex', flexDirection: 'column', overflow: 'hidden' } }}
       title="接入远程 Agent"
       destroyOnHidden
       onCancel={props.onClose}
@@ -123,86 +124,88 @@ function RemoteAgentForm(props: {
       data-collaboration-view="remote"
       data-testid="remote-agent-form"
     >
-      <p className={styles.remoteLead}>连接已有 A2A 服务，验证身份与能力后保存为可指派成员。</p>
-      {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      <div className={styles.remoteGrid}>
-        <div className={styles.formColumn}>
-          <label>
-            连接名称
-            <Input
-              value={name}
-              placeholder="例如：质量验证服务"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label>
-            协议
-            <Select value="a2a" options={[{ label: 'A2A（Agent-to-Agent）', value: 'a2a' }]} />
-          </label>
-          <label>
-            Agent Card 地址
-            <Input
-              value={url}
-              placeholder="https://127.0.0.1:8443/.well-known/agent-card.json"
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          </label>
-          <label>
-            Bearer Token 环境变量
-            <Input
-              value={tokenEnv}
-              placeholder="REMOTE_AGENT_TOKEN"
-              onChange={(event) => setTokenEnv(event.target.value)}
-            />
-            <small>仅保存环境变量名，令牌值不会进入工作区或会话日志。</small>
-          </label>
-          <div className={styles.formActions}>
-            <Button onClick={props.onCancel}>取消</Button>
-            {card === undefined ? (
-              <Button type="primary" loading={busy} onClick={() => void verify()}>
-                测试连接
-              </Button>
-            ) : (
-              <Button type="primary" loading={busy} onClick={() => void save()}>
-                保存 Agent
-              </Button>
-            )}
+      <div className={styles.remoteBody}>
+        <p className={styles.remoteLead}>连接已有 A2A 服务，验证身份与能力后保存为可指派成员。</p>
+        {error === '' ? null : <Alert type="error" showIcon message={error} />}
+        <div className={styles.remoteGrid}>
+          <div className={styles.formColumn}>
+            <label>
+              连接名称
+              <Input
+                value={name}
+                placeholder="例如：质量验证服务"
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label>
+              协议
+              <Select value="a2a" options={[{ label: 'A2A（Agent-to-Agent）', value: 'a2a' }]} />
+            </label>
+            <label>
+              Agent Card 地址
+              <Input
+                value={url}
+                placeholder="https://127.0.0.1:8443/.well-known/agent-card.json"
+                onChange={(event) => setUrl(event.target.value)}
+              />
+            </label>
+            <label>
+              Bearer Token 环境变量
+              <Input
+                value={tokenEnv}
+                placeholder="REMOTE_AGENT_TOKEN"
+                onChange={(event) => setTokenEnv(event.target.value)}
+              />
+              <small>仅保存环境变量名，令牌值不会进入工作区或会话日志。</small>
+            </label>
           </div>
-        </div>
-        <aside className={styles.checkPanel}>
-          <h3>连接检查</h3>
-          <p>测试成功后读取服务名称、能力和执行端点；保存前仍可调整显示名称。</p>
-          {['网络可达', '身份验证', '读取能力', '创建 Agent'].map((step, index) => {
-            const done = card !== undefined && index < 3;
-            return (
-              /*
-               * **四步各挂一个结构化标识**：这四步与它们的完成判据是这条路上的全部
-               * 状态机，搬进弹窗时一步都不许丢。用例据这两格判，不去读那四句文案。
-               */
-              <div
-                className={styles.checkStep}
-                data-remote-check-step={index + 1}
-                data-done={String(done)}
-                key={step}
-              >
-                <span>{done ? <Check size={14} /> : index + 1}</span>
+          <aside className={styles.checkPanel}>
+            <h3>连接检查</h3>
+            <p>测试成功后读取服务名称、能力和执行端点；保存前仍可调整显示名称。</p>
+            {['网络可达', '身份验证', '读取能力', '创建 Agent'].map((step, index) => {
+              const done = card !== undefined && index < 3;
+              return (
+                /*
+                 * **四步各挂一个结构化标识**：这四步与它们的完成判据是这条路上的全部
+                 * 状态机，搬进弹窗时一步都不许丢。用例据这两格判，不去读那四句文案。
+                 */
+                <div
+                  className={styles.checkStep}
+                  data-remote-check-step={index + 1}
+                  data-done={String(done)}
+                  key={step}
+                >
+                  <span>{done ? <Check size={14} /> : index + 1}</span>
+                  <div>
+                    <strong>{step}</strong>
+                    <small>{checkStepDescription(done, index)}</small>
+                  </div>
+                </div>
+              );
+            })}
+            {card === undefined ? null : (
+              <div className={styles.remoteCard}>
+                <Cloud size={16} />
                 <div>
-                  <strong>{step}</strong>
-                  <small>{checkStepDescription(done, index)}</small>
+                  <strong>{card.name}</strong>
+                  <span>{card.endpoint}</span>
                 </div>
               </div>
-            );
-          })}
-          {card === undefined ? null : (
-            <div className={styles.remoteCard}>
-              <Cloud size={16} />
-              <div>
-                <strong>{card.name}</strong>
-                <span>{card.endpoint}</span>
-              </div>
-            </div>
-          )}
-        </aside>
+            )}
+          </aside>
+        </div>
+      </div>
+      <div className={styles.formActions}>
+        <Button onClick={props.onCancel}>取消</Button>
+        {card === undefined ? (
+          <Button type="primary" loading={busy} onClick={() => void verify()}>
+            测试连接
+          </Button>
+        ) : (
+          <Button type="primary" loading={busy} onClick={() => void save()}>
+            保存 Agent
+          </Button>
+        )}
       </div>
     </section>
   );

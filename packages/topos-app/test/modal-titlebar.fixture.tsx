@@ -2,6 +2,7 @@ import { X } from '@phosphor-icons/react';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
+import { ModelAddDialog } from '@/features/models/ui/model-add-dialog.js';
 import styles from '@/app/composition/conversation-views.module.css';
 import { applyWindowChromeFromEnv } from '@/platform/desktop/window-chrome.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -27,11 +28,43 @@ if (desktop) {
 }
 applyWindowChromeFromEnv(window);
 
-const kind = params.get('kind') === 'plugin' ? 'plugin' : 'session';
+const kind = params.get('kind');
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <ConfigProvider theme={antdTheme('light')}>
-    {kind === 'session' ? (
+function FixtureDialog() {
+  if (kind === 'model') {
+    return (
+      <ModelAddDialog
+        channel={{
+          id: 'fixture',
+          providerId: 'custom',
+          displayName: '测试连接',
+          baseUrl: 'http://127.0.0.1:8080',
+          protocol: 'openai-compatible',
+          auth: 'none',
+          apiKeySet: false,
+        }}
+        channels={[]}
+        models={[]}
+        currentModelId={null}
+        purposeOptions={[]}
+        run={async () => ({
+          entries: Array.from({ length: 96 }, (_, index) => ({
+            id: `fixture-${index}`,
+            kind: 'chat',
+            purpose: 'chat',
+            hasConsumer: true,
+            configuredCount: 0,
+            sources: {},
+          })),
+        })}
+        onClose={() => undefined}
+        onReadFailed={() => undefined}
+        onReadSucceeded={() => undefined}
+      />
+    );
+  }
+  if (kind !== 'plugin') {
+    return (
       <AppModal
         open
         centered
@@ -44,18 +77,25 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       >
         <div style={{ height: '100%' }}>会话弹窗内容</div>
       </AppModal>
-    ) : (
-      <AppModal
-        open
-        centered
-        className="fixture-dialog"
-        footer={null}
-        onCancel={() => undefined}
-        title="插件弹窗"
-        width={920}
-      >
-        <div style={{ height: 3000 }}>插件弹窗内容</div>
-      </AppModal>
-    )}
+    );
+  }
+  return (
+    <AppModal
+      open
+      centered
+      className="fixture-dialog"
+      footer={null}
+      onCancel={() => undefined}
+      title="插件弹窗"
+      width={920}
+    >
+      <div style={{ height: 3000 }}>插件弹窗内容</div>
+    </AppModal>
+  );
+}
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <ConfigProvider theme={antdTheme('light')}>
+    <FixtureDialog />
   </ConfigProvider>,
 );

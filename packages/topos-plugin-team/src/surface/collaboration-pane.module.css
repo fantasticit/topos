@@ -848,10 +848,21 @@
  * 再套一层会在标题与第一格之间开出一道空沟。这里只留纵向节奏与那一句引导文案。
  */
 
-.remoteForm {
+.remoteForm,
+.remoteBody {
   display: flex;
+  min-height: 0;
   flex-direction: column;
   gap: 18px;
+}
+
+.remoteBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.remoteForm > .formActions {
+  flex: none;
 }
 
 .remoteLead {

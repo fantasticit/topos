@@ -61,7 +61,29 @@ export function CreateWorkspaceModal(props: {
     }
   };
   return (
-    <AppModal open={props.open} footer={null} closable={false} width={480} centered destroyOnHidden>
+    <AppModal
+      open={props.open}
+      footer={
+        <div className={styles.actions}>
+          <Button data-workspace-create-cancel="true" disabled={busy} onClick={props.onClose}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            data-workspace-create-confirm="true"
+            disabled={workspaceId === undefined || busy}
+            loading={submitting}
+            onClick={() => void submit()}
+          >
+            创建工作区
+          </Button>
+        </div>
+      }
+      closable={false}
+      width={480}
+      centered
+      destroyOnHidden
+    >
       <div data-workspace-create-modal="true" className={styles.box}>
         <header className={styles.head}>
           <strong>新建工作区</strong>
@@ -120,20 +142,6 @@ export function CreateWorkspaceModal(props: {
             {error}
           </p>
         )}
-        <div className={styles.actions}>
-          <Button data-workspace-create-cancel="true" disabled={busy} onClick={props.onClose}>
-            取消
-          </Button>
-          <Button
-            type="primary"
-            data-workspace-create-confirm="true"
-            disabled={workspaceId === undefined || busy}
-            loading={submitting}
-            onClick={() => void submit()}
-          >
-            创建工作区
-          </Button>
-        </div>
       </div>
     </AppModal>
   );

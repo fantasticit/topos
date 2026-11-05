@@ -105,11 +105,13 @@ describe('产物跟着轮次走', () => {
   });
 
   it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
-    const state = fold([
-      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
-      frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
-      frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
-    ]);
+    const state = fold(
+      [
+        frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
+        frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
+        frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
+      ].map((one) => ({ ...one, runId: 'replay-s1' })),
+    );
     const rows = [
       {
         id: 'a1',
@@ -153,6 +155,25 @@ describe('产物跟着轮次走', () => {
     expect(turnAt(0)?.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
     expect(turnAt(0)?.querySelector('[data-session-file-card="a2"]')).toBeNull();
     expect(turnAt(1)?.querySelector('[data-session-file-card="a2"]')).not.toBeNull();
+  });
+
+  it('无归属的回放提示不能取代已认领产物的助手块', () => {
+    const state = fold([
+      frame(1, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '开始' }),
+      frame(2, { type: 'message.delta', channel: 'answer', text: '处理结果' }),
+      frame(3, { type: 'notice', level: 'warn', message: '展示信息待恢复' }, 'replay-s1'),
+    ]);
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={undefined}
+        files={[{ owner: 'fixture', id: 'report', name: 'report.md', runId: 'r1' }]}
+        historicalRunIds={['r1']}
+      />,
+    );
+
+    expect(turnAt(0)?.querySelector('[data-session-file-card="report"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-session-file-card="report"]')).toBeNull();
   });
 
   it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {

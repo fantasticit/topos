@@ -52,6 +52,43 @@ function session(phase: UiSession['phase']): UiSession {
 }
 
 describe('助手消息完成后收敛过程', () => {
+  it('历史结算按运行标识补回，跳过没有对应运行的助手块', () => {
+    const transcript = stateOf([
+      { id: 'older', kind: 'think', text: 'older', frozen: true, seq: 1, runId: 'older' },
+      { id: 'user-1', kind: 'text', role: 'user', frozen: true, seq: 2, runId: 'done' },
+      { id: 'done', kind: 'think', text: 'done', frozen: true, seq: 3, runId: 'done' },
+      { id: 'user-2', kind: 'text', role: 'user', frozen: true, seq: 4, runId: 'active' },
+      { id: 'active', kind: 'think', text: 'active', frozen: true, seq: 5, runId: 'active' },
+    ]);
+    const earlierFinishedAt = Date.parse('2026-11-03T03:47:21.556Z');
+    const { container } = render(
+      <TranscriptPane
+        transcript={transcript}
+        session={session('running')}
+        historicalRunIds={['missing', 'other', 'done']}
+        historicalStatuses={['ok', 'error', 'ok']}
+        historicalDurations={[undefined, undefined, 58_471]}
+        historicalFinishedAts={[undefined, undefined, earlierFinishedAt]}
+        files={[{ owner: 'fixture', id: 'one', name: 'one.md', bytes: 1, runId: 'done' }]}
+      />,
+    );
+    const done = container.querySelector('[data-outline-target="done"]');
+    const active = container.querySelector('[data-outline-target="active"]');
+    expect(active?.getAttribute('data-turn-state')).toBe('thinking');
+    expect(active?.querySelector('[data-turn-process-summary]')).toBeNull();
+    expect(active?.querySelector('[data-assistant-duration]')).toBeNull();
+    expect(active?.querySelector('[data-assistant-at]')).toBeNull();
+    expect(active?.querySelector('[data-session-file-card]')).toBeNull();
+    expect(done?.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(
+      done?.querySelector('[data-assistant-duration]')?.getAttribute('data-assistant-duration'),
+    ).toBe('58471');
+    expect(done?.querySelector('[data-assistant-at]')?.getAttribute('data-assistant-at')).toBe(
+      String(earlierFinishedAt),
+    );
+    expect(done?.querySelector('[data-session-file-card="one"]')).not.toBeNull();
+  });
+
   it.each([
     { statuses: ['ok', 'error'], completedAnswer: '第一轮答复', completedDuration: 1_000 },
     { statuses: ['error', 'ok'], completedAnswer: '第二轮答复', completedDuration: 2_000 },
@@ -334,7 +371,7 @@ describe('助手消息完成后收敛过程', () => {
     expect(container.querySelector('[data-row="tool"]')).toBeNull();
   });
 
-  it('结算之后又来了另一次运行的行：这一块确实在跑，过程保持可见', () => {
+  it('结算之后出现另一运行的行：上一轮收起，新运行保持展开', () => {
     const resumed = stateOf([
       ...successfulTurn().rows.map((row) => ({ ...row, runId: 'r1' })),
       {
@@ -353,9 +390,11 @@ describe('助手消息完成后收敛过程', () => {
       <TranscriptPane transcript={resumed} session={session('running')} />,
     );
 
-    expect(container.querySelector('[data-turn-state="thinking"]')).not.toBeNull();
-    expect(container.querySelector('[data-turn-process-summary]')).toBeNull();
-    expect(container.querySelector('[data-row="tool"]')).not.toBeNull();
+    const active = container.querySelector('[data-turn-state="thinking"]');
+    expect(active).not.toBeNull();
+    expect(active?.querySelector('[data-turn-process-summary]')).toBeNull();
+    expect(active?.querySelector('[data-row="tool"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-turn-process-summary]')).toHaveLength(1);
   });
 
   it('收场之后的运行失败仍按失败呈现，不被当成上一次运行的收尾', () => {

@@ -376,9 +376,9 @@ describe('一轮的产物列表有上限', () => {
    * 打开历史照样刷屏"。
    */
   it('历史回放挂上来的产物同样折叠', () => {
-    const state = [
-      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
-    ].reduce(applyFrame, emptyTranscript());
+    const state = [frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' })]
+      .map((one) => ({ ...one, runId: 'replay-s1' }))
+      .reduce(applyFrame, emptyTranscript());
     const rows = Array.from({ length: 300 }, (_, index) => ({
       id: `h${String(index)}`,
       name: `out/dep-${String(index)}.js`,

@@ -88,7 +88,59 @@ export function SummonDetail(props: {
     props.onClose();
   };
   return (
-    <AppModal open centered width={640} footer={null} title={null} onCancel={props.onClose}>
+    <AppModal
+      open
+      centered
+      width={640}
+      footer={
+        props.onSummon === undefined &&
+        props.actions?.onEdit === undefined &&
+        props.actions?.onRemove === undefined ? null : (
+          <div className={styles.detailFoot}>
+            {props.actions?.onEdit === undefined ? null : (
+              <Button
+                htmlType="button"
+                icon={<PencilSimple size={14} />}
+                data-summon-edit={card.id}
+                aria-label={`编辑 ${kindLabelOf(card)} ${lines.title}`}
+                onClick={props.actions.onEdit}
+              >
+                编辑
+              </Button>
+            )}
+            {/*
+             * **删除仍走那枚带确认的控件**，与卡面上那一份同一个：确认文案、失败
+             * 提示与焦点归位都在它里面，另写一套必然只做对其中两件。
+             */}
+            {props.actions?.onRemove === undefined ? null : (
+              <RemoveControl
+                id={card.id}
+                label={`${kindLabelOf(card)} ${lines.title}`}
+                scope="summon"
+                message="删除后将从当前工作区移除这个 Agent 的角色与运行时绑定。已有的任务和会话记录不会被删除。"
+                onConfirm={props.actions.onRemove}
+              />
+            )}
+            {props.onSummon === undefined ? null : (
+              <Button
+                type="primary"
+                htmlType="button"
+                className={styles.summonBtn ?? ''}
+                icon={<Sparkle size={14} />}
+                data-summon-do={card.id}
+                onClick={() => {
+                  summon(prompts[0] ?? '');
+                }}
+              >
+                {`召唤 ${lines.title}`}
+              </Button>
+            )}
+          </div>
+        )
+      }
+      title={null}
+      onCancel={props.onClose}
+    >
       <div className={styles.detail} data-summon-detail={card.id} data-summon-kind={card.kind}>
         <div className={styles.detailHead}>
           <span className={styles.detailAvatar} data-tone={tone} aria-hidden>
@@ -164,54 +216,6 @@ export function SummonDetail(props: {
               ))}
             </div>
           </section>
-        )}
-        {/*
-         * **一枚都没有时整条不摆**：一条空的动作条在屏幕上与"坏了"同形，
-         * 与上面每一节同一条闸。
-         */}
-        {props.onSummon === undefined &&
-        props.actions?.onEdit === undefined &&
-        props.actions?.onRemove === undefined ? null : (
-          <div className={styles.detailFoot}>
-            {props.actions?.onEdit === undefined ? null : (
-              <Button
-                htmlType="button"
-                icon={<PencilSimple size={14} />}
-                data-summon-edit={card.id}
-                aria-label={`编辑 ${kindLabelOf(card)} ${lines.title}`}
-                onClick={props.actions.onEdit}
-              >
-                编辑
-              </Button>
-            )}
-            {/*
-             * **删除仍走那枚带确认的控件**，与卡面上那一份同一个：确认文案、失败
-             * 提示与焦点归位都在它里面，另写一套必然只做对其中两件。
-             */}
-            {props.actions?.onRemove === undefined ? null : (
-              <RemoveControl
-                id={card.id}
-                label={`${kindLabelOf(card)} ${lines.title}`}
-                scope="summon"
-                message="删除后将从当前工作区移除这个 Agent 的角色与运行时绑定。已有的任务和会话记录不会被删除。"
-                onConfirm={props.actions.onRemove}
-              />
-            )}
-            {props.onSummon === undefined ? null : (
-              <Button
-                type="primary"
-                htmlType="button"
-                className={styles.summonBtn ?? ''}
-                icon={<Sparkle size={14} />}
-                data-summon-do={card.id}
-                onClick={() => {
-                  summon(prompts[0] ?? '');
-                }}
-              >
-                {`召唤 ${lines.title}`}
-              </Button>
-            )}
-          </div>
         )}
       </div>
     </AppModal>

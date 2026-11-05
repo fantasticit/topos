@@ -61,11 +61,12 @@ function fixtureDigest(value: unknown): string {
 }
 
 /** 往盘上造一个"上次留下的"会话。 */
-async function seedHistory(host: Host, sessionId: string): Promise<void> {
+async function seedHistory(host: Host, sessionId: string, runId?: string): Promise<void> {
   const workspace = await host.workspaceOf('w1');
   const log = openSessionLog({ store: workspace.events, sessionId });
   await log.append([
     { type: 'session.started', sessionId },
+    ...(runId === undefined ? [] : [{ type: 'run.model', runId, at: 1_700_000_000_000 }]),
     { type: 'user.message', text: '昨天说的那件事', at: 1_700_000_000_000 },
     { type: 'assistant.message', text: '我记得，接着说' },
   ] as never);
@@ -220,7 +221,7 @@ describe('agent 通道收到 attach', () => {
     const listening = await startListening({ host, token });
     listeners.push(listening);
     await openWorkspace(host);
-    await seedHistory(host, 'old3');
+    await seedHistory(host, 'old3', 'original-run');
 
     const text = await new Promise<string>((resolve, reject) => {
       const chunks: string[] = [];
@@ -248,6 +249,8 @@ describe('agent 通道收到 attach', () => {
 
     host.dispose();
     expect(text).toContain('昨天说的那件事');
+    expect(text).toContain('"runId":"original-run"');
+    expect(text).toContain('"runId":"replay-old3"');
   });
 
   it('跨进程续写的会话先发旧日志、再发本进程帧', async () => {
