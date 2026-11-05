@@ -60,20 +60,32 @@ describe('助手消息完成后收敛过程', () => {
       { id: 'user-2', kind: 'text', role: 'user', frozen: true, seq: 4, runId: 'active' },
       { id: 'active', kind: 'think', text: 'active', frozen: true, seq: 5, runId: 'active' },
     ]);
+    const earlierFinishedAt = Date.parse('2026-11-03T03:47:21.556Z');
     const { container } = render(
       <TranscriptPane
         transcript={transcript}
         session={session('running')}
         historicalRunIds={['missing', 'other', 'done']}
         historicalStatuses={['ok', 'error', 'ok']}
+        historicalDurations={[undefined, undefined, 58_471]}
+        historicalFinishedAts={[undefined, undefined, earlierFinishedAt]}
         files={[{ owner: 'fixture', id: 'one', name: 'one.md', bytes: 1, runId: 'done' }]}
       />,
     );
     const done = container.querySelector('[data-outline-target="done"]');
     const active = container.querySelector('[data-outline-target="active"]');
+    expect(active?.getAttribute('data-turn-state')).toBe('thinking');
     expect(active?.querySelector('[data-turn-process-summary]')).toBeNull();
+    expect(active?.querySelector('[data-assistant-duration]')).toBeNull();
+    expect(active?.querySelector('[data-assistant-at]')).toBeNull();
     expect(active?.querySelector('[data-session-file-card]')).toBeNull();
     expect(done?.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(
+      done?.querySelector('[data-assistant-duration]')?.getAttribute('data-assistant-duration'),
+    ).toBe('58471');
+    expect(done?.querySelector('[data-assistant-at]')?.getAttribute('data-assistant-at')).toBe(
+      String(earlierFinishedAt),
+    );
     expect(done?.querySelector('[data-session-file-card="one"]')).not.toBeNull();
   });
 
