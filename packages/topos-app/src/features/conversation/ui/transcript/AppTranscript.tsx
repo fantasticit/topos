@@ -456,6 +456,13 @@ function historicalIndexesOf(
   const byRun = new Map(
     runIds.flatMap((id, index) => (id === undefined ? [] : [[id, index] as const])),
   );
+  const ownedRunIds = new Set(
+    blocks.flatMap((block) =>
+      block.kind === 'assistant' ? block.rows.map((row) => row.runId) : [],
+    ),
+  );
+  // 无归属的回放提示不能通过位置回退抢走已由真实运行标识认领的结算或产物。
+  ownedRunIds.delete(undefined);
   const indexes = new Map<string, number>();
   let runIndex = -1;
   let nextHostStartsRun = true;
@@ -483,9 +490,10 @@ function historicalIndexesOf(
     const blockId = block.rows[0]?.id;
     if (blockId !== undefined) {
       const runId = block.rows.find((row) => row.runId !== undefined)?.runId;
+      const fallbackIndex = ownedRunIds.has(runIds[runIndex]) ? undefined : runIndex;
       const index =
         runId === undefined || runId.startsWith('replay-') || byRun.size === 0
-          ? runIndex
+          ? fallbackIndex
           : byRun.get(runId);
       if (index !== undefined) {
         indexes.set(blockId, index);

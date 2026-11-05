@@ -157,6 +157,25 @@ describe('产物跟着轮次走', () => {
     expect(turnAt(1)?.querySelector('[data-session-file-card="a2"]')).not.toBeNull();
   });
 
+  it('无归属的回放提示不能取代已认领产物的助手块', () => {
+    const state = fold([
+      frame(1, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '开始' }),
+      frame(2, { type: 'message.delta', channel: 'answer', text: '处理结果' }),
+      frame(3, { type: 'notice', level: 'warn', message: '展示信息待恢复' }, 'replay-s1'),
+    ]);
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={undefined}
+        files={[{ owner: 'fixture', id: 'report', name: 'report.md', runId: 'r1' }]}
+        historicalRunIds={['r1']}
+      />,
+    );
+
+    expect(turnAt(0)?.querySelector('[data-session-file-card="report"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-session-file-card="report"]')).toBeNull();
+  });
+
   it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {
     const currentRows = Array.from({ length: 400 }, (_, index) => ({
       id: `current-${String(index)}`,
