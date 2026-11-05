@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540">
+<rect x="0" y="0" width="1000" height="540" rx="0" fill="#111114" stroke="none"/>
+<text x="32" y="46" font-family="PingFang SC, sans-serif" font-size="23" fill="#ededf2">S1  模型弹窗 · 矮窗口</text>
+<rect x="32" y="72" width="440" height="428" rx="12" fill="#1c1c21" stroke="#35353c"/>
+<text x="56" y="111" font-family="PingFang SC, sans-serif" font-size="20" fill="#ededf2">添加模型</text>
+<text x="56" y="139" font-family="PingFang SC, sans-serif" font-size="15" fill="#b2b2bd">选择模型</text>
+<rect x="56" y="157" width="392" height="42" rx="12" fill="#242429" stroke="#42424b"/>
+<text x="70" y="184" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">搜索模型</text>
+<rect x="56" y="211" width="385" height="46" rx="4" fill="#242429" stroke="none"/>
+<text x="72" y="240" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">模型 A</text>
+<rect x="56" y="260" width="385" height="46" rx="4" fill="#242429" stroke="none"/>
+<text x="72" y="289" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">模型 B</text>
+<rect x="56" y="309" width="385" height="46" rx="4" fill="#242429" stroke="none"/>
+<text x="72" y="338" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">模型 C</text>
+<rect x="56" y="358" width="385" height="46" rx="4" fill="#242429" stroke="none"/>
+<text x="72" y="387" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">模型 D</text>
+<rect x="444" y="211" width="4" height="62" rx="2" fill="#777781" stroke="none"/>
+<text x="56" y="426" font-family="PingFang SC, sans-serif" font-size="14" fill="#b2b2bd">正文可滚动</text>
+<rect x="248" y="444" width="82" height="34" rx="8" fill="#242429" stroke="#464650"/>
+<text x="273" y="467" font-family="PingFang SC, sans-serif" font-size="15" fill="#ededf2">取消</text>
+<rect x="342" y="444" width="106" height="34" rx="8" fill="#3495ff" stroke="none"/>
+<text x="364" y="467" font-family="PingFang SC, sans-serif" font-size="15" fill="#101217">添加模型</text>
+<text x="516" y="46" font-family="PingFang SC, sans-serif" font-size="23" fill="#ededf2">S2  同一会话的两次运行</text>
+<rect x="516" y="72" width="452" height="428" rx="12" fill="#1c1c21" stroke="#35353c"/>
+<rect x="676" y="96" width="268" height="39" rx="12" fill="#29292f" stroke="none"/>
+<text x="691" y="121" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">生成封面图</text>
+<text x="540" y="171" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">已完成 · 查看执行过程</text>
+<rect x="540" y="190" width="154" height="46" rx="8" fill="#26262e" stroke="#40404a"/>
+<text x="554" y="219" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">封面.png</text>
+<rect x="676" y="270" width="268" height="39" rx="12" fill="#29292f" stroke="none"/>
+<text x="691" y="295" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">制作循环动效</text>
+<text x="540" y="347" font-family="PingFang SC, sans-serif" font-size="17" fill="#8ac1ff">执行中</text>
+<text x="540" y="382" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">检查输入文件</text>
+<text x="540" y="416" font-family="PingFang SC, sans-serif" font-size="17" fill="#ededf2">生成动效</text>
+<text x="540" y="472" font-family="PingFang SC, sans-serif" font-size="14" fill="#b2b2bd">此处只显示本轮进度和本轮产物</text>
+</svg>
