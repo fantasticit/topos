@@ -39,7 +39,9 @@ const items = [{ name: 'deck', description: 'd', origin: 'user', removable: true
 const body = '# 标题\\n\\n见 [页面](svg/page.md) 与 [校验](validation.md)。\\n' + '\\n正文\\n'.repeat(80);
 const selectedPath = '/home/user/skills/' + 'research-project-'.repeat(8);
 const client = {
-  call: async (m) => (m === 'workspace.list'
+  call: async (m, params) => (m === 'conversation.create'
+    ? (() => { root.hidden = true; window.__conversation = params.prompt; return {}; })()
+    : m === 'workspace.list'
     ? { currentWorkspaceId: 'w', workspaces: [{ id: 'w', name: 'w' }] }
     : m === 'appearance.tokens' ? { appearance: { scheme: location.search.includes('dark') ? 'dark' : 'light' } }
     : m === 'folder.pick' ? { path: selectedPath } : {}),
@@ -158,6 +160,24 @@ describe.each(engines)('技能详情弹窗几何（%s）', (_name, type) => {
     await page.locator('.skill-reader h1').waitFor();
     return page;
   }
+
+  it('启动对话隐藏保留页面时，正文portal关闭且重新打开无残留', async () => {
+    const page = await openDetail(1100, 800);
+    try {
+      await page.getByRole('button', { name: '使用此技能新建对话' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      expect(
+        await page.evaluate(() => (window as unknown as { __conversation: string }).__conversation),
+      ).toBe('@skill{deck}');
+      await page.locator('[data-plugin-surface-root]').evaluate((node) => {
+        (node as HTMLElement).hidden = false;
+      });
+      await page.getByRole('button', { name: '查看deck' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'visible' });
+    } finally {
+      await page.close();
+    }
+  });
 
   it('图片主题下技能卡露出工作面，详情弹窗仍是不透明表面', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
