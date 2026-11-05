@@ -117,6 +117,11 @@ export function SkillCatalog(props: {
   const visible = useMemo(() => visibleItems(items, tab, query), [items, tab, query]);
   const fail = (error: unknown): void => setNotice({ kind: 'error', text: messageOf(error) });
 
+  const startConversation = (item: SkillSurfaceItem): void => {
+    setSelectedName(undefined);
+    void service.use(item.name).catch(fail);
+  };
+
   const open = async (item: SkillSurfaceItem): Promise<void> => {
     setSelectedName(item.name);
     setBody('');
@@ -220,7 +225,7 @@ export function SkillCatalog(props: {
               service={service}
               workspaceId={workspaceId}
               onOpen={(one) => void open(one)}
-              onUse={(one) => void service.use(one.name)}
+              onUse={startConversation}
               onToggle={(one) => void toggle(one)}
               onRemove={setRemoving}
             />
@@ -232,7 +237,7 @@ export function SkillCatalog(props: {
         body={body}
         busy={reading}
         onClose={() => setSelectedName(undefined)}
-        onUse={() => selected !== undefined && void service.use(selected.name)}
+        onUse={() => selected !== undefined && startConversation(selected)}
         onToggle={() => selected !== undefined && void toggle(selected)}
         onRemove={() => setRemoving(selected)}
       />
