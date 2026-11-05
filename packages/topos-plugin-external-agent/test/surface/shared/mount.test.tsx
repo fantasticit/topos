@@ -3,7 +3,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ connect: vi.fn() }));
 
-vi.mock('@topos/plugin-ui-api', () => ({ connectPluginSurface: mocks.connect }));
+vi.mock('@topos/plugin-ui-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@topos/plugin-ui-api')>()),
+  connectPluginSurface: mocks.connect,
+}));
 
 import { mountSurface } from '@/surface/shared/mount.js';
 import { fakeClient } from '@test/surface/support/fake-client.js';

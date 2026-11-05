@@ -6,7 +6,10 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { mountAutomationSurface } from '@/surface/standalone.js';
 
-vi.mock('@topos/plugin-ui-api', () => ({ connectPluginSurface: vi.fn() }));
+vi.mock('@topos/plugin-ui-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@topos/plugin-ui-api')>()),
+  connectPluginSurface: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();
