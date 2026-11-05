@@ -90,3 +90,35 @@ describe('Team owner 的 Agent 卡片目录', () => {
     expect(screen.getByRole('dialog')).not.toBeNull();
   });
 });
+
+it('按名称、角色、简介与能力标签查找，清除查询恢复目录', async () => {
+  const user = userEvent.setup();
+  const backend: SummonCard = {
+    ...DESIGNER,
+    id: 'backend',
+    displayName: '后端专家',
+    profession: '服务工程师',
+    displayDescription: '负责系统性能',
+    tags: ['Performance'],
+  };
+  const { container } = render(<OwnerSummonCatalog cards={[DESIGNER, backend]} />);
+  const search = screen.getByRole('searchbox', { name: '搜索智能体' });
+  for (const query of ['规范范', '设计系统专家', '可复用', '组件规范']) {
+    await user.clear(search);
+    await user.type(search, query);
+    expect(
+      [...container.querySelectorAll('[data-summon-card]')].map((card) =>
+        card.getAttribute('data-summon-card'),
+      ),
+    ).toEqual(['ui-designer']);
+  }
+  await user.clear(search);
+  await user.type(search, 'PERFORMANCE');
+  expect(container.querySelector('[data-summon-card="backend"]')).not.toBeNull();
+  expect(container.querySelector('[data-summon-card="ui-designer"]')).toBeNull();
+  await user.clear(search);
+  await user.type(search, '无匹配能力');
+  expect(container.querySelectorAll('[data-summon-card]')).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: '清除搜索' }));
+  expect(container.querySelectorAll('[data-summon-card]')).toHaveLength(2);
+});

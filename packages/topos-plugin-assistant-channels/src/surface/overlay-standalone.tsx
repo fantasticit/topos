@@ -3,7 +3,11 @@ import '@topos/ui/shared/theme/tokens.css';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 
 import { ASSISTANT_CHANNEL_OVERLAY_SURFACE } from '../browser.js';
 import { loadAssistantChannelSurfaceContext } from './surface-service.js';
@@ -28,7 +32,7 @@ export async function mountAssistantChannelOverlay(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   const client =
     providedClient ??

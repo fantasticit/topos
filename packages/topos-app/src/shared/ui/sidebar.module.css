@@ -316,6 +316,7 @@
   width: 32px;
   min-width: 32px;
   height: 32px;
+  min-height: 32px;
   padding: 0;
   opacity: 0;
   color: var(--sidebar-text-dim);
@@ -671,9 +672,9 @@
   justify-content: center;
   margin-left: auto;
   box-sizing: border-box;
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: var(--radius-chip);
   background: transparent;
@@ -689,9 +690,10 @@
 
 .sectionAction:global(.ant-btn),
 .rowAction:global(.ant-btn) {
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
 }
 
@@ -720,5 +722,37 @@
 @media (pointer: coarse) {
   .sectionToggle:global(.ant-btn) {
     min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .sectionAction:global(.ant-btn),
+  .rowAction:global(.ant-btn),
+  .workspaceAction:global(.ant-btn) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .row:global(.ant-btn),
+  .row:global(.ant-btn):hover,
+  .row:global(.ant-btn):active,
+  .hoverRow,
+  .workspaceRow,
+  .workspaceButton {
+    height: 44px;
+    min-height: 44px;
+    max-height: none;
+  }
+  .rowAction,
+  .workspaceAction:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hoverRow[data-has-row-action='true'] .row {
+    padding-inline-end: 52px;
+  }
+  .hoverRow[data-has-row-action='true'] .rowTime {
+    display: none;
   }
 }

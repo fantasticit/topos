@@ -13,7 +13,11 @@ import {
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
@@ -398,7 +402,7 @@ export async function mountAppearanceSurface(
   const client =
     providedClient ??
     (await connectPluginSurface('appearance-settings', { waitForThemeCommit: true }));
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   root.render(
     <ConfigProvider locale={zhCN}>
       <AppearanceSurface client={client} inheritHostTheme={inheritHostTheme} />

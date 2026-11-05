@@ -68,8 +68,8 @@ afterAll(async () => {
 });
 
 /** 开一页并等到任务列表真的长出来（用例要滚动，列表不够长就没得滚）。 */
-async function openSidebar(): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 620 } });
+async function openSidebar(hasTouch = false): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 620 }, hasTouch });
   await page.goto(`${baseUrl}test/first-paint-preview.html?delay=0&sessions=24`);
   await page.waitForSelector('[data-task-section-toggle]');
   await page.waitForFunction(
@@ -265,3 +265,47 @@ it('大字号下计数与新建、筛选操作各自可见且互不重叠', asyn
     await page.close();
   }
 });
+
+for (const hasTouch of [false, true]) {
+  it(`侧栏操作在${hasTouch ? '触摸' : '鼠标'}输入下保留完整命中区域`, async () => {
+    const page = await openSidebar(hasTouch);
+    try {
+      const geometry = await page.evaluate(() => {
+        const action = document.querySelector('[data-session-filter-toggle]') as HTMLElement;
+        const box = action.getBoundingClientRect();
+        return {
+          width: box.width,
+          height: box.height,
+          reachable: [0.1, 0.9].every((ratio) => {
+            const hit = document.elementFromPoint(
+              box.left + box.width * ratio,
+              box.top + box.height / 2,
+            );
+            return hit !== null && action.contains(hit);
+          }),
+        };
+      });
+      expect(geometry.width).toBeGreaterThanOrEqual(hasTouch ? 44 : 32);
+      expect(geometry.height).toBeGreaterThanOrEqual(hasTouch ? 44 : 32);
+      expect(geometry.reachable).toBe(true);
+      const task = await page.locator('[data-session]').first();
+      const taskGeometry = await task.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          height: box.height,
+          reachable: [0.1, 0.9].every((ratio) => {
+            const hit = document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height * ratio,
+            );
+            return hit !== null && element.contains(hit);
+          }),
+        };
+      });
+      expect(taskGeometry.height).toBeGreaterThanOrEqual(hasTouch ? 44 : 32);
+      expect(taskGeometry.reachable).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+}

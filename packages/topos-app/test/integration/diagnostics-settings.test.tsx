@@ -818,3 +818,27 @@ describe('设置里的诊断页', () => {
     });
   });
 });
+
+it('端点失败时可从诊断直接进入模型设置', async () => {
+  renderApp({
+    ...READY,
+    'doctor.check': {
+      ...FACTS,
+      endpoint: { ...FACTS.endpoint, reachable: false, detail: 'connection refused' },
+    },
+  });
+  await openDiagnostics();
+  const configure = await waitFor(() => {
+    const found = document.querySelector('[data-endpoint-configure-models]');
+    if (!(found instanceof HTMLElement)) {
+      throw new Error('配置入口未出现');
+    }
+    return found;
+  });
+  await userEvent.setup().click(configure);
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-settings-pane="model"]')?.getAttribute('data-active'),
+    ).toBe('true'),
+  );
+});

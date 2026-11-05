@@ -1,4 +1,8 @@
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import type { SessionReplay } from '@topos/core/observability';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useState } from 'react';
@@ -162,7 +166,7 @@ export async function mountTrajectorySurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const ownsClient = providedClient === undefined;
   const client =
     providedClient ?? (await connectPluginSurface('trajectory', { waitForThemeCommit: true }));

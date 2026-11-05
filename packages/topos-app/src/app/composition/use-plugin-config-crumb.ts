@@ -16,6 +16,7 @@ export function usePluginConfigCrumb(
   dispatch: (action: AppAction) => void,
 ): WorkbarSubpage | undefined {
   const pluginId = state.route === 'plugins' ? state.pluginConfig?.pluginId : undefined;
+  const source = state.pluginConfig?.returnSettings;
   const title = useMemo(
     () =>
       pluginId === undefined
@@ -28,7 +29,13 @@ export function usePluginConfigCrumb(
     () =>
       title === undefined
         ? undefined
-        : { title, onBack: () => dispatch({ type: 'close-plugin-config' }) },
-    [title, dispatch],
+        : {
+            title,
+            ...(source === undefined
+              ? {}
+              : { parentTitle: '设置', backLabel: `返回${source.title}设置` }),
+            onBack: () => dispatch({ type: 'close-plugin-config' }),
+          },
+    [title, dispatch, source],
   );
 }

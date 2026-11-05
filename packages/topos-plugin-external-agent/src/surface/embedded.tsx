@@ -1,3 +1,4 @@
+import { surfaceRootOptions } from '@topos/plugin-ui-api';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
@@ -18,7 +19,7 @@ export async function mountPluginSurface(
   const initialCatalog = createExternalAgentPort(client).list();
   void initialCatalog.catch(() => undefined);
   const appearance = await surfaceAppearanceOf(client);
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   root.render(
     <SurfaceConfigProvider
       locale={zhCN}

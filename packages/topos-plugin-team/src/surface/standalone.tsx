@@ -1,4 +1,8 @@
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import type { AgentProfile } from '../agent-profile.js';
 import 'antd/dist/reset.css';
@@ -156,7 +160,7 @@ export async function mountTeamSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
 ): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client =

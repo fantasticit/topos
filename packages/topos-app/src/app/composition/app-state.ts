@@ -16,6 +16,7 @@ import {
 } from '@/shared/theme/scheme-preference.js';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
+import type { SettingsPane } from './settings-nav.js';
 import type { MainRoute } from '../routing/nav.js';
 
 export interface AppState {
@@ -25,13 +26,19 @@ export interface AppState {
    * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
    */
   readonly overlay: 'none' | 'settings' | 'palette';
-  readonly settingsPane?: 'appearance' | 'model' | undefined;
+  readonly settingsPane?: 'appearance' | SettingsPane | undefined;
   readonly route: MainRoute;
   /**
    * 插件页里正开着哪个插件的配置二级页（topos-plugin-config-subpage 裁决 2）。只在 `route === 'plugins'`
    * 时有意义：`reduceApp` 保证任何离开插件页的动作、以及侧栏再点「插件」，都把它清掉。
    */
-  readonly pluginConfig?: { readonly pluginId: string } | undefined;
+  readonly pluginConfig?:
+    | {
+        readonly pluginId: string;
+        readonly returnSettings?:
+          { readonly pane: SettingsPane; readonly title: string } | undefined;
+      }
+    | undefined;
   readonly scheme: 'light' | 'dark';
   readonly schemePreference?: SchemePreference | undefined;
   readonly systemScheme?: 'light' | 'dark' | undefined;
@@ -128,14 +135,18 @@ export type AppAction =
   | { readonly type: 'appearance-commit'; readonly id: number }
   | {
       readonly type: 'open-settings';
-      readonly pane?: 'appearance' | 'model';
+      readonly pane?: 'appearance' | SettingsPane;
     }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
   | { readonly type: 'close-palette' }
   | { readonly type: 'select-session'; readonly sessionId: string }
   | { readonly type: 'route'; readonly route: AppState['route'] }
-  | { readonly type: 'open-plugin-config'; readonly pluginId: string }
+  | {
+      readonly type: 'open-plugin-config';
+      readonly pluginId: string;
+      readonly returnSettings?: { readonly pane: SettingsPane; readonly title: string } | undefined;
+    }
   | { readonly type: 'close-plugin-config' }
 
   /**
@@ -209,10 +220,25 @@ function settlePluginConfig(next: AppState, action: AppAction): AppState {
 
 function reducePluginConfig(state: AppState, action: AppAction): AppState | undefined {
   if (action.type === 'open-plugin-config') {
-    return { ...state, route: 'plugins', pluginConfig: { pluginId: action.pluginId } };
+    return {
+      ...state,
+      route: 'plugins',
+      ...(action.returnSettings === undefined ? {} : { overlay: 'none' as const }),
+      pluginConfig: {
+        pluginId: action.pluginId,
+        ...(action.returnSettings === undefined ? {} : { returnSettings: action.returnSettings }),
+      },
+    };
   }
   if (action.type === 'close-plugin-config') {
-    return state.pluginConfig === undefined ? state : withoutPluginConfig(state);
+    if (state.pluginConfig === undefined) {
+      return state;
+    }
+    const target = state.pluginConfig.returnSettings;
+    const next = withoutPluginConfig(state);
+    return target === undefined
+      ? next
+      : { ...next, overlay: 'settings', settingsPane: target.pane };
   }
   return undefined;
 }

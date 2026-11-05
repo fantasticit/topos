@@ -9,7 +9,11 @@ import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvi
 import zhCN from 'antd/locale/zh_CN';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 
 import { paintSurfaceRoot, surfaceAppearanceOf, type SurfaceAppearance } from './platform.js';
 import './surface.css';
@@ -38,7 +42,7 @@ export async function mountSurface<Data = undefined>(
     void prepared?.catch(() => undefined);
     const appearance = await surfaceAppearanceOf(client);
     paintSurfaceRoot(document.documentElement, appearance);
-    createRoot(element).render(
+    createRoot(element, surfaceRootOptions()).render(
       <SurfaceConfigProvider
         locale={zhCN}
         scheme={appearance.scheme}

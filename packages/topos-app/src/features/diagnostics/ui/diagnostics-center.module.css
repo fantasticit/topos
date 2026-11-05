@@ -489,3 +489,7 @@
     transition: none;
   }
 }
+
+.endpointDetail > :global(.ant-btn) {
+  align-self: flex-start;
+}

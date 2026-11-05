@@ -122,6 +122,7 @@
 }
 
 .headerCopy {
+  flex: 1;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -258,4 +259,11 @@
 
 :global(html[data-overlay-tuning='on']) :global(.ant-modal-mask) {
   opacity: 0;
+}
+
+.headerActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
 }

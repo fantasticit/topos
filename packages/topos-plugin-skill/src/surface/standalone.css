@@ -89,7 +89,7 @@ body,
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: var(--surface-content);
-  transition: background-color 120ms ease;
+  transition: background-color var(--motion);
 }
 
 .skill-card:hover {
@@ -172,8 +172,8 @@ body,
   right: 8px;
   bottom: 8px;
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -288,5 +288,15 @@ body,
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .skill-detail {
+    padding-inline-end: 60px;
+  }
+  .skill-more {
+    width: 44px;
+    height: 44px;
   }
 }

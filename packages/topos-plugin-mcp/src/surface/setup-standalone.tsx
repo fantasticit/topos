@@ -4,7 +4,11 @@ import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvi
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
 import type { InputRequest } from '@topos/core/protocol';
-import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  surfaceRootOptions,
+  connectPluginSurface,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
 
 import { paintSurfaceRoot, surfaceAppearanceOf, type McpSurfaceAppearance } from './appearance.js';
 import { createMcpPort } from './data/mcp-port.js';
@@ -86,7 +90,7 @@ async function renderSetup(
 }
 
 export async function mountMcpSetupSurface(element: HTMLElement): Promise<() => void> {
-  const root = createRoot(element);
+  const root = createRoot(element, surfaceRootOptions());
   const client = await connectPluginSurface('setup-request', { waitForThemeCommit: true });
   const appearance = await surfaceAppearanceOf(client);
   paintSurfaceRoot(document.documentElement, appearance);
