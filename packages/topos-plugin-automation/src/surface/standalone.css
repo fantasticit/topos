@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
-  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--type-size, 14px);
+  font-family: var(--font, ui-sans-serif), system-ui, sans-serif;
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;
   --card: 0 0% 100%;

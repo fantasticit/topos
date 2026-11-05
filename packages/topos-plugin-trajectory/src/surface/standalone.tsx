@@ -43,6 +43,9 @@ function appearanceOf(value: unknown): SurfaceAppearance {
 function paintAppearance(value: SurfaceAppearance): void {
   document.documentElement.dataset.scheme = value.scheme;
   document.documentElement.style.colorScheme = value.scheme;
+  if (value.typeSize !== undefined) {
+    document.documentElement.style.setProperty('--type-size', `${String(value.typeSize)}px`);
+  }
   if (value.font !== undefined) {
     document.documentElement.style.setProperty('--font-sans', value.font);
   }

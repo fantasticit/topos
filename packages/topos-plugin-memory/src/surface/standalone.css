@@ -6,8 +6,8 @@
  */
 :root {
   color-scheme: light;
-  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
-  font-size: var(--type-size);
+  font-family: var(--font, ui-sans-serif), system-ui, sans-serif;
+  font-size: var(--type-size, 14px);
   line-height: 1.5;
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;
