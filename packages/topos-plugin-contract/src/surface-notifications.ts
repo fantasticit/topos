@@ -1,5 +1,13 @@
 import type { SurfacePlatformRequest } from './surface-bridge.js';
 
+function isNotificationContent(
+  input: Readonly<Record<string, unknown>>,
+): input is { title: string; body: string } {
+  return (
+    typeof input.title === 'string' && input.title.trim() !== '' && typeof input.body === 'string'
+  );
+}
+
 export function parseNotificationRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -10,9 +18,7 @@ export function parseNotificationRequest(
   if (
     capability !== 'notification.deliver' ||
     Object.keys(input).length !== 2 ||
-    typeof input.title !== 'string' ||
-    input.title.trim() === '' ||
-    typeof input.body !== 'string'
+    !isNotificationContent(input)
   ) {
     return null;
   }
