@@ -1729,3 +1729,51 @@ describe('统一加载时限', () => {
     expect(onFailure).toHaveBeenCalledWith('timeout');
   });
 });
+
+it('通知开关变化传入已挂载界面，不需重挂插件', async () => {
+  const { PluginFeedbackLayer } = await import('@/app/composition/PluginFeedback.js');
+  let notify!: () => Promise<unknown>;
+  const mount = vi.fn(
+    (_element: HTMLElement, client: { call(method: string, input?: object): Promise<unknown> }) => {
+      notify = () => client.call('notification.deliver', { title: '提醒', body: '待处理' });
+    },
+  );
+  const call = vi.fn(async () => ({
+    path: '/plugin-surface/opaque/dist/surface.js',
+    nonce: 'nonce',
+    sessionToken: 'session',
+    expiresAt: Date.now() + 300000,
+    generation: 1,
+    execution: 'embedded',
+    exportName: 'mountPluginSurface',
+  }));
+  const bridge = bridgeOf(call);
+  const loadModule = async () => ({ mountPluginSurface: mount });
+  const notifySpy = vi.fn();
+  window.__TOPOS_NOTIFY = notifySpy;
+  const view = (enabled: boolean) => (
+    <PluginFeedbackLayer clientNotifications={enabled} catalog={[]}>
+      <PluginSurfaceHost
+        active
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={{ ...surface, execution: 'embedded' }}
+      />
+    </PluginFeedbackLayer>
+  );
+  try {
+    const rendered = render(view(false));
+    await waitFor(() => expect(mount).toHaveBeenCalledOnce());
+    await expect(notify()).resolves.toEqual({ status: 'disabled' });
+    expect(notifySpy).not.toHaveBeenCalled();
+    rendered.rerender(view(true));
+    await expect(notify()).resolves.toEqual({ status: 'delivered' });
+    expect(notifySpy).toHaveBeenCalledOnce();
+    rendered.rerender(view(false));
+    await expect(notify()).resolves.toEqual({ status: 'disabled' });
+    expect(notifySpy).toHaveBeenCalledOnce();
+    expect(mount).toHaveBeenCalledOnce();
+  } finally {
+    delete window.__TOPOS_NOTIFY;
+  }
+});

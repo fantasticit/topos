@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ClientNotificationsContext } from './plugin-surface-notifications.js';
 
 import styles from './plugin-surface-host.module.css';
 import { appearanceCanReveal } from './plugin-surface-appearance-ready.js';
@@ -75,13 +76,17 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const platform = useRef<SurfacePlatform>({});
   const openPanel = useSurfacePanelOpener();
   const ownRoutes = useSurfaceOwnRoutes()?.(props.surface.pluginId);
-  platform.current = assembleSurfacePlatform(
+  const assembledPlatform = assembleSurfacePlatform(
     props,
     ownRoutes,
     openPanel,
     processGrants.authorize,
     folderPicker,
   );
+  platform.current = {
+    ...assembledPlatform,
+    clientNotifications: useContext(ClientNotificationsContext),
+  };
   const focusAfterRetry = useRef(false);
   const frameLoaded = useRef(false);
   const appearanceReady = useRef<AppearanceConfirmation>(null);

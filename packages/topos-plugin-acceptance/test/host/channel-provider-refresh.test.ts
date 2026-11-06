@@ -167,8 +167,8 @@ describe('消息通道提供方目录', () => {
 
   it('其他提供方后到时，正在发送的消息仍由原适配器完成', async () => {
     const test = fixture();
-    let signalSending = () => undefined;
-    let finishSending = () => undefined;
+    let signalSending: () => void = () => undefined;
+    let finishSending: () => void = () => undefined;
     const sending = new Promise<void>((resolve) => {
       signalSending = resolve;
     });

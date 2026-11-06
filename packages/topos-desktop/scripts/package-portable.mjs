@@ -30,7 +30,11 @@ import {
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(desktopRoot, '..', '..');
 
-function run(command, args, { cwd = desktopRoot, capture = false, discardOutput = false } = {}) {
+export function run(
+  command,
+  args,
+  { cwd = desktopRoot, capture = false, discardOutput = false } = {},
+) {
   const useShell = process.platform === 'win32' && command === 'pnpm';
   let stdio = 'inherit';
   if (capture) {
@@ -44,6 +48,8 @@ function run(command, args, { cwd = desktopRoot, capture = false, discardOutput 
     env: process.env,
     shell: useShell,
     stdio,
+    // 发行包文件清单会超过 Node 默认的 1 MiB 捕获上限。
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (done.status !== 0) {
     const detail = capture || discardOutput ? done.stderr.trim() : '';
@@ -494,8 +500,10 @@ async function main() {
   });
 }
 
-main().catch((error) => {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`[package-portable] 失败：${message}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`[package-portable] 失败：${message}\n`);
+    process.exitCode = 1;
+  });
+}
