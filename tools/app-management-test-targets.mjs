@@ -2,6 +2,16 @@
 export const APP_MANAGEMENT_TARGETS = [
   ['tools/app-management-test-targets.mjs', ['affected-tests.test.ts']],
   [
+    'packages/topos-app/src/features/capabilities/data/plugin-catalog.ts',
+    [
+      'test/features/capabilities/data/plugin-catalog.test.ts',
+      'test/features/capabilities/data/plugin-catalog-brand-icons.test.ts',
+      'test/features/capabilities/data/plugin-catalog-inspector.test.ts',
+      'test/features/capabilities/data/plugin-catalog-mention-sources.test.ts',
+      'test/features/capabilities/data/plugin-catalog-nav.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/features/models/ui/model-pick-step.tsx',
     [
       'test/features/models/ui/model-pick-step.test.tsx',
