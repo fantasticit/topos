@@ -238,7 +238,8 @@ class RuntimeActivationControl {
         request.pluginId !== pluginId &&
         this.#candidatesById.get(pluginId)?.source === 'local';
       const failed = this.#currentVerdicts.get(pluginId)?.state === 'failed';
-      if (enabled.has(pluginId) && !(unrelatedLocal && request.pluginId !== undefined && failed)) {
+      const skipFailedLocal = unrelatedLocal && request.pluginId !== undefined && failed;
+      if (enabled.has(pluginId) && !skipFailedLocal) {
         try {
           await this.#enable(pluginId);
         } catch (error) {
