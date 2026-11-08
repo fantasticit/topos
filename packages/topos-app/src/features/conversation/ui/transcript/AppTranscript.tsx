@@ -751,13 +751,7 @@ function AssistantTurn(props: {
   const meta = props.rows.find((row) => row.speaker !== undefined);
   /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
   const owner = speaker === undefined ? 'host' : 'speaker';
-  const processRows = completedProcessRowsOf(
-    props.rows,
-    state,
-    runStatus,
-    props.pendingIds,
-    props.outcomes ?? {},
-  );
+  const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
   const summarized = processRows.length > 0;
   const contentRows = summarized ? props.rows.filter((row) => !isProcessRow(row)) : props.rows;
   const surfaceView: SurfaceView = {
@@ -788,12 +782,12 @@ function AssistantTurn(props: {
         showState={!summarized}
       />
       <div className={styles.body} data-assistant-body="true">
-        {assistantSurface(contentRows, surfaceView)}
         {summarized ? (
           <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
             {assistantSurface(processRows, surfaceView)}
           </TurnProcessSummary>
         ) : null}
+        {assistantSurface(contentRows, surfaceView)}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
          * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
@@ -964,18 +958,14 @@ function completedProcessRowsOf(
   state: TurnState,
   runStatus: string | undefined,
   pendingIds: readonly string[],
-  outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly GuiRow[] {
   const completed = state === 'completed' || (state === 'settled' && runStatus === 'ok');
   if (!completed) {
     return [];
   }
   const hasRunError = rows.some((row) => row.runError === true);
-  const unresolved = rows.some(
-    (row) =>
-      row.kind === 'request' &&
-      (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
-  );
+  // 与请求卡一致：是否待处理只看宿主名单。转录保留的是发起时的快照，其他窗口作答也不会补本地回执。
+  const unresolved = rows.some((row) => row.kind === 'request' && pendingIds.includes(row.id));
   const active = rows.some((row) => isProcessRow(row) && isActiveProcess(row));
   if (hasRunError || unresolved || active) {
     return [];

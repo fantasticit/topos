@@ -5,7 +5,7 @@ import { durationTextOf } from '@/shared/lib/moment-text.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/features/conversation/ui/transcript/turn-process-summary.module.css';
 
-/** 成功轮次答复之后的一行过程摘要。 */
+/** 成功轮次答复之前的一行过程摘要。 */
 export function TurnProcessSummary(props: {
   count: number;
   durationMs?: number | undefined;
