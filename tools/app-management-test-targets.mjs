@@ -2,6 +2,40 @@
 export const APP_MANAGEMENT_TARGETS = [
   ['tools/app-management-test-targets.mjs', ['affected-tests.test.ts']],
   [
+    'packages/topos-app/src/app/composition/PluginCatalogPane.tsx',
+    [
+      'test/app/composition/plugin-catalog-pane.test.tsx',
+      'test/app/composition/plugins-pane-rejections.test.tsx',
+      'test/integration/capability-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/mention-sources/model/mention-sources.ts',
+    [
+      'test/features/mention-sources/mention-sources.test.tsx',
+      'test/integration/composer-mention-sources.test.tsx',
+    ],
+  ],
+  ...['ui/CapabilityPane.tsx', 'model/command-rejection.ts'].map((file) => [
+    `packages/topos-app/src/features/capabilities/${file}`,
+    [
+      'test/features/capabilities/ui/capability-pane.test.tsx',
+      'test/features/capabilities/model/command-rejection.test.ts',
+      'test/app/composition/plugins-pane-rejections.test.tsx',
+      'test/integration/capability-wire.test.tsx',
+    ],
+  ]),
+  [
+    'packages/topos-app/src/features/capabilities/data/plugin-catalog.ts',
+    [
+      'test/features/capabilities/data/plugin-catalog.test.ts',
+      'test/features/capabilities/data/plugin-catalog-brand-icons.test.ts',
+      'test/features/capabilities/data/plugin-catalog-inspector.test.ts',
+      'test/features/capabilities/data/plugin-catalog-mention-sources.test.ts',
+      'test/features/capabilities/data/plugin-catalog-nav.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/features/models/ui/model-pick-step.tsx',
     [
       'test/features/models/ui/model-pick-step.test.tsx',

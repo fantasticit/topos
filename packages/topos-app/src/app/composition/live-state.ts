@@ -146,6 +146,7 @@ export interface LiveState {
   readonly connected: boolean;
   /** 上一条失败的机器可读码（`SESSION_LOCKED` 一类）。没有就是空串。 */
   readonly lastErrorCode: string;
+  readonly lastErrorPluginIds: readonly string[];
   /** 仅连接故障在首轮数据成功载入后自动清除。 */
   readonly lastErrorSource: 'connection' | 'action';
   /** 上一次失败属于哪条会话。空串表示与会话无关。见 `LiveAction` 的 `error`。 */
@@ -173,6 +174,7 @@ export type LiveAction =
       readonly message: string;
       readonly source?: 'connection' | undefined;
       readonly code?: string | undefined;
+      readonly pluginIds?: readonly string[] | undefined;
       /**
        * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
        *
@@ -279,6 +281,7 @@ export function emptyLive(): LiveState {
     bootstrapped: false,
     connected: false,
     lastErrorCode: '',
+    lastErrorPluginIds: [],
     lastErrorSource: 'action',
     lastErrorSessionId: '',
     lastUserText: '',
@@ -328,18 +331,20 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...state,
       lastError: action.message,
       lastErrorCode: action.code ?? '',
+      lastErrorPluginIds: action.pluginIds ?? [],
       lastErrorSource: action.source ?? 'action',
       lastErrorSessionId: action.sessionId ?? '',
     };
   }
   if (action.type === 'hydrate') {
-    const next =
+    const hydrated =
       action.pluginCommandsRead === 'failed'
         ? {
             ...patched(state, action),
             pluginCommandsRead: failedReadAfter(state.pluginCommandsRead),
           }
         : patched(state, action);
+    const next = withoutRepeatedPluginCleanupHint(hydrated, action.capabilities);
     if (action.sessions === undefined) {
       return next;
     }
@@ -400,6 +405,31 @@ function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): Requ
     ...(action.choiceIds === undefined ? {} : { choiceIds: action.choiceIds }),
     ...(action.approvalScope === undefined ? {} : { approvalScope: action.approvalScope }),
     ...(action.candidateId === undefined ? {} : { candidateId: action.candidateId }),
+  };
+}
+
+/** 目录刷新后已有相同恢复步骤时，撤下操作区中的旧提示。 */
+function withoutRepeatedPluginCleanupHint(
+  state: LiveState,
+  capabilities: LiveState['capabilities'] | undefined,
+): LiveState {
+  if (
+    state.lastErrorCode !== 'PLUGIN_CLEANUP_PENDING' ||
+    state.lastError === '' ||
+    !capabilities?.some(
+      (row) =>
+        state.lastErrorPluginIds.includes(row.packageName) &&
+        row.needsConfig?.endsWith(state.lastError),
+    )
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    lastError: '',
+    lastErrorCode: '',
+    lastErrorPluginIds: [],
+    lastErrorSessionId: '',
   };
 }
 

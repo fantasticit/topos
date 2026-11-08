@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { createHostActions } from '@/app/composition/host-actions.js';
+import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
   loadCapabilities,
   setCapabilityEnabled,
@@ -241,5 +242,73 @@ describe('插件管理面的启停与模型指派', () => {
 
     // 拒绝之后只重读一次开关表把开关弹回去；命令表没有变，不重读。
     expect(bridge.calls.map((one) => one.method)).toEqual(['plugin.set-enabled', 'plugin.list']);
+  });
+
+  it.each([false, true])('清理失败只显示一次恢复提示（行内：%s）', async (inline) => {
+    const target = CAPS[0]!;
+    const refusal = Object.assign(new Error('恢复步骤夹具'), {
+      data: { code: 'PLUGIN_CLEANUP_PENDING', pluginIds: [target.packageName] },
+    });
+    const bridge = fakeBridge({
+      'plugin.set-enabled': refusal,
+      'plugin.list': pluginListWireOf([
+        {
+          ...target,
+          enabled: inline,
+          ...(inline ? { needsConfig: `附加说明。${refusal.message}` } : {}),
+        },
+      ]),
+    });
+    let live = emptyLive();
+    const dispatch = (action: LiveAction) => {
+      live = reduceLive(live, action);
+    };
+    await createHostActions(bridge, 'workspace-1', dispatch).setCapabilityEnabled(
+      target.packageName,
+      inline,
+    );
+    expect(live.lastError).toBe(inline ? '' : refusal.message);
+    expect(live.capabilities).toEqual([expect.objectContaining({ enabled: inline })]);
+  });
+
+  it('后续成功切换时清掉之前的操作提示，保留行内恢复步骤', async () => {
+    const [dependency, dependent] = CAPS;
+    const refusal = Object.assign(new Error('恢复步骤夹具'), {
+      data: { code: 'PLUGIN_CLEANUP_PENDING', pluginIds: [dependent!.packageName] },
+    });
+    const replies: Record<string, unknown> = { 'plugin.set-enabled': refusal, 'plugin.list': WIRE };
+    const bridge = fakeBridge(replies);
+    let live = emptyLive();
+    const dispatch = (action: LiveAction) => {
+      live = reduceLive(live, action);
+    };
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+    await actions.setCapabilityEnabled(dependency!.packageName, false);
+    expect(live.lastError).toBe(refusal.message);
+
+    const unrelated = pluginListWireOf([
+      { ...dependency, needsConfig: refusal.message },
+      dependent,
+    ]);
+    replies['plugin.set-enabled'] = unrelated;
+    replies['plugin.list'] = unrelated;
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastError).toBe(refusal.message);
+
+    const recovered = pluginListWireOf([
+      dependency,
+      { ...dependent, needsConfig: refusal.message },
+    ]);
+    replies['plugin.set-enabled'] = recovered;
+    replies['plugin.list'] = recovered;
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastError).toBe('');
+    expect(live.capabilities).toEqual(
+      expect.arrayContaining([expect.objectContaining({ needsConfig: refusal.message })]),
+    );
+
+    dispatch({ type: 'error', message: '其他操作夹具', code: 'UNRELATED_ERROR' });
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastErrorCode).toBe('UNRELATED_ERROR');
   });
 });

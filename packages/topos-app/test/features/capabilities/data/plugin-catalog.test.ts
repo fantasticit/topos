@@ -124,7 +124,7 @@ describe('通用插件目录', () => {
     expect(rows).toEqual([expect.objectContaining({ id: '@fixture/partial', surfaces: [] })]);
   });
 
-  it('来源不是随应用发布的行整条丢掉——安装来源已删除，界面没有它的展示分支', () => {
+  it('接受本地和发行来源，忽略旧安装来源', () => {
     const row = {
       id: '@fixture/legacy-installed',
       version: '1.0.0',
@@ -135,6 +135,9 @@ describe('通用插件目录', () => {
     };
 
     expect(pluginCatalogRowsOf([{ ...row, source: 'installed' }])).toEqual([]);
+    expect(pluginCatalogRowsOf([{ ...row, source: 'local' }])).toEqual([
+      expect.objectContaining({ id: row.id, source: 'local' }),
+    ]);
     expect(pluginCatalogRowsOf([{ ...row, source: 'bundled' }]).map((one) => one.id)).toEqual([
       row.id,
     ]);

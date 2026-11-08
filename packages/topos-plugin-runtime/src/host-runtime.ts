@@ -6,6 +6,7 @@ import { activatePlugin, type PluginActivation } from './activation.js';
 import {
   activationFailureHasLeaks,
   activationFailureReason,
+  LocalPluginCleanupError,
   PLUGIN_ACTIVATION_ROLLBACK_FAILED,
   PluginReenableBlockedError,
 } from './activation-failure.js';
@@ -29,6 +30,7 @@ import {
   activationBlocksOf,
   executableCompatibilityCandidatesOf,
 } from './native-capability-policy.js';
+import { loadLocalPluginCandidates } from './local-plugin-loader.js';
 import { pluginProtocolBlocks } from './protocol-negotiation.js';
 import { registerStaticCompatibilities } from './static-compatibilities.js';
 import {
@@ -189,10 +191,13 @@ class RuntimeActivationControl {
     }
   }
 
-  setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void> {
+  setEnabledPluginIds(
+    pluginIds: ReadonlySet<string>,
+    request?: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
+  ): Promise<void> {
     const desired = new Set(pluginIds);
     this.#pendingSwitches += 1;
-    const operation = this.#switching.then(() => this.#switch(desired));
+    const operation = this.#switching.then(() => this.#switch(desired, request));
     this.#switching = operation
       .catch(() => undefined)
       .finally(() => {
@@ -207,7 +212,10 @@ class RuntimeActivationControl {
     return this.#closing;
   }
 
-  async #switch(desired: ReadonlySet<string>): Promise<void> {
+  async #switch(
+    desired: ReadonlySet<string>,
+    request: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
+  ): Promise<void> {
     if (this.#closing !== undefined) {
       return;
     }
@@ -226,11 +234,21 @@ class RuntimeActivationControl {
       }
     }
     for (const pluginId of this.#orderedIds) {
-      if (enabled.has(pluginId)) {
+      const unrelatedLocal =
+        request !== undefined &&
+        request.pluginId !== pluginId &&
+        this.#candidatesById.get(pluginId)?.source === 'local';
+      const failed = this.#currentVerdicts.get(pluginId)?.state === 'failed';
+      const skipFailedLocal = unrelatedLocal && request.pluginId !== undefined && failed;
+      if (enabled.has(pluginId) && !skipFailedLocal) {
         try {
           await this.#enable(pluginId);
         } catch (error) {
-          errors.push(error);
+          if (unrelatedLocal) {
+            this.trace?.(`本地插件 ${pluginId} 未能激活：${activationFailureReason(error)}`);
+          } else {
+            errors.push(error);
+          }
         }
       }
     }
@@ -247,8 +265,9 @@ class RuntimeActivationControl {
     const identity = this.identities.get(pluginId);
     if (activation === undefined) {
       if (
-        identity === undefined ||
-        this.registry.generationState(identity) !== 'disabled-with-leaks'
+        this.verdictOf(pluginId).state !== 'disabled-with-leaks' &&
+        (identity === undefined ||
+          this.registry.generationState(identity) !== 'disabled-with-leaks')
       ) {
         this.#setVerdict(pluginId, { state: 'disabled' });
       }
@@ -270,7 +289,7 @@ class RuntimeActivationControl {
         code: 'PLUGIN_REVOKE_FAILED',
         reason: activationFailureReason(failure),
       });
-      throw failure;
+      throw this.#cleanupErrorOf(pluginId, failure);
     }
     this.#setVerdict(pluginId, { state: 'disabled' });
   }
@@ -285,7 +304,7 @@ class RuntimeActivationControl {
       (previousIdentity !== undefined &&
         this.registry.generationState(previousIdentity) === 'disabled-with-leaks');
     if (hasLeaks) {
-      throw new PluginReenableBlockedError(pluginId);
+      throw this.#cleanupErrorOf(pluginId, new PluginReenableBlockedError(pluginId));
     }
     const candidate = this.#candidatesById.get(pluginId);
     if (candidate === undefined) {
@@ -330,8 +349,14 @@ class RuntimeActivationControl {
         code: hasLeaks ? PLUGIN_ACTIVATION_ROLLBACK_FAILED : 'PLUGIN_LOAD_FAILED',
         reason: activationFailureReason(error),
       });
-      throw error;
+      throw hasLeaks ? this.#cleanupErrorOf(pluginId, error) : error;
     }
+  }
+
+  #cleanupErrorOf(pluginId: string, error: unknown): unknown {
+    return this.#candidatesById.get(pluginId)?.source === 'local'
+      ? new LocalPluginCleanupError(pluginId, error)
+      : error;
   }
 
   async #revokeAll(): Promise<void> {
@@ -401,9 +426,20 @@ export async function startPluginRuntimeHost(
           importModule: options.bundled.importModule,
           contentVerification: options.bundled.contentVerification,
         });
-  const candidates = bundled.candidates;
+  const local =
+    options.localRoot === undefined
+      ? { candidates: [], rejected: [] }
+      : await loadLocalPluginCandidates(
+          options.localRoot,
+          options.bundled?.catalog.entries.map((entry) => entry.manifest) ?? [],
+        );
+  const candidates = [...bundled.candidates, ...local.candidates];
+  const diagnostics = [
+    ...bundled.rejected.map((rejected) => ({ ...rejected, source: 'bundled' as const })),
+    ...local.rejected,
+  ];
   options.onStartupTrace?.(
-    `插件发现完成：候选 ${String(candidates.length)} 个，拒绝 ${String(bundled.rejected.length)} 个，` +
+    `插件发现完成：候选 ${String(candidates.length)} 个，拒绝 ${String(diagnostics.length)} 个，` +
       `耗时 ${String(Math.round(performance.now() - discoveryStartedAt))}ms`,
   );
   const enabled =
@@ -454,10 +490,6 @@ export async function startPluginRuntimeHost(
     deferred,
     options.onStartupTrace,
   );
-  const diagnostics = bundled.rejected.map((rejected) => ({
-    ...rejected,
-    source: 'bundled' as const,
-  }));
   const runtime: PluginRuntimeHost = {
     registry,
     get catalog() {
@@ -471,8 +503,8 @@ export async function startPluginRuntimeHost(
     snapshot() {
       return snapshots.snapshot();
     },
-    setEnabledPluginIds(pluginIds: ReadonlySet<string>) {
-      return control.setEnabledPluginIds(pluginIds);
+    setEnabledPluginIds(pluginIds, request) {
+      return control.setEnabledPluginIds(pluginIds, request);
     },
     revoke() {
       return control.revoke();

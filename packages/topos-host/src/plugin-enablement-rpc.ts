@@ -20,7 +20,12 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  localPluginCleanupIds,
+  type PluginEnablementState,
+  type PluginRuntimeCatalogEntry,
+  type PluginRuntimeHost,
+} from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { pluginEnablementFrom } from './enabled-plugin-set.js';
@@ -122,6 +127,31 @@ export function pluginEnablementRowOf(
   });
 }
 
+const CLEANUP_RESTART_HINT = '插件未能完成清理。请重新启动应用，再尝试启用插件。';
+
+/** 本地插件的运行状态与启停偏好不同步时，复用列表的处理提示。 */
+function localRuntimeIssueOf(entry: PluginRuntimeCatalogEntry): string | undefined {
+  if (entry.source !== 'local') {
+    return undefined;
+  }
+  switch (entry.state) {
+    case 'failed':
+      return '插件未能加载。请检查插件包后重新启动应用。';
+    case 'disabled-with-leaks':
+      return CLEANUP_RESTART_HINT;
+    case 'disabled':
+      return '插件尚未启动。请确认所需插件已启用并正常运行。';
+    case 'unavailable':
+      return entry.code === 'PLUGIN_NATIVE_CAPABILITY_UNAVAILABLE'
+        ? '此插件请求了本地插件不支持的能力。请调整插件包后重新启动应用。'
+        : '插件当前不可用。请检查插件包及其依赖后重新启动应用。';
+    case 'incompatible':
+      return '插件与当前应用版本不兼容。请换用兼容的插件包后重新启动应用。';
+    default:
+      return undefined;
+  }
+}
+
 /** `plugin.list`：目录行 + 每一行的启用状态与模型指派。 */
 export async function listPluginRows(host: ToposHost): Promise<readonly PluginListRow[]> {
   const [disabled, doc] = await Promise.all([
@@ -158,7 +188,7 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
                 entry.manifest,
                 state,
                 bindings,
-                readiness.get(state.pluginId),
+                localRuntimeIssueOf(entry) ?? readiness.get(state.pluginId),
               ),
             }),
           ];
@@ -167,10 +197,13 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
 }
 
 /** 宿主开放监听前、以及每次拨动之后，把同一份判定兑现到激活控制器与后台服务。 */
-export async function refreshPluginBackgroundServices(host: ToposHost): Promise<void> {
+export async function refreshPluginBackgroundServices(
+  host: ToposHost,
+  request?: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
+): Promise<void> {
   const disabled = await readDisabledCapabilities(host.process.docs);
   try {
-    await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested);
+    await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested, request);
   } finally {
     // 即使有插件激活失败，已成功激活的后台服务仍要启动；运行集合按最新目录重算。
     const runnable = pluginEnablementFrom(host, disabled).runnable;
@@ -257,7 +290,18 @@ export async function setPluginEnabled(
     disabled.add(manifest.capability.key);
   }
   await writeDisabledCapabilities(host.process.docs, disabled);
-  await refreshPluginBackgroundServices(host);
+  try {
+    await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
+  } catch (error) {
+    const pluginIds = localPluginCleanupIds(error);
+    if (pluginIds.length > 0) {
+      throw new HostError('PLUGIN_CLEANUP_PENDING', CLEANUP_RESTART_HINT, {
+        cause: error,
+        details: { pluginIds },
+      });
+    }
+    throw error;
+  }
   return listPluginRows(host);
 }
 

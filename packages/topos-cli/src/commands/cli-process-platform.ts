@@ -30,10 +30,13 @@ export function createCliProcessPlatform(options: CliProcessPlatformOptions) {
     docs: options.runtime.docs,
     home: options.runtime.home,
     environment: options.environment,
-    catalogOf: (plugin) =>
-      options.catalog.find(
-        (entry) => entry.manifest.id === plugin.id && entry.manifest.version === plugin.version,
-      ),
+    catalogOf: (plugin) => {
+      const entry = options.catalog.find(
+        (candidate) =>
+          candidate.manifest.id === plugin.id && candidate.manifest.version === plugin.version,
+      );
+      return entry?.source === 'bundled' ? { ...entry, source: entry.source } : undefined;
+    },
     ...(options.deployment === undefined ? {} : { deployment: options.deployment }),
     ...(options.resolver === undefined ? {} : { resolver: options.resolver }),
     ...(options.backend === undefined ? {} : { backend: options.backend }),

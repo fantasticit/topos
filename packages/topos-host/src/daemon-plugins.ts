@@ -2,6 +2,8 @@
  * 后台服务的插件运行时：发现目录、跑迁移，再按模式激活或只做发现
  * （`plugin-activation-gate.ts`）。从 `main.ts` 分出来，那边要守单文件行数上限。
  */
+import path from 'node:path';
+
 import { createProcessContext } from '@topos/core';
 import {
   migrationBlocksOf,
@@ -38,6 +40,12 @@ export async function startDaemonPlugins(parts: DaemonPluginParts): Promise<Plug
     ...(catalogRoot === undefined || verification === undefined
       ? {}
       : { bundledRoot: catalogRoot, bundledContentVerification: verification }),
+    localRoot: path.join(target.home, 'plugins'),
+    // 本地包等宿主读到用户启停偏好后再载入，覆盖同步与延后两种启动模式。
+    enabled: (manifest, source) =>
+      source === 'local'
+        ? options.deferPluginActivation === true
+        : manifest.capability.defaultEnabled,
     // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
     onProjectionDropped: (notice) => {
       stderr.write(projectionDroppedLogLine(notice));
@@ -56,6 +64,11 @@ export async function startDaemonPlugins(parts: DaemonPluginParts): Promise<Plug
       }
     },
   });
+  for (const diagnostic of plugins.diagnostics) {
+    if (diagnostic.source === 'local') {
+      log.write(`[topos-host] plugin-local ${diagnostic.packageRoot}：${diagnostic.reason}`);
+    }
+  }
   return plugins;
 }
 

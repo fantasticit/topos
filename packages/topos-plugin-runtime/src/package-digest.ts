@@ -78,6 +78,9 @@ export async function pluginPackageDigest(
   root: string,
   options: PluginPackageDigestOptions = {},
 ): Promise<string> {
+  if (!(await lstat(root)).isDirectory()) {
+    throw new Error(`插件包根必须是真实目录：${root}。`);
+  }
   const lines = await fileDigests(root, root, options);
   return `sha256:${sha256([...lines].sort().join('\n'))}`;
 }

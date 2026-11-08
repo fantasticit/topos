@@ -174,13 +174,14 @@ async function toggleCapability(
      * 只有宿主的业务拒绝（带宿主错误码：钉死、被必备插件依赖、环境变量锁定）才原样说出宿主的理由；
      * 连接断开等非宿主错误的文本是技术细节，不给用户，走通用句（control/rules/user-facing-copy.md）。
      */
-    const message = codeOf(error) === undefined ? '' : messageOf(error);
+    const code = codeOf(error);
+    const message = code === undefined ? '' : messageOf(error);
     dispatch({
       type: 'error',
       message:
-        message !== ''
-          ? message
-          : `「${title}」无法切换。请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。`,
+        message ||
+        `「${title}」无法切换。请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。`,
+      ...(code === 'PLUGIN_CLEANUP_PENDING' ? { code, pluginIds: cleanupPluginIdsOf(error) } : {}),
     });
     // 拉一次真实状态回来：用户点过的那个开关得弹回它本来的样子。
     dispatch({ type: 'hydrate', capabilities });
@@ -194,6 +195,11 @@ async function toggleCapability(
   await refreshPluginCommands(bridge, dispatch);
   // 启停改变哪些插件界面可用：检视分区、路由与转录卡片都按新目录撤下或出现。
   await refreshPluginCatalog(bridge, dispatch);
+}
+
+function cleanupPluginIdsOf(error: unknown): readonly string[] {
+  const ids = (error as { data?: { pluginIds?: unknown } } | undefined)?.data?.pluginIds;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
 }
 
 async function deleteSummonEntry(

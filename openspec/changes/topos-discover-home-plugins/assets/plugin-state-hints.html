@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>本地插件未运行 · 状态提示初稿</title>
+<style>
+  body { margin: 28px; background: #edeef0; color: #1d2128; font: 14px system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  header p { margin: 0 0 20px; color: #474c57; }
+  main { display: flex; align-items: start; gap: 20px; }
+  section { width: 425px; }
+  section + section { width: 330px; }
+  h2 { font-size: 13px; font-weight: 500; margin: 0 0 10px; }
+  article { border-radius: 12px; padding: 18px; background: #fff; }
+  section + section article { background: #22252b; color: #f1f2f4; }
+  h3 { margin: 0 0 8px; font-size: 18px; }
+  .row { display: grid; grid-template-columns: 22px 1fr 32px; gap: 9px; align-items: start; padding: 12px 0; }
+  .row + .row { border-top: 1px solid #80808042; }
+  .icon { border: 1px solid #808080a0; border-radius: 4px; width: 15px; height: 15px; }
+  .switch { width: 32px; height: 18px; border-radius: 20px; background: #2859d4; position: relative; }
+  .switch::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: white; position: absolute; right: 2px; top: 2px; }
+  .focus { outline: 2px solid #89a9ff; outline-offset: 3px; }
+  p { margin: 4px 0 0; line-height: 1.5; }
+  .description { opacity: .76; }
+  .notice { color: #914500; }
+  section + section .notice { color: #ffc278; }
+</style>
+<header><h1>本地插件未运行 · 状态提示</h1><p>版本 4 · 设计初稿 · 保留开关偏好，在说明下方解释未运行的原因。</p></header>
+<main>
+  <section><h2>03 · 亮色：按原因提供下一步</h2><article>
+    <h3>插件状态</h3>
+    <div class="row"><span class="icon"></span><div><strong>批量整理</strong><p class="description">整理工作区中的资料。</p><p class="notice">此插件请求了本地插件不支持的能力。请调整插件包后重新启动应用。</p></div><span class="switch"></span></div>
+    <div class="row"><span class="icon"></span><div><strong>资料处理</strong><p class="notice">插件与当前应用版本不兼容。请换用兼容的插件包后重新启动应用。</p></div><span class="switch"></span></div>
+    <div class="row"><span class="icon"></span><div><strong>摘要整理</strong><p class="notice">插件当前不可用。请检查插件包及其依赖后重新启动应用。</p></div><span class="switch"></span></div>
+  </article></section>
+  <section><h2>04 · 暗色窄窗：提示换行，开关保留焦点</h2><article>
+    <h3>插件状态</h3>
+    <div class="row"><span class="icon"></span><div><strong>归档索引</strong><p class="notice">插件尚未启动。请确认所需插件已启用并正常运行。</p></div><span class="switch focus"></span></div>
+    <div class="row"><span class="icon"></span><div><strong>清单整理</strong><p class="notice">上次停用未完成。请重新启动应用，再尝试启用插件。</p></div><span class="switch"></span></div>
+    <div class="row"><span class="icon"></span><div><strong>文档整理</strong><p class="notice">插件未能加载。请检查插件包后重新启动应用。</p></div><span class="switch"></span></div>
+  </article></section>
+</main>
+</html>
