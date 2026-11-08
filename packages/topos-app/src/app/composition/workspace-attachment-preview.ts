@@ -11,7 +11,7 @@ export function createWorkspaceAttachmentPreview(
   open?: (path: string) => void,
 ): AttachmentPreviewPort {
   return {
-    open,
+    ...(open === undefined ? {} : { open }),
     async read(path, signal) {
       const result = await browser.read(workspaceId, path, signal, { singleChunk: true });
       const token = result.mediaPreviewToken;

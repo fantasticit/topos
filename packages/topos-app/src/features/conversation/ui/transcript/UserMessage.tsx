@@ -8,7 +8,10 @@ export function UserMessage(props: { text: string; onOpenFile?: (id: string) => 
   const { body, attachments } = splitAttachments(props.text);
   return (
     <>
-      <AttachmentCards attachments={attachments} onOpen={props.onOpenFile} />
+      <AttachmentCards
+        attachments={attachments}
+        {...(props.onOpenFile === undefined ? {} : { onOpen: props.onOpenFile })}
+      />
       {body === '' ? null : (
         <span>
           <MentionText

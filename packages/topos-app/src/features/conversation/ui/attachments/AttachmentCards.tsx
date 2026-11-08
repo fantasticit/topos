@@ -12,9 +12,11 @@ const VISUAL_ICONS = { image: ImageIcon, video: FilmStrip };
 export function AttachmentCards(props: {
   attachments: readonly Mention[];
   onRemove?: (id: string) => void;
-  onOpen?: ((id: string) => void) | undefined;
+  onOpen?: (id: string) => void;
 }) {
   const port = useContext(AttachmentPreviewContext);
+  const onOpen = port?.open ?? props.onOpen;
+  const onRemove = props.onRemove;
   if (props.attachments.length === 0) {
     return null;
   }
@@ -24,8 +26,8 @@ export function AttachmentCards(props: {
         <AttachmentCard
           key={file.id}
           file={file}
-          onOpen={port?.open ?? props.onOpen}
-          onRemove={props.onRemove}
+          {...(onOpen === undefined ? {} : { onOpen })}
+          {...(onRemove === undefined ? {} : { onRemove })}
         />
       ))}
     </ul>
@@ -34,8 +36,8 @@ export function AttachmentCards(props: {
 
 function AttachmentCard(props: {
   file: Mention;
-  onOpen?: ((id: string) => void) | undefined;
-  onRemove?: ((id: string) => void) | undefined;
+  onOpen?: (id: string) => void;
+  onRemove?: (id: string) => void;
 }) {
   const { file, onOpen, onRemove } = props;
   const name = file.id.split('/').at(-1) ?? file.label;

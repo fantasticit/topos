@@ -88,7 +88,7 @@ export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | und
     [browser, workspaceId, canOpenAttachment, openFile],
   );
   return {
-    attachmentPreview,
+    attachmentPreviewProps: attachmentPreview === undefined ? {} : { attachmentPreview },
     open,
     close,
     references,

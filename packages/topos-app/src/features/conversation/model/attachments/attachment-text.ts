@@ -11,7 +11,7 @@ export function isAttachment(mention: Mention): boolean {
   return mention.id
     .slice(UPLOAD_PREFIX.length)
     .split('/')
-    .every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
+    .every((part) => !['', '.', '..'].includes(part) && !part.includes('\\'));
 }
 
 /** 只在展示时拆出附件。会话正文继续存原有文件引用，旧消息也可回放。 */

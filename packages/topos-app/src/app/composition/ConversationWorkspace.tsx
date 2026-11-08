@@ -150,7 +150,7 @@ export interface ConversationWorkspaceProps {
    * 右栏里预览的 Markdown 文件、插件界面里的正文不在工作区根目录的语境里，照旧降级为文字。
    */
   readonly localReferences?: LocalReferenceResolver | undefined;
-  readonly attachmentPreview?: AttachmentPreviewPort | undefined;
+  readonly attachmentPreview?: AttachmentPreviewPort;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
