@@ -143,6 +143,22 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
     }
   });
 
+  test('文件预览的纯 CSS 审计只跟随样式改动', () => {
+    const packages = repositoryWorkspaces();
+    const audit = 'test/integration/library-preview-overflow.test.ts';
+    const plansFor = (file: string) => {
+      const files = [`packages/topos-ui/src/shared/file-preview/ui/${file}`];
+      return testPlansForChanges(
+        files,
+        affectedWorkspaceNames(files, packages),
+        packages,
+        false,
+      ).flatMap((plan) => plan.tests ?? []);
+    };
+    expect(plansFor('FilePreviewPane.tsx')).not.toContain(audit);
+    expect(plansFor('file-preview-pane.module.css')).toContain(audit);
+  });
+
   test('Windows 可验证共享用例登记表和命令接线自身的改动', () => {
     const packages = repositoryWorkspaces();
     const files = ['tools/shared-ui-test-targets.mjs', 'tools/push-test-batches.mjs'];

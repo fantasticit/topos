@@ -27,7 +27,6 @@ const filePreview = [
       'test/features/file-preview/ui/FilePreviewPane.test.tsx',
       'test/features/workspaces/ui/workspace-file-browser.test.tsx',
       'test/features/workspaces/ui/workspace-file-browser.browser.test.ts',
-      'test/integration/library-preview-overflow.test.ts',
     ],
   ],
 ];
@@ -53,7 +52,10 @@ const TARGETS = new Map([
   ['shared/ui/PaneTabs.tsx', paneTabs],
   ['shared/ui/pane-tabs.module.css', paneTabs],
   ['shared/file-preview/ui/FilePreviewPane.tsx', filePreview],
-  ['shared/file-preview/ui/file-preview-pane.module.css', filePreview],
+  [
+    'shared/file-preview/ui/file-preview-pane.module.css',
+    [...filePreview, [APP, ['test/integration/library-preview-overflow.test.ts']]],
+  ],
   ['shared/theme/antd-theme.ts', antdTheme],
   [
     'shared/theme/theme.ts',
