@@ -11,6 +11,10 @@ export {
 } from '@/features/conversation/ui/transcript/live-instance-context.js';
 export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { type ComposerDockProps } from '@/features/conversation/ui/composer/ComposerDock.js';
+export {
+  AttachmentPreviewContext,
+  type AttachmentPreviewPort,
+} from '@/features/conversation/ui/attachments/attachment-preview.js';
 export { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';

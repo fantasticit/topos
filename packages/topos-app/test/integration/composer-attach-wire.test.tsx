@@ -34,7 +34,8 @@ describe('接线：App 把上传接到宿主上', () => {
       'workspace.list': [{ id: 'main', name: 'main' }],
       'workspace.upload.begin': { uploadId: 'u1' },
       'workspace.upload.append': { bytes: 6 },
-      'workspace.upload.finish': { path: 'uploads/宿主起的名.txt' },
+      'workspace.upload.finish': { path: 'uploads/宿主起的名.png' },
+      'workspace.browser.read': { mediaType: 'image/png', bytes: 'AQID', revision: '1' },
     };
     host.call = async (method, params) => {
       const reply = await original(method, params);
@@ -62,7 +63,12 @@ describe('接线：App 把上传接到宿主上', () => {
 
     // 插进去的是**宿主给的路径**，不是客户端拿文件名拼的。
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/宿主起的名.txt"]')).not.toBeNull();
+      const card = document.querySelector('[data-attachment-card="uploads/宿主起的名.png"]');
+      expect(card?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AQID');
+    });
+    expect(host.calls.find((entry) => entry.method === 'workspace.browser.read')?.params).toEqual({
+      workspaceId: 'main',
+      path: 'uploads/宿主起的名.png',
     });
   });
 
@@ -102,7 +108,9 @@ describe('接线：App 把上传接到宿主上', () => {
     expect(host.calls.some((entry) => entry.method.startsWith('workspace.upload.'))).toBe(false);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/宿主起的名.pdf"]')).not.toBeNull();
+      expect(
+        document.querySelector('[data-attachment-card="uploads/宿主起的名.pdf"]'),
+      ).not.toBeNull();
     });
   });
 });

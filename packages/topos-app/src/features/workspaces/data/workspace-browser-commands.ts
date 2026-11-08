@@ -11,7 +11,7 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
         offset,
       })) as Awaited<ReturnType<WorkspaceBrowserPort['list']>>;
     },
-    async read(workspaceId, path, signal) {
+    async read(workspaceId, path, signal, options) {
       type Preview = Awaited<ReturnType<WorkspaceBrowserPort['read']>>;
       const chunks: string[] = [];
       let offset = 0;
@@ -57,6 +57,9 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
         chunks.push(chunk.bytes);
         if (next === null || next === undefined) {
           return { ...first, bytes: chunks.join('') };
+        }
+        if (options?.singleChunk === true) {
+          throw new RangeError('文件超出缩略图预览大小限制。');
         }
         offset = next;
       }

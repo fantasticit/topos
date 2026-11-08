@@ -64,6 +64,22 @@ describe('用户消息', () => {
     expect(opened).toEqual(['notes.md']);
   });
 
+  it('回放上传引用时只显示一张可打开的卡，普通引用留在正文', () => {
+    const opened: string[] = [];
+    const view = render(
+      <UserMessage
+        text={'看看 @file{notes.md}\n@file{uploads/a.png|a.png}'}
+        onOpenFile={(id) => opened.push(id)}
+      />,
+    );
+    const card = view.container.querySelector('[data-attachment-card="uploads/a.png"]');
+    expect(card?.querySelector('[data-attachment-remove]')).toBeNull();
+    card?.querySelector('button')?.click();
+    expect(opened).toEqual(['uploads/a.png']);
+    expect(view.container.querySelector('[data-mention-id="uploads/a.png"]')).toBeNull();
+    expect(view.container.querySelector('[data-mention-id="notes.md"]')).not.toBeNull();
+  });
+
   it('专家芯片不挂点击——它没有可打开的东西', () => {
     const view = render(<UserMessage text="@expert{a}" onOpenFile={() => undefined} />);
 
