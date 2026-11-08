@@ -478,7 +478,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     const settling = createPluginSettling(host, {
       deferred: options.deferPluginActivation === true,
       activate: async () => {
-        await refreshPluginBackgroundServices(host, true);
+        await refreshPluginBackgroundServices(host, {});
         // 启用集合兑现之后：提供方加载失败的那些召唤在后台取消（不拖住开放监听）。
         sweepOrphanedSummons(host);
       },

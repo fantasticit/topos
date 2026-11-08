@@ -190,10 +190,13 @@ class RuntimeActivationControl {
     }
   }
 
-  setEnabledPluginIds(pluginIds: ReadonlySet<string>, startup = false): Promise<void> {
+  setEnabledPluginIds(
+    pluginIds: ReadonlySet<string>,
+    request?: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
+  ): Promise<void> {
     const desired = new Set(pluginIds);
     this.#pendingSwitches += 1;
-    const operation = this.#switching.then(() => this.#switch(desired, startup));
+    const operation = this.#switching.then(() => this.#switch(desired, request));
     this.#switching = operation
       .catch(() => undefined)
       .finally(() => {
@@ -208,7 +211,10 @@ class RuntimeActivationControl {
     return this.#closing;
   }
 
-  async #switch(desired: ReadonlySet<string>, startup: boolean): Promise<void> {
+  async #switch(
+    desired: ReadonlySet<string>,
+    request: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
+  ): Promise<void> {
     if (this.#closing !== undefined) {
       return;
     }
@@ -227,12 +233,17 @@ class RuntimeActivationControl {
       }
     }
     for (const pluginId of this.#orderedIds) {
-      if (enabled.has(pluginId)) {
+      const unrelatedLocal =
+        request !== undefined &&
+        request.pluginId !== pluginId &&
+        this.#candidatesById.get(pluginId)?.source === 'local';
+      const failed = this.#currentVerdicts.get(pluginId)?.state === 'failed';
+      if (enabled.has(pluginId) && !(unrelatedLocal && request.pluginId !== undefined && failed)) {
         try {
           await this.#enable(pluginId);
         } catch (error) {
-          if (startup && this.#candidatesById.get(pluginId)?.source === 'local') {
-            this.trace?.(`本地插件 ${pluginId} 未能启动：${activationFailureReason(error)}`);
+          if (unrelatedLocal) {
+            this.trace?.(`本地插件 ${pluginId} 未能激活：${activationFailureReason(error)}`);
           } else {
             errors.push(error);
           }
@@ -483,8 +494,8 @@ export async function startPluginRuntimeHost(
     snapshot() {
       return snapshots.snapshot();
     },
-    setEnabledPluginIds(pluginIds: ReadonlySet<string>, startup?: boolean) {
-      return control.setEnabledPluginIds(pluginIds, startup);
+    setEnabledPluginIds(pluginIds, request) {
+      return control.setEnabledPluginIds(pluginIds, request);
     },
     revoke() {
       return control.revoke();

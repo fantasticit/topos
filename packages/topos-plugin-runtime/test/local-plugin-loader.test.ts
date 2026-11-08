@@ -17,7 +17,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function manifestText(id: string, key: string, environmentKey?: string): string {
+function manifestText(
+  id: string,
+  key: string,
+  environmentKey?: string,
+  modelSlot?: string,
+): string {
   return JSON.stringify({
     name: id,
     version: '1.0.0',
@@ -31,7 +36,16 @@ function manifestText(id: string, key: string, environmentKey?: string): string 
         description: '验证目录发现。',
         defaultEnabled: true,
         dependencies: [],
-        modelSlots: [],
+        modelSlots:
+          modelSlot === undefined
+            ? []
+            : [
+                {
+                  key: modelSlot,
+                  title: '模型槽夹具',
+                  requirements: { anyOf: [{ purpose: 'chat' }] },
+                },
+              ],
       },
       declares: {
         tools: [],
@@ -60,7 +74,7 @@ async function writePackage(dir: string, manifest: string): Promise<string> {
 describe('本地插件发现', () => {
   it('拒绝重复身份、坏包和包内符号链接，只装配其余第一层包', async () => {
     const reserved = parseToposPluginManifest(
-      manifestText('@fixture/reserved', 'reserved', 'FIXTURE_RESERVED'),
+      manifestText('@fixture/reserved', 'reserved', 'FIXTURE_RESERVED', 'fixture-slot'),
     );
     const good = await writePackage('good', manifestText('@fixture/good', 'good'));
     const linked = await writePackage('linked', manifestText('@fixture/linked', 'linked'));
@@ -68,6 +82,10 @@ describe('本地插件发现', () => {
     await Promise.all([
       writePackage('same-id', manifestText(reserved.id, 'same-id')),
       writePackage('same-key', manifestText('@fixture/same-key', 'reserved')),
+      writePackage(
+        'same-slot',
+        manifestText('@fixture/same-slot', 'same-slot', undefined, 'fixture-slot'),
+      ),
       writePackage('same-env', manifestText('@fixture/same-env', 'same-env', 'FIXTURE_RESERVED')),
       writePackage('duplicate-a', manifestText('@fixture/duplicate', 'duplicate-a')),
       writePackage('duplicate-b', manifestText('@fixture/duplicate', 'duplicate-b')),
@@ -87,6 +105,7 @@ describe('本地插件发现', () => {
       'same-env',
       'same-id',
       'same-key',
+      'same-slot',
     ]);
   });
 

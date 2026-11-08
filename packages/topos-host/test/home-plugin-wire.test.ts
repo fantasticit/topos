@@ -10,19 +10,19 @@ import { tempHome } from '@test/support.js';
 
 const pluginId = '@fixture/local-candidate';
 
-async function plantCandidate(home: string): Promise<string> {
-  const root = path.join(home, 'plugins', 'candidate');
+async function plantCandidate(home: string, id = pluginId): Promise<string> {
+  const root = path.join(home, 'plugins', id.slice(id.lastIndexOf('/') + 1));
   await mkdir(root, { recursive: true });
   await writeFile(
     path.join(root, 'package.json'),
     JSON.stringify({
-      name: pluginId,
+      name: id,
       version: '1.0.0',
       toposPlugin: {
         protocol: '1.0',
         runtime: { entry: 'index.mjs' },
         capability: {
-          key: 'fixture-local-candidate',
+          key: id,
           title: '本地扩展',
           description: '本地扩展测试夹具',
           defaultEnabled: true,
@@ -124,16 +124,39 @@ describe('桌面宿主发现本地插件', () => {
       }
     }
   });
-  it('本地插件入口抛错时同步启动的后台服务仍可用', async () => {
+  it('坏本地包不阻断后台启动或其他插件的启停', async () => {
     const home = await tempHome();
     const root = await plantCandidate(home);
     await writeFile(path.join(root, 'index.mjs'), "throw new Error('夹具载入失败');");
+    const healthyId = '@fixture/healthy-candidate';
+    await plantCandidate(home, healthyId);
     try {
       const daemon = await startDaemon({ target: { home, userId: 'local' }, argv: [] });
       try {
+        const rpc = (method: string, params: Record<string, unknown> = {}) =>
+          dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method, params });
+        expect(await rpc('plugin.list')).toMatchObject({
+          result: expect.arrayContaining([
+            expect.objectContaining({
+              id: pluginId,
+              state: 'failed',
+              enablement: expect.objectContaining({ needsConfig: expect.any(String) }),
+            }),
+            expect.objectContaining({ id: healthyId, state: 'active' }),
+          ]),
+        });
         expect(
-          await dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method: 'plugin.list' }),
-        ).toMatchObject({ result: [expect.objectContaining({ id: pluginId, state: 'failed' })] });
+          await rpc('plugin.set-enabled', { pluginId: healthyId, enabled: false }),
+        ).toMatchObject({
+          result: expect.arrayContaining([
+            expect.objectContaining({
+              id: pluginId,
+              state: 'failed',
+              enablement: expect.objectContaining({ needsConfig: expect.any(String) }),
+            }),
+            expect.objectContaining({ id: healthyId, state: 'disabled' }),
+          ]),
+        });
       } finally {
         await daemon.stop();
       }

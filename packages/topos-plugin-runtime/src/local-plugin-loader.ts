@@ -135,7 +135,7 @@ export async function loadLocalPluginCandidates(
     ...results.flatMap((one) => ('manifest' in one ? [one.manifest] : [])),
   ];
   const duplicateIds = duplicatePluginIds(manifests);
-  const capabilityConflicts = duplicateCapabilityIdentities(manifests);
+  const capabilityConflicts = duplicateCapabilityIdentities(manifests, true);
   for (const result of results) {
     if (!('manifest' in result)) {
       rejected.push(result);

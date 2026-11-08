@@ -45,12 +45,20 @@ export function pluginModelSlotIssueOf(manifest: ToposPluginManifest): string | 
   return undefined;
 }
 
+function modelSlotIdentitiesOf(manifest: ToposPluginManifest): readonly string[] {
+  return manifest.capability.modelSlots.flatMap((slot) => {
+    const key = recordOf(slot)?.key;
+    return typeof key === 'string' ? [`模型槽键 ${key}`] : [];
+  });
+}
+
 /**
  * 能力键与环境键在目录内必须各自唯一：键是落盘偏好与 `capabilities.isEnabled` 的寻址，环境键是部署方
  * 开关；两个插件共用一个，拨一个就同时拨了两个。冲突的插件**一并**拒绝，不按目录顺序择一。
  */
 export function duplicateCapabilityIdentities(
   manifests: readonly ToposPluginManifest[],
+  includeModelSlots = false,
 ): ReadonlyMap<string, string> {
   const owners = new Map<string, string[]>();
   for (const manifest of manifests) {
@@ -58,6 +66,7 @@ export function duplicateCapabilityIdentities(
     for (const identity of [
       `能力键 ${key}`,
       ...(environmentKey === undefined ? [] : [`环境键 ${environmentKey}`]),
+      ...(includeModelSlots ? modelSlotIdentitiesOf(manifest) : []),
     ]) {
       owners.set(identity, [...(owners.get(identity) ?? []), manifest.id]);
     }

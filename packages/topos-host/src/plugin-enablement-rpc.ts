@@ -20,7 +20,11 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type {
+  PluginEnablementState,
+  PluginRuntimeCatalogEntry,
+  PluginRuntimeHost,
+} from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { pluginEnablementFrom } from './enabled-plugin-set.js';
@@ -158,7 +162,9 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
                 entry.manifest,
                 state,
                 bindings,
-                readiness.get(state.pluginId),
+                entry.source === 'local' && entry.state === 'failed'
+                  ? '插件加载失败。请检查插件包并重新启动应用。'
+                  : readiness.get(state.pluginId),
               ),
             }),
           ];
@@ -169,11 +175,11 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
 /** 宿主开放监听前、以及每次拨动之后，把同一份判定兑现到激活控制器与后台服务。 */
 export async function refreshPluginBackgroundServices(
   host: ToposHost,
-  startup?: boolean,
+  request?: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
 ): Promise<void> {
   const disabled = await readDisabledCapabilities(host.process.docs);
   try {
-    await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested, startup);
+    await setCatalogPluginsEnabled(host, pluginEnablementFrom(host, disabled).requested, request);
   } finally {
     // 即使有插件激活失败，已成功激活的后台服务仍要启动；运行集合按最新目录重算。
     const runnable = pluginEnablementFrom(host, disabled).runnable;
@@ -260,7 +266,7 @@ export async function setPluginEnabled(
     disabled.add(manifest.capability.key);
   }
   await writeDisabledCapabilities(host.process.docs, disabled);
-  await refreshPluginBackgroundServices(host);
+  await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
   return listPluginRows(host);
 }
 

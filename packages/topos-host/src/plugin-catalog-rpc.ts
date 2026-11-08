@@ -38,9 +38,9 @@ export function installPluginCatalog(
 export async function setCatalogPluginsEnabled(
   host: ToposHost,
   pluginIds: ReadonlySet<string>,
-  startup?: boolean,
+  request?: Parameters<PluginRuntimeHost['setEnabledPluginIds']>[1],
 ): Promise<void> {
-  await activationControls.get(host)?.setEnabledPluginIds(pluginIds, startup);
+  await activationControls.get(host)?.setEnabledPluginIds(pluginIds, request);
 }
 
 export type PluginCatalogSurfaceRow = Omit<PluginSurfaceDeclaration, 'entry'>;

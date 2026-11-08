@@ -72,8 +72,11 @@ export interface PluginRuntimeHost {
   readonly diagnostics: readonly PluginRuntimeDiagnostic[];
   readonly disabledPluginIds: readonly string[];
   snapshot(): PluginRuntimeSnapshot;
-  /** 初始装配时，本地插件激活失败只记录在该插件的状态中。 */
-  setEnabledPluginIds(pluginIds: ReadonlySet<string>, startup?: boolean): Promise<void>;
+  /** 装配或切换时，其他本地插件的激活失败只记入各自状态。 */
+  setEnabledPluginIds(
+    pluginIds: ReadonlySet<string>,
+    request?: { readonly pluginId?: string },
+  ): Promise<void>;
   revoke(): Promise<void>;
 }
 
