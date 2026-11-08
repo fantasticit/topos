@@ -416,18 +416,18 @@ function ConnectorRouting(props: {
         <Form.Item
           label="允许的成员 ID"
           name="allowedSenders"
-          extra="留空允许所有成员。填写成员 ID 后，仅接收名单内成员的消息。"
+          extra="留空允许所有成员。填写名单后，仅与名单内成员收发消息。"
         >
-          <Select mode="tags" tokenSeparators={[',', '，']} />
+          <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
         </Form.Item>
       )}
       {props.definition.capabilities.groups && (
         <Form.Item
           label="允许的群 ID"
           name="allowedGroups"
-          extra="留空允许所有群消息。填写群 ID 后，仅接收名单内群中提及机器人的消息。"
+          extra="留空允许所有群。填写名单后，仅向名单内群发送，并接收这些群中提及机器人的消息。"
         >
-          <Select mode="tags" tokenSeparators={[',', '，']} />
+          <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
         </Form.Item>
       )}
       <Form.Item hidden={props.routing !== undefined} label="任务权限" name="sandboxMode">

@@ -150,7 +150,7 @@ export class ConnectorManager {
         ? boundSenders
         : draft.allowedSenders;
     if (allowedSenders.some((id) => id.trim() === '')) {
-      throw new Error('成员标识不能为空，请检查后重试。');
+      throw new Error('成员 ID 不能为空。请移除空白项后重试。');
     }
     if (draft.workspaceId.trim() === '' || draft.name.trim() === '') {
       throw new Error('请填写连接名称并选择工作区。');

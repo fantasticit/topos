@@ -1,4 +1,5 @@
 import type { ConnectorAttachment } from './types.js';
+import { listAllows } from './message-source-policy.js';
 
 export interface InboundMessage {
   id: string;
@@ -29,12 +30,8 @@ export function acceptMessage(
   if (!connection.receive || seen.includes(message.id)) {
     return false;
   }
-  const senderAllowed =
-    connection.allowedSenders.length === 0 || connection.allowedSenders.includes(message.sender);
-  const groupAllowed =
-    !message.group ||
-    connection.allowedGroups.length === 0 ||
-    (message.mentioned === true && connection.allowedGroups.includes(message.conversation));
+  const senderAllowed = listAllows(connection.allowedSenders, message.sender);
+  const groupAllowed = acceptsGroup(connection.allowedGroups, message);
   if (!senderAllowed || !groupAllowed) {
     return false;
   }
@@ -43,4 +40,11 @@ export function acceptMessage(
     (message.attachments?.length ?? 0) > 0 ||
     (message.systemNote?.trim().length ?? 0) > 0;
   return hasContent && new TextEncoder().encode(message.text).length <= 32_768;
+}
+
+function acceptsGroup(allowedGroups: readonly string[], message: InboundMessage): boolean {
+  if (!message.group || allowedGroups.length === 0) {
+    return true;
+  }
+  return message.mentioned === true && listAllows(allowedGroups, message.conversation);
 }
