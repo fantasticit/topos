@@ -26,6 +26,19 @@ it('窄窗口没有横向溢出，切换主题后保留键盘焦点', async () =
     await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/appearance-layout.html`);
     const dark = page.locator('[data-scheme-option="dark"]');
     await dark.waitFor();
+    const siblingHeights = await page.evaluate(() => {
+      const root = document.createElement('div');
+      root.dataset.pluginSurfaceRoot = 'adjacent';
+      const section = document.createElement('section');
+      const reference = document.createElement('div');
+      section.textContent = reference.textContent = '相邻界面';
+      root.append(section, reference);
+      document.body.append(root);
+      const heights = [section, reference].map((node) => node.getBoundingClientRect().height);
+      root.remove();
+      return heights;
+    });
+    expect(siblingHeights[0]).toBe(siblingHeights[1]);
     /*
      * 没有侧栏原生材质的窗口里不摆一个恒为禁用的开关（topos-windows-solid-sidebar WS-01b）：
      * 这一行只在能力位为真时出现。

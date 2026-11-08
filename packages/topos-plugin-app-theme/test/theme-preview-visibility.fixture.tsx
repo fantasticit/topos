@@ -25,7 +25,7 @@ const client: PluginSurfaceClient = {
 };
 
 createRoot(document.getElementById('root')!).render(
-  <main>
+  <main data-appearance-theme-context="standalone">
     <ThemeCatalog
       client={client}
       current={{

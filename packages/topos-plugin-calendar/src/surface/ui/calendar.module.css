@@ -3,7 +3,7 @@
   min-width: 0;
   color: hsl(var(--foreground));
 }
-.tabs :global(.ant-tabs-nav) {
+.tabs .tabBar > :global(.ant-tabs-nav) {
   margin-bottom: 0;
 }
 .tabBody {
@@ -306,6 +306,15 @@
   align-items: center;
   column-gap: var(--space-card);
   margin-bottom: var(--space-tab-body);
+}
+@container (width > 520px) {
+  /* 宽窗的页签和操作同属一行，细线跨过两列。窄窗由页签导航画底线。 */
+  .tabBar {
+    box-shadow: inset 0 -1px hsl(var(--border));
+  }
+  .tabBar :global(.ant-tabs-nav)::before {
+    display: none;
+  }
 }
 .barActions {
   display: flex;

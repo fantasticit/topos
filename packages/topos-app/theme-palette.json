@@ -13,7 +13,7 @@
     "accent": { "light": "{primitive.lightInk}", "dark": "{primitive.darkInk}" },
     "card": { "light": "0 0% 100%", "dark": "240 6% 11%" },
     "border": { "light": "240 6% 88%", "dark": "240 6% 20%" },
-    "brand": { "light": "211 100% 40%", "dark": "211 100% 64%" },
+    "brand": { "light": "166 54% 28%", "dark": "158 43% 66%" },
     "subtle": { "light": "240 4% 40%", "dark": "240 5% 68%" }
   },
   "component": {

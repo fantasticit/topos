@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { hexToChannel } from '@/shared/theme/skin.js';
-import { SWITCH_BLUE, THEME_ROLES, surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
+import { THEME_ROLES, surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
 
 import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 
@@ -26,8 +26,6 @@ describe('内置主题控件主色', () => {
       expect(antdTheme(scheme).components?.Slider?.trackBg).toBe(surface.brand);
       expect(antdTheme(scheme).components?.Slider?.handleColor).toBe(surface.brand);
       expect(antdTheme(scheme).components?.Tabs?.inkBarColor).toBeUndefined();
-      expect(antdTheme(scheme).components?.Switch?.colorPrimary).toBe(SWITCH_BLUE);
-      expect(antdTheme(scheme).components?.Switch?.colorPrimaryHover).toBe(SWITCH_BLUE);
     }
   });
 

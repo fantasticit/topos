@@ -2,13 +2,18 @@ import { Tabs, type TabsProps } from 'antd';
 
 import styles from './pane-tabs.module.css';
 
-/** 独立页面的页签导航；整行边界由这一处统一处理。 */
-export function PaneTabs({ className, ...props }: TabsProps) {
+interface PaneTabsProps extends TabsProps {
+  readonly showDivider?: boolean;
+}
+
+/** 独立页面的页签导航。由页面决定是否显示整行细线。 */
+export function PaneTabs({ className, showDivider = true, ...props }: PaneTabsProps) {
   return (
     <Tabs
       {...props}
-      data-pane-tabs="true"
       className={[styles.tabs, className].filter(Boolean).join(' ')}
+      data-pane-tabs="true"
+      data-pane-divider={String(showDivider)}
     />
   );
 }

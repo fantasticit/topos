@@ -562,6 +562,8 @@ describe('目录内容没变时不广播', () => {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'theme.json');
     fs.writeFileSync(file, '{"accent":"#111111"}');
+    // 先固定旧时间，避免文件系统把前后两次写入记在同一个时钟刻度内。
+    fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
     const before = fs.statSync(file).size;
     const timers = fakeTimers();
     let calls = 0;
