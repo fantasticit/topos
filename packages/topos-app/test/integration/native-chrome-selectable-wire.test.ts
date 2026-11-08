@@ -117,8 +117,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/capabilities/ui/PluginCommandsAlert.tsx': 1,
   /** 回放正文 + 工具入参两份 `<pre>`——排障要照着它复现。 */
   'features/diagnostics/ui/ReplayEntryRow.tsx': 2,
-  /** 环境自检失败、运行明细读取失败、每一项探测的详情——诊断页存在的全部理由。 */
-  'features/diagnostics/ui/DiagnosticsCenter.tsx': 3,
+  /** 环境自检失败、运行明细读取失败、探测详情和模型端点失败详情均应可复制。 */
+  'features/diagnostics/ui/DiagnosticsCenter.tsx': 4,
   /**
    * 导出后的落点、导出失败那句、打不开位置那句——**三处都得抄得走**。
    *

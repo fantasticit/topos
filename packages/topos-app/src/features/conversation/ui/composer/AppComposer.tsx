@@ -904,7 +904,7 @@ export function AppComposer(props: {
                           onRefused={setAttachRefusal}
                           onUploadStatus={trackUpload}
                           onAttached={(mention) => {
-                            placeMention(mention);
+                            addAttachment(mention);
                             close();
                           }}
                         />

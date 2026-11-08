@@ -400,7 +400,7 @@ describe('芯片上的名字跟着落盘名走', () => {
   });
 });
 
-it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () => {
+it('附件入口收拢到添加菜单，打开菜单后上传后显示可移除的卡片', async () => {
   render(composer({ onUpload: async () => ({ path: 'uploads/a.txt' }) }));
   /*
    * **菜单关着时，菜单里那一份整个不在文档里。**
@@ -414,7 +414,13 @@ it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () =
    */
   expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).toBeNull();
   fireEvent.click(document.querySelector('[data-plus-toggle]')!);
-  expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).not.toBeNull();
+  const input = document.querySelector('[data-plus-menu] [data-composer-attach-input]');
+  expect(input).not.toBeNull();
+  fireEvent.change(input!, { target: { files: [pick('a.txt', '内容')] } });
+  await waitFor(() => {
+    const card = document.querySelector('[data-attachment-card="uploads/a.txt"]');
+    expect(card?.querySelector('[data-attachment-remove]')).toBeTruthy();
+  });
 });
 
 it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', async () => {
