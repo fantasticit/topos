@@ -1,6 +1,6 @@
-import { Button, Dropdown, Input, Segmented } from 'antd';
+import { Button, Dropdown, Input, Segmented, type InputRef } from 'antd';
 import { DotsThree, MagnifyingGlass } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   type ListedModel,
@@ -52,6 +52,7 @@ export function ModelLibrary(props: {
 }) {
   const [view, setView] = useState<LibraryView>('purpose');
   const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
+  const search = useRef<InputRef>(null);
   const groups = libraryGroups({
     models: props.models,
     channels: props.channels,
@@ -63,10 +64,15 @@ export function ModelLibrary(props: {
   const toggle = (key: 'thinking' | 'vision') => {
     setFilters({ ...filters, [key]: !filters[key] });
   };
+  const clearFilters = () => {
+    setFilters(EMPTY_FILTERS);
+    search.current?.focus();
+  };
   return (
     <div className={styles.modelTable}>
       <div className={styles.tools}>
         <Input
+          ref={search}
           className={styles.search ?? ''}
           aria-label="搜索模型"
           data-model-search="true"
@@ -108,12 +114,7 @@ export function ModelLibrary(props: {
           <span role="status">
             找到 {groups.reduce((count, group) => count + group.models.length, 0)} 个模型
           </span>
-          <Button
-            size="small"
-            type="text"
-            data-model-clear-filters
-            onClick={() => setFilters(EMPTY_FILTERS)}
-          >
+          <Button size="small" type="text" data-model-clear-filters onClick={clearFilters}>
             清除筛选
           </Button>
         </div>
@@ -124,7 +125,7 @@ export function ModelLibrary(props: {
           title="没有匹配的模型"
           description="请调整搜索词或清除筛选条件。"
           action={
-            <Button data-model-clear-filters="true" onClick={() => setFilters(EMPTY_FILTERS)}>
+            <Button data-model-clear-filters="true" onClick={clearFilters}>
               清除筛选
             </Button>
           }

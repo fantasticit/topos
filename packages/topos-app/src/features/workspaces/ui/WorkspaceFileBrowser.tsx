@@ -56,6 +56,8 @@ export default function WorkspaceFileBrowser(props: {
   const opener = useRef<HTMLElement | null>(null);
   const selectedRow = useRef<HTMLElement | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const previewAction = useRef<HTMLElement | null>(null);
+  const restorePreviewAction = useRef(false);
   onClose.current = props.onClose;
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -68,6 +70,16 @@ export default function WorkspaceFileBrowser(props: {
   const request = useRef(0);
   const lastRevision = useRef<string | null>(null);
   const previewAbort = useRef<AbortController | null>(null);
+
+  const bindPreviewAction = useCallback((button: HTMLElement | null) => {
+    if (button === null) {
+      restorePreviewAction.current = previewAction.current === document.activeElement;
+    } else if (restorePreviewAction.current) {
+      button.focus({ preventScroll: true });
+      restorePreviewAction.current = false;
+    }
+    previewAction.current = button;
+  }, []);
 
   useEffect(() => {
     const token = preview?.mediaPreviewToken;
@@ -249,6 +261,7 @@ export default function WorkspaceFileBrowser(props: {
     }
     returnFocus.current?.focus();
     returnFocus.current = null;
+    restorePreviewAction.current = false;
   }, [selected]);
 
   let placeholder: ReactNode = '选择文件以预览';
@@ -378,6 +391,7 @@ export default function WorkspaceFileBrowser(props: {
           <div className={styles.previewContent}>
             {selected !== null && preview === null ? (
               <Button
+                ref={bindPreviewAction}
                 className={styles.returnFileList ?? ''}
                 data-close-preview
                 type="text"
@@ -387,7 +401,12 @@ export default function WorkspaceFileBrowser(props: {
               </Button>
             ) : null}
             {preview ? (
-              <FilePreviewPane item={preview} closeLabel="返回文件列表" onClose={clearPreview} />
+              <FilePreviewPane
+                item={preview}
+                closeLabel="返回文件列表"
+                closeRef={bindPreviewAction}
+                onClose={clearPreview}
+              />
             ) : (
               <div className={styles.placeholder}>{placeholder}</div>
             )}

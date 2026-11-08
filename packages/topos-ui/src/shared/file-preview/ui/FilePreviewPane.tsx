@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { appMessage } from '../../ui/app-statics.js';
 
 import { humanBytes } from '../../lib/human-bytes.js';
@@ -69,6 +69,7 @@ export function FilePreviewPane(props: {
   /** 派生预览与原件类型不同时，按需取原件以供下载。 */
   onDownloadOriginal?: (() => Promise<RetrievedPayload | undefined>) | undefined;
   closeLabel?: string;
+  closeRef?: ComponentProps<typeof Button>['ref'];
   onClose: () => void;
 }) {
   const [downloading, setDownloading] = useState(false);
@@ -172,6 +173,7 @@ export function FilePreviewPane(props: {
             />
           )}
           <Button
+            ref={props.closeRef}
             type="text"
             aria-label={props.closeLabel ?? '关闭预览'}
             title={props.closeLabel}

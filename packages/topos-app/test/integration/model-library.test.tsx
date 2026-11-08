@@ -123,19 +123,20 @@ describe('模型库', () => {
     expect(document.querySelector('[data-model-group="acme.voice"]')).not.toBeNull();
   });
 
-  it('切到按提供商分组，筛选无结果时可清除', async () => {
+  it.each([MODEL.displayName, '不存在'])('清除筛选 %s 后回到搜索框', async (query) => {
     const user = userEvent.setup();
     render(<ModelCenter models={[MODEL]} channels={[CHANNEL]} currentModelId={null} />);
 
     await user.click(screen.getByText('按提供商'));
     expect(document.querySelector('[data-model-group="c1"]')).not.toBeNull();
 
-    await user.type(
-      document.querySelector('[data-model-search] input, input[data-model-search]')!,
-      '不存在',
-    );
-    expect(document.querySelector('[data-model-profile]')).toBeNull();
-    await user.click(document.querySelector('[data-model-clear-filters]')!);
+    const search = screen.getByRole<HTMLInputElement>('textbox', { name: '搜索模型' });
+    await user.type(search, query);
+    const clear = document.querySelector<HTMLButtonElement>('[data-model-clear-filters]')!;
+    clear.focus();
+    await user.keyboard('{Enter}');
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
     expect(document.querySelector('[data-model-profile="p1"]')).not.toBeNull();
   });
 
