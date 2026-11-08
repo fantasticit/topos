@@ -44,6 +44,7 @@ it('亮暗及宽窄窗口中目录与只读预览同时可用', async () => {
       await page.goto(`${baseUrl}gallery/workspace-file-browser-preview.html?scheme=${scheme}`);
       const tree = page.getByRole('region', { name: '工作区目录' });
       const preview = page.getByRole('region', { name: '文件预览' });
+      const closePreview = preview.locator('button[data-close-preview]');
       await tree.getByRole('treeitem', { name: 'src' }).click();
       await tree.getByRole('treeitem', { name: 'App.tsx' }).click();
       await page.locator('[data-preview-overlay]').waitFor();
@@ -74,7 +75,7 @@ it('亮暗及宽窄窗口中目录与只读预览同时可用', async () => {
         });
         await page.locator('[data-monaco-preview] .monaco-editor.vs').waitFor();
 
-        await page.getByRole('button', { name: '关闭预览' }).focus();
+        await closePreview.focus();
         await page.keyboard.press('Tab');
         expect(
           await page.evaluate(
@@ -82,11 +83,7 @@ it('亮暗及宽窄窗口中目录与只读预览同时可用', async () => {
           ),
         ).toBe(true);
         await page.keyboard.press('Shift+Tab');
-        expect(
-          await page
-            .getByRole('button', { name: '关闭预览' })
-            .evaluate((el) => el === document.activeElement),
-        ).toBe(true);
+        expect(await closePreview.evaluate((el) => el === document.activeElement)).toBe(true);
       }
 
       await editorText.click();
@@ -155,7 +152,7 @@ it('亮暗及宽窄窗口中目录与只读预览同时可用', async () => {
       expect(treeBox!.height).toBeGreaterThan(0);
       expect(previewBox!.width).toBeGreaterThan(0);
 
-      await page.getByRole('button', { name: '关闭预览' }).click();
+      await closePreview.click();
       expect(await tree.isVisible()).toBe(true);
       expect(await preview.isVisible()).toBe(true);
       await tree.getByRole('treeitem', { name: 'App.tsx' }).click();
