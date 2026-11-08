@@ -417,7 +417,7 @@ export class ConnectorEngine {
         one.state = 'accepted';
       });
     } catch (error) {
-      if (error instanceof ConnectorAuthenticationError) {
+      if (ConnectorAuthenticationError.is(error)) {
         /*
          * 令牌失效不是一次可以退避重投的失败：重投多少次它都不会自己回来。
          * 与接收那条路同一处置——把连接置为需重新授权，投递停在等待用户处理，
@@ -432,7 +432,7 @@ export class ConnectorEngine {
       }
       await updateDelivery(this.store, id, (one) => {
         one.state = deliveryAfterError(
-          error instanceof DeliveryError ? error : { kind: 'uncertain' },
+          DeliveryError.is(error) ? error : { kind: 'uncertain' },
           one.attempts,
         );
         one.nextAttemptAt = Date.now() + 1000 * 2 ** one.attempts;
@@ -515,7 +515,7 @@ export class ConnectorEngine {
         if (controller.signal.aborted || this.controller.signal.aborted) {
           return;
         }
-        if (error instanceof ConnectorAuthenticationError) {
+        if (ConnectorAuthenticationError.is(error)) {
           await updateConnectionHealth(this.store, connection.id, 'auth-required');
           return;
         }

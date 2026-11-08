@@ -149,7 +149,8 @@ describe('页面拿的是一次性票据，不是长期令牌', () => {
       async () => new Response(JSON.stringify({}), { status: 200 }),
     ) as unknown as typeof fetch;
 
-    const endpoint = await discoverHostEndpoint({ __TAURI_INTERNALS__: { invoke } }, fetchImpl);
+    const globals = Object.defineProperty({}, '__TAURI_INTERNALS__', { value: { invoke } });
+    const endpoint = await discoverHostEndpoint(globals, fetchImpl);
 
     expect(endpoint?.port).toBe(19);
     expect(await endpoint?.mintTicket()).toBe('reloaded-ticket');

@@ -21,7 +21,7 @@ const definition: ConnectorDefinition = {
   icon: WELINK_ICON,
   setup: {
     title: '接入 WeLink 助手',
-    instructions: '在 WeLink 中扫描二维码并完成授权。授权后请选择任务工作区和允许的消息来源。',
+    instructions: '在 WeLink 中扫描二维码并完成授权。',
     credentialFields: [],
     senderMode: 'allowlist',
   },

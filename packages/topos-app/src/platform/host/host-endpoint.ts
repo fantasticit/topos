@@ -68,7 +68,14 @@ export function readHostEndpoint(
   globals: HostGlobals,
   fetchImpl: typeof fetch = fetch,
 ): HostEndpoint | undefined {
-  const port = globals.__TOPOS_PORT;
+  return endpointAtPort(globals.__TOPOS_PORT, globals, fetchImpl);
+}
+
+function endpointAtPort(
+  port: unknown,
+  globals: HostGlobals,
+  fetchImpl: typeof fetch,
+): HostEndpoint | undefined {
   if (typeof port !== 'number' || port <= 0) {
     return undefined;
   }
@@ -116,10 +123,7 @@ export async function discoverHostEndpoint(
   if (invoke !== undefined) {
     try {
       const port = await invoke(HOST_PORT_COMMAND);
-      return readHostEndpoint(
-        { ...globals, __TOPOS_PORT: typeof port === 'number' ? port : undefined },
-        fetchImpl,
-      );
+      return endpointAtPort(port, globals, fetchImpl);
     } catch {
       // 壳正在恢复后台服务，重试时重新读取端口。
       return undefined;
@@ -129,10 +133,7 @@ export async function discoverHostEndpoint(
     const response = await fetchImpl(HOST_DISCOVERY_PATH, { cache: 'no-store' });
     if (response.ok) {
       const body = (await response.json()) as { port?: unknown };
-      const discovered = readHostEndpoint(
-        { ...globals, __TOPOS_PORT: typeof body.port === 'number' ? body.port : undefined },
-        fetchImpl,
-      );
+      const discovered = endpointAtPort(body.port, globals, fetchImpl);
       if (discovered !== undefined) {
         return discovered;
       }
