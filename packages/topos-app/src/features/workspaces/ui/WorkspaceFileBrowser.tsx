@@ -290,6 +290,7 @@ export default function WorkspaceFileBrowser(props: {
           htmlType="button"
           onClick={() => {
             if (selected) {
+              previewAction.current?.focus({ preventScroll: true });
               void loadPreview(
                 {
                   path: selected,
