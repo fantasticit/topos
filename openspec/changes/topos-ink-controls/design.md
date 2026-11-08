@@ -30,3 +30,5 @@ v0.3 · 2026-11-07 · UX 初稿。[设计源](assets/tabs.html)
 
 ![C04 · 亮色页签初稿](assets/tabs-light.png)
 ![C05 · 暗色窄窗页签初稿](assets/tabs-dark.png)
+
+系统或应用要求减少动态效果时，指示线直接切换到 C04–C05 展示的最终位置。

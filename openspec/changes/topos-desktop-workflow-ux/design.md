@@ -74,3 +74,7 @@
 ![R04–R07 · 亮色 · v0.4](assets/detail-refinements-light.png)
 ![R04–R07 · 暗色 · v0.4](assets/detail-refinements-dark.png)
 ![R04–R07 · 520px · v0.4](assets/detail-refinements-narrow.png)
+
+### v0.4 键盘状态补充
+
+R06 和 R07 沿用上述窄窗设计图。清除筛选后将焦点送回搜索框。文件加载前后保留返回动作的焦点，实际返回列表后再还焦文件目录。关闭整个侧栏维持现有焦点路径。
