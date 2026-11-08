@@ -44,10 +44,10 @@ function invokeResponse(frame: Record<string, unknown>): Record<string, unknown>
     return undefined;
   }
   const traceId = nonEmpty(frame.traceId);
-  if (frame.action === 'status_query') {
+  if (frame.action === 'queryStatus' || frame.action === 'status_query') {
     return { type: 'status_response', opencodeOnline: true, traceId };
   }
-  if (frame.action === 'create_session') {
+  if (frame.action === 'createSession' || frame.action === 'create_session') {
     const session = randomUUID();
     return {
       type: 'session_created',

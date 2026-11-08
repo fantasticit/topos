@@ -128,11 +128,11 @@ describe('WeLink 扫码和网关连接', () => {
     const receiving = server.adapter.receive(credential, '', signal);
     const client = await waitForRegister(server, 1);
     client.send(JSON.stringify({ type: 'register_ok' }));
-    client.send(JSON.stringify({ type: 'invoke', action: 'status_query', traceId: 'status' }));
+    client.send(JSON.stringify({ type: 'invoke', action: 'queryStatus', traceId: 'status' }));
     client.send(
       JSON.stringify({
         type: 'invoke',
-        action: 'create_session',
+        action: 'createSession',
         welinkSessionId: 'remote-thread',
         traceId: 'create',
       }),
@@ -196,15 +196,29 @@ describe('WeLink 扫码和网关连接', () => {
   it('同一条任务重传时保留消息标识', () => {
     const frame = {
       type: 'invoke',
-      action: 'chat',
+      action: 'startRequestRun',
       welinkSessionId: 'remote-thread',
-      payload: { runId: 'run-one', sendUserAccount: 'member-one', text: '请整理本周任务' },
+      payload: {
+        runId: 'run-one',
+        toolSessionId: 'first-tool-session',
+        sendUserAccount: 'member-one',
+        text: '请整理本周任务',
+      },
     };
     const first = inboundOf({ ...frame, traceId: 'first' }, false);
-    const retried = inboundOf({ ...frame, traceId: 'retry' }, false);
+    const retried = inboundOf(
+      {
+        ...frame,
+        traceId: 'retry',
+        payload: { ...frame.payload, toolSessionId: 'new-tool-session' },
+      },
+      false,
+    );
     const next = inboundOf({ ...frame, payload: { ...frame.payload, runId: 'run-two' } }, false);
     expect(first).toBeDefined();
     expect(retried?.id).toBe(first?.id);
+    expect(retried?.conversation).toBe(first?.conversation);
+    expect(retried?.context).not.toBe(first?.context);
     expect(next?.id).not.toBe(first?.id);
   });
 

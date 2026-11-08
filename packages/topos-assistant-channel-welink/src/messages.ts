@@ -6,8 +6,10 @@ export function inboundOf(
   frame: Record<string, unknown>,
   legacy: boolean,
 ): InboundMessage | undefined {
-  if (frame.type === 'invoke' && frame.action === 'chat') {
-    return invokedChatOf(frame, legacy);
+  if (frame.type === 'invoke') {
+    return frame.action === 'startRequestRun' || frame.action === 'chat'
+      ? invokedChatOf(frame, legacy)
+      : undefined;
   }
   const text = nonEmpty(frame.text);
   const sender = nonEmpty(frame.sender) ?? (legacy ? WELINK_CONNECTION_ACCOUNT : undefined);
@@ -34,15 +36,16 @@ function invokedChatOf(
   const payload = recordOf(frame.payload);
   const sender = legacy ? WELINK_CONNECTION_ACCOUNT : nonEmpty(payload.sendUserAccount);
   const group = legacy ? undefined : nonEmpty(payload.imGroupId);
-  const session = nonEmpty(payload.toolSessionId) ?? nonEmpty(frame.welinkSessionId);
+  const remoteSession = nonEmpty(frame.welinkSessionId);
+  const session = nonEmpty(payload.toolSessionId) ?? remoteSession;
   const text = nonEmpty(payload.text);
   if (sender === undefined || session === undefined || text === undefined) {
     return undefined;
   }
   return {
-    id: chatIdOf(frame, payload, sender, session),
+    id: chatIdOf(frame, payload, sender, remoteSession ?? session),
     sender,
-    conversation: group ?? session,
+    conversation: legacy ? session : (group ?? remoteSession ?? session),
     text: legacy ? text.replace(/^@\S+\s*/u, '') : text,
     group: group !== undefined,
     mentioned: group !== undefined && payload.mentioned === true,

@@ -437,7 +437,8 @@ fn recover_ticket_transport<T>(
   reconnect: impl FnOnce(),
 ) -> Result<T, String> {
   result.map_err(|error| {
-    if error.is_request() || error.is_connect() || error.is_timeout() || error.is_body() {
+    // reqwest 将读取响应正文时的提前断开包装成 decode。JSON 解析在此函数之外进行。
+    if error.is_request() || error.is_connect() || error.is_timeout() || error.is_decode() {
       if invalidate() {
         reconnect();
       }
@@ -2885,6 +2886,49 @@ mod tests {
         .send()
         .await
     });
+    let mut slot = Some(session.clone());
+    let mut reconnected = false;
+    assert!(recover_ticket_transport(
+      result,
+      || clear_session_if_current(&mut slot, &session),
+      || reconnected = true,
+    )
+    .is_err());
+    assert!(slot.is_none());
+    assert!(reconnected);
+  }
+
+  #[test]
+  fn truncated_ticket_body_clears_session_and_starts_reconnect() {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let session = Session {
+      port: listener.local_addr().unwrap().port(),
+      token: "old".to_owned(),
+    };
+    let server = std::thread::spawn(move || {
+      let (mut socket, _) = listener.accept().unwrap();
+      let mut request = [0_u8; 1];
+      let mut header = Vec::new();
+      while !header.ends_with(b"\r\n\r\n") {
+        socket.read_exact(&mut request).unwrap();
+        header.push(request[0]);
+      }
+      socket
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 24\r\nConnection: close\r\n\r\n{")
+        .unwrap();
+    });
+    let result = tauri::async_runtime::block_on(async {
+      let response = daemon_get(&session, "/ticket")
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+        .unwrap();
+      assert!(response.status().is_success());
+      response.bytes().await
+    });
+    server.join().unwrap();
     let mut slot = Some(session.clone());
     let mut reconnected = false;
     assert!(recover_ticket_transport(
