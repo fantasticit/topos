@@ -7,7 +7,10 @@ const APP = '@topos/app';
 
 const paneTabs = [
   [UI, ['test/shared/ui/pane-tabs.test.ts']],
-  [APP, ['test/integration/model-library.test.tsx']],
+  [
+    APP,
+    ['test/integration/model-library.test.tsx', 'test/integration/tab-body-rhythm.browser.test.ts'],
+  ],
   ['@topos/plugin-automation', ['test/surface/ui/automation-card-identity.test.tsx']],
   ['@topos/plugin-calendar', ['test/surface/ui/calendar-page.test.tsx']],
   [
@@ -27,6 +30,7 @@ const filePreview = [
       'test/features/file-preview/ui/FilePreviewPane.test.tsx',
       'test/features/workspaces/ui/workspace-file-browser.test.tsx',
       'test/features/workspaces/ui/workspace-file-browser.browser.test.ts',
+      'test/integration/workspace-file-links.browser.test.ts',
     ],
   ],
 ];

@@ -120,6 +120,11 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
       packages: ['@topos/app'],
       tests: ['test/integration/model-library.test.tsx'],
     });
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: ['test/integration/tab-body-rhythm.browser.test.ts'],
+    });
     expect(plans.filter((plan) => plan.tests === undefined)).toEqual([]);
     expect(names).not.toContain('@topos/connector-feishu');
   });
@@ -137,6 +142,13 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
         packages: ['@topos/plugin-artifact'],
         tests: ['test/surface/library/browser/library-preview.browser.test.ts'],
       });
+      expect(plans).toContainEqual(
+        expect.objectContaining({
+          script: 'test:browser',
+          packages: ['@topos/app'],
+          tests: expect.arrayContaining(['test/integration/workspace-file-links.browser.test.ts']),
+        }),
+      );
       expect(plans.filter(({ script }) => script === 'test' || script === 'test:coverage')).toEqual(
         [],
       );
