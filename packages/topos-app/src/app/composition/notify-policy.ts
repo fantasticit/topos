@@ -21,6 +21,7 @@
  * 想过，否了：窗口不在前台时，"正在看哪一条"这件事没有意义——用户什么都没在看。
  * 再按当前会话过滤一次，只会让"我明明开着那条任务却没收到通知"变成一种可能。
  */
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 
@@ -74,7 +75,7 @@ function labelOf(session: UiSession): string {
   // 通知正文只吃字符串，画不出芯片——`session.preview` 就是用户那句话，里面可能挂着
   // 引用。不收的话用户会在通知中心读到内部 mention 文法（独立评审点名）。
   const preview = mentionPlainText((session.preview ?? '').trim());
-  return preview === '' ? '打开小搭查看任务状态。' : preview;
+  return preview === '' ? `打开${BRAND_NAME}查看任务状态。` : preview;
 }
 
 /**
