@@ -1,26 +1,7 @@
-/** 外部会话的公开接线与操作闭环共用这组回归；视觉夹具不启动真实宿主。 */
+/** 平台保留公开接线回归；迁入插件隔离界面的用例由插件自己验证。 */
 const EXTERNAL_UI_TESTS = [
   'test/features/conversation/model/transcript/artifact-versions.test.ts',
-  'test/features/external-agent/ui/external-turn-actions.test.tsx',
-  'test/features/conversation/model/activity/external-container.test.ts',
-  'test/features/conversation/data/sessions-parse.test.ts',
-  'test/features/external-agent/ui/external-feedback.test.tsx',
   'test/features/conversation/ui/composer/composer-scope.test.tsx',
-  'test/features/conversation/ui/composer/composer-recipient.test.tsx',
-  'test/features/conversation/ui/composer/queued-recipient.test.tsx',
-  'test/features/conversation/model/transcript/external-message.test.ts',
-  'test/features/external-agent/application/use-external-recipients.test.ts',
-  'test/features/external-agent/model/availability.test.ts',
-  'test/features/external-agent/application/use-external-tasks.test.ts',
-  'test/features/external-agent/ui/external-agent.test.tsx',
-  'test/features/external-agent/ui/external-controls.test.tsx',
-  'test/features/external-agent/ui/execution-log-timeline.test.tsx',
-  'test/features/external-agent/model/execution-log.test.ts',
-  'test/features/external-agent/model/execution-log-observation.test.ts',
-  'test/features/external-agent/model/antigravity-tool.test.ts',
-  'test/features/external-agent/ui/delivered-input-view.test.tsx',
-  'test/features/external-agent/model/delivered-input.test.ts',
-  'test/integration/external-engine-workflow.test.tsx',
   'test/app/composition/new-task-wire.test.tsx',
   'test/package/module-boundaries.test.ts',
   'test/integration/overlay-wrappers.test.ts',
@@ -110,11 +91,7 @@ export function withExternalAgentCoverage(entries) {
 export const EXTERNAL_AGENT_TEST_TARGETS = [
   [
     'packages/topos-app/src/shared/ui/layout.module.css',
-    [
-      'test/integration/library-preview-overflow.test.ts',
-      'test/integration/library-preview-disclosure.test.tsx',
-      'test/features/external-agent/ui/external-feedback.test.tsx',
-    ],
+    ['test/integration/library-preview-overflow.test.ts'],
   ],
   ...EXTERNAL_UI_FILES.map((file) => [`packages/topos-app/${file}`, EXTERNAL_UI_TESTS]),
   ['tools/external-agent-test-targets.mjs', ['affected-tests.test.ts']],

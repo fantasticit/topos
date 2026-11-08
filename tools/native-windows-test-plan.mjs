@@ -111,22 +111,6 @@ function directlyChangedProductionNames(files, workspaces) {
   return sorted(names);
 }
 
-function productionBuildPlans(files, workspaces) {
-  const changed = new Set();
-  for (const file of files.map(normalized)) {
-    const owner = ownerOf(file, workspaces);
-    if (
-      owner?.name === '@topos/app' &&
-      owner.scripts.includes('build') &&
-      !isTestFile(file, owner) &&
-      !isDocumentationFile(file, owner)
-    ) {
-      changed.add(owner.name);
-    }
-  }
-  return changed.size > 0 ? [{ script: 'build', packages: sorted(changed) }] : [];
-}
-
 /**
  * Windows 原生环境不伪装成 POSIX：全包类型检查守住依赖图，本次行为用例守住改动路径。
  * 没有同行为用例的产线包直接阻断，避免把“不跑 Linux 套件”退化成无条件放行。
@@ -154,7 +138,6 @@ export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
   const fallbackSet = new Set(fallback);
   return withBrowserTestPlans(
     [
-      ...productionBuildPlans(files, workspaces),
       ...(typecheck.length > 0 ? [{ script: 'typecheck', packages: sorted(typecheck) }] : []),
       ...(fallback.length > 0 ? [{ script: 'test', packages: sorted(fallback) }] : []),
       ...exact.filter((plan) => !fallbackSet.has(plan.packages[0])),

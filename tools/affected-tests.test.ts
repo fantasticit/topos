@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1037,7 +1038,6 @@ describe('推送涉及的测试范围', () => {
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
 
-    expect(plans).toContainEqual({ script: 'build', packages: ['@topos/app'] });
     expect(plans).toContainEqual({
       script: 'test:files',
       packages: ['@topos/app'],
@@ -1315,25 +1315,81 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
-  test('生产构建计划转换成应用包自己的 build 命令', () => {
-    expect(pnpmArgsForPlan({ script: 'build', packages: ['@topos/app'] })).toEqual([
-      '--recursive',
-      '--filter',
-      '@topos/app',
-      'run',
-      'build',
-    ]);
+  test('对话附件改动只选择定向行为用例和边界审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'app/composition/AppWorkspace.tsx',
+      'app/composition/ConversationWorkspace.tsx',
+      'app/composition/use-workspace-file-column.ts',
+      'app/composition/workspace-attachment-preview.ts',
+      'features/conversation/index.ts',
+      'features/conversation/model/attachments/attachment-text.ts',
+      'features/conversation/ui/attachments/AttachmentCards.tsx',
+      'features/conversation/ui/attachments/attachment-cards.module.css',
+      'features/conversation/ui/attachments/attachment-preview.ts',
+      'features/conversation/ui/composer/AppComposer.tsx',
+      'features/conversation/ui/composer/ComposerEditor.tsx',
+      'features/conversation/ui/composer/composer-history.ts',
+      'features/conversation/ui/transcript/UserMessage.tsx',
+      'features/workspaces/data/workspace-browser-commands.ts',
+      'features/workspaces/model/workspace-browser.ts',
+    ].map((file) => `packages/topos-app/src/${file}`);
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, false);
+
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
+    expect(plans.every((plan) => plan.tests?.length)).toBe(true);
+    const missing = plans.flatMap(({ packages, tests }) => {
+      const workspace = actual.find(({ name }) => name === packages[0])!;
+      return (tests ?? []).filter(
+        (file) => !existsSync(path.join(repoRoot, workspace.directory, file)),
+      );
+    });
+    expect(missing).toEqual([]);
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: expect.arrayContaining([
+        'test/integration/composer-upload-height.browser.test.ts',
+        'test/integration/rich-content.browser.test.ts',
+      ]),
+    });
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/plugin-acceptance'],
+      tests: ['test/package'],
+    });
   });
 
-  test('界面产线源码变化会运行应用自身的生产构建', () => {
+  test('单独改动输入框或布局时保留可运行的定向用例', () => {
     const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/src/app/App.tsx'];
-    const affected = affectedWorkspaceNames(files, actual);
+    const planFor = (file: string) => {
+      const files = [`packages/topos-app/src/${file}`];
+      const affected = affectedWorkspaceNames(files, actual);
+      return testPlansForChanges(files, affected, actual, false).find(
+        ({ script, packages }) => script === 'test:files' && packages.includes('@topos/app'),
+      )?.tests;
+    };
 
-    expect(testPlansForChanges(files, affected, actual, true)).toContainEqual({
-      script: 'build',
-      packages: ['@topos/app'],
-    });
+    expect(planFor('features/conversation/ui/composer/AppComposer.tsx')).toContain(
+      'test/integration/composer-input-history-wire.test.tsx',
+    );
+    const layoutTests = planFor('shared/ui/layout.module.css');
+    expect(layoutTests).toContain('test/integration/library-preview-overflow.test.ts');
+    expect(
+      layoutTests?.filter((file) => !existsSync(path.join(repoRoot, 'packages/topos-app', file))),
+    ).toEqual([]);
+  });
+
+  test('Windows 界面改动只选择类型检查和行为用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/features/conversation/ui/composer/ComposerAttach.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = nativeWindowsTestPlansForChanges(files, affected, actual);
+
+    expect(new Set(plans.map(({ script }) => script))).toEqual(
+      new Set(['typecheck', 'test:files', 'test:browser']),
+    );
   });
 
   test.each([

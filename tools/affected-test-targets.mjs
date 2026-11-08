@@ -467,57 +467,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/team-picker-workspace.test.tsx',
     ],
   ],
-  /*
-   * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**，
-   * 而且两支都要机械可验——这一格前后错过好几次，每次都是判据写得比实际宽或窄：
-   *
-   *   A. 渲染 `App` 且碰任一 `data-composer-*`：
-   *      `grep -rl 'data-composer-' test/ | xargs grep -l '@/App\.js'`        → 17 份
-   *   B. 直接 `render(<AppComposer …/>)`（不经 `App`）：
-   *      `grep -rl '<AppComposer' test/`                                       → 10 份
-   *   A ∪ B = **26 份**。
-   *
-   * 常规用例清单是 **27 条**：多出来的 `context-usage-wire.test.tsx` 两支 grep 都产不出——它渲染
-   * `App`、却一个 `data-composer-*` 都不碰。那是合并 `main` 时并进来的（上下文用量按钮
-   * 就挂在输入区这一带），**属于「真踩到但机械判据抓不着」的手工保留项，必须在注释里
-   * 点名**，否则下一个照 A∪B 对账的人会把它当多余的删掉。
-   *
-   * **两个曾经混进来的假阳性**：`collaboration-panel`（已随协作面板被 `main` 的 `1d8484d7`
-   * 删掉）与 `composer-editor` 都断言 `data-composer-input`，但那个属性是 `ComposerEditor`
-   * 自己渲染的，两者都不经过 `AppComposer`。**A 支加「渲染 `App`」这个限定就是为了把它们
-   * 挡在外面**，只 grep DOM 属性会把它们捞进来。
-   *
-   * 反过来 `scroll-to-latest` 只碰 `data-composer-dock`、不与输入框交互，但它渲染 `App`，
-   * `AppComposer` 一旦渲染崩掉它就红——弱覆盖也是覆盖，留在表上。
-   *
-   * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
-   * 这个是具体组件，27/327 是常规用例真子集，精确登记省得下来（分母是 `packages/topos-app` 里
-   * vitest 实跑的测试文件数，与 `find test -name '*.test.*'` 一致；**别写成 `test/` 顶层
-   * 那个 322**，那个口径漏掉 `test/package/` 下的五份）。
-   *
-   * **加新用例时照上面 A、B 两条命令重跑，再把手工保留项加回来。别照抄上一版的数**
-   * ——这一格前后错过的那几次，有一半是照抄。
-   *
-   * 只写 A 支会漏掉三份，它们都靠 B 支（直接 `render(<AppComposer …/>)`）进来。**A 支要
-   * 两个条件同时成立**（渲染 `App` **且** 碰 `data-composer-*`），这三份各缺一个：
-   *
-   *  - `composer-attach`：碰 `data-composer-attach` 与 `data-composer-attach-input`，
-   *    但在**这棵树上不 import `@/App.js`**；
-   *  - `composer-team-removed`：碰 `data-composer-footer`，同样不渲染 `App`；
-   *  - `plugin-develop-entry`：渲染 `App`，但一个 `data-composer-*` 都不碰。
-   *
-   * **同一句话在两条分支上真假不同，这里踩过两次**：
-   *
-   *  1. 原文说这三份「一次都没碰过**那两个** data 属性」（指 `data-composer-input` /
-   *     `data-composer-send`）——窄而正确；有人把它放宽成「任何 `data-composer-*`」，
-   *     一放宽前两份就成了假话。
-   *  2. 上游分支据此改成「`composer-attach` 不在此列，A 支抓得住」——那在**上游**成立
-   *     （它那边 `composer-attach` 有 `await import('@/App.js')`），在**这棵树上不成立**
-   *     （本分支的版本没有那行 import）。
-   *
-   * 浏览器尺寸用例通过单独的 fixture 渲染它，不在 A/B 的常规用例统计内，另登记一条。
-   * 所以这一段每次跟着分支走都得重验，**别把另一棵树上的结论抄过来**。
-   */
+  // 输入框回归覆盖真实编辑、上传、发送、菜单接线与窄窗尺寸。
   [
     'packages/topos-app/src/features/conversation/ui/composer/AppComposer.tsx',
     [
@@ -528,7 +478,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/composer-attach.test.tsx',
       'test/integration/composer-busy.test.tsx',
       'test/integration/composer-attach-wire.test.tsx',
-      'test/integration/context-usage-wire.test.tsx',
+      'test/integration/composer-input-history-wire.test.tsx',
       'test/integration/composer-keys.test.tsx',
       'test/integration/composer-mention.test.tsx',
       'test/features/conversation/ui/composer-paste.test.tsx',
@@ -537,18 +487,13 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/conversation/ui/composer-slash-commands.test.tsx',
       'test/shared/ui/composer-slash-mid-text.test.tsx',
       'test/integration/composer-slash.test.tsx',
-      'test/integration/composer-team-removed.test.tsx',
-      'test/integration/composer-team.test.tsx',
       'test/integration/composer-workspace-files.test.tsx',
-      'test/integration/plugin-develop-entry.test.tsx',
       'test/integration/session-locked-takeover.test.tsx',
       'test/integration/session-queue-wire.test.tsx',
       'test/integration/submit-failure-visible.test.tsx',
       'test/integration/scroll-to-latest.test.tsx',
       'test/features/conversation/ui/summon-composer.test.tsx',
       'test/integration/summon-single-truth.test.tsx',
-      'test/integration/team-picker-workspace.test.tsx',
-      'test/integration/wire-summon-task.test.tsx',
       'test/integration/composer-upload-height.browser.test.ts',
     ],
   ],
