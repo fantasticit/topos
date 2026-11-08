@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>远程通道来源配置初稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ebedf0; color: #17191d; font: 14px/1.5 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 20px; }
+  section { background: #fff; border-radius: 12px; padding: 20px; }
+  .dark { color: #f2f3f5; background: #202226; }
+  h1 { margin: 0 0 16px; font-size: 18px; }
+  .field { margin-bottom: 16px; }
+  .input { min-height: 32px; border: 1px solid #a3a7ae; border-radius: 6px; margin: 4px 0; padding: 3px 8px; }
+  .token { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #393d43; }
+  small { color: #555b64; }
+  .dark small { color: #c2c6cd; }
+  button { border: 0; border-radius: 6px; padding: 6px 14px; background: #23262b; color: #fff; font: inherit; }
+  .dark button { color: #23262b; background: #f2f3f5; }
+  @media (max-width: 600px) { main { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <section>
+    <h1>设置任务接收方式</h1>
+    <div class="field">允许的成员 ID<div class="input"></div><small>留空允许所有成员。填写成员 ID 后，仅接收名单内成员的消息。</small></div>
+    <div class="field">允许的群 ID<div class="input"></div><small>留空允许所有群消息。填写群 ID 后，仅接收名单内群中提及机器人的消息。</small></div>
+    <button>保存连接</button>
+  </section>
+  <section class="dark">
+    <h1>设置任务接收方式</h1>
+    <div class="field">允许的成员 ID<div class="input"><span class="token">member-01 ×</span></div><small>留空允许所有成员。填写成员 ID 后，仅接收名单内成员的消息。</small></div>
+    <div class="field">允许的群 ID<div class="input"><span class="token">group-01 ×</span></div><small>留空允许所有群消息。填写群 ID 后，仅接收名单内群中提及机器人的消息。</small></div>
+    <button>保存连接</button>
+  </section>
+</main>
+</html>

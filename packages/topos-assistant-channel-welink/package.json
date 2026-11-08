@@ -1,0 +1,93 @@
+{
+  "name": "@topos/assistant-channel-welink",
+  "version": "0.0.1",
+  "description": "WeLink 助理消息通道提供方",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "toposPlugin": {
+    "protocol": "1.8",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "WeLink 消息通道",
+      "description": "通过 WeLink 扫码授权创建助手，接收 WeLink 消息并投递助理回复。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
+      ],
+      "internalTerms": [
+        "welink"
+      ]
+    }
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-assistant-channels",
+      "ws"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "@types/ws": "^8.5.0"
+  }
+}

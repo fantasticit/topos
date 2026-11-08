@@ -1,4 +1,15 @@
+import type { DeliveryState } from './types.js';
+
+// 发行目录分别加载提供方及其依赖，错误标记必须跨同进程的模块副本生效。
+const connectorErrorType = Symbol.for('@topos/plugin-assistant-channels.error');
+
 export class ConnectorAuthenticationError extends Error {
+  readonly [connectorErrorType] = 'authentication';
+
+  static is(error: unknown): error is ConnectorAuthenticationError {
+    return error instanceof Error && Reflect.get(error, connectorErrorType) === 'authentication';
+  }
+
   /**
    * @param partial 这次失败之前，本条投递**已经有内容送到对方了**吗。
    *
@@ -9,9 +20,14 @@ export class ConnectorAuthenticationError extends Error {
     super('连接授权已失效，请重新授权。');
   }
 }
-import type { DeliveryState } from './types.js';
 
 export class DeliveryError extends Error {
+  readonly [connectorErrorType] = 'delivery';
+
+  static is(error: unknown): error is DeliveryError {
+    return error instanceof Error && Reflect.get(error, connectorErrorType) === 'delivery';
+  }
+
   constructor(readonly kind: 'uncertain' | 'retryable' | 'failed' | 'waiting-user') {
     super(kind);
   }

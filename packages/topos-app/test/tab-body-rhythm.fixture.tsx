@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client';
 
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import type { MainRoute } from '@/app/routing/nav.js';
+import { LoadingSurface } from '@/app/routing/plugin-surface-loading.js';
+import surface from '@/app/routing/plugin-surface-host.module.css';
+import routes from '@/app/composition/workspace-routes.module.css';
 import shell from '@/shared/ui/layout.module.css';
 import panes from '@/shared/ui/panes.module.css';
 import '@/shared/theme/antd-button.css';
@@ -48,6 +51,18 @@ function GenericPluginCatalog() {
 }
 
 function Page(props: FixturePage) {
+  const content = (
+    <div data-page-span={props.id} style={{ minHeight: 1040, width: '100%' }}>
+      {props.id === 'plugins' ? (
+        <GenericPluginCatalog />
+      ) : (
+        <div data-first-segment={props.id}>通用宿主正文</div>
+      )}
+      <div data-nested-region={props.id} style={{ minHeight: 980 }}>
+        页面内容由宿主正文槽统一滚动。
+      </div>
+    </div>
+  );
   return (
     <section
       data-pane={props.id}
@@ -56,16 +71,17 @@ function Page(props: FixturePage) {
     >
       <AppWorkbar route={props.route} routeTitle={props.title} connected />
       <div className={shell.body} data-page-body={props.id}>
-        <div data-page-span={props.id} style={{ minHeight: 1040, width: '100%' }}>
-          {props.id === 'plugins' ? (
-            <GenericPluginCatalog />
-          ) : (
-            <div data-first-segment={props.id}>通用宿主正文</div>
-          )}
-          <div data-nested-region={props.id} style={{ minHeight: 980 }}>
-            页面内容由宿主正文槽统一滚动。
+        {props.id === 'extension' ? (
+          <div className={routes.retainedRoute}>
+            <LoadingSurface ready layout="page" delayFeedback={false} focus={false}>
+              <div className={surface.embedded} data-plugin-surface="fixture-route">
+                {content}
+              </div>
+            </LoadingSurface>
           </div>
-        </div>
+        ) : (
+          content
+        )}
       </div>
     </section>
   );

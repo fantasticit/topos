@@ -241,6 +241,46 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
+  packages/topos-assistant-channel-welink:
+    dependencies:
+      '@topos/plugin-assistant-channels':
+        specifier: workspace:*
+        version: link:../topos-plugin-assistant-channels
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
+      ws:
+        specifier: ^8.21.3
+        version: 8.21.3
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@types/ws':
+        specifier: ^8.5.0
+        version: 8.18.2
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
   packages/topos-cli:
     dependencies:
       '@topos/core':
@@ -5520,6 +5560,12 @@ packages:
     resolution:
       {
         integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==,
+      }
+
+  '@types/ws@8.18.2':
+    resolution:
+      {
+        integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==,
       }
 
   '@typescript-eslint/eslint-plugin@8.67.0':
@@ -13312,6 +13358,10 @@ snapshots:
   '@types/unist@3.0.3': {}
 
   '@types/use-sync-external-store@0.0.6': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 22.20.1
 
   '@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)':
     dependencies:

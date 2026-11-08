@@ -263,9 +263,9 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
     }
   });
 
-  it('从真实 slot 关系派生八个 provider，并由 owner 逐一读取真实贡献', async () => {
-    expect(providers).toHaveLength(8);
-    expect(relations.filter((relation) => relation.required)).toHaveLength(8);
+  it('从真实 slot 关系派生九个 provider，并由 owner 逐一读取真实贡献', async () => {
+    expect(providers).toHaveLength(9);
+    expect(relations.filter((relation) => relation.required)).toHaveLength(9);
     expect(relations.filter((relation) => !relation.required).length).toBeGreaterThan(0);
 
     for (const provider of providers) {

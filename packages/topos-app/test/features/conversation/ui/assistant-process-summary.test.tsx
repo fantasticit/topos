@@ -205,7 +205,7 @@ describe('助手消息完成后收敛过程', () => {
     expect(answerTurns.at(-1)?.querySelector('[data-turn-process-summary]')).not.toBeNull();
   });
 
-  it('成功轮次先读最终答复，再查看默认收起的过程', () => {
+  it('成功轮次先显示默认收起的过程摘要，再显示最终答复', () => {
     const { container } = render(
       <TranscriptPane transcript={successfulTurn()} session={session('idle')} />,
     );
@@ -218,7 +218,7 @@ describe('助手消息完成后收敛过程', () => {
     expect(container.querySelector('[data-turn-process-content]')).toBeNull();
     expect(answer).not.toBeNull();
     expect(
-      (answer as Element).compareDocumentPosition(summary as Node) &
+      (summary as Element).compareDocumentPosition(answer as Node) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });

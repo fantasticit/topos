@@ -1,4 +1,5 @@
 import type { ConnectorAttachment } from './types.js';
+import { listAllows } from './message-source-policy.js';
 
 export interface InboundMessage {
   id: string;
@@ -26,15 +27,24 @@ export function acceptMessage(
   message: InboundMessage,
   seen: readonly string[],
 ): boolean {
-  return (
-    connection.receive &&
-    connection.allowedSenders.includes(message.sender) &&
-    (!message.group ||
-      (message.mentioned === true && connection.allowedGroups.includes(message.conversation))) &&
-    !seen.includes(message.id) &&
-    (message.text.trim().length > 0 ||
-      (message.attachments?.length ?? 0) > 0 ||
-      (message.systemNote?.trim().length ?? 0) > 0) &&
-    new TextEncoder().encode(message.text).length <= 32_768
-  );
+  if (!connection.receive || seen.includes(message.id)) {
+    return false;
+  }
+  const senderAllowed = listAllows(connection.allowedSenders, message.sender);
+  const groupAllowed = acceptsGroup(connection.allowedGroups, message);
+  if (!senderAllowed || !groupAllowed) {
+    return false;
+  }
+  const hasContent =
+    message.text.trim().length > 0 ||
+    (message.attachments?.length ?? 0) > 0 ||
+    (message.systemNote?.trim().length ?? 0) > 0;
+  return hasContent && new TextEncoder().encode(message.text).length <= 32_768;
+}
+
+function acceptsGroup(allowedGroups: readonly string[], message: InboundMessage): boolean {
+  if (!message.group || allowedGroups.length === 0) {
+    return true;
+  }
+  return message.mentioned === true && listAllows(allowedGroups, message.conversation);
 }

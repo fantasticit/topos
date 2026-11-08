@@ -204,12 +204,17 @@ function requiredBoolean(value: Record<string, unknown>, key: string): boolean {
 }
 
 function strings(raw: unknown): string[] {
+  if (raw === undefined) {
+    return [];
+  }
   if (
     !Array.isArray(raw) ||
     raw.length > 100 ||
     raw.some((one) => typeof one !== 'string' || one.trim() === '' || one.length > 200)
   ) {
-    throw new Error('成员或群标识格式无效，请检查后重试。');
+    throw new Error(
+      '成员或群 ID 无效。请移除空白项，并检查名单最多 100 项、每个 ID 最多 200 个字符。',
+    );
   }
   return [...new Set(raw as string[])];
 }

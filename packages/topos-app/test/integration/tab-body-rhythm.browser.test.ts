@@ -164,6 +164,28 @@ describe('宿主一级页面的最终几何', () => {
     }
   });
 
+  it.each([1200, 520])('内嵌扩展在 %ipx 下滚到底仍留出宿主页脚', async (width) => {
+    await page.setViewportSize({ width, height: 900 });
+    try {
+      const body = page.locator('[data-page-body="extension"]');
+      const gap = await body.evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+        const content = node.querySelector<HTMLElement>('[data-page-span]')!;
+        const actual =
+          node.getBoundingClientRect().top +
+          node.clientHeight -
+          content.getBoundingClientRect().bottom;
+        const expected = Number.parseFloat(getComputedStyle(node).paddingBottom);
+        node.scrollTop = 0;
+        return { actual, expected };
+      });
+      expect(gap.expected).toBeGreaterThan(0);
+      expect(Math.abs(gap.actual - gap.expected)).toBeLessThanOrEqual(1);
+    } finally {
+      await page.setViewportSize({ width: 1200, height: 900 });
+    }
+  });
+
   it('Windows 压缩标题栏下只由宿主为插件目录补偿顶部安全距离', async () => {
     await page.evaluate(() => {
       document.documentElement.dataset.platform = 'windows';

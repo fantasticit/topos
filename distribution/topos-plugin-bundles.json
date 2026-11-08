@@ -679,6 +679,12 @@
           "nativeCapabilities": []
         },
         {
+          "package": "@topos/assistant-channel-welink",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
           "package": "@topos/assistant-channel-wecom",
           "trusted": true,
           "removable": false,

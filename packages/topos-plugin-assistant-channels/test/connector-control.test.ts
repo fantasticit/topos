@@ -51,6 +51,35 @@ describe('连接器控制面', () => {
     );
   });
 
+  it('未填写来源名单时提交空名单，拒绝名单内的空标识', async () => {
+    const configure = vi.fn(async () => undefined);
+    const options = fixture({ configure });
+    const draft = { name: '通道', workspaceId: 'workspace', receive: true, send: true };
+
+    await handleConnectorControl(options, 'connector.configure', { id: 'auth', draft });
+    expect(configure).toHaveBeenCalledWith(
+      'auth',
+      expect.objectContaining({ allowedSenders: [], allowedGroups: [] }),
+      undefined,
+    );
+
+    await expect(
+      handleConnectorControl(options, 'connector.configure', {
+        id: 'auth',
+        draft: { ...draft, allowedSenders: [' '] },
+      }),
+    ).rejects.toThrow();
+    for (const field of ['allowedSenders', 'allowedGroups']) {
+      await expect(
+        handleConnectorControl(options, 'connector.configure', {
+          id: 'auth',
+          draft: { ...draft, [field]: null },
+        }),
+      ).rejects.toThrow();
+    }
+    expect(configure).toHaveBeenCalledTimes(1);
+  });
+
   it('服务停用时只允许读取，写操作给出明确错误', async () => {
     const options = fixture({ servicesEnabled: false });
     await expect(handleConnectorControl(options, 'connector.list', {})).resolves.toMatchObject({

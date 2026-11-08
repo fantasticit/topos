@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import styles from './connector-center.module.css';
+import { senderModeOf } from '../../sender-mode.js';
 
 const AUTH_LABELS: Record<AuthState['status'], string> = {
   waiting: '请使用对应客户端扫描二维码',
@@ -362,14 +363,13 @@ function ConnectorRouting(props: {
   busy: boolean;
   onSave: (draft: ConnectorDraft) => Promise<void>;
 }) {
+  const accountBound = senderModeOf(props.definition) === 'authenticated-account';
+  const boundSenders = props.account ? [props.account] : [];
   const initial = {
     ...(props.connection ?? {
       name: props.definition.name,
       workspaceId: props.workspaces[0]?.id,
-      allowedSenders:
-        senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
-          ? [props.account]
-          : [],
+      allowedSenders: accountBound ? boundSenders : [],
       allowedGroups: [],
       sandboxMode: 'workspace-write',
       receive: true,
@@ -385,10 +385,7 @@ function ConnectorRouting(props: {
       onFinish={(draft: ConnectorDraft) =>
         void props.onSave({
           ...draft,
-          allowedSenders:
-            senderModeOf(props.definition) === 'authenticated-account'
-              ? [props.account ?? '']
-              : draft.allowedSenders,
+          allowedSenders: accountBound ? boundSenders : (draft.allowedSenders ?? []),
           allowedGroups: draft.allowedGroups ?? [],
         })
       }
@@ -408,27 +405,29 @@ function ConnectorRouting(props: {
       >
         <Select options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))} />
       </Form.Item>
-      {senderModeOf(props.definition) === 'authenticated-account' ? (
-        <p>绑定账号：{props.account}</p>
-      ) : (
-        <>
-          <Form.Item
-            label="允许的成员 ID"
-            name="allowedSenders"
-            rules={[{ required: true }]}
-            extra="填写稳定成员 ID，按回车添加；不使用显示名称匹配。"
-          >
-            <Select mode="tags" tokenSeparators={[',', '，']} />
-          </Form.Item>
-        </>
+      {accountBound && (
+        <p>
+          {props.account
+            ? `绑定账号：${props.account}`
+            : '未获取到绑定账号。保存后将允许所有成员。'}
+        </p>
+      )}
+      {!accountBound && (
+        <Form.Item
+          label="允许的成员 ID"
+          name="allowedSenders"
+          extra="留空允许所有成员。填写名单后，仅与名单内成员收发消息。"
+        >
+          <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
+        </Form.Item>
       )}
       {props.definition.capabilities.groups && (
         <Form.Item
           label="允许的群 ID"
           name="allowedGroups"
-          extra="留空表示不接收群任务；只处理允许成员在群内提及机器人的消息。"
+          extra="留空允许所有群。填写名单后，仅向名单内群发送，并接收这些群中提及机器人的消息。"
         >
-          <Select mode="tags" tokenSeparators={[',', '，']} />
+          <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
         </Form.Item>
       )}
       <Form.Item hidden={props.routing !== undefined} label="任务权限" name="sandboxMode">
@@ -452,12 +451,5 @@ function ConnectorRouting(props: {
           : ''}
       </p>
     </Form>
-  );
-}
-
-function senderModeOf(definition: ConnectorDefinition): 'authenticated-account' | 'allowlist' {
-  return (
-    definition.setup?.senderMode ??
-    (definition.auth === 'qr' ? 'authenticated-account' : 'allowlist')
   );
 }

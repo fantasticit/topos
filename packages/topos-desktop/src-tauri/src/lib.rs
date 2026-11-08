@@ -242,7 +242,7 @@ const PLUGIN_ASSET_SCHEME: &str = "topos-plugin";
 /// **会话凭证只存在这里**：不进页面、不落盘、不写日志。它是引导凭据兑来的那一把
 /// （`bootstrap-credential.ts`），权限等同控制面全部方法，因此页面只拿得到端口；
 /// 要连接就来换一张一次性票据（`mint_ticket`）。
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct Session {
   port: u16,
   token: String,
@@ -392,44 +392,62 @@ fn session_of(app: &AppHandle) -> Option<Session> {
 fn host_port(app: AppHandle) -> Result<u16, String> {
   session_of(&app)
     .map(|session| session.port)
-    .ok_or_else(|| "尚未连接到后台服务。".to_owned())
+    .ok_or_else(|| ticket_without_session(app.try_state::<Daemon>().as_deref(), || reconnect(&app)))
 }
 
 /// 向后台服务发一条带会话凭证的 GET。**凭证走请求头，不走 URL**：
 /// URL 会进日志、进 referrer、进崩溃转储，而请求头不会。
-async fn get_from_daemon(session: &Session, path: &str) -> Result<reqwest::Response, String> {
+fn daemon_get(session: &Session, path: &str) -> reqwest::RequestBuilder {
   daemon::loopback_client()
     .get(format!("http://127.0.0.1:{}{}", session.port, path))
     .header("x-topos-token", &session.token)
-    .send()
-    .await
-    .map_err(|error| error.to_string())
+}
+
+fn clear_session_if_current(slot: &mut Option<Session>, failed: &Session) -> bool {
+  if slot.as_ref() != Some(failed) {
+    return false;
+  }
+  *slot = None;
+  true
 }
 
 /**
- * 后台服务说这把会话凭证不作数了。
+ * 后台服务不可达或拒绝了当前凭证。
  *
- * 唯一会发生的形态：**后台服务在壳还活着的时候重启过一轮**（平台自启机制把它拉了
- * 起来，或者用户自己重启了它）。`token.ts` 写着"一把令牌的寿命就是一个进程"，
- * 于是壳手里那一把当场失效，而壳这边看到的只是一串 401。
- *
- * 处置是**把它丢掉，让下一次连接重新兑一份**——不是就地重试：重试要么变成一个
- * 循环（那就是被拆掉的 `supervise` 从后门装回来），要么就是一次注定同样 401 的
- * 请求。丢掉之后，页面自己的重连退避（`host-watch.ts`）会再来要一张票，而
- * {@link mint_ticket} 发现手里空了就顺手再连一轮——**驱动力在外面那件真事上，
- * 不在壳自己的一个定时器上**。
+ * 后台退出时旧端口也可能直接拒绝连接，来不及返回 401。只丢弃发出这次请求的
+ * 会话，防止迟到的请求失败把并发重连刚换来的会话清掉。
  */
-fn forget_session(app: &AppHandle, status: u16) {
-  if status != 401 {
-    return;
+fn forget_session(app: &AppHandle, failed: &Session) -> bool {
+  let Some(state) = app.try_state::<Daemon>() else {
+    return false;
+  };
+  let Ok(mut slot) = state.session.lock() else {
+    return false;
+  };
+  let cleared = clear_session_if_current(&mut slot, failed);
+  if cleared {
+    log_line(app, "[后台服务] 会话已失效，下次连接将重新申请");
   }
-  if let Some(state) = app.try_state::<Daemon>() {
-    if let Ok(mut slot) = state.session.lock() {
-      if slot.take().is_some() {
-        log_line(app, "[后台服务] 会话凭证已失效，下次连接将重新申请");
+  cleared
+}
+
+fn recover_ticket_transport<T>(
+  result: Result<T, reqwest::Error>,
+  invalidate: impl FnOnce() -> bool,
+  reconnect: impl FnOnce(),
+) -> Result<T, String> {
+  result.map_err(|error| {
+    // reqwest 将读取响应正文时的提前断开包装成 decode。JSON 解析在此函数之外进行。
+    let request_failed = error.is_request() || error.is_connect();
+    if request_failed || error.is_timeout() || error.is_decode() {
+      if invalidate() {
+        reconnect();
       }
+      "后台服务连接已断开，正在重新连接。".to_owned()
+    } else {
+      error.to_string()
     }
-  }
+  })
 }
 
 #[derive(serde::Deserialize)]
@@ -453,13 +471,25 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
       || reconnect(&app),
     ));
   };
-  let response = get_from_daemon(&session, "/ticket").await?;
+  let invalidate = || forget_session(&app, &session);
+  let recover = || reconnect(&app);
+  let response = recover_ticket_transport(
+    daemon_get(&session, "/ticket")
+      .timeout(std::time::Duration::from_secs(5))
+      .send()
+      .await,
+    invalidate,
+    recover,
+  )?;
   if !response.status().is_success() {
     let status = response.status().as_u16();
-    forget_session(&app, status);
+    if status == 401 {
+      forget_session(&app, &session);
+    }
     return Err(format!("后台服务回了 {status}"));
   }
-  let minted: MintedTicket = response.json().await.map_err(|error| error.to_string())?;
+  let body = recover_ticket_transport(response.bytes().await, invalidate, recover)?;
+  let minted: MintedTicket = serde_json::from_slice(&body).map_err(|error| error.to_string())?;
   if minted.ticket.is_empty() {
     return Err("后台服务给了一张空票。".to_string());
   }
@@ -519,12 +549,14 @@ async fn plugin_asset_response(app: &AppHandle, uri: &str) -> http::Response<Vec
   let Some(session) = session_of(app) else {
     return asset_refusal(503, "尚未连接到后台服务。");
   };
-  let response = match get_from_daemon(&session, &path).await {
+  let response = match daemon_get(&session, &path).send().await {
     Ok(one) => one,
-    Err(error) => return asset_refusal(502, &error),
+    Err(error) => return asset_refusal(502, &error.to_string()),
   };
   let status = response.status().as_u16();
-  forget_session(app, status);
+  if status == 401 {
+    forget_session(app, &session);
+  }
   /*
    * **Content-Type 只采信后台服务给的那一份。**
    *
@@ -2819,6 +2851,95 @@ mod tests {
     assert_ne!(theirs, ours, "它还在壳的进程组里，一次组信号就能把它带走");
     // 而且它自己就是组长：`process_group(0)` 的语义。
     assert_eq!(theirs, pid.to_string());
+  }
+
+  // ---- 后台换票恢复 ----
+
+  #[test]
+  fn late_ticket_failure_only_clears_the_session_that_sent_it() {
+    let old = Session {
+      port: 1,
+      token: "old".to_owned(),
+    };
+    let current = Session {
+      port: 2,
+      token: "current".to_owned(),
+    };
+    let mut slot = Some(current.clone());
+    assert!(!clear_session_if_current(&mut slot, &old));
+    assert_eq!(slot.as_ref().map(|session| session.port), Some(2));
+    assert!(clear_session_if_current(&mut slot, &current));
+    assert!(slot.is_none());
+  }
+
+  #[test]
+  fn closed_ticket_port_clears_session_and_starts_reconnect() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let session = Session {
+      port,
+      token: "old".to_owned(),
+    };
+    let result = tauri::async_runtime::block_on(async {
+      daemon_get(&session, "/ticket")
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+    });
+    let mut slot = Some(session.clone());
+    let mut reconnected = false;
+    assert!(recover_ticket_transport(
+      result,
+      || clear_session_if_current(&mut slot, &session),
+      || reconnected = true,
+    )
+    .is_err());
+    assert!(slot.is_none());
+    assert!(reconnected);
+  }
+
+  #[test]
+  fn truncated_ticket_body_clears_session_and_starts_reconnect() {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let session = Session {
+      port: listener.local_addr().unwrap().port(),
+      token: "old".to_owned(),
+    };
+    let server = std::thread::spawn(move || {
+      let (mut socket, _) = listener.accept().unwrap();
+      let mut request = [0_u8; 1];
+      let mut header = Vec::new();
+      while !header.ends_with(b"\r\n\r\n") {
+        socket.read_exact(&mut request).unwrap();
+        header.push(request[0]);
+      }
+      socket
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 24\r\nConnection: close\r\n\r\n{")
+        .unwrap();
+    });
+    let result = tauri::async_runtime::block_on(async {
+      let response = daemon_get(&session, "/ticket")
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+        .unwrap();
+      assert!(response.status().is_success());
+      response.bytes().await
+    });
+    server.join().unwrap();
+    let mut slot = Some(session.clone());
+    let mut reconnected = false;
+    assert!(recover_ticket_transport(
+      result,
+      || clear_session_if_current(&mut slot, &session),
+      || reconnected = true,
+    )
+    .is_err());
+    assert!(slot.is_none());
+    assert!(reconnected);
   }
 
   // ---- 「正在退出」门闩：诊断第 5 条那条重拉链 ----

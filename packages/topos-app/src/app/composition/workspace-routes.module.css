@@ -3,3 +3,17 @@
   height: 100%;
   min-height: 0;
 }
+
+/* 内嵌普通页面随内容增长，宿主正文的底部内边距排在内容之后。 */
+.retainedRoute:not([hidden]):has(> [data-surface-layout='page'] > div[data-plugin-surface]) {
+  display: flex;
+  height: auto;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.retainedRoute:not([hidden]):has(> [data-surface-layout='page'] > div[data-plugin-surface])
+  > [data-surface-layout='page'] {
+  height: auto;
+  flex: 1 0 auto;
+}

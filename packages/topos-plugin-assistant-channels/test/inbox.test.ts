@@ -52,3 +52,15 @@ it('接受正文为空、只带系统说明的消息', () => {
     ),
   ).toBe(true);
 });
+
+it('成员和群名单各自独立放行，群名单有值时仍要求提及', () => {
+  const open = { allowedSenders: [], allowedGroups: [], receive: true };
+  const message = { id: 'm1', sender: 'u1', conversation: 'g1', text: '任务', group: true };
+  expect(acceptMessage(open, message, [])).toBe(true);
+  expect(acceptMessage({ ...open, receive: false }, message, [])).toBe(false);
+  expect(acceptMessage({ ...open, allowedSenders: ['u2'] }, message, [])).toBe(false);
+  expect(acceptMessage({ ...open, allowedGroups: ['g1'] }, message, [])).toBe(false);
+  expect(
+    acceptMessage({ ...open, allowedGroups: ['g1'] }, { ...message, mentioned: true }, []),
+  ).toBe(true);
+});
