@@ -47,8 +47,10 @@ function AttachmentCard(props: {
   const port = useContext(AttachmentPreviewContext);
   const read = port?.read;
   const visible = useCardVisibility(cardRef, read !== undefined && visual);
-  const preview = useAttachmentPreview(visible ? read : undefined, file.id);
-  const body = <AttachmentFace name={name} mode={mode} preview={preview} />;
+  const preview = useAttachmentPreview(file.id, visible ? read : undefined);
+  const body = (
+    <AttachmentFace name={name} mode={mode} {...(preview === undefined ? {} : { preview })} />
+  );
   return (
     <li ref={cardRef} className={styles.card} data-attachment-card={file.id} data-visual={visual}>
       {onOpen === undefined ? (
@@ -87,7 +89,7 @@ function AttachmentCard(props: {
 function AttachmentFace(props: {
   name: string;
   mode: ReturnType<typeof previewModeOf>;
-  preview: AttachmentPreview | undefined;
+  preview?: AttachmentPreview;
 }) {
   const { name, mode, preview } = props;
   const Icon = mode === 'image' || mode === 'video' ? VISUAL_ICONS[mode] : File;
@@ -156,7 +158,7 @@ function useCardVisibility(
 
 type ReadPreview = NonNullable<React.ContextType<typeof AttachmentPreviewContext>>['read'];
 
-function useAttachmentPreview(read: ReadPreview | undefined, path: string) {
+function useAttachmentPreview(path: string, read?: ReadPreview) {
   const [loaded, setLoaded] = useState<{
     read: ReadPreview;
     path: string;
