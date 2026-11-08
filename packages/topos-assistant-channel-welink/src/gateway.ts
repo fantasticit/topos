@@ -35,6 +35,31 @@ function frameOf(raw: RawData): Record<string, unknown> | undefined {
   }
 }
 
+function registrationRejected(type: unknown): boolean {
+  return type === 'register_rejected' || type === 'register_failed' || type === 'error';
+}
+
+function invokeResponse(frame: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (frame.type !== 'invoke') {
+    return undefined;
+  }
+  const traceId = nonEmpty(frame.traceId);
+  if (frame.action === 'status_query') {
+    return { type: 'status_response', opencodeOnline: true, traceId };
+  }
+  if (frame.action === 'create_session') {
+    const session = randomUUID();
+    return {
+      type: 'session_created',
+      welinkSessionId: nonEmpty(frame.welinkSessionId) ?? '',
+      toolSessionId: session,
+      session: { sessionId: session },
+      traceId,
+    };
+  }
+  return undefined;
+}
+
 export class Gateway {
   private readonly ws: WebSocket;
   private readonly lifetime = new AbortController();
@@ -81,8 +106,11 @@ export class Gateway {
         return;
       }
       if (!this.registered) {
-        if (frame.type === 'error' || frame.type === 'register_failed') {
+        if (registrationRejected(frame.type)) {
           this.close(new Error('WeLink 网关拒绝注册。'));
+          return;
+        }
+        if (frame.type !== 'register_ok') {
           return;
         }
         this.registered = true;
@@ -165,14 +193,9 @@ export class Gateway {
   }
 
   private handleFrame(frame: Record<string, unknown>): void {
-    if (frame.type === 'invoke' && frame.action === 'create_session') {
-      const session = randomUUID();
-      void this.write({
-        type: 'session_created',
-        welinkSessionId: nonEmpty(frame.welinkSessionId) ?? '',
-        toolSessionId: session,
-        session: { sessionId: session },
-      }).catch((error: unknown) => this.close(error));
+    const response = invokeResponse(frame);
+    if (response !== undefined) {
+      void this.write(response).catch((error: unknown) => this.close(error));
       return;
     }
     const message = inboundOf(frame, this.options.legacy);

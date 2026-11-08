@@ -431,8 +431,21 @@ fn forget_session(app: &AppHandle, failed: &Session) -> bool {
   cleared
 }
 
-fn ticket_transport_lost(error: &reqwest::Error) -> bool {
-  error.is_request() || error.is_connect() || error.is_timeout()
+fn recover_ticket_transport<T>(
+  result: Result<T, reqwest::Error>,
+  invalidate: impl FnOnce() -> bool,
+  reconnect: impl FnOnce(),
+) -> Result<T, String> {
+  result.map_err(|error| {
+    if error.is_request() || error.is_connect() || error.is_timeout() || error.is_body() {
+      if invalidate() {
+        reconnect();
+      }
+      "后台服务连接已断开，正在重新连接。".to_owned()
+    } else {
+      error.to_string()
+    }
+  })
 }
 
 #[derive(serde::Deserialize)]
@@ -456,20 +469,16 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
       || reconnect(&app),
     ));
   };
-  let response = match daemon_get(&session, "/ticket")
-    .timeout(std::time::Duration::from_secs(5))
-    .send()
-    .await
-  {
-    Ok(response) => response,
-    Err(error) if ticket_transport_lost(&error) => {
-      if forget_session(&app, &session) {
-        reconnect(&app);
-      }
-      return Err("后台服务连接已断开，正在重新连接。".to_owned());
-    }
-    Err(error) => return Err(error.to_string()),
-  };
+  let invalidate = || forget_session(&app, &session);
+  let recover = || reconnect(&app);
+  let response = recover_ticket_transport(
+    daemon_get(&session, "/ticket")
+      .timeout(std::time::Duration::from_secs(5))
+      .send()
+      .await,
+    invalidate,
+    recover,
+  )?;
   if !response.status().is_success() {
     let status = response.status().as_u16();
     if status == 401 {
@@ -477,7 +486,8 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
     }
     return Err(format!("后台服务回了 {status}"));
   }
-  let minted: MintedTicket = response.json().await.map_err(|error| error.to_string())?;
+  let body = recover_ticket_transport(response.bytes().await, invalidate, recover)?;
+  let minted: MintedTicket = serde_json::from_slice(&body).map_err(|error| error.to_string())?;
   if minted.ticket.is_empty() {
     return Err("后台服务给了一张空票。".to_string());
   }
@@ -2861,7 +2871,7 @@ mod tests {
   }
 
   #[test]
-  fn closed_ticket_port_is_treated_as_a_lost_session() {
+  fn closed_ticket_port_clears_session_and_starts_reconnect() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     drop(listener);
@@ -2869,14 +2879,22 @@ mod tests {
       port,
       token: "old".to_owned(),
     };
-    let error = tauri::async_runtime::block_on(async {
+    let result = tauri::async_runtime::block_on(async {
       daemon_get(&session, "/ticket")
         .timeout(std::time::Duration::from_secs(2))
         .send()
         .await
-    })
-    .unwrap_err();
-    assert!(ticket_transport_lost(&error));
+    });
+    let mut slot = Some(session.clone());
+    let mut reconnected = false;
+    assert!(recover_ticket_transport(
+      result,
+      || clear_session_if_current(&mut slot, &session),
+      || reconnected = true,
+    )
+    .is_err());
+    assert!(slot.is_none());
+    assert!(reconnected);
   }
 
   // ---- 「正在退出」门闩：诊断第 5 条那条重拉链 ----

@@ -3,6 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWelinkAdapter } from '@/adapter.js';
+import { inboundOf } from '@/messages.js';
 
 const credential = { ak: 'test-key', sk: 'test-secret' };
 const signal = new AbortController().signal;
@@ -102,6 +103,58 @@ describe('WeLink 扫码和网关连接', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('注册前的心跳不会确认连接，收到拒绝后关闭连接', async () => {
+    const server = await gateway();
+    const sending = server.adapter.send(
+      credential,
+      { conversation: 'group-one', sender: 'member-one', group: true },
+      '整理完成',
+      JSON.stringify({ session: 'tool-thread' }),
+      signal,
+    );
+    const result = sending.then(
+      () => 'sent',
+      () => 'rejected',
+    );
+    const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'heartbeat' }));
+    client.send(JSON.stringify({ type: 'register_rejected' }));
+    await expect(result).resolves.toBe('rejected');
+    expect(server.received.some((one) => one.type === 'tool_event')).toBe(false);
+  });
+
+  it('响应网关状态和创建会话请求并回传关联标识', async () => {
+    const server = await gateway();
+    const receiving = server.adapter.receive(credential, '', signal);
+    const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'register_ok' }));
+    client.send(JSON.stringify({ type: 'invoke', action: 'status_query', traceId: 'status' }));
+    client.send(
+      JSON.stringify({
+        type: 'invoke',
+        action: 'create_session',
+        welinkSessionId: 'remote-thread',
+        traceId: 'create',
+      }),
+    );
+    chat(client, 'message-one');
+    await receiving;
+    await vi.waitFor(() => {
+      expect(server.received).toContainEqual({
+        type: 'status_response',
+        opencodeOnline: true,
+        traceId: 'status',
+      });
+      expect(server.received).toContainEqual(
+        expect.objectContaining({
+          type: 'session_created',
+          welinkSessionId: 'remote-thread',
+          traceId: 'create',
+        }),
+      );
+    });
+  });
+
   it('握手超时关闭旧连接，并发收发只建立一个替代连接', async () => {
     const server = await gateway({ handshakeMs: 500 });
     const rejected = expect(server.adapter.receive(credential, '', signal)).rejects.toThrow();
@@ -119,7 +172,7 @@ describe('WeLink 扫码和网关连接', () => {
       signal,
     );
     const live = await waitForRegister(server, 2);
-    live.send(JSON.stringify({ type: 'registered' }));
+    live.send(JSON.stringify({ type: 'register_ok' }));
     chat(live, 'message-one');
     expect((await incoming).messages).toMatchObject([
       {
@@ -140,16 +193,35 @@ describe('WeLink 扫码和网关连接', () => {
     expect(server.clients).toHaveLength(2);
   });
 
+  it('同一条任务重传时保留消息标识', () => {
+    const frame = {
+      type: 'invoke',
+      action: 'chat',
+      welinkSessionId: 'remote-thread',
+      payload: { runId: 'run-one', sendUserAccount: 'member-one', text: '请整理本周任务' },
+    };
+    const first = inboundOf({ ...frame, traceId: 'first' }, false);
+    const retried = inboundOf({ ...frame, traceId: 'retry' }, false);
+    const next = inboundOf({ ...frame, payload: { ...frame.payload, runId: 'run-two' } }, false);
+    expect(first).toBeDefined();
+    expect(retried?.id).toBe(first?.id);
+    expect(next?.id).not.toBe(first?.id);
+  });
+
   it('断线后保留未确认批次，确认后接收重连的新消息', async () => {
     const server = await gateway();
     const receiving = server.adapter.receive(credential, '', signal);
     const first = await waitForRegister(server, 1);
+    first.send(JSON.stringify({ type: 'register_ok' }));
     chat(first, 'message-one');
     const batch = await receiving;
     first.close();
     await once(first, 'close');
 
-    const reconnect = waitForRegister(server, 2).then((second) => chat(second, 'message-two'));
+    const reconnect = waitForRegister(server, 2).then((second) => {
+      second.send(JSON.stringify({ type: 'register_ok' }));
+      chat(second, 'message-two');
+    });
     const replay = await server.adapter.receive(credential, '', signal);
     expect(replay).toEqual(batch);
 
@@ -168,6 +240,7 @@ describe('WeLink 扫码和网关连接', () => {
     cleanups.push(() => server.adapter.close?.(legacy));
     const receiving = server.adapter.receive(legacy, '', signal);
     const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'register_ok' }));
     chat(client, 'old-message');
     expect((await receiving).messages).toMatchObject([
       { id: 'old-message', sender: 'welink-user', conversation: 'tool-thread', group: false },
@@ -179,7 +252,7 @@ describe('WeLink 扫码和网关连接', () => {
     const rejected = expect(server.adapter.receive(credential, '', signal)).rejects.toThrow();
     const client = await waitForRegister(server, 1);
     const closed = once(client, 'close');
-    client.send(JSON.stringify({ type: 'registered' }));
+    client.send(JSON.stringify({ type: 'register_ok' }));
     await Promise.all([rejected, closed]);
     expect(server.received.some((one) => one.type === 'heartbeat')).toBe(true);
   });
@@ -189,6 +262,7 @@ describe('WeLink 扫码和网关连接', () => {
     const controller = new AbortController();
     const receiving = server.adapter.receive(credential, '', controller.signal);
     const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'register_ok' }));
     chat(client, 'message-one');
     await receiving;
 
@@ -204,7 +278,7 @@ describe('WeLink 扫码和网关连接', () => {
       server.adapter.receive(credential, '', controller.signal),
     ).rejects.toThrow();
     const client = await waitForRegister(server, 1);
-    client.send(JSON.stringify({ type: 'registered' }));
+    client.send(JSON.stringify({ type: 'register_ok' }));
     const closed = once(client, 'close');
     controller.abort();
     await Promise.all([rejected, closed]);

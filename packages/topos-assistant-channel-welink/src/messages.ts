@@ -40,7 +40,7 @@ function invokedChatOf(
     return undefined;
   }
   return {
-    id: nonEmpty(payload.messageId) ?? randomUUID(),
+    id: chatIdOf(frame, payload, sender, session),
     sender,
     conversation: group ?? session,
     text: legacy ? text.replace(/^@\S+\s*/u, '') : text,
@@ -49,6 +49,21 @@ function invokedChatOf(
     context: JSON.stringify({ session }),
     receivedAt: Date.now(),
   };
+}
+
+function chatIdOf(
+  frame: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  sender: string,
+  session: string,
+): string {
+  const run = nonEmpty(payload.runId);
+  return (
+    nonEmpty(payload.messageId) ??
+    (run === undefined ? undefined : JSON.stringify([session, sender, run])) ??
+    nonEmpty(frame.traceId) ??
+    randomUUID()
+  );
 }
 
 export function sessionFromContext(context: string): string | undefined {
