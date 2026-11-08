@@ -216,6 +216,7 @@
    * 导航项的 0.72，三档层级没有塌。逐格计算见 `sidebar-dim-contrast.test.ts`。
    */
   --sidebar-text-dim: hsl(var(--foreground) / 0.65);
+  --text-readable-secondary: hsl(var(--subtle));
   --composer-surface: var(--card);
   --composer-border: hsl(var(--foreground) / 0.1);
   --composer-border-focus: hsl(var(--foreground) / 0.24);

@@ -6,9 +6,7 @@
   box-sizing: border-box;
   max-height: min(480px, 55dvh);
   padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
-  background: hsl(var(--card));
+  border-block-start: 1px solid hsl(var(--border));
   color: hsl(var(--foreground));
   font-size: var(--fs-xs);
 }
@@ -42,7 +40,6 @@
   overflow: auto;
   margin: 0 0 8px;
   padding: 8px 10px;
-  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
   background: hsl(var(--muted) / 0.4);
   white-space: pre;
@@ -116,12 +113,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: var(--fs-2xs)/1.5 var(--font-mono);
-}
-
-.scopeSummary {
-  margin-top: 16px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
 }
 
 .confirmTitle {

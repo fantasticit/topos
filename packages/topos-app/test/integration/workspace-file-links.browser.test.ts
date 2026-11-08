@@ -129,3 +129,24 @@ it('键盘点开的绝对路径被宿主判越界后，焦点落在降级档上�
     await page.close();
   }
 }, 60_000);
+
+it('紧凑文件预览一次只展示一个内容面，返回目录后恢复文件焦点', async () => {
+  const page = await browser.newPage({ viewport: { width: 520, height: 800 } });
+  try {
+    await page.goto(`${baseUrl}test/workspace-file-links.html?scheme=dark`);
+    await fileLink(page, 'out/a.png').first().click();
+    const browserPane = page.getByRole('region', { name: '工作区文件' });
+    const preview = browserPane.getByRole('region', { name: '文件预览' });
+    await preview.locator('[data-preview-id="out/a.png"]').waitFor();
+    expect(await browserPane.getByRole('tree').isVisible()).toBe(false);
+    await preview.locator('[data-close-preview]').click();
+    await browserPane.getByRole('tree').waitFor();
+    expect(await preview.isVisible()).toBe(false);
+    const focusIsInTree = await browserPane
+      .getByRole('tree')
+      .evaluate((node) => node.contains(document.activeElement));
+    expect(focusIsInTree).toBe(true);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

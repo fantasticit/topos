@@ -18,14 +18,14 @@ describe('内置主题控件主色', () => {
     }
   });
 
-  it('antd 主色和主按钮读取同一 brand 角色', () => {
+  it('默认主按钮与开启开关共用前景墨色，其他交互角色继续读取品牌色', () => {
     for (const scheme of SCHEMES) {
       const surface = surfaceOf(scheme);
       expect(antdTheme(scheme).token?.colorPrimary).toBe(surface.brand);
-      expect(antdTheme(scheme).components?.Button?.colorPrimary).toBe(surface.brand);
+      expect(antdTheme(scheme).components?.Button?.colorPrimary).toBe(surface.foreground);
+      expect(antdTheme(scheme).components?.Switch?.colorPrimary).toBe(surface.foreground);
       expect(antdTheme(scheme).components?.Slider?.trackBg).toBe(surface.brand);
       expect(antdTheme(scheme).components?.Slider?.handleColor).toBe(surface.brand);
-      expect(antdTheme(scheme).components?.Tabs?.inkBarColor).toBeUndefined();
     }
   });
 

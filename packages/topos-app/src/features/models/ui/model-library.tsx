@@ -59,6 +59,7 @@ export function ModelLibrary(props: {
     view,
     filters,
   });
+  const filtered = filters.query.trim() !== '' || filters.thinking || filters.vision;
   const toggle = (key: 'thinking' | 'vision') => {
     setFilters({ ...filters, [key]: !filters[key] });
   };
@@ -102,6 +103,21 @@ export function ModelLibrary(props: {
           可看图
         </Button>
       </div>
+      {filtered && groups.length > 0 ? (
+        <div className={styles.filterStatus}>
+          <span role="status">
+            找到 {groups.reduce((count, group) => count + group.models.length, 0)} 个模型
+          </span>
+          <Button
+            size="small"
+            type="text"
+            data-model-clear-filters
+            onClick={() => setFilters(EMPTY_FILTERS)}
+          >
+            清除筛选
+          </Button>
+        </div>
+      ) : null}
       {groups.length === 0 ? (
         <EmptyState
           compact

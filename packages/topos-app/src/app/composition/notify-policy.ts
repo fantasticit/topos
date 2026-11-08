@@ -69,12 +69,12 @@ function kindOf(session: UiSession): NotifyKind | undefined {
  */
 const ACTIVE = new Set<UiSession['phase']>(['running', 'queued', 'needs-input']);
 
-/** 会话标题；没有预览就退到标识——通知里必须说得出是哪一条。 */
+/** 会话有标题时在通知中标识任务。 */
 function labelOf(session: UiSession): string {
   // 通知正文只吃字符串，画不出芯片——`session.preview` 就是用户那句话，里面可能挂着
   // 引用。不收的话用户会在通知中心读到内部 mention 文法（独立评审点名）。
   const preview = mentionPlainText((session.preview ?? '').trim());
-  return preview === '' ? session.sessionId : preview;
+  return preview === '' ? '打开小搭查看任务状态。' : preview;
 }
 
 /**

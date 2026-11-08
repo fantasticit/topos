@@ -36,13 +36,16 @@ describe('antd 主题', () => {
     expect(antdTheme('light').token?.colorBgBase).toBe(surfaceOf('light').card);
   });
 
-  it('自定义皮肤不改变开关的独立蓝色轨道', () => {
+  it('自定义皮肤保留主按钮强调色，开关跟随主题的中性色', () => {
     const surface = surfaceFromSkin(pictured, 'dark');
     const themed = antdTheme('dark', 15, false, surface).components?.Switch;
     const native = antdTheme('dark').components?.Switch;
     expect(themed?.colorPrimary).toBe(native?.colorPrimary);
     expect(themed?.colorPrimaryHover).toBe(native?.colorPrimaryHover);
     expect(themed?.colorPrimary).not.toBe(surface.brand);
+    expect(antdTheme('dark', 15, false, surface).components?.Button?.colorPrimary).toBe(
+      surface.brand,
+    );
     expect(antdTheme('dark', 15, false, surface).token?.colorPrimary).toBe(surface.brand);
     expect(antdTheme('dark', 15, false, surface).components?.Slider?.trackBg).toBe(surface.brand);
   });

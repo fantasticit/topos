@@ -27,13 +27,16 @@ export function TaskCountsLabel(props: {
   readonly total?: number | undefined;
 }) {
   if (props.loading) {
-    return <span>正在载入工作区与任务</span>;
+    return <span>正在载入任务</span>;
   }
-  const suffix = props.total === undefined ? '' : `/${String(props.total)}`;
+  const filter = props.total === undefined ? '' : ` ${props.matched}/${props.total}`;
   return (
-    <span data-task-counts="true" data-workspaces={String(props.workspaces)}>
-      工作区 ({props.workspaces}) · 任务 ({props.matched}
-      {suffix})
+    <span
+      data-task-counts="true"
+      data-workspaces={String(props.workspaces)}
+      title={`${props.workspaces} 个工作区 · ${props.matched} 项任务`}
+    >
+      工作区{filter}
     </span>
   );
 }

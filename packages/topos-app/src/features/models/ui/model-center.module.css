@@ -15,7 +15,7 @@
 
 .hint {
   margin: 4px 0 0;
-  color: hsl(var(--foreground) / 0.58);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
@@ -27,6 +27,10 @@
 
 .tabs {
   min-width: 0;
+}
+
+.tabs :global([role='tab'][aria-selected='true']) {
+  font-weight: 600;
 }
 
 .tabBody,
@@ -43,6 +47,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.filterStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
 }
 
 .tools .search {
@@ -74,7 +87,7 @@
 
 .columns {
   height: 26px;
-  color: hsl(var(--foreground) / 0.5);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
 }
 
@@ -95,7 +108,7 @@
 }
 
 .groupHead small {
-  color: hsl(var(--foreground) / 0.5);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   font-weight: 400;
 }
@@ -171,7 +184,7 @@ section:first-of-type > .groupHead {
 
 .rowSub {
   overflow: hidden;
-  color: hsl(var(--foreground) / 0.54);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   font-weight: 400;
   text-overflow: ellipsis;
@@ -180,7 +193,7 @@ section:first-of-type > .groupHead {
 
 .rowNote {
   grid-column: 2 / 6;
-  color: hsl(var(--foreground) / 0.46);
+  color: var(--text-readable-secondary);
   text-align: right;
 }
 
@@ -214,7 +227,7 @@ section:first-of-type > .groupHead {
 
 .factDim,
 .factMuted {
-  color: hsl(var(--foreground) / 0.54);
+  color: var(--text-readable-secondary);
 }
 
 .factNumber {
@@ -268,7 +281,7 @@ section:first-of-type > .groupHead {
 /* 添加弹窗 */
 .steps {
   margin-top: 2px;
-  color: hsl(var(--foreground) / 0.54);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   font-weight: 400;
 }
@@ -346,7 +359,7 @@ section:first-of-type > .groupHead {
 }
 
 .providerCardBody small {
-  color: hsl(var(--foreground) / 0.54);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
 }
 
@@ -365,7 +378,7 @@ section:first-of-type > .groupHead {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: hsl(var(--foreground) / 0.54);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
 }
 
@@ -468,7 +481,7 @@ section:first-of-type > .groupHead {
 }
 
 .factRowSource {
-  color: hsl(var(--foreground) / 0.5);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
 }
 
@@ -517,6 +530,10 @@ section:first-of-type > .groupHead {
  * 判据是容器宽度而不是视口：设置页与引导页的可用宽度不同。
  */
 @container (max-width: 640px) {
+  .tools .search {
+    flex-basis: 100%;
+  }
+
   .columns {
     display: none;
   }
@@ -541,7 +558,7 @@ section:first-of-type > .groupHead {
     flex-wrap: wrap;
     column-gap: 10px;
     grid-column: 1;
-    color: hsl(var(--foreground) / 0.54);
+    color: var(--text-readable-secondary);
     font-size: var(--fs-xs);
   }
 

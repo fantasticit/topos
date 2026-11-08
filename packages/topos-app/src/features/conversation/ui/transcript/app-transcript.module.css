@@ -4,6 +4,7 @@
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   align-items: stretch;
@@ -12,6 +13,7 @@
 }
 
 .conversationPane {
+  grid-row: 2;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -737,4 +739,21 @@
 /* 已停止不是失败：它留在中性灰里，与上面那条红分得开。 */
 .turnState[data-turn-state='cancelled'] {
   --tone: var(--tone-slate);
+}
+
+/* 普通工具动作沿同一阅读轴呈现，保留异常标记与逐项证据入口。 */
+:is(.body, :global([data-turn-process-content]))
+  > :global(
+    [data-row='tool'][data-frozen='true']:not([data-fail-reason]):not([data-status='failed'])
+  ) {
+  border-inline-start: 1px solid hsl(var(--border));
+  padding-inline-start: 9px;
+}
+
+:is(.body, :global([data-turn-process-content]))
+  > :global(
+    [data-row='tool'][data-frozen='true']:not([data-fail-reason]):not([data-status='failed'])
+  )
+  :global([data-process-icon]) {
+  display: none;
 }

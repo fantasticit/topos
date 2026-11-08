@@ -60,10 +60,11 @@ describe('该发的', () => {
     expect(out[0]?.body).toBe('调研万科');
   });
 
-  it('没有标题的会话退到标识，而不是空白一条', () => {
+  it('没有标题时仍给出可读的通知正文，不暴露会话标识', () => {
     const out = fire([session('s1', 'running', '')], [session('s1', 'idle', '')]);
 
-    expect(out[0]?.body).toBe('s1');
+    expect(out[0]?.body).not.toBe('s1');
+    expect(out[0]?.body.trim().length).toBeGreaterThan(0);
   });
 
   it('多条同时变化各发各的', () => {

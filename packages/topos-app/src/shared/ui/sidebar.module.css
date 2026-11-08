@@ -133,6 +133,13 @@
  * （`SidebarTaskLabel` 的空态），而浮层渲染在 `.sider` 之外的传送门里——变量在
  * 那边取不到值，整条 `padding` 会**当场作废且不报错**，现象是那行字贴着浮层边。
  */
+.sectionTitle [data-task-counts] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sectionTitle {
   display: flex;
   align-items: center;

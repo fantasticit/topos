@@ -53,7 +53,7 @@
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.05);
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.5);
+  color: var(--text-readable-secondary);
 }
 
 /* 走到的这一格是实的，走过的打勾，没到的留在灰里——三档必须分得开。 */
@@ -104,7 +104,7 @@
   margin: 0;
   font-size: var(--fs-sm);
   line-height: 1.6;
-  color: hsl(var(--foreground) / 0.6);
+  color: var(--text-readable-secondary);
 }
 
 /* ── 正文 ─────────────────────────────────────────────── */
@@ -121,7 +121,7 @@
 }
 
 .or {
-  color: hsl(var(--foreground) / 0.48);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   text-align: center;
 }

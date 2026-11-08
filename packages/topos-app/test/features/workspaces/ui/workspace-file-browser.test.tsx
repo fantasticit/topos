@@ -71,7 +71,7 @@ describe('工作区文件浏览器', () => {
     );
     fireEvent.click(screen.getByRole('treeitem', { name: 'second.mp3' }));
     await waitFor(() => expect(release).toHaveBeenCalledWith('first.mp3'));
-    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-close-preview]')!);
     await waitFor(() => expect(release).toHaveBeenCalledWith('second.mp3'));
     fireEvent.click(screen.getByRole('treeitem', { name: 'first.mp3' }));
     await waitFor(() =>
@@ -429,7 +429,7 @@ describe('工作区文件浏览器', () => {
     });
     expect(document.querySelector('[data-preview-id="second.txt"]')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-close-preview]')!);
     const checks = call.mock.calls.filter(
       ([method]) => method === 'workspace.browser.revision',
     ).length;
@@ -600,7 +600,7 @@ describe('工作区文件浏览器', () => {
     fireEvent.click(next);
     await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-close-preview]')!);
     expect(tree.hidden).toBe(false);
     expect(document.activeElement).toBe(next);
     expect(
@@ -653,7 +653,7 @@ describe('工作区文件浏览器', () => {
     });
     const folder = within(tree).getByRole('treeitem', { name: 'src' });
     fireEvent.click(folder);
-    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-close-preview]')!);
     expect(screen.getByRole('region', { name: '工作区文件' })).not.toBeNull();
     expect(tree.hidden).toBe(false);
     expect(document.activeElement).toBe(folder);
