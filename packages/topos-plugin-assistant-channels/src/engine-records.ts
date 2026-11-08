@@ -11,8 +11,11 @@ import type { InboundMessage } from './inbox.js';
 
 export function allowedTarget(connection: Connection, binding: Binding): boolean {
   return (
-    connection.allowedSenders.includes(binding.sender) &&
-    (!binding.group || connection.allowedGroups.includes(binding.conversation))
+    (connection.allowedSenders.length === 0 ||
+      connection.allowedSenders.includes(binding.sender)) &&
+    (!binding.group ||
+      connection.allowedGroups.length === 0 ||
+      connection.allowedGroups.includes(binding.conversation))
   );
 }
 

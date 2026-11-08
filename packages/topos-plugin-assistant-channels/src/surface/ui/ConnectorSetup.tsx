@@ -362,14 +362,13 @@ function ConnectorRouting(props: {
   busy: boolean;
   onSave: (draft: ConnectorDraft) => Promise<void>;
 }) {
+  const accountBound = senderModeOf(props.definition) === 'authenticated-account';
+  const boundSenders = props.account ? [props.account] : [];
   const initial = {
     ...(props.connection ?? {
       name: props.definition.name,
       workspaceId: props.workspaces[0]?.id,
-      allowedSenders:
-        senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
-          ? [props.account]
-          : [],
+      allowedSenders: accountBound ? boundSenders : [],
       allowedGroups: [],
       sandboxMode: 'workspace-write',
       receive: true,
@@ -385,10 +384,7 @@ function ConnectorRouting(props: {
       onFinish={(draft: ConnectorDraft) =>
         void props.onSave({
           ...draft,
-          allowedSenders:
-            senderModeOf(props.definition) === 'authenticated-account'
-              ? [props.account ?? '']
-              : draft.allowedSenders,
+          allowedSenders: accountBound ? boundSenders : (draft.allowedSenders ?? []),
           allowedGroups: draft.allowedGroups ?? [],
         })
       }
@@ -408,25 +404,21 @@ function ConnectorRouting(props: {
       >
         <Select options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))} />
       </Form.Item>
-      {senderModeOf(props.definition) === 'authenticated-account' ? (
-        <p>绑定账号：{props.account}</p>
-      ) : (
-        <>
-          <Form.Item
-            label="允许的成员 ID"
-            name="allowedSenders"
-            rules={[{ required: true }]}
-            extra="填写稳定成员 ID，按回车添加；不使用显示名称匹配。"
-          >
-            <Select mode="tags" tokenSeparators={[',', '，']} />
-          </Form.Item>
-        </>
+      {accountBound && props.account && <p>绑定账号：{props.account}</p>}
+      {!accountBound && (
+        <Form.Item
+          label="允许的成员 ID"
+          name="allowedSenders"
+          extra="留空允许所有成员。填写成员 ID 后，仅接收名单内成员的消息。"
+        >
+          <Select mode="tags" tokenSeparators={[',', '，']} />
+        </Form.Item>
       )}
       {props.definition.capabilities.groups && (
         <Form.Item
           label="允许的群 ID"
           name="allowedGroups"
-          extra="留空表示不接收群任务；只处理允许成员在群内提及机器人的消息。"
+          extra="留空允许所有群消息。填写群 ID 后，仅接收名单内群中提及机器人的消息。"
         >
           <Select mode="tags" tokenSeparators={[',', '，']} />
         </Form.Item>

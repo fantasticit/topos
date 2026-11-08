@@ -4,6 +4,58 @@ import { ConnectorEngine } from '@/engine.js';
 import { createConnectorStore } from '@/store.js';
 import type { ConnectorAdapter } from '@/types.js';
 
+it.each([
+  { auth: 'qr', account: undefined, expected: [] },
+  { auth: 'qr', account: 'u1', expected: ['u1'] },
+  { auth: 'credentials', account: 'u1', expected: [] },
+] as const)('授权后保存来源名单（$auth，账号 $account）', async ({ auth, account, expected }) => {
+  const files = new Map<string, string>();
+  const store = createConnectorStore(
+    {
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, value) => {
+        files.set(key, value);
+      },
+    },
+    'u1',
+  );
+  const adapter: ConnectorAdapter = {
+    definition: {
+      id: 'test',
+      name: '测试通道',
+      description: '',
+      auth,
+      capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
+    },
+    textLimit: 2048,
+
+    authorize: async (id) => ({
+      state: { id, provider: 'test', status: 'waiting', expiresAt: Date.now() + 10_000 },
+      poll: async () => ({
+        status: 'confirmed',
+        ...(account === undefined ? {} : { account }),
+        credential: { token: 'test' },
+      }),
+      close: vi.fn(),
+    }),
+    receive: vi.fn(),
+    send: vi.fn(),
+  };
+  const manager = new ConnectorManager(new ConnectorEngine(store, [adapter], vi.fn()));
+  const attempt = await manager.begin('test', {});
+  await manager.poll(attempt.id);
+  await manager.configure(attempt.id, {
+    name: '测试',
+    workspaceId: 'w1',
+    receive: false,
+    send: true,
+    allowedSenders: [],
+    allowedGroups: [],
+    sandboxMode: 'read-only',
+  });
+  expect((await store.read()).connections[0]?.allowedSenders).toEqual(expected);
+});
+
 it('已取消授权的迟到结果不能保存连接凭据', async () => {
   const files = new Map<string, string>();
   const store = createConnectorStore(

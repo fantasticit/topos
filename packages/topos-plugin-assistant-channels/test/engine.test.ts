@@ -5,59 +5,73 @@ import { ConnectorManager } from '@/manager.js';
 import { ConnectorAuthenticationError } from '@/outbox.js';
 import type { ConnectorAdapter } from '@/types.js';
 
-it('先持久化入站和游标，再执行；重复消息不执行两次', async () => {
-  const files = new Map<string, string>();
-  const store = createConnectorStore(
-    {
-      read: async (key) => files.get(key) ?? null,
-      write: async (key, text) => {
-        files.set(key, text);
+it.each([false, true])(
+  '先持久化入站和游标再执行，且重复消息不执行两次（空名单群聊：%s）',
+  async (openGroup) => {
+    const files = new Map<string, string>();
+    const store = createConnectorStore(
+      {
+        read: async (key) => files.get(key) ?? null,
+        write: async (key, text) => {
+          files.set(key, text);
+        },
       },
-    },
-    'u1',
-  );
-  await store.update((s) => {
-    s.connections.push({
-      id: 'c1',
-      provider: 'test',
-      name: '测试',
-      revision: 1,
-      workspaceId: 'w1',
-      receive: true,
-      send: true,
-      allowedSenders: ['u1'],
-      allowedGroups: [],
-      sandboxMode: 'read-only',
-      health: 'ready',
+      'u1',
+    );
+    await store.update((s) => {
+      s.connections.push({
+        id: 'c1',
+        provider: 'test',
+        name: '测试',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: true,
+        send: true,
+        allowedSenders: openGroup ? [] : ['u1'],
+        allowedGroups: [],
+        sandboxMode: 'read-only',
+        health: 'ready',
+      });
     });
-  });
-  await store.writeSecret('c1', { token: 'token' });
-  const adapter: ConnectorAdapter = {
-    definition: {
-      id: 'test',
-      name: '测试',
-      description: '',
-      auth: 'credentials',
-      capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: false },
-    },
-    textLimit: 2048,
-    authorize: vi.fn(),
-    receive: vi.fn(),
-    send: vi.fn().mockResolvedValue(undefined),
-  };
-  const dispatch = vi.fn(async () => {
-    expect((await store.read()).cursors.c1).toBe('cursor');
-    return '结果';
-  });
-  const engine = new ConnectorEngine(store, [adapter], dispatch);
-  const message = { id: 'm1', sender: 'u1', conversation: 'u1', text: '任务', group: false };
-  await engine.ingest('c1', [message], 'cursor');
-  await engine.ingest('c1', [message], 'cursor');
-  await engine.drain();
-  expect(dispatch).toHaveBeenCalledTimes(1);
-  expect((await store.read()).deliveries[0]?.state).toBe('accepted');
-  expect(adapter.send).toHaveBeenCalledTimes(1);
-});
+    await store.writeSecret('c1', { token: 'token' });
+    const adapter: ConnectorAdapter = {
+      definition: {
+        id: 'test',
+        name: '测试',
+        description: '',
+        auth: 'credentials',
+        capabilities: {
+          receiveTasks: true,
+          reply: true,
+          sendProactive: 'supported',
+          groups: openGroup,
+        },
+      },
+      textLimit: 2048,
+      authorize: vi.fn(),
+      receive: vi.fn(),
+      send: vi.fn().mockResolvedValue(undefined),
+    };
+    const dispatch = vi.fn(async () => {
+      expect((await store.read()).cursors.c1).toBe('cursor');
+      return '结果';
+    });
+    const engine = new ConnectorEngine(store, [adapter], dispatch);
+    const message = {
+      id: 'm1',
+      sender: 'u1',
+      conversation: openGroup ? 'g1' : 'u1',
+      text: '任务',
+      group: openGroup,
+    };
+    await engine.ingest('c1', [message], 'cursor');
+    await engine.ingest('c1', [message], 'cursor');
+    await engine.drain();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect((await store.read()).deliveries[0]?.state).toBe('accepted');
+    expect(adapter.send).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('输入落盘后上下文写入中断，重放仍能恢复回复上下文', async () => {
   const files = new Map<string, string>();

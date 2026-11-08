@@ -28,8 +28,10 @@ export function acceptMessage(
 ): boolean {
   return (
     connection.receive &&
-    connection.allowedSenders.includes(message.sender) &&
+    (connection.allowedSenders.length === 0 ||
+      connection.allowedSenders.includes(message.sender)) &&
     (!message.group ||
+      connection.allowedGroups.length === 0 ||
       (message.mentioned === true && connection.allowedGroups.includes(message.conversation))) &&
     !seen.includes(message.id) &&
     (message.text.trim().length > 0 ||

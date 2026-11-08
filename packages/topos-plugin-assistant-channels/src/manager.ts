@@ -142,15 +142,14 @@ export class ConnectorManager {
     if (!adapter.definition.capabilities.groups && draft.allowedGroups.length > 0) {
       throw new Error('此连接器不支持群聊。');
     }
-    const allowedSenders =
-      adapter.definition.auth === 'qr' ? [one.session.state.account ?? ''] : draft.allowedSenders;
-    if (
-      allowedSenders.some((id) => id.trim() === '') ||
-      allowedSenders.length === 0 ||
-      draft.workspaceId.trim() === '' ||
-      draft.name.trim() === ''
-    ) {
-      throw new Error('请填写连接名称、工作区和允许的成员标识。');
+    const { account } = one.session.state;
+    const boundSenders = account ? [account] : [];
+    const allowedSenders = adapter.definition.auth === 'qr' ? boundSenders : draft.allowedSenders;
+    if (allowedSenders.some((id) => id.trim() === '')) {
+      throw new Error('成员标识不能为空，请检查后重试。');
+    }
+    if (draft.workspaceId.trim() === '' || draft.name.trim() === '') {
+      throw new Error('请填写连接名称并选择工作区。');
     }
     const id = one.connectionId ?? randomUUID();
     const existingConnections = (await this.engine.store.read()).connections;

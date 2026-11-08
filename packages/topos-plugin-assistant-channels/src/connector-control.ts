@@ -137,8 +137,8 @@ async function configureConnection(
       sandboxMode: sandboxModeOf(draft),
       receive: requiredBoolean(draft, 'receive'),
       send: requiredBoolean(draft, 'send'),
-      allowedSenders: strings(draft.allowedSenders),
-      allowedGroups: strings(draft.allowedGroups),
+      allowedSenders: strings(draft.allowedSenders ?? []),
+      allowedGroups: strings(draft.allowedGroups ?? []),
       ...(modelProfileId === undefined ? {} : { modelProfileId }),
     },
     params.revision === undefined ? undefined : revisionOf(params),
@@ -204,6 +204,9 @@ function requiredBoolean(value: Record<string, unknown>, key: string): boolean {
 }
 
 function strings(raw: unknown): string[] {
+  if (raw === undefined) {
+    return [];
+  }
   if (
     !Array.isArray(raw) ||
     raw.length > 100 ||
