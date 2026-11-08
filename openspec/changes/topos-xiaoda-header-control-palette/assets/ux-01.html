@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>小搭页签与控件配色初稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #eceeed; color: #252927; font: 14px system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  article { --paper: #fff; --ink: #1b1b1f; --line: #dedee2; --brand: hsl(166 54% 28%); --on-brand: white; --switch: var(--brand); --off: #888; color: var(--ink); background: var(--paper); border-radius: 14px; padding: 24px; min-width: 0; }
+  .dark { --paper: #1b1b1f; --ink: #f4f4f6; --line: #303036; --brand: hsl(158 43% 66%); --on-brand: #1a1a1a; --switch: hsl(166 48% 34%); --off: #69696d; }
+  h1 { margin: 0 0 16px; font-size: 18px; }
+  h2 { margin: 0 0 16px; font-size: 22px; line-height: 1.25; }
+  section + section { margin-top: 30px; }
+  .nav { display: flex; gap: 12px; align-items: end; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 18px; min-width: 0; overflow: auto; flex: 1; }
+  .tabs span { white-space: nowrap; padding: 10px 0; }
+  .tabs .active { color: var(--brand); border-bottom: 2px solid var(--brand); }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; margin-bottom: 4px; white-space: nowrap; }
+  .primary { color: var(--on-brand); background: var(--brand); border-color: transparent; }
+  .states { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .states button { margin: 0; }
+  button:disabled { opacity: .45; }
+  .focus { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .switch { width: 36px; height: 20px; border-radius: 20px; background: var(--off); position: relative; }
+  .switch::after { content: ''; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; border-radius: 50%; background: white; }
+  .switch.on { background: var(--switch); }
+  .switch.on::after { left: 19px; }
+  small { margin-right: 4px; }
+  @media (max-width: 670px) { main { grid-template-columns: minmax(0, 1fr); } article { padding: 16px; } .tabs { gap: 12px; } }
+</style>
+<h1>小搭 · 页签与控件配色初稿</h1>
+<main id="examples"></main>
+<template id="sample">
+  <article>
+    <section><h2>智能体</h2><div class="nav"><div class="tabs"><span class="active">Agent</span><span>团队</span><span>连接</span></div><button class="primary">新建 Agent</button></div></section>
+    <section><h2>定时任务</h2><div class="nav"><div class="tabs"><span class="active">我的任务</span><span>任务模板</span><span>运行记录</span></div><button class="primary">对话创建</button></div></section>
+    <section><h2>日历</h2><div class="nav"><div class="tabs"><span class="active">日历</span><span>当日</span><span>事项列表</span></div><button class="primary">新建事项</button></div></section>
+    <section class="states"><i class="switch on"></i><small>开启</small><i class="switch"></i><small>关闭</small><button class="focus">键盘焦点</button><button disabled>禁用</button></section>
+  </article>
+</template>
+<script>
+  for (const scheme of ['light', 'dark']) {
+    const node = document.getElementById('sample').content.cloneNode(true);
+    node.firstElementChild.classList.add(scheme);
+    document.getElementById('examples').append(node);
+  }
+</script>
