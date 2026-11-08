@@ -80,6 +80,18 @@ describe('输入框工具条浮层', () => {
       await trigger.click();
       await page.locator('[data-composer-popover]').waitFor({ state: 'visible' });
       expect(await trigger.getAttribute('aria-expanded')).toBe('true');
+      const body = page.locator('[data-composer-popover] > div');
+      const documentRoot = body.frameLocator('iframe').locator('html');
+      await expect
+        .poll(async () => {
+          const allocated = await body.evaluate((element) => element.clientHeight);
+          const viewport = await documentRoot.evaluate((root) => root.clientHeight);
+          return viewport - allocated;
+        })
+        .toBe(0);
+      await expect
+        .poll(() => documentRoot.evaluate((root) => root.scrollHeight - root.clientHeight))
+        .toBe(0);
       if (shots !== undefined) {
         await page.mouse.move(0, 0);
         await page.waitForFunction(() => document.fonts.status === 'loaded');

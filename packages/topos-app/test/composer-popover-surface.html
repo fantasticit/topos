@@ -5,7 +5,7 @@
     <title>合成计量</title>
   </head>
   <body style="margin: 0; font: 13px system-ui">
-    <p style="margin: 0; padding: 12px">合成界面</p>
+    <p style="box-sizing: border-box; margin: 0; min-height: 220px; padding: 12px">合成界面</p>
     <script>
       // 只按平台握手协议说话（不引任何插件包）：连上之后报一次进度、读屏名与高度。
       const query = new URLSearchParams(location.search);
@@ -19,7 +19,7 @@
           kind: 'topos.surface.request',
           requestId: 'r1',
           capability: 'surface.report',
-          input: { progress: 0.4, label: '合成计量，40%', height: 48 },
+          input: { progress: 0.4, label: '合成计量，40%', height: 220 },
         });
       });
       window.parent.postMessage(

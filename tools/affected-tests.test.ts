@@ -1017,7 +1017,7 @@ describe('推送涉及的测试范围', () => {
     expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
 
-  test('插件页面宿主变化必须运行真实浏览器的主题提交与背景回归', () => {
+  test('插件界面承载器变化必须运行浮层高度、主题提交与背景回归', () => {
     const actual = repositoryWorkspaces();
     const files = [
       'packages/topos-app/src/app/routing/PluginSurfaceHost.tsx',
@@ -1029,11 +1029,26 @@ describe('推送涉及的测试范围', () => {
       script: 'test:browser',
       packages: ['@topos/app'],
       tests: [
+        'test/integration/composer-popover.browser.test.ts',
         'test/integration/plugin-appearance-iframe.browser.test.ts',
         'test/integration/plugin-loading-preview.browser.test.ts',
         'test/integration/plugin-route-themes.browser.test.ts',
       ],
     });
+  });
+
+  test('工具条浮层夹具变化将应用验证限定在消费它的浏览器用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/composer-popover-surface.html'];
+    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
+
+    expect(plans.filter((plan) => plan.packages.includes('@topos/app'))).toEqual([
+      {
+        script: 'test:browser',
+        packages: ['@topos/app'],
+        tests: ['test/integration/composer-popover.browser.test.ts'],
+      },
+    ]);
   });
 
   test('插件路由宿主样式变化必须运行真实工作区高度回归', () => {

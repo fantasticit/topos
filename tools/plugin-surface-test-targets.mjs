@@ -6,6 +6,10 @@ const SURFACE_BROWSER_TESTS = [
 ];
 
 export const PLUGIN_SURFACE_TEST_TARGETS = [
+  [
+    'packages/topos-app/test/composer-popover-surface.html',
+    ['test/integration/composer-popover.browser.test.ts'],
+  ],
   ...['model/notifications.ts', 'ui/CalendarReminders.tsx'].map((file) => [
     `packages/topos-plugin-calendar/src/surface/${file}`,
     ['test/surface/ui/calendar-reminders.test.tsx', 'test/surface/standalone.test.tsx'],
@@ -109,6 +113,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
     [
       'test/app/routing/plugin-surface-host.test.tsx',
       'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/integration/composer-popover.browser.test.ts',
       ...SURFACE_BROWSER_TESTS,
     ],
   ],
