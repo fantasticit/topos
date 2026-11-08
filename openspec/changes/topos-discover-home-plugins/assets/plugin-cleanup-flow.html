@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>本地插件停用未完成 · 恢复提示初稿</title>
+<style>
+  body { margin: 26px; background: #edeef0; color: #1d2128; font: 14px system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 13px; font-weight: 500; margin: 0 0 8px; }
+  header p { margin: 0 0 20px; }
+  main { display: flex; align-items: start; gap: 18px; }
+  section { width: 390px; }
+  section + section { width: 325px; }
+  article { border-radius: 12px; padding: 16px; background: white; }
+  section + section article { background: #22252b; color: #f1f2f4; }
+  h3 { margin: 0 0 12px; }
+  aside { border-radius: 8px; padding: 10px; border: 1px solid #b22c443f; color: #8d1731; line-height: 1.5; }
+  section + section aside { color: #ff9bab; border-color: #ff9bab62; }
+  .row { display: flex; align-items: start; justify-content: space-between; padding: 14px 0 0; gap: 14px; }
+  p { margin: 4px 0 0; line-height: 1.5; }
+  .row p { opacity: .75; }
+  .switch { flex: 0 0 32px; height: 18px; border-radius: 20px; background: #70747e; position: relative; }
+  .switch::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: white; position: absolute; left: 2px; top: 2px; }
+  .on { background: #2859d4; outline: 2px solid #89a9ff; outline-offset: 3px; }
+  .on::after { left: 16px; }
+</style>
+<header><h1>本地插件未能完成清理</h1><p>版本 6 · 修订初稿 · 每次只在一处给出恢复步骤。</p></header>
+<main>
+  <section><h2>05 · 关闭依赖时，操作区提示恢复</h2><article>
+    <h3>插件状态</h3>
+    <aside>插件未能完成清理。请重新启动应用，再尝试启用插件。</aside>
+    <div class="row"><div><strong>基础索引</strong><p>关闭偏好已保存；依赖此项的资料整理未能完成清理。</p></div><span class="switch"></span></div>
+  </article></section>
+  <section><h2>06 · 重启前再次启用，在插件行提示</h2><article>
+    <h3>插件状态</h3>
+    <div class="row"><div><strong>资料整理</strong><p>已启用，但插件未能完成清理。请重新启动应用，再尝试启用插件。</p></div><span class="switch on"></span></div>
+  </article></section>
+</main>
+</html>
