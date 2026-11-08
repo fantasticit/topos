@@ -61,7 +61,8 @@
   },
   "topos": {
     "runtimeDependencies": [
-      "@topos/plugin-assistant-channels"
+      "@topos/plugin-assistant-channels",
+      "ws"
     ]
   },
   "scripts": {
