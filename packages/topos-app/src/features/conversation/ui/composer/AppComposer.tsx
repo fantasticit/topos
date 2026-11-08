@@ -60,6 +60,7 @@ import {
 } from '@/features/launchpad/model/index.js';
 import {
   matchingMentions,
+  mentionHintOf,
   recipientOwnerOf,
   type MentionCandidate,
   type MentionPort,
@@ -233,6 +234,13 @@ function pickerMentionOf(
   }
   const file = files[active - mentions.length];
   return file === undefined ? undefined : { kind: 'file', id: file.id, label: file.name };
+}
+
+/** 占位句：有候选的来源声明了提示词时把它嵌进去（「@ 引用<提示>或文件」）。 */
+function composerPlaceholder(hint: string | undefined): string {
+  return hint === undefined
+    ? '输入任务描述；@ 引用文件，/ 调用命令'
+    : `输入任务描述；@ 引用${hint}或文件，/ 调用命令`;
 }
 
 function SendRefusal({ message }: { message: string | undefined }) {
@@ -854,7 +862,10 @@ export function AppComposer(props: {
                     restore: restoreAttachments,
                   }}
                   {...composerAriaLabelProps(props.ariaLabel)}
-                  placeholder={props.placeholder ?? '输入任务描述'}
+                  placeholder={
+                    props.placeholder ??
+                    composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
+                  }
                   onChange={(text) => {
                     setDraft(text);
                     setCursorText(text);

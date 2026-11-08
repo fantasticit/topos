@@ -92,8 +92,8 @@ export function ComposerEditor(props: {
   historyDraft?: HistoryDraft;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
-  const placeholderRef = useRef(props.placeholder ?? '输入任务描述');
-  placeholderRef.current = props.placeholder ?? '输入任务描述';
+  const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用命令');
+  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用命令';
   const readyRef = useRef(props.onReady);
   readyRef.current = props.onReady;
   const options = useRef({
