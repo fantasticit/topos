@@ -69,6 +69,14 @@ describe('连接器控制面', () => {
         draft: { ...draft, allowedSenders: [' '] },
       }),
     ).rejects.toThrow();
+    for (const field of ['allowedSenders', 'allowedGroups']) {
+      await expect(
+        handleConnectorControl(options, 'connector.configure', {
+          id: 'auth',
+          draft: { ...draft, [field]: null },
+        }),
+      ).rejects.toThrow();
+    }
     expect(configure).toHaveBeenCalledTimes(1);
   });
 

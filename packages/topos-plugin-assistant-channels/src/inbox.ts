@@ -26,17 +26,21 @@ export function acceptMessage(
   message: InboundMessage,
   seen: readonly string[],
 ): boolean {
-  return (
-    connection.receive &&
-    (connection.allowedSenders.length === 0 ||
-      connection.allowedSenders.includes(message.sender)) &&
-    (!message.group ||
-      connection.allowedGroups.length === 0 ||
-      (message.mentioned === true && connection.allowedGroups.includes(message.conversation))) &&
-    !seen.includes(message.id) &&
-    (message.text.trim().length > 0 ||
-      (message.attachments?.length ?? 0) > 0 ||
-      (message.systemNote?.trim().length ?? 0) > 0) &&
-    new TextEncoder().encode(message.text).length <= 32_768
-  );
+  if (!connection.receive || seen.includes(message.id)) {
+    return false;
+  }
+  const senderAllowed =
+    connection.allowedSenders.length === 0 || connection.allowedSenders.includes(message.sender);
+  const groupAllowed =
+    !message.group ||
+    connection.allowedGroups.length === 0 ||
+    (message.mentioned === true && connection.allowedGroups.includes(message.conversation));
+  if (!senderAllowed || !groupAllowed) {
+    return false;
+  }
+  const hasContent =
+    message.text.trim().length > 0 ||
+    (message.attachments?.length ?? 0) > 0 ||
+    (message.systemNote?.trim().length ?? 0) > 0;
+  return hasContent && new TextEncoder().encode(message.text).length <= 32_768;
 }

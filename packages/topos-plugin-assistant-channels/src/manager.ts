@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ConnectorEngine } from './engine.js';
+import { senderModeOf } from './sender-mode.js';
 import type { AuthSession, AuthState, Connection, Credential } from './types.js';
 
 interface Attempt {
@@ -144,7 +145,10 @@ export class ConnectorManager {
     }
     const { account } = one.session.state;
     const boundSenders = account ? [account] : [];
-    const allowedSenders = adapter.definition.auth === 'qr' ? boundSenders : draft.allowedSenders;
+    const allowedSenders =
+      senderModeOf(adapter.definition) === 'authenticated-account'
+        ? boundSenders
+        : draft.allowedSenders;
     if (allowedSenders.some((id) => id.trim() === '')) {
       throw new Error('成员标识不能为空，请检查后重试。');
     }

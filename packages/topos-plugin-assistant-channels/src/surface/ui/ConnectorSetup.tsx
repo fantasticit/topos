@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import styles from './connector-center.module.css';
+import { senderModeOf } from '../../sender-mode.js';
 
 const AUTH_LABELS: Record<AuthState['status'], string> = {
   waiting: '请使用对应客户端扫描二维码',
@@ -404,7 +405,13 @@ function ConnectorRouting(props: {
       >
         <Select options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))} />
       </Form.Item>
-      {accountBound && props.account && <p>绑定账号：{props.account}</p>}
+      {accountBound && (
+        <p>
+          {props.account
+            ? `绑定账号：${props.account}`
+            : '未获取到绑定账号。保存后将允许所有成员。'}
+        </p>
+      )}
       {!accountBound && (
         <Form.Item
           label="允许的成员 ID"
@@ -444,12 +451,5 @@ function ConnectorRouting(props: {
           : ''}
       </p>
     </Form>
-  );
-}
-
-function senderModeOf(definition: ConnectorDefinition): 'authenticated-account' | 'allowlist' {
-  return (
-    definition.setup?.senderMode ??
-    (definition.auth === 'qr' ? 'authenticated-account' : 'allowlist')
   );
 }
