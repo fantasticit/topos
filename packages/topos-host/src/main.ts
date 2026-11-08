@@ -344,7 +344,7 @@ export interface DaemonOptions {
   readonly stderr?: StderrLike | undefined;
   /** 显式受限的 Office 预览转换器；不给即不启用 Office 派生预览。 */
   readonly officePreview?: HostOptions['officePreview'];
-  /** 独立的 bundled plugin-catalog 根；不给即只发现用户安装目录。 */
+  /** 独立的 bundled plugin-catalog 根；不给即只发现本地插件目录。 */
   readonly pluginCatalogRoot?: string | undefined;
   /**
    * 「随本服务一起安装」的那份目录在哪；缺省按本包位置推出（`plugin-catalog-trust.ts`）。

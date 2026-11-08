@@ -20,8 +20,7 @@ import { nativeCapabilityUnavailable } from './native-capability-policy.js';
 import { schedulePluginImports, type PluginImportResult } from './plugin-import-schedule.js';
 import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
-/** 插件只认发行 catalog（design §23.2）；非内置安装来源已删除。 */
-export type PluginCandidateSource = 'bundled';
+export type PluginCandidateSource = 'bundled' | 'local';
 
 interface PluginCandidateBase {
   readonly manifest: ToposPluginManifest;
@@ -34,14 +33,21 @@ interface PluginCandidateBase {
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
 }
 
-export interface BundledExecutablePluginCandidate extends PluginCandidateBase {
-  readonly source: 'bundled';
+interface ExecutablePluginCandidate extends PluginCandidateBase {
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
   loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;
 }
 
-export type PluginCandidate = BundledExecutablePluginCandidate;
+export interface BundledExecutablePluginCandidate extends ExecutablePluginCandidate {
+  readonly source: 'bundled';
+}
+
+export interface LocalExecutablePluginCandidate extends ExecutablePluginCandidate {
+  readonly source: 'local';
+}
+
+export type PluginCandidate = BundledExecutablePluginCandidate | LocalExecutablePluginCandidate;
 
 export interface PluginActivationOutcome {
   readonly pluginId: string;

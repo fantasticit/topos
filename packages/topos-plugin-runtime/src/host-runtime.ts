@@ -29,6 +29,7 @@ import {
   activationBlocksOf,
   executableCompatibilityCandidatesOf,
 } from './native-capability-policy.js';
+import { loadLocalPluginCandidates } from './local-plugin-loader.js';
 import { pluginProtocolBlocks } from './protocol-negotiation.js';
 import { registerStaticCompatibilities } from './static-compatibilities.js';
 import {
@@ -401,9 +402,20 @@ export async function startPluginRuntimeHost(
           importModule: options.bundled.importModule,
           contentVerification: options.bundled.contentVerification,
         });
-  const candidates = bundled.candidates;
+  const local =
+    options.localRoot === undefined
+      ? { candidates: [], rejected: [] }
+      : await loadLocalPluginCandidates(
+          options.localRoot,
+          options.bundled?.catalog.entries.map((entry) => entry.manifest) ?? [],
+        );
+  const candidates = [...bundled.candidates, ...local.candidates];
+  const diagnostics = [
+    ...bundled.rejected.map((rejected) => ({ ...rejected, source: 'bundled' as const })),
+    ...local.rejected,
+  ];
   options.onStartupTrace?.(
-    `插件发现完成：候选 ${String(candidates.length)} 个，拒绝 ${String(bundled.rejected.length)} 个，` +
+    `插件发现完成：候选 ${String(candidates.length)} 个，拒绝 ${String(diagnostics.length)} 个，` +
       `耗时 ${String(Math.round(performance.now() - discoveryStartedAt))}ms`,
   );
   const enabled =
@@ -454,10 +466,6 @@ export async function startPluginRuntimeHost(
     deferred,
     options.onStartupTrace,
   );
-  const diagnostics = bundled.rejected.map((rejected) => ({
-    ...rejected,
-    source: 'bundled' as const,
-  }));
   const runtime: PluginRuntimeHost = {
     registry,
     get catalog() {

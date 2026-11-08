@@ -245,9 +245,13 @@ graph TB
 
 ## 写一个插件
 
-所有业务插件与 provider 使用同一条协议。随仓插件位于 `packages/topos-plugin-*`，用户安装插件
-位于 `<TOPOS_HOME>/plugins/<一层目录>/`；两者都由 `package.json#toposPlugin` 发现、由同一个
-registrar 激活。差别只在来源、授信与发行策略，不在 manifest 或运行 API。
+随仓插件位于 `packages/topos-plugin-*`，按发行清单装入应用。为桌面端制作本地插件时，在工作区
+构建成品，将含有 `package.json#toposPlugin` 和运行入口的完整包目录手动放入
+`<TOPOS_HOME>/plugins/<包目录>/`，然后重新启动桌面后台服务，在「插件」页查看或启停。
+`TOPOS_HOME` 缺省为 `~/.topos`。添加、替换或移除包都在下次启动时生效。
+
+本地插件代码与桌面后台服务同进程运行。请只放入信任的包，并把运行依赖随成品提供。本地插件
+可提供隔离界面。固定启用、嵌入式界面、迁移入口和发行原生授权适用于随应用发行的插件。
 
 新增插件只改插件包自己的文件和测试。要随发行物预装时，改发行 profile/catalog；不要修改
 core、host、app、cli 或 desktop 来追加插件 id、工具、路由、配置键或兼容分支。

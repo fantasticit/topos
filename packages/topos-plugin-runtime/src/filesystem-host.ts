@@ -34,6 +34,7 @@ export async function startFilesystemPluginRuntimeHost(
           ),
         };
   return startPluginRuntimeHost({
+    ...(options.localRoot === undefined ? {} : { localRoot: options.localRoot }),
     ...(bundled === undefined ? {} : { bundled }),
     ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
     ...(options.beforeDiscovery === undefined ? {} : { beforeDiscovery: options.beforeDiscovery }),

@@ -23,6 +23,8 @@ export interface PluginRuntimeHostOptions {
     /** 缺省全量；只有组合根判定为随发行物目录时才给 `'structural'`。 */
     readonly contentVerification?: BundledPluginLoadOptions['contentVerification'];
   };
+  /** 组合根显式授权发现的本地插件包目录。 */
+  readonly localRoot?: string;
   /** 可信 proof 的验证与追加导入；必须先于任何插件 manifest 读取。 */
   readonly beforeDiscovery?: () => Promise<void>;
   /**

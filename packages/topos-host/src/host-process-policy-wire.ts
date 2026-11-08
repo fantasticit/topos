@@ -48,10 +48,13 @@ export function installHostProcessPolicy(host: ToposHost, options: HostProcessPo
     ...(options.resolver === undefined ? {} : { resolver: options.resolver }),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
-    catalogOf: (plugin) =>
-      pluginCatalogOf(host).find(
-        (entry) => entry.manifest.id === plugin.id && entry.manifest.version === plugin.version,
-      ),
+    catalogOf: (plugin) => {
+      const entry = pluginCatalogOf(host).find(
+        (candidate) =>
+          candidate.manifest.id === plugin.id && candidate.manifest.version === plugin.version,
+      );
+      return entry?.source === 'bundled' ? { ...entry, source: entry.source } : undefined;
+    },
   });
   policies.set(host, {
     policy: platform.policy,
