@@ -6,6 +6,7 @@ export {
   type PluginContribution,
   type PluginContributionSink,
 } from './activation.js';
+export { hasLocalPluginCleanupError } from './activation-failure.js';
 export {
   ScopeExpiredError,
   createScopeEpoch,

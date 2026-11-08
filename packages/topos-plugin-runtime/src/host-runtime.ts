@@ -6,6 +6,7 @@ import { activatePlugin, type PluginActivation } from './activation.js';
 import {
   activationFailureHasLeaks,
   activationFailureReason,
+  LocalPluginCleanupError,
   PLUGIN_ACTIVATION_ROLLBACK_FAILED,
   PluginReenableBlockedError,
 } from './activation-failure.js';
@@ -288,7 +289,7 @@ class RuntimeActivationControl {
         code: 'PLUGIN_REVOKE_FAILED',
         reason: activationFailureReason(failure),
       });
-      throw failure;
+      throw this.#cleanupErrorOf(pluginId, failure);
     }
     this.#setVerdict(pluginId, { state: 'disabled' });
   }
@@ -303,7 +304,7 @@ class RuntimeActivationControl {
       (previousIdentity !== undefined &&
         this.registry.generationState(previousIdentity) === 'disabled-with-leaks');
     if (hasLeaks) {
-      throw new PluginReenableBlockedError(pluginId);
+      throw this.#cleanupErrorOf(pluginId, new PluginReenableBlockedError(pluginId));
     }
     const candidate = this.#candidatesById.get(pluginId);
     if (candidate === undefined) {
@@ -348,8 +349,14 @@ class RuntimeActivationControl {
         code: hasLeaks ? PLUGIN_ACTIVATION_ROLLBACK_FAILED : 'PLUGIN_LOAD_FAILED',
         reason: activationFailureReason(error),
       });
-      throw error;
+      throw hasLeaks ? this.#cleanupErrorOf(pluginId, error) : error;
     }
+  }
+
+  #cleanupErrorOf(pluginId: string, error: unknown): unknown {
+    return this.#candidatesById.get(pluginId)?.source === 'local'
+      ? new LocalPluginCleanupError(error)
+      : error;
   }
 
   async #revokeAll(): Promise<void> {

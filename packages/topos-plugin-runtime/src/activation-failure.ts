@@ -18,6 +18,21 @@ export class PluginReenableBlockedError extends Error {
   }
 }
 
+export class LocalPluginCleanupError extends Error {
+  constructor(cause: unknown) {
+    super(activationFailureReason(cause), { cause });
+    this.name = 'LocalPluginCleanupError';
+  }
+}
+
+/** 启停可以同时影响多个插件；只检查本次操作收集到的错误。 */
+export function hasLocalPluginCleanupError(error: unknown): boolean {
+  return (
+    error instanceof LocalPluginCleanupError ||
+    (error instanceof AggregateError && error.errors.some(hasLocalPluginCleanupError))
+  );
+}
+
 export function activationFailureHasLeaks(error: unknown): boolean {
   return error instanceof PluginActivationRollbackError;
 }

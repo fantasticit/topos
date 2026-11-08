@@ -126,9 +126,13 @@ describe('桌面宿主发现本地插件', () => {
     }
   });
 
-  it('停用清理失败后保留偏好，切换其他插件也不能绕过重启', async () => {
+  it.each([false, true])('停用清理失败后不能绕过重启（连带停用：%s）', async (cascades) => {
     const home = await tempHome();
-    const root = await plantCandidate(home);
+    const dependencyId = '@fixture/dependency-candidate';
+    if (cascades) {
+      await plantCandidate(home, dependencyId);
+    }
+    const root = await plantCandidate(home, pluginId, cascades ? dependencyId : undefined);
     const healthyId = '@fixture/healthy-candidate';
     await plantCandidate(home, healthyId);
     await writeFile(
@@ -146,9 +150,12 @@ describe('桌面宿主发现本地插件', () => {
         const rpc = (method: string, params: Record<string, unknown> = {}) =>
           dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method, params });
         const cleanupPending = { error: { data: { code: 'PLUGIN_CLEANUP_PENDING' } } };
-        expect(await rpc('plugin.set-enabled', { pluginId, enabled: false })).toMatchObject(
-          cleanupPending,
-        );
+        expect(
+          await rpc('plugin.set-enabled', {
+            pluginId: cascades ? dependencyId : pluginId,
+            enabled: false,
+          }),
+        ).toMatchObject(cleanupPending);
         expect(
           await rpc('plugin.set-enabled', { pluginId: healthyId, enabled: false }),
         ).toMatchObject({
@@ -156,11 +163,20 @@ describe('桌面宿主发现本地插件', () => {
             expect.objectContaining({
               id: pluginId,
               state: 'disabled-with-leaks',
-              enablement: expect.objectContaining({ enabled: false, selfEnabled: false }),
+              enablement: expect.objectContaining({ enabled: false, selfEnabled: cascades }),
             }),
             expect.objectContaining({ id: healthyId, state: 'disabled' }),
           ]),
         });
+        if (cascades) {
+          expect(
+            await rpc('plugin.set-enabled', { pluginId: dependencyId, enabled: true }),
+          ).toMatchObject({
+            result: expect.arrayContaining([
+              expect.objectContaining({ id: dependencyId, state: 'active' }),
+            ]),
+          });
+        }
         expect(await rpc('plugin.set-enabled', { pluginId, enabled: true })).toMatchObject(
           cleanupPending,
         );

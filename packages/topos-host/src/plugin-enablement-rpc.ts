@@ -20,10 +20,11 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type {
-  PluginEnablementState,
-  PluginRuntimeCatalogEntry,
-  PluginRuntimeHost,
+import {
+  hasLocalPluginCleanupError,
+  type PluginEnablementState,
+  type PluginRuntimeCatalogEntry,
+  type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
@@ -292,8 +293,7 @@ export async function setPluginEnabled(
   try {
     await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
   } catch (error) {
-    const entry = pluginCatalogOf(host).find((one) => one.manifest.id === manifest.id);
-    if (entry?.source === 'local' && entry.state === 'disabled-with-leaks') {
+    if (hasLocalPluginCleanupError(error)) {
       throw new HostError('PLUGIN_CLEANUP_PENDING', CLEANUP_RESTART_HINT, { cause: error });
     }
     throw error;

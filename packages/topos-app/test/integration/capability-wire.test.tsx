@@ -242,4 +242,36 @@ describe('插件管理面的启停与模型指派', () => {
     // 拒绝之后只重读一次开关表把开关弹回去；命令表没有变，不重读。
     expect(bridge.calls.map((one) => one.method)).toEqual(['plugin.set-enabled', 'plugin.list']);
   });
+
+  it.each([false, true])('清理失败只显示一次恢复提示（行内：%s）', async (inline) => {
+    const target = CAPS[0]!;
+    const refusal = Object.assign(new Error('恢复步骤夹具'), {
+      data: { code: 'PLUGIN_CLEANUP_PENDING' },
+    });
+    const bridge = fakeBridge({
+      'plugin.set-enabled': refusal,
+      'plugin.list': pluginListWireOf([
+        {
+          ...target,
+          enabled: inline,
+          ...(inline ? { needsConfig: `附加说明。${refusal.message}` } : {}),
+        },
+      ]),
+    });
+    const dispatch = vi.fn();
+    await createHostActions(bridge, 'workspace-1', dispatch).setCapabilityEnabled(
+      target.packageName,
+      inline,
+    );
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'error',
+      message: inline ? '' : refusal.message,
+    });
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'hydrate',
+        capabilities: [expect.objectContaining({ enabled: inline })],
+      }),
+    );
+  });
 });
