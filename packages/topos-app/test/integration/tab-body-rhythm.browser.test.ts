@@ -101,6 +101,15 @@ async function tabRhythm() {
 }
 
 describe('宿主一级页面的最终几何', () => {
+  it('共享页签按调用方要求隐藏整行分隔线', async () => {
+    const nav = page.getByTestId('shared-pane-tabs-divider').locator('.ant-tabs-nav');
+    await expect.poll(() => nav.count()).toBe(2);
+    const dividerVisible = await nav.evaluateAll((items) =>
+      items.map((item) => getComputedStyle(item, '::before').display !== 'none'),
+    );
+    expect(dividerVisible).toEqual([true, false]);
+  });
+
   it('平台页签线到正文与列内每一跳共用同一笔间距', async () => {
     const rhythm = await tabRhythm();
     expect(rhythm.contentChildren).toBe(1);

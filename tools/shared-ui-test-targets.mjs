@@ -115,6 +115,10 @@ export function sharedUiTestsOf(files, workspaces, { validate = false } = {}) {
 }
 
 export const SHARED_UI_VERIFICATION_ENTRIES = [
+  [
+    'packages/topos-app/test/tab-body-rhythm.fixture.tsx',
+    ['test/integration/tab-body-rhythm.browser.test.ts'],
+  ],
   ['tools/push-test-batches.mjs', ['affected-tests.test.ts']],
   ['tools/shared-ui-test-targets.mjs', ['affected-tests.test.ts']],
   // 共享界面消费用例用这些测试配置从源码解析组件。
