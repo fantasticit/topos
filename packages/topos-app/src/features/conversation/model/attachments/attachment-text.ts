@@ -37,6 +37,22 @@ export function splitAttachments(text: string): { body: string; attachments: rea
   return { body: lines.join('\n'), attachments: [...attachments.values()] };
 }
 
+/**
+ * 新草稿把附件集中序列化在末行。旧消息里的行内引用仍交给编辑器，
+ * 避免召回后重发时改变句子的含义。
+ */
+export function splitDraftAttachments(text: string): ReturnType<typeof splitAttachments> {
+  const lastBreak = text.lastIndexOf('\n');
+  const lastLine = splitAttachments(text.slice(lastBreak + 1));
+  if (lastLine.body !== '' || lastLine.attachments.length === 0) {
+    return { body: text, attachments: [] };
+  }
+  return {
+    body: lastBreak === -1 ? '' : text.slice(0, lastBreak),
+    attachments: lastLine.attachments,
+  };
+}
+
 export function appendAttachments(body: string, attachments: readonly Mention[]): string {
   return [body, attachments.map(serializeMention).join(' ')].filter(Boolean).join('\n');
 }

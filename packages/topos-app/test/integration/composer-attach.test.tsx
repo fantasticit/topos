@@ -91,6 +91,16 @@ describe('输入框上传附件', () => {
     expect(sent[0]).toContain('@file{uploads/资料包.zip|资料包.zip}');
   });
 
+  it('召回旧消息并直接发送时，句中的附件引用保留原位', async () => {
+    const sent = vi.fn();
+    const original = '请比较 @file{uploads/a.pdf|a.pdf} 和 @file{notes.md}。';
+    render(composer({ history: [original], onSend: sent }));
+    const input = document.querySelector('[data-composer-input]')!;
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(sent.mock.calls[0]?.[0].text).toBe(original);
+  });
+
   it('移除第一张卡片后，只发送剩余附件，不要求填写正文', async () => {
     const sent = vi.fn();
     render(

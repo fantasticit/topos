@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   appendAttachments,
-  splitAttachments,
+  splitDraftAttachments,
 } from '@/features/conversation/model/attachments/attachment-text.js';
 import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
@@ -405,7 +405,7 @@ export function AppComposer(props: {
   const [attachments, setAttachments] = useState<readonly Mention[]>([]);
   const draftWithAttachments = appendAttachments(draft, attachments);
   const restoreAttachments = useCallback((text: string) => {
-    const restored = splitAttachments(text);
+    const restored = splitDraftAttachments(text);
     setAttachments(restored.attachments);
     return restored.body;
   }, []);
