@@ -151,7 +151,9 @@ describe('粘贴文件', () => {
 
     await settle();
     expect(uploaded).toEqual([]);
-    expect(view.container.querySelector('[data-attachment-card]')).toBeNull();
+    expect(
+      view.container.querySelector('[data-attachment-card], [data-mention-kind="file"]'),
+    ).toBeNull();
   });
 });
 
