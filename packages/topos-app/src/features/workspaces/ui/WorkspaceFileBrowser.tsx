@@ -6,7 +6,7 @@ import {
   Warning,
   X,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 
 import { FilePreviewPane, type RetrievedPayload } from '@/features/file-preview/index.js';
@@ -50,9 +50,14 @@ export default function WorkspaceFileBrowser(props: {
   request?: WorkspaceFileOpenRequest | undefined;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const tree = useRef<HTMLElement>(null);
+  const previewRegion = useRef<HTMLElement>(null);
   const onClose = useRef(props.onClose);
   const opener = useRef<HTMLElement | null>(null);
   const selectedRow = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const previewAction = useRef<HTMLElement | null>(null);
+  const restorePreviewAction = useRef(false);
   onClose.current = props.onClose;
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -65,6 +70,16 @@ export default function WorkspaceFileBrowser(props: {
   const request = useRef(0);
   const lastRevision = useRef<string | null>(null);
   const previewAbort = useRef<AbortController | null>(null);
+
+  const bindPreviewAction = useCallback((button: HTMLElement | null) => {
+    if (button === null) {
+      restorePreviewAction.current = previewAction.current === document.activeElement;
+    } else if (restorePreviewAction.current) {
+      button.focus({ preventScroll: true });
+      restorePreviewAction.current = false;
+    }
+    previewAction.current = button;
+  }, []);
 
   useEffect(() => {
     const token = preview?.mediaPreviewToken;
@@ -233,9 +248,21 @@ export default function WorkspaceFileBrowser(props: {
       : (closestVisibleDirectory(panel.current, selected) ??
         panel.current?.querySelector<HTMLElement>('[role="treeitem"]') ??
         panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]'));
-    focusTarget?.focus();
+    returnFocus.current = focusTarget ?? null;
     selectedRow.current = null;
   }
+
+  useLayoutEffect(() => {
+    if (selected !== null) {
+      if (tree.current !== null && getComputedStyle(tree.current).display === 'none') {
+        previewRegion.current?.focus();
+      }
+      return;
+    }
+    returnFocus.current?.focus();
+    returnFocus.current = null;
+    restorePreviewAction.current = false;
+  }, [selected]);
 
   let placeholder: ReactNode = '选择文件以预览';
   if (loadingPreview) {
@@ -263,6 +290,7 @@ export default function WorkspaceFileBrowser(props: {
           htmlType="button"
           onClick={() => {
             if (selected) {
+              previewAction.current?.focus({ preventScroll: true });
               void loadPreview(
                 {
                   path: selected,
@@ -330,7 +358,7 @@ export default function WorkspaceFileBrowser(props: {
         </div>
       </header>
       <div className={styles.content}>
-        <section className={styles.tree} aria-label="工作区目录">
+        <section ref={tree} className={styles.tree} aria-label="工作区目录">
           <label className={styles.search}>
             <MagnifyingGlass size={16} />
             <input
@@ -360,10 +388,26 @@ export default function WorkspaceFileBrowser(props: {
             <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
           ) : null}
         </section>
-        <section className={styles.preview} aria-label="文件预览">
+        <section ref={previewRegion} className={styles.preview} tabIndex={-1} aria-label="文件预览">
           <div className={styles.previewContent}>
+            {selected !== null && preview === null ? (
+              <Button
+                ref={bindPreviewAction}
+                className={styles.returnFileList ?? ''}
+                data-close-preview
+                type="text"
+                onClick={clearPreview}
+              >
+                返回文件列表
+              </Button>
+            ) : null}
             {preview ? (
-              <FilePreviewPane item={preview} onClose={clearPreview} />
+              <FilePreviewPane
+                item={preview}
+                closeLabel="返回文件列表"
+                closeRef={bindPreviewAction}
+                onClose={clearPreview}
+              />
             ) : (
               <div className={styles.placeholder}>{placeholder}</div>
             )}

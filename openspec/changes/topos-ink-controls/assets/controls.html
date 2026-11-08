@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小搭 · 墨色控件初稿</title>
+<script>
+  document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+</script>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<style>
+  :root{font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;color-scheme:light;--paper:hsl(var(--card));--ink:hsl(var(--foreground));--inverse:hsl(var(--background));--quiet:hsl(var(--subtle));--line:hsl(var(--border));--off:hsl(var(--tone-slate))}
+  :root[data-scheme=dark]{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink)}
+  .shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100dvh}
+  aside{display:flex;flex-direction:column;align-items:flex-start;gap:24px;background:hsl(var(--sidebar-surface));padding:24px 18px;border-inline-end:1px solid var(--line)}
+  aside img{width:75px;height:auto}
+  .menu{width:100%;background:var(--active-bg);padding:8px 12px;border-radius:10px;font-weight:600}
+  aside small{margin-top:auto;color:var(--quiet)}
+  main{width:100%;max-width:940px;margin-inline:auto;padding:44px var(--space-page-inline) 40px}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  h1,h2,p{margin:0}
+  h1{font-size:28px;line-height:1.25;letter-spacing:-.025em}
+  h2{font-size:16px;font-weight:650}
+  .hint{color:var(--quiet);font-size:13px}
+  .hint + .hint{margin-top:3px}
+  .version{margin-top:8px}
+  section{margin-top:36px}
+  .rows{margin-top:10px;border-block-start:1px solid var(--line)}
+  .row{min-height:71px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-block-end:1px solid var(--line);padding:12px 0}
+  .row strong{font-weight:620;display:block}
+  button,a.control{font:inherit;color:inherit;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+  button:hover:not(:disabled),a.control:hover{background:var(--hover-bg)}
+  .primary{font-weight:620;background:var(--ink);border-color:transparent;color:var(--inverse)}
+  button.primary:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 90%,var(--paper))}
+  button.primary:active:not(:disabled){background:color-mix(in srgb,var(--ink) 82%,var(--paper))}
+  button:focus-visible,a:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:3px}
+  button:disabled{opacity:.52;cursor:default}
+  button.switch{position:relative;display:block;flex:none;width:36px;min-height:20px;height:20px;padding:0;border:0;border-radius:999px;background:var(--off)}
+  button.switch:hover:not(:disabled){background:color-mix(in srgb,var(--off) 90%,var(--ink))}
+  button.switch[aria-checked=true]{background:var(--ink)}
+  button.switch[aria-checked=true]:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 90%,var(--paper))}
+  .switch span{position:absolute;inset-block-start:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:var(--inverse);transition:inset-inline-start 120ms ease}
+  .switch[aria-checked=true] span{inset-inline-start:18px}
+  .actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:22px}
+  output{margin-right:auto;color:var(--quiet)}
+  @media(max-width:700px){.shell{display:block}aside{flex-direction:row;align-items:center;min-height:60px;border-inline-end:0;border-block-end:1px solid var(--line);padding:12px var(--space-page-inline)}aside .menu{width:auto;background:transparent;padding:0}aside small{display:none}main{padding-top:24px}}
+  @media(prefers-reduced-motion:reduce){.switch span{transition:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside><picture><img id="brand" src="../../../../packages/topos-app/src/assets/xiaoda-lockup.png" alt="小搭"></picture><span class="menu">设置</span><small>UX 初稿 · v0.2</small></aside>
+<main>
+  <header><div><h1>控件配色</h1><p class="hint version">设置样张 · UX 初稿 v0.2 · 2026-11-07</p></div><a class="control" id="theme" href="?theme=dark">查看暗色</a></header>
+  <section aria-labelledby="preference">
+    <h2 id="preference">偏好设置</h2>
+    <div class="rows">
+      <div class="row"><div><strong id="notices">任务完成提醒</strong><p class="hint">任务完成时发送桌面通知。</p></div><button class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="notices"><span></span></button></div>
+      <div class="row"><div><strong id="motion">减少动态效果</strong><p class="hint">关闭界面中的非必要动画。</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="motion"><span></span></button></div>
+      <div class="row"><div><strong id="sound">通知提示音</strong><p class="hint">系统设置已禁用通知声音。</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sound" disabled><span></span></button></div>
+    </div>
+    <div class="actions"><output aria-live="polite" id="feedback"></output><button type="button" id="cancel">取消</button><button type="button" class="primary" id="save">保存设置</button></div>
+  </section>
+</main>
+</div>
+<script>
+  const dark = document.documentElement.dataset.scheme === 'dark';
+  const theme = document.querySelector('#theme');
+  if (dark) {
+    document.querySelector('#brand').src = '../../../../packages/topos-app/src/assets/xiaoda-lockup-dark.png';
+    theme.href = '?theme=light';
+    theme.textContent = '查看亮色';
+  }
+  const switches = [...document.querySelectorAll('[role=switch]:enabled')];
+  const checked = () => switches.map((item) => item.getAttribute('aria-checked'));
+  let saved = checked();
+  const feedback = document.querySelector('#feedback');
+  switches.forEach((item) => item.addEventListener('click', () => {
+    item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'));
+    feedback.textContent = '';
+  }));
+  document.querySelector('#save').addEventListener('click', () => {
+    saved = checked();
+    feedback.textContent = '已保存';
+  });
+  document.querySelector('#cancel').addEventListener('click', () => {
+    switches.forEach((item,index) => item.setAttribute('aria-checked', saved[index]));
+    feedback.textContent = '已恢复';
+  });
+</script>
+</body>
+</html>

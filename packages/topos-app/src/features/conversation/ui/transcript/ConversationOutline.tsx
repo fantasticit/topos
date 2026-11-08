@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'antd';
 import type { TranscriptBlock } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -17,6 +17,106 @@ function summaryOf(block: TranscriptBlock): string {
 
 function targetOf(block: TranscriptBlock): string | undefined {
   return block.kind === 'user' ? block.row.id : block.rows[0]?.id;
+}
+
+function descriptionOf(block: TranscriptBlock): string {
+  const kind = block.kind === 'user' ? '用户消息' : '助手回复';
+  return `${kind}：${summaryOf(block) || '无文字摘要'}`;
+}
+
+function CompactOutline(props: {
+  readonly blocks: readonly TranscriptBlock[];
+  readonly activeId: string | null;
+  readonly onNavigate: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
+  const id = useId();
+  const close = () => {
+    restoreFocus.current = true;
+    setOpen(false);
+  };
+  useLayoutEffect(() => {
+    if (open) {
+      const current =
+        panel.current?.querySelector<HTMLElement>('[aria-current]') ??
+        panel.current?.querySelector<HTMLElement>('button');
+      current?.focus();
+    } else if (restoreFocus.current) {
+      // WebKit 移除当前聚焦的目录项时会重置焦点，提交关闭后再归还。
+      restoreFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [open]);
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const dismissOutside = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+    };
+  }, [open]);
+  return (
+    <div
+      ref={root}
+      className={styles.compact}
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape') {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+    >
+      <Button
+        ref={trigger}
+        size="small"
+        data-compact-outline-trigger
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        对话目录
+      </Button>
+      {open ? (
+        <div id={id} ref={panel} className={styles.compactList} role="group" aria-label="消息定位">
+          {props.blocks.map((block) => {
+            const target = targetOf(block);
+            if (target === undefined) {
+              return null;
+            }
+            return (
+              <Button
+                key={target}
+                type="text"
+                className={styles.compactItem ?? ''}
+                data-compact-outline-item
+                aria-current={props.activeId === target ? 'location' : undefined}
+                onClick={() => {
+                  props.onNavigate(target);
+                  close();
+                }}
+              >
+                {descriptionOf(block)}
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function nearestPointerAnchor(
@@ -95,111 +195,113 @@ export function ConversationOutline(props: {
     return null;
   }
   return (
-    <nav
-      className={styles.outline}
-      aria-label="对话目录"
-      data-conversation-outline="true"
-      data-outline-interacting={interactionIndex === null ? undefined : 'true'}
-    >
-      <div
-        className={styles.track}
-        ref={trackRef}
-        onMouseLeave={() => {
-          setHoveredIndex(null);
-        }}
-        onMouseMove={(event) => {
-          const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
-          if (nearest === undefined) {
-            setHoveredIndex(null);
-            return;
-          }
-          if (nearest.index === hoveredIndex) {
-            return;
-          }
-          const frame = nearest.node.getBoundingClientRect();
-          setHoveredIndex(nearest.index);
-          setTooltip({
-            text: nearest.node.getAttribute('aria-label') ?? '',
-            left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
-            top: frame.top - 10,
-          });
-        }}
-        onClick={(event) => {
-          if (event.target !== event.currentTarget) {
-            return;
-          }
-          const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
-          const id = nearest?.node.dataset.outlineAnchor;
-          if (id !== undefined) {
-            navigateTo(id);
-          }
-        }}
+    <>
+      <CompactOutline blocks={props.blocks} activeId={activeId} onNavigate={navigateTo} />
+      <nav
+        className={styles.outline}
+        aria-label="对话目录"
+        data-conversation-outline="true"
+        data-outline-interacting={interactionIndex === null ? undefined : 'true'}
       >
-        {props.blocks.map((block, index) => {
-          const id = targetOf(block);
-          if (id === undefined) {
-            return null;
-          }
-          const kind = block.kind;
-          const summary = summaryOf(block);
-          const description = `${kind === 'user' ? '用户消息' : '助手回复'}：${summary || '无文字摘要'}`;
-          return (
-            <Button
-              key={id}
-              type="text"
-              className={styles.anchor ?? ''}
-              data-outline-kind={kind}
-              data-outline-anchor={id}
-              data-outline-proximity={
-                interactionIndex === null
-                  ? undefined
-                  : Math.min(Math.abs(index - interactionIndex), 3)
-              }
-              aria-label={description}
-              aria-current={activeId === id ? 'location' : undefined}
-              onMouseEnter={(event) => {
-                setHoveredIndex(index);
-                const frame = event.currentTarget.getBoundingClientRect();
-                setTooltip({
-                  text: description,
-                  left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
-                  top: frame.top - 10,
-                });
-              }}
-              onFocus={(event) => {
-                setFocusedIndex(index);
-                const frame = event.currentTarget.getBoundingClientRect();
-                setTooltip({
-                  text: description,
-                  left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
-                  top: frame.top - 10,
-                });
-              }}
-              onBlur={() => {
-                setFocusedIndex(null);
-              }}
-              onClick={() => {
-                navigateTo(id);
-              }}
-            >
-              <span className={styles.mark} aria-hidden="true" />
-            </Button>
-          );
-        })}
-      </div>
-      {createPortal(
-        <span
-          className={styles.tooltip}
-          role="tooltip"
-          aria-hidden={!tooltipVisible}
-          data-conversation-outline-tooltip="true"
-          data-visible={tooltipVisible ? 'true' : undefined}
-          style={{ left: tooltip.left, top: tooltip.top }}
+        <div
+          className={styles.track}
+          ref={trackRef}
+          onMouseLeave={() => {
+            setHoveredIndex(null);
+          }}
+          onMouseMove={(event) => {
+            const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
+            if (nearest === undefined) {
+              setHoveredIndex(null);
+              return;
+            }
+            if (nearest.index === hoveredIndex) {
+              return;
+            }
+            const frame = nearest.node.getBoundingClientRect();
+            setHoveredIndex(nearest.index);
+            setTooltip({
+              text: nearest.node.getAttribute('aria-label') ?? '',
+              left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
+              top: frame.top - 10,
+            });
+          }}
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) {
+              return;
+            }
+            const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
+            const id = nearest?.node.dataset.outlineAnchor;
+            if (id !== undefined) {
+              navigateTo(id);
+            }
+          }}
         >
-          {tooltip.text}
-        </span>,
-        document.body,
-      )}
-    </nav>
+          {props.blocks.map((block, index) => {
+            const id = targetOf(block);
+            if (id === undefined) {
+              return null;
+            }
+            const kind = block.kind;
+            const description = descriptionOf(block);
+            return (
+              <Button
+                key={id}
+                type="text"
+                className={styles.anchor ?? ''}
+                data-outline-kind={kind}
+                data-outline-anchor={id}
+                data-outline-proximity={
+                  interactionIndex === null
+                    ? undefined
+                    : Math.min(Math.abs(index - interactionIndex), 3)
+                }
+                aria-label={description}
+                aria-current={activeId === id ? 'location' : undefined}
+                onMouseEnter={(event) => {
+                  setHoveredIndex(index);
+                  const frame = event.currentTarget.getBoundingClientRect();
+                  setTooltip({
+                    text: description,
+                    left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
+                    top: frame.top - 10,
+                  });
+                }}
+                onFocus={(event) => {
+                  setFocusedIndex(index);
+                  const frame = event.currentTarget.getBoundingClientRect();
+                  setTooltip({
+                    text: description,
+                    left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
+                    top: frame.top - 10,
+                  });
+                }}
+                onBlur={() => {
+                  setFocusedIndex(null);
+                }}
+                onClick={() => {
+                  navigateTo(id);
+                }}
+              >
+                <span className={styles.mark} aria-hidden="true" />
+              </Button>
+            );
+          })}
+        </div>
+        {createPortal(
+          <span
+            className={styles.tooltip}
+            role="tooltip"
+            aria-hidden={!tooltipVisible}
+            data-conversation-outline-tooltip="true"
+            data-visible={tooltipVisible ? 'true' : undefined}
+            style={{ left: tooltip.left, top: tooltip.top }}
+          >
+            {tooltip.text}
+          </span>,
+          document.body,
+        )}
+      </nav>
+    </>
   );
 }

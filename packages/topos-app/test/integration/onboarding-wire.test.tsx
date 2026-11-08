@@ -102,7 +102,9 @@ describe('引导页的接线', () => {
     });
     const input = document.querySelector('[data-onboarding-name="true"]') as HTMLElement;
     await userEvent.type(input, '老赵');
-    await userEvent.click(screen.getByText('就这么叫我'));
+    await userEvent.click(
+      document.querySelector<HTMLButtonElement>('[data-onboarding-next=name]')!,
+    );
 
     await waitFor(() => {
       const remembered = calls.find((one) => one.method === 'desktop.remember-name');

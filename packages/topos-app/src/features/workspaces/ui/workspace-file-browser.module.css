@@ -147,6 +147,13 @@
   min-height: 0;
   flex: 1;
   overflow: hidden;
+  position: relative;
+}
+.returnFileList {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: var(--z-raised);
 }
 .preview :global([data-preview-overlay]) {
   border: 0;
@@ -239,5 +246,20 @@
     transition:
       background-color 160ms ease,
       color 160ms ease;
+  }
+}
+
+@container (max-width: 520px) {
+  .panel .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel[data-has-preview='true'] .tree,
+  .panel[data-has-preview='false'] .preview {
+    display: none;
+  }
+
+  .preview {
+    border-inline-start: 0;
   }
 }

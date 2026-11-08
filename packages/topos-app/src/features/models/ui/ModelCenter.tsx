@@ -7,6 +7,7 @@ import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { confirmOverlay } from '../../../shared/ui/AppOverlay.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.js';
 import { useDefaultModelSelection } from '../application/use-default-model-selection.js';
@@ -163,7 +164,7 @@ export function ModelCenter(props: {
                 {props.models.length === 0 ? (
                   <EmptyState
                     title="添加第一个模型"
-                    description="选择提供商并填写 API 密钥，Topos 会自动读取可用模型及其能力。"
+                    description={`选择提供商并填写 API 密钥，${BRAND_NAME}会自动读取可用模型及其能力。`}
                   />
                 ) : (
                   <ModelLibrary

@@ -263,6 +263,11 @@ function TranscriptPaneView(props: {
   return (
     <LatestCardsProvider latest={latestCards}>
       <section data-view="transcript" className={styles.transcriptLayout}>
+        <ConversationOutline
+          activeId={virtual.activeKey}
+          blocks={blocks}
+          onNavigate={virtual.scrollToKey}
+        />
         <div
           className={styles.conversationPane}
           data-scroll-pane="true"
@@ -338,11 +343,6 @@ function TranscriptPaneView(props: {
             {props.footer}
           </div>
         </div>
-        <ConversationOutline
-          activeId={virtual.activeKey}
-          blocks={blocks}
-          onNavigate={virtual.scrollToKey}
-        />
       </section>
     </LatestCardsProvider>
   );
@@ -788,12 +788,12 @@ function AssistantTurn(props: {
         showState={!summarized}
       />
       <div className={styles.body} data-assistant-body="true">
+        {assistantSurface(contentRows, surfaceView)}
         {summarized ? (
           <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
             {assistantSurface(processRows, surfaceView)}
           </TurnProcessSummary>
         ) : null}
-        {assistantSurface(contentRows, surfaceView)}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
          * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成

@@ -222,8 +222,8 @@ export function skinToChannels(
    */
   const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
   /*
-   * **`brand` 吃第二强调色**，而 `brand` 正是 antd 的 `colorPrimary` / `colorLink` 与主按钮
-   * 实际用的那个（`antd-theme.ts`）。
+   * **`brand` 吃第二强调色**，而 `brand` 正是 antd 的 `colorPrimary` / `colorLink` 与自定义皮肤
+   * 主按钮实际用的那个（`antd-theme.ts`）。
    *
    * **所以「主色给按钮与选中态」是错的**，这里原先就是这么写的：给了第二强调色之后，
    * 按钮与链接用的是**它**，而 `accent` 在界面上几乎没有落点了（一条 `inset 2px` 描边，外加

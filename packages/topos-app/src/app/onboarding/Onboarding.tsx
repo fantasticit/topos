@@ -240,7 +240,7 @@ function NameStep(props: { onSave: (displayName: string) => void }) {
         iconPosition="end"
         onClick={submit}
       >
-        就这么叫我
+        保存称呼
       </Button>
     </div>
   );

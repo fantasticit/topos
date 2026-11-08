@@ -53,7 +53,11 @@ export function ComposerPermissionAnswer(props: {
         </strong>
         <span>{approvalModeLabel(request.approvalMode)}</span>
       </header>
-      <h3 className={styles.confirmTitle}>是否允许此操作？</h3>
+      <h3 className={styles.confirmTitle}>
+        {selected === undefined
+          ? '请选择授权范围'
+          : `授权范围：${approvalCandidateLabel(selected)}`}
+      </h3>
       <div className={styles.body} data-permission-scroll>
         <div data-permission-summary>
           {command === undefined ? (
@@ -92,9 +96,6 @@ export function ComposerPermissionAnswer(props: {
             运行目录：{directory}
           </p>
         )}
-        <div className={styles.scopeSummary}>
-          {selected === undefined ? '请选择授权范围' : approvalCandidateLabel(selected)}
-        </div>
         <details className={styles.details} data-scope-options>
           <summary>更改范围</summary>
           <label className={styles.choice} htmlFor={choiceId}>
@@ -191,9 +192,10 @@ export function ComposerPermissionAnswer(props: {
         <Button
           htmlType="button"
           data-answer-cancel
+          title="结束本次审批，操作不会执行"
           onClick={() => props.onAction({ kind: 'cancel' })}
         >
-          取消
+          取消审批
         </Button>
       </footer>
     </section>

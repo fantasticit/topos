@@ -9,7 +9,11 @@ export const THEME_ROLES = [
 ] as const;
 export type ThemeRole = (typeof THEME_ROLES)[number];
 export type ColorScheme = 'light' | 'dark';
+type ActionInk = { readonly fill: string; readonly hover: string; readonly active: string };
+
 export type Surface = Record<ThemeRole, string> & {
+  /** 内置主题的主操作墨色。自定义皮肤沿用自己的品牌强调色。 */
+  readonly actionInk?: ActionInk;
   readonly subtle: string;
   /**
    * **弱底**：选中项、被激活的那一格。
@@ -72,8 +76,17 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     border: cssHsl(channel.border),
     brand: cssHsl(channel.brand),
     subtle: cssHsl('0 0% 54%'),
+    actionInk: actionInkOf(scheme),
     fill: cssHsl(FILL[scheme].fill),
     fillHover: cssHsl(FILL[scheme].fillHover),
+  };
+}
+
+export function actionInkOf(scheme: ColorScheme): ActionInk {
+  return {
+    fill: cssHsl(CHANNEL[scheme].foreground),
+    hover: cssHsl(scheme === 'light' ? '240 6% 19%' : '240 6% 88%'),
+    active: cssHsl(scheme === 'light' ? '240 6% 26%' : '240 6% 81%'),
   };
 }
 

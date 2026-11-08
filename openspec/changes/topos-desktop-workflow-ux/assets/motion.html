@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小搭 · 证据展开的四个画面</title>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<link rel="stylesheet" href="prototype.css">
+<style>
+body{padding:40px var(--space-page-inline)}
+.intro{margin:8px 0 32px;color:var(--quiet)}
+.frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.frame{padding:17px 20px;border:1px solid var(--line);border-radius:14px}
+.frame h2{margin-bottom:4px}
+.frame .process{margin-top:18px;min-height:92px;margin-bottom:0}
+.anchor{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:610}
+.evidence.partial{height:19px;overflow:clip}
+@media(max-width:700px){.frames{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>证据从动作下方展开</h1>
+<p class="intro">小搭桌面端 · UX 初稿 v0.1 · 2026-11-07</p>
+<div class="frames">
+<section class="frame"><h2>点击前</h2><p class="muted">动作行常显，原始证据尚未展开。</p><div class="process"><div class="anchor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>核对发布计划与回滚说明</div></div></section>
+<section class="frame"><h2>展开中 · 200 ms</h2><p class="muted">沿动作行下边向下延展；文字延迟 50 ms 淡入。</p><div class="process"><div class="anchor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>核对发布计划与回滚说明</div><p class="evidence partial">发布窗口已确认，回滚负责人尚未填写。</p></div></section>
+<section class="frame"><h2>展开后</h2><p class="muted">细线标明归属；再次点击沿同一边收回，160 ms。</p><div class="process"><div class="anchor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>核对发布计划与回滚说明</div><p class="evidence">发布窗口已确认，回滚负责人尚未填写。</p></div></section>
+<section class="frame"><h2>减少动态效果</h2><p class="muted">箭头立即换形，细线与证据同时出现，无补间。</p><div class="process"><div class="anchor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>核对发布计划与回滚说明</div><p class="evidence">发布窗口已确认，回滚负责人尚未填写。</p></div></section>
+</div>
+</body>
+</html>

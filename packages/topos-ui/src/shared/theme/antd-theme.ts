@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd';
 
-import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import { actionInkOf, surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
@@ -11,8 +11,6 @@ export function antdTheme(
   const dark = scheme === 'dark';
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const bodyBg = wallpaper ? 'transparent' : surface.card;
-  // 开关内的图标和手柄使用白色，轨道在暗色主题下需要更深的同系配色。
-  const switchTrack = dark ? 'hsl(166 48% 34%)' : surfaceOf('light').brand;
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
@@ -35,7 +33,7 @@ export function antdTheme(
       controlItemBgActive: surface.fill,
       controlItemBgActiveHover: surface.fillHover,
       controlItemBgHover: surface.fill,
-      // 主操作与 antd 选中控件共用皮肤的 brand。
+      // 链接与选择控件保留皮肤的品牌强调色。
       colorPrimary: surface.brand,
       colorLink: surface.brand,
       colorLinkHover: surface.brand,
@@ -75,7 +73,7 @@ export function antdTheme(
       motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
-    components: componentTokens(surface, layoutBg, bodyBg, switchTrack),
+    components: componentTokens(surface, layoutBg, bodyBg, scheme),
   };
 }
 
@@ -87,7 +85,7 @@ function componentTokens(
   surface: Surface,
   layoutBg: string,
   bodyBg: string,
-  switchTrack: string,
+  scheme: ColorScheme,
 ): NonNullable<ThemeConfig['components']> {
   const onBrand = primaryTextOn(surface.brand);
   return {
@@ -101,16 +99,8 @@ function componentTokens(
       itemSelectedBg: surface.muted,
       itemSelectedColor: surface.foreground,
     },
-    Button: {
-      colorPrimary: surface.brand,
-      /*
-       * **底设了，字也必须设。** 不设的话 antd 按"这是不是深色主题"去猜字色，
-       * 而它猜的对象是整体主题、不是这颗按钮的底。用户皮肤可能给出任意亮度的
-       * `brand`，曾出现白底配浅字而看不见的情况。
-       */
-      primaryColor: onBrand,
-      primaryShadow: 'none',
-    },
+    Button: buttonTokens(surface),
+    Tabs: tabsTokens(surface),
     Checkbox: {
       colorWhite: onBrand,
     },
@@ -219,17 +209,52 @@ function componentTokens(
     Upload: {
       colorBorder: surface.border,
     },
-    Switch: {
-      colorPrimary: switchTrack,
-      colorPrimaryHover: switchTrack,
-    },
+    Switch: switchTokens(scheme),
+  };
+}
+
+type Components = NonNullable<ThemeConfig['components']>;
+
+function tabsTokens(surface: Surface): NonNullable<Components['Tabs']> {
+  return {
+    inkBarColor: surface.foreground,
+    itemSelectedColor: surface.foreground,
+    itemHoverColor: surface.actionInk?.hover ?? surface.foreground,
+    itemActiveColor: surface.actionInk?.active ?? surface.foreground,
+    colorPrimaryBorder: 'hsl(var(--tone-blue))',
+  };
+}
+
+function buttonTokens(surface: Surface): NonNullable<Components['Button']> {
+  const ink = surface.actionInk;
+  const fill = ink?.fill ?? surface.brand;
+  return {
+    colorPrimary: fill,
+    ...(ink === undefined ? {} : { colorPrimaryHover: ink.hover, colorPrimaryActive: ink.active }),
+    primaryColor: primaryTextOn(fill),
+    primaryShadow: 'none',
+  };
+}
+
+function switchTokens(scheme: ColorScheme): NonNullable<Components['Switch']> {
+  const ink = actionInkOf(scheme);
+  const handle = primaryTextOn(ink.fill);
+  const off = surfaceOf(scheme).subtle;
+  return {
+    colorPrimary: ink.fill,
+    colorPrimaryHover: ink.hover,
+    colorTextQuaternary: off,
+    colorTextTertiary: off,
+    colorTextLightSolid: handle,
+    handleBg: handle,
+    handleShadow: 'none',
   };
 }
 
 /**
  * **主按钮上那行字用什么颜色。**
  *
- * 它必须**算**，不能写死：主色接在 `--brand` 上（界面只该有一个锚点色），用户换皮肤时主色可能是任意值。
+ * 字色按填充色计算。用户皮肤的品牌强调色可能是任意亮度。
  * 固定使用浅色文字会让浅底主按钮难以阅读。
  *
  * 判据是**与底色的实际对比度**，在近黑与近白之间取高的那一个。

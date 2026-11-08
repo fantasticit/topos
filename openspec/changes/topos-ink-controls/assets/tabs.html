@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小搭 · 页签墨色初稿</title>
+<script>
+  document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+</script>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<style>
+  :root{color-scheme:light;--ink:hsl(var(--foreground));--paper:hsl(var(--background));--quiet:hsl(var(--tone-slate));--line:hsl(var(--border));--focus:hsl(var(--tone-blue))}
+  :root[data-scheme=dark]{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif}
+  main{max-width:620px;margin-inline:auto;padding:32px var(--space-page-inline)}
+  h1{font-size:22px;margin:0}
+  p{margin:4px 0 0;color:var(--quiet)}
+  section{margin-top:24px}
+  [role=tablist]{display:flex;gap:32px}
+  [role=tab]{font:inherit;color:inherit;border:0;border-block-end:2px solid transparent;background:none;padding:12px 0;white-space:nowrap}
+  [aria-selected=true]{border-block-end-color:var(--ink);font-weight:600}
+  [data-focus]{outline:2px solid var(--focus);outline-offset:2px}
+  input{width:100%;margin-block-start:var(--space-tab-body);padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:hsl(var(--card));color:var(--ink);font:inherit}
+  input::placeholder{color:var(--quiet)}
+</style>
+</head>
+<body>
+<main>
+  <h1>模型中心页签</h1>
+  <p id="version">C04 · 亮色 · UX 初稿 v0.3 · 2026-11-07</p>
+  <section aria-label="当前选中模型">
+    <div role="tablist" aria-label="模型中心">
+      <button role="tab" aria-selected="true">模型</button>
+      <button role="tab" aria-selected="false">提供商</button>
+    </div>
+    <input type="search" aria-label="搜索模型名称或标识" placeholder="搜索模型名称或标识">
+  </section>
+  <section aria-label="键盘切换到提供商">
+    <p>键盘切换后的焦点与选中状态</p>
+    <div role="tablist" aria-label="模型中心">
+      <button role="tab" aria-selected="false">模型</button>
+      <button role="tab" aria-selected="true" data-focus>提供商</button>
+    </div>
+  </section>
+</main>
+<script>
+  if (document.documentElement.dataset.scheme === 'dark') {
+    document.querySelector('#version').textContent = 'C05 · 暗色窄窗 · UX 初稿 v0.3 · 2026-11-07';
+  }
+</script>
+</body>
+</html>

@@ -71,3 +71,30 @@ test('用户消息和助手回复分别定位到自己的轮次', () => {
     screen.getByRole('button', { name: /助手回复：还有两项待确认/ }).getAttribute('aria-current'),
   ).toBe('location');
 });
+
+test('紧凑目录使用相同的定位入口，选中或按 Escape 后恢复触发器焦点', () => {
+  const onNavigate = vi.fn();
+  render(
+    <ConversationOutline
+      blocks={[
+        {
+          kind: 'user',
+          row: { id: 'user-2', kind: 'text', role: 'user', text: '继续核对', seq: 2, frozen: true },
+        },
+      ]}
+      onNavigate={onNavigate}
+    />,
+  );
+  const trigger = document.querySelector<HTMLButtonElement>('[data-compact-outline-trigger]')!;
+  fireEvent.click(trigger);
+  const item = document.querySelector<HTMLButtonElement>('[data-compact-outline-item]')!;
+  fireEvent.click(item);
+  expect(onNavigate).toHaveBeenCalledWith('user-2');
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(trigger);
+  fireEvent.keyDown(document.querySelector('[data-compact-outline-item]')!, { key: 'Escape' });
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(onNavigate).toHaveBeenCalledTimes(1);
+});

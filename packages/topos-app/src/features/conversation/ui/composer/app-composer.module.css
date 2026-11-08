@@ -95,7 +95,7 @@
   border: 1px solid var(--material-edge);
   border-radius: var(--composer-radius);
   background: transparent;
-  box-shadow: var(--material-shadow-context, var(--material-shadow));
+  box-shadow: var(--composer-shadow);
   transition:
     box-shadow var(--motion),
     background var(--motion);

@@ -20,7 +20,9 @@ import '@/shared/theme/ui-material.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
 
-const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+const params = new URLSearchParams(location.search);
+const scheme = params.get('scheme') === 'dark' ? 'dark' : 'light';
+const waitForPreview = params.has('waitForPreview');
 document.documentElement.dataset['scheme'] = scheme;
 document.body.style.margin = '0';
 
@@ -50,6 +52,9 @@ const bridge = {
       };
     }
     if (method === 'workspace.browser.read') {
+      if (waitForPreview) {
+        await fetch('/test/workspace-preview-ready');
+      }
       const bytes = FILES[path] ?? rejectWith('WORKSPACE_BROWSER_NOT_FOUND');
       const mediaType = path.endsWith('.png') ? 'image/png' : 'text/markdown';
       return { name: path.split('/').at(-1), mediaType, bytes, revision: 'r1', nextOffset: null };

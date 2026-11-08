@@ -293,7 +293,7 @@ fn notice_body_of(status: &SessionStatus) -> String {
     .as_deref()
     .map(str::trim)
     .filter(|value| !value.is_empty())
-    .unwrap_or(&status.session_id)
+    .unwrap_or("打开小搭查看任务状态。")
     .to_string()
 }
 
@@ -426,12 +426,16 @@ mod tests {
   }
 
   #[test]
-  fn 没有标题时通知正文退回会话标识() {
+  fn 没有标题时通知仍可读且不显示内部标识() {
     let mut untitled = session("idle");
     untitled.title = Some("   ".into());
-    assert_eq!(notice_body_of(&untitled), "s1");
+    let body = notice_body_of(&untitled);
+    assert!(!body.trim().is_empty());
+    assert!(!body.contains(&untitled.session_id));
     untitled.title = None;
-    assert_eq!(notice_body_of(&untitled), "s1");
+    let body = notice_body_of(&untitled);
+    assert!(!body.trim().is_empty());
+    assert!(!body.contains(&untitled.session_id));
   }
 
   #[test]
