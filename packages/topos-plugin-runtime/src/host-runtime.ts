@@ -355,7 +355,7 @@ class RuntimeActivationControl {
 
   #cleanupErrorOf(pluginId: string, error: unknown): unknown {
     return this.#candidatesById.get(pluginId)?.source === 'local'
-      ? new LocalPluginCleanupError(error)
+      ? new LocalPluginCleanupError(pluginId, error)
       : error;
   }
 

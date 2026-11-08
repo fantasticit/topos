@@ -247,7 +247,7 @@ describe('插件管理面的启停与模型指派', () => {
   it.each([false, true])('清理失败只显示一次恢复提示（行内：%s）', async (inline) => {
     const target = CAPS[0]!;
     const refusal = Object.assign(new Error('恢复步骤夹具'), {
-      data: { code: 'PLUGIN_CLEANUP_PENDING' },
+      data: { code: 'PLUGIN_CLEANUP_PENDING', pluginIds: [target.packageName] },
     });
     const bridge = fakeBridge({
       'plugin.set-enabled': refusal,
@@ -274,7 +274,7 @@ describe('插件管理面的启停与模型指派', () => {
   it('后续成功切换时清掉之前的操作提示，保留行内恢复步骤', async () => {
     const [dependency, dependent] = CAPS;
     const refusal = Object.assign(new Error('恢复步骤夹具'), {
-      data: { code: 'PLUGIN_CLEANUP_PENDING' },
+      data: { code: 'PLUGIN_CLEANUP_PENDING', pluginIds: [dependent!.packageName] },
     });
     const replies: Record<string, unknown> = { 'plugin.set-enabled': refusal, 'plugin.list': WIRE };
     const bridge = fakeBridge(replies);
@@ -286,7 +286,12 @@ describe('插件管理面的启停与模型指派', () => {
     await actions.setCapabilityEnabled(dependency!.packageName, false);
     expect(live.lastError).toBe(refusal.message);
 
-    replies['plugin.set-enabled'] = WIRE;
+    const unrelated = pluginListWireOf([
+      { ...dependency, needsConfig: refusal.message },
+      dependent,
+    ]);
+    replies['plugin.set-enabled'] = unrelated;
+    replies['plugin.list'] = unrelated;
     await actions.setCapabilityEnabled(dependency!.packageName, true);
     expect(live.lastError).toBe(refusal.message);
 

@@ -21,7 +21,7 @@ import {
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
-  hasLocalPluginCleanupError,
+  localPluginCleanupIds,
   type PluginEnablementState,
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
@@ -293,8 +293,12 @@ export async function setPluginEnabled(
   try {
     await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
   } catch (error) {
-    if (hasLocalPluginCleanupError(error)) {
-      throw new HostError('PLUGIN_CLEANUP_PENDING', CLEANUP_RESTART_HINT, { cause: error });
+    const pluginIds = localPluginCleanupIds(error);
+    if (pluginIds.length > 0) {
+      throw new HostError('PLUGIN_CLEANUP_PENDING', CLEANUP_RESTART_HINT, {
+        cause: error,
+        details: { pluginIds },
+      });
     }
     throw error;
   }

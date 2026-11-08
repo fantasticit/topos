@@ -149,7 +149,9 @@ describe('桌面宿主发现本地插件', () => {
       try {
         const rpc = (method: string, params: Record<string, unknown> = {}) =>
           dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method, params });
-        const cleanupPending = { error: { data: { code: 'PLUGIN_CLEANUP_PENDING' } } };
+        const cleanupPending = {
+          error: { data: { code: 'PLUGIN_CLEANUP_PENDING', pluginIds: [pluginId] } },
+        };
         expect(
           await rpc('plugin.set-enabled', {
             pluginId: cascades ? dependencyId : pluginId,
