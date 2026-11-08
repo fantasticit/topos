@@ -3,7 +3,7 @@
  * 输入变了也会安静地复用旧产物，那正是 `prepare-bundle.mjs` 文件头那次事故的形状。
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -64,7 +64,7 @@ async function changes(relative: string, content: string, inputs = runtimeInputs
   const file = path.join(repo, relative);
   const original = (() => {
     try {
-      return execFileSync('cat', [file], { encoding: 'utf8' });
+      return readFileSync(file, 'utf8');
     } catch {
       return undefined;
     }

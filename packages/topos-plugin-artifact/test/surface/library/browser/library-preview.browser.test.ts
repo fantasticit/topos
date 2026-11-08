@@ -17,7 +17,7 @@ let baseUrl: string;
 beforeAll(async () => {
   server = await createServer({
     root,
-    configFile: false,
+    configFile: path.join(root, 'vitest.config.ts'),
     plugins: [
       react(),
       {

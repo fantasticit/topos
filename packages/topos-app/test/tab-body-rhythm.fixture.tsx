@@ -1,4 +1,5 @@
 /** 通用宿主页面几何夹具：量标题带、正文槽、滚动归属与平台页签节奏。 */
+import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Tabs } from 'antd';
 import { createRoot } from 'react-dom/client';
 
@@ -75,5 +76,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     {pages.map((page) => (
       <Page key={page.id} {...page} />
     ))}
+    <div data-testid="shared-pane-tabs-divider">
+      <PaneTabs items={[{ key: 'visible', label: '保留分隔线' }]} />
+      <PaneTabs showDivider={false} items={[{ key: 'hidden', label: '隐藏分隔线' }]} />
+    </div>
   </div>,
 );

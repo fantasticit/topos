@@ -12,6 +12,7 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
       '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/core/rate-limit': path.resolve(__dirname, '../topos-core/src/model/rate-limit.ts'),

@@ -135,7 +135,7 @@ const ASSET_AUDIT_TESTS = new Map([
   ],
 ]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
-const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
+const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app', '@topos/ui']);
 /** 整包表里重复了的项。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
 export function duplicatedCoverageFiles(entries) {
   return [...new Set(entries.filter((file, index) => entries.indexOf(file) !== index))];

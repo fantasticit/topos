@@ -35,6 +35,7 @@ import {
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
+import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
 import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
@@ -151,7 +152,7 @@ function fullTestWorkspaceNames(files, workspaces) {
   const targeted = new Set();
   for (const file of paths) {
     const owner = ownerOf(file, workspaces);
-    if (!owner || isDocumentationFile(file, owner)) {
+    if (!owner || isDocumentationFile(file, owner) || isSharedUiSource(file)) {
       continue;
     }
     if (targetedTestsForFile(file, owner).length > 0) {
@@ -211,6 +212,7 @@ export function affectedWorkspaceNames(files, workspaces) {
       ...sourceAuditAffected,
       ...assetAuditAffected,
       ...pluginBoundaryAffected,
+      ...sharedUiTestsOf(paths, workspaces).keys(),
     ]),
   );
 }
@@ -220,12 +222,14 @@ function auditTestsByConsumer(files, workspaces, names, fullTestAffected) {
   const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
   const assetTests = assetAuditTestsOf(files);
   const pluginBoundaryTests = pluginBoundaryAuditTestsOf(files, workspaces);
+  const sharedUiTests = sharedUiTestsOf(files, workspaces, { validate: true });
   const merged = new Map();
   for (const name of names) {
     const tests = new Set([
       ...(sourceAuditAffected.has(name) ? (SOURCE_AUDIT_TESTS.get(name) ?? []) : []),
       ...(assetTests.get(name) ?? []),
       ...(pluginBoundaryTests.get(name) ?? []),
+      ...(sharedUiTests.get(name) ?? []),
     ]);
     if (tests.size > 0 && !fullTestAffected.has(name)) {
       merged.set(name, [...tests]);
@@ -348,19 +352,22 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   const portable =
     selected.has('topos-desktop') &&
     isPortablePackagingScope(files, workspaces, portableManifestOnly);
-  if (portable) {
-    selected.delete('topos-desktop');
-  }
+  const desktop = selected.delete('topos-desktop');
+  const targeted = targetedTestPlansForChanges(files, workspaces, fullTestAffected);
+  const targetedByPackage = new Map(targeted.map(({ packages, tests }) => [packages[0], tests]));
   return withBrowserTestPlans(
     [
       ...testPlansFor([...selected], workspaces, coverageWorkspaceNames(files, workspaces)),
-      ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
-      ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),
-      ...[...auditTests].map(([name, tests]) => ({
-        script: 'test:audit',
-        packages: [name],
-        tests,
-      })),
+      ...(desktop
+        ? [{ script: portable ? 'test:portable' : 'test:desktop', packages: ['topos-desktop'] }]
+        : []),
+      ...targeted,
+      ...[...auditTests].flatMap(([name, tests]) => {
+        const remaining = tests.filter((test) => !targetedByPackage.get(name)?.includes(test));
+        return remaining.length > 0
+          ? [{ script: 'test:audit', packages: [name], tests: remaining }]
+          : [];
+      }),
     ],
     workspaces,
   );

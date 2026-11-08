@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 
 import {
@@ -15,11 +16,6 @@ import {
 } from './affected-test-scope.mjs';
 
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
-// 纯模块的 rustc 用例仅供 Windows 定向回归；完整模式仍须 cargo test 编译所有调用者。
-const NATIVE_RUST_TESTS = new Map([
-  ['packages/topos-desktop/src-tauri/src/window_rescue.rs', ['test/window-rescue.test.ts']],
-]);
-
 function addTests(selected, name, tests) {
   if (tests.length === 0) {
     return;
@@ -48,9 +44,7 @@ function configuredTests(files, workspaces, selected) {
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
     const name = owner?.name ?? '@topos/tools';
-    const tests =
-      NATIVE_RUST_TESTS.get(file) ??
-      (owner ? targetedTestsForFile(file, owner) : repositoryTargetedTestsForFile(file));
+    const tests = owner ? targetedTestsForFile(file, owner) : repositoryTargetedTestsForFile(file);
     addTests(selected, name, tests);
   }
 }
@@ -93,6 +87,9 @@ function exactTestPlans(files, workspaces) {
   changedRunnableTests(files, workspaces, selected);
   configuredTests(files, workspaces, selected);
   auditTests(files, workspaces, selected);
+  for (const [name, tests] of sharedUiTestsOf(files, workspaces, { validate: true })) {
+    addTests(selected, name, [...tests]);
+  }
   return sorted(selected.keys()).map((name) => ({
     script: 'test:files',
     packages: [name],
@@ -104,7 +101,12 @@ function directlyChangedProductionNames(files, workspaces) {
   const names = new Set();
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
-    if (owner && !isDocumentationFile(file, owner) && !isTestFile(file, owner)) {
+    if (
+      owner &&
+      !isDocumentationFile(file, owner) &&
+      !isTestFile(file, owner) &&
+      !isSharedUiSource(file)
+    ) {
       names.add(owner.name);
     }
   }
@@ -117,7 +119,14 @@ function directlyChangedProductionNames(files, workspaces) {
  */
 export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
   const exact = exactTestPlans(files, workspaces);
+  const desktop = files.map(normalized).some((file) => {
+    const owner = ownerOf(file, workspaces);
+    return owner?.name === 'topos-desktop' && !isDocumentationFile(file, owner);
+  });
   const tested = new Set(exact.flatMap((plan) => plan.packages));
+  if (desktop) {
+    tested.add('topos-desktop');
+  }
   const untested = directlyChangedProductionNames(files, workspaces).filter(
     (name) => !tested.has(name),
   );
@@ -133,14 +142,21 @@ export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
     .filter(({ scripts }) => scripts.includes('typecheck'))
     .map(({ name }) => name);
   const fallback = affected
-    .filter(({ scripts }) => !scripts.includes('typecheck') && scripts.includes('test'))
+    .filter(
+      ({ name, scripts }) =>
+        name !== 'topos-desktop' && !scripts.includes('typecheck') && scripts.includes('test'),
+    )
     .map(({ name }) => name);
   const fallbackSet = new Set(fallback);
   return withBrowserTestPlans(
     [
       ...(typecheck.length > 0 ? [{ script: 'typecheck', packages: sorted(typecheck) }] : []),
       ...(fallback.length > 0 ? [{ script: 'test', packages: sorted(fallback) }] : []),
-      ...exact.filter((plan) => !fallbackSet.has(plan.packages[0])),
+      ...(desktop ? [{ script: 'test:desktop', packages: ['topos-desktop'] }] : []),
+      ...exact.filter(
+        (plan) =>
+          !fallbackSet.has(plan.packages[0]) && !(desktop && plan.packages[0] === 'topos-desktop'),
+      ),
     ],
     workspaces,
   );

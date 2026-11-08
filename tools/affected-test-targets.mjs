@@ -1,3 +1,4 @@
+import { SHARED_UI_VERIFICATION_ENTRIES } from './shared-ui-test-targets.mjs';
 import { DESKTOP_UX_TEST_TARGETS } from './desktop-ux-test-targets.mjs';
 import { REQUEST_UI_TEST_TARGETS } from './request-ui-test-targets.mjs';
 import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
@@ -234,6 +235,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
   ['tools/native-windows-test-plan.mjs', ['affected-tests.test.ts']],
+  ...SHARED_UI_VERIFICATION_ENTRIES,
   ['tools/pre-push.mjs', ['affected-tests.test.ts', 'push-basic-checks.test.ts']],
   ['tools/push-basic-checks.mjs', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.d.mts', ['push-basic-checks.test.ts']],
