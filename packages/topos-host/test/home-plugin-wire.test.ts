@@ -10,7 +10,7 @@ import { tempHome } from '@test/support.js';
 
 const pluginId = '@fixture/local-candidate';
 
-async function plantCandidate(home: string): Promise<void> {
+async function plantCandidate(home: string): Promise<string> {
   const root = path.join(home, 'plugins', 'candidate');
   await mkdir(root, { recursive: true });
   await writeFile(
@@ -66,12 +66,13 @@ async function plantCandidate(home: string): Promise<void> {
       registrar.register('surface', 'local-settings', { entry: 'surface.html' });
     }`,
   );
+  return root;
 }
 
 describe('桌面宿主发现本地插件', () => {
   it('经桌面后台启动、目录与控制面启停本地插件', async () => {
     const home = await tempHome();
-    await plantCandidate(home);
+    const packageRoot = await plantCandidate(home);
     const daemon = await startDaemon({
       target: { home, userId: 'local' },
       argv: [],
@@ -107,6 +108,13 @@ describe('桌面宿主发现本地插件', () => {
       expect(await rpc('plugin.set-enabled', { pluginId, enabled: true })).toMatchObject({
         result: [expect.objectContaining({ id: pluginId, source: 'local', state: 'active' })],
       });
+      await rm(packageRoot, { recursive: true });
+      const removed = await fetch(
+        `http://127.0.0.1:${String(daemon.listening.port)}${opened.result.path}`,
+        { signal: AbortSignal.timeout(2000) },
+      );
+      expect(removed.status).toBe(403);
+      await removed.arrayBuffer();
     } finally {
       await daemon.stop();
       try {
@@ -114,6 +122,24 @@ describe('桌面宿主发现本地插件', () => {
       } finally {
         await rm(home, { recursive: true, force: true });
       }
+    }
+  });
+  it('本地插件入口抛错时同步启动的后台服务仍可用', async () => {
+    const home = await tempHome();
+    const root = await plantCandidate(home);
+    await writeFile(path.join(root, 'index.mjs'), "throw new Error('夹具载入失败');");
+    try {
+      const daemon = await startDaemon({ target: { home, userId: 'local' }, argv: [] });
+      try {
+        expect(
+          await dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method: 'plugin.list' }),
+        ).toMatchObject({ result: [expect.objectContaining({ id: pluginId, state: 'failed' })] });
+      } finally {
+        await daemon.stop();
+      }
+    } finally {
+      await waitForAuditCleanup();
+      await rm(home, { recursive: true, force: true });
     }
   });
 });

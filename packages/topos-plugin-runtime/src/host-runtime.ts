@@ -190,10 +190,10 @@ class RuntimeActivationControl {
     }
   }
 
-  setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void> {
+  setEnabledPluginIds(pluginIds: ReadonlySet<string>, startup = false): Promise<void> {
     const desired = new Set(pluginIds);
     this.#pendingSwitches += 1;
-    const operation = this.#switching.then(() => this.#switch(desired));
+    const operation = this.#switching.then(() => this.#switch(desired, startup));
     this.#switching = operation
       .catch(() => undefined)
       .finally(() => {
@@ -208,7 +208,7 @@ class RuntimeActivationControl {
     return this.#closing;
   }
 
-  async #switch(desired: ReadonlySet<string>): Promise<void> {
+  async #switch(desired: ReadonlySet<string>, startup: boolean): Promise<void> {
     if (this.#closing !== undefined) {
       return;
     }
@@ -231,7 +231,11 @@ class RuntimeActivationControl {
         try {
           await this.#enable(pluginId);
         } catch (error) {
-          errors.push(error);
+          if (startup && this.#candidatesById.get(pluginId)?.source === 'local') {
+            this.trace?.(`本地插件 ${pluginId} 未能启动：${activationFailureReason(error)}`);
+          } else {
+            errors.push(error);
+          }
         }
       }
     }
@@ -479,8 +483,8 @@ export async function startPluginRuntimeHost(
     snapshot() {
       return snapshots.snapshot();
     },
-    setEnabledPluginIds(pluginIds: ReadonlySet<string>) {
-      return control.setEnabledPluginIds(pluginIds);
+    setEnabledPluginIds(pluginIds: ReadonlySet<string>, startup?: boolean) {
+      return control.setEnabledPluginIds(pluginIds, startup);
     },
     revoke() {
       return control.revoke();

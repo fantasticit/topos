@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -98,6 +98,16 @@ describe('本地插件发现', () => {
       path.join(packageRoot, 'plugin.mjs'),
       'export function activate() { return 1; }',
     );
+
+    await expect(candidates[0]?.load()).rejects.toThrow();
+  });
+  it('拒绝载入发现后被替换成符号链接的包目录', async () => {
+    const packageRoot = await writePackage('candidate', manifestText('@fixture/local', 'local'));
+    const { candidates } = await loadLocalPluginCandidates(root, []);
+    expect(candidates).toHaveLength(1);
+    const movedRoot = path.join(root, '.moved');
+    await rename(packageRoot, movedRoot);
+    await symlink(movedRoot, packageRoot, 'dir');
 
     await expect(candidates[0]?.load()).rejects.toThrow();
   });

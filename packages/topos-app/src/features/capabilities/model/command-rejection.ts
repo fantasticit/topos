@@ -4,10 +4,10 @@ import type { RejectedSlashCommand } from '@/features/capabilities/model/plugin-
  * 把一条被拒记录组成**说给用户听的那一句**（design §23.6「理由的文案」）。
  *
  * 句子由界面组，不用宿主那句 `reason`：后者里是包级标识，而且它的「下一步」不知道
- * 这一条被画在哪一组里——同一个「停用」，从「可配置的插件」组看是「在下方「内置插件」
- * 一组中」，从「内置插件」组看是「在本组中」。
+ * 这一条被画在哪一组里——同一个「停用」，从「可配置的插件」组看是「在下方「插件状态」
+ * 一组中」，从「插件状态」组看是「在本组中」。
  *
- * 下一步**只指向页面上真实存在的动作**：能停用的一方（「内置插件」卡上有「停用」按钮）
+ * 下一步**只指向页面上真实存在的动作**：能停用的一方（「插件状态」卡上有「停用」按钮）
  * 才被点名；没有可执行动作时（声明不合法、对方固定启用或由部署策略管理、对方无法识别）
  * 写更新应用或联系管理员——应用内没有更新入口（桌面壳的 `check_update` 恒为假、
  * 界面零调用者），所以只能说「更新到最新版本」，指不到一个按钮。
@@ -20,7 +20,7 @@ export const UNKNOWN_PLUGIN_TITLE = '未识别的插件';
 export interface RejectionParty {
   /** 按当前 catalog 解析出的显示名称；解析不到是 `undefined`。 */
   readonly title?: string | undefined;
-  /** 「内置插件」卡上有可用的「停用」按钮。 */
+  /** 「插件状态」卡上有可用的「停用」按钮。 */
   readonly canDisable: boolean;
 }
 
@@ -49,9 +49,9 @@ function quoted(titles: readonly string[]): string {
   return titles.map((title) => `「${title}」`).join('、');
 }
 
-/** 停用按钮所在的位置：它们都在「内置插件」一组。 */
+/** 停用按钮所在的位置：它们都在「插件状态」一组。 */
 function whereToDisable(placement: RejectionPlacement): string {
-  return placement === 'capability' ? '在本组中' : '在下方「内置插件」一组中';
+  return placement === 'capability' ? '在本组中' : '在下方「插件状态」一组中';
 }
 
 function pluginConflictReason(one: RejectedSlashCommand, context: RejectionContext): string {

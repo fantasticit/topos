@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
-import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import { orderedCapabilitiesOf } from '@/features/capabilities/model/capability-order.js';
 import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
 import { PluginConfigButton, type PluginConfigTarget } from './PluginConfigButton.js';
@@ -16,7 +15,7 @@ import { RejectedCommands } from './RejectedCommands.js';
 type SetCapabilityEnabled = (pluginId: string, enabled: boolean) => void | Promise<void>;
 
 /**
- * **能力块**那一组，界面上叫「内置插件」。
+ * **能力块**那一组，界面上叫「插件状态」。
  *
  * 拨一下是一档**可逆**的偏好：一般在下次运行生效（本轮的工具表与团章在
  * `createAgent` 那一刻就定死了，中途热插会让「模型可见即已记录」当场断掉），
@@ -53,15 +52,13 @@ export function CapabilityPane(props: {
        */}
       <header className={styles.groupHead}>
         <span className={styles.groupTitle} data-capability-group-title="true">
-          内置插件
+          插件状态
         </span>
         <span className={styles.groupCount}>{props.capabilities.length}</span>
-        <span className={styles.groupHint}>
-          随 {BRAND_NAME} 一同发布，缺省全部启用；多数更改在下一次运行时生效
-        </span>
+        <span className={styles.groupHint}>多数启停更改在下一次运行时生效</span>
       </header>
       {props.capabilities.length === 0 ? (
-        <p className={styles.empty}>当前没有可管理的内置插件。</p>
+        <p className={styles.empty}>当前没有可管理的插件。</p>
       ) : (
         <div className={styles.list} role="list" data-capability-list="true">
           {orderedCapabilities.map((block) => (

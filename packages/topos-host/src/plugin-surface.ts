@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { URL } from 'node:url';
 
@@ -416,7 +416,7 @@ async function safeResource(session: SurfaceSession, relativePath: string): Prom
   const contentType = CONTENT_TYPES[path.extname(relativePath).toLowerCase()];
   if (
     contentType === undefined ||
-    (await pluginPackageDigest(session.packageRoot)) !== session.digest
+    (await pluginPackageDigest(session.packageRoot).catch(() => null)) !== session.digest
   ) {
     return null;
   }
@@ -431,7 +431,9 @@ async function safeResource(session: SurfaceSession, relativePath: string): Prom
   if (relative === '' || relative === '..' || relative.startsWith(`..${path.sep}`)) {
     return null;
   }
-  return readFile(target);
+  return stat(target)
+    .then((info) => (info.isFile() ? readFile(target) : null))
+    .catch(() => null);
 }
 
 /** 在长期令牌鉴权之前处理，因为 URL 自带短期、单 surface 会话能力。 */
