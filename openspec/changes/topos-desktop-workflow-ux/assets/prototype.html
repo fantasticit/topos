@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小搭 · 桌面工作连续性 UX 初稿</title>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<link rel="stylesheet" href="prototype.css">
+<script src="prototype.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="工作导航">
+    <div class="brand"><img alt="小搭" src="../../../../packages/topos-app/src/assets/xiaoda-lockup.png" data-brand="lockup"><button class="mobile quiet" data-act="close-nav">关闭</button></div>
+    <nav class="nav" aria-label="任务入口">
+      <button class="nav-row new" data-act="new" data-icon="plus">新建任务</button>
+      <button class="nav-row" data-act="search" data-icon="search">搜索任务 <kbd>⌘ K</kbd></button>
+      <button class="nav-row" data-act="inbox" data-icon="inbox">待处理 <span id="count" class="count"></span></button>
+    </nav>
+    <div class="workspace">
+      <p class="label">工作区</p>
+      <div id="tasks" class="task-list"></div>
+    </div>
+    <div class="bottom"><button class="nav-row" data-act="settings" data-icon="settings">设置</button><small>UX 初稿 · v0.1</small></div>
+  </aside>
+  <main class="main" id="main">
+    <header class="top">
+      <button class="mobile quiet" data-act="nav" data-icon="panel" aria-label="打开工作导航"></button>
+      <div class="crumb"><span class="muted" id="workspace-name"></span><span data-icon="chevron"></span><strong id="title"></strong></div>
+      <div class="tools">
+        <button class="quiet" data-act="outline" data-icon="list">轮次</button>
+        <button class="quiet icon-only" data-act="monitor" data-icon="panel" aria-label="打开任务监控"></button>
+      </div>
+    </header>
+    <section class="scroll" aria-label="任务对话" id="scroll"><div id="content" class="reading"></div></section>
+    <div class="dock">
+      <div class="dock-inner">
+        <div id="request-jump" hidden><button class="quiet" type="button" data-act="focus-request">有一项请求待处理 · 查看</button></div>
+        <div id="queued"></div>
+        <form id="composer">
+          <label for="draft" class="sr">任务消息</label>
+          <textarea id="draft" rows="2" placeholder="继续说明你希望小搭做什么…"></textarea>
+          <div class="dock-controls"><span class="muted model"><span data-icon="spark"></span>工作区默认模型</span><button id="stop" type="button" class="quiet" data-act="stop">停止</button><button class="primary" id="send" type="submit">发送</button></div>
+        </form>
+      </div>
+    </div>
+  </main>
+  <aside id="preview" class="preview" aria-label="文件预览" hidden></aside>
+</div>
+<dialog id="overlay" aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+</body>
+</html>

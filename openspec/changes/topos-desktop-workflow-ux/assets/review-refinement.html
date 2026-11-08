@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小搭 · 对话与预览细节初稿</title>
+<script>document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';</script>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<style>
+:root{color-scheme:light;--paper:hsl(var(--card));--ink:hsl(var(--foreground));--sub:hsl(var(--subtle));--rule:hsl(var(--border));--side:hsl(var(--sidebar-surface));--inverse:hsl(var(--background));font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif}
+:root[data-scheme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper)}
+.app{min-height:100dvh;display:grid;grid-template-columns:220px minmax(0,1fr) auto}
+nav{display:flex;flex-direction:column;gap:7px;background:var(--side);padding:20px 14px;border-inline-end:1px solid var(--rule)}
+nav img{width:76px;height:auto;margin:0 8px 17px}
+nav h2{font-size:12px;color:var(--sub);padding:0 8px;margin-top:20px;font-weight:600}
+nav p{padding:5px 8px}
+.nav-current{background:var(--active-bg);border-radius:8px;font-weight:600}
+small{color:var(--sub)}
+nav small{padding:12px 8px 0;margin-top:auto}
+main{min-width:0;display:grid;grid-template-rows:56px minmax(0,1fr) auto}
+header{min-width:0;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 18px;border-block-end:1px solid var(--rule)}
+header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{background:none;border:1px solid var(--rule);border-radius:8px;color:inherit;font:inherit;padding:5px 10px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--hover-bg)}
+button:focus-visible,summary:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+h1,h2,p{margin:0}
+.read,.dock{padding-inline:var(--space-page-inline)}
+.read{max-width:760px;width:100%;margin-inline:auto;padding-block:28px 20px}
+.prompt{text-align:right;margin-bottom:32px}
+.prompt span{display:inline-block;text-align:left;background:var(--active-bg);border-radius:14px;padding:8px 13px}
+.agent{font-size:13px;font-weight:630;margin-bottom:11px}
+h1{font-size:23px;line-height:1.25;letter-spacing:-.02em;margin-bottom:10px}
+.answer{font-size:15px;line-height:1.8}
+.action{margin-top:19px;border-inline-start:1px solid var(--rule);padding-inline-start:12px;color:var(--sub);font-size:13px}
+.action p{padding-bottom:3px}
+.action details{margin-top:4px}
+.action summary{cursor:pointer}
+.action details p{padding:5px 0 0 14px}
+.artifact{margin-top:21px;width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;white-space:normal}
+.artifact span:last-child{font-size:12px;color:var(--sub);flex:none;margin-left:8px}
+.dock{max-width:760px;width:100%;margin-inline:auto;padding-block:12px 20px}
+.composer{border:1px solid var(--rule);border-radius:14px;padding:11px 12px}
+textarea{font:inherit;color:var(--ink);background:none;border:0;width:100%;min-height:39px;resize:vertical}
+textarea::placeholder{color:var(--sub)}
+textarea:focus-visible{outline:2px solid hsl(var(--tone-blue))}
+.composer-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.send{background:var(--ink);color:var(--inverse);border-color:transparent}
+.send:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 90%,var(--paper))}
+.preview{width:325px;border-inline-start:1px solid var(--rule);background:var(--paper)}
+.preview header{min-height:56px}
+.preview article{padding:20px}
+.preview h2{font-size:17px;margin:3px 0 12px}
+.preview p{line-height:1.75}
+dialog{width:min(400px,calc(100% - 24px));padding:0;color:var(--ink);border:1px solid var(--rule);background:var(--paper);border-radius:14px}
+dialog::backdrop{background:hsl(var(--bg-mask))}
+dialog article{padding:14px;display:grid;gap:6px}
+dialog article button{text-align:left}
+[hidden]{display:none!important}
+@media(max-width:1060px){.preview{width:100%;position:fixed;inset:0;z-index:2}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr) auto}nav{display:none}.read{padding-block-start:18px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="示例任务">
+<picture><img id="brand" src="../../../../packages/topos-app/src/assets/xiaoda-lockup.png" alt="小搭"></picture>
+<p>新建任务</p><h2>工作区</h2><p>产品发布</p><p class="nav-current">发布前检查</p><p>汇总发布说明</p>
+<small>细节改进初稿 · v0.3</small>
+</nav>
+<main id="conversation">
+<header><strong>发布前检查</strong><button id="outline" type="button">对话目录</button></header>
+<div class="read">
+  <p class="prompt" id="request" tabindex="-1"><span>核对发布准备情况，整理一份上线前检查清单。</span></p>
+  <article id="answer" tabindex="-1">
+    <p class="agent">小搭</p>
+    <h1>发布前还需确认两项</h1>
+    <p class="answer">补齐回滚负责人，并复核兼容性验证。确认结果和后续步骤已写入清单。</p>
+    <div class="action"><p>已核对发布计划、回滚说明和回归记录</p><details><summary>查看核对依据</summary><p>发布窗口已确认，回滚负责人尚未填写，兼容性验证需要复核。</p></details></div>
+    <button type="button" class="artifact" id="file"><strong>发布前检查清单.md</strong><span>预览文件</span></button>
+  </article>
+</div>
+<div class="dock"><form class="composer" id="compose"><textarea aria-label="补充任务要求" placeholder="继续补充任务要求。"></textarea><div class="composer-foot"><small>产品发布 · 仅工作区内操作</small><button type="submit" class="send" disabled>发送</button></div></form></div>
+</main>
+<aside class="preview" id="preview" aria-label="文件预览" hidden>
+  <header><strong>文件预览</strong><button type="button" id="close-preview">返回对话</button></header>
+  <article><small>只读 · Markdown</small><h2>发布前检查清单</h2><p>发布前明确回滚负责人，并复核兼容性验证。</p></article>
+</aside>
+</div>
+<dialog id="directory" aria-labelledby="directory-title"><header><strong id="directory-title">对话目录</strong><form method="dialog"><button>关闭</button></form></header><article><button data-target="request">用户委托 · 发布前检查</button><button data-target="answer">小搭回复 · 两项待确认</button></article></dialog>
+<script>
+const q = (s) => document.querySelector(s);
+const narrow = matchMedia('(max-width: 1060px)');
+const dialog = q('#directory');
+if (document.documentElement.dataset.scheme === 'dark') q('#brand').src = '../../../../packages/topos-app/src/assets/xiaoda-lockup-dark.png';
+q('#outline').onclick = () => dialog.showModal();
+dialog.querySelectorAll('[data-target]').forEach(button => button.onclick = () => {
+  dialog.close();
+  document.getElementById(button.dataset.target).focus();
+});
+function syncPreview() { q('#conversation').inert = narrow.matches && !q('#preview').hidden; }
+function showPreview() { q('#preview').hidden = false; syncPreview(); q('#close-preview').focus(); }
+function closePreview() { q('#preview').hidden = true; syncPreview(); q('#file').focus(); }
+q('#file').onclick = showPreview;
+q('#close-preview').onclick = closePreview;
+narrow.addEventListener('change',syncPreview);
+document.addEventListener('keydown',event => { if (event.key === 'Escape' && !dialog.open && !q('#preview').hidden) closePreview(); });
+q('textarea').oninput = () => { q('.send').disabled = !q('textarea').value.trim(); };
+q('#compose').onsubmit = event => { event.preventDefault(); q('textarea').value = ''; q('.send').disabled = true; };
+if (new URLSearchParams(location.search).has('preview')) showPreview();
+</script>
+</body>
+</html>
