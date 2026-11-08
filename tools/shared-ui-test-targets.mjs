@@ -15,11 +15,18 @@ const paneTabs = [
     ['test/surface/collaboration-pane.test.tsx', 'test/surface/team-avatar-wire.test.tsx'],
   ],
 ];
+const artifactPreview = 'test/surface/library/browser/library-preview.browser.test.ts';
 const filePreview = [
+  [
+    '@topos/plugin-artifact',
+    ['test/surface/library/ui/library-page-basics.test.tsx', artifactPreview],
+  ],
   [
     APP,
     [
       'test/features/file-preview/ui/FilePreviewPane.test.tsx',
+      'test/features/workspaces/ui/workspace-file-browser.test.tsx',
+      'test/features/workspaces/ui/workspace-file-browser.browser.test.ts',
       'test/integration/library-preview-overflow.test.ts',
     ],
   ],
@@ -40,6 +47,7 @@ const antdTheme = [
     ],
   ],
   ['@topos/plugin-calendar', ['test/surface/appearance.test.tsx']],
+  ['@topos/plugin-artifact', [artifactPreview]],
 ];
 const TARGETS = new Map([
   ['shared/ui/PaneTabs.tsx', paneTabs],
@@ -99,3 +107,25 @@ export function sharedUiTestsOf(files, workspaces, { validate = false } = {}) {
   }
   return selected;
 }
+
+export const SHARED_UI_VERIFICATION_ENTRIES = [
+  ['tools/push-test-batches.mjs', ['affected-tests.test.ts']],
+  ['tools/shared-ui-test-targets.mjs', ['affected-tests.test.ts']],
+  // 共享界面消费用例用这些测试配置从源码解析组件。
+  [
+    'packages/topos-plugin-calendar/vitest.config.ts',
+    ['test/surface/appearance.test.tsx', 'test/surface/ui/calendar-page.test.tsx'],
+  ],
+  [
+    'packages/topos-plugin-team/vitest.config.ts',
+    ['test/surface/collaboration-pane.test.tsx', 'test/surface/team-avatar-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-plugin-artifact/vitest.config.ts',
+    ['test/surface/library/ui/library-page-basics.test.tsx'],
+  ],
+  [
+    'packages/topos-plugin-artifact/test/surface/library/browser/library-preview.browser.test.ts',
+    ['test/surface/library/browser/library-preview.browser.test.ts'],
+  ],
+];

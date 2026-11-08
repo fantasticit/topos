@@ -124,6 +124,36 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
     expect(names).not.toContain('@topos/connector-feishu');
   });
 
+  test('共享文件预览保留资料库的实际浏览器消费用例', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['packages/topos-ui/src/shared/file-preview/ui/FilePreviewPane.tsx'];
+    const names = affectedWorkspaceNames(files, packages);
+    for (const plans of [
+      testPlansForChanges(files, names, packages, false),
+      nativeWindowsTestPlansForChanges(files, names, packages),
+    ]) {
+      expect(plans).toContainEqual({
+        script: 'test:browser',
+        packages: ['@topos/plugin-artifact'],
+        tests: ['test/surface/library/browser/library-preview.browser.test.ts'],
+      });
+      expect(plans.filter(({ script }) => script === 'test' || script === 'test:coverage')).toEqual(
+        [],
+      );
+    }
+  });
+
+  test('Windows 可验证共享用例登记表和命令接线自身的改动', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['tools/shared-ui-test-targets.mjs', 'tools/push-test-batches.mjs'];
+    const names = affectedWorkspaceNames(files, packages);
+    expect(nativeWindowsTestPlansForChanges(files, names, packages)).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/tools'],
+      tests: ['affected-tests.test.ts'],
+    });
+  });
+
   test('共享界面缺少用例登记时拒绝使用整包回归兜底', () => {
     const packages = repositoryWorkspaces();
     const files = ['packages/topos-ui/src/shared/ui/unmapped.tsx'];

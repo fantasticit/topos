@@ -12,10 +12,7 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
-      /*
-       * `@topos/ui` 走它的 dist（不别名到 src）：通用文件预览里的 `?worker` 导入只有经构建产物
-       * 才解析得动，与 App 的用例同一条路。
-       */
+      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
       '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),

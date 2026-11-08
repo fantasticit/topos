@@ -18,6 +18,13 @@ beforeAll(async () => {
   server = await createServer({
     root,
     configFile: false,
+    resolve: {
+      alias: {
+        '@topos/ui': path.resolve(root, '../topos-ui/src'),
+        '@topos/plugin-ui-api': path.resolve(root, '../topos-plugin-ui-api/src/index.ts'),
+        '@topos/core/protocol': path.resolve(root, '../topos-core/src/protocol/index.ts'),
+      },
+    },
     plugins: [
       react(),
       {
