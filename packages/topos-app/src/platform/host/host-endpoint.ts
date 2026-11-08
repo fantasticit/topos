@@ -28,7 +28,7 @@
  *    而票是**在 connect 的那一刻现要的**。因此重连拿的永远是新票，不存在"拿着一张
  *    已经兑过的票一直重试"这种自锁。**别把票缓存进 endpoint**——那正是一次性票据
  *    最容易死的地方。
- *  - **sidecar 重启**：端口变了、令牌变了、旧票随旧进程一起没了。壳会重新注入端口，
+ *  - **sidecar 重启**：端口变了、令牌变了、旧票随旧进程一起没了。页面重试时向壳读取新端口，
  *    而下一次 `mintTicket()` 走的是 Rust 手里**当前**那枚令牌，自然对上新进程。
  *  - **多窗口**：每个 webview 各自 `invoke`，各拿各的票；票据账本在 sidecar 那一侧，
  *    对它来说这只是多几张票。从前那条路是"每个窗口都被注入同一枚长期令牌"。
@@ -112,6 +112,19 @@ export async function discoverHostEndpoint(
   globals: HostGlobals,
   fetchImpl: typeof fetch = fetch,
 ): Promise<HostEndpoint | undefined> {
+  const invoke = invokeOf(globals);
+  if (invoke !== undefined) {
+    try {
+      const port = await invoke(HOST_PORT_COMMAND);
+      return readHostEndpoint(
+        { ...globals, __TOPOS_PORT: typeof port === 'number' ? port : undefined },
+        fetchImpl,
+      );
+    } catch {
+      // 壳正在恢复后台服务，重试时重新读取端口。
+      return undefined;
+    }
+  }
   try {
     const response = await fetchImpl(HOST_DISCOVERY_PATH, { cache: 'no-store' });
     if (response.ok) {
@@ -125,26 +138,9 @@ export async function discoverHostEndpoint(
       }
     }
   } catch {
-    // Tauri 与无开发服时没有发现接口。
+    // 无开发服时没有发现接口。
   }
-  const injected = readHostEndpoint(globals, fetchImpl);
-  if (injected !== undefined) {
-    return injected;
-  }
-  const invoke = invokeOf(globals);
-  if (invoke === undefined) {
-    return undefined;
-  }
-  try {
-    const port = await invoke(HOST_PORT_COMMAND);
-    return readHostEndpoint(
-      { ...globals, __TOPOS_PORT: typeof port === 'number' ? port : undefined },
-      fetchImpl,
-    );
-  } catch {
-    // 壳还没连上时由 watchHostBridge 的既有退避循环再试。
-    return undefined;
-  }
+  return readHostEndpoint(globals, fetchImpl);
 }
 
 export function controlUrl(endpoint: HostEndpoint, ticket: string): string {

@@ -1,0 +1,60 @@
+import { randomUUID } from 'node:crypto';
+import type { InboundMessage } from '@topos/plugin-assistant-channels';
+import { nonEmpty, recordOf, WELINK_CONNECTION_ACCOUNT } from './auth.js';
+
+export function inboundOf(
+  frame: Record<string, unknown>,
+  legacy: boolean,
+): InboundMessage | undefined {
+  if (frame.type === 'invoke' && frame.action === 'chat') {
+    return invokedChatOf(frame, legacy);
+  }
+  const text = nonEmpty(frame.text);
+  const sender = nonEmpty(frame.sender) ?? (legacy ? WELINK_CONNECTION_ACCOUNT : undefined);
+  const conversation = nonEmpty(frame.conversation) ?? sender;
+  if (text === undefined || sender === undefined || conversation === undefined) {
+    return undefined;
+  }
+  return {
+    id: nonEmpty(frame.id) ?? randomUUID(),
+    sender,
+    conversation,
+    text,
+    group: frame.group === true,
+    mentioned: frame.mentioned === true,
+    context: JSON.stringify({ session: conversation }),
+    receivedAt: typeof frame.receivedAt === 'number' ? frame.receivedAt : Date.now(),
+  };
+}
+
+function invokedChatOf(
+  frame: Record<string, unknown>,
+  legacy: boolean,
+): InboundMessage | undefined {
+  const payload = recordOf(frame.payload);
+  const sender = legacy ? WELINK_CONNECTION_ACCOUNT : nonEmpty(payload.sendUserAccount);
+  const group = legacy ? undefined : nonEmpty(payload.imGroupId);
+  const session = nonEmpty(payload.toolSessionId) ?? nonEmpty(frame.welinkSessionId);
+  const text = nonEmpty(payload.text);
+  if (sender === undefined || session === undefined || text === undefined) {
+    return undefined;
+  }
+  return {
+    id: nonEmpty(payload.messageId) ?? randomUUID(),
+    sender,
+    conversation: group ?? session,
+    text: legacy ? text.replace(/^@\S+\s*/u, '') : text,
+    group: group !== undefined,
+    mentioned: group !== undefined && payload.mentioned === true,
+    context: JSON.stringify({ session }),
+    receivedAt: Date.now(),
+  };
+}
+
+export function sessionFromContext(context: string): string | undefined {
+  try {
+    return nonEmpty(recordOf(JSON.parse(context)).session);
+  } catch {
+    return undefined;
+  }
+}

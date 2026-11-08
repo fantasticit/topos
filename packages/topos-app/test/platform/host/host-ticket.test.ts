@@ -156,6 +156,34 @@ describe('页面拿的是一次性票据，不是长期令牌', () => {
     expect(invoke.mock.calls).toEqual([[HOST_PORT_COMMAND], [MINT_TICKET_COMMAND]]);
   });
 
+  it('后台重启后优先使用壳当前端口而非旧注入端口', async () => {
+    const invoke = vi.fn(async () => 19);
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ port: 7 })));
+
+    const endpoint = await discoverHostEndpoint(
+      { __TOPOS_PORT: 9, __TAURI_INTERNALS__: { invoke } },
+      fetchImpl,
+    );
+
+    expect(endpoint?.port).toBe(19);
+    expect(invoke).toHaveBeenCalledWith(HOST_PORT_COMMAND);
+  });
+
+  it('后台恢复期间继续等待，不把旧注入端口拿来建连接', async () => {
+    const invoke = vi.fn(async () => {
+      throw new Error('后台服务正在恢复');
+    });
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ port: 7 })));
+
+    const endpoint = await discoverHostEndpoint(
+      { __TOPOS_PORT: 9, __TAURI_INTERNALS__: { invoke } },
+      fetchImpl,
+    );
+
+    expect(endpoint).toBeUndefined();
+    expect(invoke).toHaveBeenCalledWith(HOST_PORT_COMMAND);
+  });
+
   it('发现接口就算把令牌吐回来，也没有任何地方接得住它', async () => {
     const fetchImpl = vi.fn(
       async () => new Response(JSON.stringify({ port: 7, token: LONG_LIVED }), { status: 200 }),

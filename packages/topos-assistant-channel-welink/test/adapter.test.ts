@@ -1,0 +1,212 @@
+import { once } from 'node:events';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createWelinkAdapter } from '@/adapter.js';
+
+const credential = { ak: 'test-key', sk: 'test-secret' };
+const signal = new AbortController().signal;
+const cleanups: (() => Promise<void> | void)[] = [];
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    await cleanup();
+  }
+});
+
+async function gateway({
+  autoPong = true,
+  ...options
+}: { handshakeMs?: number; heartbeatMs?: number; autoPong?: boolean } = {}) {
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0, autoPong });
+  await once(server, 'listening');
+  const address = server.address();
+  if (typeof address !== 'object' || address === null) {
+    throw new Error('测试网关未启动');
+  }
+  const clients: WebSocket[] = [];
+  const received: Record<string, unknown>[] = [];
+  server.on('connection', (client) => {
+    clients.push(client);
+    client.on('message', (frame) => received.push(JSON.parse(String(frame))));
+  });
+  cleanups.push(async () => {
+    for (const client of server.clients) {
+      client.terminate();
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  const adapter = createWelinkAdapter({ gatewayUrl: `ws://127.0.0.1:${address.port}`, ...options });
+  cleanups.push(() => adapter.close?.(credential));
+  return { adapter, clients, received };
+}
+
+async function waitForRegister(
+  server: Awaited<ReturnType<typeof gateway>>,
+  count: number,
+): Promise<WebSocket> {
+  await vi.waitFor(() => {
+    expect(server.received.filter((one) => one.type === 'register')).toHaveLength(count);
+  });
+  const socket = server.clients[count - 1];
+  if (socket === undefined) {
+    throw new Error('测试网关未收到注册');
+  }
+  return socket;
+}
+
+function chat(socket: WebSocket, messageId: string): void {
+  socket.send(
+    JSON.stringify({
+      type: 'invoke',
+      action: 'chat',
+      welinkSessionId: 'remote-thread',
+      payload: {
+        messageId,
+        toolSessionId: 'tool-thread',
+        sendUserAccount: 'member-one',
+        imGroupId: 'group-one',
+        mentioned: true,
+        text: '请整理本周任务',
+      },
+    }),
+  );
+}
+
+describe('WeLink 扫码和网关连接', () => {
+  it('扫码请求只把凭据留在授权结果，取消后不再轮询', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          code: '200',
+          data: { qrcode: 'scan/id', accessToken: 'temporary', weUrl: 'welink://scan' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          code: '200',
+          data: { status: 2, ak: credential.ak, sk: credential.sk },
+        }),
+      );
+    const auth = await createWelinkAdapter({ fetcher }).authorize('test', {}, signal);
+    expect(auth.state).toMatchObject({ status: 'waiting', qr: 'welink://scan' });
+    expect(await auth.poll(signal)).toEqual({
+      status: 'confirmed',
+      account: 'welink-user',
+      credential: { ...credential, environment: 'prod' },
+    });
+    expect(fetcher.mock.calls[1]?.[0]).toMatch(/scan%2Fid$/u);
+    auth.close();
+    expect(await auth.poll(signal)).toEqual({ status: 'cancelled' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('握手超时关闭旧连接，并发收发只建立一个替代连接', async () => {
+    const server = await gateway({ handshakeMs: 500 });
+    const rejected = expect(server.adapter.receive(credential, '', signal)).rejects.toThrow();
+    const old = await waitForRegister(server, 1);
+    const closed = once(old, 'close');
+    old.send('无效帧');
+    await Promise.all([closed, rejected]);
+
+    const incoming = server.adapter.receive(credential, '', signal);
+    const sending = server.adapter.send(
+      credential,
+      { conversation: 'group-one', sender: 'member-one', group: true },
+      '整理完成',
+      JSON.stringify({ session: 'tool-thread' }),
+      signal,
+    );
+    const live = await waitForRegister(server, 2);
+    live.send(JSON.stringify({ type: 'registered' }));
+    chat(live, 'message-one');
+    expect((await incoming).messages).toMatchObject([
+      {
+        id: 'message-one',
+        sender: 'member-one',
+        conversation: 'group-one',
+        group: true,
+        mentioned: true,
+      },
+    ]);
+    await sending;
+    await vi.waitFor(() => {
+      expect(server.received.filter((one) => one.toolSessionId === 'tool-thread')).toMatchObject([
+        { type: 'tool_event' },
+        { type: 'tool_done' },
+      ]);
+    });
+    expect(server.clients).toHaveLength(2);
+  });
+
+  it('断线后保留未确认批次，确认后接收重连的新消息', async () => {
+    const server = await gateway();
+    const receiving = server.adapter.receive(credential, '', signal);
+    const first = await waitForRegister(server, 1);
+    chat(first, 'message-one');
+    const batch = await receiving;
+    first.close();
+    await once(first, 'close');
+
+    const reconnect = waitForRegister(server, 2).then((second) => chat(second, 'message-two'));
+    const replay = await server.adapter.receive(credential, '', signal);
+    expect(replay).toEqual(batch);
+
+    const receiveNext = () => server.adapter.receive(credential, batch.cursor, signal);
+    // TCP 的关闭通知可能在这一轮接收刚开始后才抵达，宿主收到错误后会重试。
+    const [next] = await Promise.all([receiveNext().catch(receiveNext), reconnect]);
+    expect(next.messages).toMatchObject([{ id: 'message-two' }]);
+  });
+
+  it('旧扫码凭据沿用已保存的成员及会话标识', async () => {
+    const server = await gateway();
+    const legacy = {
+      ...credential,
+      gatewayUrl: 'wss://api.inner.welink.huawei.com/appstore-gateway/ws/agent',
+    };
+    cleanups.push(() => server.adapter.close?.(legacy));
+    const receiving = server.adapter.receive(legacy, '', signal);
+    const client = await waitForRegister(server, 1);
+    chat(client, 'old-message');
+    expect((await receiving).messages).toMatchObject([
+      { id: 'old-message', sender: 'welink-user', conversation: 'tool-thread', group: false },
+    ]);
+  });
+
+  it('网关停止回应心跳后主动断开，唤醒接收循环', async () => {
+    const server = await gateway({ autoPong: false, heartbeatMs: 100 });
+    const rejected = expect(server.adapter.receive(credential, '', signal)).rejects.toThrow();
+    const client = await waitForRegister(server, 1);
+    const closed = once(client, 'close');
+    client.send(JSON.stringify({ type: 'registered' }));
+    await Promise.all([rejected, closed]);
+    expect(server.received.some((one) => one.type === 'heartbeat')).toBe(true);
+  });
+
+  it('接收批次返回后，停止轮询仍会关闭网关', async () => {
+    const server = await gateway();
+    const controller = new AbortController();
+    const receiving = server.adapter.receive(credential, '', controller.signal);
+    const client = await waitForRegister(server, 1);
+    chat(client, 'message-one');
+    await receiving;
+
+    const closed = once(client, 'close');
+    controller.abort();
+    await closed;
+  });
+
+  it('取消接收唤醒等待并关闭连接', async () => {
+    const server = await gateway();
+    const controller = new AbortController();
+    const rejected = expect(
+      server.adapter.receive(credential, '', controller.signal),
+    ).rejects.toThrow();
+    const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'registered' }));
+    const closed = once(client, 'close');
+    controller.abort();
+    await Promise.all([rejected, closed]);
+  });
+});
