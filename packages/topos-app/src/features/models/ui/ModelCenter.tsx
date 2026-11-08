@@ -132,6 +132,7 @@ export function ModelCenter(props: {
         </Button>
       </header>
       <PaneTabs
+        showDivider={false}
         className={styles.tabs ?? ''}
         items={[
           {

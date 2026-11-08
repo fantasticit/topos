@@ -14,3 +14,10 @@ it('独立页面的页签经统一容器呈现且分隔线由导航样式绘制'
   expect(html).toContain('role="tablist"');
   expect(html).not.toContain('role="separator"');
 });
+
+it('页面可显式取消整行分隔线', () => {
+  const defaultTabs = renderToStaticMarkup(createElement(PaneTabs));
+  const undividedTabs = renderToStaticMarkup(createElement(PaneTabs, { showDivider: false }));
+  expect(defaultTabs).toContain('data-pane-divider="true"');
+  expect(undividedTabs).toContain('data-pane-divider="false"');
+});

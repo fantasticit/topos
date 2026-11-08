@@ -529,7 +529,8 @@
    * 各写一个的话夹紧会算错，而屏幕上只表现为拖到头时差几个像素。
    */
   --pane-resize-handle-width: 8px;
-  --focus-ring: 2px solid hsl(var(--brand) / 0.8);
+  --focus-accent: var(--brand);
+  --focus-ring: 2px solid hsl(var(--focus-accent) / 0.8);
   --focus-offset: 2px;
 
   /*
@@ -733,6 +734,11 @@
 :where(.ant-btn-icon > svg) {
   display: block;
   flex: none;
+}
+
+/* 用户皮肤的主色可以与表面同色，焦点使用有对比度的前景通道。 */
+:root[data-skin]:not([data-skin='native']) {
+  --focus-accent: var(--foreground);
 }
 
 :root[data-scheme='dark'] {
