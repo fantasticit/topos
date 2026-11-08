@@ -28,10 +28,8 @@
   height: 100%;
 }
 
-.surface[data-surface-layout='popover'] {
-  min-height: 64px;
-}
-
+/* 浮层的正文高度由外层按上报值分配，承载层要把它传给 iframe。 */
+.surface[data-surface-layout='popover'],
 .surface[data-surface-layout='page'],
 .surface[data-surface-layout='workspace'] {
   height: 100%;

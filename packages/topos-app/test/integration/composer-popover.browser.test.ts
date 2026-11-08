@@ -80,6 +80,10 @@ describe('输入框工具条浮层', () => {
       await trigger.click();
       await page.locator('[data-composer-popover]').waitFor({ state: 'visible' });
       expect(await trigger.getAttribute('aria-expanded')).toBe('true');
+      const documentRoot = page.frameLocator('[data-composer-popover] iframe').locator('html');
+      await expect
+        .poll(() => documentRoot.evaluate((root) => root.scrollHeight - root.clientHeight))
+        .toBe(0);
       if (shots !== undefined) {
         await page.mouse.move(0, 0);
         await page.waitForFunction(() => document.fonts.status === 'loaded');

@@ -109,6 +109,7 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
     [
       'test/app/routing/plugin-surface-host.test.tsx',
       'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/integration/composer-popover.browser.test.ts',
       ...SURFACE_BROWSER_TESTS,
     ],
   ],
