@@ -517,7 +517,8 @@ export function AppComposer(props: {
       return;
     }
     queueMicrotask(() => {
-      // 预填可能携带文件引用；按既有 mention 文法还原为可编辑芯片。
+      // 整份草稿已替换，只有附件时正文不变也应退出历史浏览。
+      editorRef.current?.noteDraftEdit();
       editorRef.current?.setText(restoreAttachments(pendingPrompt), true);
       dispatchRef.current({ type: 'compose-prompt', text: '' });
     });
@@ -796,6 +797,7 @@ export function AppComposer(props: {
               }),
             );
             setAttachments([]);
+            editorRef.current?.noteDraftEdit();
             if (recipient === undefined) {
               editorRef.current?.clear();
             } else {

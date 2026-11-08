@@ -101,6 +101,42 @@ describe('输入框上传附件', () => {
     expect(sent.mock.calls[0]?.[0].text).toBe(original);
   });
 
+  it('发送只有附件的历史消息后退出浏览', async () => {
+    const sent = vi.fn();
+    const attachment = '@file{uploads/a.pdf|a.pdf}';
+    render(composer({ history: [attachment], onSend: sent }));
+    const input = document.querySelector('[data-composer-input]')!;
+    const user = userEvent.setup();
+    await user.type(input, '尚未发送的草稿');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const form = input.closest('form')!;
+    expect(form.querySelector('[data-attachment-card]')).not.toBeNull();
+    fireEvent.submit(form);
+    expect(sent.mock.calls[0]?.[0].text).toBe(attachment);
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.textContent).toBe('');
+    expect(form.querySelector('[data-attachment-card]')).toBeNull();
+  });
+
+  it('恢复只有附件的待填草稿后退出历史浏览', async () => {
+    const history = ['@file{uploads/previous.pdf|previous.pdf}'];
+    const { rerender } = render(composer({ history }));
+    const input = document.querySelector('[data-composer-input]')!;
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const form = input.closest('form')!;
+    expect(form.querySelector('[data-attachment-card="uploads/previous.pdf"]')).not.toBeNull();
+
+    const pendingPrompt = '@file{uploads/restored.pdf|restored.pdf}';
+    rerender(composer({ history, pendingPrompt }));
+    await waitFor(() =>
+      expect(form.querySelector('[data-attachment-card="uploads/restored.pdf"]')).not.toBeNull(),
+    );
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(form.querySelector('[data-attachment-card="uploads/restored.pdf"]')).not.toBeNull();
+  });
+
   it('移除第一张卡片后，只发送剩余附件，不要求填写正文', async () => {
     const sent = vi.fn();
     render(
@@ -219,7 +255,7 @@ describe('输入框上传附件', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-composer-attach]')).not.toBeNull();
     });
-    expect(document.querySelector('[data-attachment-card]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 });
 
@@ -305,7 +341,7 @@ describe('桌面端走原生对话框拿路径', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
     });
-    expect(document.querySelector('[data-attachment-card]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 
   /** 取消**什么都不做**：退回去再弹一个网页版文件框会让人莫名其妙。 */
@@ -320,7 +356,7 @@ describe('桌面端走原生对话框拿路径', () => {
     await settle();
     expect(uploadPath).not.toHaveBeenCalled();
     expect(clicked).not.toHaveBeenCalled();
-    expect(document.querySelector('[data-attachment-card]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 
   /** 浏览器里跑的开发服，或旧外壳配新页面：退回 `<input type="file">`，仍然传得上。 */
