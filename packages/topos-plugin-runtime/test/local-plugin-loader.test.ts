@@ -101,14 +101,19 @@ describe('本地插件发现', () => {
 
     await expect(candidates[0]?.load()).rejects.toThrow();
   });
-  it('拒绝载入发现后被替换成符号链接的包目录', async () => {
+  it.each(['候选包', '发现根'])('拒绝载入发现后被替换成符号链接的%s', async (kind) => {
     const packageRoot = await writePackage('candidate', manifestText('@fixture/local', 'local'));
     const { candidates } = await loadLocalPluginCandidates(root, []);
     expect(candidates).toHaveLength(1);
-    const movedRoot = path.join(root, '.moved');
-    await rename(packageRoot, movedRoot);
-    await symlink(movedRoot, packageRoot, 'dir');
-
-    await expect(candidates[0]?.load()).rejects.toThrow();
+    const replaced = kind === '候选包' ? packageRoot : root;
+    const moved = `${replaced}-moved`;
+    await rename(replaced, moved);
+    try {
+      await symlink(moved, replaced, 'dir');
+      await expect(candidates[0]?.load()).rejects.toThrow();
+    } finally {
+      await rm(replaced, { force: true });
+      await rename(moved, replaced);
+    }
   });
 });

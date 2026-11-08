@@ -68,7 +68,10 @@ async function localCandidate(
       packageRoot,
       digest,
       async load() {
-        if ((await pluginPackageDigest(packageRoot)) !== digest) {
+        if (
+          !(await lstat(path.dirname(packageRoot))).isDirectory() ||
+          (await pluginPackageDigest(packageRoot)) !== digest
+        ) {
           throw new Error('本地插件内容已变更。请重新启动桌面后台服务后再启用。');
         }
         return pluginModuleOf(await importPluginModule(entry));

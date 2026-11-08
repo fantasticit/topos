@@ -1,6 +1,21 @@
 /** 管理页的精确回归登记；保留每项判定与变异证据。 */
 export const APP_MANAGEMENT_TARGETS = [
   ['tools/app-management-test-targets.mjs', ['affected-tests.test.ts']],
+  [
+    'packages/topos-app/src/app/composition/PluginCatalogPane.tsx',
+    [
+      'test/app/composition/plugin-catalog-pane.test.tsx',
+      'test/app/composition/plugins-pane-rejections.test.tsx',
+      'test/integration/capability-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/mention-sources/model/mention-sources.ts',
+    [
+      'test/features/mention-sources/mention-sources.test.tsx',
+      'test/integration/composer-mention-sources.test.tsx',
+    ],
+  ],
   ...['ui/CapabilityPane.tsx', 'model/command-rejection.ts'].map((file) => [
     `packages/topos-app/src/features/capabilities/${file}`,
     [

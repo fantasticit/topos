@@ -21,7 +21,7 @@ function statusOf(state: PluginCatalogRow['state']): string | null {
 }
 
 /**
- * 「可配置的插件」一组：只收能力表不认识的目录插件。能力表认识的插件在「内置插件」一组有卡，
+ * 「可配置的插件」一组：只收能力表不认识的目录插件。能力表认识的插件在「插件状态」一组有卡，
  * 配置入口也在那张卡上——同一插件不在两组各出一张卡。
  * 有配置入口的卡行末摆唯一的「配置」，点击进入配置二级页；没有的照常占一行、不摆按钮。
  *
@@ -53,7 +53,7 @@ export function PluginCatalogPane(props: {
         <strong>可配置的插件</strong>
         <span className={styles.groupCount}>{plugins.length}</span>
         <span className={styles.groupHint}>
-          以下插件不在内置插件之列；启用与停用请在下方「内置插件」一组中操作
+          可在此查看和配置插件。如需启停，请查看下方「插件状态」。
         </span>
       </header>
       <div className={styles.list} role="list" data-plugin-catalog-list="true">
