@@ -264,8 +264,9 @@ class RuntimeActivationControl {
     const identity = this.identities.get(pluginId);
     if (activation === undefined) {
       if (
-        identity === undefined ||
-        this.registry.generationState(identity) !== 'disabled-with-leaks'
+        this.verdictOf(pluginId).state !== 'disabled-with-leaks' &&
+        (identity === undefined ||
+          this.registry.generationState(identity) !== 'disabled-with-leaks')
       ) {
         this.#setVerdict(pluginId, { state: 'disabled' });
       }

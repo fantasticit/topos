@@ -126,6 +126,8 @@ export function pluginEnablementRowOf(
   });
 }
 
+const CLEANUP_RESTART_HINT = '插件未能完成清理。请重新启动应用，再尝试启用插件。';
+
 /** 本地插件的运行状态与启停偏好不同步时，复用列表的处理提示。 */
 function localRuntimeIssueOf(entry: PluginRuntimeCatalogEntry): string | undefined {
   if (entry.source !== 'local') {
@@ -135,7 +137,7 @@ function localRuntimeIssueOf(entry: PluginRuntimeCatalogEntry): string | undefin
     case 'failed':
       return '插件未能加载。请检查插件包后重新启动应用。';
     case 'disabled-with-leaks':
-      return '上次停用未完成。请重新启动应用，再尝试启用插件。';
+      return CLEANUP_RESTART_HINT;
     case 'disabled':
       return '插件尚未启动。请确认所需插件已启用并正常运行。';
     case 'unavailable':
@@ -287,7 +289,15 @@ export async function setPluginEnabled(
     disabled.add(manifest.capability.key);
   }
   await writeDisabledCapabilities(host.process.docs, disabled);
-  await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
+  try {
+    await refreshPluginBackgroundServices(host, { pluginId: manifest.id });
+  } catch (error) {
+    const entry = pluginCatalogOf(host).find((one) => one.manifest.id === manifest.id);
+    if (entry?.source === 'local' && entry.state === 'disabled-with-leaks') {
+      throw new HostError('PLUGIN_CLEANUP_PENDING', CLEANUP_RESTART_HINT, { cause: error });
+    }
+    throw error;
+  }
   return listPluginRows(host);
 }
 

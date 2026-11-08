@@ -125,6 +125,63 @@ describe('桌面宿主发现本地插件', () => {
       }
     }
   });
+
+  it('停用清理失败后保留偏好，切换其他插件也不能绕过重启', async () => {
+    const home = await tempHome();
+    const root = await plantCandidate(home);
+    const healthyId = '@fixture/healthy-candidate';
+    await plantCandidate(home, healthyId);
+    await writeFile(
+      path.join(root, 'index.mjs'),
+      `export function activate(registrar) {
+        registrar.register('control', 'fixture.read', {
+          api: 'topos.platform-control.v1', methods: ['fixture.read'], handle: () => null,
+        }, () => { throw new Error('夹具清理失败'); });
+        registrar.register('surface', 'local-settings', { entry: 'surface.html' });
+      }`,
+    );
+    try {
+      const daemon = await startDaemon({ target: { home, userId: 'local' }, argv: [] });
+      try {
+        const rpc = (method: string, params: Record<string, unknown> = {}) =>
+          dispatchControl(daemon.host, { jsonrpc: '2.0', id: 1, method, params });
+        const cleanupPending = { error: { data: { code: 'PLUGIN_CLEANUP_PENDING' } } };
+        expect(await rpc('plugin.set-enabled', { pluginId, enabled: false })).toMatchObject(
+          cleanupPending,
+        );
+        expect(
+          await rpc('plugin.set-enabled', { pluginId: healthyId, enabled: false }),
+        ).toMatchObject({
+          result: expect.arrayContaining([
+            expect.objectContaining({
+              id: pluginId,
+              state: 'disabled-with-leaks',
+              enablement: expect.objectContaining({ enabled: false, selfEnabled: false }),
+            }),
+            expect.objectContaining({ id: healthyId, state: 'disabled' }),
+          ]),
+        });
+        expect(await rpc('plugin.set-enabled', { pluginId, enabled: true })).toMatchObject(
+          cleanupPending,
+        );
+        expect(await rpc('plugin.list')).toMatchObject({
+          result: expect.arrayContaining([
+            expect.objectContaining({
+              id: pluginId,
+              state: 'disabled-with-leaks',
+              enablement: expect.objectContaining({ selfEnabled: true }),
+            }),
+          ]),
+        });
+      } finally {
+        await daemon.stop();
+      }
+    } finally {
+      await waitForAuditCleanup();
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
   it.each([
     ['failed', "throw new Error('夹具载入失败');"],
     [
