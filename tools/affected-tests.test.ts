@@ -105,28 +105,65 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
     ).toContainEqual({ script: 'test:browser', packages: ['@topos/plugin-acceptance'] });
   });
 
-  test('Rust 救援纯函数模块变更时实际运行原生用例', () => {
+  test('共享页签源码只跑已登记的真实消费者用例', () => {
     const packages = repositoryWorkspaces();
-    const files = ['packages/topos-desktop/src-tauri/src/window_rescue.rs'];
-    expect(nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages)).toContainEqual({
-      script: 'test:files',
-      packages: ['topos-desktop'],
-      tests: ['test/window-rescue.test.ts'],
+    const files = ['packages/topos-ui/src/shared/ui/PaneTabs.tsx'];
+    const names = affectedWorkspaceNames(files, packages);
+    const plans = testPlansForChanges(files, names, packages, false);
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/ui'],
+      tests: ['test/shared/ui/pane-tabs.test.ts'],
     });
-    expect(testPlansForChanges(files, ['topos-desktop'], packages, false)).toContainEqual({
-      script: 'test:coverage',
-      packages: ['topos-desktop'],
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/app'],
+      tests: ['test/integration/model-library.test.tsx'],
     });
+    expect(plans.filter((plan) => plan.tests === undefined)).toEqual([]);
+    expect(names).not.toContain('@topos/connector-feishu');
   });
 
-  test('整个壳入口变更不能缩减成只测窗口纯函数', () => {
+  test('共享界面缺少用例登记时拒绝使用整包回归兜底', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['packages/topos-ui/src/shared/ui/unmapped.tsx'];
+    const names = affectedWorkspaceNames(files, packages);
+    expect(() => testPlansForChanges(files, names, packages, false)).toThrow('unmapped.tsx');
+    expect(() => nativeWindowsTestPlansForChanges(files, names, packages)).toThrow('unmapped.tsx');
+  });
+
+  test('桌面整包计划和 Windows 原生源码改动均走无需构建的入口', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['packages/topos-desktop/src-tauri/src/window_rescue.rs'];
+    const plans = [
+      ...testPlansForChanges(files, ['topos-desktop'], packages, false),
+      ...nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages),
+    ];
+    const desktop = plans.filter((plan) => plan.script === 'test:desktop');
+    expect(desktop).toHaveLength(2);
+    for (const plan of desktop) {
+      expect(pnpmArgsForPlan(plan)).toEqual([
+        '--filter',
+        'topos-desktop',
+        'exec',
+        'vitest',
+        'run',
+        '--config',
+        'vitest.push.config.ts',
+      ]);
+    }
+    expect(plans.flatMap((plan) => plan.tests ?? [])).not.toContain('test/window-rescue.test.ts');
+  });
+
+  test('整个壳入口改动在两种门禁都走桌面无构建测试', () => {
     const packages = repositoryWorkspaces();
     const files = ['packages/topos-desktop/src-tauri/src/lib.rs'];
-    expect(testPlansForChanges(files, ['topos-desktop'], packages, false)).toContainEqual({
-      script: 'test:coverage',
-      packages: ['topos-desktop'],
-    });
-    expect(() => nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages)).toThrow();
+    for (const plans of [
+      testPlansForChanges(files, ['topos-desktop'], packages, false),
+      nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages),
+    ]) {
+      expect(plans).toContainEqual({ script: 'test:desktop', packages: ['topos-desktop'] });
+    }
   });
 });
 
@@ -1065,13 +1102,13 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('带包级前置契约的桌面测试仍走所属包脚本', () => {
+  test('产物集成用例改动仍安排无需构建的桌面回归', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];
     const affected = affectedWorkspaceNames(files, actual);
 
     expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
-      { script: 'test:coverage', packages: ['topos-desktop'] },
+      { script: 'test:desktop', packages: ['topos-desktop'] },
     ]);
   });
 
@@ -1584,12 +1621,12 @@ describe('推送涉及的测试范围', () => {
 
     expect(plans).not.toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+        expect.objectContaining({ script: 'test:desktop', packages: ['topos-desktop'] }),
       ]),
     );
   });
 
-  test('host 源码变化仍会运行桌面 sidecar 打包测试', () => {
+  test('host 源码变化仍将桌面宿主纳入回归范围', () => {
     expect(
       affectedWorkspaceNames(['packages/topos-host/src/session-table.ts'], repositoryWorkspaces()),
     ).toContain('topos-desktop');
@@ -1652,7 +1689,7 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
-  test('桌面其他文件或清单其他字段变化仍运行完整测试', () => {
+  test('桌面其他文件或清单其他字段变化走无需构建的测试', () => {
     const actual = repositoryWorkspaces();
 
     expect(
@@ -1662,7 +1699,7 @@ describe('推送涉及的测试范围', () => {
         actual,
         true,
       ),
-    ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+    ).toEqual([{ script: 'test:desktop', packages: ['topos-desktop'] }]);
     expect(
       testPlansForChanges(
         [
@@ -1673,7 +1710,7 @@ describe('推送涉及的测试范围', () => {
         actual,
         false,
       ),
-    ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+    ).toEqual([{ script: 'test:desktop', packages: ['topos-desktop'] }]);
   });
 
   test('免安装脚本与界面源码同时变化时仍只运行桌面免安装专项', () => {
@@ -1687,7 +1724,7 @@ describe('推送涉及的测试范围', () => {
 
     expect(plans).not.toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+        expect.objectContaining({ script: 'test:desktop', packages: ['topos-desktop'] }),
       ]),
     );
     expect(plans).toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
@@ -2731,7 +2768,10 @@ describe('锁文件范围的保守回退', () => {
           expectedPackage,
         ]);
         expect(withoutBoundaryAudit(executed as ReturnType<typeof testPlansForChanges>)).toEqual([
-          { script: 'test:coverage', packages: [expectedPackage] },
+          {
+            script: target === 'desktop' ? 'test:desktop' : 'test:coverage',
+            packages: [expectedPackage],
+          },
         ]);
       } finally {
         rmSync(directory, { recursive: true, force: true });
@@ -2916,7 +2956,7 @@ describe('根清单只新增脚本的回归范围', () => {
     }
   });
 
-  test('真实推送流程：新增脚本被桌面包引用时，桌面包跑整包覆盖率而不是只跑便携测试', () => {
+  test('真实推送流程：新增脚本被桌面包引用时，桌面包走无需构建的门禁入口', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'topos-root-manifest-desktop-'));
     try {
       runGit(directory, 'init', '--quiet', '--initial-branch=main');
@@ -2951,7 +2991,7 @@ describe('根清单只新增脚本的回归范围', () => {
       expect(result.affected.filter((name) => name !== '@topos/plugin-acceptance')).toEqual([
         'topos-desktop',
       ]);
-      expect(executed).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+      expect(executed).toEqual([{ script: 'test:desktop', packages: ['topos-desktop'] }]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

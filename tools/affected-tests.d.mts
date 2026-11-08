@@ -27,6 +27,7 @@ export interface TestPlan {
     | 'test'
     | 'test:coverage'
     | 'test:portable'
+    | 'test:desktop'
     | 'test:audit'
     | 'test:files'
     | 'test:browser'

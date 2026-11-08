@@ -33,7 +33,23 @@ export function runTestBatches(script, batches, invoke) {
   }
 }
 
+const DESKTOP_TEST_ARGS = [
+  '--filter',
+  'topos-desktop',
+  'exec',
+  'vitest',
+  'run',
+  '--config',
+  'vitest.push.config.ts',
+];
+
 export function pnpmArgsForPlan(plan) {
+  if (plan.script === 'test:desktop') {
+    return DESKTOP_TEST_ARGS;
+  }
+  if (['test', 'test:coverage'].includes(plan.script) && plan.packages.includes('topos-desktop')) {
+    throw new Error('推送门禁的桌面测试必须使用无需构建的入口。');
+  }
   if (plan.script === 'test:browser') {
     const [name] = plan.packages;
     if (!name || plan.packages.length !== 1) {
@@ -46,7 +62,9 @@ export function pnpmArgsForPlan(plan) {
     if (!name || plan.packages.length !== 1 || !plan.tests?.length) {
       throw new Error('精确测试计划必须且只能指定一个包，并列出至少一份用例。');
     }
-    return ['--filter', name, 'exec', 'vitest', 'run', ...plan.tests];
+    const command =
+      name === 'topos-desktop' ? DESKTOP_TEST_ARGS : ['--filter', name, 'exec', 'vitest', 'run'];
+    return [...command, ...plan.tests];
   }
   const filters = plan.packages.flatMap((name) => ['--filter', name]);
   return ['--recursive', ...filters, 'run', plan.script];
