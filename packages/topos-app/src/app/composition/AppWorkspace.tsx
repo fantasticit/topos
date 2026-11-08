@@ -513,6 +513,7 @@ export function AppWorkspace(props: AppProps) {
               workspaceFiles={fileColumn.files}
               onOpenWorkspaceFiles={fileColumn.open}
               localReferences={fileColumn.references}
+              {...fileColumn.attachmentPreviewProps}
               {...fileState.openSurfaceProps(dispatch)}
               header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
                 <WorkspaceHeader

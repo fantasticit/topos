@@ -37,7 +37,7 @@ describe('附件上传期间输入框高度', () => {
     ['light', 430],
     ['dark', 430],
     ['light', 1000],
-  ] as const)('%s、%ipx：上传前、中、单个短文件完成后保持同一高度', async (scheme, width) => {
+  ] as const)('%s、%ipx：上传中保持高度，成功后增加卡片高度，移除后恢复', async (scheme, width) => {
     const page = await browser.newPage({ viewport: { width, height: 550 } });
     try {
       await page.goto(`${baseUrl}test/composer-upload-height.html?scheme=${scheme}`);
@@ -73,11 +73,10 @@ describe('附件上传期间输入框高度', () => {
       await page.evaluate(() =>
         (window as Window & { __finishUpload?: () => void }).__finishUpload?.(),
       );
-      await page.locator('[data-mention-id="uploads/report.pdf"]').waitFor();
+      await page.locator('[data-attachment-card="uploads/report.pdf"]').waitFor();
       await page.locator('[data-attachment-uploading]').waitFor({ state: 'detached' });
       const after = await composer.boundingBox();
-      expect(after?.height).toBe(before?.height);
-      expect(after?.y).toBe(before?.y);
+      expect(after?.height).toBeGreaterThan(before?.height ?? 0);
       expect(await page.locator('[data-composer-attach]').last().getAttribute('aria-busy')).toBe(
         'false',
       );
@@ -86,6 +85,10 @@ describe('附件上传期间输入框高度', () => {
           path: path.join(shots, `${scheme}-${String(width)}-after.png`),
         });
       }
+      await page.locator('[data-attachment-remove]').click();
+      const removed = await composer.boundingBox();
+      expect(removed?.height).toBe(before?.height);
+      expect(removed?.y).toBe(before?.y);
     } finally {
       await page.close();
     }

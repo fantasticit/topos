@@ -1,0 +1,146 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+
+.list:not(:last-child) {
+  margin-block-end: 8px;
+}
+
+.list[data-editable='true'] {
+  max-block-size: min(36vh, 220px);
+  margin-inline: -4px;
+  padding: 4px;
+  overflow: auto;
+}
+
+.card {
+  position: relative;
+  inline-size: 134px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.card .face,
+.card .face:global(.ant-btn) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  inline-size: 100%;
+  min-block-size: 96px;
+  block-size: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: start;
+}
+
+button.face {
+  cursor: pointer;
+}
+
+.card button.face:global(.ant-btn):not(:disabled):hover {
+  border-color: hsl(var(--foreground) / 0.42);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+.visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 66px;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - 5px);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.66);
+}
+
+.visual > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.visual > [data-ready='true'] {
+  opacity: 1;
+}
+
+.card[data-visual='false'] .face {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+}
+
+.card[data-visual='false'] .visual {
+  flex: 0 0 30px;
+  inline-size: 30px;
+  block-size: 34px;
+  border-radius: var(--radius-control);
+}
+
+.identity {
+  display: block;
+  min-inline-size: 0;
+}
+
+.type {
+  display: block;
+  padding-inline: 4px;
+  color: hsl(var(--foreground) / 0.66);
+  font-size: var(--fs-2xs);
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  padding-inline: 4px;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card .remove:global(.ant-btn) {
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 50%;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+.card .remove:global(.ant-btn):not(:disabled):hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.card .face:focus-visible,
+.card .remove:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

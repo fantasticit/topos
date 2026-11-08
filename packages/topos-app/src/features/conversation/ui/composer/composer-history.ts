@@ -9,6 +9,11 @@ import {
 import { PLAIN_TEXT_BLOCK_SEPARATOR } from '@topos/ui/shared/ui/plain-text-clipboard.js';
 import { composerDocument } from './editor-recipient.js';
 
+export interface HistoryDraft {
+  capture(body: string): string;
+  restore(text: string): string;
+}
+
 /**
  * **输入框里的上下键翻历史**（规格：`openspec/changes/topos-composer-input-history`）。
  *
@@ -24,10 +29,13 @@ import { composerDocument } from './editor-recipient.js';
 export function useInputHistoryRecall(
   history: readonly string[] | undefined,
   editorRef: { readonly current: Editor | null },
+  draft?: HistoryDraft,
 ) {
   const historyRef = useRef<readonly string[]>(history ?? []);
   const cursor = useRef<InputHistoryCursor>(IDLE_INPUT_HISTORY);
   const recalling = useRef(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   useEffect(() => {
     const next = history ?? [];
     historyRef.current = next;
@@ -56,14 +64,22 @@ export function useInputHistoryRecall(
           return false;
         }
         const current = editor.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR });
-        const step = stepInputHistory(historyRef.current, cursor.current, direction, current);
+        const adapter = draftRef.current;
+        const step = stepInputHistory(
+          historyRef.current,
+          cursor.current,
+          direction,
+          adapter?.capture(current) ?? current,
+        );
         if (step === undefined) {
           return false;
         }
         cursor.current = step.cursor;
         recalling.current = true;
         try {
-          editor.commands.setContent(composerDocument(step.text, true));
+          editor.commands.setContent(
+            composerDocument(adapter?.restore(step.text) ?? step.text, true),
+          );
           editor.commands.focus('end');
         } finally {
           recalling.current = false;

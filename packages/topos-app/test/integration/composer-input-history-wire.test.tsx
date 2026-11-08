@@ -30,10 +30,10 @@ function said(seq: number, message: string) {
 }
 
 it('在输入框按 ↑，翻出这条会话里最近说过的那句', async () => {
-  const transcript = [said(1, '先看看目录结构'), said(2, '再把测试跑一遍')].reduce(
-    applyFrame,
-    emptyTranscript(),
-  );
+  const transcript = [
+    said(1, '先看看目录结构'),
+    said(2, '再把测试跑一遍\n@file{uploads/检查记录.pdf|检查记录.pdf}'),
+  ].reduce(applyFrame, emptyTranscript());
   render(
     <App
       bridge={createFakeHost()}
@@ -49,7 +49,14 @@ it('在输入框按 ↑，翻出这条会话里最近说过的那句', async () 
   input.focus();
   const user = userEvent.setup();
   await user.keyboard('{ArrowUp}');
-  await waitFor(() => expect(input.textContent).toBe('再把测试跑一遍'));
+  await waitFor(() => {
+    expect(input.textContent).toBe('再把测试跑一遍');
+    expect(document.querySelector('[data-role="user"] [data-attachment-card]')).not.toBeNull();
+    expect(document.querySelector('[data-composer] [data-attachment-card]')).not.toBeNull();
+  });
   await user.keyboard('{ArrowUp}');
-  await waitFor(() => expect(input.textContent).toBe('先看看目录结构'));
+  await waitFor(() => {
+    expect(input.textContent).toBe('先看看目录结构');
+    expect(document.querySelector('[data-composer] [data-attachment-card]')).toBeNull();
+  });
 });

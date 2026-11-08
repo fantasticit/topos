@@ -7,8 +7,13 @@ import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from '@/features/preferences/model/index.js';
 import { Alert } from 'antd';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  appendAttachments,
+  splitDraftAttachments,
+} from '@/features/conversation/model/attachments/attachment-text.js';
+import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
 import {
   settleAttach,
@@ -397,6 +402,19 @@ export function AppComposer(props: {
   const editorRef = useRef<ComposerEditorHandle>(null);
   const toolbarRef = useComposerToolbarFit();
   const [draft, setDraft] = useState('');
+  const [attachments, setAttachments] = useState<readonly Mention[]>([]);
+  const draftWithAttachments = appendAttachments(draft, attachments);
+  const restoreAttachments = useCallback((text: string) => {
+    const restored = splitDraftAttachments(text);
+    setAttachments(restored.attachments);
+    return restored.body;
+  }, []);
+  const addAttachment = (mention: Mention) => {
+    setAttachments((current) =>
+      current.some(({ id }) => id === mention.id) ? current : [...current, mention],
+    );
+    editorRef.current?.noteDraftEdit();
+  };
   const [cursorText, setCursorText] = useState('');
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
@@ -406,7 +424,7 @@ export function AppComposer(props: {
   // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
   const addressed = recipient !== undefined || address.holder !== undefined;
   useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
-  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
+  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draftWithAttachments));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
    * 界面自己拦下来的那次上传，以及为什么。
@@ -488,8 +506,7 @@ export function AppComposer(props: {
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
    * `flushSync`）、消费掉立刻回报空串（不清的话每次重渲染都再填一遍）。
    *
-   * **草稿不在这里另写一遍。** 真正提交出去的是 `draft`（表单里那格 hidden input 与
-   * `buildPayload` 读的都是它），而它由编辑器自己的 `onUpdate` 回灌——`setText` 一落
+   * **正文不在这里另写一遍。** 编辑器自己的 `onUpdate` 回灌正文——`setText` 一落
    * 就走那条路。手动再 `setDraft(pendingPrompt)` 一次是**实测出来的死代码**（删掉它
    * 一条用例都不红），而且它在编辑器已经卸载、`setText` 没落地的那一拍会让草稿与屏幕
    * 上的字分家。守住这件事的是那条断言 hidden input 值的用例，不是这一行。
@@ -500,16 +517,17 @@ export function AppComposer(props: {
       return;
     }
     queueMicrotask(() => {
-      // 预填可能携带文件引用；按既有 mention 文法还原为可编辑芯片。
-      editorRef.current?.setText(pendingPrompt, true);
+      // 整份草稿已替换，只有附件时正文不变也应退出历史浏览。
+      editorRef.current?.noteDraftEdit();
+      editorRef.current?.setText(restoreAttachments(pendingPrompt), true);
       dispatchRef.current({ type: 'compose-prompt', text: '' });
     });
-  }, [pendingPrompt, editorReady]);
+  }, [pendingPrompt, editorReady, restoreAttachments]);
   /**
-   * 粘贴 / 拖进来的文件：上传，成了就插一枚 `file` 芯片。
+   * 粘贴 / 拖进来的文件：上传成功后进入附件区。
    *
    * **与回形针那个按钮走同一条 `uploadAsMention`**——粘贴不是第四种附件来源，它就是
-   * "用户给了一份文件"。逐个上传、逐个插芯片，某一份失败不拖累其余的（`ComposerAttach`
+   * "用户给了一份文件"。逐个上传、逐个加入，某一份失败不拖累其余的（`ComposerAttach`
    * 里那条同样的理由）。
    *
    * 没有上传能力（`onUpload` 没给）时**根本不往下传这个回调**，于是编辑器那边不拦粘贴
@@ -526,7 +544,7 @@ export function AppComposer(props: {
       for (const file of files) {
         const finish = trackUpload(file.name);
         try {
-          settleAttach(await uploadAsMention(file, upload), placeMention, setAttachRefusal);
+          settleAttach(await uploadAsMention(file, upload), addAttachment, setAttachRefusal);
         } finally {
           finish();
         }
@@ -745,7 +763,7 @@ export function AppComposer(props: {
             const fromEditor = editorRef.current?.serialized() ?? '';
             const fromForm = String(new FormData(form).get('text') ?? '');
             const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-            if (recipientBody(text).trim() === '') {
+            if (attachments.length === 0 && recipientBody(text).trim() === '') {
               return;
             }
             /*
@@ -771,13 +789,15 @@ export function AppComposer(props: {
               buildPayload({
                 workspaceId: props.workspaceId,
                 sandboxMode: props.sandboxMode,
-                text: submission.text,
+                text: appendAttachments(submission.text, attachments),
                 ...modelChoice(props.currentModelId),
                 ...(props.thinkingValue === undefined
                   ? {}
                   : { thinkingValue: props.thinkingValue }),
               }),
             );
+            setAttachments([]);
+            editorRef.current?.noteDraftEdit();
             if (recipient === undefined) {
               editorRef.current?.clear();
             } else {
@@ -823,10 +843,24 @@ export function AppComposer(props: {
               />
               {props.addonsTop}
               <div className={styles.field}>
+                <AttachmentCards
+                  attachments={attachments}
+                  onRemove={(id) => {
+                    setAttachments((current) =>
+                      current.filter((attachment) => attachment.id !== id),
+                    );
+                    editorRef.current?.noteDraftEdit();
+                    editorRef.current?.focus();
+                  }}
+                />
                 <ComposerEditor
                   ref={editorRef}
                   text={draft}
                   history={props.history}
+                  historyDraft={{
+                    capture: (text) => appendAttachments(text, attachments),
+                    restore: restoreAttachments,
+                  }}
                   {...composerAriaLabelProps(props.ariaLabel)}
                   placeholder={
                     props.placeholder ??
@@ -872,7 +906,7 @@ export function AppComposer(props: {
                           onRefused={setAttachRefusal}
                           onUploadStatus={trackUpload}
                           onAttached={(mention) => {
-                            placeMention(mention);
+                            addAttachment(mention);
                             close();
                           }}
                         />
@@ -888,7 +922,7 @@ export function AppComposer(props: {
                       uploadingName={uploadingNames[0]}
                       onRefused={setAttachRefusal}
                       onUploadStatus={trackUpload}
-                      onAttached={placeMention}
+                      onAttached={addAttachment}
                     />
                   )}
                   <ComposerFooter

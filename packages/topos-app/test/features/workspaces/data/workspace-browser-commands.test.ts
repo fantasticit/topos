@@ -78,6 +78,21 @@ describe('工作区文件分块预览', () => {
   });
 });
 
+it('卡片缩略图只读取首块，过大的图片交回文件卡降级', async () => {
+  const call = vi.fn(async () => ({
+    name: 'large.png',
+    mediaType: 'image/png',
+    bytes: 'YWJj',
+    revision: '1',
+    nextOffset: 3,
+  }));
+  const browser = createWorkspaceBrowserPort({ call } as unknown as HostBridge);
+  await expect(
+    browser.read('w1', 'uploads/large.png', undefined, { singleChunk: true }),
+  ).rejects.toBeInstanceOf(RangeError);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
 it('工作区媒体凭据使用宿主公开来源组装，不把控制面凭据放进地址', async () => {
   const call = vi.fn(async () => ({
     name: 'recording.mp3',

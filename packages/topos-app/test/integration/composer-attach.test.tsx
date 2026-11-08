@@ -1,14 +1,14 @@
 /**
  * 输入框里的**上传附件**。
  *
- * 用户给的文件必须落进工作区的 `uploads/`，并在消息里变成一个 chip——模型据此拿到
+ * 用户给的文件必须落进工作区的 `uploads/`，并在消息里保留文件引用——模型据此拿到
  * 一条**精确的路径**，而不是"我刚上传了一张图"这种它无从下手的说法。
  *
- * chip 复用已有的 `file` mention 文法（`@file{路径|名字}`）：附件不是第四种东西，
+ * 卡片对应的附件复用已有的 `file` mention 文法（`@file{路径|名字}`）：附件不是第四种东西，
  * 它就是一份工作区里的文件，只不过来路是用户。另造一类的代价是提交、hydrate、
  * 投影三处都要各认一遍。
  *
- * 判据是结构：按钮在不在、上传调用带了什么、编辑器里有没有那个 chip。不断言文案。
+ * 判据是结构：按钮在不在、上传调用带了什么、输入框里有没有对应卡片。不断言文案。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -83,12 +83,82 @@ describe('输入框上传附件', () => {
 
     complete({ path: 'uploads/资料包.zip' });
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/资料包.zip"]')).not.toBeNull();
+      expect(document.querySelector('[data-attachment-card="uploads/资料包.zip"]')).not.toBeNull();
     });
     fireEvent.submit(document.querySelector('form')!);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain('分析附件');
     expect(sent[0]).toContain('@file{uploads/资料包.zip|资料包.zip}');
+  });
+
+  it('召回旧消息并直接发送时，句中的附件引用保留原位', async () => {
+    const sent = vi.fn();
+    const original = '请比较 @file{uploads/a.pdf|a.pdf} 和 @file{notes.md}。';
+    render(composer({ history: [original], onSend: sent }));
+    const input = document.querySelector('[data-composer-input]')!;
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(sent.mock.calls[0]?.[0].text).toBe(original);
+  });
+
+  it('发送只有附件的历史消息后退出浏览', async () => {
+    const sent = vi.fn();
+    const attachment = '@file{uploads/a.pdf|a.pdf}';
+    render(composer({ history: [attachment], onSend: sent }));
+    const input = document.querySelector('[data-composer-input]')!;
+    const user = userEvent.setup();
+    await user.type(input, '尚未发送的草稿');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const form = input.closest('form')!;
+    expect(form.querySelector('[data-attachment-card]')).not.toBeNull();
+    fireEvent.submit(form);
+    expect(sent.mock.calls[0]?.[0].text).toBe(attachment);
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.textContent).toBe('');
+    expect(form.querySelector('[data-attachment-card]')).toBeNull();
+  });
+
+  it('恢复只有附件的待填草稿后退出历史浏览', async () => {
+    const history = ['@file{uploads/previous.pdf|previous.pdf}'];
+    const { rerender } = render(composer({ history }));
+    const input = document.querySelector('[data-composer-input]')!;
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const form = input.closest('form')!;
+    expect(form.querySelector('[data-attachment-card="uploads/previous.pdf"]')).not.toBeNull();
+
+    const pendingPrompt = '@file{uploads/restored.pdf|restored.pdf}';
+    rerender(composer({ history, pendingPrompt }));
+    await waitFor(() =>
+      expect(form.querySelector('[data-attachment-card="uploads/restored.pdf"]')).not.toBeNull(),
+    );
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(form.querySelector('[data-attachment-card="uploads/restored.pdf"]')).not.toBeNull();
+  });
+
+  it('移除第一张卡片后，只发送剩余附件，不要求填写正文', async () => {
+    const sent = vi.fn();
+    render(
+      composer({
+        onUpload: async (file: File) => ({ path: `uploads/${file.name}` }),
+        onSend: sent,
+      }),
+    );
+    fireEvent.change(document.querySelector('[data-composer-attach-input]')!, {
+      target: { files: [pick('first.txt', 'A'), pick('second.txt', 'B')] },
+    });
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-attachment-card]')).toHaveLength(2),
+    );
+    const first = document.querySelector('[data-attachment-card="uploads/first.txt"]')!;
+    fireEvent.click(first.querySelector('[data-attachment-remove]')!);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(document.querySelector('[data-composer-input]'));
+    });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(sent.mock.calls[0]?.[0].text).toBe('@file{uploads/second.txt|second.txt}');
+    expect(document.querySelector('[data-attachment-card]')).toBeNull();
   });
 
   it('上传期间显示文件状态，完成后状态退场并插入引用', async () => {
@@ -108,7 +178,7 @@ describe('输入框上传附件', () => {
     complete({ path: 'uploads/资料包.zip' });
     await waitFor(() => {
       expect(document.querySelector('[data-attachment-uploading]')).toBeNull();
-      expect(document.querySelector('[data-mention-id="uploads/资料包.zip"]')).not.toBeNull();
+      expect(document.querySelector('[data-attachment-card="uploads/资料包.zip"]')).not.toBeNull();
     });
   });
 
@@ -144,9 +214,7 @@ describe('输入框上传附件', () => {
     );
 
     await waitFor(() => {
-      expect(
-        document.querySelector('[data-mention-kind="file"][data-mention-id="uploads/报告.txt"]'),
-      ).not.toBeNull();
+      expect(document.querySelector('[data-attachment-card="uploads/报告.txt"]')).not.toBeNull();
     });
   });
 
@@ -169,7 +237,7 @@ describe('输入框上传附件', () => {
       expect(seen).toEqual(['甲.txt', '乙.txt']);
     });
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-mention-kind="file"]')).toHaveLength(2);
+      expect(document.querySelectorAll('[data-attachment-card]')).toHaveLength(2);
     });
   });
 
@@ -187,7 +255,7 @@ describe('输入框上传附件', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-composer-attach]')).not.toBeNull();
     });
-    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 });
 
@@ -222,7 +290,9 @@ describe('桌面端走原生对话框拿路径', () => {
       expect(sources).toEqual(['/Users/me/资料/报告.pdf']);
     });
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/宿主起的名.pdf"]')).not.toBeNull();
+      expect(
+        document.querySelector('[data-attachment-card="uploads/宿主起的名.pdf"]'),
+      ).not.toBeNull();
     });
     // base64 那条路一步都没走：卡死正是在 `readAsDataURL` 之后发生的。
     expect(read).not.toHaveBeenCalled();
@@ -271,7 +341,7 @@ describe('桌面端走原生对话框拿路径', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
     });
-    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 
   /** 取消**什么都不做**：退回去再弹一个网页版文件框会让人莫名其妙。 */
@@ -286,7 +356,7 @@ describe('桌面端走原生对话框拿路径', () => {
     await settle();
     expect(uploadPath).not.toHaveBeenCalled();
     expect(clicked).not.toHaveBeenCalled();
-    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+    expect(document.querySelector('[data-attachment-card], [data-mention-kind="file"]')).toBeNull();
   });
 
   /** 浏览器里跑的开发服，或旧外壳配新页面：退回 `<input type="file">`，仍然传得上。 */
@@ -317,7 +387,7 @@ describe('网页回退仍交给分块上传', () => {
     });
 
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/巨大.bin"]')).not.toBeNull();
+      expect(document.querySelector('[data-attachment-card="uploads/巨大.bin"]')).not.toBeNull();
     });
     expect(upload).toHaveBeenCalledTimes(1);
     expect(upload.mock.calls[0]?.[0].size).toBe(31 * 1024 * 1024);
@@ -342,7 +412,7 @@ describe('网页回退仍交给分块上传', () => {
     await waitFor(() => {
       expect(seen).toEqual(['巨大.bin', '小的.txt']);
     });
-    expect(document.querySelectorAll('[data-mention-kind="file"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-attachment-card]')).toHaveLength(2);
   });
 });
 
@@ -376,7 +446,7 @@ describe('芯片上的名字跟着落盘名走', () => {
   });
 });
 
-it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () => {
+it('附件入口收拢到添加菜单，打开菜单后上传后显示可移除的卡片', async () => {
   render(composer({ onUpload: async () => ({ path: 'uploads/a.txt' }) }));
   /*
    * **菜单关着时，菜单里那一份整个不在文档里。**
@@ -390,7 +460,13 @@ it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () =
    */
   expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).toBeNull();
   fireEvent.click(document.querySelector('[data-plus-toggle]')!);
-  expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).not.toBeNull();
+  const input = document.querySelector('[data-plus-menu] [data-composer-attach-input]');
+  expect(input).not.toBeNull();
+  fireEvent.change(input!, { target: { files: [pick('a.txt', '内容')] } });
+  await waitFor(() => {
+    const card = document.querySelector('[data-attachment-card="uploads/a.txt"]');
+    expect(card?.querySelector('[data-attachment-remove]')).toBeTruthy();
+  });
 });
 
 it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', async () => {
@@ -414,6 +490,6 @@ it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', a
   );
   finish({ path: 'uploads/second.txt' });
   await waitFor(() =>
-    expect(document.querySelector('[data-mention-id="uploads/second.txt"]')).not.toBeNull(),
+    expect(document.querySelector('[data-attachment-card="uploads/second.txt"]')).not.toBeNull(),
   );
 });

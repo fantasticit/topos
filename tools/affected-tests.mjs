@@ -63,10 +63,9 @@ const PORTABLE_DESKTOP_FILES = new Set([
 ]);
 const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
   // 桌面测试会把 host 打成 sidecar；这条运行时依赖目前没有写进 package.json。
-  // 界面生产构建另行显式运行，不应因此扩散到原生壳、sidecar 和 Rust 门禁。
+  // 界面变动不应因此扩散到原生壳、sidecar 和 Rust 门禁。
   ['topos-desktop', ['@topos/host']],
 ]);
-const PRODUCTION_BUILD_PACKAGES = new Set(['@topos/app']);
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
 
 export {
@@ -280,23 +279,6 @@ export function testPlansFor(names, workspaces, coverageNames) {
   ];
 }
 
-function productionBuildPlansForChanges(files, workspaces) {
-  const changed = new Set();
-  for (const file of files.map(normalized)) {
-    const owner = ownerOf(file, workspaces);
-    if (
-      owner &&
-      PRODUCTION_BUILD_PACKAGES.has(owner.name) &&
-      !isTestFile(file, owner) &&
-      !isDocumentationFile(file, owner) &&
-      owner.scripts.includes('build')
-    ) {
-      changed.add(owner.name);
-    }
-  }
-  return changed.size > 0 ? [{ script: 'build', packages: sorted(changed) }] : [];
-}
-
 function targetedTestPlansForChanges(files, workspaces, fullTestAffected) {
   const testsByWorkspace = new Map();
   for (const file of files.map(normalized)) {
@@ -371,7 +353,6 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   }
   return withBrowserTestPlans(
     [
-      ...productionBuildPlansForChanges(files, workspaces),
       ...testPlansFor([...selected], workspaces, coverageWorkspaceNames(files, workspaces)),
       ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
       ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),

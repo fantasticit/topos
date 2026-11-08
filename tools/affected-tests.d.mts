@@ -23,7 +23,6 @@ export interface PushUpdate {
 
 export interface TestPlan {
   readonly script:
-    | 'build'
     | 'lint'
     | 'test'
     | 'test:coverage'

@@ -1,4 +1,6 @@
 import {
+  AttachmentPreviewContext,
+  type AttachmentPreviewPort,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
 } from '@/features/conversation/index.js';
@@ -148,6 +150,7 @@ export interface ConversationWorkspaceProps {
    * 右栏里预览的 Markdown 文件、插件界面里的正文不在工作区根目录的语境里，照旧降级为文字。
    */
   readonly localReferences?: LocalReferenceResolver | undefined;
+  readonly attachmentPreview?: AttachmentPreviewPort;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
@@ -318,6 +321,14 @@ function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | und
 }
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
+  return (
+    <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
+      <ConversationWorkspaceContent {...props} />
+    </AttachmentPreviewContext.Provider>
+  );
+}
+
+function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
    * 用户自己刚把一句话交出去就带他回到底部。**队列那一档必须算进来**：本轮还在跑时

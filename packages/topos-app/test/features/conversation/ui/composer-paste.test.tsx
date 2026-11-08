@@ -1,5 +1,5 @@
 /**
- * **接线**：粘贴一份文件，它要真的被上传、且真的插进一枚 `file` 芯片。
+ * **接线**：粘贴一份文件，它要真的被上传、且显示对应的附件卡片。
  *
  * 挑选规则本身在 `paste-files.test.ts`（纯函数，边角都在那儿）。这里只验那条线通不通
  * ——本仓反复出过「有实现、有用例、零调用者」的形态，而那种代码从行为上看就是不存在。
@@ -66,7 +66,7 @@ function editorOf(container: HTMLElement): Element {
 }
 
 describe('粘贴文件', () => {
-  it('粘一张图：上传它，并插一枚指向落点的芯片', async () => {
+  it('粘一张图：上传它，并显示指向落点的卡片', async () => {
     const { view, uploaded } = renderComposer({ withUpload: true });
 
     paste(editorOf(view.container), {
@@ -77,8 +77,8 @@ describe('粘贴文件', () => {
       expect(uploaded.map((one) => one.name)).toEqual(['shot.png']);
     });
     await waitFor(() => {
-      const chip = view.container.querySelector('[data-mention-kind="file"]');
-      expect(chip?.getAttribute('data-mention-id')).toBe('uploads/shot.png');
+      const card = view.container.querySelector('[data-attachment-card]');
+      expect(card?.getAttribute('data-attachment-card')).toBe('uploads/shot.png');
     });
   });
 
@@ -135,7 +135,9 @@ describe('粘贴文件', () => {
     paste(editorOf(view.container), { files: [big] });
 
     await waitFor(() => {
-      expect(view.container.querySelector('[data-mention-id="uploads/big.bin"]')).not.toBeNull();
+      expect(
+        view.container.querySelector('[data-attachment-card="uploads/big.bin"]'),
+      ).not.toBeNull();
     });
     expect(uploaded.map((one) => one.name)).toEqual(['big.bin']);
   });
@@ -149,7 +151,9 @@ describe('粘贴文件', () => {
 
     await settle();
     expect(uploaded).toEqual([]);
-    expect(view.container.querySelector('[data-mention-kind="file"]')).toBeNull();
+    expect(
+      view.container.querySelector('[data-attachment-card], [data-mention-kind="file"]'),
+    ).toBeNull();
   });
 });
 

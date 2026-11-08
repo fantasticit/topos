@@ -22,7 +22,7 @@ import { replaceEditorRecipient, composerDocument } from './editor-recipient.js'
 import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
-import { useInputHistoryRecall } from './composer-history.js';
+import { useInputHistoryRecall, type HistoryDraft } from './composer-history.js';
 import {
   PLAIN_TEXT_BLOCK_SEPARATOR,
   plainTextClipboard,
@@ -31,6 +31,7 @@ import {
 export interface ComposerEditorHandle {
   setRecipient(mention?: Mention): void;
   focus(): void;
+  noteDraftEdit(): void;
   /**
    * 插一枚芯片，**并且把光标前那根触发针（`/xxx` 或 `@`）一起吃掉**。
    *
@@ -88,6 +89,7 @@ export function ComposerEditor(props: {
    * 规则见 `composer-history.ts`。
    */
   history?: readonly string[] | undefined;
+  historyDraft?: HistoryDraft;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
   const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用命令');
@@ -117,7 +119,7 @@ export function ComposerEditor(props: {
    */
   const [initialContent] = useState(() => composerDocument(props.text));
   const editorRef = useRef<Editor | null>(null);
-  const recall = useInputHistoryRecall(props.history, editorRef);
+  const recall = useInputHistoryRecall(props.history, editorRef, props.historyDraft);
   const extensions = useMemo(
     () => [
       StarterKit.configure({
@@ -253,6 +255,9 @@ export function ComposerEditor(props: {
         focus() {
           editor.commands.focus('end');
         },
+        noteDraftEdit() {
+          recall.noteUpdate();
+        },
         insertMention(mention: Mention) {
           const eaten = triggerLength(editor);
           const at = editor.state.selection.from;
@@ -293,7 +298,7 @@ export function ComposerEditor(props: {
         },
       };
     },
-    [editor],
+    [editor, recall],
   );
 
   // 挂上了就出声一次。**依赖里只有 `editor`**：把回调本身放进去会变成每渲染一次

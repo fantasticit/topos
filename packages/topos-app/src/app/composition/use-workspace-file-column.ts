@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { AttachmentPreviewPort } from '@/features/conversation/index.js';
+import { createWorkspaceAttachmentPreview } from './workspace-attachment-preview.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { createWorkspaceLocalReferences } from '@/app/composition/workspace-local-references.js';
 import {
@@ -73,7 +75,20 @@ export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | und
         : undefined,
     [bridge, workspaceId, openFile],
   );
+  const canOpenAttachment = state.route === 'transcript' && state.currentSessionId !== null;
+  const attachmentPreview = useMemo<AttachmentPreviewPort | undefined>(
+    () =>
+      browser && workspaceId
+        ? createWorkspaceAttachmentPreview(
+            browser,
+            workspaceId,
+            canOpenAttachment ? openFile : undefined,
+          )
+        : undefined,
+    [browser, workspaceId, canOpenAttachment, openFile],
+  );
   return {
+    attachmentPreviewProps: attachmentPreview === undefined ? {} : { attachmentPreview },
     open,
     close,
     references,
