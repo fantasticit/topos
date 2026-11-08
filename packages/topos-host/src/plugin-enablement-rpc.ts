@@ -133,14 +133,17 @@ function localRuntimeIssueOf(entry: PluginRuntimeCatalogEntry): string | undefin
   }
   switch (entry.state) {
     case 'failed':
-      return '插件加载失败。请检查插件包并重新启动应用。';
+      return '插件未能加载。请检查插件包后重新启动应用。';
     case 'disabled-with-leaks':
-      return '插件未能完成清理。请重新启动应用后再启用。';
+      return '上次停用未完成。请重新启动应用，再尝试启用插件。';
     case 'disabled':
-      return '插件尚未运行。请检查其必需插件是否正常加载。';
+      return '插件尚未启动。请确认所需插件已启用并正常运行。';
     case 'unavailable':
+      return entry.code === 'PLUGIN_NATIVE_CAPABILITY_UNAVAILABLE'
+        ? '此插件请求了本地插件不支持的能力。请调整插件包后重新启动应用。'
+        : '插件当前不可用。请检查插件包及其依赖后重新启动应用。';
     case 'incompatible':
-      return '插件当前不可用。请检查插件包是否与当前应用版本兼容。';
+      return '插件与当前应用版本不兼容。请换用兼容的插件包后重新启动应用。';
     default:
       return undefined;
   }
