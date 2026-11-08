@@ -333,13 +333,14 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     };
   }
   if (action.type === 'hydrate') {
-    const next =
+    const hydrated =
       action.pluginCommandsRead === 'failed'
         ? {
             ...patched(state, action),
             pluginCommandsRead: failedReadAfter(state.pluginCommandsRead),
           }
         : patched(state, action);
+    const next = withoutRepeatedPluginCleanupHint(hydrated, action.capabilities);
     if (action.sessions === undefined) {
       return next;
     }
@@ -401,6 +402,21 @@ function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): Requ
     ...(action.approvalScope === undefined ? {} : { approvalScope: action.approvalScope }),
     ...(action.candidateId === undefined ? {} : { candidateId: action.candidateId }),
   };
+}
+
+/** 目录刷新后已有相同恢复步骤时，撤下操作区中的旧提示。 */
+function withoutRepeatedPluginCleanupHint(
+  state: LiveState,
+  capabilities: LiveState['capabilities'] | undefined,
+): LiveState {
+  if (
+    state.lastErrorCode !== 'PLUGIN_CLEANUP_PENDING' ||
+    state.lastError === '' ||
+    !capabilities?.some((row) => row.needsConfig?.endsWith(state.lastError))
+  ) {
+    return state;
+  }
+  return { ...state, lastError: '', lastErrorCode: '', lastErrorSessionId: '' };
 }
 
 export function upsertSession(state: LiveState, session: UiSession): LiveState {

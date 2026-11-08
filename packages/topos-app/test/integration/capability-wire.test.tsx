@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { createHostActions } from '@/app/composition/host-actions.js';
+import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
   loadCapabilities,
   setCapabilityEnabled,
@@ -258,20 +259,51 @@ describe('插件管理面的启停与模型指派', () => {
         },
       ]),
     });
-    const dispatch = vi.fn();
+    let live = emptyLive();
+    const dispatch = (action: LiveAction) => {
+      live = reduceLive(live, action);
+    };
     await createHostActions(bridge, 'workspace-1', dispatch).setCapabilityEnabled(
       target.packageName,
       inline,
     );
-    expect(dispatch).toHaveBeenCalledWith({
-      type: 'error',
-      message: inline ? '' : refusal.message,
+    expect(live.lastError).toBe(inline ? '' : refusal.message);
+    expect(live.capabilities).toEqual([expect.objectContaining({ enabled: inline })]);
+  });
+
+  it('后续成功切换时清掉之前的操作提示，保留行内恢复步骤', async () => {
+    const [dependency, dependent] = CAPS;
+    const refusal = Object.assign(new Error('恢复步骤夹具'), {
+      data: { code: 'PLUGIN_CLEANUP_PENDING' },
     });
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'hydrate',
-        capabilities: [expect.objectContaining({ enabled: inline })],
-      }),
+    const replies: Record<string, unknown> = { 'plugin.set-enabled': refusal, 'plugin.list': WIRE };
+    const bridge = fakeBridge(replies);
+    let live = emptyLive();
+    const dispatch = (action: LiveAction) => {
+      live = reduceLive(live, action);
+    };
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+    await actions.setCapabilityEnabled(dependency!.packageName, false);
+    expect(live.lastError).toBe(refusal.message);
+
+    replies['plugin.set-enabled'] = WIRE;
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastError).toBe(refusal.message);
+
+    const recovered = pluginListWireOf([
+      dependency,
+      { ...dependent, needsConfig: refusal.message },
+    ]);
+    replies['plugin.set-enabled'] = recovered;
+    replies['plugin.list'] = recovered;
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastError).toBe('');
+    expect(live.capabilities).toEqual(
+      expect.arrayContaining([expect.objectContaining({ needsConfig: refusal.message })]),
     );
+
+    dispatch({ type: 'error', message: '其他操作夹具', code: 'UNRELATED_ERROR' });
+    await actions.setCapabilityEnabled(dependency!.packageName, true);
+    expect(live.lastErrorCode).toBe('UNRELATED_ERROR');
   });
 });
