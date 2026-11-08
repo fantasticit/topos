@@ -153,7 +153,7 @@ it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用'
         mimeType: 'text/plain',
         buffer: Buffer.from('direct'),
       });
-      await page.locator('[data-mention-id="uploads/direct.txt"]').waitFor();
+      await page.locator('[data-attachment-card="uploads/direct.txt"]').waitFor();
       await page.getByRole('button', { name: '添加', exact: true }).click();
       await page
         .locator('[data-plus-menu="true"]')
@@ -171,7 +171,7 @@ it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用'
         mimeType: 'text/plain',
         buffer: Buffer.from('content'),
       });
-      await page.locator('[data-mention-id="uploads/sample.txt"]').waitFor();
+      await page.locator('[data-attachment-card="uploads/sample.txt"]').waitFor();
       await page.locator('[contenteditable="true"]').fill('Test task');
       await send.click();
       expect(await page.locator('body').getAttribute('data-sent')).toBe('true');
