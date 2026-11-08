@@ -6,7 +6,7 @@ export interface SkinColors {
    * **第二强调色，可选。**
    *
    * `accent` 与 `brand` 是两个独立的 role。用户皮肤不给第二强调色时，
-   * `brand` 退回 `accent`；内置主题则独立定义了蓝色 `brand`。
+   * `brand` 退回 `accent`；内置主题则独立定义了 `brand`。
    */
   readonly accentAlt?: string | undefined;
   readonly secondary: string;

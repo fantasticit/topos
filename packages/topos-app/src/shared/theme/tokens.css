@@ -5,11 +5,11 @@
   --image-viewer-background: 0 0% 8%;
   --image-viewer-foreground: 0 0% 96%;
   /*
-   * **中性轴带一点冷偏**（240 色相），与强调色同处一个色系，灰面不会在蓝按钮旁边发黄。
+   * **中性轴带一点冷偏**（240 色相），与中性的工作面和导航一致。
    * 纯灰 `0 0%` 是「没选过」，这一档是选过的。
    */
   /*
-   * 内置主题的交互主色使用蓝色，和 antd 的 `colorPrimary` 保持一致。
+   * 内置主题的交互主色使用青绿，和 antd 的 `colorPrimary` 保持一致。
    * 中性表面与文字仍走灰阶；用户皮肤可单独覆盖主色。
    */
   /*
@@ -529,7 +529,7 @@
    * 各写一个的话夹紧会算错，而屏幕上只表现为拖到头时差几个像素。
    */
   --pane-resize-handle-width: 8px;
-  --focus-ring: 2px solid hsl(var(--tone-blue) / 0.65);
+  --focus-ring: 2px solid hsl(var(--brand) / 0.8);
   --focus-offset: 2px;
 
   /*

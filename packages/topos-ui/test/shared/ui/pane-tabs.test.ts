@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 
 import { PaneTabs } from '@/shared/ui/PaneTabs.js';
 
-it('独立页面的页签经统一容器呈现且没有分隔元素', () => {
+it('独立页面的页签经统一容器呈现且分隔线由导航样式绘制', () => {
   const html = renderToStaticMarkup(
     createElement(PaneTabs, {
       items: [{ key: 'one', label: '第一页', children: createElement('p', null, '内容') }],

@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd';
 
-import { SWITCH_BLUE, surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
@@ -11,6 +11,8 @@ export function antdTheme(
   const dark = scheme === 'dark';
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const bodyBg = wallpaper ? 'transparent' : surface.card;
+  // 开关内的图标和手柄使用白色，轨道在暗色主题下需要更深的同系配色。
+  const switchTrack = dark ? 'hsl(166 48% 34%)' : surfaceOf('light').brand;
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
@@ -25,7 +27,7 @@ export function antdTheme(
       colorBorderSecondary: surface.border,
       colorFillSecondary: surface.muted,
       /*
-       * 选中项弱底独立于主色，保证内置蓝色和任意自定义皮肤都不会把选中行
+       * 选中项弱底独立于主色，保证内置配色和任意自定义皮肤都不会把选中行
        * 派生成与文字对比不足的颜色。
        */
       colorPrimaryBg: surface.fill,
@@ -33,7 +35,7 @@ export function antdTheme(
       controlItemBgActive: surface.fill,
       controlItemBgActiveHover: surface.fillHover,
       controlItemBgHover: surface.fill,
-      // 主操作与 antd 选中控件共用皮肤的 brand；内置主题在这里提供蓝色。
+      // 主操作与 antd 选中控件共用皮肤的 brand。
       colorPrimary: surface.brand,
       colorLink: surface.brand,
       colorLinkHover: surface.brand,
@@ -73,7 +75,7 @@ export function antdTheme(
       motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
-    components: componentTokens(surface, layoutBg, bodyBg),
+    components: componentTokens(surface, layoutBg, bodyBg, switchTrack),
   };
 }
 
@@ -85,7 +87,9 @@ function componentTokens(
   surface: Surface,
   layoutBg: string,
   bodyBg: string,
+  switchTrack: string,
 ): NonNullable<ThemeConfig['components']> {
+  const onBrand = primaryTextOn(surface.brand);
   return {
     Layout: {
       siderBg: layoutBg,
@@ -104,8 +108,15 @@ function componentTokens(
        * 而它猜的对象是整体主题、不是这颗按钮的底。用户皮肤可能给出任意亮度的
        * `brand`，曾出现白底配浅字而看不见的情况。
        */
-      primaryColor: primaryTextOn(surface.brand),
+      primaryColor: onBrand,
       primaryShadow: 'none',
+    },
+    Checkbox: {
+      colorWhite: onBrand,
+    },
+    Radio: {
+      colorWhite: onBrand,
+      buttonSolidCheckedColor: onBrand,
     },
     Select: {
       optionSelectedBg: surface.fill,
@@ -209,9 +220,8 @@ function componentTokens(
       colorBorder: surface.border,
     },
     Switch: {
-      // 暗色算法会把蓝色压暗到与卡片不足 3:1，两态都保留独立蓝色。
-      colorPrimary: SWITCH_BLUE,
-      colorPrimaryHover: SWITCH_BLUE,
+      colorPrimary: switchTrack,
+      colorPrimaryHover: switchTrack,
     },
   };
 }
@@ -219,9 +229,8 @@ function componentTokens(
 /**
  * **主按钮上那行字用什么颜色。**
  *
- * 它必须**算**，不能写死：主色接在 `--brand` 上（界面只该有一个锚点色），而那一档
- * 内置主题里是蓝色，用户换皮肤时则可能是任意值。写死字色会在浅色主色上
- * 得到白底白字一类不可读结果。
+ * 它必须**算**，不能写死：主色接在 `--brand` 上（界面只该有一个锚点色），用户换皮肤时主色可能是任意值。
+ * 固定使用浅色文字会让浅底主按钮难以阅读。
  *
  * 判据是**与底色的实际对比度**，在近黑与近白之间取高的那一个。
  *

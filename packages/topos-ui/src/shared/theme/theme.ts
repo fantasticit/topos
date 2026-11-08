@@ -9,14 +9,12 @@ export const THEME_ROLES = [
 ] as const;
 export type ThemeRole = (typeof THEME_ROLES)[number];
 export type ColorScheme = 'light' | 'dark';
-/** 开关的白色手柄需要独立的深蓝轨道，不跟随正文链接的亮暗主色。 */
-export const SWITCH_BLUE = 'hsl(211 100% 44%)';
 export type Surface = Record<ThemeRole, string> & {
   readonly subtle: string;
   /**
    * **弱底**：选中项、被激活的那一格。
    *
-   * 单开一档而不是让组件库从主色派生：内置蓝色与用户皮肤的主色都可能让
+   * 单开一档而不是让组件库从主色派生：内置配色与用户皮肤的主色都可能让
    * 选中项的底与文字对比不足。弱底按表面角色固定，保证内容可读。
    */
   readonly fill: string;
@@ -39,7 +37,7 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 11%',
     card: '0 0% 100%',
     border: '240 6% 88%',
-    brand: '211 100% 40%',
+    brand: '166 54% 28%',
   },
   dark: {
     background: '0 0% 0%',
@@ -48,7 +46,7 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 96%',
     card: '240 6% 11%',
     border: '240 6% 20%',
-    brand: '211 100% 64%',
+    brand: '158 43% 66%',
   },
 };
 

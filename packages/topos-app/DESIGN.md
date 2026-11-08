@@ -11,7 +11,8 @@ colors:
   card: 'hsl(0 0% 100%)'
   muted: 'hsl(240 6% 91%)'
   border: 'hsl(240 6% 88%)'
-  accent: 'hsl(211 100% 44%)'
+  accent: 'hsl(240 6% 11%)'
+  brand: 'hsl(166 54% 28%)'
   tone-slate: 'hsl(220 9% 42%)'
   tone-blue: 'hsl(211 100% 44%)'
   tone-violet: 'hsl(265 60% 50%)'
@@ -26,7 +27,8 @@ colors:
   foreground-dark: 'hsl(240 6% 96%)'
   card-dark: 'hsl(240 6% 11%)'
   border-dark: 'hsl(240 6% 20%)'
-  accent-dark: 'hsl(211 100% 64%)'
+  accent-dark: 'hsl(240 6% 96%)'
+  brand-dark: 'hsl(158 43% 66%)'
 typography:
   body:
     fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'
@@ -165,7 +167,7 @@ HIG 的分量不在配色，在下面三条结构性判断。三条都是全局�
 
 底色三层：`background`（窗口底）→ `card`（内容面）→ `muted`（内嵌容器）。亮暗两套通过同名 token 覆盖，组件一律写 `hsl(var(--token))`，**不写颜色字面量**——这条由 `topos/no-presentation-assertion` 与代码审查共同守着。
 
-强调色是 `accent`（蓝），它是主操作与当前选中的唯一色。九档 `tone-*` 是**语义色板**不是调色盘：blue 表示进行中、green 表示成功或当前生效、amber 表示需要注意但不是错误、rose 与 `danger` 表示失败或不可逆操作。同一语义在任何界面里用同一档。
+交互主色是 `brand`，用于主操作与当前选中。内置亮色使用深青绿，暗色使用薄荷绿，开关轨道保持白色手柄所需的对比度。九档 `tone-*` 是**语义色板**不是调色盘：blue 表示进行中、green 表示成功或当前生效、amber 表示需要注意但不是错误、rose 与 `danger` 表示失败或不可逆操作。同一语义在任何界面里用同一档。
 
 **危险色不常驻**：删除类操作平时与同伴同权重，指向时才变红，真正的闸在点击后的确认。
 

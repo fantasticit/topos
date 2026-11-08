@@ -53,11 +53,11 @@ body,
   background: transparent;
 }
 
-* {
+:where([data-appearance-theme-context], [data-appearance-theme-context] *) {
   box-sizing: border-box;
 }
 
-[data-plugin-surface-root] {
+main[data-appearance-theme-context='host'] {
   --surface-background: var(--card);
   --surface-foreground: var(--foreground);
   --surface-card: var(--workspace-surface);
@@ -67,45 +67,43 @@ body,
   --surface-focus: var(--accent);
 }
 
-main {
+main[data-appearance-theme-context] {
   container: appearance-page / inline-size;
   display: grid;
   gap: 24px;
   padding: 20px;
 }
 
-[data-plugin-surface-root] main {
+main[data-appearance-theme-context='host'] {
   padding: 0;
 }
 
-[data-plugin-surface-root] main > header {
+main[data-appearance-theme-context='host'] > header {
   display: none;
 }
 
-[data-plugin-surface-root] main > section:first-of-type {
+main[data-appearance-theme-context='host'] > section:first-of-type {
   padding-top: 0;
   border-top: 0;
 }
 
-header h1,
-header p,
-section h2 {
+main[data-appearance-theme-context] :is(header h1, header p, section h2) {
   margin: 0;
 }
 
-header p {
+main[data-appearance-theme-context] header p {
   margin-top: 4px;
   color: hsl(var(--surface-subtle));
 }
 
-section {
+main[data-appearance-theme-context] > section {
   display: grid;
   gap: 12px;
   padding-top: 18px;
   border-top: 1px solid hsl(var(--surface-border));
 }
 
-section h2 {
+main[data-appearance-theme-context] section h2 {
   font-size: var(--fs-md);
   letter-spacing: 0.02em;
 }
@@ -482,16 +480,12 @@ section h2 {
 .error,
 .state {
   padding: 16px;
-  color: hsl(var(--surface-danger));
+  color: hsl(var(--surface-danger, var(--danger)));
 }
 
 @media (max-width: 560px) {
-  main {
+  main[data-appearance-theme-context='standalone'] {
     padding: 16px;
-  }
-
-  [data-plugin-surface-root] main {
-    padding: 0;
   }
 }
 
@@ -512,9 +506,9 @@ section h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :where([data-appearance-theme-context], [data-appearance-theme-context] *),
+  [data-appearance-theme-context] *::before,
+  [data-appearance-theme-context] *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
