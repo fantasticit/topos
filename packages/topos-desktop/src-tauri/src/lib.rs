@@ -438,7 +438,8 @@ fn recover_ticket_transport<T>(
 ) -> Result<T, String> {
   result.map_err(|error| {
     // reqwest 将读取响应正文时的提前断开包装成 decode。JSON 解析在此函数之外进行。
-    if error.is_request() || error.is_connect() || error.is_timeout() || error.is_decode() {
+    let request_failed = error.is_request() || error.is_connect();
+    if request_failed || error.is_timeout() || error.is_decode() {
       if invalidate() {
         reconnect();
       }
