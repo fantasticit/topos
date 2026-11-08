@@ -10,7 +10,7 @@ import { tempHome } from '@test/support.js';
 
 const pluginId = '@fixture/local-candidate';
 
-async function plantCandidate(home: string, id = pluginId): Promise<string> {
+async function plantCandidate(home: string, id = pluginId, dependency?: string): Promise<string> {
   const root = path.join(home, 'plugins', id.slice(id.lastIndexOf('/') + 1));
   await mkdir(root, { recursive: true });
   await writeFile(
@@ -26,7 +26,8 @@ async function plantCandidate(home: string, id = pluginId): Promise<string> {
           title: '本地扩展',
           description: '本地扩展测试夹具',
           defaultEnabled: true,
-          dependencies: [],
+          dependencies:
+            dependency === undefined ? [] : [{ id: dependency, range: '^1.0.0', required: true }],
           modelSlots: [],
         },
         declares: {
@@ -124,12 +125,27 @@ describe('桌面宿主发现本地插件', () => {
       }
     }
   });
-  it('坏本地包不阻断后台启动或其他插件的启停', async () => {
+  it.each([
+    ['failed', "throw new Error('夹具载入失败');"],
+    [
+      'disabled-with-leaks',
+      `export function activate(registrar) {
+      registrar.register('control', 'fixture.read', {
+        api: 'topos.platform-control.v1',
+        methods: ['fixture.read'],
+        handle: () => null,
+      }, () => { throw new Error('夹具清理失败'); });
+      throw new Error('夹具激活失败');
+    }`,
+    ],
+  ])('坏本地包处于 %s 时，依赖方有提示且健康插件可切换', async (state, source) => {
     const home = await tempHome();
     const root = await plantCandidate(home);
-    await writeFile(path.join(root, 'index.mjs'), "throw new Error('夹具载入失败');");
+    await writeFile(path.join(root, 'index.mjs'), source);
     const healthyId = '@fixture/healthy-candidate';
     await plantCandidate(home, healthyId);
+    const dependentId = '@fixture/dependent-candidate';
+    await plantCandidate(home, dependentId, pluginId);
     try {
       const daemon = await startDaemon({ target: { home, userId: 'local' }, argv: [] });
       try {
@@ -139,10 +155,18 @@ describe('桌面宿主发现本地插件', () => {
           result: expect.arrayContaining([
             expect.objectContaining({
               id: pluginId,
-              state: 'failed',
+              state,
               enablement: expect.objectContaining({ needsConfig: expect.any(String) }),
             }),
             expect.objectContaining({ id: healthyId, state: 'active' }),
+            expect.objectContaining({
+              id: dependentId,
+              state: 'disabled',
+              enablement: expect.objectContaining({
+                enabled: true,
+                needsConfig: expect.any(String),
+              }),
+            }),
           ]),
         });
         expect(
@@ -151,7 +175,7 @@ describe('桌面宿主发现本地插件', () => {
           result: expect.arrayContaining([
             expect.objectContaining({
               id: pluginId,
-              state: 'failed',
+              state,
               enablement: expect.objectContaining({ needsConfig: expect.any(String) }),
             }),
             expect.objectContaining({ id: healthyId, state: 'disabled' }),

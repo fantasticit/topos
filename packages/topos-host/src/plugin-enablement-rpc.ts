@@ -126,6 +126,26 @@ export function pluginEnablementRowOf(
   });
 }
 
+/** 本地插件的运行状态与启停偏好不同步时，复用列表的处理提示。 */
+function localRuntimeIssueOf(entry: PluginRuntimeCatalogEntry): string | undefined {
+  if (entry.source !== 'local') {
+    return undefined;
+  }
+  switch (entry.state) {
+    case 'failed':
+      return '插件加载失败。请检查插件包并重新启动应用。';
+    case 'disabled-with-leaks':
+      return '插件未能完成清理。请重新启动应用后再启用。';
+    case 'disabled':
+      return '插件尚未运行。请检查其必需插件是否正常加载。';
+    case 'unavailable':
+    case 'incompatible':
+      return '插件当前不可用。请检查插件包是否与当前应用版本兼容。';
+    default:
+      return undefined;
+  }
+}
+
 /** `plugin.list`：目录行 + 每一行的启用状态与模型指派。 */
 export async function listPluginRows(host: ToposHost): Promise<readonly PluginListRow[]> {
   const [disabled, doc] = await Promise.all([
@@ -162,9 +182,7 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
                 entry.manifest,
                 state,
                 bindings,
-                entry.source === 'local' && entry.state === 'failed'
-                  ? '插件加载失败。请检查插件包并重新启动应用。'
-                  : readiness.get(state.pluginId),
+                localRuntimeIssueOf(entry) ?? readiness.get(state.pluginId),
               ),
             }),
           ];
