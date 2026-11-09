@@ -39,6 +39,13 @@ function registrationRejected(type: unknown): boolean {
   return type === 'register_rejected' || type === 'register_failed' || type === 'error';
 }
 
+function isCreateSession(frame: Record<string, unknown>): boolean {
+  return (
+    frame.type === 'invoke' &&
+    (frame.action === 'createSession' || frame.action === 'create_session')
+  );
+}
+
 function invokeResponse(frame: Record<string, unknown>): Record<string, unknown> | undefined {
   if (frame.type !== 'invoke') {
     return undefined;
@@ -47,7 +54,7 @@ function invokeResponse(frame: Record<string, unknown>): Record<string, unknown>
   if (frame.action === 'queryStatus' || frame.action === 'status_query') {
     return { type: 'status_response', opencodeOnline: true, traceId };
   }
-  if (frame.action === 'createSession' || frame.action === 'create_session') {
+  if (isCreateSession(frame)) {
     const session = randomUUID();
     return {
       type: 'session_created',
@@ -110,7 +117,10 @@ export class Gateway {
           this.close(new Error('WeLink 网关拒绝注册。'));
           return;
         }
-        if (frame.type !== 'register_ok') {
+        // 部分网关会直接请求创建会话，不单独发送 register_ok。
+        const startsSession =
+          isCreateSession(frame) && nonEmpty(frame.welinkSessionId) !== undefined;
+        if (frame.type !== 'register_ok' && !startsSession) {
           return;
         }
         this.registered = true;
