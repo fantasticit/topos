@@ -38,7 +38,11 @@ function invokedChatOf(
   const group = legacy ? undefined : nonEmpty(payload.imGroupId);
   const remoteSession = nonEmpty(frame.welinkSessionId);
   const session = nonEmpty(payload.toolSessionId) ?? remoteSession;
-  const text = nonEmpty(payload.text);
+  // WeLink 转发发给机器人的群消息，部分消息没有 mentioned 字段。
+  const mentioned =
+    group !== undefined && (payload.mentioned === undefined || payload.mentioned === true);
+  const rawText = nonEmpty(payload.text);
+  const text = nonEmpty(legacy || mentioned ? rawText?.replace(/^@\S+\s*/u, '') : rawText);
   if (sender === undefined || session === undefined || text === undefined) {
     return undefined;
   }
@@ -46,9 +50,9 @@ function invokedChatOf(
     id: chatIdOf(frame, payload, sender, remoteSession ?? session),
     sender,
     conversation: legacy ? session : (group ?? remoteSession ?? session),
-    text: legacy ? text.replace(/^@\S+\s*/u, '') : text,
+    text,
     group: group !== undefined,
-    mentioned: group !== undefined && payload.mentioned === true,
+    mentioned,
     context: JSON.stringify({ session }),
     receivedAt: Date.now(),
   };

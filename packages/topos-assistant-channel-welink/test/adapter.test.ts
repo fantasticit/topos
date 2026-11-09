@@ -56,7 +56,7 @@ async function waitForRegister(
   return socket;
 }
 
-function chat(socket: WebSocket, messageId: string): void {
+function chat(socket: WebSocket, messageId: string, overrides: Record<string, unknown> = {}): void {
   socket.send(
     JSON.stringify({
       type: 'invoke',
@@ -69,6 +69,7 @@ function chat(socket: WebSocket, messageId: string): void {
         imGroupId: 'group-one',
         mentioned: true,
         text: '请整理本周任务',
+        ...overrides,
       },
     }),
   );
@@ -153,6 +154,62 @@ describe('WeLink 扫码和网关连接', () => {
         }),
       );
     });
+  });
+
+  it('网关直接请求创建会话时先确认会话，再接收首条消息', async () => {
+    const server = await gateway({ handshakeMs: 1_000 });
+    const receiving = server.adapter.receive(credential, '', signal);
+    // 让失败时的注册超时在检查服务端响应期间也有处理器。
+    void receiving.catch(() => {});
+    const client = await waitForRegister(server, 1);
+    client.send(
+      JSON.stringify({
+        type: 'invoke',
+        action: 'create_session',
+        welinkSessionId: 'remote-thread',
+        traceId: 'create',
+      }),
+    );
+    await vi.waitFor(
+      () => {
+        expect(server.received).toContainEqual(
+          expect.objectContaining({ type: 'session_created', traceId: 'create' }),
+        );
+      },
+      { timeout: 500 },
+    );
+    const response = server.received.find((one) => one.type === 'session_created');
+    expect(response).toMatchObject({
+      welinkSessionId: 'remote-thread',
+      toolSessionId: expect.any(String),
+      session: { sessionId: response?.toolSessionId },
+    });
+    chat(client, 'message-one', { toolSessionId: response?.toolSessionId });
+    await expect(receiving).resolves.toMatchObject({
+      messages: [
+        { id: 'message-one', context: JSON.stringify({ session: response?.toolSessionId }) },
+      ],
+    });
+  });
+
+  it('群聊清理 Unicode 提及前缀并保留真实成员、群和回复会话', async () => {
+    const server = await gateway();
+    const receiving = server.adapter.receive(credential, '', signal);
+    const client = await waitForRegister(server, 1);
+    client.send(JSON.stringify({ type: 'register_ok' }));
+    chat(client, 'empty-mention', { mentioned: undefined, text: '@小搭' });
+    chat(client, 'group-message', { mentioned: undefined, text: '@小搭\u2005请整理本周任务' });
+    expect((await receiving).messages).toMatchObject([
+      {
+        id: 'group-message',
+        sender: 'member-one',
+        conversation: 'group-one',
+        context: JSON.stringify({ session: 'tool-thread' }),
+        group: true,
+        mentioned: true,
+        text: '请整理本周任务',
+      },
+    ]);
   });
 
   it('握手超时关闭旧连接，并发收发只建立一个替代连接', async () => {
