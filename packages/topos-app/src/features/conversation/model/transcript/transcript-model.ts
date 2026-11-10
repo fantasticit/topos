@@ -405,15 +405,18 @@ function upsertTool(
   const rows = [...state.rows];
   const index = rows.findIndex((row) => row.kind === 'tool' && row.id === rowId);
   // 一行怎么由帧折出来住在 `@topos/ui`：插件卡片里的执行过程用的是同一份折法。
+  const previous = rows[index];
   const next: GuiRow = {
     id: rowId,
-    ...toolRowFieldsOf(index === -1 ? undefined : rows[index], event, callId),
+    ...toolRowFieldsOf(previous, event, callId),
+    toolInputOnly:
+      event.type === 'tool.pending' && (previous === undefined || previous.toolInputOnly === true),
     seq,
   };
   if (index === -1) {
     return { rows: insertRow(rows, next, runId), lastSeq: seq, seen };
   }
-  rows[index] = mergedToolRow(rows[index], next);
+  rows[index] = mergedToolRow(previous, next);
   return { rows, lastSeq: seq, seen };
 }
 
@@ -442,23 +445,20 @@ export function visibleRows(
   return rows.slice(start, start + windowSize);
 }
 
-/**
- * 取**末尾**那一窗。
- *
- * 转录此前用的是 `visibleRows(rows, 0, 50)`——窗口钉在开头，于是超过五十行的
- * 对话里，模型后面说的每一个字都不显示，而滚动条还在往下走。新内容长在尾部，
- * 窗口就得在尾部。
- *
- * 与 `visibleRows` 分开而不是改它的默认参数：那一份是"从第几行起取几行"的
- * 通用切片（分页用得上），这一份表达的是"只保留最近的 N 行"，两句话不一样。
- */
-export function windowRows(rows: readonly GuiRow[], windowSize: number): readonly GuiRow[] {
-  return windowSize >= rows.length ? rows : rows.slice(rows.length - windowSize);
-}
-
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
   const absorbed = absorbedToolOf(rows);
-  return rows.filter((row) => rowHasSurface(row) && !absorbed(row));
+  // 重试可能舍弃只生成了入参的调用，不会为它发工具结束帧。运行结算后不再展示这类临时进度。
+  const settledRuns = new Set(
+    rows.flatMap((row) =>
+      row.runStatus !== undefined && row.runId !== undefined ? [row.runId] : [],
+    ),
+  );
+  return rows.filter(
+    (row) =>
+      !(row.toolInputOnly === true && row.runId !== undefined && settledRuns.has(row.runId)) &&
+      rowHasSurface(row) &&
+      !absorbed(row),
+  );
 }
 
 export function projectRequestRow(

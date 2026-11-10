@@ -176,7 +176,7 @@ describe('产物跟着轮次走', () => {
     expect(turnAt(1)?.querySelector('[data-session-file-card="report"]')).toBeNull();
   });
 
-  it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {
+  it('长对话中早期和当前产物分别归入对应轮次', () => {
     const currentRows = Array.from({ length: 400 }, (_, index) => ({
       id: `current-${String(index)}`,
       kind: 'text' as const,
@@ -240,11 +240,17 @@ describe('产物跟着轮次走', () => {
       />,
     );
 
-    expect(document.querySelector('[data-session-file-card="current-artifact"]')).not.toBeNull();
-    expect(document.querySelector('[data-session-file-card="old-artifact"]')).toBeNull();
+    expect(turnAt(0)?.querySelector('[data-session-file-card="old-artifact"]')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(turnAt(0)?.querySelector('[data-session-file-card="current-artifact"]')).toBeNull();
+    expect(turnAt(1)?.querySelector('[data-session-file-card="current-artifact"]')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(turnAt(1)?.querySelector('[data-session-file-card="old-artifact"]')).toBeNull();
   });
 
-  it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', () => {
+  it('超长助手轮次保留首尾正文及所属产物', () => {
     const rows = Array.from({ length: 401 }, (_, index) => ({
       id: `same-turn-${String(index)}`,
       kind: 'text' as const,
@@ -284,6 +290,8 @@ describe('产物跟着轮次走', () => {
       />,
     );
 
+    expect(document.querySelector('[data-outline-target="same-turn-0"]')).not.toBeNull();
+    expect(turnAt(0)?.querySelectorAll('[data-row="text"]')).toHaveLength(401);
     expect(document.querySelector('[data-session-file-card="same-turn-artifact"]')).not.toBeNull();
   });
 });

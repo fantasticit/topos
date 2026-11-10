@@ -185,6 +185,8 @@ export interface GuiRow {
    * 那行字连信息量都没有。
    */
   readonly argBytes?: number | undefined;
+  /** 只有入参生成帧，还没有任何执行证据。 */
+  readonly toolInputOnly?: boolean | undefined;
   /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *

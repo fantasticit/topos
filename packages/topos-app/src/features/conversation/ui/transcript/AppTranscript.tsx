@@ -33,7 +33,6 @@ import {
   groupTurns,
   projectRequestRow,
   surfaceRows,
-  windowRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
   type GuiRow,
@@ -65,14 +64,6 @@ import { type RetrievedPayload } from '@/features/file-preview/index.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
 
-/**
- * 一屏最多渲染多少行。
- *
- * 五十行太少——一次带十来个工具调用的 turn 就能超过它，而重连回放整份日志更是
- * 必然。这个数是**渲染成本的上限**，不是"用户能看到多少历史"：真要往回翻更远，
- * 该做的是分页（`visibleRows` 就是给那件事留的），不是把窗口调大。
- */
-const TRANSCRIPT_WINDOW = 400;
 const USER_TURN_ESTIMATE = 112;
 const ASSISTANT_TURN_ESTIMATE = 280;
 
@@ -206,7 +197,6 @@ function TranscriptPaneView(props: {
   });
   const sessionFiles = props.files ?? NO_VALUES;
   const pendingRequests = props.session?.pendingRequests;
-  const pendingHead = pendingRequests?.[0]?.id;
   /*
    * **整条派生链按它真正的输入记住。** 它是对全部行的十来遍遍历；输入没变（别的会话来帧、
    * 本地预览开关）就不必重走。当前会话每来一个 delta 行数组都会换，那时照常重算。
@@ -219,7 +209,6 @@ function TranscriptPaneView(props: {
         statuses: props.historicalStatuses ?? NO_VALUES,
         finishedAts: props.historicalFinishedAts ?? NO_VALUES,
         runIds: props.historicalRunIds ?? NO_VALUES,
-        pendingHead,
         sessionFiles,
       }),
     [
@@ -228,7 +217,6 @@ function TranscriptPaneView(props: {
       props.historicalStatuses,
       props.historicalFinishedAts,
       props.historicalRunIds,
-      pendingHead,
       sessionFiles,
     ],
   );
@@ -390,47 +378,16 @@ function transcriptLayoutOf(input: {
   statuses: readonly (string | undefined)[];
   finishedAts: readonly (number | undefined)[];
   runIds: readonly (string | undefined)[];
-  pendingHead: string | undefined;
   sessionFiles: readonly TranscriptFileRecord[];
 }) {
-  /*
-   * **先过滤，再取末尾那一窗。**
-   *
-   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
-   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
-   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
-   */
-  /*
-   * **产物折叠必须发生在这里，不能等到棚里再折。**
-   *
-   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
-   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
-   * 对话内容就展示错乱了」说的正是这一段。
-   */
-  const surfaceAll = surfaceRows(input.rows);
-  const collapsed = collapseTurnFiles(surfaceAll);
-  const surface = collapsed.rows;
-  const surfaceBlocks = groupTurns(surface);
-  const historicalIndexes = historicalIndexesOf(surfaceBlocks, input.runIds);
-  const durationByRowId = assistantValuesByRowIdOf(
-    surfaceBlocks,
-    historicalIndexes,
-    input.durations,
-  );
-  const statusByRowId = assistantValuesByRowIdOf(surfaceBlocks, historicalIndexes, input.statuses);
-  const finishedAtByRowId = assistantValuesByRowIdOf(
-    surfaceBlocks,
-    historicalIndexes,
-    input.finishedAts,
-  );
-  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
-  const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
-  /*
-   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
-   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
-   */
-  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
-  const blocks = groupTurns(rows);
+  // 完整轮次同时供目录、历史归属和虚拟器使用。视口只限制正文挂载，不裁剪历史。
+  const collapsed = collapseTurnFiles(surfaceRows(input.rows));
+  const blocks = groupTurns(collapsed.rows);
+  const historicalIndexes = historicalIndexesOf(blocks, input.runIds);
+  const durationByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.durations);
+  const statusByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.statuses);
+  const finishedAtByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.finishedAts);
+  const dedupeIdsByRun = dedupeIdsByRunOf(collapsed.rows, collapsed.folded);
   /*
    * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
    */
@@ -439,7 +396,7 @@ function transcriptLayoutOf(input: {
   );
   const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
   const historicalFilesByBlock = historicalFilesByBlockOf(
-    surfaceBlocks,
+    blocks,
     historicalIndexes,
     input.runIds,
     files,

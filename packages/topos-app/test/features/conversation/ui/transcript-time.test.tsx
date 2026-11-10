@@ -273,7 +273,7 @@ describe('助手那一段的耗时', () => {
     ).toBe('48009');
   });
 
-  it('长历史截掉前部轮次后，仍取当前可见轮次的耗时', () => {
+  it('长历史的早期和当前轮次各自显示对应耗时', () => {
     const rows = [
       { id: 'old', kind: 'text' as const, seq: 1, frozen: true, text: '旧回答' },
       {
@@ -296,7 +296,14 @@ describe('助手那一段的耗时', () => {
     paint({ ...emptyTranscript(), rows }, [111, 222]);
 
     expect(
-      document.querySelector('[data-assistant-duration]')?.getAttribute('data-assistant-duration'),
+      document
+        .querySelector('[data-outline-target="old"] [data-assistant-duration]')
+        ?.getAttribute('data-assistant-duration'),
+    ).toBe('111');
+    expect(
+      document
+        .querySelector('[data-outline-target="new-0"] [data-assistant-duration]')
+        ?.getAttribute('data-assistant-duration'),
     ).toBe('222');
   });
 });

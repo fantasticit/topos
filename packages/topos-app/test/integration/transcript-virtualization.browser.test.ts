@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright';
+import { chromium, webkit, type Browser } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
@@ -28,7 +28,8 @@ beforeAll(async () => {
   });
   await server.listen();
   baseUrl = server.resolvedUrls?.local[0] ?? '';
-  browser = await chromium.launch({
+  const engine = process.env['TOPOS_BROWSER_ENGINE'] === 'webkit' ? webkit : chromium;
+  browser = await engine.launch({
     ...(process.env['TOPOS_BROWSER_CHANNEL'] === undefined
       ? {}
       : { channel: process.env['TOPOS_BROWSER_CHANNEL'] }),
@@ -102,6 +103,52 @@ it('长对话只挂载视口附近轮次，并可跳到未挂载锚点', async (
           .getAttribute('data-outline-anchor'),
       )
       .toBe(containingTarget);
+  } finally {
+    await page.close();
+  }
+});
+
+it('超过 400 条记录后，最早的消息仍可滚动到达且追加时位置稳定', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html?rounds=260`);
+    const pane = page.locator('[data-scroll-pane]');
+    const first = page.locator('article[data-outline-target="user-0"]');
+    const latest = page.locator('article[data-outline-target="answer-259"]');
+    await latest.waitFor();
+    const intersectsPane = async (item: typeof latest) => {
+      const [message, viewport] = await Promise.all([item.boundingBox(), pane.boundingBox()]);
+      return (
+        message !== null &&
+        viewport !== null &&
+        message.y < viewport.y + viewport.height &&
+        message.y + message.height > viewport.y
+      );
+    };
+    await expect.poll(() => intersectsPane(latest)).toBe(true);
+    expect(await first.count()).toBe(0);
+    await pane.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+    await expect.poll(() => intersectsPane(first)).toBe(true);
+    expect(await page.locator('[data-outline-anchor]').count()).toBe(520);
+    expect(await page.locator('article[data-role]').count()).toBeLessThan(40);
+
+    await page.locator('[data-outline-anchor="user-60"]').evaluate((node) => {
+      (node as HTMLElement).click();
+    });
+    const reading = page.locator('article[data-outline-target="user-60"]');
+    const offset = async () => (await reading.boundingBox())!.y - (await pane.boundingBox())!.y;
+    await expect.poll(offset).toBeGreaterThan(200);
+    await expect.poll(offset).toBeLessThan(500);
+    const before = await offset();
+    await page.evaluate(() => window.dispatchEvent(new Event('fixture-append-turn')));
+    await expect.poll(() => page.locator('[data-outline-anchor]').count()).toBe(522);
+    await expect.poll(async () => Math.abs((await offset()) - before)).toBeLessThan(3);
+    await pane.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await page.locator('article[data-outline-target="answer-260"]').waitFor();
   } finally {
     await page.close();
   }
