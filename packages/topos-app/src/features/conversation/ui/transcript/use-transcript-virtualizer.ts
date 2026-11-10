@@ -71,7 +71,7 @@ export function activeTranscriptKey(layout: VirtualLayout, viewport: Viewport): 
   );
 }
 
-/** 只返回视口与缓冲区相交的轮次；输入规模最多是转录的 400 行窗口。 */
+/** 只返回视口与缓冲区相交的轮次。 */
 export function visibleTranscriptItems(
   layout: VirtualLayout,
   viewport: Viewport,

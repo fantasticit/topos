@@ -442,20 +442,6 @@ export function visibleRows(
   return rows.slice(start, start + windowSize);
 }
 
-/**
- * 取**末尾**那一窗。
- *
- * 转录此前用的是 `visibleRows(rows, 0, 50)`——窗口钉在开头，于是超过五十行的
- * 对话里，模型后面说的每一个字都不显示，而滚动条还在往下走。新内容长在尾部，
- * 窗口就得在尾部。
- *
- * 与 `visibleRows` 分开而不是改它的默认参数：那一份是"从第几行起取几行"的
- * 通用切片（分页用得上），这一份表达的是"只保留最近的 N 行"，两句话不一样。
- */
-export function windowRows(rows: readonly GuiRow[], windowSize: number): readonly GuiRow[] {
-  return windowSize >= rows.length ? rows : rows.slice(rows.length - windowSize);
-}
-
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
   const absorbed = absorbedToolOf(rows);
   return rows.filter((row) => rowHasSurface(row) && !absorbed(row));
