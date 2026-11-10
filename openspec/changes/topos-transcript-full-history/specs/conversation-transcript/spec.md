@@ -1,5 +1,9 @@
 ## 修改需求：完整会话参与虚拟滚动
 
+![V2 长对话完整历史 v1](../../assets/full-history-v1.png)
+
+V2 v1，2026-11-10，事前初稿。图片和设计已在 `3bbbb6de9` 归档，此处内嵌引用在合并评审时补齐。复用[原设计源](../../../topos-transcript-virtualization/assets/viewport-virtualization-v1.html)。
+
 ### 场景：回看长对话
 
 - 给定会话已有超过 400 条可见记录

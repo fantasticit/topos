@@ -4,3 +4,4 @@
 - [x] macOS 原生窗口以 260 轮脱敏历史验证首次贴底、上滚至首轮和回到最新。截图采用提交 `a379622ec` 的前端。
   - [暗色宽窗 · 第 260 轮](assets/native-dark-latest-a379622ec.jpg)
   - [亮色 520 像素窄窗 · 第 1 轮](assets/native-light-narrow-first-a379622ec.jpg)
+- [x] 合并评审时补齐 spec 内嵌图。初稿及行为规范已随 `3bbbb6de9` 归档。

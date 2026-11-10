@@ -1,5 +1,9 @@
 ## 修改需求：按真实调用生命周期归档
 
+![S1 工具过程结算 v1](../../assets/process-settlement-v1.png)
+
+S1 v1，2026-11-10，事前初稿。图片和设计已在 `c4dc39b8b` 归档，此处内嵌引用在合并评审时补齐。复用[原设计源](../../../topos-last-turn-settlement/assets/last-turn-settlement-v1.html)。
+
 ### 场景：模型重试后成功
 
 - 给定模型曾开始生成一项工具的入参，但未执行该调用，随后改为调用另一项工具并得到结果

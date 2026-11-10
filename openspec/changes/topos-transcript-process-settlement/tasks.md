@@ -6,3 +6,4 @@
 - [x] 在 macOS 原生 Tauri 窗口核对亮暗两色与 520 像素窄窗，前端提交为 `ad1988b49`。
   - [亮色窄窗 · 默认收起，答复直接可见](assets/settlement-light-narrow-ad1988b49.jpg)
   - [暗色窄窗 · 展开显示实际调用与重试提示](assets/settlement-dark-expanded-ad1988b49.jpg)
+- [x] 合并评审时补齐 spec 内嵌图。初稿及行为规范已随 `c4dc39b8b` 归档。
