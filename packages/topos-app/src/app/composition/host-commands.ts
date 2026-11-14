@@ -422,7 +422,7 @@ async function listAllSessions(
  * **重新问一次任务列表，并把它灌回界面。**
  *
  * 归档页与侧边栏是两份状态：在归档页里恢复或删除一条任务，宿主那边确实变了，而侧栏要
- * 等下一次 `session.list` 才知道。端到端实测的形态是「点了恢复，任务没回来」，用户只能
+ * 等下一次 `session.list-all` 才知道。端到端实测的形态是「点了恢复，任务没回来」，用户只能
  * 重开应用——组件用例照不出它，那一层的端口是 mock 的，侧栏不在视野里。
  */
 export async function reloadSessions(
@@ -431,8 +431,7 @@ export async function reloadSessions(
   dispatch: (action: LiveAction) => void,
 ): Promise<readonly UiSession[] | undefined> {
   try {
-    const scope = workspaceId === '' ? undefined : { workspaceId };
-    const sessions = asSessions(await bridge.call('session.list', scope));
+    const sessions = await listAllSessions(bridge, workspaceId);
     dispatch({ type: 'hydrate', sessions });
     return sessions;
   } catch (error) {

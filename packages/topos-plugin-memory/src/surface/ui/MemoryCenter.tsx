@@ -141,8 +141,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
           aria-disabled={loading || action.pending}
           onClick={() => {
             if (!loading && !action.pending) {
-              action.setFeedback(null);
-              void load();
+              void action.execute('无法刷新状态', load);
             }
           }}
         >

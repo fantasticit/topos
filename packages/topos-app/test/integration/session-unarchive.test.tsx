@@ -23,7 +23,7 @@ function fakeBridge(): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
-      return method === 'session.list' ? [] : { ok: true };
+      return method === 'session.list-all' ? [] : { ok: true };
     }),
     attach: vi.fn(),
     detach: vi.fn(),
@@ -46,7 +46,7 @@ it('恢复之后重问一次会话表——列表由宿主说了算，不本地�
 
   await unarchiveSession(bridge, 's1', 'w1', () => undefined);
 
-  expect(bridge.calls.map((one) => one.method)).toEqual(['session.unarchive', 'session.list']);
+  expect(bridge.calls.map((one) => one.method)).toEqual(['session.unarchive', 'session.list-all']);
 });
 
 it('提示条上的撤销按得动', async () => {

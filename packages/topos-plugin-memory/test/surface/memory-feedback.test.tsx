@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryCenter } from '@/surface/ui/MemoryCenter.js';
@@ -179,6 +179,36 @@ describe('记忆设置的失败恢复', () => {
     );
     expect(document.querySelector('[data-memory-editor]')).toBeNull();
   });
+  it('刷新保留已读取的记忆，并在读取完成后才允许修改', async () => {
+    const port = portOf();
+    let finish!: (value: MemorySnapshot) => void;
+    port.load.mockResolvedValueOnce(snapshot).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<MemoryCenter port={port} />);
+    const user = userEvent.setup();
+    const row = await waitFor(() => {
+      const found = document.querySelector('[data-memory-record="one"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const toggle = row.querySelector('button[role="switch"]') as HTMLButtonElement;
+    await user.click(document.querySelector('[data-memory-refresh]')!);
+    expect(port.load).toHaveBeenCalledTimes(2);
+    await user.click(toggle);
+    expect(port.update).not.toHaveBeenCalled();
+    expect(row.isConnected).toBe(true);
+
+    await act(async () => finish({ ...snapshot, user: [{ ...record, revision: 2 }] }));
+    await user.click(toggle);
+    expect(port.update).toHaveBeenCalledWith(
+      expect.objectContaining({ revision: 2, recall: 'always' }),
+    );
+  });
+
   it('缺少整理模型时不能启用；刷新补齐配置后才能提交', async () => {
     const port = portOf();
     port.load.mockResolvedValueOnce({ ...snapshot, proposalFormationBlockedReason: '缺少模型' });
