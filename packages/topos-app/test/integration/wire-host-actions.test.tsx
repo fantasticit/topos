@@ -211,12 +211,15 @@ describe('几组能力接到了宿主上', () => {
 
 it('离开运行中的会话后，通知从真实宿主状态更新并能打开会话', async () => {
   const user = userEvent.setup();
-  const host = stub(createFakeHost(), {
-    'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-  });
+  const sessions = [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }];
+  const host = stub(createFakeHost(), { 'session.list': sessions });
   const view = render(<App bridge={host} />);
   await waitUntil(() => document.querySelector('[data-session="s1"]') !== null);
+  await user.click(document.querySelector('[data-session="s1"]')!);
+  await waitUntil(() => document.querySelector('[data-main][data-session-id="s1"]') !== null);
+  sessions[0]!.phase = 'running';
   act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'running' }));
+  await user.click(document.querySelector('[data-open-settings="true"]')!);
   const open = await view.findByRole('button', { name: '查看会话' });
   const notification = open.closest('.ant-notification-notice');
   expect(notification).not.toBeNull();
@@ -230,6 +233,7 @@ it('离开运行中的会话后，通知从真实宿主状态更新并能打开�
   expect(host.calls.find((entry) => entry.method === 'session.interrupt')?.params).toEqual({
     sessionId: 's1',
   });
+  sessions[0]!.phase = 'idle';
   act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'idle', stopped: true }));
   await user.click(await view.findByRole('button', { name: '查看会话' }));
   await waitUntil(() => document.querySelector('[data-main][data-session-id="s1"]') !== null);
