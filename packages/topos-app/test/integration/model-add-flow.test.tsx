@@ -112,13 +112,16 @@ describe('添加模型', () => {
       inputModalities: ['text'],
       outputModalities: ['text'],
     };
-    const saving = Promise.withResolvers<unknown>();
+    let finishSave = (_value: unknown): void => undefined;
+    const saving = new Promise<unknown>((resolve) => {
+      finishSave = resolve;
+    });
     const action = vi.fn(async (method: string, _params: Record<string, unknown>) => {
       if (method === 'model.catalog.local-providers') {
         return [provider];
       }
       if (method === 'model.profile.create-many') {
-        return saving.promise;
+        return saving;
       }
       return { entries: [entry] };
     });
@@ -156,7 +159,7 @@ describe('添加模型', () => {
     await user.keyboard('{Escape}');
     expect(document.querySelector('[data-model-add-dialog]')).not.toBeNull();
     expect(cancel.disabled).toBe(true);
-    saving.resolve({});
+    finishSave({});
     await waitFor(() => expect(document.querySelector('[data-model-add-dialog]')).toBeNull());
   });
 
