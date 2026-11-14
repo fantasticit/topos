@@ -27,6 +27,7 @@ export function SessionProgressNotifications(props: {
   readonly onOpen: (session: UiSession) => void;
   readonly onStop?: ((sessionId: string) => Promise<void>) | undefined;
 }) {
+  const previousVisible = useRef(props.visibleSession);
   const latest = useRef(props);
   latest.current = props;
   const cards = useRef(new Map<string, { title: string; canStop: boolean }>());
@@ -78,6 +79,8 @@ export function SessionProgressNotifications(props: {
       });
     };
     const visible = latest.current.visibleSession;
+    const departed = previousVisible.current;
+    previousVisible.current = visible;
     const sessions = new Map(
       latest.current.sessions.map((session) => [session.sessionId, session]),
     );
@@ -117,7 +120,13 @@ export function SessionProgressNotifications(props: {
         }
         continue;
       }
-      if (active && id !== visible && !ignored.current.has(id) && !timers.current.has(id)) {
+      if (
+        active &&
+        id === departed &&
+        id !== visible &&
+        !ignored.current.has(id) &&
+        !timers.current.has(id)
+      ) {
         const timer = setTimeout(() => {
           timers.current.delete(id);
           const current = latest.current.sessions.find((one) => one.sessionId === id);

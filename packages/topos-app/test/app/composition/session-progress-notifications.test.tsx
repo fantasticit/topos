@@ -79,3 +79,17 @@ it('离开会话后短时间内结束时直接显示终态', () => {
   act(() => vi.advanceTimersByTime(300));
   expect(api.open).toHaveBeenCalledTimes(1);
 });
+
+it('打开应用时不为从未进入的运行中会话弹出跨页通知', () => {
+  vi.useFakeTimers();
+  const onOpen = vi.fn();
+  render(
+    <SessionProgressNotifications
+      sessions={[session('running')]}
+      visibleSession={null}
+      onOpen={onOpen}
+    />,
+  );
+  act(() => vi.advanceTimersByTime(300));
+  expect(api.open).not.toHaveBeenCalled();
+});
