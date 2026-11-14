@@ -187,6 +187,7 @@ function readableVersionOf(version: unknown): number {
 function v2ModelsOf(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
+    ...(typeof raw.previousApiId === 'string' ? { previousApiId: raw.previousApiId } : {}),
     /*
      * **这里是显式重建对象**：加一个字段而不在这里列一行，它就在读盘那一步被悄悄丢掉——
      * 用户配好的东西重启之后没了，而界面上看不出任何区别。

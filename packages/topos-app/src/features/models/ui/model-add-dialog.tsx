@@ -19,6 +19,7 @@ import {
   type ModelProvider,
 } from '../model/model-providers.js';
 import type { ModelPurposeOption } from '../model/model-purpose-options.js';
+import { uniqueAlias } from './model-candidate-draft.js';
 import { useLocalProviders } from './use-local-providers.js';
 import { ModelPickStep } from './model-pick-step.js';
 import type { ProfileDraft } from './model-profile-form.js';
@@ -310,8 +311,10 @@ function ProviderStep(props: {
   const local = provider.local === true;
   const effectiveUrl = custom || editingUrl ? baseUrl : provider.baseUrl;
   const effectiveAuth = connectionAuth(custom, auth, provider);
-  const name = custom ? displayName.trim() : providerShortName(provider);
-  const duplicate = props.channels.some((channel) => channel.displayName.trim() === name);
+  const takenNames = new Set(props.channels.map((channel) => channel.displayName.trim()));
+  const baseName = custom ? displayName.trim() : providerShortName(provider);
+  const name = local ? uniqueAlias(baseName, takenNames) : baseName;
+  const duplicate = takenNames.has(name);
   const problem = baseUrlProblemOf(effectiveUrl);
   const showProblem = effectiveUrl !== '' ? problem : undefined;
   const keyMissing = effectiveAuth === 'bearer' && apiKey.trim() === '';

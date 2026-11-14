@@ -102,7 +102,7 @@ function saveButton(): HTMLButtonElement {
 }
 
 describe('添加模型', () => {
-  it('从宿主加载本机提供商并保存选中的文本模型', async () => {
+  it('既有 API 渠道同名时仍可连接本机提供商并保存模型', async () => {
     const user = userEvent.setup();
     const provider = { id: 'local-fixture', name: '本机示例', description: '使用客户端认证。' };
     const entry = {
@@ -121,7 +121,7 @@ describe('添加模型', () => {
     render(
       <ModelCenter
         models={[MODEL]}
-        channels={[CHANNEL]}
+        channels={[{ ...CHANNEL, displayName: provider.name }]}
         currentModelId={MODEL.id}
         onModelAction={action}
       />,
@@ -141,6 +141,7 @@ describe('添加模型', () => {
           providerId: provider.id,
           protocol: 'local-client',
           auth: 'none',
+          displayName: `${provider.name} 2`,
         }),
         profiles: [expect.objectContaining({ remoteModelId: entry.id })],
       }),

@@ -96,6 +96,8 @@ export interface ModelBindingSlot {
 
 export interface ModelProfileDoc {
   readonly currentId: string | null;
+  /** 桌面选用本机客户端时，保留之前的共享 API 默认档案。 */
+  readonly previousApiId?: string;
   readonly bindings: Readonly<Record<string, string>>;
   readonly channels: readonly ModelChannel[];
   readonly profiles: readonly ModelProfile[];
@@ -340,8 +342,10 @@ function impactOf(doc: ModelProfileDoc, profileIds: ReadonlySet<string>): ModelR
 }
 
 function withoutProfiles(doc: ModelProfileDoc, ids: ReadonlySet<string>): ModelProfileDoc {
+  const { previousApiId, ...rest } = doc;
   return {
-    ...doc,
+    ...rest,
+    ...(previousApiId === undefined || ids.has(previousApiId) ? {} : { previousApiId }),
     currentId: doc.currentId !== null && ids.has(doc.currentId) ? null : doc.currentId,
     bindings: Object.fromEntries(Object.entries(doc.bindings).filter(([, id]) => !ids.has(id))),
     profiles: doc.profiles.filter((one) => !ids.has(one.id)),
@@ -413,7 +417,21 @@ export function selectModelProfile(
   ) {
     return null;
   }
-  return { ...doc, currentId: profileId };
+  const channel = doc.channels.find((one) => one.id === profile.channelId);
+  const { previousApiId, ...rest } = doc;
+  if (channel?.protocol !== 'local-client') {
+    return { ...rest, currentId: profileId };
+  }
+  const current = currentModelProfile(doc);
+  const apiId =
+    current !== null && current.profile.protocol !== 'local-client'
+      ? current.profile.id
+      : previousApiId;
+  return {
+    ...rest,
+    currentId: profileId,
+    ...(apiId === undefined ? {} : { previousApiId: apiId }),
+  };
 }
 
 function resolvedModelProfile(

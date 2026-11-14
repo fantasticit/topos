@@ -16,7 +16,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SYSTEM_CONFIG_KEY } from '@topos/core';
+import {
+  SYSTEM_CONFIG_KEY,
+  readSystemConfig,
+  selectModelProfile,
+  upsertModelChannel,
+  upsertModelProfile,
+} from '@topos/core';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
@@ -152,6 +158,39 @@ describe('命令行读共用的模型档案', () => {
       baseUrl: 'http://127.0.0.1:8080',
       apiKey: 'sk-共用',
       model: '共用模型',
+    });
+  });
+
+  it('桌面改用本机模型后命令行仍读取此前共用的 API 模型', async () => {
+    const temp = home();
+    await plantSharedProfile(temp);
+    const runtime = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
+    try {
+      const config = await readSystemConfig(runtime.docs);
+      const api = config.models.profiles[0]!;
+      const channel = {
+        id: 'local',
+        displayName: '本机',
+        protocol: 'local-client',
+        providerId: 'fixture',
+        baseUrl: '',
+        auth: 'none',
+      } as const;
+      const models = upsertModelProfile(upsertModelChannel(config.models, channel, undefined), {
+        ...api,
+        id: 'local-default',
+        channelId: channel.id,
+        defaults: { purpose: 'chat' },
+      });
+      const selected = selectModelProfile(models, 'local-default');
+      expect(selected?.currentId).toBe('local-default');
+      await runtime.docs.write(SYSTEM_CONFIG_KEY, JSON.stringify({ ...config, models: selected }));
+    } finally {
+      runtime.dispose();
+    }
+    expect((await settingsOf(temp)).endpoint).toMatchObject({
+      model: '共用模型',
+      apiKey: 'sk-共用',
     });
   });
 
