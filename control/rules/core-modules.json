@@ -121,6 +121,7 @@
     {
       "sources": ["packages/topos-cli/src/commands/"],
       "workspace": "@topos/cli",
+      "windowsSources": ["packages/topos-cli/src/commands/plugin-command.ts"],
       "windowsTests": ["test/plugin-cli-wire.test.ts"],
       "tests": [
         "test/commands/session-protocol-directory.test.ts",
@@ -203,6 +204,7 @@
   "bdd": [
     {
       "feature": "session-recovery",
+      "windowsSources": ["packages/topos-host/src/history-replay.ts"],
       "sources": [
         "packages/topos-host/src/host.ts",
         "packages/topos-host/src/session-",
@@ -213,6 +215,10 @@
     },
     {
       "feature": "run-outcome",
+      "windowsSources": [
+        "packages/topos-host/src/envelope.ts",
+        "packages/topos-host/src/run-driver.ts"
+      ],
       "sources": [
         "packages/topos-host/src/host.ts",
         "packages/topos-host/src/run-",
@@ -223,6 +229,7 @@
     },
     {
       "feature": "plugin-command",
+      "windowsSources": ["packages/topos-cli/src/cli.ts"],
       "sources": [
         "packages/topos-cli/src/",
         "packages/topos-plugin-runtime/src/",

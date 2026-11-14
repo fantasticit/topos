@@ -194,6 +194,9 @@ describe('核心推送门禁', () => {
     expect(() => windows('packages/topos-host/src/process-grant-rpc.ts')).toThrow(
       /没有同行为用例/u,
     );
+    expect(() => windows('packages/topos-cli/src/commands/plugin-process-access.ts')).toThrow(
+      /没有同行为用例/u,
+    );
     expect(windows('packages/topos-plugin-node-api/src/data-scope.ts')).toContainEqual(
       expect.objectContaining({
         script: 'test:files',

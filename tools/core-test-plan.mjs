@@ -144,7 +144,8 @@ function windowsCorePlans(files, scopeFiles, affected, workspaces) {
           workspaces.some(({ name }) => name === workspace),
       ) ||
       manifest.bdd.some(
-        ({ feature, sources }) => features.includes(featurePath(feature)) && matches(file, sources),
+        ({ feature, windowsSources }) =>
+          features.includes(featurePath(feature)) && matches(file, windowsSources ?? []),
       ) ||
       (file.startsWith('tools/') && matches(file, governanceFiles)),
   );
