@@ -61,6 +61,11 @@ export interface McpConnectorProvider {
   readonly commands: readonly string[];
   readonly createDraft?: (fields: Record<string, unknown>) => McpServerDraft;
   readonly resolve?: (server: McpServerConfig, root: string, clientName: string) => McpServerConfig;
+  readonly read?: (
+    config: McpServerConfig,
+    input: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
   readonly preflight?: (server: McpServerConfig, options: McpClientFactoryOptions) => Promise<void>;
   readonly openClient?: (
     root: string,

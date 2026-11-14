@@ -36,7 +36,8 @@
         "mcp.connector-status",
         "mcp.connector-cancel",
         "mcp.configure-managed",
-        "mcp.readiness"
+        "mcp.readiness",
+        "mcp.connector-read"
       ],
       "readiness": {
         "status": "mcp.readiness"
@@ -85,7 +86,10 @@
         }
       ],
       "consumedSlots": [],
-      "internalTerms": []
+      "internalTerms": [],
+      "peerOnlyControls": [
+        "mcp.connector-read"
+      ]
     }
   },
   "type": "module",

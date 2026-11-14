@@ -218,6 +218,7 @@ export interface DispatchExternalTask {
   readonly workspaceId: string;
   readonly profile: AgentProfile;
   readonly project: string;
+  readonly startCommit?: string;
   readonly text: string;
 }
 

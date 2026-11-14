@@ -72,6 +72,7 @@ export interface PluginSurfaceHostProps {
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
+  readonly onOpenConversationById?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   /** 插件界面请求创建一件新任务，可选带上召唤对象；平台决定真正的路由与会话落盘。 */
   readonly onCreateConversation?:
@@ -104,6 +105,7 @@ export type SurfacePlatform = Pick<
   | 'onCompose'
   | 'onPickFolder'
   | 'onConversation'
+  | 'onOpenConversationById'
   | 'onCreateConversation'
   | 'onReveal'
   | 'onSaveKeepAwake'

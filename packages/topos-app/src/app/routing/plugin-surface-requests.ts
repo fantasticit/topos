@@ -28,6 +28,7 @@ interface RequestPlatform {
         readonly title?: string | undefined;
       }[]
     | undefined;
+  readonly onOpenConversationById?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onCreateConversation?:
     ((summon: SummonRef | undefined, prompt: string) => void) | undefined;
@@ -106,6 +107,17 @@ export function performConversationRequest(
     return Promise.resolve({ accepted: true });
   }
   if (request.capability === 'conversation.open') {
+    if (platform.onOpenConversationById && platform.workspace?.id === request.input.workspaceId) {
+      const { workspaceId, sessionId } = request.input;
+      const sessions = awaitWorkspaceSessions(bridge, workspaceId);
+      return sessions.then((list) => {
+        if (!list.some((session) => session.sessionId === sessionId)) {
+          throw new Error('目标会话不可用。');
+        }
+        platform.onOpenConversationById?.(workspaceId, sessionId);
+        return { accepted: true };
+      });
+    }
     const target = platform.conversations?.find(
       (conversation) =>
         conversation.workspaceId === request.input.workspaceId &&
@@ -137,4 +149,14 @@ export function performConversationRequest(
   return request.capability === 'conversation.current'
     ? Promise.resolve(platform.conversation)
     : bridge.call('session.replay', { sessionId: platform.conversation.sessionId });
+}
+
+async function awaitWorkspaceSessions(
+  bridge: RequestBridge,
+  workspaceId: string,
+): Promise<readonly { sessionId?: unknown }[]> {
+  const result = await bridge.call('session.list', { workspaceId });
+  return Array.isArray(result)
+    ? result.filter((row) => typeof row === 'object' && row !== null)
+    : [];
 }

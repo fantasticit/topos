@@ -71,3 +71,21 @@ describe('插件界面新建任务的召唤归属', () => {
     expect(onCreateConversation).not.toHaveBeenCalled();
   });
 });
+
+it('检视分区只可打开宿主确认属于当前工作区的会话', async () => {
+  const localBridge = { call: vi.fn(async () => [{ sessionId: 'new-session' }]) };
+  const onOpenConversationById = vi.fn();
+  const platform = { workspace: { id: 'active', name: '项目' }, onOpenConversationById };
+  const open = (workspaceId: string, sessionId: string) =>
+    performConversationRequest(
+      localBridge,
+      platform,
+      { capability: 'conversation.open', input: { workspaceId, sessionId } },
+      owner,
+    );
+
+  await expect(open('other', 'new-session')).rejects.toThrow();
+  await expect(open('active', 'unknown')).rejects.toThrow();
+  await expect(open('active', 'new-session')).resolves.toEqual({ accepted: true });
+  expect(onOpenConversationById.mock.calls).toEqual([['active', 'new-session']]);
+});

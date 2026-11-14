@@ -294,7 +294,12 @@ function openHostRuntime(
   user.docs = sessionInputs === undefined ? undefined : host.context.docs;
   user.binding = {
     access,
-    ports: { userId: user.id, docs: host.context.docs, runtime: controlRuntime },
+    ports: {
+      userId: user.id,
+      docs: host.context.docs,
+      runtime: controlRuntime,
+      createSession: access.createSession,
+    },
   };
   // 运行时恢复完之后先为本插件占着的会话各报一份队列快照：宿主重启后的「正在恢复」占位据此原位替换。
   void runtime.ready

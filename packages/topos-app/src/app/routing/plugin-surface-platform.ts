@@ -17,6 +17,7 @@ export function assembleSurfacePlatform(
     onPickFolder: props.onPickFolder ?? folderPicker,
     ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
     onCreateConversation: props.onCreateConversation,
+    onOpenConversationById: props.onOpenConversationById,
     ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
     ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),

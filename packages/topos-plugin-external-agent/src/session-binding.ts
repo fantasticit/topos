@@ -12,6 +12,7 @@ export interface ExternalSessionBinding extends ExternalSessionSelection {
   readonly workspaceId: string;
   readonly sessionId: string;
   readonly taskId?: string;
+  readonly startCommit?: string;
   /** 由召唤目录选中的档案标识；用于区分共用同一运行时配置的两位角色。 */
   readonly summoned?: string;
   /**
@@ -63,6 +64,22 @@ export async function readExternalBinding(
   }
   return binding;
 }
+function selectionChanged(
+  existing: ExternalSessionBinding,
+  binding: ExternalSessionBinding,
+): boolean {
+  return (
+    existing.agent !== binding.agent ||
+    existing.project !== binding.project ||
+    existing.workspaceId !== binding.workspaceId ||
+    (binding.startCommit !== undefined && existing.startCommit !== binding.startCommit) ||
+    (existing.summoned !== undefined &&
+      binding.summoned !== undefined &&
+      existing.summoned !== binding.summoned) ||
+    (existing.taskId !== undefined && existing.taskId !== binding.taskId)
+  );
+}
+
 export async function bindExternalSession(
   docs: DocStore,
   binding: ExternalSessionBinding,
@@ -74,16 +91,7 @@ export async function bindExternalSession(
   }
   await docs.runExclusive(key(binding.sessionId, binding), async () => {
     const existing = await readExternalBinding(docs, binding.sessionId, binding);
-    if (
-      existing !== undefined &&
-      (existing.agent !== binding.agent ||
-        existing.project !== binding.project ||
-        existing.workspaceId !== binding.workspaceId ||
-        (existing.summoned !== undefined &&
-          binding.summoned !== undefined &&
-          existing.summoned !== binding.summoned) ||
-        (existing.taskId !== undefined && existing.taskId !== binding.taskId))
-    ) {
+    if (existing !== undefined && selectionChanged(existing, binding)) {
       throw new Error('会话已经绑定执行引擎和目录，不能替换。');
     }
     /*
@@ -100,6 +108,7 @@ export async function bindExternalSession(
      */
     const merged = {
       ...binding,
+      ...(existing?.startCommit === undefined ? {} : { startCommit: existing.startCommit }),
       ...(binding.instructions === undefined && existing?.instructions !== undefined
         ? { instructions: existing.instructions }
         : {}),

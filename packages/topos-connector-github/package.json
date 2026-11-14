@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos GitHub 外部工具连接器插件",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -16,6 +16,11 @@
           "id": "@topos/plugin-mcp",
           "range": "^0.0.1",
           "required": true
+        },
+        {
+          "id": "@topos/plugin-external-agent",
+          "range": "^0.0.1",
+          "required": false
         }
       ],
       "requires": [
@@ -26,8 +31,25 @@
     "declares": {
       "tools": [],
       "prompts": [],
-      "controls": [],
-      "surfaces": [],
+      "controls": [
+        "github.repository",
+        "github.items",
+        "github.agents",
+        "github.repair"
+      ],
+      "surfaces": [
+        {
+          "id": "repository-items",
+          "title": "GitHub",
+          "icon": "git-pull-request",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/index.html",
+          "order": 170,
+          "visibleWhen": "always"
+        }
+      ],
       "appActions": [],
       "events": [],
       "interceptors": [],
@@ -61,7 +83,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -71,7 +93,8 @@
   },
   "dependencies": {
     "@topos/plugin-mcp": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -81,7 +104,8 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3"
   },
   "topos": {
     "runtimeDependencies": []

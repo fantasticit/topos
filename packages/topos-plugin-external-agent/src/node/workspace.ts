@@ -9,7 +9,7 @@ import { executionExclusive } from './execution-lock.js';
 export function createNodeWorkspaceManager(options: NodeWorkspaceOptions): WorkspaceManager {
   const git = new GitCommands(options);
   return {
-    prepare: (id, project) => prepare(git, id, project),
+    prepare: (id, project, startCommit) => prepare(git, id, project, startCommit),
     isolate: (id, directory) =>
       directory.git || directory.isolated
         ? Promise.resolve(directory)
@@ -26,15 +26,26 @@ export function createNodeWorkspaceManager(options: NodeWorkspaceOptions): Works
   };
 }
 
-async function prepare(git: GitCommands, id: string, project: string): Promise<ExecutionDirectory> {
+async function prepare(
+  git: GitCommands,
+  id: string,
+  project: string,
+  startCommit?: string,
+): Promise<ExecutionDirectory> {
   if (!/^[a-zA-Z0-9-]+$/u.test(id)) {
     throw new Error('工作树任务标识无效。');
+  }
+  if (startCommit !== undefined && !/^[a-f0-9]{40}$/u.test(startCommit)) {
+    throw new Error('修复基线必须是完整的 Git 提交编号。');
   }
   const normalized = await realpath(project);
   const probe = await git.raw(normalized, ['rev-parse', '--show-toplevel']);
   if (probe.code !== 0) {
     if (probe.error !== undefined) {
       throw new Error(probe.error);
+    }
+    if (startCommit !== undefined) {
+      throw new Error('请选择含目标提交的本地 Git 仓库。');
     }
     return independentDirectory(git, id, normalized);
   }
@@ -55,6 +66,9 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
    */
   const headProbe = await git.raw(repository, ['rev-parse', '--verify', '--quiet', 'HEAD']);
   if (headProbe.code !== 0) {
+    if (startCommit !== undefined) {
+      throw new Error('请选择含目标提交的本地 Git 仓库。');
+    }
     return independentDirectory(git, id, normalized);
   }
   const common = await git.text(repository, [
@@ -63,7 +77,19 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
     '--git-common-dir',
   ]);
   const commonDir = await realpath(common);
-  const head = headProbe.stdout.toString('utf8').trim();
+  const sourceHead = headProbe.stdout.toString('utf8').trim();
+  if (startCommit !== undefined && startCommit !== sourceHead) {
+    const commit = await git.raw(repository, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `${startCommit}^{commit}`,
+    ]);
+    if (commit.code !== 0 || commit.stdout.toString('utf8').trim() !== startCommit) {
+      throw new Error('本地仓库没有目标提交。请先获取该提交，再重试修复。');
+    }
+  }
+  const head = startCommit ?? sourceHead;
   const targetBranch = await git.branch(repository);
   const relativeProject = path.relative(repository, normalized);
   const worktree = path.resolve(git.options.root, digest(commonDir).slice(0, 20), id);
@@ -83,6 +109,7 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
       repository,
       commonDir,
       head,
+      ...(head === sourceHead ? {} : { sourceHead }),
       relativeProject,
       dirtySource,
       worktree,
@@ -140,7 +167,8 @@ async function materialize(git: GitCommands, directory: ExecutionDirectory): Pro
       return;
     }
     if (
-      (await git.text(baseline.repository, ['rev-parse', 'HEAD'])) !== baseline.head ||
+      (await git.text(baseline.repository, ['rev-parse', 'HEAD'])) !==
+        (baseline.sourceHead ?? baseline.head) ||
       (await git.branch(baseline.repository)) !== baseline.targetBranch
     ) {
       throw new Error('授权后的 Git 基线已变化，请重新创建任务。');

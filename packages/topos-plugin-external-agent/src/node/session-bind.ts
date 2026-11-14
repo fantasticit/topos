@@ -10,6 +10,8 @@ import { realpath, stat } from 'node:fs/promises';
 
 import { sessionHolderEvent, sessionHolderOf, type DocStore } from '@topos/core';
 
+import type { PluginUserRuntime } from '@topos/plugin-node-api';
+
 import { readExternalConfig } from '../config.js';
 import { EXTERNAL_AGENT_PLUGIN_ID } from '../session-events.js';
 import {
@@ -23,6 +25,7 @@ import type { ExternalHostFacade } from './host-runtime.js';
 export interface ExternalBindPorts {
   readonly userId: string;
   readonly docs: DocStore;
+  readonly createSession?: PluginUserRuntime['createSession'];
   readonly runtime: Pick<ExternalHostFacade, 'openSession'>;
 }
 
@@ -31,6 +34,7 @@ export interface ExternalBindRequest {
   readonly sessionId: string;
   readonly agent: string;
   readonly project: string;
+  readonly startCommit?: string;
 }
 
 export async function bindEngineSession(
@@ -67,6 +71,7 @@ export async function bindEngineSession(
     sessionId: request.sessionId,
     agent: profile.id,
     project,
+    ...(request.startCommit === undefined ? {} : { startCommit: request.startCommit }),
     ...(binding?.taskId === undefined ? {} : { taskId: binding.taskId }),
   });
   const at = Date.now();
@@ -79,7 +84,11 @@ export async function bindEngineSession(
         type: 'extension',
         extType: EXTERNAL_SUMMON_BINDING_EVENT,
         at,
-        payload: { agent: profile.id, project },
+        payload: {
+          agent: profile.id,
+          project,
+          ...(request.startCommit === undefined ? {} : { startCommit: request.startCommit }),
+        },
         modelProjection: { version: 1, kind: 'none' },
         uiPresentation: { version: 1, kind: 'none' },
       },

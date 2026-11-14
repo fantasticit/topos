@@ -1,5 +1,6 @@
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
+import { CONNECTOR_READ_METHOD, readConnector } from './control-connector-read.js';
 import { handleMcpConfigControl, isMcpConfigControl } from './control-config.js';
 import { handleMcpConnectorControl, isMcpConnectorControl } from './control-connectors.js';
 import { handleMcpRuntimeControl, isMcpRuntimeControl } from './control-runtime.js';
@@ -17,6 +18,7 @@ export const MCP_CONTROL_METHODS = [
   'mcp.connector-status',
   'mcp.connector-cancel',
   'mcp.configure-managed',
+  CONNECTOR_READ_METHOD,
 ] as const;
 
 async function handleMcpControl(
@@ -24,6 +26,9 @@ async function handleMcpControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (method === CONNECTOR_READ_METHOD) {
+    return readConnector(context, params);
+  }
   if (isMcpConfigControl(method)) {
     return handleMcpConfigControl(context, method, params);
   }
