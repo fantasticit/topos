@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runLocalClient } from '@/local-model-process.js';
 import { dispatchControl } from '@/control.js';
+import { createPluginAgentAccess } from '@/plugin-agent-access.js';
 import { readModelDoc } from '@/model-doc.js';
 import { readSessionLog } from '@/session-logs.js';
 import { openWorkspace, withHost } from '@/../test/support.js';
@@ -52,6 +53,13 @@ describe('本机模型的桌面宿主接线', () => {
         const { ids } = (created as { result: { ids: string[] } }).result;
         await openWorkspace(host);
         await host.createSession('local-chat', 'w1');
+        await expect(
+          createPluginAgentAccess(host).submit({
+            sessionId: 'local-chat',
+            text: '后台输入',
+            sandboxMode: 'read-only',
+          }),
+        ).rejects.toMatchObject({ code: 'MODEL_INCOMPATIBLE' });
         for (const [index, message] of ['首次输入', '再次输入'].entries()) {
           await host.submit('local-chat', message, 'read-only', ids[index]);
           await expect.poll(() => host.sessions.get('local-chat')?.phase).toBe('idle');

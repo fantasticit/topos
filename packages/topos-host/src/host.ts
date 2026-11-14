@@ -2,6 +2,7 @@ import { answerRequestWithStatus } from './request-status.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 import { stopPluginRunPreparations } from './plugin-run-preparation.js';
+import { requireBackgroundModel } from './local-model-provider.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
@@ -866,7 +867,10 @@ export class ToposHost {
     if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
-    await this.requireModel(input.modelProfileId);
+    const { profile } = await this.requireModel(input.modelProfileId);
+    if (input.pluginSubmission === true) {
+      requireBackgroundModel(profile);
+    }
     const session = this.sessions.require(sessionId);
     const reservation = await reserveAuditedRun(this, sessionId, input, session.phase, fromQueue);
     if (reservation === undefined) {

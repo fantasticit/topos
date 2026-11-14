@@ -90,6 +90,8 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  /** 来自插件提交端口，随队列保留。 */
+  readonly pluginSubmission?: true;
   readonly userFrameId?: string | undefined;
   /**
    * 客户端在 `session.submit` 里写给各插件的附注，键为插件标识。宿主不读内容，认领时
