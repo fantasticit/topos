@@ -402,6 +402,7 @@ async function claimInstruction(
           id: instruction.id,
           text: instruction.sourceText ?? instruction.text,
           at: instruction.at,
+          ...(instruction.inputId === undefined ? {} : { inputId: instruction.inputId }),
         },
         queue: latest.queue.filter((entry) => entry.id !== instruction.id),
         ownerPid: options.pid,

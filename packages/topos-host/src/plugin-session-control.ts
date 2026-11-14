@@ -44,6 +44,7 @@ export class PluginSessionUnavailableError extends Error {
 interface SessionClaim {
   readonly pluginId: string;
   queue?: readonly QueuedItem[];
+  readonly userFrameIds: Map<string, string>;
   readonly stops: Set<(reason: string) => void>;
   readonly asks: Set<string>;
 }
@@ -149,16 +150,27 @@ function heldByOther(host: ToposHost, sessionId: string, pluginId: string): bool
   return holder !== undefined && holder !== pluginId;
 }
 
-export function recordSessionClaim(host: ToposHost, sessionId: string, pluginId: string): void {
+export function recordSessionClaim(
+  host: ToposHost,
+  sessionId: string,
+  pluginId: string,
+): SessionClaim {
   const table = tableOf(host);
   const current = table.sessions.get(sessionId);
   if (current?.pluginId === pluginId) {
-    return;
+    return current;
   }
   if (current !== undefined) {
     release(host, sessionId, current);
   }
-  table.sessions.set(sessionId, { pluginId, stops: new Set(), asks: new Set() });
+  const claim: SessionClaim = {
+    pluginId,
+    stops: new Set(),
+    asks: new Set(),
+    userFrameIds: new Map(),
+  };
+  table.sessions.set(sessionId, claim);
+  return claim;
 }
 
 /** 认领者的 `start` 当场失败：平台收回这条会话，不留一个没人汇报的认领。 */
@@ -293,8 +305,20 @@ export function createPluginSessionControl(
     adopt: (session: PluginSessionRef) => adopt(host, pluginId, session),
     owns: (session: PluginSessionRef) => ownedClaim(host, pluginId, session) !== undefined,
     setPhase(session, phase, options = {}) {
-      requireOwned(host, pluginId, session);
-      host.emitStatus(session.sessionId, phase, options.error, options.cancelled);
+      const claim = requireOwned(host, pluginId, session);
+      const failedUserFrameId =
+        options.failedInputId === undefined ||
+        options.error === undefined ||
+        options.cancelled === true
+          ? undefined
+          : claim.userFrameIds.get(options.failedInputId);
+      host.emitStatus(
+        session.sessionId,
+        phase,
+        options.error,
+        options.cancelled,
+        failedUserFrameId,
+      );
     },
     async ask(session, request) {
       const claim = requireOwned(host, pluginId, session);

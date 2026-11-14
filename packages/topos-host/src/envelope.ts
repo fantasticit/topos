@@ -98,7 +98,7 @@ export function statusEnvelope(
   reason?: string,
   stopped?: boolean,
   failedUserFrameId?: string,
-): AgentEnvelope {
+): Extract<AgentEnvelope, { type: 'status' }> {
   return {
     type: 'status',
     sessionId,

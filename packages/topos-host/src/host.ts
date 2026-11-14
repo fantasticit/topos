@@ -287,7 +287,9 @@ export class ToposHost {
     this.sessions.setPhase(sessionId, phase);
     // 那个三元本来就有一份在 `envelope.ts`（`statusEnvelope`）——这里再写一遍，
     // 就是同一个信封形状的第二个真相源。
-    this.broadcast(statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId));
+    const status = statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId);
+    this.sessions.require(sessionId).lastStatus = status;
+    this.broadcast(status);
   }
 
   /**
@@ -411,9 +413,7 @@ export class ToposHost {
        * 历史帧重新塞满。
        */
       deliverEnvelope(listener, {
-        type: 'status',
-        sessionId,
-        phase: session.phase,
+        ...(session.lastStatus ?? statusEnvelope(sessionId, session.phase)),
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
       });
       /*

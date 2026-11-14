@@ -1,4 +1,4 @@
-import type { HostSession, QueuedInput, SessionPhase } from './types.js';
+import type { AgentEnvelope, HostSession, QueuedInput, SessionPhase } from './types.js';
 
 export type { QueuedInput } from './types.js';
 
@@ -14,6 +14,7 @@ export interface SessionRecord {
    */
   readonly createdAt?: number;
   phase: SessionPhase;
+  lastStatus?: Extract<AgentEnvelope, { type: 'status' }>;
   /** 当前实际运行的输入标识，不包含仍在排队的输入。 */
   activeInputId?: string;
   run?: HostSession['run'];
@@ -124,6 +125,7 @@ export class SessionTable {
   setPhase(sessionId: string, phase: SessionPhase, run?: HostSession['run']): void {
     const record = this.require(sessionId);
     record.phase = phase;
+    delete record.lastStatus;
     if (phase === 'running' || phase === 'needs-input') {
       delete record.dispatchingId;
     }

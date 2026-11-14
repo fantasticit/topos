@@ -10,13 +10,14 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
 import {
+  createEngineSession,
   externalTaskLog,
   externalTasks,
   sessionOf,
   workOf,
 } from '../../fixtures/external-owner.js';
 import { replayHistoryInto } from '@/history-replay.js';
-import type { ServerFrame } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
 import type { AgentEnvelope } from '@/types.js';
 import { parseUnattendedPreapproval } from '@topos/core';
 
@@ -33,11 +34,27 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
     await host.createSession('parent', 'workspace');
+    const envelopes: AgentEnvelope[] = [];
+    host.onEnvelope((envelope) => envelopes.push(envelope));
     await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
     await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
+    const userFrame = frames.find(
+      (frame) =>
+        frame.kind === 'event' &&
+        frame.event.type === 'notice' &&
+        frame.event.code === REPLAY_NOTICE_CODES.user,
+    );
+    expect(userFrame?.runId).toEqual(expect.any(String));
+    await pollExternal(() => envelopes).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        phase: 'idle',
+        failedUserFrameId: userFrame?.runId,
+      }),
+    );
     const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
     expect(JSON.stringify(events)).toContain('CODEX_TEST_ERROR');
     expect(events).toContainEqual(
@@ -53,6 +70,66 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     expect(
       (await (await workOf(host, task)).load()).every((item) => item.status === 'failed'),
     ).toBe(true);
+  } finally {
+    await host.closePluginDataScopes();
+    await host.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+it('固定引擎异步失败的终态关联到已经回显的原始指令', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-bound-failure-'));
+  const fixture = mixedSupervisor(
+    createNodeProcessSupervisor(),
+    false,
+    undefined,
+    'CODEX_TEST_ERROR',
+  );
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    host.selectWorkspace('workspace');
+    const workspace = await host.workspaceOf('workspace');
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'bound',
+      agent: 'codex',
+      project: await realpath(workspace.scope.root),
+    });
+    const envelopes: AgentEnvelope[] = [];
+    const listener = (envelope: AgentEnvelope) => envelopes.push(envelope);
+    host.onEnvelope(listener);
+    await host.attach(listener, 'bound');
+    await host.submit('bound', '执行检查', 'danger-full-access');
+    await pollExternal(() => host.requests.list('bound').length).toBe(1);
+    host.requests.answer('bound', host.requests.list('bound')[0]!.id, {
+      type: 'input',
+      outcome: 'answered',
+      choiceId: 'authorize-task',
+    });
+    await pollExternal(
+      () =>
+        envelopes.some(
+          (envelope) =>
+            envelope.type === 'status' && envelope.phase === 'idle' && Boolean(envelope.reason),
+        ),
+      { timeout: 10000 },
+    ).toBe(true);
+
+    const userFrame = (host.sessions.framesAfter('bound', 0) as readonly ServerFrame[]).find(
+      (frame) =>
+        frame.kind === 'event' &&
+        frame.event.type === 'notice' &&
+        frame.event.code === REPLAY_NOTICE_CODES.user,
+    );
+    expect(userFrame?.runId).toEqual(expect.any(String));
+    expect(envelopes).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        phase: 'idle',
+        failedUserFrameId: userFrame?.runId,
+      }),
+    );
   } finally {
     await host.closePluginDataScopes();
     await host.dispose();

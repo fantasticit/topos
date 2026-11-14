@@ -27,7 +27,7 @@ interface ConversationRun {
   readonly jobs: Set<Promise<void>>;
   stopping?: Promise<void>;
   stopFinished?: boolean;
-  failure?: string;
+  failure?: { readonly message: string; readonly inputId: string | undefined };
   unsubscribe?: () => void;
 }
 
@@ -73,7 +73,8 @@ function settle({ host, runs }: Conversations, current: ConversationRun): void {
   current.unsubscribe?.();
   host.whileOwned(current.ref, () => {
     host.control.setPhase(current.ref, 'idle', {
-      error: current.failure,
+      error: current.failure?.message,
+      ...(current.failure?.inputId === undefined ? {} : { failedInputId: current.failure.inputId }),
       cancelled: current.abort.signal.aborted,
     });
     host.control.settled(current.ref);
@@ -166,7 +167,7 @@ async function execute(
       agent: address.agent,
       project,
       text: address.text,
-      ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
+      inputId: input.inputId ?? input.id,
     },
     authorize,
     current.abort.signal,
@@ -177,11 +178,16 @@ async function execute(
   }
 }
 
-function noteFailure(scope: Conversations, current: ConversationRun, error: unknown): void {
+function noteFailure(
+  scope: Conversations,
+  current: ConversationRun,
+  error: unknown,
+  inputId: string,
+): void {
   if (current.abort.signal.aborted || scope.runs.get(current.ref.sessionId) !== current) {
     return;
   }
-  current.failure = String(error);
+  current.failure = { message: String(error), inputId };
   // 只推送：失败原因同时随相位一起报给平台，这一帧只是让在线客户端立刻看到。
   void scope.host.presenter
     ?.present(
@@ -191,7 +197,7 @@ function noteFailure(scope: Conversations, current: ConversationRun, error: unkn
           type: 'notice',
           level: 'warn',
           code: 'external-agent.submit-failed',
-          message: current.failure,
+          message: current.failure.message,
         },
       ],
       { delivery: 'live', runId: randomUUID() },
@@ -207,7 +213,9 @@ function begin(
   const existing = scope.runs.get(context.session.sessionId);
   const current = track(scope, context.session, existing);
   const job = execute(scope.host, current, context.input, prepared, existing?.stopping)
-    .catch((error: unknown) => noteFailure(scope, current, error))
+    .catch((error: unknown) =>
+      noteFailure(scope, current, error, context.input.inputId ?? context.input.id),
+    )
     .finally(() => {
       current.jobs.delete(job);
       settle(scope, current);
@@ -241,7 +249,7 @@ function observe(scope: Conversations, task: ExternalTask, event?: ProviderEvent
     return;
   }
   if (task.status === 'failed' && task.error !== undefined) {
-    state.failure = task.error;
+    state.failure = { message: task.error, inputId: task.lastInstruction?.inputId };
   }
   if (!host.asking(task.ownerSessionId) && activeTask(task)) {
     host.whileOwned(state.ref, () => host.control.setPhase(state.ref, 'running'));

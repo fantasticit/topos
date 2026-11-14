@@ -25,6 +25,8 @@ import type {
   TransportRequest,
 } from '@topos/core';
 
+import type { AgentEnvelope } from '@/types.js';
+
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -182,6 +184,17 @@ describe('中止与失败在状态信封上分得开', () => {
         expect(status.userFrameId).toEqual(expect.any(String));
         expect(status.failedUserFrameId).toBe(status.userFrameId);
         expect(status.stopped).not.toBe(true);
+
+        const reconnected: AgentEnvelope[] = [];
+        await host.attach((envelope) => reconnected.push(envelope), 'doomed');
+        expect(reconnected).toContainEqual(
+          expect.objectContaining({
+            type: 'status',
+            phase: 'idle',
+            reason: status.reason,
+            failedUserFrameId: status.userFrameId,
+          }),
+        );
       },
       { transport: explodingTransport() },
     );

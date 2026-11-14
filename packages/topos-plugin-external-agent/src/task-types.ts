@@ -59,7 +59,7 @@ export interface ExternalTurnSummary {
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
   readonly previousDirectory?: ExecutionDirectory;
-  readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at'>;
+  readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at' | 'inputId'>;
   readonly summaryDelivery?: {
     readonly summaryId: string;
     readonly providerSessionId: string;
