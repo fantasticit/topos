@@ -15,8 +15,20 @@
     {
       "sources": ["packages/topos-core/src/composition/tools.ts"],
       "workspace": "@topos/core",
-      "windowsTests": ["test/composition/denied-roots-wire.test.ts"],
-      "tests": ["test/composition/denied-roots-wire.test.ts"]
+      "windowsTests": [
+        "test/composition/denied-roots-wire.test.ts",
+        "test/composition/runtime-read-wiring.test.ts",
+        "test/composition/runtime-write-wiring.test.ts"
+      ],
+      "tests": [
+        "test/composition/denied-roots-wire.test.ts",
+        "test/composition/runtime-read-wiring.test.ts",
+        "test/composition/runtime-write-wiring.test.ts",
+        "test/composition/preapproval-wire.test.ts",
+        "test/composition/preapproval-network-read-wire.test.ts",
+        "test/composition/main-run-writable-roots.test.ts",
+        "test/composition/windows-search.test.ts"
+      ]
     },
     {
       "sources": ["packages/topos-core/src/protocol/"],

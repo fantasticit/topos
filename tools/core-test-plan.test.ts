@@ -16,7 +16,11 @@ describe('核心推送门禁', () => {
     expect(plan(['packages/topos-core/src/composition/tools.ts'])).toContainEqual(
       expect.objectContaining({
         packages: ['@topos/core'],
-        tests: expect.arrayContaining(['test/composition/denied-roots-wire.test.ts']),
+        tests: expect.arrayContaining([
+          'test/composition/denied-roots-wire.test.ts',
+          'test/composition/runtime-read-wiring.test.ts',
+          'test/composition/runtime-write-wiring.test.ts',
+        ]),
       }),
     );
     expect(plan(['packages/topos-host/src/host.ts'])).toContainEqual(
