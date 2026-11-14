@@ -66,6 +66,11 @@
       ],
       "workspace": "@topos/host",
       "windowsTests": ["test/queued-race.test.ts", "test/queue-control.test.ts"],
+      "windowsSources": [
+        "packages/topos-host/src/session-input-claim.ts",
+        "packages/topos-host/src/session-table.ts",
+        "packages/topos-host/src/run-driver.ts"
+      ],
       "tests": [
         "test/queued-race.test.ts",
         "test/queue-control.test.ts",
@@ -94,6 +99,12 @@
         "test/token.test.ts",
         "test/listen-ticket.test.ts",
         "test/security-rpc.test.ts"
+      ],
+      "windowsSources": [
+        "packages/topos-host/src/token.ts",
+        "packages/topos-host/src/ticket.ts",
+        "packages/topos-host/src/listen.ts",
+        "packages/topos-host/src/security-rpc.ts"
       ],
       "tests": [
         "test/security-governance.test.ts",
