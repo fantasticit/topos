@@ -8,6 +8,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 font_path = sys.argv[1]
+short = "--short" in sys.argv
 
 
 def font(size):
@@ -15,7 +16,7 @@ def font(size):
 
 
 def draw_panel(dark, narrow, time):
-    width, height = (430, 380) if narrow else (620, 380)
+    width, height = (430, 380) if narrow else (620, 280 if short else 380)
     panel = Image.new("RGB", (width, height), "#19191b" if dark else "#f9f9fa")
     draw = ImageDraw.Draw(panel)
     fore = (232, 233, 237) if dark else (38, 39, 46)
@@ -34,14 +35,16 @@ def draw_panel(dark, narrow, time):
     if time is None:
         return panel
 
-    pointer = (width - 160, 301)
+    pointer = (width - 132, 130 if short else 301)
     background = panel.getpixel(pointer)
     rng = Random(37)
     for y in range(44, height - 4, 6):
         for x in range(sidebar + 4, width - 4, 5):
             glyph = rng.choice("abcdefghijklmnopqrstuvwxyz0123456789")
             density = rng.uniform(0.25, 1.0)
-            if left - 7 <= x <= right + 7 and 88 <= y <= 273:
+            if short and ((left - 6 <= x <= left + 272 and 88 <= y <= 156) or (left - 6 <= x <= right + 6 and 163 <= y <= 250)):
+                continue
+            if not short and left - 7 <= x <= right + 7 and 88 <= y <= 273:
                 continue
             radius = 9 + time * 166
             distance = hypot(x - pointer[0], y - pointer[1])
@@ -66,4 +69,4 @@ for index, (label, dark, narrow, time) in enumerate([
     x, y = 28 + index % 2 * 644, 39 + index // 2 * 442
     labels.text((x, y - 26), label, font=font(15), fill="#292a31")
     sheet.paste(draw_panel(dark, narrow, time), (x, y))
-sheet.save(Path(__file__).with_name("ripple-v1.png"), optimize=True)
+sheet.save(Path(__file__).with_name("ripple-v2-short.png" if short else "ripple-v1.png"), optimize=True)
