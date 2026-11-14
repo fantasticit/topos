@@ -20,12 +20,20 @@
         "packages/topos-core/src/tools/security.ts"
       ],
       "workspace": "@topos/core",
+      "windowsSources": [
+        "packages/topos-core/src/tools/fs-read.ts",
+        "packages/topos-core/src/tools/fs-write.ts",
+        "packages/topos-core/src/tools/fs-edit.ts",
+        "packages/topos-core/src/tools/guard.ts",
+        "packages/topos-core/src/exec/classify.ts"
+      ],
       "windowsTests": [
         "test/scope/runtime-access.test.ts",
         "test/security/approval-policy.test.ts",
         "test/exec/chain-selection.test.ts",
         "test/tools/fs-tools.test.ts",
         "test/tools/fs-scope.test.ts",
+        "test/tools/credential-read.test.ts",
         "test/tools/runtime-write.test.ts",
         "test/tools/edit.test.ts"
       ],
@@ -182,7 +190,12 @@
     {
       "sources": ["packages/topos-core/src/tools/search", "packages/topos-core/src/tools/match.ts"],
       "workspace": "@topos/core",
-      "windowsTests": ["test/tools/daemon-token-read.test.ts", "test/tools/search.test.ts"],
+      "windowsTests": [
+        "test/tools/daemon-token-read.test.ts",
+        "test/tools/search.test.ts",
+        "test/tools/search-fs.test.ts",
+        "test/tools/workspace-boundary.test.ts"
+      ],
       "tests": [
         "test/tools/daemon-token-read.test.ts",
         "test/tools/search.test.ts",

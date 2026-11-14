@@ -237,6 +237,12 @@ describe('核心推送门禁', () => {
         ]),
       }),
     );
+    expect(windows('packages/topos-core/src/tools/fs-read.ts')).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining(['test/tools/credential-read.test.ts']),
+      }),
+    );
     expect(windows('tools/core-test-plan.mjs')).toContainEqual(
       expect.objectContaining({
         packages: ['@topos/tools'],
