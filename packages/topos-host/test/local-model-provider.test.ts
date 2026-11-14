@@ -30,7 +30,7 @@ function profile(model: string) {
 
 describe('本机模型的桌面宿主接线', () => {
   it('原子添加渠道和模型，按会话选择调用子进程并回放前文', async () => {
-    const env = { PATH: '' };
+    const env = { PATH: '', CLAUDE_CONFIG_DIR: '' };
     await withHost(
       async (host) => {
         const call = (method: string, params: object) =>
