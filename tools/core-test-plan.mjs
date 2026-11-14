@@ -244,6 +244,12 @@ function addArchitectureAudits(files, workspaces, owners, add) {
   if (owners.has('@topos/cli')) {
     add('@topos/cli', ['test/package/']);
   }
+  if (global || owners.has('@topos/host')) {
+    add('@topos/host', [
+      'test/package/layer-boundaries.test.ts',
+      'test/package/dependency-audit.test.ts',
+    ]);
+  }
   if (owners.has('@topos/app')) {
     add('@topos/app', ['test/package/module-boundaries.test.ts']);
   }

@@ -12,6 +12,23 @@ const plan = (files: string[], scopeFiles = files) =>
   coreTestPlansForChanges(files, scopeFiles, loadWorkspacePackages(root), false, 'linux');
 
 describe('核心推送门禁', () => {
+  it('保留工具权限装配与宿主独立审计', () => {
+    expect(plan(['packages/topos-core/src/composition/tools.ts'])).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining(['test/composition/denied-roots-wire.test.ts']),
+      }),
+    );
+    expect(plan(['packages/topos-host/src/host.ts'])).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/host'],
+        tests: expect.arrayContaining([
+          'test/package/layer-boundaries.test.ts',
+          'test/package/dependency-audit.test.ts',
+        ]),
+      }),
+    );
+  });
   it('协议源码触发核心协议、架构审计与冒烟，但不触发下游整包或覆盖率', () => {
     const plans = plan(['packages/topos-core/src/protocol/frames.ts']);
     expect(plans).toContainEqual(
