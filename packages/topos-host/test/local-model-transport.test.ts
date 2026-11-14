@@ -54,3 +54,46 @@ describe('本机模型传输', () => {
     ]);
   });
 });
+
+it('启动 Codex 前覆盖已配置的 MCP，并在空环境中使用指定模型', async () => {
+  const transport = createLocalModelTransport(
+    'codex',
+    async function* (_args, _input, _signal, followup) {
+      expect(followup?.({ id: 2, result: { account: {} } })).toContain('config/read');
+      const start = JSON.parse(
+        followup?.({
+          id: 5,
+          result: { config: { mcp_servers: { service: { enabled: true } } } },
+        }) ?? '',
+      );
+      expect(start).toMatchObject({
+        method: 'thread/start',
+        params: {
+          model: 'gpt-6.1-sol',
+          approvalPolicy: 'never',
+          environments: [],
+          config: { 'mcp_servers.service.enabled': false },
+        },
+      });
+      yield { method: 'item/agentMessage/delta', params: { delta: '青色' } };
+      yield {
+        method: 'thread/tokenUsage/updated',
+        params: {
+          tokenUsage: { total: { inputTokens: 10, outputTokens: 2, cachedInputTokens: 3 } },
+        },
+      };
+      yield { method: 'turn/completed', params: { turn: { status: 'completed' } } };
+    },
+  );
+  const chunks = [];
+  for await (const chunk of transport.stream!(
+    { ...request, model: 'gpt-6.1-sol' },
+    { attempt: 1 },
+  )) {
+    chunks.push(chunk);
+  }
+  expect(chunks).toContainEqual({
+    type: 'usage',
+    usage: { inputTokens: 7, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 },
+  });
+});

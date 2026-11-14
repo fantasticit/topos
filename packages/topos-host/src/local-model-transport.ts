@@ -58,8 +58,6 @@ const CODEX_ARGS = [
   '--disable',
   'request_permissions_tool',
   '-c',
-  'mcp_servers={}',
-  '-c',
   'web_search="disabled"',
   '-c',
   'project_doc_max_bytes=0',
@@ -216,6 +214,18 @@ async function* streamClaude(
   throw localClientError('claude-code', 'failed');
 }
 
+function codexThreadConfig(frame: JsonObject): JsonObject {
+  const config = objectOf(objectOf(frame.result).config);
+  if (objectOf(frame.result).config === undefined) {
+    throw localClientError('codex', 'failed');
+  }
+  const mcpServers = Object.keys(objectOf(config.mcp_servers));
+  if (mcpServers.some((name) => !/^[a-zA-Z0-9_-]+$/.test(name))) {
+    throw localClientError('codex', 'failed');
+  }
+  return Object.fromEntries(mcpServers.map((name) => [`mcp_servers.${name}.enabled`, false]));
+}
+
 function codexFollowup(request: TransportRequest) {
   return (frame: JsonObject): string | undefined => {
     if (frame.error !== undefined) {
@@ -225,6 +235,9 @@ function codexFollowup(request: TransportRequest) {
       return line({ method: 'initialized' }) + rpc(2, 'account/read', { refreshToken: false });
     }
     if (frame.id === 2 && objectOf(frame.result).account !== null) {
+      return rpc(5, 'config/read', { includeLayers: false });
+    }
+    if (frame.id === 5) {
       return rpc(3, 'thread/start', {
         model: request.model,
         allowProviderModelFallback: false,
@@ -233,6 +246,7 @@ function codexFollowup(request: TransportRequest) {
         sandbox: 'read-only',
         environments: [],
         baseInstructions: CONVERSATION_INSTRUCTIONS,
+        config: codexThreadConfig(frame),
       });
     }
     if (frame.id === 3) {
