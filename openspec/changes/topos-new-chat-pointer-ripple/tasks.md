@@ -12,3 +12,6 @@
 - [x] 复现矮窗中几乎全部留白被内容轴遮罩清除，留存修复前 v2 初稿。
 - [x] 矮窗复现用例在旧版本因绘制区域始终为空而失败，修复后该用例与前两条用例全部通过。
 - [x] macOS 原生窗口在 840 × 365 下对照 v2，验证标题右侧的波纹扩散和停止后的消退。构建提交 `fc67dde0b`。[真机截图](./assets/live-short-dark-fc67dde0b.png) · [真机录屏](./assets/live-short-dark-fc67dde0b.mp4)
+
+- [x] 变基到主干后，在 macOS 原生窗口以构建 `619500d61` 重新拍摄。保留旧录屏作为矮窗修复的历史记录。
+  - [暗色 1080 × 700](./assets/live-dark-619500d61.png) · [亮色 1080 × 700](./assets/live-light-619500d61.png) · [窄窗 470 × 650](./assets/live-narrow-619500d61.png) · [矮窗 840 × 365](./assets/live-short-619500d61.png)
