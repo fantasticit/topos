@@ -9,6 +9,7 @@ import {
 } from '@topos/core';
 
 import type { ToposHost } from './host.js';
+import { withCurrentSessionStatus } from './session-list.js';
 import { byRecency } from './session-order.js';
 import type { HostSession } from './types.js';
 
@@ -53,7 +54,7 @@ export async function listVisibleSessions(host: ToposHost): Promise<readonly Hos
   const grouped = await Promise.all(
     (await listVisibleWorkspaces(host)).map(({ id }) => host.listSessions(id)),
   );
-  return byRecency(grouped.flat());
+  return withCurrentSessionStatus(host, byRecency(grouped.flat()));
 }
 
 export async function rememberVisibleWorkspace(

@@ -24,6 +24,19 @@ async function withoutHidden(
   return kept;
 }
 
+/** 历史及展示字段读取完毕后，以当前内存相位和运行标识收尾。 */
+export function withCurrentSessionStatus(
+  host: ToposHost,
+  sessions: readonly HostSession[],
+): readonly HostSession[] {
+  return sessions.map((session) => {
+    const current = host.sessions.get(session.sessionId);
+    return current?.workspaceId === session.workspaceId
+      ? { ...session, phase: current.phase, run: current.run }
+      : session;
+  });
+}
+
 export async function listHostSessions(
   host: ToposHost,
   workspaceId?: string,
@@ -33,7 +46,7 @@ export async function listHostSessions(
   const all = host.sessions.list().filter(visible);
   const target = workspaceId ?? host.selectedWorkspaceId;
   if (target === null || target === undefined) {
-    return byRecency(await withoutHidden(host, all));
+    return withCurrentSessionStatus(host, byRecency(await withoutHidden(host, all)));
   }
   /*
    * **内存里那一批也要按工作区收口。**
@@ -59,7 +72,7 @@ export async function listHostSessions(
   } catch {
     // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
     // 不该让整个客户端起不来。
-    return byRecency(await withoutHidden(host, live));
+    return withCurrentSessionStatus(host, byRecency(await withoutHidden(host, live)));
   }
   const restored = await restoredSessionsOf({
     historical,
@@ -79,5 +92,5 @@ export async function listHostSessions(
     target,
     byRecency([...dated, ...restored].filter(visible)),
   );
-  return titled.filter(listed);
+  return withCurrentSessionStatus(host, titled.filter(listed));
 }
