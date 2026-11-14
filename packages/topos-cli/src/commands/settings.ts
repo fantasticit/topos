@@ -26,8 +26,10 @@
  * `runtime.docs`。
  */
 import {
+  MAIN_MODEL_REQUIREMENTS,
   bootstrapFile,
   currentModelProfile,
+  isModelCompatible,
   readBootstrap,
   readSystemConfig,
   writeBootstrap,
@@ -338,7 +340,11 @@ function sharedApiProfileOf(doc: ModelProfileDoc): ReturnType<typeof currentMode
     return current;
   }
   const previous = currentModelProfile({ ...doc, currentId: doc.previousApiId ?? null });
-  return previous?.profile.protocol === 'local-client' ? null : previous;
+  return previous !== null &&
+    previous.profile.protocol !== 'local-client' &&
+    isModelCompatible(previous.profile, MAIN_MODEL_REQUIREMENTS)
+    ? previous
+    : null;
 }
 
 /**

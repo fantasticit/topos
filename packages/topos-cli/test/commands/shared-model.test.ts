@@ -192,6 +192,20 @@ describe('命令行读共用的模型档案', () => {
       model: '共用模型',
       apiKey: 'sk-共用',
     });
+
+    const editor = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
+    try {
+      const config = await readSystemConfig(editor.docs);
+      const models = upsertModelProfile(config.models, {
+        ...config.models.profiles.find((profile) => profile.id === 'p1')!,
+        purpose: 'embedding',
+        defaults: { purpose: 'embedding' },
+      });
+      await editor.docs.write(SYSTEM_CONFIG_KEY, JSON.stringify({ ...config, models }));
+    } finally {
+      editor.dispose();
+    }
+    expect((await settingsOf(temp)).endpoint).toBeUndefined();
   });
 
   it('环境变量仍然盖过共用档案——脚本化要能临时换个端点跑一次', async () => {
