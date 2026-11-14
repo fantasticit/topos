@@ -26,6 +26,7 @@
 - `control/rules/general-guidelines.md`：通用工作方法与增量验证。[plugin:core/agent-rules]
 - `control/rules/coding-standards.md`：代码、测试与静态检查标准。[plugin:core/agent-rules]
 - `control/rules/tdd-workflow.md`：Red → Green → Refactor → Wire。[plugin:core/agent-rules]
+- `control/rules/governance-debt.md`：设计裁决存放与工作区隔离的待纳管规则。[plugin:core/agent-rules]
 - `control/rules/git-workflow.md`：worktree、独立审查与推送。[plugin:core/agent-rules]
 - `control/rules/llm-as-dev.md`：实现过程与长任务处理。[plugin:core/agent-rules]
 - `control/rules/llm-as-judge.md`：方案与代码审查。[plugin:core/agent-rules]

@@ -76,12 +76,23 @@ describe('Sumi 产物由 Sumi 校验', () => {
       'control/bin/sumi-hook.cjs',
       'control/vendor/sumi-runtime.json',
       '.agents/skills/sumi-adopt/SKILL.md',
+      '.agents/commands/sumi/check.md',
       '.claude/commands/sumi/check.md',
+      '.claude/skills/sumi-adopt/SKILL.md',
+      '.cursor/rules/sumi-check.mdc',
       '.cursor/commands/sumi-check.md',
     ]) {
       expect(isSumiGeneratedAsset(file)).toBe(true);
     }
-    expect(isSumiGeneratedAsset('control/config.yaml')).toBe(false);
-    expect(isSumiGeneratedAsset('.agents/skills/desktop-packaging/SKILL.md')).toBe(false);
+    for (const file of [
+      'control/config.yaml',
+      '.agents/skills/desktop-packaging/SKILL.md',
+      '.agents/commands/sumi/nested/check.md',
+      '.claude/skills/sumi-adopt/notes.md',
+      '.cursor/rules/project-check.mdc',
+      '.cursor/rules/sumi-check.md',
+    ]) {
+      expect(isSumiGeneratedAsset(file)).toBe(false);
+    }
   });
 });

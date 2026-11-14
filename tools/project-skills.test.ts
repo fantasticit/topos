@@ -160,6 +160,16 @@ describe('项目 skill 组织', () => {
     expect(readFileSync(stub, 'utf8')).toBe(marker);
   });
 
+  test('没有 Sumi 生成标记的同前缀正文仍同步为项目技能', () => {
+    const root = temporaryRepository();
+    createSkill(root, 'sumi-local');
+    const entry = join(root, '.claude/skills/sumi-local/SKILL.md');
+
+    expect(syncProjectSkills({ repoRoot: root, mode: 'write' })).toEqual(['sumi-local']);
+    expect(existsSync(entry)).toBe(true);
+    expect(syncProjectSkills({ repoRoot: root, mode: 'check' })).toEqual(['sumi-local']);
+  });
+
   test('删除与重命名正文时清理旧入口，但不删除夹带文件的目录', () => {
     const root = temporaryRepository();
     createSkill(root, 'first-skill');
