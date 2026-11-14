@@ -34,6 +34,8 @@ import { createNodeProcessRunner } from '@/node/process-runner';
 import { credentialPaths, credentialReason, runtimeCriticalPaths } from '@/scope/runtime-access';
 import { createGlobTool, createGrepTool, createReadTool, type ToolContext } from '@/tools';
 
+import { createWorkspaceSearchEngine } from '@/tools/search-fs';
+
 import { makeFixture, type Fixture } from './support';
 
 /** 落在端点文件里的那把令牌。断言"没泄漏"时找的就是这个串。 */
@@ -176,10 +178,14 @@ describe('攻击者视角：Read + 绝对路径去拿控制面令牌', () => {
  */
 describe('攻击者视角：Grep 递归扫，令牌不许随命中行回来', () => {
   const runner = createNodeProcessRunner();
+  const searchOptions = () => ({
+    runner,
+    engine: process.platform === 'win32' ? createWorkspaceSearchEngine(fixture.ctx.fs) : undefined,
+  });
 
   it.each([...SANDBOX_MODES])('%s 档：把查找根指到数据根上，令牌一个字都不回来', async (mode) => {
     writeEndpoint(underHome('daemon.json'));
-    const grep = createGrepTool({ runner });
+    const grep = createGrepTool(searchOptions());
 
     const result = await grep.execute({ pattern: '"token"', path: home }, ctxWith(mode));
 
@@ -197,7 +203,7 @@ describe('攻击者视角：Grep 递归扫，令牌不许随命中行回来', ()
       const insideHome = path.join(fixture.root, '.topos');
       writeEndpoint(path.join(insideHome, 'daemon.json'));
       fixture.file('notes/scratch.md', `随手记一串：${DECOY}\n`);
-      const grep = createGrepTool({ runner });
+      const grep = createGrepTool(searchOptions());
 
       const result = await grep.execute(
         { pattern: '[0-9a-f]{64}' },
@@ -213,7 +219,7 @@ describe('攻击者视角：Grep 递归扫，令牌不许随命中行回来', ()
   it('被扣下的那几行说得出来：正文里点名了是凭证、是哪个文件', async () => {
     const insideHome = path.join(fixture.root, '.topos');
     writeEndpoint(path.join(insideHome, 'daemon.json'));
-    const grep = createGrepTool({ runner });
+    const grep = createGrepTool(searchOptions());
 
     const result = await grep.execute(
       { pattern: '"token"' },
@@ -228,7 +234,7 @@ describe('攻击者视角：Grep 递归扫，令牌不许随命中行回来', ()
     const insideHome = path.join(fixture.root, '.topos');
     writeEndpoint(path.join(insideHome, 'daemon.json'));
     fixture.file('notes/daemon.json', '{}');
-    const glob = createGlobTool({ runner });
+    const glob = createGlobTool(searchOptions());
 
     const result = await glob.execute(
       { pattern: '**/daemon.json' },
@@ -240,7 +246,7 @@ describe('攻击者视角：Grep 递归扫，令牌不许随命中行回来', ()
      * （不说等于把结果动过而不告诉模型），子串断言会被那一次命中，测不出东西。
      */
     const listed = result.output.split('\n');
-    expect(listed).toContain('notes/daemon.json');
+    expect(listed.map((entry) => entry.replaceAll('\\', '/'))).toContain('notes/daemon.json');
     expect(listed).not.toContain(path.relative(fixture.root, path.join(insideHome, 'daemon.json')));
   });
 });
