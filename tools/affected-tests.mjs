@@ -37,6 +37,8 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
+import { coreTestPlansForChanges } from './core-test-plan.mjs';
+export { coreTestPlansForChanges } from './core-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
 import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
@@ -517,10 +519,12 @@ export function runAffectedTestsForPush(
     !files.includes('pnpm-lock.yaml') &&
     !files.includes('package.json') &&
     portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
+  const planLegacy =
+    mode === 'native-windows' ? nativeWindowsTestPlansForChanges : testPlansForChanges;
   const plans =
-    mode === 'native-windows'
-      ? nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces)
-      : testPlansForChanges(scopeFiles, affected, workspaces, portableManifestOnly);
+    mode === 'core'
+      ? coreTestPlansForChanges(files, scopeFiles, workspaces, portableManifestOnly)
+      : planLegacy(scopeFiles, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
@@ -528,7 +532,7 @@ export function runAffectedTestsForPush(
   }
   const scopeProblem =
     // 覆盖率阻断按根清单缩小前的范围判定，与主干一致：根清单变化时主干全仓回归、不会因此阻断
-    mode === 'native-windows' ? null : longCoverageScopeProblem(lockScoped, workspaces);
+    mode === 'full' ? longCoverageScopeProblem(lockScoped, workspaces) : null;
   if (scopeProblem) {
     throw new Error(scopeProblem);
   }

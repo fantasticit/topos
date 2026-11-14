@@ -1,0 +1,289 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  assetAuditTestsOf,
+  isDocumentationFile,
+  isTestFile,
+  ownerOf,
+  pluginBoundaryAuditTestsOf,
+  repositoryTargetedTestsForFile,
+  SOURCE_AUDIT_TESTS,
+  targetedTestsForFile,
+} from './affected-test-scope.mjs';
+import { sharedUiTestsOf } from './shared-ui-test-targets.mjs';
+import { withBrowserTestPlans } from './browser-test-plan.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const manifest = JSON.parse(
+  readFileSync(new URL('../control/rules/core-modules.json', import.meta.url)),
+);
+const governanceFiles = [
+  'control/rules/core-modules.json',
+  'tools/affected-tests',
+  'tools/affected-push-git',
+  'tools/pre-push',
+  'tools/affected-test-',
+  'tools/core-test-plan',
+  'tools/push-test-batches',
+  'tools/verify-affected',
+  'control/flows/check.flow.yaml',
+  'tools/native-windows-test-plan',
+];
+const rootInputs = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//u, '');
+const matches = (file, prefixes) =>
+  prefixes.some((prefix) =>
+    prefix.endsWith('/') || !path.extname(prefix) ? file.startsWith(prefix) : file === prefix,
+  );
+const featurePath = (name) => `e2e/features/${name}.feature`;
+
+export function selectBdd(changedFiles) {
+  const files = changedFiles.map(normalized);
+  const all = manifest.bdd.map(({ feature }) => featurePath(feature));
+  const registered = new Set(all);
+  for (const file of files.filter((candidate) => candidate.startsWith('e2e/features/'))) {
+    if (!registered.has(file)) {
+      throw new Error(`BDD 场景未登记：${file}`);
+    }
+  }
+  const selected = new Set();
+  for (const file of files) {
+    if (
+      rootInputs.has(file) ||
+      matches(file, governanceFiles) ||
+      (file.startsWith('e2e/') && !file.startsWith('e2e/features/'))
+    ) {
+      return all;
+    }
+    if (registered.has(file)) {
+      selected.add(file);
+      continue;
+    }
+    if (/\.md$/u.test(file)) {
+      continue;
+    }
+    const hit = manifest.bdd.filter(({ sources }) => matches(file, sources));
+    if (hit.length) {
+      for (const { feature } of hit) {
+        selected.add(featurePath(feature));
+      }
+    } else if (/^packages\/[^/]+\/src\/.*\.[cm]?[jt]sx?$/u.test(file)) {
+      for (const feature of manifest.smoke) {
+        selected.add(featurePath(feature));
+      }
+    }
+  }
+  return [...selected].sort();
+}
+
+export function coreVitestPlans(changedFiles, scopeFiles, workspaces) {
+  const files = changedFiles.map(normalized);
+  const all =
+    scopeFiles.some((file) => rootInputs.has(file)) ||
+    files.includes('control/rules/core-modules.json');
+  return manifest.vitest.flatMap(({ sources, workspace, tests }) => {
+    const owner = workspaces.find(({ name }) => name === workspace);
+    if (!owner) {
+      return [];
+    }
+    if (
+      !all &&
+      !files.some(
+        (file) =>
+          !/\.md$/u.test(file) &&
+          (matches(file, sources) ||
+            matches(
+              file,
+              tests.map((test) => `${owner.directory}/${test}`),
+            )),
+      )
+    ) {
+      return [];
+    }
+    for (const test of tests) {
+      if (owner.absoluteDirectory && !existsSync(path.join(owner.absoluteDirectory, test))) {
+        throw new Error(`核心测试目标不存在：${owner.directory}/${test}`);
+      }
+    }
+    return [{ script: 'test:files', packages: [workspace], tests }];
+  });
+}
+
+function changedTests(files, workspaces, add) {
+  const owners = new Set();
+  for (const file of files) {
+    const owner = ownerOf(file, workspaces);
+    if (owner && isDocumentationFile(file, owner)) {
+      continue;
+    }
+    const configured = owner
+      ? targetedTestsForFile(file, owner)
+      : repositoryTargetedTestsForFile(file);
+    add(owner?.name ?? '@topos/tools', configured);
+    if (!owner) {
+      continue;
+    }
+    const relative = file.slice(owner.directory.length + 1);
+    if (relative.startsWith('src/') && /\.[cm]?[jt]sx?$/u.test(file)) {
+      owners.add(owner.name);
+    }
+    if (
+      isTestFile(file, owner) &&
+      /\.(?:test|spec)\.tsx?$/u.test(file) &&
+      (!owner.absoluteDirectory || existsSync(path.join(owner.absoluteDirectory, relative)))
+    ) {
+      add(owner.name, [relative]);
+    }
+  }
+  return owners;
+}
+
+function addArchitectureAudits(files, workspaces, owners, add) {
+  const global = files.some((file) => rootInputs.has(file));
+  const maps = [
+    assetAuditTestsOf(files),
+    pluginBoundaryAuditTestsOf(files, workspaces),
+    sharedUiTestsOf(files, workspaces, { validate: true }),
+  ];
+  for (const map of maps) {
+    for (const [name, tests] of map) {
+      add(name, tests);
+    }
+  }
+  for (const workspace of workspaces) {
+    if (global && workspace.name === '@topos/plugin-acceptance') {
+      add(workspace.name, ['test/package']);
+    }
+    if (workspace.sourceAuditDependencies?.some((name) => owners.has(name))) {
+      add(workspace.name, SOURCE_AUDIT_TESTS.get(workspace.name) ?? []);
+    }
+  }
+  for (const owner of workspaces) {
+    if (
+      (!owners.has(owner.name) &&
+        !files.some(
+          (file) =>
+            file.startsWith(`${owner.directory}/assets/`) ||
+            file.startsWith(`${owner.directory}/prompts/`),
+        )) ||
+      !owner.absoluteDirectory
+    ) {
+      continue;
+    }
+    for (const test of ['test/domain-neutral.test.ts', 'test/builtin-skills.test.ts']) {
+      if (existsSync(path.join(owner.absoluteDirectory, test))) {
+        add(owner.name, [test]);
+      }
+    }
+  }
+  if (
+    owners.has('@topos/core') ||
+    files.some((file) => file.startsWith('packages/topos-core/prompts/'))
+  ) {
+    add('@topos/core', [
+      'test/package/',
+      'test/prompt/builtin-sections.test.ts',
+      'test/composition/prompt-audits.test.ts',
+      'test/composition/builtin-assets.test.ts',
+    ]);
+  }
+  if (owners.has('@topos/cli')) {
+    add('@topos/cli', ['test/package/']);
+  }
+  if (owners.has('@topos/app')) {
+    add('@topos/app', ['test/package/module-boundaries.test.ts']);
+  }
+}
+
+export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, portable) {
+  const files = [...new Set([...changedFiles, ...scopeFiles].map(normalized))];
+  const selected = new Map();
+  const add = (name, tests) => {
+    if (!tests.length && !tests.size) {
+      return;
+    }
+    const current = selected.get(name) ?? new Set();
+    for (const test of tests) {
+      current.add(test);
+    }
+    selected.set(name, current);
+  };
+  const owners = changedTests(files, workspaces, add);
+  addArchitectureAudits(files, workspaces, owners, add);
+  for (const { packages, tests } of coreVitestPlans(files, scopeFiles, workspaces)) {
+    add(packages[0], tests);
+  }
+  if (files.some((file) => matches(file, governanceFiles))) {
+    add('@topos/tools', [
+      'affected-tests.test.ts',
+      'core-test-plan.test.ts',
+      'verify-affected.test.ts',
+    ]);
+  }
+  const native =
+    owners.has('topos-desktop') ||
+    files.some(
+      (file) =>
+        /^packages\/topos-desktop\/(?:src-tauri|scripts)\//u.test(file) && !/\.md$/u.test(file),
+    );
+  if (native) {
+    selected.delete('topos-desktop');
+  }
+  const plans = [...selected]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, tests]) => ({
+      script: 'test:files',
+      packages: [name],
+      tests: [...tests].sort(),
+    }));
+  if (native) {
+    plans.push({
+      script: portable ? 'test:portable' : 'test:desktop',
+      packages: ['topos-desktop'],
+    });
+  }
+  const features = selectBdd(files);
+  if (features.length) {
+    plans.push({ script: 'test:bdd', packages: [], tests: features });
+  }
+  return withBrowserTestPlans(plans, workspaces);
+}
+
+function gitFiles(args) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim());
+  }
+  return result.stdout.split('\0').filter(Boolean);
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const explicit = args.filter((arg) => arg !== '--run');
+  const files = explicit.length
+    ? explicit
+    : [
+        ...gitFiles(['diff', '--name-only', '-z', '--no-renames', 'HEAD', '--']),
+        ...gitFiles(['ls-files', '-z', '--others', '--exclude-standard']),
+      ];
+  const features = selectBdd(files);
+  if (!features.length) {
+    console.log('本次改动未命中核心 BDD 场景。');
+    return;
+  }
+  console.log(`受影响 BDD：pnpm test:bdd ${features.join(' ')}`);
+  if (args.includes('--run')) {
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', '--import', './e2e/source-exports.mjs', 'e2e/run.mjs', ...features],
+      { cwd: root, stdio: 'inherit' },
+    );
+    process.exitCode = result.status ?? 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

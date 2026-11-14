@@ -2249,25 +2249,21 @@ describe('pre-push 输入', () => {
         },
       });
       expect(invoked.status).toBe(0);
-      /*
-       * **这条断言此前只在 Windows 上成立。**
-       *
-       * `pre-push.mjs` 按平台选模式（`process.platform === 'win32' ? 'native-windows'
-       * : 'full'`），而两种模式的计划形状本来就不一样：Windows 那条跑「全影响面类型
-       * 检查 + 本次行为用例」两步，其余平台跑所属包的整包回归一步。断言里写的逐字是
-       * 前者，于是它在 macOS 与 Linux 上必红。
-       *
-       * 红了没人撞见，是因为 tools 的用例只在推送涉及 tools 文件时才跑——这条在 main
-       * 上躺了一周多。**按平台各钉一份，而不是把断言放宽到两边都能过**：放宽之后它就
-       * 再也说不出「这个平台该跑什么」，而那正是这条用例唯一的价值。
-       */
-      const expectedCalls =
-        process.platform === 'win32'
-          ? [
-              ['--recursive', '--filter', '@topos/core', 'run', 'typecheck'],
-              ['--filter', '@topos/core', 'exec', 'vitest', 'run', 'test/new.test.ts'],
-            ]
-          : [['--recursive', '--filter', '@topos/core', 'run', 'test:coverage']];
+      const expectedCalls = [
+        [
+          '--filter',
+          '@topos/core',
+          'exec',
+          'vitest',
+          'run',
+          'test/composition/builtin-assets.test.ts',
+          'test/composition/prompt-audits.test.ts',
+          'test/new.test.ts',
+          'test/package/',
+          'test/prompt/builtin-sections.test.ts',
+        ],
+        ['run', 'test:bdd', 'e2e/features/session-recovery.feature'],
+      ];
       expect(
         readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
           .trim()

@@ -27,7 +27,7 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
   const dir = options.dir ?? receiptsDirOf();
   const log = options.log ?? ((message) => process.stderr.write(message));
   const runTests = options.runTests ?? runAffectedTestsForPush;
-  const mode = options.mode ?? (process.platform === 'win32' ? 'native-windows' : 'full');
+  const mode = options.mode ?? 'core';
   const updates = parsePushUpdates(input);
   if (updates.length === 0) {
     // 没有待推更新时沿用原路径（它会打印「跳过测试」），不写回执：没有 HEAD 可对应。
@@ -75,7 +75,19 @@ if (invokedDirectly) {
   try {
     const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
     const force = process.argv.includes('--force');
-    runAffectedWithReceipt(pushInputForHead(repoRoot, 'origin'), repoRoot, 'origin', { force });
+    const input = pushInputForHead(repoRoot, 'origin');
+    if (process.argv.includes('--full')) {
+      runAffectedTestsForPush(
+        input,
+        repoRoot,
+        'origin',
+        undefined,
+        undefined,
+        process.platform === 'win32' ? 'native-windows' : 'full',
+      );
+    } else {
+      runAffectedWithReceipt(input, repoRoot, 'origin', { force });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`受影响测试验证失败：${message}\n`);

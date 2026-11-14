@@ -20,6 +20,10 @@ steps:
     use: core/exec
     with:
       argv: [node, control/checks/rule-corpus.mjs]
+  - id: tests/bdd-selection
+    use: core/exec
+    with:
+      argv: [node, tools/core-test-plan.mjs]
   - id: review-scope
     use: core/exec
     with:

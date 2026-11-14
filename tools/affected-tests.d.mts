@@ -31,6 +31,7 @@ export interface TestPlan {
     | 'test:audit'
     | 'test:files'
     | 'test:browser'
+    | 'test:bdd'
     | 'typecheck';
   readonly packages: string[];
   readonly tests?: string[];
@@ -100,7 +101,7 @@ export function runAffectedTestsForPush(
   remoteName: string,
   executePlan?: (plan: TestPlan, repoRoot: string) => void,
   write?: (message: string) => void,
-  mode?: 'full' | 'native-windows',
+  mode?: 'full' | 'native-windows' | 'core',
 ): AffectedTestRun;
 /** 整包回归表里重复了的项。`new Set` 对重复是静默去重，所以判据必须在构造之前。 */
 export function duplicatedCoverageFiles(entries: readonly string[]): string[];
@@ -147,3 +148,5 @@ export function withTsconfigPathsOnly(
   repoRoot: string,
   remoteName: string,
 ): WorkspacePackage[];
+
+export { coreTestPlansForChanges } from './core-test-plan.mjs';

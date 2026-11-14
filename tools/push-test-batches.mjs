@@ -44,6 +44,12 @@ const DESKTOP_TEST_ARGS = [
 ];
 
 export function pnpmArgsForPlan(plan) {
+  if (plan.script === 'test:bdd') {
+    if (!plan.tests?.length) {
+      throw new Error('BDD 门禁必须列出至少一个 feature。');
+    }
+    return ['run', 'test:bdd', ...plan.tests];
+  }
   if (plan.script === 'test:desktop') {
     return DESKTOP_TEST_ARGS;
   }
@@ -71,7 +77,7 @@ export function pnpmArgsForPlan(plan) {
 }
 
 export function pnpmBatchesForPlan(plan, platform = process.platform) {
-  const tests = ['test:files', 'test:audit', 'test:browser'].includes(plan.script)
+  const tests = ['test:files', 'test:audit', 'test:browser', 'test:bdd'].includes(plan.script)
     ? plan.tests
     : undefined;
   return splitTestArguments(pnpmArgsForPlan(plan), tests, platform);

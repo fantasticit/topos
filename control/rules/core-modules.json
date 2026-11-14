@@ -1,0 +1,132 @@
+{
+  "vitest": [
+    {
+      "sources": ["packages/topos-core/src/protocol/"],
+      "workspace": "@topos/core",
+      "tests": ["test/protocol/"]
+    },
+    {
+      "sources": [
+        "packages/topos-core/src/scope/",
+        "packages/topos-core/src/security/",
+        "packages/topos-core/src/tools/guard",
+        "packages/topos-core/src/exec/"
+      ],
+      "workspace": "@topos/core",
+      "tests": ["test/scope/", "test/security/", "test/exec/"]
+    },
+    {
+      "sources": [
+        "packages/topos-core/src/store/",
+        "packages/topos-core/src/session/",
+        "packages/topos-core/src/loop/"
+      ],
+      "workspace": "@topos/core",
+      "tests": ["test/store/", "test/session/", "test/loop/"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/session-",
+        "packages/topos-host/src/run-",
+        "packages/topos-host/src/input-idempotency",
+        "packages/topos-host/src/budget"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/queued-race.test.ts",
+        "test/queue-control.test.ts",
+        "test/session-input-claim.test.ts",
+        "test/lock-ownership.test.ts",
+        "test/session-list-workspace-scope.test.ts",
+        "test/session-protocol-directory.test.ts",
+        "test/plugin-lifecycle-interrupt-wire.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/host-security",
+        "packages/topos-host/src/security-",
+        "packages/topos-host/src/bootstrap-credential",
+        "packages/topos-host/src/process-grant",
+        "packages/topos-host/src/token",
+        "packages/topos-host/src/ticket",
+        "packages/topos-host/src/ws.ts",
+        "packages/topos-host/src/http-face.ts",
+        "packages/topos-host/src/plugin-"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/security-governance.test.ts",
+        "test/security-rpc.test.ts",
+        "test/process-grant-rpc.test.ts",
+        "test/plugin-data-scopes.test.ts",
+        "test/plugin-process-scope.test.ts",
+        "test/plugin-call-scope-rpc.test.ts",
+        "test/plugin-call-scope-close-rpc.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-cli/src/commands/"],
+      "workspace": "@topos/cli",
+      "tests": [
+        "test/commands/session-protocol-directory.test.ts",
+        "test/commands/home-isolation.test.ts",
+        "test/commands/approval.test.ts",
+        "test/plugin-cli-wire.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-contract/src/",
+        "packages/topos-plugin-runtime/src/",
+        "packages/topos-plugin-node-api/src/",
+        "packages/topos-plugin-ui-api/src/",
+        "distribution/topos-plugin-bundles.json"
+      ],
+      "workspace": "@topos/plugin-runtime",
+      "tests": [
+        "test/activation.test.ts",
+        "test/bundled-loader.test.ts",
+        "test/protocol-negotiation.test.ts",
+        "test/runtime-dependencies.test.ts",
+        "test/plugin-enablement.test.ts",
+        "test/data-scopes.test.ts",
+        "test/plugin-peer-access.test.ts",
+        "test/native-capability-gate.test.ts",
+        "test/scope.test.ts"
+      ]
+    }
+  ],
+  "bdd": [
+    {
+      "feature": "session-recovery",
+      "sources": [
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/session-",
+        "packages/topos-host/src/history-replay",
+        "packages/topos-core/src/session/",
+        "packages/topos-core/src/store/"
+      ]
+    },
+    {
+      "feature": "run-outcome",
+      "sources": [
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/run-",
+        "packages/topos-host/src/session-table",
+        "packages/topos-core/src/loop/"
+      ]
+    },
+    {
+      "feature": "plugin-command",
+      "sources": [
+        "packages/topos-cli/src/",
+        "packages/topos-plugin-runtime/src/",
+        "packages/topos-plugin-contract/src/",
+        "distribution/topos-plugin-bundles.json"
+      ]
+    }
+  ],
+  "smoke": ["session-recovery"]
+}
