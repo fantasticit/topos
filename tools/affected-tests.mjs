@@ -40,7 +40,7 @@ import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs'
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import {
   coreTestPlansForChanges as buildCorePlans,
-  withLegacyBrowserPlans,
+  withLegacySpecializedPlans,
 } from './core-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
 import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
@@ -379,7 +379,7 @@ export function coreTestPlansForChanges(files, scopeFiles, workspaces, portableM
     workspaces,
     isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly),
   );
-  return withLegacyBrowserPlans(core, legacy, workspaces, affected);
+  return withLegacySpecializedPlans(core, legacy, workspaces, affected);
 }
 
 function pnpmResult(repoRoot, args, stdio = 'pipe') {

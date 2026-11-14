@@ -24,7 +24,8 @@
         "test/tools/fs-tools.test.ts",
         "test/tools/edit.test.ts",
         "test/tools/credential-read.test.ts",
-        "test/tools/runtime-write.test.ts"
+        "test/tools/runtime-write.test.ts",
+        "test/tools/search.test.ts"
       ]
     },
     {

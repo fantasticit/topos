@@ -39,7 +39,7 @@ describe('核心推送门禁', () => {
     expect(plan(['packages/topos-core/src/tools/guard.ts'])).toContainEqual(
       expect.objectContaining({
         packages: ['@topos/core'],
-        tests: expect.arrayContaining(['test/tools/fs-scope.test.ts']),
+        tests: expect.arrayContaining(['test/tools/fs-scope.test.ts', 'test/tools/search.test.ts']),
       }),
     );
     expect(plan(['packages/topos-app/vite-plugin-host.ts'])).toContainEqual(
@@ -87,6 +87,15 @@ describe('核心推送门禁', () => {
       packages: ['@topos/plugin-acceptance'],
     });
   });
+
+  it.each(['package.json', 'pnpm-lock.yaml', 'packages/topos-host/src/bootstrap-credential.ts'])(
+    '原有桌面专项的依赖 %s 仍触发桌面验收',
+    (file) => {
+      expect(plan([file]).filter(({ script }) => script === 'test:desktop')).toEqual([
+        { script: 'test:desktop', packages: ['topos-desktop'] },
+      ]);
+    },
+  );
 
   it('桌面验证配置变动触发桌面专项', () => {
     for (const file of ['vitest.push.config.ts', 'tsconfig.json', 'test/window-rescue.test.ts']) {

@@ -267,7 +267,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
   return withBrowserTestPlans(plans, workspaces);
 }
 
-export function withLegacyBrowserPlans(
+export function withLegacySpecializedPlans(
   core,
   legacy,
   workspaces,
@@ -281,16 +281,20 @@ export function withLegacyBrowserPlans(
           .map(({ name }) => name)
           .sort()
       : [];
-  const specialized = legacy.filter((plan) => plan.script === 'test:browser');
+  const specialized = legacy.filter(({ script }) =>
+    ['test:browser', 'test:desktop', 'test:portable'].includes(script),
+  );
   const covered = new Set(
-    specialized.filter(({ tests }) => !tests).flatMap(({ packages }) => packages),
+    specialized
+      .filter(({ script, tests }) => script === 'test:browser' && !tests)
+      .flatMap(({ packages }) => packages),
   );
   const keys = new Set(specialized.map((plan) => JSON.stringify(plan)));
   return [
     ...core.filter(
       (plan) =>
-        plan.script !== 'test:browser' ||
-        (!covered.has(plan.packages[0]) && !keys.has(JSON.stringify(plan))),
+        !keys.has(JSON.stringify(plan)) &&
+        (plan.script !== 'test:browser' || !covered.has(plan.packages[0])),
     ),
     ...specialized,
     ...(checked.length ? [{ script: 'typecheck', packages: checked }] : []),
