@@ -1,3 +1,8 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { parseGitSubcommands, shouldBlock } from './guard-git-branch.mjs';
 
@@ -232,5 +237,51 @@ describe('Git 受保护分支门禁', () => {
     expect(parseGitSubcommands('git -c user.name=x push origin main')).toEqual([
       { sub: 'push', args: ['origin', 'main'], globalArgs: ['-c', 'user.name=x'] },
     ]);
+  });
+});
+
+describe('Git 守卫的工具事件入口', () => {
+  test.each([
+    ['guard-git-branch.mjs', 'git push origin main', 2],
+    ['guard-push-review.mjs', 'git push origin --all', 2],
+  ] as const)('%s 放行补丁中的命令示例，拦截真实 Shell 命令', (script, command, denied) => {
+    const entry = fileURLToPath(new URL(script, import.meta.url));
+    const cwd = mkdtempSync(join(tmpdir(), 'topos-guard-event-'));
+    try {
+      execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd });
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=Topos Test',
+          '-c',
+          'user.email=tester@localhost',
+          'commit',
+          '--allow-empty',
+          '--quiet',
+          '-m',
+          '初始化',
+        ],
+        { cwd },
+      );
+      for (const [tool, text, expected] of [
+        [
+          'apply_patch',
+          `*** Begin Patch\n*** Add File: example.md\n+ ${command}\n*** End Patch`,
+          0,
+        ],
+        ['Bash', command, denied],
+        ['Shell', command, denied],
+      ] as const) {
+        const result = spawnSync(process.execPath, [entry], {
+          cwd,
+          input: JSON.stringify({ tool_name: tool, tool_input: { command: text } }),
+          encoding: 'utf8',
+        });
+        expect(result.status, result.stderr).toBe(expected);
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
