@@ -34,6 +34,12 @@ const governanceFiles = [
   'tools/native-windows-test-plan',
 ];
 const rootInputs = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const governanceTests = [
+  'affected-tests.test.ts',
+  'affected-tests-receipt.test.ts',
+  'core-test-plan.test.ts',
+  'verify-affected.test.ts',
+];
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//u, '');
 const matches = (file, prefixes) =>
   prefixes.some((prefix) =>
@@ -139,10 +145,15 @@ function windowsCorePlans(files, scopeFiles, affected, workspaces) {
       ) ||
       manifest.bdd.some(
         ({ feature, sources }) => features.includes(featurePath(feature)) && matches(file, sources),
-      ),
+      ) ||
+      (file.startsWith('tools/') && matches(file, governanceFiles)),
   );
+  const vitest = coreVitestPlans(changed, scopeFiles, workspaces, 'win32');
+  if (changed.some((file) => matches(file, governanceFiles))) {
+    vitest.push({ script: 'test:files', packages: ['@topos/tools'], tests: governanceTests });
+  }
   const plans = nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces, false, {
-    vitest: coreVitestPlans(changed, scopeFiles, workspaces, 'win32'),
+    vitest,
     coveredFiles,
   });
   return features.length
@@ -255,12 +266,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     add(packages[0], tests);
   }
   if (files.some((file) => matches(file, governanceFiles))) {
-    add('@topos/tools', [
-      'affected-tests.test.ts',
-      'affected-tests-receipt.test.ts',
-      'core-test-plan.test.ts',
-      'verify-affected.test.ts',
-    ]);
+    add('@topos/tools', governanceTests);
   }
   const native =
     owners.has('topos-desktop') ||

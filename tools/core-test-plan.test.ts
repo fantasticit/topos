@@ -212,6 +212,27 @@ describe('核心推送门禁', () => {
     );
   });
 
+  it('Windows 跑通真实写入护栏与门禁自测', () => {
+    const workspaces = loadWorkspacePackages(root);
+    const windows = (file: string) =>
+      coreTestPlansForChanges([file], [file], workspaces, false, 'win32');
+    expect(windows('packages/topos-core/src/tools/fs-write.ts')).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining([
+          'test/tools/fs-tools.test.ts',
+          'test/tools/runtime-write.test.ts',
+        ]),
+      }),
+    );
+    expect(windows('tools/core-test-plan.mjs')).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/tools'],
+        tests: expect.arrayContaining(['core-test-plan.test.ts']),
+      }),
+    );
+  });
+
   it('改动公共夹具时运行全部场景，拒绝未登记的场景文件', () => {
     expect(selectBdd(['e2e/support/host.ts'])).toHaveLength(3);
     expect(() => selectBdd(['package.json', 'e2e/features/unregistered.feature'])).toThrow(

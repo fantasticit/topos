@@ -23,7 +23,11 @@
       "windowsTests": [
         "test/scope/runtime-access.test.ts",
         "test/security/approval-policy.test.ts",
-        "test/exec/chain-selection.test.ts"
+        "test/exec/chain-selection.test.ts",
+        "test/tools/fs-tools.test.ts",
+        "test/tools/fs-scope.test.ts",
+        "test/tools/runtime-write.test.ts",
+        "test/tools/edit.test.ts"
       ],
       "tests": [
         "test/scope/",
