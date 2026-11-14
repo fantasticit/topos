@@ -77,7 +77,12 @@ export async function restoredSessionsOf(options: {
     }
     restored.push(
       withCreatedAt(
-        { sessionId: entry.sessionId, workspaceId: options.workspaceId, phase: 'idle' },
+        {
+          sessionId: entry.sessionId,
+          workspaceId: options.workspaceId,
+          phase: 'idle',
+          statusRevision: 0,
+        },
         entry.createdAt,
       ),
     );

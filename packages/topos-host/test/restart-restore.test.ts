@@ -96,7 +96,10 @@ describe('重启之后', () => {
     try {
       second.selectWorkspace('w1');
       const listed = await second.listSessions('w1');
-      expect(listed.map((one) => one.sessionId)).toContain('yesterday');
+      expect(listed.find((one) => one.sessionId === 'yesterday')).toMatchObject({
+        phase: 'idle',
+        statusRevision: 0,
+      });
 
       const seen: unknown[] = [];
       second.attach((envelope) => seen.push(envelope), 'yesterday', 0);
