@@ -1,5 +1,4 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 
 // 只使用工作区公开导出，按包清单从 dist 投影回本次检出的源码。
 const packages = new URL('../packages/', import.meta.url);
@@ -23,8 +22,6 @@ for (const directory of readdirSync(packages, { withFileTypes: true })) {
   }
 }
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    return nextResolve(exportsByName.get(specifier) ?? specifier, context);
-  },
-});
+export function resolve(specifier, context, nextResolve) {
+  return nextResolve(exportsByName.get(specifier) ?? specifier, context);
+}

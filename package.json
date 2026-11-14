@@ -32,7 +32,7 @@
     "plugin:catalog": "pnpm --filter @topos/plugin-contract build && pnpm --filter @topos/plugin-node-api build && pnpm --filter @topos/plugin-runtime build && node tools/generate-plugin-catalog.mjs",
     "verify": "node tools/verify-files.mjs",
     "prepare": "husky",
-    "test:bdd": "node --import tsx --import ./e2e/source-exports.mjs e2e/run.mjs",
+    "test:bdd": "node --import tsx --import ./e2e/register-source-exports.mjs e2e/run.mjs",
     "test:bdd:affected": "node tools/core-test-plan.mjs --run"
   },
   "devDependencies": {

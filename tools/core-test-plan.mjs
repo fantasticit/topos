@@ -340,7 +340,14 @@ function main() {
   if (args.includes('--run')) {
     const result = spawnSync(
       process.execPath,
-      ['--import', 'tsx', '--import', './e2e/source-exports.mjs', 'e2e/run.mjs', ...features],
+      [
+        '--import',
+        'tsx',
+        '--import',
+        './e2e/register-source-exports.mjs',
+        'e2e/run.mjs',
+        ...features,
+      ],
       { cwd: root, stdio: 'inherit' },
     );
     process.exitCode = result.status ?? 1;
