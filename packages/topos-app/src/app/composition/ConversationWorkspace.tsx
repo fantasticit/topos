@@ -7,6 +7,7 @@ import {
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad } from '@/app/composition/Launchpad.js';
+import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -74,6 +75,7 @@ export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
+  reduceMotion?: boolean | undefined;
   userName: string;
   current: AppState['sessions'][number] | undefined;
   transcript: TranscriptState;
@@ -410,6 +412,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
             className={cx(styles.body, styles.bodyCentered)}
             data-scroll-pane="true"
           >
+            <LaunchpadRipple reduceMotion={props.reduceMotion} />
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}

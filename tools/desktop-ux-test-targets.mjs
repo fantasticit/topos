@@ -1,5 +1,10 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
+  ...[
+    'packages/topos-app/src/app/composition/LaunchpadRipple.tsx',
+    'packages/topos-app/src/app/composition/launchpad-ripple.module.css',
+    'packages/topos-app/src/app/composition/launchpad-ripple.ts',
+  ].map((file) => [file, ['test/integration/launchpad-ripple.browser.test.ts']]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
