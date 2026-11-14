@@ -198,8 +198,10 @@ export async function loadWorkspaceScope(
    * **命令表仍在选中之后读**：宿主按「当前工作区」合入工作区级保留名，选中之前读到的
    * 那一份可能把此刻该拒的命令放进了输入框。
    */
-  const [sessions, { experts }] = await Promise.all([
-    listAllSessions(bridge, workspaceId),
+  const [, { experts }] = await Promise.all([
+    listAllSessions(bridge, workspaceId).then((sessions) =>
+      dispatch({ type: 'hydrate', sessions }),
+    ),
     loadWorkspaceAssets(bridge, workspaceId),
     bridge
       .call('workspace.select', { workspaceId })
@@ -223,7 +225,6 @@ export async function loadWorkspaceScope(
    */
   dispatch({
     type: 'hydrate',
-    sessions,
     experts,
     openedWorkspaceId: workspaceId,
   });
