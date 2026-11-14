@@ -73,7 +73,7 @@ GitHub 与任务监控并列，由通用插件页签槽承载。仓库和 Issue�
 
 ## UX v6 组件规范与列表缓存
 
-2026-11-14，用户确认 v6。设计源为 [原型](assets/github-sidebar-v6-preview.jsx) 和 [样式](assets/github-sidebar-v6-style.css)。
+2026-11-14，用户确认 v6。设计源为 [原型](assets/github-sidebar-v6-preview.jsx.txt) 和 [样式](assets/github-sidebar-v6-style.css)。
 
 ![S11 亮暗列表与窄栏](assets/github-sidebar-v6.png)
 ![S12 首次载入](assets/github-sidebar-v6-loading.png)

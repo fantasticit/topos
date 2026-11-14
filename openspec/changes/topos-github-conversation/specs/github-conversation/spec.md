@@ -40,7 +40,7 @@ S9 验收同工作区跨会话和重启恢复、不同工作区隔离、仓库�
 
 ## UX v6 已确认
 
-2026-11-14 · [设计源](../../assets/github-sidebar-v6-preview.jsx)
+2026-11-14 · [设计源](../../assets/github-sidebar-v6-preview.jsx.txt)
 
 ![S11 列表与后台更新](../../assets/github-sidebar-v6.png)
 ![S12 首次载入](../../assets/github-sidebar-v6-loading.png)
