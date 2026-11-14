@@ -25,7 +25,7 @@
 - 所有回复使用简体中文，包括代码注释、commit message、PR 描述等文字内容（代码本身、变量名、函数名保持英文）。
 - 用户指令始终高于本文件与 `control/rules/` 下的所有规则。
 - 通用工作方法与效率准则见 `control/rules/general-guidelines.md`，本文件不再重复。
-- `openspec/changes/topos-*` 是**设计决策的唯一载体**（`proposal.md` / `design.md` / `tasks.md` / `specs/*/spec.md`）。**不再走九阶段 OpenSpec 流程**，新工作直接写代码 + 测试；但若要留下提案、裁决或任务清单，必须写成该目录下一份 change。禁止 `docs/superpowers/` 或其它平行 spec/plan 树。改动碰到某条既有裁决时，去对应 change 里读它当初为什么那么定。 [rubric:architecture#R3]
+- 设计裁决的存放位置和 OpenSpec 工作方式见 [待纳管规则](control/rules/governance-debt.md#设计裁决)。
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。 [rubric:behavior#discriminating-evidence]
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。 [rubric:behavior#discriminating-evidence]
 - 打桌面端安装包（macOS dmg / Windows 安装版与免安装版）时，**使用 `desktop-packaging` 技能**。交叉编译最容易安静打出一个"装得上、起不来"的包——那里记着三样必须换成目标平台的料，以及每次都要做的 `file -b` 校验。 [rubric:behavior#discriminating-evidence]
@@ -61,7 +61,7 @@
 - **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `control/rules/ux-design-workflow.md`）。**初稿该画成什么样另有一份原则**（`control/rules/ux-design-principles.md`）：三档信息密度、不许用折叠解决「多」、缺省态不摆标记、状态判据只有一处且不只靠颜色、Motion 三帧与减少动态效果版、同一份内容同一时刻只出现一次、不许把内部标识吐给用户。界面任务从 `impeccable` 技能起步。 [rubric:ux#design-evidence]
 - **变异检验是标准动作**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
 - **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
-- 每项新增功能或 bug 修复必须新建独占 worktree；默认基于最新中心仓 `main`，明确依赖未合并分支时可基于该依赖分支；任务、worktree、分支、PR 一一对应，同一任务续作复用自己的 worktree [plugin:topos/branch-guard]
+- 独占 worktree、分支和 PR 的对应关系见 [待纳管规则](control/rules/governance-debt.md#工作区隔离)与 [Git 工作流](control/rules/git-workflow.md)。
 - **派子代理做长任务（超过约 100 轮）时，诊断与实现分成两个代理**：第一个只定位根因、产出写进文件的诊断结论，第二个从零上下文读结论去实现（细则与实测数据见 `control/rules/llm-as-dev.md` §6）
 - AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁 [plugin:gov/protected-paths]
 - 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）

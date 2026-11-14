@@ -8,5 +8,6 @@ steps:
         - AGENTS.md
         - CLAUDE.md
         - control/rules/development.md
+        - control/rules/governance-debt.md
         - control/rules/project-architecture.md
         - control/rules/boundaries.md

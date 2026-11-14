@@ -244,7 +244,7 @@ describe('Git 守卫的工具事件入口', () => {
   test.each([
     ['guard-git-branch.mjs', 'git push origin main', 2],
     ['guard-push-review.mjs', 'git push origin --all', 2],
-  ] as const)('%s 放行补丁中的命令示例，拦截真实 Shell 命令', (script, command, denied) => {
+  ] as const)('%s 按工具事件判断是否拦截命令', (script, command, denied) => {
     const entry = fileURLToPath(new URL(script, import.meta.url));
     const cwd = mkdtempSync(join(tmpdir(), 'topos-guard-event-'));
     try {
@@ -272,6 +272,8 @@ describe('Git 守卫的工具事件入口', () => {
         ],
         ['Bash', command, denied],
         ['Shell', command, denied],
+        [undefined, command, denied],
+        [null, command, denied],
       ] as const) {
         const result = spawnSync(process.execPath, [entry], {
           cwd,
