@@ -69,6 +69,7 @@ export function runLocalClient(client: LocalClient, env: NodeJS.ProcessEnv): Run
       cwd: tmpdir(),
       env,
       detached: true,
+      windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     child.stderr.resume();
