@@ -72,7 +72,11 @@ export async function prepareSession(host: ToposHost) {
 
 export type Status = Extract<AgentEnvelope, { type: 'status' }>;
 
-export async function observeRun(host: ToposHost, text: string, afterSubmit?: () => Promise<void>) {
+export async function observeRun(
+  host: ToposHost,
+  text: string,
+  options: { attach?: boolean } = {},
+) {
   let running = false;
   let userFrameId: string | undefined;
   const { promise, resolve } = Promise.withResolvers<Status>();
@@ -102,9 +106,10 @@ export async function observeRun(host: ToposHost, text: string, afterSubmit?: ()
   };
   const unsubscribe = host.onEnvelope(listener);
   try {
-    await host.attach(listener, sessionId, 0);
+    if (options.attach !== false) {
+      await host.attach(listener, sessionId, 0);
+    }
     await host.submit(sessionId, text, 'workspace-write');
-    await afterSubmit?.();
     return { status: await promise, userFrameId };
   } finally {
     unsubscribe();

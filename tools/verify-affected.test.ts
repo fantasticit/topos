@@ -136,6 +136,23 @@ describe('受影响测试与回执的联动', () => {
     expect(verifyReceipt(root, { dir }).receipt?.base).toBe(base);
   });
 
+  test('测试期间默认分支变化时不写出旧基准回执', () => {
+    const { root, head } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const input = pushInputForHead(root, 'origin');
+    expect(() =>
+      runAffectedWithReceipt(input, root, 'origin', {
+        dir,
+        log: () => {},
+        runTests: () => {
+          git(root, 'update-ref', 'refs/remotes/origin/main', head);
+          return { plans: [plan] };
+        },
+      }),
+    ).toThrow(/推送基准发生变化/u);
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
   test('--force 忽略已有回执重新运行', () => {
     const { root } = repositoryWithRemote();
     const dir = receiptsDir();

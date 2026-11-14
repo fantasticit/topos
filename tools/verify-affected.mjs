@@ -20,6 +20,15 @@ import { receiptsDirOf, verifyReceipt, writeReceiptForHead } from './affected-te
 
 const ZERO_OID = '0'.repeat(40);
 
+function pushBases(updates, repoRoot, remoteName) {
+  return new Set(
+    updates.map((update) => {
+      const ref = baseForUpdate(repoRoot, remoteName, update);
+      return ref === null ? null : git(repoRoot, ['rev-parse', `${ref}^{commit}`]).trim();
+    }),
+  );
+}
+
 /**
  * 跑受影响测试并写回执；同一 tree 和基线已有回执时跳过。
  * 返回 `{ skipped, plans, receiptPath }`。`runTests` 可注入，便于不起 pnpm 的单测。
@@ -36,12 +45,7 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
     return { skipped: false, plans: [], receiptPath: null };
   }
   validatePushContext(updates, repoRoot);
-  const bases = new Set(
-    updates.map((update) => {
-      const ref = baseForUpdate(repoRoot, remoteName, update);
-      return ref === null ? null : git(repoRoot, ['rev-parse', `${ref}^{commit}`]).trim();
-    }),
-  );
+  const bases = pushBases(updates, repoRoot, remoteName);
   const [base] = bases;
   if (!options.force && bases.size === 1) {
     const existing = verifyReceipt(repoRoot, { dir });
@@ -59,6 +63,10 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
   const { plans } = runTests(input, repoRoot, remoteName, undefined, undefined, mode);
   if (bases.size !== 1) {
     return { skipped: false, plans, receiptPath: null };
+  }
+  const after = pushBases(updates, repoRoot, remoteName);
+  if (after.size !== 1 || !after.has(base)) {
+    throw new Error('测试期间推送基准发生变化，请按最新基准重新运行受影响测试。');
   }
   const written = writeReceiptForHead(repoRoot, plans, { dir, base });
   log(`已写入受影响测试回执：${written.path}\n`);

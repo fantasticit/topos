@@ -65,7 +65,8 @@ When('用户重启宿主并继续同一会话', async function (this: World) {
   const host = await restart(this);
   assert.ok((await host.listSessions(workspaceId)).some((item) => item.sessionId === sessionId));
   // 不先 attach，保持对直接向冷会话提交这条路径的验证。
-  await host.submit(sessionId, next, 'workspace-write');
+  const { status } = await observeRun(host, next, { attach: false });
+  assert.equal(status.reason, undefined);
 });
 
 Then('历史会话仍可见，下一次模型请求包含前后两轮输入', async function (this: World) {
@@ -73,12 +74,6 @@ Then('历史会话仍可见，下一次模型请求包含前后两轮输入', as
   const frames: AgentEnvelope[] = [];
   await this.host.replayHistory((frame) => frames.push(frame), sessionId);
   assert.ok(JSON.stringify(frames).includes(first));
-  // 宿主 submit 只完成派发，等待实际模型调用，避免靠执行机速度断言。
-  const { setTimeout } = await import('node:timers/promises');
-  const deadline = Date.now() + 3000;
-  while (!this.model.requests.length && Date.now() < deadline) {
-    await setTimeout(10);
-  }
   assert.equal(this.model.requests.length, 1);
   const request = JSON.stringify(this.model.requests[0]);
   assert.ok(request.includes(first));
