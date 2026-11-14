@@ -97,12 +97,13 @@ function exactTestPlans(files, workspaces) {
   }));
 }
 
-function directlyChangedProductionNames(files, workspaces) {
+function directlyChangedProductionNames(files, workspaces, coveredFiles) {
   const names = new Set();
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
     if (
       owner &&
+      !coveredFiles.has(file) &&
       !isDocumentationFile(file, owner) &&
       !isTestFile(file, owner) &&
       !isSharedUiSource(file)
@@ -122,7 +123,7 @@ export function nativeWindowsTestPlansForChanges(
   names,
   workspaces,
   _portableManifestOnly,
-  { vitest = [], bddOwners = [] } = {},
+  { vitest = [], coveredFiles = [] } = {},
 ) {
   const exact = exactTestPlans(files, workspaces);
   const desktop = files.map(normalized).some((file) => {
@@ -136,11 +137,11 @@ export function nativeWindowsTestPlansForChanges(
   } of [...exact, ...vitest]) {
     addTests(testsByPackage, name, tests);
   }
-  const tested = new Set([...testsByPackage.keys(), ...bddOwners]);
+  const tested = new Set(exact.flatMap((plan) => plan.packages));
   if (desktop) {
     tested.add('topos-desktop');
   }
-  const untested = directlyChangedProductionNames(files, workspaces).filter(
+  const untested = directlyChangedProductionNames(files, workspaces, new Set(coveredFiles)).filter(
     (name) => !tested.has(name),
   );
   if (untested.length > 0) {

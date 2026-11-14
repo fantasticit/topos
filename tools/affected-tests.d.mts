@@ -80,7 +80,7 @@ export function nativeWindowsTestPlansForChanges(
   names: readonly string[],
   workspaces: readonly WorkspacePackage[],
   portableManifestOnly?: boolean,
-  coverage?: { vitest?: readonly TestPlan[]; bddOwners?: readonly string[] },
+  coverage?: { vitest?: readonly TestPlan[]; coveredFiles?: readonly string[] },
 ): TestPlan[];
 export function pnpmArgsForPlan(plan: TestPlan): string[];
 export function pnpmBatchesForPlan(plan: TestPlan, platform?: string): string[][];

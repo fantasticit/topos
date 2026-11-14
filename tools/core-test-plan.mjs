@@ -129,17 +129,21 @@ export function coreVitestPlans(changedFiles, scopeFiles, workspaces, platform) 
 function windowsCorePlans(files, scopeFiles, affected, workspaces) {
   const changed = [...new Set([...files, ...scopeFiles].map(normalized))];
   const features = selectBdd(withoutRetiredFeatures(changed));
-  const bddOwners = changed
-    .filter((file) =>
+  const coveredFiles = changed.filter(
+    (file) =>
+      manifest.vitest.some(
+        ({ sources, workspace, windowsTests }) =>
+          windowsTests.length &&
+          matches(file, sources) &&
+          workspaces.some(({ name }) => name === workspace),
+      ) ||
       manifest.bdd.some(
         ({ feature, sources }) => features.includes(featurePath(feature)) && matches(file, sources),
       ),
-    )
-    .map((file) => ownerOf(file, workspaces)?.name)
-    .filter(Boolean);
+  );
   const plans = nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces, false, {
     vitest: coreVitestPlans(changed, scopeFiles, workspaces, 'win32'),
-    bddOwners,
+    coveredFiles,
   });
   return features.length
     ? [...plans, { script: 'test:bdd', packages: [], tests: features }]

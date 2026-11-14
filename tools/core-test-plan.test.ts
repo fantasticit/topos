@@ -191,6 +191,20 @@ describe('核心推送门禁', () => {
       });
     }
     expect(() => windows('packages/topos-host/src/unmapped.ts')).toThrow(/没有同行为用例/u);
+    expect(windows('packages/topos-plugin-node-api/src/data-scope.ts')).toContainEqual(
+      expect.objectContaining({
+        script: 'test:files',
+        packages: ['@topos/plugin-runtime'],
+        tests: expect.arrayContaining(['test/runtime-dependencies.test.ts']),
+      }),
+    );
+    const mixed = [
+      'packages/topos-host/src/token.ts',
+      'packages/topos-host/src/appearance-theme-packs-rpc.ts',
+    ];
+    expect(() => coreTestPlansForChanges(mixed, mixed, workspaces, false, 'win32')).toThrow(
+      /没有同行为用例/u,
+    );
   });
 
   it('改动公共夹具时运行全部场景，拒绝未登记的场景文件', () => {
