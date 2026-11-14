@@ -9,7 +9,7 @@ import {
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const plan = (files: string[], scopeFiles = files) =>
-  coreTestPlansForChanges(files, scopeFiles, loadWorkspacePackages(root), false);
+  coreTestPlansForChanges(files, scopeFiles, loadWorkspacePackages(root), false, 'linux');
 
 describe('核心推送门禁', () => {
   it('协议源码触发核心协议、架构审计与冒烟，但不触发下游整包或覆盖率', () => {
