@@ -35,6 +35,17 @@ const governanceFiles = [
   'tools/native-windows-test-plan',
 ];
 const rootInputs = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const hostAuditTests = [
+  'test/package/layer-boundaries.test.ts',
+  'test/package/dependency-audit.test.ts',
+];
+const needsHostAudit = (files) =>
+  files.some(
+    (file) =>
+      rootInputs.has(file) ||
+      file === 'packages/topos-host/package.json' ||
+      file.startsWith('packages/topos-host/src/'),
+  );
 const governanceTests = [
   'affected-tests.test.ts',
   'affected-tests-receipt.test.ts',
@@ -154,6 +165,10 @@ function windowsCorePlans(files, scopeFiles, affected, workspaces) {
   if (changed.some((file) => matches(file, governanceFiles))) {
     vitest.push({ script: 'test:files', packages: ['@topos/tools'], tests: governanceTests });
   }
+  if (needsHostAudit(changed) && workspaces.some(({ name }) => name === '@topos/host')) {
+    vitest.push({ script: 'test:files', packages: ['@topos/host'], tests: hostAuditTests });
+    coveredFiles.push('packages/topos-host/package.json');
+  }
   const plans = nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces, false, {
     vitest,
     coveredFiles,
@@ -244,11 +259,8 @@ function addArchitectureAudits(files, workspaces, owners, add) {
   if (owners.has('@topos/cli')) {
     add('@topos/cli', ['test/package/']);
   }
-  if (global || owners.has('@topos/host')) {
-    add('@topos/host', [
-      'test/package/layer-boundaries.test.ts',
-      'test/package/dependency-audit.test.ts',
-    ]);
+  if (needsHostAudit(files) && workspaces.some(({ name }) => name === '@topos/host')) {
+    add('@topos/host', hostAuditTests);
   }
   if (owners.has('@topos/app')) {
     add('@topos/app', ['test/package/module-boundaries.test.ts']);

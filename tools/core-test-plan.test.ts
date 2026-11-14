@@ -28,6 +28,16 @@ describe('核心推送门禁', () => {
         ]),
       }),
     );
+    const files = ['packages/topos-host/package.json'];
+    const workspaces = loadWorkspacePackages(root);
+    for (const platform of ['linux', 'win32']) {
+      expect(coreTestPlansForChanges(files, files, workspaces, false, platform)).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/host'],
+          tests: expect.arrayContaining(['test/package/dependency-audit.test.ts']),
+        }),
+      );
+    }
   });
   it('协议源码触发核心协议、架构审计与冒烟，但不触发下游整包或覆盖率', () => {
     const plans = plan(['packages/topos-core/src/protocol/frames.ts']);
