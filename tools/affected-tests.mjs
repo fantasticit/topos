@@ -12,6 +12,7 @@ import {
   isDevelopmentConfigFile,
   isDocumentationFile,
   isRuntimeAssetFile,
+  isSourceAuditFile,
   isTestFile,
   longCoverageScopeProblem as findLongCoverageScopeProblem,
   normalized,
@@ -115,14 +116,6 @@ function testDependentsOf(runtimeAffected, workspaces) {
       .filter(({ testDependencies }) => testDependencies.some((name) => runtimeAffected.has(name)))
       .map(({ name }) => name),
   );
-}
-
-function isSourceAuditFile(file, workspace) {
-  const relative = normalized(file).slice(workspace.directory.length + 1);
-  const productionSource =
-    relative.startsWith('src/') ||
-    (workspace.name === '@topos/app' && relative === 'vite-plugin-host.ts');
-  return productionSource && /\.tsx?$/u.test(relative);
 }
 
 function sourceAuditDependentsOf(files, workspaces) {
@@ -523,7 +516,12 @@ export function runAffectedTestsForPush(
     mode === 'native-windows' ? nativeWindowsTestPlansForChanges : testPlansForChanges;
   const plans =
     mode === 'core'
-      ? coreTestPlansForChanges(files, scopeFiles, workspaces, portableManifestOnly)
+      ? coreTestPlansForChanges(
+          files,
+          scopeFiles,
+          workspaces,
+          isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly),
+        )
       : planLegacy(scopeFiles, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);

@@ -46,6 +46,14 @@ export const SOURCE_AUDIT_TESTS = new Map([
 ]);
 
 /** 仓库里直接读其他包源码的审计测试；这些不是发布依赖。 */
+export function isSourceAuditFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  const productionSource =
+    relative.startsWith('src/') ||
+    (workspace.name === '@topos/app' && relative === 'vite-plugin-host.ts');
+  return productionSource && /\.tsx?$/u.test(relative);
+}
+
 export function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
   const internal = [...workspaceNames];
   if (consumer === '@topos/app') {

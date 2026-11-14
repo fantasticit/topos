@@ -1,9 +1,17 @@
+import { globSync } from 'node:fs';
+import path from 'node:path';
 import { loadConfiguration, runCucumber } from '@cucumber/cucumber/api';
 
 import { selectBdd } from '../tools/core-test-plan.mjs';
 
 const explicit = process.argv.slice(2);
-const paths = explicit.length ? explicit : selectBdd(['package.json']);
+const relative = (file) => path.relative(process.cwd(), file).split(path.sep).join('/');
+const paths = explicit.length
+  ? explicit.flatMap((input) => {
+      const matches = globSync(input);
+      return (matches.length ? matches : [input]).map(relative);
+    })
+  : selectBdd(['package.json']);
 const { runConfiguration } = await loadConfiguration({
   provided: {
     paths,
@@ -19,7 +27,7 @@ for (const path of paths) {
 }
 const { success } = await runCucumber(runConfiguration, {}, (message) => {
   if (message.pickle) {
-    cases.set(message.pickle.id, message.pickle.uri);
+    cases.set(message.pickle.id, relative(message.pickle.uri));
   }
   if (message.testCase) {
     cases.set(message.testCase.id, cases.get(message.testCase.pickleId));

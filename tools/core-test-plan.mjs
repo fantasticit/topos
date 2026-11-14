@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   assetAuditTestsOf,
   isDocumentationFile,
+  isSourceAuditFile,
   isTestFile,
   ownerOf,
   pluginBoundaryAuditTestsOf,
@@ -38,6 +39,18 @@ const matches = (file, prefixes) =>
     prefix.endsWith('/') || !path.extname(prefix) ? file.startsWith(prefix) : file === prefix,
   );
 const featurePath = (name) => `e2e/features/${name}.feature`;
+
+function withoutRetiredFeatures(files) {
+  const registered = new Set(manifest.bdd.map(({ feature }) => featurePath(feature)));
+  return files
+    .map(normalized)
+    .filter(
+      (file) =>
+        !file.startsWith('e2e/features/') ||
+        registered.has(file) ||
+        existsSync(path.join(root, file)),
+    );
+}
 
 export function selectBdd(changedFiles) {
   const files = changedFiles.map(normalized);
@@ -126,7 +139,7 @@ function changedTests(files, workspaces, add) {
       continue;
     }
     const relative = file.slice(owner.directory.length + 1);
-    if (relative.startsWith('src/') && /\.[cm]?[jt]sx?$/u.test(file)) {
+    if (isSourceAuditFile(file, owner)) {
       owners.add(owner.name);
     }
     if (
@@ -227,7 +240,9 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     owners.has('topos-desktop') ||
     files.some(
       (file) =>
-        /^packages\/topos-desktop\/(?:src-tauri|scripts)\//u.test(file) && !/\.md$/u.test(file),
+        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/package\.json$)/u.test(
+          file,
+        ) && !/\.md$/u.test(file),
     );
   if (native) {
     selected.delete('topos-desktop');
@@ -245,11 +260,21 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
       packages: ['topos-desktop'],
     });
   }
-  const features = selectBdd(files);
+  const features = selectBdd(withoutRetiredFeatures(files));
   if (features.length) {
     plans.push({ script: 'test:bdd', packages: [], tests: features });
   }
-  return withBrowserTestPlans(plans, workspaces);
+  const scoped = withBrowserTestPlans(plans, workspaces);
+  for (const { name, scripts } of workspaces) {
+    if (
+      owners.has(name) &&
+      scripts.includes('test:browser') &&
+      !scoped.some((plan) => plan.script === 'test:browser' && plan.packages.includes(name))
+    ) {
+      scoped.push({ script: 'test:browser', packages: [name] });
+    }
+  }
+  return scoped;
 }
 
 function gitFiles(args) {
@@ -266,10 +291,17 @@ function main() {
   const files = explicit.length
     ? explicit
     : [
-        ...gitFiles(['diff', '--name-only', '-z', '--no-renames', 'HEAD', '--']),
+        ...gitFiles([
+          'diff',
+          '--name-only',
+          '-z',
+          '--no-renames',
+          process.env.SUMI_BASE || 'HEAD',
+          '--',
+        ]),
         ...gitFiles(['ls-files', '-z', '--others', '--exclude-standard']),
       ];
-  const features = selectBdd(files);
+  const features = selectBdd(explicit.length ? files : withoutRetiredFeatures(files));
   if (!features.length) {
     console.log('本次改动未命中核心 BDD 场景。');
     return;

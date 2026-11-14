@@ -35,6 +35,37 @@ describe('核心推送门禁', () => {
     ]);
   });
 
+  it('核心权限守卫改动运行实际越界用例，开发宿主改动保留页面凭证审计', () => {
+    expect(plan(['packages/topos-core/src/tools/guard.ts'])).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining(['test/tools/fs-scope.test.ts']),
+      }),
+    );
+    expect(plan(['packages/topos-app/vite-plugin-host.ts'])).toContainEqual(
+      expect.objectContaining({
+        packages: ['topos-desktop'],
+        tests: expect.arrayContaining(['test/page-credentials.test.ts']),
+      }),
+    );
+  });
+
+  it('直接修改有浏览器专项的源码时保留其专项入口', () => {
+    expect(plan(['packages/topos-plugin-skill/src/surface/SkillDetail.tsx'])).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/plugin-skill'],
+    });
+  });
+
+  it('普通原生改动与桌面包清单走桌面验收入口', () => {
+    for (const file of [
+      'packages/topos-desktop/src-tauri/src/lib.rs',
+      'packages/topos-desktop/package.json',
+    ]) {
+      expect(plan([file])).toContainEqual({ script: 'test:desktop', packages: ['topos-desktop'] });
+    }
+  });
+
   it('宿主运行改动只选择对应流程；文档不触发 BDD', () => {
     expect(selectBdd(['packages/topos-host/src/run-driver.ts'])).toEqual([
       'e2e/features/run-outcome.feature',

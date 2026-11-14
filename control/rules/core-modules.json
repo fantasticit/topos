@@ -13,7 +13,13 @@
         "packages/topos-core/src/exec/"
       ],
       "workspace": "@topos/core",
-      "tests": ["test/scope/", "test/security/", "test/exec/"]
+      "tests": [
+        "test/scope/",
+        "test/security/",
+        "test/exec/",
+        "test/tools/fs-scope.test.ts",
+        "test/tools/boundary-follows-mode.test.ts"
+      ]
     },
     {
       "sources": [
