@@ -198,6 +198,11 @@ describe('核心推送门禁', () => {
         tests: expect.arrayContaining(['test/runtime-dependencies.test.ts']),
       }),
     );
+    expect(windows('packages/topos-plugin-node-api/src/node/batch-arguments.ts')).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/plugin-node-api'],
+      tests: ['test/node/batch-arguments.test.ts'],
+    });
     const mixed = [
       'packages/topos-host/src/token.ts',
       'packages/topos-host/src/appearance-theme-packs-rpc.ts',

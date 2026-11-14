@@ -123,8 +123,15 @@
         "distribution/topos-plugin-bundles.json"
       ],
       "workspace": "@topos/plugin-runtime",
+      "windowsSources": [
+        "packages/topos-plugin-contract/src/",
+        "packages/topos-plugin-runtime/src/",
+        "packages/topos-plugin-node-api/src/data-scope.ts",
+        "distribution/topos-plugin-bundles.json"
+      ],
       "windowsTests": [
         "test/activation.test.ts",
+        "test/data-scopes.test.ts",
         "test/protocol-negotiation.test.ts",
         "test/runtime-dependencies.test.ts"
       ],
@@ -139,6 +146,20 @@
         "test/native-capability-gate.test.ts",
         "test/scope.test.ts"
       ]
+    },
+    {
+      "sources": [],
+      "windowsSources": ["packages/topos-plugin-node-api/src/node/batch-arguments.ts"],
+      "workspace": "@topos/plugin-node-api",
+      "windowsTests": ["test/node/batch-arguments.test.ts"],
+      "tests": []
+    },
+    {
+      "sources": [],
+      "windowsSources": ["packages/topos-plugin-ui-api/src/index.ts"],
+      "workspace": "@topos/plugin-ui-api",
+      "windowsTests": ["test/client.test.ts", "test/surface-root.test.ts"],
+      "tests": []
     },
     {
       "sources": ["packages/topos-core/src/tools/search", "packages/topos-core/src/tools/match.ts"],

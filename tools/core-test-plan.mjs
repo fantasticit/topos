@@ -97,7 +97,7 @@ export function coreVitestPlans(changedFiles, scopeFiles, workspaces, platform) 
   const all =
     scopeFiles.some((file) => rootInputs.has(file)) ||
     files.includes('control/rules/core-modules.json');
-  return manifest.vitest.flatMap(({ sources, workspace, tests, windowsTests }) => {
+  return manifest.vitest.flatMap(({ sources, workspace, tests, windowsTests, windowsSources }) => {
     const owner = workspaces.find(({ name }) => name === workspace);
     if (!owner) {
       return [];
@@ -107,7 +107,7 @@ export function coreVitestPlans(changedFiles, scopeFiles, workspaces, platform) 
       !files.some(
         (file) =>
           !/\.md$/u.test(file) &&
-          (matches(file, sources) ||
+          (matches(file, platform === 'win32' ? (windowsSources ?? sources) : sources) ||
             matches(
               file,
               tests.map((test) => `${owner.directory}/${test}`),
@@ -132,9 +132,9 @@ function windowsCorePlans(files, scopeFiles, affected, workspaces) {
   const coveredFiles = changed.filter(
     (file) =>
       manifest.vitest.some(
-        ({ sources, workspace, windowsTests }) =>
+        ({ sources, workspace, windowsTests, windowsSources }) =>
           windowsTests.length &&
-          matches(file, sources) &&
+          matches(file, windowsSources ?? sources) &&
           workspaces.some(({ name }) => name === workspace),
       ) ||
       manifest.bdd.some(
