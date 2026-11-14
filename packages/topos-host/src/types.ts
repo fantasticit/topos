@@ -217,6 +217,8 @@ export type AgentEnvelope =
        */
       readonly stopped?: boolean;
       readonly failedUserFrameId?: string;
+      /** 实际执行的用户原文，仅发给订阅会话的客户端。 */
+      readonly failedInputText?: string;
       /**
        * 此刻**真正还停着**的那些槽。`attach` 快照与回答成功后的广播携带它；普通相位广播可省略。
        *

@@ -5,14 +5,39 @@ import {
   wireFrameOf,
 } from '@topos/core/protocol';
 
+import type { ToposHost } from './host.js';
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
 export function broadcastEnvelope(
   listeners: Iterable<(envelope: AgentEnvelope) => void>,
   envelope: AgentEnvelope,
+  attached?: ReadonlyMap<(envelope: AgentEnvelope) => void, ReadonlySet<string>>,
+  exceptSubscribersTo?: string,
 ): void {
   for (const listener of listeners) {
-    deliverEnvelope(listener, envelope);
+    if (exceptSubscribersTo === undefined || !attached?.get(listener)?.has(exceptSubscribersTo)) {
+      deliverEnvelope(listener, envelope);
+    }
+  }
+}
+
+/** 相位广播给所有客户端，用户原文只发送给会话订阅者。 */
+export function publishStatus(
+  host: ToposHost,
+  sessionId: string,
+  phase: SessionPhase,
+  reason?: string,
+  stopped?: boolean,
+  failedUserFrameId?: string,
+  failedInputText?: string,
+): void {
+  const status = statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId);
+  host.sessions.setPhase(sessionId, phase);
+  const scoped = failedInputText === undefined ? status : { ...status, failedInputText };
+  host.sessions.require(status.sessionId).lastStatus = scoped;
+  host.broadcast(status, scoped === status ? undefined : status.sessionId);
+  if (scoped !== status) {
+    host.deliverScoped(status.sessionId, scoped);
   }
 }
 

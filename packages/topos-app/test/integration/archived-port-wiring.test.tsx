@@ -36,7 +36,10 @@ function fakeBridge() {
 
 it('恢复归档任务后保留其他工作区正在运行的任务', async () => {
   const bridge = fakeBridge();
-  let live: ReturnType<typeof emptyLive> = { ...emptyLive(), sessions: [running] };
+  let live: ReturnType<typeof emptyLive> = {
+    ...emptyLive(),
+    sessions: [{ ...running, pendingRequests: [] }],
+  };
   const { result } = renderHook(() =>
     useSettingsPorts(bridge, 'w1', (action: LiveAction) => {
       live = reduceLive(live, action);

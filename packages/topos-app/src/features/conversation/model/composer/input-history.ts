@@ -33,12 +33,13 @@ export function inputHistoryOf(rows: readonly GuiRow[]): readonly string[] {
 export function failedInputOf(
   rows: readonly GuiRow[],
   frameId: string | undefined,
+  failedInputText?: string,
 ): string | undefined {
   if (frameId === undefined) {
     return undefined;
   }
   const input = rows.find((row) => row.role === 'user' && row.runId === frameId);
-  const text = input?.text ?? input?.preview;
+  const text = input === undefined ? undefined : (failedInputText ?? input.text ?? input.preview);
   return text?.trim() ? text : undefined;
 }
 

@@ -21,7 +21,11 @@ export function AppComposerDock({
     <ComposerDock
       {...props}
       inputHistory={inputHistory}
-      retryPrompt={failedInputOf(transcriptRows, props.current?.failedUserFrameId)}
+      retryPrompt={failedInputOf(
+        transcriptRows,
+        props.current?.failedUserFrameId,
+        props.current?.failedInputText,
+      )}
       thinking={thinking}
     />
   );

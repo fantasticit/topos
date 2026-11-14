@@ -318,6 +318,7 @@ export function createPluginSessionControl(
         options.error,
         options.cancelled,
         failedUserFrameId,
+        failedUserFrameId === undefined ? undefined : options.failedInputText,
       );
     },
     async ask(session, request) {

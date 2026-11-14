@@ -7,6 +7,7 @@
  */
 import { act, cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -237,4 +238,40 @@ it('离开运行中的会话后，通知从真实宿主状态更新并能打开�
   act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'idle', stopped: true }));
   await user.click(await view.findByRole('button', { name: '查看会话' }));
   await waitUntil(() => document.querySelector('[data-main][data-session-id="s1"]') !== null);
+});
+
+it('改写后的失败指令恢复到输入框，不调用提交', async () => {
+  const user = userEvent.setup();
+  const host = stub(createFakeHost(), {
+    'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
+  });
+  const view = render(<App bridge={host} />);
+  await waitUntil(() => document.querySelector('[data-session="s1"]') !== null);
+  await user.click(document.querySelector('[data-session="s1"]')!);
+  await waitUntil(() => document.querySelector('[data-main][data-session-id="s1"]') !== null);
+  act(() => {
+    host.emit({
+      type: 'frame',
+      sessionId: 's1',
+      frame: {
+        v: 2,
+        seq: 1,
+        ts: 1,
+        runId: 'user-one',
+        kind: 'event',
+        event: { type: 'notice', level: 'info', code: REPLAY_NOTICE_CODES.user, message: '编辑前' },
+      },
+    });
+    host.emit({
+      type: 'status',
+      sessionId: 's1',
+      phase: 'idle',
+      reason: '执行失败',
+      failedUserFrameId: 'user-one',
+      failedInputText: '编辑后实际执行的指令',
+    });
+  });
+  await user.click(await view.findByRole('button', { name: '恢复上次指令' }));
+  expect((document.activeElement as HTMLElement).textContent).toBe('编辑后实际执行的指令');
+  expect(host.calls.some((entry) => entry.method === 'session.submit')).toBe(false);
 });

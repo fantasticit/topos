@@ -47,7 +47,8 @@ it('用宿主失败回执的用户帧标识恢复指令，避免误取前一轮'
     runStatus: 'error',
   };
   expect(failedInputOf([input, outcome], 'user-r1')).toBe(input.text);
-  expect(failedInputOf([input, outcome], 'user-r2')).toBeUndefined();
+  expect(failedInputOf([input, outcome], 'user-r1', '队列改写后的指令')).toBe('队列改写后的指令');
+  expect(failedInputOf([input, outcome], 'user-r2', '无对应转录')).toBeUndefined();
   expect(failedInputOf([input, outcome], undefined)).toBeUndefined();
 });
 

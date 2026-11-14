@@ -136,7 +136,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     ).toEqual({ ok: true });
     const edited = (await externalTasks(host, 'external'))[0]!.queue[0]!;
     expect(queued[0]!.inputId).toEqual(expect.any(String));
-    expect(edited.inputId).toBeUndefined();
+    expect(edited.inputId).toBe(queued[0]!.inputId);
     expect(edited.sourceText).toBe(editedSource);
     expect(edited.text).not.toContain('@file{');
     expect(edited.text).toContain('input.txt');

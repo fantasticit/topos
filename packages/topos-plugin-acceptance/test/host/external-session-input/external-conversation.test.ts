@@ -77,14 +77,21 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
   }
 });
 
-it('固定引擎异步失败的终态关联到已经回显的原始指令', async () => {
+it('固定引擎排队指令改写后失败，只向会话订阅者发送实际执行的原文', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-bound-failure-'));
-  const fixture = mixedSupervisor(
-    createNodeProcessSupervisor(),
-    false,
-    undefined,
-    'CODEX_TEST_ERROR',
-  );
+  let finishFirst!: () => void;
+  const first = new Promise<void>((done) => {
+    finishFirst = done;
+  });
+  const original = '排队时输入的正文';
+  const revised = '修改后执行的正文';
+  const fixture = mixedSupervisor(createNodeProcessSupervisor(), false, undefined, async (text) => {
+    if (text.includes(revised)) {
+      return 'CODEX_TEST_ERROR';
+    }
+    await first;
+    return undefined;
+  });
   const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
@@ -98,6 +105,8 @@ it('固定引擎异步失败的终态关联到已经回显的原始指令', asyn
     });
     const envelopes: AgentEnvelope[] = [];
     const listener = (envelope: AgentEnvelope) => envelopes.push(envelope);
+    const broadcast: AgentEnvelope[] = [];
+    host.onEnvelope((envelope) => broadcast.push(envelope));
     host.onEnvelope(listener);
     await host.attach(listener, 'bound');
     await host.submit('bound', '执行检查', 'danger-full-access');
@@ -107,6 +116,19 @@ it('固定引擎异步失败的终态关联到已经回显的原始指令', asyn
       outcome: 'answered',
       choiceId: 'authorize-task',
     });
+    await pollExternal(() => fixture.prompts.length).toBe(1);
+    await host.submit('bound', original, 'danger-full-access');
+    await pollExternal(async () => (await externalTasks(host, 'bound'))[0]?.queue.length).toBe(1);
+    const queued = (await externalTasks(host, 'bound'))[0]!.queue[0]!;
+    const update = await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 'edit',
+      method: 'session.queue.update',
+      params: { sessionId: 'bound', id: queued.id, text: revised },
+    });
+    expect(update).toHaveProperty('result.ok', true);
+    finishFirst();
+    await pollExternal(() => fixture.prompts).toContainEqual(expect.stringContaining(revised));
     await pollExternal(
       () =>
         envelopes.some(
@@ -120,7 +142,8 @@ it('固定引擎异步失败的终态关联到已经回显的原始指令', asyn
       (frame) =>
         frame.kind === 'event' &&
         frame.event.type === 'notice' &&
-        frame.event.code === REPLAY_NOTICE_CODES.user,
+        frame.event.code === REPLAY_NOTICE_CODES.user &&
+        frame.event.message === original,
     );
     expect(userFrame?.runId).toEqual(expect.any(String));
     expect(envelopes).toContainEqual(
@@ -128,9 +151,23 @@ it('固定引擎异步失败的终态关联到已经回显的原始指令', asyn
         type: 'status',
         phase: 'idle',
         failedUserFrameId: userFrame?.runId,
+        failedInputText: revised,
+      }),
+    );
+    expect(
+      broadcast.some((envelope) => envelope.type === 'status' && envelope.failedInputText),
+    ).toBe(false);
+    const reconnected: AgentEnvelope[] = [];
+    await host.attach((envelope) => reconnected.push(envelope), 'bound');
+    expect(reconnected).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        failedUserFrameId: userFrame?.runId,
+        failedInputText: revised,
       }),
     );
   } finally {
+    finishFirst();
     await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });

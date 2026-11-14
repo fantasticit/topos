@@ -24,7 +24,7 @@ export function mixedSupervisor(
   native: ProcessSupervisor,
   holdFirst = false,
   exitGate?: Promise<void>,
-  failure?: string,
+  failure?: string | ((text: string) => string | Promise<string | undefined> | undefined),
   fileOutput?: { name: string; content: string; wait?: Promise<void>; linkOnly?: boolean },
 ) {
   const starts: string[] = [];
@@ -188,10 +188,14 @@ export function mixedSupervisor(
               }
               await fileOutput.wait;
             }
-            if (failure !== undefined) {
+            const message =
+              typeof failure === 'function'
+                ? await failure(request.params!.input![0]!.text)
+                : failure;
+            if (message !== undefined) {
               output({
                 method: 'error',
-                params: { error: { message: failure }, willRetry: false },
+                params: { error: { message }, willRetry: false },
               });
               return;
             }
