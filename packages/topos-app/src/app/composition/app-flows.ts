@@ -289,6 +289,9 @@ export async function runModelAction(
   params: Record<string, unknown>,
   dispatchLive: (action: LiveAction) => void,
 ): Promise<unknown> {
+  if (method === 'model.catalog.probe' && params.protocol === 'local-client') {
+    return bridge.call(method, params);
+  }
   let result: unknown;
   try {
     result = await bridge.call(method, params);
