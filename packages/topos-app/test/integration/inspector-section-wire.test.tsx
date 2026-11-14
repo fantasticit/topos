@@ -53,7 +53,7 @@ afterEach(() => {
   expect(duplicateKeys).toEqual([]);
 });
 
-function catalog(state: 'active' | 'disabled') {
+function catalog(state: 'active' | 'disabled', tab = false) {
   return [
     {
       id: '@fixture/section-owner',
@@ -68,18 +68,17 @@ function catalog(state: 'active' | 'disabled') {
           id: 'fixture-section',
           title: '夹具分区',
           icon: 'list',
-          slot: 'conversation-inspector',
-          layout: 'inline',
+          slot: tab ? 'conversation-tab' : 'conversation-inspector',
+          layout: tab ? 'page' : 'inline',
           lifecycle: 'runtime',
-          order: 150,
-          visibleWhen: 'always',
+          ...(tab ? {} : { order: 150, visibleWhen: 'always' }),
         },
       ],
     },
   ];
 }
 
-function hostWith(state: { current: 'active' | 'disabled' }) {
+function hostWith(state: { current: 'active' | 'disabled' }, tab = false) {
   const host = createFakeHost();
   Object.defineProperty(host, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
   const original = host.call.bind(host);
@@ -97,7 +96,7 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
       return { nameSkipped: true, workspaceId: 'main' };
     }
     if (method === 'plugin.list') {
-      return catalog(state.current);
+      return catalog(state.current, tab);
     }
     if (method === 'session.list' || method === 'session.list-all') {
       return sessions.map((sessionId) => ({
@@ -132,6 +131,35 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
 }
 
 describe('会话检视分区槽接进 App 检视列', () => {
+  it('独立页签通过键盘打开，且不占用任务监控分区', async () => {
+    const host = hostWith({ current: 'active' }, true);
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('[data-inspector-toggle]')).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+    const tab = await waitFor(() => {
+      const element = document.querySelector(
+        '[data-inspector-tab="plugin:@fixture/section-owner:fixture-section"]',
+      );
+      expect(element).not.toBeNull();
+      return element as HTMLButtonElement;
+    });
+    expect(host.opened).toEqual([]);
+    const monitor = document.querySelector('[data-inspector-tab="monitor"]') as HTMLButtonElement;
+    fireEvent.keyDown(monitor, { key: 'ArrowRight' });
+    await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'));
+    await waitFor(() =>
+      expect(
+        document.getElementById(tab.getAttribute('aria-controls') ?? '')?.querySelector('iframe'),
+      ).not.toBeNull(),
+    );
+    expect(document.querySelector('#inspector-panel-monitor iframe')).toBeNull();
+  });
+
   it('目录声明的分区不改 App 即出现在「任务监控」页签，标题由 App 绘制', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const host = hostWith({ current: 'active' });

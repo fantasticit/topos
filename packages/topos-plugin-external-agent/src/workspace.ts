@@ -2,6 +2,7 @@ export interface GitBaseline {
   readonly repository: string;
   readonly commonDir: string;
   readonly head: string;
+  readonly sourceHead?: string;
   readonly targetBranch?: string;
   readonly relativeProject: string;
   readonly dirtySource: boolean;
@@ -37,7 +38,7 @@ export interface DifferencePreview {
 
 export interface WorkspaceManager {
   isolate?(taskId: string, directory: ExecutionDirectory): Promise<ExecutionDirectory>;
-  prepare(taskId: string, project: string): Promise<ExecutionDirectory>;
+  prepare(taskId: string, project: string, startCommit?: string): Promise<ExecutionDirectory>;
   materialize(directory: ExecutionDirectory): Promise<void>;
   exclusive<T>(
     directory: ExecutionDirectory,

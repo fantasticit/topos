@@ -203,6 +203,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         ready={false}
         layout={props.surface.layout}
         delayFeedback
+        compactFeedback={props.surface.slot === 'conversation-tab'}
         focus={focusAfterRetry.current}
       >
         {null}
@@ -219,6 +220,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         ready={ready}
         layout={props.surface.layout}
         delayFeedback
+        compactFeedback={props.surface.slot === 'conversation-tab'}
         focus={focusAfterRetry.current}
       >
         <PluginSurfaceEmbedded
@@ -269,6 +271,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       ready={ready}
       layout={props.surface.layout}
       delayFeedback
+      compactFeedback={props.surface.slot === 'conversation-tab'}
       focus={focusAfterRetry.current}
     >
       <iframe

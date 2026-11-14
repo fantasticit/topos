@@ -1,5 +1,7 @@
 import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 
+import { readRepositoryItems, RepositoryAccessError } from './reader.js';
+
 const githubSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#181717"/><path fill="#fff" d="M32 13a19 19 0 0 0-6 37c1 .2 1.4-.4 1.4-1v-3.6c-5.7 1.2-6.9-2.4-6.9-2.4-.9-2.4-2.3-3-2.3-3-1.9-1.3.1-1.3.1-1.3 2.1.1 3.2 2.1 3.2 2.1 1.9 3.2 4.9 2.3 6.1 1.8.2-1.4.7-2.3 1.3-2.8-4.6-.5-9.4-2.3-9.4-10.3 0-2.3.8-4.1 2.1-5.6-.2-.5-.9-2.6.2-5.5 0 0 1.7-.6 5.7 2.1a19.7 19.7 0 0 1 10.4 0c4-2.7 5.7-2.1 5.7-2.1 1.1 2.9.4 5 .2 5.5 1.3 1.5 2.1 3.3 2.1 5.6 0 8-4.9 9.8-9.5 10.3.7.6 1.4 1.9 1.4 3.8V49c0 .7.4 1.2 1.4 1A19 19 0 0 0 32 13Z"/></svg>`;
 const GITHUB_ICON = `data:image/svg+xml;base64,${Buffer.from(githubSvg).toString('base64')}`;
 const tokenPatch = (fields: Record<string, unknown>) => {
@@ -36,6 +38,17 @@ export const connector: McpConnectorProvider = {
     },
   },
   commands: ['topos-managed:github'],
+  read: async (config, input, signal) =>
+    readRepositoryItems(
+      config.transport === 'stdio' ? config : { transport: config.transport },
+      input,
+      signal,
+    ).catch((error: unknown) => {
+      if (input.number === undefined && error instanceof RepositoryAccessError) {
+        return { accessError: error.message };
+      }
+      throw error;
+    }),
   createDraft: (fields) => ({
     id: 'managed-github',
     name: 'GitHub',

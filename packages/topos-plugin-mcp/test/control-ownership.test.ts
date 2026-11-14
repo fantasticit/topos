@@ -294,6 +294,34 @@ describe('连接器目录与接入流程归插件所有', () => {
 });
 
 describe('托管客户端只消费扩展槽与标准文档端口', () => {
+  it('测试并启用托管连接时可列出工具，且保留原加载设置', async () => {
+    const listTools = vi.fn(async () => [
+      { name: 'echo', inputSchema: { type: 'object' as const } },
+    ]);
+    const context = withProviders(await contextOf(), [
+      {
+        ...providerOf(),
+        openClient: async () => ({
+          instructions: undefined,
+          protocolVersion: undefined,
+          listTools,
+          callTool: vi.fn(),
+          close: async () => undefined,
+        }),
+      },
+    ]);
+    await mcpControl.handle(context, 'mcp.configure-managed', { provider: 'fixture' });
+
+    const tested = await mcpControl.handle(context, 'mcp.test', { id: 'managed-fixture' });
+    expect(tested).toMatchObject({ ok: true, tools: [{ name: 'mcp__managed-fixture__echo' }] });
+    const activated = await mcpControl.handle(context, 'mcp.activate', { id: 'managed-fixture' });
+    expect(activated).toMatchObject({ test: { ok: true } });
+    expect(listTools).toHaveBeenCalledTimes(2);
+    const server = (await readMcpConfig(context.runtime!.docs)).servers[0];
+    expect(server?.enabled).toBe(true);
+    expect(server?.toolLoading).not.toBe('eager');
+  });
+
   it('提供方生成草稿并打开托管客户端，配置变化后拒绝迟到连接', async () => {
     const context = await contextOf();
     const close = vi.fn(async () => undefined);
@@ -350,4 +378,38 @@ describe('托管客户端只消费扩展槽与标准文档端口', () => {
     };
     await expect(factory(missing, { workspaceRoot: '/tmp' })).rejects.toThrow('未安装');
   });
+});
+
+it('只有拥有连接器的插件可用已启用的凭据执行连接器读取', async () => {
+  const read = vi.fn(async () => ({ total: 1 }));
+  const provider = { ...providerOf(), read };
+  const context = withProviders(await contextOf(), [provider]);
+  const owner = { id: '@fixture/fixture', version: '1.0.0', generation: 1 };
+  const draft = {
+    ...provider.createDraft!({}),
+    env: {
+      TOKEN: {
+        operation: 'replace' as const,
+        value: { source: 'literal' as const, value: 'fixture-token' },
+      },
+    },
+  };
+  await updateMcpConfig(context.runtime!.docs, (config) => upsertMcpServer(config, draft), 'local');
+  const input = { provider: 'fixture' };
+  const control = (peerCaller?: typeof owner) =>
+    mcpControl.handle({ ...context, peerCaller }, 'mcp.connector-read', input);
+  await expect(control(owner)).rejects.toThrow();
+  await updateMcpConfig(
+    context.runtime!.docs,
+    (config) => ({
+      ...config,
+      servers: config.servers.map((server) => ({ ...server, enabled: true })),
+    }),
+    'local',
+  );
+  await expect(control()).rejects.toThrow();
+  await expect(control({ ...owner, id: '@fixture/other' })).rejects.toThrow();
+  expect(read).not.toHaveBeenCalled();
+  await expect(control(owner)).resolves.toEqual({ total: 1 });
+  expect(read).toHaveBeenCalledOnce();
 });

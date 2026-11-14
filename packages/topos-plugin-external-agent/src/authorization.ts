@@ -13,7 +13,11 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
   const baseline =
     git === undefined
       ? plain
-      : `Git 基线：${git.targetBranch ?? 'detached HEAD'} · ${git.head}\n任务分支：${git.taskBranch}\n从 HEAD 创建，不复制源目录未提交修改。`;
+      : `Git 基线：${git.head}\n任务分支：${git.taskBranch}\n不复制源目录未提交修改。`;
+  const access =
+    task.access?.level === 'workspace-write'
+      ? '允许代码代理修改工作目录。各代理按自身的权限模式执行，Topos 不逐项审批内部调用。'
+      : '本任务完全访问。外部 CLI 使用内置工具执行操作，Topos 不逐项审批内部调用。工作目录与工作树不构成强制沙箱。';
   const fence = '`'.repeat(
     Math.max(3, ...[...taskText.matchAll(/`+/gu)].map((match) => match[0].length + 1)),
   );
@@ -24,7 +28,7 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
     );
   return {
     type: 'input',
-    prompt: `授权外部任务\n\n${details}\n\n任务：\n\n${fence}\n${taskText}\n${fence}\n\n执行权限：本任务完全访问。外部 CLI 使用内置工具执行操作，Topos 不逐项审批内部调用。工作目录与工作树不构成强制沙箱。授权仅在当前宿主生命周期内对本任务有效。\n\n授权指纹：${request.fingerprint}`,
+    prompt: `授权外部任务\n\n${details}\n\n任务：\n\n${fence}\n${taskText}\n${fence}\n\n执行权限：${access}授权仅在当前宿主生命周期内对本任务有效。\n\n授权指纹：${request.fingerprint}`,
     choices: [
       { id: 'reject', label: '暂不执行' },
       { id: 'authorize-task', label: '授权并执行' },

@@ -317,7 +317,7 @@ export function AppWorkspace(props: AppProps) {
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   const appearance = useAppearanceSurfacePort(state, dispatch, preferenceService);
-  const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
+  const conversationOverlays = useConversationOverlays(live, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。

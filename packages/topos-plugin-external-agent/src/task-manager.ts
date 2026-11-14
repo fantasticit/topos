@@ -94,7 +94,10 @@ export class ExternalManager {
     }
     const text = requiredText(request.text, '任务内容');
     const id = randomUUID();
-    const directory = await this.options.workspace.prepare(id, request.project);
+    const directory =
+      request.startCommit === undefined
+        ? await this.options.workspace.prepare(id, request.project)
+        : await this.options.workspace.prepare(id, request.project, request.startCommit);
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),

@@ -46,6 +46,8 @@ export interface InspectorSectionsInput {
   readonly conversation?: SectionConversation | undefined;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   /** 打开「插件」页。 */
+  readonly navigation?: Parameters<typeof PluginSurfaceHost>[0]['navigation'];
+  readonly openConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onManagePlugins?: (() => void) | undefined;
   /** 分区界面的外观端口（亮暗与字号以平台为准）。 */
   readonly appearance?: AppearancePlatformPort | undefined;
@@ -169,6 +171,8 @@ export function InspectorSections(props: {
             appearance={input.appearance}
             summons={input.summons}
             onReveal={input.onReveal}
+            navigation={input.navigation}
+            openConversation={input.openConversation}
             onManagePlugins={input.onManagePlugins}
             onStatus={(next) => update(entry.key, next)}
           />
@@ -209,6 +213,8 @@ function InspectorSection(props: {
   readonly appearance: InspectorSectionsInput['appearance'];
   readonly summons: InspectorSectionsInput['summons'];
   readonly onReveal: InspectorSectionsInput['onReveal'];
+  readonly navigation: InspectorSectionsInput['navigation'];
+  readonly openConversation: InspectorSectionsInput['openConversation'];
   readonly onManagePlugins: (() => void) | undefined;
   readonly onStatus: (next: StatusUpdate) => void;
 }) {
@@ -322,6 +328,8 @@ function InspectorSection(props: {
                 : { onReveal: (key: string) => props.onReveal?.(surface.pluginId, key) === true })}
               onFailure={onFailure}
               onReport={onReport}
+              navigation={props.navigation}
+              onOpenConversationById={props.openConversation}
               surface={surface}
             />
           </div>

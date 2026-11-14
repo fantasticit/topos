@@ -26,6 +26,10 @@ export function createMcpConnectorRegistry() {
     },
     list: () => [...entries.values()].map((entry) => entry.provider),
     get: (id: string) => entries.get(id)?.provider,
+    ownedBy: (id: string, owner: string) => {
+      const entry = entries.get(id);
+      return entry?.owner === owner ? entry.provider : undefined;
+    },
     byCommand: (command: string) =>
       [...entries.values()].find((entry) => entry.provider.commands.includes(command))?.provider,
   };

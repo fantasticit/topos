@@ -23,3 +23,6 @@ control/vendor/sumi-runtime.json
 # 「这张图是这份源渲染出来的」这句话就没人担保了，而 control/rules/ux-design-workflow.md
 # 要求 reviewer 核查的正是这件事。
 openspec/changes/*/assets/*.html
+
+# 依赖锁文件由 pnpm 生成，与 lint-staged 保持一致。
+pnpm-lock.yaml

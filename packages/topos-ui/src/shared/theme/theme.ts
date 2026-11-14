@@ -33,7 +33,7 @@ const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
 };
 
 /** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
-const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
+const CHANNEL: Record<ColorScheme, Record<Exclude<ThemeRole, 'brand'>, string>> = {
   light: {
     background: '240 6% 95%',
     foreground: '240 6% 11%',
@@ -41,7 +41,6 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 11%',
     card: '0 0% 100%',
     border: '240 6% 88%',
-    brand: '166 54% 28%',
   },
   dark: {
     background: '0 0% 0%',
@@ -50,7 +49,6 @@ const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
     accent: '240 6% 96%',
     card: '240 6% 11%',
     border: '240 6% 20%',
-    brand: '158 43% 66%',
   },
 };
 
@@ -74,7 +72,7 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     accent: cssHsl(channel.accent),
     card: cssHsl(channel.card),
     border: cssHsl(channel.border),
-    brand: cssHsl(channel.brand),
+    brand: cssHsl(channel.foreground),
     subtle: cssHsl('0 0% 54%'),
     actionInk: actionInkOf(scheme),
     fill: cssHsl(FILL[scheme].fill),

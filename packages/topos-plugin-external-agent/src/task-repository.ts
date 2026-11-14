@@ -42,6 +42,7 @@ export function authorizationFingerprint(task: ExternalTask): string {
         task: task.task,
         directory: task.directory,
         permission: task.permission,
+        access: task.access,
       }),
     )
     .digest('hex');

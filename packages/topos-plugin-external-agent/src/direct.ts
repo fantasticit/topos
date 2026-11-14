@@ -95,6 +95,12 @@ export function createDirectSubmitter(
                 workspaceId: binding.workspaceId,
                 profile,
                 project: binding.project,
+                ...(binding.startCommit === undefined
+                  ? {}
+                  : {
+                      startCommit: binding.startCommit,
+                      access: { level: 'workspace-write' },
+                    }),
                 /*
                  * **行为指令走正文，和团队成员那条路一字不差**（`plugin-team` 的
                  * `memberInput`）。外部运行时是另一个进程，本仓的系统提示词、专家正文与
@@ -131,6 +137,7 @@ function sameSelection(current: ExternalSessionBinding, expected: ExternalSessio
     current.workspaceId === expected.workspaceId &&
     current.agent === expected.agent &&
     current.project === expected.project &&
+    current.startCommit === expected.startCommit &&
     current.instructions === expected.instructions &&
     current.summoned === expected.summoned
   );
