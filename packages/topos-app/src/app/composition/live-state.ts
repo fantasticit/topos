@@ -31,7 +31,7 @@ import {
   type PluginCommandListing,
   type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
-import type { AgentEnvelope, SessionPhase } from '../../platform/host/contracts/client-envelope.js';
+import type { AgentEnvelope } from '../../platform/host/contracts/client-envelope.js';
 
 /*
  * 线上信封的形状与那一关逐字段重建住在 `client-envelope.ts`：这个文件顶在有效行上限上，
@@ -492,10 +492,6 @@ function runOutcomeOf(
   return undefined;
 }
 
-function isEndedPhase(phase: SessionPhase): boolean {
-  return phase === 'idle' || phase === 'error';
-}
-
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
   if (envelope.type === 'preview') {
     return {
@@ -552,7 +548,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     });
   }
   if (envelope.type === 'status') {
-    const ended = isEndedPhase(envelope.phase);
+    const ended = envelope.phase === 'idle' || envelope.phase === 'error';
+    const pendingOnly =
+      envelope.pending !== undefined &&
+      envelope.reason === undefined &&
+      envelope.stopped === undefined &&
+      envelope.failedUserFrameId === undefined;
     return {
       ...state,
       sessions: state.sessions.map((session) =>
@@ -560,8 +561,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
           ? {
               ...session,
               phase: envelope.phase,
-              runOutcome: runOutcomeOf(envelope),
-              failedUserFrameId: envelope.failedUserFrameId,
+              ...(pendingOnly && envelope.phase === session.phase
+                ? {}
+                : {
+                    runOutcome: runOutcomeOf(envelope),
+                    failedUserFrameId: envelope.failedUserFrameId,
+                  }),
               // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
               // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
               ...(ended ? { pendingRequests: [] } : {}),

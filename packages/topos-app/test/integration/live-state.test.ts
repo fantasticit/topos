@@ -315,6 +315,16 @@ it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
   });
   expect(failed.sessions[0]?.runOutcome).toBe('failed');
   expect(failed.sessions[0]?.failedUserFrameId).toBe('user-r1');
+  const attached = applyEnvelope(failed, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    pending: [],
+  });
+  expect(attached.sessions[0]).toMatchObject({
+    runOutcome: 'failed',
+    failedUserFrameId: 'user-r1',
+  });
   expect(
     applyEnvelope(failed, { type: 'status', sessionId: 's1', phase: 'error' }).sessions[0]
       ?.failedUserFrameId,

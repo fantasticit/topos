@@ -89,6 +89,7 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  readonly userFrameId?: string | undefined;
   /**
    * 客户端在 `session.submit` 里写给各插件的附注，键为插件标识。宿主不读内容，认领时
    * 只把 `annotations[认领者]` 交给认领者；公开队列项原样回显（这是客户端自己交的数据）。
