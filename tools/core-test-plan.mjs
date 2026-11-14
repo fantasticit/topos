@@ -1,3 +1,4 @@
+import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -267,20 +268,26 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
   return withBrowserTestPlans(plans, workspaces);
 }
 
-export function withLegacySpecializedPlans(
-  core,
-  legacy,
-  workspaces,
-  affected,
-  platform = process.platform,
-) {
-  const checked =
-    platform === 'win32'
-      ? workspaces
-          .filter(({ name, scripts }) => affected.includes(name) && scripts.includes('typecheck'))
-          .map(({ name }) => name)
-          .sort()
-      : [];
+export function createCoreTestPlanner({
+  affectedWorkspaceNames,
+  testPlansForChanges,
+  isPortablePackagingScope,
+}) {
+  return (files, scopeFiles, workspaces, portableManifestOnly, platform = process.platform) => {
+    const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+    const portable = isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly);
+    const core = coreTestPlansForChanges(files, scopeFiles, workspaces, portable);
+    if (platform === 'win32') {
+      return nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces).concat(
+        core.filter(({ script }) => script === 'test:bdd'),
+      );
+    }
+    const legacy = testPlansForChanges(scopeFiles, affected, workspaces, portableManifestOnly);
+    return withLegacySpecializedPlans(core, legacy);
+  };
+}
+
+export function withLegacySpecializedPlans(core, legacy) {
   const specialized = legacy.filter(({ script }) =>
     ['test:browser', 'test:desktop', 'test:portable'].includes(script),
   );
@@ -297,7 +304,6 @@ export function withLegacySpecializedPlans(
         (plan.script !== 'test:browser' || !covered.has(plan.packages[0])),
     ),
     ...specialized,
-    ...(checked.length ? [{ script: 'typecheck', packages: checked }] : []),
   ];
 }
 

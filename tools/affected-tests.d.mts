@@ -149,4 +149,10 @@ export function withTsconfigPathsOnly(
   remoteName: string,
 ): WorkspacePackage[];
 
-export { coreTestPlansForChanges } from './core-test-plan.mjs';
+export function coreTestPlansForChanges(
+  files: readonly string[],
+  scopeFiles: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+  portableManifestOnly: boolean,
+  platform?: string,
+): TestPlan[];

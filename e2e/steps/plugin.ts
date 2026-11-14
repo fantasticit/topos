@@ -19,7 +19,6 @@ async function invoke(root: string, argv: string[]) {
   const env = {
     TOPOS_HOME: path.join(root, 'home'),
     TOPOS_PLUGIN_CATALOG_ROOT: path.join(root, 'catalog'),
-    TOPOS_USER: 'local',
   };
   const code = await runCli(
     argv,

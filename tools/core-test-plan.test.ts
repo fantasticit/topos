@@ -138,6 +138,26 @@ describe('核心推送门禁', () => {
     }
   });
 
+  it('原生 Windows 沿用精确测试和类型检查，并运行核心冒烟', () => {
+    const files = [
+      'packages/topos-core/src/exec/classify.ts',
+      'packages/topos-core/test/exec/chain-selection.test.ts',
+    ];
+    const plans = coreTestPlansForChanges(
+      files,
+      files,
+      loadWorkspacePackages(root),
+      false,
+      'win32',
+    );
+    expect(plans.find(({ script }) => script === 'typecheck')?.packages).toContain('@topos/core');
+    expect(plans.flatMap(({ tests }) => tests ?? [])).toContain(
+      'test/exec/chain-selection.test.ts',
+    );
+    expect(plans.flatMap(({ tests }) => tests ?? [])).not.toContain('test/exec/');
+    expect(plans.some(({ script }) => script === 'test:bdd')).toBe(true);
+  });
+
   it('宿主运行改动只选择对应流程；文档不触发 BDD', () => {
     expect(selectBdd(['packages/topos-host/src/run-driver.ts'])).toEqual([
       'e2e/features/run-outcome.feature',
