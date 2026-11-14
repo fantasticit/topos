@@ -96,6 +96,27 @@ describe('受影响测试与回执的联动', () => {
     expect(logged.join('')).toContain('--force');
   });
 
+  test('同一 tree 换推送基准后必须运行该范围的测试', () => {
+    const { root, head } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const ref = 'refs/heads/feat/x';
+    const calls: string[] = [];
+    const options = {
+      dir,
+      log: () => {},
+      runTests: (input: string) => {
+        calls.push(input);
+        return { plans: [plan] };
+      },
+    };
+    const first = pushInputForHead(root, 'origin');
+    const next = `${ref} ${head} ${ref} ${head}\n`;
+    runAffectedWithReceipt(first, root, 'origin', options);
+    expect(runAffectedWithReceipt(next, root, 'origin', options).skipped).toBe(false);
+    expect(calls).toEqual([first, next]);
+    expect(verifyReceipt(root, { dir }).receipt?.base).toBe(head);
+  });
+
   test('--force 忽略已有回执重新运行', () => {
     const { root } = repositoryWithRemote();
     const dir = receiptsDir();
