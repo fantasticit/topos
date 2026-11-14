@@ -379,7 +379,7 @@ export function coreTestPlansForChanges(files, scopeFiles, workspaces, portableM
     workspaces,
     isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly),
   );
-  return withLegacyBrowserPlans(core, legacy);
+  return withLegacyBrowserPlans(core, legacy, workspaces, affected);
 }
 
 function pnpmResult(repoRoot, args, stdio = 'pipe') {

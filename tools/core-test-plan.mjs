@@ -240,7 +240,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     owners.has('topos-desktop') ||
     files.some(
       (file) =>
-        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/(?:package\.json|vitest(?:\.[a-z-]+)?\.config\.ts)$)/u.test(
+        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/(?:package\.json|tsconfig(?:\.[a-z-]+)?\.json|test\/(?:window-rescue|sidecar-bundle)\.test\.ts|vitest(?:\.[a-z-]+)?\.config\.ts)$)/u.test(
           file,
         ) && !/\.md$/u.test(file),
     );
@@ -267,7 +267,20 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
   return withBrowserTestPlans(plans, workspaces);
 }
 
-export function withLegacyBrowserPlans(core, legacy) {
+export function withLegacyBrowserPlans(
+  core,
+  legacy,
+  workspaces,
+  affected,
+  platform = process.platform,
+) {
+  const checked =
+    platform === 'win32'
+      ? workspaces
+          .filter(({ name, scripts }) => affected.includes(name) && scripts.includes('typecheck'))
+          .map(({ name }) => name)
+          .sort()
+      : [];
   const specialized = legacy.filter((plan) => plan.script === 'test:browser');
   const covered = new Set(
     specialized.filter(({ tests }) => !tests).flatMap(({ packages }) => packages),
@@ -280,6 +293,7 @@ export function withLegacyBrowserPlans(core, legacy) {
         (!covered.has(plan.packages[0]) && !keys.has(JSON.stringify(plan))),
     ),
     ...specialized,
+    ...(checked.length ? [{ script: 'typecheck', packages: checked }] : []),
   ];
 }
 

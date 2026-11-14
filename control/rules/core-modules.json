@@ -65,7 +65,8 @@
         "packages/topos-host/src/ticket",
         "packages/topos-host/src/ws.ts",
         "packages/topos-host/src/http-face.ts",
-        "packages/topos-host/src/plugin-"
+        "packages/topos-host/src/plugin-",
+        "packages/topos-host/src/listen.ts"
       ],
       "workspace": "@topos/host",
       "tests": [
@@ -75,7 +76,9 @@
         "test/plugin-data-scopes.test.ts",
         "test/plugin-process-scope.test.ts",
         "test/plugin-call-scope-rpc.test.ts",
-        "test/plugin-call-scope-close-rpc.test.ts"
+        "test/plugin-call-scope-close-rpc.test.ts",
+        "test/listen-ticket.test.ts",
+        "test/token.test.ts"
       ]
     },
     {

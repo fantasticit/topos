@@ -69,6 +69,8 @@ describe('核心推送门禁', () => {
       'test/tools/daemon-token-read.test.ts',
     ],
     ['packages/topos-host/src/boundary.ts', '@topos/host', 'test/boundary-runtime.test.ts'],
+    ['packages/topos-host/src/listen.ts', '@topos/host', 'test/listen-ticket.test.ts'],
+    ['packages/topos-host/src/token.ts', '@topos/host', 'test/token.test.ts'],
     ['packages/topos-cli/src/cli.ts', '@topos/cli', 'test/plugin-cli-wire.test.ts'],
   ])('单独修改 %s 仍运行对应权限回归', (file, workspace, test) => {
     expect(plan([file])).toContainEqual(
@@ -87,10 +89,12 @@ describe('核心推送门禁', () => {
   });
 
   it('桌面验证配置变动触发桌面专项', () => {
-    expect(plan(['packages/topos-desktop/vitest.push.config.ts'])).toContainEqual({
-      script: 'test:desktop',
-      packages: ['topos-desktop'],
-    });
+    for (const file of ['vitest.push.config.ts', 'tsconfig.json', 'test/window-rescue.test.ts']) {
+      expect(plan([`packages/topos-desktop/${file}`])).toContainEqual({
+        script: 'test:desktop',
+        packages: ['topos-desktop'],
+      });
+    }
   });
 
   it('直接修改有浏览器专项的源码时保留其专项入口', () => {
