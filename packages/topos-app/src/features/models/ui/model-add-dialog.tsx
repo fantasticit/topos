@@ -30,6 +30,7 @@ type Connection =
   | { readonly kind: 'new'; readonly draft: ConnectionDraft };
 
 interface ConnectionDraft {
+  readonly protocol?: 'local-client';
   readonly displayName: string;
   readonly providerId: string;
   readonly baseUrl: string;
@@ -90,6 +91,7 @@ export function ModelAddDialog(props: {
       target.kind === 'existing'
         ? props.run('model.catalog.list', { channelId: target.channel.id })
         : props.run('model.catalog.probe', {
+            protocol: target.draft.protocol,
             baseUrl: target.draft.baseUrl.trim(),
             auth: target.draft.auth,
             providerId: target.draft.providerId,
@@ -166,10 +168,25 @@ export function ModelAddDialog(props: {
     }
     setSaving(true);
     setSaveError('');
-    void channelIdFor(connection)
+    const local =
+      connection.kind === 'new' && connection.draft.protocol === 'local-client'
+        ? connection.draft
+        : undefined;
+    void (local === undefined ? channelIdFor(connection) : Promise.resolve(''))
       .then((channelId) =>
         props.run('model.profile.create-many', {
           profiles: profiles.map((profile) => ({ ...profile, channelId })),
+          ...(local === undefined
+            ? {}
+            : {
+                localChannel: {
+                  displayName: local.displayName,
+                  providerId: local.providerId,
+                  protocol: local.protocol,
+                  baseUrl: local.baseUrl,
+                  auth: local.auth,
+                },
+              }),
           ...(defaultProfileIndex === undefined ? {} : { defaultProfileIndex }),
         }),
       )
@@ -229,6 +246,10 @@ export function ModelAddDialog(props: {
             existingModelIds={props.models
               .filter((model) => model.channelId === channelId)
               .map((model) => model.remoteModelId)}
+            catalogOnly={
+              (connection.kind === 'existing' ? connection.channel : connection.draft).protocol ===
+              'local-client'
+            }
             purposeOptions={props.purposeOptions}
             saveError={saveError}
             saving={saving}
@@ -265,7 +286,11 @@ function ProviderStep(props: {
   const needle = query.trim().toLocaleLowerCase();
   const visible = presets.filter((one) => one.name.toLocaleLowerCase().includes(needle));
   const connectedOf = (one: ModelProvider) =>
-    props.channels.find((channel) => channel.providerId === one.id);
+    props.channels.find(
+      (channel) =>
+        channel.providerId === one.id &&
+        (channel.protocol === 'local-client') === (one.local === true),
+    );
   const pick = (one: ModelProvider) => {
     const channel = connectedOf(one);
     if (channel !== undefined) {
@@ -278,14 +303,15 @@ function ProviderStep(props: {
     setEditingUrl(false);
     setAuth(authOfProvider(one.id));
   };
+  const local = provider.local === true;
   const effectiveUrl = custom || editingUrl ? baseUrl : provider.baseUrl;
   const effectiveAuth = custom ? auth : authOfProvider(provider.id);
   const name = custom ? displayName.trim() : providerShortName(provider);
   const duplicate = props.channels.some((channel) => channel.displayName.trim() === name);
   const problem = baseUrlProblemOf(effectiveUrl);
-  const showProblem = (custom || editingUrl) && effectiveUrl !== '' && problem !== undefined;
+  const showProblem = effectiveUrl !== '' ? problem : undefined;
   const keyMissing = effectiveAuth === 'bearer' && apiKey.trim() === '';
-  const ready = name !== '' && !duplicate && problem === undefined && !keyMissing;
+  const ready = name !== '' && !duplicate && (local || problem === undefined) && !keyMissing;
   return (
     <>
       <div className={styles.dialogBody}>
@@ -330,84 +356,70 @@ function ProviderStep(props: {
             连接其他 OpenAI 兼容服务（中转站、自建网关）
           </Button>
         </div>
-        <Form layout="vertical" className={styles.connectForm ?? ''}>
-          {custom ? (
-            <>
+        {local ? (
+          <p className={styles.hint}>
+            {provider.id === 'codex'
+              ? '使用本机 Codex 的登录状态读取模型。'
+              : '使用本机 Claude Code 的 API 密钥或推理提供商配置读取模型。'}
+          </p>
+        ) : (
+          <Form layout="vertical" className={styles.connectForm ?? ''}>
+            {custom ? (
+              <>
+                <Form.Item
+                  className={styles.connectItem ?? ''}
+                  label="提供商名称"
+                  required
+                  {...(duplicate
+                    ? { validateStatus: 'error' as const, help: '已有同名提供商，请换一个名称。' }
+                    : {})}
+                >
+                  <Input
+                    data-model-channel-name="true"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                  />
+                </Form.Item>
+                <Form.Item className={styles.connectItem ?? ''} label="认证方式">
+                  <Select
+                    aria-label="认证方式"
+                    value={auth}
+                    options={[
+                      { value: 'bearer', label: 'API 密钥' },
+                      { value: 'none', label: '无需认证' },
+                    ]}
+                    onChange={setAuth}
+                  />
+                </Form.Item>
+              </>
+            ) : null}
+            {custom || editingUrl ? (
               <Form.Item
                 className={styles.connectItem ?? ''}
-                label="提供商名称"
+                label="服务地址"
                 required
-                {...(duplicate
-                  ? { validateStatus: 'error' as const, help: '已有同名提供商，请换一个名称。' }
-                  : {})}
+                {...(showProblem ? { validateStatus: 'error' as const, help: problem } : {})}
               >
                 <Input
-                  data-model-channel-name="true"
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
+                  data-model-channel-base-url="true"
+                  value={baseUrl}
+                  placeholder="https://127.0.0.1:8080/v1"
+                  onChange={(event) => setBaseUrl(event.target.value)}
                 />
               </Form.Item>
-              <Form.Item className={styles.connectItem ?? ''} label="认证方式">
-                <Select
-                  aria-label="认证方式"
-                  value={auth}
-                  options={[
-                    { value: 'bearer', label: 'API 密钥' },
-                    { value: 'none', label: '无需认证' },
-                  ]}
-                  onChange={setAuth}
-                />
-              </Form.Item>
-            </>
-          ) : null}
-          {custom || editingUrl ? (
-            <Form.Item
-              className={styles.connectItem ?? ''}
-              label="服务地址"
-              required
-              {...(showProblem ? { validateStatus: 'error' as const, help: problem } : {})}
-            >
-              <Input
-                data-model-channel-base-url="true"
-                value={baseUrl}
-                placeholder="https://127.0.0.1:8080/v1"
-                onChange={(event) => setBaseUrl(event.target.value)}
-              />
-            </Form.Item>
-          ) : null}
-          {effectiveAuth === 'bearer' ? (
-            <Form.Item className={styles.connectItem ?? ''} label="API 密钥" required>
-              <Input.Password
-                data-model-api-key="true"
-                autoComplete="new-password"
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-            </Form.Item>
-          ) : null}
-          <div className={styles.fieldHint}>
-            <span>密钥只保存在本机。</span>
-            {custom || editingUrl ? null : (
-              <>
-                <span>
-                  服务地址 <span className={styles.mono}>{provider.baseUrl}</span>
-                </span>
-                <Button
-                  type="link"
-                  size="small"
-                  data-model-url-edit="true"
-                  aria-label={`修改服务地址 ${libraryEndpointLabel(provider.baseUrl)}`}
-                  onClick={() => {
-                    setBaseUrl(provider.baseUrl);
-                    setEditingUrl(true);
-                  }}
-                >
-                  修改
-                </Button>
-              </>
-            )}
-          </div>
-        </Form>
+            ) : null}
+            <ConnectionCredentials
+              auth={effectiveAuth}
+              apiKey={apiKey}
+              onApiKey={setApiKey}
+              endpoint={custom || editingUrl ? undefined : provider.baseUrl}
+              onEdit={() => {
+                setBaseUrl(provider.baseUrl);
+                setEditingUrl(true);
+              }}
+            />
+          </Form>
+        )}
         {duplicate && !custom ? (
           <Alert
             type="warning"
@@ -427,16 +439,59 @@ function ProviderStep(props: {
           data-model-connect="true"
           onClick={() =>
             props.onConnect({
+              ...(local ? { protocol: 'local-client' as const } : {}),
               displayName: name,
               providerId: provider.id,
               baseUrl: effectiveUrl,
               auth: effectiveAuth,
-              apiKey,
+              apiKey: local ? '' : apiKey,
             })
           }
         >
           连接并读取模型
         </Button>
+      </div>
+    </>
+  );
+}
+
+function ConnectionCredentials(props: {
+  auth: 'bearer' | 'none';
+  apiKey: string;
+  endpoint: string | undefined;
+  onApiKey: (key: string) => void;
+  onEdit: () => void;
+}) {
+  return (
+    <>
+      {props.auth === 'bearer' ? (
+        <Form.Item className={styles.connectItem ?? ''} label="API 密钥" required>
+          <Input.Password
+            data-model-api-key="true"
+            autoComplete="new-password"
+            value={props.apiKey}
+            onChange={(event) => props.onApiKey(event.target.value)}
+          />
+        </Form.Item>
+      ) : null}
+      <div className={styles.fieldHint}>
+        <span>密钥只保存在本机。</span>
+        {props.endpoint === undefined ? null : (
+          <>
+            <span>
+              服务地址 <span className={styles.mono}>{props.endpoint}</span>
+            </span>
+            <Button
+              type="link"
+              size="small"
+              data-model-url-edit="true"
+              aria-label={`修改服务地址 ${libraryEndpointLabel(props.endpoint)}`}
+              onClick={props.onEdit}
+            >
+              修改
+            </Button>
+          </>
+        )}
       </div>
     </>
   );

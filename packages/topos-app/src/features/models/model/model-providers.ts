@@ -4,6 +4,7 @@ export interface ModelProvider {
   /** 添加流程卡片上的第二行。 */
   readonly note?: string;
   readonly group: 'api' | 'other';
+  readonly local?: boolean;
   readonly baseUrl: string;
   readonly docsUrl?: string;
 }
@@ -13,6 +14,15 @@ export interface ModelProvider {
  * `{ id, displayName, baseUrl, model, fillUsage }`，提供商只负责把表单填满。
  */
 export const MODEL_PROVIDERS: readonly ModelProvider[] = [
+  { id: 'codex', name: 'Codex', note: '本机客户端', group: 'other', baseUrl: '', local: true },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    note: '本机客户端',
+    group: 'other',
+    baseUrl: '',
+    local: true,
+  },
   {
     id: 'ollama',
     name: 'Ollama 本地 / Ollama',
@@ -110,11 +120,11 @@ export function providerShortName(provider: ModelProvider): string {
 
 /** 添加流程里可直接选的预设：有固定地址的那些，自定义走单独入口。 */
 export function presetProviders(): readonly ModelProvider[] {
-  return MODEL_PROVIDERS.filter((provider) => provider.baseUrl !== '');
+  return MODEL_PROVIDERS.filter((provider) => provider.local === true || provider.baseUrl !== '');
 }
 
 export function authOfProvider(providerId: string): 'bearer' | 'none' {
-  return providerId === 'ollama' ? 'none' : 'bearer';
+  return providerId === 'ollama' || providerOf(providerId).local === true ? 'none' : 'bearer';
 }
 
 export function providerGroups(): readonly {
@@ -128,7 +138,9 @@ export function providerGroups(): readonly {
     },
     {
       label: '其他',
-      options: MODEL_PROVIDERS.filter((provider) => provider.group === 'other').map(asOption),
+      options: MODEL_PROVIDERS.filter(
+        (provider) => provider.group === 'other' && provider.local !== true,
+      ).map(asOption),
     },
   ];
 }

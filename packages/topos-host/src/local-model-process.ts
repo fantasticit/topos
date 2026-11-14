@@ -1,0 +1,127 @@
+import { spawn } from 'node:child_process';
+import { access } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+
+import { HostError } from './errors.js';
+
+export type LocalClient = 'codex' | 'claude-code';
+export type JsonObject = Record<string, unknown>;
+export type RunLocalClient = (
+  args: readonly string[],
+  input: string,
+  signal?: AbortSignal,
+  followup?: (frame: JsonObject) => string | undefined,
+) => AsyncIterable<JsonObject>;
+
+export function objectOf(value: unknown): JsonObject {
+  return typeof value === 'object' && value !== null ? (value as JsonObject) : {};
+}
+
+export function localClientError(client: LocalClient, reason: 'missing' | 'auth' | 'failed') {
+  const name = client === 'codex' ? 'Codex' : 'Claude Code';
+  const messages = {
+    missing: `未找到本机 ${name}。请在终端安装后重试。`,
+    auth:
+      client === 'codex'
+        ? 'Codex 尚未登录。请在终端完成登录后重试。'
+        : 'Claude Code 缺少可用的认证。请配置 API 密钥或受支持的推理提供商后重试。',
+    failed: `${name} 无法完成请求。请检查客户端版本、网络和所选模型是否可用后重试。`,
+  };
+  return new HostError(`LOCAL_MODEL_${reason.toUpperCase()}`, messages[reason]);
+}
+
+async function executableOf(client: LocalClient, env: NodeJS.ProcessEnv): Promise<string> {
+  const name = client === 'codex' ? 'codex' : 'claude';
+  const dirs = [
+    ...(env.PATH ?? '').split(':').filter((part) => part.startsWith('/')),
+    join(homedir(), '.local/bin'),
+    join(homedir(), '.npm-global/bin'),
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+  ];
+  const candidates = dirs.map((directory) => join(directory, name));
+  if (client === 'codex') {
+    candidates.push(
+      '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+    );
+  }
+  for (const file of candidates) {
+    if (
+      await access(file, constants.X_OK).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      return file;
+    }
+  }
+  throw localClientError(client, 'missing');
+}
+
+export function runLocalClient(client: LocalClient, env: NodeJS.ProcessEnv): RunLocalClient {
+  return async function* (args, input, signal, followup) {
+    const executable = await executableOf(client, env);
+    signal?.throwIfAborted();
+    const child = spawn(executable, args, {
+      cwd: tmpdir(),
+      env,
+      detached: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    child.stderr.resume();
+    child.stdin.on('error', () => undefined);
+    const closed = new Promise<number | null>((resolve) => {
+      child.once('close', resolve);
+      child.once('error', () => resolve(null));
+    });
+    const stop = () => {
+      if (child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          // 进程组可能已经退出。
+        }
+      }
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+    if (signal?.aborted === true) {
+      stop();
+    }
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    try {
+      if (followup === undefined) {
+        child.stdin.end(input);
+      } else {
+        child.stdin.write(input);
+      }
+      for await (const line of lines) {
+        signal?.throwIfAborted();
+        let frame: JsonObject;
+        try {
+          frame = objectOf(JSON.parse(line));
+        } catch {
+          throw localClientError(client, 'failed');
+        }
+        const next = followup?.(frame);
+        if (next !== undefined) {
+          child.stdin.write(next);
+        }
+        yield frame;
+      }
+      signal?.throwIfAborted();
+      if ((await closed) !== 0) {
+        throw localClientError(client, 'failed');
+      }
+    } finally {
+      signal?.removeEventListener('abort', stop);
+      lines.close();
+      if (child.exitCode === null && child.signalCode === null) {
+        stop();
+      }
+      await closed;
+    }
+  };
+}

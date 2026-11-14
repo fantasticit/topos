@@ -35,7 +35,10 @@ export function PluginModelSection(props: {
     return (
       selected !== null &&
       !props.models.some(
-        (model) => model.id === selected && isListedModelCompatible(model, slot.requirements),
+        (model) =>
+          model.id === selected &&
+          !model.interactiveOnly &&
+          isListedModelCompatible(model, slot.requirements),
       )
     );
   });

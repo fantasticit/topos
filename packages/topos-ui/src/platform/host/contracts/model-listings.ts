@@ -1,4 +1,5 @@
 export interface ListedModel {
+  readonly interactiveOnly?: boolean;
   readonly thinking?: import('@topos/core/thinking').ThinkingConfig | undefined;
   readonly thinkingInvalid?: boolean | undefined;
   readonly id: string;
@@ -114,7 +115,7 @@ export interface ListedModelChannel {
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;
-  readonly protocol: 'openai-compatible';
+  readonly protocol: 'openai-compatible' | 'local-client';
   readonly baseUrl: string;
   readonly auth: 'bearer' | 'none';
   readonly apiKeySet: boolean;

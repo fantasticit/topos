@@ -10,6 +10,7 @@ import {
 } from '@topos/core';
 import { providerModelIds, type CatalogSnapshot } from '@topos/model-catalog';
 
+import { localClientOf, localTransportOf } from './local-model-provider.js';
 import { HostError } from './errors.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { listModelsFor, mutateModelDoc, readModelDoc } from './model-doc.js';
@@ -113,6 +114,27 @@ async function candidates(
   };
 }
 
+async function localCandidates(
+  host: ToposHost,
+  doc: ModelProfileDoc,
+  providerId: string | undefined,
+  channelId?: string,
+) {
+  const client = localClientOf(providerId);
+  const entries = await localTransportOf(host, client).listModels!({ attempt: 1 });
+  return {
+    entries: [...new Map(entries.map((entry) => [entry.id, entry])).values()].map((entry) => ({
+      ...entry,
+      kind: 'chat',
+      purpose: 'chat',
+      outputModalities: ['text'],
+      configuredCount: doc.profiles.filter(
+        (profile) => profile.channelId === channelId && profile.remoteModelId === entry.id,
+      ).length,
+    })),
+  };
+}
+
 export async function catalogFor(host: ToposHost, channelId: string) {
   const doc = await readModelDoc(host.process.docs);
   const channel = doc.channels.find((one) => one.id === channelId);
@@ -120,6 +142,9 @@ export async function catalogFor(host: ToposHost, channelId: string) {
     throw new HostError('MODEL_CHANNEL_NOT_FOUND', '模型渠道不存在，无法同步目录。', {
       rpcCode: -32602,
     });
+  }
+  if (channel.protocol === 'local-client') {
+    return localCandidates(host, doc, channel.providerId, channel.id);
   }
   const apiKey = doc.channelSecrets[channelId] ?? '';
   if (channel.auth === 'bearer' && apiKey === '') {
@@ -165,8 +190,11 @@ function probeTargetOf(params: Record<string, unknown>): ListingTarget {
 
 /** 用表单里的连接信息读取候选。**不写盘**：取消添加不该留下空渠道。 */
 export async function probeCatalog(host: ToposHost, params: Record<string, unknown>) {
-  const target = probeTargetOf(params);
-  return candidates(host, await readModelDoc(host.process.docs), target, new Map());
+  const doc = await readModelDoc(host.process.docs);
+  if (params.protocol === 'local-client') {
+    return localCandidates(host, doc, optionalString(params, 'providerId'));
+  }
+  return candidates(host, doc, probeTargetOf(params), new Map());
 }
 
 function resolveTargetOf(doc: ModelProfileDoc, params: Record<string, unknown>) {
@@ -214,6 +242,10 @@ export async function listModelsWithKnowledge(host: ToposHost) {
     ...listed,
     knowledge: await knowledgeStatus(host),
     profiles: listed.profiles.map((profile) => {
+      const channel = doc.channels.find((one) => one.id === profile.channelId);
+      if (channel?.protocol === 'local-client') {
+        return { ...profile, interactiveOnly: true };
+      }
       const suggestion = suggestionOf(profile, locatorOf(doc, profile), snapshot, slots);
       return suggestion === undefined ? profile : { ...profile, suggestion };
     }),

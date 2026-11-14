@@ -14,7 +14,7 @@ export interface ModelChannel {
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;
-  readonly protocol: 'openai-compatible';
+  readonly protocol: 'openai-compatible' | 'local-client';
   readonly baseUrl: string;
   readonly auth: 'bearer' | 'none';
 }
@@ -69,6 +69,7 @@ export interface ModelProfile {
 }
 
 export interface ResolvedModelProfile extends ModelProfile {
+  readonly protocol?: ModelChannel['protocol'];
   readonly baseUrl: string;
   readonly auth: ModelChannel['auth'];
   readonly providerId?: string | undefined;
@@ -186,6 +187,13 @@ function validateDefaults(profile: ModelProfile): void {
 export function validateModelChannel(channel: ModelChannel): void {
   requireNonEmpty(channel.id, '渠道 id');
   requireNonEmpty(channel.displayName, '渠道名称');
+  if (channel.protocol === 'local-client') {
+    requireNonEmpty(channel.providerId ?? '', '本机客户端');
+    if (channel.baseUrl !== '' || channel.auth !== 'none') {
+      throw new TypeError('本机客户端渠道不接受服务地址或密钥。');
+    }
+    return;
+  }
   requireNonEmpty(channel.baseUrl, '渠道端点');
   if (channel.protocol !== 'openai-compatible') {
     throw new TypeError('当前仅支持 OpenAI 兼容协议。');
@@ -292,8 +300,18 @@ export function upsertModelProfile(
   _legacyApiKey?: string | undefined,
 ): ModelProfileDoc {
   validateModelProfile(profile);
-  if (!doc.channels.some((channel) => channel.id === profile.channelId)) {
+  const channel = doc.channels.find((one) => one.id === profile.channelId);
+  if (channel === undefined) {
     throw new TypeError('模型配置引用的渠道不存在。');
+  }
+  if (
+    channel.protocol === 'local-client' &&
+    (profile.purpose !== 'chat' ||
+      !profile.inputModalities.every((value) => value === 'text') ||
+      !profile.outputModalities.every((value) => value === 'text') ||
+      profile.thinking !== undefined)
+  ) {
+    throw new TypeError('本机客户端只支持文本对话，并使用客户端的默认推理设置。');
   }
   if (
     doc.profiles.some(
@@ -416,6 +434,7 @@ function resolvedModelProfile(
       ...profile,
       baseUrl: channel.baseUrl,
       auth: channel.auth,
+      ...(channel.protocol === 'local-client' ? { protocol: channel.protocol } : {}),
       ...(channel.providerId === undefined ? {} : { providerId: channel.providerId }),
     },
     apiKey,
@@ -439,7 +458,7 @@ export function selectModelBinding(
     profileId !== null &&
     (profile === undefined ||
       (requirements !== undefined && !isModelCompatible(profile, requirements)) ||
-      resolvedModelProfile(doc, profileId) === undefined)
+      !supportsModelBinding(doc, profileId))
   ) {
     return null;
   }
@@ -457,5 +476,12 @@ export function boundModelProfile(
   key: string,
 ): { readonly profile: ResolvedModelProfile; readonly apiKey: string } | undefined {
   const id = doc.bindings[key];
-  return id === undefined ? undefined : resolvedModelProfile(doc, id);
+  return id === undefined || !supportsModelBinding(doc, id)
+    ? undefined
+    : resolvedModelProfile(doc, id);
+}
+
+function supportsModelBinding(doc: ModelProfileDoc, id: string): boolean {
+  const resolved = resolvedModelProfile(doc, id);
+  return resolved !== undefined && resolved.profile.protocol !== 'local-client';
 }

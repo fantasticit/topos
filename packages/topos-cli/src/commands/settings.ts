@@ -365,7 +365,8 @@ export async function resolveSettings(
    * 没选中当前档案时这里是 `null`，于是自然落到旧配置，再没有就是"还没配"。
    * **绝不随手挑一个档案顶上**：挑错端点的账单比一条报错贵得多。
    */
-  const shared = currentModelProfile((await readSystemConfig(runtime.docs)).models);
+  const selected = currentModelProfile((await readSystemConfig(runtime.docs)).models);
+  const shared = selected?.profile.protocol === 'local-client' ? null : selected;
 
   const baseUrl = pick(
     nonBlank(env[ENV_KEYS.baseUrl]),
