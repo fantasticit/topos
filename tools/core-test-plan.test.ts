@@ -209,6 +209,12 @@ describe('核心推送门禁', () => {
       packages: ['@topos/plugin-node-api'],
       tests: ['test/node/batch-arguments.test.ts'],
     });
+    expect(windows('packages/topos-plugin-runtime/src/native-capability-policy.ts')).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/plugin-runtime'],
+        tests: expect.arrayContaining(['test/native-capability-gate.test.ts']),
+      }),
+    );
     const mixed = [
       'packages/topos-host/src/token.ts',
       'packages/topos-host/src/appearance-theme-packs-rpc.ts',

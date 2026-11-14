@@ -140,14 +140,16 @@
       ],
       "workspace": "@topos/plugin-runtime",
       "windowsSources": [
-        "packages/topos-plugin-contract/src/",
-        "packages/topos-plugin-runtime/src/",
+        "packages/topos-plugin-contract/src/manifest.ts",
+        "packages/topos-plugin-runtime/src/candidate-pipeline.ts",
+        "packages/topos-plugin-runtime/src/native-capability-policy.ts",
         "packages/topos-plugin-node-api/src/data-scope.ts",
         "distribution/topos-plugin-bundles.json"
       ],
       "windowsTests": [
         "test/activation.test.ts",
         "test/data-scopes.test.ts",
+        "test/native-capability-gate.test.ts",
         "test/protocol-negotiation.test.ts",
         "test/runtime-dependencies.test.ts"
       ],
