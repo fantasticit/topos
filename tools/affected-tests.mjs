@@ -38,8 +38,10 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
-import { coreTestPlansForChanges } from './core-test-plan.mjs';
-export { coreTestPlansForChanges } from './core-test-plan.mjs';
+import {
+  coreTestPlansForChanges as buildCorePlans,
+  withLegacyBrowserPlans,
+} from './core-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
 import { scopeRootManifestForPush } from './affected-root-manifest.mjs';
 import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
@@ -368,6 +370,21 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   );
 }
 
+export function coreTestPlansForChanges(files, scopeFiles, workspaces, portableManifestOnly) {
+  const browserFiles = scopeFiles.filter(
+    (file) => !['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'].includes(file),
+  );
+  const affected = affectedWorkspaceNames(browserFiles, workspaces);
+  const legacy = testPlansForChanges(browserFiles, affected, workspaces, portableManifestOnly);
+  const core = buildCorePlans(
+    files,
+    scopeFiles,
+    workspaces,
+    isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly),
+  );
+  return withLegacyBrowserPlans(core, legacy);
+}
+
 function pnpmResult(repoRoot, args, stdio = 'pipe') {
   return spawnSync('pnpm', args, {
     cwd: repoRoot,
@@ -516,12 +533,7 @@ export function runAffectedTestsForPush(
     mode === 'native-windows' ? nativeWindowsTestPlansForChanges : testPlansForChanges;
   const plans =
     mode === 'core'
-      ? coreTestPlansForChanges(
-          files,
-          scopeFiles,
-          workspaces,
-          isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly),
-        )
+      ? coreTestPlansForChanges(files, scopeFiles, workspaces, portableManifestOnly)
       : planLegacy(scopeFiles, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);

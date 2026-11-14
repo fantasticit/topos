@@ -10,7 +10,9 @@
         "packages/topos-core/src/scope/",
         "packages/topos-core/src/security/",
         "packages/topos-core/src/tools/guard",
-        "packages/topos-core/src/exec/"
+        "packages/topos-core/src/exec/",
+        "packages/topos-core/src/tools/fs-",
+        "packages/topos-core/src/tools/security.ts"
       ],
       "workspace": "@topos/core",
       "tests": [
@@ -18,7 +20,11 @@
         "test/security/",
         "test/exec/",
         "test/tools/fs-scope.test.ts",
-        "test/tools/boundary-follows-mode.test.ts"
+        "test/tools/boundary-follows-mode.test.ts",
+        "test/tools/fs-tools.test.ts",
+        "test/tools/edit.test.ts",
+        "test/tools/credential-read.test.ts",
+        "test/tools/runtime-write.test.ts"
       ]
     },
     {

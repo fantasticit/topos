@@ -264,17 +264,23 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
   if (features.length) {
     plans.push({ script: 'test:bdd', packages: [], tests: features });
   }
-  const scoped = withBrowserTestPlans(plans, workspaces);
-  for (const { name, scripts } of workspaces) {
-    if (
-      owners.has(name) &&
-      scripts.includes('test:browser') &&
-      !scoped.some((plan) => plan.script === 'test:browser' && plan.packages.includes(name))
-    ) {
-      scoped.push({ script: 'test:browser', packages: [name] });
-    }
-  }
-  return scoped;
+  return withBrowserTestPlans(plans, workspaces);
+}
+
+export function withLegacyBrowserPlans(core, legacy) {
+  const specialized = legacy.filter((plan) => plan.script === 'test:browser');
+  const covered = new Set(
+    specialized.filter(({ tests }) => !tests).flatMap(({ packages }) => packages),
+  );
+  const keys = new Set(specialized.map((plan) => JSON.stringify(plan)));
+  return [
+    ...core.filter(
+      (plan) =>
+        plan.script !== 'test:browser' ||
+        (!covered.has(plan.packages[0]) && !keys.has(JSON.stringify(plan))),
+    ),
+    ...specialized,
+  ];
 }
 
 function gitFiles(args) {

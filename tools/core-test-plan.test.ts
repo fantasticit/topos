@@ -50,11 +50,39 @@ describe('核心推送门禁', () => {
     );
   });
 
+  it.each(['fs-write.ts', 'fs-edit.ts'])('文件修改工具 %s 触发真实边界和防盲写测试', (file) => {
+    expect(plan([`packages/topos-core/src/tools/${file}`])).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining([
+          'test/tools/boundary-follows-mode.test.ts',
+          'test/tools/fs-tools.test.ts',
+        ]),
+      }),
+    );
+  });
+
   it('直接修改有浏览器专项的源码时保留其专项入口', () => {
     expect(plan(['packages/topos-plugin-skill/src/surface/SkillDetail.tsx'])).toContainEqual({
       script: 'test:browser',
       packages: ['@topos/plugin-skill'],
     });
+  });
+
+  it.each([
+    'packages/topos-app/src/app/onboarding/onboarding.module.css',
+    'packages/topos-app/package.json',
+  ])('应用专项影响路径 %s 保留跨包浏览器验收', (file) => {
+    expect(plan([file])).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/plugin-acceptance'],
+    });
+  });
+
+  it('应用浏览器配置保留其原有定向验收', () => {
+    expect(plan(['packages/topos-app/vitest.browser.config.ts'])).toContainEqual(
+      expect.objectContaining({ script: 'test:browser', packages: ['@topos/app'] }),
+    );
   });
 
   it('普通原生改动与桌面包清单走桌面验收入口', () => {
