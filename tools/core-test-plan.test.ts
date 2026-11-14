@@ -41,7 +41,7 @@ describe('核心推送门禁', () => {
       expect(coreTestPlansForChanges(core, core, workspaces, false, platform)).toContainEqual(
         expect.objectContaining({
           packages: ['@topos/core'],
-          tests: expect.arrayContaining(['test/package/package-manifest.test.ts']),
+          tests: expect.arrayContaining(['test/package/']),
         }),
       );
     }

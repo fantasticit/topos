@@ -3,8 +3,8 @@
     {
       "sources": ["packages/topos-core/package.json"],
       "workspace": "@topos/core",
-      "windowsTests": ["test/package/package-manifest.test.ts"],
-      "tests": ["test/package/package-manifest.test.ts"]
+      "windowsTests": ["test/package/"],
+      "tests": ["test/package/"]
     },
     {
       "sources": ["packages/topos-core/src/composition/tools.ts"],
