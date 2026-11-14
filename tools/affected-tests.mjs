@@ -508,7 +508,7 @@ export function runAffectedTestsForPush(
   // 保持主干的「全部受影响包类型检查」
   const lockScoped = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
   const scopeFiles =
-    mode === 'native-windows'
+    mode === 'native-windows' || (mode === 'core' && process.platform === 'win32')
       ? lockScoped
       : scopeRootManifestForPush(lockScoped, updates, repoRoot, remoteName, workspaces);
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
