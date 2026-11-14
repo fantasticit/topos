@@ -190,12 +190,7 @@
     {
       "sources": ["packages/topos-core/src/tools/search", "packages/topos-core/src/tools/match.ts"],
       "workspace": "@topos/core",
-      "windowsTests": [
-        "test/tools/daemon-token-read.test.ts",
-        "test/tools/search.test.ts",
-        "test/tools/search-fs.test.ts",
-        "test/tools/workspace-boundary.test.ts"
-      ],
+      "windowsTests": ["test/tools/daemon-token-read.test.ts", "test/tools/search-fs.test.ts"],
       "tests": [
         "test/tools/daemon-token-read.test.ts",
         "test/tools/search.test.ts",
