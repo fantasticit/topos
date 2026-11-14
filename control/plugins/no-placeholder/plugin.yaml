@@ -1,0 +1,8 @@
+id: topos/no-placeholder
+version: 1.0.0
+description: 检查业务源码和测试中的占位域名、邮箱及非环回端口。
+base: core/exec
+with:
+  argv: [node, tools/check-no-placeholder.mjs]
+  pattern: '^\s*(?<file>.+):(?<line>\d+)\s+(?<message>.+)$'
+triggers: ['packages/*/{src,test}/**/*.{ts,tsx}']

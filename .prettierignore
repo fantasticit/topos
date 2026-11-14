@@ -11,6 +11,12 @@ eval/fixtures/c07-fix-json/broken.json
 
 # Sumi update / vendor 的生成物由 Sumi 校验，不由 Prettier 改写。
 control/bin/sumi.cjs
+control/bin/sumi-hook.cjs
+.agents/skills/sumi-*/SKILL.md
+.agents/commands/sumi/*.md
+.claude/commands/sumi/*.md
+.cursor/rules/sumi-*.mdc
+.cursor/commands/sumi-*.md
 control/vendor/sumi-runtime.json
 
 # UX 初稿的可打开源文件。**它必须与同目录那张 PNG 逐字节同源**——格式化一遍之后，

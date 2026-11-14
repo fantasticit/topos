@@ -1,0 +1,10 @@
+id: topos/push-review-guard
+version: 1.0.0
+description: 拦截缺少独立审查记录的 AI 推送。
+hooks:
+  agent:
+    beforeTool: topos-guard-push-review
+commands:
+  - name: topos-guard-push-review
+    argv: [node, tools/guard-push-review.mjs]
+    description: 检查推送前独立审查记录。

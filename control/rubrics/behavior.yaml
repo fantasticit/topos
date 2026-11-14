@@ -1,4 +1,5 @@
 id: behavior
+description: 核对改动范围、实际调用路径和有区分力的验收证据。
 items:
   - id: scope-and-accounting
     question: 改动是否只解决本次需求，提交与任务说明中的完成项能否逐项在实现中找到？

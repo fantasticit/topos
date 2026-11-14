@@ -1,0 +1,8 @@
+---
+description: 开发前与用户确认边界，非交互按保守默认记录
+alwaysApply: false
+---
+<!-- generated-by: sumi update; content-hash: fcdb54e8e3319172 -->
+完整读取并严格按照 `.agents/skills/sumi-boundary/SKILL.md` 执行；本文件只是引用，不包含指令正文。
+
+@file .agents/skills/sumi-boundary/SKILL.md

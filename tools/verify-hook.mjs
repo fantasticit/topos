@@ -12,7 +12,7 @@
  * lint，既慢又会把无关的在途代码违规回灌给模型。按编辑文件精确校验才符合
  * control/rules/coding-standards.md §1.7 对「每次编辑后即时校验」的定位。
  *
- * 退出码：0 通过 / 无需校验；非 0 交由 Agent hook 阻断并回灌错误。
+ * 退出码：0 通过或无需校验；2 阻断并回灌错误（Sumi 编辑后钩子的约定）。
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -66,9 +66,10 @@ function main() {
   }
 
   const result = spawnSync('node', [resolve(here, 'verify-files.mjs'), ...filePaths], {
-    stdio: 'inherit',
+    // Sumi 只把失败命令的 stderr 送回宿主；ESLint 默认把诊断写到 stdout。
+    stdio: ['ignore', process.stderr, process.stderr],
   });
-  return result.status ?? 0;
+  return result.status === 0 ? 0 : 2;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

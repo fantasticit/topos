@@ -286,7 +286,12 @@ function readCommandFromPayload() {
     return null;
   }
   try {
-    const command = JSON.parse(raw)?.tool_input?.command;
+    const payload = JSON.parse(raw);
+    // Sumi 也派发编辑事件；其 command 字段可能是补丁正文。
+    if (payload?.tool_name && payload.tool_name !== 'Bash' && payload.tool_name !== 'Shell') {
+      return null;
+    }
+    const command = payload?.tool_input?.command;
     return typeof command === 'string' && command.length > 0 ? command : null;
   } catch {
     return null;

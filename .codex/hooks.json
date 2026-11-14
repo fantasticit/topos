@@ -1,34 +1,81 @@
 {
   "description": "Topos 的 Codex 分支、推送审查与编辑后质量门禁。",
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "^Bash$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/tools/guard-git-branch.mjs\"",
-            "timeout": 30,
-            "statusMessage": "检查 Git 分支与推送目标"
-          },
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook session-start codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook session-start codex node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/tools/guard-push-review.mjs\"",
-            "timeout": 30,
-            "statusMessage": "检查推送前独立审查记录"
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook subagent-start codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook subagent-start codex node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook post-compact codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook post-compact codex node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook before-tool codex node_modules/@fantasticit/sumi/dist/bin.js || exit 2",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook before-tool codex node_modules/@fantasticit/sumi/dist/bin.js || exit 2"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "^(apply_patch|Edit|Write)$",
+        "matcher": "(?:^(Bash|apply_patch|Edit|Write)$)|^Read$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/tools/verify-hook.mjs\" || exit 2",
-            "timeout": 120,
-            "statusMessage": "校验本次编辑的文件"
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook after-tool codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook after-tool codex node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook user-prompt codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook user-prompt codex node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi-hook.cjs\" hook stop codex node_modules/@fantasticit/sumi/dist/bin.js",
+            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi-hook.cjs\" hook stop codex node_modules/@fantasticit/sumi/dist/bin.js"
           }
         ]
       }

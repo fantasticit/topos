@@ -1,4 +1,5 @@
 id: plugin-boundary
+description: 核对平台与插件的双向边界、所有权和运行期依赖。
 items:
   - id: platform-neutrality
     question: 平台代码是否仍只表达通用机制，没有引入具体插件知识、特判或同义改写？

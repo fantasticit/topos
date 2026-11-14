@@ -5,6 +5,9 @@
 入口发现 skill，再按入口指向读取这里的正文与资源。入口由脚本确定性生成，不保存正文，
 也不依赖符号链接或目录联接。
 
+`sumi-*` 生成入口由 `sumi update` 独占维护，由 `sumi update --check` 检查；
+Topos 的 `skills:sync` 与 `skills:check` 只处理项目自有技能。
+
 ## 新增或修改
 
 1. 只在 `.agents/skills/<skill-name>/` 新建或修改 `SKILL.md`、`references/`、`scripts/`、

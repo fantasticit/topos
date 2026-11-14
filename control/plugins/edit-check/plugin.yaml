@@ -1,0 +1,10 @@
+id: topos/edit-check
+version: 1.0.0
+description: 编辑后校验本次工具修改的文件。
+hooks:
+  agent:
+    afterEdit: topos-verify-edit
+commands:
+  - name: topos-verify-edit
+    argv: [node, tools/verify-hook.mjs]
+    description: 校验本次编辑的文件。

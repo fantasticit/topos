@@ -1,0 +1,31 @@
+{
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "node ./control/bin/sumi-hook.cjs hook session-start cursor node_modules/@fantasticit/sumi/dist/bin.js"
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "node ./control/bin/sumi-hook.cjs hook before-tool cursor node_modules/@fantasticit/sumi/dist/bin.js || exit 2",
+        "matcher": "^(Shell|Write|Edit|MultiEdit|NotebookEdit|apply_patch)$",
+        "failClosed": true
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "node ./control/bin/sumi-hook.cjs hook after-tool cursor node_modules/@fantasticit/sumi/dist/bin.js"
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "command": "node ./control/bin/sumi-hook.cjs hook stop cursor node_modules/@fantasticit/sumi/dist/bin.js",
+        "loop_limit": 1
+      }
+    ]
+  }
+}
