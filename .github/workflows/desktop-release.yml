@@ -59,6 +59,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 核对安装包版本
         id: version
@@ -68,6 +70,10 @@ jobs:
           version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' packages/topos-desktop/src-tauri/tauri.conf.json)
           if [[ -n "$TAG" && "$TAG" != "v$version" ]]; then
             echo "::error::标签 $TAG 与安装包版本 v$version 不一致"
+            exit 1
+          fi
+          if [[ -n "$TAG" ]] && ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::标签 $TAG 指向的提交尚未合入主分支"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
