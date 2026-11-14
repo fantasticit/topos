@@ -20,6 +20,7 @@ export interface TaskInstruction {
   readonly id: string;
   /** 用户原文；缺席表示与 `text` 相同。执行只读取已经展开引用的 `text`。 */
   readonly sourceText?: string;
+  readonly queueEdited?: true;
   readonly text: string;
   readonly workId: string;
   /** 创建时的完整 Work 身份；其中 attempt/lifecycle 缺席也是必须保留的前态。 */
@@ -59,7 +60,10 @@ export interface ExternalTurnSummary {
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
   readonly previousDirectory?: ExecutionDirectory;
-  readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at' | 'inputId'>;
+  readonly lastInstruction?: Pick<
+    TaskInstruction,
+    'id' | 'text' | 'at' | 'inputId' | 'queueEdited'
+  >;
   readonly summaryDelivery?: {
     readonly summaryId: string;
     readonly providerSessionId: string;

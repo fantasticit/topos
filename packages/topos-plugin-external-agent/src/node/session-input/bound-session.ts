@@ -260,10 +260,11 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   if (task.status === 'running' || task.status === 'queued') {
     host.control.setPhase(session, task.status);
   } else if (task.status !== 'awaiting-authorization') {
+    const failed = task.status === 'failed' ? task.lastInstruction : undefined;
     host.control.setPhase(session, 'idle', {
       error: task.error,
-      failedInputId: task.status === 'failed' ? task.lastInstruction?.inputId : undefined,
-      failedInputText: task.status === 'failed' ? task.lastInstruction?.text : undefined,
+      failedInputId: failed?.inputId,
+      failedInputText: failed?.queueEdited === true ? failed.text : undefined,
       cancelled: task.status === 'cancelled',
     });
   }

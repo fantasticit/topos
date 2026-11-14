@@ -119,6 +119,6 @@ function updatedInstruction(
     text: requiredText(input.text, '追加指令'),
     ...(input.sourceText === undefined
       ? {}
-      : { sourceText: requiredText(input.sourceText, '追加指令') }),
+      : { sourceText: requiredText(input.sourceText, '追加指令'), queueEdited: true }),
   };
 }
