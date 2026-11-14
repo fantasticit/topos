@@ -222,7 +222,9 @@
       "feature": "session-recovery",
       "windowsSources": [
         "packages/topos-host/src/history-replay.ts",
-        "packages/topos-host/src/host.ts"
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/session-adoption-queue.ts",
+        "packages/topos-host/src/session-list.ts"
       ],
       "sources": [
         "packages/topos-host/src/host.ts",

@@ -215,6 +215,8 @@ describe('核心推送门禁', () => {
     for (const [file, feature] of [
       ['envelope.ts', 'run-outcome'],
       ['history-replay.ts', 'session-recovery'],
+      ['session-adoption-queue.ts', 'session-recovery'],
+      ['session-list.ts', 'session-recovery'],
     ]) {
       expect(windows(`packages/topos-host/src/${file}`)).toContainEqual({
         script: 'test:bdd',
