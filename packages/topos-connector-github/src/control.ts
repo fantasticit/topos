@@ -2,6 +2,7 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 
 import { itemQuery, type RepositoryItem } from './reader.js';
 import { localRepository, repairCommit } from './repository.js';
+import { repositoryPreferences } from './repository-preference.js';
 
 const EXTERNAL = '@topos/plugin-external-agent';
 const MCP = '@topos/plugin-mcp';
@@ -20,17 +21,26 @@ interface AgentChoice {
   readonly detail?: string;
 }
 
-function workspaceOf(context: PluginControlContext, input: Record<string, unknown>): string {
-  const id = input.sessionId;
-  const session = typeof id === 'string' ? context.agent?.session(id) : undefined;
+async function workspaceOf(
+  context: PluginControlContext,
+  input: Record<string, unknown>,
+): Promise<string> {
+  const { sessionId, workspaceId } = input;
   if (
-    session === undefined ||
-    session.workspaceId !== input.workspaceId ||
-    context.workspaceId !== session.workspaceId
+    typeof sessionId !== 'string' ||
+    typeof workspaceId !== 'string' ||
+    context.workspaceId !== workspaceId
   ) {
     throw new Error('当前对话已变化，请重新打开 GitHub 侧栏。');
   }
-  return session.workspaceId;
+  const exists =
+    context.sessions?.exists === undefined
+      ? context.agent?.session(sessionId)?.workspaceId === workspaceId
+      : await context.sessions.exists(workspaceId, sessionId);
+  if (!exists) {
+    throw new Error('当前对话已变化，请重新打开 GitHub 侧栏。');
+  }
+  return workspaceId;
 }
 
 async function agents(context: PluginControlContext): Promise<readonly AgentChoice[]> {
@@ -64,6 +74,36 @@ async function repositoryOf(
   return directory === undefined
     ? { root: null, repos: [] }
     : localRepository(directory, context.signal);
+}
+
+async function repositorySelection(
+  context: PluginControlContext,
+  input: Record<string, unknown>,
+  workspaceId: string,
+) {
+  const preferences = repositoryPreferences(context, workspaceId);
+  const saved =
+    input.project === undefined && input.remember !== true ? await preferences?.read() : undefined;
+  const stored = saved && (await localRepository(saved.root, context.signal));
+  const repository = stored?.repos.length
+    ? stored
+    : await repositoryOf(context, input, workspaceId);
+  const wanted = input.repo ?? saved?.repo;
+  const selected = repository.repos.find((repo) => repo === wanted) ?? repository.repos[0];
+  if (input.remember === true) {
+    if (
+      repository.root === null ||
+      selected === undefined ||
+      (wanted !== undefined && wanted !== selected)
+    ) {
+      throw new Error('所选目录未关联此 GitHub 仓库。请选择包含 GitHub 远端的本地仓库。');
+    }
+    if (preferences === undefined) {
+      throw new Error('当前无法保存仓库选择，请重新打开应用后重试。');
+    }
+    await preferences.write({ root: repository.root, repo: selected });
+  }
+  return selected === undefined ? repository : { ...repository, selected };
 }
 
 async function startRepair(
@@ -124,14 +164,14 @@ async function startRepair(
 }
 
 export const githubControl = controlContribution(GITHUB_METHODS, async (context, method, input) => {
-  const workspaceId = workspaceOf(context, input);
+  const workspaceId = await workspaceOf(context, input);
   if (method === 'github.agents') {
     return { items: await agents(context) };
   }
-  const repository = await repositoryOf(context, input, workspaceId);
   if (method === 'github.repository') {
-    return repository;
+    return repositorySelection(context, input, workspaceId);
   }
+  const repository = await repositoryOf(context, input, workspaceId);
   const query = itemQuery(input);
   if (
     repository.root === null ||
@@ -151,6 +191,7 @@ export const githubControl = controlContribution(GITHUB_METHODS, async (context,
     {
       ...query,
       provider: 'github',
+      reportAccessFailure: query.number === undefined,
     },
     { signal: context.signal },
   );

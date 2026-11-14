@@ -26,11 +26,18 @@ export async function readConnector(
       connector.commands.includes(server.command),
   );
   if (!config?.enabled) {
-    throw new Error('请先在外部工具设置中配置并启用此连接。');
+    return connectorReadUnavailable(input, '请先在外部工具设置中配置并启用此连接。');
   }
   if ((await context.capabilities?.isEnabled('mcp')) === false) {
-    throw new Error('请先启用外部工具。');
+    return connectorReadUnavailable(input, '请先启用外部工具。');
   }
   context.signal?.throwIfAborted();
   return connector.read(config, input, context.signal);
+}
+
+function connectorReadUnavailable(input: Record<string, unknown>, message: string) {
+  if (input.reportAccessFailure === true) {
+    return { accessError: message };
+  }
+  throw new Error(message);
 }

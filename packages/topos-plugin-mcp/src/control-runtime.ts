@@ -71,10 +71,11 @@ async function testConfiguredServer(
   const runtime = await openMcpRuntime(
     {
       version: 1,
-      servers: [{ ...server, enabled: true, toolLoading: 'eager' } as McpServerConfig],
+      servers: [{ ...server, enabled: true }],
     },
     {
       workspaceRoot,
+      listAllTools: true,
       environment: context.environment ?? {},
       clientFactory: managedMcpClientFactory(
         context,

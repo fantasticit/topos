@@ -1,6 +1,7 @@
 import { openSessionLog } from '@topos/core';
 import { describe, expect, it, vi } from 'vitest';
 
+import { markSessionArchived } from '@/archived-sessions.js';
 import { createPluginSessionAccess } from '@/plugin-session-access.js';
 
 import { openWorkspace, withHost } from '@test/support.js';
@@ -34,6 +35,13 @@ describe('插件会话访问面', () => {
           { sessionId: 'persisted', workspaceId: 'w1' },
           { sessionId: 'live-empty', workspaceId: 'w1' },
         ]);
+        const access = createPluginSessionAccess(host);
+        await expect(access.exists?.('w1', 'persisted')).resolves.toBe(true);
+        await expect(access.exists?.('w1', 'live-empty')).resolves.toBe(true);
+        await expect(access.exists?.('w1', 'other-persisted')).resolves.toBe(false);
+        await expect(access.exists?.('w1', 'other-live')).resolves.toBe(false);
+        await markSessionArchived(first, 'persisted');
+        await expect(access.exists?.('w1', 'persisted')).resolves.toBe(false);
         expect(presentationList).not.toHaveBeenCalled();
       } finally {
         presentationList.mockRestore();

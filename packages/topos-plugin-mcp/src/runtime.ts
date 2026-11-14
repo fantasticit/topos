@@ -75,6 +75,8 @@ export interface McpToolSelection {
 
 export interface OpenMcpRuntimeOptions extends McpClientFactoryOptions {
   readonly clientFactory?: McpClientFactory | undefined;
+  /** 连接测试临时展开工具目录，不修改连接配置。 */
+  readonly listAllTools?: boolean | undefined;
   readonly reservedToolNames?: readonly string[] | undefined;
 }
 
@@ -130,7 +132,7 @@ export async function openMcpRuntime(
     if ('diagnostic' in attempt) {
       continue;
     }
-    const outcome = registerOne(attempt, occupied, ownership, options.signal);
+    const outcome = registerOne(attempt, occupied, ownership, options);
     if ('diagnostic' in outcome) {
       diagnostics.push(outcome.diagnostic);
       await attempt.session.close().catch(() => undefined);
@@ -216,12 +218,12 @@ function registerOne(
   attempt: Connected,
   occupied: Set<string>,
   ownership: ToolOwnership,
-  signal: AbortSignal | undefined,
+  options: OpenMcpRuntimeOptions,
 ): RegisteredServer | Failed {
   const exposed = attempt.remoteTools.map((remote) =>
     exposedToolName(attempt.server.id, attempt.redactor.text(remote.name)),
   );
-  const deferred = mcpToolLoadingOf(attempt.server) === 'deferred';
+  const deferred = options.listAllTools !== true && mcpToolLoadingOf(attempt.server) === 'deferred';
   const registeredNames = deferred ? [mcpGatewayToolName(attempt.server.id)] : exposed;
   const collision =
     firstCollision(registeredNames, occupied) ??
@@ -237,7 +239,7 @@ function registerOne(
   }
   registeredNames.forEach((name) => occupied.add(name));
   const inner = attempt.remoteTools.map((remote, index) =>
-    toolOf(attempt, remote, exposed[index] as string, signal),
+    toolOf(attempt, remote, exposed[index] as string, options.signal),
   );
   const gateway = deferred ? deferredGatewayOf(attempt, inner) : undefined;
   const tools = gateway === undefined ? inner : [mcpGatewayTool(gateway.options)];

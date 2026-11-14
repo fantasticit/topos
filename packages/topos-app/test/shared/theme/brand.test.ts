@@ -10,15 +10,15 @@ import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 const SCHEMES = ['light', 'dark'] as const satisfies readonly ColorScheme[];
 
 describe('内置主题控件主色', () => {
-  it('两套配色都有独立于前景色的 brand 角色', () => {
+  it('亮暗默认主题的品牌交互色与前景墨色一致', () => {
     expect(THEME_ROLES).toContain('brand');
     for (const scheme of SCHEMES) {
       const surface = surfaceOf(scheme);
-      expect(surface.brand).not.toBe(surface.foreground);
+      expect(surface.brand).toBe(surface.foreground);
     }
   });
 
-  it('默认主按钮与开启开关共用前景墨色，其他交互角色继续读取品牌色', () => {
+  it('主按钮、开关、滑块和全局交互色使用同一套墨色', () => {
     for (const scheme of SCHEMES) {
       const surface = surfaceOf(scheme);
       expect(antdTheme(scheme).token?.colorPrimary).toBe(surface.brand);

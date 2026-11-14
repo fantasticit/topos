@@ -433,6 +433,8 @@ export interface PluginWorkspaceAccess {
 export type PluginWorkspaceReader = Pick<PluginWorkspaceAccess, 'list' | 'rootOf' | 'contextOf'>;
 
 export interface PluginSessionAccess {
+  /** 核对当前用户工作区内尚未归档的会话，包含落盘历史。 */
+  exists?(workspaceId: string, sessionId: string): Promise<boolean>;
   list(
     workspaceId: string,
   ): Promise<readonly { readonly sessionId: string; readonly workspaceId: string }[]>;

@@ -48,6 +48,7 @@ const SURFACE_SLOTS = [
   'conversation-overlay',
   'input-request',
   'conversation-inspector',
+  'conversation-tab',
 ] as const;
 const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
 /** 侧栏入口放置的闭集：只有「一级」这一档；缺省即进插件扩展组。 */
@@ -86,6 +87,9 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   const pane = settingsPaneOf(raw, settingsPlacement, lifecycle, name);
   if ((slot === 'input-request' || slot === 'conversation-inspector') && layout !== 'inline') {
     return fail(`${name} 的 ${slot} 槽只允许使用 inline 布局。`);
+  }
+  if (slot === 'conversation-tab' && layout !== 'page') {
+    return fail(`${name} 的 conversation-tab 槽只允许使用 page 布局。`);
   }
   if (layout === 'popover' && slot !== 'composer-addon') {
     return fail(`${name} 的 popover 布局只允许用于 composer-addon 槽。`);

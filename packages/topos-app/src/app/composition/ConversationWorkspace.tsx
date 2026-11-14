@@ -359,11 +359,13 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
   const monitorOpen = routeIsTranscript(props.route);
   const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
+  const sections = inspectorSectionsOf(props);
   const inspector = useConversationInspector({
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
     view: props.view,
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
+    catalog: props.overlays?.catalog,
   });
   const overlays = useConversationOverlays(props);
   const header = props.header({
@@ -542,7 +544,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
               files={props.files}
               fileActions={props.fileActions}
               onOpenExternally={props.onOpenExternally}
-              sections={inspectorSectionsOf(props)}
+              sections={sections}
               {...activityPluginsOf(props)}
             />
           ) : null}

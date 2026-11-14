@@ -197,3 +197,10 @@
 .stateAction {
   margin-top: 12px;
 }
+
+.compactLoading {
+  margin: 0;
+  padding: 16px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}

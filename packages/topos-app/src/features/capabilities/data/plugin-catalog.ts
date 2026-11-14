@@ -35,6 +35,7 @@ const SLOTS = [
   'conversation-overlay',
   'input-request',
   'conversation-inspector',
+  'conversation-tab',
 ] as const;
 const VISIBILITIES = ['always', 'when-active'] as const;
 const LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;

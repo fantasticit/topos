@@ -42,12 +42,10 @@
           "id": "repository-items",
           "title": "GitHub",
           "icon": "git-pull-request",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-tab",
+          "layout": "page",
           "lifecycle": "runtime",
-          "entry": "dist/surface-app/index.html",
-          "order": 170,
-          "visibleWhen": "always"
+          "entry": "dist/surface-app/index.html"
         }
       ],
       "appActions": [],
@@ -94,7 +92,14 @@
   "dependencies": {
     "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-ui-api": "workspace:*"
+    "@topos/plugin-ui-api": "workspace:*",
+    "micromark": "4.0.2",
+    "micromark-extension-gfm": "3.0.0",
+    "@topos/ui": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -105,7 +110,9 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2",
-    "vite": "^6.0.3"
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
   },
   "topos": {
     "runtimeDependencies": []

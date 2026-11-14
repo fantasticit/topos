@@ -1,5 +1,7 @@
 import { validRepository } from './repository.js';
 
+export class RepositoryAccessError extends Error {}
+
 export type ItemKind = 'issues' | 'pulls';
 export type ItemQuery = Readonly<{
   repo: string;
@@ -13,6 +15,7 @@ export interface RepositoryItem {
   readonly state: string;
   readonly url: string;
   readonly body?: string;
+  readonly updatedAt?: string;
   readonly head?: string;
 }
 export interface RepositoryPage {
@@ -73,6 +76,7 @@ function itemOf(value: unknown, query: ItemQuery): RepositoryItem | undefined {
     number: row.number,
     title: row.title.slice(0, 500),
     state,
+    ...(typeof row.updated_at === 'string' ? { updatedAt: row.updated_at } : {}),
     url: `https://github.com/${query.repo}/${query.kind === 'pulls' ? 'pull' : 'issues'}/${row.number}`,
     ...(query.number !== undefined && typeof row.body === 'string'
       ? { body: row.body.slice(0, 30_000) }
@@ -98,7 +102,7 @@ function responseError(response: Response): Error {
     return new Error('GitHub 请求额度已用尽，请稍后重试。');
   }
   if (response.status === 401 || response.status === 403 || response.status === 404) {
-    return new Error(
+    return new RepositoryAccessError(
       'GitHub 无法读取该仓库或条目。请确认仓库仍存在，且访问令牌有效并具有读取权限。',
     );
   }
@@ -114,7 +118,7 @@ export async function readRepositoryItems(
   const query = itemQuery(input);
   const token = config.transport === 'stdio' ? config.env?.GITHUB_TOKEN : undefined;
   if (token?.source !== 'literal' || !token.value) {
-    throw new Error('请先在外部工具的 GitHub 连接中配置访问令牌。');
+    throw new RepositoryAccessError('请先在外部工具的 GitHub 连接中配置访问令牌。');
   }
   const suffix =
     query.number === undefined ? `?state=all&per_page=20&page=${query.page}` : `/${query.number}`;

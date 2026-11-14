@@ -17,6 +17,7 @@ export function LoadingSurface(props: {
   readonly ready: boolean;
   readonly layout: string;
   readonly delayFeedback: boolean;
+  readonly compactFeedback?: boolean;
   readonly focus: boolean;
   /** 断连冻结（UX S3 / S3b）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
   readonly frozen?: boolean | undefined;
@@ -46,7 +47,7 @@ export function LoadingSurface(props: {
     >
       {notice ? <FrozenNotice /> : null}
       {props.children}
-      {showSkeleton ? <SurfaceSkeleton /> : null}
+      {showSkeleton ? <SurfaceSkeleton compact={props.compactFeedback === true} /> : null}
     </div>
   );
 }
@@ -73,7 +74,14 @@ export function FrozenNotice(props: {
   );
 }
 
-function SurfaceSkeleton() {
+function SurfaceSkeleton({ compact }: { readonly compact: boolean }) {
+  if (compact) {
+    return (
+      <p className={styles.compactLoading} data-surface-state="loading" role="status">
+        正在打开界面…
+      </p>
+    );
+  }
   return (
     <section className={styles.skeleton} data-surface-state="loading" role="status">
       <b className={styles.spinner} aria-hidden="true" />

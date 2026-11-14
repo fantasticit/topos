@@ -77,3 +77,18 @@ it('确认 PR 后以其真实 SHA 绑定修复会话，并拒绝过期的详情�
     await rm(project, { recursive: true, force: true });
   }
 });
+
+it('在宿主重启后允许打开当前工作区的历史会话，拒绝无归属的会话', async () => {
+  const exists = vi.fn(async (_workspaceId: string, sessionId: string) => sessionId === 'history');
+  const context = {
+    workspaceId: 'workspace',
+    agent: { session: () => undefined },
+    sessions: { exists },
+  } as unknown as PluginControlContext;
+  const load = (workspaceId: string, sessionId: string) =>
+    githubControl.handle(context, 'github.repository', { workspaceId, sessionId });
+  await expect(load('workspace', 'history')).resolves.toEqual({ root: null, repos: [] });
+  await expect(load('workspace', 'unknown')).rejects.toThrow();
+  await expect(load('other', 'history')).rejects.toThrow();
+  expect(exists).not.toHaveBeenCalledWith('other', 'history');
+});

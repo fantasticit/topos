@@ -12,7 +12,7 @@ colors:
   muted: 'hsl(240 6% 91%)'
   border: 'hsl(240 6% 88%)'
   accent: 'hsl(240 6% 11%)'
-  brand: 'hsl(166 54% 28%)'
+  brand: 'hsl(240 6% 11%)'
   tone-slate: 'hsl(220 9% 42%)'
   tone-blue: 'hsl(211 100% 44%)'
   tone-violet: 'hsl(265 60% 50%)'
@@ -28,7 +28,7 @@ colors:
   card-dark: 'hsl(240 6% 11%)'
   border-dark: 'hsl(240 6% 20%)'
   accent-dark: 'hsl(240 6% 96%)'
-  brand-dark: 'hsl(158 43% 66%)'
+  brand-dark: 'hsl(240 6% 96%)'
 typography:
   body:
     fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'
@@ -167,7 +167,7 @@ HIG 的分量不在配色，在下面三条结构性判断。三条都是全局�
 
 底色三层：`background`（窗口底）→ `card`（内容面）→ `muted`（内嵌容器）。亮暗两套通过同名 token 覆盖，组件一律写 `hsl(var(--token))`，**不写颜色字面量**——这条由 `topos/no-presentation-assertion` 与代码审查共同守着。
 
-内置主题的实底主按钮与开启开关使用前景墨色。亮色用近黑，暗色用近白，文字与滑块使用反相前景。关闭轨道使用中性灰。页签选中文字与指示线使用主题前景，键盘焦点另用焦点色。链接与其余选择控件使用 `brand`，自定义皮肤的主按钮沿用该皮肤的品牌强调色。九档 `tone-*` 是**语义色板**不是调色盘：blue 表示进行中、green 表示成功或当前生效、amber 表示需要注意但不是错误、rose 与 `danger` 表示失败或不可逆操作。同一语义在任何界面里用同一档。
+内置主题的实底主按钮与开启开关使用前景墨色。亮色用近黑，暗色用近白，文字与滑块使用反相前景。关闭轨道使用中性灰。页签选中文字与指示线使用主题前景，键盘焦点另用焦点色。内置主题的链接、焦点与选择控件通过 `brand` 共用前景墨色。自定义皮肤继续使用自身的品牌强调色。九档 `tone-*` 是**语义色板**不是调色盘：blue 表示进行中、green 表示成功或当前生效、amber 表示需要注意但不是错误、rose 与 `danger` 表示失败或不可逆操作。同一语义在任何界面里用同一档。
 
 **危险色不常驻**：删除类操作平时与同伴同权重，指向时才变红，真正的闸在点击后的确认。
 

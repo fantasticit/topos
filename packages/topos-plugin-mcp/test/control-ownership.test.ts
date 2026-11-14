@@ -294,6 +294,34 @@ describe('连接器目录与接入流程归插件所有', () => {
 });
 
 describe('托管客户端只消费扩展槽与标准文档端口', () => {
+  it('测试并启用托管连接时可列出工具，且保留原加载设置', async () => {
+    const listTools = vi.fn(async () => [
+      { name: 'echo', inputSchema: { type: 'object' as const } },
+    ]);
+    const context = withProviders(await contextOf(), [
+      {
+        ...providerOf(),
+        openClient: async () => ({
+          instructions: undefined,
+          protocolVersion: undefined,
+          listTools,
+          callTool: vi.fn(),
+          close: async () => undefined,
+        }),
+      },
+    ]);
+    await mcpControl.handle(context, 'mcp.configure-managed', { provider: 'fixture' });
+
+    const tested = await mcpControl.handle(context, 'mcp.test', { id: 'managed-fixture' });
+    expect(tested).toMatchObject({ ok: true, tools: [{ name: 'mcp__managed-fixture__echo' }] });
+    const activated = await mcpControl.handle(context, 'mcp.activate', { id: 'managed-fixture' });
+    expect(activated).toMatchObject({ test: { ok: true } });
+    expect(listTools).toHaveBeenCalledTimes(2);
+    const server = (await readMcpConfig(context.runtime!.docs)).servers[0];
+    expect(server?.enabled).toBe(true);
+    expect(server?.toolLoading).not.toBe('eager');
+  });
+
   it('提供方生成草稿并打开托管客户端，配置变化后拒绝迟到连接', async () => {
     const context = await contextOf();
     const close = vi.fn(async () => undefined);
