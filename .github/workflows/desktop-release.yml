@@ -14,12 +14,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      publish:
-        description: 打完是否建 Release（不建就只留构件）
-        type: boolean
-        default: false
       platform:
-        description: 只打哪一个切包（all＝四端齐发）
+        description: 选择要验证的桌面平台
         type: choice
         default: all
         options:
@@ -30,7 +26,11 @@ on:
           - linux-x64
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   # 与包里装的 Node 同一个大版本。`@topos/host` 的 engines 要求 >=22。
@@ -56,22 +56,39 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       targets: ${{ steps.pick.outputs.targets }}
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - id: pick
-        # 没给（push tag 那条路）就是四端齐发——这条路的行为一个字没变。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 核对安装包版本
+        id: version
         env:
-          WANT: ${{ inputs.platform || 'all' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
-          # **不能用 macos-14 打 x64**：`stageNodeBinary` 拷的是当前正在跑的那个
-          # Node，在 arm runner 上会把 arm64 的 Node 装进 x86_64 的包里，而这件事
-          # 不报错——包打得出来，装上去 sidecar 起不来。真要换 runner，得同时给
-          # `actions/setup-node` 加 `architecture: x64` 并给 `stageNodeBinary`
-          # 显式传 source。GitHub 已宣布 macOS 13 镜像退役，这一档要先验再发。
+          version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' packages/topos-desktop/src-tauri/tauri.conf.json)
+          if [[ -n "$TAG" && "$TAG" != "v$version" ]]; then
+            echo "::error::标签 $TAG 与安装包版本 v$version 不一致"
+            exit 1
+          fi
+          if [[ -n "$TAG" ]] && ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::标签 $TAG 指向的提交尚未合入主分支"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - id: pick
+        # 标签推送与标签上的手动验证始终构建完整的平台矩阵。
+        env:
+          WANT: ${{ github.ref_type != 'tag' && inputs.platform || 'all' }}
+        run: |
+          # 使用原生 runner，sidecar 直接打包 runner 上安装的 Node。
           all='[
-            {"label":"macos-arm64","os":"macos-14","triple":"aarch64-apple-darwin"},
-            {"label":"macos-x64","os":"macos-13","triple":"x86_64-apple-darwin"},
-            {"label":"windows-x64","os":"windows-latest","triple":"x86_64-pc-windows-msvc"},
-            {"label":"linux-x64","os":"ubuntu-22.04","triple":"x86_64-unknown-linux-gnu"}
+            {"label":"macos-arm64","os":"macos-15","triple":"aarch64-apple-darwin","bundle":"dmg","extension":"dmg"},
+            {"label":"macos-x64","os":"macos-15-intel","triple":"x86_64-apple-darwin","bundle":"dmg","extension":"dmg"},
+            {"label":"windows-x64","os":"windows-latest","triple":"x86_64-pc-windows-msvc","bundle":"nsis","extension":"exe"},
+            {"label":"linux-x64","os":"ubuntu-22.04","triple":"x86_64-unknown-linux-gnu","bundle":"appimage","extension":"AppImage"}
           ]'
           if [ "$WANT" = "all" ]; then
             picked=$(echo "$all" | jq -c '.')
@@ -224,50 +241,78 @@ jobs:
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
         run: pnpm exec tauri build --target ${{ matrix.triple }}
 
-      # 产物落点随 --target 变：`target/<triple>/release/bundle/**`。
-      # 各平台自己产出 dmg / nsis / AppImage。deb 不在 `tauri.conf.json` 的
-      # `targets` 里，那一行通配永远匹配不到东西，删掉让配置自洽。
-      - name: 收产物
+      - name: 核对安装包并设置下载文件名
+        shell: bash
+        env:
+          BUNDLE: ${{ matrix.bundle }}
+          EXTENSION: ${{ matrix.extension }}
+          PLATFORM: ${{ matrix.label }}
+          TRIPLE: ${{ matrix.triple }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          shopt -s nullglob
+          bundles=("packages/topos-desktop/src-tauri/target/$TRIPLE/release/bundle/$BUNDLE"/*."$EXTENSION")
+          if [[ ${#bundles[@]} != 1 || ! -s "${bundles[0]}" ]]; then
+            echo "::error::缺少唯一且完整的 $PLATFORM 安装包"
+            exit 1
+          fi
+          mkdir -p release-assets
+          cp "${bundles[0]}" "release-assets/Topos-$VERSION-$PLATFORM.$EXTENSION"
+
+      - name: 收取安装包
         uses: actions/upload-artifact@v4
         with:
           name: topos-${{ matrix.label }}
           if-no-files-found: error
-          path: |
-            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/dmg/*.dmg
-            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/nsis/*.exe
-            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/appimage/*.AppImage
+          path: release-assets/*
 
   release:
-    name: 建 Release
-    # 也依赖 plan：发行注记要说清这一趟到底带了哪几个包。
+    name: 发布桌面安装包
     needs: [plan, bundle]
     runs-on: ubuntu-22.04
-    # 打了 tag 才发；手动触发要显式点头——误发一个版本比晚发一天贵。
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: topos-*
           path: artifacts
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: artifacts/*
-          # **手动触发时也得有 tag**：不给的话它回落到 `github.ref`，
-          # 即 `refs/heads/<分支>`，建出一个以分支命名的 release 或直接失败。
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_id) }}
-          # macOS 与 Windows 的包**都没签名**（仓库里没有证书，也不该有）。
-          # 这句话必须写在发行注记里，否则用户拿到的是一个"已损坏"的弹窗，
-          # 而那句系统提示指的方向是错的。
-          body: |
-            ## 安装
+      - name: 上传完整的安装包并发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TARGETS: ${{ needs.plan.outputs.targets }}
+        run: |
+          expected=$(jq -er --arg v "$VERSION" '.[] | "Topos-\($v)-\(.label).\(.extension)"' <<< "$TARGETS" | sort)
+          files=()
+          while IFS= read -r name; do
+            file="artifacts/$name"
+            test -s "$file" || { echo "::error::缺少发布附件 $name"; exit 1; }
+            files+=("$file")
+          done <<< "$expected"
 
-            - **macOS**：未签名未公证。首次打开如提示「已损坏」，执行
-              `xattr -dr com.apple.quarantine /Applications/象外.app` 后再开。
-            - **Windows**：未签名，SmartScreen 会拦一次，选「仍要运行」。
-            - **Linux**：需要 `webkit2gtk-4.1`。AppImage 需 `chmod +x` 后运行。
+          # 已公开的版本保持原样。重跑可以继续上传到尚未发布的草稿。
+          if release=$(gh release view "$TAG" --json isDraft,assets); then
+            if [[ $(jq -r '.isDraft' <<< "$release") == false ]]; then
+              diff <(printf '%s\n' "$expected") <(jq -r '.assets[] | select(.state == "uploaded" and .size > 0) | .name' <<< "$release" | sort)
+              exit 0
+            fi
+          else
+            gh release create "$TAG" --verify-tag --draft --title "Topos $TAG" --notes-file - <<'EOF'
+          ## 安装
 
-            本次包含：${{ join(fromJSON(needs.plan.outputs.targets).*.label, ' / ') }}
+          - **macOS**：安装包使用临时签名，未经 Apple 公证。若首次打开提示「已损坏」，可运行 `xattr -dr com.apple.quarantine /Applications/小搭.app` 后再打开。
+          - **Windows**：安装程序未经签名。SmartScreen 提示时，在确认来源后选择「仍要运行」。
+          - **Linux**：需安装 `webkit2gtk-4.1`，并为 AppImage 添加执行权限。
+          EOF
+          fi
 
-            > 只打了一部分切包时，缺的那几个不是构建失败——是这一趟没让它跑。
+          gh release upload "$TAG" "${files[@]}" --clobber
+          release=$(gh release view "$TAG" --json assets)
+          diff <(printf '%s\n' "$expected") <(jq -r '.assets[] | select(.state == "uploaded" and .size > 0) | .name' <<< "$release" | sort)
+          gh release edit "$TAG" --draft=false

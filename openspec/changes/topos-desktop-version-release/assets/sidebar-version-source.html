@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>侧栏设置与版本初稿</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 24px; width: 632px; color: #202124; background: #fff; font: 14px -apple-system, sans-serif }
+  h1 { margin: 0 0 20px; font-size: 19px }
+  .samples { display: grid; grid-template-columns: 236px 236px 56px; gap: 24px }
+  figure { margin: 0 }
+  figcaption { margin-bottom: 8px }
+  .panel { padding: 10px; border-radius: 8px; color: #222326; background: #f1f1f3 }
+  .dark { color: #f0f0f2; background: #242427 }
+  .footer { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) }
+  .footer button { height: 36px; border: 0; padding: 0 10px; flex: 1; display: flex; align-items: center; gap: 10px; background: none; color: inherit; font: inherit }
+  .footer span { font-size: 12px; color: color-mix(in srgb, currentColor 75%, transparent); font-variant-numeric: tabular-nums; padding-right: 10px }
+  .compact { padding-inline: 8px }
+  .compact button { justify-content: center; padding: 0; width: 40px; height: 40px }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round }
+</style>
+<h1>侧栏底部 · 当前安装版本</h1>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="settings" viewBox="0 0 16 16">
+    <path d="M6.5 1.5h3l.5 1.8 1.4.8 1.8-.5 1.5 2.6-1.3 1.3v1.6l1.3 1.3-1.5 2.6-1.8-.5-1.4.8-.5 1.8h-3L6 13.3l-1.4-.8-1.8.5-1.5-2.6 1.3-1.3V7.5L1.3 6.2l1.5-2.6 1.8.5L6 3.3z"/><circle cx="8" cy="8.3" r="2"/>
+  </symbol>
+</svg>
+<div class="samples">
+  <figure><figcaption>亮色 · 展开</figcaption><div class="panel"><div class="footer"><button><svg><use href="#settings"/></svg>设置</button><span>v0.0.2</span></div></div></figure>
+  <figure><figcaption>暗色 · 展开</figcaption><div class="panel dark"><div class="footer"><button><svg><use href="#settings"/></svg>设置</button><span>v0.0.2</span></div></div></figure>
+  <figure><figcaption>收起</figcaption><div class="panel compact"><div class="footer"><button aria-label="设置"><svg><use href="#settings"/></svg></button></div></div></figure>
+</div>
+</html>

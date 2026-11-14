@@ -2,7 +2,7 @@
  * 侧栏字标只复用品牌方给定的 PNG，不再维护一份会漂移的内联图形。
  * 契约落在资源来源与品牌名单一来源上，不绑定视觉实现细节。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ import { BrandLockup } from '@/shared/ui/BrandLockup.js';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
@@ -98,5 +99,49 @@ describe('旧字标实现已经退役', () => {
     expect(CSS.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
     expect(TSX.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
     expect(TOKENS).not.toContain('--logo-accent');
+  });
+});
+
+describe('设置旁的桌面版本', () => {
+  it('将桌面壳返回的版本放在设置按钮旁，收起后仍可打开设置', async () => {
+    const getVersion = vi.fn().mockResolvedValue('4.5.6');
+    vi.stubGlobal('__TAURI__', { app: { getVersion } });
+    const state = initialState();
+    const dispatch = vi.fn();
+    const { container, rerender } = render(
+      <AppSidebar state={state} dispatch={dispatch} workspaces={[]} />,
+    );
+    const settings = container.querySelector('[data-open-settings]');
+    const version = await waitFor(() => {
+      const node = settings?.parentElement?.querySelector('[data-app-version="4.5.6"]');
+      expect(node).toBeInstanceOf(HTMLElement);
+      return node;
+    });
+    expect(version?.previousElementSibling).toBe(settings);
+
+    rerender(
+      <AppSidebar
+        state={{ ...state, sidebarCollapsed: true }}
+        dispatch={dispatch}
+        workspaces={[]}
+      />,
+    );
+    expect(container.querySelector('[data-app-version]')).toBeNull();
+    const collapsedSettings = container.querySelector('[data-open-settings]') as HTMLElement;
+    fireEvent.click(collapsedSettings);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings' });
+  });
+
+  it('读取失败时保留可操作的设置入口', async () => {
+    const getVersion = vi.fn().mockRejectedValue(new Error('版本不可用'));
+    vi.stubGlobal('__TAURI__', { app: { getVersion } });
+    const dispatch = vi.fn();
+    const { container } = render(
+      <AppSidebar state={initialState()} dispatch={dispatch} workspaces={[]} />,
+    );
+    await waitFor(() => expect(getVersion).toHaveBeenCalled());
+    expect(container.querySelector('[data-app-version]')).toBeNull();
+    fireEvent.click(container.querySelector('[data-open-settings]') as HTMLElement);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings' });
   });
 });

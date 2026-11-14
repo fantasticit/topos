@@ -653,11 +653,31 @@
 .footer {
   margin-top: auto;
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   flex: none;
   padding: 8px 0 0;
   border-top: 1px solid hsl(var(--border));
+}
+
+.sider[data-collapsed='false'] .footer :global(.ant-btn) {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.version {
+  flex: none;
+  max-width: 50%;
+  min-width: 0;
+  padding-inline-end: 10px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sider[data-collapsed='true'] .footer {

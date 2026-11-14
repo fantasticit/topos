@@ -24,7 +24,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { splitAtOrder } from '@/shared/lib/nav-order.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
-import { APP_VERSION } from '../../shared/lib/version.js';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
@@ -39,6 +38,7 @@ import nav from './nav-item.module.css';
 import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
+import { SidebarVersion } from './SidebarVersion.js';
 import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
@@ -149,12 +149,7 @@ export function AppSidebar(props: {
   return (
     <>
       <>
-        <nav
-          data-sidebar="true"
-          data-collapsed={String(collapsed)}
-          data-app-version={APP_VERSION}
-          className={styles.sider}
-        >
+        <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
           <div className={styles.brandHeader} data-sidebar-brand-header="true">
             {collapsed ? null : <BrandLockup />}
           </div>
@@ -413,6 +408,7 @@ export function AppSidebar(props: {
                 {collapsed ? undefined : '设置'}
               </Button>
             </SidebarTooltip>
+            {collapsed ? null : <SidebarVersion />}
           </div>
         </nav>
       </>
