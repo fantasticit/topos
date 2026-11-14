@@ -92,12 +92,12 @@ export function selectBdd(changedFiles) {
   return [...selected].sort();
 }
 
-export function coreVitestPlans(changedFiles, scopeFiles, workspaces) {
+export function coreVitestPlans(changedFiles, scopeFiles, workspaces, platform) {
   const files = changedFiles.map(normalized);
   const all =
     scopeFiles.some((file) => rootInputs.has(file)) ||
     files.includes('control/rules/core-modules.json');
-  return manifest.vitest.flatMap(({ sources, workspace, tests }) => {
+  return manifest.vitest.flatMap(({ sources, workspace, tests, windowsTests }) => {
     const owner = workspaces.find(({ name }) => name === workspace);
     if (!owner) {
       return [];
@@ -116,13 +116,34 @@ export function coreVitestPlans(changedFiles, scopeFiles, workspaces) {
     ) {
       return [];
     }
-    for (const test of tests) {
+    const targets = platform === 'win32' ? windowsTests : tests;
+    for (const test of targets) {
       if (owner.absoluteDirectory && !existsSync(path.join(owner.absoluteDirectory, test))) {
         throw new Error(`核心测试目标不存在：${owner.directory}/${test}`);
       }
     }
-    return [{ script: 'test:files', packages: [workspace], tests }];
+    return [{ script: 'test:files', packages: [workspace], tests: targets }];
   });
+}
+
+function windowsCorePlans(files, scopeFiles, affected, workspaces) {
+  const changed = [...new Set([...files, ...scopeFiles].map(normalized))];
+  const features = selectBdd(withoutRetiredFeatures(changed));
+  const bddOwners = changed
+    .filter((file) =>
+      manifest.bdd.some(
+        ({ feature, sources }) => features.includes(featurePath(feature)) && matches(file, sources),
+      ),
+    )
+    .map((file) => ownerOf(file, workspaces)?.name)
+    .filter(Boolean);
+  const plans = nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces, false, {
+    vitest: coreVitestPlans(changed, scopeFiles, workspaces, 'win32'),
+    bddOwners,
+  });
+  return features.length
+    ? [...plans, { script: 'test:bdd', packages: [], tests: features }]
+    : plans;
 }
 
 function changedTests(files, workspaces, add) {
@@ -275,13 +296,11 @@ export function createCoreTestPlanner({
 }) {
   return (files, scopeFiles, workspaces, portableManifestOnly, platform = process.platform) => {
     const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+    if (platform === 'win32') {
+      return windowsCorePlans(files, scopeFiles, affected, workspaces);
+    }
     const portable = isPortablePackagingScope(scopeFiles, workspaces, portableManifestOnly);
     const core = coreTestPlansForChanges(files, scopeFiles, workspaces, portable);
-    if (platform === 'win32') {
-      return nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces).concat(
-        core.filter(({ script }) => script === 'test:bdd'),
-      );
-    }
     const legacy = testPlansForChanges(scopeFiles, affected, workspaces, portableManifestOnly);
     return withLegacySpecializedPlans(core, legacy);
   };

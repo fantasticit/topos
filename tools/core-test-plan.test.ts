@@ -168,6 +168,31 @@ describe('核心推送门禁', () => {
     expect(selectBdd(['packages/topos-core/README.md'])).toEqual([]);
   });
 
+  it('Windows 接受实选的核心用例和 BDD，普通冒烟不可替代同行为用例', () => {
+    const workspaces = loadWorkspacePackages(root);
+    const windows = (file: string) =>
+      coreTestPlansForChanges([file], [file], workspaces, false, 'win32');
+    const token = windows('packages/topos-host/src/token.ts');
+    expect(token).toContainEqual(
+      expect.objectContaining({
+        script: 'test:files',
+        packages: ['@topos/host'],
+        tests: expect.arrayContaining(['test/token.test.ts']),
+      }),
+    );
+    for (const [file, feature] of [
+      ['envelope.ts', 'run-outcome'],
+      ['history-replay.ts', 'session-recovery'],
+    ]) {
+      expect(windows(`packages/topos-host/src/${file}`)).toContainEqual({
+        script: 'test:bdd',
+        packages: [],
+        tests: [`e2e/features/${feature}.feature`],
+      });
+    }
+    expect(() => windows('packages/topos-host/src/unmapped.ts')).toThrow(/没有同行为用例/u);
+  });
+
   it('改动公共夹具时运行全部场景，拒绝未登记的场景文件', () => {
     expect(selectBdd(['e2e/support/host.ts'])).toHaveLength(3);
     expect(() => selectBdd(['package.json', 'e2e/features/unregistered.feature'])).toThrow(

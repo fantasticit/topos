@@ -3,6 +3,11 @@
     {
       "sources": ["packages/topos-core/src/protocol/"],
       "workspace": "@topos/core",
+      "windowsTests": [
+        "test/protocol/frames.test.ts",
+        "test/protocol/wire-frame.test.ts",
+        "test/protocol/version.test.ts"
+      ],
       "tests": ["test/protocol/"]
     },
     {
@@ -15,6 +20,11 @@
         "packages/topos-core/src/tools/security.ts"
       ],
       "workspace": "@topos/core",
+      "windowsTests": [
+        "test/scope/runtime-access.test.ts",
+        "test/security/approval-policy.test.ts",
+        "test/exec/chain-selection.test.ts"
+      ],
       "tests": [
         "test/scope/",
         "test/security/",
@@ -35,6 +45,11 @@
         "packages/topos-core/src/loop/"
       ],
       "workspace": "@topos/core",
+      "windowsTests": [
+        "test/store/blob-store.test.ts",
+        "test/session/replay-agent-events.test.ts",
+        "test/loop/run-settled.test.ts"
+      ],
       "tests": ["test/store/", "test/session/", "test/loop/"]
     },
     {
@@ -46,6 +61,7 @@
         "packages/topos-host/src/budget"
       ],
       "workspace": "@topos/host",
+      "windowsTests": ["test/queued-race.test.ts", "test/queue-control.test.ts"],
       "tests": [
         "test/queued-race.test.ts",
         "test/queue-control.test.ts",
@@ -70,6 +86,11 @@
         "packages/topos-host/src/listen.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/token.test.ts",
+        "test/listen-ticket.test.ts",
+        "test/security-rpc.test.ts"
+      ],
       "tests": [
         "test/security-governance.test.ts",
         "test/security-rpc.test.ts",
@@ -85,6 +106,7 @@
     {
       "sources": ["packages/topos-cli/src/commands/"],
       "workspace": "@topos/cli",
+      "windowsTests": ["test/plugin-cli-wire.test.ts"],
       "tests": [
         "test/commands/session-protocol-directory.test.ts",
         "test/commands/home-isolation.test.ts",
@@ -101,6 +123,11 @@
         "distribution/topos-plugin-bundles.json"
       ],
       "workspace": "@topos/plugin-runtime",
+      "windowsTests": [
+        "test/activation.test.ts",
+        "test/protocol-negotiation.test.ts",
+        "test/runtime-dependencies.test.ts"
+      ],
       "tests": [
         "test/activation.test.ts",
         "test/bundled-loader.test.ts",
@@ -116,6 +143,7 @@
     {
       "sources": ["packages/topos-core/src/tools/search", "packages/topos-core/src/tools/match.ts"],
       "workspace": "@topos/core",
+      "windowsTests": ["test/tools/daemon-token-read.test.ts", "test/tools/search.test.ts"],
       "tests": [
         "test/tools/daemon-token-read.test.ts",
         "test/tools/search.test.ts",
@@ -126,11 +154,13 @@
     {
       "sources": ["packages/topos-host/src/boundary.ts"],
       "workspace": "@topos/host",
+      "windowsTests": ["test/boundary-runtime.test.ts", "test/boundary-home.test.ts"],
       "tests": ["test/boundary-runtime.test.ts", "test/boundary-home.test.ts"]
     },
     {
       "sources": ["packages/topos-cli/src/cli.ts"],
       "workspace": "@topos/cli",
+      "windowsTests": ["test/plugin-cli-wire.test.ts"],
       "tests": ["test/plugin-cli-wire.test.ts", "test/commands/home-isolation.test.ts"]
     }
   ],
