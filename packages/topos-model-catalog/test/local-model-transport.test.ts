@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { TransportRequest } from '@topos/core';
 
 import { createLocalModelTransport } from '@/local-model-transport.js';
 
@@ -10,8 +9,7 @@ const request = {
     { role: 'assistant', content: [{ kind: 'text', text: '已记住。' }] },
     { role: 'user', content: [{ kind: 'text', text: '是什么颜色？' }] },
   ],
-  stream: true,
-} as unknown as TransportRequest;
+} as const;
 
 describe('本机模型传输', () => {
   it('向 Claude Code 传递所选模型与前文，并且只投递一次文本增量', async () => {

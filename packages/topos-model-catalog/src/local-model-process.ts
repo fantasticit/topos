@@ -5,9 +5,15 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-import { HostError } from './errors.js';
-
-export type LocalClient = 'codex' | 'claude-code';
+export const LOCAL_CLIENTS = [
+  { id: 'codex', name: 'Codex', description: '使用本机 Codex 的登录状态读取模型。' },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    description: '使用本机 Claude Code 的 API 密钥或推理提供商配置读取模型。',
+  },
+] as const;
+export type LocalClient = (typeof LOCAL_CLIENTS)[number]['id'];
 export type JsonObject = Record<string, unknown>;
 export type RunLocalClient = (
   args: readonly string[],
@@ -30,7 +36,7 @@ export function localClientError(client: LocalClient, reason: 'missing' | 'auth'
         : 'Claude Code 缺少可用的认证。请配置 API 密钥或受支持的推理提供商后重试。',
     failed: `${name} 无法完成请求。请检查客户端版本、网络和所选模型是否可用后重试。`,
   };
-  return new HostError(`LOCAL_MODEL_${reason.toUpperCase()}`, messages[reason]);
+  return new Error(messages[reason]);
 }
 
 async function executableOf(client: LocalClient, env: NodeJS.ProcessEnv): Promise<string> {

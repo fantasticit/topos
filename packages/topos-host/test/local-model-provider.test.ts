@@ -2,7 +2,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { runLocalClient } from '@/local-model-process.js';
+import { runLocalClient } from '@topos/model-catalog';
 import { dispatchControl } from '@/control.js';
 import { createPluginAgentAccess } from '@/plugin-agent-access.js';
 import { readModelDoc } from '@/model-doc.js';

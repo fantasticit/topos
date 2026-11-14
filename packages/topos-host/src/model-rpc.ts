@@ -17,7 +17,7 @@ import {
   type ModelPurpose,
 } from '@topos/core';
 
-import { localClientOf } from './local-model-provider.js';
+import { localClientOf, localModelProviders } from './local-model-provider.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
@@ -48,6 +48,7 @@ export const MODEL_METHODS = [
   'model.channel.remove',
   'model.catalog.list',
   'model.catalog.probe',
+  'model.catalog.local-providers',
   'model.profile.create-many',
   'model.profile.update',
   'model.profile.remove',
@@ -383,6 +384,9 @@ export async function handleModel(
   }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));
+  }
+  if (method === 'model.catalog.local-providers') {
+    return localModelProviders();
   }
   if (method === 'model.catalog.probe') {
     return probeCatalog(host, params);

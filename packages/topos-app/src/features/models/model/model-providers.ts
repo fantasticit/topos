@@ -5,6 +5,7 @@ export interface ModelProvider {
   readonly note?: string;
   readonly group: 'api' | 'other';
   readonly local?: boolean;
+  readonly description?: string;
   readonly baseUrl: string;
   readonly docsUrl?: string;
 }
@@ -14,15 +15,6 @@ export interface ModelProvider {
  * `{ id, displayName, baseUrl, model, fillUsage }`，提供商只负责把表单填满。
  */
 export const MODEL_PROVIDERS: readonly ModelProvider[] = [
-  { id: 'codex', name: 'Codex', note: '本机客户端', group: 'other', baseUrl: '', local: true },
-  {
-    id: 'claude-code',
-    name: 'Claude Code',
-    note: '本机客户端',
-    group: 'other',
-    baseUrl: '',
-    local: true,
-  },
   {
     id: 'ollama',
     name: 'Ollama 本地 / Ollama',
@@ -120,11 +112,11 @@ export function providerShortName(provider: ModelProvider): string {
 
 /** 添加流程里可直接选的预设：有固定地址的那些，自定义走单独入口。 */
 export function presetProviders(): readonly ModelProvider[] {
-  return MODEL_PROVIDERS.filter((provider) => provider.local === true || provider.baseUrl !== '');
+  return MODEL_PROVIDERS.filter((provider) => provider.baseUrl !== '');
 }
 
 export function authOfProvider(providerId: string): 'bearer' | 'none' {
-  return providerId === 'ollama' || providerOf(providerId).local === true ? 'none' : 'bearer';
+  return providerId === 'ollama' ? 'none' : 'bearer';
 }
 
 export function providerGroups(): readonly {
@@ -187,4 +179,19 @@ function customProvider(): ModelProvider {
       baseUrl: '',
     }
   );
+}
+
+export function localProvidersOf(raw: unknown): readonly ModelProvider[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((value: unknown) => {
+    if (typeof value !== 'object' || value === null) {
+      return [];
+    }
+    const { id, name, description } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string' && typeof description === 'string'
+      ? [{ id, name, description, note: '本机客户端', group: 'other', baseUrl: '', local: true }]
+      : [];
+  });
 }

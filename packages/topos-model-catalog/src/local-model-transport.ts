@@ -1,11 +1,3 @@
-import type {
-  ModelCatalogEntry,
-  ModelStreamChunk,
-  ModelTransport,
-  ModelUsage,
-  TransportRequest,
-} from '@topos/core';
-
 import {
   localClientError,
   objectOf,
@@ -13,6 +5,40 @@ import {
   type LocalClient,
   type RunLocalClient,
 } from './local-model-process.js';
+
+interface TextRequest {
+  readonly model: string;
+  readonly messages: readonly {
+    readonly role: string;
+    readonly content: readonly (
+      | { readonly kind: 'text'; readonly text: string }
+      | { readonly kind: 'blob' | 'tool_use' | 'tool_result' | 'reasoning' }
+    )[];
+  }[];
+}
+
+interface ListedEntry {
+  readonly id: string;
+  readonly displayName: string;
+  readonly inputModalities: readonly ['text'];
+}
+
+interface Usage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
+type TextChunk =
+  | { readonly type: 'text_delta'; readonly text: string }
+  | { readonly type: 'usage'; readonly usage: Usage }
+  | { readonly type: 'stop'; readonly reason: 'end_turn' };
+
+interface ClientContext {
+  readonly signal?: AbortSignal | undefined;
+  readonly attempt: number;
+}
 
 const CLAUDE_ARGS = [
   '--bare',
@@ -76,7 +102,7 @@ const INITIALIZE = rpc(1, 'initialize', {
   capabilities: { experimentalApi: true },
 });
 
-function transcriptOf(request: TransportRequest): string {
+function transcriptOf(request: TextRequest): string {
   return JSON.stringify(
     request.messages.flatMap(({ role, content }) => {
       const text = content
@@ -87,7 +113,7 @@ function transcriptOf(request: TransportRequest): string {
   );
 }
 
-function modelEntries(raw: unknown, idKey: string, nameKey: string): ModelCatalogEntry[] {
+function modelEntries(raw: unknown, idKey: string, nameKey: string): ListedEntry[] {
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -107,7 +133,7 @@ function modelEntries(raw: unknown, idKey: string, nameKey: string): ModelCatalo
   });
 }
 
-async function listClaude(run: RunLocalClient, signal?: AbortSignal): Promise<ModelCatalogEntry[]> {
+async function listClaude(run: RunLocalClient, signal?: AbortSignal): Promise<ListedEntry[]> {
   const input = line({
     type: 'control_request',
     request_id: 'models',
@@ -126,8 +152,8 @@ async function listClaude(run: RunLocalClient, signal?: AbortSignal): Promise<Mo
   throw localClientError('claude-code', 'failed');
 }
 
-async function listCodex(run: RunLocalClient, signal?: AbortSignal): Promise<ModelCatalogEntry[]> {
-  const entries: ModelCatalogEntry[] = [];
+async function listCodex(run: RunLocalClient, signal?: AbortSignal): Promise<ListedEntry[]> {
+  const entries: ListedEntry[] = [];
   const followup = (frame: JsonObject) => {
     if (frame.id === 1 && frame.error === undefined) {
       return (
@@ -165,9 +191,9 @@ function requestError(client: LocalClient, frame: JsonObject): never {
 
 async function* streamClaude(
   run: RunLocalClient,
-  request: TransportRequest,
+  request: TextRequest,
   signal?: AbortSignal,
-): AsyncIterable<ModelStreamChunk> {
+): AsyncIterable<TextChunk> {
   const model = request.model;
   const args = [
     ...CLAUDE_ARGS,
@@ -226,7 +252,7 @@ function codexThreadConfig(frame: JsonObject): JsonObject {
   return Object.fromEntries(mcpServers.map((name) => [`mcp_servers.${name}.enabled`, false]));
 }
 
-function codexFollowup(request: TransportRequest) {
+function codexFollowup(request: TextRequest) {
   return (frame: JsonObject): string | undefined => {
     if (frame.error !== undefined) {
       return undefined;
@@ -262,10 +288,10 @@ function codexFollowup(request: TransportRequest) {
 
 async function* streamCodex(
   run: RunLocalClient,
-  request: TransportRequest,
+  request: TextRequest,
   signal?: AbortSignal,
-): AsyncIterable<ModelStreamChunk> {
-  let usage: ModelUsage | undefined;
+): AsyncIterable<TextChunk> {
+  let usage: Usage | undefined;
   for await (const frame of run(CODEX_ARGS, INITIALIZE, signal, codexFollowup(request))) {
     if (frame.id === 2 && objectOf(frame.result).account === null) {
       throw localClientError('codex', 'auth');
@@ -307,20 +333,18 @@ function count(value: unknown): number {
   return value;
 }
 
-export function createLocalModelTransport(
-  client: LocalClient,
-  run: RunLocalClient,
-): ModelTransport {
+export function createLocalModelTransport(client: LocalClient, run: RunLocalClient) {
   const claude = client === 'claude-code';
   return {
     id: client,
-    listModels: ({ signal }) =>
+    listModels: ({ signal }: ClientContext) =>
       (claude ? listClaude : listCodex)(
         run,
         signal === undefined
           ? AbortSignal.timeout(15_000)
           : AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       ),
-    stream: (request, { signal }) => (claude ? streamClaude : streamCodex)(run, request, signal),
+    stream: (request: TextRequest, { signal }: ClientContext) =>
+      (claude ? streamClaude : streamCodex)(run, request, signal),
   };
 }

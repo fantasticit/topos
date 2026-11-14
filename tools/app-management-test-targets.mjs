@@ -55,6 +55,10 @@ export const APP_MANAGEMENT_TARGETS = [
     ['test/integration/model-channels.test.tsx'],
   ],
   [
+    'packages/topos-app/src/features/models/ui/use-local-providers.ts',
+    ['test/integration/model-add-flow.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/features/models/ui/model-add-dialog.tsx',
     ['test/integration/model-add-flow.test.tsx'],
   ],

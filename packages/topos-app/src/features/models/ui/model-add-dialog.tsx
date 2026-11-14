@@ -19,6 +19,7 @@ import {
   type ModelProvider,
 } from '../model/model-providers.js';
 import type { ModelPurposeOption } from '../model/model-purpose-options.js';
+import { useLocalProviders } from './use-local-providers.js';
 import { ModelPickStep } from './model-pick-step.js';
 import type { ProfileDraft } from './model-profile-form.js';
 import type { ModelAction } from './model-profile-update.js';
@@ -62,6 +63,7 @@ export function ModelAddDialog(props: {
   onReadFailed: (channelId: string, message: string) => void;
   onReadSucceeded: (channelId: string) => void;
 }) {
+  const localProviders = useLocalProviders(props.run, props.channel === undefined);
   const [connection, setConnection] = useState<Connection | undefined>(() =>
     props.channel === undefined ? undefined : { kind: 'existing', channel: props.channel },
   );
@@ -222,6 +224,7 @@ export function ModelAddDialog(props: {
       >
         {connection === undefined ? (
           <ProviderStep
+            localProviders={localProviders}
             channels={props.channels}
             onCancel={close}
             onExisting={(channel) => readFrom({ kind: 'existing', channel })}
@@ -267,12 +270,13 @@ export function ModelAddDialog(props: {
 }
 
 function ProviderStep(props: {
+  localProviders: readonly ModelProvider[];
   channels: readonly ListedModelChannel[];
   onCancel: () => void;
   onExisting: (channel: ListedModelChannel) => void;
   onConnect: (draft: ConnectionDraft) => void;
 }) {
-  const presets = presetProviders();
+  const presets = [...props.localProviders, ...presetProviders()];
   const [query, setQuery] = useState('');
   const [providerId, setProviderId] = useState(presets.find((one) => one.id === 'deepseek')?.id);
   const [custom, setCustom] = useState(false);
@@ -282,7 +286,7 @@ function ProviderStep(props: {
   const [auth, setAuth] = useState<'bearer' | 'none'>('bearer');
   const [apiKey, setApiKey] = useState('');
 
-  const provider = custom ? providerOf(CUSTOM_ID) : providerOf(providerId ?? CUSTOM_ID);
+  const provider = selectedProvider(custom ? CUSTOM_ID : providerId, presets);
   const needle = query.trim().toLocaleLowerCase();
   const visible = presets.filter((one) => one.name.toLocaleLowerCase().includes(needle));
   const connectedOf = (one: ModelProvider) =>
@@ -305,7 +309,7 @@ function ProviderStep(props: {
   };
   const local = provider.local === true;
   const effectiveUrl = custom || editingUrl ? baseUrl : provider.baseUrl;
-  const effectiveAuth = custom ? auth : authOfProvider(provider.id);
+  const effectiveAuth = connectionAuth(custom, auth, provider);
   const name = custom ? displayName.trim() : providerShortName(provider);
   const duplicate = props.channels.some((channel) => channel.displayName.trim() === name);
   const problem = baseUrlProblemOf(effectiveUrl);
@@ -357,11 +361,7 @@ function ProviderStep(props: {
           </Button>
         </div>
         {local ? (
-          <p className={styles.hint}>
-            {provider.id === 'codex'
-              ? '使用本机 Codex 的登录状态读取模型。'
-              : '使用本机 Claude Code 的 API 密钥或推理提供商配置读取模型。'}
-          </p>
+          <p className={styles.hint}>{provider.description}</p>
         ) : (
           <Form layout="vertical" className={styles.connectForm ?? ''}>
             {custom ? (
@@ -495,4 +495,18 @@ function ConnectionCredentials(props: {
       </div>
     </>
   );
+}
+
+function selectedProvider(
+  id: string | undefined,
+  presets: readonly ModelProvider[],
+): ModelProvider {
+  return presets.find((provider) => provider.id === id) ?? providerOf(id ?? CUSTOM_ID);
+}
+
+function connectionAuth(custom: boolean, auth: 'bearer' | 'none', provider: ModelProvider) {
+  if (custom) {
+    return auth;
+  }
+  return provider.local === true ? 'none' : authOfProvider(provider.id);
 }

@@ -298,7 +298,7 @@ export async function runModelAction(
     }
     throw error;
   }
-  if (method === 'model.catalog.list') {
+  if (method === 'model.catalog.list' || method === 'model.catalog.local-providers') {
     return result;
   }
   try {
@@ -329,6 +329,7 @@ export async function runModelAction(
 function modelDialogHandles(method: string, error: unknown): boolean {
   return (
     method === 'model.catalog.list' ||
+    method === 'model.catalog.local-providers' ||
     (method === 'model.profile.update' && codeOf(error) === 'MODEL_REFERENCES_INCOMPATIBLE')
   );
 }
