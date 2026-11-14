@@ -218,6 +218,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
   if (files.some((file) => matches(file, governanceFiles))) {
     add('@topos/tools', [
       'affected-tests.test.ts',
+      'affected-tests-receipt.test.ts',
       'core-test-plan.test.ts',
       'verify-affected.test.ts',
     ]);

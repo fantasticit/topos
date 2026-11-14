@@ -39,6 +39,9 @@ describe('核心推送门禁', () => {
     expect(selectBdd(['packages/topos-host/src/run-driver.ts'])).toEqual([
       'e2e/features/run-outcome.feature',
     ]);
+    expect(selectBdd(['packages/topos-host/src/envelope.ts'])).toEqual([
+      'e2e/features/run-outcome.feature',
+    ]);
     expect(selectBdd(['packages/topos-core/README.md'])).toEqual([]);
   });
 

@@ -115,6 +115,7 @@
         "packages/topos-host/src/host.ts",
         "packages/topos-host/src/run-",
         "packages/topos-host/src/session-table",
+        "packages/topos-host/src/envelope.ts",
         "packages/topos-core/src/loop/"
       ]
     },
