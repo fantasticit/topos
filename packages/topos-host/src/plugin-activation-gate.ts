@@ -20,6 +20,7 @@ export const PLUGIN_INDEPENDENT_METHODS: ReadonlySet<string> = new Set([
   'workspace.list',
   'workspace.select',
   'model.list',
+  'model.catalog.local-providers',
   'plugin.list',
   'plugin.commands',
   'expert.list',

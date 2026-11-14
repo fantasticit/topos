@@ -121,7 +121,7 @@ async function localCandidates(
   channelId?: string,
 ) {
   const client = localClientOf(providerId);
-  const entries = await localTransportOf(host, client).listModels!({ attempt: 1 });
+  const entries = await localTransportOf(host, client).listModels({ attempt: 1 });
   return {
     entries: [...new Map(entries.map((entry) => [entry.id, entry])).values()].map((entry) => ({
       ...entry,

@@ -1,4 +1,9 @@
-import type { ResolvedModelProfile } from '@topos/core';
+import type {
+  ModelCatalogEntry,
+  ModelTransport,
+  ResolvedModelProfile,
+  TransportContext,
+} from '@topos/core';
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -17,7 +22,12 @@ export function localClientOf(providerId: string | undefined): LocalClient {
   throw new HostError('INVALID_PARAMS', '请选择受支持的本机客户端。', { rpcCode: -32602 });
 }
 
-export function localTransportOf(host: ToposHost, client: LocalClient) {
+export function localTransportOf(
+  host: ToposHost,
+  client: LocalClient,
+): ModelTransport & {
+  listModels: (context: TransportContext) => Promise<readonly ModelCatalogEntry[]>;
+} {
   return createLocalModelTransport(client, runLocalClient(client, host.env));
 }
 
