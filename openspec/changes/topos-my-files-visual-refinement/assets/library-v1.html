@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>我的文件 · UX 初稿</title>
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 29px var(--space-page-inline); font: 14px/1.45 var(--font); background: var(--surface-content); color: hsl(var(--foreground)); }
+    main { margin-inline: auto; max-width: none; }
+    h1 { margin: 0 0 22px; font-size: 24px; font-weight: 650; }
+    button, .search { color: inherit; font: inherit; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: transparent; min-height: 32px; padding: 5px 11px; white-space: nowrap; }
+    button.text { border-color: transparent; }
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-block-end: 16px; }
+    .search { display: flex; align-items: center; gap: 7px; min-width: 150px; flex: 0 1 320px; color: var(--text-readable-secondary); }
+    .toolbar .count { margin-inline-start: auto; }
+    .count, .meta, th { color: var(--text-readable-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .batch { min-height: 42px; padding: 4px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; background: var(--hover-bg); border-radius: var(--radius-control); }
+    .batch button { min-height: 28px; }
+    .batch .primary { color: hsl(var(--card)); background: hsl(var(--brand)); border-color: transparent; }
+    .batch .danger { color: hsl(var(--tone-rose)); margin-inline-start: auto; }
+    .batch, .sample { display: none; }
+    [data-state='selected'] .batch, [data-state='states'] .sample { display: flex; }
+    [data-state='states'] tbody { display: none; }
+    .scroll { overflow: auto; }
+    table { width: 100%; min-width: 626px; border-collapse: collapse; table-layout: fixed; }
+    th { height: 32px; font-weight: 550; border-block: 1px solid hsl(var(--border)); }
+    th, td { text-align: start; padding: 0 10px; }
+    td { height: 37px; border-bottom: 1px solid var(--hover-bg); }
+    .size { text-align: end; }
+    .workspace td { height: 40px; background: var(--hover-bg); font-weight: 650; }
+    .task td { height: 34px; font-size: 13px; font-weight: 600; }
+    .task .name { padding-inline-start: 24px; }
+    .file .name { padding-inline-start: 54px; }
+    .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .icon { width: 16px; height: 16px; margin-inline-end: 7px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .icon.caret { width: 12px; height: 12px; }
+    .icon.folder { color: hsl(var(--tone-amber)); }
+    .icon.taskIcon, .actions { color: var(--text-readable-secondary); }
+    .icon.image { color: hsl(var(--tone-violet)); }
+    .box { display: inline-flex; place-content: center; width: 15px; height: 15px; border: 1px solid hsl(var(--subtle)); border-radius: 4px; vertical-align: middle; }
+    [data-state='selected'] .file:nth-child(3) .box::after { content: '✓'; font-size: 11px; color: hsl(var(--card)); background: hsl(var(--brand)); border-radius: 3px; width: 100%; text-align: center; }
+    [data-state='selected'] .file:nth-child(3) { background: var(--active-bg); }
+    .sample { min-height: 136px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-bottom: 1px solid hsl(var(--border)); }
+    .note { margin-block-start: 20px; color: var(--text-readable-secondary); font-size: 12px; }
+    @media (max-width: 560px) { .search { flex-basis: 100%; } }
+  </style>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="search" d="M11 11l3 3M12 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"/>
+      <path id="caret" d="m4 6 4 4 4-4"/>
+      <path id="folder" d="M2 4h5l2 2h5v7H2z"/>
+      <path id="task" d="M3 3h10v8H8l-3 2v-2H3z"/>
+      <path id="file" d="M4 2h5l3 3v9H4zM6 8h4m-4 3h4"/>
+      <path id="image" d="M2 3h12v10H2zM2 11l4-4 3 3 2-2 3 3"/>
+      <path id="more" d="M3 8h.1M8 8h.1m4.9 0h.1"/>
+    </defs>
+  </svg>
+  <main>
+    <h1>我的文件</h1>
+    <div class="toolbar">
+      <div class="search"><svg class="icon"><use href="#search"/></svg>搜索文件名称</div>
+      <button>全部类型 <svg class="icon caret"><use href="#caret"/></svg></button>
+      <span class="count">8 项</span>
+      <button class="text">全选筛选结果</button>
+    </div>
+    <div class="batch">
+      <span class="count">已选 1 项</span>
+      <button class="primary">添加到任务</button>
+      <button class="text">清除选择</button>
+      <button class="text danger">删除所选</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <colgroup><col style="width:40px" /><col /><col style="width:72px" /><col style="width:132px" /><col style="width:80px" /><col style="width:76px" /></colgroup>
+        <thead><tr><th><span class="box"></span></th><th>名称</th><th>类型</th><th>时间</th><th class="size">大小</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="sample">
+      <strong>没有符合条件的文件</strong><span class="meta">请调整类型或搜索条件。</span>
+    </div>
+    <div class="sample">
+      <strong>无法预览文件</strong><span class="meta">请检查文件是否仍可用，或稍后重试。</span>
+    </div>
+    <div class="note"></div>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const state = params.get('state') ?? 'default';
+    document.documentElement.dataset.scheme = params.get('scheme') ?? 'light';
+    document.documentElement.dataset.state = state;
+    const icon = (name, style = name) =>
+      `<svg class="icon ${style}" viewBox="0 0 16 16"><use href="#${name}"/></svg>`;
+    const group = (kind, title, count) =>
+      `<tr class="${kind}"><td></td><td class="name">${icon('caret')}${icon(kind === 'task' ? 'task' : 'folder', kind === 'task' ? 'taskIcon' : 'folder')}${title} &nbsp; <span class="count">${count}</span></td><td></td><td></td><td></td><td></td></tr>`;
+    const file = (title, type, time, size) =>
+      `<tr class="file"><td><span class="box"></span></td><td class="name">${icon(type === '图片' ? 'image' : 'file')}${title}</td><td class="meta">${type}</td><td class="meta">${time}</td><td class="meta size">${size}</td><td class="actions">${icon('folder', '')}${icon('more')}</td></tr>`;
+    document.querySelector('tbody').innerHTML = [
+      group('workspace', '设计工作区', 2),
+      group('task', '整理产品发布材料', 3),
+      file('产品发布说明.md', '文档', '2026/11/14 00:17', '9.0 KB'),
+      file('发布计划与验收记录.xlsx', '数据', '2026/11/13 18:40', '42.1 KB'),
+      file('发布活动素材文件清单.md', '文档', '2026/11/13 16:02', '18.2 KB'),
+      group('task', '更新桌面端视觉素材', 5),
+      file('首页概览_浅色.png', '图片', '2026/11/12 12:01', '2.3 MB'),
+      file('首页概览_深色.png', '图片', '2026/11/12 11:54', '2.4 MB'),
+      file('文件预览与多选交互示例_窄窗口.png', '图片', '2026/11/12 11:40', '2.7 MB'),
+      file('桌面端发布封面.png', '图片', '2026/11/12 10:44', '1.2 MB'),
+      file('视觉素材交付说明.md', '文档', '2026/11/11 14:12', '6.1 KB'),
+    ].join('');
+    document.querySelector('.note').textContent = {
+      default: 'F1 · v1 · 2026-11-14 · 初稿',
+      selected: 'F2 · v1 · 2026-11-14 · 初稿 · 批量操作',
+      states: 'F3 · v1 · 2026-11-14 · 初稿 · 独立状态示例',
+    }[state];
+  </script>
+</html>

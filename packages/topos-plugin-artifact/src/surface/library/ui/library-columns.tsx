@@ -10,7 +10,7 @@ import {
   Folder,
   FolderOpen,
   Presentation,
-  Sparkle,
+  ChatCircle,
 } from '@phosphor-icons/react';
 
 import type { LibraryRow } from '../model/library-row.js';
@@ -44,6 +44,8 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
     dataIndex: 'kind',
     key: 'kind',
     width: 76,
+    className: styles.metadataCell ?? '',
+    ellipsis: true,
     render: (value: string, item) =>
       isLibraryGroupNode(item) ? null : (KIND_LABELS[value] ?? value),
   },
@@ -51,7 +53,9 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
     title: '时间',
     dataIndex: 'createdAt',
     key: 'createdAt',
-    width: 122,
+    width: 128,
+    className: styles.metadataCell ?? '',
+    ellipsis: true,
     render: (value: number, item) =>
       isLibraryGroupNode(item) ? null : (
         <span data-library-time-format="short">{formatLibraryTime(value)}</span>
@@ -61,7 +65,10 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
     title: '大小',
     dataIndex: 'bytes',
     key: 'bytes',
-    width: 70,
+    width: 76,
+    align: 'right',
+    className: styles.metadataCell ?? '',
+    ellipsis: true,
     render: (value: string, item) =>
       isLibraryGroupNode(item) ? null : <span data-library-bytes={value}>{humanBytes(value)}</span>,
   },
@@ -80,7 +87,8 @@ export function columnsWith(
       title: '',
       key: 'reveal',
       // 两枚图标按钮的宽度。文字按钮时代这里是 130，那多出来的四十来像素是给「打开位置」那四个字留的。
-      width: 92,
+      width: 82,
+      align: 'right',
       render: (_value: unknown, item: LibraryTreeNode) =>
         isLibraryGroupNode(item) || isDirectoryNode(item) ? null : (
           <span className={styles.rowActions}>
@@ -178,7 +186,7 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
     return <Folder size={16} aria-hidden />;
   }
   if (props.item.nodeType === 'task') {
-    return <Sparkle size={15} aria-hidden />;
+    return <ChatCircle size={15} aria-hidden />;
   }
   if (isDirectoryNode(props.item)) {
     return <Folder size={14} aria-hidden />;

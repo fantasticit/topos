@@ -49,7 +49,7 @@ it('点一行的勾选框即选中该行，已选数跟着走，提交给下游�
   const add = vi.fn().mockResolvedValue(undefined);
   const user = userEvent.setup();
   render(<LibraryPane items={items} onAddToTask={add} />);
-  expect(selectedCount()).toBe('0');
+  expect(selectedCount()).toBeNull();
 
   // 按文件身份定位，不假设不同系统中文排序后的最后一行都是这份文件。
   const row = screen.getByRole('row', { name: /第三份\.md/u });
@@ -71,7 +71,7 @@ it('再点一下即取消，已选数退回 0', async () => {
   expect(selectedCount()).toBe('1');
   await user.click(box);
   expect(box.checked).toBe(false);
-  expect(selectedCount()).toBe('0');
+  expect(selectedCount()).toBeNull();
 });
 
 it('「全选筛选结果」写进去的键，表格认得——每一行的勾选框都是选中的', async () => {
@@ -115,9 +115,23 @@ it('删掉一行之后，剩下那几行的选中态不受影响', async () => {
 it('分组行与目录行不可勾选', () => {
   render(<LibraryPane items={items} onAddToTask={vi.fn()} />);
   const table = screen.getByRole('table');
-  const disabled = within(table)
-    .getAllByRole('checkbox')
-    .filter((box) => (box as HTMLInputElement).disabled);
-  // 工作区、任务、`reports` 目录各一行。
-  expect(disabled).toHaveLength(3);
+  // 目录收起时只有两份可见文件，以及表头的全选入口。
+  expect(within(table).getAllByRole('checkbox')).toHaveLength(3);
+  expect(
+    within(table)
+      .getAllByRole('checkbox')
+      .every((box) => !(box as HTMLInputElement).disabled),
+  ).toBe(true);
+});
+
+it('键盘清除批量选择后，焦点回到全选入口', async () => {
+  const user = userEvent.setup();
+  render(<LibraryPane items={items} onAddToTask={vi.fn()} />);
+  const selectAll = screen.getByRole('button', { name: '全选筛选结果' });
+  selectAll.focus();
+  await user.keyboard('{Enter}');
+  screen.getByRole('button', { name: '清除选择' }).focus();
+  await user.keyboard('{Enter}');
+  expect(selectedCount()).toBeNull();
+  expect(document.activeElement).toBe(selectAll);
 });
