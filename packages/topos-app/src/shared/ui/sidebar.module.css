@@ -661,8 +661,14 @@
   border-top: 1px solid hsl(var(--border));
 }
 
+.sider[data-collapsed='false'] .footer :global(.ant-btn) {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
 .version {
-  flex: 0 1 auto;
+  flex: none;
   max-width: 50%;
   min-width: 0;
   padding-inline-end: 10px;
