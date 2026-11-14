@@ -36,7 +36,12 @@ export function runAffectedWithReceipt(input, repoRoot, remoteName, options = {}
     return { skipped: false, plans: [], receiptPath: null };
   }
   validatePushContext(updates, repoRoot);
-  const bases = new Set(updates.map((update) => baseForUpdate(repoRoot, remoteName, update)));
+  const bases = new Set(
+    updates.map((update) => {
+      const ref = baseForUpdate(repoRoot, remoteName, update);
+      return ref === null ? null : git(repoRoot, ['rev-parse', `${ref}^{commit}`]).trim();
+    }),
+  );
   const [base] = bases;
   if (!options.force && bases.size === 1) {
     const existing = verifyReceipt(repoRoot, { dir });
