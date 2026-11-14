@@ -1,4 +1,3 @@
-import type { UploadFeedback } from '@/features/conversation/model/composer/attachments.js';
 import type { SummonRef } from '@topos/core/protocol';
 
 import {
@@ -13,7 +12,7 @@ import {
   setCapabilityModel,
 } from '@/features/capabilities/data/index.js';
 import { uploadFile, uploadFilePath } from '@/features/conversation/data/index.js';
-import { type UiSession } from '@/features/conversation/model/index.js';
+import { type UiSession, type UploadFeedback } from '@/features/conversation/model/index.js';
 import {
   removeSummon as deleteSummon,
   loadWorkspaceAssets,

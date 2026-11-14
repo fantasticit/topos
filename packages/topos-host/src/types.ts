@@ -215,6 +215,7 @@ export type AgentEnvelope =
        * 缺席就是"不是中止"：旧版本的壳读不到这一格，行为与从前一致。
        */
       readonly stopped?: boolean;
+      readonly failedUserFrameId?: string;
       /**
        * 此刻**真正还停着**的那些槽。`attach` 快照与回答成功后的广播携带它；普通相位广播可省略。
        *
@@ -304,6 +305,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
+  readonly userFrameId?: string | undefined;
   readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;

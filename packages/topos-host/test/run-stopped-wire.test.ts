@@ -32,6 +32,8 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
 interface TerminalStatus {
   readonly reason?: unknown;
   readonly stopped?: unknown;
+  readonly failedUserFrameId?: unknown;
+  readonly userFrameId?: string | undefined;
 }
 
 /**
@@ -101,6 +103,7 @@ async function terminalStatusOf(
   sessionId: string,
 ): Promise<TerminalStatus> {
   let started = false;
+  let userFrameId: string | undefined;
   let done = (_status: TerminalStatus): void => undefined;
   const settled = new Promise<TerminalStatus>((resolve) => {
     done = resolve;
@@ -112,14 +115,28 @@ async function terminalStatusOf(
       phase?: string;
       reason?: unknown;
       stopped?: unknown;
+      failedUserFrameId?: unknown;
+      frame?: { runId?: string };
     };
+    if (
+      status.type === 'frame' &&
+      status.sessionId === sessionId &&
+      status.frame?.runId?.startsWith('user-')
+    ) {
+      userFrameId = status.frame.runId;
+    }
     if (status.type !== 'status' || status.sessionId !== sessionId) {
       return;
     }
     if (status.phase === 'running') {
       started = true;
     } else if (status.phase === 'idle' && started) {
-      done({ reason: status.reason, stopped: status.stopped });
+      done({
+        reason: status.reason,
+        stopped: status.stopped,
+        failedUserFrameId: status.failedUserFrameId,
+        userFrameId,
+      });
     }
   };
   host.onEnvelope(listener);
@@ -162,6 +179,8 @@ describe('中止与失败在状态信封上分得开', () => {
         const status = await terminal;
 
         expect(status.reason).toEqual(expect.any(String));
+        expect(status.userFrameId).toEqual(expect.any(String));
+        expect(status.failedUserFrameId).toBe(status.userFrameId);
         expect(status.stopped).not.toBe(true);
       },
       { transport: explodingTransport() },

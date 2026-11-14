@@ -311,8 +311,14 @@ it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
     sessionId: 's1',
     phase: 'idle',
     reason: '请求未完成',
+    failedUserFrameId: 'user-r1',
   });
   expect(failed.sessions[0]?.runOutcome).toBe('failed');
+  expect(failed.sessions[0]?.failedUserFrameId).toBe('user-r1');
+  expect(
+    applyEnvelope(failed, { type: 'status', sessionId: 's1', phase: 'error' }).sessions[0]
+      ?.failedUserFrameId,
+  ).toBeUndefined();
   const stopped = applyEnvelope(live, {
     type: 'status',
     sessionId: 's1',

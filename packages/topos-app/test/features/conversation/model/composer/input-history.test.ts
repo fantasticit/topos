@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   inputHistoryOf,
-  settledFailedInputOf,
+  failedInputOf,
   stepInputHistory,
   type InputHistoryCursor,
 } from '@/features/conversation/model/composer/input-history.js';
@@ -36,8 +36,8 @@ describe('inputHistoryOf', () => {
   });
 });
 
-it('只恢复有失败结算对应的原始用户指令', () => {
-  const input = { ...user('u1', '原始指令'), runId: 'r1' };
+it('用宿主失败回执的用户帧标识恢复指令，避免误取前一轮', () => {
+  const input = { ...user('u1', '原始指令'), runId: 'user-r1' };
   const outcome: GuiRow = {
     id: 'finished',
     kind: 'notice',
@@ -46,10 +46,9 @@ it('只恢复有失败结算对应的原始用户指令', () => {
     runId: 'r1',
     runStatus: 'error',
   };
-  expect(settledFailedInputOf([input, outcome])).toBe(input.text);
-  expect(settledFailedInputOf([input, { ...outcome, runStatus: 'ok' }])).toBeUndefined();
-  expect(settledFailedInputOf([input, { ...outcome, runId: 'r2' }])).toBeUndefined();
-  expect(settledFailedInputOf([input])).toBeUndefined();
+  expect(failedInputOf([input, outcome], 'user-r1')).toBe(input.text);
+  expect(failedInputOf([input, outcome], 'user-r2')).toBeUndefined();
+  expect(failedInputOf([input, outcome], undefined)).toBeUndefined();
 });
 
 describe('stepInputHistory', () => {

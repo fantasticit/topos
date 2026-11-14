@@ -277,11 +277,17 @@ export class ToposHost {
    * 「还有没有活儿在跑」交给界面自己看：插件卡的活动摘要还是「运行中」就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
-  emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
+  emitStatus(
+    sessionId: string,
+    phase: SessionPhase,
+    reason?: string,
+    stopped?: boolean,
+    failedUserFrameId?: string,
+  ): void {
     this.sessions.setPhase(sessionId, phase);
     // 那个三元本来就有一份在 `envelope.ts`（`statusEnvelope`）——这里再写一遍，
     // 就是同一个信封形状的第二个真相源。
-    this.broadcast(statusEnvelope(sessionId, phase, reason, stopped));
+    this.broadcast(statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId));
   }
 
   /**
@@ -878,12 +884,14 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    if (input.pluginPreparationComplete !== true) {
-      this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+    const userFrame =
+      input.pluginPreparationComplete === true ? undefined : userTurnFrame(input.text, input.at);
+    if (userFrame !== undefined) {
+      this.emitFrame(sessionId, userFrame);
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
-      await this.driver(this, { ...input, sessionId, budgetLease });
+      await this.driver(this, { ...input, sessionId, budgetLease, userFrameId: userFrame?.runId });
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**

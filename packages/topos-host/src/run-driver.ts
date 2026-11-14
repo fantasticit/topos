@@ -513,7 +513,14 @@ function startPreparedAgent(
             () => host.dropJournal(submit.sessionId),
             () => run.dispose(),
             () => sessionCtx.dispose(),
-            () => host.emitStatus(submit.sessionId, 'idle', failure, stopped),
+            () =>
+              host.emitStatus(
+                submit.sessionId,
+                'idle',
+                failure,
+                stopped,
+                failure && !stopped ? submit.userFrameId : undefined,
+              ),
             () => drainAfterRun(host, submit.sessionId),
           ],
           { message: 'Host 运行层未能完整释放。' },

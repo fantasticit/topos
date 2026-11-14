@@ -29,18 +29,16 @@ export function inputHistoryOf(rows: readonly GuiRow[]): readonly string[] {
   return history;
 }
 
-/** 只有最新用户指令与失败结算属于同一轮，才可以恢复。 */
-export function settledFailedInputOf(rows: readonly GuiRow[]): string | undefined {
-  const input = rows.findLast((row) => row.role === 'user');
-  const settlement = rows.findLast((row) => row.runStatus !== undefined);
-  if (
-    input?.runId === undefined ||
-    settlement?.runId !== input.runId ||
-    settlement.runStatus !== 'error'
-  ) {
+/** 只恢复宿主在失败回执中指明的那条用户指令。 */
+export function failedInputOf(
+  rows: readonly GuiRow[],
+  frameId: string | undefined,
+): string | undefined {
+  if (frameId === undefined) {
     return undefined;
   }
-  const text = input.text ?? input.preview;
+  const input = rows.find((row) => row.role === 'user' && row.runId === frameId);
+  const text = input?.text ?? input?.preview;
   return text?.trim() ? text : undefined;
 }
 

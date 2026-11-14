@@ -471,7 +471,12 @@ function keepLiveSessionDetails(
     const preview = session.preview || prior.preview || session.preview;
     const runOutcome =
       session.runOutcome ?? (session.phase === prior.phase ? prior.runOutcome : undefined);
-    return { ...session, preview, runOutcome };
+    return {
+      ...session,
+      preview,
+      runOutcome,
+      failedUserFrameId: session.phase === prior.phase ? prior.failedUserFrameId : undefined,
+    };
   });
 }
 
@@ -556,6 +561,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
               ...session,
               phase: envelope.phase,
               runOutcome: runOutcomeOf(envelope),
+              failedUserFrameId: envelope.failedUserFrameId,
               // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
               // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
               ...(ended ? { pendingRequests: [] } : {}),

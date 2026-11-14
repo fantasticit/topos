@@ -133,7 +133,12 @@ describe('信封与写锁辅助', () => {
     expect(statusEnvelope('s', 'running').type).toBe('status');
     expect(decodeInnerClientFrame('not-a-frame').ok).toBe(false);
     expect(parseEnvelope({ type: 'detach', sessionId: 's' }).type).toBe('detach');
-    expect(statusEnvelope('s', 'idle', 'x')).toMatchObject({ type: 'status', reason: 'x' });
+    const failed = statusEnvelope('s', 'idle', 'x', false, 'user-r1');
+    expect(parseEnvelope(JSON.parse(encodeEnvelope(failed)))).toMatchObject({
+      type: 'status',
+      reason: 'x',
+      failedUserFrameId: 'user-r1',
+    });
     expect(JSON.parse(encodeEnvelope(frameEnvelope('s', { seq: 1 })))).toMatchObject({
       type: 'frame',
     });

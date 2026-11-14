@@ -1,7 +1,7 @@
 import { Alert, Button, Popconfirm, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appNotification } from '@/shared/ui/app-statics.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 

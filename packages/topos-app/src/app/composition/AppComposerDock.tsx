@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
-import { settledFailedInputOf } from '@/features/conversation/model/composer/input-history.js';
-import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { failedInputOf, type GuiRow } from '@/features/conversation/model/index.js';
 import { useInputHistory } from './use-root-derivations.js';
 import { ComposerDock } from '@/features/conversation/index.js';
 import { useSessionThinking } from './use-session-thinking.js';
@@ -22,7 +21,7 @@ export function AppComposerDock({
     <ComposerDock
       {...props}
       inputHistory={inputHistory}
-      retryPrompt={settledFailedInputOf(transcriptRows)}
+      retryPrompt={failedInputOf(transcriptRows, props.current?.failedUserFrameId)}
       thinking={thinking}
     />
   );
