@@ -36,11 +36,23 @@ export const APP_MANAGEMENT_TARGETS = [
     ],
   ],
   [
+    'packages/topos-app/src/features/capabilities/ui/ModelSlot.tsx',
+    ['test/features/capabilities/ui/plugin-model-section.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/capabilities/ui/PluginModelSection.tsx',
+    ['test/features/capabilities/ui/plugin-model-section.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/features/models/ui/model-pick-step.tsx',
     [
       'test/features/models/ui/model-pick-step.test.tsx',
       'test/integration/model-add-flow.test.tsx',
     ],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/provider-pane.tsx',
+    ['test/integration/model-channels.test.tsx'],
   ],
   [
     'packages/topos-app/src/features/models/ui/model-add-dialog.tsx',
