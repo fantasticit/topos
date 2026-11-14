@@ -75,6 +75,7 @@ export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
+  reduceMotion?: boolean | undefined;
   userName: string;
   current: AppState['sessions'][number] | undefined;
   transcript: TranscriptState;
@@ -411,7 +412,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
             className={cx(styles.body, styles.bodyCentered)}
             data-scroll-pane="true"
           >
-            <LaunchpadRipple />
+            <LaunchpadRipple reduceMotion={props.reduceMotion} />
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}

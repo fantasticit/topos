@@ -32,6 +32,7 @@ afterAll(async () => {
 });
 
 async function openLaunchpad(page: Page) {
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`${server.resolvedUrls?.local[0]}app.html?launchpad&scheme=dark`);
   await page.locator('[data-launchpad-axis]').waitFor();
 }

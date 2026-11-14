@@ -5,8 +5,9 @@ import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.
 import { connectLaunchpadRipple } from './launchpad-ripple.js';
 import styles from './launchpad-ripple.module.css';
 
-export function LaunchpadRipple() {
-  const reducedMotion = usePrefersReducedMotion();
+export function LaunchpadRipple({ reduceMotion }: { reduceMotion?: boolean | undefined }) {
+  const systemReducedMotion = usePrefersReducedMotion();
+  const reducedMotion = reduceMotion === true || systemReducedMotion;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
