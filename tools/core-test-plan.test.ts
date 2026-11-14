@@ -62,6 +62,37 @@ describe('核心推送门禁', () => {
     );
   });
 
+  it.each([
+    [
+      'packages/topos-core/src/tools/search.ts',
+      '@topos/core',
+      'test/tools/daemon-token-read.test.ts',
+    ],
+    ['packages/topos-host/src/boundary.ts', '@topos/host', 'test/boundary-runtime.test.ts'],
+    ['packages/topos-cli/src/cli.ts', '@topos/cli', 'test/plugin-cli-wire.test.ts'],
+  ])('单独修改 %s 仍运行对应权限回归', (file, workspace, test) => {
+    expect(plan([file])).toContainEqual(
+      expect.objectContaining({
+        packages: [workspace],
+        tests: expect.arrayContaining([test]),
+      }),
+    );
+  });
+
+  it.each(['package.json', 'pnpm-lock.yaml'])('无法收窄的根改动 %s 保留浏览器专项', (file) => {
+    expect(plan([file])).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/plugin-acceptance'],
+    });
+  });
+
+  it('桌面验证配置变动触发桌面专项', () => {
+    expect(plan(['packages/topos-desktop/vitest.push.config.ts'])).toContainEqual({
+      script: 'test:desktop',
+      packages: ['topos-desktop'],
+    });
+  });
+
   it('直接修改有浏览器专项的源码时保留其专项入口', () => {
     expect(plan(['packages/topos-plugin-skill/src/surface/SkillDetail.tsx'])).toContainEqual({
       script: 'test:browser',

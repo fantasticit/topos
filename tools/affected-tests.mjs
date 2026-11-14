@@ -371,11 +371,8 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
 }
 
 export function coreTestPlansForChanges(files, scopeFiles, workspaces, portableManifestOnly) {
-  const browserFiles = scopeFiles.filter(
-    (file) => !['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'].includes(file),
-  );
-  const affected = affectedWorkspaceNames(browserFiles, workspaces);
-  const legacy = testPlansForChanges(browserFiles, affected, workspaces, portableManifestOnly);
+  const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+  const legacy = testPlansForChanges(scopeFiles, affected, workspaces, portableManifestOnly);
   const core = buildCorePlans(
     files,
     scopeFiles,

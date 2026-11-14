@@ -108,6 +108,26 @@
         "test/native-capability-gate.test.ts",
         "test/scope.test.ts"
       ]
+    },
+    {
+      "sources": ["packages/topos-core/src/tools/search", "packages/topos-core/src/tools/match.ts"],
+      "workspace": "@topos/core",
+      "tests": [
+        "test/tools/daemon-token-read.test.ts",
+        "test/tools/search.test.ts",
+        "test/tools/search-fs.test.ts",
+        "test/tools/workspace-boundary.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-host/src/boundary.ts"],
+      "workspace": "@topos/host",
+      "tests": ["test/boundary-runtime.test.ts", "test/boundary-home.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-cli/src/cli.ts"],
+      "workspace": "@topos/cli",
+      "tests": ["test/plugin-cli-wire.test.ts", "test/commands/home-isolation.test.ts"]
     }
   ],
   "bdd": [

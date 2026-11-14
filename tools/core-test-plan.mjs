@@ -240,7 +240,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     owners.has('topos-desktop') ||
     files.some(
       (file) =>
-        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/package\.json$)/u.test(
+        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/(?:package\.json|vitest(?:\.[a-z-]+)?\.config\.ts)$)/u.test(
           file,
         ) && !/\.md$/u.test(file),
     );
