@@ -32,7 +32,7 @@ function UploadRow({ upload }: { readonly upload: AttachmentUpload }) {
   const percent =
     upload.total === undefined || upload.total === 0
       ? undefined
-      : Math.round((upload.confirmed / upload.total) * 100);
+      : Math.floor((upload.confirmed / upload.total) * 100);
   return (
     <div className={styles.uploading} data-attachment-uploading="">
       <div role="status">

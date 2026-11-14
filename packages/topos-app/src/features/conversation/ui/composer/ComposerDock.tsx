@@ -58,6 +58,7 @@ export interface ComposerDockProps {
   readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   /** 这条会话里用户说过的话，输入框里按上下键翻（`inputHistoryOf`）。 */
+  readonly retryPrompt?: string | undefined;
   readonly inputHistory?: readonly string[] | undefined;
   readonly state: ComposerState;
   readonly dispatch: (action: ComposerAction) => void;
@@ -203,7 +204,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <AppComposer
-          retryPrompt={canRestoreRun(props.current) ? props.inputHistory?.at(-1) : undefined}
+          retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
           key={composerKey}
           history={props.inputHistory}
           {...lockProps(props.holder?.gate)}

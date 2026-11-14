@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   inputHistoryOf,
+  settledFailedInputOf,
   stepInputHistory,
   type InputHistoryCursor,
 } from '@/features/conversation/model/composer/input-history.js';
@@ -33,6 +34,22 @@ describe('inputHistoryOf', () => {
       inputHistoryOf([user('1', '好'), user('2', '  '), user('3', '好'), user('4', '再来')]),
     ).toEqual(['好', '再来']);
   });
+});
+
+it('只恢复有失败结算对应的原始用户指令', () => {
+  const input = { ...user('u1', '原始指令'), runId: 'r1' };
+  const outcome: GuiRow = {
+    id: 'finished',
+    kind: 'notice',
+    seq: 2,
+    frozen: true,
+    runId: 'r1',
+    runStatus: 'error',
+  };
+  expect(settledFailedInputOf([input, outcome])).toBe(input.text);
+  expect(settledFailedInputOf([input, { ...outcome, runStatus: 'ok' }])).toBeUndefined();
+  expect(settledFailedInputOf([input, { ...outcome, runId: 'r2' }])).toBeUndefined();
+  expect(settledFailedInputOf([input])).toBeUndefined();
 });
 
 describe('stepInputHistory', () => {

@@ -55,3 +55,27 @@ it('离开会话后，跨页状态连续更新，回到对话后关闭通知', (
   );
   expect(api.destroy).toHaveBeenCalledWith(api.open.mock.calls[0]?.[0].key);
 });
+
+it('离开会话后短时间内结束时直接显示终态', () => {
+  vi.useFakeTimers();
+  const onOpen = vi.fn();
+  const running = session('running');
+  const view = render(
+    <SessionProgressNotifications sessions={[running]} visibleSession="s1" onOpen={onOpen} />,
+  );
+  view.rerender(
+    <SessionProgressNotifications sessions={[running]} visibleSession={null} onOpen={onOpen} />,
+  );
+  act(() => vi.advanceTimersByTime(250));
+  expect(api.open).not.toHaveBeenCalled();
+  view.rerender(
+    <SessionProgressNotifications
+      sessions={[session('error')]}
+      visibleSession={null}
+      onOpen={onOpen}
+    />,
+  );
+  expect(api.open).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(300));
+  expect(api.open).toHaveBeenCalledTimes(1);
+});

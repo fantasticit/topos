@@ -364,7 +364,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     if (action.sessions === undefined) {
       return next;
     }
-    return { ...next, sessions: keepSessionTitles(state.sessions, next.sessions) };
+    return { ...next, sessions: keepLiveSessionDetails(state.sessions, next.sessions) };
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
@@ -458,20 +458,20 @@ export function upsertSession(state: LiveState, session: UiSession): LiveState {
   return { ...state, sessions: [...without, session], transcripts };
 }
 
-function keepSessionTitles(
+function keepLiveSessionDetails(
   current: readonly UiSession[],
   incoming: readonly UiSession[],
 ): readonly UiSession[] {
-  const previous = new Map(current.map((session) => [session.sessionId, session.preview]));
+  const previous = new Map(current.map((session) => [session.sessionId, session]));
   return incoming.map((session) => {
-    if (session.preview !== undefined && session.preview !== '') {
+    const prior = previous.get(session.sessionId);
+    if (prior === undefined || prior.workspaceId !== session.workspaceId) {
       return session;
     }
-    const kept = previous.get(session.sessionId);
-    if (kept === undefined || kept === '') {
-      return session;
-    }
-    return { ...session, preview: kept };
+    const preview = session.preview || prior.preview || session.preview;
+    const runOutcome =
+      session.runOutcome ?? (session.phase === prior.phase ? prior.runOutcome : undefined);
+    return { ...session, preview, runOutcome };
   });
 }
 

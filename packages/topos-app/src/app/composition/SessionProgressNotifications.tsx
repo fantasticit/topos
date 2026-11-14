@@ -90,6 +90,9 @@ export function SessionProgressNotifications(props: {
       if (!session || !ACTIVE.has(session.phase) || id === visible) {
         clearTimeout(timer);
         timers.current.delete(id);
+        if (session && id !== visible && !ACTIVE.has(session.phase)) {
+          show(session);
+        }
       }
     }
     for (const id of ignored.current) {

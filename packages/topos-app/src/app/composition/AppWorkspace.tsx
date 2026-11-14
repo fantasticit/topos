@@ -53,7 +53,6 @@ import {
   useAppServices,
   useComposeHandlers,
   useHistoricalColumns,
-  useInputHistory,
   useLaunchpadAssets,
   useLatestRef,
   useLocalPagePreview,
@@ -356,7 +355,6 @@ export function AppWorkspace(props: AppProps) {
   const historicalColumns = useHistoricalColumns(historicalRuns);
   const derivedLogs = useDerivedLogPort(bridge, state.workspaceId, state.currentSessionId);
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
-  const inputHistory = useInputHistory((transcript ?? emptyTranscript()).rows);
   const composeHandlers = useComposeHandlers(
     bridge,
     workspaceId,
@@ -528,7 +526,7 @@ export function AppWorkspace(props: AppProps) {
               )}
               composer={
                 <AppComposerDock
-                  inputHistory={inputHistory}
+                  transcriptRows={transcript?.rows ?? []}
                   holder={holder.notice}
                   holderId={holder.holderId}
                   {...composerBandsOf(

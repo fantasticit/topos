@@ -29,6 +29,21 @@ export function inputHistoryOf(rows: readonly GuiRow[]): readonly string[] {
   return history;
 }
 
+/** 只有最新用户指令与失败结算属于同一轮，才可以恢复。 */
+export function settledFailedInputOf(rows: readonly GuiRow[]): string | undefined {
+  const input = rows.findLast((row) => row.role === 'user');
+  const settlement = rows.findLast((row) => row.runStatus !== undefined);
+  if (
+    input?.runId === undefined ||
+    settlement?.runId !== input.runId ||
+    settlement.runStatus !== 'error'
+  ) {
+    return undefined;
+  }
+  const text = input.text ?? input.preview;
+  return text?.trim() ? text : undefined;
+}
+
 /**
  * 浏览到了哪一条。`index` 为 `undefined` 即「没在浏览」；`draft` 是第一次按上键时
  * 输入框里那段还没发出去的话，翻回最新之后原样还给用户。

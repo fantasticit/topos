@@ -320,6 +320,22 @@ it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
     stopped: true,
   });
   expect(stopped.sessions[0]?.runOutcome).toBe('stopped');
+  const listed = {
+    sessionId: 's1',
+    workspaceId: 'ws',
+    phase: 'idle' as const,
+    pendingRequests: [],
+  };
+  expect(reduceLive(failed, { type: 'hydrate', sessions: [listed] }).sessions[0]?.runOutcome).toBe(
+    'failed',
+  );
+  expect(reduceLive(stopped, { type: 'hydrate', sessions: [listed] }).sessions[0]?.runOutcome).toBe(
+    'stopped',
+  );
+  expect(
+    reduceLive(failed, { type: 'hydrate', sessions: [{ ...listed, phase: 'running' }] }).sessions[0]
+      ?.runOutcome,
+  ).toBeUndefined();
   expect(
     applyEnvelope(failed, {
       type: 'status',
