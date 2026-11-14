@@ -44,6 +44,13 @@ describe('核心推送门禁', () => {
           tests: expect.arrayContaining(['test/package/']),
         }),
       );
+      const cli = ['packages/topos-cli/package.json'];
+      expect(coreTestPlansForChanges(cli, cli, workspaces, false, platform)).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/cli'],
+          tests: expect.arrayContaining(['test/package/']),
+        }),
+      );
     }
   });
   it('协议源码触发核心协议、架构审计与冒烟，但不触发下游整包或覆盖率', () => {
