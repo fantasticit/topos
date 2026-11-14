@@ -114,6 +114,8 @@ function updatedInstruction(
 ): TaskInstruction {
   const rest = { ...item };
   delete rest.sourceText;
+  // 转录只记录了编辑前的内容，失败后不能把旧内容恢复到输入框。
+  delete rest.inputId;
   return {
     ...rest,
     text: requiredText(input.text, '追加指令'),
