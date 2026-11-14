@@ -89,3 +89,45 @@ it('减少动态效果在窄窗中关闭绘制，撤销设置后恢复', async (
     await page.close();
   }
 });
+
+it('矮窗里标题右侧的留白会产生涟漪，波纹避开输入框', async () => {
+  const page = await browser.newPage({ viewport: { width: 840, height: 365 } });
+  try {
+    await openLaunchpad(page);
+    const point = await page.locator('[data-launchpad-greeting]').evaluate((heading) => {
+      const bounds = heading.getBoundingClientRect();
+      return { x: bounds.right - 60, y: bounds.top + bounds.height / 2 };
+    });
+    await page.mouse.move(point.x, point.y);
+    const paintsInsideContent = () =>
+      page.locator(canvas).evaluate((element: HTMLCanvasElement, point) => {
+        const { top, left } = element.getBoundingClientRect();
+        const context = element.getContext('2d');
+        const x = Math.round(point.x - left);
+        const y = Math.round(point.y - top);
+        const pixels = context?.getImageData(x - 24, y - 16, 48, 32).data;
+        return pixels?.some((value, index) => index % 4 === 3 && value > 0);
+      }, point);
+    await expect.poll(paintsInsideContent).toBe(true);
+
+    const paintsInsideEditor = await page.locator(canvas).evaluate((element: HTMLCanvasElement) => {
+      const editor = document.querySelector('[data-composer-body]')?.getBoundingClientRect();
+      if (!editor) {
+        throw new Error('输入框未挂载');
+      }
+      const { top, left } = element.getBoundingClientRect();
+      const pixels = element
+        .getContext('2d')
+        ?.getImageData(
+          Math.ceil(editor.left - left),
+          Math.ceil(editor.top - top),
+          Math.floor(editor.width),
+          Math.floor(editor.height),
+        ).data;
+      return pixels?.some((value, index) => index % 4 === 3 && value > 0);
+    });
+    expect(paintsInsideEditor).toBe(false);
+  } finally {
+    await page.close();
+  }
+});
