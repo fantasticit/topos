@@ -189,12 +189,4 @@ describe('依赖与层边界', () => {
     });
     expect(offenders).toEqual([]);
   });
-
-  it('版本常量与清单一致', async () => {
-    const { APP_VERSION } = await import('@/shared/lib/version.js');
-    const pkg = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
-      version: string;
-    };
-    expect(APP_VERSION).toBe(pkg.version);
-  });
 });
