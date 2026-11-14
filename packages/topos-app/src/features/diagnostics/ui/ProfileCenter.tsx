@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 
@@ -73,7 +74,7 @@ export function ProfileCenter(props: {
   if (view === null) {
     return (
       <div className={styles.center}>
-        <p className={styles.hint}>正在根据会话日志汇总……</p>
+        <WaitSkeleton label="正在汇总会话记录" />
       </div>
     );
   }

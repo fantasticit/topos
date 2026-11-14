@@ -1,5 +1,6 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useState } from 'react';
-import { Button, Select, Segmented } from 'antd';
+import { Select, Segmented } from 'antd';
 import { MonitorFeedback } from './MonitorFeedback.js';
 import { ArrowsClockwise } from '@phosphor-icons/react';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
@@ -65,7 +66,7 @@ export function WorkspaceMonitor(props: {
             { value: 'completed', label: '已完成' },
           ]}
         />
-        <Button
+        <WaitButton
           className={styles.monitorRefresh ?? ''}
           aria-label="刷新"
           title={
@@ -74,7 +75,7 @@ export function WorkspaceMonitor(props: {
               : '刷新运行状态'
           }
           icon={<ArrowsClockwise size={14} />}
-          loading={online && monitor.loading}
+          waiting={online && monitor.operation === 'refresh'}
           disabled={!online}
           onClick={monitor.refresh}
         />
@@ -82,7 +83,7 @@ export function WorkspaceMonitor(props: {
       <MonitorFeedback
         online={online}
         error={monitor.error}
-        loading={monitor.loading}
+        loading={monitor.operation === 'initial'}
         rows={rows.length}
         partial={Boolean(monitor.nextCursor)}
         filter={filter}
@@ -103,9 +104,13 @@ export function WorkspaceMonitor(props: {
       {monitor.nextCursor && rows.length > 0 ? (
         <div className={styles.stack}>
           <span className={styles.muted}>当前显示已加载的运行记录。</span>
-          <Button disabled={!online} loading={monitor.loading} onClick={monitor.loadMore}>
+          <WaitButton
+            disabled={!online}
+            waiting={monitor.operation === 'more'}
+            onClick={monitor.loadMore}
+          >
             继续加载
-          </Button>
+          </WaitButton>
         </div>
       ) : null}
     </div>

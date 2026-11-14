@@ -1,3 +1,4 @@
+import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { FileTruncationNotice } from '@topos/ui/shared/ui/FileTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
 import { Alert, ConfigProvider, Input, Select, Table, type ThemeConfig } from 'antd';
@@ -64,7 +65,13 @@ const KIND_OPTIONS = [
 export type { RetrievedPayload } from '@topos/ui/shared/file-preview/index.js';
 
 export function LibraryPane(props: {
-  onAddToTask?: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
+  onAddToTask?:
+    | ((
+        rows: readonly LibraryRow[],
+        signal: AbortSignal,
+        onPrepared: (count: number) => void,
+      ) => Promise<void>)
+    | undefined;
   onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
   workspaces?: readonly ListedWorkspace[];
@@ -404,7 +411,7 @@ export function LibraryPane(props: {
                         if (current === previewRequest.current) {
                           setPendingPreview(item);
                         }
-                      }, 180);
+                      }, WAIT_FEEDBACK_DELAY_MS);
                       void openLibraryRow(
                         item,
                         props,

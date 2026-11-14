@@ -1,4 +1,5 @@
 import { Alert, Button, Descriptions, Empty, Space, Tag } from 'antd';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { ArrowLeft, ArrowsClockwise, Pencil, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -30,9 +31,13 @@ export function McpServerDetail(props: {
         actions={
           <Space wrap>
             <Button
-              icon={<ArrowsClockwise size={14} />}
-              loading={testAction.busy}
-              disabled={testAction.busy}
+              icon={
+                <RefreshIcon waiting={testAction.busy}>
+                  <ArrowsClockwise size={14} />
+                </RefreshIcon>
+              }
+              aria-busy={testAction.busy}
+              aria-disabled={testAction.busy}
               data-mcp-detail-test={props.server.id}
               onClick={() => void testAction.run()}
             >
@@ -131,9 +136,13 @@ export function McpToolCatalog(props: {
         backDisabled={testAction.busy}
         actions={
           <Button
-            icon={<ArrowsClockwise size={14} />}
-            loading={testAction.busy}
-            disabled={testAction.busy}
+            icon={
+              <RefreshIcon waiting={testAction.busy}>
+                <ArrowsClockwise size={14} />
+              </RefreshIcon>
+            }
+            aria-busy={testAction.busy}
+            aria-disabled={testAction.busy}
             data-mcp-tools-retest={props.server.id}
             onClick={() => void testAction.run()}
           >

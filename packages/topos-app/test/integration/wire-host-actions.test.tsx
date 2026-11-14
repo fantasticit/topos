@@ -5,7 +5,7 @@
  * 组件级用例只证明"回调被调了"，证明不了那个回调被接在 `App` 上——这一档专门
  * 盯住最后一段线：真点下去，宿主那一端收到了对应的 JSON-RPC 方法。
  */
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -207,4 +207,30 @@ describe('几组能力接到了宿主上', () => {
       workspaceId: 'main',
     });
   });
+});
+
+it('离开运行中的会话后，通知从真实宿主状态更新并能打开会话', async () => {
+  const user = userEvent.setup();
+  const host = stub(createFakeHost(), {
+    'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
+  });
+  const view = render(<App bridge={host} />);
+  await waitUntil(() => document.querySelector('[data-session="s1"]') !== null);
+  act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'running' }));
+  const open = await view.findByRole('button', { name: '查看会话' });
+  const notification = open.closest('.ant-notification-notice');
+  expect(notification).not.toBeNull();
+  await user.click(await view.findByRole('button', { name: '停止任务' }));
+  await user.click(await view.findByRole('button', { name: '继续执行' }));
+  expect(host.calls.some((entry) => entry.method === 'session.interrupt')).toBe(false);
+  await user.click(await view.findByRole('button', { name: '停止任务' }));
+  const stops = await view.findAllByRole('button', { name: '停止任务' });
+  await user.click(stops.at(-1)!);
+  await waitUntil(() => host.calls.some((entry) => entry.method === 'session.interrupt'));
+  expect(host.calls.find((entry) => entry.method === 'session.interrupt')?.params).toEqual({
+    sessionId: 's1',
+  });
+  act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'idle', stopped: true }));
+  await user.click(await view.findByRole('button', { name: '查看会话' }));
+  await waitUntil(() => document.querySelector('[data-main][data-session-id="s1"]') !== null);
 });

@@ -1,4 +1,5 @@
-import { Button, Spin } from 'antd';
+import { Button } from 'antd';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useEffect, useState } from 'react';
 import { resolveWikiLink } from '@topos/plugin-wiki/browser';
 import { ZoomableImage } from '@topos/ui/shared/ui/ZoomableImage.js';
@@ -19,6 +20,8 @@ export function WikiImage(props: {
   const [url, setUrl] = useState<string>();
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const reading = !remote && !error && url === undefined;
+  const showPlaceholder = useWaitIndicator(reading, undefined, 0);
   useEffect(() => {
     let active = true;
     setError(false);
@@ -45,7 +48,7 @@ export function WikiImage(props: {
     };
   }, [src, image, target, remote, revision]);
   return (
-    <span className={styles.image}>
+    <span className={styles.image} aria-busy={reading}>
       {error ? (
         <span className={styles.imageError} role="status">
           图片加载失败。
@@ -61,7 +64,13 @@ export function WikiImage(props: {
           )}
         </span>
       ) : null}
-      {!error && url === undefined ? <Spin size="small" /> : null}
+      {reading ? (
+        <span
+          className={styles.imageSlot}
+          aria-hidden="true"
+          data-wiki-image-placeholder={showPlaceholder}
+        />
+      ) : null}
       {!error && url !== undefined ? (
         <ZoomableImage
           key={`${url}:${revision}`}

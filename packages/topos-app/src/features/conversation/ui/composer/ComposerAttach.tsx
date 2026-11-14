@@ -1,3 +1,4 @@
+import type { TrackedUpload } from './use-attachment-uploads.js';
 import { Button } from 'antd';
 import { Paperclip } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
@@ -47,9 +48,9 @@ export function ComposerAttach(props: {
    * 明确说出口的状态，写成可选属性的话，接线时漏掉这一格与故意不给长得一模一样。
    */
   uploadPath: UploadFilePath | undefined;
-  uploadingName?: string | undefined;
+  uploading?: boolean | undefined;
   onAttached: (mention: Mention) => void;
-  onUploadStatus?: ((name: string) => () => void) | undefined;
+  onUploadStatus?: ((name: string, total?: number) => TrackedUpload) | undefined;
   /** 上传失败时宿主给的原因。调用方负责摆出来。 */
   onRefused?: ((message: string) => void) | undefined;
 }) {
@@ -84,11 +85,11 @@ export function ComposerAttach(props: {
      */
     await runAll(
       [...files].map((file) => async () => {
-        const finish = props.onUploadStatus?.(file.name);
+        const tracked = props.onUploadStatus?.(file.name, file.size);
         try {
-          return await uploadAsMention(file, props.upload);
+          return await uploadAsMention(file, props.upload, tracked?.feedback);
         } finally {
-          finish?.();
+          tracked?.finish();
         }
       }),
     );
@@ -114,13 +115,13 @@ export function ComposerAttach(props: {
     }
     await runAll(
       picked.paths.map((source) => async () => {
-        const finish = props.onUploadStatus?.(
+        const tracked = props.onUploadStatus?.(
           source.replaceAll('\\', '/').split('/').pop() ?? source,
         );
         try {
           return await uploadPathAsMention(source, uploadPath);
         } finally {
-          finish?.();
+          tracked?.finish();
         }
       }),
     );
@@ -143,13 +144,10 @@ export function ComposerAttach(props: {
         htmlType="button"
         shape={props.menu ? 'default' : 'circle'}
         disabled={busy}
-        loading={busy || props.uploadingName !== undefined}
         className={(props.menu ? menuStyles.row : '') ?? ''}
         data-composer-attach=""
-        aria-busy={busy || props.uploadingName !== undefined}
-        aria-label={
-          props.uploadingName === undefined ? '上传附件' : `正在上传「${props.uploadingName}」`
-        }
+        aria-busy={busy || props.uploading === true}
+        aria-label="上传附件"
         icon={props.menu ? undefined : <Paperclip size={16} />}
         onClick={() => {
           void open();

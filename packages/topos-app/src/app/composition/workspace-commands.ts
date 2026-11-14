@@ -96,10 +96,11 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     }
     return runModelAction(bridge, method, params, dispatchLive);
   };
-  const handleSaveName: (displayName: string) => void = (displayName) => {
-    if (bridge !== undefined) {
-      void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+  const handleSaveName = async (displayName: string): Promise<void> => {
+    if (bridge === undefined) {
+      throw new Error('后台服务尚未连接，请稍后重试。');
     }
+    await rememberName(bridge, displayName, dispatchLive);
   };
   const workspaceManagement = createWorkspaceManagement(input);
   return {
@@ -134,12 +135,11 @@ function createWorkspaceManagement(input: WorkspaceCommandInput) {
       );
     },
     onRenameWorkspace: async (workspaceId: string, name: string) => {
-      try {
-        await renameWorkspace(bridge, workspaceId, name, dispatchLive);
-      } catch (error) {
-        reportTo(dispatchLive)(error);
-        throw error;
+      const workspace = workspaces.find(({ id }) => id === workspaceId);
+      if (workspace === undefined) {
+        throw new Error('工作区已不在列表中，请刷新后重试。');
       }
+      await renameWorkspace(bridge, workspace, name, dispatchLive);
     },
     onRemoveWorkspace: async (workspaceId: string) => {
       try {

@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Checkbox } from 'antd';
 import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
@@ -115,16 +116,16 @@ export function ModelBackfillDialog(props: {
         <Button key="cancel" onClick={props.onClose}>
           取消
         </Button>,
-        <Button
+        <WaitButton
           key="apply"
           type="primary"
-          loading={busy}
+          waiting={busy}
           disabled={busy}
           data-model-backfill-apply="true"
           onClick={submit}
         >
           写入所选资料
-        </Button>,
+        </WaitButton>,
       ]}
     >
       <div className={styles.backfill} data-model-backfill="true">

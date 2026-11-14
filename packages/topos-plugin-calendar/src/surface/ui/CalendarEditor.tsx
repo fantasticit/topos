@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, DatePicker, Form, Input, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/zh-cn.js';
@@ -56,9 +57,9 @@ export function CalendarEditor({
           <Button disabled={busy} onClick={onCancel}>
             取消
           </Button>
-          <Button type="primary" onClick={() => form.submit()} loading={busy}>
+          <WaitButton type="primary" onClick={() => form.submit()} waiting={busy}>
             保存
-          </Button>
+          </WaitButton>
         </div>
       }
       mask={{ closable: false }}

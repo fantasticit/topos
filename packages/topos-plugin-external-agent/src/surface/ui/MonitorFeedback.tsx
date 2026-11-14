@@ -1,4 +1,5 @@
-import { Alert, Button, Spin } from 'antd';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button } from 'antd';
 import { MagnifyingGlass, Tray, WarningCircle } from '@phosphor-icons/react';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
 import { ErrorDetails, OperationError } from './OperationError.js';
@@ -63,12 +64,7 @@ export function MonitorFeedback(props: {
     return null;
   }
   if (props.loading) {
-    return (
-      <div className={styles.feedbackLoading} role="status">
-        <Spin size="small" />
-        <span>正在读取运行状态…</span>
-      </div>
-    );
+    return <WaitSkeleton className={styles.feedbackLoading} label="正在读取运行状态" />;
   }
   if (props.partial) {
     return (

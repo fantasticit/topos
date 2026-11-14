@@ -1,3 +1,6 @@
+import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
+import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
+import { useAttachmentUploads } from './use-attachment-uploads.js';
 import {
   ComposerRequest,
   useRequestInteraction,
@@ -282,20 +285,10 @@ function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
   return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
 }
 
-function AttachmentUploadStatus(props: { readonly names: readonly string[] }) {
-  if (props.names.length === 0) {
-    return null;
-  }
-  return (
-    <div className={styles.uploading} role="status" data-attachment-uploading="">
-      正在上传「{props.names[0]}」
-    </div>
-  );
-}
-
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
+  retryPrompt?: string | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
@@ -434,7 +427,7 @@ export function AppComposer(props: {
    * 要说的"。
    */
   const [attachRefusal, setAttachRefusal] = useState('');
-  const [uploadingNames, setUploadingNames] = useState<string[]>([]);
+  const { uploads, track: trackUpload } = useAttachmentUploads();
   const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);
@@ -542,23 +535,18 @@ export function AppComposer(props: {
     }
     void (async () => {
       for (const file of files) {
-        const finish = trackUpload(file.name);
+        const tracked = trackUpload(file.name, file.size);
         try {
-          settleAttach(await uploadAsMention(file, upload), addAttachment, setAttachRefusal);
+          settleAttach(
+            await uploadAsMention(file, upload, tracked.feedback),
+            addAttachment,
+            setAttachRefusal,
+          );
         } finally {
-          finish();
+          tracked.finish();
         }
       }
     })();
-  };
-  const trackUpload = (name: string): (() => void) => {
-    setUploadingNames((current) => [...current, name]);
-    return () => {
-      setUploadingNames((current) => {
-        const index = current.indexOf(name);
-        return index === -1 ? current : current.filter((_, at) => at !== index);
-      });
-    };
   };
   const placeMention = (mention: Mention) => {
     const editor = editorRef.current;
@@ -782,7 +770,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploadingNames.length > 0, locked)) {
+            if (sendDisabled(false, blocked, uploads.length > 0, locked)) {
               return;
             }
             props.onSend?.(
@@ -835,6 +823,22 @@ export function AppComposer(props: {
                 />
               </DocumentOverlay>
               <SendRefusal message={blocked} />
+              <RestoreFailedPrompt
+                prompt={props.retryPrompt}
+                available={canRestoreFailedPrompt(
+                  draftWithAttachments,
+                  uploads.length,
+                  locked || props.busy === true,
+                )}
+                onRestore={(text) => {
+                  const editor = editorRef.current;
+                  if (editor !== null) {
+                    editor.noteDraftEdit();
+                    editor.setText(restoreAttachments(text), true);
+                    editor.focus();
+                  }
+                }}
+              />
               <AttachRefusal
                 message={attachRefusal}
                 onDismiss={() => {
@@ -886,7 +890,7 @@ export function AppComposer(props: {
                   }}
                 />
               </div>
-              <AttachmentUploadStatus names={uploadingNames} />
+              <AttachmentUploadStatus uploads={uploads} />
               <div ref={toolbarRef} className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <ComposerPlus
@@ -902,7 +906,7 @@ export function AppComposer(props: {
                           menu
                           upload={props.onUpload}
                           uploadPath={props.onUploadPath}
-                          uploadingName={uploadingNames[0]}
+                          uploading={uploads.length > 0}
                           onRefused={setAttachRefusal}
                           onUploadStatus={trackUpload}
                           onAttached={(mention) => {
@@ -919,7 +923,7 @@ export function AppComposer(props: {
                     <ComposerAttach
                       upload={props.onUpload}
                       uploadPath={props.onUploadPath}
-                      uploadingName={uploadingNames[0]}
+                      uploading={uploads.length > 0}
                       onRefused={setAttachRefusal}
                       onUploadStatus={trackUpload}
                       onAttached={addAttachment}
@@ -971,7 +975,7 @@ export function AppComposer(props: {
                     disabled={sendDisabled(
                       stopsInsteadOfSends,
                       blocked,
-                      uploadingNames.length > 0,
+                      uploads.length > 0,
                       locked,
                     )}
                     sendShortcut={composerSendShortcut}

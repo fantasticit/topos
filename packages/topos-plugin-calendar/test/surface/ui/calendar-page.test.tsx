@@ -26,7 +26,7 @@ it('切换月份后可通过独立返回操作重新选中系统当天', async (
   );
   fireEvent.click(screen.getByRole('button', { name: '下一月' }));
   expect(
-    screen.getByRole('button', { name: `${next}，0 项事项` }).getAttribute('aria-pressed'),
+    (await screen.findByRole('button', { name: `${next}，0 项事项` })).getAttribute('aria-pressed'),
   ).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '回到今天' }));
   await waitFor(() =>

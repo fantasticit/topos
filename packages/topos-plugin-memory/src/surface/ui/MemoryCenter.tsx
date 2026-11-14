@@ -1,4 +1,5 @@
-import { Alert, Button, ConfigProvider, Spin, Switch, Tag } from 'antd';
+import { MemoryReadState } from './MemoryReadState.js';
+import { Alert, Button, ConfigProvider, Switch, Tag } from 'antd';
 import {
   ArrowsClockwise,
   CaretDown,
@@ -9,6 +10,7 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { type MemoryPort } from '../model/memory-port.js';
@@ -48,6 +50,9 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   const action = useMemoryAction();
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const request = useRef(0);
+
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [history, setHistory] = useState<{
@@ -55,18 +60,31 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
     readonly result: MemoryHistoryView;
   } | null>(null);
   const load = useCallback(async () => {
+    const revision = ++request.current;
     setLoading(true);
     setError('');
     try {
-      setSnapshot(await props.port.load());
+      const result = await props.port.load();
+      if (revision === request.current) {
+        setSnapshot(result);
+        setLoaded(true);
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '请求未完成，请稍后重试。');
+      if (revision === request.current) {
+        setError(cause instanceof Error ? cause.message : '请求未完成，请稍后重试。');
+      }
     } finally {
-      setLoading(false);
+      if (revision === request.current) {
+        setLoading(false);
+      }
     }
   }, [props.port]);
   useEffect(() => {
+    setLoaded(false);
     void load();
+    return () => {
+      request.current += 1;
+    };
   }, [load]);
 
   const replace = (updated: EditableMemoryRecord) => {
@@ -103,127 +121,128 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
       replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
     });
 
-  if (loading) {
-    return <Spin data-memory-loading="true" />;
-  }
-  if (error !== '') {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        data-memory-error="true"
-        title="无法读取记忆"
-        description={error}
-        action={
-          <Button icon={<ArrowsClockwise size={14} />} onClick={() => void load()}>
-            重试
-          </Button>
-        }
-      />
-    );
-  }
   return (
     <ConfigProvider componentDisabled={action.pending}>
-      <div className={styles.center} data-memory-center="true" aria-busy={action.pending}>
+      <div
+        className={styles.center}
+        data-memory-center="true"
+        aria-busy={loading || action.pending}
+      >
         <p className={styles.intro}>管理跨对话保留的偏好、约定与背景信息。</p>
         <Button
           className={styles.refresh ?? ''}
           data-memory-refresh
-          loading={action.pending}
-          onClick={() =>
-            void action.execute('无法刷新记忆', async () => setSnapshot(await props.port.load()))
+          icon={
+            <RefreshIcon waiting={loaded && loading}>
+              <ArrowsClockwise size={14} />
+            </RefreshIcon>
           }
+          aria-busy={loading}
+          aria-disabled={loading || action.pending}
+          onClick={() => {
+            if (!loading && !action.pending) {
+              action.setFeedback(null);
+              void load();
+            }
+          }}
         >
           刷新状态
         </Button>
-        {action.feedback === null ? null : (
-          <Alert
-            role="alert"
-            type={action.feedback.type}
-            showIcon
-            data-memory-operation-error={action.feedback.type === 'error' ? true : undefined}
-            data-memory-operation-warning={action.feedback.type === 'warning' ? true : undefined}
-            title={action.feedback.title}
-            description={action.feedback.description}
-          />
-        )}
-        {snapshot.proposalFormationBlockedReason === null ? null : (
-          <Alert
-            type="warning"
-            showIcon
-            title="自动整理暂不可用"
-            description={snapshot.proposalFormationBlockedReason}
-          />
-        )}
-        <div className={styles.cardHead}>
-          <div>
-            <strong>自动整理记忆</strong>
-            <p className={styles.editorHint}>从已完成的对话中提取记忆建议，由您审核后应用。</p>
-          </div>
-          <Switch
-            checked={snapshot.proposalFormationEnabled}
-            disabled={
-              action.pending ||
-              (!snapshot.proposalFormationEnabled &&
-                snapshot.proposalFormationBlockedReason !== null)
-            }
-            data-memory-proposal-formation
-            onChange={(enabled) => {
-              void action.execute('无法保存自动整理设置', async () => {
-                await props.port.setProposalFormation(enabled);
-                setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
-              });
-            }}
-          />
-        </div>
-        <ProposalSection
-          proposals={snapshot.proposals}
-          problems={snapshot.proposalProblems}
-          records={[...snapshot.user, ...(snapshot.workspace ?? [])]}
-          onReview={review}
-        />
-        <MemoryProblemsAlert problems={snapshot.recordProblems} />
-        <MemorySection
-          scope="user"
-          records={snapshot.user}
-          onCreate={() => setEditing({ scope: 'user' })}
-          onEdit={(record) => setEditing({ scope: record.scope, record })}
-          onRemove={remove}
-          onHistory={showHistory}
-          onToggle={toggle}
-        />
-        <MemorySection
-          scope="workspace"
-          records={snapshot.workspace}
-          onCreate={() => setEditing({ scope: 'workspace' })}
-          onEdit={(record) => setEditing({ scope: record.scope, record })}
-          onRemove={remove}
-          onHistory={showHistory}
-          onToggle={toggle}
-        />
-        {editing === null ? null : (
-          <MemoryEditor
-            state={editing}
-            onClose={() => setEditing(null)}
-            onSave={(draft) =>
-              action.run(async () => {
-                const saved =
-                  editing.record === undefined
-                    ? await props.port.create(draft)
-                    : await props.port.update({
-                        ...draft,
-                        id: editing.record.id,
-                        revision: editing.record.revision,
-                      });
-                setSnapshot((current) => upsertRecord(current, saved));
-                setEditing(null);
-              })
-            }
-          />
-        )}
-        {history === null ? null : (
-          <HistoryModal history={history} onClose={() => setHistory(null)} />
-        )}
+        <MemoryReadState error={error} waiting={!loaded && loading} />
+        {loaded ? (
+          <>
+            {action.feedback === null ? null : (
+              <Alert
+                role="alert"
+                type={action.feedback.type}
+                showIcon
+                data-memory-operation-error={action.feedback.type === 'error' ? true : undefined}
+                data-memory-operation-warning={
+                  action.feedback.type === 'warning' ? true : undefined
+                }
+                title={action.feedback.title}
+                description={action.feedback.description}
+              />
+            )}
+            {snapshot.proposalFormationBlockedReason === null ? null : (
+              <Alert
+                type="warning"
+                showIcon
+                title="自动整理暂不可用"
+                description={snapshot.proposalFormationBlockedReason}
+              />
+            )}
+            <div className={styles.cardHead}>
+              <div>
+                <strong>自动整理记忆</strong>
+                <p className={styles.editorHint}>从已完成的对话中提取记忆建议，由您审核后应用。</p>
+              </div>
+              <Switch
+                checked={snapshot.proposalFormationEnabled}
+                disabled={
+                  action.pending ||
+                  (!snapshot.proposalFormationEnabled &&
+                    snapshot.proposalFormationBlockedReason !== null)
+                }
+                data-memory-proposal-formation
+                onChange={(enabled) => {
+                  void action.execute('无法保存自动整理设置', async () => {
+                    await props.port.setProposalFormation(enabled);
+                    setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
+                  });
+                }}
+              />
+            </div>
+            <ProposalSection
+              proposals={snapshot.proposals}
+              problems={snapshot.proposalProblems}
+              records={[...snapshot.user, ...(snapshot.workspace ?? [])]}
+              onReview={review}
+            />
+            <MemoryProblemsAlert problems={snapshot.recordProblems} />
+            <MemorySection
+              scope="user"
+              records={snapshot.user}
+              onCreate={() => setEditing({ scope: 'user' })}
+              onEdit={(record) => setEditing({ scope: record.scope, record })}
+              onRemove={remove}
+              onHistory={showHistory}
+              onToggle={toggle}
+            />
+            <MemorySection
+              scope="workspace"
+              records={snapshot.workspace}
+              onCreate={() => setEditing({ scope: 'workspace' })}
+              onEdit={(record) => setEditing({ scope: record.scope, record })}
+              onRemove={remove}
+              onHistory={showHistory}
+              onToggle={toggle}
+            />
+            {editing === null ? null : (
+              <MemoryEditor
+                state={editing}
+                onClose={() => setEditing(null)}
+                onSave={(draft) =>
+                  action.run(async () => {
+                    const saved =
+                      editing.record === undefined
+                        ? await props.port.create(draft)
+                        : await props.port.update({
+                            ...draft,
+                            id: editing.record.id,
+                            revision: editing.record.revision,
+                          });
+                    setSnapshot((current) => upsertRecord(current, saved));
+                    setEditing(null);
+                  })
+                }
+              />
+            )}
+            {history === null ? null : (
+              <HistoryModal history={history} onClose={() => setHistory(null)} />
+            )}
+          </>
+        ) : null}
       </div>
     </ConfigProvider>
   );

@@ -36,6 +36,7 @@ export interface FolderBrowserPort {
   readonly status: FolderBrowserStatus;
   /** 读不出来时宿主说的那句话（三段式，原样上屏）；没有失败时是空串。 */
   readonly failure: string;
+  readonly onRetry?: () => void;
   readonly onEnter: (target: string) => void;
   readonly onUp: () => void;
   readonly onConfirm: () => void;
@@ -70,6 +71,7 @@ export function useFolderBrowser(service: WorkspaceService | undefined): FolderB
    * 目录对不上，而状态一直是 `ready`，没有一处说得出发生了什么。只认最后发出去的那次。
    */
   const seqRef = useRef(0);
+  const targetRef = useRef<string | undefined>(undefined);
   /** 还没兑现的那个 promise。**同一时刻至多一个**：再点一次，前一个当作取消。 */
   const pendingRef = useRef<((picked: string | undefined) => void) | null>(null);
 
@@ -78,6 +80,7 @@ export function useFolderBrowser(service: WorkspaceService | undefined): FolderB
       if (service === undefined) {
         return;
       }
+      targetRef.current = target;
       seqRef.current += 1;
       const seq = seqRef.current;
       // 重新问的时候**不清空手上那一份**：清了的话每进一级都先闪一下空目录。
@@ -124,6 +127,7 @@ export function useFolderBrowser(service: WorkspaceService | undefined): FolderB
       listing: state.listing,
       status: state.status,
       failure: state.failure,
+      onRetry: () => load(targetRef.current),
       onEnter: (target: string) => {
         load(target);
       },

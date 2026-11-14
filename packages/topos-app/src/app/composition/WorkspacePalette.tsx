@@ -265,8 +265,11 @@ export function WorkspacePalette(props: {
       {...(bridge === undefined
         ? {}
         : {
-            onExpandScope: async () => {
-              setWider(await loadWider(bridge, sources));
+            onExpandScope: async (signal) => {
+              const result = await loadWider(bridge, sources);
+              if (!signal.aborted) {
+                setWider(result);
+              }
             },
           })}
     />

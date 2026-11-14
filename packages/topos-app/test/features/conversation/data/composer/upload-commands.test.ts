@@ -64,3 +64,45 @@ describe('浏览器文件分块上传', () => {
     ]);
   });
 });
+
+it('只发布已经应答的字节，取消后清理暂存而不落盘', async () => {
+  let confirmAppend: (value: unknown) => void = () => {};
+  const append = new Promise<unknown>((resolve) => {
+    confirmAppend = resolve;
+  });
+  const controller = new AbortController();
+  const onProgress = vi.fn();
+  let notifyStarted: () => void = () => {};
+  const started = new Promise<void>((resolve) => {
+    notifyStarted = resolve;
+  });
+  const call = vi.fn(async (method: string) => {
+    if (method === 'workspace.upload.begin') {
+      return { uploadId: 'u3' };
+    }
+    if (method === 'workspace.upload.append') {
+      notifyStarted();
+      return append;
+    }
+    if (method === 'workspace.upload.abort') {
+      return {};
+    }
+    throw new Error(`意外方法：${method}`);
+  });
+  const result = uploadFile(
+    { call } as unknown as HostBridge,
+    new File(['材料'], '资料.txt'),
+    'w1',
+    { signal: controller.signal, onProgress },
+  );
+  await started;
+  expect(onProgress).not.toHaveBeenCalled();
+  controller.abort();
+  confirmAppend({ bytes: 6 });
+  await expect(result).resolves.toBeUndefined();
+  expect(call.mock.calls.map(([method]) => method)).toEqual([
+    'workspace.upload.begin',
+    'workspace.upload.append',
+    'workspace.upload.abort',
+  ]);
+});

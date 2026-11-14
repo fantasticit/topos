@@ -252,7 +252,7 @@ function InspectorSection(props: {
     setMountedDigest(props.digest);
   }
   const outdated = mountedDigest !== props.digest;
-  // 自带占位同样延迟 150 ms（UX S4）：很快就绪的分区不闪一下骨架。
+  // 自带占位同样延迟 300 ms（UX S4）：很快就绪的分区不闪一下骨架。
   const placeholder = useDelayedSurfaceFeedback(status.phase !== 'loading', true);
   const reload = () => {
     focusAfterReload.current = true;

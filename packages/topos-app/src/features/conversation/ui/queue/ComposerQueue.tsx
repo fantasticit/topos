@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { type ComposerQueueProps } from '@/features/conversation/model/queue/composer-queue.js';
 /**
  * **排队条**：这条会话里还没执行的那些话。
@@ -50,6 +51,7 @@ export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
     return (
       <div className={styles.bar} data-queue-bar="" data-queue-restoring="true" role="status">
         <span className={styles.restoring}>正在恢复排队的指令…</span>
+        <WaitSkeleton rows={1} />
       </div>
     );
   }

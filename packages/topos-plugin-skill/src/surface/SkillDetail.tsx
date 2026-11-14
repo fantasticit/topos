@@ -1,4 +1,5 @@
-import { Button, Modal, Spin } from 'antd';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Button, Modal } from 'antd';
 
 import type { SkillSurfaceItem } from '../browser.js';
 import { readableSkillBody } from './markdown-body.js';
@@ -44,7 +45,7 @@ export function SkillDetail(props: {
       )}
       {props.busy ? (
         <div className="skill-reader-state" aria-label="正在载入技能详情">
-          <Spin />
+          <WaitSkeleton label="正在读取技能详情" />
         </div>
       ) : (
         <article className="skill-reader" data-md>

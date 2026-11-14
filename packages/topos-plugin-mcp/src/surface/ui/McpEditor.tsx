@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Checkbox, Input, Select, Space } from 'antd';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -152,15 +153,15 @@ export function McpEditor(props: {
             <Button disabled={saving} data-mcp-editor-cancel="true" onClick={props.onClose}>
               取消
             </Button>
-            <Button
+            <WaitButton
               type="primary"
-              loading={saving}
+              waiting={saving}
               disabled={saving}
               data-mcp-editor-save="true"
               onClick={() => void save()}
             >
               {props.connectOnSave === true ? '连接并继续' : '保存配置'}
-            </Button>
+            </WaitButton>
           </Space>
         </footer>
       </div>

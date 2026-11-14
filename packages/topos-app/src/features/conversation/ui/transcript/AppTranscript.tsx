@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, Warning } from '@phosphor-icons/react';
@@ -603,6 +604,7 @@ function TurnHead(props: {
   /** 胶囊上那句话（等插件卡时随类别词走）；缺席即按状态查表。 */
   label?: string | undefined;
   showState?: boolean;
+  waitingForText?: boolean;
   speaker: string | undefined;
   /** 这一段挂在谁名下（另一位发言者说得出时）。 */
   whose: string | undefined;
@@ -611,6 +613,7 @@ function TurnHead(props: {
   project: string | undefined;
 }) {
   const { state, speaker, whose, product, project } = props;
+  const slow = useWaitIndicator(props.waitingForText === true, 10_000, 0);
   return (
     <header className={styles.head} data-assistant-head="true">
       <span
@@ -635,7 +638,7 @@ function TurnHead(props: {
             {speaker}
           </span>
         )}
-        <div className={styles.statusLine} data-assistant-status-line="true">
+        <div className={styles.statusLine} data-assistant-status-line="true" role="status">
           {/*
            * **一枚带圆点的胶囊**：形状与文字各说一遍，色最后说一遍。
            * 四处（段根、摆不摆、字、色）读的是同一个 `state`，分开判会漏档——
@@ -651,7 +654,7 @@ function TurnHead(props: {
           {state === 'settled' || props.showState === false ? null : (
             <span className={styles.turnState} data-turn-state={state}>
               <i aria-hidden="true" />
-              {props.label ?? TURN_LABELS[state]}
+              {slow ? '仍在等待回复' : (props.label ?? TURN_LABELS[state])}
             </span>
           )}
         </div>
@@ -737,6 +740,12 @@ function AssistantTurn(props: {
         project={meta?.speakerWhere}
         {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
         showState={!summarized}
+        waitingForText={
+          state === 'thinking' &&
+          props.phase === 'running' &&
+          textRows.length === 0 &&
+          !props.rows.some(isProcessRow)
+        }
       />
       <div className={styles.body} data-assistant-body="true">
         {summarized ? (

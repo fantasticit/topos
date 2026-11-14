@@ -298,3 +298,33 @@ it('外部回答的未决快照立即移除旧问题，保留其他问题和会�
   });
   expect(state.sessions.find((s) => s.sessionId === 's1')?.pendingRequests).toEqual([]);
 });
+
+it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
+  const live = upsertSession(emptyLive(), {
+    sessionId: 's1',
+    workspaceId: 'ws',
+    phase: 'running',
+    pendingRequests: [],
+  });
+  const failed = applyEnvelope(live, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    reason: '请求未完成',
+  });
+  expect(failed.sessions[0]?.runOutcome).toBe('failed');
+  const stopped = applyEnvelope(live, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    stopped: true,
+  });
+  expect(stopped.sessions[0]?.runOutcome).toBe('stopped');
+  expect(
+    applyEnvelope(failed, {
+      type: 'status',
+      sessionId: 's1',
+      phase: 'running',
+    }).sessions[0]?.runOutcome,
+  ).toBeUndefined();
+});

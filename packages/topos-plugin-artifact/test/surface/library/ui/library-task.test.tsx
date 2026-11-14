@@ -25,10 +25,10 @@ it('无删除权限也可多选添加，失败保留选择，成功只提交所�
   const button = screen.getByRole('button', { name: '添加到任务' });
   await user.click(button);
   await screen.findByRole('alert');
-  expect(add).toHaveBeenCalledWith(items, expect.any(AbortSignal));
+  expect(add).toHaveBeenCalledWith(items, expect.any(AbortSignal), expect.any(Function));
   await user.click(button);
   await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
-  expect(add.mock.calls[1]).toEqual([items, expect.any(AbortSignal)]);
+  expect(add.mock.calls[1]).toEqual([items, expect.any(AbortSignal), expect.any(Function)]);
   expect(retrieve).not.toHaveBeenCalled();
 });
 

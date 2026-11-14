@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
 import { DotsThree, Pencil, Trash } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
@@ -34,6 +35,7 @@ export function AgentCatalogView(props: {
 }) {
   const [deleting, setDeleting] = useState<CatalogAgent>();
   const [busy, setBusy] = useState(false);
+  const showDeleting = useWaitIndicator(busy);
   return (
     <>
       <div className={styles.teamList} data-agent-catalog="owner">
@@ -102,11 +104,11 @@ export function AgentCatalogView(props: {
         open={deleting !== undefined}
         okText="确认删除"
         cancelText="取消"
-        okButtonProps={{ danger: true }}
-        confirmLoading={busy}
+        okButtonProps={{ danger: true, 'aria-busy': busy, 'aria-disabled': busy }}
+        confirmLoading={showDeleting}
         onCancel={() => setDeleting(undefined)}
         onOk={async () => {
-          if (deleting === undefined) {
+          if (busy || deleting === undefined) {
             return;
           }
           setBusy(true);
@@ -148,6 +150,7 @@ export function TeamCatalogView(props: {
 }) {
   const [deleting, setDeleting] = useState<CollaborationTeam>();
   const [busy, setBusy] = useState(false);
+  const showDeleting = useWaitIndicator(busy);
   const agents = new Map(props.agents.map((agent) => [agent.id, agent]));
   return (
     <section className={styles.view} data-collaboration-view="teams">
@@ -283,11 +286,11 @@ export function TeamCatalogView(props: {
         open={deleting !== undefined}
         okText="确认删除"
         cancelText="取消"
-        okButtonProps={{ danger: true }}
-        confirmLoading={busy}
+        okButtonProps={{ danger: true, 'aria-busy': busy, 'aria-disabled': busy }}
+        confirmLoading={showDeleting}
         onCancel={() => setDeleting(undefined)}
         onOk={async () => {
-          if (deleting === undefined) {
+          if (busy || deleting === undefined) {
             return;
           }
           setBusy(true);

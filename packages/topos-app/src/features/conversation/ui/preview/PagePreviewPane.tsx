@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Input } from 'antd';
 import {
   ArrowClockwise,
@@ -43,6 +44,7 @@ export function PagePreviewPane(props: {
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>(
     url === null ? 'idle' : 'loading',
   );
+  const showWaiting = useWaitIndicator(state === 'loading', undefined, 0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -138,8 +140,8 @@ export function PagePreviewPane(props: {
             onLoad={() => setState('ready')}
           />
         )}
-        {state === 'loading' ? (
-          <div className={styles.state} data-page-loading="true">
+        {state === 'loading' && showWaiting ? (
+          <div className={styles.state} data-page-loading="true" role="status">
             <div className={styles.progress} />
             <p>正在打开这个网页。</p>
           </div>

@@ -123,12 +123,12 @@ export function LibrarySurfaceApp(props: {
     };
   }, [props.client]);
   const onAddToTask = useCallback(
-    (rows: readonly LibraryRow[], signal: AbortSignal) => {
+    (rows: readonly LibraryRow[], signal: AbortSignal, onPrepared: (count: number) => void) => {
       const target = listing.currentWorkspaceId || rows[0]?.workspaceId;
       if (target === undefined || target === '') {
         return Promise.reject(new Error('未找到目标工作区，请选择工作区后重试。'));
       }
-      return service.addToTask(rows, target, signal);
+      return service.addToTask(rows, target, signal, onPrepared);
     },
     [listing.currentWorkspaceId, service],
   );

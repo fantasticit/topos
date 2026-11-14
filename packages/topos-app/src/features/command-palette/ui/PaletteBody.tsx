@@ -19,7 +19,7 @@ export function PaletteBody(props: {
   readonly now: number;
   readonly needle: string;
   readonly pending: boolean;
-  readonly pendingSeconds: number;
+
   readonly failed: boolean;
   readonly filesUnavailable: boolean;
   readonly emptyTitle: string | undefined;
@@ -91,14 +91,9 @@ export function PaletteBody(props: {
           />
         )}
         {props.pending && !confirming ? (
-          <div data-palette-pending="" className={styles.skeletons}>
-            <div className={styles.skeleton} />
-            <div className={styles.skeleton} />
-            <div className={styles.skeleton} />
-            <p className={styles.pendingNote} role="status" aria-live="polite">
-              正在搜索全部工作区…已用 {props.pendingSeconds.toFixed(1)} 秒，按 Esc 取消
-            </p>
-          </div>
+          <p data-palette-pending="" className={styles.pendingNote} role="status">
+            正在搜索全部工作区。按 Esc 退出搜索。
+          </p>
         ) : null}
       </div>
 

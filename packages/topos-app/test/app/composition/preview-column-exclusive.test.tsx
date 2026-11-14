@@ -85,7 +85,7 @@ describe('浏览器与文件预览的状态共存', () => {
     try {
       const { result } = navigation({ ...FILE_ACTIONS, read });
       act(() => result.current.openFileEntry(ROW));
-      act(() => vi.advanceTimersByTime(179));
+      act(() => vi.advanceTimersByTime(299));
       expect(result.current.visiblePending).toBeNull();
       act(() => vi.advanceTimersByTime(1));
       expect(result.current.visiblePending).toBe(ROW.name);
@@ -94,7 +94,7 @@ describe('浏览器与文件预览的状态共存', () => {
       expect(result.current.visiblePreview?.id).toBe(ROW.id);
       const fast = navigation();
       await act(async () => fast.result.current.openFileEntry(ROW));
-      act(() => vi.advanceTimersByTime(180));
+      act(() => vi.advanceTimersByTime(300));
       expect(fast.result.current.visiblePending).toBeNull();
     } finally {
       vi.useRealTimers();

@@ -1,6 +1,8 @@
 import type { ConnectorPort } from '../model/connector-port.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
 import { Button, Card, Input, Select, Space, Switch, Tooltip } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import {
   ArrowsClockwise,
@@ -408,6 +410,7 @@ function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
  */
 function AutomationKeepAwakeRow(props: { readonly keepAwake?: AutomationKeepAwake | undefined }) {
   const [saving, setSaving] = useState(false);
+  const showSaving = useWaitIndicator(saving);
   const keepAwake = props.keepAwake;
   if (keepAwake === undefined) {
     return null;
@@ -425,8 +428,9 @@ function AutomationKeepAwakeRow(props: { readonly keepAwake?: AutomationKeepAwak
         </p>
         <Switch
           checked={keepAwake.enabled}
-          loading={saving}
-          disabled={keepAwake.onChange === undefined}
+          loading={showSaving}
+          aria-busy={saving}
+          disabled={saving || keepAwake.onChange === undefined}
           data-automation-keep-awake="true"
           aria-label={KEEP_AWAKE_TITLE}
           title={
@@ -763,17 +767,20 @@ function AutomationRunButton(props: {
   const { task, port } = props;
   const blocked = runBlockedReason(task, port);
   return (
-    <Button
+    <WaitButton
       size="small"
       icon={<Play size={13} />}
       data-automation-run={task.taskId}
-      disabled={blocked !== undefined || port.runningTaskId !== undefined}
-      loading={port.runningTaskId === task.taskId}
+      disabled={
+        blocked !== undefined ||
+        (port.runningTaskId !== undefined && port.runningTaskId !== task.taskId)
+      }
+      waiting={port.runningTaskId === task.taskId}
       title={blocked ?? '立即执行这条定时任务'}
       onClick={() => port.onRunNow?.(task.taskId)}
     >
-      {port.runningTaskId === task.taskId ? '正在提交' : '立即运行'}
-    </Button>
+      立即运行
+    </WaitButton>
   );
 }
 

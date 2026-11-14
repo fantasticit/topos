@@ -223,6 +223,7 @@ describe('每一条问路都带着出处', () => {
 describe('添加到任务（design §23.19 裁决 3）', () => {
   it('逐份存进目标工作区，再把提及插入当前输入框，不先建任务', async () => {
     let saved = 0;
+    const reportAt: number[][] = [];
     const client = fakeSurfaceClient({
       'library.attach': () => {
         saved += 1;
@@ -234,7 +235,13 @@ describe('添加到任务（design §23.19 裁决 3）', () => {
       [ROW, { ...ROW, id: 'b2', workspaceId: 'w-other' }],
       'target',
       new AbortController().signal,
+      (prepared) => reportAt.push([prepared, client.calls.length]),
     );
+
+    expect(reportAt).toEqual([
+      [1, 1],
+      [2, 2],
+    ]);
 
     expect(controlCalls(client, 'library.attach')).toEqual([
       { id: 'a1', workspaceId: 'w-src', targetWorkspaceId: 'target' },

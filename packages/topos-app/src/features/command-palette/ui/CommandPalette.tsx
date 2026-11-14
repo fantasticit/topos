@@ -60,7 +60,7 @@ export interface CommandPaletteProps {
    * 把范围扩大到全部工作区。**首版唯一的慢查询**：它要跨工作区再拉一次任务与文件，
    * 由组合根去做；抛错即失败态，面板降级到当前工作区已有的结果（design.md D5）。
    */
-  readonly onExpandScope?: (() => Promise<void>) | undefined;
+  readonly onExpandScope?: ((signal: AbortSignal) => Promise<void>) | undefined;
 }
 
 /**
@@ -90,7 +90,7 @@ export function CommandPalette(props: CommandPaletteProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   /** 这次慢查询已经等了多久（秒，一位小数）。**要让用户看见时间在走**，否则等同卡死。 */
-  const [elapsed, setElapsed] = useState(0);
+
   const field = useRef<HTMLInputElement>(null);
   /** 唤起面板之前焦点在哪儿。**关掉之后要还回去**，否则键盘用户被丢回 `<body>`。 */
   const opener = useRef<HTMLElement | null>(null);
@@ -102,7 +102,7 @@ export function CommandPalette(props: CommandPaletteProps) {
    */
   const byKeyboard = useRef(false);
   // 这一次慢查询的编号。取消与超时之后回来的那一份结果不许再写状态。
-  const attempt = useRef(0);
+  const attempt = useRef<AbortController | undefined>(undefined);
   useOpenOverlay(props.open);
 
   // "现在"在面板打开时钉一次：每次重渲染都读钟的话，列表里的相对时间会在滚动中途翻篇。
@@ -190,17 +190,9 @@ export function CommandPalette(props: CommandPaletteProps) {
     activeId === undefined || confirming !== undefined ? undefined : rowDomId(activeId);
 
   useEffect(() => {
-    if (!pending) {
-      return undefined;
-    }
-    const startedAt = Date.now();
-    setElapsed(0);
-    const timer = setInterval(() => setElapsed((Date.now() - startedAt) / 1000), 100);
-    return () => clearInterval(timer);
-  }, [pending]);
-
-  useEffect(() => {
     if (!props.open) {
+      attempt.current?.abort();
+      attempt.current = undefined;
       // 关掉了：焦点还给唤起它的那个元素（侧栏那枚放大镜、或用户按快捷键时所在之处）。
       const back = opener.current;
       opener.current = null;
@@ -242,6 +234,8 @@ export function CommandPalette(props: CommandPaletteProps) {
   }
 
   const close = () => {
+    attempt.current?.abort();
+    attempt.current = undefined;
     props.onClose();
   };
 
@@ -271,21 +265,22 @@ export function CommandPalette(props: CommandPaletteProps) {
     if (pending) {
       return;
     }
-    const token = attempt.current + 1;
-    attempt.current = token;
+    const request = new AbortController();
+    attempt.current = request;
     setPending(true);
     setFailed(false);
     try {
-      await props.onExpandScope?.();
-      if (attempt.current === token) {
+      await props.onExpandScope?.(request.signal);
+      if (attempt.current === request) {
         setWide(true);
       }
     } catch {
-      if (attempt.current === token) {
+      if (attempt.current === request) {
         setFailed(true);
       }
     } finally {
-      if (attempt.current === token) {
+      if (attempt.current === request) {
+        attempt.current = undefined;
         setPending(false);
       }
     }
@@ -311,8 +306,9 @@ export function CommandPalette(props: CommandPaletteProps) {
       return;
     }
     if (step === 'cancel-pending') {
-      // 取消：把编号推进一格，正在路上的那次回来时写不了状态。
-      attempt.current += 1;
+      // 后台请求仍可能返回，但容器和面板都不再消费这次结果。
+      attempt.current?.abort();
+      attempt.current = undefined;
       setPending(false);
       return;
     }
@@ -470,7 +466,6 @@ export function CommandPalette(props: CommandPaletteProps) {
           now={now}
           needle={query.trim().toLowerCase()}
           pending={pending}
-          pendingSeconds={elapsed}
           failed={failed}
           filesUnavailable={props.filesUnavailable === true}
           onNarrowBack={() => setFailed(false)}

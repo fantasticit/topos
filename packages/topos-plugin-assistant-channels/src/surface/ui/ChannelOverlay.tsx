@@ -1,5 +1,8 @@
-import { Alert, Button, Empty, Select, Spin, Switch } from 'antd';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button, Empty, Select, Switch } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomSurfaceId, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
@@ -35,7 +38,10 @@ export function ChannelOverlay(props: {
 }) {
   const port = useMemo(() => assistantChannelSurfacePort(props.client), [props.client]);
   const [snapshot, setSnapshot] = useState<OverlaySnapshot>();
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<string>();
+  const inFlight = useRef(false);
+  const busy = operation !== undefined;
+  const active = useWaitIndicator(busy);
   const [error, setError] = useState('');
   const [reauthorize, setReauthorize] = useState(false);
   const [testBinding, setTestBinding] = useState<string>();
@@ -57,11 +63,16 @@ export function ChannelOverlay(props: {
     setSnapshot({ data, profile });
     setError('');
   }, [port, props.client]);
-  useEffect(() => {
+  const read = useCallback(() => {
     void load().catch((cause: unknown) => setError(messageOf(cause)));
   }, [load]);
-  const operate = async (action: () => Promise<unknown>): Promise<void> => {
-    setBusy(true);
+  useEffect(read, [read]);
+  const operate = async (action: () => Promise<unknown>, key = 'other'): Promise<void> => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setOperation(key);
     setError('');
     try {
       await action();
@@ -69,21 +80,17 @@ export function ChannelOverlay(props: {
     } catch (cause) {
       setError(messageOf(cause));
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      setOperation(undefined);
     }
   };
   if (snapshot === undefined) {
     return error === '' ? (
       <div className="channel-state" aria-label="正在载入消息助理设置">
-        <Spin />
+        <WaitSkeleton label="正在读取设置" />
       </div>
     ) : (
-      <Alert
-        type="error"
-        showIcon
-        title={error}
-        action={<Button onClick={() => void load()}>重试</Button>}
-      />
+      <Alert type="error" showIcon title={error} action={<Button onClick={read}>重试</Button>} />
     );
   }
   const connection = snapshot.data.connections.find(
@@ -121,9 +128,11 @@ export function ChannelOverlay(props: {
             <Switch
               aria-label="接收消息"
               checked={connection.receive}
-              loading={busy}
+              loading={active && operation === 'receive'}
+              aria-busy={operation === 'receive'}
+              disabled={busy}
               onChange={(receive) =>
-                void operate(() => port.update(connection, receive, connection.send))
+                void operate(() => port.update(connection, receive, connection.send), 'receive')
               }
             />
           </div>
@@ -135,9 +144,11 @@ export function ChannelOverlay(props: {
             <Switch
               aria-label="发送进度与结果"
               checked={connection.send}
-              loading={busy}
+              loading={active && operation === 'send'}
+              aria-busy={operation === 'send'}
+              disabled={busy}
               onChange={(send) =>
-                void operate(() => port.update(connection, connection.receive, send))
+                void operate(() => port.update(connection, connection.receive, send), 'send')
               }
             />
           </div>
@@ -153,8 +164,12 @@ export function ChannelOverlay(props: {
               description="删除连接后将停止接收任务并清除凭据，历史任务对话保留。"
               okText="确认删除"
               cancelText="取消"
-              okButtonProps={{ danger: true, loading: busy }}
-              onConfirm={() => void operate(() => port.remove(connection))}
+              okButtonProps={{
+                danger: true,
+                loading: active && operation === 'remove',
+                disabled: busy,
+              }}
+              onConfirm={() => void operate(() => port.remove(connection), 'remove')}
             >
               <Button danger disabled={busy}>
                 删除连接
@@ -173,17 +188,19 @@ export function ChannelOverlay(props: {
               }))}
               onChange={setTestBinding}
             />
-            <Button
-              disabled={testBinding === undefined || !connection.send}
-              loading={busy}
+            <WaitButton
+              disabled={
+                testBinding === undefined || !connection.send || (busy && operation !== 'test')
+              }
+              waiting={operation === 'test'}
               onClick={() => {
                 if (testBinding !== undefined) {
-                  void operate(() => port.testSend(testBinding, randomSurfaceId()));
+                  void operate(() => port.testSend(testBinding, randomSurfaceId()), 'test');
                 }
               }}
             >
               发送一条测试消息
-            </Button>
+            </WaitButton>
           </div>
         </div>
         <div className="channel-overlay-panel">
@@ -192,11 +209,12 @@ export function ChannelOverlay(props: {
             profile={snapshot.profile}
             workspaces={snapshot.data.workspaces}
             models={props.models}
-            busy={busy}
+            busy={operation === 'preferences'}
+            disabled={busy}
             onSave={(draft) =>
               void operate(async () => {
                 await port.assistants?.save(draft as unknown as Record<string, unknown>);
-              })
+              }, 'preferences')
             }
           />
         </div>
@@ -217,13 +235,15 @@ export function ChannelOverlay(props: {
                   </small>
                 </div>
                 {['failed', 'waiting-user', 'paused'].includes(delivery.state) ? (
-                  <Button
-                    disabled={!connection.send}
-                    loading={busy}
-                    onClick={() => void operate(() => port.retry(delivery.id))}
+                  <WaitButton
+                    disabled={!connection.send || (busy && operation !== `delivery:${delivery.id}`)}
+                    waiting={operation === `delivery:${delivery.id}`}
+                    onClick={() =>
+                      void operate(() => port.retry(delivery.id), `delivery:${delivery.id}`)
+                    }
                   >
                     重试
-                  </Button>
+                  </WaitButton>
                 ) : null}
                 {delivery.state === 'uncertain' ? (
                   <OwnedPopconfirm
@@ -231,7 +251,13 @@ export function ChannelOverlay(props: {
                     description="请先核对收件端；继续发送可能产生重复消息。"
                     okText="重新发送"
                     cancelText="返回"
-                    onConfirm={() => void operate(() => port.retry(delivery.id, true))}
+                    okButtonProps={{
+                      disabled: busy,
+                      loading: active && operation === `delivery:${delivery.id}`,
+                    }}
+                    onConfirm={() =>
+                      void operate(() => port.retry(delivery.id, true), `delivery:${delivery.id}`)
+                    }
                   >
                     <Button disabled={!connection.send || busy}>核对后重新发送</Button>
                   </OwnedPopconfirm>
@@ -250,7 +276,7 @@ export function ChannelOverlay(props: {
           onClose={() => setReauthorize(false)}
           onSaved={() => {
             setReauthorize(false);
-            void load();
+            read();
           }}
         />
       ) : null}

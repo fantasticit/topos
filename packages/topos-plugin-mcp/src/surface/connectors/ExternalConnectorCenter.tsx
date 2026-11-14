@@ -1,3 +1,5 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag } from 'antd';
 import { ArrowLeft, BookOpen, FileText, Plug, Sliders, VideoCamera } from '@phosphor-icons/react';
@@ -19,6 +21,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [managing, setManaging] = useState(false);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  const showSaving = useWaitIndicator(busy);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [credentials] = Form.useForm<Record<string, string>>();
@@ -30,6 +33,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           setConfigured(data.servers.map((one) => one.id));
           setProviders(catalog);
           setLoaded(true);
+          setError('');
         }
       })
       .catch((cause: unknown) => {
@@ -42,7 +46,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
     };
   }, [port, managing, revision]);
   const configure = async (fields: Record<string, string> = {}) => {
-    if (!selected || !port.configureManaged) {
+    if (busy || !selected || !port.configureManaged) {
       return;
     }
     setBusy(true);
@@ -86,7 +90,24 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           管理连接与自定义接入
         </Button>
       </div>
-      {error && !selected && <Alert type="error" showIcon title={error} />}
+      {error && !selected && (
+        <Alert
+          type="error"
+          showIcon
+          title={error}
+          action={
+            <Button
+              onClick={() => {
+                setError('');
+                setRevision((value) => value + 1);
+              }}
+            >
+              重试
+            </Button>
+          }
+        />
+      )}
+      {!loaded && !error ? <WaitSkeleton label="正在读取连接器" /> : null}
       {loaded && providers.length === 0 && (
         <p>尚未安装连接器插件。请安装并启用插件，或使用自定义接入。</p>
       )}
@@ -147,11 +168,16 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
             setSelected(undefined);
           }
         }}
-        confirmLoading={busy}
+        confirmLoading={showSaving}
         okText="保存并继续检测"
-        {...(selected?.setup.kind === 'credentials'
-          ? { okButtonProps: { htmlType: 'submit' as const, form: CREDENTIALS_FORM_ID } }
-          : { onOk: () => void configure() })}
+        okButtonProps={{
+          'aria-busy': busy,
+          'aria-disabled': busy,
+          ...(selected?.setup.kind === 'credentials'
+            ? { htmlType: 'submit' as const, form: CREDENTIALS_FORM_ID }
+            : {}),
+        }}
+        {...(selected?.setup.kind === 'credentials' ? {} : { onOk: () => void configure() })}
         destroyOnHidden
       >
         {error && <Alert type="error" showIcon title={error} />}

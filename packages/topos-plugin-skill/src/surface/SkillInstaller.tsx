@@ -1,10 +1,51 @@
 import { FolderOpen, UploadSimple } from '@phosphor-icons/react';
-import { Alert, Button, Checkbox, Modal, Radio } from 'antd';
+import { Alert, Button, Checkbox, Modal, Progress, Radio } from 'antd';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useEffect, useRef, useState } from 'react';
 
 import type { SkillSurfaceItem } from '../browser.js';
 import { archiveSkillName, messageOf } from './skill-model.js';
 import { isAbsoluteDirectoryPath, type SkillSurfaceService } from './skill-surface-service.js';
+
+type InstallPhase = 'upload' | 'cancel' | 'install';
+
+function InstallFeedback({
+  phase,
+  totalBytes,
+  uploadedBytes,
+  onCancel,
+}: {
+  readonly phase: InstallPhase | undefined;
+  readonly totalBytes: number;
+  readonly uploadedBytes: number;
+  readonly onCancel: () => void;
+}) {
+  const visible = useWaitIndicator(phase !== undefined, undefined, 0);
+  if (phase === undefined) {
+    return null;
+  }
+  const labels: Record<InstallPhase, string> = {
+    upload: '正在上传压缩包…',
+    cancel: '正在取消上传…',
+    install: '正在安装技能…',
+  };
+  return (
+    <>
+      {visible ? (
+        <div>
+          <div role="status">{labels[phase]}</div>
+          {phase === 'upload' && totalBytes > 0 ? (
+            <Progress
+              aria-label="压缩包上传进度"
+              percent={Math.floor((uploadedBytes / totalBytes) * 100)}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {phase === 'upload' ? <Button onClick={onCancel}>取消上传</Button> : null}
+    </>
+  );
+}
 
 export function SkillInstaller(props: {
   readonly open: boolean;
@@ -20,7 +61,11 @@ export function SkillInstaller(props: {
   const [file, setFile] = useState<File>();
   const [directory, setDirectory] = useState('');
   const [force, setForce] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const upload = useRef<AbortController | null>(null);
+  const [phase, setPhase] = useState<InstallPhase>();
+  const [uploadedBytes, setUploadedBytes] = useState(0);
+  const busy = phase !== undefined;
+  useEffect(() => () => upload.current?.abort(), []);
   const [picking, setPicking] = useState(false);
   const [failure, setFailure] = useState('');
   const [failureSource, setFailureSource] = useState<'pick' | 'install'>('install');
@@ -35,25 +80,35 @@ export function SkillInstaller(props: {
     source === 'archive' && planned !== '' && props.items.some((item) => item.name === planned);
   const available = source === 'archive' ? file !== undefined : isAbsoluteDirectoryPath(directory);
   const install = async (): Promise<void> => {
-    if (busy || picking || !available || (clash && !force)) {
+    if (upload.current !== null || busy || picking || !available || (clash && !force)) {
       return;
     }
-    setBusy(true);
+    const controller = new AbortController();
+    upload.current = controller;
+    setPhase(source === 'archive' ? 'upload' : 'install');
+    setUploadedBytes(0);
     setFailure('');
     try {
       const names =
         source === 'directory'
           ? await props.service.installDirectory(directory, force)
-          : await props.service.installArchive(file!, force);
+          : await props.service.installArchive(file!, force, {
+              signal: controller.signal,
+              onProgress: setUploadedBytes,
+              onInstalling: () => setPhase('install'),
+            });
       props.onInstalled(names);
       setFile(undefined);
       setDirectory('');
       setForce(false);
     } catch (error) {
-      setFailureSource('install');
-      setFailure(messageOf(error));
+      if (!controller.signal.aborted || error !== controller.signal.reason) {
+        setFailureSource('install');
+        setFailure(messageOf(error));
+      }
     } finally {
-      setBusy(false);
+      upload.current = null;
+      setPhase(undefined);
     }
   };
   const pickDirectory = async (): Promise<void> => {
@@ -84,7 +139,6 @@ export function SkillInstaller(props: {
       cancelText="关闭"
       okButtonProps={{ disabled: busy || picking || !available || (clash && !force) }}
       cancelButtonProps={{ disabled: busy || picking }}
-      confirmLoading={busy}
       closable={!busy && !picking}
       keyboard={!busy && !picking}
       mask={{ closable: !busy && !picking }}
@@ -166,6 +220,15 @@ export function SkillInstaller(props: {
           如有同名技能，覆盖原有内容（不可撤销）
         </Checkbox>
       ) : null}
+      <InstallFeedback
+        phase={phase}
+        totalBytes={file?.size ?? 0}
+        uploadedBytes={uploadedBytes}
+        onCancel={() => {
+          setPhase('cancel');
+          upload.current?.abort();
+        }}
+      />
       {failure === '' ? null : (
         <Alert
           type="error"

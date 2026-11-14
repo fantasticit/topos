@@ -49,7 +49,7 @@ describe('启动过渡页', () => {
     };
     render(<App bridge={bridge} />);
     act(() => {
-      vi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(300);
     });
     expect(curtain()).not.toBeNull();
     finishWorkspace([]);
@@ -66,7 +66,7 @@ describe('启动过渡页', () => {
     };
     render(<App bridge={bridge} />);
     act(() => {
-      vi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(300);
     });
     expect(curtain()).not.toBeNull();
     await act(async () => {
@@ -88,7 +88,7 @@ describe('启动过渡页', () => {
     };
     render(<App bridge={bridge} />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(300);
     });
     expect(document.querySelector('[data-host-error]')).not.toBeNull();
     expect(curtain()).toBeNull();
@@ -99,7 +99,7 @@ describe('启动过渡页', () => {
 
     expect(curtain()).toBeNull();
     act(() => {
-      vi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(300);
     });
 
     expect(curtain()).not.toBeNull();

@@ -203,6 +203,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <AppComposer
+          retryPrompt={canRestoreRun(props.current) ? props.inputHistory?.at(-1) : undefined}
           key={composerKey}
           history={props.inputHistory}
           {...lockProps(props.holder?.gate)}
@@ -338,4 +339,8 @@ function lockProps(gate: HolderGate | undefined) {
     lockDescription: HOLDER_NOTICE_BODY,
     ...(placeholder === undefined ? {} : { placeholder }),
   };
+}
+
+function canRestoreRun(session: UiSession | undefined): boolean {
+  return session?.phase === 'error' || session?.runOutcome === 'failed';
 }

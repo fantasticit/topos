@@ -17,6 +17,7 @@
  */
 import { UPLOAD_CHUNK_BYTES } from '@topos/core/protocol';
 
+import type { UploadFeedback } from '@/features/conversation/model/composer/attachments.js';
 import { readFileBase64 } from '@/shared/lib/read-file-base64.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -25,7 +26,11 @@ export async function uploadFile(
   bridge: HostBridge,
   file: File,
   workspaceId: string,
+  feedback?: UploadFeedback,
 ): Promise<{ path: string } | undefined> {
+  if (feedback?.signal.aborted === true) {
+    return undefined;
+  }
   const started = await bridge.call('workspace.upload.begin', {
     name: file.name,
     size: file.size,
@@ -38,18 +43,37 @@ export async function uploadFile(
   try {
     let index = 0;
     for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
-      const bytes = await readFileBase64(file.slice(offset, offset + UPLOAD_CHUNK_BYTES));
+      if (isCancelled(feedback)) {
+        break;
+      }
+      const chunk = file.slice(offset, offset + UPLOAD_CHUNK_BYTES);
+      const bytes = await readFileBase64(chunk);
+      if (isCancelled(feedback)) {
+        break;
+      }
       if (bytes === undefined) {
         throw new Error('无法读取附件，请重新选择文件。');
       }
       await bridge.call('workspace.upload.append', { uploadId, index, bytes });
+      if (!isCancelled(feedback)) {
+        feedback?.onProgress(offset + chunk.size);
+      }
       index += 1;
     }
+    if (isCancelled(feedback)) {
+      await bridge.call('workspace.upload.abort', { uploadId });
+      return undefined;
+    }
+    feedback?.onFinalizing?.();
     return savedPathOf(await bridge.call('workspace.upload.finish', { uploadId }));
   } catch (error) {
     await bridge.call('workspace.upload.abort', { uploadId }).catch(() => undefined);
     throw error;
   }
+}
+
+function isCancelled(feedback: UploadFeedback | undefined): boolean {
+  return feedback?.signal.aborted === true;
 }
 
 function uploadIdOf(reply: unknown): string | undefined {

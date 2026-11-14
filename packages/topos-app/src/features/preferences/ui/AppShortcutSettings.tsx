@@ -1,4 +1,5 @@
-import { Button, Input, Select } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Input, Select } from 'antd';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useState } from 'react';
 
@@ -80,9 +81,9 @@ export function AppShortcutSettings(props: {
           onChange={(event) => setSearch(event.target.value)}
           allowClear
         />
-        <Button loading={saving} onClick={() => void reset()}>
+        <WaitButton waiting={saving} onClick={() => void reset()}>
           全部恢复默认
-        </Button>
+        </WaitButton>
       </div>
       <p className={styles.hint}>
         点击按键绑定后按下新组合键。点击别处取消录入，删除按钮清除绑定。

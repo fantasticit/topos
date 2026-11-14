@@ -297,7 +297,7 @@ describe('命令面板', () => {
   it('取消之后，迟到回来的那次搜索不许把范围悄悄扩大', async () => {
     let release = () => {};
     const onExpandScope = vi.fn(
-      () =>
+      (_signal: AbortSignal) =>
         new Promise<void>((resolve) => {
           release = resolve;
         }),
@@ -310,6 +310,7 @@ describe('命令面板', () => {
     // 中途反悔：Esc 先取消这次搜索，面板留着。
     fireEvent.keyDown(input(), { key: 'Escape' });
     expect(document.querySelector('[data-palette-pending]')).toBeNull();
+    expect(onExpandScope.mock.calls[0]?.[0].aborted).toBe(true);
 
     release();
     await waitFor(() => expect(onExpandScope).toHaveBeenCalledTimes(1));

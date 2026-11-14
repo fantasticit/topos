@@ -80,7 +80,7 @@ function LiveModalBody() {
 function availablePanes(props: {
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
-  readonly onSaveName?: ((displayName: string) => void) | undefined;
+  readonly onSaveName?: ((displayName: string) => void | Promise<void>) | undefined;
   readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
   readonly onCheckDoctor?: (() => Promise<DoctorReport>) | undefined;
   readonly onInspectRun?:
@@ -174,7 +174,7 @@ export function AppSettings(props: {
    * **`onSaveName` 不给就不摆这一格**：摆一个存不下去的输入框，比没有这一格糟得多。
    */
   displayName?: string | undefined;
-  onSaveName?: ((displayName: string) => void) | undefined;
+  onSaveName?: ((displayName: string) => void | Promise<void>) | undefined;
   keepAwake?: boolean;
   clientNotifications?: boolean;
   onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;

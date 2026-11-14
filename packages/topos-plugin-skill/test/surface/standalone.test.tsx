@@ -302,6 +302,41 @@ describe('技能插件独立界面', () => {
     finish(['charts']);
   });
 
+  it('取消压缩包上传后可用同一份文件重试', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const installed = vi.fn();
+    const installArchive = vi.fn<SkillSurfaceService['installArchive']>();
+    installArchive.mockImplementationOnce(
+      (_file, _force, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal.addEventListener('abort', () => reject(options.signal.reason), {
+            once: true,
+          });
+        }),
+    );
+    installArchive.mockResolvedValueOnce(['charts']);
+    const service = { installArchive } as unknown as SkillSurfaceService;
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={service}
+        onClose={vi.fn()}
+        onInstalled={installed}
+      />,
+    );
+    const file = new File(['abc'], 'charts.zip');
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    const install = screen.getByRole('button', { name: /^安\s*装$/u });
+    await user.click(install);
+    await user.click(screen.getByRole('button', { name: '取消上传' }));
+    await waitFor(() => expect((install as HTMLButtonElement).disabled).toBe(false));
+    expect(installed).not.toHaveBeenCalled();
+    await user.click(install);
+    expect(installArchive.mock.calls.map(([selected]) => selected)).toEqual([file, file]);
+    await waitFor(() => expect(installed).toHaveBeenCalledWith(['charts']));
+  });
+
   it('目录以紧凑卡片呈现完整技能集合', async () => {
     const fixture = fixtureOf([
       { name: 'slides', displayName: '演示文稿', description: '创建、生成、制作或编辑演示文稿' },

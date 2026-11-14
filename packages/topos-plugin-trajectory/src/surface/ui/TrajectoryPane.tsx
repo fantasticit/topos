@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
 import { Button } from 'antd';
@@ -98,7 +99,7 @@ export function TrajectoryPane({
 
   let body;
   if (model === undefined) {
-    body = <div className={styles.loading} aria-label="正在读取轨迹" />;
+    body = <WaitSkeleton className={styles.loading} label="正在读取轨迹" />;
   } else if (model.records.length === 0) {
     body = <div className={styles.empty}>当前会话尚无可展示的运行记录。</div>;
   } else if (records.length === 0 && query.trim() !== '') {

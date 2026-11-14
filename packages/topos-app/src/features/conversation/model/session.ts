@@ -9,6 +9,7 @@ export interface UiSession {
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;
+  readonly runOutcome?: 'failed' | 'stopped' | undefined;
   readonly pendingRequests: readonly PendingRequest[];
   /** 每一问的落点。**两种形态**：老的裸状态串与带答案值的对象，读时走归一。 */
   readonly requestOutcomes?: Readonly<Record<string, RequestOutcomeEntry>>;

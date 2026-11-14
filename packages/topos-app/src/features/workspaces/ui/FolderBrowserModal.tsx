@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 /**
  * **没有原生目录选择器时，用它把一条绝对路径点出来。**
  *
@@ -87,16 +88,21 @@ function FolderRows(props: { readonly browser: FolderBrowserPort }) {
   const { browser } = props;
   if (browser.status === 'failed') {
     return (
-      <p className={cx(styles.notice, styles.error)} role="alert" data-folder-notice="failed">
+      <div className={cx(styles.notice, styles.error)} role="alert" data-folder-notice="failed">
         {browser.failure}
-      </p>
+        {browser.onRetry === undefined ? null : (
+          <Button size="small" onClick={browser.onRetry}>
+            重试
+          </Button>
+        )}
+      </div>
     );
   }
   if (browser.status === 'loading' && browser.listing.directories.length === 0) {
     return (
-      <p className={styles.notice} data-folder-notice="loading">
-        正在读取目录……
-      </p>
+      <div data-folder-notice="loading">
+        <WaitSkeleton className={styles.notice} label="正在读取目录" />
+      </div>
     );
   }
   if (browser.listing.directories.length === 0) {

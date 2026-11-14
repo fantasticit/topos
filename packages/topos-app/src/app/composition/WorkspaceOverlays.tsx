@@ -1,3 +1,5 @@
+import { interruptTurn } from '@/features/conversation/data/index.js';
+import { SessionProgressNotifications } from './SessionProgressNotifications.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
@@ -39,9 +41,25 @@ export function WorkspaceOverlays(props: {
   readonly onSelectWorkspace: (workspaceId: string) => void;
   readonly onStop: () => void;
 }) {
-  const { navigation } = props;
+  const { navigation, bridge } = props;
   return (
     <>
+      <SessionProgressNotifications
+        sessions={props.sessions}
+        onStop={bridge === undefined ? undefined : (id) => interruptTurn(bridge, id)}
+        visibleSession={
+          props.state.route === 'transcript' && props.state.overlay === 'none'
+            ? props.state.currentSessionId
+            : null
+        }
+        onOpen={(session) => {
+          props.dispatch({ type: 'close-settings' });
+          if (props.state.workspaceId !== session.workspaceId) {
+            props.onSelectWorkspace(session.workspaceId);
+          }
+          props.dispatch({ type: 'select-session', sessionId: session.sessionId });
+        }}
+      />
       {navigation.searchOpen ? (
         <ConversationSearch
           rows={props.transcriptRows}

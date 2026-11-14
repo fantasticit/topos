@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { lazy, Suspense, type ComponentProps } from 'react';
 
 import type { PluginsPane } from '@/app/composition/AppPanes.js';
@@ -15,7 +16,7 @@ const Plugins = lazy(async () => {
 
 export function LazyPluginsPane(props: ComponentProps<typeof PluginsPane>) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<WaitSkeleton label="正在打开页面" />}>
       <Plugins {...props} />
     </Suspense>
   );

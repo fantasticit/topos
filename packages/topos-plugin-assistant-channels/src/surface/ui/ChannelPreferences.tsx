@@ -1,4 +1,5 @@
-import { Button, Form, Select, Switch } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Form, Select, Switch } from 'antd';
 import type { AssistantProfile } from '../model/assistant-types.js';
 
 /** 执行配置与通道开关放在同一设置窗口，不再打开助理管理。 */
@@ -7,12 +8,14 @@ export function ChannelPreferences({
   workspaces,
   models,
   busy,
+  disabled,
   onSave,
 }: {
   profile: AssistantProfile;
   workspaces: { id: string; name: string }[];
   models: readonly { id: string; displayName: string }[];
   busy: boolean;
+  disabled?: boolean;
   onSave: (draft: AssistantProfile) => void;
 }) {
   return (
@@ -22,7 +25,11 @@ export function ChannelPreferences({
         key={`${profile.id}-${profile.revision}`}
         layout="vertical"
         initialValues={profile}
-        onFinish={(values) => onSave({ ...profile, ...values })}
+        onFinish={(values) => {
+          if (!busy && !disabled) {
+            onSave({ ...profile, ...values });
+          }
+        }}
       >
         <Form.Item label="任务工作区" name="workspaceId" rules={[{ required: true }]}>
           <Select options={workspaces.map((one) => ({ value: one.id, label: one.name }))} />
@@ -45,9 +52,9 @@ export function ChannelPreferences({
         <Form.Item label="启用通道任务" name="enabled" valuePropName="checked">
           <Switch />
         </Form.Item>
-        <Button htmlType="submit" loading={busy}>
+        <WaitButton htmlType="submit" waiting={busy} disabled={disabled === true && !busy}>
           保存任务设置
-        </Button>
+        </WaitButton>
       </Form>
     </details>
   );

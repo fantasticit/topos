@@ -1,5 +1,6 @@
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { Alert, Button, Dropdown, Switch } from 'antd';
-import { DotsThree, WarningCircle } from '@phosphor-icons/react';
+import { ArrowsClockwise, DotsThree, WarningCircle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -204,6 +205,9 @@ function KnowledgeSection(props: { run: ModelAction; disabled: boolean }) {
     };
   }, [run]);
   const refresh = () => {
+    if (refreshing) {
+      return;
+    }
     setRefreshing(true);
     setError(undefined);
     void run('model.knowledge.refresh', {})
@@ -252,8 +256,14 @@ function KnowledgeSection(props: { run: ModelAction; disabled: boolean }) {
         </label>
         <Button
           size="small"
-          loading={refreshing}
-          disabled={props.disabled || refreshing}
+          icon={
+            <RefreshIcon waiting={refreshing}>
+              <ArrowsClockwise size={14} />
+            </RefreshIcon>
+          }
+          aria-busy={refreshing}
+          aria-disabled={refreshing}
+          disabled={props.disabled}
           data-model-knowledge-refresh="true"
           onClick={refresh}
         >

@@ -1,8 +1,9 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import '@topos/ui/shared/ui/markdown.css';
 import { MagnifyingGlass } from '@phosphor-icons/react';
-import { Alert, Button, Empty, Input, Select, Spin } from 'antd';
+import { Alert, Button, Empty, Input, Select } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -210,7 +211,7 @@ export function SkillCatalog(props: {
       {loading ? null : <SkillTabs tabs={tabs} active={tab} onChange={setTab} />}
       {loading ? (
         <div className="skill-state" aria-label="正在载入技能目录">
-          <Spin />
+          <WaitSkeleton label="正在读取技能目录" />
         </div>
       ) : null}
       {!loading && visible.length === 0 ? (

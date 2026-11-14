@@ -28,7 +28,6 @@ it('确认盖着的时候，已经在跑的那次慢查询也不许留在屏幕�
       now={0}
       needle=""
       pending
-      pendingSeconds={1.2}
       failed={false}
       filesUnavailable={false}
       emptyTitle={undefined}
@@ -55,7 +54,6 @@ it('确认盖着的时候，动作表一定不出现在屏幕上', () => {
       now={0}
       needle=""
       pending={false}
-      pendingSeconds={0}
       failed={false}
       filesUnavailable={false}
       emptyTitle={undefined}
@@ -82,7 +80,6 @@ it('这个工作区的文件读不到时，那一档要说出来——不能装�
       now={0}
       needle=""
       pending={false}
-      pendingSeconds={0}
       failed={false}
       filesUnavailable
       emptyTitle={undefined}

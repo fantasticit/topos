@@ -170,6 +170,12 @@ export interface LiveState {
 export type LiveAction =
   | { readonly type: 'connected'; readonly connected: boolean }
   | {
+      readonly type: 'workspace-name';
+      readonly id: string;
+      readonly name: string;
+      readonly expected: string;
+    }
+  | {
       readonly type: 'error';
       readonly message: string;
       readonly source?: 'connection' | undefined;
@@ -336,6 +342,16 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       lastErrorSessionId: action.sessionId ?? '',
     };
   }
+  if (action.type === 'workspace-name') {
+    return {
+      ...state,
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id === action.id && workspace.name === action.expected
+          ? { ...workspace, name: action.name }
+          : workspace,
+      ),
+    };
+  }
   if (action.type === 'hydrate') {
     const hydrated =
       action.pluginCommandsRead === 'failed'
@@ -459,6 +475,18 @@ function keepSessionTitles(
   });
 }
 
+function runOutcomeOf(
+  envelope: Extract<AgentEnvelope, { type: 'status' }>,
+): UiSession['runOutcome'] {
+  if (envelope.stopped === true) {
+    return 'stopped';
+  }
+  if (envelope.phase === 'error' || (envelope.phase === 'idle' && envelope.reason)) {
+    return 'failed';
+  }
+  return undefined;
+}
+
 function isEndedPhase(phase: SessionPhase): boolean {
   return phase === 'idle' || phase === 'error';
 }
@@ -527,6 +555,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
           ? {
               ...session,
               phase: envelope.phase,
+              runOutcome: runOutcomeOf(envelope),
               // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
               // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
               ...(ended ? { pendingRequests: [] } : {}),

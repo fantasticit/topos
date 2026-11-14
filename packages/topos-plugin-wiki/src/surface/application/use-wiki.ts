@@ -25,9 +25,19 @@ export function useWiki(service: WikiService | undefined, workspaceId: string): 
   currentWorkspace.current = workspaceId;
   const refresh = useCallback(() => {
     const revision = ++request.current;
-    setState({ workspaceId, loading: true });
+    setState((previous) => ({
+      workspaceId,
+      loading: true,
+      ...(previous.workspaceId === workspaceId && previous.snapshot !== undefined
+        ? { snapshot: previous.snapshot }
+        : {}),
+    }));
     if (service === undefined) {
-      setState({ workspaceId, loading: false, error: '尚未连接后台服务。请等待连接恢复后重试。' });
+      setState((previous) => ({
+        ...previous,
+        loading: false,
+        error: '尚未连接后台服务。请等待连接恢复后重试。',
+      }));
       return;
     }
     void service
@@ -42,11 +52,11 @@ export function useWiki(service: WikiService | undefined, workspaceId: string): 
         if (request.current !== revision) {
           return;
         }
-        setState({
-          workspaceId,
+        setState((previous) => ({
+          ...previous,
           loading: false,
           error: error instanceof Error ? error.message : '知识库读取失败，请重试。',
-        });
+        }));
       });
   }, [service, workspaceId]);
   useEffect(() => {

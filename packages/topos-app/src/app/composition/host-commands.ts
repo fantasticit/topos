@@ -344,12 +344,17 @@ export async function createWorkspace(
 
 export async function renameWorkspace(
   bridge: HostBridge,
-  workspaceId: string,
+  workspace: ListedWorkspace,
   name: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  await bridge.call('workspace.rename', { workspaceId, name });
-  dispatch({ type: 'hydrate', workspaces: asWorkspaces(await bridge.call('workspace.list')) });
+  dispatch({ type: 'workspace-name', id: workspace.id, expected: workspace.name, name });
+  try {
+    await bridge.call('workspace.rename', { workspaceId: workspace.id, name });
+  } catch (error) {
+    dispatch({ type: 'workspace-name', id: workspace.id, expected: name, name: workspace.name });
+    throw error;
+  }
 }
 
 export async function removeWorkspace(

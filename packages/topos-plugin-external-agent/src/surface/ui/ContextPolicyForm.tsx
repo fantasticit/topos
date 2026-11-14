@@ -1,5 +1,6 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useState } from 'react';
-import { Alert, Button, InputNumber, Switch } from 'antd';
+import { Alert, InputNumber, Switch } from 'antd';
 import type { ContextPolicy } from '../model/monitor.js';
 import type { ExternalAgentPort } from '../model/types.js';
 import styles from './monitor.module.css';
@@ -92,13 +93,13 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
         摘要由当前 Agent 生成并单独记录用量，不中断正在执行的任务。
       </p>
       <div>
-        <Button
-          loading={busy}
+        <WaitButton
+          waiting={busy}
           disabled={!props.port.setContextPolicy || props.port.connected?.() === false}
           onClick={() => void save()}
         >
           保存续接设置
-        </Button>
+        </WaitButton>
       </div>
       {error ? (
         <OperationError

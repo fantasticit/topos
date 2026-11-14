@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, QRCode, Spin, Steps, Grid } from 'antd';
+import { Alert, Button, QRCode, Steps, Grid } from 'antd';
 import type {
   McpPort,
   McpConnectorSetupState,
   McpConnectorDefinition,
 } from '@/surface/model/index.js';
 import styles from './mcp-connector-setup.module.css';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 export function McpConnectorSetup({
@@ -27,6 +29,11 @@ export function McpConnectorSetup({
   const [state, setState] = useState<McpConnectorSetupState>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [pollError, setPollError] = useState('');
+  const starting = useRef(false);
+  const closing = useRef(false);
+  const showPreparing = useWaitIndicator(busy && state === undefined, undefined, 0);
   const id = useRef<string | undefined>(undefined);
   const live = useRef(true);
   const currentPort = useRef(port);
@@ -35,7 +42,7 @@ export function McpConnectorSetup({
     live.current = true;
     return () => {
       live.current = false;
-      if (id.current) {
+      if (id.current && !closing.current) {
         void currentPort.current
           .cancelConnector?.(definition.id, id.current)
           .catch(() => undefined);
@@ -43,14 +50,19 @@ export function McpConnectorSetup({
     };
   }, [definition.id]);
   const start = useCallback(async () => {
+    if (starting.current || closing.current) {
+      return;
+    }
+    starting.current = true;
     setBusy(true);
     setError('');
+    setPollError('');
     try {
       const next = await port.connectConnector?.(definition.id);
       if (!next) {
         throw new Error('当前版本不支持此连接器，请更新应用。');
       }
-      if (!live.current) {
+      if (!live.current || closing.current) {
         await port.cancelConnector?.(definition.id, next.id);
         return;
       }
@@ -61,6 +73,7 @@ export function McpConnectorSetup({
         setError(cause instanceof Error ? cause.message : '连接失败，请重试。');
       }
     } finally {
+      starting.current = false;
       if (live.current) {
         setBusy(false);
       }
@@ -84,12 +97,13 @@ export function McpConnectorSetup({
     const poll = async () => {
       try {
         const next = await port.connectorStatus?.(definition.id);
-        if (!stopped && next && next.id === stateId) {
+        if (!stopped && !closing.current && next && next.id === stateId) {
           setState(next);
+          setPollError('');
         }
       } catch {
         if (!stopped) {
-          setError('暂时无法获取连接进度，请检查网络或取消后重试。');
+          setPollError('暂时无法获取连接进度，将自动重试。');
         }
       }
       if (!stopped) {
@@ -103,17 +117,26 @@ export function McpConnectorSetup({
     };
   }, [port, definition.id, stateId, phase]);
   const close = async () => {
+    if (closing.current) {
+      return;
+    }
+    closing.current = true;
+    setCancelling(true);
+    const attempt = id.current;
     try {
-      if (id.current) {
-        await port.cancelConnector?.(definition.id, id.current);
+      if (attempt !== undefined) {
+        await port.cancelConnector?.(definition.id, attempt);
         const latest = await port.connectorStatus?.(definition.id);
-        if (latest?.id === id.current && latest.phase === 'ready') {
+        id.current = undefined;
+        if (latest?.id === attempt && latest.phase === 'ready') {
           onConnected();
           return;
         }
       }
       onClose();
     } catch {
+      closing.current = false;
+      setCancelling(false);
       setError('暂时无法关闭连接流程，请检查后台服务后重试。');
     }
   };
@@ -125,12 +148,14 @@ export function McpConnectorSetup({
       centered
       title={`连接${definition.name}`}
       footer={
-        ready ? (
+        ready && !cancelling ? (
           <Button type="primary" onClick={onConnected}>
             完成
           </Button>
         ) : (
-          <Button onClick={() => void close()}>取消连接</Button>
+          <WaitButton waiting={cancelling} onClick={() => void close()}>
+            取消连接
+          </WaitButton>
         )
       }
       onCancel={() => void close()}
@@ -152,11 +177,18 @@ export function McpConnectorSetup({
           items={steps.map((step) => ({ title: step.title }))}
         />
         {(error || state?.error) && <Alert type="error" showIcon title={error || state?.error} />}
-        {!state || failed ? (
+        {pollError && <Alert type="warning" showIcon title={pollError} />}
+        {showPreparing && busy ? <p role="status">正在准备连接…</p> : null}
+        {(!state && !busy) || failed ? (
           <p>
-            <Button type="primary" loading={busy} onClick={() => void start()}>
+            <WaitButton
+              type="primary"
+              waiting={busy}
+              disabled={cancelling}
+              onClick={() => void start()}
+            >
               {failed ? '重新连接' : '开始连接'}
-            </Button>
+            </WaitButton>
           </p>
         ) : null}
         {ready && (
@@ -169,8 +201,7 @@ export function McpConnectorSetup({
         )}
         {state && !ready && !failed && (
           <>
-            <div className={styles.phase}>
-              <Spin size="small" />{' '}
+            <div className={styles.phase} role="status">
               <span>{steps.find((step) => step.id === state.phase)?.message}</span>
             </div>
             {state.url && (

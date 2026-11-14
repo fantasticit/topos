@@ -1,3 +1,4 @@
+import type { UploadFeedback } from '@/features/conversation/model/composer/attachments.js';
 import type { SummonRef } from '@topos/core/protocol';
 
 import {
@@ -45,7 +46,7 @@ export interface HostActions {
    */
   revealWorkspace(workspaceId: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
-  uploadFile(file: File): Promise<{ path: string } | undefined>;
+  uploadFile(file: File, feedback?: UploadFeedback): Promise<{ path: string } | undefined>;
   /**
    * 同上，但交的是一条**本机路径**，内容由宿主自己去读。
    *
@@ -79,7 +80,7 @@ export function createHostActions(
 ): HostActions {
   return {
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
-    uploadFile: (file) => uploadFile(bridge, file, workspaceId),
+    uploadFile: (file, feedback) => uploadFile(bridge, file, workspaceId, feedback),
     uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     unarchiveSession: (sessionId) => unarchiveSession(bridge, sessionId, workspaceId, dispatch),

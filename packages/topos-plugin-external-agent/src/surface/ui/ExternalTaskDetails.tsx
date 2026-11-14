@@ -1,4 +1,4 @@
-import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
+import { ExternalExecutionLogs } from './ExternalExecutionLogs.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { ExternalContext } from './ExternalContext.js';
 import { HandoffControl } from './HandoffControl.js';
@@ -7,12 +7,14 @@ import { useInspectedTask } from '../application/use-inspected-task.js';
 import { TaskFailure } from './TaskFailure.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
+import { ArrowsClockwise } from '@phosphor-icons/react';
 import { AppDrawer as Drawer } from '@topos/ui/shared/ui/AppOverlay.js';
 import {
   TASK_STATUS_LABELS,
   type ExternalAgentPort,
   type ExternalTaskView,
-  type ExternalLog,
   type ExternalDiff,
 } from '../model/types.js';
 import styles from './external-agent.module.css';
@@ -49,12 +51,12 @@ export function ExternalTaskDetails(props: {
   onTitle?: ((title: string) => void) | undefined;
 }) {
   const [tab, setTab] = useState<string>(props.initialTab ?? 'input');
-  const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
   const [preview, setPreview] = useState<ExternalDiff>();
   const [reviewed, setReviewed] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const { port, sessionId } = props;
   const { task, refresh: refreshTask } = useInspectedTask(
     port,
@@ -68,28 +70,10 @@ export function ExternalTaskDetails(props: {
    * "我刚才那次点击失败了"，而这扇窗第一屏要答的是"这一轮为什么砸的"。
    */
   /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
-  useEffect(() => {
-    let disposed = false;
-    if (tab !== 'logs' || props.open === false) {
+  const perform = async (action: () => Promise<void>, retainError = false) => {
+    if (busy) {
       return;
     }
-    void port
-      .logs(sessionId, task.id)
-      .then((items) => {
-        if (!disposed) {
-          setLogs(items);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (!disposed) {
-          setError(String(failure));
-        }
-      });
-    return () => {
-      disposed = true;
-    };
-  }, [port, sessionId, task.id, tab, props.open]);
-  const perform = async (action: () => Promise<void>, retainError = false) => {
     setBusy(true);
     if (!retainError) {
       setError('');
@@ -107,8 +91,13 @@ export function ExternalTaskDetails(props: {
   };
   const refresh = () =>
     perform(async () => {
+      setRefreshing(true);
       setReviewed(false);
-      setPreview(await port.diff(sessionId, task.id));
+      try {
+        setPreview(await port.diff(sessionId, task.id));
+      } finally {
+        setRefreshing(false);
+      }
     });
   const title = `${task.profile.name} · ${TASK_STATUS_LABELS[task.status] ?? task.status}`;
   const onTitle = props.onTitle;
@@ -168,24 +157,13 @@ export function ExternalTaskDetails(props: {
        * 一个想知道"它做了什么"的人读到的是标识、指纹、时间戳和进程号。那些字段没有被
        * 删掉——它们退到每一步的「原始记录」里，排障时展开即是逐条原文。
        */}
-      <div hidden={tab !== 'logs'} data-external-logs={task.id}>
-        <ExecutionLogTimeline
-          logs={logs}
-          provider={task.profile.provider}
-          taskStatus={task.status}
-          busy={busy}
-          {...(logs.length === 0
-            ? {}
-            : {
-                onLoadMore: () => {
-                  void perform(async () => {
-                    const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
-                    setLogs((current) => [...current, ...next]);
-                  });
-                },
-              })}
-        />
-      </div>
+      <ExternalExecutionLogs
+        key={JSON.stringify([sessionId, task.id])}
+        active={tab === 'logs' && props.open !== false}
+        port={port}
+        sessionId={sessionId}
+        task={task}
+      />
       {task.queue.length > 0 ? (
         <details className={styles.details} open>
           <summary>排队指令（{task.queue.length}）</summary>
@@ -206,12 +184,26 @@ export function ExternalTaskDetails(props: {
           refresh={refreshTask}
         />
         {active ? (
-          <Button danger onClick={() => void perform(() => port.cancel(sessionId, task.id))}>
+          <Button
+            danger
+            disabled={busy}
+            onClick={() => void perform(() => port.cancel(sessionId, task.id))}
+          >
             停止执行并取消排队指令
           </Button>
         ) : null}
         {task.directory.git && tab === 'files' ? (
-          <Button disabled={active} loading={busy} onClick={() => void refresh()}>
+          <Button
+            disabled={active || (busy && !refreshing)}
+            aria-busy={refreshing}
+            aria-disabled={refreshing}
+            icon={
+              <RefreshIcon waiting={refreshing}>
+                <ArrowsClockwise size={14} />
+              </RefreshIcon>
+            }
+            onClick={() => void refresh()}
+          >
             查看或刷新差异
           </Button>
         ) : null}
@@ -274,9 +266,9 @@ export function ExternalTaskDetails(props: {
             我已审阅本次差异，同意提交任务修改并合入目标分支。
           </Checkbox>
           <p>提交与合并会正常运行 Git hooks，不自动推送。内容或目标变化后需要重新审阅。</p>
-          <Button
+          <WaitButton
             type="primary"
-            loading={busy}
+            waiting={busy}
             disabled={!reviewed || !preview.cleanTarget || !preview.targetBranch || active}
             onClick={() =>
               void perform(async () => {
@@ -297,7 +289,7 @@ export function ExternalTaskDetails(props: {
             }
           >
             提交并合入
-          </Button>
+          </WaitButton>
         </section>
       ) : null}
       {error ? (

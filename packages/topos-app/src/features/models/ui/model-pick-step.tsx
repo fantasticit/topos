@@ -1,3 +1,5 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Checkbox, Input, Select } from 'antd';
 import { ArrowsClockwise, MagnifyingGlass } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
@@ -221,9 +223,7 @@ export function ModelPickStep(props: {
         {props.loading ? (
           <div className={styles.reading} aria-busy="true" data-model-catalog-loading="true">
             <span>正在连接 {props.sourceLabel} 并读取模型列表…</span>
-            <span className={styles.skeleton} />
-            <span className={styles.skeleton} />
-            <span className={styles.skeleton} />
+            <WaitSkeleton />
           </div>
         ) : null}
         <ReadProblem {...props} onManual={() => setManualOpen(true)} hasEntries={!empty} />
@@ -347,15 +347,15 @@ export function ModelPickStep(props: {
         <Button data-model-dialog-cancel="true" onClick={props.onCancel}>
           取消
         </Button>
-        <Button
+        <WaitButton
           type="primary"
-          loading={props.saving}
+          waiting={props.saving}
           disabled={!ready}
           data-model-batch-save="true"
           onClick={save}
         >
           {selected.length > 0 ? `添加 ${selected.length} 个模型` : '添加模型'}
-        </Button>
+        </WaitButton>
       </div>
     </>
   );

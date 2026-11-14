@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Input } from 'antd';
 import { ArrowRight, Check, Cpu, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -294,17 +295,17 @@ function WorkspaceStep(props: { onCreate: (workspaceId: string, root?: string) =
   return (
     <div className={styles.form}>
       {supportsFolderPicker ? (
-        <Button
+        <WaitButton
           size="large"
           block
-          loading={busy}
+          waiting={busy}
           data-onboarding-pick-workspace="true"
           data-picked-path={picked}
           icon={<FolderOpen size={16} />}
           onClick={pick}
         >
           选择已有目录
-        </Button>
+        </WaitButton>
       ) : null}
       {supportsFolderPicker ? <div className={styles.or}>或创建空工作区</div> : null}
       <Input

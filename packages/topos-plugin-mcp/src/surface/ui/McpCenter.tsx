@@ -1,4 +1,6 @@
-import { Alert, Button, Space, Spin } from 'antd';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button, Space } from 'antd';
 import { ArrowsClockwise, Plus, UploadSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -135,7 +137,11 @@ export function McpCenter(props: {
     return result.test;
   };
   if (loading) {
-    return <Spin data-mcp-loading="true" />;
+    return (
+      <div data-mcp-loading="true">
+        <WaitSkeleton label="正在读取服务列表" />
+      </div>
+    );
   }
   const selected = selectedServerOf(view, servers);
   return (
@@ -244,9 +250,18 @@ function McpServerList(props: {
         <Space wrap>
           <Button
             data-mcp-refresh="true"
-            icon={<ArrowsClockwise size={14} />}
-            loading={props.refreshing}
-            onClick={props.onRefresh}
+            icon={
+              <RefreshIcon waiting={props.refreshing}>
+                <ArrowsClockwise size={14} />
+              </RefreshIcon>
+            }
+            aria-busy={props.refreshing}
+            aria-disabled={props.refreshing}
+            onClick={() => {
+              if (!props.refreshing) {
+                props.onRefresh();
+              }
+            }}
           >
             刷新
           </Button>

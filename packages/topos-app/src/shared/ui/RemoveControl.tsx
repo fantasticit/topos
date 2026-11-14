@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Button, Popover } from 'antd';
 import { Trash } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
@@ -69,10 +70,10 @@ export function RemoveControl(props: {
         >
           取消
         </Button>
-        <Button
+        <WaitButton
           size="small"
           danger
-          loading={busy}
+          waiting={busy}
           {...attributes.confirm}
           onClick={() => {
             setFailed(false);
@@ -94,7 +95,7 @@ export function RemoveControl(props: {
           }}
         >
           确认删除
-        </Button>
+        </WaitButton>
       </span>
     </div>
   );

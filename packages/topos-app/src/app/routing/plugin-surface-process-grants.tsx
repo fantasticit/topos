@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SurfacePlatformRequest } from '@topos/plugin-contract';
 
@@ -91,6 +92,7 @@ export function useProcessGrantPrompt(
 } {
   const [prompt, setPrompt] = useState<Prompt>();
   const [busy, setBusy] = useState(false);
+  const showConfirming = useWaitIndicator(busy);
   const current = useRef<Prompt | undefined>(undefined);
   const requesting = useRef(false);
   const activeRef = useRef(active);
@@ -179,7 +181,7 @@ export function useProcessGrantPrompt(
     setPrompt(undefined);
   };
   const confirm = async () => {
-    if (bridge === undefined || prompt === undefined) {
+    if (busy || bridge === undefined || prompt === undefined) {
       return;
     }
     if (prompt.error !== undefined) {
@@ -213,7 +215,8 @@ export function useProcessGrantPrompt(
       title={prompt?.label}
       okText={confirmLabel}
       cancelText="取消"
-      confirmLoading={busy}
+      confirmLoading={showConfirming}
+      okButtonProps={{ 'aria-busy': busy, 'aria-disabled': busy }}
       cancelButtonProps={{ disabled: busy }}
       onCancel={cancel}
       onOk={() => void confirm()}

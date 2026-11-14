@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Popover, Tag } from 'antd';
 import { DotsThree, Eye, Pencil, Power, Trash, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
@@ -19,7 +20,8 @@ export function McpServerCard(props: {
   readonly onTest: () => Promise<McpTestResult>;
   readonly onRemove: () => Promise<void>;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<'test' | 'enable' | 'remove'>();
+  const busy = operation !== undefined;
   const [moreOpen, setMoreOpen] = useState(false);
   const moreAnchor = useRef<HTMLButtonElement>(null);
   // 「更多」弹出层开着时 Esc 只收起它，不越过它去关承载本界面的外层。
@@ -34,12 +36,16 @@ export function McpServerCard(props: {
       errorRef.current?.focus();
     }
   }, [error]);
-  const run = async (title: string, action: () => Promise<void>) => {
+  const run = async (
+    kind: NonNullable<typeof operation>,
+    title: string,
+    action: () => Promise<void>,
+  ) => {
     if (inFlightRef.current) {
       return;
     }
     inFlightRef.current = true;
-    setBusy(true);
+    setOperation(kind);
     setError(null);
     try {
       await action();
@@ -47,7 +53,7 @@ export function McpServerCard(props: {
       setError({ title, reason: messageOf(cause) });
     } finally {
       inFlightRef.current = false;
-      setBusy(false);
+      setOperation(undefined);
     }
   };
   const activate = async () => {
@@ -55,11 +61,11 @@ export function McpServerCard(props: {
   };
   const setEnabled = () => {
     if (props.server.enabled) {
-      void run('服务未停用', () => props.onEnabled(false));
+      void run('enable', '服务未停用', () => props.onEnabled(false));
       return;
     }
     if (props.server.toolApproval !== 'trusted') {
-      void run('服务未启用', activate);
+      void run('enable', '服务未启用', activate);
       return;
     }
     confirmOverlay({
@@ -67,7 +73,7 @@ export function McpServerCard(props: {
       content: '连接测试通过后，此服务提供的工具可直接执行，不再逐次请求确认。',
       okText: '测试并启用',
       okButtonProps: { 'data-mcp-trust-confirm': props.server.id },
-      onOk: () => run('服务未启用', activate),
+      onOk: () => run('enable', '服务未启用', activate),
     });
   };
   const remove = () => {
@@ -76,7 +82,7 @@ export function McpServerCard(props: {
       content: '服务配置将从本机移除，既有会话记录不受影响。',
       okText: '删除服务',
       okButtonProps: { danger: true },
-      onOk: () => run('服务未删除', props.onRemove),
+      onOk: () => run('remove', '服务未删除', props.onRemove),
     });
   };
   const headingId = `mcp-server-${props.server.id}`;
@@ -144,32 +150,32 @@ export function McpServerCard(props: {
         >
           查看
         </Button>
-        <Button
+        <WaitButton
           size="small"
           data-mcp-test={props.server.id}
           aria-label={`测试服务「${props.server.name}」的连接`}
-          loading={busy}
-          disabled={busy}
+          waiting={operation === 'test'}
+          disabled={busy && operation !== 'test'}
           icon={<Wrench size={14} />}
           onClick={() =>
-            void run('连接测试未完成', async () => {
+            void run('test', '连接测试未完成', async () => {
               await props.onTest();
             })
           }
         >
           测试连接
-        </Button>
-        <Button
+        </WaitButton>
+        <WaitButton
           size="small"
           data-mcp-enable={props.server.id}
           aria-label={`${props.server.enabled ? '停用' : '测试并启用'}服务「${props.server.name}」`}
-          loading={busy}
-          disabled={busy}
-          icon={props.server.enabled ? <Power size={14} /> : <Power size={14} />}
+          waiting={operation === 'enable'}
+          disabled={busy && operation !== 'enable'}
+          icon={<Power size={14} />}
           onClick={setEnabled}
         >
           {props.server.enabled ? '停用' : '测试并启用'}
-        </Button>
+        </WaitButton>
         <Popover
           placement="bottomRight"
           trigger="click"

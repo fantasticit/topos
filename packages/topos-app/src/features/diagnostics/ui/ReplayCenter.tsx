@@ -1,5 +1,6 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Button } from 'antd';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import type { SessionReplay } from '@topos/core/observability';
@@ -48,16 +49,21 @@ export function ReplayCenter(props: {
   const [replay, setReplay] = useState<SessionReplay | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const request = useRef(0);
   /** 回放过的会话叫什么。**只记问出来的**，没问过的一律留空。 */
   const [titles, setTitles] = useState<Readonly<Record<string, string>>>({});
 
   const pick = useStableCallback((sessionId: string): void => {
+    const revision = ++request.current;
     setPicked(sessionId);
     setReplay(null);
     setError('');
     setLoading(true);
     void props.onReplay({ sessionId }).then(
       (found) => {
+        if (revision !== request.current) {
+          return;
+        }
         setReplay(found);
         setLoading(false);
         const title = replaySessionTitleOf(found);
@@ -66,6 +72,9 @@ export function ReplayCenter(props: {
         }
       },
       (reason: unknown) => {
+        if (revision !== request.current) {
+          return;
+        }
         // 读不出来要说出来：一片空白与"这条会话什么都没发生过"在屏幕上分不开。
         setError(reason instanceof Error ? reason.message : String(reason));
         setLoading(false);
@@ -97,11 +106,14 @@ export function ReplayCenter(props: {
         </>
       )}
       {error === '' ? null : (
-        <p className={styles.warning} data-replay-error="">
+        <div role="alert" className={styles.warning} data-replay-error="">
           无法读取该会话的回放：{error}
-        </p>
+          <Button size="small" onClick={() => pick(picked)}>
+            重试
+          </Button>
+        </div>
       )}
-      {loading ? <p className={styles.hint}>正在展开该会话的日志……</p> : null}
+      {loading ? <WaitSkeleton label="正在读取会话记录" /> : null}
       {replay === null ? null : <ReplayBody replay={replay} sandboxRemedy={props.sandboxRemedy} />}
     </>
   );

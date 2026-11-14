@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import {
   shortcutFromEvent,
   type AppShortcuts,
@@ -81,8 +82,8 @@ export function ShortcutRecorder(props: {
         {command.scope ? <small>{command.scope}</small> : null}
       </span>
       <div className={styles.control}>
-        <Button
-          loading={saving}
+        <WaitButton
+          waiting={saving}
           disabled={unavailable}
           className={styles.recorder ?? ''}
           data-recording={String(recording)}
@@ -96,7 +97,7 @@ export function ShortcutRecorder(props: {
           onKeyDown={onKeyDown}
         >
           {recording ? '请按下快捷键…' : <kbd>{shortcutLabel(value)}</kbd>}
-        </Button>
+        </WaitButton>
         {error ? (
           <span className={styles.error} role="alert">
             {error}
