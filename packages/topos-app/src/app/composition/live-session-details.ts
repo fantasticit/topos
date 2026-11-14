@@ -1,4 +1,4 @@
-import type { UiSession } from '@/features/conversation/model/session.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
 
 export function olderStatus(incoming: number | undefined, current: number | undefined): boolean {
   return incoming !== undefined && current !== undefined && incoming < current;
