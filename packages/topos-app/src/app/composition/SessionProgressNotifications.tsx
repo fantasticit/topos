@@ -48,6 +48,7 @@ export function SessionProgressNotifications(props: {
         description:
           mentionPlainText(session.title ?? session.preview ?? '') || '打开会话查看进展。',
         placement: 'topRight',
+        style: { marginTop: 'var(--shell-titlebar-height, 54px)' },
         duration: 0,
         role: 'status',
         onClose: () => {
