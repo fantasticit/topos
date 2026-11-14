@@ -16,6 +16,7 @@ import {
 } from './affected-test-scope.mjs';
 import { sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
+import { baseForUpdate, git } from './affected-push-git.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(
@@ -348,17 +349,16 @@ function gitFiles(args) {
 function main() {
   const args = process.argv.slice(2);
   const explicit = args.filter((arg) => arg !== '--run');
+  const remote =
+    git(root, ['remote', 'get-url', 'upstream'], true) === null ? 'origin' : 'upstream';
+  const base =
+    process.env.SUMI_BASE?.trim() ||
+    baseForUpdate(root, remote, { localSha: 'HEAD', remoteSha: '0'.repeat(40) }) ||
+    'HEAD';
   const files = explicit.length
     ? explicit
     : [
-        ...gitFiles([
-          'diff',
-          '--name-only',
-          '-z',
-          '--no-renames',
-          process.env.SUMI_BASE || 'HEAD',
-          '--',
-        ]),
+        ...gitFiles(['diff', '--name-only', '-z', '--no-renames', base, '--']),
         ...gitFiles(['ls-files', '-z', '--others', '--exclude-standard']),
       ];
   const features = selectBdd(explicit.length ? files : withoutRetiredFeatures(files));

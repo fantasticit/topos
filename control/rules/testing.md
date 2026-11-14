@@ -20,4 +20,4 @@
 | 推送     | `pnpm verify:affected` 对同一提交运行受影响核心 Vitest、显式跟随的用例和架构审计、BDD，成功后写回执；推送门禁复用回执                                                     |
 | 深度回归 | `pnpm test` 保留全量 Vitest 入口；`pnpm test:bdd` 跑全部核心场景；`pnpm verify:affected --full` 可显式运行旧包级选择（不会生成默认门禁回执）；`pnpm test:coverage` 供诊断 |
 
-BDD 使用 Cucumber.js，通过包的公开导出加载本次检出的源码，避免误测旧构建。
+BDD 使用 Cucumber.js，通过包的公开导出加载本次检出的源码，避免误测旧构建。受影响场景默认比较中心仓默认分支的合并基础与当前工作区，包含已提交和未提交的改动。评审指定基准时使用该基准。
