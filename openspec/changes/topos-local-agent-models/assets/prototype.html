@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>添加本机模型 · UX-01</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeedf0;color:#242328;font:14px -apple-system,BlinkMacSystemFont,sans-serif;padding:26px}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}section{background:#fff;border-radius:12px;padding:20px;display:flex;flex-direction:column;min-height:355px}section.dark{background:#1c1c21;color:#f3f2f5}h1{font-size:17px;margin:0 0 19px}p{line-height:1.65;margin:8px 0 16px}.options{display:grid;gap:8px;grid-template-columns:1fr 1fr}button,label,.field{font:inherit;color:inherit;background:transparent;border:1px solid #8888;padding:9px 11px;border-radius:7px;text-align:left}.active{border-color:#6556cb;background:#6556cb12}.primary{background:#5141bc;color:white;border-color:#5141bc}footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:auto;padding-top:14px}.message{background:#bf68251c;border-radius:8px;padding:12px;line-height:1.6}.models{display:grid;gap:6px}.field{margin-bottom:10px}.sub{font-size:12px;opacity:.78;margin-bottom:6px}.title{font-size:12px;margin-bottom:12px}@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<div class="title">Topos · 设置 → 模型 · UX-01</div>
+<main>
+<section><h1>添加模型</h1><div class="field">搜索提供商</div><div class="sub">本机客户端</div><div class="options"><button class="active">Codex<br><small>本机客户端</small></button><button>Claude Code<br><small>本机客户端</small></button></div><p>使用本机 Codex 的登录状态读取模型。</p><footer><button>取消</button><button class="primary">连接并读取模型</button></footer></section>
+<section class="dark"><h1>添加模型 · Claude Code</h1><div class="message">Claude Code 缺少可用的认证配置。请在本机配置 API 密钥或推理提供商，再重试。</div><footer><button>返回</button><button class="primary">重新读取</button></footer></section>
+<section><h1>添加模型 · Claude Code</h1><div class="field">搜索模型</div><div class="models"><label><input type="checkbox" checked> Sonnet</label><label><input type="checkbox"> Opus</label><label><input type="checkbox"> Haiku</label></div><footer><button>返回</button><button class="primary">添加 1 个模型</button></footer></section>
+</main></html>
