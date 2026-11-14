@@ -6,6 +6,7 @@ import {
 } from '@topos/core/protocol';
 
 import type { ToposHost } from './host.js';
+import type { SessionRecord } from './session-table.js';
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
 export function broadcastEnvelope(
@@ -31,10 +32,14 @@ export function publishStatus(
   failedUserFrameId?: string,
   failedInputText?: string,
 ): void {
-  const status = statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId);
   host.sessions.setPhase(sessionId, phase);
+  const record = host.sessions.require(sessionId);
+  const status = {
+    ...statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId),
+    statusRevision: record.statusRevision,
+  };
   const scoped = failedInputText === undefined ? status : { ...status, failedInputText };
-  host.sessions.require(status.sessionId).lastStatus = scoped;
+  record.lastStatus = scoped;
   host.broadcast(status, scoped === status ? undefined : status.sessionId);
   if (scoped !== status) {
     host.deliverScoped(status.sessionId, scoped);
@@ -132,6 +137,15 @@ export function statusEnvelope(
     ...(stopped === true ? { stopped: true } : {}),
     ...(failedUserFrameId === undefined ? {} : { failedUserFrameId }),
   };
+}
+
+export function sessionStatusSnapshot(session: SessionRecord): ReturnType<typeof statusEnvelope> {
+  return (
+    session.lastStatus ?? {
+      ...statusEnvelope(session.sessionId, session.phase),
+      statusRevision: session.statusRevision,
+    }
+  );
 }
 
 export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope {

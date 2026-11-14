@@ -32,7 +32,12 @@ export function withCurrentSessionStatus(
   return sessions.map((session) => {
     const current = host.sessions.get(session.sessionId);
     return current?.workspaceId === session.workspaceId
-      ? { ...session, phase: current.phase, run: current.run }
+      ? {
+          ...session,
+          phase: current.phase,
+          run: current.run,
+          statusRevision: current.statusRevision,
+        }
       : session;
   });
 }

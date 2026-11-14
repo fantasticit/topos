@@ -35,7 +35,7 @@ import {
   deliverEnvelope,
   deliverScopedEnvelope,
   publishStatus,
-  statusEnvelope,
+  sessionStatusSnapshot,
 } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { replayHistoricalPrefix } from './history-replay.js';
@@ -410,7 +410,7 @@ export class ToposHost {
        * 历史帧重新塞满。
        */
       deliverEnvelope(listener, {
-        ...(session.lastStatus ?? statusEnvelope(sessionId, session.phase)),
+        ...sessionStatusSnapshot(session),
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
       });
       /*

@@ -45,6 +45,7 @@ export interface HostSession {
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;
   readonly phase: SessionPhase;
+  readonly statusRevision?: number;
   /**
    * 这条会话是什么时候开的（epoch 毫秒）。
    *
@@ -205,6 +206,7 @@ export type AgentEnvelope =
       readonly type: 'status';
       readonly sessionId: string;
       readonly phase: SessionPhase;
+      readonly statusRevision?: number;
       readonly reason?: string;
       /**
        * 这一轮是**用户自己叫停的**（按停止、归档会话），不是它自己失败的。

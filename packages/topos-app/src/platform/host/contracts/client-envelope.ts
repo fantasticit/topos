@@ -55,6 +55,7 @@ export type AgentEnvelope =
        */
       readonly stopped?: boolean;
       readonly failedUserFrameId?: string;
+      readonly statusRevision?: number;
       readonly failedInputText?: string;
       /**
        * 后台服务说：此刻**真正还停着**的就这些。`attach` 收尾那一条带它。
@@ -254,6 +255,7 @@ function statusEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefi
     sessionId: body.sessionId,
     phase: body.phase as SessionPhase,
     ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+    ...(typeof body.statusRevision === 'number' ? { statusRevision: body.statusRevision } : {}),
     ...(body.stopped === true ? { stopped: true } : {}),
     ...(typeof body.failedUserFrameId === 'string'
       ? { failedUserFrameId: body.failedUserFrameId }

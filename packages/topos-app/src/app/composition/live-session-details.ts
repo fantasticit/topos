@@ -1,0 +1,48 @@
+import type { UiSession } from '@/features/conversation/model/session.js';
+
+export function olderStatus(incoming: number | undefined, current: number | undefined): boolean {
+  return incoming !== undefined && current !== undefined && incoming < current;
+}
+
+export function keepLiveSessionDetails(
+  current: readonly UiSession[],
+  incoming: readonly UiSession[],
+): readonly UiSession[] {
+  const previous = new Map(current.map((session) => [session.sessionId, session]));
+  return incoming.map((session) => {
+    const prior = previous.get(session.sessionId);
+    if (prior === undefined || prior.workspaceId !== session.workspaceId) {
+      return session;
+    }
+    const preview = session.preview || prior.preview || session.preview;
+    if (olderStatus(session.statusRevision, prior.statusRevision)) {
+      const {
+        phase,
+        statusRevision,
+        pendingRequests,
+        runOutcome,
+        failedUserFrameId,
+        failedInputText,
+      } = prior;
+      return {
+        ...session,
+        preview,
+        phase,
+        statusRevision,
+        pendingRequests,
+        runOutcome,
+        failedUserFrameId,
+        failedInputText,
+      };
+    }
+    const runOutcome =
+      session.runOutcome ?? (session.phase === prior.phase ? prior.runOutcome : undefined);
+    return {
+      ...session,
+      preview,
+      runOutcome,
+      failedUserFrameId: session.phase === prior.phase ? prior.failedUserFrameId : undefined,
+      failedInputText: session.phase === prior.phase ? prior.failedInputText : undefined,
+    };
+  });
+}

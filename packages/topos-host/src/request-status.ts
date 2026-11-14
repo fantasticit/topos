@@ -12,10 +12,12 @@ export function answerRequestWithStatus(
 ): boolean {
   const answered = host.requests.answer(sessionId, id, payload);
   if (answered) {
+    const session = host.sessions.get(sessionId);
     notify({
       type: 'status',
       sessionId,
-      phase: host.sessions.get(sessionId)?.phase ?? 'running',
+      phase: session?.phase ?? 'running',
+      ...(session === undefined ? {} : { statusRevision: session.statusRevision }),
       pending: host.requests.list(sessionId).map(({ id, request }) => ({ id, request })),
     });
   }

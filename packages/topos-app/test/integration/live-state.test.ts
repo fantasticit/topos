@@ -360,3 +360,36 @@ it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
     }).sessions[0]?.runOutcome,
   ).toBeUndefined();
 });
+
+it('跨通道迟到的旧会话列表不能覆盖新终态，更新的列表仍可开始下一轮', () => {
+  const running = {
+    sessionId: 's',
+    workspaceId: 'w',
+    phase: 'running',
+    statusRevision: 2,
+    pendingRequests: [],
+  } as const;
+  const initial = upsertSession(emptyLive(), running);
+  const failed = applyEnvelope(initial, {
+    type: 'status',
+    sessionId: 's',
+    phase: 'idle',
+    statusRevision: 3,
+    reason: '失败',
+    failedUserFrameId: 'user-s',
+  });
+  const late = reduceLive(failed, {
+    type: 'hydrate',
+    sessions: [{ ...running, title: '最新标题' }],
+  });
+  expect(late.sessions[0]).toMatchObject({
+    phase: 'idle',
+    statusRevision: 3,
+    runOutcome: 'failed',
+    failedUserFrameId: 'user-s',
+    title: '最新标题',
+  });
+  const next = reduceLive(late, { type: 'hydrate', sessions: [{ ...running, statusRevision: 4 }] });
+  expect(next.sessions[0]).toMatchObject({ phase: 'running', statusRevision: 4 });
+  expect(next.sessions[0]?.failedUserFrameId).toBeUndefined();
+});

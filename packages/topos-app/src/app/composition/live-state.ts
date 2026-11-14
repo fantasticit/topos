@@ -1,3 +1,4 @@
+import { keepLiveSessionDetails, olderStatus } from './live-session-details.js';
 import {
   applyFrameWith,
   applyQueueEnvelope,
@@ -323,6 +324,9 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     return {
       ...state,
       connected: action.connected,
+      sessions: action.connected
+        ? state.sessions
+        : state.sessions.map((session) => ({ ...session, statusRevision: undefined })),
       lastError: clearConnectionError ? '' : state.lastError,
       lastErrorCode: clearConnectionError ? '' : state.lastErrorCode,
       lastErrorSource: clearConnectionError ? 'action' : state.lastErrorSource,
@@ -458,29 +462,6 @@ export function upsertSession(state: LiveState, session: UiSession): LiveState {
   return { ...state, sessions: [...without, session], transcripts };
 }
 
-function keepLiveSessionDetails(
-  current: readonly UiSession[],
-  incoming: readonly UiSession[],
-): readonly UiSession[] {
-  const previous = new Map(current.map((session) => [session.sessionId, session]));
-  return incoming.map((session) => {
-    const prior = previous.get(session.sessionId);
-    if (prior === undefined || prior.workspaceId !== session.workspaceId) {
-      return session;
-    }
-    const preview = session.preview || prior.preview || session.preview;
-    const runOutcome =
-      session.runOutcome ?? (session.phase === prior.phase ? prior.runOutcome : undefined);
-    return {
-      ...session,
-      preview,
-      runOutcome,
-      failedUserFrameId: session.phase === prior.phase ? prior.failedUserFrameId : undefined,
-      failedInputText: session.phase === prior.phase ? prior.failedInputText : undefined,
-    };
-  });
-}
-
 function runOutcomeOf(
   envelope: Extract<AgentEnvelope, { type: 'status' }>,
 ): UiSession['runOutcome'] {
@@ -558,10 +539,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     return {
       ...state,
       sessions: state.sessions.map((session) =>
-        session.sessionId === envelope.sessionId
+        session.sessionId === envelope.sessionId &&
+        !olderStatus(envelope.statusRevision, session.statusRevision)
           ? {
               ...session,
               phase: envelope.phase,
+              statusRevision: envelope.statusRevision ?? session.statusRevision,
               ...(pendingOnly && envelope.phase === session.phase
                 ? {}
                 : {

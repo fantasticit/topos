@@ -9,6 +9,7 @@ export interface UiSession {
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;
+  readonly statusRevision?: number | undefined;
   readonly failedUserFrameId?: string | undefined;
   readonly failedInputText?: string | undefined;
   readonly runOutcome?: 'failed' | 'stopped' | undefined;

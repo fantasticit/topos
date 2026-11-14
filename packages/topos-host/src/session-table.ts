@@ -14,6 +14,7 @@ export interface SessionRecord {
    */
   readonly createdAt?: number;
   phase: SessionPhase;
+  statusRevision: number;
   lastStatus?: Extract<AgentEnvelope, { type: 'status' }>;
   /** 当前实际运行的输入标识，不包含仍在排队的输入。 */
   activeInputId?: string;
@@ -113,6 +114,7 @@ export class SessionTable {
       workspaceId,
       ...(createdAt === undefined ? {} : { createdAt }),
       phase: 'idle',
+      statusRevision: 0,
       lastSeq: 0,
       emittedSeqs: new Map(),
       frames: [],
@@ -125,6 +127,7 @@ export class SessionTable {
   setPhase(sessionId: string, phase: SessionPhase, run?: HostSession['run']): void {
     const record = this.require(sessionId);
     record.phase = phase;
+    record.statusRevision += 1;
     delete record.lastStatus;
     if (phase === 'running' || phase === 'needs-input') {
       delete record.dispatchingId;
@@ -465,6 +468,7 @@ function viewOf(record: SessionRecord): HostSession {
     sessionId: record.sessionId,
     workspaceId: record.workspaceId,
     phase: record.phase,
+    statusRevision: record.statusRevision,
     ...(record.createdAt === undefined ? {} : { createdAt: record.createdAt }),
     ...(record.run === undefined ? {} : { run: record.run }),
   };
