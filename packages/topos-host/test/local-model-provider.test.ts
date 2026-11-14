@@ -91,11 +91,27 @@ describe('本机模型的桌面宿主接线', () => {
         seed: async (home) => {
           env.PATH = join(home, 'bin');
           await mkdir(env.PATH);
+          env.CLAUDE_CONFIG_DIR = join(home, 'claude-config');
+          await mkdir(env.CLAUDE_CONFIG_DIR);
+          await writeFile(
+            join(env.CLAUDE_CONFIG_DIR, 'settings.json'),
+            JSON.stringify({
+              apiKeyHelper: 'fixture-helper',
+              hooks: { SessionStart: [] },
+              env: { UNRELATED_SETTING: 'fixture' },
+            }),
+          );
           const executable = join(env.PATH, 'claude');
           await writeFile(
             executable,
             `#!${process.execPath}
+const { readFileSync } = require('node:fs');
+const { deepStrictEqual } = require('node:assert');
 const readline = require('node:readline');
+const settingsIndex = process.argv.indexOf('--settings');
+deepStrictEqual(JSON.parse(readFileSync(process.argv[settingsIndex + 1], 'utf8')), {
+  apiKeyHelper: 'fixture-helper',
+});
 const lines = readline.createInterface({ input: process.stdin });
 lines.on('line', (raw) => {
   const frame = JSON.parse(raw);

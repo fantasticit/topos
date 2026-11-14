@@ -344,8 +344,12 @@ export function ModelPickStep(props: {
             手动输入模型标识
           </Button>
         )}
-        {props.canGoBack ? <Button onClick={props.onBack}>上一步</Button> : null}
-        <Button data-model-dialog-cancel="true" onClick={props.onCancel}>
+        {props.canGoBack ? (
+          <Button disabled={props.saving} onClick={props.onBack}>
+            上一步
+          </Button>
+        ) : null}
+        <Button disabled={props.saving} data-model-dialog-cancel="true" onClick={props.onCancel}>
           取消
         </Button>
         <WaitButton

@@ -216,7 +216,10 @@ export function ModelAddDialog(props: {
           </div>
         </div>
       }
-      onCancel={close}
+      closable={{ disabled: saving }}
+      keyboard={!saving}
+      mask={{ closable: !saving }}
+      onCancel={saving ? undefined : close}
     >
       <div
         className={styles.wizard}

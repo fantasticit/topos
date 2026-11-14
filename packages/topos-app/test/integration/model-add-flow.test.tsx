@@ -112,9 +112,13 @@ describe('添加模型', () => {
       inputModalities: ['text'],
       outputModalities: ['text'],
     };
+    const saving = Promise.withResolvers<unknown>();
     const action = vi.fn(async (method: string, _params: Record<string, unknown>) => {
       if (method === 'model.catalog.local-providers') {
         return [provider];
+      }
+      if (method === 'model.profile.create-many') {
+        return saving.promise;
       }
       return { entries: [entry] };
     });
@@ -147,6 +151,13 @@ describe('添加模型', () => {
       }),
     );
     expect(writes(action)).toEqual(['model.profile.create-many']);
+    const cancel = document.querySelector<HTMLButtonElement>('[data-model-dialog-cancel]')!;
+    await user.click(cancel);
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('[data-model-add-dialog]')).not.toBeNull();
+    expect(cancel.disabled).toBe(true);
+    saving.resolve({});
+    await waitFor(() => expect(document.querySelector('[data-model-add-dialog]')).toBeNull());
   });
 
   it('目录缺项时手动输入当前渠道已有模型，解析结果不能绕过跳过判定', async () => {

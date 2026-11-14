@@ -342,7 +342,8 @@ function sharedApiProfileOf(doc: ModelProfileDoc): ReturnType<typeof currentMode
   const previous = currentModelProfile({ ...doc, currentId: doc.previousApiId ?? null });
   return previous !== null &&
     previous.profile.protocol !== 'local-client' &&
-    isModelCompatible(previous.profile, MAIN_MODEL_REQUIREMENTS)
+    (previous.profile.purpose === 'unclassified' ||
+      isModelCompatible(previous.profile, MAIN_MODEL_REQUIREMENTS))
     ? previous
     : null;
 }

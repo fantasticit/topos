@@ -50,6 +50,7 @@ async function plantSharedProfile(
   temp: TempHome,
   overrides: {
     readonly currentId?: string | null;
+    readonly purpose?: 'chat' | 'unclassified';
     readonly auth?: 'bearer' | 'none';
     readonly thinking?: unknown;
     readonly contextWindow?: number;
@@ -76,11 +77,11 @@ async function plantSharedProfile(
           channelId: 'c1',
           displayName: '桌面端配的那个',
           remoteModelId: '共用模型',
-          purpose: 'chat',
+          purpose: overrides.purpose ?? 'chat',
           inputModalities: overrides.inputModalities ?? ['text'],
           outputModalities: ['text'],
           defaults: {
-            purpose: 'chat',
+            purpose: overrides.purpose ?? 'chat',
             temperature: 0.2,
             topP: 0.8,
             maxOutputTokens: 4096,
@@ -161,52 +162,59 @@ describe('命令行读共用的模型档案', () => {
     });
   });
 
-  it('桌面改用本机模型后命令行仍读取此前共用的 API 模型', async () => {
-    const temp = home();
-    await plantSharedProfile(temp);
-    const runtime = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
-    try {
-      const config = await readSystemConfig(runtime.docs);
-      const api = config.models.profiles[0]!;
-      const channel = {
-        id: 'local',
-        displayName: '本机',
-        protocol: 'local-client',
-        providerId: 'fixture',
-        baseUrl: '',
-        auth: 'none',
-      } as const;
-      const models = upsertModelProfile(upsertModelChannel(config.models, channel, undefined), {
-        ...api,
-        id: 'local-default',
-        channelId: channel.id,
-        defaults: { purpose: 'chat' },
+  it.each(['chat', 'unclassified'] as const)(
+    '桌面改用本机模型后命令行仍读取此前的 %s API 模型',
+    async (purpose) => {
+      const temp = home();
+      await plantSharedProfile(temp, { purpose });
+      const runtime = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
+      try {
+        const config = await readSystemConfig(runtime.docs);
+        const api = config.models.profiles[0]!;
+        const channel = {
+          id: 'local',
+          displayName: '本机',
+          protocol: 'local-client',
+          providerId: 'fixture',
+          baseUrl: '',
+          auth: 'none',
+        } as const;
+        const models = upsertModelProfile(upsertModelChannel(config.models, channel, undefined), {
+          ...api,
+          id: 'local-default',
+          channelId: channel.id,
+          purpose: 'chat',
+          defaults: { purpose: 'chat' },
+        });
+        const selected = selectModelProfile(models, 'local-default');
+        expect(selected?.currentId).toBe('local-default');
+        await runtime.docs.write(
+          SYSTEM_CONFIG_KEY,
+          JSON.stringify({ ...config, models: selected }),
+        );
+      } finally {
+        runtime.dispose();
+      }
+      expect((await settingsOf(temp)).endpoint).toMatchObject({
+        model: '共用模型',
+        apiKey: 'sk-共用',
       });
-      const selected = selectModelProfile(models, 'local-default');
-      expect(selected?.currentId).toBe('local-default');
-      await runtime.docs.write(SYSTEM_CONFIG_KEY, JSON.stringify({ ...config, models: selected }));
-    } finally {
-      runtime.dispose();
-    }
-    expect((await settingsOf(temp)).endpoint).toMatchObject({
-      model: '共用模型',
-      apiKey: 'sk-共用',
-    });
 
-    const editor = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
-    try {
-      const config = await readSystemConfig(editor.docs);
-      const models = upsertModelProfile(config.models, {
-        ...config.models.profiles.find((profile) => profile.id === 'p1')!,
-        purpose: 'embedding',
-        defaults: { purpose: 'embedding' },
-      });
-      await editor.docs.write(SYSTEM_CONFIG_KEY, JSON.stringify({ ...config, models }));
-    } finally {
-      editor.dispose();
-    }
-    expect((await settingsOf(temp)).endpoint).toBeUndefined();
-  });
+      const editor = openProcess({ home: temp.home, env: { [ENV_KEYS.home]: temp.home } });
+      try {
+        const config = await readSystemConfig(editor.docs);
+        const models = upsertModelProfile(config.models, {
+          ...config.models.profiles.find((profile) => profile.id === 'p1')!,
+          purpose: 'embedding',
+          defaults: { purpose: 'embedding' },
+        });
+        await editor.docs.write(SYSTEM_CONFIG_KEY, JSON.stringify({ ...config, models }));
+      } finally {
+        editor.dispose();
+      }
+      expect((await settingsOf(temp)).endpoint).toBeUndefined();
+    },
+  );
 
   it('环境变量仍然盖过共用档案——脚本化要能临时换个端点跑一次', async () => {
     const temp = home();
