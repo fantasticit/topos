@@ -28,13 +28,20 @@ describe('核心推送门禁', () => {
         ]),
       }),
     );
-    const files = ['packages/topos-host/package.json'];
     const workspaces = loadWorkspacePackages(root);
     for (const platform of ['linux', 'win32']) {
-      expect(coreTestPlansForChanges(files, files, workspaces, false, platform)).toContainEqual(
+      const host = ['packages/topos-host/package.json'];
+      expect(coreTestPlansForChanges(host, host, workspaces, false, platform)).toContainEqual(
         expect.objectContaining({
           packages: ['@topos/host'],
           tests: expect.arrayContaining(['test/package/dependency-audit.test.ts']),
+        }),
+      );
+      const core = ['packages/topos-core/package.json'];
+      expect(coreTestPlansForChanges(core, core, workspaces, false, platform)).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/core'],
+          tests: expect.arrayContaining(['test/package/package-manifest.test.ts']),
         }),
       );
     }

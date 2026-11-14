@@ -1,6 +1,12 @@
 {
   "vitest": [
     {
+      "sources": ["packages/topos-core/package.json"],
+      "workspace": "@topos/core",
+      "windowsTests": ["test/package/package-manifest.test.ts"],
+      "tests": ["test/package/package-manifest.test.ts"]
+    },
+    {
       "sources": ["packages/topos-core/src/composition/tools.ts"],
       "workspace": "@topos/core",
       "windowsTests": ["test/composition/denied-roots-wire.test.ts"],
