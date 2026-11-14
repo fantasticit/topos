@@ -55,6 +55,7 @@
         "packages/topos-core/src/tools/fs-write.ts",
         "packages/topos-core/src/tools/fs-edit.ts",
         "packages/topos-core/src/tools/guard.ts",
+        "packages/topos-core/src/scope/runtime-access.ts",
         "packages/topos-core/src/exec/classify.ts"
       ],
       "windowsTests": [
@@ -263,6 +264,7 @@
       "windowsSources": [
         "packages/topos-host/src/envelope.ts",
         "packages/topos-host/src/run-driver.ts",
+        "packages/topos-host/src/run-outcome.ts",
         "packages/topos-host/src/host.ts"
       ],
       "sources": [

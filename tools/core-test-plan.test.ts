@@ -232,6 +232,7 @@ describe('核心推送门禁', () => {
     );
     for (const [file, feature] of [
       ['envelope.ts', 'run-outcome'],
+      ['run-outcome.ts', 'run-outcome'],
       ['history-replay.ts', 'session-recovery'],
       ['session-adoption-queue.ts', 'session-recovery'],
       ['session-list.ts', 'session-recovery'],
@@ -293,6 +294,15 @@ describe('核心推送门禁', () => {
       expect.objectContaining({
         packages: ['@topos/core'],
         tests: expect.arrayContaining(['test/tools/credential-read.test.ts']),
+      }),
+    );
+    expect(windows('packages/topos-core/src/scope/runtime-access.ts')).toContainEqual(
+      expect.objectContaining({
+        packages: ['@topos/core'],
+        tests: expect.arrayContaining([
+          'test/scope/runtime-access.test.ts',
+          'test/tools/runtime-write.test.ts',
+        ]),
       }),
     );
     expect(windows('tools/core-test-plan.mjs')).toContainEqual(
