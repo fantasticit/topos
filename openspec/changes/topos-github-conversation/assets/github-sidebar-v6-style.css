@@ -1,0 +1,52 @@
+*{box-sizing:border-box}
+:root{--font:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font:14px/1.5 var(--font);color:#252527;background:#f1f1ef}
+body{margin:0}
+main{max-width:1016px;margin:auto;padding:42px 28px}
+.review-head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:7px 12px}
+.review-head p{grid-column:1/-1;margin:0;color:#626368;font-size:11px;font-weight:650;letter-spacing:.12em}
+.review-head h1{margin:0;font-size:34px;line-height:1.15;letter-spacing:-.035em}
+.review-head span,.review-note,figcaption{color:#5f6065;font-size:12px}
+.review-bar{margin:26px 0 18px;overflow:auto;padding:2px 0}
+.previews{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:24px;align-items:start}
+figure{margin:0;min-width:0}
+figcaption{margin-bottom:8px;font-weight:600}
+.panel{--surface:#fcfcfd;--toolbar:#f8f8fa;--text:#202124;--meta:#64666f;--line:#e6e6eb;--hover:#eeeef2;--success:#50705c;--warning:#8a6325;--error:#8c5359;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:400px;display:grid;grid-template-rows:52px 44px minmax(0,1fr) 44px;box-shadow:0 6px 22px rgba(32,33,36,.045)}
+.dark .panel{--surface:#1d1d21;--toolbar:#222226;--text:#efeff2;--meta:#a9aab4;--line:#34343b;--hover:#2e2e36;--success:#a1c3ae;--warning:#d2b47c;--error:#de9da3}
+.top,.bar,.footer{display:flex;align-items:center;padding:0 16px;justify-content:space-between;gap:8px;min-width:0}
+.top,.bar{background:var(--toolbar)}
+.top{border-bottom:1px solid var(--line)}
+.bar{border-bottom:1px solid var(--line)}
+.top .repo-button{padding-inline:6px 8px;font-size:14px;font-weight:630;min-width:0}
+.repo-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .icon-button,.pagination .icon-button{flex:none}
+.sync{display:inline-flex;align-items:center;gap:6px;color:var(--meta);font-size:12px;white-space:nowrap}
+.sync svg{flex:none}
+.list{overflow:auto;min-width:0;overscroll-behavior:contain;padding:8px 8px 12px}
+.item{display:grid;grid-template-columns:16px 38px minmax(0,1fr) 66px;align-items:center;gap:8px;min-height:40px;width:100%;border:0;border-radius:8px;background:transparent;padding:7px 8px;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.item:hover{background:var(--hover)}
+.item:focus-visible,.list:focus-visible{outline:2px solid var(--meta);outline-offset:-2px}
+.number,.time{font-size:12px;color:var(--meta);font-variant-numeric:tabular-nums}
+.time{text-align:right;white-space:nowrap}
+.item-title{font-size:14px;font-weight:540;overflow-wrap:anywhere}
+.state{color:var(--meta)}.state.merged{color:var(--success)}.state.closed{color:var(--error)}
+.footer{border-top:1px solid var(--line);font-size:12px;color:var(--meta)}
+.pagination,.feedback{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pagination{margin-left:auto;font-variant-numeric:tabular-nums}
+.pagination b{font-weight:600;color:var(--text)}
+.empty{display:grid;justify-items:start;gap:8px;padding:16px 8px;color:var(--meta)}
+.empty b{color:var(--text);font-weight:630}
+.empty div{display:flex;gap:8px;flex-wrap:wrap}
+.empty>svg{color:var(--warning)}
+.detail{height:400px;grid-row:1/-1;display:grid;grid-template-rows:52px minmax(0,1fr) 52px}
+.detail-content{padding:20px 24px;overflow:auto}
+.detail-content h2{margin:6px 0 16px;font-size:23px;line-height:1.28;letter-spacing:-.022em;overflow-wrap:anywhere}
+.detail-content h2:focus{outline:none}
+.detail-content h3{margin:18px 0 5px;font-size:14px}
+.detail-content p{margin:0;line-height:1.65}
+.eyebrow{display:flex;gap:10px;color:var(--meta);font-size:12px;font-variant-numeric:tabular-nums}
+.repair{justify-content:flex-end}
+.narrow .time{display:none}
+.narrow .item{grid-template-columns:16px 34px minmax(0,1fr)}
+.review-note{margin-top:16px}
+@media(max-width:760px){.previews{grid-template-columns:minmax(0,1fr)}.dark{max-width:340px}main{padding:24px 16px}}
+@media(max-width:470px){.time{display:none}.item{grid-template-columns:16px 34px minmax(0,1fr)}}
