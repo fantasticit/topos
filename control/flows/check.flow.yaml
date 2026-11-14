@@ -1,6 +1,7 @@
 id: check
 purpose: 校验项目原则送达、Sumi 接线和治理配置；机检（评审范围与受影响测试回执）通过后才派评审，评审引用该回执
 steps:
+  - use: gov/state-writable
   - use: core/agent-rules
     with: { required: true }
   - use: core/control-docs
@@ -75,3 +76,5 @@ steps:
       rubric: omission
       validationStep: review/validation
       auditOf: review/behavior
+  - id: review/dispatch
+    use: review/dispatch
