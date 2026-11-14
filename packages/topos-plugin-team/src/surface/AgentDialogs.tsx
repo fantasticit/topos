@@ -1,6 +1,7 @@
 import { Alert, Button, Input, Select } from 'antd';
 import { Check, Cloud } from '@phosphor-icons/react';
 import { useState } from 'react';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { idOf } from './agent-form.js';
@@ -69,6 +70,9 @@ function RemoteAgentForm(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const verify = async () => {
+    if (busy) {
+      return;
+    }
     if (url.trim() === '') {
       setError('请输入 Agent Card 地址。');
       return;
@@ -90,7 +94,7 @@ function RemoteAgentForm(props: {
     }
   };
   const save = async () => {
-    if (card === undefined) {
+    if (busy || card === undefined) {
       return;
     }
     setBusy(true);
@@ -144,6 +148,7 @@ function RemoteAgentForm(props: {
             <label>
               Agent Card 地址
               <Input
+                disabled={busy}
                 value={url}
                 placeholder="https://127.0.0.1:8443/.well-known/agent-card.json"
                 onChange={(event) => setUrl(event.target.value)}
@@ -152,6 +157,7 @@ function RemoteAgentForm(props: {
             <label>
               Bearer Token 环境变量
               <Input
+                disabled={busy}
                 value={tokenEnv}
                 placeholder="REMOTE_AGENT_TOKEN"
                 onChange={(event) => setTokenEnv(event.target.value)}
@@ -198,13 +204,13 @@ function RemoteAgentForm(props: {
       <div className={styles.formActions}>
         <Button onClick={props.onCancel}>取消</Button>
         {card === undefined ? (
-          <Button type="primary" loading={busy} onClick={() => void verify()}>
+          <WaitButton type="primary" waiting={busy} onClick={() => void verify()}>
             测试连接
-          </Button>
+          </WaitButton>
         ) : (
-          <Button type="primary" loading={busy} onClick={() => void save()}>
+          <WaitButton type="primary" waiting={busy} onClick={() => void save()}>
             保存 Agent
-          </Button>
+          </WaitButton>
         )}
       </div>
     </section>

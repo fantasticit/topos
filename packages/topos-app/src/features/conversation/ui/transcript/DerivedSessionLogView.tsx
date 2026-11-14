@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 /**
  * 卡片上那个**只读**的执行记录入口（U11 描述符块 `derived-session`），以及它点开之后那一屏。
  *
@@ -132,9 +133,9 @@ function LogBody(props: { block: PresentationDerivedSession; state: LogState }) 
         以下是{block.subject}在独立会话中的完整过程，仅供查阅，无法在此处回复或干预。
       </p>
       {state.phase === 'loading' ? (
-        <p className={replayStyles.hint} data-derived-session-log-loading="">
-          正在读取{block.subject}的执行记录……
-        </p>
+        <div data-derived-session-log-loading="">
+          <WaitSkeleton label={`正在读取${block.subject}的执行记录`} />
+        </div>
       ) : null}
       {state.phase === 'failed' ? (
         <p className={replayStyles.warning} data-derived-session-log-error="">

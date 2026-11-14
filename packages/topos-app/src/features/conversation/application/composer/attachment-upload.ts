@@ -1,5 +1,6 @@
 import {
   type AttachOutcome,
+  type UploadFeedback,
   type UploadFile,
   type UploadFilePath,
   type UploadedFile,
@@ -16,8 +17,9 @@ import {
 export async function uploadAsMention(
   file: File,
   upload: UploadFile<File>,
+  feedback?: UploadFeedback,
 ): Promise<AttachOutcome> {
-  return handedTo(async () => upload(file));
+  return handedTo(async () => (feedback === undefined ? upload(file) : upload(file, feedback)));
 }
 
 /**

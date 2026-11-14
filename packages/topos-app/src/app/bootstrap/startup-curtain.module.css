@@ -21,10 +21,6 @@
   background: hsl(var(--background));
 }
 
-.spinner {
-  color: hsl(var(--foreground) / 0.45);
-}
-
 .copy {
   display: flex;
   flex-direction: column;

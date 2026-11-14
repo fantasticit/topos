@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button } from 'antd';
 import { DownloadSimple, FolderOpen } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -59,6 +60,8 @@ export function DiagnosticsExportSection(props: {
 }) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const showProgress = useWaitIndicator(busy, undefined, 0);
+  const longer = useWaitIndicator(busy, 10_000, 0);
   const [done, setDone] = useState<DiagnosticsExportView | null>(null);
   const [error, setError] = useState('');
 
@@ -114,11 +117,14 @@ export function DiagnosticsExportSection(props: {
         <Button
           size="small"
           icon={<DownloadSimple size={13} />}
-          loading={busy}
+          aria-busy={busy}
+          aria-disabled={busy}
           aria-describedby={NOTICE_ID}
           data-diagnostics-export=""
           onClick={() => {
-            setPicking(true);
+            if (!busy) {
+              setPicking(true);
+            }
           }}
         >
           导出
@@ -132,6 +138,11 @@ export function DiagnosticsExportSection(props: {
           setPicking(false);
         }}
       />
+      {busy && showProgress ? (
+        <p className={cx(styles.hint)} role="status">
+          {longer ? '导出耗时比平时更长，仍在准备诊断文件。' : '正在准备诊断文件。'}
+        </p>
+      ) : null}
       {error === '' ? null : (
         // 诊断页存在的理由就是产出一段能贴进 bug 报告的文字，得让人抄得走。
         <p

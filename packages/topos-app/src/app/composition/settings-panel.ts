@@ -103,7 +103,7 @@ export function settingsPanelPropsOf(
     readonly keepAwake: boolean;
     readonly clientNotifications: boolean;
     readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
-    readonly onSaveName: (displayName: string) => void;
+    readonly onSaveName: (displayName: string) => void | Promise<void>;
     readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;

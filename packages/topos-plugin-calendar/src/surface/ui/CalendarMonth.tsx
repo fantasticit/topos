@@ -1,3 +1,5 @@
+import { Skeleton } from 'antd';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useEffect, useMemo, useRef } from 'react';
 import { CaretDoubleUp, Minus, CaretDown } from '@phosphor-icons/react';
 import { calendarPreview, inactiveItem, PRIORITY_LABEL } from '../model/calendar-preview.js';
@@ -6,14 +8,17 @@ import styles from './calendar.module.css';
 export function CalendarMonth({
   day,
   items,
+  loading = false,
   onSelect,
   onOpen,
 }: {
   day: string;
   items: readonly CalendarItem[];
+  loading?: boolean;
   onSelect: (day: string) => void;
   onOpen?: (day: string) => void;
 }) {
+  const placeholder = useWaitIndicator(loading, undefined, 0) && loading;
   const grid = useRef<HTMLDivElement>(null);
   const keyboardFocus = useRef(false);
   const grouped = useMemo(() => calendarPreview(items), [items]);
@@ -43,7 +48,11 @@ export function CalendarMonth({
             data-outside={date.slice(0, 7) !== day.slice(0, 7)}
             aria-pressed={date === day}
             aria-current={date === today ? 'date' : undefined}
-            aria-label={`${date}，${count} 项事项${count ? `，${entries.slice(0, 3).map(itemLabel).join('；')}` : ''}`}
+            aria-label={
+              loading
+                ? date
+                : `${date}，${count} 项事项${count ? `，${entries.slice(0, 3).map(itemLabel).join('；')}` : ''}`
+            }
             tabIndex={date === day ? 0 : -1}
             onClick={() => (onOpen ?? onSelect)(date)}
             onKeyDown={(event) => {
@@ -67,6 +76,7 @@ export function CalendarMonth({
               {Number(date.slice(-2))}
             </time>
             <span className={styles.dayEntries ?? ''}>
+              {placeholder ? <Skeleton active title={false} paragraph={{ rows: 1 }} /> : null}
               {entries.slice(0, 3).map((item) => {
                 const Icon = { high: CaretDoubleUp, normal: Minus, low: CaretDown }[item.priority];
                 const label = itemLabel(item);

@@ -1,4 +1,5 @@
-import { Alert, Button, Spin } from 'antd';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button } from 'antd';
 import { FileText, ListChecks, ShieldCheck, Sliders } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -72,10 +73,30 @@ export function SecurityCenter(props: {
     }
   }, [loadAudit, tab]);
   if (loading) {
-    return <Spin data-security-loading />;
+    return (
+      <div data-security-loading>
+        <WaitSkeleton label="正在读取安全中心" />
+      </div>
+    );
   }
   if (overview === null) {
-    return <Alert type="error" showIcon title={error || '安全治理数据不可用。'} />;
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title={error || '安全治理数据不可用。'}
+        action={
+          <Button
+            onClick={() => {
+              setLoading(true);
+              void refresh();
+            }}
+          >
+            重试
+          </Button>
+        }
+      />
+    );
   }
   return (
     <div className={styles.center} data-security-center>

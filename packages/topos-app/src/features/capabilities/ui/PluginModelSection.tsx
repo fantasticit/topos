@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Alert } from 'antd';
 import { useState } from 'react';
 
 import { isListedModelCompatible } from '@/features/models/model/index.js';
@@ -76,15 +77,15 @@ export function PluginModelSection(props: {
       <Alert type="info" showIcon title="配置将在下一次运行时生效，当前任务不会中途切换模型。" />
       {editable ? (
         <div className={styles.actions}>
-          <Button
+          <WaitButton
             type="primary"
             data-plugin-config-model-save="true"
-            loading={saving}
+            waiting={saving}
             disabled={!dirty || invalid}
             onClick={() => void save()}
           >
             保存
-          </Button>
+          </WaitButton>
         </div>
       ) : null}
     </section>

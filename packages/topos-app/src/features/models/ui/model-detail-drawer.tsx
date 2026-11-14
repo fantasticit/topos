@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { AppDrawer } from '../../../shared/ui/AppOverlay.js';
@@ -237,15 +238,15 @@ function DetailBody(props: {
           {model.references.length === 0 ? '未被任何功能使用' : model.references.join('、')}
         </p>
         {canDefault ? (
-          <Button
+          <WaitButton
             size="small"
             data-model-select-default={model.id}
             disabled={props.selection.disabled}
-            loading={props.selection.pendingId === model.id}
+            waiting={props.selection.pendingId === model.id}
             onClick={() => props.selection.select(model.id)}
           >
             设为默认对话模型
-          </Button>
+          </WaitButton>
         ) : null}
       </section>
       <section>

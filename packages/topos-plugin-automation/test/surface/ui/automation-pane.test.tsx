@@ -67,6 +67,15 @@ describe('我的任务、模板与运行记录', () => {
     expect(onRunNow).toHaveBeenCalledWith('daily-report');
 
     view.rerender(
+      <AutomationPane
+        automation={running({ tasks: [DAILY], onRunNow, runningTaskId: DAILY.taskId })}
+      />,
+    );
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    await userEvent.click(button);
+    expect(onRunNow).toHaveBeenCalledTimes(1);
+
+    view.rerender(
       <AutomationPane automation={running({ tasks: [{ ...DAILY, enabled: false }], onRunNow })} />,
     );
     expect(

@@ -50,8 +50,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(
           sandboxMode="workspace-write"
           placement="transcript"
           dispatch={() => undefined}
-          onUpload={() =>
+          onUpload={(file, feedback) =>
             new Promise((resolve) => {
+              feedback?.onProgress(Math.floor(file.size / 2));
               finishUpload = () => resolve({ path: 'uploads/report.pdf' });
             })
           }

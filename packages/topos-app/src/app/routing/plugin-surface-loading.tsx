@@ -84,7 +84,6 @@ function SurfaceSkeleton({ compact }: { readonly compact: boolean }) {
   }
   return (
     <section className={styles.skeleton} data-surface-state="loading" role="status">
-      <b className={styles.spinner} aria-hidden="true" />
       <span>正在加载界面…</span>
       <i />
       <i />

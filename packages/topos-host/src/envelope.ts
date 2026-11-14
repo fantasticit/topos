@@ -5,14 +5,44 @@ import {
   wireFrameOf,
 } from '@topos/core/protocol';
 
+import type { ToposHost } from './host.js';
+import type { SessionRecord } from './session-table.js';
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
 export function broadcastEnvelope(
   listeners: Iterable<(envelope: AgentEnvelope) => void>,
   envelope: AgentEnvelope,
+  attached?: ReadonlyMap<(envelope: AgentEnvelope) => void, ReadonlySet<string>>,
+  exceptSubscribersTo?: string,
 ): void {
   for (const listener of listeners) {
-    deliverEnvelope(listener, envelope);
+    if (exceptSubscribersTo === undefined || !attached?.get(listener)?.has(exceptSubscribersTo)) {
+      deliverEnvelope(listener, envelope);
+    }
+  }
+}
+
+/** 相位广播给所有客户端，用户原文只发送给会话订阅者。 */
+export function publishStatus(
+  host: ToposHost,
+  sessionId: string,
+  phase: SessionPhase,
+  reason?: string,
+  stopped?: boolean,
+  failedUserFrameId?: string,
+  failedInputText?: string,
+): void {
+  host.sessions.setPhase(sessionId, phase);
+  const record = host.sessions.require(sessionId);
+  const status = {
+    ...statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId),
+    statusRevision: record.statusRevision,
+  };
+  const scoped = failedInputText === undefined ? status : { ...status, failedInputText };
+  record.lastStatus = scoped;
+  host.broadcast(status, scoped === status ? undefined : status.sessionId);
+  if (scoped !== status) {
+    host.deliverScoped(status.sessionId, scoped);
   }
 }
 
@@ -55,6 +85,9 @@ export function parseEnvelope(raw: unknown): AgentEnvelope {
       phase: body.phase as SessionPhase,
       ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
       ...(body.stopped === true ? { stopped: true } : {}),
+      ...(typeof body.failedUserFrameId === 'string'
+        ? { failedUserFrameId: body.failedUserFrameId }
+        : {}),
     };
   }
   throw new Error('无法识别的 agent 信封。');
@@ -94,14 +127,25 @@ export function statusEnvelope(
   phase: SessionPhase,
   reason?: string,
   stopped?: boolean,
-): AgentEnvelope {
+  failedUserFrameId?: string,
+): Extract<AgentEnvelope, { type: 'status' }> {
   return {
     type: 'status',
     sessionId,
     phase,
     ...(reason === undefined ? {} : { reason }),
     ...(stopped === true ? { stopped: true } : {}),
+    ...(failedUserFrameId === undefined ? {} : { failedUserFrameId }),
   };
+}
+
+export function sessionStatusSnapshot(session: SessionRecord): ReturnType<typeof statusEnvelope> {
+  return (
+    session.lastStatus ?? {
+      ...statusEnvelope(session.sessionId, session.phase),
+      statusRevision: session.statusRevision,
+    }
+  );
 }
 
 export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope {

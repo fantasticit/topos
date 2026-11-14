@@ -1,5 +1,6 @@
 import { Alert, Button, Select, Tag } from 'antd';
 import { ArrowSquareOut, ShieldCheck, ShieldWarning, Stack } from '@phosphor-icons/react';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useState } from 'react';
 
 import type { ApprovalMode } from '@topos/core/protocol';
@@ -23,6 +24,7 @@ export function SecurityOverviewPane(props: {
   readonly onOpenPlugins?: (() => void) | undefined;
 }) {
   const { busy: saving, error, perform } = useSecurityOperation();
+  const showSaving = useWaitIndicator(saving);
   const [modeScope, setModeScope] = useState<'user' | 'workspace'>(
     props.port.workspaceId ? 'workspace' : 'user',
   );
@@ -72,7 +74,8 @@ export function SecurityOverviewPane(props: {
         <Select
           aria-label="当前工作区审批模式"
           value={modeScope === 'user' ? props.overview.userSettings.mode : settings.mode}
-          loading={saving}
+          loading={showSaving}
+          aria-busy={saving}
           disabled={saving}
           onChange={(mode) => void setMode(mode)}
           options={Object.entries(APPROVAL_MODE_LABELS).map(([value, label]) => ({ value, label }))}

@@ -134,14 +134,39 @@
   width: 100%;
 }
 
-.uploading {
+.uploadStatus {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  inset-inline: 8px;
+  bottom: calc(100% + 6px);
+  z-index: var(--z-raised);
+  max-height: 30vh;
+  overflow: auto;
+  pointer-events: none;
+}
+
+.uploading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--material-edge);
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  pointer-events: auto;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.uploadEstimate {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+.uploading > :global(.ant-progress) {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .toolbar {

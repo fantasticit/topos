@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * 「网页访问」配置二级页里本插件的两节（`openspec/changes/topos-web-config-ui` S-WEB-02 ～ 07，v1.1 已确认）。
  *
@@ -158,15 +159,15 @@ function SettingsForm(props: {
       />
       <NetworkSection view={view} draft={draft} rejection={rejection} onEdit={edit} />
       <div className={styles.buttons}>
-        <Button
+        <WaitButton
           type="primary"
           data-web-save="true"
-          loading={state.kind === 'saving'}
+          waiting={state.kind === 'saving'}
           disabled={!dirty}
           onClick={save}
         >
           保存
-        </Button>
+        </WaitButton>
         <Button
           data-web-discard="true"
           disabled={!dirty || state.kind === 'saving'}

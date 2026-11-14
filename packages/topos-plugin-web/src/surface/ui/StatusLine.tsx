@@ -2,7 +2,7 @@
  * 一行状态（S-WEB-06）。可用与直连是一句说明、不摆标记；偏离缺省的档带图形 + 标题文字，颜色只是第三重。
  */
 import { WarningCircle } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 
 import type { StatusCopy } from './status-copy.js';
 import styles from './web-settings.module.css';
@@ -40,13 +40,13 @@ export function StatusLine(props: {
         <p className={styles.why}>{copy.why}</p>
         {copy.resetProvider === true && props.onResetProvider !== undefined ? (
           <div className={styles.actions}>
-            <Button
+            <WaitButton
               data-web-reset-provider="true"
-              loading={props.resetting === true}
+              waiting={props.resetting === true}
               onClick={props.onResetProvider}
             >
               恢复默认搜索服务
-            </Button>
+            </WaitButton>
           </div>
         ) : null}
       </div>

@@ -34,7 +34,8 @@ import {
   broadcastEnvelope,
   deliverEnvelope,
   deliverScopedEnvelope,
-  statusEnvelope,
+  publishStatus,
+  sessionStatusSnapshot,
 } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { replayHistoricalPrefix } from './history-replay.js';
@@ -277,11 +278,15 @@ export class ToposHost {
    * 「还有没有活儿在跑」交给界面自己看：插件卡的活动摘要还是「运行中」就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
-  emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
-    this.sessions.setPhase(sessionId, phase);
-    // 那个三元本来就有一份在 `envelope.ts`（`statusEnvelope`）——这里再写一遍，
-    // 就是同一个信封形状的第二个真相源。
-    this.broadcast(statusEnvelope(sessionId, phase, reason, stopped));
+  emitStatus(
+    sessionId: string,
+    phase: SessionPhase,
+    reason?: string,
+    stopped?: boolean,
+    failedUserFrameId?: string,
+    failedInputText?: string,
+  ): void {
+    publishStatus(this, sessionId, phase, reason, stopped, failedUserFrameId, failedInputText);
   }
 
   /**
@@ -290,8 +295,8 @@ export class ToposHost {
    * 与 `emitFrame` 的区别是范围：帧属于某一条会话、要按序号去重、只发给 `attach`
    * 过它的人；这里这几种（相位、会话新增、客户端配置变更）谁都收得到。
    */
-  private broadcast = (envelope: AgentEnvelope): void =>
-    broadcastEnvelope(this.listeners, envelope);
+  broadcast = (envelope: AgentEnvelope, exceptSubscribersTo?: string): void =>
+    broadcastEnvelope(this.listeners, envelope, this.attached, exceptSubscribersTo);
 
   /**
    * 桌面客户端自己的状态被改了（今天只有外观一种）。**广播给所有连着的客户端**。
@@ -405,9 +410,7 @@ export class ToposHost {
        * 历史帧重新塞满。
        */
       deliverEnvelope(listener, {
-        type: 'status',
-        sessionId,
-        phase: session.phase,
+        ...sessionStatusSnapshot(session),
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
       });
       /*
@@ -878,12 +881,19 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    if (input.pluginPreparationComplete !== true) {
-      this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+    const userFrame =
+      input.pluginPreparationComplete === true ? undefined : userTurnFrame(input.text, input.at);
+    if (userFrame !== undefined) {
+      this.emitFrame(sessionId, userFrame);
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
-      await this.driver(this, { ...input, sessionId, budgetLease });
+      await this.driver(this, {
+        ...input,
+        sessionId,
+        budgetLease,
+        userFrameId: userFrame?.runId ?? input.userFrameId,
+      });
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**

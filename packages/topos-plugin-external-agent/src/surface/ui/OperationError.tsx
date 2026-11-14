@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd';
+import { Alert } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import styles from './monitor.module.css';
 
 export function ErrorDetails({ error }: { error: string }) {
@@ -25,14 +26,13 @@ export function OperationError(props: {
         <div className={styles.stack}>
           <p>{props.guidance}</p>
           {props.retry ? (
-            <Button
+            <WaitButton
               className={styles.feedbackAction ?? ''}
-              loading={props.busy ?? false}
-              disabled={props.busy ?? false}
+              waiting={props.busy === true}
               onClick={props.retry}
             >
               重新加载
-            </Button>
+            </WaitButton>
           ) : null}
           <ErrorDetails error={props.error} />
         </div>

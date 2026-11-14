@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Button, Modal } from 'antd';
 import { useRef } from 'react';
 
@@ -38,9 +39,9 @@ export function SkillRemoveDialog(props: {
           <Button ref={cancel} autoFocus onClick={props.onCancel}>
             取消
           </Button>
-          <Button danger type="primary" loading={props.busy} onClick={props.onConfirm}>
+          <WaitButton danger type="primary" waiting={props.busy} onClick={props.onConfirm}>
             删除
-          </Button>
+          </WaitButton>
         </>
       }
     >

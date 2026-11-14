@@ -49,7 +49,7 @@ interface GeneralCenterProps {
   readonly displayName?: string | undefined;
   readonly keepAwake: boolean;
   readonly clientNotifications: boolean;
-  readonly onSaveName: (displayName: string) => void;
+  readonly onSaveName: (displayName: string) => void | Promise<void>;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
 }

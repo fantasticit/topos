@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Input, Select } from 'antd';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { ArrowRight, DotsSixVertical, Plus, Trash } from '@phosphor-icons/react';
@@ -208,9 +209,14 @@ export function TeamBuilder(props: {
       footer={
         <div className={styles.actions}>
           <Button onClick={props.onClose}>取消</Button>
-          <Button type="primary" loading={saving} disabled={avatarBusy} onClick={() => void save()}>
+          <WaitButton
+            type="primary"
+            waiting={saving}
+            disabled={avatarBusy}
+            onClick={() => void save()}
+          >
             {initial === undefined ? '创建小队' : '保存更改'}
-          </Button>
+          </WaitButton>
         </div>
       }
       onCancel={props.onClose}

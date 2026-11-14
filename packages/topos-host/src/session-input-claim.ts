@@ -162,14 +162,16 @@ export async function claimSessionInput(
     await log.append([sessionHolderEvent(result.plugin.id, Date.now())]);
     rememberSessionHolder(host, sessionId, result.plugin.id);
   }
-  recordSessionClaim(host, sessionId, result.plugin.id);
-  host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+  const claim = recordSessionClaim(host, sessionId, result.plugin.id);
+  const userFrame = userTurnFrame(input.text, input.at);
+  claim.userFrameIds.set(input.id, userFrame.runId);
+  host.emitFrame(sessionId, userFrame);
   host.emitStatus(sessionId, 'running');
   try {
     result.start();
   } catch (error) {
     releaseSessionClaim(host, sessionId);
-    host.emitStatus(sessionId, 'idle', String(error));
+    host.emitStatus(sessionId, 'idle', String(error), undefined, userFrame.runId);
     throw error;
   }
   return true;

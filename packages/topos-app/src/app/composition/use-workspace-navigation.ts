@@ -1,3 +1,4 @@
+import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
@@ -212,7 +213,7 @@ function fileOpenersOf(
       if (current === request.current) {
         setPending({ sessionId, value: target.name });
       }
-    }, 180);
+    }, WAIT_FEEDBACK_DELAY_MS);
     void openFileTarget(
       target,
       ports,

@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Checkbox, Input, Space } from 'antd';
 import { ArrowLeft, CheckCircle } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
@@ -150,9 +151,9 @@ export function McpImporter(props: {
                 >
                   返回修改
                 </Button>
-                <Button
+                <WaitButton
                   type="primary"
-                  loading={busy}
+                  waiting={busy}
                   disabled={
                     busy || (review.items.some((item) => item.status === 'conflict') && !replace)
                   }
@@ -160,7 +161,7 @@ export function McpImporter(props: {
                   onClick={() => void run()}
                 >
                   确认导入
-                </Button>
+                </WaitButton>
               </Space>
             </div>
           </section>

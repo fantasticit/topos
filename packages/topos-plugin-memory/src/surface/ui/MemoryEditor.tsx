@@ -1,4 +1,5 @@
-import { Alert, Button, Input, Switch } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Alert, Input, Switch } from 'antd';
 import { useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import type { EditableMemoryRecord, PersistentMemoryScope } from '../model/memory-types.js';
@@ -57,15 +58,15 @@ export function MemoryEditor(props: {
       keyboard={!saving}
       maskClosable={!saving}
       footer={
-        <Button
+        <WaitButton
           type="primary"
-          loading={saving}
+          waiting={saving}
           disabled={text.trim() === ''}
           data-memory-save
           onClick={() => void save()}
         >
           保存
-        </Button>
+        </WaitButton>
       }
     >
       <div className={styles.editor} data-memory-editor={record?.id ?? 'new'}>

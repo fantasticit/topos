@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, Checkbox } from 'antd';
 import { useEffect, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
@@ -68,11 +69,11 @@ export function ModelProfileEditor(props: {
         <Button key="cancel" onClick={props.onClose}>
           取消
         </Button>,
-        <Button
+        <WaitButton
           key="save"
           type="primary"
           data-model-save="true"
-          loading={busy}
+          waiting={busy}
           disabled={busy || !ready}
           onClick={() => {
             setBusy(true);
@@ -84,7 +85,7 @@ export function ModelProfileEditor(props: {
           }}
         >
           保存
-        </Button>,
+        </WaitButton>,
       ]}
     >
       <div data-model-editor="true">

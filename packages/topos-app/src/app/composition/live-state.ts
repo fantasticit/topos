@@ -1,3 +1,4 @@
+import { keepLiveSessionDetails, olderStatus } from './live-session-details.js';
 import {
   applyFrameWith,
   applyQueueEnvelope,
@@ -31,7 +32,7 @@ import {
   type PluginCommandListing,
   type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
-import type { AgentEnvelope, SessionPhase } from '../../platform/host/contracts/client-envelope.js';
+import type { AgentEnvelope } from '../../platform/host/contracts/client-envelope.js';
 
 /*
  * 线上信封的形状与那一关逐字段重建住在 `client-envelope.ts`：这个文件顶在有效行上限上，
@@ -169,6 +170,12 @@ export interface LiveState {
 
 export type LiveAction =
   | { readonly type: 'connected'; readonly connected: boolean }
+  | {
+      readonly type: 'workspace-name';
+      readonly id: string;
+      readonly name: string;
+      readonly expected: string;
+    }
   | {
       readonly type: 'error';
       readonly message: string;
@@ -317,6 +324,9 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     return {
       ...state,
       connected: action.connected,
+      sessions: action.connected
+        ? state.sessions
+        : state.sessions.map((session) => ({ ...session, statusRevision: undefined })),
       lastError: clearConnectionError ? '' : state.lastError,
       lastErrorCode: clearConnectionError ? '' : state.lastErrorCode,
       lastErrorSource: clearConnectionError ? 'action' : state.lastErrorSource,
@@ -336,6 +346,16 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       lastErrorSessionId: action.sessionId ?? '',
     };
   }
+  if (action.type === 'workspace-name') {
+    return {
+      ...state,
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id === action.id && workspace.name === action.expected
+          ? { ...workspace, name: action.name }
+          : workspace,
+      ),
+    };
+  }
   if (action.type === 'hydrate') {
     const hydrated =
       action.pluginCommandsRead === 'failed'
@@ -348,7 +368,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     if (action.sessions === undefined) {
       return next;
     }
-    return { ...next, sessions: keepSessionTitles(state.sessions, next.sessions) };
+    return { ...next, sessions: keepLiveSessionDetails(state.sessions, next.sessions) };
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
@@ -442,25 +462,16 @@ export function upsertSession(state: LiveState, session: UiSession): LiveState {
   return { ...state, sessions: [...without, session], transcripts };
 }
 
-function keepSessionTitles(
-  current: readonly UiSession[],
-  incoming: readonly UiSession[],
-): readonly UiSession[] {
-  const previous = new Map(current.map((session) => [session.sessionId, session.preview]));
-  return incoming.map((session) => {
-    if (session.preview !== undefined && session.preview !== '') {
-      return session;
-    }
-    const kept = previous.get(session.sessionId);
-    if (kept === undefined || kept === '') {
-      return session;
-    }
-    return { ...session, preview: kept };
-  });
-}
-
-function isEndedPhase(phase: SessionPhase): boolean {
-  return phase === 'idle' || phase === 'error';
+function runOutcomeOf(
+  envelope: Extract<AgentEnvelope, { type: 'status' }>,
+): UiSession['runOutcome'] {
+  if (envelope.stopped === true) {
+    return 'stopped';
+  }
+  if (envelope.phase === 'error' || (envelope.phase === 'idle' && envelope.reason)) {
+    return 'failed';
+  }
+  return undefined;
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
@@ -519,14 +530,28 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     });
   }
   if (envelope.type === 'status') {
-    const ended = isEndedPhase(envelope.phase);
+    const ended = envelope.phase === 'idle' || envelope.phase === 'error';
+    const pendingOnly =
+      envelope.pending !== undefined &&
+      envelope.reason === undefined &&
+      envelope.stopped === undefined &&
+      envelope.failedUserFrameId === undefined;
     return {
       ...state,
       sessions: state.sessions.map((session) =>
-        session.sessionId === envelope.sessionId
+        session.sessionId === envelope.sessionId &&
+        !olderStatus(envelope.statusRevision, session.statusRevision)
           ? {
               ...session,
               phase: envelope.phase,
+              statusRevision: envelope.statusRevision ?? session.statusRevision,
+              ...(pendingOnly && envelope.phase === session.phase
+                ? {}
+                : {
+                    runOutcome: runOutcomeOf(envelope),
+                    failedUserFrameId: envelope.failedUserFrameId,
+                    failedInputText: envelope.failedInputText,
+                  }),
               // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
               // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
               ...(ended ? { pendingRequests: [] } : {}),

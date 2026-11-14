@@ -42,6 +42,7 @@ export interface LibraryService {
     rows: readonly LibraryRow[],
     targetWorkspaceId: string,
     signal: AbortSignal,
+    onPrepared?: (count: number) => void,
   ): Promise<void>;
 }
 
@@ -168,7 +169,7 @@ export function createLibraryService(client: LibrarySurfaceCalls): LibraryServic
     async remove(id, workspaceId) {
       await client.callControl('library.delete', { id, workspaceId, confirmed: true });
     },
-    async addToTask(rows, targetWorkspaceId, signal) {
+    async addToTask(rows, targetWorkspaceId, signal, onPrepared) {
       signal.throwIfAborted();
       const mentions: string[] = [];
       for (const row of rows) {
@@ -193,7 +194,9 @@ export function createLibraryService(client: LibrarySurfaceCalls): LibraryServic
             label: row.name.split('/').at(-1) ?? row.name,
           }),
         );
+        onPrepared?.(mentions.length);
       }
+      signal.throwIfAborted();
       if (mentions.length > 0) {
         await client.call('composer.insertText', { text: `${mentions.join(' ')} ` });
       }

@@ -51,6 +51,14 @@
   margin: 16px 0;
   text-align: center;
 }
+.imageSlot {
+  display: block;
+  min-height: 72px;
+  border-radius: var(--radius-control);
+}
+.imageSlot[data-wiki-image-placeholder='true'] {
+  background: hsl(var(--muted));
+}
 .imageError {
   display: flex;
   align-items: center;

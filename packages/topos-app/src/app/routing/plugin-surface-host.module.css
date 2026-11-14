@@ -89,30 +89,9 @@
   display: none;
 }
 
-/* 减少动态效果时：圆环静止、占位条不脉冲，只剩静态表达（UX S4）。 */
-.spinner {
-  display: block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 2px solid hsl(var(--foreground) / 0.18);
-  border-top-color: hsl(var(--foreground) / 0.56);
-  border-radius: 50%;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .skeleton i {
     animation: surface-pulse 1.4s ease-in-out infinite alternate;
-  }
-
-  .spinner {
-    animation: surface-spin 0.9s linear infinite;
-  }
-}
-
-@keyframes surface-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

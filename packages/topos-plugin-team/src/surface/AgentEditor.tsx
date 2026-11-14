@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * **创建与编辑一个 Agent 的表单。**
  *
@@ -288,9 +289,14 @@ export function AgentEditorView(props: {
       footer={
         <div className={styles.actions}>
           <Button onClick={props.onDone}>取消</Button>
-          <Button type="primary" loading={busy} disabled={avatarBusy} onClick={() => void save()}>
+          <WaitButton
+            type="primary"
+            waiting={busy}
+            disabled={avatarBusy}
+            onClick={() => void save()}
+          >
             保存 Agent
-          </Button>
+          </WaitButton>
         </div>
       }
       onCancel={props.onDone}

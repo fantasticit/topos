@@ -300,6 +300,36 @@ describe('执行详情接线', () => {
     queue: [],
   };
 
+  it('首读待定或失败时不显示日志空态，重试可读取日志', async () => {
+    const port = createExternalAgentPort(bridgeClient({ call: vi.fn() } as unknown as HostBridge))!;
+    let fail!: (error: Error) => void;
+    const loaded = [log('submitted', { text: '测试' })];
+    const logs = vi
+      .fn<typeof port.logs>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      )
+      .mockResolvedValue(loaded);
+    render(
+      <ExternalTaskDetails
+        port={{ ...port, logs }}
+        task={task}
+        sessionId="owner"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: '执行日志' }));
+    await waitFor(() => expect(logs).toHaveBeenCalledOnce());
+    expect(document.querySelector('[data-execution-log-empty]')).toBeNull();
+    fail(new Error('连接中断'));
+    fireEvent.click(await screen.findByRole('button', { name: '重试读取日志' }));
+    await waitFor(() => expect(document.querySelector('[data-execution-step]')).not.toBeNull());
+    expect(logs).toHaveBeenCalledTimes(2);
+  });
+
   it('切到「执行日志」后拿到的是时间线，不是原始记录转储', async () => {
     seq = 0;
     const rows = [log('submitted', { text: '你好' }), ...tool('t1', false)];

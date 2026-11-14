@@ -34,6 +34,18 @@ const filePreview = [
     ],
   ],
 ];
+const waitFeedback = [
+  [
+    APP,
+    [
+      'test/shared/lib/use-wait-indicator.test.ts',
+      'test/integration/composer-upload-height.browser.test.ts',
+      'test/app/routing/plugin-surface-host.test.tsx',
+    ],
+  ],
+  ['@topos/plugin-mcp', ['test/surface/ui/mcp-settings.test.tsx']],
+  ['@topos/plugin-calendar', ['test/surface/ui/calendar-page.test.tsx']],
+];
 const antdTheme = [
   [
     APP,
@@ -56,6 +68,25 @@ const TARGETS = new Map([
   ['shared/ui/PaneTabs.tsx', paneTabs],
   ['shared/ui/pane-tabs.module.css', paneTabs],
   ['shared/file-preview/ui/FilePreviewPane.tsx', filePreview],
+  ['shared/file-preview/ui/CodePreview.tsx', filePreview],
+  [
+    'shared/file-preview/ui/PptxPreview.tsx',
+    [
+      [
+        APP,
+        [
+          'test/features/file-preview/ui/pptx-preview-loading.test.tsx',
+          'test/integration/pptx-preview.browser.test.ts',
+        ],
+      ],
+    ],
+  ],
+  ['shared/ui/WaitButton.tsx', waitFeedback],
+  ['shared/ui/WaitSkeleton.tsx', waitFeedback],
+  ['shared/ui/RefreshIcon.tsx', waitFeedback],
+  ['shared/ui/use-wait-indicator.ts', waitFeedback],
+  ['shared/ui/wait-feedback.module.css', waitFeedback],
+
   [
     'shared/file-preview/ui/file-preview-pane.module.css',
     [...filePreview, [APP, ['test/integration/library-preview-overflow.test.ts']]],

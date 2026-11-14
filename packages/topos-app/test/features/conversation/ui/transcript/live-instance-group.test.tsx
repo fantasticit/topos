@@ -107,7 +107,11 @@ describe('一组实时卡实例', () => {
     const group = view.container.querySelector('[data-live-instance]');
     expect(group?.getAttribute('data-live-instance')).toBe('loading');
     expect(group?.getAttribute('data-live-owner')).toBe(OWNER);
-    expect(screen.getByRole('status').textContent).toContain('正在载入「示例卡片」');
+    expect(
+      screen
+        .getAllByRole('status')
+        .some((node) => node.textContent?.includes('正在载入「示例卡片」')),
+    ).toBe(true);
     expect(renders.at(-1)?.instances).toEqual([
       { key: 'm1', payload: { key: 'm1' } },
       { key: 'm2', payload: { key: 'm2' } },

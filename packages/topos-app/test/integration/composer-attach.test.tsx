@@ -493,3 +493,39 @@ it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', a
     expect(document.querySelector('[data-attachment-card="uploads/second.txt"]')).not.toBeNull(),
   );
 });
+
+it('上传取消入口停止该文件并解除输入框发送限制', async () => {
+  const upload = vi.fn(
+    (_file: File, feedback?: { signal: AbortSignal; onProgress: (bytes: number) => void }) =>
+      new Promise<undefined>((resolve) => {
+        feedback?.onProgress(1);
+        feedback?.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+      }),
+  );
+  render(composer({ onUpload: upload }));
+  fireEvent.change(document.querySelector('[data-composer-attach-input]')!, {
+    target: { files: [pick('中止.txt', '内容')] },
+  });
+  await waitFor(() => expect(document.querySelector('[data-attachment-uploading]')).not.toBeNull());
+  fireEvent.click(document.querySelector('[data-attachment-uploading] button')!);
+  await waitFor(() => {
+    expect(upload.mock.calls[0]?.[1]?.signal.aborted).toBe(true);
+    expect(document.querySelector('[data-composer-attach]')?.getAttribute('aria-busy')).toBe(
+      'false',
+    );
+    expect(document.querySelector('[data-attachment-card]')).toBeNull();
+  });
+});
+
+it('恢复失败指令时只填入输入框，保留已有草稿且不会自动发送', async () => {
+  const send = vi.fn();
+  const user = userEvent.setup();
+  const view = render(composer({ retryPrompt: '重新整理材料', onSend: send }));
+  const editor = document.querySelector('[data-composer-input]')!;
+  const restore = view.getByRole('button', { name: '恢复上次指令' });
+  await user.click(restore);
+  expect(editor.textContent).toContain('重新整理材料');
+  expect(document.activeElement).toBe(editor);
+  expect(send).not.toHaveBeenCalled();
+  expect(view.queryByRole('button', { name: '恢复上次指令' })).toBeNull();
+});

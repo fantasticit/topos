@@ -1,4 +1,6 @@
-import { Alert, Button, Space, Spin } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { InputRequest } from '@topos/core/protocol';
 import { McpEditor, emptyMcpEditor, mcpEditorOf, type McpEditorState } from './McpEditor.js';
@@ -20,6 +22,7 @@ export function McpSetupAnswer(props: {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const inFlight = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error !== '') {
@@ -55,6 +58,10 @@ export function McpSetupAnswer(props: {
     };
   }, [port, service.serverId]);
   const attempt = async (action: () => Promise<void>) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -62,6 +69,7 @@ export function McpSetupAnswer(props: {
     } catch (cause) {
       setError(messageOf(cause));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -102,7 +110,7 @@ export function McpSetupAnswer(props: {
             <Alert type="error" showIcon title={error} />
           </div>
         )}
-        {loading ? <Spin /> : null}
+        {loading ? <WaitSkeleton label="正在读取服务配置" /> : null}
         {editor === undefined ? null : (
           <McpEditor
             state={editor}
@@ -127,9 +135,9 @@ export function McpSetupAnswer(props: {
       </div>
       <Space wrap className={styles.actions ?? ''}>
         {port === undefined ? (
-          <Button
-            disabled={enable === undefined || busy}
-            loading={busy}
+          <WaitButton
+            disabled={enable === undefined}
+            waiting={busy}
             onClick={() => {
               if (enable !== undefined) {
                 void attempt(enable);
@@ -137,7 +145,7 @@ export function McpSetupAnswer(props: {
             }}
           >
             启用 MCP 服务
-          </Button>
+          </WaitButton>
         ) : null}
         {port === undefined || editor !== undefined ? null : (
           <Button
@@ -150,14 +158,9 @@ export function McpSetupAnswer(props: {
           </Button>
         )}
         {port === undefined || server === undefined || editor !== undefined ? null : (
-          <Button
-            disabled={busy}
-            loading={busy}
-            data-mcp-setup-connect
-            onClick={() => void attempt(activate)}
-          >
+          <WaitButton waiting={busy} data-mcp-setup-connect onClick={() => void attempt(activate)}>
             连接并继续
-          </Button>
+          </WaitButton>
         )}
         <Button disabled={busy} data-mcp-setup-skip onClick={() => props.onChoice('skip')}>
           暂时跳过

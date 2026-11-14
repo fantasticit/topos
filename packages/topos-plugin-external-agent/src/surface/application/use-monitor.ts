@@ -11,6 +11,7 @@ export function useMonitor(port: ExternalAgentPort) {
   const [items, setItems] = useState<readonly MonitorItem[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(Boolean(port.monitor) && port.connected?.() !== false);
+  const [operation, setOperation] = useState<'initial' | 'refresh' | 'more'>();
   const [nextCursor, setNextCursor] = useState<string>();
   const [updatedAt, setUpdatedAt] = useState<number>();
   const request = useRef<(page?: boolean) => void>(() => {});
@@ -25,7 +26,7 @@ export function useMonitor(port: ExternalAgentPort) {
     setUpdatedAt(undefined);
     setError('');
     setLoading(Boolean(port.monitor) && port.connected?.() !== false);
-    const refresh = async (page = false) => {
+    const refresh = async (page = false, foreground = false) => {
       if (!active || !port.monitor || port.connected?.() === false) {
         return;
       }
@@ -35,6 +36,7 @@ export function useMonitor(port: ExternalAgentPort) {
       }
       running = true;
       setLoading(true);
+      setOperation(operationOf(current, page, foreground));
       try {
         let query: MonitorQuery = current ? { epoch: current.epoch, after: current.version } : {};
         if (page && cursor && current) {
@@ -61,6 +63,7 @@ export function useMonitor(port: ExternalAgentPort) {
         running = false;
         if (active) {
           setLoading(false);
+          setOperation(undefined);
         }
         if (active && again) {
           again = false;
@@ -69,7 +72,7 @@ export function useMonitor(port: ExternalAgentPort) {
       }
     };
     request.current = (page) => {
-      void refresh(page);
+      void refresh(page, true);
     };
     void refresh();
     const unsubscribe = port.watchWorkspace?.(
@@ -93,9 +96,20 @@ export function useMonitor(port: ExternalAgentPort) {
     items,
     error,
     loading,
+    operation,
     nextCursor,
     updatedAt,
     refresh: () => request.current(),
     loadMore: () => request.current(true),
   };
+}
+
+function operationOf(snapshot: MonitorSnapshot | undefined, page: boolean, foreground: boolean) {
+  if (snapshot === undefined) {
+    return 'initial';
+  }
+  if (foreground) {
+    return page ? 'more' : 'refresh';
+  }
+  return undefined;
 }

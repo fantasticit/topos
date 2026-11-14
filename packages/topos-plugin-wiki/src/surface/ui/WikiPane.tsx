@@ -1,5 +1,7 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { useMemo, useState } from 'react';
-import { Alert, Button, Dropdown, Input, Segmented, Select, Spin } from 'antd';
+import { Alert, Button, Dropdown, Input, Segmented, Select } from 'antd';
 import {
   ArrowLeft,
   ArrowsClockwise,
@@ -144,9 +146,18 @@ export function WikiPane(props: {
           className={styles.workspace ?? ''}
         />
         <Button
-          icon={<ArrowsClockwise size={15} />}
-          loading={props.port.loading}
-          onClick={props.port.refresh}
+          icon={
+            <RefreshIcon waiting={props.port.loading && snapshot !== undefined}>
+              <ArrowsClockwise size={15} />
+            </RefreshIcon>
+          }
+          aria-busy={props.port.loading}
+          aria-disabled={props.port.loading}
+          onClick={() => {
+            if (!props.port.loading) {
+              props.port.refresh();
+            }
+          }}
         >
           刷新
         </Button>
@@ -166,13 +177,13 @@ export function WikiPane(props: {
           action={<Button onClick={props.port.refresh}>重试</Button>}
         />
       )}
-      {props.port.loading ? (
-        <div className={styles.empty}>
-          <Spin />
-          <p>正在读取知识库…</p>
+      {props.port.loading && snapshot === undefined ? (
+        <div className={styles.layout}>
+          <WaitSkeleton className={styles.navigation} label="正在读取知识库" />
+          <WaitSkeleton rows={5} />
         </div>
       ) : null}
-      {snapshot !== undefined && !props.port.loading && snapshot.initialized ? (
+      {snapshot !== undefined && snapshot.initialized ? (
         <div className={styles.layout}>
           <aside className={styles.navigation} aria-label="知识库页面">
             <Input
@@ -413,7 +424,7 @@ export function WikiPane(props: {
           </main>
         </div>
       ) : null}
-      {snapshot !== undefined && !props.port.loading && !snapshot.initialized ? (
+      {snapshot !== undefined && !snapshot.initialized ? (
         <div className={styles.empty}>
           <BookOpen size={32} />
           <h2>把资料沉淀为可探索的知识</h2>

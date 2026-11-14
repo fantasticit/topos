@@ -1,3 +1,6 @@
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useEffect, useState } from 'react';
 import { Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
 import { OperationError } from './OperationError.js';
@@ -193,6 +196,7 @@ function ProfileCard(props: {
   const [saved, setSaved] = useState(false);
   const [runGranted, setRunGranted] = useState(false);
   const busy = operation !== undefined;
+  const showRemoving = useWaitIndicator(operation === 'remove');
   const dirty =
     profile.command !== persisted.command ||
     profile.model !== persisted.model ||
@@ -341,16 +345,20 @@ function ProfileCard(props: {
             type="text"
             className={styles.iconButton ?? ''}
             aria-label={`检查 ${profile.name} 状态`}
-            loading={operation === 'check'}
-            disabled={busy || !profile.command.trim()}
-            icon={<ArrowsClockwise size={16} />}
+            aria-busy={operation === 'check'}
+            aria-disabled={operation === 'check'}
+            disabled={(busy && operation !== 'check') || !profile.command.trim()}
+            icon={
+              <RefreshIcon waiting={operation === 'check'}>
+                <ArrowsClockwise size={16} />
+              </RefreshIcon>
+            }
             onClick={() =>
               void perform('check', async () => {
                 await save();
                 if (props.port.authorize && !(await props.port.authorize(profile, 'check'))) {
                   return;
                 }
-                setAvailability(undefined);
                 setAvailability(await props.port.check(profile.id));
               })
             }
@@ -379,11 +387,15 @@ function ProfileCard(props: {
             </>
           ) : null}
         </span>
-        <Button
+        <WaitButton
           type={dirty ? 'primary' : 'default'}
           aria-label={`保存 ${profile.name} 配置`}
-          disabled={busy || !dirty || !profile.command.trim()}
-          loading={operation === 'save'}
+          disabled={
+            (busy && operation !== 'save') ||
+            (!dirty && operation !== 'save') ||
+            !profile.command.trim()
+          }
+          waiting={operation === 'save'}
           onClick={() =>
             void perform('save', async () => {
               await save();
@@ -392,14 +404,15 @@ function ProfileCard(props: {
           }
         >
           保存
-        </Button>
+        </WaitButton>
       </footer>
       <AppModal
         open={confirmRemove}
         title={`移除 ${profile.name} 配置？`}
         okText="移除"
         cancelText="取消"
-        confirmLoading={operation === 'remove'}
+        confirmLoading={showRemoving}
+        okButtonProps={{ 'aria-busy': operation === 'remove', disabled: busy }}
         cancelButtonProps={{ disabled: busy }}
         closable={!busy}
         mask={{ closable: !busy }}

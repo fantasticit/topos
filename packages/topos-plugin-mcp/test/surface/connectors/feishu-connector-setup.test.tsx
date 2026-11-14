@@ -122,3 +122,31 @@ it('系统浏览器打开失败会提示错误且保留重试入口', async () =
     'https://open.feishu.cn/page/cli?user_code=code',
   );
 });
+
+it('宿主确认取消前，重复点击只提交一次取消', async () => {
+  const port = portOf();
+  const close = vi.fn();
+  let finish!: () => void;
+  vi.mocked(port.cancelConnector!).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(null);
+      }),
+  );
+  render(
+    <McpConnectorSetup
+      definition={connectorDefinitions[0]!}
+      port={port}
+      onClose={close}
+      onConnected={vi.fn()}
+    />,
+  );
+  await screen.findByRole('link');
+  const cancel = screen.getByRole('button', { name: '取消连接' });
+  fireEvent.click(cancel);
+  fireEvent.click(cancel);
+  expect(port.cancelConnector).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+});

@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import {
   ArrowClockwise,
   Folder,
@@ -266,12 +267,7 @@ export default function WorkspaceFileBrowser(props: {
 
   let placeholder: ReactNode = '选择文件以预览';
   if (loadingPreview) {
-    placeholder = (
-      <>
-        <ArrowClockwise size={20} />
-        正在读取文件…
-      </>
-    );
+    placeholder = <WaitSkeleton label="正在读取文件" />;
   } else if (previewError) {
     placeholder = (
       <>

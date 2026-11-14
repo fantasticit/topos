@@ -1,4 +1,5 @@
-import { Empty, Skeleton } from 'antd';
+import { Empty } from 'antd';
+import { WaitSkeleton } from '../../ui/WaitSkeleton.js';
 import { useEffect, useRef, useState } from 'react';
 
 import { bytesFromBase64 } from '../model/file-preview.js';
@@ -123,10 +124,7 @@ export function PptxPreview(props: {
         hidden={state === 'failed'}
       />
       {state === 'loading' ? (
-        <div className={styles.loading} aria-live="polite">
-          <Skeleton active paragraph={{ rows: 3 }} title={false} />
-          <span>正在准备演示文稿预览…</span>
-        </div>
+        <WaitSkeleton className={styles.loading} label="正在准备演示文稿预览" />
       ) : null}
       {state === 'failed' ? (
         <div className={styles.failed}>

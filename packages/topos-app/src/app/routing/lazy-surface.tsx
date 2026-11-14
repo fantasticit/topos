@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { lazy, Suspense, useState, type ComponentType } from 'react';
 
 import type { SurfaceDefinition, SurfaceProps } from '@topos/ui/surface.js';
@@ -29,7 +30,7 @@ export function lazySurface(
       return null;
     }
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<WaitSkeleton label="正在打开界面" />}>
         <Page {...props} />
       </Suspense>
     );

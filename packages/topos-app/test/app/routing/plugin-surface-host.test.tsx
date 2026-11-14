@@ -542,7 +542,7 @@ describe('通用插件界面容器', () => {
   });
 
   it.each(['settings', 'conversation-overlay', 'composer-addon'] as const)(
-    '%s 槽同样在 150 ms 内不显示加载占位，超过才显示',
+    '%s 槽同样在 300 ms 内不显示加载占位，超过才显示',
     (slot) => {
       vi.useFakeTimers();
       render(
@@ -553,7 +553,7 @@ describe('通用插件界面容器', () => {
         />,
       );
       expect(document.querySelector('[data-surface-state="loading"]')).toBeNull();
-      act(() => vi.advanceTimersByTime(150));
+      act(() => vi.advanceTimersByTime(300));
       expect(document.querySelector('[data-surface-state="loading"]')).not.toBeNull();
       vi.useRealTimers();
     },
@@ -585,7 +585,7 @@ describe('通用插件界面容器', () => {
 
     expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
-    act(() => vi.advanceTimersByTime(150));
+    act(() => vi.advanceTimersByTime(300));
     expect(screen.getByRole('status')).toBeTruthy();
     vi.useRealTimers();
     finish(() => undefined);

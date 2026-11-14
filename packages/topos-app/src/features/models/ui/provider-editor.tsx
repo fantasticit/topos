@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { normalizedBaseUrl } from '@/features/models/model/model-channel-url.js';
 import { Alert, Button, Form, Input, Select } from 'antd';
 import { useState } from 'react';
@@ -50,11 +51,11 @@ export function ProviderEditor(props: {
         <Button key="cancel" onClick={props.onClose}>
           取消
         </Button>,
-        <Button
+        <WaitButton
           key="save"
           type="primary"
           data-model-channel-save="true"
-          loading={busy}
+          waiting={busy}
           disabled={busy || !ready}
           onClick={() => {
             setBusy(true);
@@ -77,7 +78,7 @@ export function ProviderEditor(props: {
           }}
         >
           保存并读取模型
-        </Button>,
+        </WaitButton>,
       ]}
     >
       {saveError === '' ? null : (

@@ -29,6 +29,20 @@ export function inputHistoryOf(rows: readonly GuiRow[]): readonly string[] {
   return history;
 }
 
+/** 只恢复宿主在失败回执中指明的那条用户指令。 */
+export function failedInputOf(
+  rows: readonly GuiRow[],
+  frameId: string | undefined,
+  failedInputText?: string,
+): string | undefined {
+  if (frameId === undefined) {
+    return undefined;
+  }
+  const input = rows.find((row) => row.role === 'user' && row.runId === frameId);
+  const text = input === undefined ? undefined : (failedInputText ?? input.text ?? input.preview);
+  return text?.trim() ? text : undefined;
+}
+
 /**
  * 浏览到了哪一条。`index` 为 `undefined` 即「没在浏览」；`draft` 是第一次按上键时
  * 输入框里那段还没发出去的话，翻回最新之后原样还给用户。

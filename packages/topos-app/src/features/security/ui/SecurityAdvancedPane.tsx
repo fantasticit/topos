@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Button, DatePicker, Switch } from 'antd';
 import { DownloadSimple, FolderOpen, Trash } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
@@ -168,13 +169,13 @@ export function SecurityAdvancedPane(props: {
               onChange={(value) => setToDay(value?.format('YYYY-MM-DD') ?? '')}
             />
           </label>
-          <Button
+          <WaitButton
             danger
             icon={<Trash size={14} />}
             disabled={
               busy || fromDay === '' || toDay === '' || fromDay > toDay || toDay > lastCompleteDay
             }
-            loading={busy}
+            waiting={busy}
             onClick={() =>
               void perform(async () => {
                 setPurgePreview(await props.port.previewPurge(fromDay, toDay));
@@ -182,7 +183,7 @@ export function SecurityAdvancedPane(props: {
             }
           >
             预览清理范围
-          </Button>
+          </WaitButton>
         </div>
       </section>
       <AppModal

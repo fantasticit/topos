@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Alert } from 'antd';
 import { useState } from 'react';
 
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
@@ -84,10 +85,10 @@ function LockedDetail(props: { message: string }) {
 function TakeoverButton(props: { onTakeover: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Button
+    <WaitButton
       size="small"
       danger
-      loading={busy}
+      waiting={busy}
       disabled={busy}
       data-session-takeover="true"
       onClick={() => {
@@ -96,6 +97,6 @@ function TakeoverButton(props: { onTakeover: () => void }) {
       }}
     >
       强制接管
-    </Button>
+    </WaitButton>
   );
 }

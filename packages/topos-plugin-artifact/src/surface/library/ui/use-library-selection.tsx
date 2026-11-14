@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ChatCircleDots } from '@phosphor-icons/react';
 import { Alert, Button, type TableProps } from 'antd';
 import { useEffect, useRef, useState, type ComponentRef, type Key } from 'react';
@@ -11,12 +12,22 @@ import styles from './app-library.module.css';
 export function useLibrarySelection(
   rows: readonly LibraryRow[],
   remove: ((row: LibraryRow) => Promise<void>) | undefined,
-  addToTask: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined,
+  addToTask:
+    | ((
+        rows: readonly LibraryRow[],
+        signal: AbortSignal,
+        onPrepared: (count: number) => void,
+      ) => Promise<void>)
+    | undefined,
 ) {
   const [keys, setKeys] = useState<Key[]>([]);
   const [pending, setPending] = useState<readonly LibraryRow[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [processed, setProcessed] = useState(0);
+  const [adding, setAdding] = useState<{ total: number; prepared: number } | null>(null);
+  const showAddProgress = useWaitIndicator(adding !== null, undefined, 0);
+  const showProgress = useWaitIndicator(busy && pending !== null, undefined, 0);
   const running = useRef(false);
   const selectAllRef = useRef<ComponentRef<typeof Button>>(null);
   const preparation = useRef<AbortController | null>(null);
@@ -32,15 +43,20 @@ export function useLibrarySelection(
     running.current = true;
     setBusy(true);
     setAddError(null);
+    setAdding({ total: selected.length, prepared: 0 });
     try {
-      await addToTask(selected, controller.signal);
+      await addToTask(selected, controller.signal, (prepared) =>
+        setAdding({ total: selected.length, prepared }),
+      );
     } catch (error) {
       if (!controller.signal.aborted) {
         setAddError(error instanceof Error ? error.message : '无法添加文件，请重试。');
       }
     } finally {
       running.current = false;
+      preparation.current = null;
       if (!controller.signal.aborted) {
+        setAdding(null);
         setBusy(false);
       }
     }
@@ -71,6 +87,7 @@ export function useLibrarySelection(
     }
     running.current = true;
     setBusy(true);
+    setProcessed(0);
     const failed: LibraryRow[] = [];
     const reasons: string[] = [];
     for (const row of pending) {
@@ -82,6 +99,8 @@ export function useLibrarySelection(
         reasons.push(
           `${row.name}：${error instanceof Error ? error.message : '删除失败，请重试。'}`,
         );
+      } finally {
+        setProcessed((total) => total + 1);
       }
     }
     setErrors(reasons);
@@ -125,7 +144,6 @@ export function useLibrarySelection(
                 type="primary"
                 size="small"
                 icon={<ChatCircleDots size={16} />}
-                loading={busy && pending === null}
                 disabled={
                   busy || selected.length === 0 || selected.some((row) => row.status === 'cleaned')
                 }
@@ -167,6 +185,13 @@ export function useLibrarySelection(
             )}
           </div>
         ) : null}
+        {showAddProgress && adding !== null ? (
+          <p role="status">
+            {adding.prepared === adding.total
+              ? '正在添加到输入框…'
+              : `已准备 ${adding.prepared} / ${adding.total} 个文件`}
+          </p>
+        ) : null}
         {addError === null ? null : (
           <Alert type="error" showIcon title="无法添加到任务" description={addError} />
         )}
@@ -175,8 +200,7 @@ export function useLibrarySelection(
           title="删除所选文件"
           okText={errors.length === 0 ? '确认删除' : '重试失败项'}
           cancelText="取消"
-          okButtonProps={{ danger: true }}
-          confirmLoading={busy}
+          okButtonProps={{ danger: true, disabled: busy }}
           closable={!busy}
           cancelButtonProps={{ disabled: busy }}
           mask={{ closable: !busy }}
@@ -189,6 +213,11 @@ export function useLibrarySelection(
           onOk={() => void confirm()}
         >
           <p>确认删除 {pending?.length ?? 0} 个工作区文件？此操作无法撤销，历史快照仍会保留。</p>
+          {busy && showProgress ? (
+            <p role="status">
+              已处理 {processed} / {pending?.length ?? 0} 个文件
+            </p>
+          ) : null}
           <ul className={styles.batchFiles}>
             {pending?.map((row) => (
               <li key={row.id}>

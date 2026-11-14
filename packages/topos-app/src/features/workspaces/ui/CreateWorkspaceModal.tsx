@@ -1,6 +1,7 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Input } from 'antd';
 import { FolderOpen, X } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { pickFolderPath } from '../../../platform/desktop/pick-folder.js';
@@ -27,10 +28,13 @@ export function CreateWorkspaceModal(props: {
   const [error, setError] = useState('');
   const workspaceId = workspaceIdFromName(name);
   const busy = picking || submitting;
+  const occupied = useRef(false);
+  const showSubmitting = useWaitIndicator(submitting);
   const submit = async () => {
-    if (workspaceId === undefined) {
+    if (workspaceId === undefined || occupied.current) {
       return;
     }
+    occupied.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -40,10 +44,15 @@ export function CreateWorkspaceModal(props: {
     } catch (reason) {
       setError(workspaceFailureMessage(reason));
     } finally {
+      occupied.current = false;
       setSubmitting(false);
     }
   };
   const pickExisting = async () => {
+    if (occupied.current) {
+      return;
+    }
+    occupied.current = true;
     setPicking(true);
     setError('');
     try {
@@ -57,6 +66,7 @@ export function CreateWorkspaceModal(props: {
     } catch (reason) {
       setError(workspaceFailureMessage(reason));
     } finally {
+      occupied.current = false;
       setPicking(false);
     }
   };
@@ -71,8 +81,10 @@ export function CreateWorkspaceModal(props: {
           <Button
             type="primary"
             data-workspace-create-confirm="true"
-            disabled={workspaceId === undefined || busy}
-            loading={submitting}
+            disabled={workspaceId === undefined || picking}
+            aria-disabled={submitting}
+            aria-busy={submitting}
+            loading={showSubmitting}
             onClick={() => void submit()}
           >
             创建工作区
@@ -101,14 +113,13 @@ export function CreateWorkspaceModal(props: {
           className={styles.folderChoice ?? ''}
           data-workspace-pick-folder="true"
           disabled={busy}
-          loading={picking}
           onClick={() => void pickExisting()}
         >
           <span className={styles.choiceIcon}>
             <FolderOpen size={20} />
           </span>
           <span className={styles.choiceCopy}>
-            <strong>{picking ? '正在打开目录选择器…' : '选择已有目录'}</strong>
+            <strong>选择已有目录</strong>
             <small>使用已有项目或文件夹，保留原始存储位置</small>
           </span>
           <span className={styles.choiceAction}>选择</span>

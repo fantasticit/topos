@@ -423,21 +423,6 @@ section:first-of-type > .groupHead {
   color: hsl(var(--foreground) / 0.62);
 }
 
-.skeleton {
-  width: 72%;
-  height: 10px;
-  border-radius: 5px;
-  background: hsl(var(--muted));
-}
-
-.skeleton:nth-child(2) {
-  width: 84%;
-}
-
-.skeleton:nth-child(3) {
-  width: 64%;
-}
-
 /* 详情抽屉 */
 .detail {
   display: flex;

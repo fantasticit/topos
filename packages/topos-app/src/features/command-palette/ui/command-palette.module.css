@@ -365,25 +365,6 @@
   flex-wrap: wrap;
 }
 
-.skeletons > :nth-child(1) {
-  width: 46%;
-}
-
-.skeletons > :nth-child(2) {
-  width: 62%;
-}
-
-.skeletons > :nth-child(3) {
-  width: 38%;
-}
-
-.skeleton {
-  height: 12px;
-  border-radius: var(--radius-pill);
-  margin: 12px 16px;
-  background: hsl(var(--foreground) / 0.08);
-}
-
 .footer {
   display: flex;
   align-items: center;

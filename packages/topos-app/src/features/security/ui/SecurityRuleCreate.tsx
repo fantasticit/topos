@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * **在安全中心直接建一条规则**（UX-23）。
  *
@@ -22,7 +23,7 @@
  * 工具名在这张表上是用户自己敲进去的自由文本，这里不枚举任何工具名；
  * Windows 上该填 `PowerShell` 的人自己会填。
  */
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Input, Select } from 'antd';
 import { useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';
@@ -164,14 +165,14 @@ export function SecurityRuleCreate(props: {
       <p className={styles.ruleCreateOutcome} data-rule-outcome>
         {outcomeOf(effect, scope, mode, tool)}
       </p>
-      <Button
+      <WaitButton
         className={styles.ruleCreateSubmit ?? ''}
         type="primary"
-        loading={busy}
+        waiting={busy}
         onClick={save}
       >
         保存规则
-      </Button>
+      </WaitButton>
     </section>
   );
 }

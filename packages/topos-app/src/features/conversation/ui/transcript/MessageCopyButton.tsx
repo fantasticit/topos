@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Check, Copy } from '@phosphor-icons/react';
+import { Check, Copy, Warning } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
@@ -54,43 +54,58 @@ export function MessageCopyButton(props: {
    * 1.6 秒定时器仍在走，用户第二次点完可能只看见对勾闪一下就没了。新对象每次都不等，
    * 计时从第二次点击重新起算。
    */
-  const [copy, setCopy] = useState<{ readonly ok: boolean }>({ ok: false });
+  const [copy, setCopy] = useState<{ readonly ok: boolean }>();
   const attempts = useRef(0);
   useEffect(() => {
-    if (!copy.ok) {
+    if (copy?.ok !== true) {
       return undefined;
     }
-    const timer = setTimeout(() => setCopy({ ok: false }), COPIED_MS);
+    const timer = setTimeout(() => setCopy(undefined), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copy]);
   return (
-    <Button
-      type="text"
-      {...props.marker}
-      data-copied={String(copy.ok)}
-      /*
-       * 读屏用户得不到图标那一格，所以**成功与否写在名字里**：只换形状与颜色的话，
-       * 他按下去之后听到的和什么都没发生时一模一样，而这颗按钮的全部降级语义
-       *（写进去了才认）恰恰在那一格上。
-       */
-      aria-label={copy.ok ? props.copiedLabel : props.label}
-      icon={copy.ok ? <Check size={14} className={styles.copiedIcon} /> : <Copy size={14} />}
-      onClick={() => {
+    <>
+      <Button
+        type="text"
+        {...props.marker}
+        data-copied={String(copy?.ok === true)}
         /*
-         * **只认最后一次点击的结果。** 写剪贴板是个 promise，连点两次时谁先决议由平台
-         * 说了算；不记这个序号的话，先点那一次的结果后到就会盖掉后点那一次——屏幕上
-         * 表现为"刚点完的这一下没生效"，而两次点的是同一颗按钮、同一段话。
+         * 读屏用户得不到图标那一格，所以**成功与否写在名字里**：只换形状与颜色的话，
+         * 他按下去之后听到的和什么都没发生时一模一样，而这颗按钮的全部降级语义
+         *（写进去了才认）恰恰在那一格上。
          */
-        attempts.current += 1;
-        const attempt = attempts.current;
-        void copyToClipboard(typeof props.text === 'function' ? props.text() : props.text).then(
-          (ok) => {
-            if (attempts.current === attempt) {
-              setCopy({ ok });
-            }
-          },
-        );
-      }}
-    />
+        aria-label={copy?.ok === true ? props.copiedLabel : props.label}
+        title={copy?.ok === false ? '未能复制，请重试' : undefined}
+        icon={<CopyResult ok={copy?.ok} />}
+        onClick={() => {
+          /*
+           * **只认最后一次点击的结果。** 写剪贴板是个 promise，连点两次时谁先决议由平台
+           * 说了算；不记这个序号的话，先点那一次的结果后到就会盖掉后点那一次——屏幕上
+           * 表现为"刚点完的这一下没生效"，而两次点的是同一颗按钮、同一段话。
+           */
+          attempts.current += 1;
+          const attempt = attempts.current;
+          void copyToClipboard(typeof props.text === 'function' ? props.text() : props.text).then(
+            (ok) => {
+              if (attempts.current === attempt) {
+                setCopy({ ok });
+              }
+            },
+          );
+        }}
+      />
+      <span className={styles.copyStatus} role="status">
+        {copy === undefined ? null : (
+          <span key={attempts.current}>{copy.ok ? props.copiedLabel : '未能复制，请重试。'}</span>
+        )}
+      </span>
+    </>
   );
+}
+
+function CopyResult(props: { readonly ok: boolean | undefined }) {
+  if (props.ok === true) {
+    return <Check size={14} className={styles.copiedIcon} />;
+  }
+  return props.ok === false ? <Warning size={14} /> : <Copy size={14} />;
 }

@@ -140,6 +140,10 @@ export interface PluginSessionAnswer {
 export interface PluginSessionPhaseOptions {
   readonly error?: string | undefined;
   readonly cancelled?: boolean | undefined;
+  /** 已失败的认领输入标识，取自该输入的 PluginSessionInput.id。 */
+  readonly failedInputId?: string | undefined;
+  /** 实际执行的用户原文，队列改写时可与首次回显不同。 */
+  readonly failedInputText?: string | undefined;
 }
 
 /**

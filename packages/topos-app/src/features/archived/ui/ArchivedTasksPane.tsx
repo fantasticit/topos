@@ -1,4 +1,6 @@
-import { Alert, Button, Input, Select, Skeleton } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { Alert, Button, Input, Select } from 'antd';
 import { Archive, MagnifyingGlassMinus, Trash } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -274,15 +276,15 @@ export function ArchivedTasksPane(props: {
         )}
         {/* 一条可删的都没有时不摆这颗危险按钮：点了什么也不会发生的按钮比没有更糟。 */}
         {loading || page.tasks.length === 0 ? null : (
-          <Button
+          <WaitButton
             danger
             htmlType="button"
-            loading={purging}
+            waiting={purging}
             icon={<Trash size={14} />}
             onClick={purge}
           >
             全部删除
-          </Button>
+          </WaitButton>
         )}
       </div>
       {error === '' ? null : (
@@ -341,7 +343,7 @@ function ArchivedList(props: {
     // 骨架而不是「暂无」：还没回来与"里面是空的"是两回事，画错了就是一句假话。
     return (
       <div data-testid="archived-loading">
-        <Skeleton active paragraph={{ rows: 3 }} title={false} />
+        <WaitSkeleton label="正在读取已归档任务" />
       </div>
     );
   }

@@ -198,8 +198,10 @@ export async function loadWorkspaceScope(
    * **命令表仍在选中之后读**：宿主按「当前工作区」合入工作区级保留名，选中之前读到的
    * 那一份可能把此刻该拒的命令放进了输入框。
    */
-  const [sessions, { experts }] = await Promise.all([
-    listAllSessions(bridge, workspaceId),
+  const [, { experts }] = await Promise.all([
+    listAllSessions(bridge, workspaceId).then((sessions) =>
+      dispatch({ type: 'hydrate', sessions }),
+    ),
     loadWorkspaceAssets(bridge, workspaceId),
     bridge
       .call('workspace.select', { workspaceId })
@@ -223,7 +225,6 @@ export async function loadWorkspaceScope(
    */
   dispatch({
     type: 'hydrate',
-    sessions,
     experts,
     openedWorkspaceId: workspaceId,
   });
@@ -344,12 +345,17 @@ export async function createWorkspace(
 
 export async function renameWorkspace(
   bridge: HostBridge,
-  workspaceId: string,
+  workspace: ListedWorkspace,
   name: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  await bridge.call('workspace.rename', { workspaceId, name });
-  dispatch({ type: 'hydrate', workspaces: asWorkspaces(await bridge.call('workspace.list')) });
+  dispatch({ type: 'workspace-name', id: workspace.id, expected: workspace.name, name });
+  try {
+    await bridge.call('workspace.rename', { workspaceId: workspace.id, name });
+  } catch (error) {
+    dispatch({ type: 'workspace-name', id: workspace.id, expected: name, name: workspace.name });
+    throw error;
+  }
 }
 
 export async function removeWorkspace(
@@ -417,7 +423,7 @@ async function listAllSessions(
  * **重新问一次任务列表，并把它灌回界面。**
  *
  * 归档页与侧边栏是两份状态：在归档页里恢复或删除一条任务，宿主那边确实变了，而侧栏要
- * 等下一次 `session.list` 才知道。端到端实测的形态是「点了恢复，任务没回来」，用户只能
+ * 等下一次 `session.list-all` 才知道。端到端实测的形态是「点了恢复，任务没回来」，用户只能
  * 重开应用——组件用例照不出它，那一层的端口是 mock 的，侧栏不在视野里。
  */
 export async function reloadSessions(
@@ -426,8 +432,7 @@ export async function reloadSessions(
   dispatch: (action: LiveAction) => void,
 ): Promise<readonly UiSession[] | undefined> {
   try {
-    const scope = workspaceId === '' ? undefined : { workspaceId };
-    const sessions = asSessions(await bridge.call('session.list', scope));
+    const sessions = await listAllSessions(bridge, workspaceId);
     dispatch({ type: 'hydrate', sessions });
     return sessions;
   } catch (error) {

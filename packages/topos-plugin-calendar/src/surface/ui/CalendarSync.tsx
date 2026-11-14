@@ -1,18 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Space, Typography } from 'antd';
 import { AppModal, confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import type { CalendarSyncStatus } from '../../sync-types.js';
 
+type SyncAction = 'connect' | 'now' | 'disconnect';
+
 function Connection({ bridge }: { bridge: HostBridge }) {
   const [status, setStatus] = useState<CalendarSyncStatus>();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<SyncAction>();
+  const actionRunning = useRef(false);
   const [error, setError] = useState('');
   const generation = useRef(0);
+  const showProgress = useWaitIndicator(
+    pending !== undefined || status?.busy === true,
+    undefined,
+    0,
+  );
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
+      if (actionRunning.current) {
+        timer = setTimeout(() => void load(), 5000);
+        return;
+      }
       const request = generation.current;
       try {
         const result = await bridge.call('calendar.sync.status', { provider: 'outlook' });
@@ -35,9 +48,13 @@ function Connection({ bridge }: { bridge: HostBridge }) {
       clearTimeout(timer);
     };
   }, [bridge]);
-  const action = async (method: string) => {
+  const action = async (method: SyncAction) => {
+    if (actionRunning.current) {
+      return;
+    }
+    actionRunning.current = true;
     generation.current++;
-    setBusy(true);
+    setPending(method);
     setError('');
     try {
       const result = await bridge.call(`calendar.sync.${method}`, { provider: 'outlook' });
@@ -54,10 +71,11 @@ function Connection({ bridge }: { bridge: HostBridge }) {
       }
     } finally {
       generation.current++;
-      setBusy(false);
+      actionRunning.current = false;
+      setPending(undefined);
     }
   };
-  const disabled = busy || status === undefined || status.busy;
+  const disabled = pending !== undefined || status === undefined || status.busy;
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Paragraph type="secondary">
@@ -70,6 +88,11 @@ function Connection({ bridge }: { bridge: HostBridge }) {
       {error || status?.error ? (
         <Alert type="error" showIcon title={error || status?.error} />
       ) : null}
+      {showProgress && (pending !== undefined || status?.busy) ? (
+        <Typography.Text role="status">
+          {pending === 'disconnect' ? '正在断开 Outlook 连接…' : '正在同步 Outlook 日程…'}
+        </Typography.Text>
+      ) : null}
       {status?.connected ? (
         <>
           <Typography.Text>
@@ -79,16 +102,11 @@ function Connection({ bridge }: { bridge: HostBridge }) {
               : '等待首次同步'}
           </Typography.Text>
           <Space wrap>
-            <Button
-              type="primary"
-              loading={busy || status.busy}
-              disabled={disabled}
-              onClick={() => void action('now')}
-            >
+            <Button type="primary" disabled={disabled} onClick={() => void action('now')}>
               立即同步
             </Button>
             <Button
-              disabled={busy}
+              disabled={pending !== undefined}
               onClick={() =>
                 confirmOverlay({
                   title: '断开 Outlook 连接',
@@ -104,12 +122,7 @@ function Connection({ bridge }: { bridge: HostBridge }) {
         </>
       ) : (
         <>
-          <Button
-            type="primary"
-            loading={busy || Boolean(status?.busy)}
-            disabled={disabled}
-            onClick={() => void action('connect')}
-          >
+          <Button type="primary" disabled={disabled} onClick={() => void action('connect')}>
             连接并同步
           </Button>
           <Typography.Text type="secondary">

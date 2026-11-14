@@ -337,10 +337,13 @@ describe('放大查看', () => {
       async () => READY,
       extra,
     );
-    await waitFor(() => {
+    const trigger = await waitFor(() => {
       expect(tiles()).toHaveLength(3);
+      const button = document.querySelector('[data-image-tile-open="a2"]');
+      expect(button).not.toBeNull();
+      return button!;
     });
-    fireEvent.click(document.querySelector('[data-image-tile-open="a2"]')!);
+    fireEvent.click(trigger);
     await waitFor(() => {
       expect(document.querySelector('[data-image-lightbox]')).not.toBeNull();
     });

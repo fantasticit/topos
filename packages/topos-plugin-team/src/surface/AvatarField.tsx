@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * **两张表单共用的身份控件**（`topos-agent-identity` D6）。
  *
@@ -159,9 +160,14 @@ export function AvatarField(props: {
       <div className={identity.who}>
         {props.children}
         <div className={identity.links}>
-          <Button type="link" size="small" loading={busy} onClick={() => fileRef.current?.click()}>
+          <WaitButton
+            type="link"
+            size="small"
+            waiting={busy}
+            onClick={() => fileRef.current?.click()}
+          >
             上传头像
-          </Button>
+          </WaitButton>
           {props.avatar === undefined && preview === undefined ? null : (
             <Button
               type="text"

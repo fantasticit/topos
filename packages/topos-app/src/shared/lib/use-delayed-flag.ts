@@ -1,41 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 
-/**
- * 「持续超过阈值才亮」的标志。
- *
- * ## 它解决的是**闪烁**，不是等待本身
- *
- * 桌面端启动时要等后台服务起来，那段等待长短完全取决于这台机器：热启动几十毫秒就好了，
- * 冷启动、杀毒软件扫过、机械盘上则要好几秒。两端各有各的坏处——
- *
- *  - 一亮就画过渡页：快的那些机器上它只闪一下，比不画更糟（用户看到的是一次没来由的
- *    跳动，而不是"正在准备"）；
- *  - 永远不画：慢的那些机器上界面在那儿、数据是空的，看起来就是卡住了，而这个产品
- *    没有任何一处说得出它其实在等什么。
- *
- * 阈值把两端分开：**短于阈值的等待当作没发生过**，长于阈值的才值得解释一句。
- *
- * ## 熄灭不延迟
- *
- * `active` 一转假就立刻返回假，不做第二次延迟。过渡页要盖住的是"还没准备好"，
- * 而准备好那一刻用户该立刻看到真正的界面——为了动画顺滑再压几百毫秒，等于用一次
- * 确定的延迟去换一个视觉偏好。
- */
+/** 启动等硬门槛一旦就绪，立即交还界面。 */
 export function useDelayedFlag(active: boolean, delayMs: number): boolean {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!active) {
-      setShown(false);
-      return;
-    }
-    const timer = setTimeout(() => {
-      setShown(true);
-    }, delayMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [active, delayMs]);
-  return shown;
+  return useWaitIndicator(active, delayMs, 0);
 }
 
 /**

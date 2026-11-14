@@ -102,7 +102,7 @@ async function startSubmission(
       },
       authorize,
       controller.signal,
-      context.input.inputId,
+      context.input.inputId ?? context.input.id,
       expectedBinding,
     );
   };
@@ -212,7 +212,10 @@ async function claimBound(
       void submission.execution.catch((error: unknown) => {
         if (!controller.signal.aborted) {
           host.whileOwned(session, () =>
-            host.control.setPhase(session, 'idle', { error: String(error) }),
+            host.control.setPhase(session, 'idle', {
+              error: String(error),
+              failedInputId: context.input.id,
+            }),
           );
         }
       });
@@ -257,8 +260,11 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   if (task.status === 'running' || task.status === 'queued') {
     host.control.setPhase(session, task.status);
   } else if (task.status !== 'awaiting-authorization') {
+    const failed = task.status === 'failed' ? task.lastInstruction : undefined;
     host.control.setPhase(session, 'idle', {
       error: task.error,
+      failedInputId: failed?.inputId,
+      failedInputText: failed?.queueEdited === true ? failed.text : undefined,
       cancelled: task.status === 'cancelled',
     });
   }

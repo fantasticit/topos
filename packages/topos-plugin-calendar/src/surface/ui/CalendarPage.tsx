@@ -1,9 +1,11 @@
-import { Alert, Button, Dropdown, Select, Spin, Tooltip } from 'antd';
+import { Alert, Button, Dropdown, Select, Tooltip } from 'antd';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { ArrowsClockwise, CaretDown, EnvelopeSimple, Info, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { HostBridge } from '@topos/ui/rpc.js';
-import { calendarItems } from '../data/calendar-response.js';
+import { useCalendarRead } from '../application/use-calendar-read.js';
 import { localDay, monthItems, type CalendarItem, type StatusFilter } from '../model/calendar.js';
 import { CalendarEditor, type WorkspaceChoice } from './CalendarEditor.js';
 import { CalendarMonth } from './CalendarMonth.js';
@@ -32,7 +34,6 @@ export function CalendarPage({
   onViewChange?: (view: CalendarViewState) => void;
 }) {
   const [day, setDay] = useState(() => initialView?.day ?? localDay(new Date()));
-  const [items, setItems] = useState<CalendarItem[]>([]);
   const [mode, setMode] = useState<CalendarViewState['mode']>(initialView?.mode ?? 'month');
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(false);
@@ -63,63 +64,11 @@ export function CalendarPage({
   }, [day, mode, filter, onViewChange]);
   const [editing, setEditing] = useState<CalendarItem | null | undefined>();
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [syncOpen, setSyncOpen] = useState(false);
-  const refresh = useCallback(
-    async (resetEditor = false) => {
-      if (bridge === undefined) {
-        return;
-      }
-      const result = calendarItems(await bridge.call('calendar.list'));
-      setItems(result);
-      if (resetEditor) {
-        setEditing((current) =>
-          current == null ? current : result.find((one) => one.id === current.id),
-        );
-      }
-    },
-    [bridge],
+  const { items, loaded, firstRead, loading, error, setError, refresh, reload } = useCalendarRead(
+    bridge,
+    setEditing,
   );
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        if (bridge === undefined) {
-          return;
-        }
-        const result = calendarItems(await bridge.call('calendar.list'));
-        if (active) {
-          setItems(result);
-        }
-      } catch {
-        if (active) {
-          setError('无法读取日历，请检查服务连接后刷新。');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [bridge]);
-  const reload = async (resetEditor = false) => {
-    setLoading(true);
-    setError('');
-    try {
-      await refresh(resetEditor);
-    } catch {
-      setError('无法读取日历，请检查服务连接后刷新。');
-    } finally {
-      setLoading(false);
-    }
-  };
   const mutate = async (action: 'save' | 'remove', input: Record<string, unknown>) => {
     if (bridge === undefined || busy) {
       return;
@@ -189,8 +138,13 @@ export function CalendarPage({
           size="small"
           type="text"
           aria-label="刷新日历"
-          icon={<ArrowsClockwise size={16} />}
-          loading={loading}
+          icon={
+            <RefreshIcon waiting={loaded && loading}>
+              <ArrowsClockwise size={16} />
+            </RefreshIcon>
+          }
+          aria-busy={loading}
+          aria-disabled={loading}
           disabled={!available || busy}
           onClick={() => void reload()}
         />
@@ -262,11 +216,12 @@ export function CalendarPage({
           </Dropdown>
         </div>
       </div>
-      <Spin spinning={loading} delay={150}>
+      <div aria-busy={firstRead}>
         <div className={mode === 'month' ? styles.layout : styles.listLayout}>
           {mode === 'month' ? (
             <CalendarMonth
               day={day}
+              loading={firstRead}
               items={filtered}
               onSelect={setDay}
               onOpen={(date) => {
@@ -277,28 +232,36 @@ export function CalendarPage({
           ) : null}
           {mode !== 'month' ? (
             <section aria-label="事项列表">
-              <div className={styles.agendaHeading ?? ''}>
-                {mode === 'list' ? <h3>本月事项</h3> : null}
-                <span>
-                  {visible.length} 项事项 ·{' '}
-                  {visible.filter((one) => one.status === 'open' && !one.source?.cancelled).length}{' '}
-                  项未完成
-                </span>
-              </div>
-              <CalendarItems
-                items={visible}
-                monthView={mode === 'day'}
-                disabled={!available || busy}
-                onEdit={(one) => {
-                  setError('');
-                  setEditing(one);
-                }}
-                onChange={mutate}
-              />
+              {firstRead ? <WaitSkeleton label="正在读取日历事项" /> : null}
+              {loaded ? (
+                <>
+                  <div className={styles.agendaHeading ?? ''}>
+                    {mode === 'list' ? <h3>本月事项</h3> : null}
+                    <span>
+                      {visible.length} 项事项 ·{' '}
+                      {
+                        visible.filter((one) => one.status === 'open' && !one.source?.cancelled)
+                          .length
+                      }{' '}
+                      项未完成
+                    </span>
+                  </div>
+                  <CalendarItems
+                    items={visible}
+                    monthView={mode === 'day'}
+                    disabled={!available || busy}
+                    onEdit={(one) => {
+                      setError('');
+                      setEditing(one);
+                    }}
+                    onChange={mutate}
+                  />
+                </>
+              ) : null}
             </section>
           ) : null}
         </div>
-      </Spin>
+      </div>
       <div className={styles.help ?? ''}>
         <Tooltip title={REMINDER_HELP} trigger={['hover', 'focus']}>
           <Button type="text" size="small" icon={<Info size={14} />}>

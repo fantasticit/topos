@@ -468,6 +468,8 @@ describe('MCP 插件页', () => {
     const retry = document.querySelector('[data-mcp-detail-test="remote"]') as HTMLButtonElement;
     await user.click(retry);
     fireEvent.click(retry);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    expect(retry.disabled).toBe(false);
     expect(target.test).toHaveBeenCalledTimes(1);
     expect(
       (document.querySelector('[data-mcp-detail-edit="remote"]') as HTMLButtonElement).disabled,

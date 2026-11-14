@@ -28,7 +28,7 @@ import { useMemo } from 'react';
  * 落在**这条连接上订过哪些会话**，不落在"发了几条 RPC"：后者换个实现就得改，
  * 而前者正是那两千帧的唯一闸门。
  */
-import { cleanup, renderHook } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { loadWorkspaceScope } from '@/app/composition/host-commands.js';
@@ -61,6 +61,28 @@ describe('打开一个工作区', () => {
     await loadWorkspaceScope(host, 'w', () => undefined);
 
     expect(host.attached).toEqual([]);
+  });
+
+  it('会话列表返回后立即应用，无需等待专家目录', async () => {
+    const host = hostWithHistory();
+    const call = host.call.bind(host);
+    let finishExperts!: (value: unknown[]) => void;
+    const experts = new Promise<unknown[]>((resolve) => {
+      finishExperts = resolve;
+    });
+    host.call = (method, params) => (method === 'expert.list' ? experts : call(method, params));
+    let sessionsApplied = false;
+    const load = loadWorkspaceScope(host, 'w', (action) => {
+      if (action.type === 'hydrate' && action.sessions !== undefined) {
+        sessionsApplied = true;
+      }
+    });
+    try {
+      await waitFor(() => expect(sessionsApplied).toBe(true));
+    } finally {
+      finishExperts([]);
+      await load;
+    }
   });
 
   it('会话列表照常拉回来交给上层——不订不等于不显示', async () => {

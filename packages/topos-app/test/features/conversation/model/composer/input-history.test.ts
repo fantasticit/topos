@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   inputHistoryOf,
+  failedInputOf,
   stepInputHistory,
   type InputHistoryCursor,
 } from '@/features/conversation/model/composer/input-history.js';
@@ -33,6 +34,22 @@ describe('inputHistoryOf', () => {
       inputHistoryOf([user('1', '好'), user('2', '  '), user('3', '好'), user('4', '再来')]),
     ).toEqual(['好', '再来']);
   });
+});
+
+it('用宿主失败回执的用户帧标识恢复指令，避免误取前一轮', () => {
+  const input = { ...user('u1', '原始指令'), runId: 'user-r1' };
+  const outcome: GuiRow = {
+    id: 'finished',
+    kind: 'notice',
+    seq: 2,
+    frozen: true,
+    runId: 'r1',
+    runStatus: 'error',
+  };
+  expect(failedInputOf([input, outcome], 'user-r1')).toBe(input.text);
+  expect(failedInputOf([input, outcome], 'user-r1', '队列改写后的指令')).toBe('队列改写后的指令');
+  expect(failedInputOf([input, outcome], 'user-r2', '无对应转录')).toBeUndefined();
+  expect(failedInputOf([input, outcome], undefined)).toBeUndefined();
 });
 
 describe('stepInputHistory', () => {

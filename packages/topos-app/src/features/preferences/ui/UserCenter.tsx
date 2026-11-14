@@ -1,5 +1,6 @@
-import { Button, Input } from 'antd';
-import { useState } from 'react';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { Alert, Input } from 'antd';
+import { useRef, useState } from 'react';
 
 import styles from './preference-form.module.css';
 
@@ -14,7 +15,7 @@ import styles from './preference-form.module.css';
  */
 export function UserCenter(props: {
   displayName?: string | undefined;
-  onSaveName: (displayName: string) => void;
+  onSaveName: (displayName: string) => void | Promise<void>;
 }) {
   const saved = props.displayName ?? '';
   const [draft, setDraft] = useState(saved);
@@ -23,6 +24,25 @@ export function UserCenter(props: {
    * 而按"和已存的那份一不一样"。按前者禁的话，用户想把名字删掉时会发现按钮是灰的。
    */
   const dirty = draft.trim() !== saved.trim();
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const save = async () => {
+    if (!dirty || pending.current) {
+      return;
+    }
+    pending.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await props.onSaveName(draft);
+    } catch {
+      setError('未能保存称呼。您可以保留当前输入并重试。');
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
   return (
     <div className={styles.center}>
       <section className={styles.section}>
@@ -38,23 +58,19 @@ export function UserCenter(props: {
           onChange={(event) => {
             setDraft(event.target.value);
           }}
-          onPressEnter={() => {
-            if (dirty) {
-              props.onSaveName(draft);
-            }
-          }}
+          onPressEnter={() => void save()}
         />
+        {error === '' ? null : <Alert type="error" showIcon title={error} />}
         <div>
-          <Button
+          <WaitButton
             type="primary"
             disabled={!dirty}
+            waiting={saving}
             data-save-user-name=""
-            onClick={() => {
-              props.onSaveName(draft);
-            }}
+            onClick={() => void save()}
           >
             保存
-          </Button>
+          </WaitButton>
         </div>
       </section>
     </div>

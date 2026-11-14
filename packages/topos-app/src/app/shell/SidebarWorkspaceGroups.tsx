@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Dropdown, Input } from 'antd';
 import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -38,6 +39,8 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
   const [removing, setRemoving] = useState<ListedWorkspace | null>(null);
   const [draftName, setDraftName] = useState('');
   const [pending, setPending] = useState<'rename' | 'remove' | null>(null);
+  const renameIndicator = useWaitIndicator(pending === 'rename');
+  const removeIndicator = useWaitIndicator(pending === 'remove');
   const [dialogError, setDialogError] = useState('');
   /*
    * 两个处理器上游每次渲染都现造（闭包里带着当次的状态），直接往下传会让每一行的
@@ -157,7 +160,8 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               type="primary"
               data-workspace-rename-confirm="true"
               disabled={draftName.trim() === '' || pending === 'rename'}
-              loading={pending === 'rename'}
+              aria-busy={pending === 'rename'}
+              loading={renameIndicator}
               onClick={async () => {
                 if (renaming === null) {
                   return;
@@ -215,7 +219,8 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               danger
               type="primary"
               data-workspace-remove-confirm="true"
-              loading={pending === 'remove'}
+              aria-busy={pending === 'remove'}
+              loading={removeIndicator}
               onClick={async () => {
                 if (removing === null) {
                   return;

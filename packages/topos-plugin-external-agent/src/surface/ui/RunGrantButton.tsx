@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 
 export function RunGrantButton(props: {
   readonly disabled: boolean;
@@ -7,8 +7,13 @@ export function RunGrantButton(props: {
   readonly onClick: () => void;
 }) {
   return (
-    <Button type="text" disabled={props.disabled} loading={props.loading} onClick={props.onClick}>
+    <WaitButton
+      type="text"
+      disabled={props.disabled && !props.loading}
+      waiting={props.loading}
+      onClick={props.onClick}
+    >
       {props.granted ? '已授权运行' : '授权运行'}
-    </Button>
+    </WaitButton>
   );
 }

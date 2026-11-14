@@ -1,3 +1,6 @@
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
+import { ArrowsClockwise } from '@phosphor-icons/react';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * 「文档渲染」配置二级页（`topos-office-render` design §十二 S-DR-02，v2 已确认初稿）。
  *
@@ -205,8 +208,17 @@ function NextSteps(props: {
         </Button>
         <Button
           data-document-render-redetect="true"
-          loading={checking}
+          icon={
+            <RefreshIcon waiting={checking}>
+              <ArrowsClockwise size={14} />
+            </RefreshIcon>
+          }
+          aria-busy={checking}
+          aria-disabled={checking}
           onClick={() => {
+            if (checking) {
+              return;
+            }
             setChecking(true);
             setCheckFailed(undefined);
             props.port.redetect().then(
@@ -323,15 +335,15 @@ function PathSection(props: {
         </div>
       </div>
       <div className={styles.buttons}>
-        <Button
+        <WaitButton
           type="primary"
           data-document-render-save="true"
-          loading={state.kind === 'saving'}
+          waiting={state.kind === 'saving'}
           disabled={draft.trim() === savedText}
           onClick={() => submit(draft)}
         >
           保存
-        </Button>
+        </WaitButton>
         <Button
           data-document-render-clear="true"
           disabled={state.kind === 'saving' || (savedText === '' && draft === '')}

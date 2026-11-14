@@ -1,4 +1,7 @@
-import { Spin } from 'antd';
+import {
+  WAIT_FEEDBACK_DELAY_MS,
+  useWaitIndicator,
+} from '@topos/ui/shared/ui/use-wait-indicator.js';
 
 import styles from './startup-curtain.module.css';
 import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
@@ -9,7 +12,7 @@ export function startupCurtainReady(live: Pick<LiveState, 'bootstrapped' | 'last
 }
 
 export function StartupCurtainGate(props: { readonly ready: boolean }) {
-  return useStartupCurtain(props.ready, 200) ? <StartupCurtain /> : null;
+  return useStartupCurtain(props.ready, WAIT_FEEDBACK_DELAY_MS) ? <StartupCurtain /> : null;
 }
 
 /**
@@ -37,13 +40,15 @@ export function StartupCurtainGate(props: { readonly ready: boolean }) {
  * 说得比这里清楚得多。摆一颗按不出结果的按钮，只会让人以为是自己没点对。
  */
 export function StartupCurtain() {
+  const slow = useWaitIndicator(true, 10_000 - WAIT_FEEDBACK_DELAY_MS, 0);
   return (
     <section className={styles.screen} data-startup-curtain="true" data-tauri-drag-region>
-      <Spin className={styles.spinner ?? ''} />
-      <div className={styles.copy}>
+      <div className={styles.copy} role="status">
         <p className={styles.title}>正在启动</p>
         <p className={styles.detail}>
-          正在连接本机的后台服务，准备工作区与会话记录。首次启动或系统繁忙时会久一些。
+          {slow
+            ? '连接耗时比平时更长。应用会继续尝试连接；如果长时间无法进入，请重新打开应用。'
+            : '正在连接本机的后台服务，准备工作区与会话记录。'}
         </p>
       </div>
     </section>

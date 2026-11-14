@@ -18,7 +18,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 
@@ -48,6 +48,26 @@ describe('任务列表按工作区收口', () => {
     expect(idsOf(await host.listSessions('b'))).toEqual(['in-b']);
 
     host.dispose();
+  });
+
+  it('读取工作区期间结束的运行在会话列表中以最新相位返回', async () => {
+    const host = new ToposHost({ home: await tempHome() });
+    try {
+      await host.createWorkspace('a', '甲');
+      await host.createSession('in-a', 'a');
+      host.emitStatus('in-a', 'running');
+      const workspaceOf = host.workspaceOf.bind(host);
+      vi.spyOn(host, 'workspaceOf').mockImplementationOnce(async (id) => {
+        host.emitStatus('in-a', 'idle', '运行失败');
+        return workspaceOf(id);
+      });
+
+      expect(await host.listSessions('a')).toContainEqual(
+        expect.objectContaining({ sessionId: 'in-a', phase: 'idle' }),
+      );
+    } finally {
+      await host.dispose();
+    }
   });
 
   /**

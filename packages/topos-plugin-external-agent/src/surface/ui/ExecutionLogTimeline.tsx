@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from 'antd';
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 
 import { summarizeExecutionLog, type ExecutionStep } from '../model/execution-log.js';
 import type { ExternalLog, ExternalProfile } from '../model/types.js';
@@ -22,6 +23,7 @@ export function ExecutionLogTimeline(props: {
   provider: ExternalProfile['provider'];
   taskStatus: string;
   busy?: boolean;
+  disabled?: boolean;
   onLoadMore?: () => void;
 }) {
   const { logs, provider, taskStatus } = props;
@@ -91,14 +93,15 @@ export function ExecutionLogTimeline(props: {
           已合并 {summary.merged.toLocaleString()} 条流式分片，原文保留在各步的原始记录中
         </span>
         {props.onLoadMore === undefined ? null : (
-          <Button
+          <WaitButton
             size="small"
-            disabled={props.busy === true}
+            waiting={props.busy === true}
+            disabled={props.disabled === true}
             data-execution-log-next
             onClick={props.onLoadMore}
           >
             加载后续日志
-          </Button>
+          </WaitButton>
         )}
       </div>
     </div>

@@ -1,22 +1,10 @@
-import { useEffect, useState } from 'react';
+import {
+  WAIT_FEEDBACK_DELAY_MS,
+  useWaitIndicator,
+} from '@topos/ui/shared/ui/use-wait-indicator.js';
 
-const FEEDBACK_DELAY_MS = 150;
-
-/** 快速就绪的页面不显示占位；持续加载才给出视觉反馈。 */
+/** 已经就绪的内容不被占位挡住；嵌入方可选择由自己负责等待反馈。 */
 export function useDelayedSurfaceFeedback(ready: boolean, delayed: boolean): boolean {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (ready) {
-      setVisible(false);
-      return;
-    }
-    if (!delayed) {
-      return;
-    }
-    const timer = window.setTimeout(() => setVisible(true), FEEDBACK_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [ready, delayed]);
-
+  const visible = useWaitIndicator(!ready && delayed, WAIT_FEEDBACK_DELAY_MS, 0);
   return !ready && (!delayed || visible);
 }

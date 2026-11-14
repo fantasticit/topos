@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 
+import { WaitSkeleton } from '../../ui/WaitSkeleton.js';
 import styles from './monaco-code-preview.module.css';
 
 const MonacoCodePreview = lazy(() => import('./MonacoCodePreview.js'));
@@ -9,8 +10,8 @@ export function CodePreview(props: { name: string; text: string }) {
   return (
     <Suspense
       fallback={
-        <div className={styles.fallback} role="status" data-code-preview-loading="true">
-          正在加载文件预览…
+        <div data-code-preview-loading="true">
+          <WaitSkeleton className={styles.fallback} label="正在加载文件预览" />
         </div>
       }
     >

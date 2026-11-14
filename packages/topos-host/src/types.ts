@@ -45,6 +45,7 @@ export interface HostSession {
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;
   readonly phase: SessionPhase;
+  readonly statusRevision?: number;
   /**
    * 这条会话是什么时候开的（epoch 毫秒）。
    *
@@ -89,6 +90,7 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  readonly userFrameId?: string | undefined;
   /**
    * 客户端在 `session.submit` 里写给各插件的附注，键为插件标识。宿主不读内容，认领时
    * 只把 `annotations[认领者]` 交给认领者；公开队列项原样回显（这是客户端自己交的数据）。
@@ -204,6 +206,7 @@ export type AgentEnvelope =
       readonly type: 'status';
       readonly sessionId: string;
       readonly phase: SessionPhase;
+      readonly statusRevision?: number;
       readonly reason?: string;
       /**
        * 这一轮是**用户自己叫停的**（按停止、归档会话），不是它自己失败的。
@@ -215,6 +218,9 @@ export type AgentEnvelope =
        * 缺席就是"不是中止"：旧版本的壳读不到这一格，行为与从前一致。
        */
       readonly stopped?: boolean;
+      readonly failedUserFrameId?: string;
+      /** 实际执行的用户原文，仅发给订阅会话的客户端。 */
+      readonly failedInputText?: string;
       /**
        * 此刻**真正还停着**的那些槽。`attach` 快照与回答成功后的广播携带它；普通相位广播可省略。
        *
@@ -304,6 +310,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
+  readonly userFrameId?: string | undefined;
   readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;

@@ -1,5 +1,5 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useEffect, useState } from 'react';
-import { Spin } from 'antd';
 import { OperationError } from './OperationError.js';
 import type { ExternalAgentCatalog, ExternalAgentPort } from '../model/types.js';
 import { ContextPolicyForm } from './ContextPolicyForm.js';
@@ -41,7 +41,7 @@ export function AgentConversationSettings({ port }: { port: ExternalAgentPort })
     );
   }
   if (!catalog) {
-    return <Spin aria-label="加载对话设置" />;
+    return <WaitSkeleton label="正在读取对话设置" />;
   }
   return (
     <div className={styles.settings}>

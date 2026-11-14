@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { Connection, ConnectorListing } from '@/surface/model/connector-types.js';
-import { ConnectorManagement } from '@/surface/ui/ConnectorCenter.js';
+import { ConnectorManagement } from '@/surface/ui/ConnectorManagement.js';
 
 afterEach(cleanup);
 
@@ -80,4 +80,27 @@ it('删除确认气泡开着时 Esc 只收起气泡并认领；再按 Esc 才轮
   } finally {
     window.removeEventListener('keydown', platformDismiss);
   }
+});
+
+it('切换接收时只报告该开关在忙，并阻止写入用到未确认的设置', () => {
+  render(
+    <ConnectorManagement
+      connection={connection}
+      data={data}
+      busy
+      operation="receive"
+      error=""
+      onClose={vi.fn()}
+      onUpdate={vi.fn()}
+      onRemove={vi.fn()}
+      onReauthorize={vi.fn()}
+      onTest={vi.fn()}
+      onRetry={vi.fn()}
+    />,
+  );
+  const receive = screen.getByRole<HTMLButtonElement>('switch', { name: '接收任务' });
+  const send = screen.getByRole<HTMLButtonElement>('switch', { name: '发送消息' });
+  expect(receive.getAttribute('aria-busy')).toBe('true');
+  expect(send.getAttribute('aria-busy')).toBe('false');
+  expect(send.disabled).toBe(true);
 });

@@ -21,3 +21,10 @@ export function connectorNeedsAttention(
     )
   );
 }
+
+export const CONNECTION_HEALTH: Record<Connection['health'], string> = {
+  ready: '已连接',
+  offline: '连接中断',
+  'auth-required': '需要重新授权',
+  'configuration-required': '待配置',
+};

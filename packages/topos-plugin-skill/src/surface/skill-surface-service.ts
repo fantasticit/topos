@@ -49,6 +49,12 @@ function stateOf(value: unknown): SkillStateReply {
   };
 }
 
+interface ArchiveUploadOptions {
+  readonly signal: AbortSignal;
+  readonly onProgress: (uploadedBytes: number) => void;
+  readonly onInstalling: () => void;
+}
+
 export interface SkillSurfaceService {
   list(workspaceId: string): Promise<readonly SkillSurfaceItem[]>;
   read(workspaceId: string, name: string): Promise<string>;
@@ -58,7 +64,11 @@ export interface SkillSurfaceService {
   setEnabled(workspaceId: string, name: string, enabled: boolean): Promise<void>;
   /** 状态读取失败不阻断目录：由调用方按 `error` 提示。 */
   state(workspaceId: string): Promise<SkillStateReply>;
-  installArchive(file: File, force: boolean): Promise<readonly string[]>;
+  installArchive(
+    file: File,
+    force: boolean,
+    options?: ArchiveUploadOptions,
+  ): Promise<readonly string[]>;
   installDirectory(source: string, force: boolean): Promise<readonly string[]>;
   pickDirectory(): Promise<string | undefined>;
   avatar(workspaceId: string, item: SkillSurfaceItem): Promise<string | undefined>;
@@ -87,6 +97,31 @@ function uploadIdOf(value: unknown): string {
   return uploadId;
 }
 
+async function sendArchiveChunks(
+  client: PluginSurfaceClient,
+  uploadId: string,
+  file: File,
+  options: ArchiveUploadOptions | undefined,
+): Promise<void> {
+  let index = 0;
+  for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
+    options?.signal.throwIfAborted();
+    const end = Math.min(file.size, offset + UPLOAD_CHUNK_BYTES);
+    const bytes = await base64Of(file.slice(offset, end));
+    options?.signal.throwIfAborted();
+    const reply = (await client.callControl('skill.archive-upload.append', {
+      uploadId,
+      index,
+      bytes,
+    })) as { readonly uploadedBytes?: unknown } | null;
+    options?.signal.throwIfAborted();
+    if (reply?.uploadedBytes === end) {
+      options?.onProgress(end);
+    }
+    index += 1;
+  }
+}
+
 export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSurfaceService {
   const service: SkillSurfaceService = {
     async list(workspaceId) {
@@ -112,7 +147,9 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
     async state(workspaceId) {
       return stateOf(await client.callControl('skill.state', { workspaceId }));
     },
-    async installArchive(file, force) {
+    async installArchive(file, force, options) {
+      const signal = options?.signal;
+      signal?.throwIfAborted();
       if (file.size < 1 || file.size > MAX_SKILL_ARCHIVE_BYTES) {
         throw new Error('压缩包大小无效或超过 256 MB 上限。请选择较小的压缩包后重试。');
       }
@@ -124,21 +161,18 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
         }),
       );
       try {
-        let index = 0;
-        for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
-          await client.callControl('skill.archive-upload.append', {
-            uploadId,
-            index,
-            bytes: await base64Of(
-              file.slice(offset, Math.min(file.size, offset + UPLOAD_CHUNK_BYTES)),
-            ),
-          });
-          index += 1;
-        }
+        await sendArchiveChunks(client, uploadId, file, options);
+        signal?.throwIfAborted();
+        options?.onInstalling();
         return installedOf(await client.callControl('skill.archive-upload.finish', { uploadId }))
           .installed;
       } catch (error) {
-        await client.callControl('skill.archive-upload.abort', { uploadId }).catch(() => undefined);
+        const cleanup = client.callControl('skill.archive-upload.abort', { uploadId });
+        if (signal?.aborted === true && error === signal.reason) {
+          await cleanup;
+        } else {
+          await cleanup.catch(() => undefined);
+        }
         throw error;
       }
     },

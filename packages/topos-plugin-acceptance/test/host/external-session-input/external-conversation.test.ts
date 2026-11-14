@@ -10,13 +10,14 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
 import {
+  createEngineSession,
   externalTaskLog,
   externalTasks,
   sessionOf,
   workOf,
 } from '../../fixtures/external-owner.js';
 import { replayHistoryInto } from '@/history-replay.js';
-import type { ServerFrame } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
 import type { AgentEnvelope } from '@/types.js';
 import { parseUnattendedPreapproval } from '@topos/core';
 
@@ -33,11 +34,27 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
     await host.createSession('parent', 'workspace');
+    const envelopes: AgentEnvelope[] = [];
+    host.onEnvelope((envelope) => envelopes.push(envelope));
     await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
     await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
+    const userFrame = frames.find(
+      (frame) =>
+        frame.kind === 'event' &&
+        frame.event.type === 'notice' &&
+        frame.event.code === REPLAY_NOTICE_CODES.user,
+    );
+    expect(userFrame?.runId).toEqual(expect.any(String));
+    await pollExternal(() => envelopes).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        phase: 'idle',
+        failedUserFrameId: userFrame?.runId,
+      }),
+    );
     const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
     expect(JSON.stringify(events)).toContain('CODEX_TEST_ERROR');
     expect(events).toContainEqual(
@@ -59,6 +76,119 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     await rm(home, { recursive: true, force: true });
   }
 });
+
+it.each([false, true])(
+  '固定引擎失败以原文恢复，只有改写过的队列需要另发正文（改写：%s）',
+  async (edited) => {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-bound-failure-'));
+    let finishFirst!: () => void;
+    const first = new Promise<void>((done) => {
+      finishFirst = done;
+    });
+    const original = '排队时输入的正文';
+    const revised = '修改后执行的正文';
+    const fixture = mixedSupervisor(
+      createNodeProcessSupervisor(),
+      false,
+      undefined,
+      async (text) => {
+        if (!edited || text.includes(revised)) {
+          return 'CODEX_TEST_ERROR';
+        }
+        await first;
+        return undefined;
+      },
+    );
+    const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
+    try {
+      await host.createWorkspace('workspace', '工作空间');
+      host.selectWorkspace('workspace');
+      const workspace = await host.workspaceOf('workspace');
+      await createEngineSession(host, {
+        workspaceId: 'workspace',
+        sessionId: 'bound',
+        agent: 'codex',
+        project: await realpath(workspace.scope.root),
+      });
+      const envelopes: AgentEnvelope[] = [];
+      const listener = (envelope: AgentEnvelope) => envelopes.push(envelope);
+      const broadcast: AgentEnvelope[] = [];
+      host.onEnvelope((envelope) => broadcast.push(envelope));
+      host.onEnvelope(listener);
+      await host.attach(listener, 'bound');
+      await host.submit('bound', edited ? '执行检查' : original, 'danger-full-access');
+      await pollExternal(() => host.requests.list('bound').length).toBe(1);
+      host.requests.answer('bound', host.requests.list('bound')[0]!.id, {
+        type: 'input',
+        outcome: 'answered',
+        choiceId: 'authorize-task',
+      });
+      if (edited) {
+        await pollExternal(() => fixture.prompts.length).toBe(1);
+        await host.submit('bound', original, 'danger-full-access');
+        await pollExternal(async () => (await externalTasks(host, 'bound'))[0]?.queue.length).toBe(
+          1,
+        );
+        const queued = (await externalTasks(host, 'bound'))[0]!.queue[0]!;
+        const update = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'edit',
+          method: 'session.queue.update',
+          params: { sessionId: 'bound', id: queued.id, text: revised },
+        });
+        expect(update).toHaveProperty('result.ok', true);
+        finishFirst();
+        await pollExternal(() => fixture.prompts).toContainEqual(expect.stringContaining(revised));
+      }
+      await pollExternal(
+        () =>
+          envelopes.some(
+            (envelope) =>
+              envelope.type === 'status' && envelope.phase === 'idle' && Boolean(envelope.reason),
+          ),
+        { timeout: 10000 },
+      ).toBe(true);
+
+      const userFrame = (host.sessions.framesAfter('bound', 0) as readonly ServerFrame[]).find(
+        (frame) =>
+          frame.kind === 'event' &&
+          frame.event.type === 'notice' &&
+          frame.event.code === REPLAY_NOTICE_CODES.user &&
+          frame.event.message === original,
+      );
+      expect(userFrame?.runId).toEqual(expect.any(String));
+      expect(envelopes).toContainEqual(
+        expect.objectContaining({
+          type: 'status',
+          phase: 'idle',
+          failedUserFrameId: userFrame?.runId,
+        }),
+      );
+      expect(envelopes.findLast((envelope) => envelope.type === 'status')?.failedInputText).toBe(
+        edited ? revised : undefined,
+      );
+      expect(
+        broadcast.some((envelope) => envelope.type === 'status' && envelope.failedInputText),
+      ).toBe(false);
+      const reconnected: AgentEnvelope[] = [];
+      await host.attach((envelope) => reconnected.push(envelope), 'bound');
+      expect(reconnected.findLast((envelope) => envelope.type === 'status')?.failedInputText).toBe(
+        edited ? revised : undefined,
+      );
+      expect(reconnected).toContainEqual(
+        expect.objectContaining({
+          type: 'status',
+          failedUserFrameId: userFrame?.runId,
+        }),
+      );
+    } finally {
+      finishFirst();
+      await host.closePluginDataScopes();
+      await host.dispose();
+      await rm(home, { recursive: true, force: true });
+    }
+  },
+);
 
 it('原生队列放行使用提交时的文件副本，公开快照只携带执行目录', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-snapshot-'));

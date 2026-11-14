@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { CaretDown, CaretRight, Check, File, Folder, LinkSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
@@ -158,7 +159,9 @@ export function DirectoryNode(props: {
               </Button>
             ),
           )}
-          {loading ? <p className={styles.feedback}>正在读取目录…</p> : null}
+          {loading ? (
+            <WaitSkeleton className={styles.feedback} label="正在读取目录" rows={2} />
+          ) : null}
           {error ? (
             <div className={styles.feedback} role="alert">
               <span>{error}</span>

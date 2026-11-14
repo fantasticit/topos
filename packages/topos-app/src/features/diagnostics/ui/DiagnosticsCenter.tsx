@@ -1,3 +1,4 @@
+import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { Button } from 'antd';
 import { ArrowsClockwise, CheckCircle, Question, XCircle } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -96,11 +97,18 @@ export function DiagnosticsCenter(props: {
           </h3>
           <Button
             size="small"
-            icon={<ArrowsClockwise size={13} />}
-            loading={checking}
+            icon={
+              <RefreshIcon waiting={checking && report !== null}>
+                <ArrowsClockwise size={13} />
+              </RefreshIcon>
+            }
+            aria-busy={checking}
+            aria-disabled={checking}
             data-doctor-recheck=""
             onClick={() => {
-              void check();
+              if (!checking) {
+                void check();
+              }
             }}
           >
             重新检测
@@ -113,7 +121,9 @@ export function DiagnosticsCenter(props: {
           </p>
         )}
         {report === null ? (
-          <p className={styles.hint}>正在检测运行环境与插件……</p>
+          <p className={styles.hint} role="status">
+            {checking ? '正在检测运行环境与插件…' : null}
+          </p>
         ) : (
           <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
             <ProbeRow

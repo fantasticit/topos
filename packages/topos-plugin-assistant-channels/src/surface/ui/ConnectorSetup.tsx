@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { type ConnectorPort } from '../model/connector-port.js';
 import {
   type AuthState,
@@ -5,7 +6,7 @@ import {
   type ConnectorDefinition,
   type ConnectorDraft,
 } from '../model/connector-types.js';
-import { Alert, Button, Form, Input, QRCode, Result, Select, Spin, Switch } from 'antd';
+import { Alert, Button, Form, Input, QRCode, Result, Select, Switch } from 'antd';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -139,31 +140,31 @@ export function ConnectorSetup(props: {
       <Button key="cancel" onClick={props.onClose}>
         取消
       </Button>,
-      <Button
+      <WaitButton
         key="save"
         type="primary"
         htmlType="submit"
         form="connector-routing"
-        loading={busy}
+        waiting={busy}
         disabled={props.workspaces.length === 0}
       >
         保存连接
-      </Button>,
+      </WaitButton>,
     ];
   } else if (props.definition.auth === 'credentials') {
     footer = [
       <Button key="cancel" onClick={props.onClose}>
         取消
       </Button>,
-      <Button
+      <WaitButton
         key="verify"
         type="primary"
         htmlType="submit"
         form="connector-credentials"
-        loading={busy}
+        waiting={busy}
       >
         验证并继续
-      </Button>,
+      </WaitButton>,
     ];
   } else {
     footer = [
@@ -313,11 +314,10 @@ function ConnectorQr(props: {
               ? `使用${props.providerName}客户端扫码，完成绑定。`
               : AUTH_LABELS[props.auth.status]}
           </p>
-          <Button type="primary" loading={props.busy} onClick={() => void props.start()}>
+          <WaitButton type="primary" waiting={props.busy} onClick={() => void props.start()}>
             {props.auth === undefined ? '获取授权二维码' : '重新获取二维码'}
-          </Button>
+          </WaitButton>
         </div>
-        {props.busy ? <Spin /> : null}
       </div>
     );
   }
@@ -340,17 +340,17 @@ function ConnectorQr(props: {
             value={props.code}
             onChange={(event) => props.setCode(event.target.value)}
           />
-          <Button loading={props.busy} onClick={() => void props.verify()}>
+          <WaitButton waiting={props.busy} onClick={() => void props.verify()}>
             验证
-          </Button>
+          </WaitButton>
         </div>
       ) : null}
       {auth.status === 'expired' ? (
-        <Button loading={props.busy} onClick={() => void props.start()}>
+        <WaitButton waiting={props.busy} onClick={() => void props.start()}>
           重新获取二维码
-        </Button>
+        </WaitButton>
       ) : null}
-      {props.busy ? <Spin /> : null}
+      {props.busy && auth.status === 'scanned' ? <p role="status">正在确认授权</p> : null}
     </div>
   );
 }

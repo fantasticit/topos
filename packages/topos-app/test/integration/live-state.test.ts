@@ -298,3 +298,98 @@ it('外部回答的未决快照立即移除旧问题，保留其他问题和会�
   });
   expect(state.sessions.find((s) => s.sessionId === 's1')?.pendingRequests).toEqual([]);
 });
+
+it('保留宿主收场的失败与停止事实，并在下一轮清除', () => {
+  const live = upsertSession(emptyLive(), {
+    sessionId: 's1',
+    workspaceId: 'ws',
+    phase: 'running',
+    pendingRequests: [],
+  });
+  const failed = applyEnvelope(live, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    reason: '请求未完成',
+    failedUserFrameId: 'user-r1',
+  });
+  expect(failed.sessions[0]?.runOutcome).toBe('failed');
+  expect(failed.sessions[0]?.failedUserFrameId).toBe('user-r1');
+  const attached = applyEnvelope(failed, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    pending: [],
+  });
+  expect(attached.sessions[0]).toMatchObject({
+    runOutcome: 'failed',
+    failedUserFrameId: 'user-r1',
+  });
+  expect(
+    applyEnvelope(failed, { type: 'status', sessionId: 's1', phase: 'error' }).sessions[0]
+      ?.failedUserFrameId,
+  ).toBeUndefined();
+  const stopped = applyEnvelope(live, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'idle',
+    stopped: true,
+  });
+  expect(stopped.sessions[0]?.runOutcome).toBe('stopped');
+  const listed = {
+    sessionId: 's1',
+    workspaceId: 'ws',
+    phase: 'idle' as const,
+    pendingRequests: [],
+  };
+  expect(reduceLive(failed, { type: 'hydrate', sessions: [listed] }).sessions[0]?.runOutcome).toBe(
+    'failed',
+  );
+  expect(reduceLive(stopped, { type: 'hydrate', sessions: [listed] }).sessions[0]?.runOutcome).toBe(
+    'stopped',
+  );
+  expect(
+    reduceLive(failed, { type: 'hydrate', sessions: [{ ...listed, phase: 'running' }] }).sessions[0]
+      ?.runOutcome,
+  ).toBeUndefined();
+  expect(
+    applyEnvelope(failed, {
+      type: 'status',
+      sessionId: 's1',
+      phase: 'running',
+    }).sessions[0]?.runOutcome,
+  ).toBeUndefined();
+});
+
+it('跨通道迟到的旧会话列表不能覆盖新终态，更新的列表仍可开始下一轮', () => {
+  const running = {
+    sessionId: 's',
+    workspaceId: 'w',
+    phase: 'running',
+    statusRevision: 2,
+    pendingRequests: [],
+  } as const;
+  const initial = upsertSession(emptyLive(), running);
+  const failed = applyEnvelope(initial, {
+    type: 'status',
+    sessionId: 's',
+    phase: 'idle',
+    statusRevision: 3,
+    reason: '失败',
+    failedUserFrameId: 'user-s',
+  });
+  const late = reduceLive(failed, {
+    type: 'hydrate',
+    sessions: [{ ...running, title: '最新标题' }],
+  });
+  expect(late.sessions[0]).toMatchObject({
+    phase: 'idle',
+    statusRevision: 3,
+    runOutcome: 'failed',
+    failedUserFrameId: 'user-s',
+    title: '最新标题',
+  });
+  const next = reduceLive(late, { type: 'hydrate', sessions: [{ ...running, statusRevision: 4 }] });
+  expect(next.sessions[0]).toMatchObject({ phase: 'running', statusRevision: 4 });
+  expect(next.sessions[0]?.failedUserFrameId).toBeUndefined();
+});

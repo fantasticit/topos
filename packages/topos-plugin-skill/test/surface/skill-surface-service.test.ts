@@ -193,6 +193,39 @@ describe('skill surface service', () => {
     });
   });
 
+  it('取消传输会清理暂存，且不会进入安装', async () => {
+    const fixture = clientOf();
+    const controller = new AbortController();
+    const reason = new DOMException('取消上传', 'AbortError');
+    const onProgress = vi.fn();
+    const onInstalling = vi.fn();
+    const file = new File(['abc'], 'research.zip');
+    fixture.callControl.mockImplementation(async (method) => {
+      if (method === 'skill.archive-upload.begin') {
+        return { uploadId: 'upload-1' };
+      }
+      if (method === 'skill.archive-upload.append') {
+        controller.abort(reason);
+        return { uploadedBytes: 3 };
+      }
+      return {};
+    });
+
+    const result = createSkillSurfaceService(fixture.client).installArchive(file, false, {
+      signal: controller.signal,
+      onProgress,
+      onInstalling,
+    });
+    await expect(result).rejects.toBe(reason);
+    expect(fixture.callControl.mock.calls.map(([method]) => method)).toEqual([
+      'skill.archive-upload.begin',
+      'skill.archive-upload.append',
+      'skill.archive-upload.abort',
+    ]);
+    expect(onProgress).not.toHaveBeenCalled();
+    expect(onInstalling).not.toHaveBeenCalled();
+  });
+
   it('超出安装上限时不发起控制请求', async () => {
     const fixture = clientOf();
     const file = { name: 'huge.zip', size: 256 * 1024 * 1024 + 1 } as File;

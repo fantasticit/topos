@@ -55,4 +55,9 @@ export {
   sessionDateTime,
 } from '@/features/conversation/model/session-time.js';
 export { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';
-export { inputHistoryOf } from '@/features/conversation/model/composer/input-history.js';
+export {
+  inputHistoryOf,
+  failedInputOf,
+} from '@/features/conversation/model/composer/input-history.js';
+
+export type { UploadFeedback } from './composer/attachments.js';

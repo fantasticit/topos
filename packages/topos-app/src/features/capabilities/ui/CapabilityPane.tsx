@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Switch, Tooltip } from 'antd';
 import { Lock } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -258,6 +259,7 @@ function CapabilityEnableAction(props: {
 }) {
   const { block, onSetEnabled } = props;
   const [pending, setPending] = useState(false);
+  const showPending = useWaitIndicator(pending);
   const fixed =
     block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || block.blockedBy !== undefined) {
@@ -308,7 +310,8 @@ function CapabilityEnableAction(props: {
           size="small"
           checked={block.selfEnabled}
           disabled={pending}
-          loading={pending}
+          loading={showPending}
+          aria-busy={pending}
           aria-label={controlLabel}
           data-capability-toggle={block.id}
           onChange={(enabled) => {

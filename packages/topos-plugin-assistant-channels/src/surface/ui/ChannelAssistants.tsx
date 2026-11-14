@@ -1,7 +1,8 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { assistantChannelPort } from '../model/assistant-channel-port.js';
 import { ChannelPreferences } from './ChannelPreferences.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Spin } from 'antd';
+import { Alert, Button, Empty } from 'antd';
 import { Sliders } from '@phosphor-icons/react';
 import type { AssistantProfile } from '../model/assistant-types.js';
 import type { ConnectorPort } from '../model/connector-port.js';
@@ -10,7 +11,7 @@ import type {
   ConnectorDefinition,
   ConnectorListing,
 } from '../model/connector-types.js';
-import { ConnectorManagement } from './ConnectorCenter.js';
+import { ConnectorManagement } from './ConnectorManagement.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
 import styles from './assistant-channels.module.css';
@@ -38,7 +39,9 @@ export function ChannelAssistants({
   const [data, setData] = useState<ConnectorListing>();
   const [profiles, setProfiles] = useState<AssistantProfile[]>([]);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<string>();
+  const inFlight = useRef(false);
+  const busy = operation !== undefined;
   const [managingId, setManagingId] = useState<string>();
   const [setup, setSetup] = useState<{
     definition: ConnectorDefinition;
@@ -63,8 +66,12 @@ export function ChannelAssistants({
       generation.current += 1;
     };
   }, [load, entering, sessionId]);
-  const operate = async (action: () => Promise<unknown>) => {
-    setBusy(true);
+  const operate = async (action: () => Promise<unknown>, key = 'other') => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setOperation(key);
     setError('');
     try {
       await action();
@@ -72,7 +79,8 @@ export function ChannelAssistants({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '操作未完成，请重试。');
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      setOperation(undefined);
     }
   };
   const open = async (connection: Connection) => {
@@ -115,7 +123,7 @@ export function ChannelAssistants({
               连接微信或飞书，通过消息交办任务。每个助理保留一个持续对话。
             </p>
           </header>
-          {!data && !error && <Spin />}
+          {!data && !error && <WaitSkeleton label="正在读取助理" />}
           {data?.catalog.length === 0 && (
             <Empty description="暂无可用通道，请在插件设置中启用消息通道。" />
           )}
@@ -198,7 +206,8 @@ export function ChannelAssistants({
                 profile={managingProfile}
                 workspaces={data.workspaces}
                 models={models}
-                busy={busy}
+                busy={operation === 'preferences'}
+                disabled={busy}
                 onSave={(draft) =>
                   void operate(async () => {
                     const saved = await port.assistants?.save(
@@ -207,7 +216,7 @@ export function ChannelAssistants({
                     if (saved && !entering && saved.enabled) {
                       onOpen(await port.assistants!.open(saved.id));
                     }
-                  })
+                  }, 'preferences')
                 }
               />
             )
@@ -215,14 +224,20 @@ export function ChannelAssistants({
           connection={managing}
           data={data}
           busy={busy}
+          operation={operation}
           error={error}
           onClose={() => setManagingId(undefined)}
-          onUpdate={(receive, send) => void operate(() => port.update(managing, receive, send))}
+          onUpdate={(receive, send) =>
+            void operate(
+              () => port.update(managing, receive, send),
+              receive !== managing.receive ? 'receive' : 'send',
+            )
+          }
           onRemove={() =>
             void operate(async () => {
               await port.remove(managing);
               setManagingId(undefined);
-            })
+            }, 'remove')
           }
           onReauthorize={() => {
             const definition = data.catalog.find((one) => one.id === managing.provider);
@@ -231,8 +246,12 @@ export function ChannelAssistants({
               setSetup({ definition, connection: managing });
             }
           }}
-          onTest={(bindingId, requestId) => void operate(() => port.testSend(bindingId, requestId))}
-          onRetry={(id, confirmed) => void operate(() => port.retry(id, confirmed))}
+          onTest={(bindingId, requestId) =>
+            void operate(() => port.testSend(bindingId, requestId), 'test')
+          }
+          onRetry={(id, confirmed) =>
+            void operate(() => port.retry(id, confirmed), `delivery:${id}`)
+          }
         />
       )}
       {setup && data && (

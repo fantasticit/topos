@@ -1,3 +1,4 @@
+import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useState } from 'react';
 import { Switch } from 'antd';
 import { OperationError } from './OperationError.js';
@@ -7,6 +8,7 @@ import styles from './monitor.module.css';
 export function IncrementalContextSetting(props: { enabled: boolean; port: ExternalAgentPort }) {
   const [enabled, setEnabled] = useState(props.enabled);
   const [busy, setBusy] = useState(false);
+  const showSaving = useWaitIndicator(busy);
   const [error, setError] = useState('');
   const save = async (next: boolean) => {
     setBusy(true);
@@ -25,8 +27,9 @@ export function IncrementalContextSetting(props: { enabled: boolean; port: Exter
       <label className={styles.toolbar}>
         <Switch
           checked={enabled}
-          loading={busy}
-          disabled={!props.port.setIncrementalContext}
+          loading={showSaving}
+          aria-busy={busy}
+          disabled={busy || !props.port.setIncrementalContext}
           onChange={(next) => void save(next)}
         />
         增量发送对话

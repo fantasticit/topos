@@ -17,6 +17,7 @@ export function asSessions(value: unknown): UiSession[] {
       sessionId?: unknown;
       workspaceId?: unknown;
       phase?: unknown;
+      statusRevision?: unknown;
       pendingRequests?: unknown;
       createdAt?: unknown;
       title?: unknown;
@@ -34,6 +35,7 @@ export function asSessions(value: unknown): UiSession[] {
         sessionId: item.sessionId,
         workspaceId: item.workspaceId,
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
+        ...(typeof item.statusRevision === 'number' ? { statusRevision: item.statusRevision } : {}),
         pendingRequests: pendingRequestsOf(item.pendingRequests),
         /*
          * **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
