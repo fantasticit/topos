@@ -1,5 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp } from 'node:fs/promises';
 import path from 'node:path';
 import type { ModelTransport, TransportRequest } from '@topos/core';
 import { ToposHost, type AgentEnvelope } from '@topos/host';
@@ -8,11 +7,11 @@ export const workspaceId = 'bdd-workspace';
 export const sessionId = 'bdd-session';
 
 export function tempRoot() {
-  return mkdtemp(path.join(tmpdir(), 'topos-bdd-'));
-}
-
-export function removeRoot(root: string) {
-  return rm(root, { recursive: true, force: true, maxRetries: 10 });
+  const root = process.env.TOPOS_BDD_TEMP_ROOT;
+  if (root === undefined) {
+    throw new Error('请通过 pnpm test:bdd 运行场景。');
+  }
+  return mkdtemp(path.join(root, 'case-'));
 }
 
 export function model(mode: 'reply' | 'wait' | 'fail', reached?: () => void) {

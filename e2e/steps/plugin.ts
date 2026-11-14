@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { After, Given, Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { EXIT_CODES, runCli } from '@topos/cli';
-import { removeRoot, tempRoot } from '../support/host.ts';
+import { tempRoot } from '../support/host.ts';
 import { installFixturePlugin } from '../support/plugin.ts';
 
 interface World {
@@ -31,12 +31,6 @@ async function invoke(root: string, argv: string[]) {
   );
   return { code, out, err };
 }
-
-After(async function (this: World) {
-  if (this.cliRoot) {
-    await removeRoot(this.cliRoot);
-  }
-});
 
 Given('发行目录安装了一个声明命令的插件', async function (this: World) {
   this.cliRoot = await tempRoot();

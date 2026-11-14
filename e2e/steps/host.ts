@@ -8,7 +8,6 @@ import {
   observeRun,
   openHost,
   prepareSession,
-  removeRoot,
   sessionId,
   tempRoot,
   workspaceId,
@@ -26,14 +25,7 @@ interface World {
 }
 
 After(async function (this: World) {
-  if (!this.root) {
-    return;
-  }
-  try {
-    await this.host?.dispose();
-  } finally {
-    await removeRoot(this.root);
-  }
+  await this.host?.dispose();
 });
 
 async function launch(world: World, mode: 'reply' | 'wait' | 'fail', reached?: () => void) {
