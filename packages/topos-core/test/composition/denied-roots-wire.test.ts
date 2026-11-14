@@ -10,6 +10,7 @@
  * 「宿主什么都没说时，策略里也已经有禁区」。
  */
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -95,7 +96,7 @@ describe('运行时禁区接到了组合根', () => {
       } as unknown as AgentConfig);
 
       expect(suite.context.policy.extraWritableRoots).toContain(home);
-      expect(suite.context.policy.deniedWritableRoots).toContain(`${home}/users`);
+      expect(suite.context.policy.deniedWritableRoots).toContain(path.join(home, 'users'));
     } finally {
       run.dispose();
     }

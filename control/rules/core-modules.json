@@ -220,7 +220,10 @@
   "bdd": [
     {
       "feature": "session-recovery",
-      "windowsSources": ["packages/topos-host/src/history-replay.ts"],
+      "windowsSources": [
+        "packages/topos-host/src/history-replay.ts",
+        "packages/topos-host/src/host.ts"
+      ],
       "sources": [
         "packages/topos-host/src/host.ts",
         "packages/topos-host/src/session-",
@@ -233,7 +236,8 @@
       "feature": "run-outcome",
       "windowsSources": [
         "packages/topos-host/src/envelope.ts",
-        "packages/topos-host/src/run-driver.ts"
+        "packages/topos-host/src/run-driver.ts",
+        "packages/topos-host/src/host.ts"
       ],
       "sources": [
         "packages/topos-host/src/host.ts",

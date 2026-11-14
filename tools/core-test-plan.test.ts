@@ -200,6 +200,11 @@ describe('核心推送门禁', () => {
     const windows = (file: string) =>
       coreTestPlansForChanges([file], [file], workspaces, false, 'win32');
     const token = windows('packages/topos-host/src/token.ts');
+    expect(windows('packages/topos-host/src/host.ts')).toContainEqual({
+      script: 'test:bdd',
+      packages: [],
+      tests: ['e2e/features/run-outcome.feature', 'e2e/features/session-recovery.feature'],
+    });
     expect(token).toContainEqual(
       expect.objectContaining({
         script: 'test:files',
