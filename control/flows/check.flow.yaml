@@ -6,7 +6,16 @@ steps:
     with: { required: true }
   - use: core/control-docs
     with:
-      paths: ['control/rules/development.md']
+      paths:
+        - AGENTS.md
+        - control/rules/development.md
+        - control/rules/project-architecture.md
+        - control/rules/boundaries.md
+  - use: topos/no-placeholder
+  - id: project-skills
+    use: core/exec
+    with:
+      argv: [node, tools/project-skills.mjs, --check]
   - id: rule-corpus
     use: core/exec
     with:

@@ -21,6 +21,8 @@
 
 以下文件是各主题的完整规范；处理对应主题时打开原文，Sumi 校验目录和索引的一致性。[plugin:core/agent-rules] [step:rule-corpus]
 
+- `control/rules/project-architecture.md`：包与组合根、运行时关键不变量及领域无关门禁。[plugin:core/agent-rules]
+- `control/rules/boundaries.md`：由 Sumi 按任务送达的项目常设边界。[plugin:gov/boundary]
 - `control/rules/general-guidelines.md`：通用工作方法与增量验证。[plugin:core/agent-rules]
 - `control/rules/coding-standards.md`：代码、测试与静态检查标准。[plugin:core/agent-rules]
 - `control/rules/tdd-workflow.md`：Red → Green → Refactor → Wire。[plugin:core/agent-rules]
@@ -36,3 +38,7 @@
 ## Sumi 的职责
 
 - 改动前通过 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束；改动后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。包级行为测试仍由 Topos 原有的精确用例与推送门禁执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
+
+- `adopt --status` 用于查看规则、位置、接线与草案债务；纳管流程核对入口、架构和常设边界中的执行者引用，主题细则按本页索引查阅。[step:core/control-docs] [step:rule-corpus]
+- 占位内容检查由 Sumi 运行；`pnpm verify:affected` 先生成回执，Sumi runtime 档读取回执。完整插件删包验收仍在修改发行清单或删包闭包时显式运行；编辑后文件验证由 AI 工具钩子调用。[plugin:topos/no-placeholder] [step:tests/affected-receipt] [plugin:topos/edit-check]
+- 提交和推送保留 Husky 的暂存区自动修正、按待推引用选择测试、Git LFS 上传，并调用 Sumi 的检查和评审门禁。npm 发布的 Sumi 0.14.5 把这些项目命令报告为接线债务。[step:core/agent-drift] [step:tests/affected-receipt]

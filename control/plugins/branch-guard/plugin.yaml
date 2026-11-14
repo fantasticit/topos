@@ -1,0 +1,10 @@
+id: topos/branch-guard
+version: 1.0.0
+description: 拦截 AI 工具对主分支的直接提交和推送。
+hooks:
+  agent:
+    beforeTool: topos-guard-git-branch
+commands:
+  - name: topos-guard-git-branch
+    argv: [node, tools/guard-git-branch.mjs]
+    description: 检查 Git 分支与推送目标。

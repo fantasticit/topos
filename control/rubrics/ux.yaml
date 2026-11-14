@@ -1,4 +1,5 @@
 id: ux
+description: 评审界面设计证据、用户流程、措辞、主题与减少动态效果。
 items:
   - id: design-evidence
     question: 若改动会改变产品界面，是否有事前 UX 初稿、对应 change 记录，并与实现逐项对照？

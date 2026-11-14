@@ -1,0 +1,12 @@
+id: adopt
+purpose: 纳管进度：规则与入口文档中没有执行者的规范性语句（治理债务）
+steps:
+  - use: gov/state-writable
+  - use: core/control-docs
+    with:
+      paths:
+        - AGENTS.md
+        - CLAUDE.md
+        - control/rules/development.md
+        - control/rules/project-architecture.md
+        - control/rules/boundaries.md

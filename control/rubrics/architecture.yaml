@@ -1,4 +1,5 @@
 id: architecture
+description: 检查平台中立性、依赖方向和治理接线。
 items:
   - id: R1
     question: 平台包是否保持领域与插件中立，不在平台代码中写入插件专有知识？

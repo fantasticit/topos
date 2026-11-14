@@ -17,6 +17,19 @@ import { __parsePrettierYamlConfig as parseYaml } from 'prettier/plugins/yaml';
 const GENERATED_MARKER = '<!-- 由 tools/project-skills.mjs 生成；请勿手改。 -->';
 const CANONICAL_DIRECTORY = '.agents/skills';
 const CLAUDE_DIRECTORY = '.claude/skills';
+const SUMI_GENERATED_MARKER = '<!-- generated-by: sumi update;';
+
+function isSumiSkill(root, name) {
+  if (!name.startsWith('sumi-')) {
+    return false;
+  }
+  const file = path.join(root, name, 'SKILL.md');
+  return (
+    existsSync(file) &&
+    lstatSync(file).isFile() &&
+    readFileSync(file, 'utf8').includes(SUMI_GENERATED_MARKER)
+  );
+}
 const ALLOWED_FRONTMATTER_KEYS = new Set([
   'name',
   'description',
@@ -129,7 +142,7 @@ function canonicalSkills(repoRoot) {
   assertNoLinks(root);
   const entries = readdirSync(root, { withFileTypes: true });
   return entries
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !isSumiSkill(root, entry.name))
     .map((entry) => {
       const skillRoot = path.join(root, entry.name);
       const source = path.join(skillRoot, 'SKILL.md');
@@ -171,7 +184,11 @@ function removeStaleEntries(claudeRoot, expectedNames, mode) {
     if (entry.isSymbolicLink()) {
       throw new Error(`${CLAUDE_DIRECTORY}/${entry.name} 不能是链接。`);
     }
-    if (!entry.isDirectory() || expectedNames.has(entry.name)) {
+    if (
+      !entry.isDirectory() ||
+      expectedNames.has(entry.name) ||
+      isSumiSkill(claudeRoot, entry.name)
+    ) {
       continue;
     }
     const entryRoot = path.join(claudeRoot, entry.name);

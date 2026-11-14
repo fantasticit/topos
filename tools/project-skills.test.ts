@@ -145,6 +145,21 @@ describe('项目 skill 组织', () => {
     }
   });
 
+  test('同步项目技能时保留 Sumi 生成的正文和入口', () => {
+    const root = temporaryRepository();
+    createSkill(root);
+    const body = join(root, '.agents/skills/sumi-adopt/SKILL.md');
+    const stub = join(root, '.claude/skills/sumi-adopt/SKILL.md');
+    const marker = '<!-- generated-by: sumi update; content-hash: abc -->';
+    for (const file of [body, stub]) {
+      mkdirSync(resolve(file, '..'), { recursive: true });
+      writeFileSync(file, marker);
+    }
+    expect(syncProjectSkills({ repoRoot: root, mode: 'write' })).toEqual(['demo-skill']);
+    expect(syncProjectSkills({ repoRoot: root, mode: 'check' })).toEqual(['demo-skill']);
+    expect(readFileSync(stub, 'utf8')).toBe(marker);
+  });
+
   test('删除与重命名正文时清理旧入口，但不删除夹带文件的目录', () => {
     const root = temporaryRepository();
     createSkill(root, 'first-skill');

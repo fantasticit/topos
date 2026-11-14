@@ -1,27 +1,73 @@
 {
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/guard-git-branch.mjs\""
-          },
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook session-start claude node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/guard-push-review.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook subagent-start claude node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook model-switch claude node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook before-tool claude node_modules/@fantasticit/sumi/dist/bin.js || exit 2"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/verify-hook.mjs\" || exit 2"
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook after-tool claude node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook user-prompt claude node_modules/@fantasticit/sumi/dist/bin.js"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/control/bin/sumi-hook.cjs\" hook stop claude node_modules/@fantasticit/sumi/dist/bin.js"
           }
         ]
       }

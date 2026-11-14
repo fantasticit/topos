@@ -5,6 +5,10 @@ zones:
   business:
     - packages/**
     - distribution/**
+    - eslint.restricted-paths.cjs
+    - eslint.style-rules.cjs
+    - eval/**
+    - tools/**
   control:
     - control/**
   openspec:
@@ -27,15 +31,11 @@ neutral:
   - CLAUDE.md
   - LICENSE
   - README.md
-  - eslint.restricted-paths.cjs
-  - eslint.style-rules.cjs
-  - eval/**
   - lint-staged.config.mjs
   - package.json
   - patches/**
   - pnpm-lock.yaml
   - pnpm-workspace.yaml
-  - tools/**
   - vendor/**
   - package-lock.json
   - yarn.lock
@@ -52,7 +52,7 @@ packages:
   - '@sumi/plugins-governance'
   - '@sumi/plugins-review'
 plugins: [control/plugins]
-agents: []
+agents: [claude, codex, cursor]
 gate:
   # 独立检出只安装仓库根依赖，供项目依赖中的 Sumi CLI 使用；不安装全部工作区包。
   prepare: [pnpm, install, --filter, ., --frozen-lockfile, --prefer-offline]

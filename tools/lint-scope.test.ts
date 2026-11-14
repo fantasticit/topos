@@ -70,8 +70,15 @@ describe('生成的技能发现入口不交给格式化器改写', () => {
 });
 
 describe('Sumi 产物由 Sumi 校验', () => {
-  test('识别 launcher 与 vendor 清单，保留 Topos 自己维护的文件', () => {
-    for (const file of ['control/bin/sumi.cjs', 'control/vendor/sumi-runtime.json']) {
+  test('识别 Sumi 生成的入口，保留 Topos 自己维护的文件', () => {
+    for (const file of [
+      'control/bin/sumi.cjs',
+      'control/bin/sumi-hook.cjs',
+      'control/vendor/sumi-runtime.json',
+      '.agents/skills/sumi-adopt/SKILL.md',
+      '.claude/commands/sumi/check.md',
+      '.cursor/commands/sumi-check.md',
+    ]) {
       expect(isSumiGeneratedAsset(file)).toBe(true);
     }
     expect(isSumiGeneratedAsset('control/config.yaml')).toBe(false);
