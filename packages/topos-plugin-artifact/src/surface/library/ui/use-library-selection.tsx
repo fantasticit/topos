@@ -1,6 +1,6 @@
 import { ChatCircleDots } from '@phosphor-icons/react';
 import { Alert, Button, type TableProps } from 'antd';
-import { useEffect, useRef, useState, type Key } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type Key } from 'react';
 import type { LibraryRow } from '../model/library-row.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -18,6 +18,7 @@ export function useLibrarySelection(
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const selectAllRef = useRef<ComponentRef<typeof Button>>(null);
   const preparation = useRef<AbortController | null>(null);
   useEffect(() => () => preparation.current?.abort(), []);
   const [addError, setAddError] = useState<string | null>(null);
@@ -92,66 +93,80 @@ export function useLibrarySelection(
     selectedRowKeys: selected.map((row) => libraryRowKeyOf(row)),
     onChange: (next) => setKeys([...next]),
     checkStrictly: true,
+    columnWidth: 40,
     getCheckboxProps: (row) => ({
       disabled: busy || isDirectoryNode(row) || row.workspaceId === undefined,
-      /*
-       * **这一句对每一行都生效，按不动的那些也不例外**——读屏照样会念它。任务那一层的
-       * 名字是会话标题原样抄下来的，里面可能带着 `@agent{claude|Claude Code}` 这种引用，
-       * 直接插进去等于让读屏把那串花括号一个字符一个字符念出来（`control/rules/user-facing-copy.md`）。
-       */
       'aria-label': `选择文件：${mentionPlainText(row.name)}`,
     }),
-    renderCell: (_checked, _record, _index, node) => (
-      <span onClick={(event) => event.stopPropagation()}>{node}</span>
-    ),
+    renderCell: (_checked, record, _index, node) =>
+      isDirectoryNode(record) ? null : (
+        <span onClick={(event) => event.stopPropagation()}>{node}</span>
+      ),
   };
   return {
     rowSelection: selectable ? rowSelection : undefined,
+    selectAll: selectable ? (
+      <Button
+        ref={selectAllRef}
+        type="text"
+        disabled={busy || eligible.length === 0}
+        onClick={() => setKeys(eligible.map((row) => libraryRowKeyOf(row)))}
+      >
+        全选筛选结果
+      </Button>
+    ) : null,
     controls: !selectable ? null : (
       <>
-        <div className={styles.batchActions} data-library-selection-count={selected.length}>
-          <span>已选 {selected.length} 项</span>
-          {addToTask === undefined ? null : (
+        {selected.length > 0 ? (
+          <div className={styles.batchActions} data-library-selection-count={selected.length}>
+            <span role="status">已选 {selected.length} 项</span>
+            {addToTask === undefined ? null : (
+              <Button
+                type="primary"
+                size="small"
+                icon={<ChatCircleDots size={16} />}
+                loading={busy && pending === null}
+                disabled={
+                  busy || selected.length === 0 || selected.some((row) => row.status === 'cleaned')
+                }
+                onClick={() => void add()}
+              >
+                添加到任务
+              </Button>
+            )}
             <Button
-              type="primary"
-              icon={<ChatCircleDots size={16} />}
-              loading={busy && pending === null}
-              disabled={
-                busy || selected.length === 0 || selected.some((row) => row.status === 'cleaned')
-              }
-              onClick={() => void add()}
-            >
-              添加到任务
-            </Button>
-          )}
-          <Button
-            type="text"
-            disabled={busy || eligible.length === 0}
-            onClick={() => setKeys(eligible.map((row) => libraryRowKeyOf(row)))}
-          >
-            全选筛选结果
-          </Button>
-          <Button type="text" disabled={busy || selected.length === 0} onClick={() => setKeys([])}>
-            清除选择
-          </Button>
-          {remove === undefined ? null : (
-            <Button
-              danger
-              disabled={busy || selected.length === 0}
+              type="text"
+              size="small"
+              disabled={busy}
               onClick={() => {
-                // 不同快照可能对应同一工作区文件，只执行一次实际删除。
-                setPending([
-                  ...new Map(
-                    selected.map((row) => [`${row.workspaceId}\0${row.name}`, row]),
-                  ).values(),
-                ]);
-                setErrors([]);
+                selectAllRef.current?.focus();
+                setKeys([]);
               }}
             >
-              删除所选
+              清除选择
             </Button>
-          )}
-        </div>
+            {remove === undefined ? null : (
+              <Button
+                className={styles.batchDelete ?? ''}
+                danger
+                type="text"
+                size="small"
+                disabled={busy}
+                onClick={() => {
+                  // 不同快照可能对应同一工作区文件，只执行一次实际删除。
+                  setPending([
+                    ...new Map(
+                      selected.map((row) => [`${row.workspaceId}\0${row.name}`, row]),
+                    ).values(),
+                  ]);
+                  setErrors([]);
+                }}
+              >
+                删除所选
+              </Button>
+            )}
+          </div>
+        ) : null}
         {addError === null ? null : (
           <Alert type="error" showIcon title="无法添加到任务" description={addError} />
         )}

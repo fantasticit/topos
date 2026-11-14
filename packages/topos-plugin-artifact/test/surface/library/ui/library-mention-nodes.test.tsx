@@ -92,12 +92,12 @@ it('悬浮提示（名字被截断时唯一能看全的地方）同样说人话'
 
 /**
  * **第三个只吃字符串的口子，也是最容易漏的一个**：勾选框的可读名由 `getCheckboxProps`
- * 给，它对**每一行**都生效——任务那一层的勾选框虽然按不动，读屏仍然会念它。
+ * 给。分组不再渲染复选框，带引用的文件名仍须经过纯文本转换。
  */
 it('勾选框的可读名同样说人话', () => {
   render(
     <LibraryPane
-      items={ITEMS}
+      items={ITEMS.map((item) => ({ ...item, name: `${TASK_TITLE}.md` }))}
       workspaces={[{ id: 'w1', name: 'custw' }]}
       sessions={[{ sessionId: 's1', workspaceId: 'w1', preview: TASK_TITLE }]}
       onAddToTask={async () => undefined}

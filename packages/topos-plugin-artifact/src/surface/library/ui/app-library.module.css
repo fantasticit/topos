@@ -14,36 +14,62 @@
   gap: 16px;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.kindFilter {
+.toolbar,
+.toolbarActions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.kindFilter > svg {
-  color: hsl(var(--foreground) / 0.54);
+.kindFilter,
+.toolbarActions {
+  flex: none;
 }
 
-.resultCount {
-  flex: none;
-  color: hsl(var(--foreground) / 0.5);
+.kindSelect {
+  min-width: 112px;
+}
+
+.toolbarActions {
+  margin-inline-start: auto;
+}
+
+.resultCount,
+.metadataCell,
+.headLabel {
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .search {
-  flex: 1;
+  flex: 0 1 320px;
   min-width: 0;
 }
 
 .search > * {
   width: 100%;
+}
+
+.metadataCell {
+  white-space: nowrap;
+}
+
+.headerRow > th {
+  height: var(--control-h-md);
+}
+
+.headLabel {
+  font-weight: 550;
+}
+
+.table .workspaceRow > td {
+  height: var(--control-h-lg);
+  background: var(--hover-bg);
+}
+
+.table .groupRow > td {
+  height: var(--control-h-md);
 }
 
 .table :global(tr[data-library-status='cleaned']) {
@@ -142,6 +168,8 @@
 }
 
 .headLabel {
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -204,19 +232,8 @@
     flex-wrap: wrap;
   }
 
-  .kindFilter {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .kindFilter :global(.ant-select) {
-    min-width: 0;
-    flex: 1;
-  }
-
   .search {
-    order: 3;
-    flex: 1 0 100%;
+    flex-basis: 100%;
   }
 }
 
@@ -335,7 +352,7 @@
 .name {
   display: inline-flex;
   max-width: 100%;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
   overflow: hidden;
@@ -383,8 +400,15 @@
 
 .name[data-library-node='workspace'],
 .name[data-library-node='task'] {
-  align-items: center;
   font-weight: 600;
+}
+
+.name[data-library-node='workspace'] {
+  font-weight: 650;
+}
+
+.name[data-library-node='task'] {
+  font-size: var(--fs-sm);
 }
 
 .name[data-library-node='workspace'] > svg {
@@ -392,18 +416,15 @@
 }
 
 .name[data-library-node='task'] > svg {
-  color: hsl(var(--tone-blue));
+  color: var(--text-readable-secondary);
 }
 
 .groupCount {
   flex: none;
-  padding-inline: 7px;
-  border-radius: var(--radius-pill);
-  background: hsl(var(--foreground) / 0.08);
-  color: hsl(var(--foreground) / 0.5);
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
   font-weight: 500;
-  line-height: var(--leading-help);
+  font-variant-numeric: tabular-nums;
 }
 
 .fileIcon {
@@ -451,6 +472,7 @@
  * 按类名归属的扫描器看不见这一类（状态的主语是无类名的 `td`），要按「规则」扫。
  */
 .table :global(tr[data-library-id] > td) {
+  height: 36px;
   transition: background-color var(--motion);
 }
 
@@ -496,7 +518,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 2px;
+  color: var(--text-readable-secondary);
   white-space: nowrap;
 }
 .rowActions > span {
@@ -507,12 +530,28 @@
 .batchActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   flex-wrap: wrap;
+  min-height: var(--control-h-lg);
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--hover-bg);
   font-size: var(--fs-xs);
 }
+
 .batchActions > span {
-  color: hsl(var(--subtle));
+  color: var(--text-readable-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.batchDelete {
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table :global(tr[data-library-id] > td) {
+    transition: none;
+  }
 }
 .batchFiles {
   max-height: 240px;

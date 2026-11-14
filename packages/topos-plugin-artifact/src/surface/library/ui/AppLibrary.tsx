@@ -1,7 +1,7 @@
 import { FileTruncationNotice } from '@topos/ui/shared/ui/FileTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
-import { Alert, Input, Select, Table } from 'antd';
-import { FileMagnifyingGlass, FunnelSimple, MagnifyingGlass } from '@phosphor-icons/react';
+import { Alert, ConfigProvider, Input, Select, Table, type ThemeConfig } from 'antd';
+import { FileMagnifyingGlass, MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 
 import { type LibraryRow } from '../model/library-row.js';
@@ -28,6 +28,19 @@ import { useLibraryPreviewResize } from './library-preview-resize.js';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
 const EMPTY_LIBRARY: readonly LibraryRow[] = [];
+const LIBRARY_TABLE_THEME: ThemeConfig = {
+  components: {
+    Table: {
+      headerBg: 'transparent',
+      headerSplitColor: 'transparent',
+      borderColor: 'var(--hover-bg)',
+      rowHoverBg: 'var(--hover-bg)',
+      rowSelectedBg: 'var(--active-bg)',
+      rowSelectedHoverBg: 'var(--active-bg)',
+      cellPaddingBlockSM: 4,
+    },
+  },
+};
 
 /**
  * 一页多少行。**不是审美选择，是这一页唯一的性能闸。**
@@ -254,23 +267,6 @@ export function LibraryPane(props: {
        */}
       <FileTruncationNotice surface="page" shown={items.length} omitted={props.omitted ?? 0} />
       <header className={styles.toolbar}>
-        <div className={styles.kindFilter} data-library-kind-filter="true">
-          <FunnelSimple size={15} aria-hidden />
-          <Select
-            value={kind === '' ? 'all' : kind}
-            style={{ minWidth: 160 }}
-            virtual={false}
-            popupMatchSelectWidth
-            placement="bottomLeft"
-            onChange={(next) => {
-              const kind = next === 'all' ? '' : next;
-              setKind(kind);
-              setPage(1);
-              props.onKindChange?.(kind);
-            }}
-            options={KIND_OPTIONS}
-          />
-        </div>
         <div className={styles.search}>
           <Input
             allowClear
@@ -285,7 +281,27 @@ export function LibraryPane(props: {
             }}
           />
         </div>
-        <span className={styles.resultCount}>{visible.length} 项</span>
+        <div className={styles.kindFilter} data-library-kind-filter="true">
+          <Select
+            value={kind === '' ? 'all' : kind}
+            aria-label="文件类型"
+            className={styles.kindSelect ?? ''}
+            virtual={false}
+            popupMatchSelectWidth
+            placement="bottomLeft"
+            onChange={(next) => {
+              const kind = next === 'all' ? '' : next;
+              setKind(kind);
+              setPage(1);
+              props.onKindChange?.(kind);
+            }}
+            options={KIND_OPTIONS}
+          />
+        </div>
+        <div className={styles.toolbarActions}>
+          <span className={styles.resultCount}>{visible.length} 项</span>
+          {selection.selectAll}
+        </div>
       </header>
       {selection.controls}
       {previewError === null ? null : (
@@ -332,91 +348,97 @@ export function LibraryPane(props: {
            * **分页数的是文件，不是顶层节点。** 这句话此前写反了；两个单位为什么不同、
            * 各自守着哪条硬约束，整段写在上面 `paged` 那里。
            */}
-          <Table<LibraryTreeNode>
-            key={hierarchyKey}
-            size="small"
-            locale={{
-              emptyText: (
-                <div className={styles.tableEmpty}>
-                  <FileMagnifyingGlass size={24} aria-hidden />
-                  <strong>
-                    {items.length === 0 ? '我的文件中还没有文件' : '没有符合条件的文件'}
-                  </strong>
-                  <span>
-                    {items.length === 0
-                      ? '任务生成或保存的文件会集中显示在这里。'
-                      : '请调整类型或搜索条件。'}
-                  </span>
-                </div>
-              ),
-            }}
-            pagination={{
-              current: page,
-              pageSize: LIBRARY_PAGE_SIZE,
-              // 与 `paged` 同一个单位：数的是文件（见上面那段）。
-              total: visible.length,
-              showSizeChanger: false,
-              onChange: setPage,
-            }}
-            rowKey={(item) => item.treeKey ?? item.id}
-            expandable={{ defaultExpandedRowKeys: initiallyExpanded }}
-            {...(selection.rowSelection === undefined
-              ? {}
-              : { rowSelection: selection.rowSelection })}
-            rowClassName={(item) =>
-              !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
-            }
-            scroll={{ x: 626 }}
-            columns={columns}
-            dataSource={dataSource}
-            onRow={(item) =>
-              // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
-              isDirectoryNode(item)
+          <ConfigProvider theme={LIBRARY_TABLE_THEME}>
+            <Table<LibraryTreeNode>
+              key={hierarchyKey}
+              size="small"
+              onHeaderRow={() => ({ className: styles.headerRow })}
+              locale={{
+                emptyText: (
+                  <div className={styles.tableEmpty}>
+                    <FileMagnifyingGlass size={24} aria-hidden />
+                    <strong>
+                      {items.length === 0 ? '我的文件中还没有文件' : '没有符合条件的文件'}
+                    </strong>
+                    <span>
+                      {items.length === 0
+                        ? '任务生成或保存的文件会集中显示在这里。'
+                        : '请调整类型或搜索条件。'}
+                    </span>
+                  </div>
+                ),
+              }}
+              pagination={{
+                current: page,
+                pageSize: LIBRARY_PAGE_SIZE,
+                // 与 `paged` 同一个单位：数的是文件（见上面那段）。
+                total: visible.length,
+                showSizeChanger: false,
+                onChange: setPage,
+              }}
+              rowKey={(item) => item.treeKey ?? item.id}
+              expandable={{ defaultExpandedRowKeys: initiallyExpanded }}
+              {...(selection.rowSelection === undefined
                 ? {}
-                : libraryRowProps(item, () => {
-                    const current = ++previewRequest.current;
-                    setPreviewError(null);
-                    previewAbort.current?.abort();
-                    const controller = new AbortController();
-                    previewAbort.current = controller;
-                    const pending = window.setTimeout(() => {
-                      if (current === previewRequest.current) {
-                        setPendingPreview(item);
-                      }
-                    }, 180);
-                    void openLibraryRow(
-                      item,
-                      props,
-                      (value) => {
+                : { rowSelection: selection.rowSelection })}
+              rowClassName={(item) =>
+                !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
+              }
+              scroll={{ x: 626 }}
+              columns={columns}
+              dataSource={dataSource}
+              onRow={(item) =>
+                // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
+                isDirectoryNode(item)
+                  ? {
+                      className:
+                        item.nodeType === 'workspace' ? styles.workspaceRow : styles.groupRow,
+                    }
+                  : libraryRowProps(item, () => {
+                      const current = ++previewRequest.current;
+                      setPreviewError(null);
+                      previewAbort.current?.abort();
+                      const controller = new AbortController();
+                      previewAbort.current = controller;
+                      const pending = window.setTimeout(() => {
                         if (current === previewRequest.current) {
-                          setPendingPreview(null);
-                          setPreview(value === null ? null : { ...value, row: item });
+                          setPendingPreview(item);
                         }
-                      },
-                      (value) => {
-                        if (current === previewRequest.current) {
-                          setPendingPreview(null);
-                          setExplained(value);
-                        }
-                      },
-                      controller.signal,
-                    )
-                      .catch(() => {
-                        if (current === previewRequest.current && !controller.signal.aborted) {
-                          setPendingPreview(null);
-                          setPreview(null);
-                          setPreviewError('请检查文件是否仍可用，或稍后重试。');
-                        }
-                      })
-                      .finally(() => {
-                        window.clearTimeout(pending);
-                        if (current === previewRequest.current) {
-                          setPendingPreview(null);
-                        }
-                      });
-                  })
-            }
-          />
+                      }, 180);
+                      void openLibraryRow(
+                        item,
+                        props,
+                        (value) => {
+                          if (current === previewRequest.current) {
+                            setPendingPreview(null);
+                            setPreview(value === null ? null : { ...value, row: item });
+                          }
+                        },
+                        (value) => {
+                          if (current === previewRequest.current) {
+                            setPendingPreview(null);
+                            setExplained(value);
+                          }
+                        },
+                        controller.signal,
+                      )
+                        .catch(() => {
+                          if (current === previewRequest.current && !controller.signal.aborted) {
+                            setPendingPreview(null);
+                            setPreview(null);
+                            setPreviewError('请检查文件是否仍可用，或稍后重试。');
+                          }
+                        })
+                        .finally(() => {
+                          window.clearTimeout(pending);
+                          if (current === previewRequest.current) {
+                            setPendingPreview(null);
+                          }
+                        });
+                    })
+              }
+            />
+          </ConfigProvider>
         </div>
         {pendingPreview !== null ? (
           <>

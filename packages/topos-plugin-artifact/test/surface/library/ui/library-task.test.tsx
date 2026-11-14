@@ -20,9 +20,9 @@ it('无删除权限也可多选添加，失败保留选择，成功只提交所�
   const retrieve = vi.fn();
   const user = userEvent.setup();
   render(<LibraryPane items={items} onAddToTask={add} onRetrieve={retrieve} />);
-  const button = screen.getByRole('button', { name: '添加到任务' });
-  expect(button.hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: '添加到任务' })).toBeNull();
   await user.click(screen.getByRole('button', { name: '全选筛选结果' }));
+  const button = screen.getByRole('button', { name: '添加到任务' });
   await user.click(button);
   await screen.findByRole('alert');
   expect(add).toHaveBeenCalledWith(items, expect.any(AbortSignal));
