@@ -267,8 +267,6 @@ export const TARGETED_TEST_ENTRIES = [
   ['tools/push-basic-checks.d.mts', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.test.ts', ['push-basic-checks.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
-  ['tools/guard-push-review.mjs', ['guard-push-review.test.ts']],
-  ['tools/guard-push-review.test.ts', ['guard-push-review.test.ts']],
   ['tools/project-skills.d.mts', ['project-skills.test.ts']],
   ['tools/project-skills.mjs', ['project-skills.test.ts']],
   ['tools/project-skills.test.ts', ['project-skills.test.ts']],

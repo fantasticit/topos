@@ -1,4 +1,5 @@
 id: domain
+dispatchGroup: general
 description: 独立核对业务领域规则与状态边界
 requireEvidence: true
 areaDepth: 1

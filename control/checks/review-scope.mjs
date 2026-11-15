@@ -1,51 +1,19 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { touchesInterface } from '../../tools/check-pr-report.mjs';
 
 const cases = [
-  {
-    path: 'packages/topos-ui/src/shared/lib/process-names.ts',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-app/gallery/derived-cards-impl.tsx',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-host/src/errors.ts',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-cli/src/commands/daemon.ts',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-core/src/security/approval-verdict.ts',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-plugin-subagent/src/presentation.ts',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'packages/topos-plugin-artifact/README.md',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'distribution/topos-plugin-bundles.json',
-    present: ['ux', 'plugin-boundary', 'behavior', 'device-acceptance', 'domain'],
-  },
-  {
-    path: 'tools/guard-push-review.mjs',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'tools/push-basic-checks.mjs',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
-  {
-    path: 'control/config.yaml',
-    present: ['ux', 'plugin-boundary', 'behavior'],
-  },
+  'packages/topos-ui/src/shared/lib/process-names.ts',
+  'packages/topos-app/src/main.tsx',
+  'packages/topos-app/gallery/derived-cards-impl.tsx',
+  'packages/topos-cli/src/commands/daemon.ts',
+  'packages/topos-plugin-artifact/src/Card.tsx',
+  'packages/topos-plugin-artifact/src/nested/card.css',
+  'packages/topos-plugin-artifact/src/nested/surface-api/index.ts',
+  'packages/topos-plugin-artifact/src/surface-state.ts',
+  'packages/topos-plugin-artifact/src/nested/storage.ts',
+  'distribution/topos-plugin-bundles.json',
+  'control/config.yaml',
 ];
 
 const launcher = 'node_modules/@fantasticit/sumi/dist/bin.js';
@@ -79,7 +47,10 @@ for (const [rubric, validation] of VALIDATION_BOUND) {
 const RECEIPT_WIRING = [
   ['tests/affected-receipt', 'argv: [node, tools/affected-tests-receipt.mjs, verify]'],
   ['review/validation', '- { id: affected-tests, step: tests/affected-receipt, required: true }'],
+  ['review/validation', '- { id: review-scope, step: review-scope, required: true }'],
   ['review/device-acceptance', 'validationStep: review/validation'],
+  ['review/omission', 'auditOf: review/behavior'],
+  ['review/omission', 'validationStep: review/validation'],
 ];
 for (const [stepId, fragment] of RECEIPT_WIRING) {
   const start = flow.indexOf(`  - id: ${stepId}\n`);
@@ -89,60 +60,47 @@ for (const [stepId, fragment] of RECEIPT_WIRING) {
     problems.push(`check 流程的 ${stepId} 步骤缺少「${fragment}」。`);
   }
 }
-const deviceRubric = readFileSync('control/rubrics/device-acceptance.yaml', 'utf8');
-if (/尚无新 head 报告而判失败|推送后待验收/u.test(deviceRubric)) {
-  problems.push('device-acceptance 准则仍含「推送后再验」的放行条款。');
-}
-if (!deviceRubric.includes('ux-design-workflow.md')) {
-  problems.push('device-acceptance 准则没有引用真机证据规则的唯一正文。');
-}
-if (
-  !flow.includes(
-    '  - id: review/validation\n    use: review/validation\n    when: tier >= runtime\n    with:\n      suites:\n        - { id: review-scope, step: review-scope, required: true }',
-  )
-) {
-  problems.push('评审范围检查未接入当前 runtime 验证回执。');
-}
-if (
-  !flow.includes(
-    '  - id: review/omission\n    use: review/rubric\n    when: tier >= runtime and step:review/validation == pass\n    with:\n      rubric: omission\n      validationStep: review/validation\n      auditOf: review/behavior',
-  )
-) {
-  problems.push('遗漏评审未引用当前 runtime 验证回执。');
+const DISPATCH_GROUPS = {
+  general: ['ux', 'plugin-boundary', 'architecture', 'clean-code', 'domain', 'behavior'],
+  interface: ['device-acceptance'],
+};
+for (const [group, rubrics] of Object.entries(DISPATCH_GROUPS)) {
+  for (const rubric of rubrics) {
+    const source = readFileSync(`control/rubrics/${rubric}.yaml`, 'utf8');
+    if (!source.split('\n').includes(`dispatchGroup: ${group}`)) {
+      problems.push(`${rubric} 未接入 ${group} 评审分组。`);
+    }
+  }
 }
 
 // 机检先于评审：每个 LLM 评审步骤都以 review/validation 通过为前提。机检不过时评审判不适用、不派代理，
-// 总结论仍由 validation 的 blocked 决定；否则一次红测试要先烧掉九个评审代理才暴露。
+// 总结论由 validation 的 blocked 决定。
 for (const match of flow.matchAll(
   /^ {2}- id: (review\/[\w-]+)\n {4}use: review\/rubric\n[\s\S]*?(?=^ {2}- |(?![\s\S]))/gmu,
 )) {
-  if (!/when: tier >= (?:runtime|full) and step:review\/validation == pass/u.test(match[0])) {
-    problems.push(`${match[1]} 没有以 review/validation 通过为前提。`);
+  const tier = ['review/security', 'review/omission'].includes(match[1]) ? 'full' : 'runtime';
+  if (!match[0].includes(`when: tier >= ${tier} and step:review/validation == pass`)) {
+    problems.push(`${match[1]} 未在 ${tier} 档以 review/validation 通过为前提。`);
   }
 }
 
-for (const sample of cases) {
-  if (!existsSync(sample.path)) {
-    problems.push(`评审范围样本不存在：${sample.path}`);
-    continue;
-  }
-  const run = spawnSync(process.execPath, [launcher, 'context', '--json', sample.path], {
+for (const path of cases) {
+  const run = spawnSync(process.execPath, [launcher, 'context', '--json', path], {
     encoding: 'utf8',
   });
   if (run.status !== 0) {
-    problems.push(`无法查询 ${sample.path} 的约束：${run.stderr.trim()}`);
+    problems.push(`无法查询 ${path} 的约束：${run.stderr.trim()}`);
     continue;
   }
   const refs = JSON.parse(run.stdout).items.map((item) => item.ref);
-  for (const rubric of sample.present) {
+  for (const rubric of VALIDATION_BOUND.keys()) {
     if (!refs.some((ref) => ref.startsWith(`rubric:${rubric}#`))) {
-      problems.push(`${sample.path} 未命中 ${rubric} 评审。`);
+      problems.push(`${path} 未命中 ${rubric} 评审。`);
     }
   }
-  for (const rubric of sample.absent ?? []) {
-    if (refs.some((ref) => ref.startsWith(`rubric:${rubric}#`))) {
-      problems.push(`${sample.path} 意外命中 ${rubric} 评审。`);
-    }
+  const deviceReview = refs.includes('rubric:device-acceptance#A1');
+  if (deviceReview !== touchesInterface([path])) {
+    problems.push(`${path} 的真机评审范围与 PR 附件门禁不一致。`);
   }
 }
 

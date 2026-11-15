@@ -1,12 +1,12 @@
 ---
 description: 运行检查流程并按简报处理到通过
 ---
-<!-- generated-by: sumi update; content-hash: e1e72d78db91052c -->
+<!-- generated-by: sumi update; content-hash: 5b9c0f9263e9eb85 -->
 # 检查
 
 1. 运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`（改动较大或需要完整检查时加 `--tier <档位>`，档位从低到高为 delta、runtime、full）。其他流程：
    - `node ./node_modules/@fantasticit/sumi/dist/bin.js run adopt`：纳管进度：规则与入口文档中没有执行者的规范性语句（治理债务）
-   - `node ./node_modules/@fantasticit/sumi/dist/bin.js run checkpoint`：任务完成时规划增量评审并核对缓存
+   - `node ./node_modules/@fantasticit/sumi/dist/bin.js run checkpoint`：长任务可选预审，提前处理发现并复用适用结论
 2. 读简报，按 next 处理。
 
 退出码只表示状态，下一步一律以简报中的 next 为准：

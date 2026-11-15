@@ -1,6 +1,6 @@
 id: checkpoint
 tier: runtime
-purpose: 任务完成时规划增量评审并核对缓存
+purpose: 长任务可选预审，提前处理发现并复用适用结论
 steps:
   - use: gov/state-writable
   - use: review/checkpoint

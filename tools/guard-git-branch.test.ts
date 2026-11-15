@@ -241,11 +241,9 @@ describe('Git 受保护分支门禁', () => {
 });
 
 describe('Git 守卫的工具事件入口', () => {
-  test.each([
-    ['guard-git-branch.mjs', 'git push origin main', 2],
-    ['guard-push-review.mjs', 'git push origin --all', 2],
-  ] as const)('%s 按工具事件判断是否拦截命令', (script, command, denied) => {
-    const entry = fileURLToPath(new URL(script, import.meta.url));
+  test('按工具事件判断是否拦截向主干推送', () => {
+    const entry = fileURLToPath(new URL('guard-git-branch.mjs', import.meta.url));
+    const command = 'git push origin main';
     const cwd = mkdtempSync(join(tmpdir(), 'topos-guard-event-'));
     try {
       execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd });
@@ -270,10 +268,10 @@ describe('Git 守卫的工具事件入口', () => {
           `*** Begin Patch\n*** Add File: example.md\n+ ${command}\n*** End Patch`,
           0,
         ],
-        ['Bash', command, denied],
-        ['Shell', command, denied],
-        [undefined, command, denied],
-        [null, command, denied],
+        ['Bash', command, 2],
+        ['Shell', command, 2],
+        [undefined, command, 2],
+        [null, command, 2],
       ] as const) {
         const result = spawnSync(process.execPath, [entry], {
           cwd,

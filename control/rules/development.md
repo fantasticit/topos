@@ -39,7 +39,7 @@
 
 ## Sumi 的职责
 
-- 改动前通过 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束；改动后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。delta 档会列出受影响 BDD；推送的核心测试按测试规则执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
+- 改动前用 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束。改动后运行 `run check` 并处理简报。`delta` 跑机检，`runtime` 按差异派发一组常规评审及适用的真机验收，`full` 追加安全专项和遗漏复审。推送门禁和 PR 报告复用匹配的证据与结果。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
 
 - `adopt --status` 用于查看规则、位置、接线与草案债务；纳管流程核对入口、架构和常设边界中的执行者引用，主题细则按本页索引查阅。[step:core/control-docs] [step:rule-corpus]
 - 占位内容检查由 Sumi 运行；`pnpm verify:affected` 先生成回执，Sumi runtime 档读取回执。完整插件删包验收仍在修改发行清单或删包闭包时显式运行；编辑后文件验证由 AI 工具钩子调用。[plugin:topos/no-placeholder] [step:tests/affected-receipt] [plugin:topos/edit-check]

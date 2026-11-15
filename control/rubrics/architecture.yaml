@@ -1,4 +1,5 @@
 id: architecture
+dispatchGroup: general
 description: 检查平台中立性、依赖方向和治理接线。
 items:
   - id: R1

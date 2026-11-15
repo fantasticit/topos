@@ -94,15 +94,17 @@ git rebase "$CENTRAL/main"
 # 按改动影响面运行类型检查、lint 和行为回归；测试范围遵循 general-guidelines.md
 # push 钩子会按待推提交执行受影响测试，不要在此重复运行全仓覆盖率
 
-# 推送前强制自审：用独立 review 子代理审查本次改动，处理完发现后记录 review 标记
-#   （AI 端由 guard-push-review.mjs 硬门禁，未记录标记即 push 会被 exit 2 阻断）
-node tools/guard-push-review.mjs --record
+# 在最终提交上生成受影响测试回执。
+pnpm verify:affected
 
-# 首次推送当前任务分支并建立跟踪关系
+# 完成简报派发的独立评审，并重跑到通过。
+node ./node_modules/@fantasticit/sumi/dist/bin.js run check --tier runtime
+
+# 推送由 Sumi gate 在待推提交的独立检出中核对，并复用匹配的评审结果。
 git push -u origin "$(git branch --show-current)"
 ```
 
-然后创建 PR，base 为中心仓的 main 分支。
+创建以中心仓 `main` 为基线的 PR，然后发布当前 head 的 Sumi 报告。
 
 ### 合并前置条件：`pr-report` 与真机附件
 
@@ -120,24 +122,14 @@ git push -u origin "$(git branch --show-current)"
 使用 `.github/pull_request_template.md` 记录设计版本、实现前归档和实现对照情况。
 独立 reviewer 同时核查这项前置要求，存量补录必须明确标注，不能倒填为事前设计。
 
-### 4. 推送前强制 review（AI 硬门禁）
+### 4. 独立评审与结果复用
 
-**推送前必须先用独立 review 子代理审查本次改动**，这是机器门禁而非自觉约定：
+`runtime` 把范围、行为、架构、代码质量、插件边界、业务不变量和 UX 的适用条目交给一组独立评审。
+触及界面证据路径时另派一组真机验收。`full` 另运行安全专项及行为遗漏复审。
+评审依据是当前差异、相关规格和本次验证回执。按简报处理阻断发现，复用 Sumi 仍接受的结论。
 
-1. 用 Agent 工具启动一个全新上下文的独立 reviewer，审查本次改动（`git diff` 相对中心仓 `main`），聚焦最近完成的未提交/已提交工作。Claude 可调用 `pr-review-toolkit:code-reviewer`；Codex 使用独立 review agent，且不得把作者结论预先喂给 reviewer。
-2. 按 review 结论修复问题（真问题必须处理；误报可判定后跳过）。
-3. 修复完成、`HEAD` 稳定后执行 `node tools/guard-push-review.mjs --record`，把当前 `HEAD` 记为「已 review」。
-4. 再 `git push`。判据是一条：**标记必须是 `HEAD` 的祖先，且从标记到 `HEAD` 的 `git diff` 全是豁免文件**——只改 `openspec/`、`control/rules/` 下的文档与仓库根说明文件时标记继续有效，并在 stderr 打一行说明；碰了任何源码、工具脚本或 `prompts/` 下的提示词，就必须重新审查并重新 `--record`。**标记不再是祖先时一律重审**（改写标记本身或它的祖先就会这样；改写标记**之后**的提交则仍走正常判定）：门禁不从改写过的历史里推断「改了什么」。判定不了一律当没审过（实践中两档：非祖先、标记内容不是合法的 40 位 SHA；第三条是 `git diff` 自己答不上来，对象库缺 tree 时会走到，处置完全一样）。
-
-### reviewer 的必查清单（每一轮都要过一遍）
-
-方法论在 `llm-as-judge.md`，这里只钉**顺序**——前两条排在正确性之前，因为它们挡掉的是「做得很好但不该做」和「说做了其实没做」：
-
-1. **范围**：改动是否越出用户原话与该 change 的 `Scope` / `Non-goals`？越出的默认判「应移出本 PR」。
-2. **对账**：`tasks.md` 里每一个 `[x]`，逐条去实现或用例里找证据；找不到的就是「勾了没做」。实测这一条在一次改动里抓到过三回，全是文本替换静默失败造成的。
-3. 其余维度同上。
-
-两条的完整判据与实测教训都在 `llm-as-judge.md` §4。
+`git push` 的 Sumi 门禁校验待推差异。创建 PR 后，`sumi pr-report` 检查实际 PR 的 head 和基线，
+同一范围可复用本机推送门禁的成功结果。若范围或证据变化，按简报给出的基线和命令补齐评审。
 
 ## Commit Message 规范
 
@@ -205,7 +197,6 @@ git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `contr
 - **push 前**：先跑 `pnpm verify:affected` 生成与当前 tree 对应的核心测试回执。计划按待推差异选择核心 Vitest、BDD、精确用例与独立审计；桌面原生变更仍用无需打包的测试入口。用例选择与显式深度回归见 [测试看护](testing.md)。只有干净的当前 HEAD 可生成回执；基线未知时先 fetch。钩子核对 Sumi 评审票据后执行 lint / 格式检查及受影响测试检查。
 - **push / PR 后**：`.github/workflows/pr-report-gate.yml` 以提交状态 `pr-report-gate` 核对 PR 当前 head 是否有结论通过的 `sumi pr-report` 评论、界面改动是否带附件（判定在 `tools/check-pr-report.mjs`）。它**不跑** typecheck / test / lint，不得假定 CI 会补跑本地省略的检查；它作为必需检查生效还需在仓库设置里开启（见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）。
 - **Claude Code、Codex 与 Cursor 分支门禁**：Sumi 通过前置工具钩子处理 Claude Code 和 Codex 的 Bash 事件，以及 Cursor 的 Shell 事件（归一为 Bash），并通过 `topos/branch-guard` 跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」时，守卫返回退出码 2，由 Sumi 转换为宿主的拒绝响应（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。未接入此钩子的工具由 Git 钩子、CI 和人工评审兜底。
-- **Claude Code、Codex 与 Cursor 推送前审查门禁**：同一前置工具钩子还运行 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」时，守卫返回退出码 2，由 Sumi 转换为宿主的拒绝响应。记录存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）；**判据是「标记是 `HEAD` 的祖先，且这段 diff 全是豁免文件」**（改写到标记本身之后就不再是祖先，那时一律重审）：豁免集**正面列举且只有两类**——`openspec/` 与 `control/rules/` 下的文档和插图（`.md` / 图片），以及仓库根的说明文件（`AGENTS.md` / `README.md` …）；**其余一律算代码**，包括 `prompts/` 下的提示词、`openspec/` 里的验收脚本与配置、`.github/`、`.husky/`、`package.json` 与锁文件。豁免范围内的改动沿用上次结论并在 stderr 留声，其余重新阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行——它与任何人工例外推送同一留痕要求：PR 打 `gate-exception` 标签并留「例外理由：」评论（见「合并前置条件：pr-report 与真机附件」）。
 
 rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程由开发者（或 AI）手动执行。
 
@@ -223,7 +214,6 @@ rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程
 - ❌ fork 用户将中心仓 remote 命名为 `upstream` 以外的名字
 - ❌ **AI 严禁使用 `--no-verify`（及等价的 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit / push 钩子**：钩子是质量门禁（ESLint / Prettier / 禁外键 / 分支保护），AI 不得自行跳过；钩子报错应修复问题本身，而非绕过校验。确有特殊需要时由人类开发者手动执行并自负其责。
 - ❌ **AI 不得为功能开发或缺陷修复（包括紧急 hotfix）设置 `ALLOW_MAIN_GIT=1`**：该变量只允许不构成功能或缺陷修复的 main 白名单维护操作使用，不能作为规避独占 worktree 的逃生舱。
-- ❌ **AI 不得为绕过推送前 review 门禁而擅自设 `ALLOW_UNREVIEWED_PUSH=1` 或直接 `--record` 而不实际跑独立 review agent**：该逃生舱面向人类开发者的特殊场景（紧急推送 / 纯配置改动），AI 必须先真正完成 review 再 `--record`。
 
 ## 允许的 main 直接操作
 
