@@ -20,11 +20,20 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
-import { codeChangedIn } from './guard-push-review.mjs';
 
 export const RECEIPT_VERSION = 1;
 const SHA = /^[0-9a-f]{40}$/u;
 const GENERATE_COMMAND = 'pnpm verify:affected';
+const DOC_DIRS = ['openspec/', 'control/rules/'];
+const DOC_EXTENSIONS = /\.(?:md|png|webp|jpe?g|svg|gif)$/u;
+
+// 仅允许仓库根的说明文件、设计与规则目录中的文档和插图沿用回执。
+function isNonCodePath(file) {
+  if (/^[^/]+\.(?:md|txt)$/u.test(file)) {
+    return true;
+  }
+  return DOC_DIRS.some((dir) => file.startsWith(dir)) && DOC_EXTENSIONS.test(file);
+}
 
 export function receiptsDirOf(env = process.env, home = homedir()) {
   const configured = env.TOPOS_TEST_RECEIPTS_DIR;
@@ -184,8 +193,7 @@ function docReadByTests(repoRoot, file) {
 
 /**
  * 当前 tree 没有回执时，找一张可以沿用的：它的 tree 与当前 HEAD 的 tree 之间只差设计文档、规则与
- * 根说明文件（判据与推送前评审门禁同一个 `codeChangedIn`，`--no-renames` 让「代码改名成文档」两边
- * 都出现）。只差文档意味着代码逐字节相同；但有些测试直接读文档，所以还要求被改的文档没有被任何测试
+ * 根说明文件。关闭重命名检测会同时检查旧路径与新路径。有些测试直接读文档，所以还要求被改的文档没有被任何测试
  * 引用（`docReadByTests`）。两条都满足时回执的证明力原样成立，不要求祖先关系——rebase 到同一份代码
  * 上同样可以沿用。
  * 多张都可沿用时取最近完成的一张，输出因此只由仓库状态与回执决定。
@@ -203,7 +211,7 @@ function inheritedReceipt(repoRoot, dir) {
     const files = changedFilesBetween(repoRoot, receipt.head);
     if (
       files !== null &&
-      !codeChangedIn(files) &&
+      files.every(isNonCodePath) &&
       !files.some((file) => docReadByTests(repoRoot, file))
     ) {
       return { receipt, inherited: { from: receipt.head, files } };

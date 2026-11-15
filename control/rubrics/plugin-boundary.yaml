@@ -1,4 +1,5 @@
 id: plugin-boundary
+dispatchGroup: general
 description: 核对平台与插件的双向边界、所有权和运行期依赖。
 items:
   - id: platform-neutrality

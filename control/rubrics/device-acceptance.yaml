@@ -1,15 +1,19 @@
 id: device-acceptance
+dispatchGroup: interface
 description: 独立核对需要真实设备验收的变更证据；界面改动只认桌面端原生窗口的真机截图或录屏
 requireEvidence: true
 areaDepth: 1
 items:
   - id: A1
-    question: 本次改动是否触及界面路径（packages/topos-app/src、packages/topos-ui/src、任何插件 src 下的 .css/.tsx 或 surface* 目录）？若触及，change 的 assets 里是否有满足 control/rules/ux-design-workflow.md「真机证据」的桌面端真机截图或录屏，且 tasks.md 与 PR 引用了它们？
+    question: 本次改动是否触及界面路径（packages/topos-app/src、packages/topos-ui/src、任何插件 src 下的 .css/.tsx 或 surface* 目录）？若触及，change 的 assets 里是否有满足 control/rules/ux-design-workflow.md「真机证据」的桌面端真机截图或录屏，且 tasks.md 引用了它们？
     pass: >-
       先按上述路径表列出适用性依据。触及界面路径时，逐项核对 change 目录 assets/ 里的真机证据（规则正文只有一份：control/rules/ux-design-workflow.md「真机证据」）：
-      必须是 macOS 或 Windows 桌面端原生窗口的截图或录屏，亮、暗主题各至少一张、窄窗至少一张；文件名或 tasks.md 标注拍摄时的构建提交短 SHA；tasks.md 与 PR 描述引用这些文件。
+      必须是 macOS 或 Windows 桌面端原生窗口的截图或录屏，亮、暗主题各至少一张、窄窗至少一张；文件名或 tasks.md 标注拍摄时的构建提交短 SHA；tasks.md 引用这些文件。
       浏览器夹具截图、模拟宿主 DOM、Chromium/WebKit 自动化用例的产物一律不算真机证据。缺任一项即判 fail 并定位到缺失项；
-      不得以「推送后补」「pr-report 时再附」「夹具已通过」为由判 pass。evidence 字段写出核对过的具体文件名与标注的构建 SHA。
-      推送后 pr-report 必须以 --attach 附上这些文件；这一步由 PR 报告门禁（.github/workflows/pr-report-gate.yml）核对，不在本条替代。
-      不触及界面路径时，写明改动路径为何不触达界面（按路径表逐条对照），并核对 PR 描述的「真机验收」段确实写了「不涉及界面」。
-    scope: ['zone:business']
+      不得以「推送后补」「pr-report 时再附」「夹具已通过」为由判 pass。核对构建是待评审内容或其祖先，evidence 字段列出文件名与构建 SHA。
+      创建 PR 后在描述中引用已核查的证据，并用 pr-report --attach 上传；PR 报告门禁核对当前 head 的附件。
+    scope:
+      - packages/topos-app/src/**
+      - packages/topos-ui/src/**
+      - packages/topos-plugin-*/src/**/*.{css,tsx}
+      - packages/topos-plugin-*/src/**/surface*/**

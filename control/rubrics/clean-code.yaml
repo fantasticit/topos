@@ -1,4 +1,5 @@
 id: clean-code
+dispatchGroup: general
 description: 独立核对代码质量与模块架构
 requireEvidence: true
 areaDepth: 1

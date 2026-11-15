@@ -1,4 +1,5 @@
 id: behavior
+dispatchGroup: general
 description: 核对改动范围、实际调用路径和有区分力的验收证据。
 items:
   - id: scope-and-accounting
