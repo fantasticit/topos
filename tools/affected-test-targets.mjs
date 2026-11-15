@@ -1,6 +1,10 @@
 /** 已登记的测试目标。核心 Vitest 与 BDD 的范围由核心模块清单负责。 */
 export const TARGETED_TEST_ENTRIES = [
   [
+    'packages/topos-app/src/features/models/ui/ModelCenter.tsx',
+    ['test/integration/model-add-flow.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/app/composition/app-flows.ts',
     ['test/integration/model-action-refresh.test.ts'],
   ],

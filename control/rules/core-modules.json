@@ -269,6 +269,30 @@
       "tests": ["test/integration/model-add-flow.test.tsx"]
     },
     {
+      "sources": [
+        "packages/topos-host/src/desktop-settings.ts",
+        "packages/topos-host/src/html-preview.ts",
+        "packages/topos-host/src/http-face.ts",
+        "packages/topos-host/src/listen.ts",
+        "packages/topos-host/src/media-preview.ts",
+        "packages/topos-host/src/workspace-browser-rpc.ts",
+        "packages/topos-host/src/workspace-browser.ts"
+      ],
+      "workspace": "@topos/host",
+      "windowsTests": [
+        "test/boundary-runtime.test.ts",
+        "test/desktop-status-e2e.test.ts",
+        "test/html-preview.test.ts",
+        "test/media-preview.test.ts"
+      ],
+      "tests": [
+        "test/desktop-status-e2e.test.ts",
+        "test/html-preview.test.ts",
+        "test/media-preview.test.ts",
+        "test/workspace-browser-locate.test.ts"
+      ]
+    },
+    {
       "sources": ["packages/topos-cli/src/cli.ts"],
       "workspace": "@topos/cli",
       "windowsTests": ["test/plugin-cli-wire.test.ts"],
