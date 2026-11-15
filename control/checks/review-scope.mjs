@@ -16,6 +16,11 @@ const cases = [
   'control/config.yaml',
 ];
 
+const deviceEvidence = [
+  'openspec/changes/topos-evidence/tasks.md',
+  'openspec/changes/topos-evidence/assets/native-dark.png',
+];
+
 const launcher = 'node_modules/@fantasticit/sumi/dist/bin.js';
 const problems = [];
 const flow = readFileSync('control/flows/check.flow.yaml', 'utf8');
@@ -104,11 +109,29 @@ for (const path of cases) {
   }
 }
 
+for (const path of [
+  'packages/topos-app/src/main.tsx',
+  'packages/topos-cli/src/commands/daemon.ts',
+]) {
+  const run = spawnSync(process.execPath, ['control/checks/device-evidence.mjs'], {
+    input: JSON.stringify({ files: [path, deviceEvidence[0]], deleted: [deviceEvidence[1]] }),
+    encoding: 'utf8',
+  });
+  const expected = touchesInterface([path]) ? deviceEvidence.toSorted() : [];
+  const injected = run.status === 0 ? JSON.parse(run.stdout).plan.inject : null;
+  const files = injected?.flatMap((injection) =>
+    injection.obligations.flatMap((obligation) => obligation.target.files),
+  );
+  if (JSON.stringify(files) !== JSON.stringify(expected)) {
+    problems.push(`${path} 的真机证据未正确进入评审范围。`);
+  }
+}
+
 if (problems.length > 0) {
   for (const problem of problems) {
     process.stderr.write(`${problem}\n`);
   }
   process.exitCode = 1;
 } else {
-  process.stdout.write(`评审范围样本通过（${cases.length} 条路径）。\n`);
+  process.stdout.write(`评审范围样本通过（${cases.length} 条路径与真机证据接线）。\n`);
 }

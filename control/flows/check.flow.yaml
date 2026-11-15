@@ -2,6 +2,8 @@ id: check
 purpose: 校验项目规则与接线；受影响测试回执通过后按改动派发独立评审
 steps:
   - use: gov/state-writable
+  - use: topos/device-evidence
+    when: tier >= runtime
   - use: core/agent-rules
     with: { required: true }
   - use: core/control-docs

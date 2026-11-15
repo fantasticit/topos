@@ -1,0 +1,6 @@
+id: topos/device-evidence
+version: 1.0.0
+kind: planner
+command: [node, ../../checks/device-evidence.mjs]
+timeout: 10
+description: 将变动的真机资料和任务记录纳入界面验收。
