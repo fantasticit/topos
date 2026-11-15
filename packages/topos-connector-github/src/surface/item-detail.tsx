@@ -112,7 +112,7 @@ export function ItemDetail(props: {
             <div className="detail-meta">
               #{item.number} · {itemStatus(item.state, query.kind).label}
             </div>
-            <h1 ref={heading} tabIndex={-1}>
+            <h1 className="detail-title" ref={heading} tabIndex={-1}>
               {item.title}
             </h1>
             <div ref={body} />
@@ -208,7 +208,7 @@ function RepairControls(props: {
           }
         }}
       >
-        启动修复
+        创建修复对话
       </Button>
     </>
   );

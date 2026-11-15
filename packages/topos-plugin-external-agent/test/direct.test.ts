@@ -4,6 +4,34 @@ import { createDirectSubmitter } from '@/direct.js';
 import { bindExternalSession, clearExternalBinding } from '@/session-binding.js';
 import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
+it('固定基线的新对话将用户授权的网络权限传给执行代理', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  try {
+    await bindExternalSession(fixture.docs, {
+      engine: 'external',
+      userId: 'local',
+      agent: 'codex',
+      project: fixture.request.project,
+      sessionId: 'repair',
+      workspaceId: 'workspace',
+      startCommit: '1'.repeat(40),
+      allowNetwork: true,
+    });
+    const submit = createDirectSubmitter(manager, async () => [fixture.request.profile]);
+    const task = await submit('repair', 'workspace', '修复并验证', async ({ task: pending }) => {
+      expect(fixture.prompts).toHaveLength(0);
+      expect(pending.access).toEqual({ level: 'workspace-write', allowNetwork: true });
+      return true;
+    });
+    await manager.wait(task.id, 'repair');
+    expect(fixture.prompts[0]?.access).toEqual({ level: 'workspace-write', allowNetwork: true });
+  } finally {
+    await manager.dispose();
+  }
+});
+
 it('连续提交只创建一个任务，并按接收顺序恢复同一外部会话', async () => {
   const fixture = managerFixture();
   const manager = createExternalManager(fixture.options);

@@ -99,7 +99,10 @@ export function createDirectSubmitter(
                   ? {}
                   : {
                       startCommit: binding.startCommit,
-                      access: { level: 'workspace-write' },
+                      access: {
+                        level: 'workspace-write',
+                        ...(binding.allowNetwork ? { allowNetwork: true } : {}),
+                      },
                     }),
                 /*
                  * **行为指令走正文，和团队成员那条路一字不差**（`plugin-team` 的
@@ -138,6 +141,7 @@ function sameSelection(current: ExternalSessionBinding, expected: ExternalSessio
     current.agent === expected.agent &&
     current.project === expected.project &&
     current.startCommit === expected.startCommit &&
+    current.allowNetwork === expected.allowNetwork &&
     current.instructions === expected.instructions &&
     current.summoned === expected.summoned
   );

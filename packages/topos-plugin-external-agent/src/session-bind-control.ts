@@ -24,6 +24,10 @@ export function createExternalSessionBindControl(
         throw new Error('Agent 运行时插件当前不可用，请在「插件」页确认它已启用后再试。');
       }
       const startCommit = peerStartCommit(params.startCommit, context.peerCaller !== undefined);
+      const allowNetwork = params.allowNetwork;
+      if (allowNetwork !== undefined && (allowNetwork !== true || startCommit === undefined)) {
+        throw new Error('仅固定基线的修复任务可以请求网络访问。');
+      }
       const workspaceId =
         params.workspaceId === undefined
           ? ((typeof params.sessionId === 'string'
@@ -38,6 +42,7 @@ export function createExternalSessionBindControl(
         agent: requiredString(params, 'agent'),
         project: requiredString(params, 'project'),
         ...(startCommit === undefined ? {} : { startCommit }),
+        ...(allowNetwork === true ? { allowNetwork } : {}),
       };
       const sessionId =
         params.sessionId === undefined

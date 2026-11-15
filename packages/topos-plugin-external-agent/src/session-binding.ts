@@ -13,6 +13,7 @@ export interface ExternalSessionBinding extends ExternalSessionSelection {
   readonly sessionId: string;
   readonly taskId?: string;
   readonly startCommit?: string;
+  readonly allowNetwork?: boolean;
   /** 由召唤目录选中的档案标识；用于区分共用同一运行时配置的两位角色。 */
   readonly summoned?: string;
   /**
@@ -73,6 +74,7 @@ function selectionChanged(
     existing.project !== binding.project ||
     existing.workspaceId !== binding.workspaceId ||
     (binding.startCommit !== undefined && existing.startCommit !== binding.startCommit) ||
+    (binding.allowNetwork !== undefined && existing.allowNetwork !== binding.allowNetwork) ||
     (existing.summoned !== undefined &&
       binding.summoned !== undefined &&
       existing.summoned !== binding.summoned) ||
@@ -109,6 +111,7 @@ export async function bindExternalSession(
     const merged = {
       ...binding,
       ...(existing?.startCommit === undefined ? {} : { startCommit: existing.startCommit }),
+      ...(existing?.allowNetwork ? { allowNetwork: true } : {}),
       ...(binding.instructions === undefined && existing?.instructions !== undefined
         ? { instructions: existing.instructions }
         : {}),

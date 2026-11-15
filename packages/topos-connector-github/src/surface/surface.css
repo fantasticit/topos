@@ -12,6 +12,9 @@ body {
 }
 .list-panel,
 .detail {
+  width: min(100%, 1056px);
+  box-sizing: border-box;
+  margin-inline: auto;
   display: grid;
   height: 100%;
   min-width: 0;
@@ -38,7 +41,6 @@ body {
 .list-tools,
 .detail-toolbar {
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--foreground) / 0.025);
 }
 .repo-button {
   min-width: 0;
@@ -125,6 +127,9 @@ button.item {
 button.item:hover {
   background: hsl(var(--muted));
 }
+button.item + button.item {
+  border-top: 1px solid hsl(var(--border));
+}
 .item:focus-visible,
 .item-scroll:focus-visible,
 .detail-body:focus-visible {
@@ -173,13 +178,13 @@ button.item:hover {
   padding: 20px 24px;
   overflow-wrap: anywhere;
 }
-.detail-body h1 {
+.detail-title {
   margin: 6px 0 16px;
   font-size: 1.6rem;
   line-height: 1.28;
   letter-spacing: -0.022em;
 }
-.detail-body h1:focus {
+.detail-title:focus {
   outline: none;
 }
 .detail-notice {
@@ -207,6 +212,7 @@ button.item:hover {
   }
 }
 .markdown {
+  max-inline-size: 72ch;
   overflow-wrap: anywhere;
   line-height: 1.65;
 }

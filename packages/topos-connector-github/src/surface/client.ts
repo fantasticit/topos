@@ -23,11 +23,10 @@ export interface ViewQuery {
 export class AccessFailure extends Error {}
 
 export async function createRepositoryClient(client: PluginSurfaceClient) {
-  const [{ workspace }, { sessionId }] = await Promise.all([
-    client.call('workspace.current') as Promise<{ workspace: { id: string } }>,
-    client.call('conversation.current') as Promise<{ sessionId: string }>,
-  ]);
-  const scope = { workspaceId: workspace.id, sessionId };
+  const { workspace } = (await client.call('workspace.current')) as {
+    workspace: { id: string };
+  };
+  const scope = { workspaceId: workspace.id };
   const control = <T>(method: string, params: Record<string, unknown> = {}) =>
     client.callControl(method, { ...scope, ...params }) as Promise<T>;
   const navigate = async (target: string) => {
