@@ -78,3 +78,22 @@ def draw(name, width, height, dark, view):
 draw("page-light.png", 1080, 600, False, "list")
 draw("detail-dark-narrow.png", 390, 560, True, "detail")
 draw("empty-light-narrow.png", 390, 430, False, "empty")
+
+img = Image.new("RGB", (600, 285), "#ffffff")
+canvas = ImageDraw.Draw(img)
+
+
+def approval_text(x, y, value, size=14, color="#212228"):
+    canvas.text((x, y), value, font=ImageFont.truetype(FONT, size), fill=color)
+
+
+canvas.rounded_rectangle((16, 16, 583, 269), 10, outline="#e4e4e8")
+approval_text(36, 37, "授权外部任务", 20)
+approval_text(36, 76, "Codex  ·  修复 Issue #93")
+approval_text(36, 116, "文件写入范围：任务工作树")
+approval_text(36, 143, "网络访问：允许连接网络下载依赖和运行验证")
+approval_text(36, 177, "修复结果将在对话中提供差异供你审阅。", color="#62646e")
+approval_text(386, 230, "暂不执行")
+canvas.rounded_rectangle((461, 217, 559, 251), 7, fill="#212228")
+approval_text(475, 229, "授权并执行", color="#ffffff")
+img.save(ROOT / "authorization-light.png", optimize=True)
