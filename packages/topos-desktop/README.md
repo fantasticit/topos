@@ -57,8 +57,8 @@ pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
 宿主平台的 Node 装进目标平台的包里，而这件事不报错——包打得出来，装上去起不来。
 四个切包各在自己的原生 runner 上打，见 `.github/workflows/desktop-release.yml`。
 
-正式版本以 `src-tauri/tauri.conf.json` 的 `version` 为准。设置好版本并合入主分支后，
-推送对应的 `v<版本>` 标签。工作流核对标签、构建四个平台的安装包，确认附件完整后发布到
+发版时同步更新仓库根目录 `package.json` 与 `src-tauri/tauri.conf.json` 的 `version`。
+合入主分支后推送对应的 `v<版本>` 标签。工作流核对两处版本与标签一致后构建四个平台的安装包，确认附件完整后发布到
 [GitHub Releases](https://github.com/fantasticit/topos/releases)。也可以手动运行工作流验证单个平台，
 从 Actions 下载该次运行的构件。
 
