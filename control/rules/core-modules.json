@@ -237,6 +237,38 @@
       "tests": ["test/boundary-runtime.test.ts", "test/boundary-home.test.ts"]
     },
     {
+      "sources": [
+        "packages/topos-host/src/local-model-provider.ts",
+        "packages/topos-host/src/model-catalog-rpc.ts",
+        "packages/topos-host/src/model-rpc.ts",
+        "packages/topos-core/src/composition/model-profiles.ts"
+      ],
+      "workspace": "@topos/host",
+      "windowsTests": ["test/model-channel-rpc.test.ts"],
+      "tests": ["test/local-model-provider.test.ts", "test/model-channel-rpc.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/local-model-provider.ts",
+        "packages/topos-model-catalog/src/local-model-process.ts",
+        "packages/topos-model-catalog/src/local-model-transport.ts"
+      ],
+      "workspace": "@topos/model-catalog",
+      "windowsTests": ["test/local-model-transport.test.ts"],
+      "tests": ["test/local-model-transport.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-ui/src/platform/host/contracts/model-listings.ts",
+        "packages/topos-app/src/features/models/data/models-parse.ts",
+        "packages/topos-app/src/features/models/model/model-providers.ts",
+        "packages/topos-app/src/features/models/ui/provider-pane.tsx"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/integration/model-add-flow.test.tsx"],
+      "tests": ["test/integration/model-add-flow.test.tsx"]
+    },
+    {
       "sources": ["packages/topos-cli/src/cli.ts"],
       "workspace": "@topos/cli",
       "windowsTests": ["test/plugin-cli-wire.test.ts"],

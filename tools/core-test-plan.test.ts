@@ -175,6 +175,29 @@ describe('核心推送门禁', () => {
     }
   });
 
+  it('本机模型进程和宿主实现触发各平台可执行的回归', () => {
+    const workspaces = loadWorkspacePackages(root);
+    const provider = ['packages/topos-host/src/local-model-provider.ts'];
+    for (const platform of ['darwin', 'win32']) {
+      const plans = coreTestPlansForChanges(provider, provider, workspaces, false, platform);
+      expect(plans).toContainEqual({
+        script: 'test:files',
+        packages: ['@topos/model-catalog'],
+        tests: ['test/local-model-transport.test.ts'],
+      });
+      expect(plans).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/host'],
+          tests: expect.arrayContaining([
+            platform === 'win32'
+              ? 'test/model-channel-rpc.test.ts'
+              : 'test/local-model-provider.test.ts',
+          ]),
+        }),
+      );
+    }
+  });
+
   it('普通原生改动与桌面包清单走桌面验收入口', () => {
     for (const file of [
       'packages/topos-desktop/src-tauri/src/lib.rs',

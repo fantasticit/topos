@@ -24,8 +24,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts --max-warnings=0",
-    "format": "prettier --write src"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
