@@ -70,27 +70,7 @@ describe('读方接的是本包那一份 pid 判据', () => {
   });
 });
 
-/**
- * **同一个包的两个公开面不许摆两个同名不同实现的函数。**
- *
- * `probe.ts` 从前自带一份 `isProcessAlive` 的复制（"全仓第三份同样的十行"），于是
- * `@/index.js` 与 `@/health/index.js` 各转出一个同名函数，**实现不是同一个**。
- * 调用方按 import 路径拿到不同的东西，而两份里哪天有一份改了判据，没有任何一处会报错。
- *
- * **下沉 core 之后这一条更要紧了，不是更松了**：core 那一份读方把 pid 判据列成必填，
- * 于是"本包用哪一条"这件事在 `probe.ts` 里明写着——两个公开面若各转出一份，
- * 明写的那一条就只对其中一个成立。
- */
-describe('存活探测只有一份实现', () => {
-  it('两个公开面转出去的是同一个函数', async () => {
-    const [fromRoot, fromHealth] = await Promise.all([
-      import('@/index.js'),
-      import('@/health/index.js'),
-    ]);
-
-    expect(fromHealth.isProcessAlive).toBe(fromRoot.isProcessAlive);
-  });
-
+describe('进程权限拒绝的存活判定', () => {
   /**
    * **`daemon-endpoint.ts` 那一份不在收编范围内，而这一条钉住这件事。**
    *

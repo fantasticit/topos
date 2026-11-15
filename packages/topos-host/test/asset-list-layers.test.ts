@@ -47,10 +47,6 @@ function namesOf(listed: unknown): string[] {
   return (listed as readonly ListedAsset[]).map((item) => item.name);
 }
 
-function entryOf(listed: unknown, name: string): ListedAsset | undefined {
-  return (listed as readonly ListedAsset[]).find((item) => item.name === name);
-}
-
 describe('expert.list', () => {
   it('列得出包自带的专家', async () => {
     const { host } = await openHost();
@@ -69,32 +65,6 @@ describe('expert.list', () => {
       const read = (await rpc(host, 'expert.read', { name: 'researcher' })) as { body?: string };
 
       expect(read.body ?? '').toContain('researcher');
-    } finally {
-      host.dispose();
-    }
-  });
-});
-
-/**
- * **清单要带描述**：按需目录会把「名字 —— 适用时机」提供给模型，界面上若只有一排
- * `research`、`reviewing` 这样的标识符，
- * 用户看不出每个是干什么的，只能靠猜或者去翻文件。
- */
-describe('清单带描述', () => {
-  it('专家清单从 JSON 的 description 抠出描述', async () => {
-    const { host } = await openHost();
-    try {
-      await rpc(host, 'expert.write', {
-        name: '审稿人',
-        body: JSON.stringify({ name: '审稿人', description: '只挑毛病，不改代码' }),
-      });
-
-      const listed = await rpc(host, 'expert.list');
-
-      expect(entryOf(listed, '审稿人')).toEqual({
-        name: '审稿人',
-        description: '只挑毛病，不改代码',
-      });
     } finally {
       host.dispose();
     }

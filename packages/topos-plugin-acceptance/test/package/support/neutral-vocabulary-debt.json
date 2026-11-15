@@ -10,8 +10,7 @@
       "packages/topos-core/test/node/expert-package.test.ts",
       "packages/topos-core/test/protocol/summon.test.ts",
       "packages/topos-desktop/src-tauri/entitlements.plist",
-      "packages/topos-ui/src/features/launchpad/model/summon-catalog.ts",
-      "packages/topos-ui/test/features/launchpad/model/summon-catalog.test.ts"
+      "packages/topos-ui/src/features/launchpad/model/summon-catalog.ts"
     ]
   }
 }

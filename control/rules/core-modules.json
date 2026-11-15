@@ -151,6 +151,7 @@
         "test/process-grant-rpc.test.ts",
         "test/plugin-data-scopes.test.ts",
         "test/plugin-process-scope.test.ts",
+        "test/plugin-surface-headers.test.ts",
         "test/plugin-call-scope-rpc.test.ts",
         "test/plugin-call-scope-close-rpc.test.ts",
         "test/listen-ticket.test.ts",
@@ -215,7 +216,7 @@
       "sources": [],
       "windowsSources": ["packages/topos-plugin-ui-api/src/index.ts"],
       "workspace": "@topos/plugin-ui-api",
-      "windowsTests": ["test/client.test.ts", "test/surface-root.test.ts"],
+      "windowsTests": ["test/client.test.ts"],
       "tests": []
     },
     {

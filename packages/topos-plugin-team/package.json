@@ -296,7 +296,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"

@@ -169,7 +169,6 @@
     "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",

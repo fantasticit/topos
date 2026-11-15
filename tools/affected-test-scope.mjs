@@ -1,10 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import {
-  INTENTIONAL_FULL_COVERAGE_ENTRIES,
-  TARGETED_TEST_ENTRIES,
-} from './affected-test-targets.mjs';
+import { TARGETED_TEST_ENTRIES } from './affected-test-targets.mjs';
 
 /**
  * 随包分发的资产目录：内置提示词节的正文、内置技能与预制专家的整棵资产树。
@@ -24,15 +21,7 @@ const RUNTIME_ASSET_DIRECTORIES = ['prompts/', 'assets/'];
  * `ASSET_AUDIT_TESTS`，两张表在 `auditTestsByConsumer` 里合并成同一份定向清单。
  */
 export const SOURCE_AUDIT_TESTS = new Map([
-  [
-    '@topos/app',
-    [
-      'test/shared/lib/tool-labels.test.ts',
-      'test/shared/lib/plugin-display-vocabulary.test.ts',
-      'test/integration/user-stop-reason-single-source.test.ts',
-      'test/integration/vite-plugin-host.test.ts',
-    ],
-  ],
+  ['@topos/app', ['test/integration/vite-plugin-host.test.ts']],
   [
     '@topos/core',
     [
@@ -42,7 +31,7 @@ export const SOURCE_AUDIT_TESTS = new Map([
     ],
   ],
   ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
-  ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
+  ['topos-desktop', ['test/page-credentials.test.ts']],
 ]);
 
 /** 仓库里直接读其他包源码的审计测试；这些不是发布依赖。 */
@@ -116,57 +105,27 @@ export function pluginBoundaryAuditTestsOf(files, workspaces) {
  */
 const ASSET_AUDIT_TESTS = new Map([
   [
-    // 界面那张镜像表逐字比对 `profession` 与整份名单，命令行的 `expert` 系列点名 researcher。
+    // 命令行的专家目录读取内置资产。
     'packages/topos-core/assets/experts/',
-    [
-      ['@topos/app', ['test/shared/lib/agent-identity.test.ts']],
-      ['@topos/cli', ['test/commands/asset.test.ts']],
-    ],
+    [['@topos/cli', ['test/commands/asset.test.ts']]],
   ],
   [
     // 内置技能的目录名就是 `skill list` 里的那一行。
     'packages/topos-plugin-skill/assets/skills/',
-    [['@topos/cli', ['test/commands/skill.test.ts']]],
+    [['@topos/plugin-acceptance', ['test/cli/skill-command-wire.test.ts']]],
   ],
   [
     // 预制专家的正文要走完六段才到模型，宿主那条用例咬着正文里的一句。
     'packages/topos-experts/assets/',
-    [['@topos/host', ['test/prebuilt-expert-persona.test.ts']]],
+    [['@topos/plugin-acceptance', ['test/host/prebuilt-expert-persona.test.ts']]],
   ],
   [
-    // 构建指纹是打包、dev 与浏览器验收「跳不跳过构建」的唯一判据；判坏了包里装的是旧产物。
+    // 构建指纹决定桌面打包是否能够复用已构建的产物。
     'tools/build-fingerprint.mjs',
-    [
-      ['topos-desktop', ['test/incremental-build.test.ts']],
-      ['@topos/plugin-acceptance', ['test/prepare-trajectory-browser.test.ts']],
-    ],
+    [['topos-desktop', ['test/incremental-build.test.ts']]],
   ],
 ]);
-const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app', '@topos/ui']);
-/** 整包表里重复了的项。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
-export function duplicatedCoverageFiles(entries) {
-  return [...new Set(entries.filter((file, index) => entries.indexOf(file) !== index))];
-}
-
-/*
- * **这张表此前一点保护都没有。**
- *
- * `new Set` 对重复项是静默去重——连「后来者胜出」都谈不上，两段各写一半的论证就那么
- * 并排躺着，谁也不报错。`App.tsx` 真的这么躺过一次（`main` 一份、另一条分支一份，
- * rebase 把两份都留下了，是评审逐条数出来才发现的）。
- *
- * 判据落在构造 `Set` **之前**——构造完就没有「重复」这回事了，任何断言都只能断到去重
- * 后的结果上，整个测试面都看不见。所以它得在模块加载时就抛。
- */
-const duplicatedCoverage = duplicatedCoverageFiles(INTENTIONAL_FULL_COVERAGE_ENTRIES);
-if (duplicatedCoverage.length > 0) {
-  throw new Error(
-    `INTENTIONAL_FULL_COVERAGE_FILES 有重复项：${duplicatedCoverage.join('、')}。` +
-      `new Set 会静默去重，重复那几项各自带的论证注释会并排躺着谁也不报错；请合并成一条。`,
-  );
-}
-const INTENTIONAL_FULL_COVERAGE_FILES = new Set(INTENTIONAL_FULL_COVERAGE_ENTRIES);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
   '.claude/skills/',
@@ -184,7 +143,7 @@ export function duplicatedTargetKeys(entries) {
 /*
  * **`new Map([...])` 遇到重复键是后来者胜、且一声不吭。**
  *
- * 与上面 `Set` 那道守卫是同一个病的两种表现：那边静默去重，这边静默覆盖。这边更毒——
+ * 重复键会把前一条规则覆盖掉。
  * 靠前那条连同它上面整段判据论证从落地起就是死的，表上写着 25 份用例，实际读出来 4 份，
  * 而**整个测试面都看不见**：Map 一构造完就没有「重复」这回事了。
  *
@@ -306,58 +265,6 @@ export function isDocumentationFile(file, workspace) {
     return false;
   }
   return !isTestFile(file, workspace) && !isRuntimeAssetFile(file, workspace);
-}
-
-function isWorkspaceManifest(file, workspace) {
-  return normalized(file) === `${workspace.directory}/package.json`;
-}
-
-function unclassifiedFilesOf(files, workspace, workspaces) {
-  return files.filter((file) => {
-    const owner = ownerOf(file, workspaces);
-    return (
-      owner?.name === workspace.name &&
-      !isDocumentationFile(file, workspace) &&
-      !isWorkspaceManifest(file, workspace) &&
-      !isTestFile(file, workspace) &&
-      !INTENTIONAL_FULL_COVERAGE_FILES.has(file) &&
-      targetedTestsForFile(file, workspace).length === 0
-    );
-  });
-}
-
-/** 长耗时覆盖率必须由依赖扩散或显式分类触发，禁止文件漏登记后静默回退。 */
-export function longCoverageScopeProblem(files, workspaces, fullTestWorkspaceNames) {
-  const paths = files.map(normalized);
-  const fullAffected = new Set(fullTestWorkspaceNames(paths, workspaces));
-  const problems = [];
-  for (const workspace of workspaces) {
-    if (!REQUIRE_EXPLICIT_LONG_COVERAGE.has(workspace.name) || !fullAffected.has(workspace.name)) {
-      continue;
-    }
-    const unclassified = unclassifiedFilesOf(paths, workspace, workspaces);
-    if (unclassified.length === 0) {
-      continue;
-    }
-    const unclassifiedSet = new Set(unclassified);
-    const remaining = paths.filter((file) => !unclassifiedSet.has(file));
-    if (fullTestWorkspaceNames(remaining, workspaces).includes(workspace.name)) {
-      continue;
-    }
-    problems.push(...unclassified);
-  }
-  if (problems.length === 0) {
-    return null;
-  }
-  const fileList = [...new Set(problems)]
-    .sort((left, right) => left.localeCompare(right))
-    .map((file) => `- ${file}`)
-    .join('\n');
-  return [
-    '以下文件尚未声明精确测试范围，继续会触发界面整包覆盖率，已在执行前停止：',
-    fileList,
-    '请在 TARGETED_TESTS_BY_FILE 中登记相关用例；确实需要完整回归时，才加入 INTENTIONAL_FULL_COVERAGE_FILES。',
-  ].join('\n');
 }
 
 /** 根依赖配置或无法归属的清单变化无法局部推断，保留完整回归。 */

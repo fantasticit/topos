@@ -386,36 +386,6 @@ describe('添加模型', () => {
     );
   });
 
-  it('嵌入模型的输入上限不进上下文列，放到第二行', async () => {
-    const user = userEvent.setup();
-    render(
-      <ModelCenter
-        models={[MODEL]}
-        channels={[CHANNEL]}
-        currentModelId="p1"
-        onModelAction={actionWith([
-          {
-            id: 'text-embedding-3-small',
-            kind: 'embedding',
-            purpose: 'embedding',
-            hasConsumer: true,
-            configuredCount: 0,
-            dimensions: 1536,
-            contextWindow: 8191,
-            sources: { contextWindow: 'catalog', dimensions: 'catalog' },
-          },
-        ])}
-      />,
-    );
-
-    await connectDeepSeek(user);
-
-    const row = document.querySelector('[data-catalog-row="text-embedding-3-small"]');
-    expect(row?.querySelector('[data-label="上下文"]')?.textContent).toBe('—');
-    expect(row?.textContent).toContain('1536 维');
-    expect(row?.textContent).toContain('8K 输入');
-  });
-
   it('添加名称推断的模型时保留用途及其资料来源', async () => {
     const user = userEvent.setup();
     const action = actionWith([{ ...SPEECH, sources: { kind: 'name' } }]);

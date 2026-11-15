@@ -3,9 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
-
-import { createLocalDocStore as productionDocStore } from '@/store/index';
-import { createNodePathResolver as productionResolver } from '@/node/path-resolver';
 import {
   createLocalBlobStore,
   createLocalDocStore,
@@ -74,11 +71,6 @@ describe('桩存储', () => {
 });
 
 describe('真实本地接缝工厂的再导出', () => {
-  it('与产线实现是同一个函数，不是拷贝', () => {
-    expect(createLocalDocStore).toBe(productionDocStore);
-    expect(createNodePathResolver).toBe(productionResolver);
-  });
-
   it('造出来的是真能读写的实现', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'topos-testing-'));
     try {

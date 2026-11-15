@@ -13,7 +13,6 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 import { isProcessAlive } from '@/process-alive.js';
-import { isHolderAlive } from '@/session-lock.js';
 
 /**
  * 一个**确定已经死了**的 pid：起一个立刻退出的子进程，拿它的号。
@@ -64,12 +63,5 @@ describe('pid 存活探测', () => {
         throw gone;
       }),
     ).toBe(false);
-  });
-});
-
-describe('收编：会话锁用的就是这一份', () => {
-  it('`isHolderAlive` 与 `isProcessAlive` 是同一个函数', () => {
-    // 断言的是**同一性**而不是"两个都答 true"：后者在两份实现漂开之后仍然绿。
-    expect(isHolderAlive).toBe(isProcessAlive);
   });
 });

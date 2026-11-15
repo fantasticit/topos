@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { externalHitsIn, filesUnder, type DomainHit } from '../fixtures/external-domain-scan.js';
+import { externalHitsIn, filesUnder } from '../fixtures/external-domain-scan.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const APP_ROOTS = [
@@ -24,36 +24,17 @@ const APP_ROOTS = [
   'packages/topos-app/vite.config.ts',
   'packages/topos-app/vitest.alias.ts',
 ] as const;
-/** 等待迁出的 App 文件。**只许缩**。 */
-export const PENDING_EXTERNAL_SURFACE: readonly string[] = [];
-
-/**
- * 逐文件、逐词的豁免：App 自己的「退役叫法」门禁必须写出被退役的那个词才扫得出它
- * （`control/rules/user-facing-copy.md`）。只认这一个文件的这一个词。
- */
-const RETIRED_TERM_GATE = {
-  file: 'packages/topos-app/test/package/user-facing-agent-copy.test.ts',
-  token: '外部 Agent',
-};
-
-function exempt(hit: DomainHit): boolean {
-  return (
-    PENDING_EXTERNAL_SURFACE.includes(hit.file) ||
-    (hit.file === RETIRED_TERM_GATE.file && hit.token === RETIRED_TERM_GATE.token)
-  );
-}
-
 describe('App 不含 External Agent 的领域字节', () => {
   const hits = externalHitsIn(WORKSPACE_ROOT, APP_ROOTS);
 
   it('待迁出名单之外零命中', () => {
-    expect(hits.filter((hit) => !exempt(hit))).toEqual([]);
+    expect(hits).toEqual([]);
   });
 
   it('扫描确实覆盖到了 App 源码（目录塌成空会让上面那条变成空头支票）', () => {
-    expect(
-      APP_ROOTS.flatMap((root) => filesUnder(path.join(WORKSPACE_ROOT, root))).length,
-    ).toBeGreaterThan(1000);
+    for (const root of APP_ROOTS) {
+      expect(filesUnder(path.join(WORKSPACE_ROOT, root)).length, root).toBeGreaterThan(0);
+    }
   });
 });
 

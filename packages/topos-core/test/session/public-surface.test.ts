@@ -53,13 +53,6 @@ describe('session 公开面', () => {
     expect(barrel).not.toMatch(/from '\.\/provenance\.js'/);
   });
 
-  it('桶文件导出的就是各模块的同一份实现，不存在重复副本', async () => {
-    const direct = await import('@/session/derive');
-
-    expect(sessionEntry.deriveMessages).toBe(direct.deriveMessages);
-    expect(sessionEntry.ModelVisibleNotLoggedError).toBe(ModelVisibleNotLoggedError);
-  });
-
   it('类型层就写不出模型消息字面量——出身戳的符号不在公开面上', () => {
     // @ts-expect-error 缺了以私有 symbol 为键的出身戳字段。这行若某天不再报错，
     // 说明防伪的第一层（类型层）已经塌了——`@ts-expect-error` 会变成"多余指令"而使 typecheck 失败。

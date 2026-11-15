@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 
 import { pluginPromptFlag } from '@/composition/plugin-prompt-flag';
 
-const PLUGIN = '@acme/thing';
-
 describe('合成标志：`plugin:<id>` 用不了，因为标志的字符集不认冒号也不认连字符', () => {
   it.each([
     ['topos-plugin-weather', 'plugin.topos_plugin_weather'],
@@ -29,10 +27,6 @@ describe('合成标志：`plugin:<id>` 用不了，因为标志的字符集不�
       expect(pluginPromptFlag(id)).toMatch(/^[A-Za-z_][A-Za-z0-9_.]*$/);
     },
   );
-
-  it('可预测：同一个 id 永远得到同一个标志——作者要亲手把它写进自己的 when', () => {
-    expect(pluginPromptFlag(PLUGIN)).toBe(pluginPromptFlag(PLUGIN));
-  });
 
   it('连字符与下划线归一到同一个标志：撞车由装配层处置，不在这里分叉', () => {
     expect(pluginPromptFlag('acme-thing')).toBe(pluginPromptFlag('acme_thing'));

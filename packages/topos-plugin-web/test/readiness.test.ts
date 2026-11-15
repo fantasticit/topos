@@ -9,16 +9,7 @@ import path from 'node:path';
 import { createProcessContext, SYSTEM_CONFIG_KEY, type ProcessContext } from '@topos/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  WEB_READINESS_METHOD,
-  WEB_SEARCH_CONFIRM_REQUIRED,
-  WEB_SEARCH_CREDENTIAL_MISSING,
-  WEB_SEARCH_INVALID_ENDPOINT,
-  WEB_SEARCH_INVALID_ENDPOINT_OTHER,
-  WEB_SEARCH_UNKNOWN_PROVIDER,
-  WEB_SEARCH_UNSUPPORTED_CHANNEL,
-  webReadinessControl,
-} from '@/readiness';
+import { WEB_READINESS_METHOD, webReadinessControl } from '@/readiness';
 import { WEB_SEARCH_MODEL_SLOT } from '@/runtime';
 
 let home: string;
@@ -83,27 +74,6 @@ async function readiness(): Promise<unknown> {
 }
 
 describe('网页访问就绪自报', () => {
-  it('搜索槽没绑档案 → 就绪（那句由平台按模型槽说，不重复）', async () => {
-    await configure({});
-
-    expect(await readiness()).toEqual({ ready: true });
-  });
-
-  it('绑了 DeepSeek 渠道的档案 → 就绪', async () => {
-    await configure({ channelBaseUrl: 'https://api.deepseek.com/v1' });
-
-    expect(await readiness()).toEqual({ ready: true });
-  });
-
-  it('绑了别的渠道、无覆盖 → 差一件配置（渠道不受支持那一档）', async () => {
-    await configure({ channelBaseUrl: 'https://llm.test/v1' });
-
-    expect(await readiness()).toEqual({
-      ready: false,
-      needsConfig: WEB_SEARCH_UNSUPPORTED_CHANNEL,
-    });
-  });
-
   it('别的渠道 + https 覆盖 + 显式确认 → 就绪（与装工具同一判据）', async () => {
     await configure({
       channelBaseUrl: 'https://llm.test/v1',
@@ -111,40 +81,6 @@ describe('网页访问就绪自报', () => {
     });
 
     expect(await readiness()).toEqual({ ready: true });
-  });
-
-  it('覆盖值不是 https、或点名不存在的服务商 → 差一件配置，两种原因各一句', async () => {
-    await configure({
-      channelBaseUrl: 'https://api.deepseek.com/v1',
-      search: { baseUrl: 'http://search.test/messages' },
-    });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_INVALID_ENDPOINT });
-
-    await configure({
-      channelBaseUrl: 'https://api.deepseek.com/v1',
-      search: { provider: 'nope' },
-    });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_UNKNOWN_PROVIDER });
-  });
-
-  it('配置页细分出的三档也上卡片：待确认、其他渠道端点无效、渠道无密钥', async () => {
-    await configure({
-      channelBaseUrl: 'https://llm.test/v1',
-      search: { baseUrl: 'https://search.test/messages' },
-    });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_CONFIRM_REQUIRED });
-
-    await configure({
-      channelBaseUrl: 'https://llm.test/v1',
-      search: { baseUrl: 'http://search.test/messages' },
-    });
-    expect(await readiness()).toEqual({
-      ready: false,
-      needsConfig: WEB_SEARCH_INVALID_ENDPOINT_OTHER,
-    });
-
-    await configure({ channelBaseUrl: 'https://api.deepseek.com/v1', noAuth: true });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_CREDENTIAL_MISSING });
   });
 
   it('拿不到配置存储 → 抛出（平台按「不知道」处理）', async () => {

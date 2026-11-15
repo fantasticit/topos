@@ -126,12 +126,16 @@ describe('核心推送门禁', () => {
     );
   });
 
-  it.each(['package.json', 'pnpm-lock.yaml'])('无法收窄的根改动 %s 保留浏览器专项', (file) => {
-    expect(plan([file])).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/plugin-acceptance'],
-    });
-  });
+  it.each(['package.json', 'pnpm-lock.yaml'])(
+    '无法收窄的根改动 %s 运行发布与插件边界审计',
+    (file) => {
+      expect(plan([file])).toContainEqual({
+        script: 'test:files',
+        packages: ['@topos/plugin-acceptance'],
+        tests: ['test/package'],
+      });
+    },
+  );
 
   it.each(['package.json', 'pnpm-lock.yaml', 'packages/topos-host/src/bootstrap-credential.ts'])(
     '原有桌面专项的依赖 %s 仍触发桌面验收',
@@ -143,7 +147,7 @@ describe('核心推送门禁', () => {
   );
 
   it('桌面验证配置变动触发桌面专项', () => {
-    for (const file of ['vitest.push.config.ts', 'tsconfig.json', 'test/window-rescue.test.ts']) {
+    for (const file of ['vitest.push.config.ts', 'tsconfig.json', 'test/sidecar-bundle.test.ts']) {
       expect(plan([`packages/topos-desktop/${file}`])).toContainEqual({
         script: 'test:desktop',
         packages: ['topos-desktop'],
@@ -151,27 +155,24 @@ describe('核心推送门禁', () => {
     }
   });
 
-  it('直接修改有浏览器专项的源码时保留其专项入口', () => {
-    expect(plan(['packages/topos-plugin-skill/src/surface/SkillDetail.tsx'])).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/plugin-skill'],
-    });
-  });
-
-  it.each([
-    'packages/topos-app/src/app/onboarding/onboarding.module.css',
-    'packages/topos-app/package.json',
-  ])('应用专项影响路径 %s 保留跨包浏览器验收', (file) => {
-    expect(plan([file])).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/plugin-acceptance'],
-    });
-  });
-
-  it('应用浏览器配置保留其原有定向验收', () => {
-    expect(plan(['packages/topos-app/vitest.browser.config.ts'])).toContainEqual(
-      expect.objectContaining({ script: 'test:browser', packages: ['@topos/app'] }),
-    );
+  it('样式改动选择界面类型检查与插件边界，退役的浏览器用例不再进计划', () => {
+    const files = ['packages/topos-app/src/app/onboarding/onboarding.module.css'];
+    const workspaces = loadWorkspacePackages(root);
+    for (const platform of ['linux', 'win32']) {
+      const plans = coreTestPlansForChanges(files, files, workspaces, false, platform);
+      expect(plans).toContainEqual(
+        expect.objectContaining({
+          script: 'typecheck',
+          packages: expect.arrayContaining(['@topos/app']),
+        }),
+      );
+      expect(plans).toContainEqual({
+        script: 'test:files',
+        packages: ['@topos/plugin-acceptance'],
+        tests: ['test/package'],
+      });
+      expect(plans.some(({ script }) => script === 'test:browser')).toBe(false);
+    }
   });
 
   it('普通原生改动与桌面包清单走桌面验收入口', () => {

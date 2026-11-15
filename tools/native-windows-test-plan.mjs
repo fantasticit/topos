@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 
 import {
   assetAuditTestsOf,
+  isDevelopmentConfigFile,
   isDocumentationFile,
   isTestFile,
   normalized,
@@ -87,14 +87,30 @@ function exactTestPlans(files, workspaces) {
   changedRunnableTests(files, workspaces, selected);
   configuredTests(files, workspaces, selected);
   auditTests(files, workspaces, selected);
-  for (const [name, tests] of sharedUiTestsOf(files, workspaces, { validate: true })) {
-    addTests(selected, name, [...tests]);
-  }
   return sorted(selected.keys()).map((name) => ({
     script: 'test:files',
     packages: [name],
     tests: sorted(selected.get(name)),
   }));
+}
+
+export function usesTypecheckWithoutBehaviorTest(file, workspace) {
+  const relative = file.slice(workspace.directory.length + 1);
+  if (!workspace.scripts.includes('test')) {
+    return workspace.scripts.includes('typecheck');
+  }
+  if (workspace.name === '@topos/ui') {
+    return relative.startsWith('src/');
+  }
+  if (workspace.name === '@topos/app') {
+    return (
+      /\.css$/u.test(relative) ||
+      /^src\/(?:app\/(?:shell|onboarding)\/|shared\/(?:ui|theme)\/|features\/[^/]+\/ui\/)/u.test(
+        relative,
+      )
+    );
+  }
+  return workspace.isPlugin && /^src\/surface(?:[-/]|\.tsx?$)/u.test(relative);
 }
 
 function directlyChangedProductionNames(files, workspaces, coveredFiles) {
@@ -106,7 +122,8 @@ function directlyChangedProductionNames(files, workspaces, coveredFiles) {
       !coveredFiles.has(file) &&
       !isDocumentationFile(file, owner) &&
       !isTestFile(file, owner) &&
-      !isSharedUiSource(file)
+      !isDevelopmentConfigFile(file, owner) &&
+      !usesTypecheckWithoutBehaviorTest(file, owner)
     ) {
       names.add(owner.name);
     }

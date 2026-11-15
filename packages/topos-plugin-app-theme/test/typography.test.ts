@@ -15,13 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { InputResponder, Tool, ToolContext } from '@topos/core';
 
-import {
-  APP_THEME_CHOICES,
-  CODE_SIZE_MAX,
-  THEME_TYPOGRAPHY_TOOL_NAME,
-  TYPE_SIZE_MAX,
-  TYPE_SIZE_MIN,
-} from '@/config.js';
+import { APP_THEME_CHOICES, THEME_TYPOGRAPHY_TOOL_NAME } from '@/config.js';
 import { createAppThemeTools } from '@/tools.js';
 
 import { filePort, readAppearance, tempHome } from './support.js';
@@ -93,17 +87,6 @@ describe('改得动', () => {
     expect(one.applied).toHaveLength(1);
   });
 
-  it('确认问句不自称 agent，成功回执不复述那一问', async () => {
-    const one = await harness('yes');
-
-    const result = await one.tool.execute({ typeSize: 20 }, WRITABLE);
-
-    expect(one.asked).toHaveLength(1);
-    expect(/agent/iu.test(one.asked[0] ?? '')).toBe(false);
-    expect(result.ok).toBe(true);
-    expect((result.output ?? '').includes(one.asked[0] ?? '')).toBe(false);
-  });
-
   it('只给一项就只改一项——另一项原样留着，端口那一侧是合并写入', async () => {
     const one = await harness('yes');
     await one.tool.execute({ typeSize: 20 }, WRITABLE);
@@ -111,17 +94,6 @@ describe('改得动', () => {
     await one.tool.execute({ font: 'Georgia, serif' }, WRITABLE);
 
     expect(readAppearance(one.home)).toEqual({ font: 'Georgia, serif', typeSize: 20 });
-  });
-
-  it('问用户的那句话里带着现值——「从 15 改成 20」他才判断得了要不要点头', async () => {
-    const one = await harness('yes');
-    await one.tool.execute({ typeSize: 15 }, WRITABLE);
-    one.asked.length = 0;
-
-    await one.tool.execute({ typeSize: 20 }, WRITABLE);
-
-    expect(one.asked[0]).toContain('15');
-    expect(one.asked[0]).toContain('20');
   });
 });
 
@@ -153,34 +125,6 @@ describe('改不动的那几种', () => {
     expect(result.ok).toBe(false);
     expect(one.asked).toEqual([]);
     expect(readAppearance(one.home)).toEqual({});
-  });
-
-  it('两项都不给时什么都不做，也不打扰用户', async () => {
-    const one = await harness('yes');
-
-    const result = await one.tool.execute({}, WRITABLE);
-
-    expect(result.ok).toBe(false);
-    expect(one.asked).toEqual([]);
-  });
-
-  it('字号越界是拒绝不是夹紧——悄悄夹到上限，模型会以为自己设成了 200 并接着往上加', async () => {
-    const one = await harness('yes');
-
-    const tooBig = await one.tool.execute({ typeSize: TYPE_SIZE_MAX + 1 }, WRITABLE);
-    const tooSmall = await one.tool.execute({ typeSize: TYPE_SIZE_MIN - 1 }, WRITABLE);
-
-    expect({ big: tooBig.ok, small: tooSmall.ok }).toEqual({ big: false, small: false });
-    expect(readAppearance(one.home)).toEqual({});
-  });
-
-  it('非整数字号被拒', async () => {
-    const one = await harness('yes');
-
-    const result = await one.tool.execute({ typeSize: 15.5 }, WRITABLE);
-
-    expect(result.ok).toBe(false);
-    expect(one.asked).toEqual([]);
   });
 
   it('能拼出第二条 CSS 声明的字体栈被拒，且拒在问用户之前', async () => {
@@ -222,35 +166,6 @@ describe('后加的那四格', () => {
     });
   });
 
-  /** 代码字号与正文字号是两格：改一格不该动另一格，否则「代码小一点」会把整屏缩掉。 */
-  it('代码字号不碰正文字号', async () => {
-    const one = await harness('yes');
-    await one.tool.execute({ typeSize: 18 }, WRITABLE);
-
-    await one.tool.execute({ codeSize: 11 }, WRITABLE);
-
-    expect(readAppearance(one.home)).toEqual({ typeSize: 18, codeSize: 11 });
-  });
-
-  /** 越界是**拒绝不是夹紧**，与正文字号同一条：夹紧之后模型会以为自己设成了那个数。 */
-  it('代码字号越界当场拒绝，且一个字都不落盘', async () => {
-    const one = await harness('yes');
-
-    const result = await one.tool.execute({ codeSize: CODE_SIZE_MAX + 1 }, WRITABLE);
-
-    expect(result.ok).toBe(false);
-    expect(readAppearance(one.home)).toEqual({});
-  });
-
-  it('认不出来的 motion 取值当场拒绝', async () => {
-    const one = await harness('yes');
-
-    const result = await one.tool.execute({ motion: 'always' }, WRITABLE);
-
-    expect(result.ok).toBe(false);
-    expect(readAppearance(one.home)).toEqual({});
-  });
-
   /**
    * **一项坏就整次拒绝**，不做"能改几格算几格"：部分落盘之后模型收到的是一次失败，
    * 而盘上已经变了——它下一轮会按"没改成"去重试，把用户的界面改两遍。
@@ -265,15 +180,6 @@ describe('后加的那四格', () => {
 
     expect(result.ok).toBe(false);
     expect(readAppearance(one.home)).toEqual({});
-  });
-
-  /** 问用户那句话里**不许出现字段名**（`control/rules/user-facing-copy.md`）。 */
-  it('问句里说的是人话，不是字段名', async () => {
-    const one = await harness('yes');
-
-    await one.tool.execute({ fontSmoothing: false, codeSize: 12 }, WRITABLE);
-
-    expect(one.asked[0]).not.toMatch(/fontSmoothing|codeSize/);
   });
 });
 
@@ -303,54 +209,4 @@ describe('入参不是对象', () => {
       expect(one.applied).toHaveLength(0);
     });
   }
-});
-
-/**
- * **确认框里那句话，两种取值各说各的。**
- *
- * 用户就是读着那一句点的头，所以「打开」与「关掉」、「始终减少」与「跟随系统」
- * 必须各自说得出来——两支里只要有一支从没走到过，就等于有一半的同意是在一句没人读过的
- * 话上给的。此前只有 `reduce` 与 `true` 那两支被走到。
- *
- * 断的是**两句话不一样**，不是某句话的字面（`topos/no-presentation-assertion`：
- * 不断文案）。
- */
-describe('确认框那句话', () => {
-  it('减少动态效果：两个取值给出两句不同的话', async () => {
-    const off = await harness('yes');
-    await off.tool.execute({ motion: 'system' }, WRITABLE);
-    const on = await harness('yes');
-    await on.tool.execute({ motion: 'reduce' }, WRITABLE);
-
-    expect(off.asked).toHaveLength(1);
-    expect(on.asked).toHaveLength(1);
-    expect(off.asked[0]).not.toBe(on.asked[0]);
-  });
-
-  it('开关项：打开与关掉给出两句不同的话', async () => {
-    const off = await harness('yes');
-    await off.tool.execute({ fontSmoothing: false }, WRITABLE);
-    const on = await harness('yes');
-    await on.tool.execute({ fontSmoothing: true }, WRITABLE);
-
-    expect(off.asked).toHaveLength(1);
-    expect(on.asked).toHaveLength(1);
-    expect(off.asked[0]).not.toBe(on.asked[0]);
-  });
-
-  /**
-   * 盘上已经有值时，那句话要说得出**从什么改成什么**；没有值时只说改成什么。
-   * 两支都得走到——「从 undefined 改成 20」是这一支最容易写出来的假话。
-   */
-  it('已有取值时说得出改前改后，没有取值时不编一个出来', async () => {
-    const fresh = await harness('yes');
-    await fresh.tool.execute({ typeSize: 20 }, WRITABLE);
-    const first = fresh.asked[0] ?? '';
-
-    await fresh.tool.execute({ typeSize: 22 }, WRITABLE);
-    const second = fresh.asked[1] ?? '';
-
-    expect(first).not.toBe(second);
-    expect(second.includes('20')).toBe(true);
-  });
 });

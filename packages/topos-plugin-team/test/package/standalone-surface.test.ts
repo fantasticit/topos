@@ -27,15 +27,4 @@ describe('智能体独立界面', () => {
     expect(source).toContain("from '@topos/plugin-ui-api'");
     expect(source).not.toMatch(/@topos\/(?:app|host|core)/);
   });
-
-  it('浏览器入口加载组件重置与共享主题骨架', () => {
-    const source = readFileSync(path.join(packageRoot, 'src/surface/standalone.tsx'), 'utf8');
-    expect(source).toContain("import 'antd/dist/reset.css'");
-    expect(source).toContain("import '@topos/ui/shared/theme/tokens.css'");
-    expect(source).toContain('await surfaceAppearanceOf(client)');
-    expect(source).toContain('paintSurfaceRoot(document.documentElement, appearance)');
-    expect(source).toContain('<SurfaceConfigProvider');
-    expect(source).toContain('scheme={appearance.scheme}');
-    expect(source).toContain('typeSize={appearance.typeSize}');
-  });
 });

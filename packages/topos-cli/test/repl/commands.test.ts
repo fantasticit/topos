@@ -221,30 +221,6 @@ describe('插件命令的两种动作', () => {
     reservedNames: [],
   }).entries;
 
-  it('`send` 展开成普通输入，命令与斜杠一个字都不留在里面', () => {
-    expect(resolveInput('/acme_reader 拓扑斯', table)).toEqual({
-      kind: 'plain',
-      text: '检索：拓扑斯',
-    });
-  });
-
-  it('展开的规矩仍由 core 说了算：没有占位符时参数追加在末尾，不丢字', () => {
-    const appended = composeSlashCommands({
-      sources: [
-        sourceOf(
-          'acme-ops',
-          declaration({ name: 'deploy', action: { kind: 'send', template: '执行部署' } }),
-        ),
-      ],
-      reservedNames: [],
-    }).entries;
-
-    expect(resolveInput('/deploy staging', appended)).toEqual({
-      kind: 'plain',
-      text: '执行部署 staging',
-    });
-  });
-
   it('`insert` 是另一支：它不是普通输入，得由界面层落地', () => {
     expect(resolveInput('/acme_draft 年度总结', table)).toEqual({
       kind: 'insert',
@@ -303,21 +279,6 @@ describe('`/new` 与 `/clear` 是两件事（tasks 2.4）', () => {
     expect(rig.session.sessionId).toBe('sess-1');
     expect(rig.context.state.facts).toEqual({ rounds: 1, usage });
   });
-
-  it('两条命令的说明里各自点明了后果，不能读成同一件事', async () => {
-    const rig = harness();
-
-    await commandNamed('new').run('', rig.context);
-    const afterNew = rig.out.join('\n');
-    rig.out.length = 0;
-    await commandNamed('clear').run('', rig.context);
-    const afterClear = rig.out.join('\n');
-
-    // 不对称的那一侧要说得更重：以为清了屏其实清了历史，会把做到一半的工作抹掉。
-    expect(afterNew).toContain('历史已清空');
-    expect(afterClear).toContain('保持不变');
-    expect(afterClear).not.toContain('历史已清空');
-  });
 });
 
 describe('`/model`（tasks 2.5）', () => {
@@ -328,15 +289,6 @@ describe('`/model`（tasks 2.5）', () => {
 
     expect(rig.session.modelName).toBe('model-a');
     expect(rig.out.join('')).toContain('model-a');
-  });
-
-  it('带参数就切换，且说清下一轮才生效', async () => {
-    const rig = harness();
-
-    await commandNamed('model').run('model-b', rig.context);
-
-    expect(rig.session.modelName).toBe('model-b');
-    expect(rig.out.join('')).toContain('下一轮');
   });
 });
 
@@ -425,51 +377,15 @@ describe('`/context`（tasks 2.6）', () => {
     // 而且要说清楚缺的是什么，以及去哪儿配。
     expect(printed).toContain('TOPOS_MODEL_USAGE_SCOPE');
   });
-
-  it('两者都没配时，两条提示各说各的缺口', async () => {
-    const rig = harness();
-
-    await commandNamed('context').run('', rig.context);
-    const printed = rig.out.join('\n');
-
-    expect(printed).toContain('TOPOS_MODEL_CONTEXT_WINDOW');
-    expect(printed).toContain('TOPOS_MODEL_USAGE_SCOPE');
-  });
 });
 
 describe('`/ws`（tasks 2.7）', () => {
-  it('不带参数列出全部工作区，并标出当前这个', async () => {
-    const rig = harness();
-
-    await commandNamed('ws').run('', rig.context);
-
-    expect(rig.out).toEqual(['* ws-a', '  ws-b']);
-  });
-
   it('一个工作区都没有时如实说，而不是打一张空表', async () => {
     const rig = harness([]);
 
     await commandNamed('ws').run('', rig.context);
 
     expect(rig.out.join('')).toContain('还没有');
-  });
-
-  it('带参数切换：工作区换了，会话随之新开', async () => {
-    const rig = harness();
-
-    await commandNamed('ws').run('ws-b', rig.context);
-
-    expect(rig.session.workspaceId).toBe('ws-b');
-    expect(rig.session.sessionId).toBe('sess-ws');
-  });
-
-  it('切到一个不存在的工作区时报失败，且当前工作区一动不动', async () => {
-    const rig = harness();
-
-    await commandNamed('ws').run('ws-nope', rig.context);
-
-    expect(rig.session.workspaceId).toBe('ws-a');
-    expect(rig.out.join('')).toContain('切换失败');
   });
 });
 

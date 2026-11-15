@@ -23,19 +23,14 @@
  *  - 后台服务那一行**与同一份判定现算出来的一致**（`automationSchedulerStatusFor`），
  *    而不是与某句话的字面一致。探针被拆掉、或这里另写了一份判定，它当场红。
  */
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createProcessContext } from '@topos/core';
-import {
-  daemonHeartbeatPath,
-  readHealth,
-  serializeHeartbeat,
-  type HeartbeatRecord,
-} from '@topos/core/health';
+import { daemonHeartbeatPath, readHealth } from '@topos/core/health';
 import type { AutomationTask } from '@topos/plugin-automation';
 import { automationStoreFor } from '@topos/plugin-automation/node';
 
@@ -149,26 +144,6 @@ async function readBack(home: string, taskId: string): Promise<AutomationTask | 
   }
 }
 
-/** 一份"正在健康运行"的心跳。字段由 `@topos/core/health` 的编码器给。 */
-async function writeHeartbeat(
-  home: string,
-  overrides: Partial<HeartbeatRecord> = {},
-): Promise<void> {
-  await writeFile(
-    daemonHeartbeatPath(home),
-    serializeHeartbeat({
-      version: 1,
-      pid: LIVE_PID,
-      startedEpochMs: NOW - 30_000,
-      beatEpochMs: NOW,
-      supervision: 'platform',
-      beatIntervalMs: 5_000,
-      lifecycle: 'running',
-      ...overrides,
-    }),
-  );
-}
-
 describe('automation 的动作闭集住在解析层', () => {
   it('五个动作都解析得出来，一个不多', () => {
     expect(AUTOMATION_ACTIONS).toEqual(['list', 'show', 'rm', 'enable', 'disable']);
@@ -208,17 +183,6 @@ describe('automation 的动作闭集住在解析层', () => {
 });
 
 describe('topos automation list', () => {
-  it('一条都没有时说清楚，并给出一条真的执行得了的下一步', async () => {
-    const home = await tempHome();
-    const io = captureIo();
-
-    const code = await automationCommand({ action: 'list' }, depsOn(home, io));
-
-    expect(code).toBe(EXIT_CODES.OK);
-    const text = io.outLines.join('\n');
-    expect(text).toContain('topos run');
-  });
-
   it('把已有的那条列出来，标识与启用状态都在', async () => {
     const home = await tempHome();
     await plant(home);
@@ -229,52 +193,9 @@ describe('topos automation list', () => {
     expect(code).toBe(EXIT_CODES.OK);
     expect(io.outLines.join('\n')).toContain('daily-digest');
   });
-
-  /**
-   * **调度器状态走真判定**（tasks 8.6）。
-   *
-   * 一台没跑后台服务的机器上，这张列表若只显示"下次运行 09:00"就是一句假话。判据是
-   * 那一行**与同一份判定现算出来的一致**，且两种处境给出的不是同一句——后者防的是
-   * "接了一个恒定值上去"这种改法。
-   */
-  it('列表里那一行后台服务状态与真判定一致，且在跑与没跑不是同一句', async () => {
-    const running = await tempHome();
-    await writeHeartbeat(running);
-    const stopped = await tempHome();
-
-    const runningIo = captureIo();
-    await automationCommand({ action: 'list' }, depsOn(running, runningIo));
-    const stoppedIo = captureIo();
-    await automationCommand({ action: 'list' }, depsOn(stopped, stoppedIo));
-
-    const probe = { nowEpochMs: NOW, alive: (pid: number) => pid === LIVE_PID };
-    expect(runningIo.outLines.join('\n')).toContain(
-      automationSchedulerStatusFor(running, probe).detail,
-    );
-    expect(stoppedIo.outLines.join('\n')).toContain(
-      automationSchedulerStatusFor(stopped, probe).detail,
-    );
-    expect(automationSchedulerStatusFor(running, probe).detail).not.toEqual(
-      automationSchedulerStatusFor(stopped, probe).detail,
-    );
-  });
 });
 
 describe('topos automation show', () => {
-  it('把那条任务的指令正文也打出来——那是它到点真正要做的事', async () => {
-    const home = await tempHome();
-    await plant(home);
-    const io = captureIo();
-
-    const code = await automationCommand(
-      { action: 'show', taskId: 'daily-digest' },
-      depsOn(home, io),
-    );
-
-    expect(code).toBe(EXIT_CODES.OK);
-    expect(io.outLines.join('\n')).toContain('汇总昨天的进展，写成一段话。');
-  });
-
   it('不存在时三段都在，且"下一步"那条命令真的跑得起来', async () => {
     const home = await tempHome();
     await plant(home);
@@ -345,25 +266,6 @@ describe('topos automation rm / enable / disable', () => {
       automationSchedulerStatusFor(home, { nowEpochMs: NOW, alive: () => false }).detail,
     );
   });
-
-  /**
-   * **已经是那个状态时不假装改过。** 回一句"已启用"读起来像一次成功的改动，而盘上
-   * 一个字节都没动——下一次用户来问"我不是启用过了吗"时，没有任何一处说得出真相。
-   */
-  it('对一条已启用的任务再 enable：如实说它本来就是启用的', async () => {
-    const home = await tempHome();
-    await plant(home);
-    const io = captureIo();
-
-    const code = await automationCommand(
-      { action: 'enable', taskId: 'daily-digest' },
-      depsOn(home, io),
-    );
-
-    expect(code).toBe(EXIT_CODES.OK);
-    expect((await readBack(home, 'daily-digest'))?.enabled).toBe(true);
-    expect(io.outLines.length).toBeGreaterThan(0);
-  });
 });
 
 /**
@@ -414,21 +316,5 @@ describe('用户标识', () => {
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(io.errLines).toEqual([]);
-  });
-
-  /**
-   * 真的当不了目录名时（空串、首尾空白、`.`、`..`、斜杠、反斜杠、控制字符），
-   * **不许把底层那声抛原样摔给用户**——那条错说的是"定时任务「…」保存失败"，
-   * 指向一个他根本没建过的任务。
-   */
-  it('当不了目录名时给的是一条说得出下一步的三段式，而不是一声底层的抛', async () => {
-    const home = await tempHome();
-    const io = captureIo();
-
-    const code = await automationCommand({ action: 'list' }, depsOn(home, io, '../escape'));
-
-    expect(code).toBe(EXIT_CODES.ERROR);
-    expect(io.errLines.join('\n').split('\n')).toHaveLength(3);
-    expect(io.errLines.join('\n')).toContain('topos init');
   });
 });

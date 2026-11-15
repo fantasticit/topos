@@ -1,4 +1,7 @@
-import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
+import {
+  nativeWindowsTestPlansForChanges,
+  usesTypecheckWithoutBehaviorTest,
+} from './native-windows-test-plan.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +17,6 @@ import {
   SOURCE_AUDIT_TESTS,
   targetedTestsForFile,
 } from './affected-test-scope.mjs';
-import { sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { baseForUpdate, git } from './affected-push-git.mjs';
 
@@ -209,11 +211,7 @@ function changedTests(files, workspaces, add) {
 
 function addArchitectureAudits(files, workspaces, owners, add) {
   const global = files.some((file) => rootInputs.has(file));
-  const maps = [
-    assetAuditTestsOf(files),
-    pluginBoundaryAuditTestsOf(files, workspaces),
-    sharedUiTestsOf(files, workspaces, { validate: true }),
-  ];
+  const maps = [assetAuditTestsOf(files), pluginBoundaryAuditTestsOf(files, workspaces)];
   for (const map of maps) {
     for (const [name, tests] of map) {
       add(name, tests);
@@ -280,6 +278,18 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     }
     selected.set(name, current);
   };
+  const typechecked = new Set();
+  for (const file of files) {
+    const owner = ownerOf(file, workspaces);
+    if (
+      owner?.scripts.includes('typecheck') &&
+      !isTestFile(file, owner) &&
+      !isDocumentationFile(file, owner) &&
+      usesTypecheckWithoutBehaviorTest(file, owner)
+    ) {
+      typechecked.add(owner.name);
+    }
+  }
   const owners = changedTests(files, workspaces, add);
   addArchitectureAudits(files, workspaces, owners, add);
   for (const { packages, tests } of coreVitestPlans(files, scopeFiles, workspaces)) {
@@ -292,7 +302,7 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
     owners.has('topos-desktop') ||
     files.some(
       (file) =>
-        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/(?:package\.json|tsconfig(?:\.[a-z-]+)?\.json|test\/(?:window-rescue|sidecar-bundle)\.test\.ts|vitest(?:\.[a-z-]+)?\.config\.ts)$)/u.test(
+        /^(?:packages\/topos-desktop\/(?:src-tauri|scripts)\/|packages\/topos-desktop\/(?:package\.json|tsconfig(?:\.[a-z-]+)?\.json|test\/sidecar-bundle\.test\.ts|vitest(?:\.[a-z-]+)?\.config\.ts)$)/u.test(
           file,
         ) && !/\.md$/u.test(file),
     );
@@ -306,6 +316,9 @@ export function coreTestPlansForChanges(changedFiles, scopeFiles, workspaces, po
       packages: [name],
       tests: [...tests].sort(),
     }));
+  if (typechecked.size > 0) {
+    plans.push({ script: 'typecheck', packages: [...typechecked].sort() });
+  }
   if (native) {
     plans.push({
       script: portable ? 'test:portable' : 'test:desktop',

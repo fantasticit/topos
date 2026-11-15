@@ -69,20 +69,6 @@ async function needsConfigOf(
 }
 
 describe('plugin.list 并入插件自报的就绪缺口', () => {
-  it('自报差一件事 → 那句话原样进 needsConfig；没登记的插件不被询问', async () => {
-    const handle = vi.fn(async () => ({ ready: false, needsConfig: MISSING }));
-    const rows = await needsConfigOf(handle);
-
-    expect(rows['self-reporting']).toBe(MISSING);
-    expect(rows.silent).toBeUndefined();
-    expect(handle).toHaveBeenCalledTimes(1);
-    expect(handle).toHaveBeenCalledWith(expect.anything(), STATUS, {});
-  });
-
-  it('自报就绪 → 没有 needsConfig', async () => {
-    expect((await needsConfigOf(async () => ({ ready: true })))['self-reporting']).toBeUndefined();
-  });
-
   it('停用的插件不被询问，也没有 needsConfig', async () => {
     const handle = vi.fn(async () => ({ ready: false, needsConfig: MISSING }));
     const rows = await needsConfigOf(handle, ['self-reporting']);

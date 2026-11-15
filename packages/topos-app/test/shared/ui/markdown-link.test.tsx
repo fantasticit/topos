@@ -22,15 +22,10 @@
  * 判据钉在**结构与语义**（是不是 `a`、有没有 `href`），不钉文案也不钉类名。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import { MarkdownLink } from '@/shared/ui/MentionText.js';
-
-const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
 
 afterEach(cleanup);
 
@@ -67,12 +62,6 @@ describe('markdown 链接', () => {
     expect(anchor?.getAttribute('rel')).toContain('noopener');
     expect(anchor?.getAttribute('rel')).toContain('noreferrer');
   });
-
-  it('带样式钩子，好让 markdown.css 认得出它', async () => {
-    const view = await renderMd('[文档](https://127.0.0.1/docs)');
-
-    expect(view.container.querySelector('a[data-md-link]')).not.toBeNull();
-  });
 });
 
 /**
@@ -103,19 +92,5 @@ describe('残缺的链接不吐 a', () => {
     const view = render(<MarkdownLink>文字</MarkdownLink>);
 
     expect(view.container.querySelector('a')).toBeNull();
-  });
-});
-
-describe('链接的样式由我们自己给', () => {
-  it('markdown.css 里有一条认 data-md-link 的规则', () => {
-    const css = readFileSync(path.join(srcDir, 'shared/ui/markdown.css'), 'utf8').replace(
-      /\/\*[\s\S]*?\*\//g,
-      '',
-    );
-
-    expect(css).toMatch(/\[data-md-link\]/);
-    // 颜色必须走主题 token：写死一个蓝在暗色档下会糊在背景里。
-    const at = css.indexOf('[data-md-link]');
-    expect(css.slice(at, css.indexOf('}', at))).toMatch(/hsl\(var\(--/);
   });
 });

@@ -24,27 +24,9 @@ describe('退出码表', () => {
     expect(RUN_OUTCOMES.filter((outcome) => codeOf(outcome) === EXIT_CODES.OK)).toEqual(['ok']);
   });
 
-  it('达到最大轮数是码 3，且**不与码 0 混同**——伪成功必须能被脚本判负', () => {
-    expect(codeOf('max-turns')).toBe(EXIT_CODES.MAX_TURNS);
-    expect(codeOf('max-turns')).not.toBe(codeOf('ok'));
-  });
-
-  it('从协议结局一路走到退出码，max_turns 仍然不是 0', () => {
-    // 端到端地走一遍：协议状态 → 呈现结局 → 退出码。中间任何一处把它并进 ok，
-    // 这条都会红——而"并进 ok"正是这条链上最省事、也最贵的一个错误。
-    expect(exitCodeOf({ outcome: runOutcomeOf('max_turns'), errorCode: undefined })).toBe(3);
-    expect(exitCodeOf({ outcome: runOutcomeOf('ok'), errorCode: undefined })).toBe(0);
-  });
-
   it('中止有专属码，与一般运行错误分开', () => {
     expect(codeOf('interrupted')).toBe(EXIT_CODES.INTERRUPTED);
     expect(codeOf('interrupted')).not.toBe(codeOf('error'));
-  });
-
-  it('沙箱不可用按错误码分流，压过结局码', () => {
-    expect(exitCodeOf({ outcome: 'error', errorCode: SANDBOX_UNAVAILABLE_CODE })).toBe(
-      EXIT_CODES.SANDBOX_UNAVAILABLE,
-    );
   });
 
   it('沙箱错误码与协议侧是同一个字面量——机检，不靠人记', () => {

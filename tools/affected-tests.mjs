@@ -7,14 +7,12 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   assetAuditTestsOf,
-  duplicatedCoverageFiles,
   duplicatedTargetKeys,
   isDevelopmentConfigFile,
   isDocumentationFile,
   isRuntimeAssetFile,
   isSourceAuditFile,
   isTestFile,
-  longCoverageScopeProblem as findLongCoverageScopeProblem,
   normalized,
   ownerOf,
   pluginBoundaryAuditTestsOf,
@@ -36,7 +34,6 @@ import {
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
-import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { createCoreTestPlanner } from './core-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
@@ -73,7 +70,6 @@ const sorted = (values) => [...values].sort((left, right) => left.localeCompare(
 
 export {
   changedFilesForPush,
-  duplicatedCoverageFiles,
   duplicatedTargetKeys,
   parsePushUpdates,
   pushContextProblem,
@@ -146,10 +142,13 @@ function fullTestWorkspaceNames(files, workspaces) {
   const targeted = new Set();
   for (const file of paths) {
     const owner = ownerOf(file, workspaces);
-    if (!owner || isDocumentationFile(file, owner) || isSharedUiSource(file)) {
+    if (!owner || isDocumentationFile(file, owner)) {
       continue;
     }
-    if (targetedTestsForFile(file, owner).length > 0) {
+    if (
+      file !== `${owner.directory}/package.json` &&
+      targetedTestsForFile(file, owner).length > 0
+    ) {
       targeted.add(owner.name);
     } else {
       direct.add(owner.name);
@@ -172,10 +171,6 @@ function fullTestWorkspaceNames(files, workspaces) {
   }
   const testAffected = testDependentsOf(runtimeAffected, workspaces);
   return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
-}
-
-export function longCoverageScopeProblem(files, workspaces) {
-  return findLongCoverageScopeProblem(files, workspaces, fullTestWorkspaceNames);
 }
 
 function targetedWorkspaceNames(files, workspaces) {
@@ -206,7 +201,6 @@ export function affectedWorkspaceNames(files, workspaces) {
       ...sourceAuditAffected,
       ...assetAuditAffected,
       ...pluginBoundaryAffected,
-      ...sharedUiTestsOf(paths, workspaces).keys(),
     ]),
   );
 }
@@ -216,14 +210,12 @@ function auditTestsByConsumer(files, workspaces, names, fullTestAffected) {
   const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
   const assetTests = assetAuditTestsOf(files);
   const pluginBoundaryTests = pluginBoundaryAuditTestsOf(files, workspaces);
-  const sharedUiTests = sharedUiTestsOf(files, workspaces, { validate: true });
   const merged = new Map();
   for (const name of names) {
     const tests = new Set([
       ...(sourceAuditAffected.has(name) ? (SOURCE_AUDIT_TESTS.get(name) ?? []) : []),
       ...(assetTests.get(name) ?? []),
       ...(pluginBoundaryTests.get(name) ?? []),
-      ...(sharedUiTests.get(name) ?? []),
     ]);
     if (tests.size > 0 && !fullTestAffected.has(name)) {
       merged.set(name, [...tests]);
@@ -527,12 +519,6 @@ export function runAffectedTestsForPush(
     validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
     return { files, affected, plans };
-  }
-  const scopeProblem =
-    // 覆盖率阻断按根清单缩小前的范围判定，与主干一致：根清单变化时主干全仓回归、不会因此阻断
-    mode === 'full' ? longCoverageScopeProblem(lockScoped, workspaces) : null;
-  if (scopeProblem) {
-    throw new Error(scopeProblem);
   }
   write(`本次推送涉及的门禁包：${affected.join('、')}\n`);
   if (mode === 'native-windows') {

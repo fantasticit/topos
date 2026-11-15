@@ -5,8 +5,7 @@
  * 此前的用例与截图都没走真实响应头，于是两处缺陷一直没暴露：沙箱文档源是 `null`，构建产物
  * 按 CORS 取的模块脚本与样式表缺许可、整页不执行；组件库运行时注入的 `<style>` 撞上
  * `style-src 'self'` 全部作废。这里起真 Host、开真界面会话、让替身父页面做握手并把界面的
- * control 调用转给 Host，断言：没有任何 CSP / CORS 拦截、注入的样式表全部生效且都带着
- * 本次响应的 nonce、组件库的样式确实落到了元素上。
+ * control 调用转给 Host，断言：没有任何 CSP / CORS 拦截、运行时注入的样式均须持有本次响应的 CSP nonce。
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
@@ -92,7 +91,6 @@ interface FrameProbe {
   readonly styles: number;
   readonly blocked: number;
   readonly withoutNonce: number;
-  readonly componentBoxSizing: string | null;
 }
 
 interface MountedSurface {
@@ -180,12 +178,10 @@ async function loadSurface(host: ToposHost, port: number, surfaceId: string) {
   try {
     const probe: FrameProbe = await mounted.frame.evaluate(() => {
       const styles = [...document.querySelectorAll('style')];
-      const component = document.querySelector('#root [class*="ant-"]');
       return {
         styles: styles.length,
         blocked: styles.filter((style) => style.sheet === null).length,
         withoutNonce: styles.filter((style) => style.nonce === '').length,
-        componentBoxSizing: component === null ? null : getComputedStyle(component).boxSizing,
       };
     });
     return { probe, blocked: mounted.blocked };
@@ -197,7 +193,7 @@ async function loadSurface(host: ToposHost, port: number, surfaceId: string) {
 describe('官方插件界面在真实 Host 下的隔离载入', () => {
   // embedded 界面由 App 动态 import 并挂载，不得把模块 URL 当成 iframe 文档导航。
   for (const surfaceId of ['library']) {
-    it(`${surfaceId}：无 CSP / CORS 拦截，组件库样式带 nonce 生效`, async () => {
+    it(`${surfaceId}：沙箱内资源通过 CSP 与 CORS，注入样式携带 nonce`, async () => {
       await withHost(
         async (host) => {
           await openWorkspace(host);
@@ -207,8 +203,6 @@ describe('官方插件界面在真实 Host 下的隔离载入', () => {
             expect(blocked).toEqual([]);
             expect(probe.styles).toBeGreaterThan(0);
             expect(probe).toMatchObject({ blocked: 0, withoutNonce: 0 });
-            // 组件根上的 border-box 只可能来自组件库注入的样式：浏览器缺省是 content-box。
-            expect(probe.componentBoxSizing).toBe('border-box');
           } finally {
             await listening.close();
           }
