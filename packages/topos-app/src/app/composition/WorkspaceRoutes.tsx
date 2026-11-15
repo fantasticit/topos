@@ -161,6 +161,10 @@ function hostPropsOf(
   currentWorkspace: ListedWorkspace | undefined,
 ) {
   const { state, dispatch } = props;
+  const openConversation = (workspaceId: string, sessionId: string) => {
+    props.onSelectWorkspace(workspaceId);
+    dispatch({ type: 'select-session', sessionId });
+  };
   return {
     appearance: props.appearance,
     assets: props.assets,
@@ -169,11 +173,8 @@ function hostPropsOf(
     models: props.models,
     navigation,
     onCompose: props.onCompose,
-    onConversation: (workspaceId: string, sessionId: string) => {
-      props.onSelectWorkspace(workspaceId);
-      dispatch({ type: 'workspace', workspaceId });
-      dispatch({ type: 'select-session', sessionId });
-    },
+    onConversation: openConversation,
+    onOpenConversationById: openConversation,
     ...(props.onCreateConversation === undefined
       ? {}
       : { onCreateConversation: props.onCreateConversation }),

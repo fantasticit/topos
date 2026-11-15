@@ -42,10 +42,12 @@
           "id": "repository-items",
           "title": "GitHub",
           "icon": "git-pull-request",
-          "slot": "conversation-tab",
+          "slot": "route",
           "layout": "page",
           "lifecycle": "runtime",
-          "entry": "dist/surface-app/index.html"
+          "entry": "dist/surface-app/index.html",
+          "navPlacement": "primary",
+          "order": 41
         }
       ],
       "appActions": [],

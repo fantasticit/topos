@@ -46,6 +46,8 @@ export interface ExternalAccess {
    * 输入文件，成员两个都够不着，四个工作项全部卡在第一步。
    */
   readonly extraDirs?: readonly string[];
+  /** 受限工作目录任务经用户授权，可以访问网络。 */
+  readonly allowNetwork?: boolean;
 }
 
 export type ProviderEvent =

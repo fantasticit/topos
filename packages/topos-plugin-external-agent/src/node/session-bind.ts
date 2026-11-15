@@ -35,6 +35,7 @@ export interface ExternalBindRequest {
   readonly agent: string;
   readonly project: string;
   readonly startCommit?: string;
+  readonly allowNetwork?: boolean;
 }
 
 export async function bindEngineSession(
@@ -46,6 +47,9 @@ export async function bindEngineSession(
   );
   if (profile === undefined) {
     throw new Error('Agent 运行时档案不存在或已停用。');
+  }
+  if (request.allowNetwork && (request.startCommit === undefined || profile.provider !== 'codex')) {
+    throw new Error('仅固定基线的 Codex 修复任务支持配置网络访问。');
   }
   const project = await realpath(request.project);
   if (!(await stat(project)).isDirectory()) {
@@ -72,6 +76,7 @@ export async function bindEngineSession(
     agent: profile.id,
     project,
     ...(request.startCommit === undefined ? {} : { startCommit: request.startCommit }),
+    ...(request.allowNetwork ? { allowNetwork: true } : {}),
     ...(binding?.taskId === undefined ? {} : { taskId: binding.taskId }),
   });
   const at = Date.now();
@@ -88,6 +93,7 @@ export async function bindEngineSession(
           agent: profile.id,
           project,
           ...(request.startCommit === undefined ? {} : { startCommit: request.startCommit }),
+          ...(request.allowNetwork ? { allowNetwork: true } : {}),
         },
         modelProjection: { version: 1, kind: 'none' },
         uiPresentation: { version: 1, kind: 'none' },

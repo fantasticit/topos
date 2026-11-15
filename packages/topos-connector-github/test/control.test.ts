@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 
 import { githubControl } from '@/control.js';
 
-it('确认 PR 后以其真实 SHA 绑定修复会话，并拒绝过期的详情与错误的工作区', async () => {
+it.each(['issues', 'pulls'] as const)('%s 按对应提交创建修复会话并拒绝错误工作区', async (kind) => {
   const project = await mkdtemp(path.join(os.tmpdir(), 'topos-github-repair-'));
   const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
   const git = (...args: string[]) =>
@@ -35,28 +35,27 @@ it('确认 PR 后以其真实 SHA 绑定修复会话，并拒绝过期的详情�
       if (method === 'mcp.connector-read') {
         return {
           number: 12,
-          head,
+          ...(kind === 'pulls' ? { head } : {}),
           title: '修复同步',
           body: '复现步骤',
-          url: 'https://github.com/acme/sync/pull/12',
+          url: `https://github.com/acme/sync/${kind === 'issues' ? 'issues' : 'pull'}/12`,
         };
       }
       return bind(params);
     };
     const context = {
       workspaceId: 'workspace',
-      agent: { session: () => ({ workspaceId: 'workspace' }), submit },
+      agent: { submit },
       peers: { call },
     } as unknown as PluginControlContext;
     const request = {
       workspaceId: 'workspace',
-      sessionId: 'origin',
       repo: 'acme/sync',
-      kind: 'pulls',
+      kind,
       number: 12,
       agent: 'ready',
       project,
-      head,
+      ...(kind === 'pulls' ? { head } : {}),
     };
     const repair = (input: typeof request) => githubControl.handle(context, 'github.repair', input);
     await expect(repair({ ...request, workspaceId: 'other' })).rejects.toThrow();
@@ -65,7 +64,7 @@ it('确认 PR 后以其真实 SHA 绑定修复会话，并拒绝过期的详情�
     expect(submit).not.toHaveBeenCalled();
     await expect(repair(request)).resolves.toEqual({ sessionId: 'repair-session' });
     expect(bind).toHaveBeenCalledWith(
-      expect.objectContaining({ startCommit: head, agent: 'ready' }),
+      expect.objectContaining({ startCommit: head, agent: 'ready', allowNetwork: true }),
     );
     expect(submit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -78,17 +77,12 @@ it('确认 PR 后以其真实 SHA 绑定修复会话，并拒绝过期的详情�
   }
 });
 
-it('在宿主重启后允许打开当前工作区的历史会话，拒绝无归属的会话', async () => {
-  const exists = vi.fn(async (_workspaceId: string, sessionId: string) => sessionId === 'history');
+it('没有会话时仍可打开当前工作区的仓库，拒绝访问其他工作区', async () => {
   const context = {
     workspaceId: 'workspace',
-    agent: { session: () => undefined },
-    sessions: { exists },
   } as unknown as PluginControlContext;
-  const load = (workspaceId: string, sessionId: string) =>
-    githubControl.handle(context, 'github.repository', { workspaceId, sessionId });
-  await expect(load('workspace', 'history')).resolves.toEqual({ root: null, repos: [] });
-  await expect(load('workspace', 'unknown')).rejects.toThrow();
-  await expect(load('other', 'history')).rejects.toThrow();
-  expect(exists).not.toHaveBeenCalledWith('other', 'history');
+  const load = (workspaceId: string) =>
+    githubControl.handle(context, 'github.repository', { workspaceId });
+  await expect(load('workspace')).resolves.toEqual({ root: null, repos: [] });
+  await expect(load('other')).rejects.toThrow();
 });

@@ -18,6 +18,7 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
     task.access?.level === 'workspace-write'
       ? '允许代码代理修改工作目录。各代理按自身的权限模式执行，Topos 不逐项审批内部调用。'
       : '本任务完全访问。外部 CLI 使用内置工具执行操作，Topos 不逐项审批内部调用。工作目录与工作树不构成强制沙箱。';
+  const network = task.access?.allowNetwork ? ' 本任务允许联网下载依赖和运行验证。' : '';
   const fence = '`'.repeat(
     Math.max(3, ...[...taskText.matchAll(/`+/gu)].map((match) => match[0].length + 1)),
   );
@@ -28,7 +29,7 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
     );
   return {
     type: 'input',
-    prompt: `授权外部任务\n\n${details}\n\n任务：\n\n${fence}\n${taskText}\n${fence}\n\n执行权限：${access}授权仅在当前宿主生命周期内对本任务有效。\n\n授权指纹：${request.fingerprint}`,
+    prompt: `授权外部任务\n\n${details}\n\n任务：\n\n${fence}\n${taskText}\n${fence}\n\n执行权限：${access}${network} 授权仅在当前宿主生命周期内对本任务有效。\n\n授权指纹：${request.fingerprint}`,
     choices: [
       { id: 'reject', label: '暂不执行' },
       { id: 'authorize-task', label: '授权并执行' },

@@ -48,14 +48,21 @@ function codexSandbox(access: ExternalAccess | undefined): string {
  * **只在可写档下给**：只读档整盘可读、放行档没有限制，那两档写了也只是噪音，
  * 而噪音会让后来的人以为这一格在那两档上也起作用。
  */
-function codexWritableRoots(access: ExternalAccess | undefined): {
+function codexWorkspaceConfig(access: ExternalAccess | undefined): {
   readonly config?: Record<string, unknown>;
 } {
   const roots = access?.extraDirs ?? [];
-  if (access?.level !== 'workspace-write' || roots.length === 0) {
+  if (access?.level !== 'workspace-write' || (roots.length === 0 && !access.allowNetwork)) {
     return {};
   }
-  return { config: { sandbox_workspace_write: { writable_roots: [...roots] } } };
+  return {
+    config: {
+      sandbox_workspace_write: {
+        ...(roots.length === 0 ? {} : { writable_roots: [...roots] }),
+        ...(access.allowNetwork ? { network_access: true } : {}),
+      },
+    },
+  };
 }
 
 async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn) {
@@ -77,7 +84,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
      * `danger-full-access` 那一个是本插件原本就在用的，另外两个装上之后应当再核一次。
      */
     sandbox: turn.purpose ? 'read-only' : codexSandbox(turn.access),
-    ...codexWritableRoots(turn.access),
+    ...codexWorkspaceConfig(turn.purpose ? undefined : turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
   };
   const { response, continuity } = await prepareCodexSession(rpc, turn, {

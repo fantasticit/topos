@@ -128,4 +128,33 @@ describe('固定引擎会话绑定', () => {
       }),
     ).rejects.toThrow('不可用');
   });
+
+  it('固定基线与联网权限由依赖插件请求，随独立对话一起保存', async () => {
+    const { docs, ports } = await rig();
+    const scope = { assertActive: () => ({}) as never, onInvalidate: () => () => undefined };
+    const control = createExternalSessionBindControl(() => ({
+      ...ports,
+      async createSession(workspaceId, options) {
+        expect(workspaceId).toBe('w');
+        await options?.prepare?.('repair');
+        return 'repair';
+      },
+    }));
+    const context = { home: '/', userScope: scope, workspaceId: 'w' };
+    const params = {
+      workspaceId: 'w',
+      agent: 'codex',
+      project,
+      startCommit: '1'.repeat(40),
+      allowNetwork: true,
+    };
+    await expect(control.handle(context, 'external-agent.session.bind', params)).rejects.toThrow();
+    const peerCaller = { id: 'repair-plugin', version: '0.0.1', generation: 1 };
+    await expect(
+      control.handle({ ...context, peerCaller }, 'external-agent.session.bind', params),
+    ).resolves.toEqual({ sessionId: 'repair', workspaceId: 'w' });
+    expect(
+      await readExternalBinding(docs, 'repair', { userId: 'local', workspaceId: 'w' }),
+    ).toMatchObject({ startCommit: params.startCommit, allowNetwork: true });
+  });
 });
