@@ -2,11 +2,11 @@
 name: sumi-bugfix
 description: 修复缺陷时先取证和复现，再用测试验证修复
 ---
-<!-- generated-by: sumi update; content-hash: 6aac7cc66fa92daf -->
+<!-- generated-by: sumi update; content-hash: 61f05b0e910c5a25 -->
 
 # 缺陷修复
 
-修复前 MUST 先与用户确认边界：套用项目常设边界，按支持、不处理、可接受的异常、兼容范围、人工兜底起草，每条给建议默认答案和需拍板标记。运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary propose <草稿文件>`，附确认页路径，用宿主提问工具一次问完；按用户回答 `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary confirm` 后再实现。完整模板：`node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary`。非交互按保守默认 `confirm --unconfirmed` 后继续，不等待审批。
+修复前 MUST 先与用户确认边界：套用项目常设边界，按支持、不处理、可接受的异常、兼容范围、人工兜底起草，每条给建议默认答案和需拍板标记。按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary` 选择 Codex 表单、CLI 浏览器或宿主手工问答。非交互按保守默认 `confirm --unconfirmed` 后继续，不等待审批。
 
 1. **先做成**：保留症状、输入、预期与实际结果的证据；不能复现时说明不确定性。定位受影响范围，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 并读完约束。能写可靠自动化测试时，先从真实入口增加能因该缺陷失败的复现测试，确认它按预期失败；不适合自动化时保留可重复的现场验证步骤。
 2. **再做好**：追到根因与受影响的调用方，先检查能否删去错误路径，再用最小改动修复。每个可验证单元完成后运行对应测试或现场步骤；测试断言用户可观察结果。若两次修法因同一前提失败，先写明前提及状态归属，再调整方案。只在行为保护下整理本次涉及的结构，不顺手重构无关代码。
