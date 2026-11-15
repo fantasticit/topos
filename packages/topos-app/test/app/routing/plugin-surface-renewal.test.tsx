@@ -4,6 +4,7 @@ import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import type { EmbeddedSurfaceClient } from '@/app/routing/plugin-surface-embedded-client.js';
 import type { PluginSurfaceBridge } from '@/app/routing/plugin-surface-host-types.js';
 import { SURFACE_RENEW_LEAD_MS } from '@/app/routing/plugin-surface-token.js';
+import { SurfaceRetentionProvider } from '@/app/routing/surface-retention.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 
 afterEach(() => {
@@ -182,6 +183,88 @@ describe('同一凭证续期', () => {
     expect(host.of('plugin.surface.close')).toEqual([
       { method: 'plugin.surface.close', params: { sessionToken: 'token-1' } },
     ]);
+  });
+});
+
+describe('隔离界面凭证', () => {
+  it('窗口关闭时经会话登记吊销所有已签发的凭证', async () => {
+    const host = fakeHost();
+    const bridge = host.bridge();
+    render(
+      <SurfaceRetentionProvider>
+        <PluginSurfaceHost active bridge={bridge} surface={isolated} />
+        <PluginSurfaceHost
+          active
+          visible={false}
+          bridge={bridge}
+          surface={{ ...isolated, id: 'retained-page' }}
+        />
+      </SurfaceRetentionProvider>,
+    );
+    await waitFor(() =>
+      expect(document.querySelectorAll('iframe[data-plugin-surface]')).toHaveLength(2),
+    );
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(host.of('plugin.surface.close')).toHaveLength(2);
+    expect(
+      host
+        .of('plugin.surface.close')
+        .map(({ params }) => params?.sessionToken)
+        .sort(),
+    ).toEqual(['token-1', 'token-2']);
+  });
+
+  it('握手同时验证来源窗口与 nonce，独占端口使用宿主签发的凭证', async () => {
+    const host = fakeHost();
+    render(<PluginSurfaceHost active bridge={host.bridge()} surface={isolated} />);
+    await waitFor(() => expect(frameOf()?.contentWindow).toBeTruthy());
+    const source = frameOf()!.contentWindow!;
+    const post = vi.spyOn(source, 'postMessage').mockImplementation(() => undefined);
+    const handshake = {
+      kind: 'topos.surface.connect',
+      nonce: 'nonce-1',
+      protocol: { major: 1, minor: 0 },
+      surfaceId: isolated.id,
+      generation: 1,
+    };
+    window.dispatchEvent(new MessageEvent('message', { source: window, data: handshake }));
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source,
+        data: { ...handshake, nonce: 'wrong-nonce' },
+      }),
+    );
+    expect(post).not.toHaveBeenCalled();
+    window.dispatchEvent(new MessageEvent('message', { source, data: handshake }));
+    expect(post).toHaveBeenCalledTimes(1);
+    const calls = post.mock.calls as unknown as [unknown, string, MessagePort[]][];
+    const client = calls[0]?.[2]?.[0];
+    expect(client).toBeDefined();
+    try {
+      client!.postMessage({
+        kind: 'topos.surface.request',
+        requestId: 'fixture-request',
+        capability: 'control.call',
+        input: { method: 'fixture.read', params: { value: 9 } },
+      });
+      await waitFor(() =>
+        expect(host.of('plugin.call')).toEqual([
+          {
+            method: 'plugin.call',
+            params: {
+              pluginId: isolated.pluginId,
+              method: 'fixture.read',
+              params: { value: 9 },
+              surfaceSession: 'token-1',
+            },
+          },
+        ]),
+      );
+    } finally {
+      client?.close();
+    }
   });
 });
 

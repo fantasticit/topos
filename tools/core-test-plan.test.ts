@@ -129,16 +129,24 @@ describe('核心推送门禁', () => {
   it('插件界面凭证改动运行客户端、宿主与浏览器安全回归', () => {
     const workspaces = loadWorkspacePackages(root);
     for (const platform of ['linux', 'win32']) {
-      const app = ['packages/topos-app/src/app/routing/plugin-surface-token.ts'];
-      expect(coreTestPlansForChanges(app, app, workspaces, false, platform)).toContainEqual(
-        expect.objectContaining({
-          packages: ['@topos/app'],
-          tests: expect.arrayContaining([
-            'test/app/routing/plugin-surface-renewal.test.tsx',
-            'test/app/routing/plugin-surface-token.test.ts',
-          ]),
-        }),
-      );
+      const appSources = [
+        'plugin-surface-token.ts',
+        'surface-retention.tsx',
+        'use-surface-channel.ts',
+        'use-surface-session.ts',
+      ];
+      for (const file of appSources) {
+        const app = [`packages/topos-app/src/app/routing/${file}`];
+        expect(coreTestPlansForChanges(app, app, workspaces, false, platform)).toContainEqual(
+          expect.objectContaining({
+            packages: ['@topos/app'],
+            tests: expect.arrayContaining([
+              'test/app/routing/plugin-surface-renewal.test.tsx',
+              'test/app/routing/plugin-surface-token.test.ts',
+            ]),
+          }),
+        );
+      }
       const host = ['packages/topos-host/src/plugin-surface.ts'];
       expect(coreTestPlansForChanges(host, host, workspaces, false, platform)).toContainEqual(
         expect.objectContaining({

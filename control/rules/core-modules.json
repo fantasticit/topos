@@ -297,7 +297,11 @@
         "packages/topos-app/src/app/routing/plugin-surface-token.ts",
         "packages/topos-app/src/app/routing/plugin-surface-session.ts",
         "packages/topos-app/src/app/routing/plugin-surface-request.ts",
-        "packages/topos-app/src/app/routing/plugin-surface-embedded-client.ts"
+        "packages/topos-app/src/app/routing/plugin-surface-embedded-client.ts",
+        "packages/topos-app/src/app/routing/plugin-surface-activity.ts",
+        "packages/topos-app/src/app/routing/surface-retention.tsx",
+        "packages/topos-app/src/app/routing/use-surface-channel.ts",
+        "packages/topos-app/src/app/routing/use-surface-session.ts"
       ],
       "workspace": "@topos/app",
       "windowsTests": [
