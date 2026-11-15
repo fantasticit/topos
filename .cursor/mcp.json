@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "sumi_boundary": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/node_modules/@fantasticit/sumi/dist/bin.js", "boundary", "mcp"]
+    }
+  }
+}
