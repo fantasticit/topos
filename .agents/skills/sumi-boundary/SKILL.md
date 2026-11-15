@@ -2,7 +2,7 @@
 name: sumi-boundary
 description: 开发前与用户确认边界，非交互按保守默认记录
 ---
-<!-- generated-by: sumi update; content-hash: d7fa1ef2f010d41d -->
+<!-- generated-by: sumi update; content-hash: f7616dcbfb311081 -->
 
 # 先与用户确认边界
 
@@ -13,16 +13,15 @@ description: 开发前与用户确认边界，非交互按保守默认记录
 - 页面提交后的结果由 Sumi 直接记录。若已保存但自动回传失败，用 `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary receipt <提案ID>` 读取当前会话的结果。
 - 页面交互不可用时，用宿主提问工具一次问完并附离线页面路径。没有提问工具时直接在对话询问。用户可以一次回复“按建议”、逐条修改，或把离线页面生成的五节答复复制回对话。
 
-Codex 使用本地 stdio MCP。将下列配置中的路径替换为项目的 Sumi 入口及项目根目录，添加到 Codex 的 MCP 配置，并重新加载 MCP。每个接入口只处理 `cwd` 绑定的项目。
+边界确认 MCP 服务 `sumi_boundary` 由 `node ./node_modules/@fantasticit/sumi/dist/bin.js update` 按项目 `agents` 声明的宿主自动注册（离线安装项目使用项目内 `control/bin/sumi.cjs`），不需要手工配置，入口都是相对项目的路径：
 
-```toml
-[mcp_servers.sumi_boundary]
-command = "node"
-args = ["/绝对路径/项目/node_modules/@fantasticit/sumi/dist/bin.js", "boundary", "mcp"]
-cwd = "/绝对路径/项目"
-```
+- Codex：项目级 `.codex/config.toml` 的 `[mcp_servers.sumi_boundary]`，其他内容保留。该文件只对受信任的项目生效，首次在项目目录启动 Codex 时批准信任。
+- Claude Code：项目级 `.mcp.json`，并在 `.claude/settings.json` 的 `enabledMcpjsonServers` 中启用；项目文件夹未信任时该启用被忽略，需先在宿主中信任文件夹或批准服务。
+- Cursor：项目级 `.cursor/mcp.json`，在 Cursor 的 MCP 设置中启用该服务。
 
-离线安装项目使用项目内 `control/bin/sumi.cjs` 的绝对路径。若桌面端无法显示或自动回传，使用上述人工路径。CLI 工具调用最多等待五分钟，宿主需允许进程监听回环地址。
+修改注册后运行 `update --check` 可检出漂移，`doctor` 显示注册状态。宿主改动后需重新加载 MCP 或重启会话。
+
+宿主在初始化时声明支持 MCP Apps 才会内嵌表单。宿主不支持时 `show_boundary` 自动打开浏览器答复页，并在工具调用内等待最多五分钟，返回已确认的答案；取消、超时或环境无法打开页面时提案按取消处理，改用会话内问答。提交后内嵌表单收起为“已确认（时间）”一行，浏览器页显示“已保存，可关闭此页”并尝试自动关闭。若桌面端仍无法显示或回传，使用上述 CLI 路径。
 
 ```markdown
 ### 支持
