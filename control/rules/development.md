@@ -11,9 +11,9 @@
 
 ## 实现与验收
 
-- 先读相关源码、测试、配置与既有裁决，明确用户可观察的完成条件；保持改动局部，禁止为当前问题复制事实来源或扩大范围。新功能和修复使用 `control/rules/tdd-workflow.md` 的 Red → Green → Refactor → Wire；Wire 要从真实入口证明新路径被调用。[plugin:core/agent-rules] [rubric:behavior#scope-and-accounting] [rubric:behavior#end-to-end-wire]
+- 先读相关源码、测试、配置与既有裁决，明确用户可观察的完成条件；保持改动局部，禁止为当前问题复制事实来源或扩大范围。按 `control/rules/testing.md` 选择核心 TDD、核心流程 BDD 或人工验收；Wire 要从真实入口证明新路径被调用。[plugin:core/agent-rules] [rubric:behavior#scope-and-accounting] [rubric:behavior#end-to-end-wire]
 - 技术故障先按 `systematic-debugging` 定位根因；完成结论、提交或 PR 前按 `verification-before-completion` 运行新鲜的验证并检查输出。测试断言行为而非文案、颜色或实现细节。[plugin:core/agent-rules]
-- 日常校验先运行直接受影响的用例与包级门禁；只有仓库门禁、改动风险或局部证据要求时才扩大到全仓。`control/rules/general-guidelines.md` 与现有 `tools/pre-push.mjs` 决定测试范围，Sumi 的 `check` 不重复启动全量测试。[plugin:core/agent-rules]
+- 日常校验先看护直接受影响的核心行为；只有仓库门禁、改动风险或局部证据要求时才扩大范围。[plugin:core/agent-rules]
 - 新功能或修复在独占 worktree 内完成；遵守 `control/rules/git-workflow.md` 的分支、钩子和独立审查要求。AI 不使用跳过钩子的参数或变量。[plugin:core/agent-rules]
 - 涉及用户界面时先按 `control/rules/ux-design-workflow.md` 留存初稿和 change 记录，再实现；样式与措辞分别遵守 `control/rules/frontend-theming.md`、`control/rules/user-facing-copy.md`。[plugin:core/agent-rules] [rubric:ux#design-evidence] [rubric:ux#user-flow] [rubric:ux#copy-and-theme]
 
@@ -25,6 +25,7 @@
 - `control/rules/boundaries.md`：由 Sumi 按任务送达的项目常设边界。[plugin:gov/boundary]
 - `control/rules/general-guidelines.md`：通用工作方法与增量验证。[plugin:core/agent-rules]
 - `control/rules/coding-standards.md`：代码、测试与静态检查标准。[plugin:core/agent-rules]
+- `control/rules/testing.md`：核心模块与流程清单、BDD、测试精简与门禁分档。[plugin:core/agent-rules] [step:tests/bdd-selection]
 - `control/rules/tdd-workflow.md`：Red → Green → Refactor → Wire。[plugin:core/agent-rules]
 - `control/rules/governance-debt.md`：设计裁决存放与工作区隔离的待纳管规则。[plugin:core/agent-rules]
 - `control/rules/git-workflow.md`：worktree、独立审查与推送。[plugin:core/agent-rules]
@@ -38,7 +39,7 @@
 
 ## Sumi 的职责
 
-- 改动前通过 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束；改动后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。包级行为测试仍由 Topos 原有的精确用例与推送门禁执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
+- 改动前通过 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 获取适用约束；改动后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 并处理简报。delta 档只检查规则与接线；runtime 档另派 UX、插件边界和整体行为的独立评审，并将结论绑定到改动内容。delta 档会列出受影响 BDD；推送的核心测试按测试规则执行。[plugin:core/agent-rules] [rubric:behavior#discriminating-evidence]
 
 - `adopt --status` 用于查看规则、位置、接线与草案债务；纳管流程核对入口、架构和常设边界中的执行者引用，主题细则按本页索引查阅。[step:core/control-docs] [step:rule-corpus]
 - 占位内容检查由 Sumi 运行；`pnpm verify:affected` 先生成回执，Sumi runtime 档读取回执。完整插件删包验收仍在修改发行清单或删包闭包时显式运行；编辑后文件验证由 AI 工具钩子调用。[plugin:topos/no-placeholder] [step:tests/affected-receipt] [plugin:topos/edit-check]

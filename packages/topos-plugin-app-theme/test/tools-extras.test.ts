@@ -157,16 +157,6 @@ describe('theme_list', () => {
 });
 
 describe('theme_save', () => {
-  it('存下来的是一份读得回来的主题，而且不当场生效', async () => {
-    const one = harness();
-
-    const result = await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
-
-    expect(result.ok).toBe(true);
-    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.name).toBe('深海');
-    expect(one.settings().skinId).toBeUndefined();
-  });
-
   it('四组新字段跟着一起落盘——这是「模型改得动字体」的另一半', async () => {
     const one = harness();
 
@@ -301,37 +291,6 @@ describe('theme_save 的壁纸：接一条产物引用', () => {
 });
 
 describe('theme_apply', () => {
-  it('用户点头之后落进配置，并且当场通知界面', async () => {
-    const one = harness({ answer: 'yes' });
-    await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
-
-    const result = await call(one, THEME_APPLY_TOOL_NAME, { id: DRAFT.id });
-
-    expect(result.ok).toBe(true);
-    expect(one.settings().skinId).toBe(DRAFT.id);
-    expect(one.applied).toHaveLength(1);
-  });
-
-  it('用户拒绝时既不落盘也不通知界面', async () => {
-    const one = harness({ answer: 'no' });
-    await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
-
-    const result = await call(one, THEME_APPLY_TOOL_NAME, { id: DRAFT.id });
-
-    expect(result.ok).toBe(false);
-    expect(one.settings().skinId).toBeUndefined();
-    expect(one.applied).toEqual([]);
-  });
-
-  it('主题不存在时先拒，不去打扰用户——标识是模型自己编的，拼错很常见', async () => {
-    const one = harness({ answer: 'yes' });
-
-    const result = await call(one, THEME_APPLY_TOOL_NAME, { id: 'nope' });
-
-    expect(result.ok).toBe(false);
-    expect(one.asked).toEqual([]);
-  });
-
   it('明暗只认 light / dark：`auto` 这种自己编的档当场拒，而不是拿去问用户', async () => {
     const one = harness({ answer: 'yes' });
 

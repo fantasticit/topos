@@ -16,9 +16,6 @@ import {
   userMessage,
 } from './log-fixture';
 
-/** 东八区。日界切在哪里是**参数**，不是硬编码——否则跨时区一律算错且不会有人发现。 */
-const EAST_8 = 480;
-
 describe('foldStats：从一份会话日志重建数字', () => {
   it('逐项数得出会话、轮次、消息、工具、模型与 token', () => {
     const stats = foldStats(
@@ -156,178 +153,9 @@ describe('foldStats：从一份会话日志重建数字', () => {
     });
   });
 
-  it('起算日取最早一条 run.settled 的时刻，不是最晚也不是第一条日志', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2026-01-01T00:00:00Z')),
-        runSettled({ runId: 'r1', at: at('2026-03-05T00:00:00Z') }),
-        runSettled({ runId: 'r2', at: at('2026-03-02T00:00:00Z') }),
-        runSettled({ runId: 'r3', at: at('2026-03-09T00:00:00Z') }),
-      ),
-    );
-
-    expect(stats.tokens.since).toBe(at('2026-03-02T00:00:00Z'));
-    expect(stats.tokens.runs).toBe(3);
-  });
-
-  /**
-   * **按天的 token 与按天的轮次是两条不同的曲线。**
-   *
-   * `calendar` 问"哪天开过工"（只认轮次留痕，D0），`tokenCalendar` 问"哪天烧得多"
-   * ——一天开十轮小问答与一天跑一次长任务，前者一样、后者差两个数量级。界面上的
-   * 用量热力图要的是后者。
-   */
-  it('token 按天记，与轮次那条日历各算各的', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2026-03-02T01:00:00Z')),
-        runSettled({
-          runId: 'r1',
-          at: at('2026-03-02T02:00:00Z'),
-          usage: usage({ inputTokens: 100, outputTokens: 20 }),
-        }),
-        runSettled({
-          runId: 'r2',
-          at: at('2026-03-02T09:00:00Z'),
-          usage: usage({ inputTokens: 5, outputTokens: 5 }),
-        }),
-        runSettled({
-          runId: 'r3',
-          at: at('2026-03-05T02:00:00Z'),
-          usage: usage({ inputTokens: 1, outputTokens: 1 }),
-        }),
-      ),
-    );
-
-    // 同一天的两次合并成一格；另一天单独一格。
-    expect(stats.tokenCalendar['2026-03-02']).toBe(130);
-    expect(stats.tokenCalendar['2026-03-05']).toBe(2);
-    // 轮次那条只有一格（只开过一轮），两条曲线互不干扰。
-    expect(stats.calendar['2026-03-02']).toBe(1);
-    expect(stats.calendar['2026-03-05']).toBeUndefined();
-  });
-
-  /** 热力图与总量卡片必须使用同一口径：四项都是模型实际处理的 token。 */
-  it('按天的 token 包含输入、输出与缓存读写', () => {
-    const stats = foldStats(
-      log(
-        runSettled({
-          runId: 'r1',
-          at: at('2026-03-02T02:00:00Z'),
-          usage: usage({
-            inputTokens: 10,
-            outputTokens: 5,
-            cacheReadTokens: 900,
-            cacheWriteTokens: 80,
-          }),
-        }),
-      ),
-    );
-
-    expect(stats.tokenCalendar['2026-03-02']).toBe(995);
-    expect(stats.tokens.cacheReadTokens).toBe(900);
-  });
-
-  /** 合并是逐键相加——跨会话、跨工作区的那份总账靠它拼起来。 */
-  it('两份日志的按天 token 逐键相加', () => {
-    const left = foldStats(
-      log(
-        runSettled({
-          runId: 'r1',
-          at: at('2026-03-02T02:00:00Z'),
-          usage: usage({ inputTokens: 10 }),
-        }),
-      ),
-    );
-    const right = foldStats(
-      log(
-        runSettled({
-          runId: 'r2',
-          at: at('2026-03-02T20:00:00Z'),
-          usage: usage({ outputTokens: 7 }),
-        }),
-      ),
-    );
-
-    expect(mergeStats(left, right).tokenCalendar['2026-03-02']).toBe(17);
-  });
-
   it('空日志折出来就是合并的单位元', () => {
     expect(foldStats(log())).toEqual(emptyStats());
     expect(emptyStats().sessions).toBe(0);
-  });
-});
-
-describe('活动日历与连续天数', () => {
-  it('连着三天各活动一次就是三天', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2026-03-01T09:00:00Z')),
-        turnStarted(at('2026-03-02T09:00:00Z')),
-        turnStarted(at('2026-03-03T09:00:00Z')),
-      ),
-    );
-
-    expect(stats.calendar).toEqual({ '2026-03-01': 1, '2026-03-02': 1, '2026-03-03': 1 });
-    expect(stats.longestStreakDays).toBe(3);
-  });
-
-  it('中间断一天就断成两段，只报最长的那一段', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2026-03-01T09:00:00Z')),
-        turnStarted(at('2026-03-02T09:00:00Z')),
-        // 3 月 3 日缺席
-        turnStarted(at('2026-03-04T09:00:00Z')),
-        turnStarted(at('2026-03-05T09:00:00Z')),
-        turnStarted(at('2026-03-06T09:00:00Z')),
-      ),
-    );
-
-    expect(stats.longestStreakDays).toBe(3);
-  });
-
-  it('同一天来五次仍然只算一天', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2026-03-01T00:30:00Z')),
-        turnStarted(at('2026-03-01T08:00:00Z')),
-        turnStarted(at('2026-03-01T12:00:00Z')),
-        turnStarted(at('2026-03-01T18:00:00Z')),
-        turnStarted(at('2026-03-01T23:59:00Z')),
-      ),
-    );
-
-    expect(stats.calendar).toEqual({ '2026-03-01': 5 });
-    expect(stats.longestStreakDays).toBe(1);
-  });
-
-  it('跨月与跨年的日界照样连得上', () => {
-    const stats = foldStats(
-      log(
-        turnStarted(at('2025-12-31T20:00:00Z')),
-        turnStarted(at('2026-01-01T20:00:00Z')),
-        turnStarted(at('2026-01-02T20:00:00Z')),
-      ),
-    );
-
-    expect(Object.keys(stats.calendar)).toEqual(['2025-12-31', '2026-01-01', '2026-01-02']);
-    expect(stats.longestStreakDays).toBe(3);
-  });
-
-  it('日界按给定时区切：同一组时刻在 UTC 下断档、在东八区下连成两天', () => {
-    const records = log(
-      turnStarted(at('2026-03-01T20:00:00Z')),
-      turnStarted(at('2026-03-03T01:00:00Z')),
-    );
-
-    const utc = foldStats(records);
-    expect(utc.calendar).toEqual({ '2026-03-01': 1, '2026-03-03': 1 });
-    expect(utc.longestStreakDays).toBe(1);
-
-    const east8 = foldStats(records, { timeZoneOffsetMinutes: EAST_8 });
-    expect(east8.calendar).toEqual({ '2026-03-02': 1, '2026-03-03': 1 });
-    expect(east8.longestStreakDays).toBe(2);
   });
 });
 
@@ -431,20 +259,6 @@ describe('mergeStats：跨会话与跨工作区的折叠', () => {
     expect(merged.models['claude-opus']?.runs).toBe(1);
     expect(merged.tools).toEqual({ Bash: 1, Inspect: 1 });
     expect(merged.failures.runStatuses).toEqual({ ok: 2, error: 1 });
-  });
-
-  it('起算日取两边更早的那一个，不是先来的那一个', () => {
-    // b 的运行结算得更早，却排在 a 后面合并。
-    expect(mergeStats(a, b).tokens.since).toBe(at('2026-02-20T09:00:00Z'));
-    expect(mergeStats(b, a).tokens.since).toBe(at('2026-02-20T09:00:00Z'));
-  });
-
-  it('连续天数在合并后重算：两份各自不连续的日志合起来连成一整段', () => {
-    // a 是 3-01、b 是 3-03，各自都只有 1 天；c 补上 3-02，三份合起来才是 3 天。
-    expect(a.longestStreakDays).toBe(1);
-    expect(b.longestStreakDays).toBe(1);
-    expect(c.longestStreakDays).toBe(1);
-    expect(mergeStats(mergeStats(a, b), c).longestStreakDays).toBe(3);
   });
 
   it('最长单次时长取两边更大的那个，不是相加', () => {

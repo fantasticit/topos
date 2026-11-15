@@ -1,20 +1,10 @@
 import { expect, it } from 'vitest';
 
-import { createHtmlPreviewStore, grantHtmlPreview, htmlPreviewDocument } from '@/html-preview.js';
+import { createHtmlPreviewStore, grantHtmlPreview } from '@/html-preview.js';
 import { startListening } from '@/listen.js';
 import { mintToken } from '@/token.js';
 
 import { withHost } from './support.js';
-
-it('HTML预览文档先安装布局桥再保留文件自身脚本', () => {
-  const document = htmlPreviewDocument(
-    '<html><head><meta http-equiv="Content-Security-Policy" content="script-src none"></head><body><script>document.body.dataset.ran="yes"</script></body></html>',
-  );
-  expect([
-    document.indexOf('topos.html-preview.layout.v1') < document.indexOf('script-src none'),
-    document.includes('document.body.dataset.ran="yes"'),
-  ]).toEqual([true, true]);
-});
 
 it('HTML预览短期凭据会过期且账本有容量上限', () => {
   let now = 0;

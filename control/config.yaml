@@ -8,6 +8,7 @@ zones:
     - eslint.restricted-paths.cjs
     - eslint.style-rules.cjs
     - eval/**
+    - e2e/**
     - tools/**
   control:
     - control/**

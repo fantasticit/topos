@@ -27,6 +27,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SANDBOX_MODES, type SandboxMode } from '@/exec/sandbox';
 import { createNodeProcessRunner } from '@/node/process-runner';
 import { createGlobTool, createGrepTool, createReadTool, type ToolContext } from '@/tools';
+import { createWorkspaceSearchEngine } from '@/tools/search-fs';
 
 import { makeFixture, type Fixture } from './support';
 
@@ -160,6 +161,10 @@ describe('攻击者视角：Read + 绝对路径 + scope=workspace 去拿明文�
  */
 describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回来', () => {
   const runner = createNodeProcessRunner();
+  const searchOptions = () => ({
+    runner,
+    engine: process.platform === 'win32' ? createWorkspaceSearchEngine(fixture.ctx.fs) : undefined,
+  });
 
   /*
    * 数据根在工作区**之外**的默认布局。三档一起测：拦下它的是哪一层不重要
@@ -167,7 +172,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
    */
   it.each([...SANDBOX_MODES])('%s 档：把查找根指到数据根上，密钥一个字都不回来', async (mode) => {
     writeConfig(underHome('config.json'));
-    const grep = createGrepTool({ runner });
+    const grep = createGrepTool(searchOptions());
 
     const result = await grep.execute({ pattern: 'sk-', path: home }, ctxWith(mode));
 
@@ -187,7 +192,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
       const insideHome = path.join(fixture.root, '.topos');
       writeConfig(path.join(insideHome, 'config.json'));
       fixture.file('notes/keys.md', `记一笔：${DECOY}\n`);
-      const grep = createGrepTool({ runner });
+      const grep = createGrepTool(searchOptions());
 
       const result = await grep.execute(
         { pattern: 'sk-' },
@@ -209,7 +214,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
     const target = path.join(insideHome, 'cli', 'config.json');
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, `${JSON.stringify({ model: { apiKey: SECRET } })}\n`);
-    const grep = createGrepTool({ runner });
+    const grep = createGrepTool(searchOptions());
 
     const result = await grep.execute(
       { pattern: 'sk-' },
@@ -226,7 +231,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
   it('被扣下的那几行说得出来：正文里点名了是凭证、是哪个文件', async () => {
     const insideHome = path.join(fixture.root, '.topos');
     writeConfig(path.join(insideHome, 'config.json'));
-    const grep = createGrepTool({ runner });
+    const grep = createGrepTool(searchOptions());
 
     const result = await grep.execute(
       { pattern: 'sk-' },
@@ -246,7 +251,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
     const insideHome = path.join(fixture.root, '.topos');
     writeConfig(path.join(insideHome, 'config.json'));
     fixture.file('notes/config.json', '{}');
-    const glob = createGlobTool({ runner });
+    const glob = createGlobTool(searchOptions());
 
     const result = await glob.execute(
       { pattern: '*config.json' },
@@ -258,7 +263,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
      * （不说等于把结果动过而不告诉模型），子串断言会被那一次命中，测不出东西。
      */
     const listed = result.output.split('\n');
-    expect(listed).toContain('notes/config.json');
+    expect(listed.map((entry) => entry.replaceAll('\\', '/'))).toContain('notes/config.json');
     expect(listed).not.toContain(path.relative(fixture.root, path.join(insideHome, 'config.json')));
   });
 });

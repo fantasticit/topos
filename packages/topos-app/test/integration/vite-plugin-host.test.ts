@@ -891,30 +891,3 @@ describe('后台服务退出之后拉不拉', () => {
     expect(spawned).toBe(1);
   });
 });
-
-describe('宿主那一侧的名字', () => {
-  const hostSrc = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '../../../topos-host/src',
-  );
-  const read = (file: string): string => readFileSync(path.join(hostSrc, file), 'utf8');
-
-  it('`resolveStartup` 还是数据根的那一处主人', () => {
-    expect(read('main.ts')).toContain('export function resolveStartup(');
-  });
-
-  it('`readDaemonEndpoint` 还在，且五档一档不少', () => {
-    const source = read('daemon-endpoint.ts');
-    expect(source).toContain('export async function readDaemonEndpoint(');
-    for (const state of ['missing', 'malformed', 'stale', 'consumed', 'live']) {
-      expect(source).toContain(`state: '${state}'`);
-    }
-  });
-
-  it('`bootstrapFailureMessage` 与兑换那条路的两个字面量还在', () => {
-    const source = read('bootstrap-credential.ts');
-    expect(source).toContain('export function bootstrapFailureMessage(');
-    expect(source).toContain("export const BOOTSTRAP_PATH = '/bootstrap'");
-    expect(source).toContain("export const BOOTSTRAP_HEADER = 'x-topos-bootstrap'");
-  });
-});

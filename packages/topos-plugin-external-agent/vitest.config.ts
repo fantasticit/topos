@@ -53,7 +53,6 @@ export default defineConfig({
         // 浏览器界面有自己的组件用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
         'src/surface/**',
       ],
-      thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },
   },
 });

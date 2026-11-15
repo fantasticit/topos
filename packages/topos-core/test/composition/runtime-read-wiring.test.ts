@@ -19,7 +19,11 @@ import type { Tool } from '@/tools';
 
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
 
-const BASE = { deploymentMode: 'workspace-write', requiredEnforcement: 'full' } as const;
+const BASE = {
+  deploymentMode: 'workspace-write',
+  requiredEnforcement: 'full',
+  bashTool: process.platform !== 'win32',
+} as const;
 const SECRET = 'sk-绝不该被模型读到-0123456789';
 
 let fixture: AgentFixture | undefined;

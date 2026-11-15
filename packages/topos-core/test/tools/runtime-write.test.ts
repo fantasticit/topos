@@ -155,10 +155,13 @@ describe('运行时必需的文件仍然改不得', () => {
   });
 
   it('指向 bin 的软链也不行——判定先 realpath 再比较', async () => {
-    fs.symlinkSync(path.join(home, 'bin', 'node'), path.join(scratch, 'link'));
+    const link = path.join(scratch, 'link');
+    const bin = path.join(home, 'bin');
+    const windows = process.platform === 'win32';
+    fs.symlinkSync(windows ? bin : path.join(bin, 'node'), link, windows ? 'junction' : 'file');
 
     const result = await createWriteTool({ runtimeWrite: access }).execute(
-      { path: 'link', scope: 'runtime', contents: '' },
+      { path: windows ? path.join('link', 'node') : 'link', scope: 'runtime', contents: '' },
       fixture.ctx,
     );
 

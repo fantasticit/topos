@@ -25,7 +25,6 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts --max-warnings=0",
     "format": "prettier --write src test"

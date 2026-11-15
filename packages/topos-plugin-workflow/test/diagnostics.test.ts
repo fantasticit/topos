@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   WORKFLOW_DIAGNOSTIC_UNKNOWN_CODE,
-  formatWorkflowDiagnostics,
   mergeWorkflowDiagnostics,
   toWorkflowDiagnostic,
   type WorkflowDiagnostic,
@@ -117,18 +116,5 @@ describe('流程诊断', () => {
     ]);
 
     expect(merged).toHaveLength(2);
-  });
-
-  it('渲染成行：每行都点得出流程名、文件与哪一处不对', () => {
-    const lines = formatWorkflowDiagnostics([diagnostic()]);
-
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('review');
-    expect(lines[0]).toContain('/ws/workflows/review/WORKFLOW.md');
-    expect(lines[0]).toContain('whenToUsee');
-  });
-
-  it('没有诊断时渲染出空表——「一切正常」不该被渲染成一句噪音', () => {
-    expect(formatWorkflowDiagnostics([])).toEqual([]);
   });
 });

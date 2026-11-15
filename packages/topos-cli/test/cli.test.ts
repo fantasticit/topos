@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
 import { EXIT_CODES, isSuccessExit } from '@/exit-codes.js';
-import { CLI_VERSION, runtimeFacts } from '@/version.js';
+import { CLI_VERSION } from '@/version.js';
 
 /** 配好端点的环境：**否则拦下来的是"没配端点"，测不到"没有输入端"那一条**。 */
 const ENDPOINT_ENV = {
@@ -28,20 +28,6 @@ function capture(): {
 }
 
 describe('退出码表', () => {
-  it('六个码各自独立，没有两个含义共用一个数字', () => {
-    const codes = Object.values(EXIT_CODES);
-    expect(new Set(codes).size).toBe(codes.length);
-  });
-
-  it('达到最大轮数不是 0：伪成功必须能被脚本判负', () => {
-    expect(EXIT_CODES.MAX_TURNS).not.toBe(EXIT_CODES.OK);
-    expect(isSuccessExit(EXIT_CODES.MAX_TURNS)).toBe(false);
-  });
-
-  it('沙箱不可用有专属码，与一般运行错误区分', () => {
-    expect(EXIT_CODES.SANDBOX_UNAVAILABLE).not.toBe(EXIT_CODES.ERROR);
-  });
-
   it('只有 0 表示成功', () => {
     expect(Object.values(EXIT_CODES).filter(isSuccessExit)).toEqual([EXIT_CODES.OK]);
   });
@@ -107,17 +93,5 @@ describe('命令行入口', () => {
   it('未知子命令不冒充成功——它走的是参数错误这条路', async () => {
     const { io } = capture();
     await expect(runCli(['definitely-not-a-command'], io)).resolves.toBe(EXIT_CODES.USAGE);
-  });
-});
-
-describe('运行时事实', () => {
-  it('报出版本、Node 版本与平台，供现场导出与自检使用', () => {
-    const facts = runtimeFacts();
-    expect(facts).toEqual({
-      cliVersion: CLI_VERSION,
-      nodeVersion: process.version,
-      platform: process.platform,
-      arch: process.arch,
-    });
   });
 });

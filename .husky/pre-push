@@ -3,8 +3,7 @@ if [ ! -f ./node_modules/@fantasticit/sumi/dist/bin.js ]; then
   exit 1
 fi
 # Sumi 先核对评审票据；通过后再检查最终 PR 差异的 lint、格式与行为。
-# 显式登记的文件运行精确用例；其余改动保留所属包脚本及覆盖率棘轮。
-# 产线改动还会补受影响的运行时反向依赖与跨包源码审计；门禁不额外安排生产构建。
+# 按测试看护清单运行受影响的核心用例和 BDD，保留精确用例及独立架构审计。
 # husky 接管了 core.hooksPath，`git lfs install` 装的钩子不会生效，LFS 对象要在末尾由这里上传；
 # 漏掉这一步，远端只收到指针、收不到文件。
 #

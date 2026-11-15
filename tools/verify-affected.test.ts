@@ -96,6 +96,63 @@ describe('受影响测试与回执的联动', () => {
     expect(logged.join('')).toContain('--force');
   });
 
+  test('同一 tree 换推送基准后必须运行该范围的测试', () => {
+    const { root, head } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const ref = 'refs/heads/feat/x';
+    const calls: string[] = [];
+    const options = {
+      dir,
+      log: () => {},
+      runTests: (input: string) => {
+        calls.push(input);
+        return { plans: [plan] };
+      },
+    };
+    const first = pushInputForHead(root, 'origin');
+    const next = `${ref} ${head} ${ref} ${head}\n`;
+    runAffectedWithReceipt(first, root, 'origin', options);
+    expect(runAffectedWithReceipt(next, root, 'origin', options).skipped).toBe(false);
+    expect(calls).toEqual([first, next]);
+    expect(verifyReceipt(root, { dir }).receipt?.base).toBe(head);
+  });
+
+  test('重写分支时将默认分支引用解析为回执提交号', () => {
+    const { root, head, base } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const ref = 'refs/heads/feat/x';
+    git(root, 'checkout', '-q', '-b', 'old-remote', base);
+    writeFileSync(path.join(root, 'old.txt'), 'old\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'old');
+    const oldHead = git(root, 'rev-parse', 'HEAD');
+    git(root, 'checkout', '-q', 'feat/x');
+    const result = runAffectedWithReceipt(`${ref} ${head} ${ref} ${oldHead}\n`, root, 'origin', {
+      dir,
+      log: () => {},
+      runTests: () => ({ plans: [plan] }),
+    });
+    expect(result.receiptPath).toBeTruthy();
+    expect(verifyReceipt(root, { dir }).receipt?.base).toBe(base);
+  });
+
+  test('测试期间默认分支变化时不写出旧基准回执', () => {
+    const { root, head } = repositoryWithRemote();
+    const dir = receiptsDir();
+    const input = pushInputForHead(root, 'origin');
+    expect(() =>
+      runAffectedWithReceipt(input, root, 'origin', {
+        dir,
+        log: () => {},
+        runTests: () => {
+          git(root, 'update-ref', 'refs/remotes/origin/main', head);
+          return { plans: [plan] };
+        },
+      }),
+    ).toThrow(/推送基准发生变化/u);
+    expect(verifyReceipt(root, { dir }).ok).toBe(false);
+  });
+
   test('--force 忽略已有回执重新运行', () => {
     const { root } = repositoryWithRemote();
     const dir = receiptsDir();

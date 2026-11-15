@@ -11,11 +11,10 @@ scrubGitRepositoryEnvironment(process.env);
 try {
   const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
   const remoteName = process.argv[2] ?? 'origin';
-  const mode = process.platform === 'win32' ? 'native-windows' : 'full';
   const input = readFileSync(0, 'utf8');
   runBasicChecksForPush(input, repoRoot, remoteName);
   // 受影响测试全部通过后写回执；同一 tree 已有回执（例如 pnpm verify:affected）则跳过重复运行。
-  runAffectedWithReceipt(input, repoRoot, remoteName, { mode });
+  runAffectedWithReceipt(input, repoRoot, remoteName, { mode: 'core' });
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`推送门禁失败：${message}\n`);

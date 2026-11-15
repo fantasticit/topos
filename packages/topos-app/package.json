@@ -35,7 +35,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test gallery --ext .ts,.tsx,.css --max-warnings=0",
     "format": "prettier --write src test gallery"

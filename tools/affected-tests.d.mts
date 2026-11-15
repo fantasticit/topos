@@ -31,6 +31,7 @@ export interface TestPlan {
     | 'test:audit'
     | 'test:files'
     | 'test:browser'
+    | 'test:bdd'
     | 'typecheck';
   readonly packages: string[];
   readonly tests?: string[];
@@ -64,10 +65,6 @@ export function testPlansFor(
   coverageNames: readonly string[],
 ): TestPlan[];
 export function onlyPortableManifestScriptsChanged(before: string, after: string): boolean;
-export function longCoverageScopeProblem(
-  files: readonly string[],
-  workspaces: readonly WorkspacePackage[],
-): string | null;
 export function testPlansForChanges(
   files: readonly string[],
   names: readonly string[],
@@ -79,6 +76,7 @@ export function nativeWindowsTestPlansForChanges(
   names: readonly string[],
   workspaces: readonly WorkspacePackage[],
   portableManifestOnly?: boolean,
+  coverage?: { vitest?: readonly TestPlan[]; coveredFiles?: readonly string[] },
 ): TestPlan[];
 export function pnpmArgsForPlan(plan: TestPlan): string[];
 export function pnpmBatchesForPlan(plan: TestPlan, platform?: string): string[][];
@@ -100,10 +98,9 @@ export function runAffectedTestsForPush(
   remoteName: string,
   executePlan?: (plan: TestPlan, repoRoot: string) => void,
   write?: (message: string) => void,
-  mode?: 'full' | 'native-windows',
+  mode?: 'full' | 'native-windows' | 'core',
 ): AffectedTestRun;
 /** 整包回归表里重复了的项。`new Set` 对重复是静默去重，所以判据必须在构造之前。 */
-export function duplicatedCoverageFiles(entries: readonly string[]): string[];
 /** 登记表里重复了的键。`new Map` 对重复键是后来者胜且无声，所以判据必须在构造之前。 */
 export function duplicatedTargetKeys(
   entries: readonly (readonly [string, readonly string[]])[],
@@ -147,3 +144,11 @@ export function withTsconfigPathsOnly(
   repoRoot: string,
   remoteName: string,
 ): WorkspacePackage[];
+
+export function coreTestPlansForChanges(
+  files: readonly string[],
+  scopeFiles: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+  portableManifestOnly: boolean,
+  platform?: string,
+): TestPlan[];

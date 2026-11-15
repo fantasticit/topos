@@ -54,12 +54,12 @@
 
 - 文件命名 kebab-case（React 组件 PascalCase 例外）
 - 函数有圈复杂度、单函数行数上限，**单文件有效代码行数 ≤ 500（`max-lines` 强制）**
-- 统一使用 Vitest；测试放 `test/` 子目录，**镜像 `src/` 的结构**
+- 测试范围见 `control/rules/testing.md`：核心模块用 Vitest（`test/` 镜像 `src/`），核心流程用 BDD [step:tests/bdd-selection]
 - 测行为不测表现层：禁止断言文案 / CSS 颜色（`topos/no-presentation-assertion` 机检） [rubric:behavior#discriminating-evidence]
 - 测试 import 用 `@/` 别名，禁止相对路径 [rubric:clean-code#C1]
 - TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）
 - **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `control/rules/ux-design-workflow.md`）。**初稿该画成什么样另有一份原则**（`control/rules/ux-design-principles.md`）：三档信息密度、不许用折叠解决「多」、缺省态不摆标记、状态判据只有一处且不只靠颜色、Motion 三帧与减少动态效果版、同一份内容同一时刻只出现一次、不许把内部标识吐给用户。界面任务从 `impeccable` 技能起步。 [rubric:ux#design-evidence]
-- **变异检验是标准动作**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
+- **核心逻辑变动或关键用例迁移做变异检验**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
 - **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
 - 独占 worktree、分支和 PR 的对应关系见 [待纳管规则](control/rules/governance-debt.md#工作区隔离)与 [Git 工作流](control/rules/git-workflow.md)。
 - **派子代理做长任务（超过约 100 轮）时，诊断与实现分成两个代理**：第一个只定位根因、产出写进文件的诊断结论，第二个从零上下文读结论去实现（细则与实测数据见 `control/rules/llm-as-dev.md` §6）

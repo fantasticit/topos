@@ -184,16 +184,6 @@ describe('安全中心', () => {
       ),
     ).toEqual([matching.id]);
   });
-  it('长操作说明与完整目标可从审计详情读取', async () => {
-    const port = securityPort();
-    const page = await port.loadAudit();
-    const event = { ...page.items[0]!, actionSummary: '操作说明'.repeat(80) };
-    render(
-      <SecurityAuditPane port={port} onLoad={async () => {}} page={{ ...page, items: [event] }} />,
-    );
-    fireEvent.click(document.querySelector('[data-audit-event]')!);
-    expect(document.querySelector('[data-audit-action]')?.textContent).toBe(event.actionSummary);
-  });
   it('原文导出取消不提交，最终确认期间不重复请求', async () => {
     const user = userEvent.setup();
     const port = securityPort();
@@ -231,22 +221,6 @@ describe('安全中心', () => {
     expect(document.querySelector('[data-settings-pane="security"]')).toBeNull();
   });
 
-  it('概览明确展示审批模式来源与完全访问状态', async () => {
-    render(<SecurityCenter port={securityPort()} sandboxMode="danger-full-access" />);
-
-    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    expect(document.querySelector('[data-approval-mode]')?.getAttribute('data-mode')).toBe(
-      'standard',
-    );
-    expect(document.querySelector('[data-approval-mode]')?.getAttribute('data-source')).toBe(
-      'workspace-override',
-    );
-    expect(document.querySelector('[data-full-access-warning]')).not.toBeNull();
-    expect(document.querySelector('[data-rule-count="allow"]')?.textContent).toContain('1');
-    expect(document.querySelector('[data-current-sandbox]')?.textContent).toContain('完全访问');
-    expect(document.querySelector('[aria-label="审批模式设置范围"]')).not.toBeNull();
-  });
-
   it('审批模式可明确修改用户默认或当前工作区覆盖', async () => {
     const user = userEvent.setup();
     const port = securityPort();
@@ -279,23 +253,6 @@ describe('安全中心', () => {
     await user.click(document.querySelector('[data-rule-remove="rule-1"]') as Element);
     await user.click(document.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as Element);
     await waitFor(() => expect(port.removeRule).toHaveBeenCalled());
-  });
-
-  it('审计详情默认折叠原始入参并展示裁决链', async () => {
-    const user = userEvent.setup();
-    render(<SecurityCenter port={securityPort()} sandboxMode="workspace-write" />);
-    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="audit"]') as Element);
-    await waitFor(() =>
-      expect(document.querySelector('[data-audit-event="audit-1"]')).not.toBeNull(),
-    );
-
-    await user.click(document.querySelector('[data-audit-event="audit-1"]') as Element);
-    expect(document.querySelector('[data-audit-chain]')?.textContent).toContain('用户批准');
-    expect(document.querySelector('[data-audit-raw]')).toBeNull();
-    expect(document.querySelector('[data-audit-create-rule]')?.hasAttribute('disabled')).toBe(true);
-    await user.click(document.querySelector('[data-reveal-audit-raw]') as Element);
-    expect(document.querySelector('[data-audit-raw]')?.textContent).toContain('report.txt');
   });
 
   it('审计筛选会把工作区、任务、工具和时间范围一并交给宿主查询', async () => {

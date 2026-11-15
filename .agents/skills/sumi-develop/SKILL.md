@@ -2,7 +2,7 @@
 name: sumi-develop
 description: 任何代码、测试、配置或文档改动都使用：先用 node ./node_modules/@fantasticit/sumi/dist/bin.js task 取任务目录，再用 node ./node_modules/@fantasticit/sumi/dist/bin.js context 查路径约束，最后运行检查
 ---
-<!-- generated-by: sumi update; content-hash: caf9d3cb51c83266 -->
+<!-- generated-by: sumi update; content-hash: e112fc3a9f806769 -->
 # 开发流程（sumi）
 
 本项目由 sumi 管控：约束由 control 区中的插件执行，检查与 hook 给出结论和下一步。按下面的步骤工作——先查约束再写代码，不要写完被检查拦下再返工。
@@ -10,7 +10,7 @@ description: 任何代码、测试、配置或文档改动都使用：先用 nod
 ## 原则
 
 1. **分层**：项目按配置分为以下区域，业务改动不顺手修改其他区域：
-   - business：`packages/**`、`distribution/**`、`eslint.restricted-paths.cjs`、`eslint.style-rules.cjs`、`eval/**`、`tools/**`
+   - business：`packages/**`、`distribution/**`、`eslint.restricted-paths.cjs`、`eslint.style-rules.cjs`、`eval/**`、`e2e/**`、`tools/**`
    - control：`control/**`
    - openspec：`openspec/**`
 2. **先约束后实现**：先运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js task "<任务意图>"`，从目录选择相关 ID 并执行 `node ./node_modules/@fantasticit/sumi/dist/bin.js task --select <id,...>`；确定文件后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js context`，阅读摘要并按需用 `--full` 取得完整原文。不要凭印象或只读入口文档就开始写。

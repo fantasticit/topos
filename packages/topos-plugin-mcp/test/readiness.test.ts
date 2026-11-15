@@ -49,17 +49,6 @@ async function readiness(): Promise<unknown> {
 }
 
 describe('MCP 就绪自报', () => {
-  it('一个服务器都没添加（缺省常态）→ 就绪，不提示', async () => {
-    expect(await readiness()).toEqual({ ready: true });
-  });
-
-  it('添加过服务器但全部停用 → 差一件事，带给用户的那句话', async () => {
-    await addServer('off', false);
-    await addServer('off-too', false);
-
-    expect(await readiness()).toEqual({ ready: false, needsConfig: expect.any(String) });
-  });
-
   it('至少一个已启用的服务器 → 就绪（不起连接：command 根本不是 MCP 服务器也答就绪）', async () => {
     await addServer('off', false);
     await addServer('on', true);

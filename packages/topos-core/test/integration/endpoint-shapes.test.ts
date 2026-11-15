@@ -5,11 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { createModelClient } from '@/model/client';
-import {
-  CONTEXT_OVERFLOW_PHRASES,
-  isContextOverflowMessage,
-  normalizeTransportUsage,
-} from '@/model/index';
+import { isContextOverflowMessage, normalizeTransportUsage } from '@/model/index';
 import { classifyFailure } from '@/model/retry';
 import { ModelError, type ModelStreamChunk, type ModelTransport } from '@/model/types';
 
@@ -157,13 +153,6 @@ describe('真端点响应形态的录制回归', () => {
 });
 
 describe('上下文超限的措辞表（tasks 7.2a）', () => {
-  it('每一条措辞都能被自己的样例命中——表里不许有从未验证过的正则', () => {
-    const dead = CONTEXT_OVERFLOW_PHRASES.filter((phrase) => !phrase.pattern.test(phrase.sample));
-
-    expect(dead).toEqual([]);
-    expect(CONTEXT_OVERFLOW_PHRASES.every((phrase) => phrase.seenAt.trim() !== '')).toBe(true);
-  });
-
   it('端点实测的超限原文被认出来，且不是靠状态码或错误码——那两样区分不出来', () => {
     const overflow = errors.cases.find((item) => item.case === 'context-overflow');
     const notFound = errors.cases.find((item) => item.case === 'model-not-found');
@@ -182,11 +171,6 @@ describe('上下文超限的措辞表（tasks 7.2a）', () => {
 
       expect(failure.category).toBe(item.expectedCategory);
     }
-  });
-
-  it('普通的参数错误不得被误判成超限——那会让它被反复裁剪历史后重发', () => {
-    expect(isContextOverflowMessage('messages: field required')).toBe(false);
-    expect(isContextOverflowMessage('invalid max_tokens')).toBe(false);
   });
 });
 

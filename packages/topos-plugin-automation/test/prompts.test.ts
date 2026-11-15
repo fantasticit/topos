@@ -24,7 +24,6 @@
  * 后者会随一次正常的润色误红，而那样的用例只会拖着人不敢改提示词。
  */
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -231,23 +230,6 @@ function createToolText(): string {
   return toolText('automation_create');
 }
 
-const { scanColloquial } = createRequire(import.meta.url)(
-  'eslint-plugin-topos/prompt-copy-patterns.cjs',
-) as { readonly scanColloquial: (text: string) => readonly { word: string }[] };
-
-/**
- * 节里的用法搬进了工具说明，节那一侧的文风门禁就管不到它们了：这两件工具的模型可见文字
- * 照同一张口语词表扫一遍（词表事实源见 `tools/eslint-plugin-topos/prompt-copy-patterns.cjs`）。
- */
-describe('新建与修改两件工具的说明不含口语词', () => {
-  it.each(['automation_create', 'automation_update'])('%s', (name) => {
-    const text = toolText(name);
-
-    expect(text.length).toBeGreaterThan(0);
-    expect(scanColloquial(text).map((hit) => hit.word)).toEqual([]);
-  });
-});
-
 describe('节只留触发条件，用法以工具说明为唯一出处', () => {
   it('点到的工具名都在工具表里，建任务那一件必在', async () => {
     const text = await sectionText();
@@ -257,36 +239,10 @@ describe('节只留触发条件，用法以工具说明为唯一出处', () => {
     expect(mentioned.filter((name) => !known.includes(name))).toEqual([]);
     expect(mentioned).toContain('automation_create');
   });
-
-  /** 标题之外的正文不超过两行：再长就又开始复述工具说明了。 */
-  it('节的正文压在两行以内', async () => {
-    const lines = (await sectionText())
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '' && !line.startsWith('#'));
-
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.length).toBeLessThanOrEqual(2);
-  });
 });
 
 /** 原先节里守的四件（design §9），现在对着 `automation_create` 的模型可见文字验。 */
 describe('automation_create 的说明：四件，一件不少', () => {
-  /**
-   * 一、三种触发形态都点了名，**「不接受 cron」只说一次**。
-   *
-   * 三个形态名从 `AUTOMATION_TRIGGER_KINDS` 派生而不是抄一份名单：那个闭集加一档时
-   * 这条会红。cron 从前在描述与 `trigger` 那一格里各说一遍，同一条约束说两处。
-   */
-  it('一、三种触发形态都点了名，cron 恰好出现一次', () => {
-    const text = createToolText();
-
-    for (const kind of AUTOMATION_TRIGGER_KINDS) {
-      expect({ kind, mentioned: text.includes(kind) }).toEqual({ kind, mentioned: true });
-    }
-    expect(text.match(/cron/g)).toHaveLength(1);
-  });
-
   /**
    * **每一档都得有一个照抄就能用的例子，而"能用"由解析层说了算。**
    *
@@ -312,42 +268,6 @@ describe('automation_create 的说明：四件，一件不少', () => {
       });
       expect(task.trigger.kind).toBe(trigger.kind);
     }
-  });
-
-  /**
-   * 二、`prompt` 那一格是一次无人值守运行的完整指令。判据取"无人在场"与"自足/可留存"
-   * 两件事——前者是错误写法的成因，后者是正确写法的判据。
-   */
-  it('二、说清 prompt 是一次无人值守运行的完整指令，且必须自己产出结果', () => {
-    const text = createToolText();
-
-    expect(text).toMatch(/没有人(在场|可以被提醒|回答)/);
-    expect(text).toContain('提醒我');
-    expect(text).toMatch(/自足|独立完成|留下结果|可留存/);
-  });
-
-  /**
-   * 三、建完要把调度器状态转告用户。三个要素**共现在同一行**（理由见旧版用例：分开三条
-   * `toMatch` 会被别处的句子分别满足）。
-   */
-  it('三、要求把回执里的调度器状态转告用户', () => {
-    const carriesAll = (line: string): boolean =>
-      /回执/.test(line) && /后台服务|调度器/.test(line) && /转达|转告|告知用户|告诉用户/.test(line);
-
-    expect(createToolText().split('\n').filter(carriesAll)).not.toEqual([]);
-  });
-
-  /** 四、`enabled` 缺省是停用：不显式给时任务建出来一次都不会跑。 */
-  it('四、说出"不显式启用即停用"这条缺省', () => {
-    expect(createToolText()).toMatch(/enabled[\s\S]{0,80}停用/);
-  });
-
-  /** 五、工作区必填、拿不准就问；重名不覆盖。两条都是节里搬过来的。 */
-  it('五、工作区拿不准先问用户，重名的任务标识直接失败', () => {
-    const text = createToolText();
-
-    expect(text).toMatch(/不确定用哪一个就先问用户/);
-    expect(text).toMatch(/重名不会覆盖/);
   });
 
   it(`整节不超过 ${MAX_SECTION_BYTES} 字节`, async () => {

@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { isSharedUiSource, sharedUiTestsOf } from './shared-ui-test-targets.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 
 import {
   assetAuditTestsOf,
+  isDevelopmentConfigFile,
   isDocumentationFile,
   isTestFile,
   normalized,
@@ -87,9 +87,6 @@ function exactTestPlans(files, workspaces) {
   changedRunnableTests(files, workspaces, selected);
   configuredTests(files, workspaces, selected);
   auditTests(files, workspaces, selected);
-  for (const [name, tests] of sharedUiTestsOf(files, workspaces, { validate: true })) {
-    addTests(selected, name, [...tests]);
-  }
   return sorted(selected.keys()).map((name) => ({
     script: 'test:files',
     packages: [name],
@@ -97,15 +94,36 @@ function exactTestPlans(files, workspaces) {
   }));
 }
 
-function directlyChangedProductionNames(files, workspaces) {
+export function usesTypecheckWithoutBehaviorTest(file, workspace) {
+  const relative = file.slice(workspace.directory.length + 1);
+  if (!workspace.scripts.includes('test')) {
+    return workspace.scripts.includes('typecheck');
+  }
+  if (workspace.name === '@topos/ui') {
+    return relative.startsWith('src/');
+  }
+  if (workspace.name === '@topos/app') {
+    return (
+      /\.css$/u.test(relative) ||
+      /^src\/(?:app\/(?:shell|onboarding)\/|shared\/(?:ui|theme)\/|features\/[^/]+\/ui\/)/u.test(
+        relative,
+      )
+    );
+  }
+  return workspace.isPlugin && /^src\/surface(?:[-/]|\.tsx?$)/u.test(relative);
+}
+
+function directlyChangedProductionNames(files, workspaces, coveredFiles) {
   const names = new Set();
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
     if (
       owner &&
+      !coveredFiles.has(file) &&
       !isDocumentationFile(file, owner) &&
       !isTestFile(file, owner) &&
-      !isSharedUiSource(file)
+      !isDevelopmentConfigFile(file, owner) &&
+      !usesTypecheckWithoutBehaviorTest(file, owner)
     ) {
       names.add(owner.name);
     }
@@ -117,17 +135,30 @@ function directlyChangedProductionNames(files, workspaces) {
  * Windows 原生环境不伪装成 POSIX：全包类型检查守住依赖图，本次行为用例守住改动路径。
  * 没有同行为用例的产线包直接阻断，避免把“不跑 Linux 套件”退化成无条件放行。
  */
-export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
+export function nativeWindowsTestPlansForChanges(
+  files,
+  names,
+  workspaces,
+  _portableManifestOnly,
+  { vitest = [], coveredFiles = [] } = {},
+) {
   const exact = exactTestPlans(files, workspaces);
   const desktop = files.map(normalized).some((file) => {
     const owner = ownerOf(file, workspaces);
     return owner?.name === 'topos-desktop' && !isDocumentationFile(file, owner);
   });
+  const testsByPackage = new Map();
+  for (const {
+    packages: [name],
+    tests,
+  } of [...exact, ...vitest]) {
+    addTests(testsByPackage, name, tests);
+  }
   const tested = new Set(exact.flatMap((plan) => plan.packages));
   if (desktop) {
     tested.add('topos-desktop');
   }
-  const untested = directlyChangedProductionNames(files, workspaces).filter(
+  const untested = directlyChangedProductionNames(files, workspaces, new Set(coveredFiles)).filter(
     (name) => !tested.has(name),
   );
   if (untested.length > 0) {
@@ -153,10 +184,13 @@ export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
       ...(typecheck.length > 0 ? [{ script: 'typecheck', packages: sorted(typecheck) }] : []),
       ...(fallback.length > 0 ? [{ script: 'test', packages: sorted(fallback) }] : []),
       ...(desktop ? [{ script: 'test:desktop', packages: ['topos-desktop'] }] : []),
-      ...exact.filter(
-        (plan) =>
-          !fallbackSet.has(plan.packages[0]) && !(desktop && plan.packages[0] === 'topos-desktop'),
-      ),
+      ...sorted(testsByPackage.keys())
+        .filter((name) => !fallbackSet.has(name) && !(desktop && name === 'topos-desktop'))
+        .map((name) => ({
+          script: 'test:files',
+          packages: [name],
+          tests: sorted(testsByPackage.get(name)),
+        })),
     ],
     workspaces,
   );

@@ -15,10 +15,6 @@ export default mergeConfig(base, {
     ],
   },
   test: {
-    exclude: [
-      ...configDefaults.exclude,
-      'test/sidecar-bundle.test.ts',
-      'test/window-rescue.test.ts',
-    ],
+    exclude: [...configDefaults.exclude, 'test/sidecar-bundle.test.ts'],
   },
 });

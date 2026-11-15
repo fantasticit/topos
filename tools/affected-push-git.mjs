@@ -148,7 +148,7 @@ export function changedFilesForPush(updates, repoRoot, remoteName) {
   for (const update of updates) {
     const base = baseForUpdate(repoRoot, remoteName, update);
     const output = base
-      ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
+      ? git(repoRoot, ['diff', '--name-only', '--no-renames', '-z', base, update.localSha, '--'])
       : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
     for (const file of nulSeparated(output)) {
       files.add(file);

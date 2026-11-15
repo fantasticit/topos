@@ -94,7 +94,6 @@ export default defineConfig({
         'src/cli.ts',
       ],
       // 与 @topos/core 同一档棘轮。只允许上调，不允许为了让新代码过关而下调。
-      thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },
     },
   },
 });

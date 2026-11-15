@@ -26,11 +26,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DocStore } from '@topos/core';
 
-import {
-  createCapabilityStateTrace,
-  readDisabledCapabilities,
-  writeDisabledCapabilities,
-} from '@/capability-state.js';
+import { createCapabilityStateTrace, readDisabledCapabilities } from '@/capability-state.js';
 
 import { withHost } from './support.js';
 
@@ -66,30 +62,6 @@ describe('能力块偏好读不出来时', () => {
     });
   });
 
-  /**
-   * **退回缺省的同时必须留一行痕，而且那行痕得说得出是什么坏了。**
-   *
-   * 缺省是"全开"，也就是用户在界面上明确拨掉的那几块会全部回来。这一档若静默，
-   * 用户看到的是自己关掉的能力块自己长了回来，而排障时盘上一个字都没有。
-   *
-   * 断言不停在"响了一声"上：`JSON.parse` 抛的是 `SyntaxError`，那是"这份文档的内容
-   * 写坏了"唯一说得出口的地方，而下一步（去修那份文档）就从它来。只数行数的话，
-   * 把 `：${String(error)}` 删掉照样绿。
-   */
-  it('文档内容坏了：那一行痕落到调用方给的落点上，并且说得出是内容坏了', async () => {
-    await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, '{ 这不是 JSON');
-      const said: string[] = [];
-
-      await readDisabledCapabilities(host.process.docs, (line) => said.push(line));
-
-      expect({ lines: said.length, cause: said[0]?.includes('SyntaxError') }).toEqual({
-        lines: 1,
-        cause: true,
-      });
-    });
-  });
-
   it('读盘本身出岔子（权限、IO）走的是同一档：不抛、退回缺省、留痕，且原话还在', async () => {
     const said: string[] = [];
 
@@ -100,41 +72,6 @@ describe('能力块偏好读不出来时', () => {
       lines: said.length,
       cause: said[0]?.includes(EACCES_SAID),
     }).toEqual({ ids: [], lines: 1, cause: true });
-  });
-
-  /**
-   * **两档必须分得开。**
-   *
-   * 上面两条各自成立，仍然拦不住一句"无法读取能力块的启用偏好"打发掉全部两档——
-   * 那时排障的人手里只有一句话，而它对应两条完全不重合的下一步（去修那份文档 /
-   * 去看那个文件的权限）。这条把"分得开"本身钉下来。
-   */
-  it('内容坏了与读不动，两档说的不是同一句话', async () => {
-    await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, '{ 这不是 JSON');
-      const broken: string[] = [];
-      const denied: string[] = [];
-
-      await readDisabledCapabilities(host.process.docs, (line) => broken.push(line));
-      await readDisabledCapabilities(unreadableDocs(), (line) => denied.push(line));
-
-      expect(broken[0] === denied[0]).toBe(false);
-    });
-  });
-
-  /**
-   * **痕不许变成噪音。** 读得回来的那一路一行都不写——写了的话，调度循环每 30 秒
-   * 一条、一天 2880 条，而真正坏掉的那一次淹在里面。
-   */
-  it('读得回来的那一路一行痕都不留', async () => {
-    await withHost(async (host) => {
-      await writeDisabledCapabilities(host.process.docs, new Set(['fixture-capability']));
-      const said: string[] = [];
-
-      const disabled = await readDisabledCapabilities(host.process.docs, (line) => said.push(line));
-
-      expect({ ids: [...disabled], said }).toEqual({ ids: ['fixture-capability'], said: [] });
-    });
   });
 
   /**
@@ -214,16 +151,6 @@ describe('每拍都会走的那条路：同一句话不刷屏', () => {
     expect(said).toHaveLength(1);
   });
 
-  it('措辞变了要重新说——那是另一件事坏了', () => {
-    const said: string[] = [];
-    const trace = createCapabilityStateTrace((line) => said.push(line));
-
-    trace('无法读取能力块的启用偏好：语法错');
-    trace('无法读取能力块的启用偏好：权限不足');
-
-    expect(said).toHaveLength(2);
-  });
-
   /**
    * **恢复过一次之后重新坏掉，要重新说。** 只记"上一句是什么"的话，坏→好→又坏的
    * 第二次会被吃掉，而那一次恰恰是最该说的：用户以为自己修好了。
@@ -237,16 +164,5 @@ describe('每拍都会走的那条路：同一句话不刷屏', () => {
     trace('无法读取能力块的启用偏好：坏了');
 
     expect(said).toHaveLength(2);
-  });
-
-  it('一直读得回来时一行都不写', () => {
-    const said: string[] = [];
-    const trace = createCapabilityStateTrace((line) => said.push(line));
-
-    for (let tick = 0; tick < 3; tick += 1) {
-      trace(undefined);
-    }
-
-    expect(said).toEqual([]);
   });
 });

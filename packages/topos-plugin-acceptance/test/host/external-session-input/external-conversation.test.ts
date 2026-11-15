@@ -164,17 +164,17 @@ it.each([false, true])(
           failedUserFrameId: userFrame?.runId,
         }),
       );
-      expect(envelopes.findLast((envelope) => envelope.type === 'status')?.failedInputText).toBe(
-        edited ? revised : undefined,
-      );
+      expect(
+        envelopes.filter((envelope) => envelope.type === 'status').at(-1)?.failedInputText,
+      ).toBe(edited ? revised : undefined);
       expect(
         broadcast.some((envelope) => envelope.type === 'status' && envelope.failedInputText),
       ).toBe(false);
       const reconnected: AgentEnvelope[] = [];
       await host.attach((envelope) => reconnected.push(envelope), 'bound');
-      expect(reconnected.findLast((envelope) => envelope.type === 'status')?.failedInputText).toBe(
-        edited ? revised : undefined,
-      );
+      expect(
+        reconnected.filter((envelope) => envelope.type === 'status').at(-1)?.failedInputText,
+      ).toBe(edited ? revised : undefined);
       expect(reconnected).toContainEqual(
         expect.objectContaining({
           type: 'status',

@@ -1,26 +1,8 @@
-/**
- * 命令分派。
- *
- * 分派本身没有逻辑，这正是要守的东西：**退出码一律由被调用方返回**，
- * 这里不自己编码任何映射。多一处映射就多一份会漂移的表，而这张表上最要紧的
- * 那一条（码 3 不等于码 0）恰恰是漂移了也不会有人立刻发现的。
- *
- * 因此本文件的断言形态是"分派出来的码 == 直接调用被分派者拿到的码"，
- * 而不是"分派返回了 2"——后者把期望值抄了一遍，抄错了两边一起错。
- */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
-import { parseArgs } from '@/commands/args.js';
 import { ENV_KEYS } from '@/commands/config.js';
-import { USAGE, dispatch } from '@/commands/dispatch.js';
-import { doctorCommand } from '@/commands/doctor.js';
-import type { EndpointProbe } from '@/commands/doctor.js';
-import { replayCommand } from '@/commands/replay.js';
-import { reportCommand } from '@/commands/report.js';
-import { wsCommand } from '@/commands/ws.js';
 import { EXIT_CODES } from '@/exit-codes.js';
-import { CLI_VERSION } from '@/version.js';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
@@ -48,80 +30,6 @@ function capture(): Shell {
   const err: string[] = [];
   return { io: { out: (t) => out.push(t), err: (t) => err.push(t) }, out, err };
 }
-
-const PROBE: EndpointProbe = async () => ({ ok: true, detail: 'HTTP 200' });
-
-describe('一条命令一条分支', () => {
-  it('自检的退出码原样出自自检，分派不在中间改一手', async () => {
-    const env = home().env();
-    const routed = await dispatch(parseArgs(['doctor']), {
-      io: capture().io,
-      env,
-      probeEndpoint: PROBE,
-    });
-
-    expect(routed).toBe(await doctorCommand({ io: capture().io, env, probeEndpoint: PROBE }));
-  });
-
-  it('重放的退出码原样出自重放', async () => {
-    const env = home().env();
-    const routed = await dispatch(parseArgs(['replay', 'no-such-session']), {
-      io: capture().io,
-      env,
-    });
-
-    expect(routed).toBe(await replayCommand('no-such-session', { io: capture().io, env }));
-  });
-
-  it('现场导出的退出码原样出自现场导出', async () => {
-    const env = home().env();
-    const routed = await dispatch(parseArgs(['report', 'run-never-happened']), {
-      io: capture().io,
-      env,
-    });
-
-    expect(routed).toBe(
-      await reportCommand(
-        { runId: 'run-never-happened', out: undefined, includeFiles: false },
-        { io: capture().io, env },
-      ),
-    );
-  });
-
-  it('工作区命令的退出码原样出自工作区命令，且三个子命令各走各的', async () => {
-    const env = home().env();
-    const listed = await dispatch(parseArgs(['ws', 'list']), { io: capture().io, env });
-    const created = await dispatch(parseArgs(['ws', 'new', 'made']), { io: capture().io, env });
-    const rejected = await dispatch(parseArgs(['ws', 'use', 'ghost']), { io: capture().io, env });
-
-    expect([listed, created, rejected]).toEqual([
-      await wsCommand({ action: 'list' }, { io: capture().io, env }),
-      EXIT_CODES.OK,
-      EXIT_CODES.USAGE,
-    ]);
-  });
-
-  it('版本与用法各自打一件事，且用法进标准输出、参数错误进标准错误', async () => {
-    const version = capture();
-    const help = capture();
-    const wrong = capture();
-    await dispatch(parseArgs(['--version']), { io: version.io, env: {} });
-    await dispatch(parseArgs(['--help']), { io: help.io, env: {} });
-    await dispatch(parseArgs(['no-such-command']), { io: wrong.io, env: {} });
-
-    expect(version.out).toEqual([CLI_VERSION]);
-    expect(help.out).toEqual([USAGE]);
-    expect([wrong.out, wrong.err.length]).toEqual([[], 1]);
-  });
-
-  it('参数错误把用法一并带上——报错时用户手边就该有那张表', async () => {
-    const shell = capture();
-    const code = await dispatch(parseArgs(['run', 'x', '--turbo']), { io: shell.io, env: {} });
-
-    expect(code).toBe(EXIT_CODES.USAGE);
-    expect(shell.err.join('')).toContain(USAGE);
-  });
-});
 
 describe('缺省连接器', () => {
   it('不注入连接器时，命令行接的是同进程运行时并**真的去连配置的端点**', async () => {

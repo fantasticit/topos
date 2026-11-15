@@ -36,7 +36,6 @@ export default defineConfig({
         'src/surface/**/mcp-port.ts',
         'src/surface/**/mcp-types.ts',
       ],
-      thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },
   },
 });

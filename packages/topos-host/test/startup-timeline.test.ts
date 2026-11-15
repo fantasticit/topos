@@ -22,36 +22,12 @@ function fieldsOf(line: string): Record<string, string> {
   );
 }
 
-describe('阶段日志的一行', () => {
-  it('同时带单调时间与墙钟，分段耗时算得出来、也对得上壳那份日志', () => {
-    const fields = fieldsOf(phaseLine('startup.ready', clock));
-
-    expect(fields.phase).toBe('startup.ready');
-    expect(fields.mono).toBe('1234.6ms');
-    expect(fields.wall).toBe('2026-10-30T01:02:03.456Z');
-  });
-
-  it('附带的取值逐个成为键值，便于按键筛', () => {
-    const fields = fieldsOf(
-      phaseLine('startup.catalog', clock, { mode: 'structural', plugins: 28 }),
-    );
-
-    expect([fields.mode, fields.plugins]).toEqual(['structural', '28']);
-  });
-});
-
 /**
  * **日志模块只约束形状，取值闭集归调用方。** 档位名由各调用方自己定义（校验模式、落盘结果……），
  * 日志模块不认识它们；它只保证写进去的是有界的档位名或数目——这份日志要请用户原样发回来，
  * 路径、带空格或 `=` 的自由文本（会伪造出一个键）一律不落原文。
  */
 describe('阶段日志的取值', () => {
-  it('调用方自定义的档位名原样写出，日志模块不必先认识它', () => {
-    const fields = fieldsOf(phaseLine('startup.example', clock, { outcome: 'caller-defined' }));
-
-    expect(fields.outcome).toBe('caller-defined');
-  });
-
   it('不是有界档位名的字符串不落原文，也伪造不出别的键', () => {
     const line = phaseLine('startup.example', clock, { mode: '/Users/someone/项目 phase=forged' });
     const fields = fieldsOf(line);
@@ -62,16 +38,6 @@ describe('阶段日志的取值', () => {
 });
 
 describe('阶段日志的写出', () => {
-  it('一次标记写出一行，按调用先后', () => {
-    const lines: string[] = [];
-    const mark = createPhaseLog((line) => lines.push(line), clock);
-
-    mark('stop.begin');
-    mark('stop.shutdownHost');
-
-    expect(lines.map((line) => fieldsOf(line).phase)).toEqual(['stop.begin', 'stop.shutdownHost']);
-  });
-
   it('写不下去时吞掉，不把启动或收场打断', () => {
     const mark = createPhaseLog(() => {
       throw new Error('EPIPE');

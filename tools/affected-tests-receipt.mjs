@@ -165,6 +165,7 @@ const TEST_PATHSPECS = [
   ':(glob)**/*.test.*',
   ':(glob)**/*.spec.*',
   ':(glob)control/checks/**',
+  ':(glob)e2e/**',
 ];
 
 /**

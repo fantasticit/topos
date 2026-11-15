@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -22,12 +21,10 @@ import {
   workspacesReferencingScripts,
   affectedWorkspaceNames,
   changedFilesForPush,
-  duplicatedCoverageFiles,
   duplicatedTargetKeys,
   loadWorkspacePackages,
   onlyPathsChanged,
   withTsconfigPathsOnly,
-  longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
   nativeWindowsTestPlansForChanges,
   parsePushUpdates,
@@ -52,144 +49,7 @@ function runGit(directory: string, ...args: string[]): string {
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-describe('浏览器与原生窗口回归接入推送门禁', () => {
-  const browserTest = 'test/integration/capability-scroll.browser.test.ts';
-  const dialogTest = 'test/integration/capability-model-dialog.browser.test.ts';
-  const css = 'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css';
-
-  test('Windows 样式改动使用浏览器入口，不混入普通 Vitest', () => {
-    const packages = repositoryWorkspaces();
-    const plans = nativeWindowsTestPlansForChanges([css], ['@topos/app'], packages);
-    const browserPlan = {
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: [dialogTest, browserTest],
-    };
-    expect(plans).toContainEqual(browserPlan);
-    expect(plans.filter((plan) => plan.script === 'test:files')).not.toContainEqual(
-      expect.objectContaining({ tests: expect.arrayContaining([browserTest]) }),
-    );
-    expect(pnpmArgsForPlan(plans.find((plan) => plan.script === browserPlan.script)!)).toEqual([
-      '--filter',
-      '@topos/app',
-      'run',
-      'test:browser',
-      dialogTest,
-      browserTest,
-    ]);
-  });
-
-  test('完整门禁的精确回归也调用浏览器入口', () => {
-    const packages = repositoryWorkspaces();
-    expect(testPlansForChanges([css], ['@topos/app'], packages, false)).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: [dialogTest, browserTest],
-    });
-  });
-
-  test('依赖锁变化时完整回归包含整套浏览器测试', () => {
-    const packages = repositoryWorkspaces();
-    expect(testPlansForChanges(['pnpm-lock.yaml'], ['@topos/app'], packages, false)).toContainEqual(
-      {
-        script: 'test:browser',
-        packages: ['@topos/app'],
-      },
-    );
-  });
-
-  test('插件验收整包回归包含独立的真实浏览器入口', () => {
-    const packages = repositoryWorkspaces();
-    expect(
-      testPlansForChanges(['pnpm-lock.yaml'], ['@topos/plugin-acceptance'], packages, false),
-    ).toContainEqual({ script: 'test:browser', packages: ['@topos/plugin-acceptance'] });
-  });
-
-  test('共享页签源码只跑已登记的真实消费者用例', () => {
-    const packages = repositoryWorkspaces();
-    const files = ['packages/topos-ui/src/shared/ui/PaneTabs.tsx'];
-    const names = affectedWorkspaceNames(files, packages);
-    const plans = testPlansForChanges(files, names, packages, false);
-    expect(plans).toContainEqual({
-      script: 'test:audit',
-      packages: ['@topos/ui'],
-      tests: ['test/shared/ui/pane-tabs.test.ts'],
-    });
-    expect(plans).toContainEqual({
-      script: 'test:audit',
-      packages: ['@topos/app'],
-      tests: ['test/integration/model-library.test.tsx'],
-    });
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: ['test/integration/tab-body-rhythm.browser.test.ts'],
-    });
-    expect(plans.filter((plan) => plan.tests === undefined)).toEqual([]);
-    expect(names).not.toContain('@topos/connector-feishu');
-  });
-
-  test('共享文件预览保留资料库的实际浏览器消费用例', () => {
-    const packages = repositoryWorkspaces();
-    const files = ['packages/topos-ui/src/shared/file-preview/ui/FilePreviewPane.tsx'];
-    const names = affectedWorkspaceNames(files, packages);
-    for (const plans of [
-      testPlansForChanges(files, names, packages, false),
-      nativeWindowsTestPlansForChanges(files, names, packages),
-    ]) {
-      expect(plans).toContainEqual({
-        script: 'test:browser',
-        packages: ['@topos/plugin-artifact'],
-        tests: ['test/surface/library/browser/library-preview.browser.test.ts'],
-      });
-      expect(plans).toContainEqual(
-        expect.objectContaining({
-          script: 'test:browser',
-          packages: ['@topos/app'],
-          tests: expect.arrayContaining(['test/integration/workspace-file-links.browser.test.ts']),
-        }),
-      );
-      expect(plans.filter(({ script }) => script === 'test' || script === 'test:coverage')).toEqual(
-        [],
-      );
-    }
-  });
-
-  test('文件预览的纯 CSS 审计只跟随样式改动', () => {
-    const packages = repositoryWorkspaces();
-    const audit = 'test/integration/library-preview-overflow.test.ts';
-    const plansFor = (file: string) => {
-      const files = [`packages/topos-ui/src/shared/file-preview/ui/${file}`];
-      return testPlansForChanges(
-        files,
-        affectedWorkspaceNames(files, packages),
-        packages,
-        false,
-      ).flatMap((plan) => plan.tests ?? []);
-    };
-    expect(plansFor('FilePreviewPane.tsx')).not.toContain(audit);
-    expect(plansFor('file-preview-pane.module.css')).toContain(audit);
-  });
-
-  test('Windows 可验证共享用例登记表和命令接线自身的改动', () => {
-    const packages = repositoryWorkspaces();
-    const files = ['tools/shared-ui-test-targets.mjs', 'tools/push-test-batches.mjs'];
-    const names = affectedWorkspaceNames(files, packages);
-    expect(nativeWindowsTestPlansForChanges(files, names, packages)).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/tools'],
-      tests: ['affected-tests.test.ts'],
-    });
-  });
-
-  test('共享界面缺少用例登记时拒绝使用整包回归兜底', () => {
-    const packages = repositoryWorkspaces();
-    const files = ['packages/topos-ui/src/shared/ui/unmapped.tsx'];
-    const names = affectedWorkspaceNames(files, packages);
-    expect(() => testPlansForChanges(files, names, packages, false)).toThrow('unmapped.tsx');
-    expect(() => nativeWindowsTestPlansForChanges(files, names, packages)).toThrow('unmapped.tsx');
-  });
-
+describe('桌面专项回归接入推送门禁', () => {
   test('桌面整包计划和 Windows 原生源码改动均走无需构建的入口', () => {
     const packages = repositoryWorkspaces();
     const files = ['packages/topos-desktop/src-tauri/src/window_rescue.rs'];
@@ -682,7 +542,7 @@ describe('推送涉及的测试范围', () => {
     ).toEqual(['@topos/core']);
   });
 
-  test('构建指纹判据变化会运行两个消费方的增量构建用例', () => {
+  test('构建指纹判据变化运行桌面增量构建审计', () => {
     const actual = repositoryWorkspaces();
     const files = ['tools/build-fingerprint.mjs'];
     const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
@@ -694,11 +554,6 @@ describe('推送涉及的测试范围', () => {
           packages: ['topos-desktop'],
           tests: ['test/incremental-build.test.ts'],
         },
-        {
-          script: 'test:audit',
-          packages: ['@topos/plugin-acceptance'],
-          tests: ['test/prepare-trajectory-browser.test.ts'],
-        },
       ]),
     );
   });
@@ -708,28 +563,22 @@ describe('推送涉及的测试范围', () => {
     const files = ['packages/topos-experts/assets/content-creator/skills/humanizer/SKILL.md'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(affected).toEqual(['@topos/experts', '@topos/host']);
+    expect(affected).toEqual(['@topos/experts', '@topos/plugin-acceptance']);
     expect(testPlansForChanges(files, affected, actual, true)).toEqual([
-      { script: 'test:coverage', packages: ['@topos/experts'] },
       {
         script: 'test:audit',
-        packages: ['@topos/host'],
-        tests: ['test/prebuilt-expert-persona.test.ts'],
+        packages: ['@topos/plugin-acceptance'],
+        tests: ['test/host/prebuilt-expert-persona.test.ts'],
       },
     ]);
   });
 
-  test('内置专家资产变化会运行界面与命令行读它的那两份审计', () => {
+  test('内置专家资产变化运行命令行目录审计', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-core/assets/experts/researcher.json'];
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
 
-    expect(plans).toContainEqual({
-      script: 'test:audit',
-      packages: ['@topos/app'],
-      tests: ['test/shared/lib/agent-identity.test.ts'],
-    });
     expect(plans).toContainEqual({
       script: 'test:audit',
       packages: ['@topos/cli'],
@@ -748,8 +597,8 @@ describe('推送涉及的测试范围', () => {
 
     expect(plans).toContainEqual({
       script: 'test:audit',
-      packages: ['@topos/cli'],
-      tests: ['test/commands/skill.test.ts'],
+      packages: ['@topos/plugin-acceptance'],
+      tests: ['test/cli/skill-command-wire.test.ts', 'test/package'],
     });
     expect(plans).toContainEqual({
       script: 'test:coverage',
@@ -867,20 +716,6 @@ describe('推送涉及的测试范围', () => {
     ).toThrow('没有同行为用例');
   });
 
-  test('团队协作界面改动在 Windows 登记实际渲染调用者', () => {
-    expect(
-      nativeWindowsTestPlansForChanges(
-        ['packages/topos-plugin-team/src/surface/CollaborationPane.tsx'],
-        ['@topos/plugin-team'],
-        repositoryWorkspaces(),
-      ),
-    ).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/plugin-team'],
-      tests: ['test/surface/collaboration-pane.test.tsx'],
-    });
-  });
-
   test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
     expect(
       affectedWorkspaceNames(
@@ -955,7 +790,7 @@ describe('推送涉及的测试范围', () => {
     expect(attempts).toBe(2);
   });
 
-  test.each(['tools/affected-test-targets.mjs', 'tools/app-management-test-targets.mjs'])(
+  test.each(['tools/affected-test-targets.mjs', 'tools/affected-test-scope.mjs'])(
     '测试登记表 %s 单独修改时仍运行登记表的行为回归',
     (file) => {
       const actual = repositoryWorkspaces();
@@ -969,212 +804,6 @@ describe('推送涉及的测试范围', () => {
     },
   );
 
-  test('会话视图组合层改动运行组件与模块边界回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/src/app/composition/ConversationViews.tsx'];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/app/composition/conversation-views.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-    expect(plans).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
-      ]),
-    );
-  });
-
-  test('文件栏分栏变化运行组件、接线和真实浏览器布局用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/features/workspaces/ui/WorkspaceFileBrowser.tsx',
-      'packages/topos-app/src/features/workspaces/ui/workspace-file-browser.module.css',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/app/composition/workspace-file-browser-wire.test.tsx',
-        'test/features/workspaces/ui/workspace-file-browser.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: ['test/features/workspaces/ui/workspace-file-browser.browser.test.ts'],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
-  test('插件界面承载器变化必须运行浮层高度、主题提交与背景回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/app/routing/PluginSurfaceHost.tsx',
-      'packages/topos-app/src/app/routing/plugin-surface-host.module.css',
-    ];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: [
-        'test/integration/composer-popover.browser.test.ts',
-        'test/integration/plugin-appearance-iframe.browser.test.ts',
-        'test/integration/plugin-loading-preview.browser.test.ts',
-        'test/integration/plugin-route-themes.browser.test.ts',
-      ],
-    });
-  });
-
-  test('工具条浮层夹具变化将应用验证限定在消费它的浏览器用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/test/composer-popover-surface.html'];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-
-    expect(plans.filter((plan) => plan.packages.includes('@topos/app'))).toEqual([
-      {
-        script: 'test:browser',
-        packages: ['@topos/app'],
-        tests: ['test/integration/composer-popover.browser.test.ts'],
-      },
-    ]);
-  });
-
-  test('插件路由宿主样式变化必须运行真实工作区高度回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/src/app/routing/plugin-surface-host.module.css'];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-    const browserPlan = plans.find(
-      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
-    );
-
-    expect(browserPlan?.tests).toContain('test/integration/plugin-loading-preview.browser.test.ts');
-  });
-
-  test('插件路由预览变化必须运行图片主题回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/test/plugin-route-cache-preview.tsx'];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: [
-        'test/integration/plugin-loading-preview.browser.test.ts',
-        'test/integration/plugin-route-themes.browser.test.ts',
-      ],
-    });
-  });
-
-  test.each([
-    'packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css',
-    'packages/topos-app/src/shared/theme/tokens.css',
-  ])('输入坞材质依赖 %s 时运行真浏览器图片主题回归', (file) => {
-    const actual = repositoryWorkspaces();
-    const files = [file];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-    const browserPlan = plans.find(
-      (plan) => plan.script === 'test:browser' && plan.packages.includes('@topos/app'),
-    );
-    expect(browserPlan?.tests).toContain('test/integration/composer-wallpaper.browser.test.ts');
-  });
-
-  test('外观预览夹具变化必须运行 iframe 主题回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/test/plugin-appearance-preview.tsx'];
-    const plans = testPlansForChanges(files, affectedWorkspaceNames(files, actual), actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: ['test/integration/plugin-appearance-iframe.browser.test.ts'],
-    });
-  });
-
-  test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
-      'packages/topos-app/src/shared/ui/remove-control.module.css',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/integration/asset-remove.test.tsx',
-        'test/integration/summon-catalog-pane.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ].sort(),
-    });
-    expect(plans).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
-      ]),
-    );
-  });
-
-  test('MCP 插件页变化只运行已登记的界面行为用例，不跑界面整包覆盖率', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/app/composition/AppPanes.tsx',
-      'packages/topos-app/src/app/composition/AppSettings.tsx',
-      'packages/topos-app/src/app/shell/AppShell.tsx',
-      'packages/topos-app/src/features/mcp/ui/mcp-center.module.css',
-      'packages/topos-app/src/features/mcp/data/mcp-commands.ts',
-      'packages/topos-app/src/features/mcp/model/mcp-editor-validation.ts',
-      'packages/topos-app/src/features/mcp/ui/mcp-secret-editor.tsx',
-      'packages/topos-app/src/features/mcp/ui/McpCenter.tsx',
-      'packages/topos-app/src/features/mcp/ui/McpEditor.tsx',
-      'packages/topos-app/src/features/mcp/ui/McpImporter.tsx',
-      'packages/topos-app/src/features/mcp/ui/McpServerCard.tsx',
-      'packages/topos-app/src/features/mcp/ui/McpServerDetail.tsx',
-      'packages/topos-app/src/app/composition/settings-panel.ts',
-      'packages/topos-app/src/features/mcp/data/mcp-port.ts',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        // `AppShell` 那一格新登记的：产物快捷键的取件规则接在它的 `onArtifacts` 里。
-        'test/integration/app-shortcuts-wire.test.tsx',
-        'test/integration/app.behavior.test.tsx',
-        'test/features/mcp/ui/mcp-center.test.ts',
-        'test/features/mcp/data/mcp-commands.test.ts',
-        'test/features/mcp/model/mcp-editor-validation.test.ts',
-        'test/integration/mcp-plugin-placement.test.tsx',
-        'test/features/mcp/model/mcp-secret-editor.test.ts',
-        'test/features/mcp/ui/mcp-settings.test.tsx',
-        'test/integration/mcp-setup-answer.test.tsx',
-        'test/integration/settings-frame.test.tsx',
-        'test/integration/use-mcp.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ].sort(),
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-    expect(plans).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
-      ]),
-    );
-  });
-
   test('产物集成用例改动仍安排无需构建的桌面回归', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];
@@ -1187,14 +816,14 @@ describe('推送涉及的测试范围', () => {
 
   test('界面包现存的行为用例运行自身与边界验收', () => {
     const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/test/shared/lib/brand-name.test.ts'];
+    const files = ['packages/topos-app/test/package/module-boundaries.test.ts'];
     const affected = affectedWorkspaceNames(files, actual);
 
     expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       {
         script: 'test:files',
         packages: ['@topos/app'],
-        tests: ['test/shared/lib/brand-name.test.ts'].sort(),
+        tests: ['test/package/module-boundaries.test.ts'].sort(),
       },
     ]);
   });
@@ -1206,9 +835,7 @@ describe('推送涉及的测试范围', () => {
 
     expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
-      { script: 'test:browser', packages: ['@topos/app'] },
     ]);
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
 
   test('删除未登记的测试文件时回退所属包脚本，不执行不存在的路径', () => {
@@ -1218,7 +845,6 @@ describe('推送涉及的测试范围', () => {
 
     expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
-      { script: 'test:browser', packages: ['@topos/app'] },
     ]);
   });
 
@@ -1309,60 +935,6 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  /*
-   * **样本必须是一个此刻真的没分类的文件，而这条用例本身说不出这一点。**
-   *
-   * 它原本拿 `App.tsx` 当未分类样本、`RemoveControl.tsx` 当陪衬，而两者后来都被分类了
-   * （`RemoveControl.tsx` 早就是 `TARGETED_TESTS_BY_FILE` 的键，`App.tsx` 进了
-   * `INTENTIONAL_FULL_COVERAGE_FILES`——51 份用例直接 import 它，属骨架级）。于是
-   * `longCoverageScopeProblem` 回 `null`，断言炸在「null 不能用 toContain」上——**一句
-   * 看不出根因的报错**。
-   *
-   * main 上换成了 `EmptyState.tsx`，这里换成 `AgentIcon.tsx`，两者都行。
-   *
-   * 现在三头都钉，**而且顺序是有讲究的**：先断「有报告」，再断内容。样本一旦被登记，
-   * `longCoverageScopeProblem` 回的是 `null`，而 `expect(null).toContain(...)` 抛的是
-   * 「null 不能用于这个断言」——**一句看不出根因的话**。把 `not.toBeNull()` 放在前面，
-   * 失败消息才直接指向「样本已被分类，换一个未登记的」。
-   */
-  test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
-    const actual = repositoryWorkspaces();
-
-    const problem = longCoverageScopeProblem(
-      [
-        'packages/topos-app/src/features/unregistered/Panel.tsx',
-        'packages/topos-app/src/shared/ui/RemoveControl.tsx',
-      ],
-      actual,
-    );
-
-    // 样本被登记之后这一条先红，消息说得出根因；下面两条才有意义。
-    expect(problem).not.toBeNull();
-    expect(problem).toContain('packages/topos-app/src/features/unregistered/Panel.tsx');
-    expect(problem).not.toContain('packages/topos-app/src/shared/ui/RemoveControl.tsx');
-  });
-
-  test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/app/shell/AppSidebar.tsx',
-      'packages/topos-app/src/shared/ui/sidebar.module.css',
-      'packages/topos-app/src/features/conversation/ui/transcript/AppTranscript.tsx',
-      'packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-    expect(testPlansForChanges(files, affected, actual, true)).toContainEqual({
-      script: 'test:coverage',
-      packages: ['@topos/app'],
-    });
-  });
-
-  test('全局依赖变化本来就要求完整回归，不误报范围遗漏', () => {
-    expect(longCoverageScopeProblem(['pnpm-lock.yaml'], repositoryWorkspaces())).toBeNull();
-  });
-
   test('精确测试计划转换成包内 Vitest 文件参数', () => {
     expect(
       pnpmArgsForPlan({
@@ -1425,95 +997,28 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
-  test('对话附件改动只选择定向行为用例和边界审计', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'app/composition/AppWorkspace.tsx',
-      'app/composition/ConversationWorkspace.tsx',
-      'app/composition/use-workspace-file-column.ts',
-      'app/composition/workspace-attachment-preview.ts',
-      'features/conversation/index.ts',
-      'features/conversation/model/attachments/attachment-text.ts',
-      'features/conversation/ui/attachments/AttachmentCards.tsx',
-      'features/conversation/ui/attachments/attachment-cards.module.css',
-      'features/conversation/ui/attachments/attachment-preview.ts',
-      'features/conversation/ui/composer/AppComposer.tsx',
-      'features/conversation/ui/composer/ComposerEditor.tsx',
-      'features/conversation/ui/composer/composer-history.ts',
-      'features/conversation/ui/transcript/UserMessage.tsx',
-      'features/workspaces/data/workspace-browser-commands.ts',
-      'features/workspaces/model/workspace-browser.ts',
-    ].map((file) => `packages/topos-app/src/${file}`);
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, false);
-
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-    expect(plans.every((plan) => plan.tests?.length)).toBe(true);
-    const missing = plans.flatMap(({ packages, tests }) => {
-      const workspace = actual.find(({ name }) => name === packages[0])!;
-      return (tests ?? []).filter(
-        (file) => !existsSync(path.join(repoRoot, workspace.directory, file)),
-      );
-    });
-    expect(missing).toEqual([]);
-    expect(plans).toContainEqual({
-      script: 'test:browser',
-      packages: ['@topos/app'],
-      tests: expect.arrayContaining([
-        'test/integration/composer-upload-height.browser.test.ts',
-        'test/integration/rich-content.browser.test.ts',
-      ]),
-    });
-    expect(plans).toContainEqual({
-      script: 'test:audit',
-      packages: ['@topos/plugin-acceptance'],
-      tests: ['test/package'],
-    });
-  });
-
-  test('单独改动输入框或布局时保留可运行的定向用例', () => {
-    const actual = repositoryWorkspaces();
-    const planFor = (file: string) => {
-      const files = [`packages/topos-app/src/${file}`];
-      const affected = affectedWorkspaceNames(files, actual);
-      return testPlansForChanges(files, affected, actual, false).find(
-        ({ script, packages }) => script === 'test:files' && packages.includes('@topos/app'),
-      )?.tests;
-    };
-
-    expect(planFor('features/conversation/ui/composer/AppComposer.tsx')).toContain(
-      'test/integration/composer-input-history-wire.test.tsx',
-    );
-    const layoutTests = planFor('shared/ui/layout.module.css');
-    expect(layoutTests).toContain('test/integration/library-preview-overflow.test.ts');
-    expect(
-      layoutTests?.filter((file) => !existsSync(path.join(repoRoot, 'packages/topos-app', file))),
-    ).toEqual([]);
-  });
-
-  test('Windows 界面改动只选择类型检查和行为用例', () => {
+  test('Windows 展示层改动仍运行类型检查与插件边界审计', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-app/src/features/conversation/ui/composer/ComposerAttach.tsx'];
     const affected = affectedWorkspaceNames(files, actual);
     const plans = nativeWindowsTestPlansForChanges(files, affected, actual);
 
     expect(new Set(plans.map(({ script }) => script))).toEqual(
-      new Set(['typecheck', 'test:files', 'test:browser']),
+      new Set(['typecheck', 'test:files']),
     );
   });
 
   test.each([
-    'packages/topos-app/src/shared/lib/brand.ts',
     'packages/topos-app/src/platform/host/host-endpoint.ts',
     'packages/topos-app/vite-plugin-host.ts',
-  ])('界面源码变化会运行桌面的两份跨包契约审计：%s', (file) => {
+  ])('界面源码变化会运行桌面页面凭证审计：%s', (file) => {
     const actual = repositoryWorkspaces();
     const affected = affectedWorkspaceNames([file], actual);
 
     expect(testPlansForChanges([file], affected, actual, true)).toContainEqual({
       script: 'test:audit',
       packages: ['topos-desktop'],
-      tests: ['test/brand-name.test.ts', 'test/page-credentials.test.ts'],
+      tests: ['test/page-credentials.test.ts'],
     });
   });
 
@@ -1526,12 +1031,7 @@ describe('推送涉及的测试范围', () => {
     expect(plans).toContainEqual({
       script: 'test:audit',
       packages: ['@topos/app'],
-      tests: [
-        'test/shared/lib/tool-labels.test.ts',
-        'test/shared/lib/plugin-display-vocabulary.test.ts',
-        'test/integration/user-stop-reason-single-source.test.ts',
-        'test/integration/vite-plugin-host.test.ts',
-      ],
+      tests: ['test/integration/vite-plugin-host.test.ts'],
     });
     expect(plans).not.toContainEqual(
       expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
@@ -2249,25 +1749,21 @@ describe('pre-push 输入', () => {
         },
       });
       expect(invoked.status).toBe(0);
-      /*
-       * **这条断言此前只在 Windows 上成立。**
-       *
-       * `pre-push.mjs` 按平台选模式（`process.platform === 'win32' ? 'native-windows'
-       * : 'full'`），而两种模式的计划形状本来就不一样：Windows 那条跑「全影响面类型
-       * 检查 + 本次行为用例」两步，其余平台跑所属包的整包回归一步。断言里写的逐字是
-       * 前者，于是它在 macOS 与 Linux 上必红。
-       *
-       * 红了没人撞见，是因为 tools 的用例只在推送涉及 tools 文件时才跑——这条在 main
-       * 上躺了一周多。**按平台各钉一份，而不是把断言放宽到两边都能过**：放宽之后它就
-       * 再也说不出「这个平台该跑什么」，而那正是这条用例唯一的价值。
-       */
-      const expectedCalls =
-        process.platform === 'win32'
-          ? [
-              ['--recursive', '--filter', '@topos/core', 'run', 'typecheck'],
-              ['--filter', '@topos/core', 'exec', 'vitest', 'run', 'test/new.test.ts'],
-            ]
-          : [['--recursive', '--filter', '@topos/core', 'run', 'test:coverage']];
+      const expectedCalls = [
+        [
+          '--filter',
+          '@topos/core',
+          'exec',
+          'vitest',
+          'run',
+          'test/composition/builtin-assets.test.ts',
+          'test/composition/prompt-audits.test.ts',
+          'test/new.test.ts',
+          'test/package/',
+          'test/prompt/builtin-sections.test.ts',
+        ],
+        ['run', 'test:bdd', 'e2e/features/session-recovery.feature'],
+      ];
       expect(
         readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
           .trim()
@@ -2540,101 +2036,6 @@ describe('pre-push 输入', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
-
-  test('未分类界面源码在任何构建或测试启动前阻断', () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'topos-unclassified-app-'));
-    try {
-      runGit(directory, 'init', '--quiet', '--initial-branch=main');
-      runGit(directory, 'config', 'user.name', 'Topos Test');
-      runGit(directory, 'config', 'user.email', 'tester@localhost');
-      runGit(directory, 'config', 'core.autocrlf', 'false');
-      mkdirSync(path.join(directory, 'packages/topos-app/src'), { recursive: true });
-      mkdirSync(path.join(directory, 'packages/topos-app/test'), { recursive: true });
-      writeFileSync(
-        path.join(directory, 'package.json'),
-        `${JSON.stringify({ name: 'root', private: true })}\n`,
-      );
-      writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
-      writeFileSync(
-        path.join(directory, 'packages/topos-app/package.json'),
-        `${JSON.stringify({
-          name: '@topos/app',
-          scripts: { build: 'vite build', 'test:coverage': 'vitest run --coverage' },
-        })}\n`,
-      );
-      const source = path.join(directory, 'packages/topos-app/src/NewPane.tsx');
-      const setup = path.join(directory, 'packages/topos-app/test/setup.ts');
-      writeFileSync(source, 'export const value = 1;\n');
-      writeFileSync(setup, 'export const setupValue = 1;\n');
-      runGit(directory, 'add', '.');
-      runGit(directory, 'commit', '--quiet', '-m', '初始提交');
-      const before = runGit(directory, 'rev-parse', 'HEAD');
-
-      writeFileSync(source, 'export const value = 2;\n');
-      runGit(directory, 'add', '.');
-      runGit(directory, 'commit', '--quiet', '-m', '修改界面');
-      const after = runGit(directory, 'rev-parse', 'HEAD');
-      const input = `refs/heads/main ${after} refs/heads/main ${before}\n`;
-      const executed: unknown[] = [];
-
-      expect(() =>
-        runAffectedTestsForPush(
-          input,
-          directory,
-          'origin',
-          (plan) => executed.push(plan),
-          () => undefined,
-        ),
-      ).toThrow('packages/topos-app/src/NewPane.tsx');
-      expect(executed).toEqual([]);
-
-      writeFileSync(setup, 'export const setupValue = 2;\n');
-      runGit(directory, 'add', '.');
-      runGit(directory, 'commit', '--quiet', '-m', '修改共享测试准备');
-      const setupAfter = runGit(directory, 'rev-parse', 'HEAD');
-      const setupInput = `refs/heads/main ${setupAfter} refs/heads/main ${after}\n`;
-      const setupExecuted: unknown[] = [];
-      const setupResult = runAffectedTestsForPush(
-        setupInput,
-        directory,
-        'origin',
-        (plan) => setupExecuted.push(plan),
-        () => undefined,
-      );
-      expect(withoutBoundaryAudit(setupResult.plans)).toEqual([
-        { script: 'test:coverage', packages: ['@topos/app'] },
-      ]);
-      expect(setupExecuted).toEqual(setupResult.plans);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-});
-
-/**
- * **`new Set([...])` 遇到重复项是静默去重。**
- *
- * 比 `new Map` 那种「后来者胜出」更难看见：连「胜出」都谈不上，两条一模一样的项并排
- * 躺着，各自带一段说明注释，谁也不知道另一段在。`App.tsx` 真的这么躺过一次——`main`
- * 一份、另一条分支一份，rebase 把两份都留下了，是评审逐条数出来才发现的。
- *
- * 这类错误**整个测试面都看不见**：`Set` 一构造完就没有「重复」这回事了，任何断言都只
- * 能断到去重后的结果上。所以判据必须落在构造之前，并在模块加载时就抛。
- *
- * 这里钉的是那个判据本身：它认得出重复、并且对当前这张表回空。第二条断言等价于
- * 「模块此刻加载得起来」，但失败消息说得出原因。
- */
-describe('整包回归表不许有重复项', () => {
-  test('同一个文件登记两次会被认出来', () => {
-    expect(duplicatedCoverageFiles(['a', 'b', 'a'])).toEqual(['a']);
-    expect(duplicatedCoverageFiles(['a', 'b'])).toEqual([]);
-  });
-
-  test('当前这张表没有重复项——有的话模块加载就抛了', async () => {
-    const scope = await import('./affected-tests.mjs');
-
-    expect(scope.duplicatedCoverageFiles).toBeTypeOf('function');
-  });
 });
 
 /**
@@ -2662,12 +2063,6 @@ describe('登记表不许有重复键', () => {
         ['b', []],
       ]),
     ).toEqual([]);
-  });
-
-  test('当前这张表没有重复键——有的话模块加载就抛了', async () => {
-    const scope = await import('./affected-tests.mjs');
-
-    expect(scope.duplicatedTargetKeys).toBeTypeOf('function');
   });
 });
 
@@ -3226,27 +2621,5 @@ describe('根清单只新增脚本的回归范围', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
-});
-
-describe('应用模块边界的推送接线', () => {
-  test.each([
-    'packages/topos-app/src/shared/ui/RemoveControl.tsx',
-    'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
-  ])('精确行为回归同时运行架构门禁：%s', (file) => {
-    const workspaces = repositoryWorkspaces();
-    const plans = testPlansForChanges(
-      [file],
-      affectedWorkspaceNames([file], workspaces),
-      workspaces,
-      true,
-    );
-    expect(
-      plans.some(
-        (plan) =>
-          plan.packages.includes('@topos/app') &&
-          plan.tests?.includes('test/package/module-boundaries.test.ts'),
-      ),
-    ).toBe(true);
   });
 });

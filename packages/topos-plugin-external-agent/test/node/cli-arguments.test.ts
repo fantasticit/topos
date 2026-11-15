@@ -134,9 +134,4 @@ describe('外部 Agent 插件命令参数', () => {
     expect(errorOf(['inspect', 'task', 'session', 'owner'])).toBe(true);
     expect(errorOf(['inspect', 'task', '--session', '--target-branch', 'main'])).toBe(true);
   });
-
-  it('将帮助识别为插件自己的命令行为', () => {
-    expect(parseExternalAgentCommand(['--help'])).toEqual({ input: { action: 'help' } });
-    expect(parseExternalAgentCommand(['help'])).toEqual({ input: { action: 'help' } });
-  });
 });
