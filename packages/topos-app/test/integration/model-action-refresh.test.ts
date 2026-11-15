@@ -33,6 +33,25 @@ describe('模型管理动作', () => {
     expect(calls).not.toContain('model.select');
   });
 
+  it('本机目录探测只返回候选，不用读取前的快照覆盖模型选择', async () => {
+    const catalog = { entries: [{ id: 'local-model' }] };
+    const bridge = {
+      call: vi.fn(async (method: string) =>
+        method === 'model.catalog.probe'
+          ? catalog
+          : { currentId: 'old-model', channels: [], profiles: [] },
+      ),
+    } as unknown as HostBridge;
+    const dispatch = vi.fn();
+
+    await expect(
+      runModelAction(bridge, 'model.catalog.probe', { protocol: 'local-client' }, dispatch),
+    ).resolves.toBe(catalog);
+
+    expect(bridge.call).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['model.catalog.list', 'MODEL_CATALOG_UNAUTHORIZED'],
     ['model.profile.update', 'MODEL_REFERENCES_INCOMPATIBLE'],

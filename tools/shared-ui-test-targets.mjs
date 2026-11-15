@@ -65,6 +65,19 @@ const antdTheme = [
   ['@topos/plugin-artifact', [artifactPreview]],
 ];
 const TARGETS = new Map([
+  [
+    'platform/host/contracts/model-listings.ts',
+    [
+      [
+        APP,
+        [
+          'test/features/models/data/models-parse.test.ts',
+          'test/integration/model-add-flow.test.tsx',
+          'test/features/capabilities/ui/plugin-model-section.test.tsx',
+        ],
+      ],
+    ],
+  ],
   ['shared/ui/PaneTabs.tsx', paneTabs],
   ['shared/ui/pane-tabs.module.css', paneTabs],
   ['shared/file-preview/ui/FilePreviewPane.tsx', filePreview],

@@ -13,12 +13,14 @@ export function ModelSlot(props: {
   editable: boolean;
   onChange: (value: string | null) => void;
 }) {
-  const compatible = props.models.filter((model) =>
-    isListedModelCompatible(model, props.slot.requirements),
+  const compatible = props.models.filter(
+    (model) => !model.interactiveOnly && isListedModelCompatible(model, props.slot.requirements),
   );
   const assigned = props.models.find((model) => model.id === props.value);
   const incompatible =
-    assigned !== undefined && !isListedModelCompatible(assigned, props.slot.requirements);
+    assigned !== undefined &&
+    (assigned.interactiveOnly === true ||
+      !isListedModelCompatible(assigned, props.slot.requirements));
   const options = [
     ...groupedModelOptions(compatible),
     ...(incompatible

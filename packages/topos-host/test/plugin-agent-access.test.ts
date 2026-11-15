@@ -36,6 +36,9 @@ describe('通用插件 agent 端口', () => {
       'daily-model',
       preapproval,
       'fixture:unattended-session',
+      undefined,
+      undefined,
+      true,
     );
   });
 

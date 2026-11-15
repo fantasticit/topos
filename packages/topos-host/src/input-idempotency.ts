@@ -6,6 +6,7 @@ import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
 import { readSessionLog } from './session-logs.js';
 import { randomUUID } from 'node:crypto';
+import { requireBackgroundModel } from './local-model-provider.js';
 import { claimSessionInput } from './session-input-claim.js';
 const submissions = new WeakMap<object, Map<string, Promise<unknown>>>();
 /**
@@ -77,6 +78,9 @@ export async function submitUserInput(
       return host.sessions.require(sessionId);
     }
     const { profile } = await host.requireModel(input.modelProfileId);
+    if (input.pluginSubmission === true) {
+      requireBackgroundModel(profile);
+    }
     return dispatch(snapshotInput(profile, input, thinkingValue));
   };
   if (input.inputId === undefined) {
@@ -101,6 +105,7 @@ export type SubmitInputArgs = [
   inputId?: string,
   thinkingValue?: string,
   annotations?: QueuedInput['annotations'],
+  pluginSubmission?: true,
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */
@@ -115,6 +120,7 @@ export async function submitHostInput(
     inputId,
     thinkingValue,
     annotations,
+    pluginSubmission,
   ]: SubmitInputArgs,
   dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
 ): Promise<HostSession> {
@@ -125,6 +131,7 @@ export async function submitHostInput(
       text,
       preapproval,
       inputId,
+      ...(pluginSubmission === undefined ? {} : { pluginSubmission }),
       ...(annotations === undefined ? {} : { annotations }),
       ...(await materializePluginSessionPolicy(host.pluginContributions, {
         runtime: host.process,

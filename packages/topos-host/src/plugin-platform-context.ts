@@ -1,3 +1,4 @@
+import { requireBackgroundModel } from './local-model-provider.js';
 import type { PluginControlContext, PluginDataScopeHandle } from '@topos/plugin-node-api';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
@@ -30,7 +31,7 @@ export function createPluginPlatformContext(
     models: {
       isBound: (key: string) => isPluginModelBound(host, key),
       async require(profileId?: string): Promise<void> {
-        await host.requireModel(profileId);
+        requireBackgroundModel((await host.requireModel(profileId)).profile);
       },
     },
     capabilities: {

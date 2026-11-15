@@ -107,6 +107,7 @@ export function asModelDoc(value: unknown): {
         thinking?: unknown;
         references?: unknown;
         available?: unknown;
+        interactiveOnly?: unknown;
         fillUsage?: unknown;
         contextWindow?: unknown;
         rpmLimit?: unknown;
@@ -147,6 +148,7 @@ export function asModelDoc(value: unknown): {
             ? item.references.filter((entry): entry is string => typeof entry === 'string')
             : [],
           available: item.available !== false,
+          ...(item.interactiveOnly === true ? { interactiveOnly: true } : {}),
           /*
            * `upsertModelProfile` 是整条替换，因此这几项一个都不能在这里丢：丢掉就等于
            * 一次"改个密钥"把用户手配的东西清空，而屏幕上没有任何区别。
@@ -184,7 +186,7 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
         id: channel.id,
         displayName: channel.displayName,
         ...(typeof channel.providerId === 'string' ? { providerId: channel.providerId } : {}),
-        protocol: 'openai-compatible',
+        protocol: channel.protocol === 'local-client' ? 'local-client' : 'openai-compatible',
         baseUrl: channel.baseUrl,
         auth: channel.auth === 'none' ? 'none' : 'bearer',
         apiKeySet: channel.apiKeySet === true,

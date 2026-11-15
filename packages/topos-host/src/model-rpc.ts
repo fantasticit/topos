@@ -17,6 +17,7 @@ import {
   type ModelPurpose,
 } from '@topos/core';
 
+import { localClientOf, localModelProviders } from './local-model-provider.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
@@ -47,6 +48,7 @@ export const MODEL_METHODS = [
   'model.channel.remove',
   'model.catalog.list',
   'model.catalog.probe',
+  'model.catalog.local-providers',
   'model.profile.create-many',
   'model.profile.update',
   'model.profile.remove',
@@ -153,6 +155,20 @@ function profileFrom(raw: unknown, id: string): ModelProfile {
 }
 
 function channelFrom(params: Record<string, unknown>, id: string): ModelChannel {
+  if (params.protocol === 'local-client') {
+    const providerId = localClientOf(optionalString(params, 'providerId'));
+    if (params.apiKey !== undefined || params.baseUrl !== '' || params.auth !== 'none') {
+      throw invalid('本机客户端渠道不接受服务地址或密钥。');
+    }
+    return {
+      id,
+      displayName: requiredString(params, 'displayName'),
+      providerId,
+      protocol: 'local-client',
+      baseUrl: '',
+      auth: 'none',
+    };
+  }
   if (params.protocol !== undefined && params.protocol !== 'openai-compatible') {
     throw invalid('protocol 当前只支持 openai-compatible。');
   }
@@ -187,6 +203,9 @@ async function upsertChannel(host: ToposHost, params: Record<string, unknown>) {
     const channel = channelFrom(params, id);
     return await mutateModelDoc(host.process.docs, (doc) => {
       const previous = doc.channels.find((one) => one.id === id);
+      if (previous !== undefined && previous.protocol !== channel.protocol) {
+        throw invalid('请新建渠道来更换连接方式。');
+      }
       const existingSecret = doc.channelSecrets[id];
       const credentialBoundaryChanged =
         previous !== undefined &&
@@ -243,11 +262,25 @@ function batchOf(params: Record<string, unknown>): readonly unknown[] {
 async function createMany(host: ToposHost, params: Record<string, unknown>) {
   const rawProfiles = batchOf(params);
   const ids = rawProfiles.map(() => randomUUID());
+  const local =
+    params.localChannel === undefined
+      ? undefined
+      : channelFrom(asRecord(params.localChannel, 'localChannel'), randomUUID());
+  if (local !== undefined && local.protocol !== 'local-client') {
+    throw invalid('此处只能新建本机客户端渠道。');
+  }
   try {
     return await mutateModelDoc(host.process.docs, (doc) => {
-      let next = doc;
+      let next = local === undefined ? doc : upsertModelChannel(doc, local, undefined);
       rawProfiles.forEach((raw, index) => {
-        next = upsertModelProfile(next, profileFrom(raw, ids[index]!));
+        const record = asRecord(raw, 'profile');
+        next = upsertModelProfile(
+          next,
+          profileFrom(
+            local === undefined ? record : { ...record, channelId: local.id },
+            ids[index]!,
+          ),
+        );
       });
       const rawDefault = params.defaultProfileIndex;
       if (
@@ -351,6 +384,9 @@ export async function handleModel(
   }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));
+  }
+  if (method === 'model.catalog.local-providers') {
+    return localModelProviders();
   }
   if (method === 'model.catalog.probe') {
     return probeCatalog(host, params);

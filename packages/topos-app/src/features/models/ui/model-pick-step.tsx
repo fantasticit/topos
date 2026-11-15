@@ -110,6 +110,7 @@ function inputCell(entry: CatalogCandidate): string {
 export function ModelPickStep(props: {
   channelId: string;
   sourceLabel: string;
+  catalogOnly?: boolean;
   listing: ModelCatalogListing | undefined;
   loading: boolean;
   error: string | undefined;
@@ -226,7 +227,7 @@ export function ModelPickStep(props: {
             <WaitSkeleton />
           </div>
         ) : null}
-        <ReadProblem {...props} onManual={() => setManualOpen(true)} hasEntries={!empty} />
+        <ReadProblem {...props} />
         {props.loading || empty ? null : (
           <div className={styles.tools}>
             <Input
@@ -301,7 +302,7 @@ export function ModelPickStep(props: {
             ) : null}
           </div>
         )}
-        {manualOpen || empty ? (
+        {!props.catalogOnly && (manualOpen || empty) ? (
           <div className={styles.manualRow}>
             <Input
               aria-label="模型标识"
@@ -338,13 +339,17 @@ export function ModelPickStep(props: {
             onChanging={() => setChangingDefault(true)}
           />
         </div>
-        {manualOpen || empty ? null : (
+        {props.catalogOnly || manualOpen || empty ? null : (
           <Button type="text" data-model-manual-toggle="true" onClick={() => setManualOpen(true)}>
             手动输入模型标识
           </Button>
         )}
-        {props.canGoBack ? <Button onClick={props.onBack}>上一步</Button> : null}
-        <Button data-model-dialog-cancel="true" onClick={props.onCancel}>
+        {props.canGoBack ? (
+          <Button disabled={props.saving} onClick={props.onBack}>
+            上一步
+          </Button>
+        ) : null}
+        <Button disabled={props.saving} data-model-dialog-cancel="true" onClick={props.onCancel}>
           取消
         </Button>
         <WaitButton
@@ -366,9 +371,8 @@ function ReadProblem(props: {
   listing: ModelCatalogListing | undefined;
   error: string | undefined;
   loading: boolean;
-  hasEntries: boolean;
   onRetry: () => void;
-  onManual: () => void;
+  catalogOnly?: boolean;
 }) {
   const message = props.error ?? props.listing?.degraded;
   if (message === undefined || props.loading) {
@@ -380,11 +384,7 @@ function ReadProblem(props: {
       showIcon
       data-model-catalog-error="true"
       title={`无法读取 ${props.sourceLabel} 的模型列表：${message}`}
-      description={
-        props.hasEntries
-          ? '下方为内置模型资料，尚未确认此连接是否支持。请重新读取列表，或选择已确认可用的模型。'
-          : '请重新读取列表，或输入提供商的模型标识后添加。'
-      }
+      description={props.catalogOnly ? undefined : '请重新读取列表，或输入已知的模型标识后添加。'}
       action={
         <Button
           size="small"

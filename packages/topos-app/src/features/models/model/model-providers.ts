@@ -4,6 +4,8 @@ export interface ModelProvider {
   /** 添加流程卡片上的第二行。 */
   readonly note?: string;
   readonly group: 'api' | 'other';
+  readonly local?: boolean;
+  readonly description?: string;
   readonly baseUrl: string;
   readonly docsUrl?: string;
 }
@@ -128,7 +130,9 @@ export function providerGroups(): readonly {
     },
     {
       label: '其他',
-      options: MODEL_PROVIDERS.filter((provider) => provider.group === 'other').map(asOption),
+      options: MODEL_PROVIDERS.filter(
+        (provider) => provider.group === 'other' && provider.local !== true,
+      ).map(asOption),
     },
   ];
 }
@@ -175,4 +179,19 @@ function customProvider(): ModelProvider {
       baseUrl: '',
     }
   );
+}
+
+export function localProvidersOf(raw: unknown): readonly ModelProvider[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((value: unknown) => {
+    if (typeof value !== 'object' || value === null) {
+      return [];
+    }
+    const { id, name, description } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string' && typeof description === 'string'
+      ? [{ id, name, description, note: '本机客户端', group: 'other', baseUrl: '', local: true }]
+      : [];
+  });
 }

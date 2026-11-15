@@ -20,6 +20,9 @@ export interface ChannelReadRecord {
 }
 
 function keyStatus(channel: ListedModelChannel): string {
+  if (channel.protocol === 'local-client') {
+    return '本机客户端';
+  }
   if (channel.auth === 'none') {
     return '无需密钥';
   }
@@ -112,9 +115,11 @@ function ProviderRow(props: {
     <article className={styles.providerRow} data-model-channel={channel.id}>
       <div className={styles.rowName}>
         <div className={styles.rowLinkText}>{channel.displayName}</div>
-        <div className={styles.rowSub} title={channel.baseUrl}>
-          <span className={styles.mono}>{libraryEndpointLabel(channel.baseUrl)}</span>
-        </div>
+        {channel.protocol === 'local-client' ? null : (
+          <div className={styles.rowSub} title={channel.baseUrl}>
+            <span className={styles.mono}>{libraryEndpointLabel(channel.baseUrl)}</span>
+          </div>
+        )}
       </div>
       <span className={styles.factDim}>{props.count} 个模型</span>
       <span className={keyMissing ? styles.warnText : styles.factDim} data-model-key-status="true">
@@ -129,7 +134,7 @@ function ProviderRow(props: {
           onClick: ({ key }) => handlers[key]?.(),
           items: [
             { key: 'add', label: '添加模型' },
-            { key: 'edit', label: '修改连接' },
+            ...(channel.protocol === 'local-client' ? [] : [{ key: 'edit', label: '修改连接' }]),
             { type: 'divider' },
             { key: 'remove', label: '删除提供商', danger: true },
           ],

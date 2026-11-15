@@ -1,3 +1,4 @@
+import { requireBackgroundModel } from './local-model-provider.js';
 import type {
   PluginBackgroundServiceContribution,
   PluginBackgroundServiceContext,
@@ -93,7 +94,7 @@ function backgroundContext(
     sessions: createPluginSessionAccess(host),
     models: {
       async require(profileId?: string): Promise<void> {
-        await host.requireModel(profileId);
+        requireBackgroundModel((await host.requireModel(profileId)).profile);
       },
     },
     workspace: createPluginWorkspaceAccess(host),

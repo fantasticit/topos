@@ -1,3 +1,4 @@
+import { localClientOf, localTransportOf, requireBackgroundModel } from './local-model-provider.js';
 import { deferPluginRunPreparation } from './plugin-run-preparation.js';
 import { randomUUID } from 'node:crypto';
 import { thinkingForRun } from './thinking-snapshot.js';
@@ -454,12 +455,14 @@ function transportFor(
 ): ReturnType<typeof createOpenAITransport> {
   return (
     host.transport ??
-    createOpenAITransport({
-      baseUrl: parts.profile.baseUrl,
-      apiKey: parts.apiKey,
-      auth: parts.profile.auth,
-      fillUsage: parts.profile.fillUsage as readonly UsageField[],
-    })
+    (parts.profile.protocol === 'local-client'
+      ? localTransportOf(host, localClientOf(parts.profile.providerId))
+      : createOpenAITransport({
+          baseUrl: parts.profile.baseUrl,
+          apiKey: parts.apiKey,
+          auth: parts.profile.auth,
+          fillUsage: parts.profile.fillUsage as readonly UsageField[],
+        }))
   );
 }
 
@@ -615,7 +618,11 @@ async function activateScopedPluginRun(
  */
 const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
-  const thinking = thinkingForRun(parts.profile, submit.thinkingSnapshot);
+  const local = parts.profile.protocol === 'local-client';
+  if (submit.preapproval !== undefined) {
+    requireBackgroundModel(parts.profile);
+  }
+  const thinking = local ? {} : thinkingForRun(parts.profile, submit.thinkingSnapshot);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
   const runId = randomUUID();
@@ -746,7 +753,10 @@ const startRun: RunDriver = async (host, submit) => {
       enabledPluginIds,
       pluginGeneration,
     );
-    const attachedConfig = pluginRun.config as AgentConfig;
+    const config = pluginRun.config as AgentConfig;
+    const attachedConfig: AgentConfig = local
+      ? { ...config, toolFinalizers: [...(config.toolFinalizers ?? []), () => []] }
+      : config;
     pluginGeneration.assertCurrent();
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);

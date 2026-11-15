@@ -19,6 +19,7 @@ import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import { createPluginAgentAccess } from '@/plugin-agent-access.js';
 import type { QueuedInput, RunSubmit } from '@/types.js';
 
 import { provisionModel, withHost } from '@test/support.js';
@@ -94,6 +95,27 @@ describe('会话输入认领穿过真实 Host', () => {
         await prepared(host);
         await host.submit('s1', '你好', 'read-only');
         expect(model.calls.map((call) => call.text)).toEqual(['你好']);
+      },
+      { driver: model.driver, pluginContributions: registry, pluginCatalog: CATALOG },
+    );
+  });
+
+  it('插件提交的输入被认领时无需配置默认模型', async () => {
+    const { registry, install } = fixture();
+    const start = vi.fn();
+    install(ONE, () => ({ kind: 'claimed', start }));
+    const model = recordingDriver();
+    await withHost(
+      async (host) => {
+        await host.createWorkspace('w1', 'w1');
+        await host.createSession('s1', 'w1');
+        await createPluginAgentAccess(host).submit({
+          ...SESSION,
+          text: '认领输入',
+          sandboxMode: 'read-only',
+        });
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(model.calls).toEqual([]);
       },
       { driver: model.driver, pluginContributions: registry, pluginCatalog: CATALOG },
     );

@@ -102,6 +102,67 @@ function saveButton(): HTMLButtonElement {
 }
 
 describe('添加模型', () => {
+  it('既有 API 渠道同名时仍可连接本机提供商并保存模型', async () => {
+    const user = userEvent.setup();
+    const provider = { id: 'local-fixture', name: '本机示例', description: '使用客户端认证。' };
+    const entry = {
+      id: 'test-text',
+      kind: 'chat',
+      purpose: 'chat',
+      inputModalities: ['text'],
+      outputModalities: ['text'],
+    };
+    let finishSave = (_value: unknown): void => undefined;
+    const saving = new Promise<unknown>((resolve) => {
+      finishSave = resolve;
+    });
+    const action = vi.fn(async (method: string, _params: Record<string, unknown>) => {
+      if (method === 'model.catalog.local-providers') {
+        return [provider];
+      }
+      if (method === 'model.profile.create-many') {
+        return saving;
+      }
+      return { entries: [entry] };
+    });
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[{ ...CHANNEL, displayName: provider.name }]}
+        currentModelId={MODEL.id}
+        onModelAction={action}
+      />,
+    );
+    await user.click(document.querySelector('[data-model-add]')!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-provider="local-fixture"]')).not.toBeNull(),
+    );
+    await user.click(document.querySelector('[data-model-provider="local-fixture"]')!);
+    await user.click(document.querySelector('[data-model-connect]')!);
+    await user.click(await screen.findByRole('checkbox', { name: '选择 test-text' }));
+    await user.click(saveButton());
+    expect(action).toHaveBeenCalledWith(
+      'model.profile.create-many',
+      expect.objectContaining({
+        localChannel: expect.objectContaining({
+          providerId: provider.id,
+          protocol: 'local-client',
+          auth: 'none',
+          displayName: `${provider.name} 2`,
+        }),
+        profiles: [expect.objectContaining({ remoteModelId: entry.id })],
+      }),
+    );
+    expect(writes(action)).toEqual(['model.profile.create-many']);
+    const cancel = document.querySelector<HTMLButtonElement>('[data-model-dialog-cancel]')!;
+    await user.click(cancel);
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('[data-model-add-dialog]')).not.toBeNull();
+    expect(cancel.disabled).toBe(true);
+    finishSave({});
+    await waitFor(() => expect(document.querySelector('[data-model-add-dialog]')).toBeNull());
+  });
+
   it('目录缺项时手动输入当前渠道已有模型，解析结果不能绕过跳过判定', async () => {
     const user = userEvent.setup();
     const action = vi.fn(async (method: string) => ({
@@ -497,7 +558,7 @@ describe('添加模型', () => {
         if (method === 'model.channel.upsert') {
           return { id: 'new-channel' };
         }
-        if (failing) {
+        if (method === 'model.profile.create-many' && failing) {
           failing = false;
           throw new Error('写入失败');
         }

@@ -26,14 +26,17 @@
  * `runtime.docs`。
  */
 import {
+  MAIN_MODEL_REQUIREMENTS,
   bootstrapFile,
   currentModelProfile,
+  isModelCompatible,
   readBootstrap,
   readSystemConfig,
   writeBootstrap,
   type BootstrapDeps,
   type ChatModelDefaults,
   type ModelModality,
+  type ModelProfileDoc,
   type ProcessContext,
   type ResolvedModelProfile,
 } from '@topos/core';
@@ -331,6 +334,20 @@ function endpointOf(
   };
 }
 
+function sharedApiProfileOf(doc: ModelProfileDoc): ReturnType<typeof currentModelProfile> {
+  const current = currentModelProfile(doc);
+  if (current !== null && current.profile.protocol !== 'local-client') {
+    return current;
+  }
+  const previous = currentModelProfile({ ...doc, currentId: doc.previousApiId ?? null });
+  return previous !== null &&
+    previous.profile.protocol !== 'local-client' &&
+    (previous.profile.purpose === 'unclassified' ||
+      isModelCompatible(previous.profile, MAIN_MODEL_REQUIREMENTS))
+    ? previous
+    : null;
+}
+
 /**
  * 合并两个来源，交出这次运行真正要用的那份配置。
  *
@@ -362,10 +379,10 @@ export async function resolveSettings(
    *  - 旧配置垫在最后，只为「升级之前配过」这一种情况留着——把它删掉等于一次升级
    *    把人的配置弄丢。
    *
-   * 没选中当前档案时这里是 `null`，于是自然落到旧配置，再没有就是"还没配"。
+   * 桌面选用本机客户端后，CLI 延用先前选择的 API 档案。没有可用档案时回落到旧配置。
    * **绝不随手挑一个档案顶上**：挑错端点的账单比一条报错贵得多。
    */
-  const shared = currentModelProfile((await readSystemConfig(runtime.docs)).models);
+  const shared = sharedApiProfileOf((await readSystemConfig(runtime.docs)).models);
 
   const baseUrl = pick(
     nonBlank(env[ENV_KEYS.baseUrl]),

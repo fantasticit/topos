@@ -13,7 +13,17 @@ export function createPluginAgentAccess(host: ToposHost): PluginAgentAccess {
       await host.createSession(sessionId, workspaceId);
     },
     submit: ({ sessionId, text, sandboxMode, modelProfileId, preapproval, inputId }) =>
-      host.submit(sessionId, text, sandboxMode, modelProfileId, preapproval, inputId),
+      host.submit(
+        sessionId,
+        text,
+        sandboxMode,
+        modelProfileId,
+        preapproval,
+        inputId,
+        undefined,
+        undefined,
+        true,
+      ),
     selectSummon: (workspaceId, sessionId, summon) =>
       selectSessionSummon(host, workspaceId, sessionId, summon),
     async readInputOutcome(workspaceId, sessionId, inputId) {
