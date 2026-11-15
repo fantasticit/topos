@@ -1,7 +1,7 @@
 ---
 description: 任何代码、测试、配置或文档改动都使用：先用 node ./node_modules/@fantasticit/sumi/dist/bin.js task 取任务目录，再用 node ./node_modules/@fantasticit/sumi/dist/bin.js context 查路径约束，最后运行检查
 ---
-<!-- generated-by: sumi update; content-hash: e112fc3a9f806769 -->
+<!-- generated-by: sumi update; content-hash: 456253f46f14daa4 -->
 # 开发流程（sumi）
 
 本项目由 sumi 管控：约束由 control 区中的插件执行，检查与 hook 给出结论和下一步。按下面的步骤工作——先查约束再写代码，不要写完被检查拦下再返工。
@@ -20,7 +20,7 @@ description: 任何代码、测试、配置或文档改动都使用：先用 nod
 ## 步骤
 
 1. **识别任务**：运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js task "<任务意图>"`（缺陷加 `--bug`，新能力加 `--feature`）。阅读目录，自行选择相关 ID，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js task --select <id,...>`；不得把目录描述当作约束原文。
-   需求开发、缺陷修复前 MUST 先与用户确认边界：套用项目常设边界，按五节起草，每条给建议默认答案与需拍板标记，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary propose <草稿文件>`。附确认页路径，用宿主提问工具一次问完，用户回答后 `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary confirm` 再实现；已有明确确认直接记录。模板：`node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary`。非交互按保守默认 `confirm --unconfirmed` 后继续，不新增审批；纯格式或文档用 `boundary skip --reason`。
+   需求开发、缺陷修复前 MUST 先与用户确认边界：套用项目常设边界，按五节起草，每条给建议默认答案与需拍板标记，按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary` 选择 Codex 表单、CLI 浏览器或宿主手工问答；已有明确确认直接记录。非交互按保守默认 `confirm --unconfirmed` 后继续，不新增审批；纯格式或文档用 `boundary skip --reason`。
 2. **明确范围并查约束**：列出要新增或修改的文件路径（可以是尚不存在的文件、目录或 glob），运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>`。命令自动按宿主环境绑定会话；调用方缺少独立身份环境时，在首次查询前显式传入 `--session <会话 ID>`。范围变化时重查。
    - 默认摘要列出条目 ID 和规则位置；需要完整约束时用 `--full` 或 `task --full --select <ID>`，也可打开给出的文件与行号。
    - 通用条目适用于所有改动，按需读取原文。
