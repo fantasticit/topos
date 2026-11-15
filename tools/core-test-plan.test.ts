@@ -126,14 +126,50 @@ describe('核心推送门禁', () => {
     );
   });
 
+  it('插件界面凭证改动运行客户端、宿主与浏览器安全回归', () => {
+    const workspaces = loadWorkspacePackages(root);
+    for (const platform of ['linux', 'win32']) {
+      const app = ['packages/topos-app/src/app/routing/plugin-surface-token.ts'];
+      expect(coreTestPlansForChanges(app, app, workspaces, false, platform)).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/app'],
+          tests: expect.arrayContaining([
+            'test/app/routing/plugin-surface-renewal.test.tsx',
+            'test/app/routing/plugin-surface-token.test.ts',
+          ]),
+        }),
+      );
+      const host = ['packages/topos-host/src/plugin-surface.ts'];
+      expect(coreTestPlansForChanges(host, host, workspaces, false, platform)).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/host'],
+          tests: expect.arrayContaining(['test/plugin-surface-renewal.test.ts']),
+        }),
+      );
+    }
+    for (const file of ['plugin-surface.ts', 'http-face.ts', 'listen.ts', 'host.ts']) {
+      expect(plan([`packages/topos-host/src/${file}`])).toContainEqual(
+        expect.objectContaining({
+          packages: ['@topos/plugin-acceptance'],
+          tests: expect.arrayContaining(['test/host/surface-browser-isolation-wire.test.ts']),
+        }),
+      );
+    }
+  });
+
   it.each(['package.json', 'pnpm-lock.yaml'])(
     '无法收窄的根改动 %s 运行发布与插件边界审计',
     (file) => {
-      expect(plan([file])).toContainEqual({
-        script: 'test:files',
-        packages: ['@topos/plugin-acceptance'],
-        tests: ['test/package'],
-      });
+      const workspaces = loadWorkspacePackages(root);
+      for (const platform of ['linux', 'win32']) {
+        expect(coreTestPlansForChanges([file], [file], workspaces, false, platform)).toContainEqual(
+          expect.objectContaining({
+            script: 'test:files',
+            packages: ['@topos/plugin-acceptance'],
+            tests: expect.arrayContaining(['test/package']),
+          }),
+        );
+      }
     },
   );
 

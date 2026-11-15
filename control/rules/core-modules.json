@@ -151,7 +151,6 @@
         "test/process-grant-rpc.test.ts",
         "test/plugin-data-scopes.test.ts",
         "test/plugin-process-scope.test.ts",
-        "test/plugin-surface-headers.test.ts",
         "test/plugin-call-scope-rpc.test.ts",
         "test/plugin-call-scope-close-rpc.test.ts",
         "test/listen-ticket.test.ts",
@@ -291,6 +290,53 @@
         "test/media-preview.test.ts",
         "test/workspace-browser-locate.test.ts"
       ]
+    },
+    {
+      "sources": [
+        "packages/topos-app/src/app/routing/PluginSurfaceHost.tsx",
+        "packages/topos-app/src/app/routing/plugin-surface-token.ts",
+        "packages/topos-app/src/app/routing/plugin-surface-session.ts",
+        "packages/topos-app/src/app/routing/plugin-surface-request.ts",
+        "packages/topos-app/src/app/routing/plugin-surface-embedded-client.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": [
+        "test/app/routing/plugin-surface-token.test.ts",
+        "test/app/routing/plugin-surface-renewal.test.tsx"
+      ],
+      "tests": [
+        "test/app/routing/plugin-surface-token.test.ts",
+        "test/app/routing/plugin-surface-renewal.test.tsx"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/control.ts",
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/http-face.ts",
+        "packages/topos-host/src/listen.ts",
+        "packages/topos-host/src/plugin-session-control.ts",
+        "packages/topos-host/src/plugin-surface.ts"
+      ],
+      "workspace": "@topos/host",
+      "windowsTests": [
+        "test/plugin-surface-headers.test.ts",
+        "test/plugin-surface-renewal.test.ts"
+      ],
+      "tests": ["test/plugin-surface-headers.test.ts", "test/plugin-surface-renewal.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/control.ts",
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/http-face.ts",
+        "packages/topos-host/src/listen.ts",
+        "packages/topos-host/src/plugin-session-control.ts",
+        "packages/topos-host/src/plugin-surface.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "windowsTests": [],
+      "tests": ["test/host/surface-browser-isolation-wire.test.ts"]
     },
     {
       "sources": ["packages/topos-cli/src/cli.ts"],

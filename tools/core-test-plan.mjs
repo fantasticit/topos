@@ -37,6 +37,7 @@ const governanceFiles = [
   'tools/native-windows-test-plan',
 ];
 const rootInputs = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const needsGlobalAudit = (files) => files.some((file) => rootInputs.has(file));
 const hostAuditTests = [
   'test/package/layer-boundaries.test.ts',
   'test/package/dependency-audit.test.ts',
@@ -114,9 +115,7 @@ export function selectBdd(changedFiles) {
 
 export function coreVitestPlans(changedFiles, scopeFiles, workspaces, platform) {
   const files = changedFiles.map(normalized);
-  const all =
-    scopeFiles.some((file) => rootInputs.has(file)) ||
-    files.includes('control/rules/core-modules.json');
+  const all = needsGlobalAudit(scopeFiles) || files.includes('control/rules/core-modules.json');
   return manifest.vitest.flatMap(({ sources, workspace, tests, windowsTests, windowsSources }) => {
     const owner = workspaces.find(({ name }) => name === workspace);
     if (!owner) {
@@ -171,6 +170,16 @@ function windowsCorePlans(files, scopeFiles, affected, workspaces) {
     vitest.push({ script: 'test:files', packages: ['@topos/host'], tests: hostAuditTests });
     coveredFiles.push('packages/topos-host/package.json');
   }
+  if (
+    needsGlobalAudit(changed) &&
+    workspaces.some(({ name }) => name === '@topos/plugin-acceptance')
+  ) {
+    vitest.push({
+      script: 'test:files',
+      packages: ['@topos/plugin-acceptance'],
+      tests: ['test/package'],
+    });
+  }
   const plans = nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces, false, {
     vitest,
     coveredFiles,
@@ -210,13 +219,13 @@ function changedTests(files, workspaces, add) {
 }
 
 function addArchitectureAudits(files, workspaces, owners, add) {
-  const global = files.some((file) => rootInputs.has(file));
   const maps = [assetAuditTestsOf(files), pluginBoundaryAuditTestsOf(files, workspaces)];
   for (const map of maps) {
     for (const [name, tests] of map) {
       add(name, tests);
     }
   }
+  const global = needsGlobalAudit(files);
   for (const workspace of workspaces) {
     if (global && workspace.name === '@topos/plugin-acceptance') {
       add(workspace.name, ['test/package']);
