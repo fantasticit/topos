@@ -2,7 +2,7 @@
 name: sumi-develop
 description: 任何代码、测试、配置或文档改动都使用：先用 node ./node_modules/@fantasticit/sumi/dist/bin.js task 取任务目录，再用 node ./node_modules/@fantasticit/sumi/dist/bin.js context 查路径约束，最后运行检查
 ---
-<!-- generated-by: sumi update; content-hash: 45e85613012463b4 -->
+<!-- generated-by: sumi update; content-hash: 870a0b360713e3f8 -->
 # 开发流程（sumi）
 
 本项目由 sumi 管控：约束由 control 区中的插件执行，检查与 hook 给出结论和下一步。按下面的步骤工作——先查约束再写代码，不要写完被检查拦下再返工。
@@ -26,7 +26,7 @@ description: 任何代码、测试、配置或文档改动都使用：先用 nod
    - 默认摘要列出条目 ID 和规则位置；需要完整约束时用 `--full` 或 `task --full --select <ID>`，也可打开给出的文件与行号。
    - 通用条目适用于所有改动，按需读取原文。
    - 约束之间冲突、或与任务要求冲突时，停下向用户说明，不自行取舍。
-3. **先做成**：明确可观察结果，先确定数据形状、状态归属与边界。行为变化在适合自动化时先写能因目标问题失败的测试并确认失败原因，再用最小改动打通真实入口；不适合自动化时保留可重复的现场验收步骤。缺陷修复按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions bugfix` 取证与定位根因。
+3. **先做成**：明确可观察结果，先确定数据形状、状态归属与边界。先判断改动是否落在核心模块或核心流程（以 `control/rules/testing.md` 为准）：是则先写能因目标问题失败的测试并确认失败原因，再用最小改动打通真实入口；否则直接实现、不新增测试，交付说明写明可重复的人工验证步骤。缺陷修复按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions bugfix` 取证与定位根因。
 4. **再做好**：每完成一个可验证单元就检查结果；在行为保护下删除失效路径、整理本次结构，核对旧调用方和失败路径。同一检查连续两次因同一前提失败时，先重新检查前提与状态归属。
 5. **遵循项目实践**：保留关键操作的原因和验证回执；仅在项目实际提供相应工具且风险值得时做复杂度、重复与变异检查，不虚构命令或阈值。按以下检查和 next 完成工作。
 6. **校验**：运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`。检查会按改动范围选择并运行测试；开发中只需运行与改动直接相关的测试文件，不要在检查之外另行手动运行全量测试。档位从低到高为 `delta`、`runtime`、`full`，默认最低；共享接口、跨包或高风险改动用更高的档位（`--tier <档位>`），档位越高运行的检查越多。
@@ -50,7 +50,7 @@ description: 任何代码、测试、配置或文档改动都使用：先用 nod
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions check`：运行检查流程并按简报处理到通过
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions doctor`：诊断 sumi 接线并修复
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions adopt`：把已有项目的 control 资产收进 sumi，直到纳管债务清零
-- `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions bugfix`：修复缺陷时先取证和复现，再用测试验证修复
+- `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions bugfix`：修复缺陷时先取证和复现；核心范围内先补复现测试
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions feature`：新能力先确认规格与影响范围，再实现和验收
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary`：开发前与用户确认边界，非交互按保守默认记录
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions push`：推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再 git push

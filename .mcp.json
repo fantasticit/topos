@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sumi_boundary": {
+      "command": "node",
+      "args": [
+        "-e",
+        "const c=require('node:child_process'),p=require('node:path');let r=process.cwd();try{r=p.join(c.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),\"\")}catch{}c.spawn(process.execPath,[p.join(r,\"node_modules/@fantasticit/sumi/dist/bin.js\"),...process.argv.slice(1)],{cwd:r,stdio:'inherit'}).on('exit',(s)=>process.exit(s??1))",
+        "--",
+        "boundary",
+        "mcp"
+      ]
+    }
+  }
+}
