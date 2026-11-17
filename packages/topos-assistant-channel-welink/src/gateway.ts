@@ -80,6 +80,8 @@ export class Gateway {
   constructor(private readonly options: GatewayOptions) {
     const timeout = options.handshakeMs ?? 15_000;
     this.ws = new WebSocket(options.url, [authProtocol(options.ak, options.sk)], {
+      // WeLink 内网网关使用自签证书，证书例外仅作用于此连接。
+      rejectUnauthorized: false,
       handshakeTimeout: timeout,
       maxPayload: 256 * 1024,
       perMessageDeflate: false,

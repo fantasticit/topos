@@ -1,4 +1,8 @@
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import type { RequestListener } from 'node:http';
+import { createServer } from 'node:https';
+import { json } from 'node:stream/consumers';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,12 +19,38 @@ afterEach(async () => {
   }
 });
 
+async function selfSignedServer(listener?: RequestListener) {
+  // 仅用于本地回归测试的自签证书与私钥。
+  const pem = readFileSync(new URL('./fixtures/self-signed-localhost.pem', import.meta.url));
+  const server = createServer({ cert: pem, key: pem }, listener);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  cleanups.push(
+    () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  );
+  const address = server.address();
+  if (typeof address !== 'object' || address === null) {
+    throw new Error('自签名测试服务未启动');
+  }
+  return { server, origin: `127.0.0.1:${address.port}` };
+}
+
 async function gateway({
   autoPong = true,
+  secure = false,
   ...options
-}: { handshakeMs?: number; heartbeatMs?: number; autoPong?: boolean } = {}) {
-  const server = new WebSocketServer({ host: '127.0.0.1', port: 0, autoPong });
-  await once(server, 'listening');
+}: { handshakeMs?: number; heartbeatMs?: number; autoPong?: boolean; secure?: boolean } = {}) {
+  const tls = secure ? await selfSignedServer() : undefined;
+  const server = new WebSocketServer(
+    tls === undefined ? { host: '127.0.0.1', port: 0, autoPong } : { server: tls.server, autoPong },
+  );
+  if (tls === undefined) {
+    await once(server, 'listening');
+  }
   const address = server.address();
   if (typeof address !== 'object' || address === null) {
     throw new Error('测试网关未启动');
@@ -37,7 +67,11 @@ async function gateway({
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  const adapter = createWelinkAdapter({ gatewayUrl: `ws://127.0.0.1:${address.port}`, ...options });
+  const protocol = secure ? 'wss' : 'ws';
+  const adapter = createWelinkAdapter({
+    gatewayUrl: `${protocol}://127.0.0.1:${address.port}`,
+    ...options,
+  });
   cleanups.push(() => adapter.close?.(credential));
   return { adapter, clients, received };
 }
@@ -76,6 +110,78 @@ function chat(socket: WebSocket, messageId: string, overrides: Record<string, un
 }
 
 describe('WeLink 扫码和网关连接', () => {
+  it('通过使用自签证书的 HTTPS 接口获取二维码并完成扫码授权', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const { origin } = await selfSignedServer(async (req, res) => {
+      const isCreate = req.method === 'POST';
+      requests.push({
+        method: req.method,
+        url: req.url,
+        token: req.headers.qrcodetoken,
+        body: isCreate ? await json(req) : undefined,
+      });
+      const data = isCreate
+        ? { qrcode: 'scan/id', accessToken: 'temporary', weUrl: 'welink://scan' }
+        : { status: 2, ...credential };
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ code: 200, data }));
+    });
+    const auth = await createWelinkAdapter({ apiUrl: `https://${origin}` }).authorize(
+      'test',
+      { environment: 'uat' },
+      signal,
+    );
+    expect(auth.state).toMatchObject({ status: 'waiting', qr: 'welink://scan' });
+    await expect(auth.poll(signal)).resolves.toMatchObject({
+      status: 'confirmed',
+      credential: { ...credential, environment: 'uat' },
+    });
+    await expect(fetch(`https://${origin}`)).rejects.toMatchObject({
+      cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' },
+    });
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        url: '/assistant-api/nologin/we-crew/im-register/qrcode',
+        body: { channel: 'opencode', mac: expect.any(String) },
+      },
+      {
+        method: 'GET',
+        url: '/assistant-api/nologin/we-crew/im-register/qrcode-detail/scan%2Fid',
+        token: 'temporary',
+      },
+    ]);
+  });
+
+  it('扫码 API 拒绝重定向', async () => {
+    const routes: (string | undefined)[] = [];
+    const { origin } = await selfSignedServer((req, res) => {
+      routes.push(req.url);
+      res.writeHead(307, { location: '/redirected' }).end();
+    });
+    const adapter = createWelinkAdapter({ apiUrl: `https://${origin}` });
+    await expect(adapter.authorize('test', {}, signal)).rejects.toBeInstanceOf(Error);
+    expect(routes).toEqual(['/assistant-api/nologin/we-crew/im-register/qrcode']);
+  });
+
+  it('扫码 API 在等待响应体时可取消', async () => {
+    const abort = new AbortController();
+    let notifyRequest!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+    const { origin } = await selfSignedServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.write('{"code":200,');
+      notifyRequest();
+    });
+    const adapter = createWelinkAdapter({ apiUrl: `https://${origin}` });
+    const authorization = adapter.authorize('test', {}, abort.signal);
+    await Promise.race([requested, authorization]);
+    abort.abort();
+    await expect(authorization).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('扫码请求只把凭据留在授权结果，取消后不再轮询', async () => {
     const fetcher = vi
       .fn<typeof fetch>()
@@ -102,6 +208,20 @@ describe('WeLink 扫码和网关连接', () => {
     auth.close();
     expect(await auth.poll(signal)).toEqual({ status: 'cancelled' });
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('通过使用自签证书的 WSS 网关注册并接收消息', async () => {
+    const server = await gateway({ secure: true });
+    const receiving = server.adapter.receive(credential, '', signal);
+    const socket = await Promise.race([waitForRegister(server, 1), receiving]);
+    if (!('send' in socket)) {
+      throw new Error('测试网关未收到注册');
+    }
+    socket.send(JSON.stringify({ type: 'register_ok' }));
+    chat(socket, 'self-signed-message');
+    await expect(receiving).resolves.toMatchObject({
+      messages: [expect.objectContaining({ id: 'self-signed-message' })],
+    });
   });
 
   it('注册前的心跳不会确认连接，收到拒绝后关闭连接', async () => {
