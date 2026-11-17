@@ -30,6 +30,7 @@ const definition: ConnectorDefinition = {
 
 interface AdapterOptions {
   fetcher?: typeof fetch;
+  apiUrl?: string;
   gatewayUrl?: string;
   handshakeMs?: number;
   heartbeatMs?: number;
@@ -103,7 +104,7 @@ export function createWelinkAdapter(options: AdapterOptions = {}): ConnectorAdap
     definition,
     textLimit: 4000,
     authorize: (id, credential, signal) =>
-      authorize(options.fetcher ?? fetch, macAddress(), id, credential, signal),
+      authorize(options.fetcher, macAddress(), id, credential, signal, options.apiUrl),
     async receive(credential, cursor, signal) {
       signal.throwIfAborted();
       const { inbox, gateway } = open(credential);

@@ -1,3 +1,5 @@
+import { request as httpsRequest } from 'node:https';
+import { json } from 'node:stream/consumers';
 import type { AuthSession, AuthState, Credential } from '@topos/plugin-assistant-channels';
 
 export const PRODUCTION_URL = 'https://api.inner.welink.huawei.com';
@@ -24,10 +26,36 @@ export function baseOf(environment: 'uat' | 'prod'): string {
   return environment === 'uat' ? UAT_URL : PRODUCTION_URL;
 }
 
-async function request(
-  fetcher: typeof fetch,
+interface AuthRequest {
+  method?: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+type AuthFetcher = (
   url: string,
-  init: RequestInit,
+  init: AuthRequest & { signal: AbortSignal; redirect: 'error' },
+) => Promise<Pick<Response, 'ok' | 'json'>>;
+
+const requestOverHttps: AuthFetcher = (url, { method, headers, body, signal }) =>
+  new Promise((resolve, reject) => {
+    // WeLink 内网端点使用自签证书，证书例外仅作用于此请求。
+    const req = httpsRequest(url, { method, headers, signal, rejectUnauthorized: false }, (res) => {
+      const status = res.statusCode ?? 0;
+      const ok = status >= 200 && status < 300;
+      if (!ok) {
+        res.destroy();
+      }
+      resolve({ ok, json: () => json(res) });
+    });
+    req.once('error', reject);
+    req.end(body);
+  });
+
+async function request(
+  fetcher: AuthFetcher,
+  url: string,
+  init: AuthRequest,
   signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const response = await fetcher(url, {
@@ -46,14 +74,15 @@ async function request(
 }
 
 export async function authorize(
-  fetcher: typeof fetch,
+  fetcher: AuthFetcher = requestOverHttps,
   mac: string,
   id: string,
   credential: Credential,
   signal: AbortSignal,
+  apiUrl?: string,
 ): Promise<AuthSession> {
   const environment = environmentOf(credential);
-  const base = baseOf(environment);
+  const base = apiUrl ?? baseOf(environment);
   const data = await request(
     fetcher,
     `${base}${QR_PATH}/qrcode`,
