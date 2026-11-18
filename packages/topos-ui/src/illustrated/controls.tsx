@@ -40,10 +40,10 @@ const SwitchView = forwardRef<ComponentRef<typeof AntSwitch>, ComponentProps<typ
   (props, ref) => {
     const enabled = useIllustratedControls();
     const control = <AntSwitch {...props} ref={ref} />;
-    return enabled && props.size !== 'small' ? (
-      <ControlFrame kind="toggle">{control}</ControlFrame>
-    ) : (
-      control
+    return (
+      <ControlFrame kind="toggle" enabled={enabled && props.size !== 'small'}>
+        {control}
+      </ControlFrame>
     );
   },
 );
@@ -52,10 +52,10 @@ const SliderView = forwardRef<ComponentRef<typeof AntSlider>, ComponentProps<typ
   (props, ref) => {
     const enabled = useIllustratedControls();
     const control = <AntSlider {...props} ref={ref} />;
-    return enabled && !props.range && !props.vertical ? (
-      <ControlFrame kind="slider">{control}</ControlFrame>
-    ) : (
-      control
+    return (
+      <ControlFrame kind="slider" enabled={enabled && !props.range && !props.vertical}>
+        {control}
+      </ControlFrame>
     );
   },
 );
@@ -66,10 +66,10 @@ const CheckboxView = forwardRef<
 >((props, ref) => {
   const enabled = useIllustratedControls();
   const control = <AntCheckbox {...props} ref={ref} />;
-  return enabled && !props.indeterminate ? (
-    <ControlFrame kind="checkbox">{control}</ControlFrame>
-  ) : (
-    control
+  return (
+    <ControlFrame kind="checkbox" enabled={enabled && !props.indeterminate}>
+      {control}
+    </ControlFrame>
   );
 });
 
@@ -84,17 +84,24 @@ const InputView = forwardRef<ComponentRef<typeof AntInput>, ComponentProps<typeo
       !props.addonAfter &&
       (props.type === undefined || props.type === 'text') &&
       props.size !== 'small';
-    return enabled && plain ? <ControlFrame kind="input">{control}</ControlFrame> : control;
+    return (
+      <ControlFrame kind="input" enabled={enabled && plain}>
+        {control}
+      </ControlFrame>
+    );
   },
 );
 
 function ProgressView(props: ComponentProps<typeof AntProgress>) {
   const enabled = useIllustratedControls();
   const control = <AntProgress {...props} />;
-  return enabled && (props.type === undefined || props.type === 'line') ? (
-    <ControlFrame kind="progress">{control}</ControlFrame>
-  ) : (
-    control
+  return (
+    <ControlFrame
+      kind="progress"
+      enabled={enabled && (props.type === undefined || props.type === 'line')}
+    >
+      {control}
+    </ControlFrame>
   );
 }
 

@@ -116,6 +116,14 @@ function Fixture() {
             </Button>
             <Switch aria-label="禁用开关" disabled />
           </section>
+          <label>
+            临时备注（非受控）
+            <Input aria-label="临时备注" defaultValue="初始备注" />
+          </label>
+          <Checkbox name="uncontrolled-check" defaultChecked>
+            保留临时选择
+          </Checkbox>
+          <Slider aria-label="临时字号" min={12} max={22} step={2} defaultValue={14} />
           <output role="status" data-verification-result>
             {JSON.stringify({ enabled, size, text, saves, checked })}
           </output>

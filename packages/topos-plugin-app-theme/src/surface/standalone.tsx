@@ -1,7 +1,7 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import { ColorPicker, ConfigProvider, Segmented, Select } from 'antd';
-import { Button, Input, Slider, Switch } from '@topos/ui/controls.js';
+import { Button, Input, Slider, Switch, useIllustratedControls } from '@topos/ui/controls.js';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -374,13 +374,29 @@ function NumberSetting(props: {
   readonly options: readonly number[];
   readonly onChange: (value: number) => void;
 }) {
+  const illustrated = useIllustratedControls();
   return (
-    <SettingRow label={props.label} hint="从可用档位中选择。">
-      <Select
-        value={props.value}
-        options={props.options.map((value) => ({ value, label: `${String(value)} px` }))}
-        onChange={props.onChange}
-      />
+    <SettingRow
+      label={props.label}
+      hint={illustrated ? '拖动或使用方向键选择字号（像素）。' : '从可用档位中选择。'}
+    >
+      {illustrated ? (
+        <Slider
+          ariaLabelForHandle={props.label}
+          min={props.options[0] ?? props.value}
+          max={props.options.at(-1) ?? props.value}
+          marks={Object.fromEntries(props.options.map((value) => [value, String(value)]))}
+          step={null}
+          value={props.value}
+          onChange={props.onChange}
+        />
+      ) : (
+        <Select
+          value={props.value}
+          options={props.options.map((value) => ({ value, label: `${String(value)} px` }))}
+          onChange={props.onChange}
+        />
+      )}
     </SettingRow>
   );
 }

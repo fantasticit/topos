@@ -517,7 +517,7 @@
     grid-template-columns: 32px minmax(0, 1fr) auto;
   }
 
-  .drawerHead > :global(.ant-switch) {
+  :is(.drawerHead, .drawerHead > :global(.illustrated-control)) > :global(.ant-switch) {
     grid-column: 3;
     grid-row: 2;
     justify-self: end;

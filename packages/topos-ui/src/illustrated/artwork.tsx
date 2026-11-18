@@ -61,14 +61,22 @@ export function Artwork(props: { readonly kind: ArtworkKind }) {
   );
 }
 
-export function ControlFrame(props: { readonly kind: ArtworkKind; readonly children: ReactNode }) {
+export function ControlFrame(props: {
+  readonly kind: ArtworkKind;
+  readonly enabled: boolean;
+  readonly children: ReactNode;
+}) {
   const root = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     root.current?.dispatchEvent(new Event('illustrated:sync'));
   });
   return (
-    <span ref={root} className={`illustrated-control illustrated-control-${props.kind}`}>
-      <Artwork kind={props.kind} />
+    <span
+      ref={root}
+      data-enabled={props.enabled}
+      className={`illustrated-control${props.enabled ? ` illustrated-control-${props.kind}` : ''}`}
+    >
+      {props.enabled ? <Artwork kind={props.kind} /> : null}
       {props.children}
     </span>
   );
