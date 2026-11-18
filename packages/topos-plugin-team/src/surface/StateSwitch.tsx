@@ -1,4 +1,4 @@
-import { Switch } from 'antd';
+import { Switch } from '@topos/ui/controls.js';
 import { Check, X } from '@phosphor-icons/react';
 
 import styles from './collaboration-pane.module.css';

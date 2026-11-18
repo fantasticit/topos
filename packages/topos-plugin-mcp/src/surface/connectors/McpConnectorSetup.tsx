@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, QRCode, Steps, Grid } from 'antd';
+import { Alert, QRCode, Steps, Grid } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type {
   McpPort,
   McpConnectorSetupState,

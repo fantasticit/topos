@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { X } from '@phosphor-icons/react';
 import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';

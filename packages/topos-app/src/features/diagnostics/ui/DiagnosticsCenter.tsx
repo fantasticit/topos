@@ -1,5 +1,5 @@
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowsClockwise, CheckCircle, Question, XCircle } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 

@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 
 import styles from './plugin-surface-host.module.css';

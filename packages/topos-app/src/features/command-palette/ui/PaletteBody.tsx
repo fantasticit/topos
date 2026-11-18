@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { PaletteGroup, PaletteItem } from '../model/palette-types.js';
 import styles from './command-palette.module.css';

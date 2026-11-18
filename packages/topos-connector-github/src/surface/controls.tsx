@@ -12,7 +12,8 @@ import {
   WarningCircle,
   XCircle,
 } from '@phosphor-icons/react';
-import { Button, Dropdown, Tooltip } from 'antd';
+import { Dropdown, Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ComponentProps, ReactNode } from 'react';
 
 import type { ItemKind } from '../reader.js';

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CaretLeft, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
-import { Button, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';

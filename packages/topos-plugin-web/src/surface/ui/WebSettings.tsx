@@ -8,7 +8,7 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  *
  * Tab 顺序即 DOM 顺序：搜索端点 →（确认框）→ 代理地址 → 不经代理的地址 → fake-ip 开关 → 保存 → 放弃更改。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useState } from 'react';
 
 import type {

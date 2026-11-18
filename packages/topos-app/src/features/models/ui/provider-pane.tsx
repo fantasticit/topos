@@ -1,5 +1,6 @@
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
-import { Alert, Button, Dropdown, Switch } from 'antd';
+import { Alert, Dropdown } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import { ArrowsClockwise, DotsThree, WarningCircle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 

@@ -1,5 +1,5 @@
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { CSSProperties } from 'react';
 import type { TrajectoryLane, TrajectoryRecord } from '../../model/trajectory-model.js';
 import { durationText } from './trajectory-time.js';

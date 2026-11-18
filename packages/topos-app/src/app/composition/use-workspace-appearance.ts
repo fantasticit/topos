@@ -1,3 +1,4 @@
+import { illustratedSurface } from '@topos/ui/illustrated/surface.js';
 import { useEffect, useMemo } from 'react';
 import { systemScheme } from '@/shared/theme/scheme-preference.js';
 import type { AppState } from './app-state.js';
@@ -99,12 +100,13 @@ export function useWorkspaceAppearance(
    * **记住，别每次渲染现算。** 它会一路进到 antd 的 `ConfigProvider`（`AppProviders`），
    * 身份一变全应用的 antd 组件就全部重渲——而根组件每收一帧就渲染一次。
    */
-  const surface = useMemo(
-    () =>
-      skin.origin === 'native' && skin.id === NATIVE_SKIN.id
-        ? surfaceOf(scheme)
-        : surfaceFromSkin(skin.colors, scheme),
-    [skin, scheme],
-  );
+  const surface = useMemo(() => {
+    if (skin.id === 'native-rubber-hose') {
+      return illustratedSurface(scheme);
+    }
+    return skin.origin === 'native' && skin.id === NATIVE_SKIN.id
+      ? surfaceOf(scheme)
+      : surfaceFromSkin(skin.colors, scheme);
+  }, [skin, scheme]);
   return { wallpaper, surface };
 }

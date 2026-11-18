@@ -27,7 +27,7 @@
  *     按钮比少一枚更糟**（`control/rules/user-facing-copy.md`：不许指向一个不存在的动作）。
  *  2. **成员卡上没有那枚三点图标**，同一条理由：它背后没有菜单。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowsInLineVertical, CaretRight, CaretUpDown } from '@phosphor-icons/react';
 import { useState } from 'react';
 

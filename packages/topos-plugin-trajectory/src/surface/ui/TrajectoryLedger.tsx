@@ -1,7 +1,7 @@
 import { WarningCircle } from '@phosphor-icons/react';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import { MentionText } from '@topos/ui/shared/ui/MentionText.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useMemo, useState, type UIEvent } from 'react';
 import type { TrajectoryRecord, TrajectoryRun } from '../../model/trajectory-model.js';
 import { durationText, timingStateOf, timingTextOf } from './trajectory-time.js';

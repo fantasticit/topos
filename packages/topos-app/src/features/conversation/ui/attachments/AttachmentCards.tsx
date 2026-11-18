@@ -1,5 +1,5 @@
 import { File, FilmStrip, Image as ImageIcon, X } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useContext, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 
 import { previewModeOf } from '@/features/file-preview/index.js';

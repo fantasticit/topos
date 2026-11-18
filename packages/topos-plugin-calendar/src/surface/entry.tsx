@@ -1,6 +1,7 @@
 import type { SurfaceDefinition, SurfaceProps } from '@topos/ui/surface.js';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
-import { Button, Empty } from 'antd';
+import { Empty } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CALENDAR_SURFACE } from '../browser.js';
 import { calendarNavigation } from './model/navigation.js';
 import { saveCalendarView, savedCalendarView } from './model/view-state.js';

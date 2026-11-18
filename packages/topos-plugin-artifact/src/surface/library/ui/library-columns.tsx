@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Button, type TableColumnsType, Tooltip } from 'antd';
+import { type TableColumnsType, Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import {
   File,
   FileCode,

@@ -1,4 +1,5 @@
-import { Button, Upload } from 'antd';
+import { Upload } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { themePackFromImage } from './image-theme.js';

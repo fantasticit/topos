@@ -1,5 +1,5 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { memo, useRef, useState } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 

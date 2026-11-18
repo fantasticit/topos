@@ -1,5 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
-import { Switch, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Switch } from '@topos/ui/controls.js';
 import { Lock } from '@phosphor-icons/react';
 import { useState } from 'react';
 

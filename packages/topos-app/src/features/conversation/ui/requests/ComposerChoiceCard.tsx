@@ -1,4 +1,5 @@
-import { Button, Checkbox, Input, Radio } from 'antd';
+import { Radio } from 'antd';
+import { Button, Checkbox, Input } from '@topos/ui/controls.js';
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';

@@ -1,5 +1,5 @@
 import { FileText } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { ActiveDock } from '@/features/conversation/index.js';

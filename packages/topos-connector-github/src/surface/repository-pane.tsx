@@ -1,5 +1,6 @@
 import { ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
-import { Button, Segmented } from 'antd';
+import { Segmented } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemKind } from '../reader.js';
 import type { Repository, RepositoryClient } from './client.js';

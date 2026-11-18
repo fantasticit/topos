@@ -12,7 +12,7 @@
  * `ready` 那一档整格是热区（不另设按钮）；其余两档要摆自己的动作按钮，因此**不套在
  * 按钮里**——按钮套按钮是无效的 HTML，浏览器会把它拆开，而拆法各家不同。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useRef, type ReactNode } from 'react';
 
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';

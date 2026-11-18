@@ -1,5 +1,6 @@
 import styles from '@/shared/ui/layout.module.css';
-import { Button, Layout } from 'antd';
+import { Layout } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 
 export { ShellTitlebarTools } from '@/app/shell/ShellTitlebarTools.js';

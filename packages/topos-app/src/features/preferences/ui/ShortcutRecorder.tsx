@@ -5,7 +5,7 @@ import {
 } from '@/features/preferences/model/app-shortcuts.js';
 import { conflictingCommand } from '@/features/preferences/model/shortcut-commands.js';
 import { shortcutLabel } from '@/features/preferences/ui/shortcut-label.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Trash } from '@phosphor-icons/react';
 import { useState, type KeyboardEvent } from 'react';
 import { nativeShortcutInvoke } from '../../../platform/desktop/native-shortcuts.js';

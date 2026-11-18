@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight } from '@phosphor-icons/react';
-import { Button, Select } from 'antd';
+import { Select } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { RepositoryItem } from '../reader.js';

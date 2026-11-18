@@ -1,4 +1,4 @@
-import { Button, Progress } from 'antd';
+import { Button, Progress } from '@topos/ui/controls.js';
 import { humanBytes } from '@topos/ui/shared/lib/human-bytes.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { AttachmentUpload } from './use-attachment-uploads.js';

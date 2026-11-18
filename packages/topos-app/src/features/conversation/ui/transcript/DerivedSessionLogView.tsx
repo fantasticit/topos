@@ -27,7 +27,7 @@ import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
  * `AdviceBlock` 认得的一档「宿主没给」，它会略去那一句。
  */
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Scroll } from '@phosphor-icons/react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 

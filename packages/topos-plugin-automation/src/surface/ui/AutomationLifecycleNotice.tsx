@@ -1,5 +1,5 @@
 import { AUTOMATION_LIFECYCLE_SCOPE } from '@topos/plugin-automation';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretRight, X } from '@phosphor-icons/react';
 import { useState } from 'react';
 

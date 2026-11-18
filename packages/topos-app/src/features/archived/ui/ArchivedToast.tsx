@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Archive } from '@phosphor-icons/react';
 
 import { appMessage } from '@/shared/ui/app-statics.js';

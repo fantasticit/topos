@@ -1,5 +1,6 @@
 import { MemoryReadState } from './MemoryReadState.js';
-import { Alert, Button, ConfigProvider, Switch, Tag } from 'antd';
+import { Alert, ConfigProvider, Tag } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import {
   ArrowsClockwise,
   CaretDown,

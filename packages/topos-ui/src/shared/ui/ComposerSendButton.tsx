@@ -1,4 +1,5 @@
-import { Button, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Button } from '../../illustrated/controls.js';
 import { ArrowUp } from '@phosphor-icons/react';
 
 import {

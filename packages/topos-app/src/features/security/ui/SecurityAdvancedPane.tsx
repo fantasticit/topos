@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, DatePicker, Switch } from 'antd';
+import { Alert, DatePicker } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import { DownloadSimple, FolderOpen, Trash } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import dayjs from 'dayjs';

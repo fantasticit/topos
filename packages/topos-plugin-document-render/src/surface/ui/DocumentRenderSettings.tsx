@@ -13,7 +13,7 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  * Tab 顺序即 DOM 顺序：下载页 → 重新检测 → 路径输入 → 保存 → 清空。Esc 不归本页（平台裁决）。
  */
 import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import type {

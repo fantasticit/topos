@@ -1,4 +1,4 @@
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import {
   CaretDown,
   CaretUp,

@@ -16,7 +16,7 @@ import { type ComposerQueueProps } from '@/features/conversation/model/queue/com
  * 行本身是拖拽把手；键盘用户可聚焦一行后用 Alt+↑ / Alt+↓ 完成同一件事，不额外占用
  * 两枚常驻按钮。编辑同样不在这里另造一个纯文本输入框，而是把整项交回主编辑器。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowElbowDownRight, DotsSixVertical, Pencil, Trash } from '@phosphor-icons/react';
 import {
   useState,

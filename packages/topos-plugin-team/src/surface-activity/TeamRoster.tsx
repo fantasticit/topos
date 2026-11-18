@@ -22,7 +22,7 @@
  * **没有那枚三点图标**：参考图上有，但它背后没有菜单，而一枚点了什么都不发生的按钮
  * 比少一枚更糟。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { TeamMemberActivity, TeamMemberState, TeamMemberView } from './team-activity-data.js';
 import { TeamTaskChip } from './TeamTaskChip.js';

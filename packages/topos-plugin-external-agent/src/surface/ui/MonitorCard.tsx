@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretRight } from '@phosphor-icons/react';
 import { ProviderIcon } from '../shared/ProviderIcon.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';

@@ -1,5 +1,5 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { FolderOpen, X } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';

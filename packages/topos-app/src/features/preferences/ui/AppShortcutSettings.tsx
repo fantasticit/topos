@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Input, Select } from 'antd';
+import { Select } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useState } from 'react';
 

@@ -1,6 +1,7 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { normalizedBaseUrl } from '@/features/models/model/model-channel-url.js';
-import { Alert, Button, Form, Input, Select } from 'antd';
+import { Alert, Form, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 

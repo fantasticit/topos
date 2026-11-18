@@ -1,5 +1,5 @@
 import type { ConnectorPort } from '../model/connector-port.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { X } from '@phosphor-icons/react';
 import { useState } from 'react';
 

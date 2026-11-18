@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Input, Switch } from 'antd';
+import { Alert } from 'antd';
+import { Input, Switch } from '@topos/ui/controls.js';
 import { useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import type { EditableMemoryRecord, PersistentMemoryScope } from '../model/memory-types.js';

@@ -1,6 +1,7 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ChatCircleDots } from '@phosphor-icons/react';
-import { Alert, Button, type TableProps } from 'antd';
+import { Alert, type TableProps } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState, type ComponentRef, type Key } from 'react';
 import type { LibraryRow } from '../model/library-row.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';

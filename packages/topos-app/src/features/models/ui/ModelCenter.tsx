@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd';
+import { Alert } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Plus } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';

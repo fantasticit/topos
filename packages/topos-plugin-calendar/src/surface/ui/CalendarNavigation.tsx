@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowLeft, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import type { RefObject } from 'react';
 import { dayDate, localDay, moveMonth } from '../model/calendar.js';

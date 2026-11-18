@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, DatePicker, Form, Input, Select } from 'antd';
+import { Alert, DatePicker, Form, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/zh-cn.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';

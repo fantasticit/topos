@@ -1,6 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useState } from 'react';
-import { Switch } from 'antd';
+import { Switch } from '@topos/ui/controls.js';
 import { OperationError } from './OperationError.js';
 import type { ExternalAgentPort } from '../model/types.js';
 import styles from './monitor.module.css';

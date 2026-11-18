@@ -1,5 +1,6 @@
 import { type McpSecretDraft } from '@/surface/model/mcp-secret-draft.js';
-import { Button, Input, Select, Tag } from 'antd';
+import { Select, Tag } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { useRef } from 'react';
 

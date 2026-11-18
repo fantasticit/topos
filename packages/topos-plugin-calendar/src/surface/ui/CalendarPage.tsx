@@ -1,4 +1,5 @@
-import { Alert, Button, Dropdown, Select, Tooltip } from 'antd';
+import { Alert, Dropdown, Select, Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';

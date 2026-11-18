@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Checkbox } from 'antd';
+import { Alert } from 'antd';
+import { Button, Checkbox } from '@topos/ui/controls.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import { ContextReading } from './ContextReading.js';
 import { ContextWarning } from './ContextWarning.js';

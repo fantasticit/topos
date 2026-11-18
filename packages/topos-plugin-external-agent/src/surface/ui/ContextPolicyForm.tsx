@@ -1,6 +1,7 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useState } from 'react';
-import { Alert, InputNumber, Switch } from 'antd';
+import { Alert, InputNumber } from 'antd';
+import { Switch } from '@topos/ui/controls.js';
 import type { ContextPolicy } from '../model/monitor.js';
 import type { ExternalAgentPort } from '../model/types.js';
 import styles from './monitor.module.css';

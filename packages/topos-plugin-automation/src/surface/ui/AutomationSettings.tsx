@@ -1,5 +1,6 @@
 import type { ConnectorPort } from '../model/connector-port.js';
-import { Input, Radio, Select, Switch } from 'antd';
+import { Radio, Select } from 'antd';
+import { Input, Switch } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
 import { cx } from '@topos/ui/shared/lib/cx.js';

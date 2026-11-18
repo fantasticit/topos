@@ -1,4 +1,5 @@
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { Check, Cloud } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';

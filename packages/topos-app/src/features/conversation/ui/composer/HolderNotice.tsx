@@ -2,7 +2,7 @@
  * 归属插件缺席 / 未就绪时输入区上方那张提示卡（S-APP-13a/b/c）。不可关闭；图形 + 文字，不只靠颜色。
  * 动作按 DOM 顺序在输入区之前可聚焦；输入区经 `aria-describedby` 指向这张卡的正文。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { DotsThreeCircle, WarningCircle } from '@phosphor-icons/react';
 
 import type { HolderGate } from '@/features/conversation/model/composer/holder-gate.js';

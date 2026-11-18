@@ -1,4 +1,5 @@
-import { Button, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Sliders } from '@phosphor-icons/react';
 import { useId } from 'react';
 

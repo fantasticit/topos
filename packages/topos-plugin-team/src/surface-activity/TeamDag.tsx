@@ -24,7 +24,7 @@
  * **点击固定的同时选中**：两个状态合成一个（`selected`）。分开存的话会出现"高亮固定在
  * A、详情卡却停在 B"这种屏幕上自相矛盾的一帧，而没有任何一处说得出为什么。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
 import { teamChainOf, type TeamTaskNode } from './team-activity-data.js';

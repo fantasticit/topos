@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import type { ExternalTaskView } from '../model/types.js';
 import styles from './external-agent.module.css';

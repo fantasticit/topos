@@ -119,6 +119,12 @@ export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
 
 export const NATIVE_STYLES: readonly SkinManifest[] = [
   NATIVE_SKIN,
+  nativeStyleOf('native-rubber-hose', '橡皮管动画', {
+    accent: '#AD452A',
+    secondary: '#A88C56',
+    surface: '#F7EED9',
+    text: '#35281D',
+  }),
   nativeStyleOf('native-paper', '纸张', {
     accent: '#3D2E1E',
     secondary: '#B8A48A',

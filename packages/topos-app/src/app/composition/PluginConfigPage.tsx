@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';

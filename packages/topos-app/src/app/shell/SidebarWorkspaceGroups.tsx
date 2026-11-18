@@ -1,5 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
-import { Button, Dropdown, Input } from 'antd';
+import { Dropdown } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
 

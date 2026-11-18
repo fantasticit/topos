@@ -1,5 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
-import { Button, Input, Select, Tooltip } from 'antd';
+import { Select, Tooltip } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { FolderOpen, PuzzlePiece, Robot } from '@phosphor-icons/react';
 import { useState } from 'react';
 

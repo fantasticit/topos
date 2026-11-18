@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowCounterClockwise, Folder, Trash } from '@phosphor-icons/react';
 
 import {

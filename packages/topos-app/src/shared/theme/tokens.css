@@ -1,4 +1,5 @@
 @import './palette.generated.css';
+@import '../../../../topos-ui/src/illustrated/palette.css';
 
 :root {
   /* 图片预览采用固定中性深底，避免背景页面与图片内容混在一起。 */

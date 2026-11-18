@@ -9,7 +9,7 @@
  * 一片正常的空白会让一次失败看起来像"这里确实什么都没有"，而用户没有任何办法分辨。
  * 截断同理：列不全就说出口（`control/rules/user-facing-copy.md`）。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 

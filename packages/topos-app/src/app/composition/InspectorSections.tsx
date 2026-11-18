@@ -1,5 +1,5 @@
 import { Warning } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 

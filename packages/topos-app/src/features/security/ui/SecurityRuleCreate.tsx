@@ -23,7 +23,8 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  * 工具名在这张表上是用户自己敲进去的自由文本，这里不枚举任何工具名；
  * Windows 上该填 `PowerShell` 的人自己会填。
  */
-import { Alert, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';

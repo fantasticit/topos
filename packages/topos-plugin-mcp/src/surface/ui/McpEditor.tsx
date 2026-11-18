@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, Checkbox, Input, Select, Space } from 'antd';
+import { Alert, Select, Space } from 'antd';
+import { Button, Checkbox, Input } from '@topos/ui/controls.js';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 

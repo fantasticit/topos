@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { ExecutionLogSummary, ExecutionStep } from '../model/execution-log.js';
 import styles from './execution-log.module.css';

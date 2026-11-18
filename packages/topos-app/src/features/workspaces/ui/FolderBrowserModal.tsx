@@ -10,7 +10,7 @@ import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
  * 不是空态——一片正常的空白会让一次权限失败看起来像"这个目录确实是空的"。
  * 截断与隐藏目录同理：少列了几行就说出口（`control/rules/user-facing-copy.md`）。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretUp, Folder, X } from '@phosphor-icons/react';
 
 import { cx } from '@/shared/lib/cx.js';

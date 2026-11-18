@@ -1,6 +1,7 @@
 import type { ConnectorPort } from '../model/connector-port.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
-import { Button, Card, Input, Select, Space, Switch, Tooltip } from 'antd';
+import { Card, Select, Space, Tooltip } from 'antd';
+import { Button, Input, Switch } from '@topos/ui/controls.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';

@@ -21,7 +21,7 @@
  * 成员运行时槽交回本插件（`MemberRuntimeTask.onActivity`），折成卡上的 `trail`，由 `@topos/ui` 的
  * `ProcessSteps` 画：工具与思考用转录里同一张过程卡，段落用同一种正文容器。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 

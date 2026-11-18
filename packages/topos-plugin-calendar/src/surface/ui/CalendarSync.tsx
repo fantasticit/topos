@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Space, Typography } from 'antd';
+import { Alert, Space, Typography } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { AppModal, confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { HostBridge } from '@topos/ui/rpc.js';

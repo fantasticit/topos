@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, ConfigProvider } from 'antd';
+import { Alert, ConfigProvider } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 import { AppDrawer } from '../../../shared/ui/AppOverlay.js';
 

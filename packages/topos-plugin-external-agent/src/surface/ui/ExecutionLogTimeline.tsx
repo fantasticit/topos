@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 
 import { summarizeExecutionLog, type ExecutionStep } from '../model/execution-log.js';

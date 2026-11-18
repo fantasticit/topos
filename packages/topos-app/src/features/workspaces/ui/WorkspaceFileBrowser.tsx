@@ -8,7 +8,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import { FilePreviewPane, type RetrievedPayload } from '@/features/file-preview/index.js';
 import type {

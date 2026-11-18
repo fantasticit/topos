@@ -6,7 +6,7 @@
  * `WikiPane.tsx` 顶到了本仓 500 行的上限，而它本来就自成一块：
  * 输入是快照与当前页，输出是几串可点的链接，与阅读那一路没有共享状态。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Sparkle } from '@phosphor-icons/react';
 
 import { type WikiPage, type WikiSnapshot } from '@topos/plugin-wiki/browser';

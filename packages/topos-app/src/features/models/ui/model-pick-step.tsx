@@ -1,6 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, Checkbox, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Button, Checkbox, Input } from '@topos/ui/controls.js';
 import { ArrowsClockwise, MagnifyingGlass } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 

@@ -1,5 +1,6 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Button, Modal } from 'antd';
+import { Modal } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { SkillSurfaceItem } from '../browser.js';
 import { readableSkillBody } from './markdown-body.js';

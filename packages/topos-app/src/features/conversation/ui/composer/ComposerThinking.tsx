@@ -1,4 +1,5 @@
-import { Button, Dropdown } from 'antd';
+import { Dropdown } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Brain, CaretDown, Check } from '@phosphor-icons/react';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 

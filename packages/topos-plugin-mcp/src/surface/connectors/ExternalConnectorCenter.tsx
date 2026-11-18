@@ -1,7 +1,8 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Tag } from 'antd';
+import { Alert, Form, Tag } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { ArrowLeft, BookOpen, FileText, Plug, Sliders, VideoCamera } from '@phosphor-icons/react';
 import type { McpPort, McpConnectorDefinition } from '@/surface/model/index.js';
 import { McpCenter } from '@/surface/index.js';

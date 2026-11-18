@@ -3,7 +3,7 @@ import {
   RequestConfigurationContext,
   type ConfigurationRenderer,
 } from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';

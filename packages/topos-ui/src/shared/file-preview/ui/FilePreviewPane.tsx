@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '../../../illustrated/controls.js';
 import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { appMessage } from '../../ui/app-statics.js';

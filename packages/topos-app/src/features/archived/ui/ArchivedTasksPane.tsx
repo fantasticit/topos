@@ -1,6 +1,7 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { Archive, MagnifyingGlassMinus, Trash } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

@@ -1,5 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
-import { Button, Card } from 'antd';
+import { Card } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { PencilSimple } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 

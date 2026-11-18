@@ -1,7 +1,8 @@
 import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { FileTruncationNotice } from '@topos/ui/shared/ui/FileTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
-import { Alert, ConfigProvider, Input, Select, Table, type ThemeConfig } from 'antd';
+import { Alert, ConfigProvider, Select, Table, type ThemeConfig } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import { FileMagnifyingGlass, MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 

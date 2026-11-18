@@ -1,4 +1,5 @@
-import { Alert, Button, Descriptions, Empty, Space, Tag } from 'antd';
+import { Alert, Descriptions, Empty, Space, Tag } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { ArrowLeft, ArrowsClockwise, Pencil, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';

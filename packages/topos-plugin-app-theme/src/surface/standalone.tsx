@@ -1,15 +1,7 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import {
-  Button,
-  ColorPicker,
-  ConfigProvider,
-  Input,
-  Segmented,
-  Select,
-  Slider,
-  Switch,
-} from 'antd';
+import { ColorPicker, ConfigProvider, Segmented, Select } from 'antd';
+import { Button, Input, Slider, Switch } from '@topos/ui/controls.js';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';

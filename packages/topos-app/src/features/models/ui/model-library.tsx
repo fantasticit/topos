@@ -1,4 +1,5 @@
-import { Button, Dropdown, Input, Segmented, type InputRef } from 'antd';
+import { Dropdown, Segmented, type InputRef } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { DotsThree, MagnifyingGlass } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 

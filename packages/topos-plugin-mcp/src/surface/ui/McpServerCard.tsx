@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, Popover, Tag } from 'antd';
+import { Alert, Popover, Tag } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { DotsThree, Eye, Pencil, Power, Trash, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';

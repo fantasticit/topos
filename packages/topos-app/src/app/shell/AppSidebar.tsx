@@ -1,4 +1,5 @@
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 import {
   CaretDown,

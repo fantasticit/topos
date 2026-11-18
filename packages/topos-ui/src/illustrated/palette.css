@@ -1,0 +1,62 @@
+@import './palette.generated.css';
+/* 插画控件共用的纸面与主题色；色值只在明暗主题入口定义。 */
+:root[data-control-style='illustrated'] {
+  --workspace-surface: var(--card);
+  --sidebar-surface: var(--background);
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-panel: 16px;
+  --radius-modal: 18px;
+}
+:root[data-control-style='illustrated'][data-scheme='dark'] {
+}
+:root[data-control-style='illustrated']
+  :is(
+    .ant-btn-default,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector,
+    .ant-segmented,
+    .ant-modal-content,
+    .ant-dropdown-menu,
+    .ant-notification-notice,
+    .ant-message-notice-content
+  ) {
+  border: 1.5px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+:root[data-control-style='illustrated']
+  :is(.ant-btn-primary, .ant-btn-default):not(:disabled):hover {
+  transform: translateY(-1px);
+}
+:root[data-control-style='illustrated']
+  :is(
+    .ant-modal-content,
+    .ant-dropdown-menu,
+    .ant-notification-notice,
+    .ant-message-notice-content
+  ) {
+  box-shadow: 0 6px 12px hsl(var(--foreground) / 0.12);
+}
+:root[data-control-style='illustrated'] .ant-tabs-tab-active {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+:root[data-control-style='illustrated'] ::selection {
+  background: hsl(var(--brand) / 0.25);
+}
+:root[data-control-style='illustrated'] :is(input, textarea) {
+  caret-color: hsl(var(--brand));
+}
+:root[data-control-style='illustrated'] :focus-visible {
+  outline: 2px dashed hsl(var(--foreground));
+  outline-offset: 3px;
+}
+:root[data-control-style='illustrated'][data-motion='reduce'] .ant-btn {
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-control-style='illustrated'] .ant-btn {
+    transform: none !important;
+  }
+}

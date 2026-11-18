@@ -90,6 +90,11 @@ export function applyAppearance(
   preference: SchemePreference = scheme,
 ): void {
   clearAliases(root);
+  if (appearance.skin.id === 'native-rubber-hose') {
+    root.dataset.controlStyle = 'illustrated';
+  } else {
+    delete root.dataset.controlStyle;
+  }
   root.dataset.scheme = scheme;
   root.dataset.theme = scheme;
   root.dataset.themeSource = preference;
@@ -127,6 +132,11 @@ export function applyAppearance(
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
     clearOverlay(root);
+    if (appearance.skin.id === 'native-rubber-hose') {
+      delete root.dataset.nativeStyle;
+      clearChannels(root);
+      return;
+    }
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);

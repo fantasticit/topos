@@ -1,5 +1,5 @@
 import { MagnifyingGlass, Sliders } from '@phosphor-icons/react';
-import { Button, Input } from 'antd';
+import { Button, Input } from '../../../illustrated/controls.js';
 import type { ReactNode } from 'react';
 
 import { matchingAssets, type LaunchpadAsset } from '../model/launchpad-asset.js';

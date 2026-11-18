@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { CaretDown, CaretRight, Check, File, Folder, LinkSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type {
   WorkspaceBrowserEntry as Entry,

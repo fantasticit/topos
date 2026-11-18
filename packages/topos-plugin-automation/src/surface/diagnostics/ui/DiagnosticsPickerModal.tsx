@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input } from 'antd';
+import { Button, Checkbox, Input } from '@topos/ui/controls.js';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';

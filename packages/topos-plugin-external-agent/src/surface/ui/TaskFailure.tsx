@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import { retryTextOf, retryDisabled } from '../model/task-view.js';
 import { OperationError } from './OperationError.js';
