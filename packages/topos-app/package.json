@@ -55,6 +55,7 @@
     "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
+    "border-beam": "^1.4.1",
     "dayjs": "^1.11.11",
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.56.0",
