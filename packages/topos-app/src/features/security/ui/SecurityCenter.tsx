@@ -1,5 +1,6 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button } from 'antd';
+import { Alert } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { FileText, ListChecks, ShieldCheck, Sliders } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 

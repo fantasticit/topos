@@ -24,7 +24,7 @@
  * 真正立着的那一份**（`sidePreviewId`），不是"我们是不是刚打开过它"——本仓真出现过
  * 互斥逻辑盯错了状态、判据恒假、一次都没触发。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

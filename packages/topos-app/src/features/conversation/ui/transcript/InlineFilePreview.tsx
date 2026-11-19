@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretRight, Sidebar } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 

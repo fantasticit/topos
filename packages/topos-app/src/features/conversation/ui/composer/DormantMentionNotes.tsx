@@ -2,7 +2,7 @@
  * `@` 列表底部的「提供 @ 选项的插件已停用」说明（S-APP-17）。判据来自插件目录，平台不写死任何插件；
  * 不弹窗、不拦发送、不进转录——手打的 `@<名字>` 仍按普通文字发给当前模型。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import {
   dormantMentionTextOf,

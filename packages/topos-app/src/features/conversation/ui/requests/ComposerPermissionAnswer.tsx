@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Button, Select } from 'antd';
+import { Select } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ShieldWarning } from '@phosphor-icons/react';
 import type { PermissionRequest } from '@topos/core/protocol';
 import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';

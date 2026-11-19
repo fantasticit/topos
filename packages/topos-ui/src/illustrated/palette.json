@@ -1,0 +1,23 @@
+{
+  "light": {
+    "background": "43 43% 82%",
+    "card": "43 63% 91%",
+    "foreground": "25 29% 16%",
+    "muted": "42 38% 79%",
+    "accent": "12 61% 42%",
+    "brand": "12 61% 42%",
+    "border": "27 29% 37%",
+    "subtle": "28 29% 34%",
+    "illustration-paper": "#f1e1b8"
+  },
+  "dark": {
+    "background": "116 10% 12%",
+    "card": "90 10% 15%",
+    "foreground": "42 69% 86%",
+    "muted": "85 11% 24%",
+    "accent": "35 69% 66%",
+    "brand": "35 69% 66%",
+    "border": "42 18% 44%",
+    "subtle": "41 30% 70%"
+  }
+}

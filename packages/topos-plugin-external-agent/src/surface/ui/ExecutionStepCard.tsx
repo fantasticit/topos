@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretRight, CircleDashed, CircleNotch, Warning } from '@phosphor-icons/react';
 
 import { cx } from '@topos/ui/shared/lib/cx.js';

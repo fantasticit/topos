@@ -1,4 +1,5 @@
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
+import { Alert, Form, InputNumber, Select } from 'antd';
+import { Button, Checkbox, Input } from '@topos/ui/controls.js';
 import { ArrowCounterClockwise, CaretRight } from '@phosphor-icons/react';
 import { useId, useState, type ReactNode } from 'react';
 import { validateThinking, type ThinkingConfig } from '@topos/core/thinking';

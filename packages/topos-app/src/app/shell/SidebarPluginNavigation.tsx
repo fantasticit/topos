@@ -1,4 +1,5 @@
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Check, DotsThree } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 

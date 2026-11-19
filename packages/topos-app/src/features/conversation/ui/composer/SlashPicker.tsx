@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect } from 'react';
 
 import { revealInView } from '@/features/launchpad/index.js';

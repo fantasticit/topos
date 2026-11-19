@@ -1,4 +1,5 @@
-import { Button, Input, Segmented } from 'antd';
+import { Segmented } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useState, type ReactNode } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 

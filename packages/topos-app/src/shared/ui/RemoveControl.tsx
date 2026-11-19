@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { Trash } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 

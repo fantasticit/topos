@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Form, Select, Switch } from 'antd';
+import { Form, Select } from 'antd';
+import { Switch } from '@topos/ui/controls.js';
 import type { AssistantProfile } from '../model/assistant-types.js';
 
 /** 执行配置与通道开关放在同一设置窗口，不再打开助理管理。 */

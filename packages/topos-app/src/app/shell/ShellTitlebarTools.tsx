@@ -5,7 +5,8 @@ import {
   NotePencil,
   SidebarSimple,
 } from '@phosphor-icons/react';
-import { Button, Dropdown } from 'antd';
+import { Dropdown } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
 import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js';

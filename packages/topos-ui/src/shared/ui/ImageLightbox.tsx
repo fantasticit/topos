@@ -28,7 +28,8 @@
  * 位移与补间由样式表撤掉（`transition: none`），**不在这里判 `matchMedia`**：判两遍
  * 就有两处判据，其中一处迟早漏档。
  */
-import { Button, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Button } from '../../illustrated/controls.js';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,

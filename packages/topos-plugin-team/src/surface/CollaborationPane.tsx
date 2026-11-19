@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd';
+import { Alert } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -547,9 +548,8 @@ export function CollaborationPane(props: {
               icon={<Plus size={14} />}
               data-pane-action={visibleTab}
               onClick={runAction}
-            >
-              {TAB_ACTIONS[visibleTab]}
-            </Button>
+              children={TAB_ACTIONS[visibleTab]}
+            />
           ) : null
         }
         onTabClick={(key) => setTab(key as CollaborationTab)}

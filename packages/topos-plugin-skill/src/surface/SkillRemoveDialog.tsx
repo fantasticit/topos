@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Button, Modal } from 'antd';
+import { Modal } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useRef } from 'react';
 
 import type { SkillSurfaceItem } from '../browser.js';

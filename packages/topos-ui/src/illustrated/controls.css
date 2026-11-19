@@ -1,0 +1,167 @@
+@import './supplemental.css';
+
+.illustrated-art {
+  position: relative;
+  display: inline-block;
+  aspect-ratio: 10 / 7;
+  align-self: center;
+  pointer-events: none;
+  flex: none;
+}
+.illustrated-art > * {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.illustrated-art:not([data-ready='true']) {
+  display: none;
+}
+.illustrated-control {
+  display: contents;
+}
+.illustrated-control[data-enabled='true'] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.illustrated-control[data-enabled='true']:has(:focus-visible) {
+  outline: 2px solid hsl(var(--brand));
+  outline-offset: 4px;
+  border-radius: var(--radius-control);
+}
+.illustrated-control.illustrated-control-input[data-enabled='true']:has(:focus-visible) {
+  outline: none;
+}
+.illustrated-control[data-enabled='true']:has(:disabled),
+.illustrated-control[data-enabled='true']:has([aria-disabled='true']) {
+  opacity: 0.55;
+}
+.illustrated-control-toggle:has([data-ready='true']) {
+  width: 130px;
+  height: 91px;
+  flex: none;
+}
+.illustrated-control-toggle .illustrated-art {
+  width: 130px;
+  height: 91px;
+}
+.illustrated-control-toggle:has([data-ready='true']) > .ant-switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 1;
+}
+.illustrated-control-slider {
+  display: flex;
+  width: 240px;
+}
+.illustrated-control-slider .illustrated-art {
+  width: 100%;
+}
+.illustrated-control-slider:has([data-ready='true']) > .ant-slider {
+  position: absolute;
+  left: 51%;
+  right: 2%;
+  top: 64%;
+  width: auto !important;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+}
+.illustrated-control-slider:not(:has([data-ready='true'])) > .ant-slider {
+  flex: 1;
+}
+.illustrated-control-checkbox .illustrated-art {
+  width: 64px;
+}
+.illustrated-control-checkbox:has([data-ready='true']) > .ant-checkbox-wrapper {
+  min-height: 45px;
+  margin-left: -64px;
+  padding-left: 64px;
+}
+.illustrated-control-checkbox:has([data-ready='true']) .ant-checkbox {
+  position: absolute;
+  left: 0;
+  width: 64px;
+  height: 45px;
+  opacity: 0;
+}
+.illustrated-control-input {
+  display: flex;
+  width: 100%;
+}
+.illustrated-control-input:has([data-ready='true']) {
+  gap: 8px;
+}
+.illustrated-control-input .illustrated-art {
+  width: 48px;
+  height: 34px;
+}
+.illustrated-control-input > .ant-input {
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+}
+.illustrated-control-input > :is(.ant-input-affix-wrapper, .ant-input-group-wrapper) {
+  flex: 1;
+  min-width: 0;
+}
+.illustrated-control-input > .ant-input-group-wrapper {
+  width: 0;
+}
+.illustrated-control-progress {
+  display: flex;
+  width: 220px;
+}
+.illustrated-control-progress .illustrated-art {
+  width: 100%;
+}
+.illustrated-control-progress:has([data-ready='true']) > .ant-progress {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.illustrated-button.ant-btn {
+  height: auto;
+  min-height: 56px;
+  padding-block: 4px;
+}
+.illustrated-button .illustrated-art {
+  width: 68px;
+}
+.illustrated-button-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.illustrated-button-compact.ant-btn {
+  min-height: 36px;
+  padding-block: 2px;
+}
+.illustrated-button-compact .illustrated-art {
+  width: 40px;
+}
+.illustrated-button-compact.ant-btn-sm {
+  min-height: 32px;
+}
+.illustrated-control-toggle:has(.ant-switch-small):has([data-ready='true']),
+.illustrated-control-toggle:has(.ant-switch-small) .illustrated-art {
+  width: 90px;
+  height: 63px;
+}
+@media (max-width: 620px) {
+  .illustrated-control-slider {
+    width: min(200px, 100%);
+  }
+  .illustrated-control-toggle:has([data-ready='true']),
+  .illustrated-control-toggle .illustrated-art {
+    width: 105px;
+    height: 74px;
+  }
+}

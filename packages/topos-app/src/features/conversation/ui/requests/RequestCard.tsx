@@ -1,5 +1,6 @@
 import { approvalViolationTarget } from '@/features/conversation/model/requests/approval-presentation.js';
-import { Button, Card, Space, Tag, Typography } from 'antd';
+import { Card, Space, Tag, Typography } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ChatCircleDots, CheckCircle, Prohibit, ShieldWarning } from '@phosphor-icons/react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { RequestPrompt } from '@/features/conversation/ui/requests/RequestPrompt.js';

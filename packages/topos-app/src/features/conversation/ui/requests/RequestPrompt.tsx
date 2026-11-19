@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import styles from '@/features/conversation/ui/requests/composer-answer.module.css';

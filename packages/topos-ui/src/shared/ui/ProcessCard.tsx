@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '../../illustrated/controls.js';
 import type { ReactNode } from 'react';
 
 import { firstNonEmpty, processIdentityOf, processTitle } from '../lib/agent-identity.js';

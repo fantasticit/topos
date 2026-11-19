@@ -6,7 +6,8 @@ import {
   type ConnectorDefinition,
   type ConnectorListing,
 } from '../model/connector-types.js';
-import { Alert, Button, Empty, Input, Select, Tag } from 'antd';
+import { Alert, Empty, Select, Tag } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';

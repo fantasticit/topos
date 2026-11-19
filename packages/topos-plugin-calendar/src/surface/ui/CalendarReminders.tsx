@@ -1,4 +1,5 @@
-import { Alert, Button, Card } from 'antd';
+import { Alert, Card } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { CalendarNotificationPort } from '../model/notifications.js';
 import { calendarItems } from '../data/calendar-response.js';
 import { useEffect, useRef, useState } from 'react';

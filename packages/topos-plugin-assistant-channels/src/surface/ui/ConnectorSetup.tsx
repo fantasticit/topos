@@ -6,7 +6,8 @@ import {
   type ConnectorDefinition,
   type ConnectorDraft,
 } from '../model/connector-types.js';
-import { Alert, Button, Form, Input, QRCode, Result, Select, Switch } from 'antd';
+import { Alert, Form, QRCode, Result, Select } from 'antd';
+import { Button, Input, Switch } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';

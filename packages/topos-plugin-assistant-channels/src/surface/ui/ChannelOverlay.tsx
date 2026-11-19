@@ -1,7 +1,8 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button, Empty, Select, Switch } from 'antd';
+import { Alert, Empty, Select } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomSurfaceId, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';

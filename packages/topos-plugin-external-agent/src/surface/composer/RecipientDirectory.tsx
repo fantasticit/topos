@@ -1,4 +1,4 @@
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { Folder } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { pathTail } from './external-grant.js';

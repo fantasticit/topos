@@ -1,4 +1,5 @@
-import { Alert, Button, Popconfirm, Space } from 'antd';
+import { Alert, Popconfirm, Space } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState } from 'react';
 import { appNotification } from '@/shared/ui/app-statics.js';
 import type { UiSession } from '@/features/conversation/model/index.js';

@@ -1,6 +1,7 @@
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button, Space } from 'antd';
+import { Alert, Space } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowsClockwise, Plus, UploadSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 

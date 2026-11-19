@@ -1,5 +1,5 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { DownloadSimple, FolderOpen } from '@phosphor-icons/react';
 import { useState } from 'react';
 

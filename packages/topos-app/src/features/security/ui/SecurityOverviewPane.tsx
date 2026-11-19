@@ -1,4 +1,5 @@
-import { Alert, Button, Select, Tag } from 'antd';
+import { Alert, Select, Tag } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowSquareOut, ShieldCheck, ShieldWarning, Stack } from '@phosphor-icons/react';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useState } from 'react';

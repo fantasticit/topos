@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as PointerEvent_ } from 'react';
-import { Button, Switch, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import { ArrowsOut, Minus, Plus } from '@phosphor-icons/react';
 import type { WikiSnapshot } from '@topos/plugin-wiki/browser';
 import { layoutGraph, type Point } from '../model/graph-layout.js';

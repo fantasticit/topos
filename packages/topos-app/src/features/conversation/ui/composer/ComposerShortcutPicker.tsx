@@ -1,4 +1,5 @@
-import { Button, Popover, Radio, Space } from 'antd';
+import { Popover, Radio, Space } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretDown } from '@phosphor-icons/react';
 import { useState } from 'react';
 

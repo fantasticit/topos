@@ -201,7 +201,11 @@ function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
   const row = value as Record<string, unknown>;
   return row.kind === 'topos.surface.appearance' &&
     (row.scheme === 'light' || row.scheme === 'dark') &&
-    (row.backgroundImage === 'on' || row.backgroundImage === 'off')
+    (row.backgroundImage === 'on' || row.backgroundImage === 'off') &&
+    (row.controlStyle === undefined ||
+      row.controlStyle === 'default' ||
+      row.controlStyle === 'illustrated') &&
+    (row.motion === undefined || row.motion === 'system' || row.motion === 'reduce')
     ? (value as SurfaceAppearancePush)
     : null;
 }

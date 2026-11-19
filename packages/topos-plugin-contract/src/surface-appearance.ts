@@ -3,6 +3,9 @@ export interface SurfaceAppearancePush {
   readonly kind: 'topos.surface.appearance';
   readonly scheme: 'light' | 'dark';
   readonly backgroundImage: 'on' | 'off';
+  /** 通用控件外观；旧消息缺席时恢复默认。 */
+  readonly controlStyle?: 'default' | 'illustrated';
+  readonly motion?: 'system' | 'reduce';
   /** 同一端口内递增；区分 A→B→A 时外观值相同的两次推送。 */
   readonly revision?: number;
 }

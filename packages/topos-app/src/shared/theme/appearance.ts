@@ -1,6 +1,7 @@
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
   NATIVE_SKIN,
+  isIllustratedSkin,
   SKIN_ALIAS_KEYS,
   hexToChannel,
   nativeStyleKey,
@@ -90,6 +91,11 @@ export function applyAppearance(
   preference: SchemePreference = scheme,
 ): void {
   clearAliases(root);
+  if (isIllustratedSkin(appearance.skin)) {
+    root.dataset.controlStyle = 'illustrated';
+  } else {
+    delete root.dataset.controlStyle;
+  }
   root.dataset.scheme = scheme;
   root.dataset.theme = scheme;
   root.dataset.themeSource = preference;
@@ -127,6 +133,11 @@ export function applyAppearance(
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
     clearOverlay(root);
+    if (isIllustratedSkin(appearance.skin)) {
+      delete root.dataset.nativeStyle;
+      clearChannels(root);
+      return;
+    }
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);

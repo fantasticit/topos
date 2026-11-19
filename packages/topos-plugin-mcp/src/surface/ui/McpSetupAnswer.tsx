@@ -1,6 +1,7 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button, Space } from 'antd';
+import { Alert, Space } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState } from 'react';
 import type { InputRequest } from '@topos/core/protocol';
 import { McpEditor, emptyMcpEditor, mcpEditorOf, type McpEditorState } from './McpEditor.js';

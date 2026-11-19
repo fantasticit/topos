@@ -164,7 +164,7 @@
   grid-row: 3;
 }
 
-.uploading > :global(.ant-progress) {
+:is(.uploading, .uploading > :global(.illustrated-control)) > :global(.ant-progress) {
   grid-column: 1 / -1;
   grid-row: 2;
 }

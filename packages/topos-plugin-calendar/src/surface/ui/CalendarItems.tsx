@@ -1,4 +1,5 @@
-import { Button, Checkbox, Dropdown, Empty, Tag } from 'antd';
+import { Dropdown, Empty, Tag } from 'antd';
+import { Button, Checkbox } from '@topos/ui/controls.js';
 import { DotsThree } from '@phosphor-icons/react';
 import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
 import { dayDate, type CalendarItem } from '../model/calendar.js';

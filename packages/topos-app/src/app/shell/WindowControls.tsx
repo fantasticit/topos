@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CopySimple, Minus, Square, X } from '@phosphor-icons/react';
 import { createPortal } from 'react-dom';
 

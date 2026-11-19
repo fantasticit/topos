@@ -1,0 +1,31 @@
+{
+  "source": "https://github.com/finktheartist/rubber-hose-ui",
+  "commit": "9608c12ca34057ad5ebfd64d88f9bc0194df6c2c",
+  "modification": "原文件正文不变，包裹 ESM register 函数，仅在选中主题时注册和解码。",
+  "files": [
+    {
+      "component": "button",
+      "sha256": "038b2ded6b0541ca23e9727c64d2e00c086f503e4a4137a764c1a3c4c8bff622"
+    },
+    {
+      "component": "toggle",
+      "sha256": "4264343a1a8994db593b3214233f8eda6750a08285e2fca8e0760b44e75d9e06"
+    },
+    {
+      "component": "slider",
+      "sha256": "a549087a04ba4df7307d8b1f500f861a9b3013563926528c3360fa5aff9a4de7"
+    },
+    {
+      "component": "checkbox",
+      "sha256": "b03385cf50aef6ff30951fd5485305cec92bc561ad03a6b0a71311d32fa82843"
+    },
+    {
+      "component": "input",
+      "sha256": "079b1746515a2c8c561cf78f2738698c3290aa7e641c13d48f5f9043a39bcaba"
+    },
+    {
+      "component": "progress",
+      "sha256": "832040eddd0317beebb084f08f7624782991307c6b1dd453d59e303c8b47697b"
+    }
+  ]
+}

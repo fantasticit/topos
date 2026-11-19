@@ -8,7 +8,8 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  * 运行时那张表与它的说明在 `agent-runtime-choices.ts`：它们是纯函数，
  * 「表里有没有那个新路径」这条性质因此断言得到，不必先渲染一个表单。
  */
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { FolderOpen, Terminal } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import type { AgentRuntimeOption } from '@topos/ui/surface.js';

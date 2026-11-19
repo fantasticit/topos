@@ -1,34 +1,20 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
-import { createElement, useSyncExternalStore, type ReactNode } from 'react';
-import { ConfigProvider, type ThemeConfig } from 'antd';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import { createElement, type ReactNode } from 'react';
+import { theme, type ThemeConfig } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-
-function subscribeAppearance(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-scheme', 'style'],
-  });
-  return () => observer.disconnect();
-}
-
-function appearanceSnapshot() {
-  const root = document.documentElement;
-  return `${root.dataset.scheme ?? ''}:${root.style.getPropertyValue('--type-size')}`;
-}
 
 /** 嵌入页面共享宿主文档的外观标记，仅更新配置，不卸载页面或提醒。 */
 export function CalendarAppearance(props: { initialTheme: ThemeConfig; children: ReactNode }) {
-  const snapshot = useSyncExternalStore(subscribeAppearance, appearanceSnapshot, () => '');
-  const [scheme, size] = snapshot.split(':');
-  const theme =
-    scheme === 'dark' || scheme === 'light'
-      ? antdTheme(scheme, Number.parseFloat(size ?? '') || undefined)
-      : props.initialTheme;
   return createElement(
-    ConfigProvider,
-    { locale: zhCN, theme, button: { autoInsertSpace: false } },
+    SurfaceConfigProvider,
+    {
+      locale: zhCN,
+      scheme: props.initialTheme.algorithm === theme.darkAlgorithm ? 'dark' : 'light',
+      typeSize: props.initialTheme.token?.fontSize,
+      button: { autoInsertSpace: false },
+    },
     props.children,
   );
 }

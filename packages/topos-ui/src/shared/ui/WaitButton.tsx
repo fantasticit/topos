@@ -1,4 +1,5 @@
-import { Button, Spin, type ButtonProps } from 'antd';
+import { Spin, type ButtonProps } from 'antd';
+import { Button } from '../../illustrated/controls.js';
 import { useWaitIndicator } from './use-wait-indicator.js';
 import styles from './wait-feedback.module.css';
 

@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 
 export function RestoreFailedPrompt(props: {

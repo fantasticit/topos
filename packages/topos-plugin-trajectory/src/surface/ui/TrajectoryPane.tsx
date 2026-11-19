@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { trajectoryOf, type TrajectoryRecord } from '../../model/trajectory-model.js';
 import { filterTrajectory } from '../../model/trajectory-search.js';

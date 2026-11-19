@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 
 export function HandoffControl(props: {

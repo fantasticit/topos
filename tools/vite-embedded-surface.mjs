@@ -114,18 +114,22 @@ function scopePageCss(postcss, source) {
     if (insideKeyframes(rule)) {
       return;
     }
-    if (rule.selectors.every(isDocumentShellSelector)) {
+    const selectors = rule.selectors.filter((selector) => !isDocumentShellSelector(selector));
+    if (selectors.length === 0) {
       rule.remove();
       return;
     }
-    rule.selectors = rule.selectors.map(scopeSelector);
+    rule.selectors = selectors.map(scopeSelector);
   });
   return root.toString();
 }
 
 function isDocumentShellSelector(selector) {
-  return /^(?::root|html|body|#root)(?:\[data-surface-page=['"]true['"]\])?$/u.test(
-    selector.trim(),
+  const value = selector.trim();
+  // 文档主题由宿主提供；备用配色不能变成每个插件根自己的变量。
+  return (
+    /^:root(?:\[[^\]]+\]|:not\([^()]*\))*$/u.test(value) ||
+    /^(?:html|body|#root)(?:\[data-surface-page=['"]true['"]\])?$/u.test(value)
   );
 }
 

@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Input } from 'antd';
+import { Alert } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import { useRef, useState } from 'react';
 
 import styles from './preference-form.module.css';

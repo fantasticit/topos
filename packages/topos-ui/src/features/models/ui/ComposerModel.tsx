@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '../../../illustrated/controls.js';
 import { CaretDown, Check, Pencil } from '@phosphor-icons/react';
 import { useState } from 'react';
 

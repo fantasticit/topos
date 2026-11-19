@@ -4,7 +4,7 @@
   gap: 8px;
 }
 
-.choices > :global(.ant-checkbox-wrapper),
+:is(.choices, .choices > :global(.illustrated-control)) > :global(.ant-checkbox-wrapper),
 .customOption {
   min-height: 36px;
   min-width: 0;
@@ -15,7 +15,7 @@
   background: hsl(var(--foreground) / 0.025);
 }
 
-.choices > :global(.ant-checkbox-wrapper-checked) {
+:is(.choices, .choices > :global(.illustrated-control)) > :global(.ant-checkbox-wrapper-checked) {
   border-color: hsl(var(--foreground) / 0.48);
 }
 
@@ -122,7 +122,7 @@
 }
 
 @media (pointer: coarse) {
-  .choices > :global(.ant-checkbox-wrapper),
+  :is(.choices, .choices > :global(.illustrated-control)) > :global(.ant-checkbox-wrapper),
   .customOption {
     min-height: 44px;
   }

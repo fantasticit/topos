@@ -1,7 +1,7 @@
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/conversation-search.module.css';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { Input } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useDeferredValue, useMemo, useState } from 'react';
 

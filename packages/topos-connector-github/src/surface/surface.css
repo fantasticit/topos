@@ -1,10 +1,13 @@
+/* 独立插件文档不绘制窗口底色，宿主工作区持有背景。 */
+html,
 body {
   margin: 0;
+  background: transparent;
 }
 #repository-pane {
   height: 100dvh;
   overflow: hidden;
-  background: hsl(var(--card));
+  background: transparent;
   color: hsl(var(--foreground));
   font-family: var(--font, system-ui, sans-serif);
   font-size: var(--type-size, 14px);

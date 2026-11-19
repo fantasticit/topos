@@ -1,4 +1,5 @@
-import { Button, Empty, Tag } from 'antd';
+import { Empty, Tag } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 
 import type { SecurityAuditEvent } from '@topos/core/protocol';
 

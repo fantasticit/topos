@@ -12,7 +12,7 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  * 说得出哪一份作数——而这正是「同一类东西用同一套视觉语言」
  * （`control/rules/ux-design-principles.md` §4.2）要防的形态。
  */
-import { Button, Input } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { AgentAvatar, useAgentAvatar } from '@topos/ui/agent.js';

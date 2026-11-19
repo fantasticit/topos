@@ -1,5 +1,5 @@
 import type { SummonRef } from '@topos/core/protocol';
-import { Button, Input } from 'antd';
+import { Button, Input } from '../../../illustrated/controls.js';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';

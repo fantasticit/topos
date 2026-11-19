@@ -1,5 +1,5 @@
 import type { SummonRef } from '@topos/core/protocol';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';

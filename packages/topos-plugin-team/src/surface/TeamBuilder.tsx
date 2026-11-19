@@ -1,5 +1,6 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { ArrowRight, DotsSixVertical, Plus, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';

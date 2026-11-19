@@ -2,7 +2,7 @@
  * 配置页的两节：「搜索服务」与「网络连接」（S-WEB-02 ～ 05）。每节一行状态 + 若干字段；字段说明在左、控件在右，
  * 窄窗口单列（容器查询）。界面不出现配置键名、环境变量名与错误码（design §2.3）。
  */
-import { Checkbox, Input, Switch } from 'antd';
+import { Checkbox, Input, Switch } from '@topos/ui/controls.js';
 import { useId, type ReactNode } from 'react';
 
 import type { WebSettingsRejection, WebSettingsSaveResult } from '../../settings-contract.js';

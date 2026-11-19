@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CheckCircle, CircleDashed, XCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 

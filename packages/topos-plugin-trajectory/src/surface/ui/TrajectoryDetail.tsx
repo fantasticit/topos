@@ -1,6 +1,6 @@
 import { X } from '@phosphor-icons/react';
 import { MentionText } from '@topos/ui/shared/ui/MentionText.js';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState, type ComponentType } from 'react';
 import type { TrajectoryRecord } from '../../model/trajectory-model.js';
 import type { TrajectoryCodePreviewProps } from './TrajectoryPane.js';

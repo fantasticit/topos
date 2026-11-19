@@ -1,5 +1,6 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Alert, Button } from 'antd';
+import { Alert } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { MagnifyingGlass, Tray, WarningCircle } from '@phosphor-icons/react';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
 import { ErrorDetails, OperationError } from './OperationError.js';

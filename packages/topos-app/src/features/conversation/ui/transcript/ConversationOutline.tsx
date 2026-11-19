@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import type { TranscriptBlock } from '@/features/conversation/model/transcript/transcript-types.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import styles from './conversation-outline.module.css';

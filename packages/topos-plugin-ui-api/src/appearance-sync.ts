@@ -17,6 +17,17 @@ export function createAppearanceSync(root: HTMLElement, waitForThemeCommit: bool
     if (root.dataset['bgImage'] !== latest.backgroundImage) {
       root.dataset['bgImage'] = latest.backgroundImage;
     }
+    if (latest.controlStyle === 'illustrated') {
+      if (root.dataset['controlStyle'] !== 'illustrated') {
+        root.dataset['controlStyle'] = 'illustrated';
+      }
+    } else {
+      delete root.dataset['controlStyle'];
+    }
+    const motion = latest.motion === 'reduce' ? 'reduce' : 'system';
+    if (root.dataset['motion'] !== motion) {
+      root.dataset['motion'] = motion;
+    }
     if (root.style.colorScheme !== latest.scheme) {
       root.style.colorScheme = latest.scheme;
     }
@@ -58,7 +69,7 @@ export function createAppearanceSync(root: HTMLElement, waitForThemeCommit: bool
       paint();
       observer.observe(root, {
         attributes: true,
-        attributeFilter: ['data-scheme', 'data-bg-image'],
+        attributeFilter: ['data-scheme', 'data-bg-image', 'data-control-style', 'data-motion'],
       });
       return awaitThemeCommit(identity);
     },

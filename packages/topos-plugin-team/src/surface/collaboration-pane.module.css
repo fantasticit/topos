@@ -1,9 +1,6 @@
 /*
- * **整块协作面是一张内容面（`--surface-content`），不是窗口底（`--background`）。**
- *
- * **用户设了图片主题时这张面让开**，底由工作纸画一次（那一格的裁决写在 `tokens.css`
- * 的 `--surface-content`）。它此前刷的是不透明的 `--card`，把整块面盖得严严实实，
- * 用户报的「agent 协作中心整体都看不到壁纸」就是这个。
+ * **协作目录不重复铺底，背景只由宿主工作区绘制。**
+ * 图片主题因此连续可见，无图片时也不另叠一张主题色块。
  *
  * 它右边紧挨着的是应用的主导航，那一栏用的是窗口底色。两边都用同一档灰时，协作面看上去
  * 像是主导航的延伸，而它其实是"打开的那件东西"。
@@ -25,7 +22,7 @@
   min-height: 100%;
   flex-direction: column;
   overflow: visible;
-  background: var(--surface-content);
+  background: transparent;
   color: hsl(var(--foreground));
   container-type: inline-size;
   container-name: collaboration;

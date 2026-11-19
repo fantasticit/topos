@@ -17,7 +17,7 @@
  * **这次重做不碰默认给多少**：档位与额外目录来自 `DIRECT_MENTION_GRANT`，那两个常量
  * 与运行时"不给 access 即最宽档"逐字对齐，由 `external-grant.test.ts` 守着。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { CaretDown, ShieldWarning, Sliders, Warning } from '@phosphor-icons/react';
 import { useState } from 'react';
 

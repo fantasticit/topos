@@ -471,9 +471,9 @@ main[data-appearance-theme-context] section h2 {
   min-width: 0;
 }
 
-.setting-control > .ant-input,
+:is(.setting-control, .setting-control > .illustrated-control) > .ant-input,
 .setting-control > .ant-select,
-.setting-control > .ant-slider {
+:is(.setting-control, .setting-control > .illustrated-control) > .ant-slider {
   width: 100%;
 }
 

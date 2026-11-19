@@ -11,7 +11,9 @@ export function pushSurfaceAppearance(
   const push = () => {
     const scheme = root.dataset['scheme'] === 'dark' ? 'dark' : 'light';
     const backgroundImage = root.dataset['bgImage'] === 'on' ? 'on' : 'off';
-    const next = `${scheme}:${backgroundImage}`;
+    const controlStyle = root.dataset['controlStyle'] === 'illustrated' ? 'illustrated' : 'default';
+    const motion = root.dataset['motion'] === 'reduce' ? 'reduce' : 'system';
+    const next = `${scheme}:${backgroundImage}:${controlStyle}:${motion}`;
     if (next === last) {
       return;
     }
@@ -22,6 +24,8 @@ export function pushSurfaceAppearance(
       kind: 'topos.surface.appearance',
       scheme,
       backgroundImage,
+      controlStyle,
+      motion,
       revision,
     };
     port.postMessage(message);
@@ -29,7 +33,7 @@ export function pushSurfaceAppearance(
   const observer = new MutationObserver(push);
   observer.observe(root, {
     attributes: true,
-    attributeFilter: ['data-scheme', 'data-bg-image'],
+    attributeFilter: ['data-scheme', 'data-bg-image', 'data-control-style', 'data-motion'],
   });
   push();
   return () => observer.disconnect();

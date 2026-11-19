@@ -1,0 +1,95 @@
+@import './palette.generated.css';
+/* 插画控件共用的纸面与主题色；色值只在明暗主题入口定义。 */
+:root[data-control-style='illustrated'] {
+  --sidebar-surface: var(--background);
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-panel: 16px;
+  --radius-modal: 18px;
+}
+/* 工作区背景沿用内置主题，优先于通用暗色档的表面别名。 */
+:root[data-control-style='illustrated'][data-scheme] {
+  --workspace-surface: var(--native-workspace-surface, var(--card));
+}
+:root[data-control-style='illustrated']
+  :is(
+    .ant-btn-default,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector,
+    .ant-segmented,
+    .ant-modal-content,
+    .ant-dropdown-menu,
+    .ant-notification-notice,
+    .ant-message-notice-content
+  ) {
+  border: 1.5px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+:root[data-control-style='illustrated']
+  :is(.ant-btn-primary, .ant-btn-default):not(:disabled):hover {
+  transform: translateY(-1px);
+}
+:root[data-control-style='illustrated']
+  :is(
+    .ant-modal-content,
+    .ant-dropdown-menu,
+    .ant-notification-notice,
+    .ant-message-notice-content
+  ) {
+  box-shadow: 0 6px 12px hsl(var(--foreground) / 0.12);
+}
+:root[data-control-style='illustrated'] .ant-tabs-tab-active {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+:root[data-control-style='illustrated'] ::selection {
+  background: hsl(var(--brand) / 0.25);
+}
+:root[data-control-style='illustrated'] :is(input, textarea) {
+  caret-color: hsl(var(--brand));
+}
+:root[data-control-style='illustrated']
+  :focus-visible:not([contenteditable]):not(.illustrated-control[data-enabled='true'] *):not(
+    .ant-input-affix-wrapper input
+  ) {
+  outline: 2px solid hsl(var(--brand));
+  outline-offset: 3px;
+}
+:root[data-control-style='illustrated'][data-motion='reduce'] .ant-btn {
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-control-style='illustrated'] .ant-btn {
+    transform: none !important;
+  }
+}
+
+/* 复合输入由外壳统一表达边界，内部输入不能重复描边。 */
+:root[data-control-style='illustrated'] .ant-input-affix-wrapper > .ant-input {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 正文编辑器沿用其容器的焦点反馈，不能给编辑内容再套一层外框。 */
+:root[data-control-style='illustrated'] [contenteditable]:focus-visible {
+  outline: none;
+}
+
+/* 紧凑开关保留原始尺寸和语义，也沿用当前主题的色板。 */
+:root[data-control-style='illustrated'] .ant-switch,
+:root[data-control-style='illustrated'] .ant-switch:not(.ant-switch-disabled):hover {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted));
+}
+:root[data-control-style='illustrated'] .ant-switch.ant-switch-checked,
+:root[data-control-style='illustrated']
+  .ant-switch.ant-switch-checked:not(.ant-switch-disabled):hover {
+  background: hsl(var(--brand));
+}
+:root[data-control-style='illustrated'] .ant-switch .ant-switch-handle::before {
+  border: 1px solid hsl(var(--foreground));
+  background: hsl(var(--card));
+  box-shadow: none;
+}

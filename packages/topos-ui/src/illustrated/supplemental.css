@@ -1,0 +1,62 @@
+@import '@topos/rubber-hose-assets/sprites.css';
+
+/* 保留原控件的键盘、选中与浮层语义，紧凑位置直接使用上游独立图层。 */
+:root[data-control-style='illustrated'] .ant-radio-wrapper .ant-radio {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: var(--hose-radio-1) center / contain no-repeat;
+  box-shadow: none;
+}
+:root[data-control-style='illustrated'] .ant-radio-wrapper .ant-radio-checked {
+  background-image: var(--hose-radio-0);
+}
+:root[data-control-style='illustrated'] .ant-radio-wrapper .ant-radio::after {
+  display: none;
+}
+:root[data-control-style='illustrated'] .ant-radio-wrapper .ant-radio-disabled {
+  opacity: 0.5;
+}
+:root[data-control-style='illustrated'] .ant-radio-wrapper {
+  align-items: center;
+}
+:root[data-control-style='illustrated'] .ant-tabs-tab::before {
+  content: '';
+  display: inline-block;
+  width: 28px;
+  height: 24px;
+  margin-inline-end: 6px;
+  flex: none;
+  background: var(--hose-tab-1) center / contain no-repeat;
+}
+:root[data-control-style='illustrated'] .ant-tabs-tab-active::before {
+  background-image: var(--hose-tab-0);
+}
+:root[data-control-style='illustrated']
+  :is(.ant-message-notice-wrapper, .ant-notification-notice-wrapper)::before {
+  content: '';
+  display: inline-block;
+  width: 48px;
+  height: 40px;
+  margin-inline-end: 10px;
+  vertical-align: middle;
+  background: var(--hose-toaster-0) center / contain no-repeat;
+}
+:root[data-control-style='illustrated'] .ant-tooltip-container {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border: 1.5px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+:root[data-control-style='illustrated'] .ant-tooltip-container::before {
+  content: '';
+  display: inline-block;
+  width: 32px;
+  height: 28px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  background: var(--hose-bird-0) center / contain no-repeat;
+}
+:root[data-control-style='illustrated'] .ant-tooltip {
+  --antd-arrow-background-color: hsl(var(--card));
+}

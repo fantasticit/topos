@@ -1,7 +1,8 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { useMemo, useState } from 'react';
-import { Alert, Button, Dropdown, Input, Segmented, Select } from 'antd';
+import { Alert, Dropdown, Segmented, Select } from 'antd';
+import { Button, Input } from '@topos/ui/controls.js';
 import {
   ArrowLeft,
   ArrowsClockwise,

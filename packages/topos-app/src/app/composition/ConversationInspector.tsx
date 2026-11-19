@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
 import { PagePreviewPane } from '@/features/conversation/index.js';

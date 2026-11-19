@@ -1,4 +1,5 @@
-import { Input, Segmented } from 'antd';
+import { Segmented } from 'antd';
+import { Input } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 
 import { cx } from '@topos/ui/shared/lib/cx.js';

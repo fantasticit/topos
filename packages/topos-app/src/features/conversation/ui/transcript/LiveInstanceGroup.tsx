@@ -7,7 +7,7 @@
  * 同样落到通用卡）。所属插件不在目录、或没连上后台服务时只画通用卡，不摆说明。
  */
 import { ArrowClockwise, PlugsConnected, Warning } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 

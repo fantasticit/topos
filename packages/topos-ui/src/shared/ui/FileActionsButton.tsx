@@ -1,4 +1,5 @@
-import { Alert, Button, Dropdown, Input } from 'antd';
+import { Alert, Dropdown } from 'antd';
+import { Button, Input } from '../../illustrated/controls.js';
 import { DotsThree } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import { AppModal } from './AppOverlay.js';

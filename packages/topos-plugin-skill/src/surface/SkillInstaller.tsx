@@ -1,5 +1,6 @@
 import { FolderOpen, UploadSimple } from '@phosphor-icons/react';
-import { Alert, Button, Checkbox, Modal, Progress, Radio } from 'antd';
+import { Alert, Modal, Radio } from 'antd';
+import { Button, Checkbox, Progress } from '@topos/ui/controls.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useEffect, useRef, useState } from 'react';
 

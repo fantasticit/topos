@@ -18,7 +18,7 @@
  * **同时只开一条**：点第二条时第一条自动收起——否则一屏上会出现两句都在问"确定吗"
  * 的话，而用户分不清自己刚才点的是哪一条。
  */
-import { Button } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
 import type {

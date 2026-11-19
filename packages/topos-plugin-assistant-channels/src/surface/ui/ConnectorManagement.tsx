@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Alert, Button, Empty, Select, Switch } from 'antd';
+import { Alert, Empty, Select } from 'antd';
+import { Button, Switch } from '@topos/ui/controls.js';
 import { randomSurfaceId } from '@topos/plugin-ui-api';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';

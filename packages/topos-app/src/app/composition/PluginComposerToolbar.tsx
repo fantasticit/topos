@@ -1,4 +1,5 @@
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';

@@ -115,7 +115,7 @@
   min-width: 0;
   overflow: auto;
   border-top: 1px solid hsl(var(--border));
-  background: var(--surface-content);
+  background: transparent;
 }
 
 /*
@@ -149,22 +149,21 @@
 }
 
 /*
- * **壁纸档下组件库自己刷的那两层底也要撤掉。**
- *
- * 上面那条 `.table` 已经改读 `--surface-content`，但 antd 在它之上还画两层：表体走
- * 组件的容器色，表头走一条由 2% 填充算出来的实色。两层都不透明，于是用户看到的仍是
- * 一张贴在壁纸上的白表——他点名的正是这一处。
+ * **文件表的容器、表头、表体与空态都不重复铺底。**
+ * 背景由宿主工作区绘制，图片主题连续透出；悬停、选中仍由表格自身的状态规则表达。
  *
  * **为什么不去动组件的容器色那一格**：表头底、悬停底、排序底都是 antd 拿 TinyColor 的
  * `onBackground` 压在容器色上算出来的实色，而 `onBackground` 把 `transparent` 当纯黑
  * ——实测表头整条变成黑带（截图里抓到的，不是推断）。让位这件事写在这两个落点上，
  * 比写在那条算式的入口上安全。
  *
- * 只在壁纸档改：没有壁纸时 antd 那两档一个字节不动，表头仍带着它自己那点灰。
  */
-:global(html[data-bg-image='on']) .table :global(.ant-table),
-:global(html[data-bg-image='on']) .table :global(.ant-table-thead > tr > th) {
-  background: var(--surface-content);
+.table :global(.ant-table),
+.table :global(.ant-table-container),
+.table :global(.ant-table-thead > tr > th),
+.table :global(.ant-table-tbody > tr > td),
+.table :global(.ant-table-placeholder) {
+  background: transparent;
 }
 
 .headLabel {
