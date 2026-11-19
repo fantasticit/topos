@@ -1,10 +1,12 @@
-# 思考过程状态标记
+# 底部按钮 Orb
 
-O1–O4 · v1 · 2026-11-18 · 初稿。设计源：[draft-source.py](../../assets/draft-source.py)。
+用户于 2026-11-18 用截图指定底部发送 / 停止按钮。本规格 v2 覆盖 v1 段头方案。
 
-![状态标记初稿](../../assets/draft-v1.png)
+![B1–B4 初稿 v2](../../assets/draft-v2.png)
 
-1. 轮次段头现有 thinking / running / awaiting-activity 使用 20px ThinkingOrb，分别映射 solving / working / working。
-2. 保留状态文字、慢回复提示、aria-live 区域及唯一状态判据；完成、停止、失败和待确认继续静态表示，settled 不增加标记。
-3. 应用亮暗主题切换、系统与应用减少动态效果、离屏和隐藏页面均应响应；动画不触发运行状态变化。
-4. 新一轮运行不得使已结束的历史轮次重新出现动态画布；不改变发送、停止和消息内容。
+设计源：[draft-v2.py](../../assets/draft-v2.py)。状态：初稿，位置由用户确认。
+
+1. busy=true 时以 20px working Orb 替换 CircleNotch；按钮尺寸、脉冲、Tooltip、aria-busy、停止名称及 onStop 回调保持原语义。
+2. busy=false 恢复原发送箭头和 onSend；不改调用方已有的忙态草稿规则、禁用或键盘路径。
+3. 粒子适配按钮本身的亮暗表面；系统与应用减少动态效果、离屏和隐藏页面时暂停。
+4. 不在段头、历史消息或工具行增加 Orb，保留 Beam 输入框。
