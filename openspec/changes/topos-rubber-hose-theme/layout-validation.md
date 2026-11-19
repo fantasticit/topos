@@ -43,3 +43,7 @@
 独立评审本轮以用户四张图为主证据，重新完整评审。四处问题均为 match；新增 P2“输入重复焦点”在 `207e9ebde` 修正，三张原生复验均 resolved，最终 `disposition: ship`。完整评审与评分见 [layout-review.md](layout-review.md)。旧评审不能覆盖本轮反例。
 
 Sumi runtime 两组评审的初始线程目录限制仍独立存在，不将本轮复验写成该门禁通过；Windows 未实测。
+
+## 追加截图续查
+
+技能按钮首帧尺寸与紧凑开关配色的最新修复、原生截图及检查见 [button-validation.md](button-validation.md)。

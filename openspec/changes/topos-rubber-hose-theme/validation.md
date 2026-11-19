@@ -49,3 +49,7 @@
 
 - `sumi run check --tier runtime` 已通过受影响测试回执检查，但仍为 `PENDING`，等待 general 与 interface 两组准则评审。派发要求全新代理的初始线程目录就是本任务 worktree；当前多代理工具没有 cwd 参数，根会话仍绑定主 checkout，应用工具也拒绝挂载此非托管 worktree。没有以事后 `cd` 冒充满足要求，也没有提交不合规评审或更改守卫。
 - Windows 未实测；没有真实外部模型调用或安装包交付。
+
+## 追加截图续查
+
+技能按钮首帧尺寸与紧凑开关配色的最新修复、原生截图及检查见 [button-validation.md](button-validation.md)。
