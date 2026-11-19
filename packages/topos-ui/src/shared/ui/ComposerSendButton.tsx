@@ -1,11 +1,12 @@
 import { Button, Tooltip } from 'antd';
-import { ArrowUp, CircleNotch } from '@phosphor-icons/react';
+import { ArrowUp } from '@phosphor-icons/react';
 
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type ComposerSendShortcut,
 } from '../../composer-shortcut.js';
 import styles from './composer-send-button.module.css';
+import { ComposerBusyOrb } from './ComposerBusyOrb.js';
 
 export function ComposerSendButton(props: {
   readonly busy: boolean;
@@ -30,13 +31,7 @@ export function ComposerSendButton(props: {
         aria-label={props.busy ? '停止' : (props.ariaLabel ?? '发送')}
         aria-keyshortcuts={props.busy ? undefined : shortcutAriaKeys(shortcut)}
         disabled={props.disabled ?? false}
-        icon={
-          props.busy ? (
-            <CircleNotch size={16} className={styles.spin ?? ''} />
-          ) : (
-            <ArrowUp size={16} />
-          )
-        }
+        icon={props.busy ? <ComposerBusyOrb /> : <ArrowUp size={16} />}
         onClick={props.busy ? props.onStop : props.onSend}
       />
     </Tooltip>

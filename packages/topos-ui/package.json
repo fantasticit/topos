@@ -30,6 +30,7 @@
     "antd": "^6.6.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "thinking-orbs": "^0.3.2",
     "xgplayer": "^3.0.26"
   },
   "devDependencies": {
