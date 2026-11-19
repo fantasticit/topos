@@ -350,6 +350,15 @@
     },
     {
       "sources": [
+        "packages/topos-plugin-team/src/member-card-store.ts",
+        "packages/topos-plugin-team/src/work-executor.ts"
+      ],
+      "workspace": "@topos/plugin-team",
+      "windowsTests": ["test/member-card-store.test.ts"],
+      "tests": ["test/member-card-store.test.ts", "test/work-executor.test.ts"]
+    },
+    {
+      "sources": [
         "packages/topos-plugin-work/src/depends.ts",
         "packages/topos-plugin-work/src/tree.ts",
         "packages/topos-plugin-work/src/settle.ts"

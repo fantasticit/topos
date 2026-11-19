@@ -31,13 +31,11 @@ function parseDelivery(text: string): MemberDelivery {
     throw new Error('交付结果必须是一份 JSON 对象。');
   }
   const { summary, evidence, unresolved } = parsed as Record<string, unknown>;
-  if (
-    typeof summary !== 'string' ||
-    summary.trim() === '' ||
-    !strings(evidence) ||
-    !strings(unresolved)
-  ) {
-    throw new Error('交付需要非空结论、证据列表及未决事项列表。');
+  if (typeof summary !== 'string' || summary.trim() === '') {
+    throw new Error('交付缺少非空结论。');
+  }
+  if (!strings(evidence) || !strings(unresolved)) {
+    throw new Error('交付需要证据列表及未决事项列表。');
   }
   return { summary, evidence, unresolved };
 }

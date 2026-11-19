@@ -305,3 +305,33 @@ describe('执行导轨（执行导轨 B1）：外部运行时交回的过程并�
     expect(first?.trail).toBeUndefined();
   });
 });
+
+it('同一张卡补跑时，旧尝试不能再发布或提前封存状态', async () => {
+  sequence += 1;
+  const session = `session-${String(sequence)}`;
+  const attempt = { member: '阿岚', workItemId: 'wi-1' };
+  const frames: AgentEvent[] = [];
+  const history: MemberCardPayload[] = [];
+  const start = () =>
+    withMemberCards(
+      (event) => frames.push(event),
+      session,
+      undefined,
+      (card) => history.push(card),
+      attempt,
+    );
+  const old = start();
+  old(started());
+  old(memberFrameOf(memberStatusEvent({ ...attempt, status: 'failed', reason: '缺少结果' })));
+  await Promise.resolve();
+  const fresh = start();
+  fresh(started());
+  const count = frames.length;
+  old(memberFrameOf(memberStatusEvent({ ...attempt, status: 'interrupted' })));
+  expect(frames).toHaveLength(count);
+  fresh(memberFrameOf(memberReportEvent({ ...attempt, status: 'completed', summary: '通过' })));
+  await Promise.resolve();
+  expect(history.map(({ status }) => status)).toEqual(['failed', 'completed']);
+  expect(history[1]?.id).toBe(history[0]?.id);
+  expect(history[1]?.reason).toBeUndefined();
+});

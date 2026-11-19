@@ -236,7 +236,8 @@ const UPDATE_SCHEMA: ToolInputSchema = {
 const WAIVABLE_MEANINGS: Readonly<Record<WaivableConstraint, string>> = {
   required: '「这一步必须做」，豁免它，它的后继就不再被它挡着',
   'open-children': '「这些子项必须先了结」，豁免它，本项可以带着未了结的子项收尾',
-  'awaiting-dependency': '「要等的那几项必须全部完成」，豁免它，等着它的那些项就不再被它挡着',
+  'awaiting-dependency':
+    '解除普通的前置完成要求。要求验收交付结果的后继仍等待这份结果，需重开失败的前置工作项',
 };
 
 /** 逐条含义，`名 = 意思` 一行一条。**取值表与这段说明同出一处**，不许各写一份。 */

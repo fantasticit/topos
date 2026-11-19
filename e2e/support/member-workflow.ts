@@ -16,6 +16,7 @@ import {
   createPluginContributionRegistry,
   type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
+import { MEMBER_HISTORY_EVENT } from '@topos/plugin-team';
 import { createWorkStoreFor } from '@topos/plugin-work';
 import { workflowRootOf } from '@topos/plugin-workflow/node';
 
@@ -148,6 +149,27 @@ export async function readWorkflowWork(host: ToposHost) {
     return await createWorkStoreFor(run).load();
   } finally {
     run.dispose();
+    session.dispose();
+  }
+}
+
+export async function readMemberHistory(host: ToposHost, workItemId: string) {
+  const workspace = await host.workspaceOf(workspaceId);
+  const session = openSessionContext(workspace, { sessionId });
+  try {
+    return (await session.log.records()).flatMap(({ value }) => {
+      const presentation = value.type === 'extension' ? value.uiPresentation : undefined;
+      if (
+        value.type !== 'extension' ||
+        value.extType !== MEMBER_HISTORY_EVENT ||
+        value.payload.workItemId !== workItemId ||
+        presentation?.kind !== 'descriptor'
+      ) {
+        return [];
+      }
+      return [presentation.descriptor];
+    });
+  } finally {
     session.dispose();
   }
 }

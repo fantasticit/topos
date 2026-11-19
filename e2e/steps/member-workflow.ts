@@ -9,6 +9,7 @@ import {
   evidence,
   materialInput,
   prepareTeamWorkflow,
+  readMemberHistory,
   readWorkflowWork,
   teamWorkflowModel,
   type TemplateName,
@@ -70,6 +71,16 @@ Then('只有失败分支补跑，下游收到两份已验收结果', async funct
   );
   assert.equal(tasks[0]?.outputLocator, this.savedOutput);
   assert.equal(tasks[1]?.attempt, 2);
+  const history = await readMemberHistory(this.host, this.failedId);
+  assert.deepEqual(
+    history.map((card) => card.status),
+    ['failed', 'done'],
+  );
+  assert.ok(history[0]?.key);
+  assert.equal(history[1]?.key, history[0]?.key);
+  assert.ok(
+    !history[1]?.blocks?.some((block) => block.kind === 'text' && block.format === 'callout'),
+  );
   assert.equal(this.model.handoffs.length, 1);
   for (const reference of evidence) {
     assert.ok(this.model.handoffs[0]?.includes(reference), reference);
