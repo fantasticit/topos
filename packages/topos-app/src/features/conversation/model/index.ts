@@ -61,3 +61,4 @@ export {
 } from '@/features/conversation/model/composer/input-history.js';
 
 export type { UploadFeedback } from './composer/attachments.js';
+export { composerActivityOf } from './composer/composer-activity.js';

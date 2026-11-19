@@ -3,8 +3,22 @@ import { ThinkingOrb, type OrbTheme } from 'thinking-orbs';
 
 import styles from './composer-send-button.module.css';
 
+export type ComposerActivity = 'queued' | 'thinking' | 'writing' | 'working' | 'waiting';
+
+const ORB_STATES = {
+  queued: 'breathing',
+  thinking: 'solving',
+  writing: 'composing',
+  working: 'working',
+  waiting: 'breathing',
+} as const;
+
 /** Canvas 使用按钮的真实墨色；不能按页面主题选色，主按钮的表面可能与页面相反。 */
-export function ComposerBusyOrb() {
+export function ComposerBusyOrb({
+  activity = 'working',
+}: {
+  readonly activity?: ComposerActivity | undefined;
+}) {
   const host = useRef<HTMLSpanElement>(null);
   const [surface, setSurface] = useState({
     theme: 'dark' as OrbTheme,
@@ -48,13 +62,14 @@ export function ComposerBusyOrb() {
   return (
     <span ref={host} className={styles.orb} aria-hidden="true">
       <ThinkingOrb
-        state="working"
+        state={ORB_STATES[activity]}
         size={20}
         theme={surface.theme}
         color={surface.ink}
-        paused={surface.paused}
+        paused={surface.paused || activity === 'waiting'}
         aria-hidden="true"
-        data-composer-orb="working"
+        data-composer-orb={ORB_STATES[activity]}
+        data-composer-activity={activity}
       />
     </span>
   );

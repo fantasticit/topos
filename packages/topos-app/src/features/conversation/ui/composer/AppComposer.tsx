@@ -40,7 +40,10 @@ import {
 } from '@/features/conversation/ui/composer/ComposerEditor.js';
 import { ComposerFooter } from '@/features/conversation/ui/composer/ComposerFooter.js';
 import { ComposerPlus } from '@/features/conversation/ui/composer/ComposerPlus.js';
-import { ComposerSendButton as SendButton } from '@/features/conversation/ui/composer/ComposerSendButton.js';
+import {
+  ComposerSendButton as SendButton,
+  type ComposerActivity,
+} from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
@@ -347,6 +350,7 @@ export function AppComposer(props: {
    */
   onUploadPath?: UploadFilePath;
   busy?: boolean;
+  activity?: ComposerActivity | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -974,6 +978,7 @@ export function AppComposer(props: {
                        * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                        */
                       busy={stopsInsteadOfSends}
+                      activity={props.activity}
                       disabled={sendDisabled(
                         stopsInsteadOfSends,
                         blocked,
@@ -1025,6 +1030,7 @@ function AnsweringComposer(props: {
    * "还在跑、但在等你"，运行仍挂在宿主那儿。
    */
   busy: boolean;
+  activity?: ComposerActivity | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1099,7 +1105,12 @@ function AnsweringComposer(props: {
                     {props.thinkingControl}
                   </NativeControls>
                   {props.busy ? (
-                    <SendButton busy onStop={props.onStop} onSend={() => undefined} />
+                    <SendButton
+                      busy
+                      activity={props.activity}
+                      onStop={props.onStop}
+                      onSend={() => undefined}
+                    />
                   ) : null}
                 </div>
               </div>
@@ -1132,6 +1143,7 @@ function answering(
     currentModelId?: string | null;
     thinkingControl?: import('react').ReactNode;
     busy?: boolean;
+    activity?: ComposerActivity | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1156,6 +1168,7 @@ function answering(
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}
+      activity={props.activity}
       onStop={() => {
         props.onStop?.();
       }}
