@@ -32,7 +32,7 @@
     "react-dom": "19.2.8",
     "thinking-orbs": "^0.3.2",
     "xgplayer": "^3.0.26",
-    "@topos/rubber-hose-assets": "file:../../vendor/rubber-hose-assets-9608c12.tgz"
+    "@topos/rubber-hose-assets": "file:../../vendor/rubber-hose-assets-9608c12-complete.tgz"
   },
   "devDependencies": {
     "@cloud/slide-preview-sdk": "file:../../vendor/nslide/slide-preview-sdk-0.1.0-nslide-23eee3b3.tgz",

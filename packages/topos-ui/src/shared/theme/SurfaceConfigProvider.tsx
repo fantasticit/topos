@@ -1,4 +1,5 @@
 import { illustratedSurface } from '../../illustrated/surface.js';
+import '../../illustrated/supplemental.css';
 import { ConfigProvider } from 'antd';
 import { useLayoutEffect, useMemo, useSyncExternalStore, type ComponentProps } from 'react';
 

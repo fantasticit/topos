@@ -17,18 +17,24 @@ const ButtonView = forwardRef<ComponentRef<typeof AntButton>, ComponentProps<typ
     const enabled = useIllustratedControls();
     const illustrated =
       enabled &&
-      props.type === 'primary' &&
-      props.icon === undefined &&
-      props.size !== 'small' &&
-      !props.loading;
+      props.children != null &&
+      props.children !== '' &&
+      props.type !== 'text' &&
+      props.type !== 'link';
+    const compact = props.type !== 'primary' || props.icon !== undefined || props.size === 'small';
     return (
       <AntButton
         {...props}
         ref={ref}
         {...(illustrated
           ? {
-              icon: <Artwork kind="button" />,
-              className: `illustrated-button ${props.className ?? ''}`,
+              icon: (
+                <span className="illustrated-button-icons">
+                  <Artwork kind="button" />
+                  {props.icon}
+                </span>
+              ),
+              className: `illustrated-button ${compact ? 'illustrated-button-compact' : ''} ${props.className ?? ''}`,
             }
           : {})}
       />
@@ -41,7 +47,7 @@ const SwitchView = forwardRef<ComponentRef<typeof AntSwitch>, ComponentProps<typ
     const enabled = useIllustratedControls();
     const control = <AntSwitch {...props} ref={ref} />;
     return (
-      <ControlFrame kind="toggle" enabled={enabled && props.size !== 'small'}>
+      <ControlFrame kind="toggle" enabled={enabled}>
         {control}
       </ControlFrame>
     );
@@ -77,13 +83,7 @@ const InputView = forwardRef<ComponentRef<typeof AntInput>, ComponentProps<typeo
   (props, ref) => {
     const enabled = useIllustratedControls();
     const control = <AntInput {...props} ref={ref} />;
-    const plain =
-      !props.prefix &&
-      !props.suffix &&
-      !props.addonBefore &&
-      !props.addonAfter &&
-      (props.type === undefined || props.type === 'text') &&
-      props.size !== 'small';
+    const plain = props.type === undefined || props.type === 'text' || props.type === 'search';
     return (
       <ControlFrame kind="input" enabled={enabled && plain}>
         {control}
@@ -91,6 +91,18 @@ const InputView = forwardRef<ComponentRef<typeof AntInput>, ComponentProps<typeo
     );
   },
 );
+
+const SearchView = forwardRef<
+  ComponentRef<typeof AntInput.Search>,
+  ComponentProps<typeof AntInput.Search>
+>((props, ref) => {
+  const enabled = useIllustratedControls();
+  return (
+    <ControlFrame kind="input" enabled={enabled}>
+      <AntInput.Search {...props} ref={ref} />
+    </ControlFrame>
+  );
+});
 
 function ProgressView(props: ComponentProps<typeof AntProgress>) {
   const enabled = useIllustratedControls();
@@ -116,7 +128,7 @@ export const Checkbox = Object.assign(CheckboxView, {
 export const Input = Object.assign(InputView, {
   TextArea: AntInput.TextArea,
   Password: AntInput.Password,
-  Search: AntInput.Search,
+  Search: SearchView,
   OTP: AntInput.OTP,
 }) as typeof AntInput;
 export const Progress = ProgressView as typeof AntProgress;

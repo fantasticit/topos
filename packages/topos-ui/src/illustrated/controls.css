@@ -1,3 +1,5 @@
+@import './supplemental.css';
+
 .illustrated-art {
   position: relative;
   display: inline-block;
@@ -106,6 +108,13 @@
   flex: 1;
   min-width: 0;
 }
+.illustrated-control-input > :is(.ant-input-affix-wrapper, .ant-input-group-wrapper) {
+  flex: 1;
+  min-width: 0;
+}
+.illustrated-control-input > .ant-input-group-wrapper {
+  width: 0;
+}
 .illustrated-control-progress {
   display: flex;
   width: 220px;
@@ -125,6 +134,26 @@
 }
 .illustrated-button .illustrated-art {
   width: 68px;
+}
+.illustrated-button-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.illustrated-button-compact.ant-btn {
+  min-height: 36px;
+  padding-block: 2px;
+}
+.illustrated-button-compact .illustrated-art {
+  width: 40px;
+}
+.illustrated-button-compact.ant-btn-sm {
+  min-height: 32px;
+}
+.illustrated-control-toggle:has(.ant-switch-small):has([data-ready='true']),
+.illustrated-control-toggle:has(.ant-switch-small) .illustrated-art {
+  width: 90px;
+  height: 63px;
 }
 @media (max-width: 620px) {
   .illustrated-control-slider {

@@ -5,6 +5,7 @@ import { Button, Checkbox, Input, Progress, Slider, Switch } from '@topos/ui/con
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { createRoot } from 'react-dom/client';
 import { useLayoutEffect, useState } from 'react';
+import { Radio, Tabs, Tooltip, message } from 'antd';
 
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import { nativeSkinOf, NATIVE_SKIN } from '@/shared/theme/skin.js';
@@ -19,6 +20,7 @@ function Fixture() {
   const [saves, setSaves] = useState(0);
   const [checked, setChecked] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [notice, noticeHolder] = message.useMessage();
   useLayoutEffect(() => {
     applyAppearance(
       document.documentElement,
@@ -32,6 +34,7 @@ function Fixture() {
   }, [scheme, illustrated, motion]);
   return (
     <SurfaceConfigProvider scheme={scheme}>
+      {noticeHolder}
       <main
         style={{
           maxWidth: 860,
@@ -107,6 +110,44 @@ function Fixture() {
             aria-label="搜索快捷键"
             prefix={<MagnifyingGlass aria-hidden="true" />}
             placeholder="搜索快捷键"
+          />
+          <section style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Button icon={<MagnifyingGlass />} onClick={() => setSaves(saves + 1)}>
+              配置
+            </Button>
+            <Button
+              type="primary"
+              size="small"
+              icon={<MagnifyingGlass />}
+              onClick={() => setSaves(saves + 1)}
+            >
+              创建
+            </Button>
+            <Button loading>加载中</Button>
+            <Tooltip title="配置此项能力">
+              <Button onClick={() => void notice.success({ content: '设置已保存', duration: 0 })}>
+                显示通知
+              </Button>
+            </Tooltip>
+          </section>
+          <Radio.Group
+            defaultValue="date"
+            options={[
+              { label: '按日期', value: 'date' },
+              { label: '按名称', value: 'name' },
+            ]}
+          />
+          <Tabs
+            items={[
+              { key: 'overview', label: '概览', children: '当前项目' },
+              { key: 'settings', label: '设置', children: '外观设置' },
+            ]}
+          />
+          <Input.Search
+            aria-label="搜索文件名称"
+            allowClear
+            enterButton="搜索"
+            defaultValue="工作资料"
           />
           <div role="textbox" aria-label="任务描述" contentEditable suppressContentEditableWarning>
             输入任务描述
