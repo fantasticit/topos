@@ -80,3 +80,7 @@
 ![浏览器组件验证：暗色，非原生证据](assets/browser-controls-dark-603c49480.png)
 
 以上是 `603c49480` 的浏览器组件验证，不能替代 macOS 原生验收。修复后的原生明暗、窄窗与真实字号滑杆复验尚未结束：桌面工具报告 Mac 锁屏，已请求用户手动解锁。独立界面评审的最新结论为 `recapture`，未标为通过。完整证据与待办见 [validation.md](validation.md) 和 [tasks.md](tasks.md)。
+
+## 实现后设计系统记录
+
+独立 documenter 从实际实现提取的主题增量见 [design-system.md](design-system.md)，不覆盖默认主题。原生复验与独立评审结果见 [validation.md](validation.md) 和 [review.md](review.md)。
