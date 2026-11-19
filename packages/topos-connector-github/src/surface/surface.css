@@ -4,7 +4,7 @@ body {
 #repository-pane {
   height: 100dvh;
   overflow: hidden;
-  background: hsl(var(--card));
+  background: transparent;
   color: hsl(var(--foreground));
   font-family: var(--font, system-ui, sans-serif);
   font-size: var(--type-size, 14px);

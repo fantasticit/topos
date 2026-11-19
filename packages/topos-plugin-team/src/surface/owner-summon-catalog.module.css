@@ -20,6 +20,9 @@
     border-color var(--motion),
     box-shadow var(--motion);
 }
+.card:global(.ant-card) {
+  background: transparent;
+}
 .card :global(.ant-card-body) {
   padding: var(--card-padding);
 }
