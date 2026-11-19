@@ -347,6 +347,25 @@
       "workspace": "@topos/cli",
       "windowsTests": ["test/plugin-cli-wire.test.ts"],
       "tests": ["test/plugin-cli-wire.test.ts", "test/commands/home-isolation.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-work/src/depends.ts",
+        "packages/topos-plugin-work/src/tree.ts",
+        "packages/topos-plugin-work/src/settle.ts"
+      ],
+      "workspace": "@topos/plugin-work",
+      "windowsTests": ["test/depends-ready.test.ts"],
+      "tests": ["test/depends-ready.test.ts", "test/settle.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-workflow/src/parse.ts",
+        "packages/topos-plugin-workflow/src/instantiate.ts"
+      ],
+      "workspace": "@topos/plugin-workflow",
+      "windowsTests": ["test/member-workflows.test.ts"],
+      "tests": ["test/member-workflows.test.ts", "test/parse.test.ts", "test/instantiate.test.ts"]
     }
   ],
   "bdd": [
@@ -390,6 +409,19 @@
         "packages/topos-plugin-runtime/src/",
         "packages/topos-plugin-contract/src/",
         "distribution/topos-plugin-bundles.json"
+      ]
+    },
+    {
+      "feature": "member-workflow",
+      "sources": [
+        "packages/topos-plugin-team/src/member",
+        "packages/topos-plugin-team/src/work-executor.ts",
+        "packages/topos-plugin-work/src/depends.ts",
+        "packages/topos-plugin-work/src/settle.ts",
+        "packages/topos-plugin-work/src/tree.ts",
+        "packages/topos-plugin-workflow/src/",
+        "packages/topos-core/src/composition/conclusion.ts",
+        "openspec/changes/topos-honeycomb-workflows/examples/"
       ]
     }
   ],

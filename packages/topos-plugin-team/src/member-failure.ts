@@ -26,6 +26,8 @@
  * 下一步该做什么。
  */
 
+import type { MemberTerminalStatus } from './protocol/member-frames.js';
+
 /**
  * 一句话的**终止标点**。中英文都要认：执行方那句原话可能来自英文命令行。
  *
@@ -61,8 +63,11 @@ const NEXT_STEP_PARTIAL = '这一项未完成，成员已交回部分结论；�
  * @param detail 执行方给出的那句话（含它自己知道的原因），收没收尾都行。
  * @param summary 成员到此为止交回的结论；空（或不给）即这一项没有产出。
  */
-export function memberFailureReason(detail: string, summary = ''): string {
+export function memberFailureReason(detail: string, summary = '', reopen = false): string {
   const said = sentence(detail);
+  if (reopen) {
+    return `${said}本项没有通过验收的结果。处理原因后，请重开原工作项继续流程。`;
+  }
   const next = summary.trim() === '' ? NEXT_STEP_EMPTY : NEXT_STEP_PARTIAL;
   return said === '' ? `成员未能完成这一项。${next}` : `${said}${next}`;
 }
@@ -83,4 +88,64 @@ export function memberBoardBody(summary: string, reason: string | undefined): st
     return note;
   }
   return `${said}\n\n${note}`;
+}
+
+/**
+ * 兜底的那句收场原因，**说人话，但不丢原始终态**。
+ *
+ * 此前写的是「成员以 ${result.status} 收场」：「收场」与术语表里的「挂了 / 崩了」
+ * 同一语域，而 `result.status` 是一个裸的英文枚举（`max_turns` / `truncated` …）。
+ * 这两样从前只进模型的上下文，成员失败原因上屏之后（`TeamBoard.tsx`）它们成了
+ * 用户读到的字。
+ *
+ * 终态说成中文，原始枚举进括号：**两边都得站得住**——模型要靠那个枚举分辨是轮数
+ * 用尽还是输出截断，用户要靠前半句知道发生了什么。
+ */
+export function terminalTextOf(
+  status: MemberTerminalStatus,
+  result: { readonly status: string },
+): string {
+  const said = status === 'interrupted' ? '成员已被中断' : '成员未能完成这条工作项';
+  return `${said}（运行终态：${result.status}）`;
+}
+
+/** 把一次收场翻成线上的终态。**被中断与失败必须分开**（与作业、子代理同规矩）。 */
+export function statusOf(ok: boolean, aborted: boolean): MemberTerminalStatus {
+  if (aborted) {
+    return 'interrupted';
+  }
+  return ok ? 'completed' : 'failed';
+}
+
+/**
+ * **谁掐的**，从中止信号上取（与 `loop/run.ts` 的 `interruptedByOf` 同一条纪律）。
+ *
+ * 能掐一个成员的至少有三样——用户按停、会话归档、墙钟上限到点——**三者在信号上
+ * 完全同形**。不取这一句，一次超时在工作项上写的是「成员以 interrupted 收场」，
+ * 与被用户按停一字不差，而这两件事的下一步完全不同。
+ *
+ * **不是字符串就当没给**：`abort()` 的默认 `reason` 是一个 `DOMException`，
+ * 把它 `String()` 出来的「AbortError: This operation was aborted」看着像解释，
+ * 实际什么都没说。
+ */
+export function abortReasonOf(signal: AbortSignal): string | undefined {
+  const reason: unknown = signal.reason;
+  return signal.aborted && typeof reason === 'string' && reason.trim() !== '' ? reason : undefined;
+}
+
+/** 外部执行入口抛错时，先按中止信号裁决终态，再决定是否暴露异常。 */
+export function caughtOutcomeOf(
+  error: unknown,
+  signal: AbortSignal,
+): { readonly status: MemberTerminalStatus; readonly reason: string } {
+  if (signal.aborted) {
+    return {
+      status: 'interrupted',
+      reason: abortReasonOf(signal) ?? '这一位在交回结论前被停止',
+    };
+  }
+  return {
+    status: 'failed',
+    reason: error instanceof Error ? error.message : String(error),
+  };
 }

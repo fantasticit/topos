@@ -31,8 +31,8 @@ export interface WorkflowMeta {
   readonly whenToUse?: string | undefined;
 }
 
-/** 四种标记。**闭集**：新增一种要同时改这里、解析器与强制点，漏一处就编译不过。 */
-export const WORKFLOW_MARKERS = ['必经', '需审批', '并行', '专家'] as const;
+/** 步骤标记。**闭集**：新增一种要同时改这里、解析器与强制点，漏一处就编译不过。 */
+export const WORKFLOW_MARKERS = ['必经', '需审批', '并行', '专家', '成员', '标识', '前置'] as const;
 export type WorkflowMarker = (typeof WORKFLOW_MARKERS)[number];
 
 /**
@@ -52,6 +52,10 @@ export interface WorkflowStep {
   readonly parallelChildren?: boolean | undefined;
   /** `[专家:x]`：这一步交给以该专家配置起的子代理。 */
   readonly expert?: ExpertName | undefined;
+  /** 由当前运行的成员执行器解析，交付结构化结果。 */
+  readonly member?: string | undefined;
+  readonly key?: string | undefined;
+  readonly prerequisites?: readonly string[] | undefined;
   /**
    * 标题下、下一个标题之前的正文（去掉首尾空白）。没有正文就不带这个键。
    *

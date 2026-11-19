@@ -6,14 +6,26 @@
  * 地方会红。因此只此一处。
  *
  * **只取最后一段**：中间过程留在它自己的日志里，那正是上下文防火墙要挡住的东西。
+ *
+ * 指定序号时只读本次尝试的最终回复。空回复或仅调工具的回复没有可交付文本。
  */
 import type { RunContext } from './run.js';
 
-export async function lastAssistantText(run: RunContext): Promise<string> {
+export async function lastAssistantText(run: RunContext, afterSeq?: number): Promise<string> {
   const records = await run.session.log.records();
   for (let index = records.length - 1; index >= 0; index -= 1) {
-    const event = records[index]?.value;
-    if (event?.type === 'assistant.message' && event.text !== undefined && event.text !== '') {
+    const record = records[index];
+    if (record === undefined || record.seq <= (afterSeq ?? 0)) {
+      break;
+    }
+    const event = record.value;
+    if (event?.type !== 'assistant.message') {
+      continue;
+    }
+    if (afterSeq !== undefined) {
+      return event.toolCalls?.length ? '' : (event.text ?? '');
+    }
+    if (event.text) {
       return event.text;
     }
   }

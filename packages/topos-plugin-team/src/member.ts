@@ -35,6 +35,7 @@ import {
   resolveExpert,
   type AgentConfig,
   type AgentEventSink,
+  type BlobLocator,
   type ExpertSource,
   type ResolvedExpert,
   type RunContext,
@@ -68,7 +69,15 @@ import {
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
 import { memberActivityFrameOf } from './member-activity.js';
-import { memberBoardBody, memberFailureReason } from './member-failure.js';
+import {
+  abortReasonOf,
+  caughtOutcomeOf,
+  memberBoardBody,
+  memberFailureReason,
+  statusOf,
+  terminalTextOf,
+} from './member-failure.js';
+import { memberDeliveryInput, saveMemberDelivery } from './member-delivery.js';
 import type { MemberRuntimeActivityEntry } from './member-runtimes.js';
 import type { MemberRegistry } from './member-registry.js';
 import { blackboardFor, teamConfigOf, teamPromptFlags } from './runtime.js';
@@ -129,6 +138,7 @@ export interface MemberOutcome {
   readonly status: MemberTerminalStatus;
   readonly summary: string;
   readonly reason?: string | undefined;
+  readonly outputLocator?: BlobLocator | undefined;
 }
 
 export interface MemberStartOptions {
@@ -573,63 +583,6 @@ function memberOf(config: AgentConfig, name: string): TeamMember {
   return found;
 }
 
-/**
- * 兜底的那句收场原因，**说人话，但不丢原始终态**。
- *
- * 此前写的是「成员以 ${result.status} 收场」：「收场」与术语表里的「挂了 / 崩了」
- * 同一语域，而 `result.status` 是一个裸的英文枚举（`max_turns` / `truncated` …）。
- * 这两样从前只进模型的上下文，成员失败原因上屏之后（`TeamBoard.tsx`）它们成了
- * 用户读到的字。
- *
- * 终态说成中文，原始枚举进括号：**两边都得站得住**——模型要靠那个枚举分辨是轮数
- * 用尽还是输出截断，用户要靠前半句知道发生了什么。
- */
-function terminalTextOf(status: MemberTerminalStatus, result: { readonly status: string }): string {
-  const said = status === 'interrupted' ? '成员已被中断' : '成员未能完成这条工作项';
-  return `${said}（运行终态：${result.status}）`;
-}
-
-/** 把一次收场翻成线上的终态。**被中断与失败必须分开**（与作业、子代理同规矩）。 */
-function statusOf(ok: boolean, aborted: boolean): MemberTerminalStatus {
-  if (aborted) {
-    return 'interrupted';
-  }
-  return ok ? 'completed' : 'failed';
-}
-
-/**
- * **谁掐的**，从中止信号上取（与 `loop/run.ts` 的 `interruptedByOf` 同一条纪律）。
- *
- * 能掐一个成员的至少有三样——用户按停、会话归档、墙钟上限到点——**三者在信号上
- * 完全同形**。不取这一句，一次超时在工作项上写的是「成员以 interrupted 收场」，
- * 与被用户按停一字不差，而这两件事的下一步完全不同。
- *
- * **不是字符串就当没给**：`abort()` 的默认 `reason` 是一个 `DOMException`，
- * 把它 `String()` 出来的「AbortError: This operation was aborted」看着像解释，
- * 实际什么都没说。
- */
-function abortReasonOf(signal: AbortSignal): string | undefined {
-  const reason: unknown = signal.reason;
-  return signal.aborted && typeof reason === 'string' && reason.trim() !== '' ? reason : undefined;
-}
-
-/** 外部执行入口抛错时，先按中止信号裁决终态，再决定是否暴露异常。 */
-function caughtOutcomeOf(
-  error: unknown,
-  signal: AbortSignal,
-): { readonly status: MemberTerminalStatus; readonly reason: string } {
-  if (signal.aborted) {
-    return {
-      status: 'interrupted',
-      reason: memberFailureReason(abortReasonOf(signal) ?? '这一位在交回结论前被停止'),
-    };
-  }
-  return {
-    status: 'failed',
-    reason: memberFailureReason(error instanceof Error ? error.message : String(error)),
-  };
-}
-
 function beginMemberExecution(input: {
   readonly parent: RunContext;
   readonly session: ReturnType<typeof openSessionContext>;
@@ -672,10 +625,44 @@ function beginMemberExecution(input: {
     input.session.dispose();
     ticket.settle({
       status: 'failed',
-      reason: memberFailureReason(error instanceof Error ? error.message : String(error)),
+      reason: memberFailureReason(
+        error instanceof Error ? error.message : String(error),
+        '',
+        input.item.requiresOutput,
+      ),
     });
     throw error;
   }
+}
+
+async function runLocalMember(
+  agent: ReturnType<typeof createAgent>,
+  run: RunContext,
+  signal: AbortSignal,
+  input: string,
+  requiresOutput: boolean | undefined,
+): Promise<Pick<MemberOutcome, 'status' | 'summary' | 'reason'>> {
+  const afterSeq = requiresOutput === true ? await run.session.log.lastSeq() : undefined;
+  const result = await agent.start({ input: [{ type: 'user.message', text: input }] });
+  const summary = await lastAssistantText(run, afterSeq);
+  const status = statusOf(result.status === 'ok', signal.aborted);
+  const reason =
+    status === 'completed'
+      ? undefined
+      : (abortReasonOf(signal) ?? result.error?.message ?? terminalTextOf(status, result));
+  return { status, summary, reason };
+}
+
+/** 进度和过程条目只发给成员卡。 */
+function memberDelegateEvents(
+  member: string,
+  workItemId: WorkId,
+  emit: AgentEventSink,
+): Pick<MemberDelegateInput, 'onProgress' | 'onActivity'> {
+  return {
+    onProgress: (note) => emit(memberFrameOf(memberProgressEvent({ member, workItemId, note }))),
+    onActivity: (entry) => emit(memberActivityFrameOf({ member, workItemId, entry })),
+  };
 }
 
 /**
@@ -725,7 +712,9 @@ export function createMemberStarter(
      * 外部进程手上**一件本仓的工具都没有**。
      */
     const task =
-      delegate === undefined ? startTextOf(item) : await externalTextOf(parent, base, item);
+      delegate === undefined || item.requiresOutput === true
+        ? startTextOf(item)
+        : await externalTextOf(parent, base, item);
     const memberInput = instructions === undefined ? task : `${instructions}\n\n${task}`;
     const session = openSessionContext(parent.session.workspace, { sessionId });
     const { ticket, run, agent } = beginMemberExecution({
@@ -745,56 +734,43 @@ export function createMemberStarter(
       let status: MemberTerminalStatus = 'failed';
       let summary = '';
       let reason: string | undefined;
+      let outputLocator: BlobLocator | undefined;
       try {
+        const input =
+          item.requiresOutput === true
+            ? await memberDeliveryInput(parent, base, item, memberInput)
+            : memberInput;
         // **模型收到的是 `startTextOf`，上屏的是 `taskOf`**：那句去黑板哪个主题取前置
         // 结论的机器指令只走这一条路，不进 `member.started`（见 `taskOf` 的说明）。
         if (delegate === undefined) {
-          const result = await agent.start({
-            input: [{ type: 'user.message', text: memberInput }],
-          });
-          summary = await lastAssistantText(run);
-          // **判的是成员自己那条信号**：父运行的信号从这一轮起与它无关了。
-          status = statusOf(result.status === 'ok', ticket.signal.aborted);
-          if (status !== 'completed') {
-            reason = memberFailureReason(
-              abortReasonOf(ticket.signal) ??
-                result.error?.message ??
-                terminalTextOf(status, result),
-              summary,
-            );
-          }
+          ({ status, summary, reason } = await runLocalMember(
+            agent,
+            run,
+            ticket.signal,
+            input,
+            item.requiresOutput,
+          ));
         } else {
           // 外部 Agent 看到的完整输入先落日志，再跨进程或网络发出。
-          await run.session.log.append([{ type: 'user.message', text: memberInput }]);
+          await run.session.log.append([{ type: 'user.message', text: input }]);
           summary = await delegate({
-            task: memberInput,
+            task: input,
             signal: ticket.signal,
             member,
             workItemId: item.id,
-            /*
-             * **进度只发给界面**：它不进黑板、不进团长的上下文，也不参与调度。
-             * 与那三帧走同一个 `emit` 出口是对的——它们说的是同一位成员的同一件事，
-             * 分两个出口只会让界面去关心"这两条流谁先到"。
-             */
-            onProgress: (note) => {
-              options.emit(
-                memberFrameOf(memberProgressEvent({ member: name, workItemId: item.id, note })),
-              );
-            },
-            // 过程条目走同一个出口：成员卡那一层把它并进卡、不把原始帧往下传。
-            onActivity: (entry) => {
-              options.emit(memberActivityFrameOf({ member: name, workItemId: item.id, entry }));
-            },
+            ...memberDelegateEvents(name, item.id, options.emit),
           });
           status = statusOf(true, ticket.signal.aborted);
           if (status !== 'completed') {
-            reason = memberFailureReason(
-              abortReasonOf(ticket.signal) ?? '这一位在交回结论前被停止',
-              summary,
-            );
+            reason = abortReasonOf(ticket.signal) ?? '这一位在交回结论前被停止';
           }
         }
+        if (status === 'completed' && item.requiresOutput === true) {
+          ({ summary, outputLocator } = await saveMemberDelivery(run, summary));
+          ticket.signal.throwIfAborted();
+        }
       } catch (error) {
+        outputLocator = undefined;
         /*
          * 成员炸了**不许把团长也带走**：隔离风险正是它有自己会话的全部意义。
          *
@@ -803,6 +779,12 @@ export function createMemberStarter(
          */
         ({ status, reason } = caughtOutcomeOf(error, ticket.signal));
       } finally {
+        if (reason !== undefined) {
+          if (item.requiresOutput === true) {
+            summary = '';
+          }
+          reason = memberFailureReason(reason, summary, item.requiresOutput);
+        }
         /*
          * **上黑板之前先问一次「这一项现在还归我吗」**（见 `stillOwnedBy`）。
          *
@@ -833,7 +815,7 @@ export function createMemberStarter(
          */
         ticket.settle({ status, ...(reason === undefined ? {} : { reason }) });
       }
-      return { sessionId, status, summary, ...(reason === undefined ? {} : { reason }) };
+      return { sessionId, status, summary, reason, outputLocator };
     })();
 
     return { done, tools: agent.tools, config };
@@ -893,7 +875,8 @@ export function dependencyBriefing(deps: readonly WorkId[]): string | undefined 
  * 拒——那与本次要修的事无关，不必为它冒险。
  */
 function startTextOf(item: WorkItem): string {
-  const briefing = dependencyBriefing(item.dependsOn ?? []);
+  const briefing =
+    item.requiresOutput === true ? undefined : dependencyBriefing(item.dependsOn ?? []);
   return [MEMBER_DISPATCH_NOTE, taskOf(item), briefing].filter(Boolean).join('\n\n');
 }
 

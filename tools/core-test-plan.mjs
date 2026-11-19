@@ -96,9 +96,6 @@ export function selectBdd(changedFiles) {
       selected.add(file);
       continue;
     }
-    if (/\.md$/u.test(file)) {
-      continue;
-    }
     const hit = manifest.bdd.filter(({ sources }) => matches(file, sources));
     if (hit.length) {
       for (const { feature } of hit) {

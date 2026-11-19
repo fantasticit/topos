@@ -16,7 +16,7 @@
  * 解析并落成带约束的子树。两者读的是同一个文件，模型没有插手的余地。
  */
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
-import type { WorkId, WorkStore } from '@topos/plugin-work';
+import type { WorkId, WorkOperation, WorkOperationGate, WorkStore } from '@topos/plugin-work';
 /*
  * **两个读入参 / 造失败的小工具从扩展入口来，不在本包再抄一份。**
  * 它们是"写一个工具"的公共词汇（把模型给的 `unknown` 读成字符串、造一条带码的失败），
@@ -24,7 +24,7 @@ import type { WorkId, WorkStore } from '@topos/plugin-work';
  */
 import { stringField, toolFailure } from '@topos/core/extension';
 
-import { instantiateWorkflow } from './instantiate.js';
+import { instantiateWorkflow, type InstantiateWorkflowInput } from './instantiate.js';
 import { parseWorkflowTemplate } from './parse.js';
 import { WorkflowError, type WorkflowMeta, type WorkflowSource } from './types.js';
 
@@ -44,6 +44,12 @@ export interface WorkflowToolsOptions {
   readonly work: WorkStore;
   /** 工作项标识生成。由调用方给——本模块不依赖 `node:crypto`。 */
   readonly newId: () => WorkId;
+  readonly members?:
+    | {
+        readonly resolve: NonNullable<InstantiateWorkflowInput['resolveMember']>;
+        readonly gate: WorkOperationGate;
+      }
+    | undefined;
 }
 
 const LOAD_SCHEMA: ToolInputSchema = {
@@ -56,6 +62,10 @@ const START_SCHEMA: ToolInputSchema = {
   properties: {
     name: { description: '流程名。', type: 'string' },
     parentId: { description: '挂载点工作项标识，缺省落在根层。', type: 'string' },
+    brief: {
+      description: '传给成员步骤的本次任务范围、材料位置和用户要求。',
+      type: 'string',
+    },
   },
   required: ['name'],
   type: 'object',
@@ -101,6 +111,26 @@ function loadTool(options: WorkflowToolsOptions): Tool {
   };
 }
 
+async function checkMemberPlan(
+  options: WorkflowToolsOptions,
+  operations: readonly WorkOperation[],
+): Promise<void> {
+  const members = options.members;
+  if (members === undefined) {
+    throw new WorkflowError('workflow-invalid', '请在已选定小队的会话中启动成员流程。');
+  }
+  const items = [...(await options.work.load())];
+  for (const operation of operations) {
+    const denied = members.gate(operation, items);
+    if (denied !== undefined) {
+      throw new WorkflowError('workflow-invalid', denied.message);
+    }
+    if (operation.kind === 'create') {
+      items.push(operation.item);
+    }
+  }
+}
+
 function startTool(options: WorkflowToolsOptions): Tool {
   return {
     /*
@@ -113,7 +143,8 @@ function startTool(options: WorkflowToolsOptions): Tool {
     description:
       '按一份流程建出一棵工作项子树。[必经] 的步骤未完成时，同层后继不能开工也不能直接完成；' +
       '[需审批] 的步骤要先登记审批才能开工或完成；[并行] 允许该步的子步骤同时进行；' +
-      '[专家:x] 的步骤推进到进行中时交给专家 x 执行，专家交回结论后该步自动完成或失败。',
+      '[专家:x] 的步骤推进到进行中时交给专家 x 执行，专家交回结论后该步自动完成或失败。' +
+      '[成员:x] 交给当前小队的成员执行，[标识:x] 和 [前置:x,y] 用于交接结果。',
     inputSchema: START_SCHEMA,
     kind: 'write',
     name: 'workflow_start',
@@ -135,8 +166,13 @@ function startTool(options: WorkflowToolsOptions): Tool {
         const created = instantiateWorkflow({
           template,
           newId: options.newId,
+          resolveMember: options.members?.resolve,
+          brief: stringField(input, 'brief'),
           ...(parentId === undefined ? {} : { parentId }),
         });
+        if (template.steps.some((step) => step.member !== undefined)) {
+          await checkMemberPlan(options, created.operations);
+        }
         const applied = await options.work.apply(created.operations);
         if (!applied.ok) {
           return toolFailure(

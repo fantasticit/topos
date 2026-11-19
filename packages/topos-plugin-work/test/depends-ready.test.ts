@@ -667,3 +667,50 @@ describe('接线：走 WorkStore 落盘，再读回来', () => {
     expect(reopened.find((entry) => entry.id === 't3')?.blockReason).toBeUndefined();
   });
 });
+
+describe('前置结果交接', () => {
+  const waiting = item('consumer', { dependsOn: ['source'], requiresOutput: true });
+
+  it('结构化交接等待已落盘结果，即使原依赖被豁免', () => {
+    const failed = item('source', {
+      status: 'failed',
+      waivers: [{ constraint: 'awaiting-dependency', reason: '人工复核另行处理' }],
+    });
+    const missing = item('source', { status: 'done' });
+    const delivered = item('source', { status: 'done', outputLocator: 'accepted' });
+    for (const dependency of [failed, missing]) {
+      expect(readyOf(indexOf([dependency]), waiting)).toEqual({
+        ready: false,
+        waitingFor: 'source',
+      });
+    }
+    expect(readyOf(indexOf([delivered]), waiting)).toEqual({ ready: true });
+  });
+
+  it('完成必须携带本次结果，重开后旧结果不能再次放行前置', () => {
+    const running = item('source', { status: 'in_progress', requiresOutput: true, attempt: 1 });
+    expectReject(applyWorkOperation([running], settle('source', 'done')), 'invalid-input');
+    const settled = expectOk(
+      applyWorkOperation([running], {
+        kind: 'update',
+        id: 'source',
+        status: 'done',
+        ifAttempt: 1,
+        outputLocator: 'accepted',
+      }),
+    );
+    const reopened = expectOk(applyWorkOperation(settled.items, { kind: 'reopen', id: 'source' }));
+    expect(reopened.items[0]?.outputLocator).toBeUndefined();
+    const retry = expectOk(applyWorkOperation(reopened.items, start('source')));
+    expect(retry.items[0]?.attempt).toBe(2);
+    expect(
+      applyWorkOperation(retry.items, {
+        kind: 'update',
+        id: 'source',
+        status: 'done',
+        ifAttempt: 1,
+        outputLocator: 'late',
+      }).ok,
+    ).toBe(false);
+  });
+});

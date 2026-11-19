@@ -65,7 +65,7 @@ export interface WorkSettlement {
    * 改一次措辞所有读取方一起失效。成功时没有这个字段，不用空串占位。
    */
   readonly reason?: string | undefined;
-  /** 完整输出的落点。只有作业有，超阈溢出时才有。 */
+  /** 完整输出的持久化位置。 */
   readonly outputLocator?: BlobLocator | undefined;
 }
 
@@ -106,6 +106,7 @@ export type MemberTerminalStatus = 'completed' | 'failed' | 'interrupted';
 export interface MemberSettlementInput {
   readonly status: MemberTerminalStatus;
   readonly reason?: string | undefined;
+  readonly outputLocator?: BlobLocator | undefined;
 }
 
 /**
@@ -142,6 +143,7 @@ export function memberSettlement(workId: WorkId, outcome: MemberSettlementInput)
     workId,
     status: SETTLED_MEMBER_STATUS[outcome.status],
     ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
+    ...(outcome.outputLocator === undefined ? {} : { outputLocator: outcome.outputLocator }),
   };
 }
 

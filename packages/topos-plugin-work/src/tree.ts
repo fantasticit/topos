@@ -313,6 +313,9 @@ function createGateProblem(index: Index, entry: WorkItem): WorkApplyResult | und
   if (entry.status === 'in_progress') {
     return entryProblem(index, entry);
   }
+  if (entry.status === 'done' && entry.requiresOutput === true) {
+    return reject('invalid-input', '需要交付结果的工作项必须先执行，才能结算为完成。');
+  }
   return entry.status === 'done' ? settleProblem(index, entry) : undefined;
 }
 
@@ -434,6 +437,12 @@ function applyUpdate(
   // 给一个 legacy 的 `done` 项改个标题都会被后代挡下——而那次更新救不回任何东西。
   const entering = isTerminal(status) && !isTerminal(current.status);
   if (entering && status === 'done') {
+    if (
+      current.requiresOutput === true &&
+      (current.status !== 'in_progress' || !op.outputLocator)
+    ) {
+      return reject('invalid-input', '工作项尚未保存本次执行的结果，不能结算为完成。');
+    }
     const problem = settleProblem(index, atNextLayer);
     if (problem !== undefined) {
       return problem;
@@ -568,7 +577,14 @@ function applyReopen(items: readonly WorkItem[], index: Index, id: WorkId): Work
     return terminalParent;
   }
   // 顺手清掉可能残留的受阻原因：终态项本不该带它，带着就是一条会误导自动恢复的旧账。
-  return commit(items, current, { ...current, status: 'pending', blockReason: undefined });
+  return commit(items, current, {
+    ...current,
+    status: 'pending',
+    blockReason: undefined,
+    ...(current.requiresOutput === true
+      ? { outputLocator: undefined, terminalReason: undefined }
+      : {}),
+  });
 }
 
 /**
