@@ -30,7 +30,7 @@
       "kind": "button",
       "description": "仅展示主题附加规则；原控件布局、字体及语义由现有组件拥有。",
       "html": "<button class=\"ds-sample ds-button\">保存设置</button>",
-      "css": ".ds-button{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);}.ds-button:not(:disabled):hover{transform:translateY(-1px)}@media(prefers-reduced-motion:reduce){.ds-button{transform:none!important}}[data-motion=\"reduce\"] .ds-button{transform:none!important}.ds-sample:focus-visible{outline:2px dashed hsl(var(--foreground));outline-offset:3px}",
+      "css": ".ds-button{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);}.ds-button:not(:disabled):hover{transform:translateY(-1px)}@media(prefers-reduced-motion:reduce){.ds-button{transform:none!important}}[data-motion=\"reduce\"] .ds-button{transform:none!important}.ds-sample:focus-visible{outline:2px solid hsl(var(--brand));outline-offset:3px}",
       "refersTo": "button-default"
     },
     {
@@ -38,7 +38,7 @@
       "kind": "input",
       "description": "仅展示主题附加规则；原控件布局、字体及语义由现有组件拥有。",
       "html": "<input class=\"ds-sample ds-input\" aria-label=\"名称\" placeholder=\"名称\">",
-      "css": ".ds-input{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);caret-color:hsl(var(--brand))}.ds-sample:focus-visible{outline:2px dashed hsl(var(--foreground));outline-offset:3px}",
+      "css": ".ds-input{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);caret-color:hsl(var(--brand))}.ds-sample:focus-visible{outline:2px solid hsl(var(--brand));outline-offset:3px}",
       "refersTo": "input"
     },
     {
@@ -46,21 +46,21 @@
       "kind": "nav",
       "description": "仅展示主题附加规则；原控件布局、字体及语义由现有组件拥有。",
       "html": "<nav aria-label=\"设置分类\"><button class=\"ds-sample ds-tab\" aria-current=\"page\">外观</button></nav>",
-      "css": ".ds-tab[aria-current=\"page\"]{text-decoration:underline;text-underline-offset:5px}.ds-sample:focus-visible{outline:2px dashed hsl(var(--foreground));outline-offset:3px}"
+      "css": ".ds-tab[aria-current=\"page\"]{text-decoration:underline;text-underline-offset:5px}.ds-sample:focus-visible{outline:2px solid hsl(var(--brand));outline-offset:3px}"
     },
     {
       "name": "弹层容器",
       "kind": "card",
       "description": "仅展示主题附加规则；原控件布局、字体及语义由现有组件拥有。",
       "html": "<section class=\"ds-sample ds-panel\" tabindex=\"0\" aria-label=\"设置面板\">设置内容</section>",
-      "css": ".ds-panel{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);box-shadow:0 6px 12px hsl(var(--foreground)/.12)}.ds-sample:focus-visible{outline:2px dashed hsl(var(--foreground));outline-offset:3px}"
+      "css": ".ds-panel{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);box-shadow:0 6px 12px hsl(var(--foreground)/.12)}.ds-sample:focus-visible{outline:2px solid hsl(var(--brand));outline-offset:3px}"
     },
     {
       "name": "通知容器",
       "kind": "custom",
       "description": "仅展示主题附加规则；原控件布局、字体及语义由现有组件拥有。",
       "html": "<section class=\"ds-sample ds-notice\" tabindex=\"0\" aria-label=\"通知\">设置已保存</section>",
-      "css": ".ds-notice{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);box-shadow:0 6px 12px hsl(var(--foreground)/.12)}.ds-sample:focus-visible{outline:2px dashed hsl(var(--foreground));outline-offset:3px}"
+      "css": ".ds-notice{border:1.5px solid hsl(var(--border));border-radius:var(--radius-control);box-shadow:0 6px 12px hsl(var(--foreground)/.12)}.ds-sample:focus-visible{outline:2px solid hsl(var(--brand));outline-offset:3px}"
     }
   ],
   "narrative": {
