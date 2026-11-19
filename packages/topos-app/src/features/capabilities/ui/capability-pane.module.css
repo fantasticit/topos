@@ -132,8 +132,9 @@
 
 .toggleTarget {
   display: inline-flex;
-  width: var(--control-h-lg);
-  height: var(--control-h-lg);
+  min-width: var(--control-h-lg);
+  min-height: var(--control-h-lg);
+  flex: none;
   align-items: center;
   justify-content: center;
   cursor: pointer;

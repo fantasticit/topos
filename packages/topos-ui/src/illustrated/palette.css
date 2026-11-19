@@ -1,12 +1,15 @@
 @import './palette.generated.css';
 /* 插画控件共用的纸面与主题色；色值只在明暗主题入口定义。 */
 :root[data-control-style='illustrated'] {
-  --workspace-surface: var(--card);
   --sidebar-surface: var(--background);
   --radius-control: 12px;
   --radius-card: 14px;
   --radius-panel: 16px;
   --radius-modal: 18px;
+}
+/* 工作区背景沿用内置主题，优先于通用暗色档的表面别名。 */
+:root[data-control-style='illustrated'][data-scheme] {
+  --workspace-surface: var(--native-workspace-surface, var(--card));
 }
 :root[data-control-style='illustrated']
   :is(

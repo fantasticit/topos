@@ -8,6 +8,7 @@
   --border: 240 6% 88%;
   --brand: 240 6% 11%;
   --subtle: 240 4% 40%;
+  --native-workspace-surface: 0 0% 100%;
   --glass-sidebar-top-alpha: 10.2%;
   --glass-sidebar-bottom-alpha: 9%;
   --glass-sidebar-fill-strength: 40%;
@@ -22,6 +23,7 @@
   --border: 240 6% 20%;
   --brand: 240 6% 96%;
   --subtle: 240 5% 68%;
+  --native-workspace-surface: 240 6% 11%;
   --glass-sidebar-top-alpha: 7.8%;
   --glass-sidebar-bottom-alpha: 7.1%;
   --glass-sidebar-fill-strength: 50%;
