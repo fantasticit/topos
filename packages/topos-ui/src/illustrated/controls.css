@@ -30,6 +30,9 @@
   outline-offset: 4px;
   border-radius: var(--radius-control);
 }
+.illustrated-control.illustrated-control-input[data-enabled='true']:has(:focus-visible) {
+  outline: none;
+}
 .illustrated-control[data-enabled='true']:has(:disabled),
 .illustrated-control[data-enabled='true']:has([aria-disabled='true']) {
   opacity: 0.55;
