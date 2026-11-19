@@ -46,9 +46,9 @@ components:
 
 ### Neutral
 
-`paper` 是主题页面底色，`surface` 是主题卡片承托，主工作面另复用内置主题底色，`ink` 是正文墨色，`muted` 是弱化区域，`border` 是控件描边，`secondary-text` 是次要文字。角色直接融入所在页面，不添加额外纸面底板。`palette.json` 中仍保留历史 `illustration-paper` 项，但当前控件不消费它作为背景，因此不将其列入本文的现行规范 token。
+`paper` 是主题页面底色，`surface` 是需要实底的控件与浮层承托，主工作面另复用内置主题底色，`ink` 是正文墨色，`muted` 是弱化区域，`border` 是控件描边，`secondary-text` 是次要文字。角色直接融入所在页面，不添加额外纸面底板。`palette.json` 中仍保留历史 `illustration-paper` 项，但当前控件不消费它作为背景，因此不将其列入本文的现行规范 token。
 
-**The 单一色表 Rule.** 控件与卡片的主题色值维护入口是 `packages/topos-ui/src/illustrated/palette.json`；生成 CSS 与组件库 surface 同源。主工作面底色由内置 `theme-palette.json` 生成 `native-workspace-surface`，不在插画色表复制。本文 frontmatter 仅引用运行时变量，不复制另一套十六进制色板。`skin.ts` 的主题卡片元数据不替代实际插画主题色表。原画自身的颜色随上游资产保存，不要求逐像素重着色。
+**The 单一色表 Rule.** 控件与需要实底的容器，其主题色值维护入口是 `packages/topos-ui/src/illustrated/palette.json`；生成 CSS 与组件库 surface 同源。主工作面底色由内置 `theme-palette.json` 生成 `native-workspace-surface`，不在插画色表复制。本文 frontmatter 仅引用运行时变量，不复制另一套十六进制色板。`skin.ts` 的主题卡片元数据不替代实际插画主题色表。原画自身的颜色随上游资产保存，不要求逐像素重着色。
 
 ## Typography
 
@@ -86,7 +86,9 @@ components:
 
 ### Cards / Containers
 
-主工作面通过 `native-workspace-surface` 复用内置主题的亮色白底与暗色中性深底，主题限定 CSS 优先于通用暗色 alias；侧栏、输入坞和卡片继续保留主题外观。弹层、菜单与通知复用紧凑墨线、圆角及低阴影，不改现有打开、关闭与错误恢复流程。
+主工作面通过 `native-workspace-surface` 复用内置主题的亮色白底与暗色中性深底，主题限定 CSS 优先于通用暗色 alias；侧栏、输入坞与控件继续保留主题外观。窗口和图片背景由宿主统一持有：文件表表头、表体与空态，GitHub 独立 iframe 的 `html`／`body` 与 `repository-pane`，技能卡片，以及智能体目录根与卡片采用透明背景，透出宿主底层。透明只移除这些页面与卡片的重复底色，保留边框、悬停与选中反馈。
+
+输入、菜单、弹窗及专业预览仍保留各自需要的底色；弹层与通知复用紧凑墨线、圆角及低阴影，不改现有打开、关闭与错误恢复流程，不将页面透明规则扩展为所有浮层透明。
 
 ### 快捷键录入按钮
 
