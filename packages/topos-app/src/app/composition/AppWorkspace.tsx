@@ -527,6 +527,7 @@ export function AppWorkspace(props: AppProps) {
               )}
               composer={
                 <AppComposerDock
+                  currentRun={live.runs[current?.sessionId ?? '']?.at(-1)}
                   transcriptRows={transcript?.rows ?? []}
                   holder={holder.notice}
                   holderId={holder.holderId}

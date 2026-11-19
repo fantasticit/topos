@@ -1,3 +1,4 @@
+import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
 import { useAttachmentUploads } from './use-attachment-uploads.js';
@@ -39,7 +40,10 @@ import {
 } from '@/features/conversation/ui/composer/ComposerEditor.js';
 import { ComposerFooter } from '@/features/conversation/ui/composer/ComposerFooter.js';
 import { ComposerPlus } from '@/features/conversation/ui/composer/ComposerPlus.js';
-import { ComposerSendButton as SendButton } from '@/features/conversation/ui/composer/ComposerSendButton.js';
+import {
+  ComposerSendButton as SendButton,
+  type ComposerActivity,
+} from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
@@ -346,6 +350,7 @@ export function AppComposer(props: {
    */
   onUploadPath?: UploadFilePath;
   busy?: boolean;
+  activity?: ComposerActivity | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -795,205 +800,208 @@ export function AppComposer(props: {
           }}
         >
           <div data-glass-layer="content">
-            <div className={styles.body} data-composer-body="true">
-              <DocumentOverlay anchor={formRef} open={atListing}>
-                <FilePicker
-                  mentions={mentionSections}
-                  files={files}
-                  active={fileActive}
-                  canUpload={props.onUpload !== undefined}
-                  {...workspaceFilesProps(props.workspaceFiles)}
-                  onPickMention={pickCandidate}
-                  onHover={setFileActive}
-                  onPick={pickFile}
-                  footer={dormantFooterOf(props.mentions?.dormant, () =>
-                    props.dispatch({ type: 'route', route: 'plugins' }),
-                  )}
-                />
-              </DocumentOverlay>
-              <DocumentOverlay anchor={formRef} open={listing}>
-                <SlashPicker
-                  items={picks}
-                  readImage={props.mentions?.readImage}
-                  cachedImage={props.mentions?.cachedImage}
-                  invalidateImage={props.mentions?.invalidateImage}
-                  active={slashActive}
-                  onHover={setSlashActive}
-                  onPick={pickSlash}
-                />
-              </DocumentOverlay>
-              <SendRefusal message={blocked} />
-              <RestoreFailedPrompt
-                prompt={props.retryPrompt}
-                available={canRestoreFailedPrompt(
-                  draftWithAttachments,
-                  uploads.length,
-                  locked || props.busy === true,
-                )}
-                onRestore={(text) => {
-                  const editor = editorRef.current;
-                  if (editor !== null) {
-                    editor.noteDraftEdit();
-                    editor.setText(restoreAttachments(text), true);
-                    editor.focus();
-                  }
-                }}
-              />
-              <AttachRefusal
-                message={attachRefusal}
-                onDismiss={() => {
-                  setAttachRefusal('');
-                }}
-              />
-              {props.addonsTop}
-              <div className={styles.field}>
-                <AttachmentCards
-                  attachments={attachments}
-                  onRemove={(id) => {
-                    setAttachments((current) =>
-                      current.filter((attachment) => attachment.id !== id),
-                    );
-                    editorRef.current?.noteDraftEdit();
-                    editorRef.current?.focus();
-                  }}
-                />
-                <ComposerEditor
-                  ref={editorRef}
-                  text={draft}
-                  history={props.history}
-                  historyDraft={{
-                    capture: (text) => appendAttachments(text, attachments),
-                    restore: restoreAttachments,
-                  }}
-                  {...composerAriaLabelProps(props.ariaLabel)}
-                  placeholder={
-                    props.placeholder ??
-                    composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
-                  }
-                  onChange={(text) => {
-                    setDraft(text);
-                    setCursorText(text);
-                  }}
-                  onCursorText={setCursorText}
-                  onReady={() => {
-                    setEditorReady(true);
-                  }}
-                  {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
-                  submitOnEnter={!listing && !atListing && !plusOpen}
-                  sendShortcut={composerSendShortcut}
-                  onKey={(event) =>
-                    handleFileKey(event) ||
-                    handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
-                  }
-                  onSubmit={() => {
-                    formRef.current?.requestSubmit();
-                  }}
-                />
-              </div>
-              <AttachmentUploadStatus uploads={uploads} />
-              <div ref={toolbarRef} className={styles.toolbar}>
-                <div className={styles.toolbarLeft} data-composer-tools="left">
-                  <ComposerPlus
-                    extensions={props.mentions?.slashSections}
+            <ComposerBeam busy={props.busy === true} disabled={locked}>
+              <div className={styles.body} data-composer-body="true">
+                <DocumentOverlay anchor={formRef} open={atListing}>
+                  <FilePicker
+                    mentions={mentionSections}
+                    files={files}
+                    active={fileActive}
+                    canUpload={props.onUpload !== undefined}
+                    {...workspaceFilesProps(props.workspaceFiles)}
+                    onPickMention={pickCandidate}
+                    onHover={setFileActive}
+                    onPick={pickFile}
+                    footer={dormantFooterOf(props.mentions?.dormant, () =>
+                      props.dispatch({ type: 'route', route: 'plugins' }),
+                    )}
+                  />
+                </DocumentOverlay>
+                <DocumentOverlay anchor={formRef} open={listing}>
+                  <SlashPicker
+                    items={picks}
                     readImage={props.mentions?.readImage}
                     cachedImage={props.mentions?.cachedImage}
                     invalidateImage={props.mentions?.invalidateImage}
-                    onOpenSources={props.mentions?.refresh}
-                    onPickExtension={placeMention}
-                    renderAttachment={(close) =>
-                      props.onUpload === undefined ? null : (
-                        <ComposerAttach
-                          menu
-                          upload={props.onUpload}
-                          uploadPath={props.onUploadPath}
-                          uploading={uploads.length > 0}
-                          onRefused={setAttachRefusal}
-                          onUploadStatus={trackUpload}
-                          onAttached={(mention) => {
-                            addAttachment(mention);
-                            close();
-                          }}
-                        />
-                      )
-                    }
-                    {...(props.summon === undefined ? {} : { summon: props.summon })}
-                    onOpenChange={setPlusOpen}
+                    active={slashActive}
+                    onHover={setSlashActive}
+                    onPick={pickSlash}
                   />
-                  {props.onUpload === undefined ? null : (
-                    <ComposerAttach
-                      upload={props.onUpload}
-                      uploadPath={props.onUploadPath}
-                      uploading={uploads.length > 0}
-                      onRefused={setAttachRefusal}
-                      onUploadStatus={trackUpload}
-                      onAttached={addAttachment}
-                    />
+                </DocumentOverlay>
+                <SendRefusal message={blocked} />
+                <RestoreFailedPrompt
+                  prompt={props.retryPrompt}
+                  available={canRestoreFailedPrompt(
+                    draftWithAttachments,
+                    uploads.length,
+                    locked || props.busy === true,
                   )}
-                  <ComposerFooter
-                    external={addressed}
-                    workspaceId={props.workspaceId}
-                    workspaces={workspaces}
-                    sandboxMode={props.sandboxMode}
-                    dispatch={props.dispatch}
-                    onSelectWorkspace={props.onSelectWorkspace}
-                    onCreateWorkspace={props.onCreateWorkspace}
-                    onRevealWorkspace={props.onRevealWorkspace}
-                  />
-                  {/*
-                   * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
-                   * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
-                   * 各看一眼才知道这次运行是怎么配的。
-                   *
-                   * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
-                   * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
-                   *
-                   * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
-                   */}
-                  <OptionalSummonChip summon={props.summon} />
-                </div>
-                <div className={styles.toolbarRight} data-composer-tools="right">
-                  <NativeControls external={addressed}>
-                    {props.toolbarAddons}
-                    <ComposerModel
-                      models={props.models ?? []}
-                      currentModelId={props.currentModelId ?? null}
-                      onSelect={(profileId) => {
-                        props.onSelectModel?.(profileId);
-                      }}
-                      onConfigure={() => {
-                        props.dispatch({ type: 'open-settings', pane: 'model' });
-                      }}
-                    />
-                    {props.thinkingControl}
-                  </NativeControls>
-                  <SendButton
-                    /*
-                     * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
-                     * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
-                     */
-                    busy={stopsInsteadOfSends}
-                    disabled={sendDisabled(
-                      stopsInsteadOfSends,
-                      blocked,
-                      uploads.length > 0,
-                      locked,
-                    )}
-                    sendShortcut={composerSendShortcut}
-                    onStop={() => {
-                      props.onStop?.();
+                  onRestore={(text) => {
+                    const editor = editorRef.current;
+                    if (editor !== null) {
+                      editor.noteDraftEdit();
+                      editor.setText(restoreAttachments(text), true);
+                      editor.focus();
+                    }
+                  }}
+                />
+                <AttachRefusal
+                  message={attachRefusal}
+                  onDismiss={() => {
+                    setAttachRefusal('');
+                  }}
+                />
+                {props.addonsTop}
+                <div className={styles.field}>
+                  <AttachmentCards
+                    attachments={attachments}
+                    onRemove={(id) => {
+                      setAttachments((current) =>
+                        current.filter((attachment) => attachment.id !== id),
+                      );
+                      editorRef.current?.noteDraftEdit();
+                      editorRef.current?.focus();
                     }}
-                    onSend={() => {
+                  />
+                  <ComposerEditor
+                    ref={editorRef}
+                    text={draft}
+                    history={props.history}
+                    historyDraft={{
+                      capture: (text) => appendAttachments(text, attachments),
+                      restore: restoreAttachments,
+                    }}
+                    {...composerAriaLabelProps(props.ariaLabel)}
+                    placeholder={
+                      props.placeholder ??
+                      composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
+                    }
+                    onChange={(text) => {
+                      setDraft(text);
+                      setCursorText(text);
+                    }}
+                    onCursorText={setCursorText}
+                    onReady={() => {
+                      setEditorReady(true);
+                    }}
+                    {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
+                    submitOnEnter={!listing && !atListing && !plusOpen}
+                    sendShortcut={composerSendShortcut}
+                    onKey={(event) =>
+                      handleFileKey(event) ||
+                      handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
+                    }
+                    onSubmit={() => {
                       formRef.current?.requestSubmit();
                     }}
                   />
-                  <OptionalShortcutPicker
-                    shortcut={composerSendShortcut}
-                    onChange={props.onComposerSendShortcutChange}
-                  />
                 </div>
+                <AttachmentUploadStatus uploads={uploads} />
+                <div ref={toolbarRef} className={styles.toolbar}>
+                  <div className={styles.toolbarLeft} data-composer-tools="left">
+                    <ComposerPlus
+                      extensions={props.mentions?.slashSections}
+                      readImage={props.mentions?.readImage}
+                      cachedImage={props.mentions?.cachedImage}
+                      invalidateImage={props.mentions?.invalidateImage}
+                      onOpenSources={props.mentions?.refresh}
+                      onPickExtension={placeMention}
+                      renderAttachment={(close) =>
+                        props.onUpload === undefined ? null : (
+                          <ComposerAttach
+                            menu
+                            upload={props.onUpload}
+                            uploadPath={props.onUploadPath}
+                            uploading={uploads.length > 0}
+                            onRefused={setAttachRefusal}
+                            onUploadStatus={trackUpload}
+                            onAttached={(mention) => {
+                              addAttachment(mention);
+                              close();
+                            }}
+                          />
+                        )
+                      }
+                      {...(props.summon === undefined ? {} : { summon: props.summon })}
+                      onOpenChange={setPlusOpen}
+                    />
+                    {props.onUpload === undefined ? null : (
+                      <ComposerAttach
+                        upload={props.onUpload}
+                        uploadPath={props.onUploadPath}
+                        uploading={uploads.length > 0}
+                        onRefused={setAttachRefusal}
+                        onUploadStatus={trackUpload}
+                        onAttached={addAttachment}
+                      />
+                    )}
+                    <ComposerFooter
+                      external={addressed}
+                      workspaceId={props.workspaceId}
+                      workspaces={workspaces}
+                      sandboxMode={props.sandboxMode}
+                      dispatch={props.dispatch}
+                      onSelectWorkspace={props.onSelectWorkspace}
+                      onCreateWorkspace={props.onCreateWorkspace}
+                      onRevealWorkspace={props.onRevealWorkspace}
+                    />
+                    {/*
+                     * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
+                     * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
+                     * 各看一眼才知道这次运行是怎么配的。
+                     *
+                     * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
+                     * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
+                     *
+                     * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
+                     */}
+                    <OptionalSummonChip summon={props.summon} />
+                  </div>
+                  <div className={styles.toolbarRight} data-composer-tools="right">
+                    <NativeControls external={addressed}>
+                      {props.toolbarAddons}
+                      <ComposerModel
+                        models={props.models ?? []}
+                        currentModelId={props.currentModelId ?? null}
+                        onSelect={(profileId) => {
+                          props.onSelectModel?.(profileId);
+                        }}
+                        onConfigure={() => {
+                          props.dispatch({ type: 'open-settings', pane: 'model' });
+                        }}
+                      />
+                      {props.thinkingControl}
+                    </NativeControls>
+                    <SendButton
+                      /*
+                       * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                       * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                       */
+                      busy={stopsInsteadOfSends}
+                      activity={props.activity}
+                      disabled={sendDisabled(
+                        stopsInsteadOfSends,
+                        blocked,
+                        uploads.length > 0,
+                        locked,
+                      )}
+                      sendShortcut={composerSendShortcut}
+                      onStop={() => {
+                        props.onStop?.();
+                      }}
+                      onSend={() => {
+                        formRef.current?.requestSubmit();
+                      }}
+                    />
+                    <OptionalShortcutPicker
+                      shortcut={composerSendShortcut}
+                      onChange={props.onComposerSendShortcutChange}
+                    />
+                  </div>
+                </div>
+                {props.addonsBottom}
               </div>
-              {props.addonsBottom}
-            </div>
+            </ComposerBeam>
           </div>
         </form>
       </div>
@@ -1022,6 +1030,7 @@ function AnsweringComposer(props: {
    * "还在跑、但在等你"，运行仍挂在宿主那儿。
    */
   busy: boolean;
+  activity?: ComposerActivity | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1048,58 +1057,65 @@ function AnsweringComposer(props: {
         }}
       >
         <div data-glass-layer="content">
-          <div className={styles.body}>
-            <div className={styles.field}>
-              {interaction?.pending?.id === props.pending.id ? (
-                <ComposerRequest />
-              ) : (
-                <ComposerAnswer
-                  pending={props.pending}
-                  sendShortcut={props.composerSendShortcut}
-                  onAnswer={(payload) => {
-                    props.onAnswer?.(payload);
-                  }}
-                />
-              )}
-            </div>
-            <div ref={toolbarRef} className={styles.toolbar}>
-              <div className={styles.toolbarLeft} data-composer-tools="left">
-                <ComposerFooter
-                  external={props.external}
-                  workspaceId={props.workspaceId}
-                  workspaces={props.workspaces}
-                  sandboxMode={props.sandboxMode}
-                  dispatch={props.dispatch}
-                  onSelectWorkspace={props.onSelectWorkspace}
-                  onCreateWorkspace={props.onCreateWorkspace}
-                  onRevealWorkspace={props.onRevealWorkspace}
-                />
-              </div>
-              <div className={styles.toolbarRight} data-composer-tools="right">
-                <NativeControls external={props.external === true}>
-                  <ComposerModel
-                    models={props.models}
-                    currentModelId={props.currentModelId}
-                    onSelect={(profileId) => {
-                      props.onSelectModel?.(profileId);
-                    }}
-                    onConfigure={() => {
-                      props.dispatch({ type: 'open-settings', pane: 'model' });
+          <ComposerBeam busy={props.busy}>
+            <div className={styles.body}>
+              <div className={styles.field}>
+                {interaction?.pending?.id === props.pending.id ? (
+                  <ComposerRequest />
+                ) : (
+                  <ComposerAnswer
+                    pending={props.pending}
+                    sendShortcut={props.composerSendShortcut}
+                    onAnswer={(payload) => {
+                      props.onAnswer?.(payload);
                     }}
                   />
-                  {/*
-                   * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
-                   * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
-                   * 那次运行真的还挂着，只有中断收得了场。
-                   */}
-                  {props.thinkingControl}
-                </NativeControls>
-                {props.busy ? (
-                  <SendButton busy onStop={props.onStop} onSend={() => undefined} />
-                ) : null}
+                )}
+              </div>
+              <div ref={toolbarRef} className={styles.toolbar}>
+                <div className={styles.toolbarLeft} data-composer-tools="left">
+                  <ComposerFooter
+                    external={props.external}
+                    workspaceId={props.workspaceId}
+                    workspaces={props.workspaces}
+                    sandboxMode={props.sandboxMode}
+                    dispatch={props.dispatch}
+                    onSelectWorkspace={props.onSelectWorkspace}
+                    onCreateWorkspace={props.onCreateWorkspace}
+                    onRevealWorkspace={props.onRevealWorkspace}
+                  />
+                </div>
+                <div className={styles.toolbarRight} data-composer-tools="right">
+                  <NativeControls external={props.external === true}>
+                    <ComposerModel
+                      models={props.models}
+                      currentModelId={props.currentModelId}
+                      onSelect={(profileId) => {
+                        props.onSelectModel?.(profileId);
+                      }}
+                      onConfigure={() => {
+                        props.dispatch({ type: 'open-settings', pane: 'model' });
+                      }}
+                    />
+                    {/*
+                     * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
+                     * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
+                     * 那次运行真的还挂着，只有中断收得了场。
+                     */}
+                    {props.thinkingControl}
+                  </NativeControls>
+                  {props.busy ? (
+                    <SendButton
+                      busy
+                      activity={props.activity}
+                      onStop={props.onStop}
+                      onSend={() => undefined}
+                    />
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
+          </ComposerBeam>
         </div>
       </form>
     </div>
@@ -1127,6 +1143,7 @@ function answering(
     currentModelId?: string | null;
     thinkingControl?: import('react').ReactNode;
     busy?: boolean;
+    activity?: ComposerActivity | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1151,6 +1168,7 @@ function answering(
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}
+      activity={props.activity}
       onStop={() => {
         props.onStop?.();
       }}

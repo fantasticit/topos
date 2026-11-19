@@ -38,6 +38,7 @@ import { cx } from '@/shared/lib/cx.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
 import { buildPayload } from '@/shared/lib/slash.js';
 import styles from '@/shared/ui/layout.module.css';
+import type { ComposerActivity } from './ComposerSendButton.js';
 import { ComposerThinking } from './ComposerThinking.js';
 import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
 import {
@@ -55,6 +56,7 @@ import {
 const HOLDER_NOTICE_BODY = 'composer-holder-notice-body';
 
 export interface ComposerDockProps {
+  readonly activity?: ComposerActivity | undefined;
   readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   /** 这条会话里用户说过的话，输入框里按上下键翻（`inputHistoryOf`）。 */
@@ -258,6 +260,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           addonsTop={props.addonsTop}
           addonsBottom={props.addonsBottom}
           busy={runInFlight(props.current?.phase)}
+          activity={props.activity}
           onStop={props.onStop}
           onSelectWorkspace={props.onSelectWorkspace}
           onCreateWorkspace={props.onCreateWorkspace}
