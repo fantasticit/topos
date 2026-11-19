@@ -72,6 +72,19 @@
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
+:global(:root[data-control-style='illustrated']) .recorder {
+  min-width: 64px;
+}
+:global(:root[data-control-style='illustrated']) .recorder kbd {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:global(:root[data-control-style='illustrated'])
+  .recorder:not([aria-busy='true'])
+  > :global(.ant-btn-icon) {
+  display: none;
+}
 .fixed {
   color: hsl(var(--foreground) / 0.45);
   text-align: center;
