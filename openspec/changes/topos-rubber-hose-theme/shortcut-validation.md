@@ -35,3 +35,7 @@
 Sumi runtime 两组准则评审的初始线程目录限制仍未解除；本轮 delta 与界面评审不替代该门禁。Windows 未实测。
 
 `pnpm verify:affected` 退出 0，19 个计划全部通过，BDD 7 场景、26 步通过；回执 tree `9aa55e9caea8a89e84a1252e0c028b245c4f3761`，head `c3bde4319337ff3359e889eec893824dd695564f`。后续仅补充文档及截图。
+
+## 全部插件覆盖续查
+
+隐藏恢复、嵌入根色板与日历主题来源的最新修复见 [plugin-validation.md](plugin-validation.md)。

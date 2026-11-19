@@ -57,3 +57,7 @@
 ## 四处截图再核对
 
 最新快捷键修复和其余三处入口的当前状态见 [shortcut-validation.md](shortcut-validation.md)。
+
+## 全部插件覆盖续查
+
+隐藏恢复、嵌入根色板与日历主题来源的最新修复见 [plugin-validation.md](plugin-validation.md)。
