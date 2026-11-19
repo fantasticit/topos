@@ -8,6 +8,7 @@ function syncArtwork(
 ): void {
   if (kind === 'button') {
     if (illustrationClock()?.calm === true) {
+      element.fit?.();
       element.frame?.(illustrationClock()?.now ?? 0, 0);
     }
     return;

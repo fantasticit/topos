@@ -18,6 +18,7 @@ function Fixture() {
   const [text, setText] = useState('项目资料');
   const [saves, setSaves] = useState(0);
   const [checked, setChecked] = useState(false);
+  const [visible, setVisible] = useState(true);
   useLayoutEffect(() => {
     applyAppearance(
       document.documentElement,
@@ -51,13 +52,18 @@ function Fixture() {
             切换动效
           </button>
           <button onClick={() => setEnabled(true)}>模拟状态回滚</button>
+          <button onClick={() => setVisible(!visible)}>{visible ? '隐藏控件' : '显示控件'}</button>
         </nav>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             setSaves(saves + 1);
           }}
-          style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}
+          style={{
+            display: visible ? 'grid' : 'none',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 20,
+          }}
         >
           <section
             style={{
