@@ -73,3 +73,20 @@
 :root[data-control-style='illustrated'] [contenteditable]:focus-visible {
   outline: none;
 }
+
+/* 紧凑开关保留原始尺寸和语义，也沿用当前主题的色板。 */
+:root[data-control-style='illustrated'] .ant-switch,
+:root[data-control-style='illustrated'] .ant-switch:not(.ant-switch-disabled):hover {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted));
+}
+:root[data-control-style='illustrated'] .ant-switch.ant-switch-checked,
+:root[data-control-style='illustrated']
+  .ant-switch.ant-switch-checked:not(.ant-switch-disabled):hover {
+  background: hsl(var(--brand));
+}
+:root[data-control-style='illustrated'] .ant-switch .ant-switch-handle::before {
+  border: 1px solid hsl(var(--foreground));
+  background: hsl(var(--card));
+  box-shadow: none;
+}

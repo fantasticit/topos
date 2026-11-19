@@ -69,12 +69,13 @@ export function Artwork(props: { readonly kind: ArtworkKind }) {
         }
         mount.append(element);
         adoptArtworkStyles(element);
+        // 尺寸必须在绘制层可见后读取；减少动态效果会立即停止上游尺寸监听。
+        mount.dataset['ready'] = 'true';
         element.fit?.();
         if (props.kind === 'slider' || props.kind === 'progress') {
           adaptCanvasText(element, root ?? null);
         }
         detach = connectArtwork(element, root, props.kind);
-        mount.dataset['ready'] = 'true';
         if (illustrationClock()?.calm === true) {
           element.disconnectedCallback?.();
         }

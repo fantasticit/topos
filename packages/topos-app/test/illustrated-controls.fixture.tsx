@@ -92,6 +92,11 @@ function Fixture() {
             <Switch aria-label="自动整理上下文" defaultChecked />
             达到条件后自动整理上下文
           </label>
+          <section style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <label>紧凑开关</label>
+            <Switch size="small" aria-label="紧凑开关" defaultChecked />
+            <Switch size="small" aria-label="禁用紧凑开关" disabled />
+          </section>
           <Input
             aria-label="搜索快捷键"
             prefix={<MagnifyingGlass aria-hidden="true" />}
