@@ -1,5 +1,7 @@
 # 验证记录
 
+用户随后提供的四处真实反例及本轮修复，以 [layout-validation.md](layout-validation.md) 和 [layout-review.md](layout-review.md) 为准。下文保留先前轮次的历史证据，不能替代本轮验收。
+
 日期：2026-11-18。当前实现：`603c49480`；独立工作区分支：`codex/rubber-hose-theme`。
 
 ## 已有证据
