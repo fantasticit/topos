@@ -227,9 +227,14 @@ export function memberCardFrameOf(card: MemberCardPayload): UnknownAgentEvent {
 }
 
 /** 一条会话里这一刻的全部卡。 */
+interface MemberCardAttempt {
+  isCurrent(): boolean;
+  finish(): void;
+}
+
 export interface MemberCardBook {
   /** 同一张卡开始新尝试，返回该尝试是否仍拥有这张卡。 */
-  beginAttempt(attempt: Pick<MemberCardPayload, 'member' | 'workItemId'>): () => boolean;
+  beginAttempt(attempt: Pick<MemberCardPayload, 'member' | 'workItemId'>): MemberCardAttempt;
   /** 把一帧成员帧并进对应那张卡；不是成员帧即 `undefined`。 */
   apply(event: AgentEvent, team?: string, reset?: boolean): MemberCardPayload | undefined;
   /**
@@ -244,7 +249,7 @@ export interface MemberCardBook {
 function createBook(): MemberCardBook {
   const cards = new Map<string, MemberCardPayload>();
   const streams = new Map<string, StreamLedger>();
-  const attempts = new Map<string, symbol>();
+  const attempts = new Map<string, { current: boolean }>();
   const remember = (card: MemberCardPayload): void => {
     // 位置取首帧：更新原位替换，不挪到末尾（与平台「同键后到者替换、位置取首帧」同向）。
     cards.set(card.id, card);
@@ -252,15 +257,27 @@ function createBook(): MemberCardBook {
       const oldest = cards.keys().next().value as string;
       cards.delete(oldest);
       streams.delete(oldest);
-      attempts.delete(oldest);
     }
   };
   return {
     beginAttempt({ member, workItemId }) {
       const id = `${member}::${workItemId}`;
-      const token = Symbol();
-      attempts.set(id, token);
-      return () => attempts.get(id) === token;
+      const previous = attempts.get(id);
+      if (previous !== undefined) {
+        previous.current = false;
+      }
+      // 在飞尝试独立于快照缓存，终态封存后释放。
+      const active = { current: true };
+      attempts.set(id, active);
+      return {
+        isCurrent: () => active.current,
+        finish() {
+          if (active.current) {
+            active.current = false;
+            attempts.delete(id);
+          }
+        },
+      };
     },
     activity(frame, team) {
       const id = `${frame.member}::${frame.workItemId}`;
@@ -354,12 +371,12 @@ export function withMemberCards(
   attempt?: Pick<MemberCardPayload, 'member' | 'workItemId'>,
 ): AgentEventSink {
   const book = memberCardBookOf(sessionId);
-  const isCurrent = attempt === undefined ? () => true : book.beginAttempt(attempt);
-  let reset = attempt !== undefined;
+  const active = attempt === undefined ? undefined : book.beginAttempt(attempt);
+  let reset = active !== undefined;
   const sealed = new Set<string>();
   const pending = new Map<string, MemberCardPayload>();
   const flush = (): void => {
-    if (!isCurrent()) {
+    if (active?.isCurrent() === false) {
       pending.clear();
       return;
     }
@@ -370,9 +387,10 @@ export function withMemberCards(
         seal?.(card);
       }
     }
+    active?.finish();
   };
   return (event) => {
-    if (!isCurrent()) {
+    if (active?.isCurrent() === false) {
       return;
     }
     /*
@@ -394,7 +412,11 @@ export function withMemberCards(
     }
     reset = false;
     emit(memberCardFrameOf(card));
-    if (seal !== undefined && card.status !== 'running' && !sealed.has(card.id)) {
+    if (
+      (seal !== undefined || active !== undefined) &&
+      card.status !== 'running' &&
+      !sealed.has(card.id)
+    ) {
       if (pending.size === 0) {
         queueMicrotask(flush);
       }

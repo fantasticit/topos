@@ -105,10 +105,9 @@ const STATE_TONES: Readonly<Record<TeamMemberState, AgentTone>> = {
 };
 
 /**
- * 前置已中止那一档的下一步。**唯一一条**：前置不 `done`，后继就永远不放行
- * （`plugin-work` 的判据是 `done` 不是"终态"），只有豁免那条依赖才解得开。
+ * 前置已中止时提示恢复前置。要求验收结果的依赖需等到重开后的实际交付。
  */
-const STRANDED_NEXT_STEP = '请在对话中要求主理人豁免这条依赖，或重新安排该工作项。';
+const STRANDED_NEXT_STEP = '请在对话中重开前置工作项，或请主理人检查依赖。';
 
 /**
  * 等用户拍板那一档的下一步。**四种受阻里唯一一种必须人动手的**，因此只有它带这一句
@@ -126,9 +125,7 @@ const AWAITING_USER_NEXT_STEP = '请在对话中回复，该工作项才会继�
  * 那一档，整块面板于是只说得出「等待前置」——四种受阻里唯一一种必须人动手的那一种，
  * 唯一一句可执行的下一步就此消失。
  *
- * **`stranded` 不在调用点里，那是有意的**：那一档的前置已经终结，用户回一句话它照样
- * 不会往前走（`plugin-work` 的放行判据是 `done` 不是"终态"），唯一出路是豁免那条依赖
- * ——`STRANDED_NEXT_STEP` 说的就是它。在那儿再补一句"回复即可继续"是编一个假出口。
+ * `stranded` 有单独的恢复提示，指向已终结的前置工作项。
  */
 function awaitingUserStepOf(blockedKind: string | undefined): string {
   return blockedKind === 'awaiting-user' ? `；${AWAITING_USER_NEXT_STEP}` : '';
@@ -184,9 +181,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
     const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
     const blocker = activity.blocker;
     /*
-     * **第三段指得到、点得着**（`control/rules/user-facing-copy.md`）：这一档屏幕上没有第二处
-     * 说得出下一步，而下一步确实存在且唯一——对那条前置提交一次豁免，否则这一项永远
-     * 不会开始。它进 `title` 而不是正文：正文那一行要在一屏名册里保持一行高。
+     * 恢复方式放在提示里，正文保持一行。
      */
     return {
       text: `前置 ${blocker.code} 已中止${owner}`,

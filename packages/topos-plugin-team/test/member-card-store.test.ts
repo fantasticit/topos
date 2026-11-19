@@ -335,3 +335,26 @@ it('同一张卡补跑时，旧尝试不能再发布或提前封存状态', asyn
   expect(history[1]?.id).toBe(history[0]?.id);
   expect(history[1]?.reason).toBeUndefined();
 });
+
+it('卡片快照被逐出后，仍允许在飞尝试封存本次结果', async () => {
+  sequence += 1;
+  const session = `session-${String(sequence)}`;
+  const attempt = { member: '阿岚', workItemId: 'wi-1' };
+  const history: MemberCardPayload[] = [];
+  const current = withMemberCards(
+    () => {},
+    session,
+    undefined,
+    (card) => history.push(card),
+    attempt,
+  );
+  current(started());
+  const cards = memberCardBookOf(session);
+  for (let index = 0; index < 200; index += 1) {
+    cards.apply(started({ workItemId: `later-${String(index)}` }));
+  }
+  expect(cards.workItems().has(attempt.workItemId)).toBe(false);
+  current(memberFrameOf(memberReportEvent({ ...attempt, status: 'completed', summary: '已核对' })));
+  await Promise.resolve();
+  expect(history).toMatchObject([{ workItemId: attempt.workItemId, status: 'completed' }]);
+});

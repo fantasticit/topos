@@ -158,16 +158,15 @@ export async function readMemberHistory(host: ToposHost, workItemId: string) {
   const session = openSessionContext(workspace, { sessionId });
   try {
     return (await session.log.records()).flatMap(({ value }) => {
-      const presentation = value.type === 'extension' ? value.uiPresentation : undefined;
       if (
         value.type !== 'extension' ||
         value.extType !== MEMBER_HISTORY_EVENT ||
-        value.payload.workItemId !== workItemId ||
-        presentation?.kind !== 'descriptor'
+        value.payload.workItemId !== workItemId
       ) {
         return [];
       }
-      return [presentation.descriptor];
+      const presentation = value.uiPresentation;
+      return presentation?.kind === 'descriptor' ? [presentation.descriptor] : [];
     });
   } finally {
     session.dispose();
