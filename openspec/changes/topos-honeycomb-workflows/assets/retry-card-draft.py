@@ -28,3 +28,15 @@ for index, (phase, status, tone, message) in enumerate(states):
     label((252, y + 65), message, 20, '#333744')
 
 image.save(Path(__file__).with_suffix('.png'))
+
+# 活动面板继续使用当前的一行状态和原提示位置。
+image = Image.new('RGB', (820, 360), '#f5f6f8')
+draw = ImageDraw.Draw(image)
+label((32, 24), '汇总成员等待失败的前置', 29, '#18191d')
+label((32, 66), '活动面板 · 提示位置示意', 17, '#505663')
+draw.rounded_rectangle((32, 108, 785, 310), 15, '#ffffff', '#d9dce2', 1)
+label((53, 124), '汇总组', 23, '#18191d')
+label((605, 127), '前置已中止', 19, '#a72d3c')
+label((53, 170), '等待资质核对结果', 19, '#505663')
+label((53, 228), '请在对话中重开前置工作项，或请主理人检查依赖。', 19, '#333744')
+image.save(Path(__file__).with_name('dependency-hint-draft.png'))
