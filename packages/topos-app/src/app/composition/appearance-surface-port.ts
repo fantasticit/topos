@@ -176,8 +176,8 @@ export function appearanceSurfacePortOf(
           themeId: current.skin.id,
         },
         themePacks: [
-          ...NATIVE_STYLES,
-          ...current.skins.filter((skin) => nativeSkinOf(skin.id) === undefined),
+          ...NATIVE_STYLES.filter((style) => !current.skins.some((skin) => skin.id === style.id)),
+          ...current.skins,
         ],
       };
     },

@@ -145,6 +145,10 @@ export const NATIVE_STYLES: readonly SkinManifest[] = [
   }),
 ];
 
+export function isIllustratedSkin(skin: SkinManifest): boolean {
+  return skin.origin === 'native' && skin.id === 'native-rubber-hose';
+}
+
 export function nativeSkinOf(id: string): SkinManifest | undefined {
   return NATIVE_STYLES.find((style) => style.id === id);
 }

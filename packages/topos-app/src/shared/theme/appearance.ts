@@ -1,6 +1,7 @@
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
   NATIVE_SKIN,
+  isIllustratedSkin,
   SKIN_ALIAS_KEYS,
   hexToChannel,
   nativeStyleKey,
@@ -90,7 +91,7 @@ export function applyAppearance(
   preference: SchemePreference = scheme,
 ): void {
   clearAliases(root);
-  if (appearance.skin.id === 'native-rubber-hose') {
+  if (isIllustratedSkin(appearance.skin)) {
     root.dataset.controlStyle = 'illustrated';
   } else {
     delete root.dataset.controlStyle;
@@ -132,7 +133,7 @@ export function applyAppearance(
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
     clearOverlay(root);
-    if (appearance.skin.id === 'native-rubber-hose') {
+    if (isIllustratedSkin(appearance.skin)) {
       delete root.dataset.nativeStyle;
       clearChannels(root);
       return;

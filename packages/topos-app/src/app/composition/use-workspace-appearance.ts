@@ -6,7 +6,7 @@ import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import type { PreferenceAction, PreferenceService } from '@/features/preferences/model/index.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
-import { NATIVE_SKIN, surfaceFromSkin } from '@/shared/theme/skin.js';
+import { NATIVE_SKIN, isIllustratedSkin, surfaceFromSkin } from '@/shared/theme/skin.js';
 import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
 
 /**
@@ -101,7 +101,7 @@ export function useWorkspaceAppearance(
    * 身份一变全应用的 antd 组件就全部重渲——而根组件每收一帧就渲染一次。
    */
   const surface = useMemo(() => {
-    if (skin.id === 'native-rubber-hose') {
+    if (isIllustratedSkin(skin)) {
       return illustratedSurface(scheme);
     }
     return skin.origin === 'native' && skin.id === NATIVE_SKIN.id
