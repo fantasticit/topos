@@ -8,8 +8,6 @@
   --radius-panel: 16px;
   --radius-modal: 18px;
 }
-:root[data-control-style='illustrated'][data-scheme='dark'] {
-}
 :root[data-control-style='illustrated']
   :is(
     .ant-btn-default,
@@ -48,8 +46,11 @@
 :root[data-control-style='illustrated'] :is(input, textarea) {
   caret-color: hsl(var(--brand));
 }
-:root[data-control-style='illustrated'] :focus-visible {
-  outline: 2px dashed hsl(var(--foreground));
+:root[data-control-style='illustrated']
+  :focus-visible:not([contenteditable]):not(.illustrated-control[data-enabled='true'] *):not(
+    .ant-input-affix-wrapper input
+  ) {
+  outline: 2px solid hsl(var(--brand));
   outline-offset: 3px;
 }
 :root[data-control-style='illustrated'][data-motion='reduce'] .ant-btn {
@@ -59,4 +60,16 @@
   :root[data-control-style='illustrated'] .ant-btn {
     transform: none !important;
   }
+}
+
+/* 复合输入由外壳统一表达边界，内部输入不能重复描边。 */
+:root[data-control-style='illustrated'] .ant-input-affix-wrapper > .ant-input {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 正文编辑器沿用其容器的焦点反馈，不能给编辑内容再套一层外框。 */
+:root[data-control-style='illustrated'] [contenteditable]:focus-visible {
+  outline: none;
 }

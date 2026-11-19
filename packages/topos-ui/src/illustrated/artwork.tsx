@@ -4,6 +4,42 @@ import { loadArtwork, illustrationClock, type ArtworkElement, type ArtworkKind }
 import { useIllustrationMotion } from './state.js';
 import { connectArtwork } from './binding.js';
 
+/** 画布上的数值跟随页面墨色，去掉承托背景后仍须可读。 */
+function adaptCanvasText(element: ArtworkElement, root: HTMLElement | null): void {
+  const context = element.shadowRoot?.querySelector('canvas')?.getContext('2d');
+  if (context === null || context === undefined || root === null) {
+    return;
+  }
+  const draw = context.fillText.bind(context);
+  context.fillText = (text, x, y, maxWidth) => {
+    context.save();
+    context.fillStyle = `hsl(${getComputedStyle(root).getPropertyValue('--foreground')})`;
+    if (maxWidth === undefined) {
+      draw(text, x, y);
+    } else {
+      draw(text, x, y, maxWidth);
+    }
+    context.restore();
+  };
+}
+
+/** 插件 CSP 不允许内联样式节点；通过组件自己的样式表保留原始绘制布局。 */
+function adoptArtworkStyles(element: ArtworkElement): void {
+  const root = element.shadowRoot;
+  if (root === null) {
+    return;
+  }
+  const styles = [...root.querySelectorAll('style')];
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `${styles.map((style) => style.textContent).join('\n')}\n.hit,.field{visibility:hidden!important}`,
+  );
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  for (const style of styles) {
+    style.remove();
+  }
+}
+
 export function Artwork(props: { readonly kind: ArtworkKind }) {
   const reduced = useIllustrationMotion();
   const container = useRef<HTMLSpanElement>(null);
@@ -32,9 +68,11 @@ export function Artwork(props: { readonly kind: ArtworkKind }) {
           element.setAttribute('step', '0.01');
         }
         mount.append(element);
-        const style = document.createElement('style');
-        style.textContent = '.hit,.field{visibility:hidden!important}';
-        element.shadowRoot?.append(style);
+        adoptArtworkStyles(element);
+        element.fit?.();
+        if (props.kind === 'slider' || props.kind === 'progress') {
+          adaptCanvasText(element, root ?? null);
+        }
         detach = connectArtwork(element, root, props.kind);
         mount.dataset['ready'] = 'true';
         if (illustrationClock()?.calm === true) {

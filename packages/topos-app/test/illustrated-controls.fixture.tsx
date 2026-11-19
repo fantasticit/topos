@@ -1,4 +1,5 @@
 import 'antd/dist/reset.css';
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import '@/shared/theme/tokens.css';
 import { Button, Checkbox, Input, Progress, Slider, Switch } from '@topos/ui/controls.js';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
@@ -37,7 +38,8 @@ function Fixture() {
           padding: 32,
           color: 'hsl(var(--foreground))',
           background: 'hsl(var(--card))',
-          minHeight: '100vh',
+          height: '100vh',
+          overflowY: 'auto',
         }}
       >
         <h1>橡皮管动画</h1>
@@ -55,7 +57,7 @@ function Fixture() {
             event.preventDefault();
             setSaves(saves + 1);
           }}
-          style={{ display: 'grid', gap: 20 }}
+          style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}
         >
           <section
             style={{
@@ -86,6 +88,18 @@ function Fixture() {
               onChange={setSize}
             />
           </section>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Switch aria-label="自动整理上下文" defaultChecked />
+            达到条件后自动整理上下文
+          </label>
+          <Input
+            aria-label="搜索快捷键"
+            prefix={<MagnifyingGlass aria-hidden="true" />}
+            placeholder="搜索快捷键"
+          />
+          <div role="textbox" aria-label="任务描述" contentEditable suppressContentEditableWarning>
+            输入任务描述
+          </div>
           <label>
             项目名称
             <Input
@@ -107,7 +121,7 @@ function Fixture() {
             <label>当前进度</label>
             <Progress percent={40} />
           </section>
-          <section style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
+          <section style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
             <Button type="primary" htmlType="submit">
               保存偏好
             </Button>
@@ -124,7 +138,7 @@ function Fixture() {
             保留临时选择
           </Checkbox>
           <Slider aria-label="临时字号" min={12} max={22} step={2} defaultValue={14} />
-          <output role="status" data-verification-result>
+          <output role="status" data-verification-result style={{ overflowWrap: 'anywhere' }}>
             {JSON.stringify({ enabled, size, text, saves, checked })}
           </output>
         </form>

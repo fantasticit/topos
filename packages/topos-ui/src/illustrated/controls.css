@@ -1,11 +1,17 @@
 .illustrated-art {
+  position: relative;
   display: inline-block;
+  aspect-ratio: 10 / 7;
+  align-self: center;
   pointer-events: none;
   flex: none;
 }
 .illustrated-art > * {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100% !important;
+  height: 100% !important;
 }
 .illustrated-art:not([data-ready='true']) {
   display: none;
@@ -20,7 +26,7 @@
   max-width: 100%;
 }
 .illustrated-control[data-enabled='true']:has(:focus-visible) {
-  outline: 2px dashed hsl(var(--foreground));
+  outline: 2px solid hsl(var(--brand));
   outline-offset: 4px;
   border-radius: var(--radius-control);
 }
@@ -30,11 +36,12 @@
 }
 .illustrated-control-toggle:has([data-ready='true']) {
   width: 130px;
-  min-height: 91px;
+  height: 91px;
   flex: none;
 }
 .illustrated-control-toggle .illustrated-art {
   width: 130px;
+  height: 91px;
 }
 .illustrated-control-toggle:has([data-ready='true']) > .ant-switch {
   position: absolute;
@@ -85,16 +92,16 @@
   width: 100%;
 }
 .illustrated-control-input:has([data-ready='true']) {
-  padding-top: 54px;
+  gap: 8px;
 }
 .illustrated-control-input .illustrated-art {
-  position: absolute;
-  left: 0;
-  bottom: -20px;
-  width: 150px;
+  width: 48px;
+  height: 34px;
 }
 .illustrated-control-input > .ant-input {
   z-index: 1;
+  flex: 1;
+  min-width: 0;
 }
 .illustrated-control-progress {
   display: flex;
@@ -116,16 +123,6 @@
 .illustrated-button .illustrated-art {
   width: 68px;
 }
-[data-control-style='illustrated'][data-scheme='dark']
-  .illustrated-control
-  > .illustrated-art[data-ready='true'] {
-  background: var(--illustration-paper);
-  border-radius: 14px;
-}
-[data-control-style='illustrated'][data-scheme='dark']
-  .illustrated-control-input:has([data-ready='true']) {
-  padding: 54px 8px 8px;
-}
 @media (max-width: 620px) {
   .illustrated-control-slider {
     width: min(200px, 100%);
@@ -133,11 +130,6 @@
   .illustrated-control-toggle:has([data-ready='true']),
   .illustrated-control-toggle .illustrated-art {
     width: 105px;
-    min-height: 74px;
+    height: 74px;
   }
-}
-
-.illustrated-button .illustrated-art {
-  background: var(--illustration-paper);
-  border-radius: 10px;
 }
