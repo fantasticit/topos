@@ -27,3 +27,7 @@
 UI 构建、完整 `prepare-bundle.mjs` 构建铺包、相关 ESLint 与 Prettier 均退出 0。Sumi delta `r20261119014904242-422e76` 为 PASS。`pnpm verify:affected` 退出 0，19 个计划通过，BDD 7 场景、26 步通过；回执 tree `aa13c7d09e25a14da816079dd4ae7ceff5cb261e`，head `602f6c5d639afc112b96a964047219c1c2320502`。
 
 独立界面评审另见 [button-review.md](button-review.md)。Sumi runtime 两组准则评审仍受初始线程目录要求限制，不能把界面评审替代该门禁；Windows 未实测。
+
+## 四处截图再核对
+
+最新快捷键修复和其余三处入口的当前状态见 [shortcut-validation.md](shortcut-validation.md)。

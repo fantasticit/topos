@@ -47,3 +47,7 @@ Sumi runtime 两组评审的初始线程目录限制仍独立存在，不将本�
 ## 追加截图续查
 
 技能按钮首帧尺寸与紧凑开关配色的最新修复、原生截图及检查见 [button-validation.md](button-validation.md)。
+
+## 四处截图再核对
+
+最新快捷键修复和其余三处入口的当前状态见 [shortcut-validation.md](shortcut-validation.md)。

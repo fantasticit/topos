@@ -45,3 +45,11 @@
 - [x] 独立完整界面评审逐图 match，无实质 findings，disposition 为 ship。
 
 本轮证据：[button-validation.md](button-validation.md)。独立界面评审与 Sumi runtime 状态分别记录，不互相替代。
+
+## 四处截图再核对
+
+- [x] 真实入口核对四张新图，区分当前未复现与仍可复现的快捷键问题。
+- [x] 事前原型先提交，局部修正快捷键重复底色与空图标占位。
+- [x] 应用构建、亮暗/半屏和键盘验证、独立完整评审 ship；19 个受影响计划通过。
+
+证据：[shortcut-validation.md](shortcut-validation.md)。runtime 两组准则评审仍未完成。
