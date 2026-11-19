@@ -55,6 +55,7 @@ const ALLOW = [
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   'antd',
+  'border-beam', // 聊天输入框聚焦与运行阶段的边框动效；按应用减少动态效果设置暂停。
   'dayjs',
   /*
    * 图标：**Phosphor 是唯一一套，lucide 已下线。**
