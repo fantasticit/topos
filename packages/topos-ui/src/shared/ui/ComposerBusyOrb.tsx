@@ -63,7 +63,8 @@ export function ComposerBusyOrb({
     <span ref={host} className={styles.orb} aria-hidden="true">
       <ThinkingOrb
         state={ORB_STATES[activity]}
-        size={20}
+        size={64}
+        style={{ width: 32, height: 32 }}
         theme={surface.theme}
         color={surface.ink}
         paused={surface.paused || activity === 'waiting'}

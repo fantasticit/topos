@@ -32,8 +32,8 @@
 .orb {
   display: inline-flex;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 32px;
+  height: 32px;
 }
 
 @keyframes send-pulse {

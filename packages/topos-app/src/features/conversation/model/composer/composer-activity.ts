@@ -25,28 +25,25 @@ export function composerActivityOf(
   if (run === undefined || run.status !== undefined || run.sessionId !== session.sessionId) {
     return 'working';
   }
-  const active = rows.filter(
-    (row) =>
-      row.runId === run.runId && !row.frozen && row.speaker === undefined && row.role !== 'user',
-  );
-  return activeActivityOf(active);
+  const current = rows.filter((row) => row.runId === run.runId && row.role !== 'user');
+  return latestActivityOf(current);
 }
 
-function activeActivityOf(rows: readonly GuiRow[]) {
-  if (rows.some((row) => row.kind === 'tool')) {
-    return 'working';
-  }
+function activityRow(row: GuiRow): boolean {
+  return (
+    row.kind === 'tool' || ((row.kind === 'think' || row.kind === 'text') && Boolean(row.text))
+  );
+}
+
+/** 封存也是最近活动的边界，不让更早的开放段在工具结束后重新接管。 */
+function latestActivityOf(rows: readonly GuiRow[]) {
   let latest: GuiRow | undefined;
   for (const row of rows) {
-    if (
-      (row.kind === 'think' || row.kind === 'text') &&
-      row.text &&
-      (latest === undefined || row.seq > latest.seq)
-    ) {
+    if (activityRow(row) && (latest === undefined || row.seq > latest.seq)) {
       latest = row;
     }
   }
-  if (latest === undefined) {
+  if (latest === undefined || latest.frozen || latest.kind === 'tool') {
     return 'working';
   }
   return latest.kind === 'think' ? 'thinking' : 'writing';
