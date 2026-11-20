@@ -10,11 +10,16 @@ import type {
   PluginSessionInputContext,
   PluginSessionRef,
 } from '@topos/plugin-node-api';
+import type { AgentEvent } from '@topos/core/protocol';
 
 import { inputTaskAuthorizer } from '../../authorization.js';
 import { runExternalSubmissionExclusive } from '../../direct.js';
 import type { ProviderEvent } from '../../ports.js';
-import { providerThought } from '../../presentation.js';
+import {
+  createProviderPresentation,
+  providerThought,
+  type ProviderPresentation,
+} from '../../presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import type { ExternalSessionInputContext } from './context.js';
@@ -49,6 +54,7 @@ interface BoundSessions {
   readonly controllers: Map<string, AbortController>;
   readonly stops: Map<string, Promise<void>>;
   readonly unsubscribes: Map<string, () => void>;
+  readonly presentations: Map<string, ProviderPresentation>;
 }
 
 /**
@@ -224,6 +230,48 @@ async function claimBound(
   };
 }
 
+/** 复用提供方呈现器，工具状态以指令隔离，终态统一封存并释放。 */
+function providerFrames(
+  scope: BoundSessions,
+  task: ExternalTask,
+  instructionId: string,
+  event: ProviderEvent | undefined,
+): AgentEvent[] {
+  if (event?.kind === 'text') {
+    return [
+      { type: 'message.delta', channel: 'answer', text: event.text, messageId: instructionId },
+    ];
+  }
+  if (event?.kind === 'terminal') {
+    const tools = scope.presentations.get(instructionId)?.finish(event.status) ?? [];
+    scope.presentations.delete(instructionId);
+    return [
+      ...tools,
+      { type: 'message.end', channel: 'reasoning', messageId: instructionId },
+      { type: 'message.end', channel: 'answer', messageId: instructionId },
+    ];
+  }
+  if (event?.kind !== 'observation') {
+    return [];
+  }
+  let presentation = scope.presentations.get(instructionId);
+  if (presentation === undefined) {
+    presentation = createProviderPresentation(task.profile.provider, instructionId);
+    scope.presentations.set(instructionId, presentation);
+  }
+  const { events } = presentation.observe(event.data);
+  const thought = providerThought(event.data);
+  if (thought) {
+    events.push({
+      type: 'message.delta',
+      channel: 'reasoning',
+      text: thought,
+      messageId: instructionId,
+    });
+  }
+  return events;
+}
+
 /**
  * 固定引擎会话的任务状态 → 平台相位、公开队列与实时回复帧。会话不在这台宿主上（或被
  * 别的插件、平台占着）时只推帧不改相位：帧本来就只送给订着那条会话的客户端。
@@ -235,27 +283,11 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   }
   const session = { sessionId: task.sessionId, workspaceId: task.workspaceId };
   const instructionId = task.current?.id ?? task.id;
-  const live = (frame: Parameters<NonNullable<typeof host.presenter>['present']>[1][number]) =>
+  const frames = providerFrames(scope, task, instructionId, event);
+  if (frames.length > 0) {
     void host.presenter
-      ?.present(session, [frame], { delivery: 'live', runId: instructionId })
+      ?.present(session, frames, { delivery: 'live', runId: instructionId })
       .catch(() => undefined);
-  if (event?.kind === 'text') {
-    live({ type: 'message.delta', channel: 'answer', text: event.text, messageId: instructionId });
-  }
-  if (event?.kind === 'observation') {
-    const thought = providerThought(event.data);
-    if (thought) {
-      live({
-        type: 'message.delta',
-        channel: 'reasoning',
-        text: thought,
-        messageId: instructionId,
-      });
-    }
-  }
-  if (event?.kind === 'terminal') {
-    live({ type: 'message.end', channel: 'reasoning', messageId: instructionId });
-    live({ type: 'message.end', channel: 'answer', messageId: instructionId });
   }
   if (event !== undefined || !host.hold(session)) {
     return;
@@ -289,6 +321,7 @@ export function createBoundSessionInputs(host: ExternalSessionInputContext) {
     controllers: new Map(),
     stops: new Map(),
     unsubscribes: new Map(),
+    presentations: new Map(),
   };
   return {
     claim: (context: PluginSessionInputContext, binding: ExternalSessionBinding) =>

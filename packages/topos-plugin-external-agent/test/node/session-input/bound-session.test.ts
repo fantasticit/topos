@@ -5,8 +5,9 @@ import type { ExternalSessionInputContext } from '@/node/session-input/context.j
 import { CodexEvents } from '@/providers/codex-events.js';
 import { EventDelivery } from '@/providers/shared.js';
 import type { ExternalTask } from '@/task-types.js';
+import type { ExternalProvider } from '@/ports.js';
 
-function fixture() {
+function fixture(provider: ExternalProvider = 'codex') {
   const calls: Parameters<PluginSessionPresenter['present']>[] = [];
   const host = {
     presenter: {
@@ -24,11 +25,48 @@ function fixture() {
     status: 'running',
     queue: [],
     current: { id: 'instruction-a' },
+    profile: { provider },
   } as unknown as ExternalTask;
   return { calls, inputs, task };
 }
 
 describe('固定引擎的公开思考呈现', () => {
+  it('思考后的真实工具开始和进度也进入同轮呈现，更新工具阶段', async () => {
+    const { calls, inputs, task } = fixture();
+    const delivery = new EventDelivery({
+      profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+      cwd: '/',
+      prompt: '',
+      signal: new AbortController().signal,
+      emit: async (event) => inputs.observe(task, event),
+    });
+    const provider = new CodexEvents(delivery);
+    provider.start();
+    provider.receive('item/reasoning/summaryTextDelta', { delta: '公开摘要' });
+    provider.receive('item/started', {
+      item: { id: 'command-a', type: 'commandExecution', command: 'pwd', status: 'inProgress' },
+    });
+    provider.receive('item/commandExecution/outputDelta', { itemId: 'command-a', delta: '/tmp' });
+    await delivery.flush();
+    const events = calls.flatMap(([, items]) => items);
+    expect(events.map((event) => event.type)).toEqual([
+      'message.delta',
+      'tool.started',
+      'tool.progress',
+    ]);
+    expect(events.slice(1)).toMatchObject([
+      { callId: 'instruction-a:command-a' },
+      { callId: 'instruction-a:command-a' },
+    ]);
+    inputs.observe(task, { kind: 'terminal', status: 'cancelled' });
+    expect(calls.at(-1)?.[1]).toContainEqual(
+      expect.objectContaining({
+        type: 'tool.finished',
+        status: 'cancelled',
+        callId: 'instruction-a:command-a',
+      }),
+    );
+  });
   it('真实提供方通知经绑定入口输出思考和正文，沿用本次指令作用域', async () => {
     const { calls, inputs, task } = fixture();
     const delivery = new EventDelivery({
@@ -66,7 +104,7 @@ describe('固定引擎的公开思考呈现', () => {
   });
 
   it('复用同一公开思考解析器识别另一提供方的增量，不透出签名', () => {
-    const { calls, inputs, task } = fixture();
+    const { calls, inputs, task } = fixture('claude');
     inputs.observe(task, {
       kind: 'observation',
       data: {
@@ -91,6 +129,31 @@ describe('固定引擎的公开思考呈现', () => {
         },
       ],
     ]);
+  });
+
+  it('同一任务的不同指令不共享工具活动，终止仅封存对应指令', () => {
+    const { calls, inputs, task } = fixture();
+    inputs.observe(task, {
+      kind: 'observation',
+      data: {
+        method: 'item/started',
+        params: {
+          item: { id: 'command-a', type: 'commandExecution', command: 'pwd', status: 'inProgress' },
+        },
+      },
+    });
+    const next = { ...task, current: { ...task.current!, id: 'instruction-b' } };
+    inputs.observe(next, { kind: 'terminal', status: 'completed' });
+    expect(calls.at(-1)?.[1].some((event) => event.type === 'tool.finished')).toBe(false);
+    inputs.observe(task, { kind: 'terminal', status: 'cancelled' });
+    expect(calls.at(-1)?.[1]).toContainEqual(
+      expect.objectContaining({
+        type: 'tool.finished',
+        callId: 'instruction-a:command-a',
+        status: 'cancelled',
+      }),
+    );
+    expect(calls.at(-1)?.[2]?.runId).toBe('instruction-a');
   });
 
   it.each(['completed', 'failed', 'cancelled'] as const)('终态 %s 封存两种输出通道', (status) => {
