@@ -2,11 +2,11 @@
 name: sumi-bugfix
 description: 修复缺陷时先取证和复现；核心范围内先补复现测试
 ---
-<!-- generated-by: sumi update; content-hash: ffb398f63d9fe852 -->
+<!-- generated-by: sumi update; content-hash: 25b46f5012e662b3 -->
 
 # 缺陷修复
 
-修复前 MUST 先与用户确认边界：套用项目常设边界，按支持、不处理、可接受的异常、兼容范围、人工兜底起草，每条给建议默认答案和需拍板标记。按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary` 选择 Codex 表单、CLI 浏览器或宿主手工问答。非交互按保守默认 `confirm --unconfirmed` 后继续，不等待审批。
+修复前按 `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary` 在会话内复述需求，只对影响实现的决定逐题提问，再记录边界。
 
 1. **先做成**：保留症状、输入、预期与实际结果的证据；不能复现时说明不确定性。定位受影响范围，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js context <路径...>` 并读完约束。先判断缺陷是否落在核心模块或核心流程（以 `control/rules/testing.md` 为准）：是则先从真实入口增加能因该缺陷失败的复现测试，确认它按预期失败；否则不新增测试，保留可重复的人工验证步骤并写入交付说明。
 2. **再做好**：追到根因与受影响的调用方，先检查能否删去错误路径，再用最小改动修复。每个可验证单元完成后运行已有的相关测试或人工验证步骤；新增的测试断言用户可观察结果。若两次修法因同一前提失败，先写明前提及状态归属，再调整方案。只在行为保护下整理本次涉及的结构，不顺手重构无关代码。
