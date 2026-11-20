@@ -72,6 +72,5 @@
         ]
       }
     ]
-  },
-  "enabledMcpjsonServers": ["sumi_boundary"]
+  }
 }
