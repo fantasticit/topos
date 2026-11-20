@@ -230,6 +230,26 @@ async function claimBound(
   };
 }
 
+/** 空快照不构成正文增量，完成事实仍须封存已有通道。 */
+function textFrames(
+  event: Extract<ProviderEvent, { kind: 'text' }>,
+  instructionId: string,
+): AgentEvent[] {
+  const events: AgentEvent[] = [];
+  if (event.text) {
+    events.push({
+      type: 'message.delta',
+      channel: 'answer',
+      text: event.text,
+      messageId: instructionId,
+    });
+  }
+  if (event.done) {
+    events.push({ type: 'message.end', channel: 'answer', messageId: instructionId });
+  }
+  return events;
+}
+
 /** 复用提供方呈现器，工具状态以指令隔离，终态统一封存并释放。 */
 function providerFrames(
   scope: BoundSessions,
@@ -238,9 +258,7 @@ function providerFrames(
   event: ProviderEvent | undefined,
 ): AgentEvent[] {
   if (event?.kind === 'text') {
-    return [
-      { type: 'message.delta', channel: 'answer', text: event.text, messageId: instructionId },
-    ];
+    return textFrames(event, instructionId);
   }
   if (event?.kind === 'terminal') {
     const tools = scope.presentations.get(instructionId)?.finish(event.status) ?? [];

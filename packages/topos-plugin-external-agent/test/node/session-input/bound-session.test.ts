@@ -31,6 +31,26 @@ function fixture(provider: ExternalProvider = 'codex') {
 }
 
 describe('固定引擎的公开思考呈现', () => {
+  it('正文完成快照只封存通道，空文本不能刷新先前正文的活动序号', () => {
+    const { calls, inputs, task } = fixture();
+    inputs.observe(task, { kind: 'text', text: '已有正文' });
+    inputs.observe(task, { kind: 'text', text: '', done: true });
+    expect(calls.at(-1)?.[1]).toEqual([
+      { type: 'message.end', channel: 'answer', messageId: 'instruction-a' },
+    ]);
+    const count = calls.length;
+    inputs.observe(task, { kind: 'text', text: '' });
+    expect(calls).toHaveLength(count);
+  });
+
+  it('完成快照包含尚未交付的正文时，先交付正文再封存', () => {
+    const { calls, inputs, task } = fixture();
+    inputs.observe(task, { kind: 'text', text: '末段正文', done: true });
+    expect(calls.at(-1)?.[1]).toEqual([
+      { type: 'message.delta', channel: 'answer', text: '末段正文', messageId: 'instruction-a' },
+      { type: 'message.end', channel: 'answer', messageId: 'instruction-a' },
+    ]);
+  });
   it('思考后的真实工具开始和进度也进入同轮呈现，更新工具阶段', async () => {
     const { calls, inputs, task } = fixture();
     const delivery = new EventDelivery({
