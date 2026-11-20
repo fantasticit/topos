@@ -24,7 +24,7 @@ export function ComposerSendButton(props: {
   return (
     <Tooltip title={label} mouseEnterDelay={0}>
       <Button
-        type="primary"
+        type={props.busy ? 'text' : 'primary'}
         htmlType="button"
         shape="circle"
         className={styles.send ?? ''}

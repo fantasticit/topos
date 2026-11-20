@@ -5,15 +5,7 @@ import styles from './composer-send-button.module.css';
 
 export type ComposerActivity = 'queued' | 'thinking' | 'writing' | 'working' | 'waiting';
 
-const ORB_STATES = {
-  queued: 'breathing',
-  thinking: 'solving',
-  writing: 'composing',
-  working: 'working',
-  waiting: 'breathing',
-} as const;
-
-/** Canvas 使用按钮的真实墨色；不能按页面主题选色，主按钮的表面可能与页面相反。 */
+/** 忙碌视觉固定使用 Solving，语义阶段只控制等待暂停。 */
 export function ComposerBusyOrb({
   activity = 'working',
 }: {
@@ -37,7 +29,7 @@ export function ComposerBusyOrb({
           .match(/[\d.]+/g)
           ?.slice(0, 3)
           .map(Number) ?? [];
-      // 主按钮墨色由主题统一在深浅两档之间选择，这里只选对应的粒子深度校准。
+      // 透明按钮沿用主题前景墨色，这里选择对应的粒子深度校准。
       const lightInk = channels.reduce((sum, channel) => sum + channel, 0) > 384;
       setSurface({
         theme: lightInk ? 'dark' : 'light',
@@ -62,14 +54,14 @@ export function ComposerBusyOrb({
   return (
     <span ref={host} className={styles.orb} aria-hidden="true">
       <ThinkingOrb
-        state={ORB_STATES[activity]}
+        state="solving"
         size={64}
         style={{ width: 32, height: 32 }}
         theme={surface.theme}
         color={surface.ink}
         paused={surface.paused || activity === 'waiting'}
         aria-hidden="true"
-        data-composer-orb={ORB_STATES[activity]}
+        data-composer-orb="solving"
         data-composer-activity={activity}
       />
     </span>
