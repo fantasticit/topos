@@ -9,6 +9,7 @@ import {
 import { pluginEventType } from '@topos/plugin-contract';
 import { composerActivityOf } from '@/features/conversation/model/composer/composer-activity.js';
 import { applyFrame, emptyTranscript } from '@/features/conversation/model/transcript/index.js';
+import { applyEnvelope, emptyLive } from '@/app/composition/live-state.js';
 
 const session = { sessionId: 'session-a', phase: 'running' as const };
 const run = { sessionId: session.sessionId, runId: 'run-a' };
@@ -16,7 +17,7 @@ function frame(seq: number, event: AgentEvent, runId = run.runId): ServerFrame {
   return { v: PROTOCOL_MAJOR_VERSION, kind: 'event', seq, ts: seq, runId, event };
 }
 function activity(frames: readonly ServerFrame[]) {
-  return composerActivityOf(session, run, frames.reduce(applyFrame, emptyTranscript()).rows);
+  return composerActivityOf(session, [run], frames.reduce(applyFrame, emptyTranscript()).rows);
 }
 function speech(seq: number, channel: 'thinking' | 'answer', runId = run.runId) {
   return frame(
@@ -38,6 +39,39 @@ const thought = frame(2, { type: 'message.delta', channel: 'reasoning', text: '�
 const answer = frame(3, { type: 'message.delta', channel: 'answer', text: '正文增量' });
 
 describe('当前运行最近活动驱动输入区', () => {
+  it('追加排队输入后仍跟随正在执行的运行，直到下一轮出现输出', () => {
+    const queued = frame(
+      1,
+      {
+        type: 'notice',
+        code: REPLAY_NOTICE_CODES.user,
+        level: 'info',
+        message: '稍后执行',
+      },
+      'queued-input',
+    );
+    let live = emptyLive();
+    const consume = (value: ServerFrame) => {
+      live = applyEnvelope(live, { type: 'frame', sessionId: session.sessionId, frame: value });
+      return composerActivityOf(
+        session,
+        live.runs[session.sessionId] ?? [],
+        live.transcripts[session.sessionId]!.rows,
+      );
+    };
+    expect(consume(thought)).toBe('thinking');
+    expect(consume(queued)).toBe('thinking');
+    expect(consume(answer)).toBe('writing');
+    expect(
+      consume(
+        frame(
+          2,
+          { type: 'message.delta', channel: 'reasoning', text: '下一轮思考' },
+          'queued-input',
+        ),
+      ),
+    ).toBe('thinking');
+  });
   it('工具准备之后的思考与正文能够接替阶段，不被未结束工具锁住', () => {
     expect(activity([pending])).toBe('working');
     expect(activity([pending, thought])).toBe('thinking');
@@ -84,15 +118,15 @@ describe('当前运行最近活动驱动输入区', () => {
   });
   it('排队、待确认和终态仍由会话 phase 控制', () => {
     const rows = [thought].reduce(applyFrame, emptyTranscript()).rows;
-    expect(composerActivityOf({ ...session, phase: 'queued' }, run, rows)).toBe('queued');
-    expect(composerActivityOf({ ...session, phase: 'needs-input' }, run, rows)).toBe('waiting');
-    expect(composerActivityOf({ ...session, phase: 'idle' }, run, rows)).toBeUndefined();
-    expect(composerActivityOf({ ...session, phase: 'error' }, run, rows)).toBeUndefined();
+    expect(composerActivityOf({ ...session, phase: 'queued' }, [run], rows)).toBe('queued');
+    expect(composerActivityOf({ ...session, phase: 'needs-input' }, [run], rows)).toBe('waiting');
+    expect(composerActivityOf({ ...session, phase: 'idle' }, [run], rows)).toBeUndefined();
+    expect(composerActivityOf({ ...session, phase: 'error' }, [run], rows)).toBeUndefined();
   });
   it('缺少当前运行、台账已收场或会话不匹配时不推测历史阶段', () => {
     const rows = [thought].reduce(applyFrame, emptyTranscript()).rows;
-    expect(composerActivityOf(session, undefined, rows)).toBe('working');
-    expect(composerActivityOf(session, { ...run, status: 'ok' }, rows)).toBe('working');
-    expect(composerActivityOf(session, { ...run, sessionId: 'other' }, rows)).toBe('working');
+    expect(composerActivityOf(session, [], rows)).toBe('working');
+    expect(composerActivityOf(session, [{ ...run, status: 'ok' }], rows)).toBe('working');
+    expect(composerActivityOf(session, [{ ...run, sessionId: 'other' }], rows)).toBe('working');
   });
 });
