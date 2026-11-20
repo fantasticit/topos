@@ -67,5 +67,21 @@
 ## v2 用户纠正
 
 - [x] 归档用户图2与固定Solving的v2初稿、规格，先于UI实现提交。
-- [ ] 忙碌固定Solving，移除反色实心圆底及额外脉冲。
-- [ ] 核对原生深色、浅色、窄窗与暂停，记录本版本证据。
+- [x] 忙碌固定Solving，移除反色实心圆底及额外脉冲。
+- [x] 核对原生深色、浅色、窄窗与暂停，记录本版本证据。
+
+### v2 实现验收
+
+设计提交2396ae359先于UI实现afd69ff83。原生壳由此前祖先构建，Vite加载本分支afd69ff83对应的UI源文件。使用独立数据目录、本机模拟模型，不涉及用户真实会话。
+
+![v2 深色正文阶段仍固定Solving](assets/native-afd69ff83-solving-dark.jpg)
+
+![v2 浅色减少动态效果](assets/native-afd69ff83-solving-light-reduced.jpg)
+
+![v2 深色窄窗](assets/native-afd69ff83-solving-dark-narrow.jpg)
+
+![v2 停止恢复发送](assets/native-afd69ff83-solving-stopped.jpg)
+
+真实原生窗口在尚无正文与正文增量到达后均显示Solving，背景不再出现反色实心圆和额外脉冲。减少动态效果时，两次截图的粒子区域像素差为零；恢复后继续动画。停止动作恢复发送按钮。浅/深测试偏好只在独立验收数据目录修改，之后恢复原设置。主开发窗口仍保持启动并加载最新共享UI。
+
+视觉属于可逆的纯表现修改，未新增文案、CSS或像素位置断言的单元测试；类型检查、TSX lint、CSS格式与共享UI构建通过。首次将CSS传给根ESLint遇到不支持CSS解析的错误，已改用已有TSX lint及Prettier CSS检查，不修改检查配置。后续运行档与独立评审记录由Sumi回执保存。
