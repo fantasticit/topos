@@ -14,6 +14,7 @@ import type {
 import { inputTaskAuthorizer } from '../../authorization.js';
 import { runExternalSubmissionExclusive } from '../../direct.js';
 import type { ProviderEvent } from '../../ports.js';
+import { providerThought } from '../../presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import type { ExternalSessionInputContext } from './context.js';
@@ -241,7 +242,19 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   if (event?.kind === 'text') {
     live({ type: 'message.delta', channel: 'answer', text: event.text, messageId: instructionId });
   }
+  if (event?.kind === 'observation') {
+    const thought = providerThought(event.data);
+    if (thought) {
+      live({
+        type: 'message.delta',
+        channel: 'reasoning',
+        text: thought,
+        messageId: instructionId,
+      });
+    }
+  }
   if (event?.kind === 'terminal') {
+    live({ type: 'message.end', channel: 'reasoning', messageId: instructionId });
     live({ type: 'message.end', channel: 'answer', messageId: instructionId });
   }
   if (event !== undefined || !host.hold(session)) {
