@@ -46,6 +46,10 @@ export interface InstantiateWorkflowInput {
   readonly template: WorkflowTemplate;
   /** 标识生成器。必须每次给出不同的值，否则当场报错（见文件头第 3 条）。 */
   readonly newId: () => WorkId;
+  /** 从当前运行登记的成员执行者解析名称。 */
+  readonly resolveMember?: ((name: string) => WorkItem['assignee'] | undefined) | undefined;
+  /** 本次运行给所有成员步骤的材料定位与任务范围。 */
+  readonly brief?: string | undefined;
   /**
    * 挂载点。给了就把模板根挂在它下面，不给就落在根层。
    *
@@ -105,8 +109,67 @@ function checkStep(entry: WorkflowStep, at: number): void {
  * 子代理信封的项推进到进行中时，由 `@topos/plugin-subagent` 贡献的工作项执行体接手
  * （`adopt.ts`）：起专家 x、结论回到账上、该步随专家收尾落终态。本模块只负责落信封。
  */
-function assigneeOf(entry: WorkflowStep): WorkItem['assignee'] {
-  return entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert);
+function resolveAssignment(
+  entry: WorkflowStep,
+  resolveMember: InstantiateWorkflowInput['resolveMember'],
+): Pick<WorkItem, 'assignee' | 'requiresOutput'> {
+  if (entry.member === undefined) {
+    return {
+      assignee: entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert),
+    };
+  }
+  if (entry.expert !== undefined) {
+    throw invalid(`步骤「${entry.title}」不能同时指定成员和专家。`);
+  }
+  const assignee = resolveMember?.(entry.member);
+  if (assignee === undefined) {
+    throw invalid(
+      `无法指派步骤「${entry.title}」。请选择包含成员「${entry.member}」的小队后重试。`,
+    );
+  }
+  return { assignee, requiresOutput: true };
+}
+
+function linkPrerequisites(
+  entry: WorkflowStep,
+  id: WorkId,
+  prior: Map<string, WorkId>,
+): Pick<WorkItem, 'dependsOn'> {
+  const dependsOn = (entry.prerequisites ?? []).map((key) => {
+    const predecessor = prior.get(key);
+    if (predecessor === undefined) {
+      throw invalid(`步骤「${entry.title}」的前置 ${key} 必须是之前声明的成员步骤。`);
+    }
+    return predecessor;
+  });
+  if (entry.key !== undefined) {
+    if (prior.has(entry.key)) {
+      throw invalid(`步骤标识 ${entry.key} 重复。`);
+    }
+    prior.set(entry.key, id);
+  }
+  return dependsOn.length === 0 ? {} : { dependsOn };
+}
+
+function memberLinks(
+  entry: WorkflowStep,
+  id: WorkId,
+  prior: Map<string, WorkId>,
+): Pick<WorkItem, 'dependsOn'> {
+  if (entry.member !== undefined) {
+    return linkPrerequisites(entry, id, prior);
+  }
+  if (entry.key !== undefined || entry.prerequisites !== undefined) {
+    throw invalid(`步骤「${entry.title}」的标识和前置需要配合 [成员] 使用。`);
+  }
+  return {};
+}
+
+function stepDetail(entry: WorkflowStep, brief: string | undefined): string | undefined {
+  if (entry.member === undefined || brief === undefined || !nonEmpty(brief)) {
+    return entry.body;
+  }
+  return [entry.body, `## 本次任务资料\n${brief}`].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -174,11 +237,13 @@ export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowIn
   // 最近一个各层步骤的标识。深层步骤结束后残留的旧值取不到——层级只会逐层加深，
   // 回到浅层时 `chain[depth]` 会被当层的新步骤覆盖。
   const chain: WorkId[] = [];
+  const prior = new Map<string, WorkId>();
 
   for (const entry of template.steps) {
     const id = mint();
     stepIds.push(id);
     chain[entry.depth] = id;
+    const detail = stepDetail(entry, input.brief);
     operations.push({
       kind: 'create',
       item: {
@@ -186,9 +251,9 @@ export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowIn
         id,
         parentId: parentOf(chain, entry, rootId),
         title: entry.title,
-        assignee: assigneeOf(entry),
-        // 步骤正文进 `detail`：交给专家的那一步，专家只看得到标题与它。
-        ...(entry.body === undefined ? {} : { detail: entry.body }),
+        ...resolveAssignment(entry, input.resolveMember),
+        ...memberLinks(entry, id, prior),
+        ...(detail === undefined ? {} : { detail }),
         // 三个约束字段**逐个照抄**，`undefined` 就不带这个键：契约里"键不存在"与
         // "键为 undefined"同义，而带一个 `required: undefined` 只会让落盘的记录变胖。
         ...(entry.required === undefined ? {} : { required: entry.required }),

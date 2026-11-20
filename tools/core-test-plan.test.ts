@@ -271,7 +271,7 @@ describe('核心推送门禁', () => {
     expect(plans.some(({ script }) => script === 'test:bdd')).toBe(true);
   });
 
-  it('宿主运行改动只选择对应流程；文档不触发 BDD', () => {
+  it('宿主源码与已登记的模板选择对应流程，普通文档不触发 BDD', () => {
     expect(selectBdd(['packages/topos-host/src/run-driver.ts'])).toEqual([
       'e2e/features/run-outcome.feature',
     ]);
@@ -279,6 +279,9 @@ describe('核心推送门禁', () => {
       'e2e/features/run-outcome.feature',
     ]);
     expect(selectBdd(['packages/topos-core/README.md'])).toEqual([]);
+    expect(
+      selectBdd(['openspec/changes/topos-honeycomb-workflows/examples/bid-review/WORKFLOW.md']),
+    ).toEqual(['e2e/features/member-workflow.feature']);
   });
 
   it('Windows 接受实选的核心用例和 BDD，普通冒烟不可替代同行为用例', () => {
@@ -382,7 +385,9 @@ describe('核心推送门禁', () => {
   });
 
   it('改动公共夹具时运行全部场景，拒绝未登记的场景文件', () => {
-    expect(selectBdd(['e2e/support/host.ts'])).toHaveLength(3);
+    const all = selectBdd(['package.json']);
+    expect(all).toContain('e2e/features/member-workflow.feature');
+    expect(selectBdd(['e2e/support/host.ts'])).toEqual(all);
     expect(() => selectBdd(['package.json', 'e2e/features/unregistered.feature'])).toThrow(
       /unregistered/u,
     );

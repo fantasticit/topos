@@ -190,6 +190,8 @@ export interface WorkItem {
    * 三条硬形状（`depends.ts` 强制）：不许成环、前置的作用域必须 ≥ 本项、前置必须存在。
    */
   readonly dependsOn?: readonly WorkId[] | undefined;
+  /** 启用时，执行者必须持久化产出，才能将本次尝试结算为完成。 */
+  readonly requiresOutput?: true | undefined;
   readonly scope: WorkScope;
   readonly assignee: WorkAssignee;
   /**

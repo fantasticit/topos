@@ -147,6 +147,9 @@ interface StepDraft {
   needsApproval?: true;
   parallelChildren?: true;
   expert?: string;
+  member?: string;
+  key?: string;
+  prerequisites?: readonly string[];
 }
 
 /**
@@ -179,7 +182,33 @@ const MARKER_APPLIERS: Readonly<
     // 存在性是实例化时的事，在那里报错才能给出"可选的专家有哪些"。
     draft.expert = argument;
   },
+  成员: (draft, argument, where) => {
+    if (!argument) {
+      throw invalid(`${where} 的 [成员] 需要填写当前团队成员的名字。`);
+    }
+    draft.member = argument;
+  },
+  标识: (draft, argument, where) => {
+    draft.key = stepKey(argument, where);
+  },
+  前置: (draft, argument, where) => {
+    if (!argument) {
+      throw invalid(`${where} 的 [前置] 需要填写成员步骤的标识。`);
+    }
+    const keys = argument.split(/[,，]/u).map((key) => stepKey(key.trim(), where));
+    if (new Set(keys).size !== keys.length) {
+      throw invalid(`${where} 的 [前置] 有重复标识。`);
+    }
+    draft.prerequisites = Object.freeze(keys);
+  },
 });
+
+function stepKey(value: string | undefined, where: string): string {
+  if (value === undefined || !EXPERT_NAME.test(value)) {
+    throw invalid(`${where} 的步骤标识只允许字母数字与 . _ -。`);
+  }
+  return value;
+}
 
 function rejectArgument(marker: string, argument: string | undefined, where: string): void {
   if (argument !== undefined) {
@@ -319,6 +348,12 @@ function withBody(step: WorkflowStep, lines: readonly string[]): WorkflowStep {
 function rejectDelegatedParents(steps: readonly WorkflowStep[], name: WorkflowName): void {
   steps.forEach((step, at) => {
     const next = steps[at + 1];
+    if (step.member !== undefined && step.expert !== undefined) {
+      throw invalid(`流程 ${name} 的步骤「${step.title}」不能同时指定成员和专家。`);
+    }
+    if (step.member !== undefined && next !== undefined && next.depth > step.depth) {
+      throw invalid(`流程 ${name} 的成员步骤「${step.title}」不能包含子步骤。`);
+    }
     if (step.expert !== undefined && next !== undefined && next.depth > step.depth) {
       throw invalid(
         `流程 ${name} 的步骤「${step.title}」标了 [专家:${step.expert}]，不能再有子步骤——` +

@@ -39,7 +39,7 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
-import { workStoreFor, type WorkId } from '@topos/plugin-work';
+import { workConfigOf, workStoreFor, type WorkId } from '@topos/plugin-work';
 
 import { workflowCliCommand } from './node/cli-command.js';
 import { workflowPromptDir } from './node/prompts.js';
@@ -118,7 +118,17 @@ export function workflowToolExtension(options?: WorkflowToolExtensionOptions): T
     if (work === undefined) {
       return [];
     }
-    return createWorkflowTools({ newId: mint(context.run.runId), source: own.source, work });
+    const coordination = workConfigOf(context.config);
+    const member = coordination?.assignees?.find((assignee) => assignee.name === 'member');
+    const gate = coordination?.gate;
+    return createWorkflowTools({
+      newId: mint(context.run.runId),
+      source: own.source,
+      work,
+      ...(member === undefined || gate === undefined
+        ? {}
+        : { members: { resolve: (name) => member.parse({ member: name }) ?? undefined, gate } }),
+    });
   };
 }
 

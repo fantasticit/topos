@@ -178,7 +178,12 @@ export type Readiness =
  */
 export function readyOf(index: Index, entry: WorkItem): Readiness {
   for (const depId of entry.dependsOn ?? []) {
-    if (!satisfied(index.get(depId))) {
+    const dependency = index.get(depId);
+    const ready =
+      entry.requiresOutput === true
+        ? dependency?.status === 'done' && dependency.outputLocator !== undefined
+        : satisfied(dependency);
+    if (!ready) {
       return { ready: false, waitingFor: depId };
     }
   }

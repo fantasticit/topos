@@ -96,6 +96,7 @@ async function startMember(
    * 供界面读黑板。
    */
   const session = context.run.session;
+  const member = memberParamsOf(item.assignee);
   const emit = withMemberCards(
     config.events ?? (() => {}),
     session.sessionId,
@@ -109,12 +110,12 @@ async function startMember(
         .append([memberHistoryEventOf(card)])
         .catch(() => undefined);
     },
+    item.requiresOutput === true && member ? { member, workItemId: item.id } : undefined,
   );
   let started;
   try {
     started = await starter(item, { emit });
   } catch (error) {
-    const member = memberParamsOf(item.assignee);
     if (member !== undefined && member !== '') {
       emit(
         memberFrameOf(
@@ -136,10 +137,9 @@ async function startMember(
         return;
       }
       if (!(await stillOwned(store, item))) {
-        const member = memberParamsOf(item.assignee) ?? '原负责人';
         problem(
           config,
-          `成员「${member}」已完成工作项 ${item.id}，但该项已改由其他负责人执行，结果未写回。`,
+          `成员「${member ?? '原负责人'}」已完成工作项 ${item.id}，但该项已改由其他负责人执行，结果未写回。`,
         );
         return;
       }

@@ -227,9 +227,16 @@ export function memberCardFrameOf(card: MemberCardPayload): UnknownAgentEvent {
 }
 
 /** 一条会话里这一刻的全部卡。 */
+interface MemberCardAttempt {
+  isCurrent(): boolean;
+  finish(): void;
+}
+
 export interface MemberCardBook {
+  /** 同一张卡开始新尝试，返回该尝试是否仍拥有这张卡。 */
+  beginAttempt(attempt: Pick<MemberCardPayload, 'member' | 'workItemId'>): MemberCardAttempt;
   /** 把一帧成员帧并进对应那张卡；不是成员帧即 `undefined`。 */
-  apply(event: AgentEvent, team?: string): MemberCardPayload | undefined;
+  apply(event: AgentEvent, team?: string, reset?: boolean): MemberCardPayload | undefined;
   /**
    * 把一条过程条目并进那张卡的执行导轨（执行导轨 B1）。返回更新后的卡；这一次不值得整张重发
    * （流式段落还没攒够）时返回 `undefined`。
@@ -242,6 +249,7 @@ export interface MemberCardBook {
 function createBook(): MemberCardBook {
   const cards = new Map<string, MemberCardPayload>();
   const streams = new Map<string, StreamLedger>();
+  const attempts = new Map<string, { current: boolean }>();
   const remember = (card: MemberCardPayload): void => {
     // 位置取首帧：更新原位替换，不挪到末尾（与平台「同键后到者替换、位置取首帧」同向）。
     cards.set(card.id, card);
@@ -252,6 +260,25 @@ function createBook(): MemberCardBook {
     }
   };
   return {
+    beginAttempt({ member, workItemId }) {
+      const id = `${member}::${workItemId}`;
+      const previous = attempts.get(id);
+      if (previous !== undefined) {
+        previous.current = false;
+      }
+      // 在飞尝试独立于快照缓存，终态封存后释放。
+      const active = { current: true };
+      attempts.set(id, active);
+      return {
+        isCurrent: () => active.current,
+        finish() {
+          if (active.current) {
+            active.current = false;
+            attempts.delete(id);
+          }
+        },
+      };
+    },
     activity(frame, team) {
       const id = `${frame.member}::${frame.workItemId}`;
       const existing = cards.get(id);
@@ -275,7 +302,7 @@ function createBook(): MemberCardBook {
       remember(card);
       return folded.changed ? card : undefined;
     },
-    apply(event, team) {
+    apply(event, team, reset = false) {
       const frame = memberFramePayloadOf(event as never);
       if (frame === undefined) {
         return undefined;
@@ -283,7 +310,10 @@ function createBook(): MemberCardBook {
       const member = stringOf(frame.member) ?? '';
       const workItemId = stringOf(frame.workItemId) ?? '';
       const id = `${member}::${workItemId}`;
-      const existing = cards.get(id);
+      if (reset) {
+        streams.delete(id);
+      }
+      const existing = reset ? undefined : cards.get(id);
       const base: CardFields = existing ?? { expert: '', task: '', status: '' };
       const merged = mergedFields(base, frame);
       const kept = team ?? existing?.team;
@@ -330,7 +360,7 @@ export function memberCardBookOf(sessionId: string): MemberCardBook {
  * 成员帧出口外面套一层：帧照发，随后发这一位的整张卡。团队名进卡（界面据它读黑板）。
  *
  * `seal`：一位成员在一项工作上**收尾**（报告或终态）时交出那张卡的封存历史事件（`member-history.ts`）。
- * 同一拍里先后到的终态与报告只封一次（取最后那份），同一张卡也只封一次——卡在实时阶段只是实时卡
+ * 同一拍里先后到的终态与报告只封一次（取最后那份），每次尝试只封一次——卡在实时阶段只是实时卡
  * 实例（不进日志），回放靠这一条。
  */
 export function withMemberCards(
@@ -338,11 +368,18 @@ export function withMemberCards(
   sessionId: string,
   team?: string,
   seal?: (card: MemberCardPayload) => void,
+  attempt?: Pick<MemberCardPayload, 'member' | 'workItemId'>,
 ): AgentEventSink {
   const book = memberCardBookOf(sessionId);
+  const active = attempt === undefined ? undefined : book.beginAttempt(attempt);
+  let reset = active !== undefined;
   const sealed = new Set<string>();
   const pending = new Map<string, MemberCardPayload>();
   const flush = (): void => {
+    if (active?.isCurrent() === false) {
+      pending.clear();
+      return;
+    }
     for (const [id, card] of pending) {
       pending.delete(id);
       if (!sealed.has(id)) {
@@ -350,8 +387,12 @@ export function withMemberCards(
         seal?.(card);
       }
     }
+    active?.finish();
   };
   return (event) => {
+    if (active?.isCurrent() === false) {
+      return;
+    }
     /*
      * 过程条目只并进卡、不往下传：成员的执行过程只在它自己的卡里出现，不作为原始帧进团长的帧流
      * （执行导轨 B1）。
@@ -365,12 +406,17 @@ export function withMemberCards(
       return;
     }
     emit(event);
-    const card = book.apply(event, team);
+    const card = book.apply(event, team, reset);
     if (card === undefined) {
       return;
     }
+    reset = false;
     emit(memberCardFrameOf(card));
-    if (seal !== undefined && card.status !== 'running' && !sealed.has(card.id)) {
+    if (
+      (seal !== undefined || active !== undefined) &&
+      card.status !== 'running' &&
+      !sealed.has(card.id)
+    ) {
       if (pending.size === 0) {
         queueMicrotask(flush);
       }
