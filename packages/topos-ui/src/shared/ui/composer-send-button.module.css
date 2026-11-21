@@ -25,27 +25,16 @@
   opacity: 0.55;
 }
 
-.send[data-composer-send='stop'] {
-  animation: send-pulse 1.8s ease-in-out infinite;
+.send:global(.ant-btn)[data-composer-send='stop'] {
+  color: hsl(var(--foreground));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .orb {
   display: inline-flex;
   flex: none;
-  width: 20px;
-  height: 20px;
-}
-
-@keyframes send-pulse {
-  50% {
-    box-shadow:
-      var(--shadow-sm),
-      0 0 0 5px hsl(var(--tone-blue) / 0.16);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .send {
-    animation: none;
-  }
+  width: 32px;
+  height: 32px;
 }
