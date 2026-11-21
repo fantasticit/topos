@@ -1,80 +1,73 @@
 /*
- * 桌面外框的样子：**顶部安全区** 与 **滚动条**。
- *
- * 两个开关都由 `window-chrome.ts` 写在根节点上（`data-titlebar` / `data-scrollbar`），
- * 这里只负责"长什么样"。分成独立一份文件而不是塞进 `tokens.css`：那份是主题定义
- * （颜色、圆角、投影），这份是**窗口壳**——同一时间常有人在改主题，两件事挤在一份
- * 文件里只会互相踩。这里出现的颜色**一律从 `--foreground` 派生**，因此亮 / 暗两套
- * 自动都成立，没有任何一处自己挑的色值。
+ * 桌面外框的顶部安全区与主对话滚动条。
+ * 窗口初始化写入标题栏、滚动方式及桌面宿主标记，颜色从当前主题前景色派生。
  */
 
 :root {
-  /*
-   * 顶部为红绿灯让出的高度。**这里的 0 是兜底**：产线值由 `applyWindowChrome`
-   * 按平台写在根节点的行内样式上（macOS 的壳里才不是 0）。写死在 CSS 里做不到
-   * 这件事——CSS 认不出自己跑在哪个平台。
-   */
+  /* macOS 桌面宿主在窗口初始化时写入为交通灯让位的高度。 */
   --titlebar-inset: 0px;
-
-  /*
-   * 滚动条。**槽是透明的，只有一颗胶囊状的滑块**——这正是 macOS overlay 滚动条
-   * 与 Chromium 默认那条灰带的区别所在。
-   *
-   * 10px 的轨道里用 3px 透明边框把滑块夹成 4px 宽（`background-clip: padding-box`），
-   * 于是它看起来是浮在内容上的一条细线，而不是右边多出来的一根灰柱子。
-   */
   --scrollbar-size: 10px;
   --scrollbar-inset: 3px;
   --scrollbar-thumb: hsl(var(--foreground) / 0.22);
   --scrollbar-thumb-strong: hsl(var(--foreground) / 0.42);
 }
 
+html[data-native-chrome='on'] {
+  /* 10px 交互区域内保留 6px 的圆角可见滑块。 */
+  --scrollbar-inset: 2px;
+  --scrollbar-thumb: hsl(var(--foreground) / 0.15);
+}
+
 /*
- * **只在自绘的那一侧生效。**
- *
- * macOS（`data-scrollbar='native'`）的主对话不自绘：WKWebView 的滚动条本来就是
- * overlay 式的——不占布局、静止时收起，还跟着系统「显示滚动条」的偏好走。
- * 非主对话区域在文末单独隐藏滑块，不影响主对话的原生形态。
- *
- * 属性没写上去时（JS 还没跑、或者是别的宿主）同样不匹配，默认停在系统那套——
- * 兜底方向选的是"别乱画"，不是"先画上再说"。
+ * Windows WebView2 和较旧的 WKWebView 用伪元素绘制，滚动仍由原容器处理。
+ * 在普通浏览器中沿用已有的平台判断。
  */
-html[data-scrollbar='styled']::-webkit-scrollbar,
-html[data-scrollbar='styled'] *::-webkit-scrollbar {
+html:is([data-scrollbar='styled'], [data-native-chrome='on'])
+  [data-primary-scroll-region]::-webkit-scrollbar {
   width: var(--scrollbar-size);
   height: var(--scrollbar-size);
 }
 
-html[data-scrollbar='styled']::-webkit-scrollbar-track,
-html[data-scrollbar='styled'] *::-webkit-scrollbar-track,
-html[data-scrollbar='styled']::-webkit-scrollbar-corner,
-html[data-scrollbar='styled'] *::-webkit-scrollbar-corner {
+html:is([data-scrollbar='styled'], [data-native-chrome='on'])
+  [data-primary-scroll-region]::-webkit-scrollbar-track,
+html:is([data-scrollbar='styled'], [data-native-chrome='on'])
+  [data-primary-scroll-region]::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-html[data-scrollbar='styled']::-webkit-scrollbar-thumb,
-html[data-scrollbar='styled'] *::-webkit-scrollbar-thumb {
+html:is([data-scrollbar='styled'], [data-native-chrome='on'])
+  [data-primary-scroll-region]::-webkit-scrollbar-thumb {
   border: var(--scrollbar-inset) solid transparent;
   border-radius: var(--radius-pill);
   background-color: var(--scrollbar-thumb);
   background-clip: padding-box;
 }
 
-/*
- * 指针进入主对话滚动区时加深一档。它保留可见滑块，长对话能看出当前位置；
- * 其他区域的滑块由下方规则隐藏。
- */
-html[data-scrollbar='styled'] *:hover::-webkit-scrollbar-thumb {
+html[data-scrollbar='styled']:not([data-native-chrome='on'])
+  [data-primary-scroll-region]:hover::-webkit-scrollbar-thumb,
+html[data-native-chrome='on'] [data-primary-scroll-region]::-webkit-scrollbar-thumb:hover,
+html[data-native-chrome='on'] [data-primary-scroll-region]::-webkit-scrollbar-thumb:active {
   background-color: var(--scrollbar-thumb-strong);
 }
 
-/*
- * 两端那对箭头按钮：Windows 上会画出来，而它是"这是网页"最刺眼的一处。
- * 收掉之后轨道两端就干净了。
- */
-html[data-scrollbar='styled']::-webkit-scrollbar-button,
-html[data-scrollbar='styled'] *::-webkit-scrollbar-button {
+html:is([data-scrollbar='styled'], [data-native-chrome='on'])
+  [data-primary-scroll-region]::-webkit-scrollbar-button {
   display: none;
+}
+
+/* 标准属性覆盖伪元素，保留 macOS 的叠加滚动条及系统显隐偏好。 */
+@supports (scrollbar-color: auto) {
+  html[data-native-chrome='on'][data-scrollbar='native'] [data-primary-scroll-region] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-native-chrome='on'] {
+    --scrollbar-thumb: hsl(var(--foreground) / 0.65);
+    --scrollbar-thumb-strong: hsl(var(--foreground) / 0.82);
+  }
 }
 
 /*
