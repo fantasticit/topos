@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>主会话滚动条初稿</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 22px; background: #e6e6eb; color: #1b1b1f; font: 14px system-ui; }
+    h1 { margin: 0 0 14px; font-size: 18px; }
+    .samples { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .sample { --surface: #fafafc; --ink: #1b1b1f; background: var(--surface); color: var(--ink); padding: 12px; border-radius: 14px; }
+    .dark { --surface: #1b1b1f; --ink: #f4f4f6; }
+    h2 { font-size: 14px; margin: 0 0 10px; }
+    .columns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    p { margin: 0; }
+    .view { height: 208px; margin-top: 6px; padding: 16px 18px 12px 12px; position: relative;
+      border: 1px solid color-mix(in srgb, var(--ink) 11%, transparent); border-radius: 10px; }
+    .lines { height: 48px; border-radius: 4px; margin: 12px 0; background: repeating-linear-gradient(
+        to bottom, color-mix(in srgb, var(--ink) 12%, transparent) 0 5px, transparent 5px 17px); }
+    .short { width: 70%; }
+    .track, .thumb { position: absolute; border-radius: 999px; }
+    .track { top: 8px; bottom: 8px; right: 4px; width: 11px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+    .thumb { top: 58px; height: 105px; width: 100%; background: color-mix(in srgb, var(--ink) 60%, transparent); }
+    .after .track { right: 5px; width: 6px; background: transparent; }
+    .after .thumb { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+  </style>
+  <body>
+    <h1>主会话右侧滚动条</h1>
+    <div class="samples">
+      <section class="sample dark" aria-label="暗色主题">
+        <h2>S01 · 暗色</h2>
+        <div class="columns">
+          <div><p>当前</p><div class="view"><div class="lines"></div><div class="lines short"></div><div class="track"><div class="thumb"></div></div></div></div>
+          <div class="after"><p>目标</p><div class="view"><div class="lines"></div><div class="lines short"></div><div class="track"><div class="thumb"></div></div></div></div>
+        </div>
+      </section>
+      <section class="sample" aria-label="亮色主题">
+        <h2>S02 · 亮色</h2>
+        <div class="columns">
+          <div><p>当前</p><div class="view"><div class="lines"></div><div class="lines short"></div><div class="track"><div class="thumb"></div></div></div></div>
+          <div class="after"><p>目标</p><div class="view"><div class="lines"></div><div class="lines short"></div><div class="track"><div class="thumb"></div></div></div></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
