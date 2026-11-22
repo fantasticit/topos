@@ -41,6 +41,54 @@ it('流式强调补全不损坏同一段后面的闭合代码围栏', () => {
   expect(container.querySelector('pre code')?.textContent).toBe('代码*');
 });
 
+it.each(['*代码', '**代码', '***代码'])('波浪号围栏在流式和定稿中保留原样 %j', (code) => {
+  const text = [MIXED_EMPHASIS, '', '~~~text', code, '~~~'].join('\n');
+  const { container, rerender } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+
+  rerender(<MarkdownBody text={text} live={false} />);
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+});
+
+it('独立波浪号围栏补全前后的代码与闭合标记分开', () => {
+  const text = ['~~~text', '***代码'].join('\n');
+  const { container, rerender } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe('***代码');
+
+  rerender(<MarkdownBody text={`${text}\n~~~`} live />);
+  expect(container.querySelector('pre code')?.textContent).toBe('***代码');
+});
+
+it('结束波浪号围栏后，代码内的星号不触发正文补全', () => {
+  const text = ['~~~text', '***代码', '~~~', '', '正常正文'].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe('***代码');
+  expect(container.querySelector('p')?.textContent).toBe('正常正文');
+});
+
+it('保留引用内带语言标记的波浪号代码和更长的闭合围栏', () => {
+  const text = ['> ~~~~text', '> **代码', '> ~~~~~'].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('blockquote pre code')?.textContent).toBe('**代码');
+});
+
+it.each([
+  ['*继续', 'em'],
+  ['**继续', 'strong, [data-streamdown="strong"]'],
+  ['***继续', 'em strong, strong em, em [data-streamdown="strong"], [data-streamdown="strong"] em'],
+  ['~~继续', 'del'],
+])('已有波浪号代码块后仍预览未闭合的 %j', (unfinished, tag) => {
+  const text = ['~~~text', '代码', '~~~', '', unfinished].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe('代码');
+  expect(container.querySelector(tag)?.textContent).toBe('继续');
+});
+
 it('保留转义星号、行内代码和使用常规边界的下划线强调', () => {
   const text = '\\*原文 `*代码*` _斜体_';
   const { container } = render(<MarkdownBody text={text} live />);
