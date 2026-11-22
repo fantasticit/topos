@@ -117,7 +117,7 @@ function streamingRemend(source: string): NonNullable<Parameters<typeof Streamdo
         name: 'discardUnusedEmphasisCompletion',
         handle(repaired) {
           // 只检查 remend 额外补上的星号。真正参与闭合的星号已被解析器消耗。
-          if (repaired !== `${source}*`) {
+          if (repaired !== `${source}*` && repaired !== `${source.trimEnd()}*`) {
             return repaired;
           }
           const tail = lastMarkdownNode(STREAMING_MARKDOWN_PARSER.parse(repaired));
@@ -126,7 +126,7 @@ function streamingRemend(source: string): NonNullable<Parameters<typeof Streamdo
             tail.position?.end.offset === repaired.length &&
             tail.value?.endsWith('*')
           ) {
-            return source;
+            return repaired.slice(0, -1);
           }
           return repaired;
         },

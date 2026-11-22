@@ -5,8 +5,8 @@ import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 
 afterEach(cleanup);
 
-it('中文粗体和斜体闭合后，流式与定稿的强调范围及正文一致', () => {
-  const text = '**中文：**甲*重要：*乙。';
+it.each(['', ' '])('中文混合强调在流式与定稿中一致（末尾 %j）', (suffix) => {
+  const text = `**中文：**甲*重要：*乙。${suffix}`;
   const { container, rerender } = render(<MarkdownBody text={text} live />);
 
   expect(container.querySelector('strong, [data-streamdown="strong"]')?.textContent).toBe('中文：');
