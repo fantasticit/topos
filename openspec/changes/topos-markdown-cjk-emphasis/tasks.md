@@ -9,10 +9,10 @@
 
 ## 本次桌面窗口验收
 
-在 Apple M5 Pro 的 macOS 27.3 上运行实现提交 `e87a1ba26` 对应的原生 Tauri 窗口。在隔离的历史会话中核对紧邻中文标点的粗体与斜体，以及行内代码中的原样星号。
+在 Apple M5 Pro 的 macOS 27.3 上运行实现提交 `9aa302c4a` 对应的原生 Tauri 窗口。在隔离的历史会话中核对紧邻中文标点的粗体与斜体，以及行内代码中的原样星号。
 
-![亮色，1280 × 800](assets/live-light-e87a1ba26.png)
+![亮色，1280 × 800](assets/live-light-9aa302c4a.png)
 
-![暗色，1280 × 800](assets/live-dark-e87a1ba26.png)
+![暗色，1280 × 800](assets/live-dark-9aa302c4a.png)
 
-![暗色窄窗，690 × 710](assets/live-narrow-e87a1ba26.png)
+![暗色窄窗，690 × 710](assets/live-narrow-9aa302c4a.png)
