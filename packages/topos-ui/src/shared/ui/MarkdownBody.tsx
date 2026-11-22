@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
-import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown';
+import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
+import remarkParse from 'remark-parse';
+import {
+  Streamdown,
+  defaultRehypePlugins,
+  defaultRemarkPlugins,
+  parseMarkdownIntoBlocks,
+} from 'streamdown';
 import 'streamdown/styles.css';
+import { unified } from 'unified';
 
 import { useColorScheme } from '../theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
@@ -67,12 +75,13 @@ const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
  *
  * `remarkPlugins` 不是追加而是**替换**——传了这个属性，Streamdown 自己那份
  * （`gfm` 与 `codeMeta`）就一条都不装了，表格、删除线、任务列表当场全没。
- * 所以先把它导出的默认表摊开，再接自己这两条；顺序也是它要的：`gfm` 先跑。
+ * 保留默认表。中文强调的分隔符扩展放在 `gfm` 之前，自动链接修剪仍在 `gfm` 之后。
  *
  * 摆在模块级：这个数组每渲染一次新建一个，Streamdown 内部按引用记忆化的那几处
  * （`remarkPlugins` 进了 `Block` 的比较条件）就每帧全部失效。
  */
 const REMARK_PLUGINS = [
+  remarkCjkFriendly,
   ...Object.values(defaultRemarkPlugins),
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
@@ -82,6 +91,193 @@ const REMARK_PLUGINS = [
    */
   remarkTrimAutolinks,
 ];
+
+const CJK_EMPHASIS_CLOSE = /\p{P}\*(?=\p{Script=Han})/u;
+const STREAMING_MARKDOWN_PARSER = unified()
+  .use(remarkParse)
+  .use(remarkCjkFriendly)
+  .use(Object.values(defaultRemarkPlugins));
+
+interface MarkdownTail {
+  readonly type: string;
+  readonly children?: readonly MarkdownTail[];
+  readonly position?:
+    | {
+        readonly start: { readonly offset?: number | undefined };
+        readonly end: { readonly offset?: number | undefined };
+      }
+    | undefined;
+}
+
+function closesInlineAt(node: MarkdownTail, end: number, types: readonly string[]): boolean {
+  if (node.position?.end.offset !== end) {
+    return false;
+  }
+  if (types.includes(node.type)) {
+    return true;
+  }
+  const last = node.children?.at(-1);
+  return last !== undefined && closesInlineAt(last, end, types);
+}
+
+type RemendOptions = NonNullable<Parameters<typeof Streamdown>[0]['remend']>;
+type StreamingOptions = Pick<
+  Parameters<typeof Streamdown>[0],
+  'remend' | 'parseMarkdownIntoBlocksFn'
+>;
+
+interface CompletionStage {
+  readonly priority: number;
+  readonly suffix: RegExp;
+  readonly nodeTypes: readonly string[];
+}
+
+const DEFAULT_STREAMING_OPTIONS = {};
+const ASTERISK_SUFFIX = /^\*{1,3}$/u;
+const EMPHASIS_NODES = ['emphasis', 'strong'];
+// remend 1.3.0 只用反引号识别这些阶段的围栏，按阶段判断补出的闭合符是否生效。
+const CJK_ITALIC_STAGE = { priority: 41, suffix: ASTERISK_SUFFIX, nodeTypes: EMPHASIS_NODES };
+const TILDE_FENCE_STAGES: readonly CompletionStage[] = [
+  { priority: 30, suffix: ASTERISK_SUFFIX, nodeTypes: EMPHASIS_NODES },
+  { priority: 35, suffix: ASTERISK_SUFFIX, nodeTypes: EMPHASIS_NODES },
+  CJK_ITALIC_STAGE,
+  { priority: 60, suffix: /^~{1,2}$/u, nodeTypes: ['delete'] },
+];
+
+function guardCompletion(stage: CompletionStage): NonNullable<RemendOptions['handlers']> {
+  let beforeCompletion = '';
+  return [
+    {
+      name: `recordBeforeCompletion${stage.priority}`,
+      priority: stage.priority - 0.5,
+      handle(text) {
+        beforeCompletion = text;
+        return text;
+      },
+    },
+    {
+      name: `discardUnusedCompletion${stage.priority}`,
+      priority: stage.priority + 0.5,
+      handle(repaired) {
+        if (
+          !repaired.startsWith(beforeCompletion) ||
+          !stage.suffix.test(repaired.slice(beforeCompletion.length))
+        ) {
+          return repaired;
+        }
+        const parsed = STREAMING_MARKDOWN_PARSER.parse(repaired);
+        return closesInlineAt(parsed, repaired.length, stage.nodeTypes)
+          ? repaired
+          : beforeCompletion;
+      },
+    },
+  ];
+}
+
+// 保留三个以上的波浪号，使实际围栏在补全过程中仍是一个 Markdown 代码块。
+const TILDE_CODE_PUNCTUATION = /[*_[\]$<`=+.)-]|(?<!~)~{1,2}(?!~)/gu;
+const CODE_PUNCTUATION = '*_[]$<`=+.)-~';
+const DEFAULT_CODE_PLACEHOLDERS = new Map(
+  [...CODE_PUNCTUATION].map((char, index) => [char, String.fromCharCode(0xe000 + index)]),
+);
+const DEFAULT_PLACEHOLDER_PATTERN = new RegExp(
+  `[${[...DEFAULT_CODE_PLACEHOLDERS.values()].join('')}]`,
+  'u',
+);
+
+interface TextRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+function collectTildeCodeRanges(node: MarkdownTail, source: string, ranges: TextRange[]): void {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (
+    node.type === 'code' &&
+    start !== undefined &&
+    end !== undefined &&
+    source.startsWith('~~~', start)
+  ) {
+    ranges.push({ start, end });
+  }
+  node.children?.forEach((child) => collectTildeCodeRanges(child, source, ranges));
+}
+
+function maskTildeCode(source: string, placeholders: ReadonlyMap<string, string>): string {
+  const ranges: TextRange[] = [];
+  collectTildeCodeRanges(STREAMING_MARKDOWN_PARSER.parse(source), source, ranges);
+  let end = 0;
+  let masked = '';
+  for (const range of ranges) {
+    const code = source.slice(range.start, range.end);
+    masked += source.slice(end, range.start);
+    masked += code.replace(TILDE_CODE_PUNCTUATION, (punctuation) => {
+      const placeholder = placeholders.get(punctuation.charAt(0));
+      return placeholder === undefined ? punctuation : placeholder.repeat(punctuation.length);
+    });
+    end = range.end;
+  }
+  return masked + source.slice(end);
+}
+
+function codePlaceholders(source: string): ReadonlyMap<string, string> | undefined {
+  if (!DEFAULT_PLACEHOLDER_PATTERN.test(source)) {
+    return DEFAULT_CODE_PLACEHOLDERS;
+  }
+  const used = new Set(source);
+  const placeholders = new Map<string, string>();
+  for (let code = 0xe000; code <= 0xf8ff; code += 1) {
+    const char = String.fromCharCode(code);
+    if (used.has(char)) {
+      continue;
+    }
+    placeholders.set(CODE_PUNCTUATION.charAt(placeholders.size), char);
+    if (placeholders.size === CODE_PUNCTUATION.length) {
+      return placeholders;
+    }
+  }
+  return undefined;
+}
+
+function tildeFenceStreamingOptions(source: string): StreamingOptions {
+  const handlers = TILDE_FENCE_STAGES.flatMap(guardCompletion);
+  const placeholders = codePlaceholders(source);
+  if (placeholders === undefined) {
+    return { remend: { handlers } };
+  }
+  const originalPunctuation = new Map(
+    [...placeholders].map(([char, placeholder]) => [placeholder, char]),
+  );
+  const pattern = new RegExp(`[${[...originalPunctuation.keys()].join('')}]`, 'gu');
+  return {
+    remend: {
+      handlers: [
+        {
+          name: 'maskTildeCodePunctuation',
+          priority: -1,
+          handle: (text) => maskTildeCode(text, placeholders),
+        },
+        ...handlers,
+      ],
+    },
+    // 链接补全可能提前结束 remend，统一在分块之前还原字面字符。
+    parseMarkdownIntoBlocksFn: (text) =>
+      parseMarkdownIntoBlocks(
+        text.replace(pattern, (char) => originalPunctuation.get(char) ?? char),
+      ),
+  };
+}
+
+function streamingOptions(source: string): StreamingOptions {
+  if (source.includes('~~~')) {
+    return tildeFenceStreamingOptions(source);
+  }
+  if (CJK_EMPHASIS_CLOSE.test(source)) {
+    return { remend: { handlers: guardCompletion(CJK_ITALIC_STAGE) } };
+  }
+  return DEFAULT_STREAMING_OPTIONS;
+}
 
 /**
  * **rehype 链同样显式摊开，在中间插一条本地引用识别。**
@@ -189,6 +385,7 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
       className={props.className}
       mode={props.live ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
+      {...(props.live ? streamingOptions(props.text) : DEFAULT_STREAMING_OPTIONS)}
       isAnimating={props.animating === true}
       /*
        * **只开代码块的复制，别的控件一律不开。**
