@@ -174,8 +174,16 @@ function guardCompletion(stage: CompletionStage): NonNullable<RemendOptions['han
   ];
 }
 
-const TILDE_CODE_PUNCTUATION = /\*|(?<=[\p{L}\p{N}_])~(?=[\p{L}\p{N}_])/gu;
-const DEFAULT_CODE_PLACEHOLDERS = ['\uE000', '\uE001'] as const;
+// 保留三个以上的波浪号，使实际围栏在补全过程中仍是一个 Markdown 代码块。
+const TILDE_CODE_PUNCTUATION = /[*_[\]$<`=-]|(?<!~)~{1,2}(?!~)/gu;
+const CODE_PUNCTUATION = '*_[]$<`=-~';
+const DEFAULT_CODE_PLACEHOLDERS = new Map(
+  [...CODE_PUNCTUATION].map((char, index) => [char, String.fromCharCode(0xe000 + index)]),
+);
+const DEFAULT_PLACEHOLDER_PATTERN = new RegExp(
+  `[${[...DEFAULT_CODE_PLACEHOLDERS.values()].join('')}]`,
+  'u',
+);
 
 interface TextRange {
   readonly start: number;
@@ -196,7 +204,7 @@ function collectTildeCodeRanges(node: MarkdownTail, source: string, ranges: Text
   node.children?.forEach((child) => collectTildeCodeRanges(child, source, ranges));
 }
 
-function maskTildeCode(source: string, star: string, tilde: string): string {
+function maskTildeCode(source: string, placeholders: ReadonlyMap<string, string>): string {
   const ranges: TextRange[] = [];
   collectTildeCodeRanges(STREAMING_MARKDOWN_PARSER.parse(source), source, ranges);
   let end = 0;
@@ -204,27 +212,30 @@ function maskTildeCode(source: string, star: string, tilde: string): string {
   for (const range of ranges) {
     const code = source.slice(range.start, range.end);
     masked += source.slice(end, range.start);
-    masked += code.replace(TILDE_CODE_PUNCTUATION, (char) => (char === '*' ? star : tilde));
+    masked += code.replace(TILDE_CODE_PUNCTUATION, (punctuation) => {
+      const placeholder = placeholders.get(punctuation.charAt(0));
+      return placeholder === undefined ? punctuation : placeholder.repeat(punctuation.length);
+    });
     end = range.end;
   }
   return masked + source.slice(end);
 }
 
-function codePlaceholders(source: string): readonly [string, string] | undefined {
-  if (DEFAULT_CODE_PLACEHOLDERS.every((char) => !source.includes(char))) {
+function codePlaceholders(source: string): ReadonlyMap<string, string> | undefined {
+  if (!DEFAULT_PLACEHOLDER_PATTERN.test(source)) {
     return DEFAULT_CODE_PLACEHOLDERS;
   }
   const used = new Set(source);
-  let first: string | undefined;
+  const placeholders = new Map<string, string>();
   for (let code = 0xe000; code <= 0xf8ff; code += 1) {
     const char = String.fromCharCode(code);
     if (used.has(char)) {
       continue;
     }
-    if (first !== undefined) {
-      return [first, char];
+    placeholders.set(CODE_PUNCTUATION.charAt(placeholders.size), char);
+    if (placeholders.size === CODE_PUNCTUATION.length) {
+      return placeholders;
     }
-    first = char;
   }
   return undefined;
 }
@@ -235,21 +246,26 @@ function tildeFenceStreamingOptions(source: string): StreamingOptions {
   if (placeholders === undefined) {
     return { remend: { handlers } };
   }
-  const [star, tilde] = placeholders;
+  const originalPunctuation = new Map(
+    [...placeholders].map(([char, placeholder]) => [placeholder, char]),
+  );
+  const pattern = new RegExp(`[${[...originalPunctuation.keys()].join('')}]`, 'gu');
   return {
     remend: {
       handlers: [
         {
           name: 'maskTildeCodePunctuation',
           priority: -1,
-          handle: (text) => maskTildeCode(text, star, tilde),
+          handle: (text) => maskTildeCode(text, placeholders),
         },
         ...handlers,
       ],
     },
     // 链接补全可能提前结束 remend，统一在分块之前还原字面字符。
     parseMarkdownIntoBlocksFn: (text) =>
-      parseMarkdownIntoBlocks(text.replaceAll(star, '*').replaceAll(tilde, '~')),
+      parseMarkdownIntoBlocks(
+        text.replace(pattern, (char) => originalPunctuation.get(char) ?? char),
+      ),
   };
 }
 

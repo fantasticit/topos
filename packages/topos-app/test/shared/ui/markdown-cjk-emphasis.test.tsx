@@ -108,6 +108,23 @@ it('后续链接提前补全时仍还原代码，保留源文中的同类字符'
   expect(container.querySelector('pre code')?.textContent).toBe(code);
 });
 
+it.each(['', '\n~~~', '\n~~~\n\n*继续'])('围栏里的左方括号保持字面含义（末尾 %j）', (ending) => {
+  const code = 'const prefix = "[a~b, *args";';
+  const { container } = render(<MarkdownBody text={`~~~text\n${code}${ending}`} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+  expect(container.textContent).not.toContain('streamdown:incomplete-link');
+});
+
+it('围栏里的链接和行内标记不干扰后续正文强调', () => {
+  const code = 'const prefix = "[a~b, *args `<element _token $$value";';
+  const text = ['~~~text', code, '~~~', '', '*继续'].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+  expect(container.querySelector('p em')?.textContent).toBe('继续');
+});
+
 it('保留转义星号、行内代码和使用常规边界的下划线强调', () => {
   const text = '\\*原文 `*代码*` _斜体_';
   const { container } = render(<MarkdownBody text={text} live />);
