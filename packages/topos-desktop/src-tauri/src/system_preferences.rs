@@ -21,29 +21,10 @@ impl NotificationPermission {
   }
 }
 
-/**
- * **只有明确拒绝才拦。**
- *
- * ## 为什么不是"必须已授权"
- *
- * 因为**读的这条通道和发的那条通道不是同一条**。这里读的是
- * `UNUserNotificationCenter` 的授权状态；而通知实际是经
- * `tauri-plugin-notification` → `notify-rust` → `mac-notification-sys` 发出去的，
- * 那条链根本不经过 `UNUserNotificationCenter`。
- *
- * 从前这里要求 `Granted`，于是全新安装的 macOS 上——UN 状态是 `notDetermined`，
- * 映射为 `Default`——后台监听器**一条通知都不发**，而流程里没有任何地方会去发起
- * 那次授权请求。用户唯一的线索是一句 `eprintln!`。桌面壳同时把 WebView 那条能用的
- * 路径关掉了（`App.tsx` 的 `canControlDesktopSystem`），合起来就是这项能力整个失灵。
- *
- * ## 那为什么 `Denied` 又认了
- *
- * **不是因为这个读数权威**——按上面那段，它对投递本来就不权威。是因为**保守的代价
- * 不对称**：`Denied` 是用户明确说过的话，宁可少发一条，也不要在一个说过"不要"的人
- * 面前弹窗；而其余各档谁都没说过什么，那时该让系统自己裁决——它才是这条通道的主人。
- */
+/// macOS 的权限查询与任务投递共用同一通知中心，只有已授权时提交。
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn notification_delivery_allowed(permission: NotificationPermission) -> bool {
-  permission != NotificationPermission::Denied
+  permission == NotificationPermission::Granted
 }
 
 pub(super) fn autostart_enabled(app: &AppHandle) -> Result<bool, String> {
@@ -341,17 +322,11 @@ mod tests {
     )));
   }
 
-  /**
-   * **只有明确拒绝才拦。**
-   *
-   * 从前这里要求 `Granted`，而读的那条通道（`UNUserNotificationCenter`）不是发的那条
-   * （`mac-notification-sys`）。代价是全新安装的 macOS 上一条通知都发不出去。
-   */
   #[test]
-  fn 只有用户明确拒绝才拦下通知() {
+  fn macos_只有系统已授权才提交任务通知() {
     assert!(notification_delivery_allowed(NotificationPermission::Granted));
-    assert!(notification_delivery_allowed(NotificationPermission::Default));
-    assert!(notification_delivery_allowed(NotificationPermission::Unavailable));
+    assert!(!notification_delivery_allowed(NotificationPermission::Default));
+    assert!(!notification_delivery_allowed(NotificationPermission::Unavailable));
     assert!(!notification_delivery_allowed(NotificationPermission::Denied));
   }
 

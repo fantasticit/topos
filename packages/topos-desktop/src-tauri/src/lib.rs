@@ -25,6 +25,8 @@
 //!    留了一条新的、悄悄杀掉后台服务的路。
 
 mod background_notifications;
+#[cfg(target_os = "macos")]
+mod macos_notifications;
 mod daemon;
 mod log_stamp;
 mod quit;

@@ -4,6 +4,7 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
+#[cfg(not(target_os = "macos"))]
 use tauri_plugin_notification::NotificationExt;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
@@ -172,14 +173,15 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
               after.title = fresh.title;
             }
           }
-          if enabled && !foreground && delivery_allowed().await {
+          if enabled && !foreground {
             deliver(
               app,
               Notice {
                 title,
                 body: notice_body_of(&after),
               },
-            );
+            )
+            .await;
           }
         }
         previous.insert(session_id, after);
@@ -237,27 +239,18 @@ fn by_id(sessions: Vec<SessionStatus>) -> HashMap<String, SessionStatus> {
     .collect()
 }
 
-/**
- * 系统层面**有没有明确拒绝过**。
- *
- * 读不出来时**照发**：一次读取失败不该把这条能力静默关掉，那正是它最坏的失效形态。
- */
-async fn delivery_allowed() -> bool {
-  match super::system_preferences::notification_permission().await {
-    Ok(permission) => super::system_preferences::notification_delivery_allowed(permission),
-    Err(_) => true,
-  }
-}
-
-fn deliver(app: &AppHandle, notice: Notice) {
-  if let Err(error) = app
+async fn deliver(app: &AppHandle, notice: Notice) {
+  #[cfg(target_os = "macos")]
+  let result = super::macos_notifications::deliver(app, notice.title, notice.body).await;
+  #[cfg(not(target_os = "macos"))]
+  let result = app
     .notification()
     .builder()
     .title(notice.title)
     .body(notice.body)
-    .show()
-  {
-    eprintln!("[topos-desktop] 系统通知发送失败：{error}");
+    .show();
+  if let Err(error) = result {
+    super::log_line(app, &format!("[后台通知] 系统通知发送失败：{error}"));
   }
 }
 
