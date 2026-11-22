@@ -95,40 +95,50 @@ const STREAMING_MARKDOWN_PARSER = unified()
 
 interface MarkdownTail {
   readonly type: string;
-  readonly value?: string;
   readonly children?: readonly MarkdownTail[];
   readonly position?: { readonly end: { readonly offset?: number | undefined } } | undefined;
 }
 
-function lastMarkdownNode(node: MarkdownTail): MarkdownTail {
-  const child = node.children?.at(-1);
-  return child === undefined ? node : lastMarkdownNode(child);
+function closesEmphasisAt(node: MarkdownTail, end: number): boolean {
+  if (node.position?.end.offset !== end) {
+    return false;
+  }
+  if (node.type === 'emphasis' || node.type === 'strong') {
+    return true;
+  }
+  const last = node.children?.at(-1);
+  return last !== undefined && closesEmphasisAt(last, end);
 }
 
 const DEFAULT_REMEND = {};
+// 当前锁定的 remend 1.3.0 在优先级 41 执行单星号斜体补全。
+const REMEND_SINGLE_ASTERISK_PRIORITY = 41;
 
 function streamingRemend(source: string): NonNullable<Parameters<typeof Streamdown>[0]['remend']> {
   if (!CJK_EMPHASIS_CLOSE.test(source)) {
     return DEFAULT_REMEND;
   }
+  let beforeCompletion = source;
   return {
     handlers: [
       {
+        name: 'recordBeforeAsteriskCompletion',
+        priority: REMEND_SINGLE_ASTERISK_PRIORITY - 0.5,
+        handle(text) {
+          beforeCompletion = text;
+          return text;
+        },
+      },
+      {
         name: 'discardUnusedEmphasisCompletion',
+        priority: REMEND_SINGLE_ASTERISK_PRIORITY + 0.5,
         handle(repaired) {
-          // 只检查 remend 额外补上的星号。真正参与闭合的星号已被解析器消耗。
-          if (repaired !== `${source}*` && repaired !== `${source.trimEnd()}*`) {
+          if (repaired !== `${beforeCompletion}*`) {
             return repaired;
           }
-          const tail = lastMarkdownNode(STREAMING_MARKDOWN_PARSER.parse(repaired));
-          if (
-            tail.type === 'text' &&
-            tail.position?.end.offset === repaired.length &&
-            tail.value?.endsWith('*')
-          ) {
-            return repaired.slice(0, -1);
-          }
-          return repaired;
+          // 解析器判断星号是否真的闭合了强调。补到文末、换行或代码围栏中的字面星号无效。
+          const parsed = STREAMING_MARKDOWN_PARSER.parse(repaired);
+          return closesEmphasisAt(parsed, repaired.length) ? repaired : beforeCompletion;
         },
       },
     ],
