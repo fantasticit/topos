@@ -180,8 +180,7 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
                 title,
                 body: notice_body_of(&after),
               },
-            )
-            .await;
+            );
           }
         }
         previous.insert(session_id, after);
@@ -239,18 +238,27 @@ fn by_id(sessions: Vec<SessionStatus>) -> HashMap<String, SessionStatus> {
     .collect()
 }
 
-async fn deliver(app: &AppHandle, notice: Notice) {
-  #[cfg(target_os = "macos")]
-  let result = super::macos_notifications::deliver(app, notice.title, notice.body).await;
-  #[cfg(not(target_os = "macos"))]
-  let result = app
+#[cfg(target_os = "macos")]
+fn deliver(app: &AppHandle, notice: Notice) {
+  // 系统回执未返回时，继续读取后续状态并判断对应的窗口焦点。
+  let app = app.clone();
+  tauri::async_runtime::spawn(async move {
+    if let Err(error) = super::macos_notifications::deliver(&app, notice.title, notice.body).await {
+      super::log_line(&app, &format!("[后台通知] 系统通知发送失败：{error}"));
+    }
+  });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn deliver(app: &AppHandle, notice: Notice) {
+  if let Err(error) = app
     .notification()
     .builder()
     .title(notice.title)
     .body(notice.body)
-    .show();
-  if let Err(error) = result {
-    super::log_line(app, &format!("[后台通知] 系统通知发送失败：{error}"));
+    .show()
+  {
+    eprintln!("[topos-desktop] 系统通知发送失败：{error}");
   }
 }
 
