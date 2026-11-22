@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import {
   chooseToolbarFit,
   fitsToolbarGeometry,
@@ -227,18 +227,13 @@ export function useComposerToolbarFit() {
             syncTargets();
             update();
           });
-    mutation?.observe(toolbar, { childList: true, subtree: true });
+    // 标签即使被截断，文字变更也可能改变选档，单看外盒尺寸会漏掉。
+    // 草稿和会话刷新不改工具栏时，观察器不会触发同步试排。
+    mutation?.observe(toolbar, { childList: true, characterData: true, subtree: true });
     cleanup.current = () => {
       resize?.disconnect();
       mutation?.disconnect();
     };
   }, []);
-  useLayoutEffect(() => {
-    const toolbar = ref.current;
-    if (toolbar !== null) {
-      current.current = measureAndWriteToolbarFit(toolbar, current.current);
-    }
-  });
-  useLayoutEffect(() => () => cleanup.current?.(), []);
   return setToolbar;
 }
