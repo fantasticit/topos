@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkParse from 'remark-parse';
-import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown';
+import {
+  Streamdown,
+  defaultRehypePlugins,
+  defaultRemarkPlugins,
+  parseMarkdownIntoBlocks,
+} from 'streamdown';
 import 'streamdown/styles.css';
 import { unified } from 'unified';
 
@@ -96,7 +101,12 @@ const STREAMING_MARKDOWN_PARSER = unified()
 interface MarkdownTail {
   readonly type: string;
   readonly children?: readonly MarkdownTail[];
-  readonly position?: { readonly end: { readonly offset?: number | undefined } } | undefined;
+  readonly position?:
+    | {
+        readonly start: { readonly offset?: number | undefined };
+        readonly end: { readonly offset?: number | undefined };
+      }
+    | undefined;
 }
 
 function closesInlineAt(node: MarkdownTail, end: number, types: readonly string[]): boolean {
@@ -111,6 +121,10 @@ function closesInlineAt(node: MarkdownTail, end: number, types: readonly string[
 }
 
 type RemendOptions = NonNullable<Parameters<typeof Streamdown>[0]['remend']>;
+type StreamingOptions = Pick<
+  Parameters<typeof Streamdown>[0],
+  'remend' | 'parseMarkdownIntoBlocksFn'
+>;
 
 interface CompletionStage {
   readonly priority: number;
@@ -118,7 +132,7 @@ interface CompletionStage {
   readonly nodeTypes: readonly string[];
 }
 
-const DEFAULT_REMEND = {};
+const DEFAULT_STREAMING_OPTIONS = {};
 const ASTERISK_SUFFIX = /^\*{1,3}$/u;
 const EMPHASIS_NODES = ['emphasis', 'strong'];
 // remend 1.3.0 只用反引号识别这些阶段的围栏，按阶段判断补出的闭合符是否生效。
@@ -160,14 +174,93 @@ function guardCompletion(stage: CompletionStage): NonNullable<RemendOptions['han
   ];
 }
 
-function streamingRemend(source: string): RemendOptions {
+const TILDE_CODE_PUNCTUATION = /\*|(?<=[\p{L}\p{N}_])~(?=[\p{L}\p{N}_])/gu;
+const DEFAULT_CODE_PLACEHOLDERS = ['\uE000', '\uE001'] as const;
+
+interface TextRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+function collectTildeCodeRanges(node: MarkdownTail, source: string, ranges: TextRange[]): void {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (
+    node.type === 'code' &&
+    start !== undefined &&
+    end !== undefined &&
+    source.startsWith('~~~', start)
+  ) {
+    ranges.push({ start, end });
+  }
+  node.children?.forEach((child) => collectTildeCodeRanges(child, source, ranges));
+}
+
+function maskTildeCode(source: string, star: string, tilde: string): string {
+  const ranges: TextRange[] = [];
+  collectTildeCodeRanges(STREAMING_MARKDOWN_PARSER.parse(source), source, ranges);
+  let end = 0;
+  let masked = '';
+  for (const range of ranges) {
+    const code = source.slice(range.start, range.end);
+    masked += source.slice(end, range.start);
+    masked += code.replace(TILDE_CODE_PUNCTUATION, (char) => (char === '*' ? star : tilde));
+    end = range.end;
+  }
+  return masked + source.slice(end);
+}
+
+function codePlaceholders(source: string): readonly [string, string] | undefined {
+  if (DEFAULT_CODE_PLACEHOLDERS.every((char) => !source.includes(char))) {
+    return DEFAULT_CODE_PLACEHOLDERS;
+  }
+  const used = new Set(source);
+  let first: string | undefined;
+  for (let code = 0xe000; code <= 0xf8ff; code += 1) {
+    const char = String.fromCharCode(code);
+    if (used.has(char)) {
+      continue;
+    }
+    if (first !== undefined) {
+      return [first, char];
+    }
+    first = char;
+  }
+  return undefined;
+}
+
+function tildeFenceStreamingOptions(source: string): StreamingOptions {
+  const handlers = TILDE_FENCE_STAGES.flatMap(guardCompletion);
+  const placeholders = codePlaceholders(source);
+  if (placeholders === undefined) {
+    return { remend: { handlers } };
+  }
+  const [star, tilde] = placeholders;
+  return {
+    remend: {
+      handlers: [
+        {
+          name: 'maskTildeCodePunctuation',
+          priority: -1,
+          handle: (text) => maskTildeCode(text, star, tilde),
+        },
+        ...handlers,
+      ],
+    },
+    // 链接补全可能提前结束 remend，统一在分块之前还原字面字符。
+    parseMarkdownIntoBlocksFn: (text) =>
+      parseMarkdownIntoBlocks(text.replaceAll(star, '*').replaceAll(tilde, '~')),
+  };
+}
+
+function streamingOptions(source: string): StreamingOptions {
   if (source.includes('~~~')) {
-    return { handlers: TILDE_FENCE_STAGES.flatMap(guardCompletion) };
+    return tildeFenceStreamingOptions(source);
   }
   if (CJK_EMPHASIS_CLOSE.test(source)) {
-    return { handlers: guardCompletion(CJK_ITALIC_STAGE) };
+    return { remend: { handlers: guardCompletion(CJK_ITALIC_STAGE) } };
   }
-  return DEFAULT_REMEND;
+  return DEFAULT_STREAMING_OPTIONS;
 }
 
 /**
@@ -276,7 +369,7 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
       className={props.className}
       mode={props.live ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
-      remend={props.live ? streamingRemend(props.text) : DEFAULT_REMEND}
+      {...(props.live ? streamingOptions(props.text) : DEFAULT_STREAMING_OPTIONS)}
       isAnimating={props.animating === true}
       /*
        * **只开代码块的复制，别的控件一律不开。**

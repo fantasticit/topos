@@ -77,16 +77,35 @@ it('保留引用内带语言标记的波浪号代码和更长的闭合围栏', (
 });
 
 it.each([
-  ['*继续', 'em'],
-  ['**继续', 'strong, [data-streamdown="strong"]'],
-  ['***继续', 'em strong, strong em, em [data-streamdown="strong"], [data-streamdown="strong"] em'],
-  ['~~继续', 'del'],
-])('已有波浪号代码块后仍预览未闭合的 %j', (unfinished, tag) => {
-  const text = ['~~~text', '代码', '~~~', '', unfinished].join('\n');
+  ['*代码', '*继续', 'em'],
+  ['**代码', '**继续', 'strong, [data-streamdown="strong"]'],
+  [
+    '***代码',
+    '***继续',
+    'em strong, strong em, em [data-streamdown="strong"], [data-streamdown="strong"] em',
+  ],
+  ['*代码', '~~继续', 'del'],
+])('波浪号围栏中 %j 的字面星号不干扰后续预览', (code, unfinished, tag) => {
+  const text = ['~~~text', code, '~~~', '', unfinished].join('\n');
   const { container } = render(<MarkdownBody text={text} live />);
 
-  expect(container.querySelector('pre code')?.textContent).toBe('代码');
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
   expect(container.querySelector(tag)?.textContent).toBe('继续');
+});
+
+it.each(['', '\n~~~'])('波浪号围栏中的星号和波浪号在流式中保持原样（末尾 %j）', (ending) => {
+  const code = '甲~乙 *代码';
+  const { container } = render(<MarkdownBody text={`~~~text\n${code}${ending}`} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+});
+
+it('后续链接提前补全时仍还原代码，保留源文中的同类字符', () => {
+  const code = '\uE000\uE001 ***甲~乙';
+  const text = ['~~~text', code, '~~~', '', '[继续'].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
 });
 
 it('保留转义星号、行内代码和使用常规边界的下划线强调', () => {
