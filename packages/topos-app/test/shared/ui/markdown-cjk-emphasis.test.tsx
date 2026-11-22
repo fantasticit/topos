@@ -125,6 +125,15 @@ it('围栏里的链接和行内标记不干扰后续正文强调', () => {
   expect(container.querySelector('p em')?.textContent).toBe('继续');
 });
 
+it.each(['1.', '2)', '+', '-', '*'])('保留代码里的比较运算符和前缀 %j', (prefix) => {
+  const code = `${prefix} >2`;
+  const text = ['~~~text', code, '~~~', '', '*继续'].join('\n');
+  const { container } = render(<MarkdownBody text={text} live />);
+
+  expect(container.querySelector('pre code')?.textContent).toBe(code);
+  expect(container.querySelector('p em')?.textContent).toBe('继续');
+});
+
 it('保留转义星号、行内代码和使用常规边界的下划线强调', () => {
   const text = '\\*原文 `*代码*` _斜体_';
   const { container } = render(<MarkdownBody text={text} live />);

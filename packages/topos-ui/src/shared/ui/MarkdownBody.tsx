@@ -175,8 +175,8 @@ function guardCompletion(stage: CompletionStage): NonNullable<RemendOptions['han
 }
 
 // 保留三个以上的波浪号，使实际围栏在补全过程中仍是一个 Markdown 代码块。
-const TILDE_CODE_PUNCTUATION = /[*_[\]$<`=-]|(?<!~)~{1,2}(?!~)/gu;
-const CODE_PUNCTUATION = '*_[]$<`=-~';
+const TILDE_CODE_PUNCTUATION = /[*_[\]$<`=+.)-]|(?<!~)~{1,2}(?!~)/gu;
+const CODE_PUNCTUATION = '*_[]$<`=+.)-~';
 const DEFAULT_CODE_PLACEHOLDERS = new Map(
   [...CODE_PUNCTUATION].map((char, index) => [char, String.fromCharCode(0xe000 + index)]),
 );
