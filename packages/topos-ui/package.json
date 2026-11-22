@@ -45,9 +45,11 @@
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.56.0",
     "remark-cjk-friendly": "2.3.4",
+    "remark-parse": "11.0.0",
     "shiki": "^3.23.0",
     "streamdown": "^2.5.0",
     "typescript": "^5.6.2",
+    "unified": "11.0.5",
     "vitest": "^2.1.2"
   },
   "files": [

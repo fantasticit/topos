@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import remarkCjkFriendly from 'remark-cjk-friendly';
+import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
+import remarkParse from 'remark-parse';
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
+import { unified } from 'unified';
 
 import { useColorScheme } from '../theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
@@ -84,6 +86,54 @@ const REMARK_PLUGINS = [
    */
   remarkTrimAutolinks,
 ];
+
+const CJK_EMPHASIS_CLOSE = /\p{P}\*(?=\p{Script=Han})/u;
+const STREAMING_MARKDOWN_PARSER = unified()
+  .use(remarkParse)
+  .use(remarkCjkFriendly)
+  .use(Object.values(defaultRemarkPlugins));
+
+interface MarkdownTail {
+  readonly type: string;
+  readonly value?: string;
+  readonly children?: readonly MarkdownTail[];
+  readonly position?: { readonly end: { readonly offset?: number | undefined } } | undefined;
+}
+
+function lastMarkdownNode(node: MarkdownTail): MarkdownTail {
+  const child = node.children?.at(-1);
+  return child === undefined ? node : lastMarkdownNode(child);
+}
+
+const DEFAULT_REMEND = {};
+
+function streamingRemend(source: string): NonNullable<Parameters<typeof Streamdown>[0]['remend']> {
+  if (!CJK_EMPHASIS_CLOSE.test(source)) {
+    return DEFAULT_REMEND;
+  }
+  return {
+    handlers: [
+      {
+        name: 'discardUnusedEmphasisCompletion',
+        handle(repaired) {
+          // 只检查 remend 额外补上的星号。真正参与闭合的星号已被解析器消耗。
+          if (repaired !== `${source}*`) {
+            return repaired;
+          }
+          const tail = lastMarkdownNode(STREAMING_MARKDOWN_PARSER.parse(repaired));
+          if (
+            tail.type === 'text' &&
+            tail.position?.end.offset === repaired.length &&
+            tail.value?.endsWith('*')
+          ) {
+            return source;
+          }
+          return repaired;
+        },
+      },
+    ],
+  };
+}
 
 /**
  * **rehype 链同样显式摊开，在中间插一条本地引用识别。**
@@ -191,6 +241,7 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
       className={props.className}
       mode={props.live ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
+      remend={props.live ? streamingRemend(props.text) : DEFAULT_REMEND}
       isAnimating={props.animating === true}
       /*
        * **只开代码块的复制，别的控件一律不开。**
