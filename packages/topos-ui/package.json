@@ -44,6 +44,7 @@
     "eslint-plugin-topos": "workspace:*",
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.56.0",
+    "remark-cjk-friendly": "2.3.4",
     "shiki": "^3.23.0",
     "streamdown": "^2.5.0",
     "typescript": "^5.6.2",

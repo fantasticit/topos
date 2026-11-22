@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import remarkCjkFriendly from 'remark-cjk-friendly';
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
 
@@ -67,12 +68,13 @@ const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
  *
  * `remarkPlugins` 不是追加而是**替换**——传了这个属性，Streamdown 自己那份
  * （`gfm` 与 `codeMeta`）就一条都不装了，表格、删除线、任务列表当场全没。
- * 所以先把它导出的默认表摊开，再接自己这两条；顺序也是它要的：`gfm` 先跑。
+ * 保留默认表。中文强调的分隔符扩展放在 `gfm` 之前，自动链接修剪仍在 `gfm` 之后。
  *
  * 摆在模块级：这个数组每渲染一次新建一个，Streamdown 内部按引用记忆化的那几处
  * （`remarkPlugins` 进了 `Block` 的比较条件）就每帧全部失效。
  */
 const REMARK_PLUGINS = [
+  remarkCjkFriendly,
   ...Object.values(defaultRemarkPlugins),
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
