@@ -18,7 +18,8 @@ import {
   type ModelCallResult,
   type ModelDegradation,
 } from '../model/types.js';
-import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
+import type { ModelMessage, SessionEvent, ToolCallRecord } from '../session/types.js';
+import { timeGuidanceEvent } from '../session/time-guidance.js';
 
 import { AGENT_REQUEST } from './events.js';
 import {
@@ -39,7 +40,6 @@ import {
   isFatalFailure,
   isRunFixedFailure,
 } from './failure.js';
-import { trimHistory } from './history.js';
 import { resolveInlineMedia } from './inline-media.js';
 import { dispatchToolCalls } from './pipeline.js';
 import {
@@ -48,6 +48,8 @@ import {
 } from './presentation-materialization.js';
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
+import { shouldFinalize, toolSignal } from './time-budget.js';
+import { historyForRequest, outputForHistory, retryHistory } from './window.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -161,7 +163,15 @@ function truncatedTooOften(
  * 那次让运行停下的工具调用就不会出现在历史里，而它恰恰是排障时最想看的一条。
  */
 async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Promise<boolean> {
-  await state.options.log.append(outcomes.map(resultEventOf));
+  const recorded = await Promise.all(
+    outcomes.map(async (outcome) =>
+      resultEventOf({
+        ...outcome,
+        result: await outputForHistory(state, outcome.result, outcomes.length),
+      }),
+    ),
+  );
+  await state.options.log.append(recorded);
   state.toolOutcomes.push(...outcomes);
 
   const impossible = outcomes.find((outcome) => isFatalFailure(outcome.failure));
@@ -469,7 +479,7 @@ async function noteUnknownStopReason(state: RunState, result: ModelCallResult): 
  * 它们炸了最多让人少看一眼数字，而让整轮运行陪葬是凭空多出来的损失。
  * 与 `guardedSink` 同一条规矩。
  */
-async function announceRequest(state: RunState, request: ModelRequest): Promise<void> {
+async function announceRequest(state: RunState, messages: readonly ModelMessage[]): Promise<void> {
   if (state.options.bus === undefined) {
     return;
   }
@@ -479,7 +489,7 @@ async function announceRequest(state: RunState, request: ModelRequest): Promise<
       {
         runId: state.options.runId,
         sessionId: state.options.log.sessionId,
-        messages: request.messages,
+        messages,
       },
       async () => {},
     );
@@ -501,13 +511,13 @@ function requestInputTokens(result: ModelCallResult): number {
 /** 主模型接受图像时，历史里图像块的字节；否则不给（请求装配据此丢弃图像块）。 */
 async function inlineMediaOf(
   state: RunState,
-  request: ModelRequest,
+  messages: readonly ModelMessage[],
 ): Promise<Readonly<Record<string, InlineMedia>> | undefined> {
   const context = state.options.toolContext;
   if (context?.imageInput !== true) {
     return undefined;
   }
-  const media = await resolveInlineMedia(request.messages, context.blobs, {
+  const media = await resolveInlineMedia(messages, context.blobs, {
     budgetBytes: state.options.inlineImageBudgetBytes,
     cache: state.inlineMedia,
   });
@@ -516,16 +526,17 @@ async function inlineMediaOf(
 
 async function callModel(
   state: RunState,
-  request: ModelRequest,
+  messages: readonly ModelMessage[],
   maxOutputTokens: number | undefined,
+  finalizing = false,
 ): Promise<ModelCallOutcome> {
-  const inlineMedia = await inlineMediaOf(state, request);
+  const inlineMedia = await inlineMediaOf(state, messages);
   return state.options.model.call(
     {
       model: state.options.modelName,
-      messages: request.messages,
+      messages,
       ...(inlineMedia === undefined ? {} : { inlineMedia }),
-      ...(state.toolSchemas.length === 0 ? {} : { tools: state.toolSchemas }),
+      ...(finalizing || state.toolSchemas.length === 0 ? {} : { tools: state.toolSchemas }),
       ...(state.options.metadata === undefined ? {} : { metadata: state.options.metadata }),
       ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
       ...(state.options.temperature === undefined
@@ -537,7 +548,7 @@ async function callModel(
     {
       signal: state.options.signal,
       usage: state.usage,
-      trimHistory,
+      trimHistory: (history) => retryHistory(state, history),
     },
   );
 }
@@ -603,7 +614,7 @@ function emitNotice(state: RunState, code: string, message: string): void {
  */
 async function escalateTruncation(
   state: RunState,
-  request: ModelRequest,
+  messages: readonly ModelMessage[],
   first: ModelCallOutcome,
 ): Promise<{ readonly outcome: ModelCallOutcome; readonly frozen: boolean }> {
   const budget = truncatedToolCall(first.result)
@@ -625,7 +636,7 @@ async function escalateTruncation(
     `工具调用被输出上限截断（${first.result.usage.outputTokens} token），本步以 ${budget} token 的上限重新生成。`,
   );
   try {
-    return { outcome: await callModel(state, request, budget), frozen: false };
+    return { outcome: await callModel(state, messages, budget), frozen: false };
   } catch (error: unknown) {
     if (isModelError(error, 'MODEL_ABORTED') || isAborted(state)) {
       throw error;
@@ -643,16 +654,25 @@ async function escalateTruncation(
 
 export async function runStep(state: RunState): Promise<StepResult> {
   await recoverToolPresentationReceipts(state);
+  const finalizing = shouldFinalize(state);
+  if (finalizing) {
+    await state.options.log.append([timeGuidanceEvent(state.options.runId)]);
+    state.options.model.cache?.rebase();
+    state.finalizedForBudget = true;
+  }
   const request = await state.assembler.assemble();
-  await announceRequest(state, request);
+  const messages = await historyForRequest(state, request.messages);
+  await announceRequest(state, messages);
 
   const now = state.options.now ?? Date.now;
   const modelStartedAt = now();
   let outcome;
   let frozen = false;
   try {
-    const first = await callModel(state, request, state.options.maxOutputTokens);
-    ({ outcome, frozen } = await escalateTruncation(state, request, first));
+    const first = await callModel(state, messages, state.options.maxOutputTokens, finalizing);
+    ({ outcome, frozen } = finalizing
+      ? { outcome: first, frozen: false }
+      : await escalateTruncation(state, messages, first));
   } catch (error: unknown) {
     // 中止不是失败：它有自己的终态，混进 error 会让宿主对一次用户主动停止的运行报警。
     if (isModelError(error, 'MODEL_ABORTED') || isAborted(state)) {
@@ -672,9 +692,23 @@ export async function runStep(state: RunState): Promise<StepResult> {
     endTextSegments(state, outcome.result);
   }
   await noteDegradations(state, outcome.degradations);
+  if (
+    state.options.contextWindowTokens !== undefined &&
+    outcome.degradations.some(({ kind }) => kind === 'history')
+  ) {
+    state.options.model.cache?.rebase();
+  }
   await noteUnknownStopReason(state, outcome.result);
 
   const toolCalls: readonly ToolCallRecord[] = outcome.result.toolCalls;
+  if (finalizing && toolCalls.length > 0) {
+    state.failure = {
+      code: 'RUN_BUDGET_EXHAUSTED',
+      message: '运行时间预算已耗尽，未能完成最后一次答复。',
+      retryable: false,
+    };
+    return STOPPED;
+  }
   const modelDurationMs = now() - modelStartedAt;
   const message: SessionEvent = {
     type: 'assistant.message',
@@ -700,7 +734,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
     events: state.options.events,
     bus: state.options.bus,
     gate: state.options.gate,
-    signal: state.options.signal,
+    signal: toolSignal(state),
     kindOf: kindOf(state),
     now: state.options.now,
   });

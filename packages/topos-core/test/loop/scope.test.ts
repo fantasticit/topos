@@ -85,7 +85,11 @@ const isMovedToPlugin = (type: string): boolean => type.startsWith('plugin.');
  *    提醒）。它与 `STAGED_MODEL_VISIBLE` 那四种的区别不是"谁写的"，而是"本 change
  *    当初规划了没有"——那四种是原始规划，这一条是后来补的。
  */
-const LANDED_LATER: readonly string[] = ['topos.language.reminder', 'topos.failure.guidance'];
+const LANDED_LATER: readonly string[] = [
+  'topos.language.reminder',
+  'topos.failure.guidance',
+  'topos.time.guidance',
+];
 
 /** 反过来说：本阶段的循环只会往日志里写这四种模型可见事件。 */
 const STAGED_MODEL_VISIBLE = ['system.prompt', 'user.message', 'assistant.message', 'tool.result'];

@@ -66,6 +66,7 @@ export interface ConnectSpec {
   readonly sessionId: string;
   readonly prompt: string;
   readonly maxTurns: number | undefined;
+  readonly budgetMs?: number | undefined;
   readonly env: EnvTable;
   /** 没有交互应答通道时为真。 */
   readonly unattended?: boolean | undefined;
@@ -375,6 +376,10 @@ async function configureIfNeeded(
 }
 
 export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<number> {
+  if (args.budgetMs !== undefined && interactiveOf(args, deps)) {
+    deps.io.err('时间预算适用于单次非交互运行。请加上 --no-interactive 或 --json。');
+    return EXIT_CODES.USAGE;
+  }
   // 已归属插件的会话不交主模型续用（与桌面宿主同一判据）：先于配置向导与模型连接。
   if (args.sessionId !== undefined) {
     const refusal = await heldSessionRefusal(args.sessionId, deps);
@@ -420,6 +425,7 @@ export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<n
     sessionId,
     prompt,
     maxTurns: args.maxTurns,
+    ...(args.budgetMs === undefined ? {} : { budgetMs: args.budgetMs }),
     env: deps.env,
     unattended: !interactive,
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),

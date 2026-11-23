@@ -319,6 +319,7 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
         'topos.failure.guidance',
         // 语言提醒：core 自带的第五条（`session/language-reminder.ts`）。
         'topos.language.reminder',
+        'topos.time.guidance',
         'user.message',
       ].sort(),
     );
@@ -337,6 +338,11 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
  * `modelVisibleKeys()` 绑死。
  */
 const SAMPLES: Readonly<Record<string, SessionEvent>> = {
+  'topos.time.guidance': {
+    type: 'extension',
+    extType: 'topos.time.guidance',
+    payload: { text: '样本·收尾提醒正文', runId: '样本运行号' },
+  },
   /*
    * 语言提醒。**它进这张表才算被 D3 检到**：此前投影器在自己的文件里自注册，而这份
    * 用例的模块图里没有它，于是 `modelVisibleKeys()` 根本不含这个键，两条断言都恒真。

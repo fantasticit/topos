@@ -1,0 +1,4 @@
+{
+  "topos": { "input": 2.5, "cacheRead": 1.25, "cacheWrite": 0, "output": 10 },
+  "codex": { "input": 2.5, "cacheRead": 1.25, "cacheWrite": 0, "output": 10 }
+}

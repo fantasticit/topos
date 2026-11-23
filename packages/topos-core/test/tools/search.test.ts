@@ -33,6 +33,55 @@ afterEach(() => {
   fixture.cleanup();
 });
 
+it('Grep 按文件名筛选，并对不存在的通配查找根提供可重试的错误', async () => {
+  fixture.file('one/root.py', 'find_this\n');
+  fixture.file('one/two/nested.py', 'find_this\n');
+  fixture.file('one/two/no-match.txt', 'find_this\n');
+  fixture.file('two/outside.py', 'find_this\n');
+  fixture.file('literal[abc].py', 'literal_only\n');
+  const runner = createNodeProcessRunner();
+  const tools = [
+    createGrepTool({ runner }),
+    createGrepTool({ runner, engine: createWorkspaceSearchEngine(createNodeWorkspaceFs()) }),
+  ];
+  for (const grep of tools) {
+    const corrected = await grep.execute(
+      { pattern: 'find_this', path: 'one', glob: '**/*.py' },
+      fixture.ctx,
+    );
+    expect(corrected.ok).toBe(true);
+    expect(corrected.output).toContain('one/root.py:1:find_this');
+    expect(corrected.output).toContain('one/two/nested.py:1:find_this');
+    expect(corrected.output).not.toContain('no-match.txt');
+    expect(corrected.output).not.toContain('outside.py');
+    const single = await grep.execute(
+      { pattern: 'find_this', path: 'one/root.py', glob: '*.py' },
+      fixture.ctx,
+    );
+    expect(single.ok).toBe(true);
+    expect(single.output).toContain('1:find_this');
+    const mismatch = await grep.execute(
+      { pattern: 'find_this', path: 'one/root.py', glob: '*.txt' },
+      fixture.ctx,
+    );
+    expect(mismatch.ok).toBe(true);
+    expect(mismatch.output).not.toContain('1:find_this');
+    const wrongField = await grep.execute({ pattern: 'find_this', path: '*.py' }, fixture.ctx);
+    expect(wrongField.code).toBe('invalid-input');
+    const unsupported = await grep.execute(
+      { pattern: 'find_this', glob: '[[:digit:]]*.py' },
+      fixture.ctx,
+    );
+    expect(unsupported.code).toBe('invalid-input');
+  }
+  const literal = await tools[0]?.execute(
+    { pattern: 'literal_only', path: 'literal[abc].py' },
+    fixture.ctx,
+  );
+  expect(literal?.ok).toBe(true);
+  expect(literal?.output).toContain('literal_only');
+});
+
 describe('查找工具不经沙箱化 shell', () => {
   it('无匹配（退出码 1）是正常结果，不是沙箱故障', async () => {
     const runner = scriptedRunner({ exitCode: 1, stdout: '' });

@@ -186,6 +186,7 @@ describe('session/types 模型可见事件的登记', () => {
       'topos.failure.guidance',
       // 语言提醒：core 自带的第五条，注册在 `session/model-visible.ts` 与另外四条并排。
       'topos.language.reminder',
+      'topos.time.guidance',
       'user.message',
     ]);
   });

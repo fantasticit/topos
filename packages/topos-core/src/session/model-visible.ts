@@ -43,6 +43,11 @@ import {
   projectLanguageReminder,
   type LanguageReminderEvent,
 } from './language-reminder.js';
+import {
+  TIME_GUIDANCE_EVENT,
+  projectTimeGuidance,
+  type TimeGuidanceEvent,
+} from './time-guidance.js';
 
 import type {
   AssistantMessageEvent,
@@ -336,6 +341,7 @@ registerModelVisibleEvent<LanguageReminderEvent>(LANGUAGE_REMINDER_EVENT, projec
  * **失败预算的自救提醒**。同上：正文与论证在 `failure-guidance.ts`，注册这一句留在这儿。
  */
 registerModelVisibleEvent<FailureGuidanceEvent>(FAILURE_GUIDANCE_EVENT, projectFailureGuidance);
+registerModelVisibleEvent<TimeGuidanceEvent>(TIME_GUIDANCE_EVENT, projectTimeGuidance);
 
 /**
  * 工具结果里**标了 `modelVisible`** 的图像附件，按定位符投成 `blob` 块，紧跟在结果之后。

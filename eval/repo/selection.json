@@ -1,0 +1,482 @@
+{
+  "dataset": "SWE-bench/SWE-bench_Verified",
+  "selection": "deterministic hash order from qualified cases",
+  "tasks": [
+    {
+      "instance_id": "sympy__sympy-17318",
+      "repo": "sympy/sympy",
+      "base_commit": "d4e0231b08147337745dcf601e62de7eefe2fb2d",
+      "issue_url": "https://github.com/sympy/sympy/pull/17318",
+      "source_patch_sha256": "9b911775207c165c369d7fdd0af375428405d1adfed3849eccfe95a19c561219",
+      "test_patch_sha256": "bd1d58da2ab8231d3d0f56f268e9118c59cbc03202604a71ce63d5aeeda20545",
+      "fail_tests": ["sympy/simplify/tests/test_sqrtdenest.py::test_issue_12420"],
+      "pass_tests": [
+        "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest",
+        "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest2",
+        "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest_rec",
+        "sympy/simplify/tests/test_sqrtdenest.py::test_issue_6241"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-14976",
+      "repo": "sympy/sympy",
+      "base_commit": "9cbea134220b0b951587e11b63e2c832c7246cbc",
+      "issue_url": "https://github.com/sympy/sympy/pull/14976",
+      "source_patch_sha256": "88a494b898a5dabfc5a1952212570a7002eaf119fbcb8019a3ef6f7a52ab26f6",
+      "test_patch_sha256": "dfc85e3b5fa32e717d0b884f8fb49fba37e9c64299ad62e18f1056bdbb470f6e",
+      "fail_tests": ["sympy/printing/tests/test_pycode.py::test_MpmathPrinter"],
+      "pass_tests": [
+        "sympy/printing/tests/test_pycode.py::test_PythonCodePrinter",
+        "sympy/printing/tests/test_pycode.py::test_NumPyPrinter",
+        "sympy/printing/tests/test_pycode.py::test_SciPyPrinter",
+        "sympy/printing/tests/test_pycode.py::test_pycode_reserved_words"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "repo": "sympy/sympy",
+      "base_commit": "09786a173e7a0a488f46dd6000177c23e5d24eed",
+      "issue_url": "https://github.com/sympy/sympy/pull/16792",
+      "source_patch_sha256": "4c45274d348e1d5179eb44c4273357eeef40400b7780aa03cfce05dba3a192d2",
+      "test_patch_sha256": "a07b2b5bb00107d633b132543efb131635b27bfe445e9d79e2c9f24cf4c18ab0",
+      "fail_tests": ["sympy/utilities/tests/test_codegen.py::test_ccode_unused_array_arg"],
+      "pass_tests": [
+        "sympy/utilities/tests/test_codegen.py::test_Routine_argument_order",
+        "sympy/utilities/tests/test_codegen.py::test_empty_c_code",
+        "sympy/utilities/tests/test_codegen.py::test_empty_c_code_with_comment",
+        "sympy/utilities/tests/test_codegen.py::test_empty_c_header"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-18763",
+      "repo": "sympy/sympy",
+      "base_commit": "70381f282f2d9d039da860e391fe51649df2779d",
+      "issue_url": "https://github.com/sympy/sympy/pull/18763",
+      "source_patch_sha256": "3cc9e3c84f28ab7c1c216909f8820935b9d7910ebbae36b31ffac6bfa60f5cff",
+      "test_patch_sha256": "3fd8f8b68d0203748f1abd52ff77a7836dcf52bd10e8a7d43579169a0439df6c",
+      "fail_tests": ["sympy/printing/tests/test_latex.py::test_latex_subs"],
+      "pass_tests": [
+        "sympy/printing/tests/test_latex.py::test_printmethod",
+        "sympy/printing/tests/test_latex.py::test_latex_basic",
+        "sympy/printing/tests/test_latex.py::test_latex_builtins",
+        "sympy/printing/tests/test_latex.py::test_latex_SingularityFunction"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-16597",
+      "repo": "sympy/sympy",
+      "base_commit": "6fd65310fa3167b9626c38a5487e171ca407d988",
+      "issue_url": "https://github.com/sympy/sympy/pull/16597",
+      "source_patch_sha256": "413a90c09ecfd8f552a5db49bb59f74eac1ae550dca0d19aaa1eb11575bea1ac",
+      "test_patch_sha256": "aa1263270ae0b8e7befe02678ac8ace76ea44779054690595982de41a56956e9",
+      "fail_tests": [
+        "sympy/core/tests/test_assumptions.py::test_infinity",
+        "sympy/core/tests/test_assumptions.py::test_neg_infinity",
+        "sympy/core/tests/test_assumptions.py::test_other_symbol"
+      ],
+      "pass_tests": [
+        "sympy/core/tests/test_assumptions.py::test_symbol_unset",
+        "sympy/core/tests/test_assumptions.py::test_zero",
+        "sympy/core/tests/test_assumptions.py::test_one",
+        "sympy/core/tests/test_assumptions.py::test_negativeone"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-19637",
+      "repo": "sympy/sympy",
+      "base_commit": "63f8f465d48559fecb4e4bf3c48b75bf15a3e0ef",
+      "issue_url": "https://github.com/sympy/sympy/pull/19637",
+      "source_patch_sha256": "dd1eacb8e24bdf90c3483442372f2bb2f6e3549c35ff9182f78422ceeb61bdb8",
+      "test_patch_sha256": "b8c88d7b9c59cdc88030f940dc9f6df2e1aa5b332f5f5c8392211e178628afb6",
+      "fail_tests": ["sympy/core/tests/test_sympify.py::test_kernS"],
+      "pass_tests": [
+        "sympy/core/tests/test_sympify.py::test_issue_3538",
+        "sympy/core/tests/test_sympify.py::test_sympify1",
+        "sympy/core/tests/test_sympify.py::test_sympify_Fraction",
+        "sympy/core/tests/test_sympify.py::test_sympify_gmpy"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-15976",
+      "repo": "sympy/sympy",
+      "base_commit": "701441853569d370506514083b995d11f9a130bd",
+      "issue_url": "https://github.com/sympy/sympy/pull/15976",
+      "source_patch_sha256": "cb296790ccb26aebc97be249df44650cf9cb0653637fd340996e384e632196ae",
+      "test_patch_sha256": "a63da41ccb4b4bb9ece78bd8350dc3dd9702ba18c6f1c09a540552296df56ac7",
+      "fail_tests": ["sympy/printing/tests/test_mathml.py::test_presentation_symbol"],
+      "pass_tests": [
+        "sympy/printing/tests/test_mathml.py::test_mathml_printer",
+        "sympy/printing/tests/test_mathml.py::test_content_printmethod",
+        "sympy/printing/tests/test_mathml.py::test_content_mathml_core",
+        "sympy/printing/tests/test_mathml.py::test_content_mathml_functions"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-17655",
+      "repo": "sympy/sympy",
+      "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+      "issue_url": "https://github.com/sympy/sympy/pull/17655",
+      "source_patch_sha256": "3e395e2082ba7354a0a006f76582d9422ede498c262f072e3f412c3eda3d2109",
+      "test_patch_sha256": "34ab3eac35eaf9887f702f4e56ae2515e28b266dec19608edbd013b17218f630",
+      "fail_tests": [
+        "sympy/geometry/tests/test_point.py::test_point",
+        "sympy/geometry/tests/test_point.py::test_point3D"
+      ],
+      "pass_tests": [
+        "sympy/geometry/tests/test_point.py::test_Point2D",
+        "sympy/geometry/tests/test_point.py::test_issue_9214",
+        "sympy/geometry/tests/test_point.py::test_issue_11617",
+        "sympy/geometry/tests/test_point.py::test_transform"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-22456",
+      "repo": "sympy/sympy",
+      "base_commit": "a3475b3f9ac662cd425157dd3bdb93ad7111c090",
+      "issue_url": "https://github.com/sympy/sympy/pull/22456",
+      "source_patch_sha256": "cd5a33d194d79e63ebe1ff6a27fb5c40ad22d691122a68b01097555a3f1032b8",
+      "test_patch_sha256": "0e7e2aba8dd7e6fd5244381f47b6857a71163f1c483f7e9b9785aebf546d6840",
+      "fail_tests": ["sympy/codegen/tests/test_ast.py::test_String"],
+      "pass_tests": [
+        "sympy/codegen/tests/test_ast.py::test_Assignment",
+        "sympy/codegen/tests/test_ast.py::test_AugAssign",
+        "sympy/codegen/tests/test_ast.py::test_Assignment_printing",
+        "sympy/codegen/tests/test_ast.py::test_CodeBlock"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-19346",
+      "repo": "sympy/sympy",
+      "base_commit": "94fb720696f5f5d12bad8bc813699fd696afd2fb",
+      "issue_url": "https://github.com/sympy/sympy/pull/19346",
+      "source_patch_sha256": "65aa70d5de9f1f4f99c3037b267b22928b24a03f3ba42af988bd679c8b1a0a4f",
+      "test_patch_sha256": "793eca615bc60287ca9d13ac542d8ea53aa37f484bde2335d99821a892fc0d76",
+      "fail_tests": ["sympy/printing/tests/test_repr.py::test_dict"],
+      "pass_tests": [
+        "sympy/printing/tests/test_repr.py::test_printmethod",
+        "sympy/printing/tests/test_repr.py::test_more_than_255_args_issue_10259",
+        "sympy/printing/tests/test_repr.py::test_Function",
+        "sympy/printing/tests/test_repr.py::test_Geometry"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-15349",
+      "repo": "sympy/sympy",
+      "base_commit": "768da1c6f6ec907524b8ebbf6bf818c92b56101b",
+      "issue_url": "https://github.com/sympy/sympy/pull/15349",
+      "source_patch_sha256": "14d79be0430f201c1938906118c86d18fd0b2103a4510afd9f957c14876361e4",
+      "test_patch_sha256": "55b665a1494aece4976006e2bfe7df6d857e14a4dba4cb071b71a9f0c309f0fe",
+      "fail_tests": ["sympy/algebras/tests/test_quaternion.py::test_quaternion_conversions"],
+      "pass_tests": [
+        "sympy/algebras/tests/test_quaternion.py::test_quaternion_construction",
+        "sympy/algebras/tests/test_quaternion.py::test_quaternion_complex_real_addition",
+        "sympy/algebras/tests/test_quaternion.py::test_quaternion_functions"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-22914",
+      "repo": "sympy/sympy",
+      "base_commit": "c4e836cdf73fc6aa7bab6a86719a0f08861ffb1d",
+      "issue_url": "https://github.com/sympy/sympy/pull/22914",
+      "source_patch_sha256": "9bf076ac9ded3e486c10a22e70156aa2299a72dea087233cde48a5de6dbb74df",
+      "test_patch_sha256": "95e580cdfb748ead82b4e87d89ac8a8195e4dc6abded0f046028be5191b867f5",
+      "fail_tests": ["sympy/printing/tests/test_pycode.py::test_PythonCodePrinter"],
+      "pass_tests": [
+        "sympy/printing/tests/test_pycode.py::test_PythonCodePrinter_standard",
+        "sympy/printing/tests/test_pycode.py::test_MpmathPrinter",
+        "sympy/printing/tests/test_pycode.py::test_NumPyPrinter",
+        "sympy/printing/tests/test_pycode.py::test_SciPyPrinter"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-15875",
+      "repo": "sympy/sympy",
+      "base_commit": "b506169ad727ee39cb3d60c8b3ff5e315d443d8e",
+      "issue_url": "https://github.com/sympy/sympy/pull/15875",
+      "source_patch_sha256": "19cccea449ce5f295cdc31aa50f5b72ed56a9d0c0baac92d109e01c1d77a5578",
+      "test_patch_sha256": "b3de4109fa8bbb9b6266f5df4b262d41f3b1ed25cf2196dc1ede6fd65abe8db8",
+      "fail_tests": ["sympy/core/tests/test_arit.py::test_Add_is_zero"],
+      "pass_tests": [
+        "sympy/core/tests/test_arit.py::test_bug1",
+        "sympy/core/tests/test_arit.py::test_Symbol",
+        "sympy/core/tests/test_arit.py::test_arit0",
+        "sympy/core/tests/test_arit.py::test_div"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-20801",
+      "repo": "sympy/sympy",
+      "base_commit": "e11d3fed782146eebbffdc9ced0364b223b84b6c",
+      "issue_url": "https://github.com/sympy/sympy/pull/20801",
+      "source_patch_sha256": "dbec818a9a22bcfeaeeb2f292cf7bba7048f84bca05aa04f38870e483ec803d5",
+      "test_patch_sha256": "f84920fc71c885455f40e439ea052707b7936b1367ba6af67a2a7b9c3f626f9c",
+      "fail_tests": ["sympy/core/tests/test_numbers.py::test_zero_not_false"],
+      "pass_tests": [
+        "sympy/core/tests/test_numbers.py::test_seterr",
+        "sympy/core/tests/test_numbers.py::test_mod",
+        "sympy/core/tests/test_numbers.py::test_divmod",
+        "sympy/core/tests/test_numbers.py::test_igcd"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-18189",
+      "repo": "sympy/sympy",
+      "base_commit": "1923822ddf8265199dbd9ef9ce09641d3fd042b9",
+      "issue_url": "https://github.com/sympy/sympy/pull/18189",
+      "source_patch_sha256": "60f7aaf491bf8f154fbd61b94c5ce812540bed577750965a49c79a3e64666e62",
+      "test_patch_sha256": "2016f6ee82d1a790f7d582f840f27a06566f0c58d503e49ce76deb38ddf6c275",
+      "fail_tests": ["sympy/solvers/tests/test_diophantine.py::test_diophantine"],
+      "pass_tests": [
+        "sympy/solvers/tests/test_diophantine.py::test_input_format",
+        "sympy/solvers/tests/test_diophantine.py::test_univariate",
+        "sympy/solvers/tests/test_diophantine.py::test_classify_diop",
+        "sympy/solvers/tests/test_diophantine.py::test_linear"
+      ]
+    },
+    {
+      "instance_id": "sympy__sympy-21596",
+      "repo": "sympy/sympy",
+      "base_commit": "110997fe18b9f7d5ba7d22f624d156a29bf40759",
+      "issue_url": "https://github.com/sympy/sympy/pull/21596",
+      "source_patch_sha256": "73f0660de06992d740c9246e99376d63afbcdbf812ef1dc6ae7a5a270c11b929",
+      "test_patch_sha256": "9c2c77c2938f5fee8ca8a6ce0e13c80b2eca36de0be817edc751caee0ba93dc3",
+      "fail_tests": ["sympy/sets/tests/test_fancysets.py::test_imageset_intersect_real"],
+      "pass_tests": [
+        "sympy/sets/tests/test_fancysets.py::test_naturals",
+        "sympy/sets/tests/test_fancysets.py::test_naturals0",
+        "sympy/sets/tests/test_fancysets.py::test_integers",
+        "sympy/sets/tests/test_fancysets.py::test_ImageSet"
+      ]
+    },
+    {
+      "instance_id": "django__django-11095",
+      "repo": "django/django",
+      "base_commit": "7d49ad76562e8c0597a0eb66046ab423b12888d8",
+      "issue_url": "https://github.com/django/django/pull/11095",
+      "source_patch_sha256": "07f41206809adfd7ee84e077b441ac4a048e5250ad0e4c5c1667abff8e4bd048",
+      "test_patch_sha256": "dadf9ecb6fe7b70e3dcd622d9ae32296734e4d09f5bb3e16a71d458bf19e0c1d",
+      "fail_tests": [
+        "generic_inline_admin.tests.GenericInlineModelAdminTest.test_get_inline_instances_override_get_inlines"
+      ],
+      "pass_tests": [
+        "generic_inline_admin.tests.NoInlineDeletionTest.test_no_deletion",
+        "generic_inline_admin.tests.GenericInlineModelAdminTest.test_custom_form_meta_exclude",
+        "generic_inline_admin.tests.GenericInlineModelAdminTest.test_custom_form_meta_exclude_with_readonly",
+        "generic_inline_admin.tests.GenericInlineModelAdminTest.test_get_fieldsets"
+      ]
+    },
+    {
+      "instance_id": "django__django-15569",
+      "repo": "django/django",
+      "base_commit": "884b4c27f506b3c29d58509fc83a35c30ea10d94",
+      "issue_url": "https://github.com/django/django/pull/15569",
+      "source_patch_sha256": "541931ea346593d3b8d0f80724b337efb409c53b3587070ae0ef2b4b72868ff6",
+      "test_patch_sha256": "bd5c5b96c0fb2d4df952378b609fb558cb19b560c3fcb57a988046a7def4c012",
+      "fail_tests": [
+        "model_fields.test_jsonfield.TestMethods.test_get_transforms",
+        "custom_lookups.tests.LookupTests.test_lookups_caching"
+      ],
+      "pass_tests": [
+        "model_fields.test_jsonfield.TestFormField.test_formfield",
+        "model_fields.test_jsonfield.TestFormField.test_formfield_custom_encoder_decoder",
+        "custom_lookups.tests.SubqueryTransformTests.test_subquery_usage",
+        "custom_lookups.tests.LookupTransformCallOrderTests.test_call_order"
+      ]
+    },
+    {
+      "instance_id": "django__django-13786",
+      "repo": "django/django",
+      "base_commit": "bb64b99b78a579cb2f6178011a4cf9366e634438",
+      "issue_url": "https://github.com/django/django/pull/13786",
+      "source_patch_sha256": "74ee6971f64ed7e3b0fb41ca9607400ff00a40021ba27b0c51b8e6e0a3f7f98e",
+      "test_patch_sha256": "e300787b8fb8b7ec026801bd5b77d405975646f6eb365a73efebdb1096594eb2",
+      "fail_tests": [
+        "migrations.test_optimizer.OptimizerTests.test_create_model_and_remove_model_options"
+      ],
+      "pass_tests": [
+        "migrations.test_optimizer.OptimizerTests.test_add_field_alter_field",
+        "migrations.test_optimizer.OptimizerTests.test_add_field_delete_field",
+        "migrations.test_optimizer.OptimizerTests.test_add_field_rename_field",
+        "migrations.test_optimizer.OptimizerTests.test_alter_alter_index_model"
+      ]
+    },
+    {
+      "instance_id": "django__django-11179",
+      "repo": "django/django",
+      "base_commit": "19fc6376ce67d01ca37a91ef2f55ef769f50513a",
+      "issue_url": "https://github.com/django/django/pull/11179",
+      "source_patch_sha256": "a1896338de07ff4fa040d7e692a1c954e44f3cac29f6db8bd7f15820a123b45f",
+      "test_patch_sha256": "82911ef505040e0688423dccb8f1556b97505a3ce227e71fa87985026f762282",
+      "fail_tests": ["delete.tests.FastDeleteTests.test_fast_delete_instance_set_pk_none"],
+      "pass_tests": [
+        "delete.tests.FastDeleteTests.test_fast_delete_empty_no_update_can_self_select",
+        "delete.tests.FastDeleteTests.test_fast_delete_fk",
+        "delete.tests.FastDeleteTests.test_fast_delete_inheritance",
+        "delete.tests.FastDeleteTests.test_fast_delete_joined_qs"
+      ]
+    },
+    {
+      "instance_id": "django__django-16139",
+      "repo": "django/django",
+      "base_commit": "d559cb02da30f74debbb1fc3a46de0df134d2d80",
+      "issue_url": "https://github.com/django/django/pull/16139",
+      "source_patch_sha256": "313824e93df93d122670b639d47c68a2c227087b6a22511a2f7bb72b7116cf43",
+      "test_patch_sha256": "d313f2e5d8492f1fe693f488be2afb73b8a56d36dee81e9d1df5d24e27403a7d",
+      "fail_tests": [
+        "auth_tests.test_forms.UserChangeFormTest.test_link_to_password_reset_in_helptext_via_to_field"
+      ],
+      "pass_tests": [
+        "auth_tests.test_forms.PasswordChangeFormTest.test_field_order",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_html_autocomplete_attributes",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_incorrect_password",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_password_verification"
+      ]
+    },
+    {
+      "instance_id": "django__django-16502",
+      "repo": "django/django",
+      "base_commit": "246eb4836a6fb967880f838aa0d22ecfdca8b6f1",
+      "issue_url": "https://github.com/django/django/pull/16502",
+      "source_patch_sha256": "a4cd5d618966b2716837f8c58dbe81436c7580acb05b28cfc5a4f8bf144cad85",
+      "test_patch_sha256": "5086e5a493828d6b3db11c3988cf76a7e5575c4ca6cea43e39d2900f6d57681b",
+      "fail_tests": [
+        "servers.test_basehttp.WSGIRequestHandlerTestCase.test_no_body_returned_for_head_requests"
+      ],
+      "pass_tests": [
+        "servers.test_basehttp.WSGIRequestHandlerTestCase.test_https",
+        "servers.test_basehttp.WSGIRequestHandlerTestCase.test_log_message"
+      ]
+    },
+    {
+      "instance_id": "django__django-16100",
+      "repo": "django/django",
+      "base_commit": "c6350d594c359151ee17b0c4f354bb44f28ff69e",
+      "issue_url": "https://github.com/django/django/pull/16100",
+      "source_patch_sha256": "138d0f4718704c149e0d700931a1996a1c9f8ac11801f6241e9015d47695a49b",
+      "test_patch_sha256": "388f920416c5982cc2af549b8771b6ac8e0d2b26cd35f496ba1e58fcd401f3a5",
+      "fail_tests": ["admin_changelist.tests.ChangeListTests.test_list_editable_atomicity"],
+      "pass_tests": [
+        "admin_changelist.tests.GetAdminLogTests.test_missing_args",
+        "admin_changelist.tests.GetAdminLogTests.test_non_integer_limit",
+        "admin_changelist.tests.GetAdminLogTests.test_without_as",
+        "admin_changelist.tests.GetAdminLogTests.test_without_for_user"
+      ]
+    },
+    {
+      "instance_id": "django__django-12276",
+      "repo": "django/django",
+      "base_commit": "53d8646f799de7f92ab9defe9dc56c6125448102",
+      "issue_url": "https://github.com/django/django/pull/12276",
+      "source_patch_sha256": "104ede2ba3131ad8512548dd6dc6b15e87152b3a82241aba7975a7810dd009ba",
+      "test_patch_sha256": "2fc58c9be084c71940eced0e5e00c316870858c079b671c7c95aa0c314356389",
+      "fail_tests": [
+        "forms_tests.widget_tests.test_fileinput.FileInputTest.test_use_required_attribute",
+        "forms_tests.tests.test_forms.FormsTestCase.test_filefield_with_fileinput_required"
+      ],
+      "pass_tests": [
+        "forms_tests.tests.test_forms.RendererTests.test_attribute_class",
+        "forms_tests.tests.test_forms.RendererTests.test_attribute_instance",
+        "forms_tests.tests.test_forms.RendererTests.test_attribute_override",
+        "forms_tests.tests.test_forms.RendererTests.test_default"
+      ]
+    },
+    {
+      "instance_id": "django__django-16819",
+      "repo": "django/django",
+      "base_commit": "0b0998dc151feb77068e2387c34cc50ef6b356ae",
+      "issue_url": "https://github.com/django/django/pull/16819",
+      "source_patch_sha256": "3444781a9df05de2c1cdf69329ff47a1604783829081819de4297d45e071393b",
+      "test_patch_sha256": "3b3b91bdd064d4b956553a30eeb38f1036e86433b41f0edd254e16fef9da8a2d",
+      "fail_tests": ["migrations.test_optimizer.OptimizerTests.test_add_remove_index"],
+      "pass_tests": [
+        "migrations.test_optimizer.OptimizerTests.test_alter_alter_field",
+        "migrations.test_optimizer.OptimizerTests.test_alter_alter_index_model",
+        "migrations.test_optimizer.OptimizerTests.test_alter_alter_owrt_model",
+        "migrations.test_optimizer.OptimizerTests.test_alter_alter_table_model"
+      ]
+    },
+    {
+      "instance_id": "django__django-14500",
+      "repo": "django/django",
+      "base_commit": "8c3bd0b708b488a1f6e8bd8cc6b96569904605be",
+      "issue_url": "https://github.com/django/django/pull/14500",
+      "source_patch_sha256": "752075e596476fd35b634c15bc3bf10467127d3ffe336d94cdc861c1ba7cbd86",
+      "test_patch_sha256": "cbe83a8929d115d37dcfca712029f97e5dd1149af340d1d23d80cc26327e097a",
+      "fail_tests": [
+        "migrations.test_executor.ExecutorTests.test_migrate_marks_replacement_unapplied"
+      ],
+      "pass_tests": ["migrations.test_executor.ExecutorTests.test_alter_id_type_with_fk"]
+    },
+    {
+      "instance_id": "django__django-14007",
+      "repo": "django/django",
+      "base_commit": "619f26d2895d121854b1bed1b535d42b722e2eba",
+      "issue_url": "https://github.com/django/django/pull/14007",
+      "source_patch_sha256": "7946f112b80499585979fee3a54bf32d9754d19768bff3ea3b3472224436b6ac",
+      "test_patch_sha256": "8a1f8adfb8ac241d6c6eb0654464bf1c0a627ef04a053dc8a7fe2ae02461e193",
+      "fail_tests": ["custom_pk.tests.CustomPKTests.test_auto_field_subclass_create"],
+      "pass_tests": [
+        "custom_pk.tests.CustomPKTests.test_custom_field_pk",
+        "custom_pk.tests.CustomPKTests.test_unicode_pk",
+        "custom_pk.tests.CustomPKTests.test_unique_pk",
+        "custom_pk.tests.CustomPKTests.test_zero_non_autoincrement_pk"
+      ]
+    },
+    {
+      "instance_id": "django__django-13741",
+      "repo": "django/django",
+      "base_commit": "d746f28949c009251a8741ba03d156964050717f",
+      "issue_url": "https://github.com/django/django/pull/13741",
+      "source_patch_sha256": "b38542d1f27a7223f0f5567b227feba4fa0f68475aaaa73f647adf4ea48e0cc2",
+      "test_patch_sha256": "701a34aa2ce6f12ffc65883c9455cb4584522b83ed98437bedcee4f035fff7d3",
+      "fail_tests": [
+        "auth_tests.test_forms.ReadOnlyPasswordHashTest.test_readonly_field_has_changed"
+      ],
+      "pass_tests": [
+        "auth_tests.test_forms.PasswordChangeFormTest.test_field_order",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_html_autocomplete_attributes",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_incorrect_password",
+        "auth_tests.test_forms.PasswordChangeFormTest.test_password_verification"
+      ]
+    },
+    {
+      "instance_id": "psf__requests-5414",
+      "repo": "psf/requests",
+      "base_commit": "39d0fdd9096f7dceccbc8f82e1eda7dd64717a8e",
+      "issue_url": "https://github.com/psf/requests/pull/5414",
+      "source_patch_sha256": "41e9433ac5e2cdb17a3972bec818a1118ea4a3f2b7485cd11fff7e27f6f3f680",
+      "test_patch_sha256": "46e0fcf881a426fb44dcd64c29be1f1d81113fcbfffe658404fc6298bc028a53",
+      "fail_tests": [
+        "tests/test_requests.py::TestRequests::test_invalid_url[InvalidURL-http://.example.com]"
+      ],
+      "pass_tests": [
+        "tests/test_requests.py::TestRequests::test_entry_points",
+        "tests/test_requests.py::TestRequests::test_invalid_url[MissingSchema-hiwpefhipowhefopw]",
+        "tests/test_requests.py::TestRequests::test_invalid_url[InvalidSchema-localhost:3128]",
+        "tests/test_requests.py::TestRequests::test_invalid_url[InvalidSchema-localhost.localdomain:3128/]"
+      ]
+    },
+    {
+      "instance_id": "psf__requests-6028",
+      "repo": "psf/requests",
+      "base_commit": "0192aac24123735b3eaf9b08df46429bb770c283",
+      "issue_url": "https://github.com/psf/requests/pull/6028",
+      "source_patch_sha256": "9cd3e2a2c10cc8b9555156f0e9cda00c67aa4e08f40ebd125f417bbeb41b2fb3",
+      "test_patch_sha256": "cc4b0007afd140c1737b08e14d0cbb9dbccfbee483146d5112971dd7b9bcb142",
+      "fail_tests": [
+        "tests/test_utils.py::test_prepend_scheme_if_needed[http://user:pass@example.com/path?query-http://user:pass@example.com/path?query]",
+        "tests/test_utils.py::test_prepend_scheme_if_needed[http://user@example.com/path?query-http://user@example.com/path?query]"
+      ],
+      "pass_tests": [
+        "tests/test_utils.py::TestSuperLen::test_io_streams[StringIO-Test]",
+        "tests/test_utils.py::TestSuperLen::test_io_streams[BytesIO-Test]",
+        "tests/test_utils.py::TestSuperLen::test_super_len_correctly_calculates_len_of_partially_read_file",
+        "tests/test_utils.py::TestSuperLen::test_super_len_handles_files_raising_weird_errors_in_tell[OSError0]"
+      ]
+    }
+  ],
+  "datasetArtifact": {
+    "revision": "3ddcddb83a2fad70f2303ea3564861e7860903e9",
+    "sha256": "030cfd7f2a704c4c0226e7f104c725a3b41230b1d3517f9c915ad7ea5be3fa25"
+  }
+}

@@ -765,6 +765,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
         env,
         maxOutputBytes,
         timeoutMs,
+        ...(context.signal === undefined ? {} : { signal: context.signal }),
         ...(context.progress === undefined ? {} : { onOutput: context.progress }),
       });
       const code = verdictCode(

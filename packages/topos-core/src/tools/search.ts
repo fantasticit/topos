@@ -94,6 +94,7 @@ function decodeUnicodeEscapes(pattern: string): string {
 
 export interface SearchCommandRequest {
   readonly pattern: string;
+  readonly filenameGlob?: string | undefined;
   /** 已过边界判定的绝对路径。 */
   readonly root: string;
 }
@@ -127,12 +128,13 @@ export const POSIX_SEARCH_COMMANDS: SearchCommands = Object.freeze({
   // 而模型写的是 ERE/PCRE，另一条路径（`search-fs.ts`）用的是 JavaScript `RegExp`。
   // 不加它，`第一行|设计` 在 Windows 上有命中、在 Unix 上「无匹配」——
   // 一个**看起来像结论**的错误答案。
-  grep: ({ pattern, root }: SearchCommandRequest): readonly string[] => [
+  grep: ({ pattern, root, filenameGlob }: SearchCommandRequest): readonly string[] => [
     '/usr/bin/grep',
     '-r',
     '-n',
     '-I',
     '-E',
+    ...(filenameGlob === undefined ? [] : [`--include=${filenameGlob}`]),
     '--',
     pattern,
     root,
@@ -189,7 +191,17 @@ const GLOB_SCHEMA: ToolInputSchema = {
 };
 
 const GREP_SCHEMA: ToolInputSchema = {
-  properties: { ...SCHEMA_BASE, pattern: { description: '要查找的正则模式。', type: 'string' } },
+  properties: {
+    path: {
+      ...SCHEMA_BASE.path,
+      description: `${SCHEMA_BASE.path.description} 文件名筛选请使用 glob。`,
+    },
+    pattern: { description: '要查找的正则模式。', type: 'string' },
+    glob: {
+      description: '可选文件名模式，通配符仅支持 *，例如 *.py。查找根下的任意目录均可匹配。',
+      type: 'string',
+    },
+  },
   required: ['pattern'],
   type: 'object',
 };
@@ -287,6 +299,32 @@ function failureOf(observed: ProcessRunResult): ToolResult | undefined {
   return undefined;
 }
 
+function filenameFilter(input: unknown): string | ToolResult | undefined {
+  const raw = fieldOf(input, 'glob');
+  if (raw === undefined) {
+    return undefined;
+  }
+  const filter = typeof raw === 'string' ? raw.replace(/^\*\*\//, '') : '';
+  if (
+    filter.trim() === '' ||
+    /[/\\\0]/.test(filter) ||
+    ['?', '[', ']'].some((char) => filter.includes(char))
+  ) {
+    return toolFailure('invalid-input', 'glob 使用 * 匹配文件名，例如 *.py。目录请使用 path。');
+  }
+  return filter;
+}
+
+async function grepPathHint(context: ToolContext, path: unknown, root: string) {
+  if (typeof path === 'string' && /[*?[]/.test(path) && !(await context.fs.exists(root))) {
+    return toolFailure(
+      'invalid-input',
+      'path 需要已存在的目录或文件。按文件名筛选请传 glob，例如 {"glob":"*.py"}。',
+    );
+  }
+  return undefined;
+}
+
 function createSearchTool(
   name: 'Glob' | 'Grep',
   description: string,
@@ -319,9 +357,20 @@ function createSearchTool(
         return guarded.result;
       }
 
-      const request = { pattern, root: guarded.path };
+      const filter = kind === 'grep' ? filenameFilter(input) : undefined;
+      if (typeof filter === 'object') {
+        return filter;
+      }
+      const hint =
+        kind === 'grep' ? await grepPathHint(context, requested, guarded.path) : undefined;
+      if (hint !== undefined) {
+        return hint;
+      }
+
+      const request = { pattern, root: guarded.path, filenameGlob: filter };
       const limits = {
         ...(options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }),
+        ...(context.signal === undefined ? {} : { signal: context.signal }),
         timeoutMs,
       };
       const observed =

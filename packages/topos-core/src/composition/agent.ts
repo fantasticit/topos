@@ -165,10 +165,12 @@ export interface AgentConfig extends ToolSuiteConfig {
   /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxTurns?: number | undefined;
+  readonly budgetMs?: number | undefined;
   readonly maxToolFailures?: number | undefined;
   /** 「跑了但没跑完」那一档（超时）的预算。与上面那份是两把尺子，松紧本就不同。 */
   readonly maxRetryableFailures?: number | undefined;
   readonly maxOutputTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
   readonly thinking?: import('../protocol/thinking.js').ThinkingRequest | undefined;
@@ -689,11 +691,13 @@ function runLoop(
     ...(config.events === undefined ? {} : { events: config.events }),
     ...(config.metadata === undefined ? {} : { metadata: config.metadata }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
+    budgetMs: config.budgetMs,
     ...(config.maxToolFailures === undefined ? {} : { maxToolFailures: config.maxToolFailures }),
     ...(config.maxRetryableFailures === undefined
       ? {}
       : { maxRetryableFailures: config.maxRetryableFailures }),
     ...(config.maxOutputTokens === undefined ? {} : { maxOutputTokens: config.maxOutputTokens }),
+    contextWindowTokens: config.contextWindowTokens,
     ...(config.temperature === undefined ? {} : { temperature: config.temperature }),
     ...(config.topP === undefined ? {} : { topP: config.topP }),
     ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
