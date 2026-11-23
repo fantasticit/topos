@@ -29,3 +29,15 @@
 正常交付变化为 +3.3 个百分点，任务级 95% bootstrap 区间为 −7.8 至 +14.4 个百分点。两组分别有 20 和 27 笔请求缺少最终用量。组合改动的实测结果涵盖窗口管理、收尾预算和 Grep 文件筛选。复现命令见 [改前改后对照](README.md#topos-改前改后对照)。
 
 原始记录 SHA-256 为 `0036122a2fb5da44f9b4fda00dd10bd224cf1960377676551b1a0497a6b4e6e6`。
+
+## Django #16819 补充诊断
+
+同模型在该题补跑六次。三次执行 pytest，均未成功收集测试。固定环境中，Django 的 `tests/runtests.py --parallel=1 migrations.test_optimizer` 能运行仓库原有测试。一次通过原独立验收的候选同时消去了「先删后加」的同名索引替换。维护者修复会保留这两个操作。
+
+用准备题库时的 Python 环境，在基线或应用补丁后的 Django 检出目录运行补充探针：
+
+```sh
+PYTHONPATH="$PWD" "$EVAL_DIR/venv/bin/python" "$TOPOS_DIR/eval/repo/probes/django-index-replacement.py"
+```
+
+探针同时检查「先加后删可消去」和「先删后加保留替换」。它在上表两批实测之后补入，独立运行。
