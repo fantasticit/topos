@@ -4,7 +4,7 @@
 
 ## 运行
 
-需要 Node.js 22.18 或更新版本、Git 和 Codex CLI。先登录 Codex，或配置它的 API 凭证。Topos 的配置通过环境变量传入。
+需要 Node.js 22.18 或更新版本、Git 和 Codex CLI。配置支持两种工具协议的共享模型端点和 API 凭证。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,14 +15,14 @@ pnpm eval --list
 export TOPOS_MODEL_BASE_URL=...
 export TOPOS_MODEL=...
 export TOPOS_MODEL_API_KEY=...
-export EVAL_CODEX_MODEL=...
-pnpm eval --repeat 3 --timeout 300 --out /tmp/topos-deep-eval.jsonl
+export EVAL_CODEX_MODEL="$TOPOS_MODEL"
+pnpm eval --meter --repeat 3 --timeout 300 --out /tmp/topos-deep-eval.jsonl
 pnpm eval:report /tmp/topos-deep-eval.jsonl
 ```
 
 `--only ID,ID` 选择题目，`--jobs N` 启用并发。正式比较延迟时使用缺省串行。每个阶段有独立的墙钟上限。记录同时保留全部尝试和逐阶段结果，报告按同题同重复配对，至少 10 道配对题才计算任务级 bootstrap 区间。默认题库是开发基线，适合确认端到端接线和定位回归。
 
-结果标明配置的模型、Topos 端点来源、Codex CLI 版本、项目提交、题目说明和起始文件摘要。保持模型参数与预算可追溯。两侧使用不同端点或推理设置时，分数描述的是两套已配置产品。模型名称相同也需要检查实际端点和工具支持。需要缓存兼容时，可按端点契约配置 `TOPOS_MODEL_FILL_USAGE=cache`。输入计量口径通过 `TOPOS_MODEL_USAGE_SCOPE=cache-included` 或 `cache-excluded` 显式记录。
+结果标明配置的模型、端点来源、Codex CLI 版本、项目提交、题目说明和起始文件摘要。运行需要 `--meter`，两边共用上游端点。模型不一致时，评测器在启动前报错。需要缓存兼容时，可按端点契约配置 `TOPOS_MODEL_FILL_USAGE=cache`。输入计量口径通过 `TOPOS_MODEL_USAGE_SCOPE=cache-included` 或 `cache-excluded` 显式记录。
 
 需要估算费用时，向 `--prices 文件` 传入 JSON，每个引擎填写每百万 token 的美元价格，字段为 `input`、`cacheRead`、`cacheWrite` 和 `output`。费用包括失败尝试，任一已执行阶段缺用量或计量口径时该引擎的费用显示为空。结果默认写到仓库之外，也可指定新的输出文件。文件权限为 0600，记录不含凭证、模型原文或候选文件正文。
 

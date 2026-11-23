@@ -165,7 +165,10 @@ function truncatedTooOften(
 async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Promise<boolean> {
   const recorded = await Promise.all(
     outcomes.map(async (outcome) =>
-      resultEventOf({ ...outcome, result: await outputForHistory(state, outcome.result) }),
+      resultEventOf({
+        ...outcome,
+        result: await outputForHistory(state, outcome.result, outcomes.length),
+      }),
     ),
   );
   await state.options.log.append(recorded);

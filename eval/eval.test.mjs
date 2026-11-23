@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
@@ -154,6 +155,30 @@ test('没有端点时明确失败，实验元数据只记录模型和来源', ()
   assert.equal(result.toposOrigin, 'http://127.0.0.1:7000');
   assert.equal(result.comparison, 'configured-stacks');
   assert.ok(!JSON.stringify(result).includes('discard-me'));
+});
+
+test('评测入口在启动引擎前拒绝未共享端点或模型不一致的配置', () => {
+  const entry = fileURLToPath(new URL('./run.mjs', import.meta.url));
+  const env = {
+    ...process.env,
+    TOPOS_MODEL: 'review-one',
+    EVAL_CODEX_MODEL: 'review-two',
+    TOPOS_MODEL_BASE_URL: 'https://127.0.0.1/v1',
+    EVAL_CODEX_BIN: path.join(entry, 'not-an-executable'),
+  };
+  for (const [flags, reason] of [
+    [[], /共享端点/],
+    [['--meter'], /固定模型一致/],
+  ]) {
+    const result = spawnSync(process.execPath, [entry, '--repeat', '1', ...flags], {
+      env,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, reason);
+    assert.doesNotMatch(result.stdout, /开始|结果文件/);
+  }
 });
 
 test('试验交替先后次序，统计按用例配对并排除缺臂', () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { trimHistory } from '@/loop/history';
+import { fitHistory, trimHistory } from '@/loop/history';
 import { runAgentLoop } from '@/loop/run';
 import type { ModelMessage } from '@/session/types';
 
@@ -19,6 +19,18 @@ function rolesOf(messages: readonly ModelMessage[] | undefined): readonly string
 }
 
 describe('loop/history 裁剪', () => {
+  it('已记录的最新工具事务自身超出软预算也不会整批丢掉', () => {
+    const events = [
+      { type: 'user.message', text: '检查工具结果' },
+      { type: 'assistant.message', toolCalls: [{ callId: 'last', name: 'Probe' }] },
+      { type: 'tool.result', callId: 'last', name: 'Probe', output: '结果'.repeat(1000) },
+    ] as const;
+    const messages = messagesOf(events);
+    expect(fitHistory(messages, 50)).toEqual(messages);
+    const nextTurn = messagesOf([...events, { type: 'user.message', text: '新任务' }]);
+    expect(rolesOf(fitHistory(nextTurn, 50))).toEqual(['user', 'user']);
+  });
+
   it('系统提示词永远留着——丢掉它等于换了一个 agent', () => {
     const messages = messagesOf([
       { type: 'system.prompt', text: '你是 Topos。' },

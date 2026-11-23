@@ -48,13 +48,18 @@ export function retryHistory(
   return fitHistory(messages, Math.min(budget, Math.floor(estimateTokens(messages) / 2)));
 }
 
-export async function outputForHistory(state: RunState, result: ToolResult): Promise<ToolResult> {
+export async function outputForHistory(
+  state: RunState,
+  result: ToolResult,
+  batchSize: number,
+): Promise<ToolResult> {
   const window = state.options.contextWindowTokens;
   const blobs = state.options.toolContext?.blobs;
   if (window === undefined || !Number.isSafeInteger(window) || window <= 0 || blobs === undefined) {
     return result;
   }
-  const limit = Math.max(128, Math.min(24_000, Math.floor(window / 8)));
+  // 一批并行调用共用输出额度，单条结果仍受原来的上限约束。
+  const limit = Math.max(128, Math.min(24_000, Math.floor(window / Math.max(8, 3 * batchSize))));
   if (result.output.length <= limit) {
     return result;
   }

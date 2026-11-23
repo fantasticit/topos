@@ -23,7 +23,7 @@ export function estimateTokens(value: unknown): number {
 }
 
 /**
- * 只省略完整的工具事务，让用户原文与较新的工具结果先占预算。
+ * 只省略完整的旧工具事务，保留用户原文与当前输入之后最新一批工具结果。
  * 返回日志投影的原有对象，省略的序号可用于重放。
  */
 export function fitHistory(
@@ -36,7 +36,8 @@ export function fitHistory(
     return messages;
   }
   const removed = new Set<ModelMessage>();
-  for (let index = 0; index < messages.length && total > limit; index += 1) {
+  const endOfHistory = trimBoundary(messages);
+  for (let index = 0; index < endOfHistory && total > limit; index += 1) {
     const message = messages[index];
     if (message?.role !== 'assistant') {
       continue;
@@ -58,6 +59,22 @@ export function fitHistory(
     index = end - 1;
   }
   return removed.size === 0 ? messages : messages.filter((message) => !removed.has(message));
+}
+
+function trimBoundary(messages: readonly ModelMessage[]): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.origin.sourceType === 'user.message') {
+      break;
+    }
+    if (
+      message?.role === 'assistant' &&
+      message.content.some((block) => block.kind === 'tool_use')
+    ) {
+      return index;
+    }
+  }
+  return messages.length;
 }
 
 function matchingResultsEnd(

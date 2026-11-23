@@ -56,6 +56,11 @@ it('Grep 按文件名筛选，并对不存在的通配查找根提供可重试�
     expect(corrected.output).not.toContain('outside.py');
     const wrongField = await grep.execute({ pattern: 'find_this', path: '*.py' }, fixture.ctx);
     expect(wrongField.code).toBe('invalid-input');
+    const unsupported = await grep.execute(
+      { pattern: 'find_this', glob: '[[:digit:]]*.py' },
+      fixture.ctx,
+    );
+    expect(unsupported.code).toBe('invalid-input');
   }
   const literal = await tools[0]?.execute(
     { pattern: 'literal_only', path: 'literal[abc].py' },

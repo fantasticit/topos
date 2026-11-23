@@ -238,7 +238,7 @@ async function main() {
   }
   if (values.help) {
     console.log(
-      'pnpm eval --list | pnpm eval [--suite 文件] [--only ID,ID] [--repeat N] [--timeout 秒] [--jobs N] [--meter] [--topos-baseline CLI 入口] [--pace-tpm N] [--prices 文件] [--resume] [--out 文件]',
+      'pnpm eval --list | pnpm eval --meter [--suite 文件] [--only ID,ID] [--repeat N] [--timeout 秒] [--jobs N] [--topos-baseline CLI 入口] [--pace-tpm N] [--prices 文件] [--resume] [--out 文件]',
     );
     return;
   }
@@ -249,7 +249,13 @@ async function main() {
     }
     return;
   }
+  if (!values.meter) {
+    throw new Error('对照评测需要 --meter，确保两边使用共享端点');
+  }
   const config = runtimeConfig();
+  if (values['topos-baseline'] === undefined && config.toposModel !== config.codexModel) {
+    throw new Error('共享计量要求 Topos 和 Codex 的固定模型一致');
+  }
   const cases = await Promise.all(tasks.map(caseInfo));
   const priceTable = values.prices
     ? pricesOf(JSON.parse(await fs.readFile(values.prices, 'utf8')))
@@ -258,10 +264,10 @@ async function main() {
   const timeoutMs = positive(values.timeout, 'timeout') * 1000;
   const jobs = positive(values.jobs, 'jobs');
   const paceTpm = Number(values['pace-tpm'] ?? 0);
-  if (!Number.isSafeInteger(paceTpm) || paceTpm < 0 || (paceTpm && !values.meter)) {
-    throw new Error('--pace-tpm 需要启用 --meter 并提供正整数');
+  if (!Number.isSafeInteger(paceTpm) || paceTpm < 0) {
+    throw new Error('--pace-tpm 需要非负整数');
   }
-  const mode = await experimentMode(values, config, priceTable);
+  const mode = await experimentMode(values, priceTable);
   const out = path.resolve(
     values.out ?? path.join(os.tmpdir(), `topos-deep-eval-${Date.now()}.jsonl`),
   );
@@ -279,16 +285,10 @@ async function main() {
   });
 }
 
-async function experimentMode(values, config, prices) {
+async function experimentMode(values, prices) {
   const baseline = values['topos-baseline'];
   if (baseline === undefined) {
-    if (values.meter && config.toposModel !== config.codexModel) {
-      throw new Error('共享计量要求 Topos 和 Codex 的固定模型一致');
-    }
     return { runtime: await codexRuntime(), engines: ENGINES, prices };
-  }
-  if (!values.meter) {
-    throw new Error('Topos 前后对照需要 --meter');
   }
   const entry = path.resolve(baseline);
   return {

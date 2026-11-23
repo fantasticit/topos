@@ -60,6 +60,33 @@ afterEach(async () => {
 });
 
 describe('砍掉一半历史重发之后，会话日志里重建得出「这里砍过」', () => {
+  it('小窗口仍保留最新一批并行工具调用的全部结果', async () => {
+    const calls = Array.from({ length: 6 }, (_, index) => ({
+      callId: `batch-${index}`,
+      name: 'Read',
+    }));
+    fixture = await makeLoopFixture([toolStep(calls), textStep('完成')]);
+    const tool = fakeTool({ name: 'Read', reply: { ok: true, output: '结果'.repeat(3000) } });
+    const result = await runAgentLoop({
+      runId: 'run-large-batch',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      contextWindowTokens: 8192,
+      input: userInput('使用本轮工具结果'),
+      tools: [tool],
+      toolContext: fixture.toolContext,
+    });
+    const blocks = fixture.transport.requests[1]?.messages.flatMap((message) => message.content);
+    expect(
+      blocks?.filter((block) => block.kind === 'tool_result').map(({ callId }) => callId),
+    ).toEqual(calls.map(({ callId }) => callId));
+    expect(
+      blocks?.every((block) => block.kind !== 'tool_result' || block.output.length < 700),
+    ).toBe(true);
+    expect(result.status).toBe('ok');
+  });
+
   it('保留超大工具结果的短预览与可校验的完整输出引用', async () => {
     const output = `结果起点${'长'.repeat(2000)}`;
     fixture = await makeLoopFixture([

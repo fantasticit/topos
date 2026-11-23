@@ -198,7 +198,7 @@ const GREP_SCHEMA: ToolInputSchema = {
     },
     pattern: { description: '要查找的正则模式。', type: 'string' },
     glob: {
-      description: '可选文件名通配符，例如 *.py。查找根下的任意目录均可匹配。',
+      description: '可选文件名模式，通配符仅支持 *，例如 *.py。查找根下的任意目录均可匹配。',
       type: 'string',
     },
   },
@@ -305,8 +305,12 @@ function filenameFilter(input: unknown): string | ToolResult | undefined {
     return undefined;
   }
   const filter = typeof raw === 'string' ? raw.replace(/^\*\*\//, '') : '';
-  if (filter.trim() === '' || /[/\\\0]/.test(filter)) {
-    return toolFailure('invalid-input', 'glob 需要文件名通配符，例如 *.py。目录请使用 path。');
+  if (
+    filter.trim() === '' ||
+    /[/\\\0]/.test(filter) ||
+    ['?', '[', ']'].some((char) => filter.includes(char))
+  ) {
+    return toolFailure('invalid-input', 'glob 使用 * 匹配文件名，例如 *.py。目录请使用 path。');
   }
   return filter;
 }
