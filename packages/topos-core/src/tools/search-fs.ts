@@ -48,6 +48,7 @@ const FAILED_EXIT_CODE = 2;
 export interface SearchRunLimits {
   readonly timeoutMs: number;
   readonly maxOutputBytes?: number | undefined;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
@@ -220,7 +221,7 @@ async function collectGlob(
   let matched = false;
 
   for (const entry of await fs.listFiles(request.root)) {
-    if (deadline.expired) {
+    if (deadline.expired || limits.signal?.aborted === true) {
       return timedOut();
     }
     if (!matcher.test(entry.path)) {
@@ -262,8 +263,12 @@ async function collectGrep(
   limits: SearchRunLimits,
 ): Promise<ProcessRunResult> {
   let matcher: RegExp;
+  let filename: RegExp | undefined;
   try {
     matcher = new RegExp(request.pattern);
+    if (request.filenameGlob !== undefined) {
+      filename = new RegExp(`^${globToSource(request.filenameGlob)}$`);
+    }
   } catch (error) {
     // 无效正则是**查找失败**（≥2），不是「没找到」：模型据此该改模式，不该改结论。
     return failed(`无效的正则模式：${error instanceof Error ? error.message : String(error)}`);
@@ -274,8 +279,11 @@ async function collectGrep(
   let matched = false;
 
   for (const entry of await fs.listFiles(request.root)) {
-    if (deadline.expired) {
+    if (deadline.expired || limits.signal?.aborted === true) {
       return timedOut();
+    }
+    if (filename !== undefined && !filename.test(path.basename(entry.path))) {
+      continue;
     }
     const bytes = await fs.readBytes(entry.path).catch(() => undefined);
     if (bytes === undefined || isBinary(bytes)) {

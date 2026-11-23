@@ -17,6 +17,65 @@
  */
 import type { ModelMessage } from '../session/types.js';
 
+/** 粗估量包含结构开销，预留量由调用方按模型窗口确定。 */
+export function estimateTokens(value: unknown): number {
+  return Math.ceil(Buffer.byteLength(JSON.stringify(value), 'utf8') / 3);
+}
+
+/**
+ * 只省略完整的工具事务，让用户原文与较新的工具结果先占预算。
+ * 返回日志投影的原有对象，省略的序号可用于重放。
+ */
+export function fitHistory(
+  messages: readonly ModelMessage[],
+  limit: number,
+): readonly ModelMessage[] {
+  const weights = messages.map((message) => 5 + estimateTokens(message.content));
+  let total = weights.reduce((sum, cost) => sum + cost, 0);
+  if (total <= limit) {
+    return messages;
+  }
+  const removed = new Set<ModelMessage>();
+  for (let index = 0; index < messages.length && total > limit; index += 1) {
+    const message = messages[index];
+    if (message?.role !== 'assistant') {
+      continue;
+    }
+    const calls = message.content.flatMap((block) =>
+      block.kind === 'tool_use' ? [block.callId] : [],
+    );
+    if (calls.length === 0) {
+      continue;
+    }
+    const end = matchingResultsEnd(messages, index + 1, calls);
+    if (end === undefined) {
+      continue;
+    }
+    for (let part = index; part < end; part += 1) {
+      removed.add(messages[part]!);
+      total -= weights[part]!;
+    }
+    index = end - 1;
+  }
+  return removed.size === 0 ? messages : messages.filter((message) => !removed.has(message));
+}
+
+function matchingResultsEnd(
+  messages: readonly ModelMessage[],
+  start: number,
+  calls: readonly string[],
+): number | undefined {
+  const pending = new Set(calls);
+  let end = start;
+  for (; messages[end]?.role === 'tool'; end++) {
+    const results = messages[end]?.content.filter((block) => block.kind === 'tool_result') ?? [];
+    if (results.length === 0 || results.some((result) => !pending.delete(result.callId))) {
+      return undefined;
+    }
+  }
+  return pending.size === 0 ? end : undefined;
+}
+
 /** 裁到只剩这么几条就别再裁了：再少模型连自己刚做过什么都看不到。 */
 const MIN_KEPT = 2;
 

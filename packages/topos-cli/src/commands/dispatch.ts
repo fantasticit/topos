@@ -45,6 +45,7 @@ export const USAGE = `topos ${CLI_VERSION}
     --json                      帧以 JSON 行输出到标准输出（**蕴含非交互**）
     --interactive / --no-interactive
     --max-turns <N>             轮数预算（一步 = 一次模型请求加上它发起的工具调用）。
+    --budget-ms <N>             单次非交互运行的时间预算（毫秒）。
                                 缺省 3000：不挡路，真正的刹车是失败预算与 Ctrl+C
     --session <id>              续用一个会话
   topos replay <sessionId>      从会话日志重建并渲染一次运行

@@ -479,6 +479,9 @@ async function attempt(
     }
     const result = await tool.execute(input, callContext);
     await recordExecution(options, approval, result);
+    if (!result.ok && callContext.signal?.aborted === true) {
+      return { result, status: 'cancelled', approval };
+    }
     return { result, status: statusOf(result), approval };
   } catch (error: unknown) {
     // 工具不该抛，抛了就是它自己的 bug。包成结果而不是让它炸穿循环：
@@ -568,8 +571,10 @@ interface ScopedContext {
 function scopeContext(options: ToolDispatchOptions, callId: string): ScopedContext {
   const base = options.context;
   const emit = options.events;
-  if (base === undefined || emit === undefined) {
-    return { context: base, close: () => {} };
+  const scoped =
+    base === undefined || options.signal === undefined ? base : { ...base, signal: options.signal };
+  if (scoped === undefined || emit === undefined) {
+    return { context: scoped, close: () => {} };
   }
   let open = true;
   const progress = (text: string): void => {
@@ -583,7 +588,7 @@ function scopeContext(options: ToolDispatchOptions, callId: string): ScopedConte
     }
   };
   return {
-    context: { ...base, progress },
+    context: { ...scoped, progress },
     close: () => {
       open = false;
     },

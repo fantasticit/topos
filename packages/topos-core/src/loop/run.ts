@@ -78,7 +78,12 @@ async function runTurns(state: RunState): Promise<void> {
     }
     state.turns.push(await runTurn(state, turnIndex, claimed));
     turnIndex += 1;
-    if (state.failure !== undefined || state.interrupted || state.steps >= state.maxTurns) {
+    if (
+      state.failure !== undefined ||
+      state.interrupted ||
+      state.finalizedForBudget ||
+      state.steps >= state.maxTurns
+    ) {
       return;
     }
   }
@@ -216,11 +221,29 @@ async function recordSettled(
 }
 
 export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResult> {
+  const { budgetMs, signal } = options;
+  if (budgetMs === undefined) {
+    return runLoop(options);
+  }
+  const timer = new AbortController();
+  const deadline = setTimeout(() => timer.abort('运行时间预算已耗尽'), budgetMs);
+  deadline.unref();
+  try {
+    return await runLoop({
+      ...options,
+      signal: signal === undefined ? timer.signal : AbortSignal.any([signal, timer.signal]),
+    });
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
+async function runLoop(options: LoopRunOptions): Promise<LoopRunResult> {
   const state = createRunState(options);
   const emit = guardedSink(options);
   const gate = createTerminalGate(emit);
   const now = options.now ?? Date.now;
-  const startedAt = now();
+  const startedAt = state.startedAt;
 
   // 运行标识**冗余进事件本身**：视图层要同时呈现它与会话标识，不该为此去取帧头。
   emit({ type: 'run.started', runId: options.runId, sessionId: options.log.sessionId });

@@ -181,6 +181,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       const baseConfig: AgentConfig = {
         ...materialized.config,
         modelName: options.modelName,
+        contextWindowTokens: options.contextWindowTokens,
         ...(options.modelInputModalities === undefined
           ? {}
           : { modelInputModalities: options.modelInputModalities }),
@@ -202,6 +203,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         permission: responders.permission,
         ask: responders.ask,
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
+        budgetMs: options.budgetMs,
         // 与轮数同一条规矩：库的缺省（12）是替所有嵌入方做的保守选择，部署自己调。
         maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
         maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,

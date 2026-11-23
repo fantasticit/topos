@@ -151,6 +151,9 @@ export async function runTurn(
       continue;
     }
     cursor.owesTools = false;
+    if (state.finalizedForBudget) {
+      break;
+    }
     cursor.claimed = await state.claim();
     if (cursor.claimed.length === 0) {
       break;

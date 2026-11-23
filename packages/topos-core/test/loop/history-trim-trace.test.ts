@@ -24,7 +24,14 @@ import { runAgentLoop } from '@/loop/run';
 import { DEGRADATION_NOTICE_CODES } from '@/loop/types';
 import type { SessionEvent } from '@/session/types';
 
-import { makeLoopFixture, textStep, userInput, type LoopFixture } from './support';
+import {
+  fakeTool,
+  makeLoopFixture,
+  textStep,
+  toolStep,
+  userInput,
+  type LoopFixture,
+} from './support';
 
 /** 端点实测的那句超限原文（`model/overflow.ts` 的措辞表第一条）。 */
 const OVERFLOW_MESSAGE =
@@ -53,6 +60,63 @@ afterEach(async () => {
 });
 
 describe('砍掉一半历史重发之后，会话日志里重建得出「这里砍过」', () => {
+  it('保留超大工具结果的短预览与可校验的完整输出引用', async () => {
+    const output = `结果起点${'长'.repeat(2000)}`;
+    fixture = await makeLoopFixture([
+      toolStep([{ callId: 'big', name: 'Read' }]),
+      textStep('完成'),
+    ]);
+    const tool = fakeTool({ name: 'Read', reply: { ok: true, output } });
+    const result = await runAgentLoop({
+      runId: 'run-large-tool',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      contextWindowTokens: 512,
+      input: userInput('需要相关结果'),
+      tools: [tool],
+      toolContext: fixture.toolContext,
+    });
+    expect(result.status).toBe('ok');
+    const event = (await fixture.records()).find((record) => record.type === 'tool.result');
+    expect(event?.locator).toBeDefined();
+    expect(event?.bytes).toBe(Buffer.byteLength(output));
+    const stored = await fixture.toolContext.blobs.get(event!.locator!);
+    expect(new TextDecoder().decode(stored)).toBe(output);
+    expect(event?.output).toContain('结果起点');
+    expect(event?.output.length).toBeLessThan(output.length);
+    const second = JSON.stringify(fixture.transport.requests[1]?.messages);
+    expect(second).toContain(event?.locator);
+  });
+
+  it('有模型窗口时发送前移除大段旧工具事务，保留当前用户需求和最新工具调用', async () => {
+    fixture = await makeLoopFixture([textStep('完成')]);
+    await fixture.log.append([
+      { type: 'system.prompt', text: '系统要求' },
+      { type: 'user.message', text: '当前需求' },
+      { type: 'assistant.message', toolCalls: [{ callId: 'old', name: 'Read' }] },
+      { type: 'tool.result', callId: 'old', name: 'Read', output: '多'.repeat(1500) },
+      { type: 'assistant.message', toolCalls: [{ callId: 'new', name: 'Read' }] },
+      { type: 'tool.result', callId: 'new', name: 'Read', output: '最近结果' },
+    ]);
+    const result = await runAgentLoop({
+      runId: 'run-window',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      contextWindowTokens: 512,
+      claim: () => Promise.resolve([{ type: 'user.message', text: '确认执行' }]),
+      maxTurns: 1,
+    });
+    expect(result.status).toBe('ok');
+    const messages = JSON.stringify(fixture.transport.requests[0]?.messages);
+    expect(messages).toContain('当前需求');
+    expect(messages).toContain('确认执行');
+    expect(messages).toContain('最近结果');
+    expect(messages).not.toContain('"callId":"old"');
+    expect(await fixture.noticeCount('topos.model.window-trimmed')).toBe(1);
+  });
+
   it('一次真的触发 trim-history 的运行，在日志里留下带序号的降级留痕', async () => {
     fixture = await makeLoopFixture([{ throws: overflowError() }, textStep('好的')]);
     await fixture.log.append(seedHistory());

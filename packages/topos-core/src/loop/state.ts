@@ -29,6 +29,7 @@ import {
 
 export interface RunState {
   readonly options: LoopRunOptions;
+  readonly startedAt: number;
   /** 从日志投影模型历史的唯一入口；内部跑「模型可见即已记录」的不变量校验。 */
   readonly assembler: ModelRequestAssembler;
   readonly claim: ClaimSource;
@@ -82,6 +83,9 @@ export interface RunState {
   readonly runFixedFailures: Map<string, number>;
   /** 本次运行已取过字节的图像定位符（`inline-media.ts`），每步复用。 */
   readonly inlineMedia: import('./inline-media.js').InlineMediaCache;
+  /** 本次运行最近一份预算投影的省略序号，用于识别缓存前部的变更。 */
+  windowOmissions: string;
+  finalizedForBudget: boolean;
   stopReason: import('../model/types.js').ModelStopReason | undefined;
   /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */
   rawStopReason: string | undefined;
@@ -112,6 +116,7 @@ export function createRunState(options: LoopRunOptions): RunState {
   const advertised = initialAdvertised(tools, options.toolDeferral?.advertised);
   return {
     options,
+    startedAt: (options.now ?? Date.now)(),
     assembler: createModelRequestAssembler({
       log: options.log,
       audience: { runId: options.runId },
@@ -138,6 +143,8 @@ export function createRunState(options: LoopRunOptions): RunState {
     guidanceLevels: { tool: 0, retryable: 0 },
     runFixedFailures: new Map<string, number>(),
     inlineMedia: new Map(),
+    windowOmissions: '',
+    finalizedForBudget: false,
     stopReason: undefined,
     rawStopReason: undefined,
     interrupted: false,

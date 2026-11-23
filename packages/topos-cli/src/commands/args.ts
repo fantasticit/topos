@@ -32,6 +32,7 @@ export interface RunArgs {
   /** 显式指定交互与否；缺省时由是否连着终端决定。 */
   readonly interactive: boolean | undefined;
   readonly maxTurns: number | undefined;
+  readonly budgetMs?: number | undefined;
   readonly sessionId: string | undefined;
   readonly transport: TransportKind;
 }
@@ -79,9 +80,19 @@ interface RunAccumulator {
   json: boolean;
   interactive: boolean | undefined;
   maxTurns: number | undefined;
+  budgetMs?: number | undefined;
   sessionId: string | undefined;
   transport: TransportKind;
   error: string | undefined;
+}
+
+function setBudget(acc: RunAccumulator, raw: string | undefined): void {
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 2_147_483_647) {
+    acc.error = '--budget-ms 需要 1 至 2147483647 间的整数毫秒数';
+  } else {
+    acc.budgetMs = parsed;
+  }
 }
 
 function parseRunFlag(acc: RunAccumulator, argv: readonly string[], index: number): number {
@@ -108,6 +119,10 @@ function parseRunFlag(acc: RunAccumulator, argv: readonly string[], index: numbe
     } else {
       acc.maxTurns = parsed;
     }
+    return index + 2;
+  }
+  if (token === '--budget-ms') {
+    setBudget(acc, take());
     return index + 2;
   }
   if (token === '--session') {
@@ -165,6 +180,7 @@ function parseRun(argv: readonly string[]): ParsedCommand {
     json: acc.json,
     interactive: acc.interactive,
     maxTurns: acc.maxTurns,
+    ...(acc.budgetMs === undefined ? {} : { budgetMs: acc.budgetMs }),
     sessionId: acc.sessionId,
     transport: acc.transport,
   };

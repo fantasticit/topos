@@ -216,6 +216,8 @@ export type ToolProgressReporter = (text: string) => void;
  * 同一瞬间要不同的边界，把它固定在工具上就表达不出来了。
  */
 export interface ToolContext {
+  /** 单次调用的取消信号，前台工具据此停止可中止的工作。 */
+  readonly signal?: AbortSignal | undefined;
   /** 已经过 `resolveSandboxPolicy` 解析的策略；工作区根即边界判定的依据。 */
   readonly policy: SandboxExecutionPolicy;
   /**

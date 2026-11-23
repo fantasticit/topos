@@ -255,12 +255,14 @@ export interface LoopRunOptions {
    */
   readonly settle?: (() => Promise<void>) | undefined;
   readonly maxTurns?: number | undefined;
+  readonly budgetMs?: number | undefined;
   readonly maxToolFailures?: number | undefined;
   /** 「跑了但没跑完」那一档的预算（超时）。缺省 `DEFAULT_MAX_RETRYABLE_FAILURES`。 */
   readonly maxRetryableFailures?: number | undefined;
   /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxOutputTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
   readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
