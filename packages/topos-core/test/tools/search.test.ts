@@ -54,6 +54,18 @@ it('Grep 按文件名筛选，并对不存在的通配查找根提供可重试�
     expect(corrected.output).toContain('one/two/nested.py:1:find_this');
     expect(corrected.output).not.toContain('no-match.txt');
     expect(corrected.output).not.toContain('outside.py');
+    const single = await grep.execute(
+      { pattern: 'find_this', path: 'one/root.py', glob: '*.py' },
+      fixture.ctx,
+    );
+    expect(single.ok).toBe(true);
+    expect(single.output).toContain('1:find_this');
+    const mismatch = await grep.execute(
+      { pattern: 'find_this', path: 'one/root.py', glob: '*.txt' },
+      fixture.ctx,
+    );
+    expect(mismatch.ok).toBe(true);
+    expect(mismatch.output).not.toContain('1:find_this');
     const wrongField = await grep.execute({ pattern: 'find_this', path: '*.py' }, fixture.ctx);
     expect(wrongField.code).toBe('invalid-input');
     const unsupported = await grep.execute(

@@ -10,11 +10,11 @@
  * 按前缀列举、内容寻址），可以整体换成对象存储；工作区文件需要随机读写、
  * 保留可执行位、rename 的原子性，换不了。语义不同，不要混用（见 `store/types.ts`）。
  */
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { stripBom } from '../store/text.js';
-import type { WorkspaceFileEntry, WorkspaceFs } from '../tools/ports.js';
+import type { WorkspaceFileEntry, WorkspaceFs, WorkspaceListOptions } from '../tools/ports.js';
 
 /**
  * 递归枚举普通文件。
@@ -76,9 +76,18 @@ export function createNodeWorkspaceFs(): WorkspaceFs {
       await writeFile(absolutePath, content);
     },
 
-    async listFiles(absoluteDir: string): Promise<readonly WorkspaceFileEntry[]> {
+    async listFiles(
+      absoluteRoot: string,
+      options?: WorkspaceListOptions,
+    ): Promise<readonly WorkspaceFileEntry[]> {
+      if (options?.includeRootFile === true) {
+        const entry = await lstat(absoluteRoot).catch(() => undefined);
+        if (entry?.isFile() === true) {
+          return [{ path: absoluteRoot, bytes: entry.size, modifiedAt: entry.mtimeMs }];
+        }
+      }
       const entries: WorkspaceFileEntry[] = [];
-      await walk(absoluteDir, entries);
+      await walk(absoluteRoot, entries);
       return entries.sort((left, right) => left.path.localeCompare(right.path));
     },
   });

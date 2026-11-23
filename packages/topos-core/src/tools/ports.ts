@@ -16,6 +16,11 @@ export interface WorkspaceFileEntry {
   readonly modifiedAt: number;
 }
 
+export interface WorkspaceListOptions {
+  /** 搜索可指定单个普通文件。缺省只枚举目录下的普通文件。 */
+  readonly includeRootFile?: boolean;
+}
+
 /** 工作区文件访问。**路径一律是已过边界判定的绝对路径**——本端口不做任何检查。 */
 export interface WorkspaceFs {
   /**
@@ -53,7 +58,10 @@ export interface WorkspaceFs {
    * 不跟随符号链接：一条指向工作区之外的链接会让枚举悄悄越界，
    * 而枚举的结果紧接着就要被当作交付物收录。
    */
-  listFiles(absoluteDir: string): Promise<readonly WorkspaceFileEntry[]>;
+  listFiles(
+    absoluteRoot: string,
+    options?: WorkspaceListOptions,
+  ): Promise<readonly WorkspaceFileEntry[]>;
 }
 
 export interface ProcessRunRequest {

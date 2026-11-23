@@ -278,7 +278,7 @@ async function collectGrep(
   const deadline = new Deadline(limits.timeoutMs);
   let matched = false;
 
-  for (const entry of await fs.listFiles(request.root)) {
+  for (const entry of await fs.listFiles(request.root, { includeRootFile: true })) {
     if (deadline.expired || limits.signal?.aborted === true) {
       return timedOut();
     }
