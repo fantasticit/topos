@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "907c1b88e2d46a2646f69a6a2d39d0ef5e113472",
+  "platform": "macOS arm64 / Tauri WKWebView",
+  "capturedDate": "2026-11-23",
+  "deviceScaleFactor": 2,
+  "viewports": {
+    "light": [1280, 800],
+    "dark": [1280, 800],
+    "narrow": [560, 800]
+  },
+  "build": {
+    "mode": "debug",
+    "nativeTitleBar": true,
+    "temporaryAppIdentity": true,
+    "isolatedDataRoot": true,
+    "host": "真实发行包树，独立回环服务",
+    "model": "仅生成会话时替换模型传输；未调用外部供应商",
+    "reduceTransparency": true
+  },
+  "binaries": {
+    "wide": "df0a3a104e7910cb743954cd5f9de8d7e8ad7386b7b7e4338fb81e09d01d9c5c",
+    "narrow": "ee434b4b4c54e39385f6c394ecfd868d1fea4398e78b24fafcf281ff84ec0428"
+  },
+  "screenshots": {
+    "live-light-907c1b88e.jpg": "302771a1d89529383cc90888940d63b8165ec50b0a07109a7249fa4a3ce1dbb4",
+    "live-dark-907c1b88e.jpg": "1fd0307e39d9ecf76f05659d1eee55d74bc05b94dbe789eab651c3e744c9edca",
+    "live-narrow-907c1b88e.jpg": "2038733ce351585d990bdc2d9a8f915059a2c4e96bb6506525c7d8f8861db95d"
+  }
+}

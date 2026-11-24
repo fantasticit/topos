@@ -61,3 +61,7 @@ pnpm exec tsx --tsconfig packages/topos-app/tsconfig.json openspec/changes/topos
 ```
 
 原始结果：before.jsonl、after.jsonl。基准不设置机器相关的墙钟测试门槛。
+
+## 原生验收补齐
+
+实现提交 `907c1b88e2d46a2646f69a6a2d39d0ef5e113472` 的 macOS WKWebView 原生亮、暗、560px 窄窗证据已保存于 assets/，详细步骤、构建关系与测量边界见 tasks.md 和 assets/native-evidence.json。未改变产品界面；本次仅补齐原生冒烟证据，不将受控模型会话外推为供应商或整体性能验收。
