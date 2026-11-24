@@ -1,5 +1,20 @@
+diff --git a/node_modules/@sumi/plugins-governance/dist/commands/push.js b/node_modules/@sumi/plugins-governance/dist/commands/push.js
+index 05a53d05d72255300107e4b0ef911d675825b421..8d0b0d1c7ec099ac3973a871ac9781ad737196ae 100644
+--- a/node_modules/@sumi/plugins-governance/dist/commands/push.js
++++ b/node_modules/@sumi/plugins-governance/dist/commands/push.js
+@@ -10,6 +10,10 @@ const USAGE = '用法：sumi push --draft [远端] [--title <标题>] [--body-fi
+ const root = process.env.SUMI_ROOT ?? process.cwd();
+ const argv = process.argv.slice(2);
+ guardCommandArgs(argv, { usage: USAGE, flags: ['draft'], options: ['title', 'body-file'] }, 3);
++if (argv.includes('--draft')) {
++    process.stderr.write('本项目要求所有推送完成 runtime 验收，已禁用 Sumi 0.14.11 的 delta 草稿快捷入口。请先完成评审并正常 git push，再按项目 Git 工作流使用 gh pr create --draft。\n');
++    process.exit(1);
++}
+ function parsePushArgs() {
+     const { values, positionals } = parseArgs({
+         args: argv,
 diff --git a/node_modules/@sumi/plugins-governance/instructions/push.md b/node_modules/@sumi/plugins-governance/instructions/push.md
-index cca6f5c7e090b38687b9c442739d3c5d497657c9..74e21c2cc9de3bab5a5ff1dd56d321ee2cc43019 100644
+index cca6f5c7e090b38687b9c442739d3c5d497657c9..d7b836d86025882ecb513ef12aba30495dced726 100644
 --- a/node_modules/@sumi/plugins-governance/instructions/push.md
 +++ b/node_modules/@sumi/plugins-governance/instructions/push.md
 @@ -1,12 +1,12 @@
@@ -14,7 +29,7 @@ index cca6f5c7e090b38687b9c442739d3c5d497657c9..74e21c2cc9de3bab5a5ff1dd56d321ee
 +推送时 pre-push hook 运行 `sumi gate`：在被推送提交的独立检出中运行检查，或复用本机同 head、base、档位的推送门禁成功缓存。control 变更、强制更新或删除 ref 会列入门禁输出。强推不改变门禁结论。`SUMI_GATE_NO_CACHE=1 git push --set-upstream <远端> HEAD:<PR 分支>` 可强制现场重跑；项目可配置 `gate.cache: false` 永久关闭复用。PR 报告在同范围有成功门禁缓存时复用并标注来源；需要现场重跑时使用 `sumi pr-report <PR 号> --force`。门禁不派发评审，所以评审要在推送前于工作区完成。
  
 -评审尚未完成且需要先建草稿 PR 时，运行 `sumi push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `sumi pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁并用 `git push` 推送。
-+评审尚未完成且需要先建草稿 PR 时，运行 `sumi push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `sumi pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁，再使用草稿推送时相同的远端和 PR 分支运行 `git push --set-upstream <远端> HEAD:<PR 分支>`，同时建立同名分支的上游。
++本项目要求所有推送按配置的 runtime 档验收，已通过依赖补丁禁用 `sumi push --draft` 的 delta 草稿快捷入口；该入口在查询 GitHub 或执行 Git 推送前返回失败。需要草稿 PR 时，先按以下流程完成评审和正常 Git 推送，再使用 `gh pr create --draft --repo <中心仓> --head <来源分支>`；Fork 工作流的来源分支写为 `<个人账号>:<PR 分支>`。以下 `<远端>` 与 `<PR 分支>` 始终指实际 Git 推送目标，中心仓与来源账号按项目 Git 工作流确定。
  
  1. 读项目配置的 `gate.flow` 与 `gate.tier`。流程未配置时为 `check`，档位未配置时为最低档位。
  2. 运行 `gate.flow` 指定的流程，即 `sumi run <gate.flow> --tier <gate.tier>`。分支还没有上游时，工作区与门禁都以与远端默认分支的合并基础为基准；已有开放 PR 时，推送门禁使用 PR 合并基础，与 `pr-report` 的完整 PR 范围一致。门禁提示带 `--base` 的工作区命令时，以该基准完成评审。
@@ -23,12 +38,12 @@ index cca6f5c7e090b38687b9c442739d3c5d497657c9..74e21c2cc9de3bab5a5ff1dd56d321ee
     子代理必须从派发动作写明的项目目录启动：提交命令用相对路径，宿主 hook 按线程目录加载，起在主工作区而运行在 worktree（或相反）时会提交到另一个仓库或收不到 hook 事件。Claude Code 与 Cursor 派发前确认子代理的工作目录，Codex 从该目录开新线程，事后 `cd` 或 `workdir` 参数都不算。
     同一次运行有多个待评审维度时按批次分组合并派发，同组一个代理。各准则结论独立。漏检审查（omission）不能与首轮评审同一代理，独立复核同样另派不同上下文。
 -5. 第 2 步通过后运行 `sumi gate --preflight`。预检按门禁基准与配置的流程、档位列出缺失评审及工作区命令，按提示补齐并重跑预检，通过后再 `git push`。预检退出 0 且 `uncertain: true` 表示无法在推送前判断，直接 `git push`，由推送时的完整门禁核验。门禁提示在工作区运行某条 `sumi run …`（带 `--base <基准>` 或 `--all`）时，原样运行并完成待处理项，再推送同一提交。
-+5. 第 2 步通过后运行 `sumi gate --preflight`。预检按门禁基准与配置的流程、档位列出缺失评审及工作区命令，按提示补齐并重跑预检，通过后再 `git push --set-upstream <远端> HEAD:<PR 分支>`。预检退出 0 且 `uncertain: true` 表示无法在推送前判断，直接 `git push --set-upstream <远端> HEAD:<PR 分支>`，由推送时的完整门禁核验。门禁提示在工作区运行某条 `sumi run …`（带 `--base <基准>` 或 `--all`）时，原样运行并完成待处理项，再推送同一提交。
++5. 第 2 步通过后运行 `sumi gate <远端> --preflight`。预检按门禁基准与配置的流程、档位列出缺失评审及工作区命令，按提示补齐并重跑预检，通过后再 `git push --set-upstream <远端> HEAD:<PR 分支>`。预检退出 0 且 `uncertain: true` 表示无法在推送前判断，直接 `git push --set-upstream <远端> HEAD:<PR 分支>`，由推送时的完整门禁核验。门禁提示在工作区运行某条 `sumi run …`（带 `--base <基准>` 或 `--all`）时，原样运行并完成待处理项，再推送同一提交。
     创建 PR、推送、更新 PR 不运行 full。仅在用户明确要求发布或要求运行 full 时运行 `sumi run <gate.flow> --tier full`，默认按影响范围执行测试、覆盖率、安全与漏检评审。发布时运行 `sumi run check --all --tier full`，执行全仓测试和覆盖率。
  6. 用户要求创建 PR 或向已有 PR 分支推送时，当前 PR 头提交的 Sumi 审查报告是工作流的必需产物：PR 可访问后直接运行 `sumi pr-report <PR 号>`，无需为同一 PR 工作流再次请求评论发布授权。同一 PR 再次运行会更新原评论。
     - 命令提示有待处理项时，按提示在工作区运行给出的命令（带 `--base <合并基础>`）完成评审，再重新运行；
 diff --git a/package.json b/package.json
-index f8ce73ddd98bb72d2bba2dcb9de3b6f4d25b8c26..3a176371bbb5ab085f05157f8bfe110eff6f1808 100644
+index f8ce73ddd98bb72d2bba2dcb9de3b6f4d25b8c26..cc07b8d3ddc97ea85ca68b4d651a752511a19519 100644
 --- a/package.json
 +++ b/package.json
 @@ -42,5 +42,5 @@
@@ -36,5 +51,5 @@ index f8ce73ddd98bb72d2bba2dcb9de3b6f4d25b8c26..3a176371bbb5ab085f05157f8bfe110e
      "yaml"
    ],
 -  "sumiBuild": "sha256:aed10a23bb52309c2af8e696e07dd3d43690394969c1ddbacd453889b2342d98"
-+  "sumiBuild": "sha256:938844987b17d56e6aa99a30cc6610b843a416ca1af91e7debfc459bf31b0662"
++  "sumiBuild": "sha256:bb81bb93fb92c10eb25a59fcc6d65562e32b4bc6141a0dc8bcb91d74afc67d4f"
  }

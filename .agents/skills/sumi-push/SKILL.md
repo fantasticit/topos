@@ -2,13 +2,13 @@
 name: sumi-push
 description: 推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再推送到 PR 分支
 ---
-<!-- generated-by: sumi update; content-hash: a6e3e3004ac72ffe -->
+<!-- generated-by: sumi update; content-hash: 9a52be65d53686e6 -->
 
 # 推送前（推送门禁）
 
 推送时 pre-push hook 运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js gate`：在被推送提交的独立检出中运行检查，或复用本机同 head、base、档位的推送门禁成功缓存。control 变更、强制更新或删除 ref 会列入门禁输出。强推不改变门禁结论。`SUMI_GATE_NO_CACHE=1 git push --set-upstream <远端> HEAD:<PR 分支>` 可强制现场重跑；项目可配置 `gate.cache: false` 永久关闭复用。PR 报告在同范围有成功门禁缓存时复用并标注来源；需要现场重跑时使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号> --force`。门禁不派发评审，所以评审要在推送前于工作区完成。
 
-评审尚未完成且需要先建草稿 PR 时，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁，再使用草稿推送时相同的远端和 PR 分支运行 `git push --set-upstream <远端> HEAD:<PR 分支>`，同时建立同名分支的上游。
+本项目要求所有推送按配置的 runtime 档验收，已通过依赖补丁禁用 `node ./node_modules/@fantasticit/sumi/dist/bin.js push --draft` 的 delta 草稿快捷入口；该入口在查询 GitHub 或执行 Git 推送前返回失败。需要草稿 PR 时，先按以下流程完成评审和正常 Git 推送，再使用 `gh pr create --draft --repo <中心仓> --head <来源分支>`；Fork 工作流的来源分支写为 `<个人账号>:<PR 分支>`。以下 `<远端>` 与 `<PR 分支>` 始终指实际 Git 推送目标，中心仓与来源账号按项目 Git 工作流确定。
 
 1. 读项目配置的 `gate.flow` 与 `gate.tier`。流程未配置时为 `check`，档位未配置时为最低档位。
 2. 运行 `gate.flow` 指定的流程，即 `node ./node_modules/@fantasticit/sumi/dist/bin.js run <gate.flow> --tier <gate.tier>`。分支还没有上游时，工作区与门禁都以与远端默认分支的合并基础为基准；已有开放 PR 时，推送门禁使用 PR 合并基础，与 `pr-report` 的完整 PR 范围一致。门禁提示带 `--base` 的工作区命令时，以该基准完成评审。
@@ -16,7 +16,7 @@ description: 推送前使用：按推送门禁的档位在工作区运行检查�
 4. 简报中的评审批次派发动作按组执行。每组一个全新上下文的子代理，提示词保留 `SUMI_REVIEW_REQUEST=<批次绝对路径>` 标记。Claude 用固定的 `sumi-review` 子代理类型；若当前会话尚未加载该类型，使用普通子代理继续，重启会话后可启用轻量接线。只读请求文件，按需扩读源码，不必读取 AGENTS.md 与规则全文。按批次逐份评审，每个维度分别判断并写入各自的结果文件，再逐个运行给出的 `node ./node_modules/@fantasticit/sumi/dist/bin.js submit` 命令。剩余待提交数归零后重跑第 2 步一次。显示“等待提交 <票据>”时等待原代理完成；确认原代理丢失后，按简报中的接手请求路径沿用原票继续，不自动重新签票或重复派发。独立复核注明目标厂商、模型与策略时，必须在启动子代理前按该要求选模型。相同 HEAD、源码快照、测试计划和配置下，`core/test-affected` 会复用已通过的测试批次；这些条件变化或批次未通过时才重跑对应批次。评审不通过时，按指出的问题修改代码后重跑；只改了问题所在的文件时，下一轮只复评不通过的条目。同一条目连续 `review.maxRounds`（默认 3）轮不通过后，新发现须给出真实入口及命令或测试的复现证据才能作为 blocking，否则自动归 follow-up。已确认 blocking 保持原语义。后续事项在简报与 PR 报告中列出。同一评审条目三轮仍不通过时停下报告卡点，不要继续自动循环。
    子代理必须从派发动作写明的项目目录启动：提交命令用相对路径，宿主 hook 按线程目录加载，起在主工作区而运行在 worktree（或相反）时会提交到另一个仓库或收不到 hook 事件。Claude Code 与 Cursor 派发前确认子代理的工作目录，Codex 从该目录开新线程，事后 `cd` 或 `workdir` 参数都不算。
    同一次运行有多个待评审维度时按批次分组合并派发，同组一个代理。各准则结论独立。漏检审查（omission）不能与首轮评审同一代理，独立复核同样另派不同上下文。
-5. 第 2 步通过后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js gate --preflight`。预检按门禁基准与配置的流程、档位列出缺失评审及工作区命令，按提示补齐并重跑预检，通过后再 `git push --set-upstream <远端> HEAD:<PR 分支>`。预检退出 0 且 `uncertain: true` 表示无法在推送前判断，直接 `git push --set-upstream <远端> HEAD:<PR 分支>`，由推送时的完整门禁核验。门禁提示在工作区运行某条 `node ./node_modules/@fantasticit/sumi/dist/bin.js run …`（带 `--base <基准>` 或 `--all`）时，原样运行并完成待处理项，再推送同一提交。
+5. 第 2 步通过后运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js gate <远端> --preflight`。预检按门禁基准与配置的流程、档位列出缺失评审及工作区命令，按提示补齐并重跑预检，通过后再 `git push --set-upstream <远端> HEAD:<PR 分支>`。预检退出 0 且 `uncertain: true` 表示无法在推送前判断，直接 `git push --set-upstream <远端> HEAD:<PR 分支>`，由推送时的完整门禁核验。门禁提示在工作区运行某条 `node ./node_modules/@fantasticit/sumi/dist/bin.js run …`（带 `--base <基准>` 或 `--all`）时，原样运行并完成待处理项，再推送同一提交。
    创建 PR、推送、更新 PR 不运行 full。仅在用户明确要求发布或要求运行 full 时运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run <gate.flow> --tier full`，默认按影响范围执行测试、覆盖率、安全与漏检评审。发布时运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check --all --tier full`，执行全仓测试和覆盖率。
 6. 用户要求创建 PR 或向已有 PR 分支推送时，当前 PR 头提交的 Sumi 审查报告是工作流的必需产物：PR 可访问后直接运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号>`，无需为同一 PR 工作流再次请求评论发布授权。同一 PR 再次运行会更新原评论。
    - 命令提示有待处理项时，按提示在工作区运行给出的命令（带 `--base <合并基础>`）完成评审，再重新运行；

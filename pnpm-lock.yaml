@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@fantasticit/sumi@0.14.11':
-    hash: 9dd16b15893cbce2e87bfe7893671cd0160ae8ec4217d91702691b028e8106cc
+    hash: 3bbae3636b2a43a6dfec5b3e0da1256a349ad753545df1cf0e4e4f3067edcbc5
     path: patches/@fantasticit__sumi@0.14.11.patch
   turndown@7.2.4:
     hash: dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48
@@ -21,7 +21,7 @@ importers:
         version: 13.3.0
       '@fantasticit/sumi':
         specifier: 0.14.11
-        version: 0.14.11(patch_hash=9dd16b15893cbce2e87bfe7893671cd0160ae8ec4217d91702691b028e8106cc)
+        version: 0.14.11(patch_hash=3bbae3636b2a43a6dfec5b3e0da1256a349ad753545df1cf0e4e4f3067edcbc5)
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.8.0
         version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
@@ -8866,7 +8866,7 @@ snapshots:
 
   '@eslint/js@8.57.1': {}
 
-  '@fantasticit/sumi@0.14.11(patch_hash=9dd16b15893cbce2e87bfe7893671cd0160ae8ec4217d91702691b028e8106cc)': {}
+  '@fantasticit/sumi@0.14.11(patch_hash=3bbae3636b2a43a6dfec5b3e0da1256a349ad753545df1cf0e4e4f3067edcbc5)': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:
