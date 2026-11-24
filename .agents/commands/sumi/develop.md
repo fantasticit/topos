@@ -1,7 +1,7 @@
 ---
 description: 任何代码、测试、配置或文档改动都使用：先用 node ./node_modules/@fantasticit/sumi/dist/bin.js task 取任务目录，再用 node ./node_modules/@fantasticit/sumi/dist/bin.js context 查路径约束，最后运行检查
 ---
-<!-- generated-by: sumi update; content-hash: 5a9e6cc4439090f3 -->
+<!-- generated-by: sumi update; content-hash: e7002a3c9c9709ee -->
 # 开发流程（sumi）
 
 本项目由 sumi 管控：约束由 control 区中的插件执行，检查与 hook 给出结论和下一步。按下面的步骤工作——先查约束再写代码，不要写完被检查拦下再返工。
@@ -52,4 +52,4 @@ description: 任何代码、测试、配置或文档改动都使用：先用 nod
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions bugfix`：修复缺陷时先取证和复现；核心范围内先补复现测试
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions feature`：新能力先确认规格与影响范围，再实现和验收
 - `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions boundary`：开发前与用户对齐需求和边界，非交互按保守默认记录
-- `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions push`：推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再 git push
+- `node ./node_modules/@fantasticit/sumi/dist/bin.js instructions push`：推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再推送到 PR 分支

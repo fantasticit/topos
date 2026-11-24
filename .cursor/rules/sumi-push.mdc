@@ -1,5 +1,5 @@
 ---
-description: 推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再 git push
+description: 推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再推送到 PR 分支
 alwaysApply: false
 ---
 <!-- generated-by: sumi update; content-hash: df56e85c7ab212ce -->
