@@ -1,11 +1,13 @@
 ---
 description: 推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再 git push
 ---
-<!-- generated-by: sumi update; content-hash: 628cd8575d54a175 -->
+<!-- generated-by: sumi update; content-hash: 42357a81773deabe -->
 
 # 推送前（推送门禁）
 
 推送时 pre-push hook 运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js gate`：在被推送提交的独立检出中运行检查，或复用本机同 head、base、档位的推送门禁成功缓存。control 变更、强制更新或删除 ref 会列入门禁输出。强推不改变门禁结论。`SUMI_GATE_NO_CACHE=1 git push` 可强制现场重跑；项目可配置 `gate.cache: false` 永久关闭复用。PR 报告在同范围有成功门禁缓存时复用并标注来源；需要现场重跑时使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号> --force`。门禁不派发评审，所以评审要在推送前于工作区完成。
+
+评审尚未完成且需要先建草稿 PR 时，运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁并用 `git push` 推送。
 
 1. 读项目配置的 `gate.flow` 与 `gate.tier`。流程未配置时为 `check`，档位未配置时为最低档位。
 2. 运行 `gate.flow` 指定的流程，即 `node ./node_modules/@fantasticit/sumi/dist/bin.js run <gate.flow> --tier <gate.tier>`。分支还没有上游时，工作区与门禁都以与远端默认分支的合并基础为基准；已有开放 PR 时，推送门禁使用 PR 合并基础，与 `pr-report` 的完整 PR 范围一致。门禁提示带 `--base` 的工作区命令时，以该基准完成评审。
