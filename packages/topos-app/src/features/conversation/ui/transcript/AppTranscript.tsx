@@ -17,11 +17,11 @@ import {
   collapseTurnFiles,
   dedupeIdsByRunOf,
   fileKeyOf,
-  historicalFileRowOf,
   recordKeyOf,
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
+import { historicalFilesByBlockOf } from '@/features/conversation/model/transcript/transcript-history-files.js';
 import {
   groupInstances,
   isInstanceGroup,
@@ -480,49 +480,6 @@ function assistantValuesByRowIdOf<T>(
     }
   }
   return byRow;
-}
-
-/**
- * 回放补回来的文件里属于每一轮的那些，**去掉那一轮转录里已经有的**。
- *
- * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些文件（画出来的行 +
- * 被折叠行代表的那一批）。三个时刻的理由都写在那个函数上。
- *
- * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：文件块走的是 agent 帧、
- * 不进会话日志，回放里压根没有文件行，集合因此为空，补行那一路照常整批挂上。
- */
-function historicalFilesByBlockOf(
-  blocks: ReturnType<typeof groupTurns>,
-  indexes: ReadonlyMap<string, number>,
-  historicalRunIds: readonly (string | undefined)[],
-  files: readonly TranscriptFileRecord[],
-  live: ReadonlyMap<string, ReadonlySet<string>>,
-): ReadonlyMap<string, readonly GuiRow[]> {
-  const byBlock = new Map<string, readonly GuiRow[]>();
-  const lastBlockByRun = new Map<string, Extract<(typeof blocks)[number], { kind: 'assistant' }>>();
-  for (const block of blocks) {
-    const head = block.kind === 'assistant' ? block.rows[0] : undefined;
-    if (head === undefined || block.kind !== 'assistant' || head.speaker !== undefined) {
-      continue;
-    }
-    const index = indexes.get(head.id);
-    const runId =
-      (index === undefined ? undefined : historicalRunIds[index]) ??
-      block.rows.find((row) => row.runId !== undefined)?.runId;
-    if (runId !== undefined) {
-      lastBlockByRun.set(runId, block);
-    }
-  }
-  for (const [runId, block] of lastBlockByRun) {
-    const known = live.get(runId) ?? new Set<string>();
-    const rows = files
-      .filter((file) => file.runId === runId && !known.has(recordKeyOf(file)))
-      .map(historicalFileRowOf);
-    for (const row of block.rows) {
-      byBlock.set(row.id, rows);
-    }
-  }
-  return byBlock;
 }
 
 /** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
