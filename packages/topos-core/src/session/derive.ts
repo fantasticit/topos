@@ -45,7 +45,8 @@ export interface DeriveOptions {
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
 interface Draft {
   system: ModelMessage | undefined;
-  messages: ModelMessage[];
+  /** 按投影顺序存放；命名槽替换按序号删除，不反复扫描其余历史。 */
+  messages: Map<number, ModelMessage>;
   /** 命名槽当前那条消息的日志序号；消息本身仍只存在 `messages` 一份。 */
   slots: Map<string, number>;
   /** 尚未收到结果的工具调用。用户消息在它清空前不得进入模型历史。 */
@@ -102,10 +103,9 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   }
   if (projection.kind === 'replace') {
     const message = build(ctx, key, projection.role, projection.content);
-    const survivors = draft.messages.filter(
-      (kept) => kept.origin.seq > projection.replacesThroughSeq,
-    );
-    draft.messages = [message, ...survivors];
+    const survivors = [...draft.messages].filter(([seq]) => seq > projection.replacesThroughSeq);
+    // 摘要站在幸存历史之前；不能按日志序号重排。
+    draft.messages = new Map([[ctx.seq, message], ...survivors]);
     for (const [slot, seq] of draft.slots) {
       if (seq <= projection.replacesThroughSeq) {
         draft.slots.delete(slot);
@@ -116,17 +116,17 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   if (projection.kind === 'slot') {
     const previous = draft.slots.get(projection.slot);
     if (previous !== undefined) {
-      draft.messages = draft.messages.filter((kept) => kept.origin.seq !== previous);
+      draft.messages.delete(previous);
       draft.slots.delete(projection.slot);
     }
     if (projection.content.length > 0) {
-      draft.messages.push(build(ctx, key, projection.role, projection.content));
+      draft.messages.set(ctx.seq, build(ctx, key, projection.role, projection.content));
       draft.slots.set(projection.slot, ctx.seq);
     }
     return;
   }
   const message = build(ctx, key, projection.role, projection.content);
-  draft.messages.push(message);
+  draft.messages.set(ctx.seq, message);
   for (const block of projection.content) {
     if (block.kind === 'tool_use') {
       draft.pendingToolCalls.add(block.callId);
@@ -190,7 +190,7 @@ export function deriveMessages(
   const limit = options.upToSeq ?? Number.POSITIVE_INFINITY;
   const draft: Draft = {
     system: undefined,
-    messages: [],
+    messages: new Map(),
     slots: new Map(),
     pendingToolCalls: new Set(),
     deferred: [],
@@ -222,7 +222,8 @@ export function deriveMessages(
     }
   }
 
-  const messages = draft.system === undefined ? draft.messages : [draft.system, ...draft.messages];
+  const projected = [...draft.messages.values()];
+  const messages = draft.system === undefined ? projected : [draft.system, ...projected];
   return { sessionId, messages, throughSeq };
 }
 
