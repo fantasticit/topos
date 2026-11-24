@@ -48,7 +48,9 @@ if (baseline) {
 }
 
 function measure(name: string, workload: () => unknown) {
-  for (let i = 0; i < 3; i++) workload();
+  for (let i = 0; i < 3; i++) {
+    workload();
+  }
   const samples: number[] = [];
   let result: unknown;
   for (let i = 0; i < 9; i++) {
@@ -58,13 +60,13 @@ function measure(name: string, workload: () => unknown) {
   }
   samples.sort((a, b) => a - b);
   const json = JSON.stringify(result, (_key, value) => (value instanceof Map ? [...value] : value));
-  console.log(
-    JSON.stringify({
+  process.stdout.write(
+    `${JSON.stringify({
       name,
       medianMs: samples[4],
       minMs: samples[0],
       digest: createHash('sha256').update(json).digest('hex'),
-    }),
+    })}\n`,
   );
 }
 
