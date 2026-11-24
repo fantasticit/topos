@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@fantasticit/sumi@0.14.11':
+    hash: cb50af700d517ddafad2fd0419285941c82d1a5523f758ae7d4a4492f5e8dc50
+    path: patches/@fantasticit__sumi@0.14.11.patch
   turndown@7.2.4:
     hash: dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48
     path: patches/turndown@7.2.4.patch
@@ -18,7 +21,7 @@ importers:
         version: 13.3.0
       '@fantasticit/sumi':
         specifier: 0.14.11
-        version: 0.14.11
+        version: 0.14.11(patch_hash=cb50af700d517ddafad2fd0419285941c82d1a5523f758ae7d4a4492f5e8dc50)
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.8.0
         version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
@@ -8863,7 +8866,7 @@ snapshots:
 
   '@eslint/js@8.57.1': {}
 
-  '@fantasticit/sumi@0.14.11': {}
+  '@fantasticit/sumi@0.14.11(patch_hash=cb50af700d517ddafad2fd0419285941c82d1a5523f758ae7d4a4492f5e8dc50)': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:

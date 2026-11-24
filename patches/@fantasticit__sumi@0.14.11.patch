@@ -1,0 +1,24 @@
+diff --git a/node_modules/@sumi/plugins-governance/instructions/push.md b/node_modules/@sumi/plugins-governance/instructions/push.md
+index cca6f5c7e090b38687b9c442739d3c5d497657c9..86b4454f849dc41b01bc5ffd7e6a456476841a3a 100644
+--- a/node_modules/@sumi/plugins-governance/instructions/push.md
++++ b/node_modules/@sumi/plugins-governance/instructions/push.md
+@@ -6,7 +6,7 @@ description: 推送前使用：按推送门禁的档位在工作区运行检查
+ 
+ 推送时 pre-push hook 运行 `sumi gate`：在被推送提交的独立检出中运行检查，或复用本机同 head、base、档位的推送门禁成功缓存。control 变更、强制更新或删除 ref 会列入门禁输出。强推不改变门禁结论。`SUMI_GATE_NO_CACHE=1 git push` 可强制现场重跑；项目可配置 `gate.cache: false` 永久关闭复用。PR 报告在同范围有成功门禁缓存时复用并标注来源；需要现场重跑时使用 `sumi pr-report <PR 号> --force`。门禁不派发评审，所以评审要在推送前于工作区完成。
+ 
+-评审尚未完成且需要先建草稿 PR 时，运行 `sumi push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `sumi pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁并用 `git push` 推送。
++评审尚未完成且需要先建草稿 PR 时，运行 `sumi push --draft [远端] [--title <标题>] [--body-file <文件>]`。草稿推送按 `delta` 档验收。随后在工作区完成评审，再运行 `sumi pr-report <PR 号>` 补发检查报告。PR 转为待审后，按以下流程完成门禁，再使用草稿推送时相同的远端和 PR 分支运行 `git push --set-upstream <远端> HEAD:<PR 分支>`，同时建立同名分支的上游。
+ 
+ 1. 读项目配置的 `gate.flow` 与 `gate.tier`。流程未配置时为 `check`，档位未配置时为最低档位。
+ 2. 运行 `gate.flow` 指定的流程，即 `sumi run <gate.flow> --tier <gate.tier>`。分支还没有上游时，工作区与门禁都以与远端默认分支的合并基础为基准；已有开放 PR 时，推送门禁使用 PR 合并基础，与 `pr-report` 的完整 PR 范围一致。门禁提示带 `--base` 的工作区命令时，以该基准完成评审。
+diff --git a/package.json b/package.json
+index f8ce73ddd98bb72d2bba2dcb9de3b6f4d25b8c26..720917126bddf334397aefb340d776e4c2f3cf6f 100644
+--- a/package.json
++++ b/package.json
+@@ -42,5 +42,5 @@
+     "tar",
+     "yaml"
+   ],
+-  "sumiBuild": "sha256:aed10a23bb52309c2af8e696e07dd3d43690394969c1ddbacd453889b2342d98"
++  "sumiBuild": "sha256:62d74813d07ec83a1a5fd2d3c10a079882d7b74096991183cb19eeefe1b4f739"
+ }

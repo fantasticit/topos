@@ -62,7 +62,8 @@
       ]
     },
     "patchedDependencies": {
-      "turndown@7.2.4": "patches/turndown@7.2.4.patch"
+      "turndown@7.2.4": "patches/turndown@7.2.4.patch",
+      "@fantasticit/sumi@0.14.11": "patches/@fantasticit__sumi@0.14.11.patch"
     }
   }
 }
