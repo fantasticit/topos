@@ -6,16 +6,16 @@
 
 ## 审计覆盖
 
-| 范围                | 检查入口与证据                                                                                                | 结论                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| core 日志存储       | `store/local/event-store.ts`、`event-stream-index.ts`；5,000 条 1 KiB 实际文件读写探测；增量字节成本用例      | 已有稀疏字节索引、增量追尾及并发恢复，保持现有完整性保护，不添加跨读取缓存                                                    |
-| core 请求装配       | `session/request.ts`、`loop/history.ts`、`session/derive.ts`                                                  | 已有上一轮命名槽投影优化；两次日志投影承担封印校验，不以删校验换性能；本轮未做模型端到端测量                                  |
-| core 展示物化及恢复 | `session/presentation-materialization.ts`、`loop/presentation-materialization.ts`；公开恢复快照与内部校验基准 | 按完成标记索引与序号区间定位，消除每组事务的全日志扫描；不缓存摘要、不跳过重复标记和区间内无关记录校验                        |
-| CLI 启动            | 编译后 `bin/topos.mjs --version`，9 次独立进程，临时数据根                                                    | 中位约 221 ms；静态导入整套命令树及运行插件引导为后续调查候选，未证明各部分耗时占比                                           |
-| CLI 输出            | `transport/line-stream.ts`、`transport/stdio.ts`；`render/frame-batch.ts`、`use-transcript.ts`                | 已有 16 ms 合批及终态 flush；本轮只扫描新块的换行符，保留半行、CRLF、flush 和已有超限语义                                     |
-| app 初始加载        | Vite production manifest 的入口静态依赖闭包；`lazy-routes.tsx`、`lazy-overlays.tsx` 与 UI 懒加载出口          | 首屏静态 JS 2,910,683 字节，gzip 906,713 字节；设置、编辑预览等已有分包；体积仍值得进一步归因，不能把包体积直接当首次绘制耗时 |
-| app 高频状态        | `bootstrap/envelope-priority.ts`、`transcript/fold-batch.ts`、`transcript-turns.ts`、`transcript-groups.ts`   | 已有 transition、批量去重、线性分组；本轮从尾部定位最后结算，只核对其后的迟到帧归属                                           |
-| host 接线           | `history-replay.ts`、`presentation-recovery.ts`                                                               | 真实恢复入口调用 core 快照，优化实际接入；不改变宿主或插件的装配                                                              |
+| 范围                | 检查入口与证据                                                                                                | 结论                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| core 日志存储       | `store/local/event-store.ts`、`event-stream-index.ts`；5,000 条 1 KiB 实际文件读写探测；增量字节成本用例      | 已有稀疏字节索引、增量追尾及并发恢复，保持现有完整性保护，不添加跨读取缓存                                                                                                        |
+| core 请求装配       | `session/request.ts`、`loop/history.ts`、`session/derive.ts`                                                  | 已有上一轮命名槽投影优化；两次日志投影承担封印校验，不以删校验换性能；本轮未做模型端到端测量                                                                                      |
+| core 展示物化及恢复 | `session/presentation-materialization.ts`、`loop/presentation-materialization.ts`；公开恢复快照与内部校验基准 | 按完成标记索引与序号区间定位，消除每组事务的全日志扫描；不缓存摘要、不跳过重复标记和区间内无关记录校验                                                                            |
+| CLI 启动            | 编译后 `bin/topos.mjs --version`，9 次独立进程，临时数据根                                                    | 中位约 221 ms；静态导入整套命令树及运行插件引导为后续调查候选，未证明各部分耗时占比                                                                                               |
+| CLI 输出            | `transport/line-stream.ts`、`transport/stdio.ts`；`render/frame-batch.ts`、`use-transcript.ts`                | 已有 16 ms 合批及终态 flush；本轮只扫描新块的换行符，保留半行、CRLF、flush 和已有超限语义；收益适用于公开 stdio API，当前普通 run/repl 命令仍走同进程通道，未证明普通命令输出加速 |
+| app 初始加载        | Vite production manifest 的入口静态依赖闭包；`lazy-routes.tsx`、`lazy-overlays.tsx` 与 UI 懒加载出口          | 首屏静态 JS 2,910,683 字节，gzip 906,713 字节；设置、编辑预览等已有分包；体积仍值得进一步归因，不能把包体积直接当首次绘制耗时                                                     |
+| app 高频状态        | `bootstrap/envelope-priority.ts`、`transcript/fold-batch.ts`、`transcript-turns.ts`、`transcript-groups.ts`   | 已有 transition、批量去重、线性分组；本轮从尾部定位最后结算，只核对其后的迟到帧归属                                                                                               |
+| host 接线           | `history-replay.ts`、`presentation-recovery.ts`                                                               | 真实恢复入口调用 core 快照，优化实际接入；不改变宿主或插件的装配                                                                                                                  |
 
 ## 性能复测
 
@@ -40,7 +40,7 @@ Apple M5 Pro，macOS Darwin 27.3.0，Node v24.21.0。每组预热 3 次、测量
 
 14 组输出 SHA-256 一致。普通无展示回执日志没有可宣称的性能收益；不要把微小波动当改善。core 新增索引占用 O(记录数 + 完成标记数) 的临时空间，未测 RSS/堆峰值。正常递增日志不排序；乱序输入惰性排序后恢复输入顺序。单事务内多个调用的匹配成本仍存在，不宣称全部输入线性。
 
-原始数据：`before.jsonl`、`after.jsonl`。基线模式通过 `git show` 读取固定提交，临时模块在进程退出时删除；运行时会短暂修改工作区，因此不要与 Sumi 检查同时运行。
+原始数据：`before.jsonl`、`after.jsonl`。基线模式通过 `git show` 读取固定提交，临时模块在进程退出时删除；基线测量和兼容性脚本都会短暂在源码目录写临时模块，因此不要与 Sumi 检查同时运行。
 
 ```sh
 pnpm exec tsx openspec/changes/topos-performance-audit/benchmark.mts --baseline
@@ -75,3 +75,16 @@ pnpm exec tsx openspec/changes/topos-performance-audit/system-probe.mts
 2. 对 app 2.91 MB 首屏包做模块归因并测真实首次绘制，再决定是否继续分包；已有懒加载资产的体积不能当作首屏负担。
 3. 对 CLI 的约 221 ms 启动分离模块加载、catalog 探测、迁移与激活时间，再决定静态版本查询的早退策略；不能破坏动态插件帮助与命令分派。
 4. 测真实长会话的峰值内存、主线程长任务和原生帧率；本轮数字不证明这些指标改善。
+
+## 独立评审与原生补验
+
+常规评审 13 项：10 项通过，3 项后续，未发现阻断行为缺陷。独立 reviewer 定向复跑 104 条测试通过，并以真实基线模块对照 67,863 组 App 输入（含无历史状态、仅 durationMs 的结算与多运行归属）和 9,317 组 CLI 输入，输出一致。固定种子兼容脚本的 App 夹具缺少这些分支，故不能仅依赖那 10,000 组随机结果；该证据缺口作为后续项保留。恢复快照重复构建两次临时索引也作为后续维护项，不宣称消除了所有重复计算。评审结果位于本工作区 `.sumi/runs/r20261125152315260-2401e9/review/`。
+
+受影响回执：实现提交 b17044532 对应 tree `5fb03c00bc83420c83d780cd9f63ddcb0ed2a025`，1,176 条测试通过，2 条沿用既有跳过，11 个 BDD 场景、75 步通过。核心、CLI、app、插件边界与桌面包检查均由既有计划选择；不称为全仓测试或全仓类型检查通过。
+
+设备评审首轮按路径触发拒收了原生附件缺失，现补充实现提交 b17044532 的真实 macOS Tauri WKWebView 亮色、暗色和 560px 窄窗截图。独立临时应用标识与数据目录，真实宿主及三轮持久会话；仅模型传输受控替换，无外部模型调用。已退出验收实例。截图证明原生显示和历史恢复，不证明帧率、首次绘制或供应商任务性能。
+
+- [亮色原生窗口](assets/native-light-b17044532.png)
+- [暗色原生窗口](assets/native-dark-b17044532.png)
+- [窄窗原生窗口](assets/native-narrow-b17044532.png)
+- [构建与附件 SHA-256](assets/native-evidence.json)

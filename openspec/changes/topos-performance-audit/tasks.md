@@ -7,6 +7,17 @@
 - [x] 旧实现复杂度测试红灯、修改后绿灯
 - [x] 核心手工变异并逐字节还原
 - [x] 14 组性能输出摘要及随机兼容性核对
-- [ ] 最终 Sumi 门禁与受影响测试回执
+- [x] 受影响测试回执：1,176 条通过，2 条既有跳过；11 个 BDD 场景通过
+- [x] 补齐真实原生窗口亮、暗、窄窗证据
+- [ ] 原生附件补齐后的最终 Sumi runtime 门禁
 
 报告与已知限制见 report.md。
+
+## 原生实现验收附件
+
+拍摄构建：`b17044532`，本任务实现提交。macOS Tauri WKWebView，临时独立应用标识和数据目录；1280×800 亮暗窗口及 560×800 窄窗。
+
+- [亮色](assets/native-light-b17044532.png)
+- [暗色](assets/native-dark-b17044532.png)
+- [窄窗](assets/native-narrow-b17044532.png)
+- [构建与附件摘要](assets/native-evidence.json)
