@@ -22,7 +22,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { COMPACTION_SUMMARY_EVENT } from '@/events';
+import { blobReadToolExtension } from '@/register';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import { WORK_CONFIG_KEY, workStoreFor, workToolExtension } from '@topos/plugin-work';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
@@ -79,12 +79,13 @@ describe('跨包集成：压缩够不着工作项状态', () => {
     const agent = fixture.agent({
       transport,
       systemPrompt: false,
-      toolExtensions: [workToolExtension()],
+      contextWindowTokens: 8192,
+      toolExtensions: [workToolExtension(), blobReadToolExtension()],
       extensions: {
         ...workConfig.extensions,
         [CONTEXT_CONFIG_KEY]: {
           mode: 'auto',
-          limitTokens: 200,
+          limitTokens: 8192,
           lifecycleId: 'life-1',
           keepRecentEvents: 2,
         },
@@ -104,13 +105,17 @@ describe('跨包集成：压缩够不着工作项状态', () => {
       },
     ]);
 
-    await agent.start({ input: userInput('第一次'.repeat(80)) });
+    await fixture.session.log.append([
+      { type: 'user.message', text: '旧资料'.repeat(10000) },
+      { type: 'assistant.message', text: '旧交互结束' },
+    ]);
+    await agent.start({ input: userInput('第一次') });
     await agent.start({ input: userInput('第二次') });
 
     const types = (await fixture.records()).map((event) =>
       event.type === 'extension' ? event.extType : event.type,
     );
-    expect(types).toContain(COMPACTION_SUMMARY_EVENT);
+    expect(types).toContain('session.view-commit');
     // 计划活在工作项流里，压缩动的是模型历史——两条流，够不着。
     expect((await store.load()).map((item) => item.id)).toEqual(['w1']);
     // 上一条注入被摘要顶掉之后，下一步**重新注入**了：模型的计划不会凭空消失。

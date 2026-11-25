@@ -248,13 +248,17 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
     }
     const messages = await (options.history ?? ((at: RequestPayload) => at.messages))(payload);
     const estimate = estimateContextTokens(messages, options.includeReasoning);
-    const crossed = crossedBy(estimate.estimatedTokens, thresholds);
+    const tokens =
+      options.history === undefined
+        ? (payload.budget?.totalReservedTokens ?? estimate.estimatedTokens)
+        : estimate.estimatedTokens;
+    const crossed = crossedBy(tokens, thresholds);
     const previous = watermarks.get(payload.sessionId) ?? 0;
     watermarks.set(payload.sessionId, crossed?.ratio ?? 0);
     if (crossed === undefined || crossed.ratio <= previous) {
       return;
     }
-    options.emit(pressureNotice(estimate.estimatedTokens, options.limitTokens));
+    options.emit(pressureNotice(tokens, options.limitTokens));
     /*
      * **附注紧跟着那个数**，不是在运行开始时说一次。
      *

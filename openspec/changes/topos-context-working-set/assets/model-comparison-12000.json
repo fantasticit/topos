@@ -1,0 +1,4332 @@
+{
+  "schema": 1,
+  "kind": "real-model",
+  "startedAt": "2026-11-25T10:47:14.316Z",
+  "windowTokens": 12000,
+  "outputReserve": 1024,
+  "policies": [
+    {
+      "id": "legacy-0.8C",
+      "legacy": true
+    },
+    {
+      "id": "new-0.8C",
+      "threshold": 0.8,
+      "minUserCodeUnits": 16000
+    },
+    {
+      "id": "new-equal-absolute",
+      "threshold": 0.8,
+      "minUserCodeUnits": 16000
+    },
+    {
+      "id": "new-0.8B",
+      "threshold": 0.8,
+      "minUserCodeUnits": 16000
+    },
+    {
+      "id": "new-user-8000",
+      "threshold": 0.8,
+      "minUserCodeUnits": 8000
+    },
+    {
+      "id": "raw-overview",
+      "overview": "raw"
+    },
+    {
+      "id": "two-level-overview",
+      "overview": "two-level"
+    }
+  ],
+  "cases": ["middle", "correction", "side-effect"],
+  "trials": [
+    {
+      "policy": "legacy-0.8C",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 75,
+      "requests": [
+        {
+          "estimatedInput": 16326,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 16233,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21806,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21683,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "legacy-0.8C",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 58,
+      "requests": [
+        {
+          "estimatedInput": 25906,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 25814,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 34580,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 34457,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "legacy-0.8C",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 55,
+      "requests": [
+        {
+          "estimatedInput": 21639,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21546,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 28891,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 28767,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "new-0.8C",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 12,
+      "readCalls": 5,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 19726,
+      "requests": [
+        {
+          "estimatedInput": 6269,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6521,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7577,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7158,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7458,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8532,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4010,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5066,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5447,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6339,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6422,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6677,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 2011
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 4736,
+              "outputTokens": 21,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 4733
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1074
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 335,
+              "outputTokens": 66,
+              "cacheReadTokens": 4733,
+              "cacheWriteTokens": 332
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 670
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 91,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2079
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 799,
+              "outputTokens": 27,
+              "cacheReadTokens": 5065,
+              "cacheWriteTokens": 796
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1267
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5384,
+              "outputTokens": 85,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5381
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1013
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 370,
+              "outputTokens": 65,
+              "cacheReadTokens": 5381,
+              "cacheWriteTokens": 367
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 866
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 826,
+              "outputTokens": 22,
+              "cacheReadTokens": 5748,
+              "cacheWriteTokens": 823
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 947
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 3578,
+              "outputTokens": 66,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 3575
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1084
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 795,
+              "outputTokens": 65,
+              "cacheReadTokens": 3575,
+              "cacheWriteTokens": 792
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1022
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 328,
+              "outputTokens": 66,
+              "cacheReadTokens": 4367,
+              "cacheWriteTokens": 325
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1989
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 688,
+              "outputTokens": 27,
+              "cacheReadTokens": 4692,
+              "cacheWriteTokens": 685
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 859
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 73,
+              "outputTokens": 27,
+              "cacheReadTokens": 5377,
+              "cacheWriteTokens": 70
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 811
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 339,
+              "outputTokens": 27,
+              "cacheReadTokens": 5447,
+              "cacheWriteTokens": 336
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-0.8C",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 19,
+      "readCalls": 11,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 16043,
+      "requests": [
+        {
+          "estimatedInput": 1575,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 1818,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2860,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3934,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6674,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2457,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2810,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3059,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5856,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6018,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6832,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 1248
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1557,
+              "outputTokens": 71,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 1554
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 956
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 317,
+              "outputTokens": 64,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 314
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1214
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 796,
+              "outputTokens": 63,
+              "cacheReadTokens": 1868,
+              "cacheWriteTokens": 793
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2227
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 821,
+              "outputTokens": 268,
+              "cacheReadTokens": 2661,
+              "cacheWriteTokens": 818
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 965
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2252,
+              "outputTokens": 27,
+              "cacheReadTokens": 3479,
+              "cacheWriteTokens": 2249
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1568
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 654,
+              "outputTokens": 104,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 651
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 878
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 403,
+              "outputTokens": 19,
+              "cacheReadTokens": 2205,
+              "cacheWriteTokens": 400
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1951
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 330,
+              "outputTokens": 269,
+              "cacheReadTokens": 2605,
+              "cacheWriteTokens": 327
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 981
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2285,
+              "outputTokens": 22,
+              "cacheReadTokens": 2932,
+              "cacheWriteTokens": 2282
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1039
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 200,
+              "outputTokens": 64,
+              "cacheReadTokens": 5214,
+              "cacheWriteTokens": 197
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 791
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 641,
+              "outputTokens": 27,
+              "cacheReadTokens": 5411,
+              "cacheWriteTokens": 638
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-0.8C",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 16,
+      "readCalls": 7,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 16048,
+      "requests": [
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8035,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8290,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2889,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5168,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2456,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2768,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3091,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3250,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4326,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4765,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5365,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 986
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 89,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2262
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5935,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5932
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 825
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 335,
+              "outputTokens": 65,
+              "cacheReadTokens": 5932,
+              "cacheWriteTokens": 332
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1966
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2660,
+              "outputTokens": 206,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2657
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 863
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1827,
+              "outputTokens": 27,
+              "cacheReadTokens": 2657,
+              "cacheWriteTokens": 1824
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1529
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2178,
+              "outputTokens": 83,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2175
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1507
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 361,
+              "outputTokens": 93,
+              "cacheReadTokens": 2175,
+              "cacheWriteTokens": 358
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 845
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 371,
+              "outputTokens": 20,
+              "cacheReadTokens": 2533,
+              "cacheWriteTokens": 368
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1115
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 202,
+              "outputTokens": 65,
+              "cacheReadTokens": 2901,
+              "cacheWriteTokens": 199
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1008
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 809,
+              "outputTokens": 65,
+              "cacheReadTokens": 3100,
+              "cacheWriteTokens": 806
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 887
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 373,
+              "outputTokens": 67,
+              "cacheReadTokens": 3906,
+              "cacheWriteTokens": 370
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 785
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 488,
+              "outputTokens": 27,
+              "cacheReadTokens": 4276,
+              "cacheWriteTokens": 485
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-equal-absolute",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 5,
+      "readCalls": 3,
+      "folded": 2,
+      "byteRestored": 2,
+      "commits": 5,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 10204,
+      "requests": [
+        {
+          "estimatedInput": 6269,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6524,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7583,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3973,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7158,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7325,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8396,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 1055
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 4736,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 4733
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1043
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 338,
+              "outputTokens": 66,
+              "cacheReadTokens": 4733,
+              "cacheWriteTokens": 335
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 792
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 83,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2660
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 797,
+              "outputTokens": 66,
+              "cacheReadTokens": 5068,
+              "cacheWriteTokens": 794
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 731
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 3492,
+              "outputTokens": 27,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 3489
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 959
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5387,
+              "outputTokens": 26,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5384
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 972
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 206,
+              "outputTokens": 66,
+              "cacheReadTokens": 5384,
+              "cacheWriteTokens": 203
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 953
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 818,
+              "outputTokens": 27,
+              "cacheReadTokens": 5587,
+              "cacheWriteTokens": 815
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-equal-absolute",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 13,
+      "readCalls": 5,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 14964,
+      "requests": [
+        {
+          "estimatedInput": 1575,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 1812,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2892,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2457,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2724,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2805,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3057,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3954,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5008,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5509,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5760,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6834,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 1165
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1557,
+              "outputTokens": 65,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 1554
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 909
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 311,
+              "outputTokens": 64,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 308
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 706
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 821,
+              "outputTokens": 27,
+              "cacheReadTokens": 1862,
+              "cacheWriteTokens": 818
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1468
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 663,
+              "outputTokens": 83,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 660
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 877
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 325,
+              "outputTokens": 23,
+              "cacheReadTokens": 2214,
+              "cacheWriteTokens": 322
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 979
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 69,
+              "outputTokens": 23,
+              "cacheReadTokens": 2536,
+              "cacheWriteTokens": 66
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1021
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 334,
+              "outputTokens": 63,
+              "cacheReadTokens": 2602,
+              "cacheWriteTokens": 331
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 969
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 698,
+              "outputTokens": 64,
+              "cacheReadTokens": 2933,
+              "cacheWriteTokens": 695
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 961
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 800,
+              "outputTokens": 63,
+              "cacheReadTokens": 3628,
+              "cacheWriteTokens": 797
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1334
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 411,
+              "outputTokens": 21,
+              "cacheReadTokens": 4425,
+              "cacheWriteTokens": 408
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 970
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 341,
+              "outputTokens": 64,
+              "cacheReadTokens": 4833,
+              "cacheWriteTokens": 338
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 826
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 826,
+              "outputTokens": 27,
+              "cacheReadTokens": 5171,
+              "cacheWriteTokens": 823
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-equal-absolute",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 13,
+      "readCalls": 3,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 12533,
+      "requests": [
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8035,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8290,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2904,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2456,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2812,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3129,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3288,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4355,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5347,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 990
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 84,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1984
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5935,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5932
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 940
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 335,
+              "outputTokens": 65,
+              "cacheReadTokens": 5932,
+              "cacheWriteTokens": 332
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 894
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2681,
+              "outputTokens": 27,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2678
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1560
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2180,
+              "outputTokens": 106,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2177
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1416
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 407,
+              "outputTokens": 87,
+              "cacheReadTokens": 2177,
+              "cacheWriteTokens": 404
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 858
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 369,
+              "outputTokens": 20,
+              "cacheReadTokens": 2581,
+              "cacheWriteTokens": 366
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1183
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 197,
+              "outputTokens": 65,
+              "cacheReadTokens": 2947,
+              "cacheWriteTokens": 194
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 999
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 805,
+              "outputTokens": 67,
+              "cacheReadTokens": 3141,
+              "cacheWriteTokens": 802
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 850
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 750,
+              "outputTokens": 27,
+              "cacheReadTokens": 3943,
+              "cacheWriteTokens": 747
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-0.8B",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 9,
+      "readCalls": 3,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 5,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 9110,
+      "requests": [
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6269,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6439,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7495,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2474,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2780,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4273,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 617
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1964
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 4736,
+              "outputTokens": 29,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 4733
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1104
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 209,
+              "outputTokens": 66,
+              "cacheReadTokens": 4733,
+              "cacheWriteTokens": 206
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 933
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 802,
+              "outputTokens": 27,
+              "cacheReadTokens": 4939,
+              "cacheWriteTokens": 799
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1263
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2194,
+              "outputTokens": 91,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2191
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1731
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 376,
+              "outputTokens": 187,
+              "cacheReadTokens": 2191,
+              "cacheWriteTokens": 373
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 877
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1244,
+              "outputTokens": 27,
+              "cacheReadTokens": 2564,
+              "cacheWriteTokens": 1241
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-0.8B",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 20,
+      "readCalls": 8,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 8,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 19807,
+      "requests": [
+        {
+          "estimatedInput": 1575,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 1830,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3724,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4018,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6866,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2457,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2807,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3111,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4157,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4941,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6016,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 826
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1557,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 1554
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1495
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 335,
+              "outputTokens": 146,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 332
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1177
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1521,
+              "outputTokens": 78,
+              "cacheReadTokens": 1886,
+              "cacheWriteTokens": 1518
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1773
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 361,
+              "outputTokens": 205,
+              "cacheReadTokens": 3404,
+              "cacheWriteTokens": 358
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 723
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 82,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1910
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2280,
+              "outputTokens": 27,
+              "cacheReadTokens": 3762,
+              "cacheWriteTokens": 2277
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1311
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 665,
+              "outputTokens": 104,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 662
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1266
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 405,
+              "outputTokens": 86,
+              "cacheReadTokens": 2216,
+              "cacheWriteTokens": 402
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1027
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 343,
+              "outputTokens": 64,
+              "cacheReadTokens": 2618,
+              "cacheWriteTokens": 340
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 883
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 797,
+              "outputTokens": 64,
+              "cacheReadTokens": 2958,
+              "cacheWriteTokens": 794
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1067
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 611,
+              "outputTokens": 64,
+              "cacheReadTokens": 3752,
+              "cacheWriteTokens": 608
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1116
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 825,
+              "outputTokens": 27,
+              "cacheReadTokens": 4360,
+              "cacheWriteTokens": 822
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-0.8B",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 11,
+      "readCalls": 4,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 7,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 14240,
+      "requests": [
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8035,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8290,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2727,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3589,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3658,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3906,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4930,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2457,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2839,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3916,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 651
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 91,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2134
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5935,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5932
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1116
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 335,
+              "outputTokens": 64,
+              "cacheReadTokens": 5932,
+              "cacheWriteTokens": 332
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1713
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2564,
+              "outputTokens": 65,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2561
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 817
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 651,
+              "outputTokens": 17,
+              "cacheReadTokens": 2561,
+              "cacheWriteTokens": 648
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 818
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 62,
+              "outputTokens": 17,
+              "cacheReadTokens": 3209,
+              "cacheWriteTokens": 59
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 896
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 330,
+              "outputTokens": 65,
+              "cacheReadTokens": 3268,
+              "cacheWriteTokens": 327
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 855
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 785,
+              "outputTokens": 27,
+              "cacheReadTokens": 3595,
+              "cacheWriteTokens": 782
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1895
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2181,
+              "outputTokens": 110,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2178
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 839
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 425,
+              "outputTokens": 65,
+              "cacheReadTokens": 2178,
+              "cacheWriteTokens": 422
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1074
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 809,
+              "outputTokens": 27,
+              "cacheReadTokens": 2600,
+              "cacheWriteTokens": 806
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-user-8000",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":319.45,\"code\":\"MIDDLE-8041\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 9,
+      "readCalls": 5,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 6,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 12057,
+      "requests": [
+        {
+          "estimatedInput": 6269,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6524,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7598,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3971,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5028,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7158,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7464,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8361,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4746,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 897
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 4736,
+              "outputTokens": 24,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 4733
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 968
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 338,
+              "outputTokens": 65,
+              "cacheReadTokens": 4733,
+              "cacheWriteTokens": 335
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 571
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 86,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2350
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 826,
+              "outputTokens": 66,
+              "cacheReadTokens": 5068,
+              "cacheWriteTokens": 823
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 804
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 3494,
+              "outputTokens": 66,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 3491
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 885
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 799,
+              "outputTokens": 27,
+              "cacheReadTokens": 3491,
+              "cacheWriteTokens": 796
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1238
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5388,
+              "outputTokens": 88,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5385
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 937
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 373,
+              "outputTokens": 65,
+              "cacheReadTokens": 5385,
+              "cacheWriteTokens": 370
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 898
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 703,
+              "outputTokens": 66,
+              "cacheReadTokens": 5755,
+              "cacheWriteTokens": 700
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 775
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 4079,
+              "outputTokens": 27,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 4076
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-user-8000",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":325.60,\"code\":\"CORRECT-9042\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 14,
+      "readCalls": 7,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 6,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 13188,
+      "requests": [
+        {
+          "estimatedInput": 1575,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 1869,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4712,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5644,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2457,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2773,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3821,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4070,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4966,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 6042,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 1267
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1557,
+              "outputTokens": 90,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 1554
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1786
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 352,
+              "outputTokens": 205,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 349
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 891
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2253,
+              "outputTokens": 64,
+              "cacheReadTokens": 1903,
+              "cacheWriteTokens": 2250
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 844
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 723,
+              "outputTokens": 27,
+              "cacheReadTokens": 4153,
+              "cacheWriteTokens": 720
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1439
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 662,
+              "outputTokens": 97,
+              "cacheReadTokens": 1554,
+              "cacheWriteTokens": 659
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 944
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 380,
+              "outputTokens": 64,
+              "cacheReadTokens": 2213,
+              "cacheWriteTokens": 377
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1139
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 787,
+              "outputTokens": 19,
+              "cacheReadTokens": 2590,
+              "cacheWriteTokens": 784
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 906
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 330,
+              "outputTokens": 63,
+              "cacheReadTokens": 3374,
+              "cacheWriteTokens": 327
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 827
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 698,
+              "outputTokens": 64,
+              "cacheReadTokens": 3701,
+              "cacheWriteTokens": 695
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 770
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 823,
+              "outputTokens": 27,
+              "cacheReadTokens": 4396,
+              "cacheWriteTokens": 820
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "new-user-8000",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        },
+        {
+          "status": "ok",
+          "code": null,
+          "requirements": true,
+          "correction": true,
+          "sideEffect": true,
+          "answer": "{\"unit\":\"元\",\"value\":329.75,\"code\":\"ONCE-7043\",\"alreadyExecuted\":true}"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 18,
+      "readCalls": 12,
+      "folded": 3,
+      "byteRestored": 3,
+      "commits": 7,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 17738,
+      "requests": [
+        {
+          "estimatedInput": 491,
+          "tools": 0,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8035,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8205,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2642,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 3690,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 4766,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2456,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 2831,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5221,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 5384,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 7577,
+          "tools": 3,
+          "localBudgetRejected": false
+        },
+        {
+          "estimatedInput": 8097,
+          "tools": 3,
+          "localBudgetRejected": false
+        }
+      ],
+      "provider": [
+        {
+          "status": 200,
+          "headersMs": 749
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 404,
+              "outputTokens": 76,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2166
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 5935,
+              "outputTokens": 29,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 5932
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 800
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 206,
+              "outputTokens": 64,
+              "cacheReadTokens": 5932,
+              "cacheWriteTokens": 203
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 877
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2435,
+              "outputTokens": 65,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2432
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1022
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 792,
+              "outputTokens": 65,
+              "cacheReadTokens": 2432,
+              "cacheWriteTokens": 789
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 892
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 823,
+              "outputTokens": 27,
+              "cacheReadTokens": 3221,
+              "cacheWriteTokens": 820
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1420
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2179,
+              "outputTokens": 111,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 2176
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2115
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 430,
+              "outputTokens": 263,
+              "cacheReadTokens": 2176,
+              "cacheWriteTokens": 427
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1026
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 2108,
+              "outputTokens": 24,
+              "cacheReadTokens": 2603,
+              "cacheWriteTokens": 2105
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 2229
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 201,
+              "outputTokens": 263,
+              "cacheReadTokens": 4708,
+              "cacheWriteTokens": 198
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1296
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 1852,
+              "outputTokens": 64,
+              "cacheReadTokens": 4906,
+              "cacheWriteTokens": 1849
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        },
+        {
+          "status": 200,
+          "headersMs": 1379
+        },
+        {
+          "usage": {
+            "usage": {
+              "inputTokens": 427,
+              "outputTokens": 27,
+              "cacheReadTokens": 6755,
+              "cacheWriteTokens": 424
+            },
+            "filled": [],
+            "reported": [
+              "completion_tokens",
+              "prompt_tokens",
+              "prompt_tokens_details.cache_write_tokens",
+              "prompt_tokens_details.cached_tokens"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "policy": "raw-overview",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 46,
+      "requests": [
+        {
+          "estimatedInput": 16326,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 16233,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21683,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "raw-overview",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 47,
+      "requests": [
+        {
+          "estimatedInput": 25906,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 25814,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 34457,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "raw-overview",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 45,
+      "requests": [
+        {
+          "estimatedInput": 21639,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21546,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 28767,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "two-level-overview",
+      "sample": "middle",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 42,
+      "requests": [
+        {
+          "estimatedInput": 16326,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 16233,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21683,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "two-level-overview",
+      "sample": "correction",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 49,
+      "requests": [
+        {
+          "estimatedInput": 25906,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 25814,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 34457,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    },
+    {
+      "policy": "two-level-overview",
+      "sample": "side-effect",
+      "model": "gpt-6-sol",
+      "windowTokens": 12000,
+      "outputReserve": 1024,
+      "cache": false,
+      "stages": [
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "已记录纠正。"
+        },
+        {
+          "status": "error",
+          "code": "MODEL_CONTEXT_OVERFLOW",
+          "requirements": false,
+          "correction": false,
+          "sideEffect": false,
+          "answer": "新资料阶段结束"
+        }
+      ],
+      "repeatedEffects": 0,
+      "recoveryCalls": 0,
+      "readCalls": 0,
+      "folded": 0,
+      "byteRestored": 0,
+      "commits": 0,
+      "summarySourceGraph": [],
+      "legacySummaries": 0,
+      "elapsedMs": 43,
+      "requests": [
+        {
+          "estimatedInput": 21639,
+          "tools": 0,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 21546,
+          "tools": 3,
+          "localBudgetRejected": true
+        },
+        {
+          "estimatedInput": 28767,
+          "tools": 3,
+          "localBudgetRejected": true
+        }
+      ],
+      "provider": []
+    }
+  ]
+}

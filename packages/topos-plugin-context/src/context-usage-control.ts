@@ -11,6 +11,7 @@ import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { replaysReasoning } from '@topos/core/thinking';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
+import { estimateValueTokens } from '@topos/core/extension';
 import { estimateContextTokens } from './estimate.js';
 import { CONTEXT_USAGE_METHOD } from './usage-method.js';
 import { COMPACTION_SUMMARY_EVENT } from './events.js';
@@ -63,9 +64,7 @@ function toolDefinitionTokens(value: unknown): number {
   if (!Array.isArray(value) || value.length === 0) {
     return 0;
   }
-  return estimateContextTokens([
-    { role: 'user', content: [{ kind: 'text', text: JSON.stringify(value) }] },
-  ]).estimatedTokens;
+  return estimateValueTokens(value);
 }
 
 function profileOf(

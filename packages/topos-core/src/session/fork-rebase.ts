@@ -1,3 +1,4 @@
+import { rebaseViewEdits } from './view-rebase.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   TOOL_PRESENTATION_PENDING_TYPE,
@@ -150,7 +151,46 @@ function rebaseProjection(
   };
 }
 
-function rebaseEvent(event: SessionEvent, mapping: ReadonlyMap<number, number>): SessionEvent {
+function rebaseEvent(
+  event: SessionEvent,
+  mapping: ReadonlyMap<number, number>,
+  parent?: string,
+  child?: string,
+  sourceSeq?: number,
+  records: readonly StoredRecord<SessionEvent>[] = [],
+): SessionEvent {
+  if (
+    event.type === 'session.view-commit' &&
+    event.sourceSessionId === parent &&
+    child !== undefined
+  ) {
+    if (event.baseThroughSeq !== (sourceSeq ?? 0) - 1) {
+      return event;
+    }
+    return {
+      ...event,
+      sourceSessionId: child,
+      baseThroughSeq: mappedSeq(mapping, event.baseThroughSeq, '视图基准'),
+      edits: rebaseViewEdits(event, mapping, records),
+    };
+  }
+  if (
+    event.type === 'session.tool-output-receipts' &&
+    event.version === 1 &&
+    event.baseThroughSeq === (sourceSeq ?? 0) - 1 &&
+    event.sourceSessionId === parent &&
+    child !== undefined
+  ) {
+    return {
+      ...event,
+      sourceSessionId: child,
+      baseThroughSeq: mappedSeq(mapping, event.baseThroughSeq, '收据基准'),
+      receipts: event.receipts.map((receipt) => ({
+        ...receipt,
+        targetSeq: mappedSeq(mapping, receipt.targetSeq, '工具正文收据'),
+      })),
+    };
+  }
   return event.type === 'extension' ? rebaseExtension(event, mapping) : event;
 }
 
@@ -168,10 +208,13 @@ function assertCompletePresentation(records: readonly StoredRecord<SessionEvent>
 export function rebaseForkRecords(
   records: readonly StoredRecord<SessionEvent>[],
   childFirstSeq: number,
+  identity?: { readonly parent: string; readonly child: string },
 ): readonly SessionEvent[] {
   assertCompletePresentation(records, '父会话前缀');
   const mapping = seqMappingOf(records, childFirstSeq);
-  const events = records.map((record) => rebaseEvent(record.value, mapping));
+  const events = records.map((record) =>
+    rebaseEvent(record.value, mapping, identity?.parent, identity?.child, record.seq, records),
+  );
   const childRecords = events.map((value, offset) => ({ seq: childFirstSeq + offset, value }));
   assertCompletePresentation(childRecords, '子会话种子');
   return events;

@@ -159,13 +159,12 @@ export interface ToolResult {
   /**
    * 进模型上下文的正文。
    *
-   * **工具一律返回全文**，不自己截断——超阈时改写成预览是 `tools.post-execute` 上那条
-   * 溢出策略的事（`context/spill-policy.ts`）。工具各截一道的话，策略就卸载不干净，
-   * 而且漏截的那个不会有任何地方报错。
+   * 普通工具交出完整结果，由分发层在执行后拦截完成后统一生成预览。
+   * 范围读取工具可先使用本次输出预算形成完整页，但必须保留准确范围及原件引用。
    */
   readonly output: string;
   readonly code?: ToolErrorCode | undefined;
-  /** 溢出后完整内容的定位符（`BlobStore`）。**由溢出策略填写**，工具不填。 */
+  /** 溢出后完整内容的定位符（`BlobStore`）。由分发层填写；按范围回读工具可复用原始全文引用。 */
   readonly locator?: BlobLocator | undefined;
   /** 正文是否已被截断。同上，由溢出策略填写。 */
   readonly truncated?: boolean | undefined;
@@ -209,6 +208,11 @@ export interface ToolInputSchema {
  */
 export type ToolProgressReporter = (text: string) => void;
 
+/** 单次工具正文的可用额度；已经扣除结果信封和批次分隔符。 */
+export interface ToolOutputBudget {
+  readonly maxCodeUnits: number;
+}
+
 /**
  * 一次调用所处的上下文。
  *
@@ -216,6 +220,8 @@ export type ToolProgressReporter = (text: string) => void;
  * 同一瞬间要不同的边界，把它固定在工具上就表达不出来了。
  */
 export interface ToolContext {
+  /** 分页工具可在构造结果前复用分发层的同一额度。 */
+  readonly outputBudget?: ToolOutputBudget | undefined;
   /** 单次调用的取消信号，前台工具据此停止可中止的工作。 */
   readonly signal?: AbortSignal | undefined;
   /** 已经过 `resolveSandboxPolicy` 解析的策略；工作区根即边界判定的依据。 */

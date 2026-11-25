@@ -1,0 +1,9 @@
+{
+  "base": "1442766365c76c3147b5ffa2a47127103b3eb4b9",
+  "files": {
+    "packages/topos-core/src/loop/pipeline.ts": "3377eeeb63c03ed9f3f78c52fbcae19b725d5429b0d9f5988502eaef4dffec50",
+    "packages/topos-core/src/loop/step.ts": "9f40aeb1270579253add54255a8fb04c5ceba4e1ec734394564419c432d30d29",
+    "packages/topos-core/src/loop/window.ts": "5058e11ec562faf1d0efbd127f5db5e556a96978020f4958cad72042881676cf"
+  },
+  "restored": true
+}

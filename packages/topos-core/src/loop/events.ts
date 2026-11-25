@@ -74,6 +74,7 @@ export const AGENT_PRE_STEP: WaterfallEventDefinition<
 // ── 请求已装配、即将发出 ──────────────────────────────────────────────────
 
 export interface RequestPayload {
+  readonly budget?: import('./context-preparation.js').ContextBudgetReport;
   readonly runId: string;
   readonly sessionId: SessionId;
   /**

@@ -147,6 +147,7 @@ describe('端到端：并行工具 + 一次审批 + 一次重试（经组合根�
     const notices = records.filter((record) => record.type === 'session.notice');
     expect(notices.map((notice) => notice.code)).toEqual([
       'topos.turn.started',
+      'topos.model.tool-output-budget',
       'topos.turn.ended',
     ]);
   });

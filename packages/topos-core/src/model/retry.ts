@@ -248,7 +248,7 @@ export interface RetryOptions {
   /** 每次重试前的回调。**这是重试对宿主可见的唯一出口**。 */
   readonly onRetry?: (info: RetryAttemptInfo) => void;
   /** 「改一次再试一次」的改法。返回 false 表示改不动，此时立即终止而不是空转。 */
-  readonly adapt?: Partial<Record<Adaptation, () => boolean>>;
+  readonly adapt?: Partial<Record<Adaptation, () => boolean | Promise<boolean>>>;
 }
 
 const DEFAULT_MAX_ATTEMPTS = 6;
@@ -344,12 +344,12 @@ function honorRetryAfter(
  * `adapt-once` 不会退化成无限重试的机械保证在这里：每种改法记在 `used` 里，
  * 用过一次就永不再用——「裁剪后仍超限」因此只能终止，不可能再裁一次。
  */
-function decide(
+async function decide(
   category: FailureCategory,
   error: ModelError,
   state: { attempt: number; retries: Map<FailureCategory, number>; used: Set<Adaptation> },
   options: RetryOptions,
-): RetryDecision {
+): Promise<RetryDecision> {
   const policy = RETRY_POLICIES[category];
   if (state.attempt >= (options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS)) {
     return STOP;
@@ -360,7 +360,7 @@ function decide(
       return STOP;
     }
     const apply = options.adapt?.[adaptation];
-    if (apply === undefined || !apply()) {
+    if (apply === undefined || !(await apply())) {
       return STOP;
     }
     state.used.add(adaptation);
@@ -436,7 +436,7 @@ export async function callWithRetry<T>(
       return await operation(state.attempt);
     } catch (raw: unknown) {
       const { error, category } = classifyFailure(raw);
-      const decision = decide(category, error, state, options);
+      const decision = await decide(category, error, state, options);
       if (!decision.retry) {
         const context = { attempts: state.attempt, adaptations: [...state.used] };
         throw decision.refusal === undefined

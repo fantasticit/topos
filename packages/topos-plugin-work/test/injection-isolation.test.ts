@@ -126,3 +126,49 @@ describe('工作项视图的注入器只管自己那次运行', () => {
     run.dispose();
   });
 });
+
+describe('稀疏视图中的状态注入', () => {
+  it('最新快照被移出后重注当前状态，不能由较旧的完整快照冒充', async () => {
+    const target = await fixture('work-sparse', 'run-sparse', 'session-sparse');
+    const dispose = workInjectionInterceptor.attach({
+      run: target.run,
+      config: CONFIG,
+      cache: undefined,
+    });
+    try {
+      await fireStep(target.runtime, { runId: 'run-sparse', sessionId: 'session-sparse' });
+      const records = await target.session.log.records();
+      const snapshot = records.find(({ value }) => workInjectedTextOf(value) !== undefined)!;
+      const { sourceRefOf, segmentReceiptOf } = await import('@topos/core/extension');
+      await target.session.log.append([
+        { type: 'assistant.message', text: '上轮已结束' },
+        { type: 'user.message', text: '继续' },
+      ]);
+      await target.session.log.append([
+        {
+          type: 'session.view-commit',
+          version: 1,
+          sourceSessionId: 'session-sparse',
+          baseThroughSeq: await target.session.log.lastSeq(),
+          edits: [
+            {
+              kind: 'segment',
+              sources: [sourceRefOf(snapshot)],
+              text: segmentReceiptOf([sourceRefOf(snapshot)], { locator: 'snapshot', bytes: 1 }),
+              archive: { locator: 'snapshot', bytes: 1 },
+            },
+          ],
+        },
+      ]);
+      await fireStep(target.runtime, { runId: 'run-sparse', sessionId: 'session-sparse' });
+      const injected = (await target.session.log.records()).filter(
+        ({ value }) => workInjectedTextOf(value) !== undefined,
+      );
+      expect(injected).toHaveLength(2);
+      expect(workInjectedTextOf(injected[1]!.value)).toBe(workInjectedTextOf(injected[0]!.value));
+    } finally {
+      dispose?.();
+      target.runtime.dispose();
+    }
+  });
+});
