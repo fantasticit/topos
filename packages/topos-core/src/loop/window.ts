@@ -64,11 +64,7 @@ export async function prepareHistoryReceipts(state: RunState): Promise<void> {
     estimate: estimateTokens,
   });
   if (result.stale === true) {
-    await note(
-      state,
-      'topos.history.receipt-stale',
-      '历史工具正文整理期间收到新记录，已丢弃过期草案并保留完整尾部。',
-    );
+    await note(state, 'topos.history.receipt-stale', '会话已更新，本次将使用最新内容继续处理。');
   }
   if (result.committed > 0) {
     state.options.model.cache?.rebase();
@@ -77,7 +73,7 @@ export async function prepareHistoryReceipts(state: RunState): Promise<void> {
     await note(
       state,
       'topos.history.receipt-unavailable',
-      `历史工具正文保留原表示，无法读取的来源序号：${result.unavailable.join(',')}。`,
+      '部分历史工具输出的原件不可用，已保留现有内容。',
     );
   }
 }
