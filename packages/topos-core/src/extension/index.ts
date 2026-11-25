@@ -267,3 +267,13 @@ export {
 export { TOOLS_OUTPUT_POLICY, fitsToolOutput } from '../loop/tool-output.js';
 export type { ToolOutputPolicy } from '../loop/tool-output.js';
 export type { ToolOutputBudget } from '../tools/types.js';
+
+export { replaceHistoricalToolOutputs } from '../session/replace-tool-outputs.js';
+export type {
+  ReplaceToolOutputsOptions,
+  ToolOutputReplacement,
+} from '../session/replace-tool-outputs.js';
+export type {
+  ToolOutputReceipt,
+  ToolOutputReceiptsEvent,
+} from '../session/tool-output-receipts.js';

@@ -73,13 +73,23 @@ export interface RecordedSpill {
 /**
  * 从一段会话事件里**机械地**枚举出全部溢出。
  *
- * 只看 `tool.result` 的结构化字段，一个字的正文都不解析。正文里那句
+ * 只看工具结果及 core 收据的结构化引用，一个字的正文都不解析。正文里那句
  * `locator=…` 是给模型看的自由文本：换个措辞、多个前缀、被工具自己的输出撞上，
  * 解析正文的实现就会漏掉或多出定位符，**而不会有任何东西报错**。
  */
 export function recordedSpillsOf(events: readonly SessionEvent[]): readonly RecordedSpill[] {
   const spills: RecordedSpill[] = [];
   for (const event of events) {
+    if (event.type === 'session.tool-output-receipts' && event.version === 1) {
+      for (const receipt of event.receipts) {
+        spills.push({
+          locator: receipt.locator,
+          bytes: receipt.bytes,
+          callId: `receipt-${receipt.targetSeq}`,
+          name: '历史工具结果',
+        });
+      }
+    }
     if (event.type !== 'tool.result') {
       continue;
     }

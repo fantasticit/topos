@@ -108,6 +108,8 @@ function projectRecord(
           ...(event.code === undefined ? {} : { code: event.code }),
         },
       ];
+    case 'session.tool-output-receipts':
+      return [];
     case 'session.forked':
       return [
         {

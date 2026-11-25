@@ -16,6 +16,11 @@
  * 一步都没往外走。扩展因此造不出合法的 `ModelMessage`。
  */
 import type { StoredRecord } from '../store/types.js';
+import {
+  isUnrebasedForkReceipt,
+  validateToolOutputReceipts,
+  type ToolOutputReceipt,
+} from './tool-output-receipts.js';
 
 import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
 import { PROVENANCE, digestOf, mintMessage } from './provenance.js';
@@ -142,7 +147,10 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   }
 }
 
-function matchesAudience(projection: Projection, options: DeriveOptions): boolean {
+function matchesAudience(
+  projection: Projection | { readonly audience?: Readonly<Record<string, string>> },
+  options: DeriveOptions,
+): boolean {
   if (!('audience' in projection) || projection.audience === undefined) {
     return true;
   }
@@ -196,6 +204,7 @@ export function deriveMessages(
     deferred: [],
   };
   let throughSeq = 0;
+  const receipts = new Map<number, ToolOutputReceipt>();
   const visibleRecords = records.filter((record) => record.seq <= limit);
   const materialized = inspectProjectionMaterialization(visibleRecords);
 
@@ -204,6 +213,25 @@ export function deriveMessages(
       break;
     }
     throughSeq = record.seq;
+    if (record.value.type === 'session.tool-output-receipts') {
+      const event = record.value;
+      if (
+        event.version === 1 &&
+        event.sourceSessionId === sessionId &&
+        !isUnrebasedForkReceipt(record, visibleRecords) &&
+        matchesAudience(event, options)
+      ) {
+        validateToolOutputReceipts(
+          event,
+          visibleRecords.filter(({ seq }) => seq < record.seq),
+          sessionId,
+        );
+        for (const receipt of event.receipts) {
+          receipts.set(receipt.targetSeq, receipt);
+        }
+      }
+      continue;
+    }
     const key = projectionKeyOf(record.value);
     const persistent = materialized.modelByTarget.get(record.seq);
     /*
@@ -218,10 +246,23 @@ export function deriveMessages(
      */
     const projection = projectionFor(record.value, persistent);
     if (projection !== undefined && matchesAudience(projection, options)) {
+      if (projection.kind === 'replace') {
+        receipts.clear();
+      }
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
   }
 
+  for (const [seq, receipt] of receipts) {
+    const message = draft.messages.get(seq);
+    if (message === undefined || message.origin.sourceType !== 'tool.result') {
+      continue;
+    }
+    const content = message.content.map((block) =>
+      block.kind === 'tool_result' ? { ...block, output: receipt.output } : block,
+    );
+    draft.messages.set(seq, build({ sessionId, seq }, 'tool.result', message.role, content));
+  }
   const projected = [...draft.messages.values()];
   const messages = draft.system === undefined ? projected : [draft.system, ...projected];
   return { sessionId, messages, throughSeq };

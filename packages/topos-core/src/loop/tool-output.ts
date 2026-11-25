@@ -7,6 +7,7 @@ import type { ToolCallOutcome } from './types.js';
 import { estimateTokens } from './history.js';
 
 export interface ToolOutputPolicy {
+  readonly historicalReceipts?: boolean | undefined;
   readonly blobs?: BlobStore | undefined;
   readonly limit?: number | undefined;
   readonly note?: ((saved: Pick<ToolResult, 'locator' | 'bytes'>) => string) | undefined;

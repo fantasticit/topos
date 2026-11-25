@@ -59,6 +59,7 @@ function attachSpill({ run, config }: RunInterceptorContext): Disposer | undefin
     bus: runtime.registry.events,
     blobs: runtime.blobs,
     runId: run.runId,
+    historicalReceipts: contextConfigOf(config)?.mode === 'auto',
     ...(spill.outputLimit === undefined ? {} : { limit: spill.outputLimit }),
   });
 }
@@ -89,6 +90,7 @@ function attachContextCompaction({
         : undefined,
     bus: run.session.workspace.process.registry.events,
     log: run.session.log,
+    blobs: run.session.workspace.process.blobs,
     // **摘要那次调用不带提示词缓存**，理由写在 `@topos/core/extension` 的
     // `modelClientOf` 上：缓存装配器会为一条会话钉一个前缀基线，而每次压缩发出的
     // 前缀都不一样，复用主对话那个客户端会让第二次压缩必然撞守卫而失败。

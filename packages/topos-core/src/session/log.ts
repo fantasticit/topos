@@ -21,6 +21,7 @@ import type { EventBus, SerialEventDefinition } from '../registry/events.js';
 import { defineEvent } from '../registry/events.js';
 
 import type { SessionEvent, SessionId } from './types.js';
+import { assertToolOutputReceiptBatch } from './tool-output-receipts.js';
 import {
   assertForkPresentationBoundary,
   ForkRebaseError,
@@ -94,7 +95,10 @@ export interface SessionLog {
   /** 底层存储。派生与诊断需要它；注意经它写入不会派发会话域事件。 */
   readonly store: EventStore<SessionEvent>;
   /** 追加一批事实，返回它们占用的序号区间。 */
-  append(events: readonly SessionEvent[]): Promise<{ from: number; to: number }>;
+  append(
+    events: readonly SessionEvent[],
+    options?: { readonly signal?: AbortSignal | undefined },
+  ): Promise<{ from: number; to: number }>;
   /** 两阶段物化：首批先落盘但不发布，尾批成功后才把两批连续发布。 */
   appendStaged(
     initial: readonly SessionEvent[],
@@ -272,6 +276,9 @@ class DefaultSessionLog implements SessionLog {
     persisted: readonly SessionEvent[],
     expectedTail: number,
   ): Promise<{ from: number; to: number }> {
+    if (persisted.some((event) => event.type === 'session.tool-output-receipts')) {
+      assertToolOutputReceiptBatch(this.sessionId, await this.collect(expectedTail), persisted);
+    }
     const range = await this.cas()(this.streamId, expectedTail, persisted);
     const records = persisted.map((value, offset) => ({ seq: range.from + offset, value }));
     await this.publish([...initial, ...records]);
@@ -280,13 +287,16 @@ class DefaultSessionLog implements SessionLog {
 
   private async appendAtomically(
     persisted: readonly SessionEvent[],
+    signal?: AbortSignal,
   ): Promise<{ from: number; to: number }> {
     const appendIfTail = this.cas();
     for (;;) {
       const before = await this.collect(Number.POSITIVE_INFINITY);
       this.assertPublishable(before);
       const tail = before.at(-1)?.seq ?? 0;
+      assertToolOutputReceiptBatch(this.sessionId, before, persisted);
       try {
+        signal?.throwIfAborted();
         return await appendIfTail(this.streamId, tail, persisted);
       } catch (error) {
         if (!(error instanceof StoreError) || error.code !== 'WRITE_CONFLICT') {
@@ -306,11 +316,14 @@ class DefaultSessionLog implements SessionLog {
     }
   }
 
-  async append(batch: readonly SessionEvent[]): Promise<{ from: number; to: number }> {
+  async append(
+    batch: readonly SessionEvent[],
+    appendOptions: { readonly signal?: AbortSignal | undefined } = {},
+  ): Promise<{ from: number; to: number }> {
     this.assertSealedFacts(batch);
     const persisted = this.timedBatch(batch);
     return this.withPublicationLease(async () => {
-      const range = await this.appendAtomically(persisted);
+      const range = await this.appendAtomically(persisted, appendOptions.signal);
       await this.publish(persisted.map((value, offset) => ({ seq: range.from + offset, value })));
       return range;
     });
@@ -515,7 +528,10 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
   let rebased: readonly SessionEvent[];
   try {
     assertForkPresentationBoundary(parentRecords, atSeq);
-    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ);
+    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ, {
+      parent: source.sessionId,
+      child: input.sessionId,
+    });
   } catch (error) {
     if (!(error instanceof ForkRebaseError)) {
       throw error;

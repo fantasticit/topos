@@ -50,7 +50,7 @@ import {
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
 import { shouldFinalize, toolSignal } from './time-budget.js';
-import { historyForRequest, retryHistory } from './window.js';
+import { prepareHistoryReceipts, historyForRequest, retryHistory } from './window.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -664,6 +664,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
     state.options.model.cache?.rebase();
     state.finalizedForBudget = true;
   }
+  await prepareHistoryReceipts(state);
   const request = await state.assembler.assemble();
   const messages = await historyForRequest(state, request.messages);
   await announceRequest(state, messages);

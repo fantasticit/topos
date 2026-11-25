@@ -7,7 +7,7 @@
  * - `ModelVisibleEvent`：会变成模型请求里的内容。每新增一种模型可见输入，
  *   就必须新增一个此类事件，并在 `derive.ts` 的投影里给出对应规则（漏写即编译失败）。
  * - `BookkeepingEvent`：只是记录在案的事实（会话开了、从哪派生的、发生过什么提示），
- *   永远不进模型请求。日志里有、模型看不到是允许的；反过来不行。
+ *   不直接追加模型消息；core 收据可改变已记录工具正文的表示。日志里有、模型看不到允许；反过来不行。
  *
  * 之所以要这么分：不变量若只在运行时比对字符串，新增一种输入时最省事的做法永远是
  * "直接拼进请求"。把"模型可见"变成一个封闭的事件联合，绕过它就得先改类型，
@@ -383,6 +383,7 @@ export interface ExtensionMetric {
 }
 
 export type BookkeepingEvent =
+  | import('./tool-output-receipts.js').ToolOutputReceiptsEvent
   | SessionStartedEvent
   | RunModelEvent
   | RunToolsEvent

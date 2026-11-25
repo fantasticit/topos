@@ -8,6 +8,7 @@ import { BLOB_READ_TOOL_NAME } from './blob-read.js';
 export const DEFAULT_TOOL_OUTPUT_LIMIT = 30_000;
 
 export interface SpillPolicyOptions {
+  readonly historicalReceipts?: boolean | undefined;
   readonly bus: EventBus;
   /** 贡献原件保存端口，不独立执行正文转存。 */
   readonly blobs: BlobStore;
@@ -35,6 +36,8 @@ export function attachSpillPolicy(options: SpillPolicyOptions): Disposer {
     return {
       ...previous,
       blobs: options.blobs,
+      historicalReceipts:
+        options.historicalReceipts === true || previous.historicalReceipts === true,
       limit: Math.min(previous.limit ?? Infinity, limit),
       note: ({ locator, bytes }) =>
         locator === undefined ? SPILL_FAILED_NOTE : spillNoteOf(bytes, locator),
