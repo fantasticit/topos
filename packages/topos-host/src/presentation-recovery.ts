@@ -17,6 +17,7 @@ import {
 } from '@topos/core/protocol';
 
 import { deliverEnvelope } from './envelope.js';
+import { memoryReceiptKeys, receivedMaterializations } from './presentation-recovery-receipts.js';
 import type { HistoryReplaySnapshot } from './history-replay.js';
 import type { ToposHost } from './host.js';
 import type { AgentEnvelope } from './types.js';
@@ -30,6 +31,7 @@ interface AttachHandshake {
   readonly target: Target;
   readonly cursor: HistoryReplaySnapshot;
   readonly position: ListenerPosition;
+  readonly receiptKeys: ReadonlySet<string>;
   deliveredThrough: number;
   deliveredState?: MaterializationState;
 }
@@ -55,7 +57,7 @@ export interface PresentationRecoveryDeps {
 
 export interface PresentationRecoveryCoordinator {
   replayed(sessionId: string, target: Target, snapshot: HistoryReplaySnapshot | undefined): void;
-  schedule(sessionId: string, target: Target): Promise<void>;
+  schedule(sessionId: string, target: Target, memoryFrames?: readonly unknown[]): Promise<void>;
   detach(sessionId: string, target: Target): void;
   detachAll(sessionIds: Iterable<string>, target: Target): void;
   dispose(): Promise<void>;
@@ -113,7 +115,11 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
     }
   }
 
-  schedule(sessionId: string, target: Target): Promise<void> {
+  schedule(
+    sessionId: string,
+    target: Target,
+    memoryFrames: readonly unknown[] = [],
+  ): Promise<void> {
     if (this.disposed) {
       return Promise.resolve();
     }
@@ -122,7 +128,7 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
     if (activeTask !== undefined) {
       return activeTask;
     }
-    const handshake = this.openHandshake(sessionId, target);
+    const handshake = this.openHandshake(sessionId, target, memoryFrames);
     const existing = this.inFlight.get(sessionId);
     const recovery = existing ?? this.recover(sessionId);
     if (existing === undefined) {
@@ -180,7 +186,11 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
     await Promise.allSettled([...this.pending]);
   }
 
-  private openHandshake(sessionId: string, target: Target): AttachHandshake {
+  private openHandshake(
+    sessionId: string,
+    target: Target,
+    memoryFrames: readonly unknown[],
+  ): AttachHandshake {
     const position = this.positionOf(target, sessionId);
     position.attached = true;
     position.token ??= Symbol(sessionId);
@@ -192,6 +202,7 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
         materializationStatus: position.materializationStatus,
       },
       position,
+      receiptKeys: memoryReceiptKeys(memoryFrames),
       deliveredThrough: position.tail,
     };
     const active = this.handshakes.get(sessionId) ?? new Set<AttachHandshake>();
@@ -300,10 +311,15 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
       const records = await openSessionLog({ store: workspace.events, sessionId }).records();
       const snapshot = toolPresentationMaterializationSnapshot(records);
       const cursor = Math.max(handshake.cursor.tail, handshake.deliveredThrough);
+      const received = receivedMaterializations(
+        records,
+        snapshot.completedBatches,
+        handshake.receiptKeys,
+      );
       if (snapshot.status !== 'conflict') {
         for (const batch of snapshot.completedBatches) {
           const through = batch.at(-1)?.seq ?? 0;
-          if (through > cursor) {
+          if (through > cursor && !received.has(through)) {
             const delivery = this.deliverTargeted(
               sessionId,
               handshake,

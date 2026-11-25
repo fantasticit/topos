@@ -2,6 +2,15 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/presentation-recovery"
+      ],
+      "workspace": "@topos/host",
+      "windowsTests": ["test/reopen-materialized.test.ts", "test/history-replay.test.ts"],
+      "tests": ["test/reopen-materialized.test.ts", "test/history-replay.test.ts"]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/features/conversation/model/transcript/transcript-rows.ts",
         "packages/topos-app/src/features/conversation/model/transcript/transcript-speech.ts",
         "packages/topos-app/src/features/conversation/model/transcript/transcript-turns.ts"

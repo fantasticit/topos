@@ -427,7 +427,7 @@ export class ToposHost {
       // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
       void primeSessionHolder(this, sessionId);
     }
-    return this.presentationRecovery.schedule(sessionId, listener);
+    return this.presentationRecovery.schedule(sessionId, listener, frames);
   }
 
   /**
