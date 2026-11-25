@@ -60,3 +60,10 @@
 通用独立复评 6 个准则组、13 条全部通过，全部成功提交 Sumi。最终 runtime 检查 r20261125093040087-e45039 仅在 review/device-acceptance 失败：缺少本次构建对应的原生亮暗、窄窗截图或录屏及构建 SHA；本任务尚未完成最终验收，未合并或推送。
 
 缓存最终额外复验了 updatedAt 改变时重新读取：同文件重挂载 1 次读取，依次切换 owner、workspace、session、updatedAt 后合计 5 次，均通过。复验脚本位于本机临时文件 /tmp/topos-cache-scope-verification.cjs；该脚本仅为边界注入的 hook 定向验证，不是原生窗口验收。
+
+### 草稿 PR 授权
+
+2026-11-25：用户明确选择“授权启用草稿通道并创建 PR”。按该授权在 control/config.yaml 增加 gate.draftTier: delta，正式门禁仍为 runtime。当前代码提交 ce51fa1b9 已通过 pnpm verify:affected 并生成当前树回执；原生验收未通过的状态保留，草稿不表示可以合并。
+
+- [x] 记录用户授权与最小草稿配置。
+- [ ] 推送全部提交并创建标注待原生验收的草稿 PR。

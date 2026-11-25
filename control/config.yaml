@@ -58,5 +58,6 @@ gate:
   # 独立检出只安装仓库根依赖，供项目依赖中的 Sumi CLI 使用；不安装全部工作区包。
   prepare: [pnpm, install, --filter, ., --frozen-lockfile, --prefer-offline]
   tier: runtime
+  draftTier: delta
 sumiBuild: sha256:cec78f3b69461e8c5d5c0702bd2aff6cec7141899d77f9e9bfb9a7bcf8734835
 sumiPackage: '@fantasticit/sumi'
