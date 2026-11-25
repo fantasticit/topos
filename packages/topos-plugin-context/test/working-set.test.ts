@@ -21,6 +21,13 @@ import { attachSpillPolicy } from '@/spill-policy';
 import { createContextSearchTool } from '@/context-search';
 import { createBlobReadTool, createSessionRecordedLocators } from '@/blob-read';
 import { createFakeModelClient } from './compaction-support';
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 let f: LoopFixture | undefined;
 let a: AgentFixture | undefined;
 afterEach(async () => {
@@ -137,7 +144,7 @@ describe('工作集真实请求链路', () => {
       release = resolve;
     });
     const llm = createFakeModelClient({ texts: [JSON.stringify(facts)], onCall: () => gate });
-    const ready = Promise.withResolvers<void>();
+    const ready = deferred();
     const off = attachWorkingSet({
       telemetry: (fields) => {
         if (fields['topos.context.outcome'] === 'candidate.ready') {
@@ -214,8 +221,8 @@ it('后台生成期间取消后不提交，超时或无效摘要不会形成活�
     { type: 'assistant.message', text: '历史事实'.repeat(1200) },
     { type: 'user.message', text: '当前问题' },
   ]);
-  const gate = Promise.withResolvers<void>();
-  const ready = Promise.withResolvers<void>();
+  const gate = deferred();
+  const ready = deferred();
   const llm = createFakeModelClient({ texts: [JSON.stringify(facts)], onCall: () => gate.promise });
   const controller = new AbortController();
   const off = attachWorkingSet({
