@@ -85,6 +85,7 @@ export interface RunState {
   readonly inlineMedia: import('./inline-media.js').InlineMediaCache;
   /** 本次运行最近一份预算投影的省略序号，用于识别缓存前部的变更。 */
   windowOmissions: string;
+  contextManaged?: boolean;
   finalizedForBudget: boolean;
   stopReason: import('../model/types.js').ModelStopReason | undefined;
   /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */

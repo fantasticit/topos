@@ -15,7 +15,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BLOB_READ_TOOL_NAME } from '@/blob-read';
+import { parsePromptSection } from '@topos/core';
+import { CONTEXT_PROMPT_FLAG } from '@/runtime';
 import { CONTEXT_PROMPTS_DIR } from '@/index';
 
 const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
@@ -57,10 +58,11 @@ describe('上下文提示词节的卫生', () => {
     expect(hits).toEqual([]);
   });
 
-  it('回读说明不在这一节里——它挂在压缩标志上，而溢出不看那个标志', async () => {
+  it('历史恢复指导挂在自动改写标志上，工具可用性由独立运行贡献决定', async () => {
     for (const one of await sections()) {
-      expect(one.text).not.toContain('定位符');
-      expect(one.text).not.toContain(BLOB_READ_TOOL_NAME);
+      const section = parsePromptSection(one.name, one.text);
+      expect(section.when?.({ flags: { [CONTEXT_PROMPT_FLAG]: false } })).toBe(false);
+      expect(section.when?.({ flags: { [CONTEXT_PROMPT_FLAG]: true } })).toBe(true);
     }
   });
 });

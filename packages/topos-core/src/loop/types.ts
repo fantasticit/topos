@@ -43,6 +43,8 @@ export interface ToolCallOutcome {
   readonly kind: ToolKind;
   readonly status: ToolStatus;
   readonly result: ToolResult;
+  /** 正文说明及必要信封也无法容纳；完整记录结果后必须停止请求。 */
+  readonly outputBudgetExceeded?: boolean | undefined;
   /** 失败分类（design D3 三类表）。成功、被拒、被取消时缺省。 */
   readonly failure: ToolFailureClass | undefined;
   /** 触发过审批时的裁决。**执行用的参数就是它的 `input`**。 */

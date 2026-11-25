@@ -1,5 +1,7 @@
 ## ADDED Requirements
 
+> 自动运行的前缀摘要策略已由 `topos-context-working-set` 的工作集准备替代；本文保留旧事件和显式旧压缩 API 的历史语义，新旧日志回放仍遵守各自规则。
+
 ### Requirement: 压缩的锁与可检测的中断
 
 压缩 SHALL 以日志记录的锁括住整个操作，结束标记 MUST 最后写入。中途崩溃 MUST 留下可检测的未闭合锁，MUST NOT 留下声称压缩已完成的结束标记。

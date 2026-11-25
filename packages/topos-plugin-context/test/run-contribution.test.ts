@@ -1,3 +1,4 @@
+import { CONTEXT_SEARCH_TOOL_NAME } from '@/context-search';
 import { describe, expect, it } from 'vitest';
 
 import { contextRunContribution } from '@/run-contribution.js';
@@ -26,7 +27,10 @@ describe('Context owner 运行贡献', () => {
   it('把回读工具声明为专家可选能力', async () => {
     const materialized = await contextRunContribution().materialize(runContext(200_000, true));
 
-    expect(materialized.optionalExpertToolNames).toEqual([BLOB_READ_TOOL_NAME]);
+    expect(materialized.optionalExpertToolNames).toEqual([
+      BLOB_READ_TOOL_NAME,
+      CONTEXT_SEARCH_TOOL_NAME,
+    ]);
   });
 
   it.each([
