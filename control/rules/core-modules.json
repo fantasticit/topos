@@ -2,6 +2,32 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-host/src/session-frames.ts",
+        "packages/topos-host/src/pending-coalesce.ts",
+        "packages/topos-host/src/history-replay.ts",
+        "packages/topos-host/src/presentation-recovery",
+        "packages/topos-host/src/host.ts",
+        "packages/topos-host/src/envelope.ts",
+        "packages/topos-core/src/model/client.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "windowsTests": [
+        "test/host/message-lifecycle-attach.test.ts",
+        "test/host/message-lifecycle-run.test.ts"
+      ],
+      "tests": [
+        "test/host/message-lifecycle-attach.test.ts",
+        "test/host/message-lifecycle-run.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-app/src/app/composition/live-state.ts"],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/app/composition/message-lifecycle.test.ts"],
+      "tests": ["test/app/composition/message-lifecycle.test.ts"]
+    },
+    {
+      "sources": [
         "packages/topos-host/src/host.ts",
         "packages/topos-host/src/presentation-recovery"
       ],

@@ -33,12 +33,13 @@ interface PendingLike {
 export function keepLatestPending<T>(
   items: readonly T[],
   eventOf: (item: T) => PendingLike | undefined,
+  scopeOf: (item: T) => unknown = () => undefined,
 ): T[] {
   const latest = new Map<string, T>();
   const callIdOf = (item: T): string | undefined => {
     const event = eventOf(item);
     return event?.type === 'tool.pending' && typeof event.callId === 'string'
-      ? event.callId
+      ? JSON.stringify([scopeOf(item), event.callId])
       : undefined;
   };
   for (const item of items) {

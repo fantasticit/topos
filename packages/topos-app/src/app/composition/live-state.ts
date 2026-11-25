@@ -600,10 +600,22 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     return envelope.frames.reduce<LiveState>(
       (next, frame) =>
         applyOneFrame(next, envelope.sessionId, frame, envelope.replay === true, batch),
-      state,
+      envelope.replay === true ? beforeHistorySnapshot(state, envelope.sessionId) : state,
     );
   }
   return applyOneFrame(state, envelope.sessionId, envelope.frame, envelope.replay === true);
+}
+
+/** 冷回放是权威历史前缀；清除旧投影后由后续内存补发接上实时后缀。 */
+function beforeHistorySnapshot(state: LiveState, sessionId: string): LiveState {
+  const materializationPendingSessions = new Set(state.materializationPendingSessions);
+  materializationPendingSessions.delete(sessionId);
+  return {
+    ...state,
+    transcripts: { ...state.transcripts, [sessionId]: emptyTranscript() },
+    runs: { ...state.runs, [sessionId]: [] },
+    materializationPendingSessions,
+  };
 }
 
 /** 折一帧。`replay` 说的是"这是历史，不是刚发生的事"（判据见下面那两处）。 */

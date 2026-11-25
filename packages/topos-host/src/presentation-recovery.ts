@@ -16,7 +16,7 @@ import {
   MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE,
 } from '@topos/core/protocol';
 
-import { deliverEnvelope } from './envelope.js';
+import { deliverEnvelope, deliverScopedEnvelope } from './envelope.js';
 import { memoryReceiptKeys, receivedMaterializations } from './presentation-recovery-receipts.js';
 import type { HistoryReplaySnapshot } from './history-replay.js';
 import type { ToposHost } from './host.js';
@@ -40,6 +40,7 @@ interface ListenerPosition {
   tail: number;
   materializationStatus: HistoryReplaySnapshot['materializationStatus'];
   attached: boolean;
+  readonly receiptKeys: Set<string>;
   token?: symbol;
 }
 
@@ -50,12 +51,24 @@ type RecoveryResult =
 export interface PresentationRecoveryDeps {
   readonly workspaceIdOf: (sessionId: string) => string | null;
   readonly workspaceOf: (workspaceId: string) => Promise<WorkspaceContext>;
-  readonly broadcast: (sessionId: string, envelope: AgentEnvelope) => readonly Target[];
+  readonly broadcast: (
+    sessionId: string,
+    envelope: AgentEnvelope,
+    accepts?: (target: Target) => boolean,
+  ) => readonly Target[];
   readonly targeted: (target: Target, envelope: AgentEnvelope) => boolean;
   readonly diagnose: (message: string) => void;
 }
 
 export interface PresentationRecoveryCoordinator {
+  broadcast(
+    listeners: Iterable<Target>,
+    attached: ReadonlyMap<Target, ReadonlySet<string>>,
+    sessionId: string,
+    envelope: AgentEnvelope,
+    accepts?: (target: Target) => boolean,
+  ): readonly Target[];
+  deliverMemory(sessionId: string, target: Target, frames: readonly unknown[]): void;
   replayed(sessionId: string, target: Target, snapshot: HistoryReplaySnapshot | undefined): void;
   schedule(sessionId: string, target: Target, memoryFrames?: readonly unknown[]): Promise<void>;
   detach(sessionId: string, target: Target): void;
@@ -103,6 +116,40 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
   private disposed = false;
 
   constructor(private readonly deps: PresentationRecoveryDeps) {}
+
+  broadcast(
+    listeners: Iterable<Target>,
+    attached: ReadonlyMap<Target, ReadonlySet<string>>,
+    sessionId: string,
+    envelope: AgentEnvelope,
+    accepts?: (target: Target) => boolean,
+  ): readonly Target[] {
+    const targets = deliverScopedEnvelope(listeners, attached, sessionId, envelope, accepts);
+    this.delivered(sessionId, targets, envelope);
+    return targets;
+  }
+
+  deliverMemory(sessionId: string, target: Target, frames: readonly unknown[]): void {
+    const envelope = { type: 'frames' as const, sessionId, frames };
+    if (frames.length > 0 && this.deps.targeted(target, envelope)) {
+      this.delivered(sessionId, [target], envelope);
+    }
+  }
+
+  private delivered(sessionId: string, targets: readonly Target[], envelope: AgentEnvelope): void {
+    let frames: readonly unknown[] = [];
+    if (envelope.type === 'frames') {
+      frames = envelope.frames;
+    }
+    if (envelope.type === 'frame') {
+      frames = [envelope.frame];
+    }
+    const keys = memoryReceiptKeys(frames);
+    for (const target of targets) {
+      const position = this.positionOf(target, sessionId);
+      keys.forEach((key) => position.receiptKeys.add(key));
+    }
+  }
 
   replayed(sessionId: string, target: Target, snapshot: HistoryReplaySnapshot | undefined): void {
     if (snapshot === undefined) {
@@ -194,6 +241,7 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
     const position = this.positionOf(target, sessionId);
     position.attached = true;
     position.token ??= Symbol(sessionId);
+    memoryReceiptKeys(memoryFrames).forEach((key) => position.receiptKeys.add(key));
     const handshake: AttachHandshake = {
       token: position.token,
       target,
@@ -202,7 +250,7 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
         materializationStatus: position.materializationStatus,
       },
       position,
-      receiptKeys: memoryReceiptKeys(memoryFrames),
+      receiptKeys: position.receiptKeys,
       deliveredThrough: position.tail,
     };
     const active = this.handshakes.get(sessionId) ?? new Set<AttachHandshake>();
@@ -215,7 +263,12 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
     const positions = this.positions.get(target) ?? new Map<string, ListenerPosition>();
     const position =
       positions.get(sessionId) ??
-      ({ tail: 0, materializationStatus: 'none', attached: false } satisfies ListenerPosition);
+      ({
+        tail: 0,
+        materializationStatus: 'none',
+        attached: false,
+        receiptKeys: new Set<string>(),
+      } satisfies ListenerPosition);
     positions.set(sessionId, position);
     this.positions.set(target, positions);
     return position;
@@ -234,13 +287,30 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
   private broadcastProjection(
     sessionId: string,
     records: readonly StoredRecord<SessionEvent>[],
+    allRecords: readonly StoredRecord<SessionEvent>[],
   ): void {
     if (this.disposed) {
       return;
     }
-    const delivered = this.deps.broadcast(sessionId, projectionEnvelope(sessionId, records));
     const through = records.at(-1)?.seq ?? 0;
-    for (const target of delivered) {
+    const skipped: Target[] = [];
+    const delivered = this.deps.broadcast(
+      sessionId,
+      projectionEnvelope(sessionId, records),
+      (target) => {
+        const received = receivedMaterializations(
+          allRecords,
+          [records],
+          this.positionOf(target, sessionId).receiptKeys,
+        );
+        if (received.has(through)) {
+          skipped.push(target);
+          return false;
+        }
+        return true;
+      },
+    );
+    for (const target of [...delivered, ...skipped]) {
       const position = this.positionOf(target, sessionId);
       position.tail = Math.max(position.tail, through);
       this.handshakes.get(sessionId)?.forEach((one) => {
@@ -280,13 +350,29 @@ class DefaultPresentationRecoveryCoordinator implements PresentationRecoveryCoor
         return { status: 'missing' };
       }
       const registry = createRegistry();
+      const batches: (readonly StoredRecord<SessionEvent>[])[] = [];
       registry.events.on(SESSION_EVENT_APPENDED, ({ records }) => {
-        this.broadcastProjection(sessionId, records);
+        batches.push(records);
       });
-      await recoverPendingToolPresentations({
-        log: openSessionLog({ store: workspace.events, sessionId, events: registry.events }),
-        events: () => this.broadcastState(sessionId, 'recovered'),
-      });
+      const log = openSessionLog({ store: workspace.events, sessionId, events: registry.events });
+      let recovered = false;
+      try {
+        await recoverPendingToolPresentations({
+          log,
+          events: () => {
+            recovered = true;
+          },
+        });
+      } finally {
+        // 完成批次需要原运行的归属；部分成功后失败也交付已落盘的批次。
+        if (batches.length > 0) {
+          const records = await log.records();
+          batches.forEach((batch) => this.broadcastProjection(sessionId, batch, records));
+        }
+      }
+      if (recovered) {
+        this.broadcastState(sessionId, 'recovered');
+      }
       return { status: 'ready', workspace };
     } catch (error: unknown) {
       if (this.disposed) {
@@ -405,7 +491,7 @@ export function createHostPresentationRecovery(host: ToposHost): PresentationRec
     workspaceIdOf: (sessionId) =>
       host.sessions.get(sessionId)?.workspaceId ?? host.selectedWorkspaceId,
     workspaceOf: (workspaceId) => host.workspaceOf(workspaceId),
-    broadcast: (sessionId, envelope) => host.deliverScoped(sessionId, envelope),
+    broadcast: (sessionId, envelope, accepts) => host.deliverScoped(sessionId, envelope, accepts),
     targeted: (target, envelope) => deliverEnvelope(target, envelope),
     diagnose: (message) => process.stderr.write(`[topos-host] ${message}\n`),
   });
