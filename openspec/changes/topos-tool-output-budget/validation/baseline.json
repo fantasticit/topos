@@ -1,0 +1,44 @@
+{
+  "transport": "scripted, no remote model",
+  "fixtures": [
+    {
+      "name": "ascii-500-lines",
+      "batchSize": 1,
+      "windowTokens": 8192,
+      "rawCodeUnits": 14779,
+      "rawUtf8Bytes": 14779,
+      "status": "ok",
+      "modelCalls": 2,
+      "framedCodeUnits": 1243,
+      "framedUtf8Bytes": 1273,
+      "estimatedTextTokens": 425,
+      "allOriginalsRecoverable": true
+    },
+    {
+      "name": "multilingual",
+      "batchSize": 6,
+      "windowTokens": 8192,
+      "rawCodeUnits": 39000,
+      "rawUtf8Bytes": 72000,
+      "status": "ok",
+      "modelCalls": 2,
+      "framedCodeUnits": 4243,
+      "framedUtf8Bytes": 6733,
+      "estimatedTextTokens": 2245,
+      "allOriginalsRecoverable": true
+    },
+    {
+      "name": "escaped-output",
+      "batchSize": 6,
+      "windowTokens": 8192,
+      "rawCodeUnits": 48000,
+      "rawUtf8Bytes": 48000,
+      "status": "ok",
+      "modelCalls": 2,
+      "framedCodeUnits": 6553,
+      "framedUtf8Bytes": 6733,
+      "estimatedTextTokens": 2245,
+      "allOriginalsRecoverable": true
+    }
+  ]
+}

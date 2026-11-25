@@ -263,3 +263,7 @@ export {
   assertOrderAllowed,
   createPromptRegistry,
 } from '../prompt/section.js';
+
+export { TOOLS_OUTPUT_POLICY, fitsToolOutput } from '../loop/tool-output.js';
+export type { ToolOutputPolicy } from '../loop/tool-output.js';
+export type { ToolOutputBudget } from '../tools/types.js';

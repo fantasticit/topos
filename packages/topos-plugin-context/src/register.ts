@@ -58,6 +58,7 @@ function attachSpill({ run, config }: RunInterceptorContext): Disposer | undefin
   return attachSpillPolicy({
     bus: runtime.registry.events,
     blobs: runtime.blobs,
+    runId: run.runId,
     ...(spill.outputLimit === undefined ? {} : { limit: spill.outputLimit }),
   });
 }

@@ -1,0 +1,58 @@
+[
+  {
+    "name": "batch-budget",
+    "file": "packages/topos-core/src/loop/tool-output.ts",
+    "command": [
+      "pnpm",
+      "--filter",
+      "@topos/core",
+      "exec",
+      "vitest",
+      "run",
+      "test/loop/tool-output.test.ts"
+    ],
+    "exitCode": 1,
+    "failedTests": 1,
+    "sha256Before": "1456be354f6de10b1c2301af70ea5c55c785d4855649bdf28df152fbfcfc4016",
+    "sha256After": "1456be354f6de10b1c2301af70ea5c55c785d4855649bdf28df152fbfcfc4016",
+    "restored": true
+  },
+  {
+    "name": "duplicate-preview",
+    "file": "packages/topos-core/src/loop/tool-output.ts",
+    "command": [
+      "pnpm",
+      "--filter",
+      "@topos/plugin-context",
+      "exec",
+      "vitest",
+      "run",
+      "test/spill-policy.test.ts",
+      "-t",
+      "工具已有全文引用"
+    ],
+    "exitCode": 1,
+    "failedTests": 1,
+    "sha256Before": "1456be354f6de10b1c2301af70ea5c55c785d4855649bdf28df152fbfcfc4016",
+    "sha256After": "1456be354f6de10b1c2301af70ea5c55c785d4855649bdf28df152fbfcfc4016",
+    "restored": true
+  },
+  {
+    "name": "page-cursor",
+    "file": "packages/topos-plugin-context/src/blob-read-page.ts",
+    "command": [
+      "pnpm",
+      "--filter",
+      "@topos/plugin-context",
+      "exec",
+      "vitest",
+      "run",
+      "test/blob-read-budget.test.ts"
+    ],
+    "exitCode": 1,
+    "failedTests": 1,
+    "sha256Before": "f68bc489a90ebdedc00473f2b818143028c838c617663fdafe3b056ff71bf4db",
+    "sha256After": "f68bc489a90ebdedc00473f2b818143028c838c617663fdafe3b056ff71bf4db",
+    "restored": true
+  }
+]

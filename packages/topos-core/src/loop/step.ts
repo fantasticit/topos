@@ -42,6 +42,7 @@ import {
 } from './failure.js';
 import { resolveInlineMedia } from './inline-media.js';
 import { dispatchToolCalls } from './pipeline.js';
+import { toolOutputUsage } from './tool-output.js';
 import {
   appendPresentedAssistantMessage,
   recoverToolPresentationReceipts,
@@ -49,7 +50,7 @@ import {
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
 import { shouldFinalize, toolSignal } from './time-budget.js';
-import { historyForRequest, outputForHistory, retryHistory } from './window.js';
+import { historyForRequest, retryHistory } from './window.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -163,16 +164,19 @@ function truncatedTooOften(
  * 那次让运行停下的工具调用就不会出现在历史里，而它恰恰是排障时最想看的一条。
  */
 async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Promise<boolean> {
-  const recorded = await Promise.all(
-    outcomes.map(async (outcome) =>
-      resultEventOf({
-        ...outcome,
-        result: await outputForHistory(state, outcome.result, outcomes.length),
-      }),
-    ),
-  );
+  const recorded = outcomes.map(resultEventOf);
   await state.options.log.append(recorded);
+  await note(state, 'topos.model.tool-output-budget', JSON.stringify(toolOutputUsage(outcomes)));
   state.toolOutcomes.push(...outcomes);
+  if (outcomes.some((outcome) => outcome.outputBudgetExceeded)) {
+    state.failure = {
+      code: 'TOOL_OUTPUT_BUDGET_EXCEEDED',
+      message:
+        '工具结果已记录，但必要的输出说明与信封超过可用上下文额度，请减少并行数量或增大模型窗口后继续。',
+      retryable: false,
+    };
+    return true;
+  }
 
   const impossible = outcomes.find((outcome) => isFatalFailure(outcome.failure));
   if (impossible !== undefined) {
@@ -725,6 +729,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
   }
 
   const executed = await dispatchToolCalls(toolCalls, {
+    contextWindowTokens: state.options.contextWindowTokens,
     runId: state.options.runId,
     tools: advertisedTools(state),
     ...(state.options.toolDeferral === undefined

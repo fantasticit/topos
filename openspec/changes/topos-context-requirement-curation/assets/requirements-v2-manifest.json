@@ -1,0 +1,31 @@
+{
+  "version": "v2",
+  "date": "2026-11-24",
+  "status": "第二轮评审未通过的历史探索稿，非实施依据、非产品截图",
+  "source": "requirements-v2.html",
+  "sourceSha256": "c8c57e839c8abd16c209b5576e3c5adc03594e2f13a13c96cde3dd9e4b10d566",
+  "render": "Chromium via ego-browser; CSS pixel scale",
+  "images": [
+    {
+      "file": "requirements-v2-light.png",
+      "width": 1100,
+      "height": 3000,
+      "sha256": "d19250859c228f4a0b26ef5f89f48fd2240890de13d2e8d0ef5ab4ff5d4109e1",
+      "theme": "light"
+    },
+    {
+      "file": "requirements-v2-dark.png",
+      "width": 1100,
+      "height": 3000,
+      "sha256": "33817c3f6c1e9b78c922694127d193f2a5c4e10a7a6dc4e8503b538b8f1314ef",
+      "theme": "dark"
+    },
+    {
+      "file": "requirements-v2-narrow.png",
+      "width": 430,
+      "height": 3000,
+      "sha256": "aba917d4565ca03a4465959f286308415340d37002a4d1b4d717e7586c61a7e0",
+      "theme": "light"
+    }
+  ]
+}

@@ -310,6 +310,8 @@ export const LOOP_ERROR_CODES = [
    * 这一档的下一步是"把单次输出放大，或让任务分段写"——同一句建议对另一半是错的。
    */
   'TOOL_INPUT_TRUNCATED',
+  /** 必要结果说明及信封无法容纳，保留结果但不再调用模型。 */
+  'TOOL_OUTPUT_BUDGET_EXCEEDED',
   /** 模型调用最终失败（重试与降级都用尽）。 */
   'MODEL_CALL_FAILED',
   /** 运行被中止。 */

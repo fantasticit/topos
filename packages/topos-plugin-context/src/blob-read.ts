@@ -12,9 +12,8 @@
  *  2. **拒绝不得泄露对象是否存在。** 否则拿定位符挨个试就能问出别的会话往库里放过
  *     什么。因此未记录的定位符在**任何一次对象库访问之前**就被挡下，回答的措辞
  *     也与「压根不存在」逐字相同——连一次时序差异都不留。
- *  3. **工具不自己截断。** 不给范围就返回从起点到末尾的全文，截断仍然只发生在
- *     `tools.post-execute` 的溢出策略上。回读因此不是绕过截断的后门：一次贪心的
- *     全量回读会被同一条策略重新截断并重新溢出。
+ *  3. **回读共用分发层的输出额度。** 先形成完整的有界页再返回，页头坐标与
+ *     实际正文一致，复用原件引用；不把页头和预览再次保存成“全文”。
  *  4. **越界是入参错误，走返回值。** 与整个工具面同一条铁律（见 `types.ts` 头部）：
  *     模型给错范围是它自己能改对的事，抛出去只会被裹成一句泛化的「工具失败」。
  */
@@ -29,15 +28,11 @@ import type {
 } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 import { messageOf } from '@topos/core/tool-guard';
+import { readBlobPage } from './blob-read-page.js';
 
 export const BLOB_READ_TOOL_NAME = 'blob_read';
 
-/** 还有后续时的提示前缀，后面紧跟续读起点。**导出**是为了让调用方与用例认它而不是认文案。 */
-export const BLOB_MORE_NOTE = '还有后续内容，续读请把 offset 设为';
-
-/** 已经读到末尾时的提示。与上面那句互斥出现。 */
-export const BLOB_END_NOTE = '已到内容末尾，没有后续。';
-
+export { BLOB_MORE_NOTE, BLOB_END_NOTE } from './blob-read-page.js';
 /**
  * `length` 的说明要写出再次截断的阈值：模型据此决定每段取多大。
  * 阈值由装配方给（与溢出策略同一个数），工具自己不知道也不该猜。
@@ -45,12 +40,12 @@ export const BLOB_END_NOTE = '已到内容末尾，没有后续。';
 function schemaOf(outputLimit: number | undefined): ToolInputSchema {
   const again =
     outputLimit === undefined
-      ? '单次返回过长会再次被截断，大内容请分段读。'
-      : `单次返回超过约 ${String(outputLimit)} 字符会再次被截断，大内容请分段读。`;
+      ? '返回受当前输出额度限制，请按响应的字节范围续读。'
+      : `默认页额度约 ${String(outputLimit)} 个 UTF-16 码元，实际还受并行批次预算限制。`;
   return {
     properties: {
       length: {
-        description: `本次最多返回多少字节，缺省读到末尾。${again}必须是正整数。`,
+        description: `本次最多返回多少字节，缺省按当前输出额度分页。${again}必须是正整数。`,
         type: 'integer',
       },
       locator: {
@@ -153,65 +148,6 @@ export function createSessionRecordedLocators(source: RecordedLocatorSource): Re
   };
 }
 
-/** UTF-8 续字节（10xxxxxx）：落在这里说明位置切在一个字符中间。 */
-function isContinuation(byte: number): boolean {
-  return (byte & 0xc0) === 0x80;
-}
-
-/** 从 `index` 向后找到最近的字符起点（越过全部续字节）。 */
-function forwardBoundary(bytes: Uint8Array, index: number): number {
-  let cursor = index;
-  while (cursor < bytes.length && isContinuation(bytes[cursor] ?? 0)) {
-    cursor += 1;
-  }
-  return cursor;
-}
-
-/** 从 `index` 向前退到最近的字符起点。 */
-function backwardBoundary(bytes: Uint8Array, index: number): number {
-  let cursor = index;
-  while (cursor > 0 && cursor < bytes.length && isContinuation(bytes[cursor] ?? 0)) {
-    cursor -= 1;
-  }
-  return cursor;
-}
-
-interface ByteRange {
-  readonly from: number;
-  readonly to: number;
-}
-
-/**
- * 把请求的字节区间对齐到字符边界。
- *
- * 按字节切是因为**记进日志的大小就是字节数**：换成字符口径，模型拿着「共 600 字节」
- * 去请求偏移，两套坐标当场对不上。代价是范围可能切在多字节字符中间，于是这里
- * 两头都向内收——直接解码半个字符只会在预览里塞进替换字符，模型看到的是坏字。
- *
- * **但收缩不得收成空的**：起点在字符中间、长度又不足一个字符时，返回零字节会让
- * 按「上次报的续读起点」循环取回的模型原地打转，永远读不完。所以至少给出起点处
- * 那一个完整字符，并如实报告实际返回的区间。
- */
-function alignToChars(bytes: Uint8Array, from: number, to: number): ByteRange {
-  const start = forwardBoundary(bytes, from);
-  if (start >= bytes.length) {
-    return { from: bytes.length, to: bytes.length };
-  }
-  const oneChar = forwardBoundary(bytes, start + 1);
-  return { from: start, to: Math.max(backwardBoundary(bytes, to), oneChar) };
-}
-
-/**
- * 说明行放在**正文最前面**。
- *
- * 与 `Bash` 把退出码放第一行同理：截断从尾部下刀，放在末尾的说明会被截掉，
- * 而模型恰恰要靠这一行知道自己看到的是多大一片、还要不要接着读。
- */
-function headerOf(locator: BlobLocator, total: number, range: ByteRange): string {
-  const tail = range.to < total ? `${BLOB_MORE_NOTE} ${range.to}。` : BLOB_END_NOTE;
-  return `[定位符 ${locator}：完整内容共 ${total} 字节；本次返回字节区间 [${range.from}, ${range.to})，共 ${range.to - range.from} 字节。${tail}]`;
-}
-
 /**
  * 未记录的定位符统一用这一句回绝。
  *
@@ -243,7 +179,7 @@ function integerField(
 
 export interface BlobReadToolOptions {
   readonly locators: RecordedLocators;
-  /** 溢出策略的单条输出上限（字符）；只用来告诉模型每段取多大，工具自己不截断。 */
+  /** 溢出策略的单条输出上限（字符）；回读的默认页额度；本次调用的分发预算优先。 */
   readonly outputLimit?: number | undefined;
 }
 
@@ -280,27 +216,24 @@ export function createBlobReadTool(options: BlobReadToolOptions): Tool {
         return toolFailure('invalid-input', outOfRangeNote(from, recorded));
       }
 
-      let content: Uint8Array;
       try {
-        content = await context.blobs.get(locator);
+        const page = await readBlobPage(locator, from, length.value, context, options.outputLimit);
+        if (page.kind === 'out-of-range') {
+          return toolFailure('invalid-input', outOfRangeNote(from, page.total));
+        }
+        if (page.kind === 'budget-exceeded') {
+          return toolFailure(
+            'invalid-input',
+            '当前输出额度不足以容纳原文读取说明及一个完整字符，请减少并行读取数量后继续。',
+          );
+        }
+        return page.result;
       } catch (error) {
-        // 记录在案却读不出来，多半是内容被保留策略清掉了。**说清楚是内容没了**，
-        // 而不是回到那句「不在记录里」——后者会让模型以为自己记错了定位符，反复去猜。
         return toolFailure(
           'read-failed',
           `定位符 ${locator} 的内容已无法读取：${messageOf(error)}`,
         );
       }
-
-      const total = content.byteLength;
-      if (from > total) {
-        return toolFailure('invalid-input', outOfRangeNote(from, total));
-      }
-      const requestedTo = length.value === undefined ? total : Math.min(from + length.value, total);
-      const range = alignToChars(content, from, requestedTo);
-      const text = new TextDecoder().decode(content.subarray(range.from, range.to));
-      // 全文原样返回：超阈时的截断与再次溢出都由拦截点上的策略负责。
-      return { ok: true, output: `${headerOf(locator, total, range)}\n${text}` };
     },
   };
 }

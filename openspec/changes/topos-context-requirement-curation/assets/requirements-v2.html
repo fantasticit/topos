@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>有效要求整理 事前设计初稿 v2</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; color: hsl(var(--foreground)); background: hsl(var(--background)); font: 15px/1.65 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
+      main { width: min(100% - 64px, 1000px); margin: 40px auto; }
+      header { margin: 0 0 32px; }
+      h1 { font-size: 27px; font-weight: 640; margin: 6px 0; }
+      p { margin: 8px 0; }
+      .meta, .hint { color: hsl(var(--subtle)); font-size: 13px; }
+      .screen { margin: 0 0 32px; }
+      .screen > h2 { font-size: 14px; font-weight: 550; margin: 0 0 10px; color: hsl(var(--subtle)); }
+      .window { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 18px; overflow: hidden; }
+      .bar { padding: 12px 24px; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .history { padding: 22px 32px 18px; }
+      .history p { margin: 0; }
+      .status { color: hsl(var(--subtle)); font-size: 13px; margin-top: 6px; }
+      .composer { margin: 0 24px 24px; border: 1px solid hsl(var(--border)); border-radius: 14px; padding: 22px 24px; }
+      h3 { font-size: 19px; font-weight: 600; line-height: 1.4; margin: 0 0 6px; }
+      .field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 10px; }
+      input[type='number'] { width: 80px; }
+      input[type='number'], select { padding: 7px 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; color: inherit; background: hsl(var(--card)); font: inherit; }
+      .quote { margin: 12px 0; padding: 12px 16px; border-left: 2px solid hsl(var(--border)); background: hsl(var(--background)); }
+      .quote p { margin: 0; }
+      .options { display: grid; gap: 0; margin: 16px 0 12px; }
+      .option { display: flex; align-items: flex-start; gap: 10px; padding: 11px 0; border-top: 1px solid hsl(var(--border)); }
+      .option input { accent-color: hsl(var(--foreground)); width: 16px; height: 16px; margin: 5px 0 0; flex: none; }
+      .option label { flex: 1; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      button { min-height: 36px; padding: 6px 14px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); color: inherit; font: inherit; font-size: 14px; }
+      button.primary { background: hsl(var(--foreground)); color: hsl(var(--card)); border-color: hsl(var(--foreground)); }
+      :focus-visible { outline: 2px solid hsl(var(--brand)); outline-offset: 3px; }
+      .outcome { margin: 16px 0 0; font-size: 13px; color: hsl(var(--subtle)); }
+      footer { color: hsl(var(--subtle)); font-size: 13px; }
+      @media (max-width: 600px) {
+        main { width: calc(100% - 24px); margin: 24px auto; }
+        h1 { font-size: 23px; }
+        .bar { padding: 10px 16px; }
+        .history { padding: 18px 16px; }
+        .composer { margin: 0 10px 12px; padding: 18px 14px; }
+        .actions { flex-direction: column; }
+        button { min-height: 42px; text-align: center; }
+        .field { gap: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="meta">事前设计初稿 · v2 · 2026-11-24 · 待确认</div>
+        <h1>继续工作前，明确仍需保留的要求</h1>
+        <p class="hint">合成示例。Q1～Q3 是可选路径，Q4 是过期状态；当前只交付设计，未接入产品。</p>
+      </header>
+      <section class="screen">
+        <h2>Q1 · 将选定原文范围确认为参考资料</h2>
+        <div class="window">
+          <div class="bar">对话 · 调查并修复当前问题</div>
+          <div class="history"><p>继续前需要整理本次输入。</p><div class="status">待发内容已保留。尚未移出任何要求。</div></div>
+          <div class="composer">
+            <h3>这部分内容是否仅作参考资料？</h3>
+            <p class="hint">只有您确认的范围会移出要求集合，其余正文继续保留。</p>
+            <div class="field"><label for="source">原始消息</label><select id="source"><option>本次输入</option></select></div>
+            <div class="field"><label for="from">第</label><input id="from" type="number" value="20" /><label for="to">至</label><input id="to" type="number" value="180" /><span>行</span></div>
+            <div class="quote"><p>以下是运行记录与环境信息……</p><p class="hint">已选择第 20～180 行，共 161 行。完整原文可按页查看。</p></div>
+            <div class="actions"><button class="primary">确认仅作参考资料</button><button>取消，保留全部要求</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="screen">
+        <h2>Q2 · 用户调整后的提交前状态 · 初始状态保留全部</h2>
+        <div class="window">
+          <div class="bar">对话 · 调查并修复当前问题</div>
+          <div class="history"><p>本次要求已超出当前模型可处理的范围。</p><div class="status">请选择继续保留的要求，未保留的内容仍可从历史查阅。</div></div>
+          <div class="composer">
+            <h3>本次继续遵循哪些要求？</h3>
+            <div class="options">
+              <div class="option"><input id="a" type="checkbox" checked /><label for="a">保留原始数据，不删除已有记录。</label></div>
+              <div class="option"><input id="b" type="checkbox" checked /><label for="b">修改后提供验证结果；没有运行的检查需要明确说明。</label></div>
+              <div class="option"><input id="c" type="checkbox" /><label for="c">先完成上一阶段的比较报告。</label></div>
+            </div>
+            <p class="outcome">确认后保留 2 条要求，归档 1 条。本次预计可以继续。</p>
+            <div class="actions"><button class="primary">确认调整并继续</button><button>取消，不改变要求</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="screen">
+        <h2>Q3 · 用户主动结束旧范围 · 新范围不自动继承全部要求</h2>
+        <div class="window">
+          <div class="bar">对话 · 开始下一阶段</div>
+          <div class="history"><p>您选择结束之前的要求范围。</p><div class="status">请选择仍需适用的内容。提交前原范围保持有效。</div></div>
+          <div class="composer">
+            <h3>哪些要求需要继续保留？</h3>
+            <div class="options">
+              <div class="option"><input id="d" type="checkbox" checked /><label for="d">后续步骤仍需保留原始数据。</label></div>
+              <div class="option"><input id="e" type="checkbox" /><label for="e">使用上一阶段的临时参数。</label></div>
+            </div>
+            <p class="hint">未保留的要求仅退出本次工作，历史记录不会删除，也不会写入长期记忆。</p>
+            <div class="actions"><button class="primary">结束旧范围并继续</button><button>返回，不结束范围</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="screen">
+        <h2>Q4 · 新消息使整理方案过期 · 不能继续提交旧选择</h2>
+        <div class="window">
+          <div class="bar">对话 · 调查并修复当前问题</div>
+          <div class="history"><p>已收到您补充的新要求。</p><div class="status">待发输入和原有要求均已保留。</div></div>
+          <div class="composer">
+            <h3>内容已变化，请重新确认</h3>
+            <p>本次调整尚未生效。请查看最新内容后，再决定保留哪些要求。</p>
+            <div class="actions"><button class="primary">重新查看当前内容</button><button>取消，保持原样</button></div>
+            <p class="outcome">若保存失败：保留本次选择并显示重试入口；保存过程中提交禁用，不重复写入决定。</p>
+          </div>
+        </div>
+      </section>
+      <footer>各屏均在输入区唯一作答；历史记录不再展示相同表单。保存失败保留选择，内容变化要求重新确认，取消保留待发输入。</footer>
+    </main>
+  </body>
+</html>
