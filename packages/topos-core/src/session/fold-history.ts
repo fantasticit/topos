@@ -1,3 +1,5 @@
+import { inspectProjectionMaterialization } from './projection-materialization.js';
+import { projectionFor } from './source-projection.js';
 /** 机械收据保留用户身份，片段折叠只引用原始来源，不归纳活动状态。 */
 import type { BlobStore, StoredRecord } from '../store/types.js';
 import { userReceiptOf, segmentReceiptOf } from './source-receipts.js';
@@ -144,6 +146,7 @@ export function segmentGroups(
     ...(options.protectedSources ?? []),
   ]);
   const bySeq = new Map(records.map((record) => [record.seq, record]));
+  const materialized = inspectProjectionMaterialization(records);
   const groups: SourceRef[][] = [];
   let group: SourceRef[] = [];
   const flush = () => {
@@ -156,6 +159,11 @@ export function segmentGroups(
     const seq = message.origin.seq;
     const record = bySeq.get(seq);
     if (!record || seq >= start || message.role === 'system') {
+      flush();
+      continue;
+    }
+    // 旧摘要是缺少原文的边界，不能进入新的原始片段或阻断其后的合法回收。
+    if (projectionFor(record.value, materialized.modelByTarget.get(seq))?.kind === 'replace') {
       flush();
       continue;
     }

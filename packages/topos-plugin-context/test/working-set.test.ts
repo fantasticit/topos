@@ -258,3 +258,86 @@ it('后台生成期间取消后不提交，超时或无效摘要不会形成活�
     off();
   }
 });
+
+it('旧前缀摘要是不可再归纳的边界，旧长正文仍能在真实请求中折叠后继续', async () => {
+  a = await makeAgentFixture({ attempts: [textStep('继续完成')], runId: 'r' });
+  const target = a;
+  const original = 'x'.repeat(30000);
+  const read = createBlobReadTool({
+    locators: createSessionRecordedLocators(target.session.log, { runId: 'r' }),
+  });
+  const agent = target.agent({
+    systemPrompt: false,
+    contextWindowTokens: 8192,
+    maxOutputTokens: 1024,
+    toolExtensions: [() => [read]],
+    toolFinalizers: [(tools) => tools.filter((tool) => tool.name === 'blob_read')],
+  });
+  await target.session.log.append([
+    {
+      type: 'extension',
+      extType: 'fixture.old-summary',
+      payload: {},
+      modelProjection: {
+        version: 1,
+        kind: 'operation',
+        operation: {
+          kind: 'replace',
+          role: 'user',
+          replacesThroughSeq: 0,
+          content: [{ kind: 'text', text: '旧摘要边界：更早原文不完整。' }],
+        },
+      },
+    },
+    { type: 'user.message', text: original },
+    { type: 'assistant.message', text: '旧交互结束' },
+  ]);
+  const llm = createFakeModelClient({ texts: [JSON.stringify(facts)] });
+  const off = attachWorkingSet({
+    bus: target.runtime.registry.events,
+    log: target.session.log,
+    blobs: target.runtime.blobs,
+    llm,
+    model: 'fixture',
+    lifecycleId: 'l',
+    audience: { runId: 'r' },
+    limitTokens: 8192,
+  });
+  const spill = attachSpillPolicy({
+    bus: target.runtime.registry.events,
+    runId: 'r',
+    blobs: target.runtime.blobs,
+    historicalReceipts: true,
+  });
+  try {
+    const result = await agent.start({ input: userInput('当前输入必须完整') });
+    expect(result.status).toBe('ok');
+    expect(target.transport.requests).toHaveLength(1);
+    const messages = target.transport.requests[0]!.messages;
+    expect(
+      messages.some((message) =>
+        message.content.some(
+          (block) => block.kind === 'text' && block.text === '旧摘要边界：更早原文不完整。',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      messages.some((message) =>
+        message.content.some((block) => block.kind === 'text' && block.text === '当前输入必须完整'),
+      ),
+    ).toBe(true);
+    const edits = (await target.session.log.records()).flatMap((record) =>
+      record.value.type === 'session.view-commit' ? record.value.edits : [],
+    );
+    const folded = edits.find((edit) => edit.kind === 'user');
+    if (folded?.kind !== 'user') {
+      throw Error('未折叠旧正文');
+    }
+    expect(new TextDecoder().decode(await target.runtime.blobs.get(folded.archive.locator))).toBe(
+      original,
+    );
+  } finally {
+    off();
+    spill();
+  }
+});
