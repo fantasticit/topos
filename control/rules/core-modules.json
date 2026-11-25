@@ -1,6 +1,16 @@
 {
   "vitest": [
     {
+      "sources": [
+        "packages/topos-app/src/features/conversation/model/transcript/transcript-rows.ts",
+        "packages/topos-app/src/features/conversation/model/transcript/transcript-speech.ts",
+        "packages/topos-app/src/features/conversation/model/transcript/transcript-turns.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/features/conversation/model/transcript-speech-order.test.ts"],
+      "tests": ["test/features/conversation/model/transcript-speech-order.test.ts"]
+    },
+    {
       "sources": ["packages/topos-core/package.json"],
       "workspace": "@topos/core",
       "windowsTests": ["test/package/"],

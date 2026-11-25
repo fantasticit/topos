@@ -15,7 +15,7 @@ import { type GuiRow } from './transcript-types.js';
  * 那一轮一行都还没有（或帧根本不带运行标识）时追加到末尾：那时没有更好的落点，
  * 而末尾至少是时序上正确的位置。
  *
- * ## 用户说的话是例外：它不属于任何一轮，永远落在末尾
+ * ## 用户输入与带署名的新发言按到达顺序追加
  *
  * 归位服务的是**迟到帧**——上一轮的成员帧在下一轮中途到达，要回到自己那一格。
  * 用户消息没有"自己那一格"：它是轮次的**分隔符**，把第二句归位到第一句之后，
@@ -39,7 +39,8 @@ export function insertRow(rows: readonly GuiRow[], row: GuiRow, runId?: string):
     return copy;
   }
   const owned = { ...row, runId };
-  if (row.role === 'user') {
+  // 新发言是对话中的独立消息；运行归属只供过程行归位，不能让消息越过其他发言者。
+  if (row.role === 'user' || row.speaker !== undefined) {
     copy.push(owned);
     return copy;
   }
