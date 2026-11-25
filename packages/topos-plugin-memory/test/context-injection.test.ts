@@ -301,3 +301,26 @@ describe('稀疏可见性与记忆快照', () => {
     }
   });
 });
+
+it('最新快照清空后工具步骤保持清空，不重注旧正文或重复清除记录', async () => {
+  const target = await fixture();
+  const dispose = attachMemoryContext({ run: target.run, repository: target.repository });
+  try {
+    await fireStep(target.process, 0, 0, '部署脚本怎么执行');
+    await fireStep(target.process, 1, 0, 'zqxv无匹配查询');
+    const before = contextEvents(
+      (await target.session.log.records()).map((record) => record.value),
+    );
+    expect(before).toHaveLength(2);
+    expect(before[0]?.payload.records).toHaveLength(1);
+    expect(before[1]?.payload.records).toEqual([]);
+    await fireStep(target.process, 1, 1);
+    const events = contextEvents(
+      (await target.session.log.records()).map((record) => record.value),
+    );
+    expect(events).toHaveLength(2);
+    expect(target.reads()).toBe(8);
+  } finally {
+    dispose();
+  }
+});

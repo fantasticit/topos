@@ -332,7 +332,8 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
       }
     }
     const current = cursor.latest;
-    if (current !== undefined && !cursor.fullyVisible) {
+    // 空快照已经清除槽位，没有需要恢复的正文。
+    if (current !== undefined && current.payload.text !== '' && !cursor.fullyVisible) {
       const appended = await log.append([memoryContextEvent(current.payload)]);
       cursor.latest = { seq: appended.to, payload: current.payload };
       cursor.fullyVisible = true;
