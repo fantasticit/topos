@@ -42,7 +42,9 @@ const { turnRunClosed } = await load(
 );
 
 function measure(name, fn) {
-  for (let i = 0; i < 3; i++) fn();
+  for (let i = 0; i < 3; i++) {
+    fn();
+  }
   const times = [];
   let result;
   for (let i = 0; i < 9; i++) {
@@ -51,14 +53,14 @@ function measure(name, fn) {
     times.push(performance.now() - start);
   }
   times.sort((a, b) => a - b);
-  console.log(
-    JSON.stringify({
+  process.stdout.write(
+    `${JSON.stringify({
       name,
       medianMs: times[4],
       hash: createHash('sha256')
         .update(JSON.stringify(result, (_k, v) => (v instanceof Set ? [...v] : v)))
         .digest('hex'),
-    }),
+    })}\n`,
   );
 }
 function history(count) {
@@ -97,7 +99,9 @@ for (const n of [64, 1024, 4096]) {
   const chunks = Array.from({ length: n }, () => 'x'.repeat(1024));
   measure(`cli-fragmented-${n}KiB`, () => {
     const splitter = createLineSplitter();
-    for (const chunk of chunks) splitter.push(chunk);
+    for (const chunk of chunks) {
+      splitter.push(chunk);
+    }
     return splitter.push('\n');
   });
 }
@@ -106,7 +110,9 @@ for (const n of [100, 10000, 100000]) {
   rows.push({ id: 'settled', kind: 'notice', runId: 'r', runStatus: 'ok' });
   measure(`app-settlement-${n}`, () => {
     let result;
-    for (let i = 0; i < 100; i++) result = turnRunClosed(rows, undefined);
+    for (let i = 0; i < 100; i++) {
+      result = turnRunClosed(rows, undefined);
+    }
     return result;
   });
 }

@@ -32,7 +32,9 @@ try {
       ).join('');
       assert.deepEqual(next.push(text), old.push(text));
       assert.deepEqual(newDrops, oldDrops);
-      if (random(9) === 0) assert.deepEqual(next.flush(), old.flush());
+      if (random(9) === 0) {
+        assert.deepEqual(next.flush(), old.flush());
+      }
     }
     assert.deepEqual(next.flush(), old.flush());
   }
@@ -51,14 +53,14 @@ try {
       (settlement >= 0 || historical !== undefined);
     assert.equal(turnRunClosed(rows, historical), expected);
   }
-  console.log(
-    JSON.stringify({
+  process.stdout.write(
+    `${JSON.stringify({
       cliScenarios: 2000,
       cliChunks: 100000,
       appScenarios: 10000,
       seed: 5293,
       result: 'passed',
-    }),
+    })}\n`,
   );
 } finally {
   unlinkSync(temporary);

@@ -25,13 +25,17 @@ try {
   await timed('store-cold-lastSeq', () => reader.lastSeq('sample'));
   await timed('store-warm-lastSeq-100', async () => {
     let seq = 0;
-    for (let i = 0; i < 100; i++) seq = await reader.lastSeq('sample');
+    for (let i = 0; i < 100; i++) {
+      seq = await reader.lastSeq('sample');
+    }
     return seq;
   });
   await store.append('sample', ['tail']);
   await timed('store-tail-read-after-5000', async () => {
     const values = [];
-    for await (const row of reader.read('sample', 5000)) values.push(row);
+    for await (const row of reader.read('sample', 5000)) {
+      values.push(row);
+    }
     return values;
   });
   const startup = [];
@@ -54,11 +58,15 @@ try {
   const manifest = JSON.parse(await readFile(path.join(dist, '.vite/manifest.json'), 'utf8'));
   const entry = Object.keys(manifest).find((key) => manifest[key].isEntry)!;
   const visited = new Set<string>();
-  function walk(key: string) {
-    if (visited.has(key)) return;
+  const walk = (key: string): void => {
+    if (visited.has(key)) {
+      return;
+    }
     visited.add(key);
-    for (const dep of manifest[key].imports ?? []) walk(dep);
-  }
+    for (const dep of manifest[key].imports ?? []) {
+      walk(dep);
+    }
+  };
   walk(entry);
   const staticJs = [];
   for (const key of visited) {
@@ -73,8 +81,8 @@ try {
     }
   }
   rows.push({ name: 'app-static-entry-js', entry, files: staticJs });
-  console.log(
-    JSON.stringify(
+  process.stdout.write(
+    `${JSON.stringify(
       {
         environment: {
           node: process.version,
@@ -86,7 +94,7 @@ try {
       },
       null,
       2,
-    ),
+    )}\n`,
   );
 } finally {
   await rm(root, { recursive: true, force: true });
