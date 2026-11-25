@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { runCli, createInProcessConnector } from '@topos/cli';
 // Cucumber 按场景绑定 this。
 /* eslint-disable prefer-arrow-callback */
 import assert from 'node:assert/strict';
@@ -76,13 +79,53 @@ Then('旧长正文被机械折叠且中段原文和纠正仍可恢复', async fu
   } finally {
     session.dispose();
   }
-  await this.receiptHost.archiveSession(sessionId);
+});
+
+Then('CLI 缺少恢复贡献时仍从原始记录继续', async function (this: WorkingSetWorld) {
+  assert(this.receiptRoot && this.receiptHost);
+  await this.receiptHost.dispose();
+  const catalog = path.join(this.receiptRoot, 'empty-context-catalog');
+  await mkdir(catalog);
+  await writeFile(
+    path.join(catalog, 'plugin-catalog.json'),
+    JSON.stringify({ version: 1, profile: 'cli', entries: [] }),
+  );
+  const next = model('reply');
+  const errors: string[] = [];
+  const code = await runCli(
+    ['run', '继续核对原文', '--session', sessionId, '--json'],
+    { out: () => {}, err: (value) => errors.push(value) },
+    {
+      env: {
+        TOPOS_HOME: this.receiptRoot,
+        TOPOS_USER: 'local',
+        TOPOS_WORKSPACE: workspaceId,
+        TOPOS_PLUGIN_CATALOG_ROOT: catalog,
+        TOPOS_MODEL_BASE_URL: 'http://127.0.0.1:9',
+        TOPOS_MODEL_API_KEY: 'test-key',
+        TOPOS_MODEL: 'bdd',
+        TOPOS_MODEL_CONTEXT_WINDOW: '1048576',
+      },
+      homedir: this.receiptRoot,
+      connect: createInProcessConnector({
+        modelTransport: next.transport,
+        homedir: this.receiptRoot,
+      }),
+    },
+  );
+  assert.equal(code, 0, errors.join('\n'));
+  assert.equal(next.requests.length, 1);
+  assert(JSON.stringify(next.requests[0]!.messages).includes(original));
+  assert(JSON.stringify(next.requests[0]!.messages).includes('319.45'));
+  const bare = openHost(this.receiptRoot, model('reply').transport);
+  this.receiptHost = bare;
+  bare.selectWorkspace(workspaceId);
+  await bare.archiveSession(sessionId);
   assert.equal(
-    (await this.receiptHost.listSessions(workspaceId)).some(
-      (entry) => entry.sessionId === sessionId,
-    ),
+    (await bare.listSessions(workspaceId)).some((entry) => entry.sessionId === sessionId),
     false,
   );
+  const workspace = await bare.workspaceOf(workspaceId);
   const archived = openSessionContext(workspace, { sessionId });
   try {
     assert(
