@@ -9,7 +9,7 @@
 - [x] 14 组性能输出摘要及随机兼容性核对
 - [x] 受影响测试回执：1,176 条通过，2 条既有跳过；11 个 BDD 场景通过
 - [x] 补齐真实原生窗口亮、暗、窄窗证据
-- [ ] 原生附件补齐后的最终 Sumi runtime 门禁
+- [x] 原生附件补齐后的 Sumi runtime 门禁：`r20261125153821145-8bc783`，待处理 0 项
 
 报告与已知限制见 report.md。
 
@@ -17,7 +17,9 @@
 
 拍摄构建：`b17044532`，本任务实现提交。macOS Tauri WKWebView，临时独立应用标识和数据目录；1280×800 亮暗窗口及 560×800 窄窗。
 
-- [亮色](assets/native-light-b17044532.png)
-- [暗色](assets/native-dark-b17044532.png)
-- [窄窗](assets/native-narrow-b17044532.png)
+- [亮色](assets/native-light-b17044532.jpg)
+- [暗色](assets/native-dark-b17044532.jpg)
+- [窄窗](assets/native-narrow-b17044532.jpg)
 - [构建与附件摘要](assets/native-evidence.json)
+
+原生内容与源码在提交 `feb3f40b5` 上通过 runtime 门禁。最终交付只将实际 JPEG 截图的扩展名改为 `.jpg`，按解码结果修正元数据：宽窗 2560×1600、窄窗 1120×1600；像素与图像 SHA-256 不变。该文档及附件更正按 delta 档验证。

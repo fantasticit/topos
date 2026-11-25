@@ -21,17 +21,20 @@
     "narrow": "7efc5a96ab68dc7fc81f1a58117f8d2dfca1c82add513c999a2e894f1532dc07"
   },
   "screenshots": {
-    "native-narrow-b17044532.png": {
-      "sha256": "b98745d5c68d8594641aad4e18d186d029a0982f16cad7fe269bfa9a00e5e42c",
-      "pixels": [4718592, 4292935744]
-    },
-    "native-dark-b17044532.png": {
+    "native-dark-b17044532.jpg": {
+      "format": "JPEG",
       "sha256": "5d563802850f30b53c5666032474a226849d5fa0f0a19a4aafb5c0a25b194546",
-      "pixels": [4718592, 4292935744]
+      "pixels": [2560, 1600]
     },
-    "native-light-b17044532.png": {
+    "native-light-b17044532.jpg": {
+      "format": "JPEG",
       "sha256": "eaf31082144f7cc2158a0c6cadda2f7c35c5db1ad2b424db984da1c401211f00",
-      "pixels": [4718592, 4292935744]
+      "pixels": [2560, 1600]
+    },
+    "native-narrow-b17044532.jpg": {
+      "format": "JPEG",
+      "sha256": "b98745d5c68d8594641aad4e18d186d029a0982f16cad7fe269bfa9a00e5e42c",
+      "pixels": [1120, 1600]
     }
   }
 }

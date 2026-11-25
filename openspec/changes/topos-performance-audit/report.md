@@ -84,7 +84,13 @@ pnpm exec tsx openspec/changes/topos-performance-audit/system-probe.mts
 
 设备评审首轮按路径触发拒收了原生附件缺失，现补充实现提交 b17044532 的真实 macOS Tauri WKWebView 亮色、暗色和 560px 窄窗截图。独立临时应用标识与数据目录，真实宿主及三轮持久会话；仅模型传输受控替换，无外部模型调用。已退出验收实例。截图证明原生显示和历史恢复，不证明帧率、首次绘制或供应商任务性能。
 
-- [亮色原生窗口](assets/native-light-b17044532.png)
-- [暗色原生窗口](assets/native-dark-b17044532.png)
-- [窄窗原生窗口](assets/native-narrow-b17044532.png)
+- [亮色原生窗口](assets/native-light-b17044532.jpg)
+- [暗色原生窗口](assets/native-dark-b17044532.jpg)
+- [窄窗原生窗口](assets/native-narrow-b17044532.jpg)
 - [构建与附件 SHA-256](assets/native-evidence.json)
+
+## 最终门禁记录
+
+源码及三张原生图像在提交 `feb3f40b5` 上通过 Sumi runtime：`r20261125153821145-8bc783`，执行 21 项、待处理 0 项。附件刷新后的受影响回执 tree 为 `5d3ceee2ef96e21272f56efe152e9a140555dcd3`，同样为 1,176 条通过、2 条既有跳过及 11 个 BDD 场景通过。独立补充 1,371 组 core 基线对照一致。
+
+最终交付更正了截图扩展名和像素元数据：工具实际返回 JPEG，原归档误用了 `.png` 文件名并按 PNG 头读取尺寸。现保留全部图像字节与 SHA-256，文件改名为 `.jpg`，按实际解码记录 2560×1600 宽窗和 1120×1600 窄窗。此后的更正仅涉及文档和附件元数据，按 delta 档验证，不重新宣称原生帧率或全仓类型检查通过。
