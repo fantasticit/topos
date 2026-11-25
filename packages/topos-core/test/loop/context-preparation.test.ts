@@ -93,3 +93,57 @@ it.each([false, true])(
     expect(second.at(-1)?.content).toEqual([{ kind: 'text', text: '继续原任务' }]);
   },
 );
+
+it('输出放大重试扣除现有输入与工具定义，观察报告采用该次实际输出预留', async () => {
+  const { AGENT_REQUEST } = await import('@/loop/events');
+  const { estimateContextTokens, estimateValueTokens } = await import('@/model/context-tokens');
+  const { fakeTool } = await import('@/testing/loop-fixture');
+  f = await makeLoopFixture([
+    {
+      chunks: [
+        { type: 'tool_call_start', callId: 'a', name: 'Write' },
+        {
+          type: 'tool_call_input_delta',
+          callId: 'a',
+          partialJson: '{"path":"a","content":"未完成',
+        },
+        { type: 'tool_call_end', callId: 'a' },
+        { type: 'stop', reason: 'max_output_tokens' },
+        {
+          type: 'usage',
+          usage: { inputTokens: 10, outputTokens: 1024, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        },
+      ],
+    },
+    textStep('完成'),
+  ]);
+  const target = f;
+  const observed: number[] = [];
+  target.registry.events.use(AGENT_PREPARE_CONTEXT, async () => ({ managed: true }));
+  target.registry.events.use(AGENT_REQUEST, async (payload, next) => {
+    observed.push(payload.budget!.outputReserve);
+    await next();
+  });
+  const result = await runAgentLoop({
+    runId: 'r',
+    log: target.log,
+    model: target.model,
+    modelName: 'fixture',
+    bus: target.registry.events,
+    contextWindowTokens: 8192,
+    maxOutputTokens: 1024,
+    tools: [fakeTool({ name: 'Write' })],
+    toolContext: target.toolContext,
+    input: userInput('x'.repeat(16000)),
+  });
+  expect(result.status).toBe('ok');
+  expect(target.transport.requests).toHaveLength(2);
+  for (const request of target.transport.requests) {
+    expect(
+      estimateContextTokens(request.messages).estimatedTokens +
+        estimateValueTokens(request.tools) +
+        (request.maxOutputTokens ?? 0),
+    ).toBeLessThanOrEqual(Math.floor(8192 * 0.85));
+  }
+  expect(observed).toEqual(target.transport.requests.map((request) => request.maxOutputTokens));
+});

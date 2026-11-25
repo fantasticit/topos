@@ -1,6 +1,7 @@
 import { deriveMessages } from '../session/derive.js';
 import { recoverUnavailableViews } from '../session/recover-views.js';
 import { replaysReasoning, estimateContextTokens, estimateValueTokens } from '../model/index.js';
+import { AGENT_REQUEST } from './events.js';
 import { AGENT_PREPARE_CONTEXT } from './context-preparation.js';
 import type { ModelMessage } from '../session/types.js';
 import { replaceHistoricalToolOutputs } from '../session/replace-tool-outputs.js';
@@ -14,12 +15,15 @@ function staticTokensOf(state: RunState): number {
   return estimateValueTokens(schemas) + estimateValueTokens(state.options.metadata);
 }
 
-export function historyBudget(state: RunState): number | undefined {
+export function historyBudget(
+  state: RunState,
+  outputOverride = state.options.maxOutputTokens,
+): number | undefined {
   const window = state.options.contextWindowTokens;
   if (window === undefined || !Number.isSafeInteger(window) || window <= 0) {
     return undefined;
   }
-  const output = state.options.maxOutputTokens ?? Math.min(4096, Math.ceil(window / 8));
+  const output = outputOverride ?? Math.min(4096, Math.ceil(window / 8));
   const overhead = staticTokensOf(state);
   return Math.max(0, Math.floor(window * 0.85) - output - overhead);
 }
@@ -52,8 +56,9 @@ export async function historyForRequest(
 export async function retryHistory(
   state: RunState,
   messages: readonly ModelMessage[],
+  outputOverride = state.options.maxOutputTokens,
 ): Promise<readonly ModelMessage[] | undefined> {
-  const budget = historyBudget(state);
+  const budget = historyBudget(state, outputOverride);
   if (state.contextManaged && budget !== undefined) {
     const limit = Math.min(
       budget,
@@ -62,13 +67,17 @@ export async function retryHistory(
           0.7,
       ),
     );
-    await prepareWorkingSet(state, limit, true);
+    await prepareWorkingSet(state, limit, true, outputOverride);
     const request = await state.assembler.assemble();
     const cost = estimateContextTokens(
       request.messages,
       replaysReasoning(state.options.thinking),
     ).estimatedTokens;
-    return cost <= limit ? request.messages : undefined;
+    if (cost > limit) {
+      return undefined;
+    }
+    await observeContextRequest(state, request.messages, outputOverride);
+    return request.messages;
   }
   if (budget === undefined) {
     return trimHistory(messages);
@@ -112,6 +121,7 @@ export async function prepareWorkingSet(
   state: RunState,
   budget = historyBudget(state),
   retry = false,
+  outputOverride = state.options.maxOutputTokens,
 ): Promise<void> {
   const policy = await outputPolicyOf(state.options.bus, state.options.runId);
   const audience = { runId: state.options.runId };
@@ -137,7 +147,7 @@ export async function prepareWorkingSet(
     return;
   }
   const window = state.options.contextWindowTokens!;
-  const output = state.options.maxOutputTokens ?? Math.min(4096, Math.ceil(window / 8));
+  const output = outputOverride ?? Math.min(4096, Math.ceil(window / 8));
   const history = deriveMessages(state.options.log.sessionId, await state.options.log.records(), {
     audience,
   });
@@ -192,18 +202,57 @@ export async function contextFits(
 export function contextBudgetReport(
   state: RunState,
   messages: readonly ModelMessage[],
+  outputOverride = state.options.maxOutputTokens,
 ): import('./context-preparation.js').ContextBudgetReport {
   const estimate = estimateContextTokens(messages, replaysReasoning(state.options.thinking));
   const staticTokens = staticTokensOf(state);
   const window = state.options.contextWindowTokens ?? 0;
-  const outputReserve = state.options.maxOutputTokens ?? Math.min(4096, Math.ceil(window / 8));
+  const outputReserve = outputOverride ?? Math.min(4096, Math.ceil(window / 8));
   return {
     method: 'conservative-v1',
     historyTokens: estimate.estimatedTokens,
     staticTokens,
     outputReserve,
-    historyBudget: historyBudget(state),
+    historyBudget: historyBudget(state, outputOverride),
     totalReservedTokens: estimate.estimatedTokens + staticTokens + outputReserve,
     unsizedBlobs: estimate.unsizedBlobs,
   };
+}
+
+/** 输出扩大也使用同一台账，不把输入已经占用的额度再分给生成。 */
+export function maximumOutputReserve(
+  state: RunState,
+  messages: readonly ModelMessage[],
+): number | undefined {
+  const window = state.options.contextWindowTokens;
+  if (window === undefined || historyBudget(state) === undefined) {
+    return undefined;
+  }
+  const report = contextBudgetReport(state, messages, 0);
+  return Math.max(0, Math.floor(window * 0.85) - report.historyTokens - report.staticTokens);
+}
+
+/** 观察真实的当前请求，包括已记录回收后的超限重试，观察者没有否决权。 */
+export async function observeContextRequest(
+  state: RunState,
+  messages: readonly ModelMessage[],
+  outputOverride = state.options.maxOutputTokens,
+): Promise<void> {
+  if (state.options.bus === undefined) {
+    return;
+  }
+  try {
+    await state.options.bus.run(
+      AGENT_REQUEST,
+      {
+        runId: state.options.runId,
+        sessionId: state.options.log.sessionId,
+        messages,
+        budget: contextBudgetReport(state, messages, outputOverride),
+      },
+      async () => {},
+    );
+  } catch {
+    /* 观察失败不改变运行。 */
+  }
 }
