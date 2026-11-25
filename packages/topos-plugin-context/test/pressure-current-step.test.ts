@@ -20,8 +20,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { estimateContextTokens } from '@/estimate';
-import { CONTEXT_PRESSURE_CODE, pressureNotice } from '@/pressure';
+import { CONTEXT_PRESSURE_CODE } from '@/pressure';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
+import { AGENT_REQUEST, type RequestPayload } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { makeAgentFixture, textStep, userInput, type AgentFixture } from '@topos/core/testing';
 
@@ -68,7 +69,13 @@ describe('本步认领的输入必须算进本步的估算', () => {
   it('一句超长的输入，在它进入模型请求的那一次运行里就报得出真实量级', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好的')] });
 
+    let payload: RequestPayload | undefined;
+    const off = fixture.runtime.registry.events.use(AGENT_REQUEST, async (value, next) => {
+      payload = value;
+      await next();
+    });
     await pressureAgent(fixture).start({ input: userInput(HUGE_INPUT) });
+    off();
 
     const pressure = fixture.events.filter(isPressure);
     expect(pressure).toHaveLength(1);
@@ -79,8 +86,10 @@ describe('本步认领的输入必须算进本步的估算', () => {
      * 而"报的与发的是同一份"这条性质不该跟着任何系数走。
      */
     const sent = fixture.transport.requests[0]?.messages ?? [];
-    expect(pressure[0]).toEqual(
-      pressureNotice(estimateContextTokens(sent).estimatedTokens, ASSUMED_WINDOW),
+    expect(payload?.budget?.historyTokens).toBe(estimateContextTokens(sent).estimatedTokens);
+    expect(payload!.budget!.staticTokens).toBeGreaterThan(0);
+    expect(payload!.budget!.totalReservedTokens).toBeGreaterThan(
+      estimateContextTokens(sent).estimatedTokens,
     );
   });
 

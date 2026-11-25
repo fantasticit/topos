@@ -384,6 +384,7 @@ export interface ExtensionMetric {
 
 export type BookkeepingEvent =
   | import('./tool-output-receipts.js').ToolOutputReceiptsEvent
+  | import('./view-types.js').ViewCommitEvent
   | SessionStartedEvent
   | RunModelEvent
   | RunToolsEvent

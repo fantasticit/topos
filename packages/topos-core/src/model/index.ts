@@ -153,3 +153,6 @@ export {
   retryAfterMsOf,
   translateChunks,
 } from './openai/index.js';
+
+export { estimateContextTokens, estimateValueTokens } from './context-tokens.js';
+export { replaysReasoning } from './thinking.js';

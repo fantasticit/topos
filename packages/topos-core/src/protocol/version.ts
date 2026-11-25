@@ -45,8 +45,10 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   「又一份清单」展示。
  * - **3**：新增 core 自有 `session.tool-output-receipts`，仅稀疏替换历史工具结果正文；
  *   旧端忽略新事件并继续读取原始结果，会话目录与主版本保持不变。
+ * - **4**：新增 core 自有 `session.view-commit`，持久保存来源可校验的机械折叠、历史片段与恢复映射；
+ *   旧端忽略优化、继续按原始日志工作，顺序交替写入仍由旧替换屏障保守失效。
  */
-export const PROTOCOL_MINOR_VERSION = 3;
+export const PROTOCOL_MINOR_VERSION = 4;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

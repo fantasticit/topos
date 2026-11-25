@@ -50,7 +50,14 @@ import {
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
 import { shouldFinalize, toolSignal } from './time-budget.js';
-import { prepareHistoryReceipts, historyForRequest, retryHistory } from './window.js';
+import {
+  prepareWorkingSet,
+  contextFits,
+  contextBudgetReport,
+  prepareHistoryReceipts,
+  historyForRequest,
+  retryHistory,
+} from './window.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -172,7 +179,7 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
     state.failure = {
       code: 'TOOL_OUTPUT_BUDGET_EXCEEDED',
       message:
-        '工具结果已记录，但必要的输出说明与信封超过可用上下文额度，请减少并行数量或增大模型窗口后继续。',
+        '工具结果已记录，但必要的结果信息超过可用上下文容量，请减少并行数量或增大模型窗口后继续。',
       retryable: false,
     };
     return true;
@@ -494,6 +501,7 @@ async function announceRequest(state: RunState, messages: readonly ModelMessage[
         runId: state.options.runId,
         sessionId: state.options.log.sessionId,
         messages,
+        budget: contextBudgetReport(state, messages),
       },
       async () => {},
     );
@@ -665,7 +673,11 @@ export async function runStep(state: RunState): Promise<StepResult> {
     state.finalizedForBudget = true;
   }
   await prepareHistoryReceipts(state);
+  await prepareWorkingSet(state);
   const request = await state.assembler.assemble();
+  if (!(await contextFits(state, request.messages))) {
+    return STOPPED;
+  }
   const messages = await historyForRequest(state, request.messages);
   await announceRequest(state, messages);
 

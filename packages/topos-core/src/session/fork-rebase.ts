@@ -1,3 +1,4 @@
+import { rebaseViewEdits } from './view-rebase.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   TOOL_PRESENTATION_PENDING_TYPE,
@@ -156,7 +157,23 @@ function rebaseEvent(
   parent?: string,
   child?: string,
   sourceSeq?: number,
+  records: readonly StoredRecord<SessionEvent>[] = [],
 ): SessionEvent {
+  if (
+    event.type === 'session.view-commit' &&
+    event.sourceSessionId === parent &&
+    child !== undefined
+  ) {
+    if (event.baseThroughSeq !== (sourceSeq ?? 0) - 1) {
+      return event;
+    }
+    return {
+      ...event,
+      sourceSessionId: child,
+      baseThroughSeq: mappedSeq(mapping, event.baseThroughSeq, '视图基准'),
+      edits: rebaseViewEdits(event, mapping, records),
+    };
+  }
   if (
     event.type === 'session.tool-output-receipts' &&
     event.version === 1 &&
@@ -196,7 +213,7 @@ export function rebaseForkRecords(
   assertCompletePresentation(records, '父会话前缀');
   const mapping = seqMappingOf(records, childFirstSeq);
   const events = records.map((record) =>
-    rebaseEvent(record.value, mapping, identity?.parent, identity?.child, record.seq),
+    rebaseEvent(record.value, mapping, identity?.parent, identity?.child, record.seq, records),
   );
   const childRecords = events.map((value, offset) => ({ seq: childFirstSeq + offset, value }));
   assertCompletePresentation(childRecords, '子会话种子');

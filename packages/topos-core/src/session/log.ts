@@ -22,6 +22,8 @@ import { defineEvent } from '../registry/events.js';
 
 import type { SessionEvent, SessionId } from './types.js';
 import { assertToolOutputReceiptBatch } from './tool-output-receipts.js';
+import { deriveMessages } from './derive.js';
+import { assertViewCommitBatch } from './view-commit.js';
 import {
   assertForkPresentationBoundary,
   ForkRebaseError,
@@ -279,6 +281,15 @@ class DefaultSessionLog implements SessionLog {
     if (persisted.some((event) => event.type === 'session.tool-output-receipts')) {
       assertToolOutputReceiptBatch(this.sessionId, await this.collect(expectedTail), persisted);
     }
+    if (persisted.some((event) => event.type === 'session.view-commit')) {
+      assertViewCommitBatch(
+        this.sessionId,
+        await this.collect(expectedTail),
+        persisted,
+        (records, audience) =>
+          deriveMessages(this.sessionId, records, audience === undefined ? {} : { audience }),
+      );
+    }
     const range = await this.cas()(this.streamId, expectedTail, persisted);
     const records = persisted.map((value, offset) => ({ seq: range.from + offset, value }));
     await this.publish([...initial, ...records]);
@@ -295,6 +306,9 @@ class DefaultSessionLog implements SessionLog {
       this.assertPublishable(before);
       const tail = before.at(-1)?.seq ?? 0;
       assertToolOutputReceiptBatch(this.sessionId, before, persisted);
+      assertViewCommitBatch(this.sessionId, before, persisted, (records, audience) =>
+        deriveMessages(this.sessionId, records, audience === undefined ? {} : { audience }),
+      );
       try {
         signal?.throwIfAborted();
         return await appendIfTail(this.streamId, tail, persisted);

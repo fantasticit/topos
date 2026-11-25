@@ -26,7 +26,7 @@ import type {
   ToolInputSchema,
   ToolResult,
 } from '@topos/core';
-import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
+import { fieldOf, stringField, toolFailure, matchesContextAudience } from '@topos/core/extension';
 import { messageOf } from '@topos/core/tool-guard';
 import { readBlobPage } from './blob-read-page.js';
 
@@ -77,9 +77,29 @@ export interface RecordedSpill {
  * `locator=…` 是给模型看的自由文本：换个措辞、多个前缀、被工具自己的输出撞上，
  * 解析正文的实现就会漏掉或多出定位符，**而不会有任何东西报错**。
  */
-export function recordedSpillsOf(events: readonly SessionEvent[]): readonly RecordedSpill[] {
+export function recordedSpillsOf(
+  events: readonly SessionEvent[],
+  audience?: Readonly<Record<string, string>>,
+): readonly RecordedSpill[] {
   const spills: RecordedSpill[] = [];
   for (const event of events) {
+    if (
+      'audience' in event &&
+      !matchesContextAudience(event, audience === undefined ? {} : { audience })
+    ) {
+      continue;
+    }
+    if (event.type === 'session.view-commit' && event.version === 1) {
+      for (const edit of event.edits) {
+        if ('archive' in edit) {
+          spills.push({
+            ...edit.archive,
+            callId: `source-${edit.sources[0]?.seq}`,
+            name: '历史原文',
+          });
+        }
+      }
+    }
     if (event.type === 'session.tool-output-receipts' && event.version === 1) {
       for (const receipt of event.receipts) {
         spills.push({
@@ -138,11 +158,14 @@ export interface RecordedLocatorSource {
  * 而一个"快但重启后全废"的缓存换来的麻烦要大得多。真需要提速时，缓存的失效键
  * 只能是日志的末尾序号，不能是进程生命周期。
  */
-export function createSessionRecordedLocators(source: RecordedLocatorSource): RecordedLocators {
+export function createSessionRecordedLocators(
+  source: RecordedLocatorSource,
+  audience?: Readonly<Record<string, string>>,
+): RecordedLocators {
   const snapshot = async (): Promise<Map<BlobLocator, number | undefined>> => {
     const found = new Map<BlobLocator, number | undefined>();
     const events = (await source.records()).map((record) => record.value);
-    for (const spill of recordedSpillsOf(events)) {
+    for (const spill of recordedSpillsOf(events, audience)) {
       found.set(spill.locator, spill.bytes);
     }
     return found;

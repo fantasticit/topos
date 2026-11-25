@@ -14,6 +14,7 @@ describe('上下文插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', 'blob_read'],
+      ['tool', 'context_search'],
       ['prompt', 'context-management'],
       ['run', 'context-runtime'],
       ['event', COMPACTION_SUMMARY_EVENT],

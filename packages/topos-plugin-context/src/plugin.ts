@@ -16,7 +16,11 @@ import {
 } from './events.js';
 import { contextPromptDir } from './index.js';
 import { CONTEXT_USAGE_METHODS, contextUsageControl } from './context-usage-control.js';
-import { blobReadToolExtension, CONTEXT_RUN_INTERCEPTORS } from './register.js';
+import {
+  blobReadToolExtension,
+  contextSearchToolExtension,
+  CONTEXT_RUN_INTERCEPTORS,
+} from './register.js';
 import { contextRunContribution } from './run-contribution.js';
 import { CONTEXT_USAGE_SURFACE } from './usage-method.js';
 import { CONTEXT_PROMPT_FLAG } from './runtime.js';
@@ -24,6 +28,11 @@ import { CONTEXT_PROMPT_FLAG } from './runtime.js';
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     registrar.register('tool', 'blob_read', toolExtensionContribution(blobReadToolExtension()));
+    registrar.register(
+      'tool',
+      'context_search',
+      toolExtensionContribution(contextSearchToolExtension()),
+    );
     registrar.register(
       'prompt',
       'context-management',

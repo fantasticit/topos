@@ -257,3 +257,47 @@ describe('每轮记忆上下文快照', () => {
     disposeSecond();
   });
 });
+
+describe('稀疏可见性与记忆快照', () => {
+  it('快照被稀疏移出后只重落同一修订，不重复召回', async () => {
+    const target = await fixture();
+    const dispose = attachMemoryContext({ run: target.run, repository: target.repository });
+    try {
+      await fireStep(target.process, 0, 0, '部署脚本怎么执行');
+      const records = await target.session.log.records();
+      const snapshot = records.find(
+        ({ value }) => value.type === 'extension' && value.extType === MEMORY_CONTEXT_EVENT,
+      )!;
+      const { sourceRefOf, segmentReceiptOf } = await import('@topos/core/extension');
+      await target.session.log.append([
+        { type: 'assistant.message', text: '此前交互结束' },
+        { type: 'user.message', text: '继续' },
+      ]);
+      await target.session.log.append([
+        {
+          type: 'session.view-commit',
+          version: 1,
+          sourceSessionId: target.session.log.sessionId,
+          baseThroughSeq: await target.session.log.lastSeq(),
+          audience: { runId: target.run.runId },
+          edits: [
+            {
+              kind: 'segment',
+              sources: [sourceRefOf(snapshot)],
+              text: segmentReceiptOf([sourceRefOf(snapshot)], { locator: 'snapshot', bytes: 1 }),
+              archive: { locator: 'snapshot', bytes: 1 },
+            },
+          ],
+        },
+      ]);
+      const reads = target.reads();
+      await fireStep(target.process, 0, 1);
+      const events = contextEvents((await target.session.log.records()).map(({ value }) => value));
+      expect(events).toHaveLength(2);
+      expect(events[1]?.payload).toEqual(events[0]?.payload);
+      expect(target.reads()).toBe(reads);
+    } finally {
+      dispose();
+    }
+  });
+});

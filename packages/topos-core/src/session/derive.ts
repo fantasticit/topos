@@ -16,13 +16,17 @@
  * 一步都没往外走。扩展因此造不出合法的 `ModelMessage`。
  */
 import type { StoredRecord } from '../store/types.js';
+import { applyViewCommit, type ViewDraft } from './apply-view.js';
+import { validateViewCommit, isInheritedView } from './view-commit.js';
+import { canonicalSessionEventDigest } from './projection-materialization.js';
 import {
   isUnrebasedForkReceipt,
   validateToolOutputReceipts,
   type ToolOutputReceipt,
 } from './tool-output-receipts.js';
 
-import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
+import { projectionKeyOf, type Projection } from './model-visible.js';
+import { matchesAudience, projectionFor, legacyViewBarrierOf } from './source-projection.js';
 import { PROVENANCE, digestOf, mintMessage } from './provenance.js';
 import { inspectProjectionMaterialization } from './projection-materialization.js';
 import type {
@@ -34,6 +38,9 @@ import type {
 } from './types.js';
 
 export interface ModelHistory {
+  readonly viewSeq?: number;
+  readonly coverage?: ReadonlyMap<number, readonly number[]>;
+  readonly sourceVisibility?: ReadonlyMap<number, import('./view-types.js').SourceVisibility>;
   readonly sessionId: SessionId;
   readonly messages: readonly ModelMessage[];
   /** 投影截止到的日志序号；空流为 0。 */
@@ -48,7 +55,7 @@ export interface DeriveOptions {
 }
 
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
-interface Draft {
+interface Draft extends ViewDraft {
   system: ModelMessage | undefined;
   /** 按投影顺序存放；命名槽替换按序号删除，不反复扫描其余历史。 */
   messages: Map<number, ModelMessage>;
@@ -97,7 +104,16 @@ function build(
  *    「按序号排」在这里恰恰是错的：序号是**记录时刻**，而摘要代表的是**被它顶掉
  *    的那段时间**。系统提示词不在 `messages` 里，因此天然不受影响。
  */
+function removeSlotMessage(draft: Draft, seq: number): void {
+  if (draft.messages.get(seq)?.origin.sourceType !== 'session.view-commit') {
+    draft.messages.delete(seq);
+  }
+}
+
 function apply(projection: Projection, key: string, ctx: ProjectionContext, draft: Draft): void {
+  if (!draft.sourceVisibility.has(ctx.seq)) {
+    draft.sourceVisibility.set(ctx.seq, { digest: '', representation: 'original', viewSeq: 0 });
+  }
   if (projection.kind === 'system') {
     draft.system = build(ctx, key, 'system', projection.content);
     return;
@@ -108,6 +124,15 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   }
   if (projection.kind === 'replace') {
     const message = build(ctx, key, projection.role, projection.content);
+    for (const [seq, state] of draft.sourceVisibility) {
+      if (seq <= projection.replacesThroughSeq) {
+        draft.sourceVisibility.set(seq, {
+          ...state,
+          representation: 'summarized',
+          viewSeq: ctx.seq,
+        });
+      }
+    }
     const survivors = [...draft.messages].filter(([seq]) => seq > projection.replacesThroughSeq);
     // 摘要站在幸存历史之前；不能按日志序号重排。
     draft.messages = new Map([[ctx.seq, message], ...survivors]);
@@ -121,7 +146,11 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   if (projection.kind === 'slot') {
     const previous = draft.slots.get(projection.slot);
     if (previous !== undefined) {
-      draft.messages.delete(previous);
+      removeSlotMessage(draft, previous);
+      const prior = draft.sourceVisibility.get(previous);
+      if (prior) {
+        draft.sourceVisibility.set(previous, { ...prior, representation: 'superseded' });
+      }
       draft.slots.delete(projection.slot);
     }
     if (projection.content.length > 0) {
@@ -147,41 +176,87 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   }
 }
 
-function matchesAudience(
-  projection: Projection | { readonly audience?: Readonly<Record<string, string>> },
-  options: DeriveOptions,
-): boolean {
-  if (!('audience' in projection) || projection.audience === undefined) {
-    return true;
-  }
-  if (options.audience === undefined) {
-    /*
-     * 带受众的槽或替换是一份受限投影，不是“没传筛选器就选最新”的全局状态。
-     * 通用重放与其他无受众消费者若默认放行，会把并发运行的私有快照或摘要
-     * 暴露给其他运行。因此受限投影一律默认拒绝，只对显式匹配的受众开放。
-     */
-    return false;
-  }
-  return Object.entries(projection.audience).every(
-    ([key, value]) => options.audience?.[key] === value,
+/** 最终在场必须由最终投影证明，待闭合事务中延后的消息不能冒充在场。 */
+function reconcileVisibility(draft: Draft, messages: readonly ModelMessage[]): void {
+  const resident = new Set(
+    messages.flatMap((message) => draft.coverage.get(message.origin.seq) ?? [message.origin.seq]),
   );
+  for (const [seq, state] of draft.sourceVisibility) {
+    if (
+      (state.representation === 'original' || state.representation === 'equivalent') &&
+      !resident.has(seq)
+    ) {
+      draft.sourceVisibility.set(seq, { ...state, representation: 'hidden' });
+    }
+  }
 }
 
-function projectionFor(
-  event: SessionEvent,
-  persistent: ReturnType<
-    typeof inspectProjectionMaterialization
-  >['modelByTarget'] extends ReadonlyMap<number, infer Decision>
-    ? Decision | undefined
-    : never,
-): Projection | undefined {
-  if (persistent?.kind === 'operation') {
-    return persistent.operation as Projection;
+function applyToolReceipts(
+  draft: Draft,
+  receipts: ReadonlyMap<number, ToolOutputReceipt>,
+  sessionId: string,
+): void {
+  for (const [seq, receipt] of receipts) {
+    const message = draft.messages.get(seq);
+    if (draft.restored.has(seq)) {
+      continue;
+    }
+    if (message === undefined || message.origin.sourceType !== 'tool.result') {
+      continue;
+    }
+    const content = message.content.map((block) =>
+      block.kind === 'tool_result' ? { ...block, output: receipt.output } : block,
+    );
+    draft.messages.set(seq, build({ sessionId, seq }, 'tool.result', message.role, content));
+    const state = draft.sourceVisibility.get(seq);
+    if (state) {
+      draft.sourceVisibility.set(seq, { ...state, representation: 'partial' });
+    }
   }
-  if (persistent?.kind === 'none') {
-    return undefined;
+}
+
+function applyRecordedView(
+  record: StoredRecord<Extract<SessionEvent, { type: 'session.view-commit' }>>,
+  visibleRecords: readonly StoredRecord<SessionEvent>[],
+  legacyBarrier: number,
+  options: DeriveOptions,
+  sessionId: string,
+  draft: Draft,
+): number {
+  const event = record.value;
+  const active =
+    event.version === 1 && event.sourceSessionId === sessionId && record.seq > legacyBarrier;
+  if (active && !isInheritedView(record, visibleRecords) && matchesAudience(event, options)) {
+    const prefix = visibleRecords.filter(({ seq }) => seq < record.seq);
+    validateViewCommit(event, prefix, sessionId, {
+      sessionId,
+      messages: [...draft.messages.values()],
+      throughSeq: record.seq - 1,
+      sourceVisibility: draft.sourceVisibility,
+      coverage: draft.coverage,
+    });
+    // 恢复顺序来自同一投影器的原始视图，包含工具期间消息延后的实际顺序。
+    const originalOrder = event.edits.some((edit) => edit.kind === 'restore')
+      ? deriveMessages(
+          sessionId,
+          prefix.filter(
+            ({ value }) =>
+              value.type !== 'session.view-commit' && value.type !== 'session.tool-output-receipts',
+          ),
+          options,
+        ).messages
+      : undefined;
+    applyViewCommit(
+      event,
+      record.seq,
+      prefix,
+      draft,
+      (seq, type, role, content) => build({ sessionId, seq }, type, role, content),
+      originalOrder,
+    );
+    return event.edits.some((edit) => edit.kind !== 'map') ? record.seq : 0;
   }
-  return modelVisibleProjectorOf(projectionKeyOf(event))?.(event);
+  return 0;
 }
 
 /**
@@ -202,11 +277,16 @@ export function deriveMessages(
     slots: new Map(),
     pendingToolCalls: new Set(),
     deferred: [],
+    sourceVisibility: new Map(),
+    coverage: new Map(),
+    restored: new Set(),
   };
   let throughSeq = 0;
   const receipts = new Map<number, ToolOutputReceipt>();
   const visibleRecords = records.filter((record) => record.seq <= limit);
   const materialized = inspectProjectionMaterialization(visibleRecords);
+  let viewSeq = 0;
+  const legacyBarrier = legacyViewBarrierOf(visibleRecords, options);
 
   for (const record of visibleRecords) {
     if (record.seq > limit) {
@@ -228,8 +308,23 @@ export function deriveMessages(
         );
         for (const receipt of event.receipts) {
           receipts.set(receipt.targetSeq, receipt);
+          draft.restored.delete(receipt.targetSeq);
         }
       }
+      continue;
+    }
+    if (record.value.type === 'session.view-commit') {
+      viewSeq = Math.max(
+        viewSeq,
+        applyRecordedView(
+          { seq: record.seq, value: record.value },
+          visibleRecords,
+          legacyBarrier,
+          options,
+          sessionId,
+          draft,
+        ),
+      );
       continue;
     }
     const key = projectionKeyOf(record.value);
@@ -249,23 +344,27 @@ export function deriveMessages(
       if (projection.kind === 'replace') {
         receipts.clear();
       }
+      draft.sourceVisibility.set(record.seq, {
+        digest: canonicalSessionEventDigest(record.value),
+        representation: 'original',
+        viewSeq: 0,
+      });
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
   }
 
-  for (const [seq, receipt] of receipts) {
-    const message = draft.messages.get(seq);
-    if (message === undefined || message.origin.sourceType !== 'tool.result') {
-      continue;
-    }
-    const content = message.content.map((block) =>
-      block.kind === 'tool_result' ? { ...block, output: receipt.output } : block,
-    );
-    draft.messages.set(seq, build({ sessionId, seq }, 'tool.result', message.role, content));
-  }
+  applyToolReceipts(draft, receipts, sessionId);
   const projected = [...draft.messages.values()];
   const messages = draft.system === undefined ? projected : [draft.system, ...projected];
-  return { sessionId, messages, throughSeq };
+  reconcileVisibility(draft, messages);
+  return {
+    sessionId,
+    messages,
+    throughSeq,
+    viewSeq,
+    sourceVisibility: draft.sourceVisibility,
+    coverage: draft.coverage,
+  };
 }
 
 /**
