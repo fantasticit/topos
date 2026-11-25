@@ -2,7 +2,7 @@ import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Dropdown } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
 import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
@@ -53,8 +53,12 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
     props.onArchiveSession?.(sessionId),
   );
   const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
-  const groups = workspaceGroupsOf(props.workspaces, props.sessions).filter(
-    (group) => !props.hideEmpty || group.sessions.length > 0,
+  const groups = useMemo(
+    () =>
+      workspaceGroupsOf(props.workspaces, props.sessions).filter(
+        (group) => !props.hideEmpty || group.sessions.length > 0,
+      ),
+    [props.workspaces, props.sessions, props.hideEmpty],
   );
   return (
     <>
@@ -264,14 +268,18 @@ function workspaceGroupsOf(
   sessions: readonly UiSession[],
 ): readonly WorkspaceGroup[] {
   const known = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
+  const grouped = new Map<string, UiSession[]>();
   for (const session of sessions) {
+    const group = grouped.get(session.workspaceId) ?? [];
+    group.push(session);
+    grouped.set(session.workspaceId, group);
     if (!known.has(session.workspaceId)) {
       known.set(session.workspaceId, { id: session.workspaceId, name: session.workspaceId });
     }
   }
   return [...known.values()].map((workspace) => ({
     workspace,
-    sessions: sessions.filter((session) => session.workspaceId === workspace.id),
+    sessions: grouped.get(workspace.id) ?? [],
   }));
 }
 
