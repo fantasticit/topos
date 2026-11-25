@@ -167,8 +167,18 @@ export function turnRunClosed(
   rows: readonly GuiRow[],
   historicalStatus: string | undefined,
 ): boolean {
-  const settlement = rows.map(carriesSettlement).lastIndexOf(true);
+  let settlement = rows.length - 1;
+  while (settlement >= 0 && !carriesSettlement(rows[settlement]!)) {
+    settlement -= 1;
+  }
   const runId = rows[Math.max(settlement, 0)]?.runId;
-  const sameRun = rows.slice(settlement + 1).every((row) => row.runId === runId);
-  return sameRun && (settlement >= 0 || historicalStatus !== undefined);
+  if (settlement < 0 && historicalStatus === undefined) {
+    return false;
+  }
+  for (let index = settlement + 1; index < rows.length; index += 1) {
+    if (rows[index]!.runId !== runId) {
+      return false;
+    }
+  }
+  return true;
 }
