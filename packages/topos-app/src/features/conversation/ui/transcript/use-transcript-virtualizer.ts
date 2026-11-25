@@ -50,6 +50,22 @@ function layoutOf(
   return { items, totalSize: start };
 }
 
+// 高度累加后的区间按终点有序，避免每次滚动扫描整段历史。
+function firstIntersectingIndex(items: readonly TranscriptVirtualItem[], top: number): number {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const item = items[middle];
+    if (item !== undefined && item.start + item.size < top) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
 export function activeTranscriptKey(layout: VirtualLayout, viewport: Viewport): string | undefined {
   const first = layout.items[0];
   const last = layout.items.at(-1);
@@ -65,10 +81,15 @@ export function activeTranscriptKey(layout: VirtualLayout, viewport: Viewport): 
     return last.key;
   }
   const readingLine = top + viewport.height / 2;
-  return (
-    layout.items.find((item) => item.start <= readingLine && item.start + item.size > readingLine)
-      ?.key ?? last.key
-  );
+  let index = firstIntersectingIndex(layout.items, readingLine);
+  while (index < layout.items.length) {
+    const item = layout.items[index];
+    if (item !== undefined && item.start <= readingLine && item.start + item.size > readingLine) {
+      return item.key;
+    }
+    index += 1;
+  }
+  return last.key;
 }
 
 /** 只返回视口与缓冲区相交的轮次。 */
@@ -78,7 +99,19 @@ export function visibleTranscriptItems(
 ): readonly TranscriptVirtualItem[] {
   const top = Math.max(0, viewport.top - OVERSCAN_PX);
   const bottom = viewport.top + viewport.height + OVERSCAN_PX;
-  return layout.items.filter((item) => item.start + item.size >= top && item.start <= bottom);
+  const visible: TranscriptVirtualItem[] = [];
+  for (
+    let index = firstIntersectingIndex(layout.items, top);
+    index < layout.items.length;
+    index += 1
+  ) {
+    const item = layout.items[index];
+    if (item === undefined || item.start > bottom) {
+      break;
+    }
+    visible.push(item);
+  }
+  return visible;
 }
 
 function mountedTarget(pane: HTMLElement, key: string): HTMLElement | undefined {
@@ -197,7 +230,7 @@ function useTurnMeasurements(keys: readonly string[], refs: VirtualRefs) {
       measuredRef.current.set(key, size);
       const delta = size - previous;
       const pane = refs.pane.current;
-      if (pane !== null && item.start < refs.viewport.current.top) {
+      if (pane !== null && item.start + previous <= refs.viewport.current.top) {
         pane.scrollTop += delta;
         refs.viewport.current = {
           ...refs.viewport.current,

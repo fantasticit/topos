@@ -146,7 +146,10 @@ export function AppSidebar(props: {
    * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
   const newestFirst = useMemo(() => byRecency(matched), [matched]);
-  const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
+  const sessions = useMemo(
+    () => (showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT)),
+    [showAllSessions, newestFirst],
+  );
   return (
     <>
       <>

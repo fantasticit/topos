@@ -20,7 +20,10 @@ import type { FileThumbnail } from '@/platform/host/contracts/file-thumbnail.js'
 // 走功能模块的公开门面，不摸它的私有文件——`module-boundaries` 那条门禁拦着。
 import type { RetrievedPayload } from '@/features/file-preview/index.js';
 
-export type ThumbnailSource = (id: string) => Promise<FileThumbnail>;
+export type ThumbnailSource = ((id: string) => Promise<FileThumbnail>) & {
+  /** 公开文件身份与会话作用域；答不出身份时禁止缓存。 */
+  readonly keyOf?: ((id: string) => string | undefined) | undefined;
+};
 
 const ThumbnailSourceContext = createContext<ThumbnailSource | undefined>(undefined);
 
@@ -54,6 +57,44 @@ export interface ThumbnailView {
 }
 
 const NONE: ThumbnailView = { phase: 'none' };
+
+// 以提供方隔离不同连接和作用域；虚拟轮次卸载后仍可复用已成功加载的图片。
+const readyViews = new WeakMap<ThumbnailSource, Map<string, ThumbnailView>>();
+const MAX_CACHED_IMAGE_CHARS = 16 * 1024 * 1024;
+const MAX_CACHED_IMAGES = 64;
+
+function cachedThumbnail(source: ThumbnailSource | undefined, key: string | undefined) {
+  if (source === undefined) {
+    return NONE;
+  }
+  return key === undefined ? undefined : readyViews.get(source)?.get(key);
+}
+
+function rememberThumbnail(
+  source: ThumbnailSource,
+  id: string | undefined,
+  view: ThumbnailView,
+): void {
+  if (
+    id === undefined ||
+    view.phase !== 'ready' ||
+    (view.src?.length ?? 0) > MAX_CACHED_IMAGE_CHARS
+  ) {
+    return;
+  }
+  const cache = readyViews.get(source) ?? new Map<string, ThumbnailView>();
+  cache.delete(id);
+  cache.set(id, view);
+  let chars = [...cache.values()].reduce((sum, item) => sum + (item.src?.length ?? 0), 0);
+  for (const [key, item] of cache) {
+    if (chars <= MAX_CACHED_IMAGE_CHARS && cache.size <= MAX_CACHED_IMAGES) {
+      break;
+    }
+    chars -= item.src?.length ?? 0;
+    cache.delete(key);
+  }
+  readyViews.set(source, cache);
+}
 
 /**
  * 宿主答不出缩略图时，**最大到多少还愿意直接搬原图**。
@@ -99,9 +140,12 @@ export function useFileThumbnail(
 ): ThumbnailView {
   const source = useThumbnailSource();
   const enabled = fallback?.enabled ?? true;
-  const [view, setView] = useState<ThumbnailView>(
-    source === undefined ? NONE : { phase: 'pending' },
-  );
+  const key = source?.keyOf === undefined ? id : source.keyOf(id);
+  const [snapshot, setSnapshot] = useState(() => ({
+    source,
+    key,
+    view: cachedThumbnail(source, key) ?? { phase: 'pending' as const },
+  }));
   /*
    * 退路那两样**走 ref，不进依赖表**。`onRetrieve` 是上层每次渲染新建的闭包，
    * 放进依赖表等于每渲染一次就重取一遍缩略图——而它要取的是同一件东西。
@@ -111,14 +155,24 @@ export function useFileThumbnail(
   escape.current = fallback;
 
   useEffect(() => {
+    const setView = (view: ThumbnailView) => setSnapshot({ source, key, view });
     if (source === undefined) {
       setView(NONE);
+      return;
+    }
+    const cached = cachedThumbnail(source, key);
+    if (cached !== undefined) {
+      setView(cached);
       return;
     }
     if (!enabled) {
       return;
     }
     let live = true;
+    const publish = (next: ThumbnailView) => {
+      rememberThumbnail(source, key, next);
+      setView(next);
+    };
     setView({ phase: 'pending' });
     /** 宿主缩不出来时的那一步：取原件，够小就当缩略图使。 */
     const tryOriginal = async (): Promise<boolean> => {
@@ -130,7 +184,7 @@ export function useFileThumbnail(
       if (!live || payload === undefined || !payload.mediaType.startsWith('image/')) {
         return false;
       }
-      setView({ phase: 'ready', src: `data:${payload.mediaType};base64,${payload.bytes}` });
+      publish({ phase: 'ready', src: `data:${payload.mediaType};base64,${payload.bytes}` });
       return true;
     };
     source(id).then(
@@ -139,7 +193,7 @@ export function useFileThumbnail(
           return;
         }
         if (result.state === 'ready') {
-          setView({ phase: 'ready', src: `data:${result.mediaType};base64,${result.bytes}` });
+          publish({ phase: 'ready', src: `data:${result.mediaType};base64,${result.bytes}` });
           return;
         }
         if (result.state === 'none') {
@@ -174,7 +228,9 @@ export function useFileThumbnail(
     return () => {
       live = false;
     };
-  }, [id, source, enabled]);
+  }, [id, source, enabled, key]);
 
-  return view;
+  return snapshot.source === source && snapshot.key === key
+    ? snapshot.view
+    : (cachedThumbnail(source, key) ?? { phase: 'pending' });
 }

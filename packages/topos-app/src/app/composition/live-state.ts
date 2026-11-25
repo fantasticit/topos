@@ -1,4 +1,4 @@
-import { keepLiveSessionDetails, olderStatus } from './live-session-details.js';
+import { hydratedSessions, olderStatus } from './live-session-details.js';
 import {
   applyFrameWith,
   applyQueueEnvelope,
@@ -201,6 +201,7 @@ export type LiveAction =
       readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
       readonly sessions?: readonly UiSession[];
+      readonly sessionsWorkspaceId?: string | undefined;
       readonly workspaces?: readonly ListedWorkspace[];
       readonly models?: readonly ListedModel[];
       readonly modelChannels?: readonly ListedModelChannel[];
@@ -311,7 +312,7 @@ function patched(state: LiveState, action: Record<string, unknown>): LiveState {
   const next: Record<string, unknown> = { ...state };
   for (const [key, value] of Object.entries(action)) {
     // `type` 是动作的标签，不是状态的字段。
-    if (key !== 'type' && value !== undefined) {
+    if (key !== 'type' && key !== 'sessionsWorkspaceId' && value !== undefined) {
       next[key] = value;
     }
   }
@@ -368,7 +369,10 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     if (action.sessions === undefined) {
       return next;
     }
-    return { ...next, sessions: keepLiveSessionDetails(state.sessions, next.sessions) };
+    return {
+      ...next,
+      sessions: hydratedSessions(state.sessions, next.sessions, action.sessionsWorkspaceId),
+    };
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@topos/ui/controls.js';
 import type { TranscriptBlock } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -144,7 +144,7 @@ function nearestPointerAnchor(
   return Math.abs(clientY - (frame.top + frame.height / 2)) <= 16 ? { index, node } : undefined;
 }
 
-export function ConversationOutline(props: {
+export const ConversationOutline = memo(function ConversationOutline(props: {
   activeId?: string | undefined;
   blocks: readonly TranscriptBlock[];
   onNavigate?: (id: string) => void;
@@ -304,4 +304,4 @@ export function ConversationOutline(props: {
       </nav>
     </>
   );
-}
+});

@@ -4,6 +4,7 @@ import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
+import type { ThumbnailSource } from '@/features/conversation/index.js';
 import type { GuiRow, TranscriptState } from '@/features/conversation/model/index.js';
 import type { LiveState } from '@/app/composition/live-state.js';
 import { useSessionFiles } from '@/app/composition/use-session-files.js';
@@ -41,7 +42,7 @@ export interface ConversationFilePorts {
   readonly refOf: (id: string, workspaceId?: string) => FileRef | undefined;
   readonly entryOf: (id: string) => FileEntry | undefined;
   readonly retrieve: (id: string) => Promise<RetrievedPayload | undefined>;
-  readonly thumbnail: (id: string) => Promise<FileThumbnail>;
+  readonly thumbnail: ThumbnailSource;
   readonly read: (ref: FileRef) => Promise<RetrievedPayload | undefined>;
   readonly readOriginal: (ref: FileRef) => Promise<RetrievedPayload | undefined>;
   readonly canDownloadOriginal: (owner: string) => boolean;
@@ -83,11 +84,49 @@ function useKnownFileRefs(rows: readonly GuiRow[], files: readonly FileEntry[]) 
   return { entryOf, refOf };
 }
 
+function useConversationThumbnail(
+  bridge: HostBridge | undefined,
+  sources: readonly FileSource[],
+  refOf: ConversationFilePorts['refOf'],
+  entryOf: ConversationFilePorts['entryOf'],
+  sessionId: string | null | undefined,
+): ThumbnailSource {
+  const sessionScope = useRef(sessionId);
+  sessionScope.current = sessionId;
+  return useMemo(
+    () =>
+      Object.assign(
+        async (id: string): Promise<FileThumbnail> => {
+          const ref = refOf(id);
+          return bridge === undefined || ref === undefined
+            ? { state: 'none' }
+            : thumbnailOfFile(bridge, sources, ref);
+        },
+        {
+          keyOf: (id: string) => {
+            const ref = refOf(id);
+            return ref === undefined
+              ? undefined
+              : JSON.stringify([
+                  sessionScope.current,
+                  ref.owner,
+                  ref.workspaceId,
+                  ref.id,
+                  entryOf(id)?.updatedAt,
+                ]);
+          },
+        },
+      ),
+    [bridge, sources, refOf, entryOf],
+  );
+}
+
 export function useConversationFiles(input: {
   readonly bridge: HostBridge | undefined;
   readonly catalog: readonly PluginCatalogRow[];
   readonly files: readonly FileEntry[];
   readonly rows: readonly GuiRow[];
+  readonly sessionId?: string | null | undefined;
   /** 无宿主的用例与预览注入的取件口：给了就按标识直接取。 */
   readonly injected?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
 }): ConversationFilePorts {
@@ -126,15 +165,7 @@ export function useConversationFiles(input: {
     },
     [injected, read, refOf],
   );
-  const thumbnail = useCallback(
-    async (id: string): Promise<FileThumbnail> => {
-      const ref = refOf(id);
-      return bridge === undefined || ref === undefined
-        ? { state: 'none' }
-        : thumbnailOfFile(bridge, sources, ref);
-    },
-    [bridge, sources, refOf],
-  );
+  const thumbnail = useConversationThumbnail(bridge, sources, refOf, entryOf, input.sessionId);
   const explain = useCallback(
     async (ref: FileRef) => (bridge === undefined ? undefined : explainFile(bridge, sources, ref)),
     [bridge, sources],
@@ -251,6 +282,7 @@ export function useConversationFileState(
     catalog: live.pluginCatalog,
     files,
     rows: transcript?.rows ?? NO_ROWS,
+    sessionId: session.sessionId,
     injected: offline.onRetrieve,
   });
   const filesOmitted = live.connected ? live.filesOmitted : 0;

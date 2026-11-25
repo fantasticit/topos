@@ -1,0 +1,47 @@
+{
+  "groups": {
+    "beforeMs": 47.17316600000004,
+    "afterMs": 1.0000420000000076
+  },
+  "viewport": {
+    "beforeMs": 61.192833000000064,
+    "afterMs": 0.6587500000000546
+  },
+  "checks": {
+    "viewportComparisons": 3002,
+    "exactBoundaryChecks": 200,
+    "groupEquality": true
+  },
+  "hostList": {
+    "sessions": 120,
+    "beforeMs": [77.902917, 64.4555, 60.312, 60.7655, 58.421791, 60.187917],
+    "afterMs": [32.379375, 25.135042, 26.626458, 24.733167, 25.362792, 23.870583]
+  },
+  "outlineProfiler": {
+    "anchors": 1000,
+    "repeatedRenders": 12,
+    "beforeMedianUpdateMs": 25.9,
+    "afterMedianUpdateMs": 0,
+    "beforeUpdateTotalMs": 291.7,
+    "afterUpdateTotalMs": 8.0,
+    "note": "浏览器开发模式 React Profiler，0 表示低于计时精度，不表示没有成本。"
+  },
+  "environment": {
+    "date": "2026-11-25",
+    "platform": "macOS",
+    "scope": "同进程合成微基准、真实临时磁盘及 Chromium 夹具；不外推 Windows 原生帧率"
+  },
+  "cacheScopeVerification": {
+    "sameFileRemountReads": 1,
+    "distinctOwnerWorkspaceSessionReads": 4,
+    "sourceCallbackRemainsStable": true
+  },
+  "listingConcurrencyVerification": {
+    "maxPerWorkspace": 8,
+    "maxConcurrentWorkspaces": 4,
+    "globalReadBound": 32,
+    "workspaces": 8,
+    "sessions": 128,
+    "oldPeak": 64
+  }
+}
