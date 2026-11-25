@@ -4,13 +4,13 @@ import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   TOOL_PRESENTATION_PENDING_TYPE,
   TOOL_PRESENTATION_RECEIPT_TYPE,
-  toolPresentationCompletedPendingSeqOf,
   toolPresentationReceiptPayload,
   type PendingToolPresentation,
   type ToolUiPresentation,
 } from '../protocol/tool-presentation.js';
 import { digestOf } from '../session/provenance.js';
 import { canonicalSessionEventDigest } from '../session/projection-materialization.js';
+import { presentationRecordIndexOf } from '../session/presentation-record-index.js';
 import { inspectPresentationMaterialization } from '../session/presentation-materialization.js';
 import type { SessionEvent, ToolCallRecord } from '../session/types.js';
 import type { SessionLog } from '../session/log.js';
@@ -98,16 +98,10 @@ export function toolPresentationMaterializationSnapshot(
   records: readonly StoredRecord<SessionEvent>[],
 ): ToolPresentationMaterializationSnapshot {
   const state = inspectPresentationMaterialization(records);
+  const index = presentationRecordIndexOf(records);
   const completedBatches = [...state.completed].flatMap((pendingSeq) => {
-    const completed = records.find(
-      (record) =>
-        record.value.type === 'extension' &&
-        record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE &&
-        toolPresentationCompletedPendingSeqOf(record.value.payload) === pendingSeq,
-    );
-    return completed === undefined
-      ? []
-      : [records.filter((record) => record.seq >= pendingSeq - 1 && record.seq <= completed.seq)];
+    const completed = index.markers.get(pendingSeq)?.[0];
+    return completed === undefined ? [] : [index.between(pendingSeq - 2, completed.seq + 1)];
   });
   const status = materializationStatusOf(state, completedBatches.length);
   return { status, completedBatches };

@@ -1,0 +1,6 @@
+{
+  "mutation": "重复完成标记阈值从 >1 改成 >2",
+  "exitCode": 1,
+  "restoredSha256": "59fe54817a30a031dc3ca6cba94541663bd7661c68f9b21fefacc340e19c4ff4",
+  "restoredByteForByte": true
+}

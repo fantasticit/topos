@@ -43,6 +43,26 @@ describe('行分帧', () => {
     expect(splitter.flush()).toEqual([]);
   });
 
+  it('长半行跨多个块后仍保留后续整行及末尾半行', () => {
+    const splitter = createLineSplitter();
+    const fragment = '正文'.repeat(1024);
+    for (let index = 0; index < 100; index += 1) {
+      expect(splitter.push(fragment)).toEqual([]);
+    }
+    expect(splitter.push('\r\nnext\nlast')).toEqual([fragment.repeat(100), 'next']);
+    expect(splitter.flush()).toEqual(['last']);
+  });
+
+  it('空块不改变半行，超限回调计数保持已有字符长度口径', () => {
+    const dropped: number[] = [];
+    const splitter = createLineSplitter({ maxLineBytes: 3, onOverflow: (n) => dropped.push(n) });
+    splitter.push('正文');
+    splitter.push('');
+    splitter.push('过长');
+    expect(dropped).toEqual([4]);
+    expect(splitter.push('新\n')).toEqual(['新']);
+  });
+
   it('单行超限时丢弃缓冲并通知，而不是静默截断出一个内容错误的帧', () => {
     const dropped: number[] = [];
     const splitter = createLineSplitter({ maxLineBytes: 8, onOverflow: (n) => dropped.push(n) });

@@ -1,0 +1,14 @@
+{"name":"core-receipts-100","medianMs":0.6368329999999958,"hash":"7a57955f2b2952d742ac064ae88a90c94d28529442bedea59a98da6affcecf10"}
+{"name":"core-recovery-snapshot-100","medianMs":0.544124999999994,"hash":"0767ffe57927957785fb241c8c7903a64aeecb55bc360297d03c7e60e8e59e7d"}
+{"name":"core-receipts-1000","medianMs":5.520166000000003,"hash":"5e155d05ff4dcbe04b174cd33dbe062f43947f0c3bcd378bccfd277519f22e4c"}
+{"name":"core-recovery-snapshot-1000","medianMs":5.361959000000013,"hash":"90ee177b72c1e36a73dc245637b349167902c1aeb51c7ee84d63367969ae694e"}
+{"name":"core-receipts-3000","medianMs":16.66504199999997,"hash":"a941cb3e07a546671edbb5e2dee05a681c64d87e91a8c8550ca3c4b384b35190"}
+{"name":"core-recovery-snapshot-3000","medianMs":16.301750000000084,"hash":"b4bc5ea3c6ea9be22c34f9170ebbff45557fdc0020331e18db08887abbc89f48"}
+{"name":"core-plain-100","medianMs":0.009249999999951797,"hash":"4c147c9044451c493a4e478cd3f7c62a176cfa8a52c500207822463e62263a83"}
+{"name":"core-plain-10000","medianMs":0.5613329999999905,"hash":"4c147c9044451c493a4e478cd3f7c62a176cfa8a52c500207822463e62263a83"}
+{"name":"cli-fragmented-64KiB","medianMs":0.006541000000083841,"hash":"7aa6bcac8d63a1aae1a0376f9375ca14d851aa010f8a2930c86e105005e8bc9e"}
+{"name":"cli-fragmented-1024KiB","medianMs":0.13879199999996672,"hash":"1a94c55550d8dde1ae5809c88f577aa892d39e6fbac5ccfd2ced0373d2f33caf"}
+{"name":"cli-fragmented-4096KiB","medianMs":0.6127500000000055,"hash":"bc06dc5d7113f63a6efd51c561898a14eba39c974cbbfa4ad3e15d281f386f0f"}
+{"name":"app-settlement-100","medianMs":0.006666000000109307,"hash":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"}
+{"name":"app-settlement-10000","medianMs":0.0015420000000858636,"hash":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"}
+{"name":"app-settlement-100000","medianMs":0.0007919999999330685,"hash":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"}

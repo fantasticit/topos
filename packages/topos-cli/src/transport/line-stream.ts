@@ -32,29 +32,26 @@ export function createLineSplitter(options: LineSplitterOptions = {}): LineSplit
   const limit = options.maxLineBytes ?? MAX_LINE_BYTES;
   let buffer = '';
 
-  const overflowed = (): boolean => {
-    if (buffer.length <= limit) {
-      return false;
-    }
-    options.onOverflow?.(buffer.length);
-    buffer = '';
-    return true;
-  };
-
   return {
     push(chunk: string): readonly string[] {
-      buffer += chunk;
       const lines: string[] = [];
-      let newline = buffer.indexOf('\n');
+      let start = 0;
+      let newline = chunk.indexOf('\n');
       while (newline !== -1) {
-        const line = buffer.slice(0, newline).replace(/\r$/, '');
-        buffer = buffer.slice(newline + 1);
+        const line = (buffer + chunk.slice(start, newline)).replace(/\r$/, '');
+        buffer = '';
         if (line.trim() !== '') {
           lines.push(line);
         }
-        newline = buffer.indexOf('\n');
+        start = newline + 1;
+        newline = chunk.indexOf('\n', start);
       }
-      overflowed();
+      // 只在新块里找分隔符；半行累积期间不重新扫描此前已检查过的前缀。
+      buffer += chunk.slice(start);
+      if (buffer.length > limit) {
+        options.onOverflow?.(buffer.length);
+        buffer = '';
+      }
       return lines;
     },
     flush(): readonly string[] {

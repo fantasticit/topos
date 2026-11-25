@@ -1,0 +1,7 @@
+{
+  "cliScenarios": 2000,
+  "cliChunks": 100000,
+  "appScenarios": 10000,
+  "seed": 5293,
+  "result": "passed"
+}

@@ -1,0 +1,91 @@
+{
+  "environment": {
+    "node": "v24.21.0",
+    "platform": "darwin",
+    "release": "27.3.0",
+    "cpu": "Apple M5 Pro"
+  },
+  "rows": [
+    {
+      "name": "store-append-5000x1KiB",
+      "ms": 13.861666000000014,
+      "result": {
+        "from": 1,
+        "to": 5000
+      }
+    },
+    {
+      "name": "store-cold-lastSeq",
+      "ms": 10.473083000000003,
+      "result": 5000
+    },
+    {
+      "name": "store-warm-lastSeq-100",
+      "ms": 31.294415999999984,
+      "result": 5000
+    },
+    {
+      "name": "store-tail-read-after-5000",
+      "ms": 3.3701250000000016,
+      "result": [
+        {
+          "seq": 5001,
+          "value": "tail"
+        }
+      ]
+    },
+    {
+      "name": "cli-version-process-startup",
+      "medianMs": 221.3704580000001,
+      "samples": [
+        {
+          "ms": 192.0473750000001,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 202.20425,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 206.94549999999998,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 214.97974999999997,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 221.3704580000001,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 228.16216700000018,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 229.394583,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 286.30495799999994,
+          "output": "0.0.1"
+        },
+        {
+          "ms": 299.705959,
+          "output": "0.0.1"
+        }
+      ]
+    },
+    {
+      "name": "app-static-entry-js",
+      "entry": "index.html",
+      "files": [
+        {
+          "file": "assets/index-BuJc77LL.js",
+          "bytes": 2910683,
+          "gzip": 906713
+        }
+      ]
+    }
+  ]
+}
