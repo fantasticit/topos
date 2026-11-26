@@ -1,0 +1,107 @@
+[
+  {
+    "scheme": "light",
+    "width": 1280,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 1,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 1
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      },
+      {
+        "text": "修改",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      }
+    ],
+    "errors": [],
+    "linkPass": true,
+    "restoredTransition": true,
+    "metadataPass": true,
+    "tileOpacity": "1",
+    "pass": true
+  },
+  {
+    "scheme": "dark",
+    "width": 1280,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 1,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 1
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      },
+      {
+        "text": "修改",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      }
+    ],
+    "errors": [],
+    "linkPass": true,
+    "restoredTransition": true,
+    "metadataPass": true,
+    "tileOpacity": "1",
+    "pass": true
+  },
+  {
+    "scheme": "dark",
+    "width": 430,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 1,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 1
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      },
+      {
+        "text": "修改",
+        "labelIndex": 0,
+        "canvasIndex": 1,
+        "aboveCanvas": true
+      }
+    ],
+    "errors": [],
+    "linkPass": true,
+    "restoredTransition": true,
+    "metadataPass": true,
+    "tileOpacity": "1",
+    "pass": true
+  }
+]

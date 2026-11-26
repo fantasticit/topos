@@ -1,0 +1,107 @@
+[
+  {
+    "scheme": "light",
+    "width": 1280,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 0,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 0
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      },
+      {
+        "text": "修改",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      }
+    ],
+    "errors": [],
+    "linkPass": false,
+    "restoredTransition": true,
+    "metadataPass": false,
+    "tileOpacity": "1",
+    "pass": false
+  },
+  {
+    "scheme": "dark",
+    "width": 1280,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 0,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 0
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      },
+      {
+        "text": "修改",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      }
+    ],
+    "errors": [],
+    "linkPass": false,
+    "restoredTransition": true,
+    "metadataPass": false,
+    "tileOpacity": "1",
+    "pass": false
+  },
+  {
+    "scheme": "dark",
+    "width": 430,
+    "handoff": [
+      {
+        "stage": "handoff",
+        "opacity": 0,
+        "transition": "opacity 0.16s"
+      },
+      {
+        "stage": "next-frame",
+        "opacity": 0
+      }
+    ],
+    "metadata": [
+      {
+        "text": "验收图片.png",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      },
+      {
+        "text": "修改",
+        "labelIndex": 2,
+        "canvasIndex": 0,
+        "aboveCanvas": false
+      }
+    ],
+    "errors": [],
+    "linkPass": false,
+    "restoredTransition": true,
+    "metadataPass": false,
+    "tileOpacity": "1",
+    "pass": false
+  }
+]

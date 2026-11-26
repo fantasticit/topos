@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { ProgressiveImage } from './ProgressiveImage.js';
 
 /**
  * **markdown 里的图片，自己画。**
@@ -40,5 +41,13 @@ export function MarkdownImage(props: ComponentProps<'img'> & { node?: unknown })
    * `loading="lazy"` 摆在展开之前：一份 README 里徽章能有几十枚，一次全开请求会把首屏
    * 挤满；写在前面是为了让调用方仍然覆盖得掉。
    */
-  return <img loading="lazy" decoding="async" {...rest} alt={props.alt ?? ''} data-md-image="" />;
+  return (
+    <ProgressiveImage
+      loading="lazy"
+      decoding="async"
+      {...rest}
+      alt={props.alt ?? ''}
+      data-md-image=""
+    />
+  );
 }

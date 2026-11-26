@@ -1,4 +1,5 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
+import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, Warning } from '@phosphor-icons/react';
@@ -250,90 +251,96 @@ function TranscriptPaneView(props: {
     [scrollPaneRef, setPane],
   );
   return (
-    <LatestCardsProvider latest={latestCards}>
-      <section data-view="transcript" className={styles.transcriptLayout}>
-        <ConversationOutline
-          activeId={virtual.activeKey}
-          blocks={blocks}
-          onNavigate={virtual.scrollToKey}
-        />
-        <div
-          className={styles.conversationPane}
-          data-scroll-pane="true"
-          data-primary-scroll-region="true"
-          ref={setScrollPane}
-        >
-          <div className={styles.list}>
-            {/*
-             * **少显示了就得说出来，且要说在正文之前。**
-             *
-             * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
-             * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-             * 任何办法分辨那是被截断了还是根本没生成。
-             */}
-            <FileTruncationNotice
-              surface="transcript"
-              shown={sessionFiles.length}
-              omitted={props.filesOmitted ?? 0}
-            />
-            <div
-              className={styles.virtualCanvas}
-              data-transcript-virtual-canvas="true"
-              ref={virtual.setCanvas}
-              style={{ height: virtual.totalSize }}
-            >
-              {virtual.visibleItems.map((item) => {
-                const block = blocks[item.index];
-                if (block === undefined) {
-                  return null;
-                }
-                const historicalStatus =
-                  block.kind === 'assistant' ? firstDefined(block.rows, statusByRowId) : undefined;
-                return (
-                  <VirtualTurn
-                    key={item.key}
-                    item={item}
-                    last={item.index === blocks.length - 1}
-                    measure={virtual.measureElement}
-                  >
-                    {block.kind === 'user' ? (
-                      <UserTurn
-                        row={block.row}
-                        today={today}
-                        {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                      />
-                    ) : (
-                      <AssistantTurn
-                        rows={block.rows}
-                        today={today}
-                        phase={turnPhaseOf(
-                          block.rows,
-                          item.index === blocks.length - 1,
-                          phase,
-                          historicalStatus,
-                        )}
-                        pendingIds={pendingIds}
-                        outcomes={outcomes}
-                        historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                        historicalStatus={historicalStatus}
-                        historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                        historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                        onOpenLibrary={onOpenLibrary}
-                        {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
-                        {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                        {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                        onCloseSidePreview={closeSidePreview}
-                      />
-                    )}
-                  </VirtualTurn>
-                );
-              })}
+    <ImageRevealContext.Provider value>
+      <LatestCardsProvider latest={latestCards}>
+        <section data-view="transcript" className={styles.transcriptLayout}>
+          <ConversationOutline
+            activeId={virtual.activeKey}
+            blocks={blocks}
+            onNavigate={virtual.scrollToKey}
+          />
+          <div
+            className={styles.conversationPane}
+            data-scroll-pane="true"
+            data-primary-scroll-region="true"
+            ref={setScrollPane}
+          >
+            <div className={styles.list}>
+              {/*
+               * **少显示了就得说出来，且要说在正文之前。**
+               *
+               * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
+               * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+               * 任何办法分辨那是被截断了还是根本没生成。
+               */}
+              <FileTruncationNotice
+                surface="transcript"
+                shown={sessionFiles.length}
+                omitted={props.filesOmitted ?? 0}
+              />
+              <div
+                className={styles.virtualCanvas}
+                data-transcript-virtual-canvas="true"
+                ref={virtual.setCanvas}
+                style={{ height: virtual.totalSize }}
+              >
+                {virtual.visibleItems.map((item) => {
+                  const block = blocks[item.index];
+                  if (block === undefined) {
+                    return null;
+                  }
+                  const historicalStatus =
+                    block.kind === 'assistant'
+                      ? firstDefined(block.rows, statusByRowId)
+                      : undefined;
+                  return (
+                    <VirtualTurn
+                      key={item.key}
+                      item={item}
+                      last={item.index === blocks.length - 1}
+                      measure={virtual.measureElement}
+                    >
+                      {block.kind === 'user' ? (
+                        <UserTurn
+                          row={block.row}
+                          today={today}
+                          {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                        />
+                      ) : (
+                        <AssistantTurn
+                          rows={block.rows}
+                          today={today}
+                          phase={turnPhaseOf(
+                            block.rows,
+                            item.index === blocks.length - 1,
+                            phase,
+                            historicalStatus,
+                          )}
+                          pendingIds={pendingIds}
+                          outcomes={outcomes}
+                          historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                          historicalStatus={historicalStatus}
+                          historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                          historicalFiles={
+                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []
+                          }
+                          onOpenLibrary={onOpenLibrary}
+                          {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
+                          {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                          {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                          onCloseSidePreview={closeSidePreview}
+                        />
+                      )}
+                    </VirtualTurn>
+                  );
+                })}
+              </div>
+              {props.footer}
             </div>
-            {props.footer}
           </div>
-        </div>
-      </section>
-    </LatestCardsProvider>
+        </section>
+      </LatestCardsProvider>
+    </ImageRevealContext.Provider>
   );
 }
 

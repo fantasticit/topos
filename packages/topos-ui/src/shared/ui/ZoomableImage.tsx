@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { ImageLightbox } from './ImageLightbox.js';
+import { ProgressiveImage } from './ProgressiveImage.js';
 import styles from './zoomable-image.module.css';
 
 /**
@@ -26,7 +27,7 @@ export function ZoomableImage(props: {
   const name = props.alt ?? '图片';
   return (
     <>
-      <img
+      <ProgressiveImage
         className={styles.image ?? ''}
         role="button"
         tabIndex={0}
