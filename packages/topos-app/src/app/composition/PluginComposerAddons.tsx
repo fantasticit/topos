@@ -47,7 +47,7 @@ function ComposerAddon(props: {
       data-composer-placement={props.placement}
       hidden={!visible}
       inert={!visible}
-      {...(band ? { style: { height: failed ? 'auto' : `${String(height ?? 64)}px` } } : {})}
+      {...(band ? { style: { height: failed ? 'auto' : `${String(height ?? 0)}px` } } : {})}
     >
       <PluginSurfaceHost
         active
