@@ -96,6 +96,8 @@ export const FAILURE_CAUSES = [
   'tool-dead-end',
   /** 工具入参连续几步都没写完就被截断：单次输出装不下它要写的那段内容。 */
   'tool-input-truncated',
+  /** 工具结果的必要信息超过可用上下文容量。 */
+  'tool-output-budget-exceeded',
   /** 模型调用最终失败（重试与降级都用尽）。 */
   'model-call-failed',
   /** 被掐了。**中止不算失败**，但用户看到的同样是"整轮停了"，得说得出是谁掐的。 */
@@ -183,6 +185,7 @@ const BY_RUN_ERROR: Readonly<Record<LoopErrorCode, FailureCause | 'by-tool-code'
   TOOL_FAILURE_BUDGET_EXHAUSTED: 'tool-failure-budget-exhausted',
   TOOL_FAILURE_DEAD_END: 'tool-dead-end',
   TOOL_INPUT_TRUNCATED: 'tool-input-truncated',
+  TOOL_OUTPUT_BUDGET_EXCEEDED: 'tool-output-budget-exceeded',
   MODEL_CALL_FAILED: 'model-call-failed',
   RUN_ABORTED: 'interrupted',
 };
