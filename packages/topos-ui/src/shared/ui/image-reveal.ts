@@ -1,11 +1,11 @@
 /** 图片始终留在文档流；像素层只负责一次入场，不改变尺寸、焦点或加载错误路径。 */
-export function prepareImageReveal(image: HTMLImageElement): () => void {
+export function prepareImageReveal(image: HTMLImageElement, revealOnMount?: boolean): () => void {
   const doc = image.ownerDocument;
   const media = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
   const root = doc.documentElement;
   const reduced = () => media?.matches === true || root.dataset.motion === 'reduce';
   // 已缓存的图片直接显示；行内徽章保留原有排版与即时可读性。
-  if (image.complete || reduced() || doc.hidden) {
+  if (revealOnMount === false || (image.complete && !revealOnMount) || reduced() || doc.hidden) {
     return () => undefined;
   }
   const opacity = image.style.opacity;
@@ -13,6 +13,7 @@ export function prepareImageReveal(image: HTMLImageElement): () => void {
   image.style.transitionProperty = 'none';
   image.style.opacity = '0';
   let disposed = false;
+  let started = false;
   let stopEffect: (() => void) | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const restore = () => {
@@ -45,9 +46,10 @@ export function prepareImageReveal(image: HTMLImageElement): () => void {
   // 在请求图片时并行加载；模块失败只影响装饰，不影响内容。
   const effect = import('./image-reveal-effect.js').catch(() => null);
   const loaded = async () => {
-    if (disposed) {
+    if (disposed || started) {
       return;
     }
+    started = true;
     // 特效初始化失败或上下文丢失时，也必须在有限时间内恢复原图。
     deadline = setTimeout(finish, 1800);
     try {
@@ -67,6 +69,14 @@ export function prepareImageReveal(image: HTMLImageElement): () => void {
   };
   image.addEventListener('load', loaded);
   image.addEventListener('error', finish);
+  // 取件完成后才挂载的data URL可能已解码，不再等待已经发生过的load事件。
+  if (image.complete) {
+    if (image.naturalWidth > 0) {
+      void loaded();
+    } else {
+      finish();
+    }
+  }
   return finish;
 }
 

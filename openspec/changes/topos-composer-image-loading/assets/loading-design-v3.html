@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>图片占位与渐显 v3</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#17181b;color:#eceef2;font:16px system-ui;padding:36px}h1{font-size:25px}p{color:#b9bec8;line-height:1.6}.states{display:flex;gap:24px}.state{width:280px}.slot{width:236px;height:220px;border:1px solid #555b64;border-radius:12px;background:#2a2d33;display:grid;place-items:center;position:relative;overflow:hidden}.portrait{width:120px;height:218px;background:#71918b;display:grid;place-items:center;color:#fff}.reveal{opacity:.55}.caption{position:absolute;bottom:0;left:0;right:0;padding:8px;background:#16181dcc;color:#fff}.below{margin-top:22px;border-top:1px dashed #7ab8a6;padding-top:10px;color:#b5d4ca}.note{margin-top:32px;max-width:900px}.light{margin-top:28px;padding:20px;background:#f5f6f8;color:#222933;border-radius:12px;display:flex;gap:25px}.light .slot{background:#e3e6eb;border-color:#afb7c3}.light p{color:#475569}</style>
+<h1>图片加载：占位先建立，内容在原位显示</h1>
+<p>S4 · v3 · 2026-11-25 · 局部交互初稿，非运行截图</p>
+<div class="states">
+<section class="state"><h2>等待取件</h2><div class="slot">加载占位</div><div class="below">下方消息：位置不变</div></section>
+<section class="state"><h2>解码与渐显</h2><div class="slot"><div class="portrait reveal">竖图完整显示</div><div class="caption">图片.png</div></div><div class="below">下方消息：位置不变</div></section>
+<section class="state"><h2>显示完成</h2><div class="slot"><div class="portrait">竖图完整显示</div><div class="caption">图片.png</div></div><div class="below">下方消息：位置不变</div></section>
+</div>
+<div class="note"><p>单图沿用236px轨宽、220px高度形成稳定画框；窄窗宽度不超过可用空间。图片contain完整显示，不裁切。多图维持16:9。</p><p>新取到的图片即使已解码也渐显一次；同作用域缓存再次挂载直接显示。减少动态效果：相同占位→静态图，无渐显；失败：原位显示既有恢复入口。文件名与修改标记始终在装饰层上方。</p></div>
+<div class="light"><div class="slot">亮色加载占位</div><div><h2>亮色与窄窗</h2><p>亮暗主题使用现有语义令牌。<br>框宽不超过可用列宽，高度保持220px。<br>键盘放大和焦点路径保持原有行为。</p></div></div>
+</html>

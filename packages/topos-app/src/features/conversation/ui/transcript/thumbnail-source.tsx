@@ -54,6 +54,8 @@ export interface ThumbnailView {
   readonly phase: ThumbnailPhase;
   /** 可直接进 `img` 的 `data:` URL；只有 `ready` 那一档有。 */
   readonly src?: string | undefined;
+  /** 本次刚取到的内容，即使浏览器已解码也需要一次渐显。 */
+  readonly revealOnMount?: boolean | undefined;
 }
 
 const NONE: ThumbnailView = { phase: 'none' };
@@ -84,7 +86,7 @@ function rememberThumbnail(
   }
   const cache = readyViews.get(source) ?? new Map<string, ThumbnailView>();
   cache.delete(id);
-  cache.set(id, view);
+  cache.set(id, { ...view, revealOnMount: false });
   let chars = [...cache.values()].reduce((sum, item) => sum + (item.src?.length ?? 0), 0);
   for (const [key, item] of cache) {
     if (chars <= MAX_CACHED_IMAGE_CHARS && cache.size <= MAX_CACHED_IMAGES) {
@@ -171,7 +173,7 @@ export function useFileThumbnail(
     let live = true;
     const publish = (next: ThumbnailView) => {
       rememberThumbnail(source, key, next);
-      setView(next);
+      setView({ ...next, revealOnMount: true });
     };
     setView({ phase: 'pending' });
     /** 宿主缩不出来时的那一步：取原件，够小就当缩略图使。 */

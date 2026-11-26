@@ -86,7 +86,12 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
       >
         {/* 行内容包在自己的一层里，布局挂在这一层——不去猜按钮内部会不会替我们包一层。 */}
         <span className={styles.frame ?? ''} data-image-tile-frame="true">
-          <ProgressiveImage className={styles.shot ?? ''} src={view.src} alt={props.name} />
+          <ProgressiveImage
+            className={styles.shot ?? ''}
+            src={view.src}
+            alt={props.name}
+            revealOnMount={view.revealOnMount}
+          />
           <span className={styles.caption}>{props.name}</span>
           {/*
            * **「这一版顶替了上一版」是转录里唯一说得出口的版本关系。**
