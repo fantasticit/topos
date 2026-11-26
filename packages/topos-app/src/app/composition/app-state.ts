@@ -27,6 +27,7 @@ export interface AppState {
    */
   readonly overlay: 'none' | 'settings' | 'palette';
   readonly settingsPane?: 'appearance' | SettingsPane | undefined;
+  readonly settingsSection?: string | undefined;
   readonly route: MainRoute;
   /**
    * 插件页里正开着哪个插件的配置二级页（topos-plugin-config-subpage 裁决 2）。只在 `route === 'plugins'`
@@ -136,6 +137,7 @@ export type AppAction =
   | {
       readonly type: 'open-settings';
       readonly pane?: 'appearance' | SettingsPane;
+      readonly section?: string;
     }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
@@ -188,7 +190,12 @@ export type AppAction =
  */
 function reduceOverlay(state: AppState, action: AppAction): AppState | undefined {
   if (action.type === 'open-settings') {
-    return { ...state, overlay: 'settings', settingsPane: action.pane };
+    return {
+      ...state,
+      overlay: 'settings',
+      settingsPane: action.pane,
+      settingsSection: action.section,
+    };
   }
   if (action.type === 'close-settings') {
     return { ...state, overlay: 'none' };

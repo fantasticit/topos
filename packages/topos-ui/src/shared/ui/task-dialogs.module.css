@@ -1,0 +1,22 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  max-height: min(70dvh, 680px);
+}
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.frame > footer {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+.danger {
+  color: hsl(var(--danger));
+}

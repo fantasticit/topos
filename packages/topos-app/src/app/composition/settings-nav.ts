@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import type { SettingsPageRegistration } from './settings-registry.js';
 import {
   type PluginCatalogSettingsGroup as PluginSettingsGroup,
   type PluginCatalogSurface,
@@ -9,7 +11,7 @@ export { pluginSettingsPanesOf } from '@/features/capabilities/data/index.js';
 export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 
 /**
- * 设置弹窗左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
+ * 设置壳左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
  * 组与组之间谁在前。
  *
  * 从前这三件事分散在两处：一个 `availablePanes` 数组定顺序，一句写死的
@@ -23,7 +25,7 @@ export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 export type PlatformSettingsPane =
   'shortcuts' | 'model' | 'user' | 'profile' | 'archived' | 'diagnostics' | 'security';
 
-export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey;
+export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey | (string & {});
 
 /**
  * 分组键。前四组同时是插件可选的平台闭集（`@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS`，
@@ -35,6 +37,8 @@ export interface SettingsNavItem {
   readonly key: SettingsPane;
   readonly title: string;
   readonly description: string;
+  readonly icon?: ReactNode;
+  readonly keywords?: readonly string[];
   /** 只有插件那一格带：右栏要用它挂隔离界面。 */
   readonly surface?: PluginCatalogSurface | undefined;
 }
@@ -106,17 +110,27 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
 export function settingsNavOf(
   available: readonly PlatformSettingsPane[],
   plugins: readonly PluginSettingsPaneEntry[] = [],
+  pages: readonly SettingsPageRegistration[] = [],
 ): readonly SettingsNavSection[] {
   return SETTINGS_NAV.map((group) => ({
     id: group.id,
     title: group.title,
     items: [
       ...group.panes
-        .filter((pane) => available.includes(pane))
+        .filter((pane) => available.includes(pane) && !pages.some((page) => page.id === pane))
         .map((pane) => ({
           key: pane,
           title: PANE_TITLES[pane],
           description: PANE_DESCRIPTIONS[pane],
+        })),
+      ...pages
+        .filter((page) => page.group === group.id)
+        .map((page) => ({
+          key: page.id,
+          title: page.title,
+          description: page.description,
+          ...(page.icon === undefined ? {} : { icon: page.icon }),
+          ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
         })),
       ...plugins
         .filter((entry) => entry.group === group.id)

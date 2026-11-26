@@ -2,7 +2,7 @@
 .sider {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   height: 100%;
   /*
    * **整栏不滚**，只有中间那一段滚（`.scroll`）。此前这里是 `overflow: auto`，
@@ -10,7 +10,7 @@
    * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
    */
   overflow: hidden;
-  padding: 16px 10px 10px;
+  padding: 12px 12px 10px;
   /* 材质由外层 ant-layout-sider 唯一承载，内部不能再铺实底遮挡。 */
   background: transparent;
 }

@@ -30,9 +30,9 @@ use std::path::Path;
 use tauri::window::Color;
 
 /// 亮色档 `--background`（`240 6% 95%`）。
-pub const WINDOW_BACKGROUND_LIGHT: &str = "#F1F1F3";
+pub const WINDOW_BACKGROUND_LIGHT: &str = "#F7F8F4";
 /// 暗色档 `--background`（`0 0% 0%`）。
-pub const WINDOW_BACKGROUND_DARK: &str = "#000000";
+pub const WINDOW_BACKGROUND_DARK: &str = "#171D19";
 
 /// 宿主桌面配置的位置。**与 `@topos/host` 的 `DESKTOP_CONFIG_DIRNAME` / `DESKTOP_CONFIG_FILENAME` 同一字面量**，
 /// 由 `test/window-background.test.ts` 对账。

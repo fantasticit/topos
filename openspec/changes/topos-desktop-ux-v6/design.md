@@ -40,3 +40,7 @@
 ## 实施组织
 
 切片 S1–S9 见 `gap-analysis.md` §4。S1a（基础接口）先行；其余切片各自独立 worktree，从集成分支 `codex/desktop-ux-v6` 分出，每片先写 `specs/<slice>/spec.md`（能力缺项含数据形状、owner、作用域、持久化、入口、失败/取消、降级、验收），经指挥审阅后再实现；完成后合回集成分支统一测试。
+
+## S1a 基础接口
+
+实施前布局与替代裁决见 [S1 设计](slices/s1-design.md)，公共导入路径和用法见 [接口文档](slices/s1-interfaces.md)，主题角色见 [token 映射](slices/s1-token-map.md)。本片不生成图册产品页，具体能力和最终组合注册由后续切片/S1b 交付。
