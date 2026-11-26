@@ -61,8 +61,9 @@ export function revealImage(image: HTMLImageElement, done: () => void): () => vo
         pointerEvents: 'none',
         borderRadius: getComputedStyle(image).borderRadius,
       });
-      parent.append(canvas);
     }
+    // 特效只覆盖图片；后续文件名和版本标记保持在装饰层上方。
+    image.after(shader, overlay);
     const reveal = createReveal({
       canvas: overlay,
       shaderCanvas: shader,

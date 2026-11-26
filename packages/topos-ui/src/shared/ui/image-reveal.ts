@@ -9,12 +9,17 @@ export function prepareImageReveal(image: HTMLImageElement): () => void {
     return () => undefined;
   }
   const opacity = image.style.opacity;
+  const transition = image.style.transitionProperty;
+  image.style.transitionProperty = 'none';
   image.style.opacity = '0';
   let disposed = false;
   let stopEffect: (() => void) | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const restore = () => {
     image.style.opacity = opacity;
+    // 先提交原图的可见样式，避免链接原有的透明度过渡在交接帧从零重新淡入。
+    image.getBoundingClientRect();
+    image.style.transitionProperty = transition;
     stopEffect?.();
     stopEffect = undefined;
   };

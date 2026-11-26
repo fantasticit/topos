@@ -34,6 +34,15 @@
 
 - [x] 保留评审复现：交接帧和下一帧opacity为0；缩略图caption位于两层CANVAS之下。
 - [x] 用户明确要求修复两个P2并更新PR；补充边界、UX v2及规格。
-- [ ] v2初稿独立提交后修复两个问题。
-- [ ] 真实组件复验、类型、lint、格式、构建与Sumi检查。
+- [x] v2初稿独立提交后修复两个问题。
+- [x] 真实组件复验、类型、lint、格式、构建与Sumi delta检查。
 - [ ] 更新PR，保留原生验收证据未齐的真实状态。
+
+### P2 浏览器复验
+
+- [修复前](assets/browser-p2-before.json)：亮色1280px、暗色1280px、暗色430px三个场景均失败；交接帧及下一帧opacity=0，文件名与修改标记均被画布覆盖。
+- [修复后](assets/browser-p2-after.json)：相同三个场景全部通过；交接两帧opacity=1，原有160ms链接过渡恢复；两种元数据均位于画布上方，画布最终清空，0页面异常。
+- 使用真实MarkdownBody和ImageFileTile。调试脚本首次复验因Vite热更新版本的Context身份不一致而超时，已核对实际import URL并绑定同版本后重跑，不将该超时记为产品回归。
+- 类型、ESLint、Prettier、UI构建、app生产构建和Sumi delta通过；Impeccable detector报告空列表。
+- 本段证据为浏览器组件验收，不是原生窗口附件。
+- 新增样式状态的错误、加载中卸载与减少动态效果路径复验通过，原有opacity和transition均正确恢复。
