@@ -1,0 +1,42 @@
+[
+  {
+    "mode": "reduce",
+    "before": 288,
+    "after": 288,
+    "phase": "ready",
+    "seenCanvas": false,
+    "pass": true
+  },
+  {
+    "mode": "unavailable",
+    "before": 288,
+    "after": 288,
+    "phase": "unavailable",
+    "seenCanvas": false,
+    "pass": true
+  },
+  {
+    "mode": "failed",
+    "before": 288,
+    "after": 288,
+    "phase": "failed",
+    "seenCanvas": false,
+    "pass": true
+  },
+  {
+    "mode": "none",
+    "before": 140,
+    "after": 140,
+    "phase": "none",
+    "seenCanvas": false,
+    "pass": true
+  },
+  {
+    "mode": "webgl",
+    "before": 288,
+    "after": 288,
+    "phase": "ready",
+    "seenCanvas": false,
+    "pass": true
+  }
+]
