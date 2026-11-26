@@ -408,7 +408,7 @@ export function AppWorkspace(props: AppProps) {
           dispatchLive={dispatchLive}
         />
         <AppShell
-          scheme={state.scheme}
+          {...{ settingsOpen: state.overlay === 'settings', scheme: state.scheme }}
           connected={live.connected}
           sidebarCollapsed={navigation.sidebarCollapsed}
           compactViewport={navigation.compactViewport}

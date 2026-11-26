@@ -1,0 +1,11 @@
+.search {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  align-items: center;
+}
+.search > label {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px;
+}

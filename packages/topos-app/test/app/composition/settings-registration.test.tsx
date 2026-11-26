@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { SettingsShell } from '@/app/composition/SettingsShell.js';
+import {
+  defineSettingsPages,
+  mergeSettingsPages,
+  type SettingsPageContext,
+} from '@/app/composition/settings-registry.js';
+import { settingsNavOf, settledSettingsPane } from '@/app/composition/settings-nav.js';
+
+function DraftPage(props: SettingsPageContext) {
+  const [value, setValue] = useState('');
+  return (
+    <input
+      data-draft
+      value={value}
+      onChange={(event) => {
+        setValue(event.target.value);
+        props.setDirty(true);
+      }}
+    />
+  );
+}
+const pages = defineSettingsPages([
+  {
+    id: 'draft',
+    title: '草稿',
+    description: '',
+    group: 'preferences',
+    keywords: ['定位'],
+    component: DraftPage,
+  },
+]);
+
+describe('设置模块注册与保留', () => {
+  it('拒绝重复注册，替换占位后只保留一个声明', () => {
+    expect(() => defineSettingsPages(pages, pages)).toThrow();
+    const replacements = mergeSettingsPages([{ ...pages[0]!, id: 'usage' }]);
+    expect(replacements.filter((page) => page.id === 'usage')).toHaveLength(1);
+    expect(replacements.find((page) => page.id === 'usage')?.component).toBe(DraftPage);
+  });
+  it('移除页面回退到同组首个可用页面', () => {
+    const before = settingsNavOf(['shortcuts'], [], pages);
+    const after = settingsNavOf(['shortcuts']);
+    expect(settledSettingsPane('draft', before, after).pane).toBe('shortcuts');
+  });
+  it('脏草稿阻止直接离开，取消确认后输入仍在；返回恢复滚动', async () => {
+    const onClose = vi.fn();
+    const onPick = vi.fn();
+    const nav = settingsNavOf(['shortcuts'], [], pages);
+    const props = {
+      open: true,
+      tab: 'draft',
+      nav,
+      pages,
+      onClose,
+      onPick,
+      retained: null,
+      renderPage: () => <div />,
+    };
+    const view = render(<SettingsShell {...props} />);
+    const input = await waitFor(() =>
+      view.container.querySelector<HTMLInputElement>('[data-draft]')!,
+    );
+    fireEvent.change(input, { target: { value: '保留的输入' } });
+    const scroll = view.container.querySelector<HTMLElement>('[data-settings-scroll]')!;
+    scroll.scrollTop = 180;
+    fireEvent.scroll(scroll);
+    fireEvent.click(view.container.querySelector('[data-settings-pane="shortcuts"]')!);
+    expect(onPick).not.toHaveBeenCalled();
+    const dialog = await waitFor(() => document.querySelector('[role="dialog"]')!);
+    fireEvent.keyDown(dialog, { key: 'Escape', keyCode: 27 });
+    expect(input.value).toBe('保留的输入');
+    view.rerender(<SettingsShell {...props} tab="shortcuts" />);
+    view.rerender(<SettingsShell {...props} />);
+    await act(async () => undefined);
+    expect(scroll.scrollTop).toBe(180);
+    expect(view.container.querySelector<HTMLInputElement>('[data-draft]')?.value).toBe(
+      '保留的输入',
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

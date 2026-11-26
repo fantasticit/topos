@@ -1,3 +1,5 @@
+import { installBrandFonts } from './brand-fonts.js';
+import { applyBackgroundComposition } from './background-composition.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
   NATIVE_SKIN,
@@ -6,6 +8,7 @@ import {
   hexToChannel,
   nativeStyleKey,
   skinToChannels,
+  surfaceFromSkin,
   type SkinComposition,
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
@@ -90,6 +93,7 @@ export function applyAppearance(
   scheme: ColorScheme = appearance.skin.appearance,
   preference: SchemePreference = scheme,
 ): void {
+  installBrandFonts();
   clearAliases(root);
   if (isIllustratedSkin(appearance.skin)) {
     root.dataset.controlStyle = 'illustrated';
@@ -126,6 +130,17 @@ export function applyAppearance(
    * `tokens.css` 里那些缺省永远轮不到生效（内联样式压过一切）。
    */
   applyThemeTokens(root, appearance.skin, appearance);
+  applyBackgroundComposition(root, {
+    scheme,
+    visibility: appearance.skin.hero ? 100 : 0,
+    panelOpacity: appearance.skin.heroComposition?.panelOpacity ?? 0.9,
+    reduceTransparency:
+      appearance.reduceTransparency === true ||
+      mediaMatches('(prefers-reduced-transparency: reduce)'),
+    reduceMotion:
+      appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
+    platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
+  });
   const hero = appearance.skin.hero;
   if (appearance.skin.origin === 'native' || hero === null || hero === '') {
     root.dataset.bgImage = 'off';
@@ -227,6 +242,10 @@ function writeChannels(
   scheme: ColorScheme,
 ): void {
   const channels = skinToChannels(colors, scheme);
+  root.style.setProperty(
+    '--surface-solid',
+    surfaceFromSkin(colors, scheme).solidCard ?? `hsl(${channels.background})`,
+  );
   for (const role of THEME_ROLES) {
     root.style.setProperty(`--${role}`, channels[role]);
   }
@@ -234,8 +253,13 @@ function writeChannels(
 }
 
 function clearChannels(root: HTMLElement): void {
+  root.style.removeProperty('--surface-solid');
   for (const role of THEME_ROLES) {
     root.style.removeProperty(`--${role}`);
   }
   root.style.removeProperty('--subtle');
+}
+
+function mediaMatches(query: string): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }

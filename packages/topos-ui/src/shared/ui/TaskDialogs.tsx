@@ -1,0 +1,106 @@
+import { useState, type ReactNode } from 'react';
+import { AppModal } from './AppOverlay.js';
+import { ActionButton, SearchField } from './v6-controls.js';
+import styles from './task-dialogs.module.css';
+
+interface DialogProps {
+  readonly open: boolean;
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+}
+export function SelectionDialog(
+  props: DialogProps & {
+    readonly query: string;
+    readonly onQuery: (query: string) => void;
+    readonly footer?: ReactNode;
+  },
+) {
+  return (
+    <AppModal
+      open={props.open}
+      title={props.title}
+      onCancel={props.onClose}
+      footer={null}
+      destroyOnHidden={false}
+    >
+      <div className={styles.frame}>
+        <SearchField
+          label="搜索选项"
+          value={props.query}
+          onChange={(event) => props.onQuery(event.target.value)}
+        />
+        <div className={styles.scroll}>{props.children}</div>
+        <footer>{props.footer ?? <ActionButton onClick={props.onClose}>取消</ActionButton>}</footer>
+      </div>
+    </AppModal>
+  );
+}
+/** 不拥有表单值，提交失败和取消都不重建输入子树。 */
+export function EditorDialog(
+  props: DialogProps & {
+    readonly onSubmit: () => Promise<void>;
+    readonly submitLabel?: string;
+    readonly disabled?: boolean;
+    readonly danger?: boolean;
+  },
+) {
+  const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async () => {
+    setSubmitting(true);
+    setFailed(false);
+    try {
+      await props.onSubmit();
+      props.onClose();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  return (
+    <AppModal
+      open={props.open}
+      title={props.title}
+      onCancel={() => {
+        if (!submitting) {
+          props.onClose();
+        }
+      }}
+      keyboard={!submitting}
+      mask={{ closable: false }}
+      footer={null}
+      destroyOnHidden={false}
+      closable={!submitting}
+    >
+      <div className={styles.frame}>
+        <div className={styles.scroll}>{props.children}</div>
+        {failed ? <div role="alert">提交失败，输入已保留。请检查后重试。</div> : null}
+        <footer>
+          <ActionButton disabled={submitting} onClick={props.onClose}>
+            取消
+          </ActionButton>
+          <ActionButton
+            emphasis="primary"
+            loading={submitting}
+            danger={props.danger === true}
+            disabled={props.disabled === true}
+            onClick={() => void submit()}
+          >
+            {props.submitLabel ?? '保存'}
+          </ActionButton>
+        </footer>
+      </div>
+    </AppModal>
+  );
+}
+export function DangerConfirmation(
+  props: DialogProps & { readonly onConfirm: () => Promise<void>; readonly confirmLabel: string },
+) {
+  return (
+    <EditorDialog {...props} danger onSubmit={props.onConfirm} submitLabel={props.confirmLabel}>
+      <div className={styles.danger}>{props.children}</div>
+    </EditorDialog>
+  );
+}

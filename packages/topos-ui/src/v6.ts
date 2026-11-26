@@ -1,0 +1,4 @@
+/** 桌面 v6 公共原语，贡献者从此入口接入，不引用宿主组合层。 */
+export * from './shared/ui/v6-controls.js';
+export * from './shared/ui/TaskDialogs.js';
+export * from './shared/ui/CollectionShell.js';

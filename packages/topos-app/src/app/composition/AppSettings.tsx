@@ -1,9 +1,12 @@
+import { SettingsShell } from './SettingsShell.js';
+import {
+  mergeSettingsPages,
+  useSettingsPages,
+  type SettingsPageRegistration,
+} from './settings-registry.js';
 import { Button } from '@topos/ui/controls.js';
-import { X } from '@phosphor-icons/react';
-import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
-import { AppModal } from '../../shared/ui/AppOverlay.js';
 
 import { ArchivedTasksPane } from '@/features/archived/index.js';
 import type { ArchivedPort } from '@/features/archived/model/index.js';
@@ -22,20 +25,16 @@ import {
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
-import nav from '../shell/nav-item.module.css';
-import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import {
   pluginSettingsPanesOf,
   settingsNavOf,
   type PlatformSettingsPane,
-  type SettingsNavSection,
   type SettingsPane,
 } from '@/app/composition/settings-nav.js';
 import { useSettingsPane } from '@/app/composition/use-settings-pane.js';
 import type { PluginSettingsPlatform } from '@/app/composition/PluginSettingsPane.js';
 import { RetainedSettingsSurfaces } from '@/app/composition/RetainedSettingsSurfaces.js';
-import paneStyles from '@/app/composition/plugin-settings-pane.module.css';
 import type { PluginCatalogRow, PluginConfigEntry } from '@/features/capabilities/data/index.js';
 
 /**
@@ -63,18 +62,6 @@ function ShortcutPane(props: {
       onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
     />
   );
-}
-
-/*
- * **关闭期间弹窗内容也要照常更新**（S3）。rc-dialog 用 `MemoChildren` 在不可见时冻结子树
- * （`shouldUpdate: visible || forceRender`），于是 `open=false`、换连接、保留期到期这些都
- * 传不进去。内容改由上下文递进去：上下文变化穿得过 memo。不用 `forceRender`——它会让
- * 关闭的弹窗一直占着 Esc 栈，别的浮层按 Esc 时不再是最上层。
- */
-const ModalBodyContext = createContext<ReactNode>(null);
-
-function LiveModalBody() {
-  return useContext(ModalBodyContext);
 }
 
 function availablePanes(props: {
@@ -105,55 +92,15 @@ function availablePanes(props: {
   ];
 }
 
-/**
- * 左侧那一列。**分组与顺序都从 `SETTINGS_NAV` 来**，这里一条都不自己排。
- *
- * 每一格身上带着自己那一组的键（`data-settings-pane-group`）：没有它，"这一格归在
- * 哪一组"这件事在结构上说不出来，只能去比组标题的文案——而文案改一个字就该照旧通过。
- */
-function SettingsNav(props: {
-  readonly nav: readonly SettingsNavSection[];
-  readonly current: SettingsPane;
-  readonly onPick: (pane: SettingsPane) => void;
-}) {
-  return (
-    <>
-      {props.nav.map((group) => (
-        <Fragment key={group.id}>
-          <div className={styles.navGroup} data-settings-group={group.id}>
-            {group.title}
-          </div>
-          {group.items.map((item) => (
-            <Button
-              key={item.key}
-              type="text"
-              block
-              className={nav.item ?? ''}
-              data-settings-pane={item.key}
-              data-settings-pane-group={group.id}
-              data-active={String(props.current === item.key)}
-              onClick={() => {
-                props.onPick(item.key);
-              }}
-            >
-              <span className={styles.navItem}>
-                <strong>{item.title}</strong>
-              </span>
-            </Button>
-          ))}
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
 export function AppSettings(props: {
   /**
-   * 弹窗此刻是否打开。外壳首次打开后常驻（S3），关闭只把它置假：插件保留层留在文档里，
-   * 平台自有栏目卸载。不给即打开。
+   * 设置壳此刻是否打开。首次打开后常驻，关闭时访问过的栏目保留输入并退出交互。
+   * 不给即打开。
    */
   open?: boolean;
   initialPane?: SettingsPane;
+  initialSection?: string | undefined;
+  pages?: readonly SettingsPageRegistration[];
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
   dispatch: (action: AppAction) => void;
@@ -210,13 +157,12 @@ export function AppSettings(props: {
   pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
   const open = props.open !== false;
-  /*
-   * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
-   * 而判歪的那一次形态是：按钮在、点进去一片空白。
-   */
+  const contributed = useSettingsPages();
+  const pages = mergeSettingsPages(props.pages ?? contributed);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),
+    pages,
   );
   const {
     pane,
@@ -228,140 +174,46 @@ export function AppSettings(props: {
     current?.surface === undefined
       ? undefined
       : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
-  const body = (
-    <>
-      {/*
-       * 弹窗内也保留一处拖拽区：窗口只剩弹窗那一块可见时，外面那层够不着。
-       * 两处各管一种处境，不是重复。
-       */}
-      {/* 关闭期间整块退出键盘导航与读屏，不靠动画收尾才不显示（离场事件可能不来）。 */}
-      <div data-overlay="settings" className={styles.overlay} inert={!open}>
-        <aside className={styles.nav}>
-          {/*
-           * 这一条**不写字，只为拖拽而存在**（`.navDrag` 那段注释写着为什么不能整条
-           * 删掉）。从前它是一行「设置」——弹窗自己已经叫「设置」，左栏第一行再写一遍
-           * 是同一个词说两遍；而且它与下面那些组标题长得一模一样，读者会把它当成一个组
-           * 的名字，然后发现它下面直接跟着另一个组标题。
-           */}
-          <div className={styles.navDrag} data-tauri-drag-region />
-          <SettingsNav nav={navSections} current={pane} onPick={pick} />
-        </aside>
-        <section className={styles.body}>
-          {/*
-           * 标题与关闭按钮**在滚动区外面**。此前它们和正文同住一块 `overflow-y: auto`
-           * 里，于是内容一长，用户往下滚就再也够不着那枚关闭按钮了。
-           */}
-          <header className={styles.header} data-settings-header="true">
-            <div className={styles.headerCopy}>
-              <strong>{current?.title}</strong>
-              <span>{current?.description}</span>
-            </div>
-            <div className={styles.headerActions}>
-              {config === undefined ? null : (
-                <Button
-                  data-settings-open-config
-                  onClick={() =>
-                    props.dispatch({
-                      type: 'open-plugin-config',
-                      pluginId: config.pluginId,
-                      returnSettings: { pane, title: current?.title ?? config.title },
-                    })
-                  }
-                >
-                  插件配置
-                </Button>
-              )}
-              <Button
-                type="text"
-                aria-label="关闭设置"
-                data-close-settings="true"
-                icon={<X size={16} />}
-                onClick={() => {
-                  props.dispatch({ type: 'close-settings' });
-                }}
-              />
-            </div>
-          </header>
-          <div className={styles.content} data-settings-scroll="true">
-            {/*
-             * 平台自有的那几格**只在打开时画**：关闭即卸载，重开照旧重新取数、草稿不跨次
-             * 保留。只有下面的插件保留层常驻（S3）。
-             */}
-            {open ? (
-              <PlatformPanes pane={pane} props={props} onConfigureModels={() => pick('model')} />
-            ) : null}
-            <RetainedSettingsSurfaces
-              open={open}
-              nav={navSections}
-              pane={pane}
-              catalog={props.pluginCatalog ?? []}
-              platform={props.pluginPlatform ?? {}}
-              onDismiss={() => props.dispatch({ type: 'close-settings' })}
-            />
-          </div>
-          {notice === undefined ? null : (
-            <div className={paneStyles.notice} role="status" data-settings-notice="true">
-              {notice}
-            </div>
-          )}
-        </section>
-      </div>
-    </>
-  );
+  const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <ModalBodyContext.Provider value={body}>
-      <AppModal
-        aria-label="设置"
-        open={open}
-        /*
-         * **关闭不销毁。** 这是 antd 的缺省值，写出来是因为 S3 整条依赖它：关闭时 antd 只把
-         * 弹窗设成不显示，插件页的 iframe 不离开文档；改成销毁，每次重开都会重新加载。
-         */
-        destroyOnHidden={false}
-        footer={null}
-        closable={false}
-        width={1120}
-        centered
-        /*
-         * **Esc 关得掉。** 此前没有 `onCancel`，于是 antd 的键盘通道整条是死的：
-         * 关闭这一屏的唯一出口是右上角那枚按钮，而它随弹窗一起居中——窗口被拖出屏幕
-         * 之后那枚按钮就在可视区之外，用户既拖不动窗口、也够不着关闭。键盘不受窗口
-         * 位置影响，它是这种处境下唯一一条一定还在的出路。
-         */
-        onCancel={() => {
-          props.dispatch({ type: 'close-settings' });
-        }}
-        /*
-         * **点弹窗外面不关闭。**
-         *
-         * `maskClosable` 缺省是 `true`（`@rc-component/dialog`），而它走的是与 Esc
-         * 同一个 `onCancel`——补上 `onCancel` 等于同时打开了两条通道，其中一条从没被
-         * 裁决过。这一屏本来就显式选了 `closable={false}`，那个选择说的正是"不要被随手
-         * 关掉"。
-         *
-         * 更具体的冲突在下一行：`wrapProps` 把**同一个元素**标成了窗口拖拽区。同一块
-         * 空白同时承担两个语义相反的手势——按住拖窗口、点一下关设置——用户按住稍一
-         * 抖动就把设置关了，而他以为自己在挪窗口。
-         */
-        maskClosable={false}
-        /*
-         * **弹窗外的空白处要能拖动窗口。**
-         *
-         * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它
-         * 盖住工作栏，而工作栏正是平时唯一的拖拽区——于是窗口一旦被拖出屏幕，用户
-         * 既移不回来也看不全。下面 `.navDrag` 上那一处拖拽区解决不了这件事：它在弹窗
-         * 内部，弹窗跟着窗口一起出屏，够不着的东西不构成出路。
-         *
-         * `data-tauri-drag-region` **只对命中的那个元素本身生效**（论证见
-         * `Onboarding.tsx`），所以弹窗里的按钮与输入框照常可点。
-         */
-        wrapProps={{ 'data-tauri-drag-region': true }}
-        classNames={{ container: styles.shell ?? '' }}
-        styles={{ container: { padding: 0, overflow: 'hidden' } }}
-      >
-        <LiveModalBody />
-      </AppModal>
-    </ModalBodyContext.Provider>
+    <SettingsShell
+      open={open}
+      tab={pane}
+      section={props.initialSection}
+      nav={navSections}
+      pages={pages}
+      onPick={pick}
+      onClose={close}
+      notice={notice}
+      actions={
+        config === undefined ? null : (
+          <Button
+            onClick={() =>
+              props.dispatch({
+                type: 'open-plugin-config',
+                pluginId: config.pluginId,
+                returnSettings: { pane, title: current?.title ?? config.title },
+              })
+            }
+          >
+            插件配置
+          </Button>
+        )
+      }
+      renderPage={(tab) => (
+        <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+      )}
+      retained={
+        <RetainedSettingsSurfaces
+          open={open}
+          nav={navSections}
+          pane={pane}
+          catalog={props.pluginCatalog ?? []}
+          platform={props.pluginPlatform ?? {}}
+          onDismiss={close}
+        />
+      }
+    />
   );
 }
 
