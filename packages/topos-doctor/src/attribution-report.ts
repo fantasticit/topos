@@ -140,6 +140,10 @@ const REMEDIES: Readonly<Record<FailureCause, RemedyEntry>> = {
       '若模型本身的输出上限就这么大，请在任务里要求它把长内容分几次写入，每次只写一部分。',
     ],
   },
+  'tool-output-budget-exceeded': {
+    what: '本轮已停止。工具结果的必要信息超过模型当前可用的上下文容量。',
+    next: ['减少同一批次的工具调用数量，或更换上下文窗口更大的模型后继续。'],
+  },
   'model-call-failed': {
     what: '模型调用最终失败，重试与降级均已用尽。',
     next: [

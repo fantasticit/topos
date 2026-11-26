@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="232" viewBox="0 0 1040 232">
+  <rect width="1040" height="232" fill="#e9e9ed"/>
+  <g font-family="PingFang SC, Hiragino Sans GB, sans-serif">
+    <text x="24" y="33" font-size="20" fill="#1b1b1e">诊断 · 工具结果超出上下文容量</text>
+    <rect x="24" y="52" width="490" height="154" rx="14" fill="#fff"/>
+    <rect x="530" y="52" width="482" height="154" rx="14" fill="#1b1b1e"/>
+    <g font-size="15" fill="#242428">
+      <text x="44" y="85">第 1 次运行 · 执行失败</text>
+      <text x="44" y="116">本轮已停止。工具结果的必要信息超过</text>
+      <text x="44" y="139">模型当前可用的上下文容量。</text>
+      <text x="44" y="174">• 减少同一批次的工具调用数量，或更换</text>
+      <text x="59" y="196">上下文窗口更大的模型后继续。</text>
+    </g>
+    <g font-size="15" fill="#ededf0">
+      <text x="550" y="85">第 1 次运行 · 执行失败</text>
+      <text x="550" y="116">本轮已停止。工具结果的必要信息超过</text>
+      <text x="550" y="139">模型当前可用的上下文容量。</text>
+      <text x="550" y="174">• 减少同一批次的工具调用数量，或更换</text>
+      <text x="565" y="196">上下文窗口更大的模型后继续。</text>
+    </g>
+  </g>
+</svg>
