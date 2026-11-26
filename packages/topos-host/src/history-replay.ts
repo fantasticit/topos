@@ -133,14 +133,22 @@ export async function replayHistoryInto(
 export function compactPresentationPending<T extends { value: SessionEvent }>(
   records: readonly T[],
 ): T[] {
-  return keepLatestPending(records, (row) => {
-    const event = row.value;
-    if (event.type !== 'extension') {
-      return undefined;
-    }
-    const sealed = uiPresentationOf(event.uiPresentation);
-    return sealed?.kind === 'agent-events' && sealed.events.length === 1
-      ? sealed.events[0]
-      : undefined;
-  });
+  return keepLatestPending(
+    records,
+    (row) => {
+      const event = row.value;
+      if (event.type !== 'extension') {
+        return undefined;
+      }
+      const sealed = uiPresentationOf(event.uiPresentation);
+      return sealed?.kind === 'agent-events' && sealed.events.length === 1
+        ? sealed.events[0]
+        : undefined;
+    },
+    (row) => {
+      const sealed =
+        row.value.type === 'extension' ? uiPresentationOf(row.value.uiPresentation) : undefined;
+      return sealed?.kind === 'agent-events' ? sealed.runId : undefined;
+    },
+  );
 }

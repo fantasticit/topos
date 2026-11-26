@@ -585,7 +585,11 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
             client.retry?.onRetry?.(info);
           },
         },
-      );
+      ).catch((error: unknown) => {
+        // 最终失败或取消也必须关闭已经交付的段；中间重试仍复用原水位。
+        abandonSegments(state, client.events);
+        throw error;
+      });
 
       if (call.usage !== undefined) {
         accumulateUsage(call.usage, result.usage);
