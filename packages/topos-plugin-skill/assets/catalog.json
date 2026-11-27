@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "topos-builtin",
+  "title": "随应用提供的技能",
+  "entries": [
+    {
+      "id": "create-topos-plugin",
+      "name": "create-topos-plugin",
+      "displayName": "插件开发",
+      "description": "创建符合 Topos 扩展协议的插件。",
+      "directory": "skills/create-topos-plugin",
+      "categories": ["development"]
+    }
+  ]
+}

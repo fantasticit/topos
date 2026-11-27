@@ -15,7 +15,13 @@
         "name": "sparkle"
       },
       "defaultEnabled": true,
-      "dependencies": [],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-team",
+          "range": "*",
+          "required": false
+        }
+      ],
       "requires": [],
       "pinnedReason": "「技能」页、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
       "modelSlots": []
@@ -60,6 +66,7 @@
         "skill.archive-upload.begin",
         "skill.archive-upload.append",
         "skill.archive-upload.finish",
+        "skill.archive-upload.preview",
         "skill.archive-upload.abort",
         "skill.list",
         "skill.composer.list",
@@ -69,7 +76,46 @@
         "skill.remove",
         "skill.dormant",
         "skill.set-enabled",
-        "skill.state"
+        "skill.state",
+        "skill.catalog.list",
+        "skill.local.list",
+        "skill.import.preview",
+        "skill.import.discard",
+        "skill.catalog.import",
+        "skill.copy.create",
+        "skill.operation.status",
+        "skill.operation.list",
+        "skill.document.list",
+        "skill.document.read",
+        "skill.document.write",
+        "skill.reader.get",
+        "skill.reader.put",
+        "skill.reader.discard",
+        "skill.reference.targets",
+        "skill.reference.read",
+        "skill.reference.add",
+        "skill.reference.remove",
+        "skill.reference.resolve"
+      ],
+      "peerOnlyControls": [
+        "skill.reference.resolve"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "技能资料",
+          "dataDir": "skills"
+        },
+        {
+          "scope": "workspace",
+          "purpose": "工作区技能副本",
+          "dataDir": "skills"
+        },
+        {
+          "scope": "user",
+          "purpose": "技能目录快照",
+          "dataDir": "skill-catalog"
+        }
       ],
       "mentionSources": [
         {
@@ -154,6 +200,10 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
+    },
+    "./library-types": {
+      "types": "./dist/library-types.d.ts",
+      "import": "./dist/library-types.js"
     },
     "./package.json": "./package.json"
   },

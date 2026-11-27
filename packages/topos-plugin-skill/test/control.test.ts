@@ -32,6 +32,44 @@ function userSkillsOf(home: string, userId: string): string {
 const ARCHIVE = makeTarGz([{ name: 'SKILL.md', contents: '# 画图\n照这个画。\n' }]);
 
 describe('技能插件控制面', () => {
+  it('上传压缩包仅预览不安装，明确确认后创建副本，放弃预览清理自有暂存', async () => {
+    const home = await homeOf();
+    const runtime = createProcessContext({ home });
+    const context = { home, runtime, userId: 'u1' };
+    try {
+      const upload = (await handleSkillControl(context, 'skill.archive-upload.begin', {
+        name: 'charts.tar.gz',
+        size: ARCHIVE.length,
+      })) as { uploadId: string };
+      await handleSkillControl(context, 'skill.archive-upload.append', {
+        uploadId: upload.uploadId,
+        index: 0,
+        bytes: ARCHIVE.toString('base64'),
+      });
+      const preview = (await handleSkillControl(context, 'skill.archive-upload.preview', {
+        uploadId: upload.uploadId,
+      })) as { previewId: string; items: { resource: Record<string, unknown> }[] };
+      expect(await readdir(userSkillsOf(home, 'u1')).catch(() => [])).toEqual([]);
+      const copy = await handleSkillControl(context, 'skill.copy.create', {
+        previewId: preview.previewId,
+        resource: preview.items[0]?.resource,
+        operationId: 'archive-copy',
+        name: 'charts',
+        displayName: '本地方法',
+        scope: { kind: 'user' },
+      });
+      expect(copy).toMatchObject({ name: 'charts' });
+      expect(
+        await readFile(path.join(userSkillsOf(home, 'u1'), 'charts', 'SKILL.md'), 'utf8'),
+      ).toBe('# 画图\n照这个画。\n');
+      await handleSkillControl(context, 'skill.import.discard', { previewId: preview.previewId });
+      expect(
+        await readdir(path.join(runtime.layout.user('u1').dataDir('skill-catalog'), 'imports')),
+      ).toEqual([]);
+    } finally {
+      runtime.dispose();
+    }
+  });
   it('压缩包安装到用户级技能目录并剥掉文件名中的路径段', async () => {
     const home = await homeOf();
     const result = await handleSkillControl({ home }, 'skill.install-archive', {
