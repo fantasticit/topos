@@ -107,7 +107,6 @@ export function AutomationPane(props: PaneProps) {
       ) : null}
       <CollectionShell
         title="自动化"
-        description="按规则执行工作，保留每次运行记录。"
         query={query}
         onQuery={setQuery}
         layout="rows"
@@ -115,7 +114,7 @@ export function AutomationPane(props: PaneProps) {
           label: '自动化视图',
           value: tab,
           items: [
-            { id: 'tasks', label: '全部自动化' },
+            { id: 'tasks', label: '全部自动化', count: port.tasks.length },
             { id: 'templates', label: '任务模板' },
             { id: 'runs', label: '运行记录' },
           ],
@@ -203,7 +202,13 @@ export function AutomationPane(props: PaneProps) {
           : null}
         {tab === 'runs' ? <RunHistory runs={runs} onOpen={props.onOpenRun} /> : null}
       </CollectionShell>
-      {props.keepAwake === undefined ? null : <KeepAwakeSettings value={props.keepAwake} />}
+      {props.keepAwake === undefined ? null : (
+        <div className={styles.preferences}>
+          <SettingsGroup title="运行设置">
+            <KeepAwakeSettings value={props.keepAwake} />
+          </SettingsGroup>
+        </div>
+      )}
       {port.editing === undefined || props.editor === undefined ? null : (
         <AutomationEditorDialog
           editing={port.editing}
