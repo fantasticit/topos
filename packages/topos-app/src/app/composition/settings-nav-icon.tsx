@@ -1,5 +1,6 @@
 import {
   Archive,
+  Palette,
   ArrowsClockwise,
   FolderOpen,
   Stethoscope,
@@ -29,6 +30,7 @@ import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 
 const ICONS: Readonly<Record<string, ComponentType<{ size?: number }>>> = {
   user: SlidersHorizontal,
+  appearance: Palette,
   personalization: Sparkle,
   shortcuts: Keyboard,
   model: SquaresFour,

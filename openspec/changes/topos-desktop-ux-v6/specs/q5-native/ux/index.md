@@ -1,54 +1,48 @@
-# Q5 UX 初稿索引
+# Q5 原生壳与生命周期 · 真实组件初稿
 
-> 已作废：按第二阶段实施裁决，此处独立 HTML 不再作为界面依据；后续在 R1 应用壳的 gallery 中使用真实组件重做。保留文件仅供追溯。
+2026-11-27。状态：第一轮截图审阅后修订版，待指挥再次截图评审；不是已确认设计，也不是产品能力接线。旧的9份独立 HTML 已删除，由本 gallery 替代。
 
-2026-11-26 · v0.1 · 待指挥审阅。九张主要界面，均是离线自包含 HTML，CSS、主题 token 和交互脚本内联，无网络、外链字体、包依赖或产品调用。不是产品实现、已冻结设计或真机证据。
+## 打开方式
 
-打开任意 HTML：`?scheme=light` / `?scheme=dark`，未指定时跟随系统。评审栏可选择主态、空态、加载、读取失败、过期，亦可用 `&state=empty|loading|error|stale` 定位。此栏与底部三帧注记不进入产品。窗口建议1280×1000，窄窗430px。所有界面先显示真实的未连接/无记录边界；没有采样或生产快照，不绘制样本任务、数值或成功回执。
+在现有应用 Vite 服务打开 `/gallery/q5-native-preview.html`。缺省进入执行资源、有数据、亮色。下表路由均相对此服务；可直接添加 `&scheme=dark`。右下角可收起的小面板提供本地样例说明、场景、状态与亮暗切换，不占应用壳布局；资源监视器视图避让底部操作条。它不属于产品界面。
 
-## 场景、机制与参照
+通用状态参数：`state=ready`（缺省有数据）、`empty`、`loading`、`error`、`disconnected`。样例仅存在 gallery 的 React 内存中，不发现宿主、不调用真实 RPC、原生端口或真实存储；没有新增产品路由或接入真实能力。本轮按审阅修正共用设置壳的首焦点与外观语义图标。请求、进程、用量为本地确定性样例，不可搬入生产。外部服务始终显示未连接；额外 Dock 图标仍未提供。
 
-Cindy 实机截图根：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。已用看图工具核对以下三张；截图分辨率2560×1600，布局尺寸以源码及 R0 表为准，不将截图的物理像素当CSS尺寸。
+## 界面、位置与参照
 
-| 编号／HTML                                       | 功能与关联 v6 场景                  | Cindy 参照／主态与空态                                                                                                                                                                         |
-| ------------------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q5-UX-01 [安全离开与重启](leave-restart.html)    | G26/G47；关联134，095作编辑视觉参照 | `settings-general-dark.png` 的通知/应用行为组；离开对话框无实机参照，按 `SkillhubDetailView` 与确认桥设计。主态可输入真实本地草稿；空态无修改，不伪造保存；保存未连接则保留输入。              |
-| Q5-UX-02 [窗口布局](window-layout.html)          | G13；新增能力，原172场景无独立编号  | 无分屏实机截图；按 `LayoutRoot`/`PanelDragController`/独立窗控制器。主态双工作面框架，空态均无内容；可预览单/双列，不能冒充真正内容移窗。                                                      |
-| Q5-UX-03 [执行资源](resource-policy.html)        | G36；通用设置扩展                   | `settings-general-dark.png` 设置行标尺；机制按 `AgentResourceSection`/`CollaborationSection`。主态等待读取策略、表单禁写；空态无设置贡献，不能默认成全速或伪造有效配置。                       |
-| Q5-UX-04 [Dock 图标](dock-appearance.html)       | G39；关联外观组                     | `settings-appearance-dark.png` 的44px图标选择；只画结构占位，尚无其他授权图标为空态，不复制 Cindy 品牌资产。原生生效需后续验证。                                                               |
-| Q5-UX-05 [通知与动作](notification-routing.html) | G46；关联通用通知组                 | `settings-general-dark.png` 的通知组；主态为提醒路由设置、权限未读取；空态无请求。系统内直接批准待裁决，不画伪成功按钮。                                                                       |
-| Q5-UX-06 [菜单栏摘要](menubar-summary.html)      | G48；新增展开界面                   | 截图只证实通用设置入口，无展开实机图；按 `menubar/{snapshot,collect,service}.ts`，360px宽为本稿建议。主态本机摘要未连接，空态无用量记录；外部服务固定未连接。                                  |
-| Q5-UX-07 [任务状态浮窗](task-window.html)        | G49/G46；142                        | `settings-agent-island-dark.png`；已对照 v6 142亮暗。主态独立状态窗口框架，空态无待处理事项；没有完整依据就不画可点击批准。跨平台窗口，不做岛形或刘海。                                        |
-| Q5-UX-08 [资源监视器](resource-monitor.html)     | G50；新增能力                       | 没有对应实机截图；按 `ResourceUsageBody.tsx` 的单层表格及 process-monitor。主态未连接采样，空态无受控进程，首采CPU未知；表头保留真实字段，无样本PID。                                          |
-| Q5-UX-09 [应用隐私屏](privacy-cover.html)        | G53；171                            | `settings-general-dark.png` 的设置体系及 `AwayFromComputerSection` 机制；已看v6 171亮暗。主态实底覆盖；恢复后是无任务的空工作面。按键/有意点击只恢复本稿，焦点移至“再次遮住”，不触发底层操作。 |
+| 编号 / 功能                           | Gallery 入口                                         | 实际上下文与 Cindy 参照                                                                                                                                                                                                                                                                |
+| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q5-UX-01 · G26/G47 离开与重启         | `/gallery/q5-native-preview.html?view=leave`         | 真实任务壳、消息与输入器之上的共享 AppModal。默认未发送草稿；`reason=running` 展示运行中任务，只可返回/隐藏；`intent=restart` 展示重启意图。参照 Cindy `features/skillhub/SkillhubDetailView.tsx` 离开确认与 main/windowConfirmationBridge；截图无全局退出模态，沿用产品已有共享弹窗。 |
+| Q5-UX-02 · G13 分屏与内容移窗         | `/gallery/q5-native-preview.html?view=split`         | 真实工作栏下左右工作面；右侧图标组切换布局、移窗及重置，antd 分屏可拖动，右侧文档满高且可滚动。Cindy `layout/{LayoutRoot,PanelDragController}.tsx` 及独立窗口控制器；没有对应实机截图，不声称还原了未知截图。                                                                          |
+| Q5-UX-03 · G36 执行资源               | `/gallery/q5-native-preview.html?view=resources`     | 真实 SettingsShell → 通用 → 执行资源。参照 `components/settings/AgentResourceSection.tsx` 三字段组合预设、并发输入与优先级；`settings-general-dark.png` 的组外标题、单层行、右侧控件密度。                                                                                             |
+| Q5-UX-04 · G39 Dock 外观              | `/gallery/q5-native-preview.html?view=appearance`    | SettingsShell → 外观 → Dock 图标，44px 图像、选中描边与文字。参照 `components/settings/DockIconPicker.tsx`、`settings-appearance-dark.png`。只使用仓内已授权默认品牌头像作为选择器示意；不复制其他品牌图，也不声称已有额外 Dock 资源。                                                 |
+| Q5-UX-05 · G46/G47/G48 通知与应用行为 | `/gallery/q5-native-preview.html?view=notifications` | SettingsShell → 通用，通知与应用行为两组。参照 Cindy SettingsView 的通知、菜单栏、切回防误触行及 `settings-general-dark.png`。系统通知只导航，不提供批准。                                                                                                                             |
+| Q5-UX-06 · G48 菜单栏摘要             | `/gallery/q5-native-preview.html?view=summary`       | 独立中性桌面与 macOS 菜单栏示意，320px弹出面板不挂在应用窗口里。尺寸参照 `native/menubar/macos-menubar-helper.swift` 的窄版宽度；数据分组参照 `main/menubar/{snapshot,collect,service}.ts`。无展开实机截图；Windows 托盘消费同一摘要结构。                                             |
+| Q5-UX-07 · G49/G46 任务状态浮窗       | `/gallery/q5-native-preview.html?view=task-window`   | 主任务窗口之上的400px跨平台矩形浮窗；任务列表、完整只读命令依据、拒绝/允许一次。参照 `AgentIslandSection.tsx` 与 `settings-agent-island-dark.png`，浮窗容器沿用当前产品矩形窗口方向，不复制岛形/刘海。设置变体：`&panel=settings`；对照 v6 142 亮暗图。                                |
+| Q5-UX-08 · G50 资源监视器             | `/gallery/q5-native-preview.html?view=monitor`       | 真实任务右侧工作面；整行鼠标/键盘选择，仅选中受控命令后出现底部无红框危险操作，保留二次确认。参照 `features/right-sidebar/plugins/resource-usage/ResourceUsageBody.tsx` 的表头/列表/底部动作；没有对应实机截图。失败保留旧样本并禁用结束，应用自身只读；窄窗表格局部滚动。             |
+| Q5-UX-09 · G53 应用隐私遮罩           | `/gallery/q5-native-preview.html?view=privacy`       | 真实任务壳之上的真实 PrivacyScreen，恢复输入被吞并；仅应用遮罩，不是系统锁屏。设置变体：`&panel=settings`。参照 `components/settings/AwayFromComputerSection.tsx`，设置密度参考 `settings-general-dark.png`；对照 v6 171 亮暗图，颜色采用当前中性主题。                                |
 
-## 与 Cindy 的明确差异
+## 组件与交互边界
 
-- 默认使用 R0 中性白灰/近黑色，与既有主题语义一致；不沿用早期森林绿默认或 Cindy 的彩色品牌图。
-- 本稿优先呈现本机未连接、无记录状态；已存在服务事实才能显示金额以外的真实 token、任务、进程。系统内批准、额外 Dock 资产与 Windows 托盘展开范围保留为四项裁决的一部分。
-- Cindy 移动通知文档仅作安全约束参照；不能用来证明桌面系统通知动作已可实现。浮窗可就地处理的依据区、提交/过期/失败由 spec 约束，当前 HTML 没有有效请求，不生成假的批准场景。
-- 低透明度时全稿保持实底。减少动态时不补间、不缩放，用状态文字/分隔线说明变化。底部注记列出触发前、等待回执、最终状态三帧；没有实际连接时等待不能自动变成成功。
+- 复用 `AppShell`、`AppSidebar`、`WorkspaceHeader`、`AppComposer`、`MarkdownBody`、`SettingsShell`、共享 `SettingsGroup/SettingsRow/AppModal` 与 `PrivacyScreen`。新增初稿区域由 antd 表格、列表、分段、数字输入、选择、开关、提示和按钮构成。没有复制壳布局或覆盖 antd 内部 DOM。
+- 设置导航来自真实 `settingsNavOf`；通用与外观分别显示本片内容，任务浮窗及隐私可从同一路由切设置上下文。无网络服务一律不模拟连接成功。
+- 离开确认的空态不声称有草稿；加载和检查失败不允许继续交接；运行中只提供隐藏。动作仅改变预览内存，不触发系统退出。
+- 执行资源预设组合更新字段，自定义取消预设高亮；保存反馈仅作用于本次预览。模型/线程参数不读取当前机器。
+- 资源监视器结束确认只针对所选受控命令；应用自身不可结束。确认仅移除样例行，不终止任何真实进程。
+- 提醒依据与批准结果由明确的本地状态决定，不解析文案；复杂请求仍返回原任务。此初稿不消耗生产请求票据。
+- 减少动态效果关闭补间；弹出表面实底，不靠透明度表达层次。字体和颜色消费现有主题 token。430px 时沿用真实紧凑应用壳和设置壳行为，工具条换行、表格局部滚动。
 
-## 键盘、窄窗与长内容的设计约定
+## 评审与验证
 
-所有按钮/输入有语义和焦点环；链接保留主题参数。设置430px宽时导航横向滚动、设置行控件换行；资源表在局部横向滚动，不让整页溢出。模态生产实现用 antd Modal/AppOverlay，首焦点“返回编辑”，Tab约束在模态中，Esc取消并返回原输入；HTML中的离开框是展示用内嵌区，没有宣称具备生产模态焦点陷阱。长请求依据局部滚动，完整命令可查看，截断摘要绝不能成为授权依据。
+已看 Cindy 通用、外观、浮窗设置三张暗色实机图，及 v6 142/171 的亮暗图；读取对应 renderer 组件、原生菜单栏宽度与原型字段。没有伪造 Cindy 缺失的展开截图。
 
-## 验证记录与限制
+已逐张查看第一轮 `device/gal/q5-46` 至 `q5-56` 的22张亮暗1280×800截图及 report.tsv，页面错误列为空；第一轮视觉审阅判定返工，不能当作通过证据。当前修订仍待指挥重新截取亮暗、窄窗及异常态，更不是 Tauri 真机验收。原生图标、菜单栏/托盘、跨屏窗口、首帧隐私与恢复焦点仍需界面实现后验证。命令与结果记在 `slices/q5-native.md` 的 gallery 阶段回执。
 
-- 已运行边界登记、Sumi task/context、只读源码/截图核对，以及 Impeccable 静态 detect；后者报告字体、紧凑字号、表格边界和标题层级 warning。标题跳级已修正；Inter 是项目基线，紧凑摘要层级沿用操作型密度，表格单元格已有12×16px内边距，未为消除提示改成加外框套层。
-- 浏览器渲染受阻：Ego Lite 启动失败（系统XPC连接无效）；按仓库规定的无头 Chrome 截图方式尝试一次，进程退出134，没有生成PNG。未反复重试，未生成或虚构图片附件。因此亮暗/430px仅具备设计与CSS覆盖，**未完成实际渲染视觉检查**，更没有原生真机验收。
-- 本轮不跑产品测试、构建、typecheck或lint；静态结构/脚本语法核对与 Sumi 结果记录见下。后续进入实现前，指挥需能实际打开 HTML、生成亮暗/窄窗初稿截图并审阅，不能跳过本关。
+## 第一轮审阅修订
 
-### 本次命令回执
-
-| 命令／核对                                                                                                          | 结果与边界                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node ./node_modules/@fantasticit/sumi/dist/bin.js boundary confirm openspec/changes/topos-desktop-ux-v6/design.md` | 退出0，边界已确认；未另建边界记录。                                                                                                                                     |
-| Sumi `task`、`context specs/q5-native/`、`task --full --select …`                                                   | 已读取所选约束；未改规则或放宽门禁。                                                                                                                                    |
-| `impeccable context --target …`／`detect --json …/ux`                                                               | context读取已有设计；detect退出2为warning，处理及保留理由见上。未将设计探测当产品验收。                                                                                 |
-| `node --input-type=module` 设计文件静态核对                                                                         | 退出0：9份HTML、10个G章节；无外链资源、无无效本地链接；内联脚本可解析。不是产品行为测试。                                                                               |
-| `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`                                                       | 退出0，`PASS check#r20261127033007953-b7824c tier=delta`；5条protected-paths信息涉及既有基线，当前Git状态只有本目录未跟踪，不属于本轮修改。没有据此声称产品功能已实现。 |
-| `git status --short`／`git diff --check`                                                                            | 只有 `specs/q5-native/` 新增；已跟踪文件无改动、无产品代码或锁文件变更。diff对未跟踪文件不提供完整检查，已另做结构核对。                                                |
-| Ego／无头Chrome                                                                                                     | Ego启动失败；Chrome退出134无PNG。未执行产品测试、构建或提交。                                                                                                           |
-
-本轮实施回执按用户“只写本目录”约束集中于此及 `../spec.md`，不另写 `slices/q5.md`、change根design/tasks或产品DESIGN。下一阶段须先解决截图渲染并由指挥评审，再将G26/G47候选契约标记冻结；本轮不进入产品实现。
+- 控制移至右下角浮动面板，可收起；应用壳与设置壳铺满视口。去掉额外注入的“梅莉”标题，避免压住真实侧栏新建入口。
+- 输入器明确传入工作区显示名称“客户端迭代”，不再回退显示内部标识；任务名与正文保持中文工作内容。
+- 共用 SettingsShell 初始聚焦搜索输入，不再聚焦返回按钮；共用设置图标映射补齐外观的调色盘图标。Q5 对话框聚焦有意义的按钮，预览内仅键盘导航呈现焦点环。
+- 菜单栏摘要改为独立中性桌面及 macOS 菜单栏示意，320px面板不再叠在应用窗口上。分屏操作压缩为工作栏右侧图标组，用户消息气泡右对齐，右侧文档表面满高且内容可滚动。
+- 资源监视器移除单选圆圈与默认红框动作；支持点击、Enter/空格选行，选中底中性且保留正文色。仅选中受控命令时显示底部无边框危险操作，二次确认后才移除样例进程。
+- 使用常规 `vite.config.ts` 对 gallery HTML 进行生产构建，输出至临时目录，不新增专用配置或启动监听端口；构建与静态导入链通过。此验证不等于重新浏览器截图通过。

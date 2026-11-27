@@ -148,3 +148,62 @@ connectWindowLifecycle(port, kind, recovery?);
 - `git diff --check` 通过；未改锁文件、未新增依赖、未提交或推送。Rust/真机待复验项如上，不以 TypeScript 验证替代。
 
 - 本轮 `sumi run check`：`PASS check#r20261127043828284-918ae4 tier=delta`；5条 protected-paths 为信息级，未改守卫。
+
+## 第二阶段 · Gallery 界面初稿（2026-11-27）
+
+本轮只改 `packages/topos-app/gallery/q5-native-*`、Q5 spec 的旧入口引用、UX 索引与本回执。能力层已由集成分支同步，不修改产品页面行为或能力实现，不接真实宿主、原生调用、网络服务或存储。没有新增依赖、锁文件变更、提交或推送。
+
+### 交付与评审入口
+
+覆盖 G13、G26、G36、G39、G46–G50、G53 十项，共9个主要界面及任务浮窗/隐私的设置变体；已覆盖原 v6 142、171。全部 URL、状态参数、Cindy 源码与截图参照统一记录在 [Q5 UX 索引](../specs/q5-native/ux/index.md)，不再维护独立 HTML。9份旧稿已删除，新增 HTML 仅是 Vite 的 React 挂载入口。
+
+真实复用 AppShell、AppSidebar、WorkspaceHeader、AppComposer、MarkdownBody、SettingsShell、SettingsGroup/SettingsRow、AppModal、PrivacyScreen。局部新界面用 antd；有数据为缺省，可切空态/加载/失败/未连接及亮暗。菜单栏320px、浮窗400px；资源监视器在任务右侧，失败保留旧样本且禁用结束；分屏在任务工作面，使用 antd Splitter 调整比例。预览浮层限定在画布内，顶部状态/主题控制始终可访问。通用/外观/浮窗设置均位于真实设置壳，不另做一套导航。
+
+### 数据与范围
+
+- 所有任务、用量和受控进程是 gallery 内存中的确定性样例；顶部明确标注本地样例，不从生产读取，也不能作为生产默认数据复制。外部服务固定未连接。
+- Dock 只展示已授权默认品牌图像；没有复制 Cindy 资产或伪造其他已授权图标。默认头像作为布局示意，最终 Dock 图像仍由发行资源确认。
+- 离开确认分草稿、后台运行及连接中断；加载和失败不放行，运行中仅提供隐藏。确认/隐藏只改变本地预览，不触发系统操作。
+- 无产品行为或公共能力接口变更；无新核心逻辑，按用户范围不追加产品测试，只运行受影响包 typecheck/lint。原生窗口、焦点及跨屏仍由后续界面实现与真机验收处理。
+
+### 验证回执
+
+- `pnpm --filter @topos/app typecheck`、`pnpm --filter @topos/app lint`：通过。首次 typecheck 发现集成后的 UI 构建产物过期，补跑已有 `pnpm --filter @topos/ui build` 后复验通过，没有安装依赖。
+- 直接针对本轮 gallery 执行 Impeccable detect：发现2条圆角建议（16px消息气泡、9px内层图像）；内层图像改为8px，消息气泡保留现有操作型内容圆角。未把静态检测算成浏览器视觉验收。
+- 已看 Cindy 通用、外观、浮窗设置暗色图，以及 v6 142/171 亮暗图；核对 renderer 对应设置/布局/资源组件与原生菜单栏窄版宽度。
+- 所有新增 TSX 文件均低于500行，CSS 颜色与字体只用主题 token；`git diff --check` 通过。未启动新的监听服务，未把浏览器/原生效果标记为已验收。
+- 按用户安排，指挥在既有 Vite 服务逐入口截取亮暗、430px与失败态；完成 Cindy 对照评审后才能进入产品界面接线。仍需真机确认菜单栏/托盘、图标缓存、窗口焦点、隐私首帧与跨屏行为。
+
+- Gallery 最终 Sumi：`PASS check#r20261127062912352-10b459 tier=delta`，退出0；5条 protected-paths 信息属于集成基线，未修改这些规则或清单。此前一次检查因执行期间文件变化中止，已在改动静止、最终 typecheck/lint 通过后重跑。
+
+## Gallery 第一轮审阅修订（2026-11-27）
+
+### 取证与基线
+
+- 逐张查看 `device/gal/q5-46` 至 `q5-56` 的全部22张亮暗1280×800截图，并核对 report.tsv。Q5 页面错误列为空，视觉审阅不通过；本轮不能将旧截图用作通过证据。
+- 已尝试 `git merge --ff-only codex/desktop-ux-v6`，ORIG_HEAD.lock 因沙箱权限拒绝写入，按指令不重试。只读核对当前 HEAD 已是 `866fbbeac`，本轮基于该工作区继续。
+
+### 修订范围
+
+- 预览控制由占位顶栏改为右下角可收起小面板。画布与真实应用壳满视口；监视器场景将面板上移以避让底部操作区。
+- 移除重复注入的“梅莉”文字标题；输入器补齐工作区显示名“客户端迭代”，不再露出内部标识。
+- 菜单栏摘要在独立中性桌面场景中呈现，上方为 macOS 菜单栏示意，弹出宽度320px；不再挂载应用壳。
+- 分屏工具移入真实工作栏右侧的图标组，保留可访问名称与提示；用户气泡右对齐，右侧文档表面满高、内容充实并支持局部滚动。
+- 资源表使用整行鼠标/键盘选择，不使用单选圆圈；选中后才出现无红框的底部危险操作。应用自身只读，结束仍需二次确认；选中表面使用中性底和正文色。
+- 共用 `SettingsShell.tsx` 将首焦点从返回按钮移至搜索框；`settings-nav-icon.tsx` 补齐外观的调色盘图标。Q5 各对话框明确聚焦有意义的按钮，预览仅键盘导航显示焦点环。本轮未改变共用 AppModal 的 DOM 或焦点陷阱。
+- 没有新增能力接口、依赖或锁文件变更；其余生产行为未改，不修改其他组预览。
+
+### 验证
+
+- Red：在 `test/app/composition/settings-registration.test.tsx` 增加实际焦点断言，3条中1条失败，准确显示焦点错误落在返回按钮。修复后3条通过。
+- `pnpm --filter @topos/app exec vitest run test/app/composition/settings-registration.test.tsx test/app/composition/settings-contribution-navigation.test.tsx`：2文件4用例通过。
+- `pnpm --filter @topos/app typecheck`、`pnpm --filter @topos/app lint`：通过；仅受影响包，没有运行全仓测试。
+- 在 `packages/topos-app` 执行 `node --input-type=module` 调用 Vite `build`，使用常规 `vite.config.ts`，仅将 `rollupOptions.input` 指向 `gallery/q5-native-preview.html`；`outDir=/private/tmp/topos-q5-gallery-review-build`，`emptyOutDir=true`。生产构建退出0，10991模块转换，耗时50.95秒；没有专用配置或监听端口。
+- 构建入口静态检查：2个入口资源均存在，无 `/@fs/` 或 `/@react-refresh` 开发入口依赖；无缺导出错误。构建保留既有预览 SDK 的 eval 与大块体积警告，本轮未扩展到共享依赖优化。
+- `git diff --check` 通过；新增 TSX 均低于500行。未提交或推送。
+
+### 交回指挥
+
+入口不变，完整路由见 Q5 UX 索引。当前修订仍需再次截亮暗1280×800及430px，复核控制面板避让、工作栏图标、右对齐气泡、文档满高、资源行选择/确认，以及键盘焦点。构建成功不等于浏览器截图或 Tauri 真机验收通过。
+
+本轮最终 `sumi run check`：`PASS check#r20261127070134884-5d5fe2 tier=delta`，退出0；5条 protected-paths 为集成基线信息，未放宽守卫。

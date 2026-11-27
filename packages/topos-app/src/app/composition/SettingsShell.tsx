@@ -224,9 +224,10 @@ function useSettingsFocus(
       return;
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // 首焦点进入搜索，不将返回按钮呈现为默认操作。
     content.current
       ?.closest('section[data-settings-shell]')
-      ?.querySelector<HTMLElement>('button')
+      ?.querySelector<HTMLElement>('input[type="search"]')
       ?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (
