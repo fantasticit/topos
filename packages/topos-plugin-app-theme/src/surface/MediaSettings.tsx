@@ -83,11 +83,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
   const selected = entries.find((entry) => entry.id === value?.selectedId);
   return (
     <>
-      <SettingsGroup
-        title="背景"
-        id="background"
-        description="背景与内容分开合成，弹窗、菜单和正文保持清晰可读。"
-      >
+      <SettingsGroup title="壁纸" id="background" description="选择图片或视频作为应用背景。">
         <div className="media-actions">
           <ActionButton onClick={() => setImporting(true)}>导入媒体</ActionButton>
           <ActionButton onClick={() => setManage(true)}>管理壁纸</ActionButton>

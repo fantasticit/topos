@@ -7,6 +7,7 @@ import { openOverlayCount } from '@topos/ui/shared/ui/overlay-registry.js';
 import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import type { SettingsPageContext, SettingsPageRegistration } from './settings-registry.js';
 import styles from './app-settings.module.css';
+import { settingsNavIcon } from './settings-nav-icon.js';
 
 export interface SettingsShellProps {
   readonly open: boolean;
@@ -93,10 +94,11 @@ export function SettingsShell(props: SettingsShellProps) {
           <header className={styles.topbar} data-tauri-drag-region>
             <Button
               type="text"
-              icon={<ArrowLeft size={18} />}
+              className={styles.back ?? ''}
+              icon={<ArrowLeft size={20} />}
               onClick={() => guarded(props.onClose)}
             >
-              返回工作
+              设置
             </Button>
             <SearchField
               label="搜索设置"
@@ -121,7 +123,7 @@ export function SettingsShell(props: SettingsShellProps) {
                     <Button
                       key={item.key}
                       type="text"
-                      icon={item.icon}
+                      icon={settingsNavIcon(item)}
                       aria-current={props.tab === item.key ? 'page' : undefined}
                       data-settings-pane={item.key}
                       data-settings-pane-group={group.id}
@@ -139,7 +141,6 @@ export function SettingsShell(props: SettingsShellProps) {
           <header className={styles.header} data-settings-header>
             <div className={styles.headerCopy}>
               <h1>{current?.title}</h1>
-              <span>{current?.description}</span>
             </div>
             {props.actions}
           </header>

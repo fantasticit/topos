@@ -35,8 +35,8 @@
 .topbar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 12px;
+  gap: 24px;
+  padding: 28px 28px 20px;
 }
 .topbar > :last-child {
   width: 100%;
@@ -46,7 +46,7 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 12px 24px;
+  padding: 0 24px 24px;
 }
 .navSection {
   display: flex;
@@ -85,7 +85,7 @@
   width: 100%;
   max-width: 984px;
   margin-inline: auto;
-  padding: 24px 32px;
+  padding: 44px 32px 28px;
 }
 .headerCopy {
   display: flex;
@@ -184,4 +184,28 @@
   .content {
     padding: 0 16px 24px;
   }
+}
+
+.back:global(.ant-btn) {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 32px;
+  padding-inline: 8px;
+  font-size: var(--fs-settings-back);
+  font-weight: 500;
+}
+.topbar :global(.ant-input-affix-wrapper) {
+  border-radius: var(--radius-pill);
+  background: var(--settings-card-surface);
+}
+.navSection > button {
+  gap: 10px;
+  padding-inline: 12px;
+}
+.navSection :global(.ant-btn-icon > svg) {
+  width: 15px;
+  height: 15px;
+}
+:global(html[data-platform='macos'][data-titlebar='overlay']) .topbar {
+  padding-top: calc(var(--shell-titlebar-height) + 28px);
 }

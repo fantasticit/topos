@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Palette,
   Books,
   ClockCountdown,
   Pulse,
@@ -9,6 +10,7 @@ import {
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
   'book-open': BookOpen,
+  palette: Palette,
   books: Books,
   'calendar-clock': ClockCountdown,
   pulse: Pulse,

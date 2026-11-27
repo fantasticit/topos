@@ -12,8 +12,8 @@
   grid-row: 1;
   z-index: 3;
   height: var(--shell-titlebar-height);
-  border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--background) / 0.94);
+  border-bottom: 0;
+  background: transparent;
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -773,8 +773,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding-block: clamp(28px, 6vh, 64px);
+  justify-content: flex-start;
+  padding-block: calc(max(96px, 28vh) + 32px) 32px;
 }
 
 .launchpadAxis {
@@ -807,4 +807,26 @@
 /* 设置壳位于框架之外；覆盖时隐藏旧工作面，原生侧栏只透出系统材质。 */
 .frame[inert] {
   visibility: hidden;
+}
+
+/* 浏览器预览与原生覆盖式标题栏共用全高侧栏；标题工具悬在侧栏安全带内。 */
+:global(html:not([data-platform='windows'])) .root {
+  grid-template-rows: minmax(0, 1fr);
+}
+:global(html:not([data-platform='windows'])) .shellTitlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+}
+:global(html:not([data-platform='windows'])) .frame {
+  grid-row: 1;
+}
+:global(html:not([data-platform='windows'])) .root :global([data-sidebar='true']) {
+  padding-top: calc(var(--shell-titlebar-height) + 8px);
+}
+
+@media (max-width: 760px) {
+  .bodyCentered {
+    padding-block: calc(max(64px, 18vh) + 18px) 24px;
+  }
 }

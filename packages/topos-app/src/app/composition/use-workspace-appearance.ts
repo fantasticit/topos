@@ -1,5 +1,5 @@
 import { illustratedSurface } from '@topos/ui/illustrated/surface.js';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { systemScheme } from '@/shared/theme/scheme-preference.js';
 import type { AppState } from './app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
@@ -75,7 +75,7 @@ export function useWorkspaceAppearance(
     fontSmoothing,
     reduceTransparency,
   } = state;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     applyAppearance(
       root,

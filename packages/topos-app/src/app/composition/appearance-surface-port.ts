@@ -227,11 +227,17 @@ export function appearanceSurfacePortOf(
       if (skin === undefined) {
         return Promise.reject(new Error('主题包不符合外观能力契约。'));
       }
-      paint(appearanceOf(state, skin), state.scheme, state.schemePreference ?? state.scheme);
+      const current = getState();
+      paint(
+        appearanceOf(current, skin),
+        current.scheme,
+        current.schemePreference ?? current.scheme,
+      );
       return Promise.resolve({ accepted: true });
     },
     clearPreview: () => {
-      paint(appearanceOf(state), state.scheme, state.schemePreference ?? state.scheme);
+      const current = getState();
+      paint(appearanceOf(current), current.scheme, current.schemePreference ?? current.scheme);
       return Promise.resolve({ accepted: true });
     },
   });
