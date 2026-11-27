@@ -801,6 +801,9 @@
   background: var(--settings-card-surface);
 }
 .identityCard > :global(.ant-btn):first-child {
+  flex: 1;
+  min-width: 0;
+  width: auto;
   height: 40px;
   justify-content: flex-start;
   padding-inline: 6px;

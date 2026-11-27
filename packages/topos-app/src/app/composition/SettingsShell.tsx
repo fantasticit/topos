@@ -153,6 +153,7 @@ export function SettingsShell(props: SettingsShellProps) {
             ref={content}
             onScroll={(event) => scroll.current.set(props.tab, event.currentTarget.scrollTop)}
             data-settings-scroll
+            tabIndex={-1}
           >
             {shownPages
               .filter((tab) =>
@@ -224,10 +225,14 @@ function useSettingsFocus(
       return;
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    content.current
-      ?.closest('section[data-settings-shell]')
-      ?.querySelector<HTMLElement>('button')
-      ?.focus();
+    if (openOverlayCount() === 0) {
+      const target = [
+        ...(content.current?.querySelectorAll<HTMLElement>(
+          '[autofocus], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role=combobox], button:not([disabled])',
+        ) ?? []),
+      ].find((node) => !node.closest('[hidden], [inert], [aria-hidden=true]'));
+      (target ?? content.current)?.focus({ preventScroll: true });
+    }
     const onKey = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||

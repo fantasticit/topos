@@ -87,3 +87,50 @@ describe('设置模块注册与保留', () => {
     expect(windowEdits.read().dirty).toBe(false);
   });
 });
+
+it('打开设置聚焦当前内容中的输入，关闭后归还触发器', async () => {
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  trigger.focus();
+  const props = {
+    open: true,
+    tab: 'draft',
+    nav: settingsNavOf([], [], pages),
+    pages,
+    onClose: vi.fn(),
+    onPick: vi.fn(),
+    retained: null,
+    renderPage: () => null,
+  };
+  const view = render(<SettingsShell {...props} />);
+  try {
+    const input = view.container.querySelector<HTMLInputElement>('[data-draft]')!;
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    view.rerender(<SettingsShell {...props} open={false} />);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  } finally {
+    view.unmount();
+    trigger.remove();
+  }
+});
+
+it('只读设置内容没有操作时聚焦内容容器，不聚焦返回按钮', async () => {
+  const view = render(
+    <SettingsShell
+      open
+      tab="user"
+      nav={settingsNavOf(['user'])}
+      pages={[]}
+      onClose={vi.fn()}
+      onPick={vi.fn()}
+      retained={null}
+      renderPage={() => <p>本机状态</p>}
+    />,
+  );
+  try {
+    const content = view.container.querySelector('[data-settings-scroll]');
+    await waitFor(() => expect(document.activeElement).toBe(content));
+  } finally {
+    view.unmount();
+  }
+});
