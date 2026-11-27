@@ -11,6 +11,7 @@ import { createNodeAgentProfileSource, type AgentProfileSource } from './agent-p
 import { probeA2aAgent } from './a2a-agent.js';
 import { saveAgentAvatar } from './avatar-storage.js';
 import { controlWorkspaceOf } from './control-workspace.js';
+import { clearDefinitionReferences, mutateDefinition } from './definition-reference-store.js';
 
 export const AGENT_CONTROL_METHODS = [
   'team.agents.list',
@@ -85,6 +86,9 @@ async function saveAgent(
   }
   const profile = parseAgentProfile(JSON.stringify(prepared), id);
   await assertWorkdir(profile);
+  if ((await sourceOf(workspace).load(id)) === null) {
+    await clearDefinitionReferences(workspace, id);
+  }
   await workspace.process.docs.write(
     path.join(workspace.scope.paths.experts, `${profile.expert}.json`),
     expertBodyOf(profile),
@@ -131,6 +135,7 @@ async function removeAgent(
   const expertStillUsed = (await source.listProfiles()).some(
     (other) => other.id !== id && other.expert === profile.expert,
   );
+  await clearDefinitionReferences(workspace, id);
   await source.remove(id);
   if (!expertStillUsed) {
     await workspace.process.docs.delete(
@@ -150,10 +155,13 @@ export async function handleAgentControl(
     return { profiles: await sourceOf(workspace).listProfiles() };
   }
   if (method === 'team.agents.save') {
-    return saveAgent(workspace, params);
+    const id = requiredString(asRecord(params.profile, 'Agent 档案'), 'id');
+    return mutateDefinition(workspace, id, () => saveAgent(workspace, params));
   }
   if (method === 'team.agents.remove') {
-    return removeAgent(workspace, params);
+    return mutateDefinition(workspace, requiredString(params, 'id'), () =>
+      removeAgent(workspace, params),
+    );
   }
   const tokenEnv = optionalString(params, 'bearerTokenEnv');
   const token = tokenEnv === undefined ? undefined : context.environment?.[tokenEnv];

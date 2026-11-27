@@ -7,6 +7,7 @@ import {
   ASSISTANT_CHANNEL_TOOL,
 } from '@/channel-runtime.js';
 import { CONNECTOR_CONTROL_METHODS } from '@/connector-control.js';
+import { SUMMARY_CONTROL_METHODS } from '@/summary-control.js';
 import { CREDENTIAL_CONTROL_METHODS } from '@/credential-control.js';
 import { DELIVERY_CONTROL_METHODS } from '@/delivery-control.js';
 import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_CONFIG_SURFACE } from '@/browser.js';
@@ -28,6 +29,7 @@ describe('助理消息通道插件入口', () => {
       ['control', 'assistant.remove'],
       ['control', 'assistant.save'],
       ...CONNECTOR_CONTROL_METHODS.map((method) => ['control', method]),
+      ...SUMMARY_CONTROL_METHODS.map((method) => ['control', method]),
       ...CREDENTIAL_CONTROL_METHODS.map((method) => ['control', method]),
       ...DELIVERY_CONTROL_METHODS.map((method) => ['control', method]),
       ['background-service', ASSISTANT_CHANNEL_BACKGROUND_SERVICE],

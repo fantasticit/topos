@@ -56,7 +56,10 @@
         "delivery.register",
         "delivery.cancel",
         "connector.credentials.read",
-        "connector.credentials.write"
+        "connector.credentials.write",
+        "connector.summary.list",
+        "connector.summary.save",
+        "connector.summary.remove"
       ],
       "peerOnlyControls": [
         "delivery.register",

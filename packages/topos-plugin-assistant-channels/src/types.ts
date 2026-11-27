@@ -152,6 +152,7 @@ export type DeliveryState =
   | 'cancelled'
   | 'paused';
 export interface Delivery {
+  summary?: import('./summary-policy.js').SummaryMetadata;
   id: string;
   connectionId: string;
   bindingId: string;
