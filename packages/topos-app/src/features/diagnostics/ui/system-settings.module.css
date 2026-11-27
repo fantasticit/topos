@@ -306,3 +306,12 @@
 .page > section[hidden] {
   display: none;
 }
+
+.external[data-connection-page='shared'] [data-empty-state] {
+  min-height: 164px;
+  border-color: transparent;
+  background: transparent;
+}
+.external[data-connection-page='shared'] [data-empty-state] > span {
+  background: transparent;
+}

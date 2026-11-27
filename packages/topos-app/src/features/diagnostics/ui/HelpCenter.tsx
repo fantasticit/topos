@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Sparkle, GitBranch, ChatText } from '@phosphor-icons/react';
+import helpStyles from './help-center.module.css';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SystemPageProps } from '../model/system-page.js';
 import { Notice, SystemDialog } from './SystemPrimitives.js';
@@ -8,6 +10,43 @@ export function HelpCenter(props: SystemPageProps) {
   const [dialog, setDialog] = useState<'guide' | 'export'>();
   return (
     <div className={styles.page}>
+      <section className={helpStyles.cards} aria-label="使用指南">
+        <article className={helpStyles.card}>
+          <Sparkle size={16} aria-hidden="true" />
+          <div>
+            <h2>快速开始</h2>
+            <ol>
+              <li>配置可用模型，创建任务并说明需要完成的工作。</li>
+              <li>处理文件前，选择本机工作目录。</li>
+              <li>查看任务结果，需要时继续补充要求。</li>
+            </ol>
+          </div>
+        </article>
+        <article className={helpStyles.card}>
+          <GitBranch size={16} aria-hidden="true" />
+          <div>
+            <h2>工作方法</h2>
+            <p>按目标拆分任务，逐步检查结果。</p>
+            <ul>
+              <li>修改文件前，先了解已有结构。</li>
+              <li>每次完成一项改动，核对后再继续。</li>
+              <li>独立的目标分别创建任务。</li>
+            </ul>
+          </div>
+        </article>
+        <article className={helpStyles.card}>
+          <ChatText size={16} aria-hidden="true" />
+          <div>
+            <h2>提问技巧</h2>
+            <p>说明目标、背景和预期结果。</p>
+            <ul>
+              <li>附上相关文件，并说明要求和限制。</li>
+              <li>复杂事项分步完成：理解、修改、验证。</li>
+              <li>在需要确认操作时，核对范围后作出选择。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
       <SettingsGroup title="帮助与支持">
         <SettingsRow title="开始使用指南" description="了解模型、工作区、确认事项与任务结果。">
           <ActionButton onClick={() => setDialog('guide')}>查看指南</ActionButton>

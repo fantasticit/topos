@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Folder } from '@phosphor-icons/react';
+import { Tag } from 'antd';
+import { Folder, Info, CaretRight } from '@phosphor-icons/react';
 import { ActionButton, EditorDialog, SettingsGroup, SettingsRow, TextField } from '@topos/ui/v6.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 import type { DirectoryKind, StoragePort, StoragePreferences } from '../model/types.js';
@@ -47,39 +48,47 @@ export function StorageDirectoriesSection(props: {
   };
   return (
     <>
-      <SettingsGroup title="文件位置" id="directories">
-        {directories.map((entry) => (
-          <SettingsRow
-            key={entry.kind}
-            title={entry.title}
-            description={
-              <>
-                <span className={styles.path}>
-                  <Folder size={16} aria-hidden="true" />{' '}
-                  {props.preferences.directories[entry.kind] ?? '尚未设置，沿用创建时的位置'}
-                </span>
+      <div className={styles.directories} data-settings-section="directories" tabIndex={-1}>
+        {directories.map((entry) => {
+          const path = props.preferences.directories[entry.kind];
+          return (
+            <section key={entry.kind} className={styles.directoryCard} aria-label={entry.title}>
+              <div className={styles.directoryMain}>
+                <div className={styles.directoryCopy}>
+                  <h3>
+                    {entry.title}
+                    {path ? null : <Tag bordered={false}>未设置</Tag>}
+                  </h3>
+                  <span className={styles.directoryPath} title={path}>
+                    <Folder size={15} aria-hidden="true" />
+                    {path ? <DirectoryPath path={path} /> : '尚未设置目录'}
+                  </span>
+                </div>
+                <div className={styles.actions}>
+                  <ActionButton
+                    disabled={!path}
+                    icon={<Folder size={14} aria-hidden="true" />}
+                    onClick={() => {
+                      void props.port
+                        .reveal(entry.kind)
+                        .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
+                    }}
+                  >
+                    打开目录
+                  </ActionButton>
+                  <ActionButton onClick={() => open(entry.kind)}>
+                    更改目录 <CaretRight size={14} aria-hidden="true" />
+                  </ActionButton>
+                </div>
+              </div>
+              <p className={styles.directoryHint}>
+                <Info size={13} aria-hidden="true" />
                 {entry.description}
-              </>
-            }
-          >
-            <div className={styles.actions}>
-              {props.preferences.directories[entry.kind] ? (
-                <ActionButton
-                  emphasis="tool"
-                  onClick={() => {
-                    void props.port
-                      .reveal(entry.kind)
-                      .catch(() => setError('无法打开位置，请检查目录是否仍然可用。'));
-                  }}
-                >
-                  查看位置
-                </ActionButton>
-              ) : null}
-              <ActionButton onClick={() => open(entry.kind)}>更改目录</ActionButton>
-            </div>
-          </SettingsRow>
-        ))}
-      </SettingsGroup>
+              </p>
+            </section>
+          );
+        })}
+      </div>
       {error && editing === undefined ? <p role="alert">{error}</p> : null}
       <SettingsGroup title="备份位置" id="backup">
         <SettingsRow
@@ -141,5 +150,20 @@ export function StorageDirectoriesSection(props: {
         </div>
       </EditorDialog>
     </>
+  );
+}
+
+function DirectoryPath({ path }: { path: string }) {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  const shown = parts.length > 0 ? parts.slice(-2) : [path];
+  return (
+    <span className={styles.pathParts}>
+      {shown.map((part, index) => (
+        <span key={index}>
+          {index > 0 ? <CaretRight size={12} aria-hidden="true" /> : null}
+          <span>{part}</span>
+        </span>
+      ))}
+    </span>
   );
 }

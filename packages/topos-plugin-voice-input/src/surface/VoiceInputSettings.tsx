@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { ActionButton, SelectField, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { VoiceSettings } from '../settings.js';
 import './voice-input.css';
 import { VoiceLibrarySettings } from './VoiceLibrarySettings.js';
@@ -63,20 +63,20 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
           <ActionButton onClick={() => void refresh()}>重试</ActionButton>
         </div>
       ) : null}
-      <p role="status">{reason}</p>
-      <SettingsGroup title="输入" id="input">
-        <SettingsRow
-          title="语音输入"
-          description="本机录音端口未连接。您仍可在任务输入框中选择音频文件转写。"
-        >
-          <Switch aria-label="语音输入" checked={false} disabled />
-        </SettingsRow>
+      {reason ? (
+        <p className="voice-input-notice" role="status">
+          {reason}
+        </p>
+      ) : null}
+      <SettingsGroup title="服务来源" id="source">
         <SettingsRow
           title="转写模型"
           description="在插件配置中指派语音转写模型，音频仅在逐次确认后发送。"
         >
           <span>{transcriptionReady ? '已连接' : '未连接'}</span>
         </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="基础" id="input">
         <SettingsRow title="识别语言" description="保存语言偏好；在转写引擎接入后使用。">
           <SelectField
             label="识别语言"
@@ -89,6 +89,15 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
             <option value="en">英语</option>
           </SelectField>
         </SettingsRow>
+        <SettingsRow
+          title="麦克风"
+          description="本机录音端口未连接。您仍可在任务输入框中选择音频文件转写。"
+        >
+          <span>未连接</span>
+        </SettingsRow>
+        <SettingsRow title="语音快捷键" description="录音不可用时不占用快捷键，也不在后台录音。">
+          <span>未启用</span>
+        </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="本机数据" id="library">
         <SettingsRow
@@ -96,11 +105,6 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
           description="历史默认不保存，开启后仅保存文字，不保存音频。"
         >
           <ActionButton onClick={() => setLibrary(true)}>管理</ActionButton>
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="快捷操作" id="shortcuts">
-        <SettingsRow title="语音快捷键" description="转写不可用时不占用快捷键，也不在后台录音。">
-          <span>未启用</span>
         </SettingsRow>
       </SettingsGroup>
     </main>

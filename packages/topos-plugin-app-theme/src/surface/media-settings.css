@@ -105,7 +105,8 @@
 
 /* 按钮不绘制整卡外框，所有状态保持同一盒模型。 */
 .media-grid .media-choice.ant-btn {
-  border: 0;
+  border-width: 1px;
+  border-color: transparent;
   box-shadow: none;
 }
 .media-grid .media-choice.ant-btn:not(:disabled):is(:hover, :active) {
@@ -147,4 +148,20 @@
 .media-add-preview {
   border-style: dashed;
   background: transparent;
+}
+
+.committed-range {
+  min-width: 180px;
+}
+.committed-range > div {
+  position: relative;
+  grid-template-columns: minmax(100px, 1fr) 3ch;
+}
+.committed-range label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

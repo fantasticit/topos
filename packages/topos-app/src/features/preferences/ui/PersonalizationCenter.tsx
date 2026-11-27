@@ -42,7 +42,7 @@ export function PersonalizationCenter(props: {
       props.call('desktop.task-preferences.save', { expectedRevision, patch }),
     );
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.personalization}`}>
       <PreferenceState
         loading={resource.loading && saved === null}
         error={resource.error}
@@ -50,7 +50,7 @@ export function PersonalizationCenter(props: {
       />
       {saved === null ? null : (
         <>
-          <SettingsGroup title="个人偏好" id="defaults">
+          <SettingsGroup title="个人偏好" id="defaults" framed={false}>
             <Form
               className={styles.instructionForm}
               layout="vertical"
@@ -60,7 +60,10 @@ export function PersonalizationCenter(props: {
                   .catch(() => undefined);
               }}
             >
-              <Form.Item label="默认工作指令" extra="为新任务设置工作偏好；任务中的明确要求优先。">
+              <Form.Item label="默认工作指令">
+                <p className={styles.instructionHint}>
+                  为新任务设置工作偏好；任务中的明确要求优先。
+                </p>
                 <Input.TextArea
                   aria-label="默认工作指令"
                   value={editing ? draft : saved.defaultInstructions}

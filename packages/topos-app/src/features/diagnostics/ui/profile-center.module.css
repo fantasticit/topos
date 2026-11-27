@@ -76,14 +76,14 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
-  border-radius: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: var(--surface-subtle);
 }
 
 .tileValue {
-  font-size: var(--fs-xl);
-  font-weight: 600;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
   /* 等宽数字：一排卡片里数字不等宽的话，眼睛读到的是"这几格没对齐"。 */
@@ -321,5 +321,22 @@
 .heatmap .cell {
   width: 100%;
   height: auto;
+  aspect-ratio: 1;
+}
+
+.activityCard {
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--settings-card-surface);
+}
+.activityCard .heading {
+  font-size: var(--fs-settings-label);
+}
+.activityCard .heatmap,
+.activityCard .months {
+  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 14px));
+}
+.activityCard .heatmap .cell {
   aspect-ratio: 1;
 }

@@ -44,7 +44,10 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
     }
   };
   return (
-    <div className={`${styles.page} ${styles.external}`}>
+    <div
+      className={`${styles.page} ${styles.external}`}
+      data-connection-page={shared ? 'shared' : 'remote'}
+    >
       <ResourceState {...state} retry={() => void state.reload()} />
       {state.data ? (
         <Notice>

@@ -228,6 +228,7 @@ export function TaskIslandSettings() {
           description="桌面端使用独立置顶窗口，不打断当前操作；后台通知沿用通知偏好。"
         >
           <Switch
+            aria-label="显示状态浮窗"
             checked={island.preferences.enabled}
             onChange={(enabled) => save({ ...island.preferences, enabled })}
           />
@@ -285,7 +286,6 @@ export function TaskIslandSettings() {
         <p role="status">部分工作区无法读取。请恢复工作区访问后重试。</p>
       ) : null}
       {active.length > 0 ? <TaskStatusList items={active} /> : null}
-      <p className={styles.notice}>桌面端使用独立浮窗，浏览器仅在当前页面显示。</p>
     </div>
   );
 }

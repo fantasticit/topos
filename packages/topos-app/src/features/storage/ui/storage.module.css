@@ -23,33 +23,20 @@
   color: hsl(var(--subtle));
   font-size: var(--fs-sm);
 }
-.summary {
-  padding: 16px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-}
 .amount {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: var(--fs-xl);
+  font-size: calc(var(--fs-settings-label) * 24 / 13);
+  line-height: 1.3;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.summary > p {
-  grid-column: 1;
-  grid-row: 1;
-  font-size: var(--fs-xs);
 }
 .breakdown {
   display: flex;
-  grid-column: 1 / -1;
-  gap: 16px;
-  justify-content: flex-start;
+  gap: 4px 8px;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  color: hsl(var(--subtle));
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
 }
 .notice {
   padding: 14px 18px;
@@ -100,7 +87,6 @@
   .page {
     gap: var(--space-settings-section);
   }
-  .summary,
   .candidates {
     padding: 16px;
   }
@@ -121,17 +107,140 @@
 .path svg {
   vertical-align: -2px;
 }
-.summary > p[role] {
-  grid-column: 1 / -1;
-  grid-row: auto;
+
+.directories {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
-@media (max-width: 620px) {
-  .summary {
+.directoryCard,
+.usageCard {
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--settings-card-surface);
+  min-width: 0;
+}
+.directoryMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.directoryCopy {
+  min-width: 0;
+}
+.directoryCopy h3,
+.usageCopy h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-settings-label);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.directoryCopy :global(.ant-tag) {
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  color: var(--text-readable-secondary);
+}
+.directoryPath,
+.pathParts,
+.pathParts > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.directoryPath {
+  margin-top: 4px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.directoryPath svg {
+  flex: none;
+}
+.pathParts > span > span {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.directoryCard .directoryHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.directoryHint svg {
+  flex: none;
+  margin-top: 2px;
+}
+.directoryMain .actions {
+  flex: none;
+  gap: 8px;
+}
+.directoryMain :global(.ant-btn),
+.usageDetails :global(.ant-btn) {
+  height: 32px;
+  gap: 6px;
+}
+.usageCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 24px;
+  padding: 20px;
+}
+.usageCopy p {
+  margin-top: 4px;
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.usageCopy :global(.ant-progress) {
+  margin-top: 16px;
+}
+.usageDetails {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  min-width: 0;
+}
+.usageDetails > button {
+  margin-top: 8px;
+}
+.checkedAt {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+}
+.usageCard > p {
+  grid-column: 1 / -1;
+  font-size: var(--fs-settings-hint);
+}
+@media (max-width: 760px) {
+  .directoryMain {
+    flex-wrap: wrap;
+  }
+  .directoryMain .actions {
+    justify-content: flex-start;
+  }
+  .usageCard {
     grid-template-columns: minmax(0, 1fr);
   }
-  .summary > p,
-  .amount {
-    grid-column: 1;
-    grid-row: auto;
+  .usageDetails {
+    justify-items: start;
+  }
+  .breakdown {
+    justify-content: flex-start;
   }
 }

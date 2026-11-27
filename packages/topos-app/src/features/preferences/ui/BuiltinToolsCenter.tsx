@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { CollectionShell, ActionButton, ChoiceStrip, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { Select } from 'antd';
+import { Wrench } from '@phosphor-icons/react';
+import { CollectionShell, ActionButton, SettingsRow, Switch } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,
   type PreferenceCall,
@@ -60,9 +62,21 @@ export function BuiltinToolsCenter(props: {
     );
   return (
     <div className={styles.toolCollection}>
-      <p className={styles.muted}>
-        管理当前可用的内置工具。修改从下一次运行开始生效，不中断正在运行的任务。
-      </p>
+      <div className={styles.toolHeading}>
+        <div>
+          <h2>内置工具</h2>
+          <p>设置个人默认值，或为当前工作区单独配置。修改从下一次运行开始生效。</p>
+        </div>
+        <Select
+          aria-label="设置范围"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'user', label: '个人默认' },
+            { value: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
+          ]}
+        />
+      </div>
       <CollectionShell
         title="内置工具"
         headingPresentation="hidden"
@@ -70,17 +84,6 @@ export function BuiltinToolsCenter(props: {
         onQuery={setQuery}
         status={status}
         layout="rows"
-        actions={
-          <ChoiceStrip
-            label="设置范围"
-            value={scope}
-            onChange={setScope}
-            items={[
-              { id: 'user', label: '个人默认' },
-              { id: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
-            ]}
-          />
-        }
         empty={{ title: props.workspaceId ? '当前没有可配置的内置工具' : '请先打开工作区' }}
         error={{ message: resource.error, retry: () => void resource.refresh() }}
       >
@@ -91,28 +94,30 @@ export function BuiltinToolsCenter(props: {
           {items.map((item) => (
             <SettingsRow
               key={item.key}
-              title={item.title}
+              title={
+                <span className={styles.toolTitle}>
+                  <Wrench size={16} aria-hidden="true" />
+                  {item.title}
+                </span>
+              }
               description={
                 <>
                   <span>{item.description}</span>
-                  <span className={styles.muted}>
-                    {
-                      { workspace: '当前工作区', user: '个人默认', default: '默认设置' }[
-                        item.source
-                      ]
-                    }
-                    {item.requestedEnabled && !item.effectiveEnabled ? ' · 依赖的工具未启用' : ''}
-                  </span>
+                  {item.requestedEnabled && !item.effectiveEnabled ? (
+                    <span className={styles.muted}>依赖的工具未启用</span>
+                  ) : null}
                 </>
               }
             >
-              <ActionButton
-                emphasis="tool"
-                disabled={resource.saving || !item.configurable}
-                onClick={() => void save(item.key, null).catch(() => undefined)}
-              >
-                继承默认
-              </ActionButton>
+              {item.source !== 'default' ? (
+                <ActionButton
+                  emphasis="tool"
+                  disabled={resource.saving || !item.configurable}
+                  onClick={() => void save(item.key, null).catch(() => undefined)}
+                >
+                  恢复默认
+                </ActionButton>
+              ) : null}
               <Switch
                 aria-label={item.title}
                 checked={item.requestedEnabled}
@@ -123,6 +128,7 @@ export function BuiltinToolsCenter(props: {
           ))}
         </div>
       </CollectionShell>
+      <p className={styles.toolCaption}>工作区设置优先于个人默认值，恢复默认后沿用上一级配置。</p>
     </div>
   );
 }

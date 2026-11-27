@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Progress } from 'antd';
+import { ArrowsClockwise } from '@phosphor-icons/react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import {
@@ -124,12 +126,36 @@ function StorageUsageSection({
     parts !== undefined &&
     parts.history >= threshold;
   return (
-    <SettingsGroup title="本机存储" id="usage">
-      <div className={styles.summary}>
+    <section
+      className={styles.usageCard}
+      data-settings-section="usage"
+      aria-label="本机存储"
+      tabIndex={-1}
+    >
+      <div className={styles.usageCopy}>
+        <h3>本机存储空间</h3>
+        <p>当前用户的本机文件占用。共享缓存及外部备份位置不计入此汇总。</p>
+        {parts ? (
+          <Progress
+            percent={parts.history + parts.backups + parts.other > 0 ? 100 : 0}
+            success={{
+              percent:
+                parts.history + parts.backups + parts.other > 0
+                  ? (parts.history / (parts.history + parts.backups + parts.other)) * 100
+                  : 0,
+              strokeColor: 'var(--text-readable-secondary)',
+            }}
+            strokeColor="var(--text-primary)"
+            showInfo={false}
+            aria-label="已计量存储中任务历史所占比例"
+            size="small"
+          />
+        ) : null}
+      </div>
+      <div className={styles.usageDetails}>
         <div className={styles.amount}>
           {parts ? formatBytes(parts.history + parts.backups + parts.other) : '尚未计量'}
         </div>
-        <p>当前用户的本机文件占用。共享缓存及外部备份位置不计入此汇总。</p>
         {parts ? (
           <div className={styles.breakdown}>
             <span>任务历史 {formatBytes(parts.history)}</span>
@@ -137,27 +163,27 @@ function StorageUsageSection({
             <span>其他文件 {formatBytes(parts.other)}</span>
           </div>
         ) : null}
-        {usage?.complete === false ? (
-          <p role="status">计量不完整，已知占用仅为下界。请检查文件权限后刷新。</p>
-        ) : null}
-        {warning ? (
-          <p role="status">任务历史已达到提醒阈值。可在下方扫描历史，核对后再决定清理内容。</p>
-        ) : null}
-        {error ? <p role="alert">{error}</p> : null}
-      </div>
-      <SettingsRow
-        title="刷新存储占用"
-        description={
-          usage
-            ? `最近检查：${new Date(usage.checkedAt).toLocaleString()}`
-            : '读取实际文件大小，不改变原始数据。'
-        }
-      >
-        <ActionButton loading={busy} onClick={() => setRefresh((value) => value + 1)}>
-          刷新
+        <ActionButton
+          icon={<ArrowsClockwise size={14} aria-hidden="true" />}
+          loading={busy}
+          onClick={() => setRefresh((value) => value + 1)}
+        >
+          刷新存储占用
         </ActionButton>
-      </SettingsRow>
-    </SettingsGroup>
+        {usage ? (
+          <time className={styles.checkedAt}>
+            最近检查：{new Date(usage.checkedAt).toLocaleString()}
+          </time>
+        ) : null}
+      </div>
+      {usage?.complete === false ? (
+        <p role="status">计量不完整，已知占用仅为下界。请检查文件权限后刷新。</p>
+      ) : null}
+      {warning ? (
+        <p role="status">任务历史已达到提醒阈值。可在下方扫描历史，核对后再决定清理内容。</p>
+      ) : null}
+      {error ? <p role="alert">{error}</p> : null}
+    </section>
   );
 }
 function WarningSection(props: {
