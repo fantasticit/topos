@@ -162,6 +162,7 @@ export const codeControl = controlContribution(
       return {
         available: (await serverPath(c, workspaceId)) !== undefined && c.processTasks !== undefined,
         automaticDownload: false,
+        document: await store.read(workspaceId),
       };
     }
     if (method === 'code-intelligence.configure') {

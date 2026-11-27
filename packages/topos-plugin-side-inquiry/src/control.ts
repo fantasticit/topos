@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import { derivedSessionIdOf } from '@topos/core/protocol';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
-import { controlContribution, scopedDocuments } from '@topos/plugin-node-api';
+import {
+  controlContribution,
+  scopedDocuments,
+  type PluginControlContext,
+} from '@topos/plugin-node-api';
 export const INQUIRY_METHODS = [
+  'inquiry.list',
   'inquiry.create',
   'inquiry.read',
   'inquiry.cancel',
@@ -19,12 +24,30 @@ interface Inquiry {
   state: 'creating' | 'submitted' | 'cancelled' | 'failed';
 }
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+async function listInquiries(
+  c: PluginControlContext,
+  workspaceId: string,
+  p: Record<string, unknown>,
+) {
+  const parentSessionId = requiredString(p, 'parentSessionId');
+  if (!(await c.sessions?.exists?.(workspaceId, parentSessionId))) {
+    throw new ControlError('SOURCE_UNAVAILABLE', '来源任务不可访问。');
+  }
+  return (await scopedDocuments<Inquiry>(c, 'side-inquiry').list()).filter(
+    (one) =>
+      one.document.value.workspaceId === workspaceId &&
+      one.document.value.parentSessionId === parentSessionId,
+  );
+}
 export function createInquiryControl() {
   return controlContribution(
     INQUIRY_METHODS,
     async (c, method, p) => {
       const store = scopedDocuments<Inquiry>(c, 'side-inquiry');
       const workspaceId = requiredString(p, 'workspaceId');
+      if (method === 'inquiry.list') {
+        return listInquiries(c, workspaceId, p);
+      }
       if (method === 'inquiry.create') {
         const parentSessionId = requiredString(p, 'parentSessionId');
         if (

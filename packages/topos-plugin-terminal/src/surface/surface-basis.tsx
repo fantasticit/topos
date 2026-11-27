@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState, type ComponentType, type DependencyList } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Button } from 'antd';
+import {
+  connectPluginSurface,
+  surfaceRootOptions,
+  type PluginSurfaceClient,
+} from '@topos/plugin-ui-api';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import styles from './workbench.module.css';
+export type { PluginSurfaceClient };
+export interface Scope {
+  client: PluginSurfaceClient;
+  workspaceId: string;
+  workspaceName: string;
+  sessionId?: string | undefined;
+}
+export function object(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('结果格式不可用');
+  }
+  return value as Record<string, unknown>;
+}
+export function useOperation() {
+  const lock = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const run = async (operation: () => Promise<unknown>) => {
+    if (lock.current) {
+      return;
+    }
+    lock.current = true;
+    setPending(true);
+    setError(false);
+    try {
+      await operation();
+    } catch {
+      setError(true);
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  };
+  return { pending, error, run };
+}
+export function useResource<T>(load: () => Promise<T>, dependencies: DependencyList) {
+  const [value, setValue] = useState<T>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
+    setValue(undefined);
+    void load()
+      .then((next) => {
+        if (active) {
+          setValue(next);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setError(true);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [...dependencies, revision]);
+  return { value, loading, error, reload: () => setRevision((old) => old + 1) };
+}
+export function Feedback({
+  error,
+  loading,
+  retry,
+}: {
+  error: boolean;
+  loading?: boolean;
+  retry?: () => void;
+}) {
+  if (error) {
+    return (
+      <p role="alert">
+        操作未完成，请检查当前连接、配置或权限后重试。
+        {retry ? <Button onClick={retry}>重新读取</Button> : null}
+      </p>
+    );
+  }
+  return loading ? <p role="status">正在读取…</p> : null;
+}
+/** 嵌入根只使用公开 surface 客户端和宿主身份；插件停用时由宿主销毁。 */
+export async function mountOwner(
+  id: string,
+  Component: ComponentType<Scope>,
+  element: HTMLElement,
+  provided?: PluginSurfaceClient,
+  needsSession = true,
+): Promise<() => void> {
+  const client = provided ?? (await connectPluginSurface(id, { waitForThemeCommit: true }));
+  const root = createRoot(element, surfaceRootOptions());
+  try {
+    const workspace = object(object(await client.call('workspace.current')).workspace);
+    if (typeof workspace.id !== 'string' || typeof workspace.name !== 'string') {
+      throw new Error('工作区不可用');
+    }
+    const session = needsSession ? object(await client.call('conversation.current')) : undefined;
+    if (needsSession && typeof session?.sessionId !== 'string') {
+      throw new Error('任务不可用');
+    }
+    const scope: Scope = {
+      client,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      sessionId: typeof session?.sessionId === 'string' ? session.sessionId : undefined,
+    };
+    await new Promise<void>((resolve) => {
+      root.render(
+        <SurfaceConfigProvider
+          scheme={document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'light'}
+        >
+          <Ready ready={resolve} client={client}>
+            <Component {...scope} />
+          </Ready>
+        </SurfaceConfigProvider>,
+      );
+    });
+    return () => {
+      root.unmount();
+      if (!provided) {
+        client.close();
+      }
+    };
+  } catch (error) {
+    root.unmount();
+    if (!provided) {
+      client.close();
+    }
+    throw error;
+  }
+}
+function Ready({
+  ready,
+  children,
+  client,
+}: {
+  ready(): void;
+  children: React.ReactNode;
+  client: PluginSurfaceClient;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ready();
+    let lastHeight = -1;
+    const report = () => {
+      const height = Math.max(96, Math.ceil(root.current?.scrollHeight ?? 0));
+      if (height !== lastHeight) {
+        lastHeight = height;
+        void client.report({ height, active: true }).catch(() => undefined);
+      }
+    };
+    const observer = new ResizeObserver(report);
+    if (root.current) {
+      observer.observe(root.current);
+    }
+    report();
+    return () => observer.disconnect();
+  }, [ready, client]);
+  return (
+    <div ref={root} className={styles.pane}>
+      {children}
+    </div>
+  );
+}

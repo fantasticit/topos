@@ -1,5 +1,12 @@
 import {
   BookOpen,
+  Code,
+  Folder,
+  Monitor,
+  Terminal,
+  GitBranch,
+  FileText,
+  Envelope,
   Brain,
   Microphone,
   Sparkle,
@@ -13,6 +20,13 @@ import {
 } from '@phosphor-icons/react';
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
+  code: Code,
+  folder: Folder,
+  monitor: Monitor,
+  'terminal-square': Terminal,
+  'git-branch': GitBranch,
+  'file-text': FileText,
+  mail: Envelope,
   'book-open': BookOpen,
   palette: Palette,
   brain: Brain,

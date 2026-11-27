@@ -7,6 +7,12 @@ module.exports = {
   env: { browser: false, node: true, es2022: true },
   overrides: [
     {
+      files: ['**/*.css'],
+      parser: require.resolve('eslint-plugin-topos/css-parser.cjs'),
+      plugins: ['topos'],
+      rules: { 'topos/no-raw-theme-token': 'error' },
+    },
+    {
       files: ['test/**/*.test.ts', 'test/**/*.test.tsx', 'src/**/*.test.ts'],
       plugins: ['topos'],
       rules: {

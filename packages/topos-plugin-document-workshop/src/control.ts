@@ -2,6 +2,7 @@ import { userDataDocKey } from '@topos/core';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { controlContribution, scopedDocuments } from '@topos/plugin-node-api';
 export const WORKSHOP_METHODS = [
+  'document-draft.list',
   'document-draft.read',
   'document-draft.save',
   'document-draft.generate',
@@ -34,12 +35,15 @@ export const workshopControl = controlContribution(
   WORKSHOP_METHODS,
   async (c, method, p) => {
     const workspaceId = requiredString(p, 'workspaceId');
-    const id = requiredString(p, 'id');
     if (c.workspace === undefined) {
       throw new ControlError('WORKSPACE_UNAVAILABLE', '工作区不可访问，请重新选择。');
     }
     await c.workspace.rootOf(workspaceId);
     const store = scopedDocuments<Draft>(c, 'document-workshop');
+    if (method === 'document-draft.list') {
+      return (await store.list()).filter((one) => one.document.value.workspaceId === workspaceId);
+    }
+    const id = requiredString(p, 'id');
     if (method === 'document-draft.save') {
       const draft = draftFrom(workspaceId, p);
       const before = await store.read(id);

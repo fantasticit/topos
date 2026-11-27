@@ -125,8 +125,8 @@ it('模板实例化使用已读修订和新标识，回执成功后刷新真实�
     if (method === 'automation.template.list') {
       return [
         {
+          id: 'template-saved',
           document: {
-            id: 'template-saved',
             revision: 7,
             value: { value: { name: '项目检查模板' } },
           },

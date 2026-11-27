@@ -22,16 +22,17 @@ function templatesOf(value: unknown): Template[] {
     throw new Error('模板列表不可用');
   }
   return value.map((item) => {
-    const doc = record(record(item).document);
+    const row = record(item);
+    const doc = record(row.document);
     const task = record(record(doc.value).value);
     if (
-      typeof doc.id !== 'string' ||
+      typeof row.id !== 'string' ||
       typeof doc.revision !== 'number' ||
       typeof task.name !== 'string'
     ) {
       throw new Error('模板内容不可用');
     }
-    return { id: doc.id.replace(/^template-/, ''), revision: doc.revision, name: task.name };
+    return { id: row.id.replace(/^template-/, ''), revision: doc.revision, name: task.name };
   });
 }
 /** 本机配置保持工作区与修订身份；失败保留输入，不将外部事件草稿投射为已连接。 */

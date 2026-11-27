@@ -1,3 +1,4 @@
+import { surfaceContributions } from './surface/contributions.js';
 import {
   runContribution,
   type PluginRegistrar,
@@ -6,6 +7,9 @@ import {
 import { workshopControl, WORKSHOP_METHODS, WORKSHOP_MODEL_SLOT } from './control.js';
 const plugin: ToposPluginModule = {
   activate(registrar: PluginRegistrar) {
+    for (const surface of surfaceContributions) {
+      registrar.register('surface', surface.definition.id, surface);
+    }
     for (const method of WORKSHOP_METHODS) {
       registrar.register('control', method, workshopControl);
     }
