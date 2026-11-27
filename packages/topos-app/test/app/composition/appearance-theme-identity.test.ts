@@ -33,9 +33,27 @@ describe('主题身份兼容', () => {
       initialProps: { skin: imported },
     });
     expect(document.documentElement.dataset.controlStyle).toBeUndefined();
+    expect(document.documentElement.dataset.nativeStyle).toBeUndefined();
     rerender({ skin: native });
     expect(document.documentElement.dataset.controlStyle).toBe('illustrated');
     rerender({ skin: imported });
     expect(document.documentElement.dataset.controlStyle).toBeUndefined();
+    expect(document.documentElement.dataset.nativeStyle).toBeUndefined();
   });
+});
+
+it('自定义角色在回到默认配色时全部撤销，不残留上套皮肤', () => {
+  const state = initialState();
+  const { rerender } = renderHook(({ skin }) => useWorkspaceAppearance({ ...state, skin }), {
+    initialProps: { skin: imported },
+  });
+  const root = document.documentElement;
+  const roles = ['surface-subtle', 'text-primary', 'border-subtle', 'segmented-track', 'switch-on'];
+  for (const name of roles) {
+    expect(root.style.getPropertyValue(`--${name}`)).not.toBe('');
+  }
+  rerender({ skin: nativeSkinOf('native')! });
+  for (const name of roles) {
+    expect(root.style.getPropertyValue(`--${name}`)).toBe('');
+  }
 });

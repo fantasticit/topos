@@ -509,14 +509,12 @@
   --icon-card-box: 32px;
 
   /* hover 只提示可交互，选中态必须在静止时仍能一眼识别。 */
-  --hover-bg: hsl(var(--foreground) / 0.04);
   /*
    * **选中比 hover 深一档，靠的是明度差不是色相差。**
    *
    * 0.11 与 hover 的 0.04 之间差了近三倍，指针扫过一列时分得出「这是路过」与
    * 「这是当前」。换色相试过，被否了（理由记在 `--accent` 那条）。
    */
-  --active-bg: hsl(var(--foreground) / 0.11);
 
   /*
    * 目录卡片统一用外轮廓表达 hover，不改卡片底色。整卡变灰会同时压低标题、描述、
@@ -786,8 +784,6 @@
    * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍；选中态再提高一档，
    * 保证它在没有鼠标悬停时仍然清楚。
    */
-  --hover-bg: hsl(0 0% 100% / 0.06);
-  --active-bg: hsl(0 0% 100% / 0.14);
   /* 「这天没有活动」那一档：黑底上 7% 的黑等于没有，与 hover 底同一条理由。 */
   --heat-0: hsl(0 0% 100% / 0.08);
   /* 暗色的琥珀本身是亮的（38 92% 62%），18% 会偏黄偏亮，压到 14% 才是"暖色的深底"。 */
@@ -1079,18 +1075,15 @@ html[data-bg-mask='on'] #root {
   --surface-code: var(--surface-solid);
   --surface-reader: var(--surface-solid);
   --sidebar-surface: 0 0% 96%;
-  --hover-bg: hsl(0 0% 94%);
-  --active-bg: hsl(0 0% 90%);
   --composer-background: var(--surface-dialog);
 }
 :root[data-scheme='dark'] {
   --focus-ring: hsl(var(--foreground));
   --on-accent: 0 0% 10%;
   --sidebar-surface: 0 0% 10%;
-  --hover-bg: hsl(0 0% 16%);
-  --active-bg: hsl(0 0% 20%);
 }
 html[data-reduced-transparency] {
+  --settings-card-surface: var(--surface-solid);
   --surface-veil-opacity: 100% !important;
   --background-visibility: 0 !important;
   --background-blur: 0px !important;
@@ -1140,7 +1133,7 @@ html[data-bg-image='on']::after {
 /* 设置卡片与工作面分层；缩略图使用固定的配色语义，不随当前档位反转。 */
 :root {
   --fs-settings-back: calc(12rem / 7);
-  --settings-card-surface: color-mix(in srgb, hsl(var(--card)) 96%, hsl(var(--foreground)));
+  --settings-card-surface: hsl(var(--card));
   --preview-light-canvas: hsl(0 0% 97%);
   --preview-light-sidebar: hsl(0 0% 91%);
   --preview-light-ink: hsl(0 0% 18%);
@@ -1151,4 +1144,35 @@ html[data-bg-image='on']::after {
   --preview-dark-ink: hsl(0 0% 78%);
   --preview-dark-field: hsl(0 0% 12%);
   --preview-dark-line: hsl(0 0% 23%);
+}
+
+/* 设计语言角色按用户字号等比缩放；页面间距不借用标签正文间距。 */
+:root {
+  --fs-meta-small: calc(11rem / 14);
+  --fs-catalog-name: 1rem;
+  --fs-navigation: 1rem;
+  --fs-catalog-title: 2rem;
+  --space-settings-header: 24px;
+  --space-settings-section: 36px;
+  --space-settings-group: 14px;
+  --control-h-regular: 36px;
+  --input-h-small: 32px;
+}
+
+:root {
+  --settings-page-surface: hsl(var(--background));
+}
+html[data-bg-image='on']:not([data-reduced-transparency]) {
+  --settings-page-surface: transparent;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-bg-image='on'] {
+    --settings-page-surface: hsl(var(--background));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --settings-card-surface: var(--surface-solid);
+  }
 }

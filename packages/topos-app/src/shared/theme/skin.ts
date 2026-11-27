@@ -1,4 +1,10 @@
-import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './theme.js';
+import {
+  designRolesOf,
+  THEME_ROLES,
+  type ColorScheme,
+  type Surface,
+  type ThemeRole,
+} from './theme.js';
 
 export interface SkinColors {
   readonly accent: string;
@@ -296,6 +302,7 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   const text = parseHex(colors.text);
   return {
     ...roles,
+    designRoles: skinDesignRoles(roles, appearance),
     solidCard: `hsl(${rgbToChannel(surface)})`,
     subtle: `hsl(${channels.subtle})`,
     /*
@@ -383,4 +390,29 @@ function hueTurns(r: number, g: number, b: number, max: number, delta: number): 
     return (b - r) / delta + 2;
   }
   return (r - g) / delta + 4;
+}
+
+function skinDesignRoles(surface: Record<ThemeRole, string>, scheme: ColorScheme) {
+  const defaults = designRolesOf(scheme);
+  return {
+    ...defaults,
+    'surface-subtle': surface.card,
+    'text-primary': surface.foreground,
+    'text-description': withAlpha(surface.foreground, 0.85),
+    'text-secondary': withAlpha(surface.foreground, 0.72),
+    'text-tertiary': withAlpha(surface.foreground, 0.6),
+    'text-disabled': withAlpha(surface.foreground, 0.4),
+    'border-subtle': surface.border,
+    'hover-bg': surface.muted,
+    'active-bg': surface.muted,
+    'sidebar-active-bg': surface.muted,
+    'segmented-track': surface.muted,
+    'segmented-selected-bg': surface.card,
+    'segmented-selected-border': surface.border,
+    'segmented-hover-bg': surface.muted,
+  };
+}
+
+function withAlpha(color: string, alpha: number): string {
+  return color.replace(/\)$/, ` / ${alpha})`);
 }

@@ -1,3 +1,4 @@
+import { format } from 'prettier';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
@@ -36,7 +37,7 @@ function resolveValue(raw, primitive, name) {
 }
 
 function rgbOf(channel) {
-  const match = /^(\d{1,3}) (\d{1,3})% (\d{1,3})%$/.exec(channel);
+  const match = /^([\d.]+) ([\d.]+)% ([\d.]+)%$/.exec(channel);
   if (match === null) {
     fail(`对比度检查不接受颜色 ${channel}`);
   }
@@ -78,7 +79,7 @@ function generate(input) {
   if (JSON.stringify(input.modes) !== JSON.stringify(['light', 'dark'])) {
     fail('modes 必须是 light 和 dark');
   }
-  const groups = ['semantic', 'component'];
+  const groups = ['semantic', 'component', 'roles'];
   const resolved = { light: {}, dark: {} };
   for (const group of groups) {
     for (const [token, pair] of Object.entries(input[group] ?? {})) {
@@ -111,8 +112,52 @@ function generate(input) {
   return `/* 由 scripts/generate-theme-palette.mjs 生成；修改 theme-palette.json。 */\n${block(':root', resolved.light)}\n\n${block(":root[data-scheme='dark']", resolved.dark)}\n`;
 }
 
+function syncNativeBackground(input) {
+  const target = resolve(root, '../topos-desktop/src-tauri/src/window_background.rs');
+  const original = readFileSync(target, 'utf8');
+  let result = original;
+  for (const mode of input.modes) {
+    const hex = `#${rgbOf(input.semantic.background[mode])
+      .map((value) =>
+        Math.round(value * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+      .toUpperCase()}`;
+    const pattern = new RegExp(`(WINDOW_BACKGROUND_${mode.toUpperCase()}: &str = ")[^"\n]+(")`);
+    if (!pattern.test(result)) {
+      fail('原生窗口色常量缺失');
+    }
+    result = result.replace(pattern, `$1${hex}$2`);
+  }
+  if (check) {
+    if (original !== result) {
+      fail('原生窗口色与源表不一致');
+    }
+  } else {
+    writeFileSync(target, result);
+  }
+}
+
 try {
-  const css = generate(JSON.parse(readFileSync(source, 'utf8')));
+  const input = JSON.parse(readFileSync(source, 'utf8'));
+  const css = generate(input);
+  if (!args.includes('--output')) {
+    syncNativeBackground(input);
+    const target = resolve(root, '../topos-ui/src/shared/theme/palette.generated.ts');
+    const value = await format(
+      `/* 由 generate-theme-palette.mjs 生成；颜色事实维护于 theme-palette.json。 */\nexport const PALETTE = ${JSON.stringify({ semantic: input.semantic, roles: input.roles }, null, 2)} as const;\n`,
+      { parser: 'typescript', singleQuote: true, printWidth: 96 },
+    );
+    if (check) {
+      if (readFileSync(target, 'utf8') !== value) {
+        fail('TypeScript 色板与源表不一致');
+      }
+    } else {
+      writeFileSync(target, value);
+    }
+  }
   if (check) {
     if (readFileSync(output, 'utf8') !== css) {
       fail('生成物与 theme-palette.json 不一致');

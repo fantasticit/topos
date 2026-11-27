@@ -80,3 +80,17 @@ it('远程范围保持未连接，不回退本地列表', async () => {
   );
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
 });
+
+it('顶部搜索常驻并实际筛选，切换范围不重复挂载选择器', async () => {
+  const mock = vi.fn(async () => ({ status: 'ready', items: [item] }));
+  const page = view(mock);
+  const search = page.getByRole('searchbox');
+  await waitFor(() =>
+    expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1),
+  );
+  fireEvent.change(search, { target: { value: 'unmatched' } });
+  expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
+  fireEvent.change(search, { target: { value: '' } });
+  expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1);
+  expect(page.getAllByRole('combobox', { name: '范围' })).toHaveLength(1);
+});

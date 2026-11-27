@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-settings-section);
   min-width: 0;
 }
 .toolbar {
@@ -18,7 +18,7 @@
   min-height: 360px;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: var(--settings-card-surface);
 }
@@ -60,7 +60,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--surface-content);
 }
@@ -190,9 +190,6 @@
   }
 }
 
-.groupCollection > section > div > header {
-  display: none;
-}
 .groupCollection > section > div > div:last-child {
   min-height: 0;
 }
@@ -200,7 +197,7 @@
   min-height: 100px;
   align-items: flex-start;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: var(--surface-content);
   text-align: left;
@@ -215,4 +212,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.row h3 {
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+  line-height: 1.5;
 }

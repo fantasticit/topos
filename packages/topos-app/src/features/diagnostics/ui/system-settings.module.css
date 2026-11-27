@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 24px;
+  gap: var(--space-settings-section);
   min-width: 0;
 }
 .actions {
@@ -16,7 +16,7 @@
   margin: 0;
 }
 .notice {
-  background: hsl(var(--muted));
+  background: var(--surface-subtle);
   color: hsl(var(--foreground));
   padding: 14px 16px;
   border-radius: var(--radius-control);
@@ -40,7 +40,7 @@
 .code {
   background: var(--surface-code);
   color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
   padding: 16px;
   max-height: 320px;
@@ -57,16 +57,16 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
 }
 .metric {
   display: grid;
   gap: 4px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: hsl(var(--muted));
+  background: var(--surface-subtle);
 }
 .metric span {
   color: hsl(var(--subtle));
@@ -192,9 +192,9 @@
 }
 .chartPanel {
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
 }
 .chartPanel h3 {
   margin: 0 0 16px;
@@ -220,7 +220,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 2px;
-  background: hsl(var(--muted));
+  background: var(--surface-subtle);
 }
 .tokenTrack > span {
   display: block;
@@ -254,9 +254,9 @@
 .external [data-empty-state] {
   min-height: 140px;
   padding: 24px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
 }
 
 .filters > :nth-child(1) {
@@ -301,4 +301,8 @@
 .repository [role='alert'] {
   flex-basis: 100%;
   color: hsl(var(--danger));
+}
+
+.page > section[hidden] {
+  display: none;
 }

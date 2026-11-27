@@ -326,20 +326,14 @@
   }
 }
 
-/* ── 控件阶梯：胶囊只给大号 ───────────────────────────────────────────── */
-
-/*
- * HIG 的形状规则：**胶囊几何天然支持同心**，所以系统里到处是它——但在高密度的
- * 桌面环境里，胶囊只留给突出操作。Mini / Small / Medium 继续用圆角矩形，
- * 它们要挤进检查器、工具条和列表行。
- */
+/* 文本动作使用胶囊，图标按钮保留独立几何。 */
 :root .ant-btn {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 
 :root .ant-btn-sm {
   height: var(--control-h-sm);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-pill);
 }
 
 :root .ant-btn-lg {

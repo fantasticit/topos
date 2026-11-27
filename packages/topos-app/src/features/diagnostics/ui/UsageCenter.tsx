@@ -3,6 +3,7 @@ import { ProfileCenter } from './ProfileCenter.js';
 import { useState } from 'react';
 import {
   ActionButton,
+  ChoiceStrip,
   CollectionShell,
   SelectField,
   SettingsGroup,
@@ -23,6 +24,7 @@ import { UsageTaskFilter } from './UsageTaskFilter.js';
 
 export function UsageCenter(props: SystemPageProps) {
   const access = useSystemSettings();
+  const section = ['details', 'history'].includes(props.section ?? '') ? props.section : 'overview';
   const [range, setRange] = useState('30d');
   const [source, setSource] = useState('');
   const [model, setModel] = useState('');
@@ -88,26 +90,30 @@ export function UsageCenter(props: SystemPageProps) {
   };
   return (
     <div className={styles.page}>
-      <nav className={styles.actions} aria-label="使用情况分段">
-        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'overview')}>
-          概览
-        </ActionButton>
-        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'details')}>
-          明细
-        </ActionButton>
-        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'history')}>
-          历史
-        </ActionButton>
-      </nav>
-      <section data-settings-section="overview" tabIndex={-1}>
+      <ChoiceStrip
+        kind="tabs"
+        label="使用情况分区"
+        value={section ?? 'overview'}
+        items={[
+          { id: 'overview', label: '概览' },
+          { id: 'details', label: '明细' },
+          { id: 'history', label: '历史' },
+        ]}
+        onChange={(next) => props.navigate('usage', next)}
+      />
+      <section hidden={section !== 'overview'} data-settings-section="overview" tabIndex={-1}>
         {access.loadStats === undefined ? (
           <p className={styles.hint}>使用概览当前不可用。</p>
         ) : (
           <ProfileCenter onLoad={access.loadStats} />
         )}
       </section>
-      <section data-settings-section="details" tabIndex={-1} className={styles.page}>
-        <h2>明细</h2>
+      <section
+        hidden={section !== 'details'}
+        data-settings-section="details"
+        tabIndex={-1}
+        className={styles.page}
+      >
         <div className={styles.filters}>
           <UsageTaskFilter
             onChange={(next) => {
@@ -159,8 +165,7 @@ export function UsageCenter(props: SystemPageProps) {
         ) : null}
         {data ? <UsageSummary data={data} /> : null}
       </section>
-      <section data-settings-section="history" tabIndex={-1}>
-        <h2>历史</h2>
+      <section hidden={section !== 'history'} data-settings-section="history" tabIndex={-1}>
         {data?.history ? (
           <UsageHistoryOverview
             history={{

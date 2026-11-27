@@ -11,15 +11,15 @@
 .skill-resource-card {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 12px;
   text-align: left;
-  padding: var(--space-card);
+  padding: 12px;
   background: hsl(var(--card));
   color: inherit;
-  border: 1px solid hsl(var(--border));
+  border: 0.5px solid var(--border-subtle);
   border-radius: 12px;
   cursor: pointer;
-  min-height: 116px;
+  min-height: 100px;
   width: 100%;
   overflow-wrap: anywhere;
 }
@@ -28,26 +28,31 @@
 }
 .skill-resource-card:focus-visible,
 .skill-inline-link:focus-visible {
-  outline: 2px solid hsl(var(--accent));
-  outline-offset: 3px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .skill-resource-card h2 {
-  font-size: var(--fs-md);
-  margin: 0 0 6px;
-  font-weight: 600;
+  font-size: var(--fs-catalog-name);
+  line-height: 1.43;
+  margin: 0 0 4px;
+  font-weight: 500;
 }
 .skill-resource-card p {
   color: hsl(var(--subtle));
-  line-height: 1.65;
-  margin: 0 0 10px;
-  font-size: var(--fs-sm);
+  line-height: 1.4;
+  margin: 0 0 8px;
+  font-size: var(--fs-settings-hint);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .skill-resource-card footer {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
   color: hsl(var(--subtle));
-  font-size: var(--fs-xs);
+  font-size: var(--fs-meta-small);
 }
 .skill-resource-mark {
   display: grid;
@@ -235,22 +240,4 @@
 .skill-catalog-tools .ant-select {
   min-width: 112px;
   max-width: 200px;
-}
-.skill-v6-page [data-kind='filter'] .ant-radio-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper {
-  border-color: transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-readable-secondary);
-}
-.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper::before {
-  display: none;
-}
-.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper-checked {
-  background: var(--active-bg);
-  color: hsl(var(--foreground));
 }

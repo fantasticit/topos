@@ -92,7 +92,6 @@ function Preview() {
           <ShellTitlebarTools
             collapsed={sidebarCollapsed}
             shortcuts={DEFAULT_APP_SHORTCUTS}
-            onSearch={() => recordShellAction('search')}
             actions={{
               toggleSidebar: () => recordShellAction('toggle-sidebar'),
               onNew: () => recordShellAction('new-task'),

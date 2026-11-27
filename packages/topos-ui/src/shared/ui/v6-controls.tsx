@@ -124,9 +124,10 @@ export function SettingsRow(props: {
   readonly description?: ReactNode;
   readonly children: ReactNode;
   readonly htmlFor?: string;
+  readonly density?: 'regular' | 'compact';
 }) {
   return (
-    <div className={styles.row}>
+    <div className={styles.row} data-density={props.density ?? 'regular'}>
       <div>
         <label htmlFor={props.htmlFor}>{props.title}</label>
         {props.description === undefined ? null : <p>{props.description}</p>}

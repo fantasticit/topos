@@ -1,4 +1,9 @@
-import { t, interfaceLocale, subscribeLocale } from '@/shared/i18n/locale.js';
+import {
+  t,
+  interfaceLocale,
+  subscribeLocale,
+  resolveInterfaceLocale,
+} from '@/shared/i18n/locale.js';
 import { Select, Spin } from 'antd';
 import { useEffect, useSyncExternalStore } from 'react';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
@@ -21,24 +26,20 @@ export function LocaleSettings(props: { call: PreferenceCall; visible: boolean }
   );
   useEffect(() => {
     if (resource.value) {
-      document.documentElement.lang = resource.value.effectiveLocale;
+      document.documentElement.lang = resolveInterfaceLocale(resource.value.effectiveLocale);
     }
   }, [resource.value]);
   return (
     <SettingsGroup title={t('语言与区域')}>
       <SettingsRow
         title={t('显示语言')}
-        description="与回答语言分别保存；未提供翻译的界面继续使用简体中文。"
+        description="当前版本仅支持简体中文；显示语言与回答语言分别保存。"
       >
         <Select
           aria-label={t('显示语言')}
-          value={resource.value?.requested ?? 'system'}
+          value={resolveInterfaceLocale(resource.value?.effectiveLocale)}
           disabled={!resource.value || resource.saving}
-          options={[
-            { value: 'system', label: t('跟随系统') },
-            { value: 'zh-CN', label: t('简体中文') },
-            { value: 'en', label: 'English' },
-          ]}
+          options={[{ value: 'zh-CN', label: t('简体中文') }]}
           onChange={(requested) =>
             void resource
               .execute(() =>

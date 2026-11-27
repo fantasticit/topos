@@ -5,7 +5,7 @@
   --surface-foreground: var(--foreground);
   --surface-card: var(--card);
   --surface-border: var(--border);
-  --surface-subtle: var(--subtle);
+  --appearance-hint-channel: var(--subtle);
   --surface-danger: var(--danger);
   --surface-focus: var(--focus-ring);
 }
@@ -26,7 +26,7 @@ main[data-appearance-theme-context='host'] {
   --surface-foreground: var(--foreground);
   --surface-card: var(--workspace-surface);
   --surface-border: var(--border);
-  --surface-subtle: var(--subtle);
+  --appearance-hint-channel: var(--subtle);
   --surface-danger: var(--danger);
   --surface-focus: var(--accent);
 }
@@ -34,7 +34,7 @@ main[data-appearance-theme-context='host'] {
 main[data-appearance-theme-context] {
   container: appearance-page / inline-size;
   display: grid;
-  gap: 24px;
+  gap: var(--space-settings-section);
   padding: 20px;
 }
 
@@ -57,19 +57,20 @@ main[data-appearance-theme-context] :is(header h1, header p, section h2) {
 
 main[data-appearance-theme-context] header p {
   margin-top: 4px;
-  color: hsl(var(--surface-subtle));
+  color: hsl(var(--appearance-hint-channel));
 }
 
 main[data-appearance-theme-context] > section {
   display: grid;
-  gap: 12px;
-  padding-top: 18px;
+  gap: var(--space-settings-group);
+  padding-top: 0;
   border-top: 0;
 }
 
 main[data-appearance-theme-context] section h2 {
-  font-size: var(--fs-md);
-  letter-spacing: 0.02em;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .section-heading {
@@ -128,7 +129,7 @@ main[data-appearance-theme-context] section h2 {
 }
 .scheme-option:focus-visible .scheme-preview-frame {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 .scheme-preview {
   position: relative;
@@ -263,7 +264,7 @@ main[data-appearance-theme-context] section h2 {
 .scheme-name small,
 .theme-meta small {
   flex: 0 0 auto;
-  color: hsl(var(--surface-subtle));
+  color: hsl(var(--appearance-hint-channel));
   font-size: var(--fs-2xs);
   font-weight: 400;
 }
@@ -278,9 +279,9 @@ main[data-appearance-theme-context] section h2 {
 .theme-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid hsl(var(--surface-border));
-  border-radius: 10px;
-  background: var(--surface-content, hsl(var(--surface-card)));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--settings-card-surface);
 }
 
 .theme-card[data-active='true'] {
@@ -400,7 +401,7 @@ main[data-appearance-theme-context] section h2 {
   gap: 8px;
   border: 1px dashed hsl(var(--surface-border));
   border-radius: 10px;
-  color: hsl(var(--surface-subtle));
+  color: hsl(var(--appearance-hint-channel));
   cursor: pointer;
 }
 
@@ -428,38 +429,46 @@ main[data-appearance-theme-context] section h2 {
 
 .settings-panel {
   overflow: hidden;
-  border: 1px solid hsl(var(--surface-border));
-  border-radius: 10px;
-  background: var(--surface-content, hsl(var(--surface-card)));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--settings-card-surface);
 }
 
 .setting-row {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.25fr);
   align-items: center;
-  gap: 18px;
-  min-height: 56px;
-  padding: 10px 14px;
+  gap: 12px;
+  position: relative;
+  padding: 16px;
 }
 
-.setting-row + .setting-row {
-  border-top: 0;
+.setting-row + .setting-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
 }
 
 .setting-copy {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
 .setting-copy strong {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-description);
 }
 
 .hint {
-  font-size: var(--fs-xs);
-  line-height: 1.45;
-  color: hsl(var(--surface-subtle));
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+  color: hsl(var(--appearance-hint-channel));
 }
 
 .setting-control {

@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 28px;
+  gap: var(--space-settings-section);
   min-width: 0;
   color: hsl(var(--foreground));
 }
@@ -33,7 +33,7 @@
   grid-column: 2;
   grid-row: 1;
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -53,7 +53,7 @@
 }
 .notice {
   padding: 14px 18px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: var(--surface-content);
   overflow-wrap: anywhere;
@@ -98,7 +98,7 @@
 }
 @media (max-width: 620px) {
   .page {
-    gap: 22px;
+    gap: var(--space-settings-section);
   }
   .summary,
   .candidates {

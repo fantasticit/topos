@@ -75,7 +75,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
   security: '审批规则、运行防护与审计日志',
 };
 
-/** 分组由平台定义；贡献只声明自己的分组和位置，平台不解释贡献身份。 */
+/** 平台页面保留原组；贡献按来源独立分组，不解释具体能力身份。 */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'preferences', title: '偏好设置', panes: ['user'] },
   { id: 'model', title: '模型', panes: ['model'] },
@@ -83,6 +83,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'support', title: '用量与支持', panes: ['diagnostics'] },
   { id: 'connections', title: '连接', panes: [] },
   { id: 'work-mode', title: '扩展设置', panes: [] },
+  { id: 'extensions', title: '扩展', panes: [] },
   { id: 'about', title: '应用信息', panes: [] },
 ];
 const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
@@ -99,7 +100,7 @@ const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
  * 把「这一刻摆得出来的那几格」摊成左侧的分组。
  *
  * **顺序只由 `SETTINGS_NAV` 说了算**：调用方给的是一个集合，它自己的先后不作数——
- * 两处各定一次顺序，迟早对不上。插件与平台注册页共用声明顺序，未声明位置的排在本组末尾。**整组一格都
+ * 两处各定一次顺序，迟早对不上。插件独立成组，按声明顺序与名称排序；未声明位置的排在组末尾。**整组一格都
  * 不剩时连组标题一起收起来**，否则用户会看到一个下面什么都没有的标题。
  */
 export function settingsNavOf(
@@ -130,7 +131,7 @@ export function settingsNavOf(
           ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
         })),
       ...plugins
-        .filter((entry) => entry.group === group.id)
+        .filter(() => group.id === 'extensions')
         .map((entry) => ({
           key: entry.key,
           title: entry.title,
@@ -138,7 +139,12 @@ export function settingsNavOf(
           surface: entry.surface,
           order: entry.surface.settingsOrder,
         })),
-    ].sort((a, b) => (a.order ?? 1000) - (b.order ?? 1000) || a.key.localeCompare(b.key)),
+    ].sort(
+      (a, b) =>
+        (a.order ?? 1000) - (b.order ?? 1000) ||
+        (group.id === 'extensions' ? a.title.localeCompare(b.title, 'zh-CN') : 0) ||
+        a.key.localeCompare(b.key),
+    ),
   })).filter((group) => group.items.length > 0);
 }
 

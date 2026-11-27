@@ -63,10 +63,15 @@ describe('消息通道插件界面', () => {
   });
 
   it('连接管理浮层进入应用级浮层账本', () => {
-    const sources = ['ConnectorCenter.tsx', 'ConnectorSetup.tsx'].map((file) =>
-      readFileSync(path.join(packageRoot, 'src/surface/ui', file), 'utf8'),
-    );
-    expect(sources.join('\n')).toContain("from '@topos/ui/shared/ui/AppOverlay.js'");
-    expect(sources.join('\n')).not.toMatch(/\bModal\b[^\n]*from 'antd'/);
+    // R3 后详情文件承载真正浮层；AppModal 与 AppOverlay 同走应用账本，行为由公共原语用例证明。
+    // 每个承载文件单独核对公开包装的导入与调用，避免一处合法导入掩盖另一处裸浮层。
+    for (const file of ['ConnectorDetail.tsx']) {
+      const source = readFileSync(path.join(packageRoot, 'src/surface/ui', file), 'utf8');
+      expect(source).toMatch(
+        /import\s*\{[^}]*\bApp(?:Modal|Overlay)\b[^}]*\}\s*from '@topos\/ui\/shared\/ui\/AppOverlay\.js'/,
+      );
+      expect(source).toMatch(/<App(?:Modal|Overlay)\b/);
+      expect(source).not.toMatch(/import\s*\{[^}]*\b(?:Modal|Drawer)\b[^}]*\}\s*from 'antd'/);
+    }
   });
 });

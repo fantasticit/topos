@@ -1,8 +1,8 @@
 import { TaskUiError } from '../../model/task-error.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { t } from '@/shared/i18n/locale.js';
-import { Button, DatePicker, Radio, Select, Space } from 'antd';
-import { Clock, MagnifyingGlass } from '@phosphor-icons/react';
+import { Button, DatePicker, Select, Space } from 'antd';
+import { Clock } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { SidebarSessionRow } from '../SidebarSessionRow.js';
 import { useTaskRequest } from './task-session-context.js';
@@ -48,16 +48,14 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
     return null;
   }
   if (management.mode === 'list') {
-    return (
-      <div className={styles.toolbarOnly}>
-        <TaskSidebarSwitch />
-        {resource.error ? (
-          <p className={styles.notice} role="alert">
-            {resource.error}
-          </p>
-        ) : null}
-      </div>
-    );
+    return resource.error ? (
+      <p className={styles.notice} role="alert">
+        {resource.error}
+        <Button type="text" onClick={() => void resource.load()}>
+          重试
+        </Button>
+      </p>
+    ) : null;
   }
   const fields = management.view.value?.value?.fields ?? ['time'];
   const view = management.view.value?.value;
@@ -127,7 +125,6 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
       data-show-task-time={fields.includes('time')}
       data-show-task-state={fields.includes('state')}
     >
-      <TaskSidebarSwitch />
       {management.revealNotice ? <p role="alert">{management.revealNotice}</p> : null}
       {resource.error ? (
         <p role="alert">
@@ -136,85 +133,94 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
         </p>
       ) : null}
       {resource.busy && !resource.value ? <p role="status">正在读取任务……</p> : null}
-      {groups.map((key) => (
-        <section key={key}>
-          <h2>
-            {labels[key] ?? key}
-            <span>{ordered.filter((item) => group(item) === key).length}</span>
-          </h2>
-          {ordered
-            .filter((item) => group(item) === key)
-            .map((item) => (
-              <div
-                key={`${item.ref.workspaceId}/${item.ref.sessionId}`}
-                className={styles.taskItem}
-              >
-                <SidebarSessionRow
-                  session={sessionOf(item)}
-                  current={
-                    session?.ref.sessionId === item.ref.sessionId &&
-                    session.ref.workspaceId === item.ref.workspaceId
-                  }
-                  onSelect={() =>
-                    item.section === 'archived'
-                      ? runtime.configureArchive?.()
-                      : runtime.open(item.ref.workspaceId, item.ref.sessionId)
-                  }
-                />
-                {fields.includes('workspace') ? (
-                  <small className={styles.notice}>
-                    {runtime.workspaces.find((workspace) => workspace.id === item.ref.workspaceId)
-                      ?.name ?? t('工作区')}
-                  </small>
-                ) : null}
-                {fields.includes('model') ? (
-                  <small className={styles.notice}>{t('模型信息未提供')}</small>
-                ) : null}
-                {item.snooze?.at ? (
-                  <small className={styles.notice}>
-                    {new Date(item.snooze.at).toLocaleString()} 唤回
-                  </small>
-                ) : null}
-                {management.mode === 'inbox' ? (
-                  <Space size={0}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<Clock />}
-                      onClick={() => setSnooze(item)}
-                    >
-                      稍后处理
-                    </Button>
-                    {item.section === 'snoozed' ? (
+      {groups
+        .filter((key) => ordered.some((item) => group(item) === key))
+        .map((key) => (
+          <section key={key}>
+            <h2>
+              {labels[key] ?? key}
+              <span>{ordered.filter((item) => group(item) === key).length}</span>
+            </h2>
+            {ordered
+              .filter((item) => group(item) === key)
+              .map((item) => (
+                <div
+                  key={`${item.ref.workspaceId}/${item.ref.sessionId}`}
+                  className={styles.taskItem}
+                >
+                  <SidebarSessionRow
+                    session={sessionOf(item)}
+                    current={
+                      session?.ref.sessionId === item.ref.sessionId &&
+                      session.ref.workspaceId === item.ref.workspaceId
+                    }
+                    onSelect={() =>
+                      item.section === 'archived'
+                        ? runtime.configureArchive?.()
+                        : runtime.open(item.ref.workspaceId, item.ref.sessionId)
+                    }
+                  />
+                  {fields.includes('workspace') ? (
+                    <small className={styles.notice}>
+                      {runtime.workspaces.find((workspace) => workspace.id === item.ref.workspaceId)
+                        ?.name ?? t('工作区')}
+                    </small>
+                  ) : null}
+                  {fields.includes('model') ? (
+                    <small className={styles.notice}>{t('模型信息未提供')}</small>
+                  ) : null}
+                  {item.snooze?.at ? (
+                    <small className={styles.notice}>
+                      {new Date(item.snooze.at).toLocaleString()} 唤回
+                    </small>
+                  ) : null}
+                  {management.mode === 'inbox' ? (
+                    <Space size={0}>
                       <Button
                         type="text"
                         size="small"
-                        onClick={() =>
-                          void resource.execute(() => call('task.inbox.wake', { ...item.ref }))
-                        }
+                        icon={<Clock />}
+                        onClick={() => setSnooze(item)}
                       >
-                        提前取回
+                        稍后处理
                       </Button>
-                    ) : (
-                      <Button
-                        type="text"
-                        size="small"
-                        disabled={item.section === 'archived' || resource.busy}
-                        onClick={() =>
-                          void resource.execute(() => call('task.inbox.complete', { ...item.ref }))
-                        }
-                      >
-                        完成
-                      </Button>
-                    )}
-                  </Space>
-                ) : null}
-              </div>
-            ))}
-        </section>
-      ))}
+                      {item.section === 'snoozed' ? (
+                        <Button
+                          type="text"
+                          size="small"
+                          onClick={() =>
+                            void resource.execute(() => call('task.inbox.wake', { ...item.ref }))
+                          }
+                        >
+                          提前取回
+                        </Button>
+                      ) : (
+                        <Button
+                          type="text"
+                          size="small"
+                          disabled={item.section === 'archived' || resource.busy}
+                          onClick={() =>
+                            void resource.execute(() =>
+                              call('task.inbox.complete', { ...item.ref }),
+                            )
+                          }
+                        >
+                          完成
+                        </Button>
+                      )}
+                    </Space>
+                  ) : null}
+                </div>
+              ))}
+          </section>
+        ))}
       {!resource.busy && !items.length ? (
-        <p className={styles.notice}>{t('没有匹配的任务。')}</p>
+        <div className={styles.notice}>
+          <p>收件箱暂无匹配任务，可返回全部任务继续处理。</p>
+          <Button type="text" onClick={() => management.setMode('list')}>
+            查看全部任务
+          </Button>
+        </div>
       ) : null}
       {resource.value?.incompleteWorkspaceIds.length ? (
         <p className={styles.notice}>部分工作区未能读取，请重试。</p>
@@ -314,28 +320,4 @@ function attentionPhase(item: Attention): UiSession['phase'] {
     return 'running';
   }
   return item.error ? 'error' : 'idle';
-}
-
-function TaskSidebarSwitch() {
-  const management = useTaskManagement()!;
-  return (
-    <Space>
-      <Radio.Group
-        size="small"
-        optionType="button"
-        value={management.mode}
-        onChange={(e) => management.setMode(e.target.value)}
-        options={[
-          { value: 'list', label: t('全部任务') },
-          { value: 'inbox', label: t('收件箱') },
-        ]}
-      />
-      <Button
-        type="text"
-        icon={<MagnifyingGlass />}
-        aria-label={t('搜索任务正文')}
-        onClick={() => management.open('search')}
-      />
-    </Space>
-  );
 }

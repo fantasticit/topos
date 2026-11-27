@@ -60,9 +60,12 @@ export function BuiltinToolsCenter(props: {
     );
   return (
     <div className={styles.toolCollection}>
+      <p className={styles.muted}>
+        管理当前可用的内置工具。修改从下一次运行开始生效，不中断正在运行的任务。
+      </p>
       <CollectionShell
         title="内置工具"
-        description="管理真实可用的内置工具。修改从下一次运行开始生效，不中断正在运行的任务。"
+        headingPresentation="hidden"
         query={query}
         onQuery={setQuery}
         status={status}

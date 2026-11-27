@@ -166,9 +166,9 @@ export function TaskWorkspaceServices(props: {
           <ShellContributionsProvider
             value={{
               ...contributions,
-              beforeTasks: (
+              taskContent: (
                 <>
-                  {contributions.beforeTasks}
+                  {contributions.taskContent}
                   <TaskSidebar collapsed={props.sidebarCollapsed ?? false} />
                 </>
               ),

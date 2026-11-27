@@ -22,17 +22,17 @@
 //!
 //! ## 字面量
 //!
-//! 两个色值是 `palette.generated.css`（由 `theme-palette.json` 生成）两档 `--background` 的抄本。
-//! Rust 侧拿不到 CSS，所以必须有字面量；`test/window-background.test.ts` 逐档对账。
+//! 两个色值由 App 的 `generate-theme-palette.mjs` 从 `theme-palette.json` 同步。
+//! Rust 侧拿不到 CSS，生成检查同时核对这里的常量，避免首帧与网页工作面分裂。
 
 use std::path::Path;
 
 use tauri::window::Color;
 
-/// 亮色档 `--background`（`240 6% 95%`）。
-pub const WINDOW_BACKGROUND_LIGHT: &str = "#F7F8F4";
-/// 暗色档 `--background`（`0 0% 0%`）。
-pub const WINDOW_BACKGROUND_DARK: &str = "#171D19";
+/// 亮色档页底；由主题源表同步。
+pub const WINDOW_BACKGROUND_LIGHT: &str = "#F2F2ED";
+/// 暗色档页底；由主题源表同步。
+pub const WINDOW_BACKGROUND_DARK: &str = "#181818";
 
 /// 宿主桌面配置的位置。**与 `@topos/host` 的 `DESKTOP_CONFIG_DIRNAME` / `DESKTOP_CONFIG_FILENAME` 同一字面量**，
 /// 由 `test/window-background.test.ts` 对账。

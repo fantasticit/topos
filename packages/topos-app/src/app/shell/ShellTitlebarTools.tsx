@@ -1,10 +1,4 @@
-import {
-  DotsThree,
-  GearSix,
-  MagnifyingGlass,
-  NotePencil,
-  SidebarSimple,
-} from '@phosphor-icons/react';
+import { DotsThree, GearSix, NotePencil, SidebarSimple } from '@phosphor-icons/react';
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 
@@ -16,7 +10,6 @@ import styles from '@/shared/ui/layout.module.css';
 export function ShellTitlebarTools(props: {
   readonly collapsed: boolean;
   readonly shortcuts: AppShortcuts;
-  readonly onSearch: () => void;
   readonly actions: {
     readonly toggleSidebar: () => void;
     readonly onNew: () => void;
@@ -24,7 +17,6 @@ export function ShellTitlebarTools(props: {
   };
 }) {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
-  const paletteShortcut = shortcutLabel(props.shortcuts.openCommandPalette);
   const newTaskShortcut = shortcutLabel(props.shortcuts.newTask);
   const sidebarLabel = props.collapsed ? '展开侧边栏' : '收起侧边栏';
 
@@ -39,16 +31,6 @@ export function ShellTitlebarTools(props: {
         title={`${sidebarLabel}${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
         icon={<SidebarSimple size={17} />}
         onClick={props.actions.toggleSidebar}
-      />
-      <Button
-        type="text"
-        htmlType="button"
-        data-session-search-toggle="true"
-        aria-label="搜索任务、文件与命令"
-        aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.openCommandPalette)}
-        title={`搜索任务、文件与命令${paletteShortcut === '' ? '' : `（${paletteShortcut}）`}`}
-        icon={<MagnifyingGlass size={17} />}
-        onClick={props.onSearch}
       />
       {props.collapsed ? (
         <Button

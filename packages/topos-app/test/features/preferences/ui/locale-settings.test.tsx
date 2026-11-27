@@ -1,29 +1,23 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LocaleSettings } from '@/features/preferences/ui/LocaleSettings.js';
+import { interfaceLocale } from '@/shared/i18n/locale.js';
+
 afterEach(() => {
   cleanup();
   document.documentElement.lang = 'zh-CN';
+  vi.restoreAllMocks();
 });
-it('显示语言使用独立偏好版本保存，不修改回答语言', async () => {
-  let requested = 'zh-CN';
-  let revision = 4;
-  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
-    if (method === 'locale.preferences.set') {
-      expect(params).toEqual({ requested: 'en', expectedRevision: 4 });
-      requested = 'en';
-      revision++;
-    }
-    return { revision, requested, effectiveLocale: requested };
-  });
+it('不完整语言不进入可选列表，旧宿主返回英文也规范化为简体中文', async () => {
+  document.documentElement.lang = 'en-US';
+  expect(interfaceLocale()).toBe('zh-CN');
+  vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('en-US');
+  const call = vi.fn(async () => ({ revision: 4, requested: 'system', effectiveLocale: 'en' }));
   render(<LocaleSettings call={call} visible />);
-  await waitFor(() =>
-    expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(false),
-  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'));
+  expect(interfaceLocale()).toBe('zh-CN');
+  expect(screen.getAllByRole('combobox')).toHaveLength(1);
   fireEvent.mouseDown(screen.getByRole('combobox'));
-  fireEvent.click(await screen.findByText('English'));
-  await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-  expect(call.mock.calls.filter(([method]) => method.endsWith('.set'))).toEqual([
-    ['locale.preferences.set', { requested: 'en', expectedRevision: 4 }],
-  ]);
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+  expect(call.mock.calls).toEqual([['locale.preferences.get', {}]]);
 });

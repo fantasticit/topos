@@ -5,7 +5,7 @@
   gap: 10px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 36px;
+  min-height: 32px;
   margin: 0;
   background: transparent;
   /*
@@ -24,9 +24,9 @@
    */
   color: hsl(var(--foreground) / 0.72);
   border-radius: var(--radius-pill);
-  padding: 6px 10px;
+  padding: 4px 12px;
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-navigation);
   text-align: left;
   appearance: none;
   cursor: pointer;
@@ -45,7 +45,7 @@
  * （谁在干、什么状态）；导航上再来一条彩边，一屏就有两套互相抢的语言。
  */
 .item[data-active='true'] {
-  background: var(--active-bg);
+  background: var(--sidebar-active-bg);
   color: hsl(var(--foreground));
   font-weight: 500;
 }
@@ -66,7 +66,7 @@
   ).item[data-active='true'],
 .item[data-active='true']:hover,
 .item[data-active='true']:focus-visible {
-  background: hsl(var(--foreground) / 0.16);
+  background: var(--sidebar-active-bg);
   color: hsl(var(--foreground));
 }
 
@@ -78,7 +78,7 @@
 /* 交互态不得重新声明高度，否则会覆盖用户入口的自适应尺寸。 */
 .item:global(.ant-btn) {
   justify-content: flex-start;
-  height: 36px;
+  height: 32px;
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
 }

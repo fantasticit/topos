@@ -116,7 +116,8 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
       <CollectionShell
         title="插件"
         headingPresentation="hidden"
-        searchPresentation="expandable"
+        searchPresentation="field"
+        frame="catalog"
         tabActions={
           <Select
             aria-label="安装范围"

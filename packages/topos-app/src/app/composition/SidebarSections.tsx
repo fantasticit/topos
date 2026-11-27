@@ -156,15 +156,16 @@ function SidebarSection(props: {
             type="text"
             size="small"
             aria-label={data.actions[0].title}
+            data-sidebar-primary-action={data.actions[0].key}
             icon={<Plus size={16} />}
             onClick={() => props.onOpen(data.actions[0]!.input)}
           />
         ) : null}
-        {data?.actions.length ? (
+        {data && data.actions.length > 1 ? (
           <Dropdown
             trigger={['click']}
             menu={{
-              items: data.actions.map((one) => ({ key: one.key, label: one.title })),
+              items: data.actions.slice(1).map((one) => ({ key: one.key, label: one.title })),
               onClick: ({ key }) => {
                 const action = data.actions.find((one) => one.key === key);
                 if (action) {
@@ -211,7 +212,9 @@ function SidebarSection(props: {
           {item.unread ? <Badge count={item.unread} /> : null}
         </Button>
       ))}
-      {data?.items.length === 0 ? <p>暂无内容</p> : null}
+      {data?.items.length === 0 && !data.actions.length ? (
+        <p>尚无可用条目，请打开分区查看配置。</p>
+      ) : null}
     </section>
   );
 }

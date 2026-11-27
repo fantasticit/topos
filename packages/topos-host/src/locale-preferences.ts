@@ -8,19 +8,12 @@ function decode(raw: unknown): LocalePreference {
   }
   return raw;
 }
-export function effectiveLocale(requested: LocalePreference, systemLocale: string): 'zh-CN' | 'en' {
-  if (requested !== 'system') {
-    return requested;
-  }
-  return systemLocale.toLowerCase().startsWith('en') ? 'en' : 'zh-CN';
+/** 完整翻译交付前仅启用简体中文；旧请求仍可读取，不把部分翻译当作语言支持。 */
+export function effectiveLocale(_requested: LocalePreference, _systemLocale: string): 'zh-CN' {
+  return 'zh-CN';
 }
 export async function readLocalePreferences(host: ToposHost) {
-  const saved = await readRevisionedValue(
-    host,
-    'locale.json',
-    'system' as LocalePreference,
-    decode,
-  );
+  const saved = await readRevisionedValue(host, 'locale.json', 'zh-CN' as LocalePreference, decode);
   return {
     schemaVersion: 1,
     revision: saved.revision,
@@ -34,7 +27,7 @@ export async function saveLocalePreferences(host: ToposHost, revision: number, r
     'locale.json',
     revision,
     requested,
-    'system' as LocalePreference,
+    'zh-CN' as LocalePreference,
     decode,
   );
   return readLocalePreferences(host);

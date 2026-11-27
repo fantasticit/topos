@@ -18,7 +18,7 @@ import type {
   commitTagDeletion,
 } from '@/task-tags/catalog.js';
 import type { readViewPreferences, saveViewPreferences } from '@/view-preferences.js';
-import type { saveLocalePreferences } from '@/locale-preferences.js';
+import type { readLocalePreferences, saveLocalePreferences } from '@/locale-preferences.js';
 import type { readTaskPreferences } from '@/task-preferences.js';
 import type { renameTask } from '@/task-metadata.js';
 import type { taskAttentionSnapshot, wakeTask, completeInboxTask } from '@/task-attention.js';
@@ -48,6 +48,7 @@ export interface Q1RpcResults {
   'task.tags.delete.commit': Result<typeof commitTagDeletion>;
   'task.view-preferences.get': Result<typeof readViewPreferences>;
   'task.view-preferences.set': Result<typeof saveViewPreferences>;
+  'locale.preferences.get': Result<typeof readLocalePreferences>;
   'locale.preferences.set': Result<typeof saveLocalePreferences>;
   'desktop.task-preferences.read': Result<typeof readTaskPreferences>;
   'session.rename': Result<typeof renameTask>;

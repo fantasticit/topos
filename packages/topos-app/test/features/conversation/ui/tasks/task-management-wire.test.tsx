@@ -251,3 +251,13 @@ it('编辑历史提交后重发失败仍保留恢复入口，重试沿用操作�
   expect(receipts).toEqual([operationId, operationId]);
   expect(call.mock.calls.filter(([method]) => method === 'task.history.commit')).toHaveLength(1);
 });
+
+it('任务组合根规范化旧宿主英文语言响应，不让局部翻译切换文档语言', async () => {
+  document.documentElement.lang = 'en-US';
+  harness(<span />, (method) =>
+    method === 'locale.preferences.get'
+      ? { revision: 0, requested: 'system', effectiveLocale: 'en' }
+      : undefined,
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'));
+});

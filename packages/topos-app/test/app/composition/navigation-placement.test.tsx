@@ -9,7 +9,7 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { resourceCollectionModesOf } from '@/app/composition/resource-collection-navigation.js';
 import { useSurfaceNavigation } from '@/app/composition/use-surface-navigation.js';
-import { settingsNavOf } from '@/app/composition/settings-nav.js';
+import { settingsNavOf, settledSettingsPane } from '@/app/composition/settings-nav.js';
 
 function catalog() {
   const surface = { slot: 'route', layout: 'page', lifecycle: 'runtime', icon: 'folder' };
@@ -84,7 +84,7 @@ describe('导航声明从目录贯穿到真实入口', () => {
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'route', route: 'resource-entry' });
   });
 
-  it('贡献与平台注册页按共同顺序穿插，不受发现顺序影响', () => {
+  it('贡献进入独立组，平台顺序与声明位置保持有效', () => {
     const panes = pluginSettingsPanesOf(catalog());
     expect(panes[0]?.surface.settingsOrder).toBe(20);
     const page = { description: '', group: 'preferences' as const, component: () => null };
@@ -92,10 +92,30 @@ describe('导航声明从目录贯穿到真实入口', () => {
       { ...page, id: 'last-options', title: '后置设置', order: 30 },
       { ...page, id: 'first-options', title: '前置设置', order: 10 },
     ]);
-    expect(nav[0]?.items.map((item) => item.key)).toEqual([
-      'first-options',
-      panes[0]!.key,
-      'last-options',
-    ]);
+    expect(nav[0]?.items.map((item) => item.key)).toEqual(['first-options', 'last-options']);
+    expect(nav[1]?.id).toBe('extensions');
+    expect(nav[1]?.items.map((item) => item.key)).toEqual([panes[0]!.key]);
   });
+});
+
+it('扩展按声明顺序与名称排序，并在应用信息之前；停用后同组回退', () => {
+  const entry = pluginSettingsPanesOf(catalog())[0]!;
+  const plugins = [
+    {
+      ...entry,
+      key: 'plugin:z' as typeof entry.key,
+      title: '乙',
+      surface: { ...entry.surface, settingsOrder: 30 },
+    },
+    { ...entry, key: 'plugin:b' as typeof entry.key, title: '乙' },
+    { ...entry, key: 'plugin:a' as typeof entry.key, title: '甲' },
+  ];
+  const pages = [
+    { id: 'about', title: '应用', description: '', group: 'about' as const, component: () => null },
+  ];
+  const before = settingsNavOf(['user'], plugins, pages);
+  expect(before.map((group) => group.id)).toEqual(['preferences', 'extensions', 'about']);
+  expect(before[1]?.items.map((item) => item.key)).toEqual(['plugin:a', 'plugin:b', 'plugin:z']);
+  const after = settingsNavOf(['user'], plugins.slice(0, 2), pages);
+  expect(settledSettingsPane('plugin:a', before, after).pane).toBe('plugin:b');
 });

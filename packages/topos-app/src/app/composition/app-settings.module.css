@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   background: transparent;
-  color: hsl(var(--foreground));
+  color: var(--text-primary);
 }
 .shell *,
 .shell *::before,
@@ -65,8 +65,8 @@
   border-radius: var(--radius-pill);
 }
 .navSection > button[data-active='true'] {
-  background: var(--active-bg);
-  font-weight: 600;
+  background: var(--sidebar-active-bg);
+  font-weight: 500;
 }
 .body {
   display: flex;
@@ -74,7 +74,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-solid);
+  background: var(--settings-page-surface);
 }
 .header {
   flex: none;
@@ -85,7 +85,7 @@
   width: 100%;
   max-width: 984px;
   margin-inline: auto;
-  padding: 44px 32px 28px;
+  padding: 44px 32px var(--space-settings-header);
 }
 .headerCopy {
   display: flex;
@@ -129,13 +129,13 @@
 }
 .diagnosticsSurface {
   flex: none;
-  margin-top: 32px;
+  margin-top: var(--space-settings-section);
   min-height: 32rem;
 }
 .shortcutStack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-settings-section);
 }
 :global(html[data-translucency='native']:not([data-reduced-transparency])) .sidebar {
   background: hsl(var(--sidebar-surface) / 0.72);

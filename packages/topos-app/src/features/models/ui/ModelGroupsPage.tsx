@@ -59,7 +59,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
     <div className={styles.page}>
       <div className={styles.groupCollection}>
         <CollectionShell
-          title="模型组"
+          title="已配置的模型组"
           description="组合已配置的模型，按任务需要选择采用方式。"
           query={query}
           onQuery={setQuery}

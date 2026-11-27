@@ -4,11 +4,19 @@ import { ConfigProvider } from 'antd';
 import { useLayoutEffect, useMemo, useSyncExternalStore, type ComponentProps } from 'react';
 
 import { antdTheme } from './antd-theme.js';
-import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import {
+  surfaceOf,
+  designRolesOf,
+  type DesignRoles,
+  type ColorScheme,
+  type Surface,
+} from './theme.js';
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
 export const SURFACE_BUTTON_CONFIG = { autoInsertSpace: false } as const;
+
+const DESIGN_ROLE_NAMES = Object.keys(designRolesOf('light'));
 
 const SURFACE_CHANNELS = [
   'background',
@@ -23,7 +31,7 @@ const SURFACE_CHANNELS = [
 
 function hostThemeState(): string {
   const root = document.documentElement;
-  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}:${SURFACE_CHANNELS.map((role) => root.style.getPropertyValue(`--${role}`)).join(';')}`;
+  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}:${[...SURFACE_CHANNELS, ...DESIGN_ROLE_NAMES].map((role) => root.style.getPropertyValue(`--${role}`)).join(';')}`;
 }
 
 function subscribeHostTheme(onChange: () => void): () => void {
@@ -89,10 +97,21 @@ function documentSurface(scheme: ColorScheme): Surface {
       return [role, channel === '' ? fallback[role] : `hsl(${channel})`];
     }),
   ) as Pick<Surface, (typeof SURFACE_CHANNELS)[number]>;
+  const designRoles = Object.fromEntries(
+    DESIGN_ROLE_NAMES.map((name) => [
+      name,
+      style.getPropertyValue(`--${name}`).trim() ||
+        fallback.designRoles?.[name as keyof DesignRoles],
+    ]),
+  ) as DesignRoles;
+  const custom = document.documentElement.style.getPropertyValue('--brand') !== '';
+  const base: Surface = custom
+    ? { ...channels, fill: fallback.fill, fillHover: fallback.fillHover }
+    : fallback;
   return {
-    ...fallback,
+    ...base,
     ...channels,
-    solidCard: channels.card,
-    actionInk: { fill: channels.brand, hover: channels.brand, active: channels.brand },
+    designRoles,
+    solidCard: style.getPropertyValue('--surface-solid').trim() || channels.card,
   };
 }

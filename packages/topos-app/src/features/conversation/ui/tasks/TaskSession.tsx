@@ -4,7 +4,7 @@ import {
   useTaskRequest,
 } from './task-session-context.js';
 import { ScopedRequestProvider } from '@/shared/ui/ScopedRequest.js';
-import { interfaceLocale, subscribeLocale } from '@/shared/i18n/locale.js';
+import { interfaceLocale, subscribeLocale, resolveInterfaceLocale } from '@/shared/i18n/locale.js';
 import { TaskManagementProvider } from './TaskManagement.js';
 import { MessageEditingProvider } from '../transcript/HistoryEditor.js';
 import { useMemo, useSyncExternalStore, useRef, useEffect, useState, type ReactNode } from 'react';
@@ -28,7 +28,7 @@ export function TaskSessionProvider(props: TaskSessionPort & { children: ReactNo
             value.revision >= revision
           ) {
             revision = value.revision;
-            document.documentElement.lang = value.effectiveLocale;
+            document.documentElement.lang = resolveInterfaceLocale(value.effectiveLocale);
           }
         },
         () => undefined,

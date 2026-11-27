@@ -1,13 +1,7 @@
+import { SidebarTaskFilter } from './SidebarTaskFilter.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
-  CaretDown,
-  ChatCircleDots,
-  Check,
-  CheckCircle,
-  CircleNotch,
-  Clock,
-  FunnelSimple,
   Gear,
   ListChecks,
   MagnifyingGlass,
@@ -15,7 +9,6 @@ import {
   PlusCircle,
   SquaresFour,
   UserCircle,
-  WarningCircle,
 } from '@phosphor-icons/react';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
@@ -226,6 +219,8 @@ export function AppSidebar(props: {
                 block={!collapsed}
                 className={nav.item ?? ''}
                 aria-label="搜索"
+                aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
+                data-global-search="true"
                 icon={<MagnifyingGlass size={16} />}
                 onClick={() => dispatch({ type: 'open-palette' })}
               >
@@ -305,8 +300,6 @@ export function AppSidebar(props: {
             className={styles.section}
             data-task-view-style={management?.view.value?.value?.style}
             data-show-task-time={management?.view.value?.value?.fields.includes('time') ?? true}
-            hidden={management?.mode === 'inbox' && !collapsed}
-            style={management?.mode === 'inbox' && !collapsed ? { display: 'none' } : undefined}
           >
             {collapsed ? null : (
               <>
@@ -316,54 +309,14 @@ export function AppSidebar(props: {
                  * 两个控件，滚走后需要先回到顶部才能操作。
                  */}
                 <div className={styles.sectionTitle} data-task-section-head="true">
-                  <Popover
-                    placement="bottomLeft"
-                    trigger="click"
-                    content={
-                      <div className={styles.taskFilters} data-task-filters="true">
-                        {SESSION_FILTERS.map((filter) => {
-                          const Icon = filter.Icon;
-                          const active = phaseFilter === filter.value;
-                          return (
-                            <Button
-                              key={filter.value}
-                              type="text"
-                              size="small"
-                              block
-                              icon={<Icon size={14} />}
-                              data-task-filter={filter.value}
-                              data-active={String(active)}
-                              data-tone={filter.tone}
-                              aria-pressed={active}
-                              onClick={() => {
-                                setPhaseFilter(filter.value);
-                                setShowAllSessions(false);
-                              }}
-                            >
-                              <span className={styles.filterLabel}>{filter.label}</span>
-                              {active ? <Check className={styles.filterCheck} size={14} /> : null}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    }
-                  >
-                    <Button
-                      type="text"
-                      size="small"
-                      className={styles.sectionToggle ?? ''}
-                      aria-label="筛选任务状态"
-                      title="筛选任务状态"
-                      data-session-filter-toggle="true"
-                      data-filter-active={String(phaseFilter !== 'all')}
-                      aria-busy={loading}
-                    >
-                      <span>
-                        {SESSION_FILTERS.find((filter) => filter.value === phaseFilter)?.label}
-                      </span>
-                      <CaretDown size={14} />
-                    </Button>
-                  </Popover>
+                  <SidebarTaskFilter
+                    phase={phaseFilter}
+                    loading={loading}
+                    onPhase={(phase) => {
+                      setPhaseFilter(phase);
+                      setShowAllSessions(false);
+                    }}
+                  />
                   <WorkspaceCreateButton
                     enabled={props.onCreateWorkspace !== undefined}
                     onClick={() => setCreateWorkspaceOpen(true)}
@@ -371,7 +324,12 @@ export function AppSidebar(props: {
                 </div>
                 {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
                 <div className={styles.scroll} data-sidebar-scroll="true">
-                  <div className={styles.taskSectionBody}>
+                  {contributions.taskContent}
+                  <div
+                    className={styles.taskSectionBody}
+                    hidden={management?.mode === 'inbox'}
+                    style={management?.mode === 'inbox' ? { display: 'none' } : undefined}
+                  >
                     {phaseFilter !== 'all' && sessions.length === 0 ? (
                       <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                     ) : null}
@@ -549,20 +507,6 @@ function NavButton(props: {
     </SidebarTooltip>
   );
 }
-
-const SESSION_FILTERS: readonly {
-  value: 'all' | UiSession['phase'];
-  label: string;
-  Icon: ComponentType<{ size?: number }>;
-  tone: 'slate' | 'blue' | 'amber' | 'rose' | 'green';
-}[] = [
-  { value: 'all', label: '全部任务', Icon: FunnelSimple, tone: 'slate' },
-  { value: 'running', label: '进行中', Icon: CircleNotch, tone: 'blue' },
-  { value: 'queued', label: '排队中', Icon: Clock, tone: 'blue' },
-  { value: 'needs-input', label: '待确认', Icon: ChatCircleDots, tone: 'amber' },
-  { value: 'error', label: '失败', Icon: WarningCircle, tone: 'rose' },
-  { value: 'idle', label: '可继续', Icon: CheckCircle, tone: 'green' },
-];
 
 /**
  * 一行工作区右端那枚「打开文件夹」。

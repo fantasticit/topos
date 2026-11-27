@@ -12,8 +12,8 @@
 }
 
 .groupHead strong {
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: var(--fs-catalog-name);
+  font-weight: 500;
 }
 
 .groupCount {
@@ -38,7 +38,7 @@
 .row {
   display: grid;
   min-width: 0;
-  grid-template-columns: var(--control-h-xl) minmax(0, 1fr) auto;
+  grid-template-columns: var(--control-h-regular) minmax(0, 1fr) auto;
   align-items: start;
   gap: 16px;
   padding: 12px;
@@ -49,7 +49,7 @@
 
 .row:hover,
 .row:focus-within {
-  background: hsl(var(--foreground) / 0.045);
+  background: var(--hover-bg);
 }
 
 .icon,
@@ -57,8 +57,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-xl);
-  height: var(--control-h-xl);
+  width: var(--control-h-regular);
+  height: var(--control-h-regular);
   border-radius: var(--radius-control);
   background: hsl(var(--tone-blue) / 0.12);
   color: hsl(var(--tone-blue));
@@ -86,8 +86,8 @@
 .heading strong {
   min-width: 0;
   color: hsl(var(--foreground));
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: var(--fs-catalog-name);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -104,8 +104,8 @@
 .content > p {
   margin: 0;
   color: hsl(var(--foreground) / 0.64);
-  font-size: var(--fs-xs);
-  line-height: 1.6;
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
 }
 
 .row > button {
@@ -123,7 +123,7 @@
   }
 
   .row {
-    grid-template-columns: var(--control-h-xl) minmax(0, 1fr);
+    grid-template-columns: var(--control-h-regular) minmax(0, 1fr);
     align-items: start;
     gap: 10px 12px;
     padding-inline: 4px;

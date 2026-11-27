@@ -87,7 +87,6 @@ function Frame(props: { preview: ComponentType<PreviewProps> }) {
                   <ShellTitlebarTools
                     collapsed={state.sidebarCollapsed}
                     shortcuts={state.appShortcuts}
-                    onSearch={() => undefined}
                     actions={{
                       toggleSidebar: toggle,
                       onNew: () => undefined,

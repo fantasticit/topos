@@ -1,6 +1,7 @@
+import './design-language.css';
 import { theme, type ThemeConfig } from 'antd';
 
-import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import { surfaceOf, designRolesOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
@@ -11,6 +12,7 @@ export function antdTheme(
   const dark = scheme === 'dark';
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const bodyBg = wallpaper ? 'transparent' : surface.card;
+  const roles = surface.designRoles ?? designRolesOf(scheme);
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
@@ -19,7 +21,10 @@ export function antdTheme(
       colorBgLayout: layoutBg,
       colorBgContainer: surface.card,
       colorBgElevated: surface.solidCard ?? surface.card,
-      colorText: surface.foreground,
+      colorText: roles['text-primary'],
+      colorTextSecondary: surface.subtle,
+      colorTextTertiary: roles['text-tertiary'],
+      colorTextDisabled: roles['text-disabled'],
       colorTextPlaceholder: surface.subtle,
       colorBorder: surface.border,
       colorBorderSecondary: surface.border,
@@ -32,7 +37,7 @@ export function antdTheme(
       colorPrimaryBgHover: surface.fillHover,
       controlItemBgActive: surface.fill,
       controlItemBgActiveHover: surface.fillHover,
-      controlItemBgHover: surface.fill,
+      controlItemBgHover: roles['hover-bg'],
       // 链接与选择控件保留皮肤的品牌强调色。
       colorPrimary: surface.brand,
       colorLink: surface.brand,
@@ -74,7 +79,7 @@ export function antdTheme(
       motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
-    components: componentTokens(surface, layoutBg, bodyBg),
+    components: componentTokens({ ...surface, designRoles: roles }, layoutBg, bodyBg, typeSize),
   };
 }
 
@@ -86,6 +91,7 @@ function componentTokens(
   surface: Surface,
   layoutBg: string,
   bodyBg: string,
+  typeSize: number,
 ): NonNullable<ThemeConfig['components']> {
   const onBrand = primaryTextOn(surface.brand);
   return {
@@ -95,11 +101,13 @@ function componentTokens(
       headerBg: 'transparent',
     },
     Menu: {
+      itemHeight: 32,
+      fontSize: typeSize,
       itemBg: 'transparent',
-      itemSelectedBg: surface.muted,
+      itemSelectedBg: surface.designRoles?.['sidebar-active-bg'] ?? surface.fill,
       itemSelectedColor: surface.foreground,
     },
-    Button: buttonTokens(surface),
+    Button: buttonTokens(surface, typeSize),
     Tabs: tabsTokens(surface),
     Checkbox: {
       colorWhite: onBrand,
@@ -109,6 +117,7 @@ function componentTokens(
       buttonSolidCheckedColor: onBrand,
     },
     Select: {
+      colorBgContainer: surface.solidCard ?? surface.card,
       optionSelectedBg: surface.fill,
       optionSelectedColor: surface.foreground,
       optionActiveBg: surface.fillHover,
@@ -118,6 +127,14 @@ function componentTokens(
       activeOutlineColor: 'transparent',
     },
     Input: {
+      colorBgContainer: surface.solidCard ?? surface.card,
+      borderRadius: 9999,
+      borderRadiusSM: 9999,
+      borderRadiusLG: 9999,
+      controlHeightSM: 32,
+      fontSize: (typeSize * 13) / 14,
+      fontSizeSM: (typeSize * 12) / 14,
+      fontSizeLG: typeSize,
       hoverBorderColor: surface.border,
       activeBorderColor: surface.border,
       activeShadow: 'none',
@@ -149,7 +166,8 @@ function componentTokens(
      * `bodyBg` 在无壁纸时就是 `surface.card`，因此这一行在缺省主题下逐字节等于原样。
      */
     Card: {
-      borderRadiusLG: 14,
+      borderRadiusLG: 12,
+      boxShadowTertiary: 'none',
       colorBgContainer: bodyBg,
     },
     Popover: {
@@ -195,10 +213,7 @@ function componentTokens(
     Table: {
       headerBorderRadius: 0,
     },
-    Segmented: {
-      itemSelectedBg: surface.muted,
-      itemSelectedColor: surface.foreground,
-    },
+    Segmented: segmentedTokens(surface, typeSize),
     Slider: {
       // 暗色算法生成的已填充轨道过暗；轨道与手柄直接读交互主色。
       trackBg: surface.brand,
@@ -225,32 +240,39 @@ function tabsTokens(surface: Surface): NonNullable<Components['Tabs']> {
   };
 }
 
-function buttonTokens(surface: Surface): NonNullable<Components['Button']> {
+function buttonTokens(surface: Surface, typeSize: number): NonNullable<Components['Button']> {
   const ink = surface.actionInk;
   const fill = ink?.fill ?? surface.brand;
   return {
     colorPrimary: fill,
     ...(ink === undefined ? {} : { colorPrimaryHover: ink.hover, colorPrimaryActive: ink.active }),
-    primaryColor: primaryTextOn(fill),
+    primaryColor: surface.actionForeground ?? primaryTextOn(fill),
+    borderRadius: 9999,
+    borderRadiusSM: 9999,
+    borderRadiusLG: 9999,
+    fontSize: (typeSize * 13) / 14,
+    fontSizeSM: (typeSize * 13) / 14,
+    fontSizeLG: (typeSize * 13) / 14,
+    fontWeight: 500,
     primaryShadow: 'none',
   };
 }
 
 function switchTokens(surface: Surface): NonNullable<Components['Switch']> {
-  const ink = surface.actionInk ?? {
-    fill: surface.brand,
-    hover: surface.brand,
-    active: surface.brand,
-  };
-  const handle = primaryTextOn(ink.fill);
-  const off = surface.subtle;
+  const roles = surface.designRoles ?? designRolesOf('light');
   return {
-    colorPrimary: ink.fill,
-    colorPrimaryHover: ink.hover,
-    colorTextQuaternary: off,
-    colorTextTertiary: off,
-    colorTextLightSolid: handle,
-    handleBg: handle,
+    trackMinWidth: 36,
+    trackHeight: 20,
+    handleSize: 16,
+    trackPadding: 2,
+    trackMinWidthSM: 36,
+    trackHeightSM: 20,
+    handleSizeSM: 16,
+    colorPrimary: roles['switch-on'],
+    colorPrimaryHover: roles['switch-on'],
+    colorTextQuaternary: roles['switch-off'],
+    colorTextTertiary: roles['switch-off'],
+    handleBg: roles['switch-thumb-off'],
     handleShadow: 'none',
   };
 }
@@ -312,4 +334,18 @@ const SECTORS: readonly ((chroma: number, second: number) => readonly number[])[
 
 function gamma(value: number): number {
   return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function segmentedTokens(surface: Surface, typeSize: number): NonNullable<Components['Segmented']> {
+  return {
+    fontSize: (typeSize * 13) / 14,
+    borderRadius: 9999,
+    borderRadiusSM: 9999,
+    controlHeight: 28,
+    trackPadding: 2,
+    trackBg: surface.designRoles?.['segmented-track'] ?? surface.muted,
+    itemHoverBg: surface.designRoles?.['segmented-hover-bg'] ?? surface.fillHover,
+    itemSelectedBg: surface.designRoles?.['segmented-selected-bg'] ?? surface.card,
+    itemSelectedColor: surface.foreground,
+  };
 }

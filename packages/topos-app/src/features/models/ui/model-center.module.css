@@ -453,15 +453,6 @@ section:first-of-type > .groupHead {
   font-weight: 600;
 }
 
-.factRow {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
-  column-gap: 10px;
-  align-items: center;
-  min-height: 29px;
-  border-bottom: 1px solid hsl(var(--border) / 0.6);
-}
-
 .factRowLabel {
   color: hsl(var(--foreground) / 0.6);
 }

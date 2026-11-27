@@ -124,8 +124,10 @@ export function SkillCatalogPage(props: {
       {navigation.failed ? <p role="alert">插件集合暂时无法打开，请重试或使用侧栏入口。</p> : null}
       <CollectionShell
         title="技能"
-        headingPresentation="hidden"
-        searchPresentation="expandable"
+        headingPresentation="introduction"
+        frame="catalog"
+        description="管理本机技能，或浏览已配置的公开来源。"
+        searchPresentation="field"
         segments={{
           label: '资源类型',
           value: SKILL_SURFACE.id,
@@ -170,7 +172,7 @@ export function SkillCatalogPage(props: {
           onChange: setCategory,
           items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
         }}
-        tabActions={
+        headingActions={
           <div className="skill-catalog-tools">
             <Select
               aria-label="范围"
@@ -194,17 +196,19 @@ export function SkillCatalogPage(props: {
                 }))}
               />
             ) : null}
-            <Select
-              aria-label="排序"
-              variant="borderless"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: 'name', label: '按名称排序' },
-                { value: 'updated', label: '最近更新' },
-              ]}
-            />
           </div>
+        }
+        tabActions={
+          <Select
+            aria-label="排序"
+            variant="borderless"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'name', label: '按名称排序' },
+              { value: 'updated', label: '最近更新' },
+            ]}
+          />
         }
         actions={
           <ActionButton

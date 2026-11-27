@@ -9,13 +9,13 @@
 .center {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-settings-section);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-settings-group);
 }
 
 /* 分组标题与内容保持 14px 节奏，层次由内容容器表达。 */
@@ -34,7 +34,7 @@
  */
 .heading {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-settings-group);
   font-weight: 500;
   color: hsl(var(--foreground) / 0.88);
 }
@@ -67,9 +67,9 @@
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 8px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
 }
 
 .tile {
@@ -78,7 +78,7 @@
   gap: 4px;
   padding: 12px 14px;
   border-radius: 6px;
-  background: hsl(var(--muted));
+  background: var(--surface-subtle);
 }
 
 .tileValue {
@@ -100,9 +100,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
 }
 
 .tokenTotal {
@@ -197,9 +197,9 @@
   flex-direction: column;
   gap: var(--card-content-gap);
   padding: var(--card-padding-compact) var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--settings-card-surface);
   transition: border-color var(--motion);
 }
 

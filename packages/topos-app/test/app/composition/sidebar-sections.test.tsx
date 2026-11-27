@@ -37,6 +37,7 @@ function Harness() {
   return (
     <>
       {slots.beforeTasks}
+      <input data-action readOnly value={JSON.stringify(selection?.input ?? null)} />
       <input data-picked readOnly value={String(selection?.input.selection ?? '')} />
     </>
   );
@@ -126,4 +127,30 @@ describe('真实壳侧栏装配', () => {
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(view.container.querySelector('[data-sidebar-item]')).toBeNull();
   });
+});
+
+it('空分区保留唯一创建动作，原样传回贡献路由输入', async () => {
+  const bridge = {
+    call: vi.fn(async () => ({
+      items: [],
+      actions: [{ key: 'create', title: '创建条目', input: { view: 'create' } }],
+    })),
+  } as unknown as HostBridge;
+  const open = vi.fn();
+  const view = render(
+    <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+      <Harness />
+    </SidebarSectionsProvider>,
+  );
+  await waitFor(() =>
+    expect(view.container.querySelector('[data-sidebar-primary-action]')).not.toBeNull(),
+  );
+  expect(view.container.querySelector('[data-sidebar-section] p')).toBeNull();
+  const actions = view.container.querySelectorAll('[data-sidebar-primary-action]');
+  expect(actions).toHaveLength(1);
+  fireEvent.click(actions[0]!);
+  expect(open).toHaveBeenCalledWith('fixture-home');
+  // 路由输入由贡献所有者解释；平台仅保持作用域与透传。
+  const selection = view.container.querySelector('[data-action]') as HTMLInputElement;
+  expect(JSON.parse(selection.value)).toEqual({ view: 'create' });
 });

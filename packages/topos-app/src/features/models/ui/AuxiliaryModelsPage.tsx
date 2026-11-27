@@ -49,7 +49,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
       )}
       <SettingsGroup
         title="后台辅助"
-        description="用途由真实功能提供；设置模型不会触发请求或改变主任务模型。"
+        description="用途由真实功能提供；独立绑定模型，不支持时不会自动切换来源。设置不会触发请求或改变主任务模型。"
       >
         {purposes === undefined ? (
           <SettingsRow title="正在加载辅助用途">{null}</SettingsRow>
@@ -63,9 +63,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
                 key={purpose.key}
                 title={purpose.title}
                 description={
-                  purpose.canConfigure
-                    ? '独立绑定；不支持时不会自动切换其他来源。'
-                    : '当前版本尚未提供此用途，保留现有任务内容。'
+                  purpose.canConfigure ? undefined : '当前版本尚未提供此用途，保留现有任务内容。'
                 }
               >
                 <SelectField

@@ -101,7 +101,6 @@ export function TaskComposerTools() {
             { key: 'controls', label: t('通知与任务控制') },
             { key: 'recovery', label: t('恢复中断任务') },
             { key: 'search', label: t('搜索任务正文') },
-            { key: 'organization', label: t('视图与标签') },
           ],
           onClick: ({ key }) => management.open(key),
         }}

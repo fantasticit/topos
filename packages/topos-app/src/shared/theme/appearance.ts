@@ -16,7 +16,7 @@ import {
   type SkinComposition,
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
-import { THEME_ROLES, type ColorScheme } from './theme.js';
+import { THEME_ROLES, designRolesOf, type ColorScheme } from './theme.js';
 import { applyOverlay } from './wallpaper-overlay.js';
 import type { SchemePreference } from './scheme-preference.js';
 
@@ -173,8 +173,12 @@ export function applyAppearance(
       clearChannels(root);
       return;
     }
-    if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
-      root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
+    if (appearance.skin.origin !== 'native' || appearance.skin.id !== NATIVE_SKIN.id) {
+      if (appearance.skin.origin === 'native') {
+        root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
+      } else {
+        delete root.dataset.nativeStyle;
+      }
       writeChannels(root, appearance.skin.colors, scheme);
       applyAliases(root, appearance, scheme);
       return;
@@ -262,10 +266,12 @@ function writeChannels(
   scheme: ColorScheme,
 ): void {
   const channels = skinToChannels(colors, scheme);
-  root.style.setProperty(
-    '--surface-solid',
-    surfaceFromSkin(colors, scheme).solidCard ?? `hsl(${channels.background})`,
-  );
+  const surface = surfaceFromSkin(colors, scheme);
+  const roles = surface.designRoles;
+  for (const [name, value] of Object.entries(roles ?? {})) {
+    root.style.setProperty(`--${name}`, value);
+  }
+  root.style.setProperty('--surface-solid', surface.solidCard ?? `hsl(${channels.background})`);
   for (const role of THEME_ROLES) {
     root.style.setProperty(`--${role}`, channels[role]);
   }
@@ -274,6 +280,9 @@ function writeChannels(
 
 function clearChannels(root: HTMLElement): void {
   root.style.removeProperty('--surface-solid');
+  for (const name of Object.keys(designRolesOf('light'))) {
+    root.style.removeProperty(`--${name}`);
+  }
   for (const role of THEME_ROLES) {
     root.style.removeProperty(`--${role}`);
   }

@@ -13,10 +13,12 @@ export interface CollectionFilter {
 }
 export interface CollectionShellProps {
   readonly title: string;
-  readonly headingPresentation?: 'section' | 'toolbar' | 'hidden';
+  readonly headingPresentation?: 'section' | 'toolbar' | 'hidden' | 'introduction';
+  readonly frame?: 'standard' | 'catalog';
   readonly headingCount?: number;
   readonly searchPresentation?: 'field' | 'expandable';
   readonly tabActions?: ReactNode;
+  readonly headingActions?: ReactNode;
   readonly description?: ReactNode;
   readonly segments?: CollectionFilter;
   readonly tabs?: CollectionFilter;
@@ -53,7 +55,11 @@ export function CollectionShell(props: CollectionShellProps) {
     focus.current?.focus({ preventScroll: true });
   }, [showingDetail]);
   return (
-    <section className={styles.shell} aria-label={props.title}>
+    <section
+      className={styles.shell}
+      data-frame={props.frame ?? 'standard'}
+      aria-label={props.title}
+    >
       <div hidden={showingDetail} inert={showingDetail} className={styles.listFrame}>
         <header className={styles.toolbar} data-tauri-drag-region>
           {props.segments === undefined ? null : <ChoiceStrip {...props.segments} />}
@@ -68,7 +74,9 @@ export function CollectionShell(props: CollectionShellProps) {
             {props.actions}
           </div>
         </header>
-        {props.headingPresentation === undefined || props.headingPresentation === 'section' ? (
+        {props.headingPresentation === undefined ||
+        props.headingPresentation === 'section' ||
+        props.headingPresentation === 'introduction' ? (
           <CollectionHeading {...props} />
         ) : null}
         {props.tabs === undefined && props.tabActions === undefined ? null : (
@@ -149,12 +157,20 @@ function CollectionContent(props: CollectionShellProps) {
 
 function CollectionHeading(props: CollectionShellProps) {
   return (
-    <div className={styles.heading}>
-      <div className={styles.titleLine}>
-        <h1>{props.title}</h1>
-        {props.headingCount === undefined ? null : <span>{props.headingCount} 项</span>}
+    <div
+      className={styles.heading}
+      data-introduction={props.headingPresentation === 'introduction'}
+    >
+      <div className={styles.headingCopy}>
+        <div className={styles.titleLine}>
+          <h1>{props.title}</h1>
+          {props.headingCount === undefined ? null : <span>{props.headingCount} 项</span>}
+        </div>
+        {props.description === undefined ? null : <p>{props.description}</p>}
       </div>
-      {props.description === undefined ? null : <p>{props.description}</p>}
+      {props.headingActions === undefined ? null : (
+        <div className={styles.headingActions}>{props.headingActions}</div>
+      )}
     </div>
   );
 }
