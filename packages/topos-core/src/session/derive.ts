@@ -15,6 +15,7 @@
  * **出身戳仍然只在这里盖**（D2）：投影器交出的是纯数据 `Projection`，`PROVENANCE`
  * 一步都没往外走。扩展因此造不出合法的 `ModelMessage`。
  */
+import { filterHistoryRecords } from './history-revision.js';
 import type { StoredRecord } from '../store/types.js';
 
 import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
@@ -196,7 +197,7 @@ export function deriveMessages(
     deferred: [],
   };
   let throughSeq = 0;
-  const visibleRecords = records.filter((record) => record.seq <= limit);
+  const visibleRecords = filterHistoryRecords(records.filter((record) => record.seq <= limit));
   const materialized = inspectProjectionMaterialization(visibleRecords);
 
   for (const record of visibleRecords) {

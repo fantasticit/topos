@@ -144,3 +144,12 @@ export {
   sessionHolderEvent,
   sessionHolderOf,
 } from './session-holder.js';
+
+export {
+  HISTORY_REVISION_TYPE,
+  historyRevisionOf,
+  historyRevisionEvent,
+  filterHistoryRecords,
+} from './history-revision.js';
+
+export { rebaseForkRecords, assertForkPresentationBoundary } from './fork-rebase.js';

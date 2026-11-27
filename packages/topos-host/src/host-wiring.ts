@@ -1,3 +1,4 @@
+import { startAuxiliaryService } from './auxiliary/service.js';
 import type { ToposHost } from './host.js';
 import { watchSummonProviderDrain } from './summon-release.js';
 import { wireToolGates } from './tool-gate.js';
@@ -26,6 +27,7 @@ export function wireHostServices(host: ToposHost): void {
     blockers: async () => (await readRestartReadiness(host)).blockers,
   });
   startStorageService(host);
+  startAuxiliaryService(host);
   // 召唤提供方停用时平台统一取消它名下的召唤（不靠提供方自觉）。
   watchSummonProviderDrain(host);
   const importRecovery = recoverTaskImports(host).then(

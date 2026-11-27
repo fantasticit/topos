@@ -71,3 +71,28 @@ describe('插件平台输入结果投影', () => {
     });
   });
 });
+
+it('终态用量只来自目标输入，不把下一轮用量计入当前轮，也不伪造缺失值', () => {
+  const usage = { inputTokens: 8, outputTokens: 3, cacheReadTokens: 2, cacheWriteTokens: 1 };
+  const result = projectInputOutcome(
+    [
+      { type: 'user.message', inputId: 'a' },
+      { type: 'run.settled', status: 'ok', usage },
+      { type: 'user.message', inputId: 'b' },
+      { type: 'run.settled', status: 'ok', usage: { ...usage, inputTokens: 99 } },
+    ],
+    'a',
+    { failureText: '运行未完成' },
+  );
+  expect(result.usage).toEqual(usage);
+  expect(
+    projectInputOutcome(
+      [
+        { type: 'user.message', inputId: 'a' },
+        { type: 'run.settled', status: 'ok' },
+      ],
+      'a',
+      { failureText: '运行未完成' },
+    ).usage,
+  ).toBeUndefined();
+});

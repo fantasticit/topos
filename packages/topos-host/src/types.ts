@@ -282,6 +282,17 @@ export type AgentEnvelope =
     }
   /** 某个插件资产目录已失效；客户端把主题作为不透明标识并重新读取目录。 */
   | { readonly type: 'catalog'; readonly change: string }
+  /** 历史持久提交后的失效通知；丢失后仍须按 revision 重读权威快照。 */
+  | {
+      readonly type: 'task.history.changed';
+      readonly ownerEpoch: string;
+      readonly ref: { readonly workspaceId: string; readonly sessionId: string };
+      readonly historyRevision: number;
+      readonly operationId: string;
+      readonly kind: 'edit-last' | 'delete-message' | 'fork' | 'rewind';
+      readonly invalidatedSeqs: readonly number[];
+      readonly derivedRef?: { readonly workspaceId: string; readonly sessionId: string };
+    }
   /**
    * **客户端自己的东西被改了**，现在就去重读一遍。
    *

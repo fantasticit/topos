@@ -1,3 +1,4 @@
+import { automaticTitle } from './auxiliary/calls.js';
 import type { ToposHost } from './host.js';
 import type { TaskRef } from './task-metadata.js';
 import { readTaskMetadata } from './task-metadata.js';
@@ -15,5 +16,9 @@ export async function readTaskTitle(host: ToposHost, ref: TaskRef, presentedTitl
     presentedTitle === undefined
       ? (await withPluginSessionPresentation(host, { ...ref, phase: 'idle' })).presentation?.title
       : presentedTitle;
-  return presentation ?? (await firstUserTextOf(host, ref.workspaceId, ref.sessionId));
+  return (
+    presentation ??
+    (await automaticTitle(host, ref)) ??
+    (await firstUserTextOf(host, ref.workspaceId, ref.sessionId))
+  );
 }

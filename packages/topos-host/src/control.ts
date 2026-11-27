@@ -66,6 +66,7 @@ import { pluginsSettledFor } from './plugin-activation-gate.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 import { SYSTEM_SERVICE_METHODS } from './system-services-rpc.js';
+import { q1TaskMethods } from './q1-task-rpc.js';
 import { taskMethods } from './task-rpc.js';
 
 /**
@@ -102,6 +103,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...pluginManagementMethods,
   ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,
+  ...q1TaskMethods,
   'storage.protection.publish': (host, params, signal) =>
     publishStorageProtection(host, signal, params),
   /*

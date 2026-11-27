@@ -10,7 +10,12 @@ import { readInputTerminals } from './input-terminals.js';
 export function createPluginAgentAccess(host: ToposHost): PluginAgentAccess {
   const access: PluginAgentAccess = {
     readTerminals: (query) => readInputTerminals(host, query),
-    session: (sessionId) => host.sessions.get(sessionId),
+    session: (sessionId) => {
+      const session = host.sessions.get(sessionId);
+      return session === undefined
+        ? undefined
+        : { ...session, hasPendingInput: host.sessions.hasBacklog(sessionId) };
+    },
     async createSession(sessionId, workspaceId): Promise<void> {
       await host.createSession(sessionId, workspaceId);
     },

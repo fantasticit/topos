@@ -1,9 +1,11 @@
+import { clearTaskSnooze } from './task-organization.js';
+import { submitSessionOperation } from './session-operation-gate.js';
 import { answerRequestWithStatus } from './request-status.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 import { stopPluginRunPreparations } from './plugin-run-preparation.js';
 import { requireBackgroundModel } from './local-model-provider.js';
-import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
+import type { SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
@@ -135,7 +137,7 @@ export class ToposHost {
   private readonly attached = new Map<FrameListener, Set<string>>();
   private readonly presentationRecovery = createHostPresentationRecovery(this);
   private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
-    this.adoptIfOnDiskOnce(sessionId, force),
+    this.ensureTaskSession(sessionId, undefined, force),
   );
   /** 宿主持有的会话级长驻进程。 */
   private readonly pools = createSessionPools();
@@ -212,11 +214,11 @@ export class ToposHost {
     wireHostServices(this);
   }
 
-  onEnvelope(listener: FrameListener): () => void {
+  onEnvelope(listener: FrameListener, retainServices = true): () => void {
     this.listeners.add(listener);
-    const release = this.pluginBackgroundServices.retain();
+    const release = retainServices ? this.pluginBackgroundServices.retain() : undefined;
     return () => {
-      release();
+      release?.();
       this.presentationRecovery.detachAll(this.attached.get(listener) ?? [], listener);
       this.listeners.delete(listener);
       this.attached.delete(listener);
@@ -639,11 +641,11 @@ export class ToposHost {
    * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
    * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
    */
-  private async adoptIfOnDiskOnce(sessionId: string, force: boolean): Promise<void> {
+  async ensureTaskSession(sessionId: string, explicitWorkspaceId?: string, force = false) {
     if (!force && this.sessions.get(sessionId) !== undefined) {
       return;
     }
-    const workspaceId = this.selectedWorkspaceId;
+    const workspaceId = explicitWorkspaceId ?? this.selectedWorkspaceId;
     if (workspaceId === null) {
       failWorkspace();
     }
@@ -757,6 +759,7 @@ export class ToposHost {
        * 要求目标已经归档，并且由用户在确认框里点头。
        */
       await markSessionArchived(await this.workspaceOf(workspaceId), sessionId);
+      await clearTaskSnooze(this, { workspaceId, sessionId });
     }
   }
 
@@ -828,12 +831,8 @@ export class ToposHost {
     return selectedTransportParts(this.process.docs, ...args);
   }
 
-  async submit(...args: SubmitInputArgs): Promise<HostSession> {
-    await this.adoptIfOnDisk(args[0]);
-    return submitHostInput(this, args, (sessionId, input) =>
-      this.dispatchInput(sessionId, input, false),
-    );
-  }
+  readonly submit = (...args: SubmitInputArgs): Promise<HostSession> =>
+    submitSessionOperation(this, args, this.adoptIfOnDisk, this.dispatchInput.bind(this));
 
   /**
    * **把队里那一句放行**。只有队列泵调它（`run-queue.ts`）。

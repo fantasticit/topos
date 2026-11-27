@@ -54,6 +54,10 @@
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
+    },
+    "./session-history": {
+      "types": "./dist/session-history.d.ts",
+      "import": "./dist/session-history.js"
     }
   },
   "files": [

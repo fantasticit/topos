@@ -2,6 +2,42 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-core/src/session/history-revision.ts",
+        "packages/topos-core/src/session-history.ts"
+      ],
+      "workspace": "@topos/core",
+      "tests": ["test/session/history-revision.test.ts", "test/session/fork-rebase.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/history/",
+        "packages/topos-host/src/task-organization.ts",
+        "packages/topos-host/src/task-tags/",
+        "packages/topos-host/src/task-attention.ts",
+        "packages/topos-host/src/task-recovery.ts",
+        "packages/topos-host/src/view-preferences.ts",
+        "packages/topos-host/src/locale-preferences.ts",
+        "packages/topos-host/src/session-operation-gate.ts",
+        "packages/topos-host/src/auxiliary/",
+        "packages/topos-host/src/q1-task-rpc.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/history/",
+        "test/task-organization.test.ts",
+        "test/task-inbox.test.ts",
+        "test/task-recovery.test.ts",
+        "test/session-operation-gate.test.ts",
+        "test/auxiliary/"
+      ]
+    },
+    {
+      "sources": ["packages/topos-plugin-goal/src/"],
+      "workspace": "@topos/plugin-goal",
+      "tests": ["test/controller.test.ts", "test/plugin-wire.test.ts"]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/platform/desktop/JsonFileInput.tsx",
         "packages/topos-app/src/platform/desktop/file-dialogs.ts",
         "packages/topos-app/src/platform/desktop/status-window.ts",
