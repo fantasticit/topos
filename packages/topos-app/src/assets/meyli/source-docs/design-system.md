@@ -1,6 +1,6 @@
 # 梅莉设计系统：实际交付记录
 
-本记录对应 2026 年 11 月 26 日的独立品牌素材包，以当前文件、令牌、预览源码及截图为依据，补充《品牌与界面规范》。它记录已经交付的设计与演示行为，不把预览内容视为 Topos 已实现的功能。正式使用原则见 [brand-guidelines.md](brand-guidelines.md)，独立视觉评审及其证据范围见 [design-review.md](design-review.md)。
+本记录对应 2026 年 11 月 26 日的独立品牌素材包，以当前文件、令牌、预览源码及截图为依据，补充《品牌与界面规范》。它记录已经交付的设计与演示行为，不把预览内容视为 Topos 已实现的功能。正式使用原则见 [brand-guidelines.md](../../../../../../distribution/brand/meyli/source-docs/brand-guidelines.md)，独立视觉评审及其证据范围见 [design-review.md](design-review.md)。
 
 ## 品牌与工作界面的分工
 

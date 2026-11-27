@@ -30,6 +30,10 @@ import {
   definitionReferenceControl,
 } from './node/definition-reference-control.js';
 import { createDefinitionReferenceRuntime } from './node/definition-reference-runtime.js';
+import {
+  DEFINITION_SNAPSHOT_METHODS,
+  definitionSnapshotControl,
+} from './node/definition-snapshot-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 import { TEAM_VIEW_METHODS, teamViewControl } from './node/team-views.js';
 import { MEMBER_COLLAPSE_METHODS, memberCollapseControl } from './node/member-collapse.js';
@@ -43,6 +47,10 @@ const plugin: ToposPluginModule = Object.freeze({
     const references = createDefinitionReferenceRuntime();
     registrar.register('background-service', 'team.definition-references', references.background);
     registrar.register('diagnostic', 'team.definition-references', references.diagnostic);
+    const snapshots = definitionSnapshotControl(references.instructions);
+    for (const method of DEFINITION_SNAPSHOT_METHODS) {
+      registrar.register('control', method, snapshots);
+    }
     const tools = toolExtensionContribution(teamToolExtension());
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
       registrar.register('tool', toolId, tools);

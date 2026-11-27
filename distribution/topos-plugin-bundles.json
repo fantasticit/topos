@@ -1211,6 +1211,12 @@
           "trusted": true,
           "removable": true,
           "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-companions",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
         }
       ]
     }
