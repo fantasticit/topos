@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { AppModal } from './AppOverlay.js';
 import { ActionButton, SearchField } from './v6-controls.js';
 import styles from './task-dialogs.module.css';
@@ -45,6 +45,7 @@ export function EditorDialog(
     readonly danger?: boolean;
   },
 ) {
+  const frame = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const submit = async () => {
@@ -68,13 +69,23 @@ export function EditorDialog(
           props.onClose();
         }
       }}
+      afterOpenChange={(open) => {
+        if (open) {
+          // 浮层入场后再定位，避免默认焦点落在关闭按钮；不改变键盘焦点样式。
+          frame.current
+            ?.querySelector<HTMLElement>(
+              'input:not([disabled]):not([type="hidden"]):not([aria-hidden="true"]), textarea:not([disabled]), [data-dialog-submit="true"]:not([disabled])',
+            )
+            ?.focus({ preventScroll: true });
+        }
+      }}
       keyboard={!submitting}
       mask={{ closable: false }}
       footer={null}
       destroyOnHidden={false}
       closable={!submitting}
     >
-      <div className={styles.frame}>
+      <div className={styles.frame} ref={frame}>
         <div className={styles.scroll}>{props.children}</div>
         {failed ? <div role="alert">提交失败，输入已保留。请检查后重试。</div> : null}
         <footer>
@@ -82,6 +93,7 @@ export function EditorDialog(
             取消
           </ActionButton>
           <ActionButton
+            data-dialog-submit="true"
             emphasis="primary"
             loading={submitting}
             danger={props.danger === true}

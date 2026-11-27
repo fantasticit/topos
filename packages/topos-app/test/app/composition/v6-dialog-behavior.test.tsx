@@ -20,6 +20,7 @@ describe('共享壳交互', () => {
       </EditorDialog>,
     );
     const input = document.querySelector<HTMLInputElement>('[data-editor]')!;
+    await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: 'changed' } });
     const confirm = document.querySelector<HTMLButtonElement>('[data-emphasis="primary"]')!;
     fireEvent.click(confirm);

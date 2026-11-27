@@ -86,3 +86,45 @@ TDD：初始控制面6条核心用例在实现前全部因“能力尚未实现�
 收口：Sumi `run check` delta **PASS**，`r20261127040644565-3d2589`；`git diff --check`通过，锁文件无改动。最后一次代码变化为容量错误反馈措辞，随后新包lint和Sumi复验通过；`sourceRef`持久接线的5条插件用例、类型检查与lint亦已复验通过。执行器最终SHA-256与变异前一致。Sumi列出的5条protected-path info为基线提示，本片实际改动范围以git状态及本回执为准，未修改其中的宿主或其他插件配置。
 
 临时严格类型检查配置可重建：extends定义包现有tsconfig，baseUrl取定义包根，typeRoots取该包`node_modules/@types`；补contract根、work/wire、core/thinking三个公开入口的源码别名；include本轮快照控制源文件、插件激活源文件与新增快照测试。它用于区分本轮类型正确性与完整包的既有构建/别名基线，不能取代后者。
+
+## 第二阶段：真实组件 gallery 初稿
+
+本节为能力层合入后的独立设计交付。覆盖 G14–G18 / Q3-01 至 Q3-09，九个入口完整列于 [UX 索引](../specs/q3-companions/ux/index.md)。旧九张独立 HTML 已删除。仅 gallery 与开发期类型/依赖声明有变化，未改产品页面、能力实现、RPC、manifest surface 或真实存储行为。
+
+### 交付与接口
+
+- 插件自身 `packages/topos-plugin-companions/gallery/preview.tsx` 拥有伙伴段、九个场景、确定样例与内存交互；使用 antd、公共 `SettingsGroup` / `SettingsRow` / `EditorDialog` / `DangerConfirmation`。
+- 平台 `packages/topos-app/gallery/surface-preview.tsx` 仅提供领域无关的 gallery 挂载。查询参数 `owner` 定位所有者的 `gallery/preview.tsx`，后者导出 `Preview({ query: URLSearchParams, render(slots): ReactNode })`；槽形状为 `{ sidebar: ReactNode; content: ReactNode; tools?: ReactNode }`。挂到真实 `AppShell`、`AppSidebar` 的现有 `beforeTasks` / `titlebar` 插槽，不新增生产公共接口。
+- 主态默认有数据；`screen=roster|profile|main|group|direct|memory|routines|import|connection`，`state=ready|empty|loading|failed|disconnected`；`scheme=light|dark`。连接页保持本机和未连接，无云在线样例。
+- 样例集中于插件 gallery；无网络、文件读取、真实模型回复或持久化。创建弹层用于表单审阅和主态导航；不承诺创建后端身份。记忆编辑、开关、引用、回应、输入消息仅作用于当前预览。
+- 仅复用现有版本，插件新增开发依赖声明 `@topos/ui`、React、antd、图标及 React 类型，并将 gallery 纳入自身 typecheck/lint。未安装外部新依赖、未修改锁文件；指挥统一整理锁文件时需纳入这些开发依赖声明。生产依赖与运行时装配未改变。
+
+### 验证记录
+
+- 已按用户要求首先登记 `boundary confirm`，随后查询 Sumi task / context。
+- `pnpm --filter '@topos/app^...' build`：6 个既有依赖包构建退出 0，仅补齐本地缺失的忽略产物，未运行全仓测试。
+- `pnpm --filter @topos/app typecheck`、`pnpm --filter @topos/app lint`：最终退出 0。
+- `pnpm --filter @topos/plugin-companions typecheck`、`pnpm --filter @topos/plugin-companions lint`：最终退出 0。
+- 专项调用 Vite `build`，入口为 `packages/topos-app/gallery/surface-preview.html`，输出 `/private/tmp/topos-q3-gallery-build`：退出 0，真实壳及插件动态入口可被打包。保留既有依赖的 eval 与大块体积警告，未为 gallery 夹带打包重构。此结果不等同于浏览器视觉验收。
+- `impeccable detect --json` 检查插件 gallery 与平台挂载器：`[]`；`git diff --check` 退出 0。
+- 本轮纯设计预览，未变更核心能力逻辑，不新增表现层断言、不重跑能力层测试或变异检验。能力层已有测试与变异记录仍见本回执前文。
+- `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`：`PASS check#r20261127062318195-d52632`，`tier=delta`、边界已确认。5 条 info 为工具报告的既有保护路径提示；当前 `git status` 未修改这些 control 或其他插件清单。
+
+### 待审阅与下一阶段
+
+- 指挥按索引逐张截亮暗图；核对 260px 侧栏、伙伴摘要密度、914px 对话轨道、920px 设置区、340px 话题，以及窄窗列表重排和侧栏抽屉。本轮未获取新的浏览器渲染截图，不声称像素或焦点验收通过。
+- 需浏览器/真机确认 antd 弹层的 Tab / Esc / 焦点归还、触屏消息操作、减少动态效果/透明、原生材质。浏览器不能替代原生验收。
+- 实际身份创建与成员校验、模型执行/取消/恢复、记忆冲突、例行任务解析、导入安全和可选能力降级等，留给界面阶段通过公开契约接线。预览不是功能完成回执。
+
+## Gallery 第一轮审阅返工
+
+- 当前 HEAD 与集成分支均为 `866fbbeac`，未尝试写 git 元数据或提交。
+- 已逐张读完 `device/gal/q3-27-{light,dark}.png` 至 `q3-35-{light,dark}.png` 共 18 张，核对报告 18 个 URL 的错误列为空，并重新查看 Cindy 首页截图。原始九入口和对应功能保留，索引已更新为相对 `/gallery/` 地址。
+- 修复：右下角单行浮动审阅面板；初始化真实标题栏尺寸，解决左上角图标与新建重叠；三类列表选中态改为中性 token；名称头像与群成员头像堆叠；用户消息靠右、伙伴靠左、消息间距 24px、悬浮菜单退出文档流；完善任务 `preview` 和中文工作区、用户样例；话题初始焦点和关闭后的归还。
+- 共用组件修改：`packages/topos-ui/src/shared/ui/TaskDialogs.tsx`，`EditorDialog` 的入场回调选择有效输入或主操作聚焦，公开签名不变；`DangerConfirmation` 复用此行为。未调整焦点样式，不影响提交、取消、Esc 或存储。此处为本轮指挥明确要求的共享弹层修复，不扩展能力层。
+- 行为验证：现有 `packages/topos-app/test/app/composition/v6-dialog-behavior.test.tsx` 增加初始输入获得焦点的断言；修复前 1 失败 / 1 通过，实际焦点是关闭按钮；修复后同一文件 2 条通过。命令：`pnpm --filter @topos/app exec vitest run test/app/composition/v6-dialog-behavior.test.tsx`。本轮非核心能力逻辑改动，不新增变异检验。
+- 一次测试命令误用 `test -- <路径>`，参数未限制用例范围，触发包内其他用例后已中止（130）；该次不作为任何验证通过依据。随后只使用上面的单文件命令，未运行全仓测试。
+- `@topos/app`、`@topos/plugin-companions`、`@topos/ui` 的包级 typecheck/lint 均退出 0；`pnpm --filter @topos/ui build` 退出 0，使预览消费到更新后的公共组件。
+- `impeccable detect --json` 对本轮 gallery 与共用弹层检查返回 `[]`；`git diff --check` 退出 0。`packages/topos-app/gallery/surface-preview.html` 使用常规 Vite 配置专项构建退出 0，产物 `/private/tmp/topos-q3-review-build`；静态核对 HTML 引用的本地资源存在，插件入口导出 `Preview`，保留既有依赖的 eval 和大块体积警告。最终 `sumi run check`：`PASS check#r20261127065520926-a32587`，`tier=delta`；5 条 info 均为既有保护路径提示，本轮未修改这些路径。
+- 无依赖或锁文件新增改动；此前 gallery 所需开发依赖声明仍保留待指挥统一整理锁文件。未接真实 RPC、网络或持久化。
+- 待指挥复审：新版九入口亮暗 1280×800 截图、右下角面板与输入器/长表单的边界、窄窗、鼠标与键盘打开弹层、话题关闭后的焦点归还。本轮尚无新版渲染截图，不声称视觉验收通过。

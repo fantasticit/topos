@@ -20,7 +20,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test gallery --ext .ts,.tsx --max-warnings=0",
     "test": "vitest run"
   },
   "dependencies": {
@@ -36,7 +36,12 @@
     "@typescript-eslint/parser": "^8.8.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@topos/plugin-work": "workspace:*",
-    "@topos/plugin-contract": "workspace:*"
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "react": "19.2.8",
+    "antd": "^6.6.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@types/react": "^19.2.0"
   },
   "toposPlugin": {
     "protocol": "1.10",
