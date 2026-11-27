@@ -1,3 +1,4 @@
+import { createPluginProcessTasks } from './plugin-process-tasks.js';
 import { requireBackgroundModel } from './local-model-provider.js';
 import type {
   PluginBackgroundServiceContribution,
@@ -90,6 +91,7 @@ function backgroundContext(
     home: host.process.home,
     environment: host.env,
     runtime: host.process,
+    processTasks: createPluginProcessTasks(host, plugin),
     userId: host.userId,
     sessions: createPluginSessionAccess(host),
     models: {

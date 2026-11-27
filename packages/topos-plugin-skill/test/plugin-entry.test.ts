@@ -10,6 +10,7 @@ describe('技能插件入口', () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['lifecycle', 'skill-proposal-recovery'],
       ['tool', 'Skill'],
       ['tool', 'skill_install'],
       ['prompt', SKILL_PROMPT_FLAG],
@@ -17,6 +18,9 @@ describe('技能插件入口', () => {
       ['expert-package-projection', 'catalog-skills'],
       ['input-transform', 'skill-mention'],
       ['cli-command', 'skill'],
+      ['control', 'skill.proposal.snapshot'],
+      ['control', 'skill.proposal.preview'],
+      ['control', 'skill.proposal.apply'],
       ['control', 'skill.install-archive'],
       ['control', 'skill.install-dir'],
       ['control', 'skill.archive-upload.begin'],

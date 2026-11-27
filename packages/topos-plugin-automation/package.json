@@ -5,7 +5,100 @@
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {
-      "entry": "dist/plugin.js"
+      "entry": "dist/plugin.js",
+      "nativeCapabilities": [
+        {
+          "id": "process",
+          "version": 1,
+          "requestId": "local-scripts",
+          "executables": [
+            {
+              "id": "script-node",
+              "source": "system",
+              "commandNames": [
+                "node"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    []
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 1024,
+                  "maxBytes": 65536
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH",
+                    "LANG"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 5000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "script-sh",
+              "source": "system",
+              "commandNames": [
+                "sh"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    []
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 1024,
+                  "maxBytes": 65536
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH",
+                    "LANG"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 5000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            }
+          ]
+        }
+      ]
     },
     "capability": {
       "key": "automation",
@@ -114,7 +207,14 @@
         "automation.run",
         "automation.diagnostics.targets",
         "automation.diagnostics.export",
-        "automation.diagnostics.reveal-export"
+        "automation.diagnostics.reveal-export",
+        "automation.template.list",
+        "automation.template.save",
+        "automation.template.instantiate",
+        "automation.webhook-draft.read",
+        "automation.webhook-draft.save",
+        "automation.execution.read",
+        "automation.execution.cancel"
       ],
       "surfaces": [
         {
@@ -164,6 +264,21 @@
           "scope": "user",
           "purpose": "定时任务",
           "dataDir": "automation"
+        },
+        {
+          "scope": "user",
+          "purpose": "脚本执行记录",
+          "dataDir": "automation-execution"
+        },
+        {
+          "scope": "user",
+          "purpose": "本机模板与事件草稿",
+          "dataDir": "automation-configuration"
+        },
+        {
+          "scope": "user",
+          "purpose": "持续任务绑定",
+          "dataDir": "automation-bindings"
         }
       ]
     }

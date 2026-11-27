@@ -1,3 +1,4 @@
+import { launchPty } from './pty-supervisor.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
@@ -29,7 +30,12 @@ export function createNodeProcessSupervisor(
       if (disposed) {
         throw new Error('外部进程监督器已关闭。');
       }
-      const child = await launchManaged(options, config.resolveProgram);
+      const command = await config.resolveProgram(options.command, options.env);
+      validateBatchArguments(command, options.args);
+      const child =
+        options.pty === undefined
+          ? await launchManaged({ ...options, command })
+          : await launchPty({ ...options, command });
       active.add(child);
       void child.exited.finally(() => active.delete(child));
       if (disposed) {
@@ -44,12 +50,8 @@ export function createNodeProcessSupervisor(
   };
 }
 
-async function launchManaged(
-  options: ProcessLaunch,
-  resolveProgram: NodeProcessSupervisorOptions['resolveProgram'],
-): Promise<DuplexProcess> {
-  const command = await resolveProgram(options.command, options.env);
-  validateBatchArguments(command, options.args);
+async function launchManaged(options: ProcessLaunch): Promise<DuplexProcess> {
+  const command = options.command;
   const env = programEnvironment(options.env);
   const spawnModule = createRequire(import.meta.url).resolve('cross-spawn');
   const child = spawn(process.execPath, ['-e', PROCESS_BOOTSTRAP], {

@@ -1,3 +1,5 @@
+import { CONFIGURATION_METHODS, configurationControl } from './configuration-control.js';
+import { cancelScriptRuns, readScriptRun } from './script-runner.js';
 import { automationRunTarget } from './run-target.js';
 import {
   AutomationError,
@@ -35,6 +37,9 @@ import type { DiagnosticsContext } from './diagnostics/context.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 export const AUTOMATION_METHODS = [
+  ...CONFIGURATION_METHODS,
+  'automation.execution.read',
+  'automation.execution.cancel',
   'automation.list',
   'automation.read',
   'automation.save',
@@ -314,6 +319,31 @@ async function handleAutomationControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (CONFIGURATION_METHODS.includes(method as (typeof CONFIGURATION_METHODS)[number])) {
+    return configurationControl(context, method, params);
+  }
+  if (method === 'automation.execution.read') {
+    return readScriptRun(context, requiredString(params, 'windowKey'));
+  }
+  if (method === 'automation.execution.cancel') {
+    const owner = ownerOf(context);
+    await cancelScriptRuns(
+      { runtime: owner.process, userId: owner.userId },
+      requiredString(params, 'taskId'),
+    );
+    return { requested: true };
+  }
+  if (
+    method === 'automation.delete' ||
+    (method === 'automation.save' && asRecord(params.task, 'task').enabled === false)
+  ) {
+    const owner = ownerOf(context);
+    const taskId =
+      method === 'automation.delete'
+        ? requiredString(params, 'taskId')
+        : requiredString(asRecord(params.task, 'task'), 'taskId');
+    await cancelScriptRuns({ runtime: owner.process, userId: owner.userId }, taskId);
+  }
   if (method === 'automation.diagnostics.targets') {
     return collectDiagnosticsTargets(diagnosticsHostOf(context));
   }

@@ -91,7 +91,74 @@
           "package": "@topos/plugin-automation",
           "trusted": true,
           "removable": false,
-          "nativeCapabilities": []
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "local-scripts",
+                  "executableId": "script-node",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "local-scripts",
+                  "executableId": "script-sh",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         {
           "package": "@topos/plugin-external-agent",
@@ -197,7 +264,74 @@
           "package": "@topos/plugin-automation",
           "trusted": true,
           "removable": false,
-          "nativeCapabilities": []
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "local-scripts",
+                  "executableId": "script-node",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "local-scripts",
+                  "executableId": "script-sh",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         {
           "package": "@topos/plugin-assistant-channels",
@@ -734,6 +868,346 @@
         },
         {
           "package": "@topos/plugin-goal",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-terminal",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-sh",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-bash",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-zsh",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-fish",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-pwsh",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-powershell",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                },
+                {
+                  "requestId": "interactive",
+                  "executableId": "shell-cmd",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate", "interrupt"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    },
+                    "pty": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "package": "@topos/plugin-development",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "repository",
+                  "executableId": "git",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "package": "@topos/plugin-code-intelligence",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "language-service",
+                  "executableId": "node",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [[]],
+                      "allowTrailing": true,
+                      "maxCount": 1024,
+                      "maxBytes": 65536
+                    },
+                    "env": {
+                      "inheritKeys": ["PATH", "LANG"],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 5000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "package": "@topos/plugin-side-inquiry",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-learning",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-ssh",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-document-workshop",
           "trusted": true,
           "removable": true,
           "nativeCapabilities": []

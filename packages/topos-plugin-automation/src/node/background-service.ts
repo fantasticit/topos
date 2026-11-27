@@ -1,3 +1,4 @@
+import { cancelScriptRuns } from './script-runner.js';
 import {
   backgroundServiceContribution,
   type PluginBackgroundServiceContext,
@@ -50,6 +51,9 @@ function requiredContext(context: PluginBackgroundServiceContext) {
     userId: context.userId,
     agent: context.agent,
     peers: context.peers,
+    processTasks: context.processTasks,
+    workspace: context.workspace,
+    sessions: context.sessions,
   };
 }
 
@@ -138,6 +142,7 @@ export function createAutomationBackgroundService(
           }
           closed = true;
           loop.stop();
+          await cancelScriptRuns(runtime);
           await loop.quiesce();
           progress.close();
           revokeManualRun();

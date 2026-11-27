@@ -54,6 +54,7 @@ export interface ProcessDeploymentCeilingV1 {
 }
 
 export interface ProcessLaunchIntentV1 {
+  readonly pty?: boolean | undefined;
   readonly requestId: string;
   readonly executableId: string;
   readonly args: readonly string[];
@@ -115,6 +116,7 @@ function argsAllowed(actual: readonly string[], policy: ProcessPermissionsV1['ar
 
 function permissionsAllow(intent: ProcessLaunchIntentV1, policy: ProcessPermissionsV1): boolean {
   return (
+    (!intent.pty || policy.pty === true) &&
     argsAllowed(intent.args, policy.args) &&
     subset(intent.env.inheritKeys, policy.env.inheritKeys) &&
     subset(intent.env.literalKeys, policy.env.literalKeys) &&

@@ -1,0 +1,90 @@
+{
+  "name": "@topos/plugin-side-inquiry",
+  "version": "0.0.1",
+  "description": "侧边追问本机能力",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src test --ext .ts --max-warnings=0"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "side-inquiry-capability",
+      "title": "侧边追问",
+      "description": "侧边追问本机能力。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "controls": [
+        "inquiry.create",
+        "inquiry.read",
+        "inquiry.cancel",
+        "inquiry.return-reference"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "侧边追问",
+          "dataDir": "side-inquiry"
+        }
+      ],
+      "derivedSessions": [
+        {
+          "mark": "inquiry"
+        }
+      ],
+      "tools": [],
+      "prompts": [],
+      "surfaces": [],
+      "appActions": [],
+      "catalogs": [],
+      "events": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}

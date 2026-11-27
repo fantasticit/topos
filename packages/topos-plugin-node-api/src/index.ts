@@ -1,3 +1,5 @@
+import type { PluginControlContribution } from './control-contribution.js';
+export type { PluginControlContribution } from './control-contribution.js';
 import type { PluginModelProfileAccess } from './model-binding-access.js';
 import type { PluginDiagnosticContribution } from './safe-diagnostics.js';
 export type {
@@ -58,6 +60,8 @@ export * from './summon-provider.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './process-tasks.js';
+export * from './scoped-documents.js';
 export * from './user-runtime.js';
 export * from './peer-access.js';
 export * from './process-capability-provider.js';
@@ -363,6 +367,7 @@ export interface PluginClientAppearanceAccess {
 }
 
 export interface PluginBackgroundServiceContext {
+  readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;
   readonly home: string;
   /** 组合根给定的进程环境，`PATH` 可能在就绪后被回填；插件不得回退读取全局 process.env。 */
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
@@ -519,6 +524,9 @@ export interface PluginHtmlPreviewAccess {
 }
 
 export interface PluginControlContext {
+  readonly completePrompt?:
+    ((slot: string, prompt: string, signal?: AbortSignal) => Promise<string>) | undefined;
+  readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;
   /** 仅由插件间调用执行体注入的来源身份，不从控制方法参数读取。 */
   readonly peerCaller?: PluginIdentity | undefined;
   readonly home: string;
@@ -548,17 +556,6 @@ export interface PluginControlContext {
   readonly signal?: AbortSignal | undefined;
   /** 按调用方 generation 签发的插件间 control 调用端口；宿主不提供时为缺省。 */
   readonly peers?: PluginPeerAccess | undefined;
-}
-
-export interface PluginControlContribution {
-  readonly api: 'topos.platform-control.v1';
-  readonly methods: readonly string[];
-  readonly dataScope?: 'user' | undefined;
-  handle(
-    context: PluginControlContext,
-    method: string,
-    params: Record<string, unknown>,
-  ): Promise<unknown>;
 }
 
 /** 向平台发布一份只读、可跨插件界面消费的目录。 */

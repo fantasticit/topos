@@ -95,7 +95,10 @@
         "skill.reference.read",
         "skill.reference.add",
         "skill.reference.remove",
-        "skill.reference.resolve"
+        "skill.reference.resolve",
+        "skill.proposal.snapshot",
+        "skill.proposal.preview",
+        "skill.proposal.apply"
       ],
       "peerOnlyControls": [
         "skill.reference.resolve"
@@ -115,6 +118,11 @@
           "scope": "user",
           "purpose": "技能目录快照",
           "dataDir": "skill-catalog"
+        },
+        {
+          "scope": "user",
+          "purpose": "技能提案事务与恢复",
+          "dataDir": "skill-proposals"
         }
       ],
       "mentionSources": [
@@ -184,7 +192,12 @@
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": []
+      "internalTerms": [],
+      "lifecycles": [
+        {
+          "id": "skill-proposal-recovery"
+        }
+      ]
     }
   },
   "description": "Topos 技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
