@@ -7,6 +7,7 @@ import { TEST_ALIAS } from './vitest.alias.js';
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    dedupe: ['react', 'react-dom', 'antd'],
     alias: { ...TEST_ALIAS },
   },
   test: {

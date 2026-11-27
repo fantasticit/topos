@@ -1,5 +1,9 @@
 import {
   BookOpen,
+  GlobeSimple,
+  Keyboard,
+  Camera,
+  ImageSquare,
   Brain,
   Microphone,
   Sparkle,
@@ -14,6 +18,10 @@ import {
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
   'book-open': BookOpen,
+  globe: GlobeSimple,
+  keyboard: Keyboard,
+  camera: Camera,
+  'image-square': ImageSquare,
   palette: Palette,
   brain: Brain,
   mic: Microphone,
