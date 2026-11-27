@@ -203,6 +203,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "jsdom": "^26.0.0",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

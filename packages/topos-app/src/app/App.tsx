@@ -9,6 +9,7 @@ import type { AppProps } from './app-props.js';
 import { AppWorkspace } from './composition/AppWorkspace.js';
 import { useIdlePreload } from './composition/idle-preload.js';
 import { SurfaceRetentionProvider } from './routing/surface-retention.js';
+import { NavigationGuardProvider } from '@/shared/ui/NavigationGuard.js';
 export function App(props: AppProps) {
   useWindowChrome();
   usePointerModality();
@@ -24,7 +25,9 @@ export function App(props: AppProps) {
     <IconContext.Provider value={{ weight: 'regular', size: 16 }}>
       {/* 插件界面会话登记挂在工作台根部：窗口关闭（pagehide）时吊销全部界面会话。 */}
       <SurfaceRetentionProvider>
-        <AppWorkspace {...props} />
+        <NavigationGuardProvider>
+          <AppWorkspace {...props} />
+        </NavigationGuardProvider>
       </SurfaceRetentionProvider>
     </IconContext.Provider>
   );

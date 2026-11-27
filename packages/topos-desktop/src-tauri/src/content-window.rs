@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 static NEXT_WINDOW: AtomicU64 = AtomicU64::new(1);
 
-pub(super) async fn create(app: &AppHandle) -> Result<String, String> {
+pub(super) async fn create(app: &AppHandle, surface_ref: String) -> Result<String, String> {
   let state = super::lifecycle::control_call(app, "desktop.lifecycle.inspect", serde_json::json!({})).await?;
   if state.get("preparing").and_then(|value| value.as_bool()) != Some(false) {
     return Err("退出检查正在进行，无法打开新窗口。请取消检查后重试。".into());
@@ -25,7 +25,12 @@ pub(super) async fn create(app: &AppHandle) -> Result<String, String> {
     ));
   #[cfg(target_os = "macos")]
   let builder = builder.accept_first_mouse(!super::focus_guard::effective());
-  builder.build().map_err(|_| "内容窗口未能创建。请重试。")?;
+  let window = builder.build().map_err(|_| "内容窗口未能创建。请重试。")?;
+  if let Err(error) = super::content_placement::register(&window, surface_ref.clone()) {
+    let _ = window.destroy();
+    return Err(error);
+  }
+  if super::content_placement::restore(app, &window, surface_ref).await.is_err() { super::content_placement::failed(&label); }
   Ok(label)
 }
 pub(super) async fn target(app: &AppHandle, label: String) -> Result<String, String> {
@@ -43,6 +48,8 @@ pub(super) async fn target(app: &AppHandle, label: String) -> Result<String, Str
 pub(super) fn show(window: tauri::WebviewWindow) -> Result<(), String> {
   if !window.label().starts_with("content-") { return Err("目标窗口无效。".into()); }
   window.show().map_err(|error| error.to_string())?;
+  super::content_placement::notify(&window);
+  super::content_placement::changed(window.app_handle().clone(), window.label().to_string());
   window.set_focus().map_err(|error| error.to_string())
 }
 pub(super) fn reveal(app: AppHandle, window_id: String) -> Result<(), String> {

@@ -1,4 +1,5 @@
 import { WorkspacePreferences } from './WorkspacePreferences.js';
+import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
@@ -31,7 +32,6 @@ import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
-import { createWorkspaceCommands } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
 import { useAppearanceSurfacePort } from '@/app/composition/use-appearance-surface-port.js';
@@ -95,7 +95,8 @@ const NO_WORKSPACES = [] as const;
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
-  const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
+  const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
+  const dispatch = useGuardedAppDispatch(rawDispatch, state);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
   const currentRef = useLatestRef(state.currentSessionId);
   const routeRef = useLatestRef(state.route);
@@ -130,7 +131,7 @@ export function AppWorkspace(props: AppProps) {
         }
       }
     },
-    [currentRef, routeRef],
+    [currentRef, routeRef, dispatch],
   );
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const { workspaceService, preferenceService, catalogService, conversationService } =
@@ -330,13 +331,13 @@ export function AppWorkspace(props: AppProps) {
     handleAnswer,
     handleModelAction,
     handleSaveName,
-  } = createWorkspaceCommands({
+  } = useGuardedWorkspaceCommands({
     bridge,
     state: { ...state, sessions: live.connected ? live.sessions : state.sessions },
     transcripts: live.transcripts,
     current,
     workspaces: live.workspaces,
-    dispatch,
+    dispatch: rawDispatch,
     dispatchLive,
     onSend: props.onSend,
   });
@@ -391,7 +392,7 @@ export function AppWorkspace(props: AppProps) {
           bridge={bridge}
           workspaceId={state.workspaceId}
           workspaces={workspaces}
-          dispatch={dispatch}
+          dispatch={rawDispatch}
           dispatchLive={dispatchLive}
           live={live}
           models={models}

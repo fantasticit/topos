@@ -52,3 +52,4 @@ export {
   type LifecycleControlPort,
   type WindowLifecycleIdentity,
 } from './surface-lifecycle.js';
+export type { DockIconState } from '@topos/plugin-contract';

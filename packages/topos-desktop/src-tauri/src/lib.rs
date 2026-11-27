@@ -37,6 +37,8 @@ mod native_ports;
 mod focus_guard;
 #[path = "content-window.rs"]
 mod content_window;
+#[path = "content-placement.rs"]
+mod content_placement;
 #[path = "window-lifecycle.rs"]
 mod window_lifecycle;
 mod lifecycle;
@@ -125,7 +127,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
 ];
 
 #[tauri::command]
-async fn desktop_content_window_create(app: AppHandle) -> Result<String, String> { content_window::create(&app).await }
+async fn desktop_content_window_create(app: AppHandle, surface_ref: Option<String>) -> Result<String, String> { content_window::create(&app, surface_ref.unwrap_or_else(|| "content".into())).await }
 #[tauri::command]
 fn desktop_summary_ready(window: tauri::WebviewWindow) -> Result<(), String> { summary_window::ready(window) }
 #[tauri::command]
@@ -2153,12 +2155,14 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
-      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); }
+      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); content_placement::forget(window.label()); }
       if window.label() == "desktop-summary" {
         if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
         if matches!(event, WindowEvent::Focused(false)) { let _ = window.hide(); }
       }
       if window.label().starts_with("content-") {
+        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
+        if matches!(event, WindowEvent::CloseRequested { .. }) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
         if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
       }
       if window.label() != "main" {

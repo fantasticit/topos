@@ -15,9 +15,24 @@ import type { ToposHost } from '../host.js';
 import { requiredString, optionalString } from '../json-rpc.js';
 import { nativeLifecycleOf } from './lifecycle.js';
 import { checkpointOf, nativeError } from './window-registry.js';
+import {
+  readWindowPlacement,
+  saveWindowPlacement,
+  restoreWindowPlacement,
+} from './window-placement.js';
 
 type Method = (host: ToposHost, params: Record<string, unknown>, signal?: AbortSignal) => unknown;
 export const NATIVE_METHODS: Readonly<Record<string, Method>> = {
+  'desktop.placement.read': (host, p) => readWindowPlacement(host, requiredString(p, 'surfaceRef')),
+  'desktop.placement.restore': (host, p) =>
+    restoreWindowPlacement(host, requiredString(p, 'surfaceRef'), p.displays),
+  'desktop.placement.save': (host, p) =>
+    saveWindowPlacement(
+      host,
+      requiredString(p, 'surfaceRef'),
+      revisionOf(p.expectedRevision),
+      p.placement,
+    ),
   'desktop.processes.read': (host) => {
     const privacy = handleDesktopPrivacy(host, 'desktop.privacy.read', {});
     if ('phase' in privacy && privacy.phase === 'covered') {

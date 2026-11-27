@@ -1,4 +1,5 @@
 import { useStorageProtection } from './use-storage-protection.js';
+import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
@@ -30,6 +31,7 @@ export function TaskWorkspaceServices(props: {
   modelPurposeOptions: ComponentProps<typeof AppOnboarding>['modelPurposeOptions'];
 }) {
   const { bridge, workspaceId, workspaces, dispatch, dispatchLive } = props;
+  const requestLeave = useNavigationGuard();
   useStorageProtection({
     bridge,
     workspaceId,
@@ -54,7 +56,7 @@ export function TaskWorkspaceServices(props: {
       bridge === undefined ? undefined : reloadSessions(bridge, workspaceId, dispatchLive),
     [bridge, workspaceId, dispatchLive],
   );
-  const select = useCallback(
+  const selectScope = useCallback(
     async (id: string) => {
       if (bridge === undefined) {
         throw new Error('后台服务尚未连接。请恢复连接后重试。');
@@ -64,27 +66,38 @@ export function TaskWorkspaceServices(props: {
     },
     [bridge, dispatchLive, dispatch],
   );
+  const select = useCallback(
+    async (id: string) => {
+      await requestLeave(() => selectScope(id));
+    },
+    [requestLeave, selectScope],
+  );
   const open = useCallback(
     (id: string, sessionId: string) => {
-      void select(id)
-        .then(() => dispatch({ type: 'select-session', sessionId }))
-        .catch((reason) => dispatchLive({ type: 'error', message: taskError(reason) }));
+      void requestLeave(async () => {
+        await selectScope(id);
+        dispatch({ type: 'select-session', sessionId });
+      }).catch((reason) => dispatchLive({ type: 'error', message: taskError(reason) }));
     },
-    [select, dispatch, dispatchLive],
+    [requestLeave, selectScope, dispatch, dispatchLive],
   );
   const create = useCallback(
     async (id: string, root?: string) => {
       if (bridge === undefined) {
         throw new Error('后台服务尚未连接。请恢复连接后重试。');
       }
-      await createWorkspace(bridge, id, dispatchLive, root);
-      dispatch({ type: 'workspace', workspaceId: id });
+      await requestLeave(async () => {
+        await createWorkspace(bridge, id, dispatchLive, root);
+        dispatch({ type: 'workspace', workspaceId: id });
+      });
     },
-    [bridge, dispatchLive, dispatch],
+    [bridge, dispatchLive, dispatch, requestLeave],
   );
   const prefill = useCallback(
-    (text: string) => dispatch({ type: 'compose-prompt', text }),
-    [dispatch],
+    (text: string) => {
+      void requestLeave(() => dispatch({ type: 'compose-prompt', text }));
+    },
+    [dispatch, requestLeave],
   );
   const configureModel = useCallback(
     () => dispatch({ type: 'open-settings', pane: 'model' }),

@@ -444,7 +444,18 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const { uploads, track: trackUpload } = useAttachmentUploads();
-  useWindowDraft(draftWithAttachments, uploads.length);
+  useWindowDraft(draftWithAttachments, uploads.length, {
+    focus: () => editorRef.current?.focus(),
+    active: () => formRef.current !== null && formRef.current.closest('[hidden]') === null,
+    discard: () => {
+      if (!editorRef.current) {
+        throw new Error('编辑器尚未就绪，请返回编辑后重试。');
+      }
+      editorRef.current.setText('', true);
+      setDraft('');
+      setAttachments([]);
+    },
+  });
   const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);

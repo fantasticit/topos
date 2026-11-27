@@ -3,6 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { parseSurfacePlatformRequest, SURFACE_PLATFORM_CAPABILITIES } from '@/index.js';
 
 describe('插件界面平台能力契约', () => {
+  it('Dock 只接受发行资产标识，不接受路径或额外字段', () => {
+    expect(parseSurfacePlatformRequest('appearance.dockState', {})).toEqual({
+      capability: 'appearance.dockState',
+      input: {},
+    });
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', { assetId: 'default' }),
+    ).toEqual({ capability: 'appearance.selectDockIcon', input: { assetId: 'default' } });
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', { assetId: '../image.png' }),
+    ).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', {
+        assetId: 'default',
+        path: '/tmp/image.png',
+      }),
+    ).toBeNull();
+  });
   it('能力名是闭合词表，并解析各自的严格参数', () => {
     expect(SURFACE_PLATFORM_CAPABILITIES).toEqual([
       'workspace.current',
@@ -31,6 +49,8 @@ describe('插件界面平台能力契约', () => {
       'notification.deliver',
       'notification.requestPermission',
       'appearance.tokens',
+      'appearance.dockState',
+      'appearance.selectDockIcon',
       'appearance.installThemePack',
       'appearance.applyTheme',
       'appearance.previewThemePack',

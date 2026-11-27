@@ -13,7 +13,8 @@ export const contentWindow = {
     (await fileDialogInvoke(window)?.(
       'desktop_window_identity_read',
     )) as WindowLifecycleIdentity | null,
-  create: async () => (await fileDialogInvoke(window)?.('desktop_content_window_create')) as string,
+  create: async (surfaceRef: string) =>
+    (await fileDialogInvoke(window)?.('desktop_content_window_create', { surfaceRef })) as string,
   target: async (label: string) =>
     (await fileDialogInvoke(window)?.('desktop_content_window_target', { label })) as string,
   show: async () => {

@@ -1,0 +1,61 @@
+import { useCallback, useRef } from 'react';
+import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
+import type { AppAction, AppState } from './app-state.js';
+import { createWorkspaceCommands } from './workspace-commands.js';
+
+function changesContext(action: AppAction, current: AppState) {
+  if (action.type === 'route') {
+    return action.route !== current.route || current.pluginConfig !== undefined;
+  }
+  if (action.type === 'select-session') {
+    return action.sessionId !== current.currentSessionId;
+  }
+  if (action.type === 'begin') {
+    return (
+      action.sessionId !== current.currentSessionId || action.workspaceId !== current.workspaceId
+    );
+  }
+  if (action.type === 'workspace') {
+    return Boolean(current.workspaceId) && action.workspaceId !== current.workspaceId;
+  }
+  if (action.type === 'open-plugin-config') {
+    return true;
+  }
+  if (action.type === 'compose-prompt') {
+    return action.text !== '' && action.keepRoute !== true;
+  }
+  return false;
+}
+/** 用户导航与运行期状态更新分开；同一会话的流式更新不弹离开确认。 */
+export function useGuardedAppDispatch(dispatch: (action: AppAction) => void, current: AppState) {
+  const request = useNavigationGuard();
+  const latest = useRef(current);
+  latest.current = current;
+  return useCallback(
+    (action: AppAction) => {
+      if (changesContext(action, latest.current)) {
+        void request(() => dispatch(action));
+      } else {
+        dispatch(action);
+      }
+    },
+    [dispatch, request],
+  );
+}
+export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorkspaceCommands>[0]) {
+  const request = useNavigationGuard();
+  const commands = createWorkspaceCommands(input);
+  return {
+    ...commands,
+    handleNew: () => request(commands.handleNew).then(() => undefined),
+    handleSelectWorkspace: (id: string) => {
+      void request(() => commands.handleSelectWorkspace(id));
+    },
+    handleCreateWorkspace: (id: string, root?: string) =>
+      request(() => commands.handleCreateWorkspace(id, root)).then((accepted) => {
+        if (!accepted) {
+          throw new DOMException('已取消新建工作区。', 'AbortError');
+        }
+      }),
+  };
+}

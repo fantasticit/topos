@@ -10,7 +10,7 @@ import { DesktopBehaviorSettings } from '@/features/preferences/index.js';
 import { AppShortcutSettings } from '@/features/preferences/index.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
-import { ExecutionResourceSettings, DockIconSettings } from '@/features/native-desktop/index.js';
+import { ExecutionResourceSettings } from '@/features/native-desktop/index.js';
 import type { PreferenceCall } from '@/features/preferences/application/index.js';
 
 type Ports = AppSettingsProps;
@@ -43,7 +43,6 @@ function GeneralPage(context: SettingsPageContext) {
       />
       <DesktopBehaviorSettings call={call} visible={context.visible} navigate={context.navigate} />
       <ExecutionResourceSettings call={call} visible={context.visible} onDirty={context.setDirty} />
-      <DockIconSettings />
     </div>
   );
 }

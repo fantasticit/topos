@@ -24,12 +24,12 @@ export async function readDockState(): Promise<DockState> {
     ? ((await invoke('desktop_dock_state')) as DockState)
     : { supported: false, effectiveAssetId: '', choices: [], additionalAssetsAvailable: false };
 }
-export async function restoreDockIcon() {
+export async function selectDockIcon(assetId: string) {
   const invoke = fileDialogInvoke(window);
   if (!invoke) {
     throw new Error('此操作仅在桌面端可用。');
   }
-  await invoke('desktop_dock_select', { assetId: 'default' });
+  await invoke('desktop_dock_select', { assetId });
 }
 export async function requestSafeRestart() {
   const invoke = fileDialogInvoke(window);

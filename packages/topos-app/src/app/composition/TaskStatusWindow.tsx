@@ -27,6 +27,17 @@ export function TaskStatusWindow({
 }) {
   const [bridge, setBridge] = useState<HostBridge>();
   const [error, setError] = useState('');
+  const [placementError, setPlacementError] = useState('');
+  useEffect(() => {
+    const failed = () => setPlacementError('窗口位置未能保存，请恢复连接后重新调整窗口。');
+    const saved = () => setPlacementError('');
+    window.addEventListener('desktop-window-placement-error', failed);
+    window.addEventListener('desktop-window-placement-saved', saved);
+    return () => {
+      window.removeEventListener('desktop-window-placement-error', failed);
+      window.removeEventListener('desktop-window-placement-saved', saved);
+    };
+  }, []);
   const [appearanceBridge, setAppearanceBridge] = useState<HostBridge>();
   const appearanceReady = bridge !== undefined && appearanceBridge === bridge;
   useWindowLifecycle(bridge, content ? 'content' : 'status', (reason) =>
@@ -107,19 +118,25 @@ export function TaskStatusWindow({
   };
   return (
     <ConfigProvider theme={theme}>
-      <div hidden={covered} style={{ height: '100dvh' }}>
+      <div
+        hidden={covered}
+        style={{ height: '100dvh', display: covered ? 'none' : 'flex', flexDirection: 'column' }}
+      >
         {error ? <p role="alert">{error}</p> : null}
-        <TaskRuntimeProvider {...base} bridge={bridge} open={open}>
-          {content && appearanceReady && !privacy.loading ? (
-            <ProcessMonitor call={call} visible detached />
-          ) : null}
-          {summary ? <MenuSummary call={call} onOpen={open} /> : null}
-          {!summary && !content ? (
-            <TaskIslandProvider>
-              <TaskIslandWindowContents />
-            </TaskIslandProvider>
-          ) : null}
-        </TaskRuntimeProvider>
+        {placementError ? <p role="alert">{placementError}</p> : null}
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <TaskRuntimeProvider {...base} bridge={bridge} open={open}>
+            {content && appearanceReady && !privacy.loading ? (
+              <ProcessMonitor call={call} visible detached />
+            ) : null}
+            {summary ? <MenuSummary call={call} onOpen={open} /> : null}
+            {!summary && !content ? (
+              <TaskIslandProvider>
+                <TaskIslandWindowContents />
+              </TaskIslandProvider>
+            ) : null}
+          </TaskRuntimeProvider>
+        </div>
       </div>
       {covered ? (
         <PrivacyScreen role="dialog" aria-modal="true" aria-label="隐私屏" tabIndex={-1}>

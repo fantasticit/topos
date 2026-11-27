@@ -9,7 +9,7 @@ export interface SurfaceLease {
 }
 export interface SurfaceWindowPort {
   identity(): Promise<{ windowId: string } | null>;
-  create(): Promise<string>;
+  create(surfaceRef: string): Promise<string>;
   target(label: string): Promise<string>;
   discard?(label: string): Promise<void>;
 }
@@ -41,7 +41,7 @@ export async function moveSurface(
   let created: string | undefined;
   try {
     if (targetId === undefined) {
-      created = await port.create();
+      created = await port.create(lease.surfaceRef);
     }
     const targetWindowId = targetId ?? (await port.target(created!));
     return (await call('desktop.surfaces.transfer', {
