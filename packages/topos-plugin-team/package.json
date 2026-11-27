@@ -137,7 +137,8 @@
         "team.references.targets",
         "team.references.read",
         "team.references.add",
-        "team.references.remove"
+        "team.references.remove",
+        "team.definitions.snapshot"
       ],
       "mentionSources": [
         {

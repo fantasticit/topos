@@ -1,0 +1,152 @@
+{
+  "name": "@topos/plugin-companions",
+  "version": "0.0.1",
+  "description": "本机长期伙伴与独立对话",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/plugin-contract": "workspace:*"
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "companions",
+      "title": "伙伴",
+      "description": "本机长期伙伴与独立讨论记录。",
+      "icon": {
+        "kind": "symbol",
+        "name": "users-three"
+      },
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-team",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-memory",
+          "range": "^0.0.1",
+          "required": false
+        },
+        {
+          "id": "@topos/plugin-automation",
+          "range": "^0.0.1",
+          "required": false
+        },
+        {
+          "id": "@topos/plugin-skill",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-team"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "controls": [
+        "companions.create",
+        "companions.list",
+        "companions.roster",
+        "companions.follow",
+        "companions.get",
+        "companions.update",
+        "companions.ensure-main",
+        "companions.set-status",
+        "companions.resources",
+        "companions.connection",
+        "companions.transfer",
+        "companions.import",
+        "conversations.create",
+        "conversations.list",
+        "conversations.get",
+        "conversations.ensure-thread",
+        "conversations.send",
+        "conversations.read",
+        "conversations.react",
+        "conversations.recover",
+        "conversations.stop",
+        "handoff.accept",
+        "handoff.status",
+        "handoff.cancel"
+      ],
+      "tools": [],
+      "prompts": [],
+      "surfaces": [],
+      "appActions": [],
+      "catalogs": [],
+      "events": [],
+      "interceptors": [],
+      "sessionProjections": [
+        {
+          "id": "companions.sessions"
+        }
+      ],
+      "sessionPolicies": [],
+      "runs": [
+        {
+          "id": "companions.isolation"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "companions.runtime"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "companions.snapshots"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "伙伴与对话记录",
+          "dataDir": "companions"
+        }
+      ],
+      "internalTerms": []
+    }
+  },
+  "optionalDependencies": {
+    "@topos/plugin-memory": "workspace:*"
+  }
+}
