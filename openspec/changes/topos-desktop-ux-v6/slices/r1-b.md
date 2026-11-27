@@ -67,3 +67,83 @@
 4. macOS/Windows：原生侧栏和内容表面接缝，减少透明与减少动态；本片未运行真机，不能据单测判定通过。
 
 构建补充：`pnpm --filter @topos/plugin-skill --filter @topos/plugin-team --filter @topos/plugin-automation --filter @topos/plugin-artifact --filter @topos/plugin-calendar build` 退出码 0，五个插件产物已重建。构建存在 antd 的 `use client` 被忽略提示与大 chunk 警告，未修改打包配置或阈值。
+
+## R2：资源集合页补完（事前对照）
+
+本轮已先登记 boundary，核对 `ours2` 六页亮暗截图与 R2a 公共接口说明。截图中的旧分段包含多项一级导航，但当前分支的 `WorkspaceRoutes` 已改为按 `collectionPlacement: resources` 过滤；因此不根据旧图回退新声明机制。Cindy 的 920px 轨道、两列轻量条目、图标 36px、单行说明、来源版本弱化和单一操作为本轮实现目标；不复制其市场数量和数据。
+
+实施顺序：先接通技能的公开资源返回句柄，缺句柄时不显示无效动作；再将插件卡片改为清单图标或首字徽标、标题详情入口、单行描述、短状态、右侧开关或管理之一。固定原因与命令拒绝信息按需查看，不丢失。
+
+当前 R2a 只新增资源成员声明及返回句柄，`CollectionShell` 仍缺标题隐藏、搜索折叠、页签右侧和空态图标槽。已在会话请求澄清本轮共用文件归属；得到答复前只修改本组文件。
+
+### R2 已实施与接口
+
+- 技能分段：消费 `navigation.targets.targets.resources`，选择插件时只经 `navigation.open` 传递该不透明句柄。缺句柄时不显示无效的插件项，跳转失败保留当前内容并可重试；读取返回不影响技能目录状态。真实调用者为 `SkillCatalogPage`，没有平台或跨插件深引用。
+- 插件条目：两列无额外卡片填色的轻量条目；读取 `capability.icon` 的声明符号，未知或缺失图标显示首个完整 Unicode 字符。新增 calendar / pulse / microphone 三个通用语义映射，不按插件身份映射。
+- 条目操作：共用 `capabilityToggleAvailable` 判据；无固定、依赖、部署约束且有操作端口时显示开关，否则只显示管理。所有条目的标题仍打开详情，设置继续通过详情进入。固定启用、策略管理、依赖未启用、需要配置仅显示短状态；完整原因及命令拒绝明细移至可聚焦的 Tooltip，未丢失错误信息。描述单行截断，同时保留完整提示。
+- 来源筛选移入“添加插件”下拉的子菜单，已选项由 menu.selectedKeys 表达；平常只展示已安装与插件市场页签。发布草稿通过菜单进入，进入后保留可返回的已安装/市场页签。没有实际市场目录，所以仍不制造市场数量。
+- 公共接口未改变；新增本插件私有 `useResourceNavigation` 和本 App 功能私有 `capabilityToggleAvailable` / `capabilityGlyphOf`，均有真实调用者。
+
+### R2 未完成与明确交接
+
+用户此前约束“共用壳/原语只由 R1a 修改”仍适用，而 R2a 回执中新增的是分段数据声明和资源返回句柄，不包括页头呈现接口。为避免越权，已请求澄清本轮是否可补齐以下最小接口，尚未得到答复，因此没有修改共用壳或工作栏：
+
+- `CollectionShell.headingPresentation?: 'section' | 'toolbar' | 'hidden'`：隐藏时保留可访问页面名称；自动化与文件的单一标题在 toolbar，与操作同行；分段页面不再重复显示标题。
+- `CollectionShell.searchPresentation?: 'field' | 'expandable'`：缺省兼容现有消费者；展开搜索在点击后聚焦，Esc 清空再收起，IME 组合输入期间不误收起。
+- `CollectionShell.tabActions?: ReactNode`：范围放在页签右侧；当前电脑/全局来自实际本机安装范围，远程不可用不制造设备项。
+- `CollectionShell.empty.icon?: ReactNode`：允许本组贡献真实语义图标排；空态主按钮只连接已有导入或浏览动作。
+- 宿主工作栏的通用标题 ownership 参数：仅对明确由页面拥有页头的路由撤去重复标题，保留二级配置返回、断连提示和原生拖动区域，不能无条件删除全部插件页工作栏。
+
+因此，R2 尚未完成重复标题删除、图标点击展开搜索、页签右侧范围、技能图标排空态，以及其他四页单一页头。自动化/智能体/文件/日历已按 `ours2` 亮暗复核，但本轮不为绕过共用接口而复制一套壳或深层 CSS 隐藏内部节点；完整视觉结果等待接口归属答复和指挥新截图。
+
+### R2 验证记录
+
+- `pnpm --filter @topos/app test test/features/capabilities/ui/installed-plugin-card.test.tsx test/features/capabilities/ui/plugin-management-wire.test.tsx`：共8例，新增5例覆盖真实启停、标题详情入口，以及固定/被依赖/部署策略/依赖停用四种约束下只能管理。
+- `pnpm --filter @topos/plugin-skill test test/surface/resource-navigation.test.tsx test/surface/catalog-states.test.tsx test/surface/catalog-workflow.test.tsx`：3文件5例通过；新增2例覆盖句柄跳转/失败重试与缺句柄不发请求。
+- App 与技能包的 `typecheck`、`lint` 通过；本次没有修改其他四包，不额外运行它们的全包测试。
+- `pnpm --filter @topos/plugin-skill build`：退出码0，产物已重建；日志 `/tmp/r2b-skill-build.log`。
+- Impeccable 对本轮三个页面目标机械扫描返回 `[]`；`git diff --check` 通过。
+- `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`：`PASS check#r20261127041929596-f3f5fb tier=delta`，退出码0，无 next。
+- 额外边界检查：`pnpm --filter @topos/plugin-acceptance test test/package/platform-plugin-ownership.test.ts test/package/platform-neutral-vocabulary.test.ts test/package/plugin-cross-package-boundary.test.ts`：43例通过、2例失败。两条失败同源于基线文件 `packages/topos-app/test/features/models/ui/models-settings-page.test.tsx` 的“扫描本机”字面量；`git show HEAD:<该路径>` 已确认原提交含该字面量，且本轮该文件 diff 为空。属于模型组范围，未改守卫或扩大修复范围。
+- 本轮不改核心运行时、协议或存储；未跑全仓测试，未 commit / push。新视觉仍须指挥复核1280×800亮暗、窄窗与键盘路径。
+
+### R2 共用接口续做裁决与事前目标
+
+用户明确授权本片修改共用集合壳，覆盖此前文件归属限制，并要求补完全部集合页。将实施上节已列出的 headingPresentation、searchPresentation、tabActions、empty.icons；旧消费者缺省行为保持兼容。页头去重通过通用 `headingOwner: surface` 的整页 route 清单声明接通到宿主，避免按插件身份分支，也不无条件移除其他路由标题；离线提示和配置二级页的返回继续保留。插件/技能隐藏重复标题并保留可访问名称；自动化/文件标题与搜索动作同行；智能体在外层页头保留一份标题与创建，内部目录不重复；日历页头与范围各只有一处。目标图仍为已确认 Cindy 截图与本回执 R2 事前对照。
+
+### R2 续做实施结果（替代上文未完成状态）
+
+用户授权后，共用接口与全部本组接线已落地；此前“等待归属答复”的状态结束。
+
+- `CollectionShell` 增加 headingPresentation / headingCount / searchPresentation / tabActions / empty.icons。缺省仍为旧式标题与输入框；分段页面使用 hidden，只保留区域可访问名称，不重复绘制可见标题。搜索默认图标，展开后聚焦，组合输入期间 Esc 不截断输入；第一次 Esc 清空、第二次收起并归还触发器焦点。详情返回保持查询、列表、滚动和原条目焦点。空态图标排只收贡献者提供的 ReactNode，不枚举具体贡献。
+- 页头 ownership 新增 `headingOwner?: 'surface'`，仅允许 route + page。声明→宿主原样目录投影→App DTO→当前路由派生→WorkspaceHeader 真实贯通。五个本组路由声明该字段；平台资源页遵循相同规则。旧路由未声明时仍有宿主标题；断连提示和配置子页返回保留。工具行保留原生拖动标记，没有删除公共标题栏或窗口控件。
+- 插件：只有左侧声明式资源分段、右侧搜索图标/发布/添加；无两层重复标题与说明。页签右侧显示真实的当前电脑全局安装范围，来源在添加下拉。已安装数量来自目录；市场没有服务，明确显示“未连接”，不编造市场数量。空态提供中性图标排和真实操作。
+- 技能：使用同一资源分段，搜索与导入在页头；范围、工作区及排序在页签右侧；只在已读取的当前来源上显示真实数量。空态使用语义图标排和导入主按钮，远程未连接时保留切回本地的范围选择。旧的重复标题/说明与额外页边距已撤去。
+- 自动化：标题、真实总数、搜索与新建处于同一页头；页签不再重复同一总数。左列表右详情保留；锁屏开关在运行设置组；空态紧凑。未重写调度逻辑。
+- 智能体：外层只有一份标题与当前创建动作，内层目录标题说明撤去，搜索可展开；页签、数量、详情、编辑和启动能力保留。
+- 文件：标题与可展开搜索同一行，类型/数量/选择移到工具插槽，保留表格选择、预览、搜索边界和真实空态。
+- 日历：自身页头成为唯一标题，保留视图、同步、新建、状态筛选、提醒和真实月格；撤去叠加页边距，页头保留拖动标记。
+- 已更新 `s1-interfaces.md` 与 `r1-a.md`，不再需要 R1a 重复实现接口。
+
+### 两条边界失败的主干对照与修正
+
+上轮“基线”指当前分支 HEAD，**不能等同主干**。本次实际导出本地 `main` 完整源码到 `/tmp/topos-r2b-main-76b54dbee`，提交为 `76b54dbee9622bef9e8e22b5dbdb903d765408e2`；复用本机已安装依赖，执行同样三个边界文件，结果 **45/45 通过**。日志 `/tmp/r2b-main-boundary.log`。没有联网刷新主干，因此结论限于本地 main 这个确切提交。
+
+当前分支失败文件为：
+
+1. `packages/topos-plugin-acceptance/test/package/platform-plugin-ownership.test.ts`，稳定标识零侵入断言。
+2. `packages/topos-plugin-acceptance/test/package/platform-neutral-vocabulary.test.ts`，平台词汇零侵入断言。
+
+两者都指向 `packages/topos-app/test/features/models/ui/models-settings-page.test.tsx` 的测试名称“扫描本机”。主干不含这个新增文件。这是集成分支引入的测试命名问题，不是主干遗留。本片仅将该名称改为“读取本地配置”，没有改变夹具、行为或断言，没有修改守卫。修正后当前分支三个边界文件45例全部通过；加上发行清单契约4例，本轮边界共49例通过。
+
+### 续做验证与变异
+
+- 公共清单字段先红后绿：`pnpm --filter @topos/plugin-contract test test/route-nav-placement.test.ts`，新增正向用例修复前因未知字段失败，修复后16例通过；含旧声明兼容、非法值/槽/布局拒收。
+- 变异1：临时删掉清单页头字段解析调用，上述16例中 **4例失败**；变异2：临时取消宿主对页面页头归属的消费，App真实投影/页头测试 **1例失败**。两处均使用字节备份、finally逐字节还原；恢复后清单16例与App交互/页头3例再次通过。日志 `/tmp/r2b-contract-mutation.log`、`/tmp/r2b-heading-mutation.log`。
+- App：`pnpm --filter @topos/app test test/shared/ui/collection-interactions.test.tsx test/app/composition/page-heading-owner.test.tsx test/features/capabilities/ui/installed-plugin-card.test.tsx test/features/capabilities/ui/plugin-management-wire.test.tsx test/app/composition/navigation-placement.test.tsx test/features/models/ui/models-settings-page.test.tsx`：6文件16例通过；包含展开/焦点、IME/Esc、详情返回、默认标题兼容、断连/配置子页保留与既有安装链。
+- 技能3文件5例、自动化1文件4例、日历1文件2例、文件1文件4例、智能体目录1文件12例通过，命令与上文一致。连同清单16例和边界49例，本轮受影响用例共 **108例**（不重复计恢复后的复跑，也不计主干45例）。
+- 本轮新增共享接口先构建 `@topos/ui` 与 `@topos/plugin-contract`，再做消费者 typecheck/build；未将旧 dist 的类型错误当成源代码缺陷，也未修改依赖或 lockfile。
+
+亮暗与窄窗、原生材质、减少透明/动态、真实空态和键盘操作仍需指挥重新截图/真机验收；代码和测试通过不代表实机视觉已通过。没有 commit / push。
+
+最终检查：受影响8包（ui、app、plugin-contract、plugin-skill、plugin-team、plugin-automation、plugin-artifact、plugin-calendar）typecheck/lint 均通过。UI、契约与五个资源贡献均已成功构建，构建日志 `/tmp/r2b-ui-build.log`、`/tmp/r2b-resources-build.log`；其余构建仅有已存在的打包提示，没有改阈值。最终 Impeccable 扫描返回 `[]`（`/tmp/r2b-final-design-detect.json`），新增 TSX/CSS 行没有颜色字面量，`git diff --check` 通过。Sumi 为 `PASS check#r20261127043353768-b75c27 tier=delta`，退出码0、无next，仅5条受保护路径信息项。

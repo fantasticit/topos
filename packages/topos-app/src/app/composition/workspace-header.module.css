@@ -1,0 +1,5 @@
+.disconnected {
+  padding: 12px var(--space-page-inline);
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}

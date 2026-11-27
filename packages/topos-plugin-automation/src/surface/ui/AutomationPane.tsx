@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, ArrowsClockwise, Play } from '@phosphor-icons/react';
+import { Plus, ArrowsClockwise, Play, Timer } from '@phosphor-icons/react';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import {
   ActionButton,
@@ -107,6 +107,9 @@ export function AutomationPane(props: PaneProps) {
       ) : null}
       <CollectionShell
         title="自动化"
+        headingPresentation="toolbar"
+        headingCount={port.tasks.length}
+        searchPresentation="expandable"
         query={query}
         onQuery={setQuery}
         layout="rows"
@@ -114,7 +117,7 @@ export function AutomationPane(props: PaneProps) {
           label: '自动化视图',
           value: tab,
           items: [
-            { id: 'tasks', label: '全部自动化', count: port.tasks.length },
+            { id: 'tasks', label: '全部自动化' },
             { id: 'templates', label: '任务模板' },
             { id: 'runs', label: '运行记录' },
           ],
@@ -149,6 +152,7 @@ export function AutomationPane(props: PaneProps) {
         empty={{
           title: tab === 'runs' ? '暂无运行记录' : '尚无自动化',
           description: '新建自动化，设置任务内容和执行时间。',
+          icons: [<Timer key="timer" size={28} />],
         }}
         error={{ message: port.error, retry: () => port.onRefresh?.() }}
       >

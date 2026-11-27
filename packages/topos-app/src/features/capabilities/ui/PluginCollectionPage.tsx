@@ -1,5 +1,6 @@
 import { Select } from 'antd';
-import { CaretDown, Plus, UploadSimple } from '@phosphor-icons/react';
+import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
+import { CaretDown, Package, Plug, Plus, PuzzlePiece, UploadSimple } from '@phosphor-icons/react';
 import { ActionButton, AnchoredMenu, CollectionShell } from '@topos/ui/v6.js';
 import { useCallback, useState } from 'react';
 import {
@@ -110,6 +111,16 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
     <section className={styles.page} data-view="plugins">
       <CollectionShell
         title="插件"
+        headingPresentation="hidden"
+        searchPresentation="expandable"
+        tabActions={
+          <Select
+            aria-label="安装范围"
+            variant="borderless"
+            value="global"
+            options={[{ value: 'global', label: '当前电脑 / 全局' }]}
+          />
+        }
         query={query}
         onQuery={setQuery}
         segments={{
@@ -127,33 +138,20 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           value: tab,
           items: [
             { id: 'installed', label: '已安装', count: installedCount },
-            { id: 'market', label: '插件市场' },
-            { id: 'drafts', label: '发布草稿' },
+            {
+              id: 'market',
+              label: (
+                <>
+                  插件市场 <span className={styles.shortStatus}>未连接</span>
+                </>
+              ),
+            },
+            ...(tab === 'drafts' ? [{ id: 'drafts', label: '发布草稿' }] : []),
           ],
           onChange: setTab,
         }}
         actions={
           <div className={styles.actions}>
-            {tab === 'drafts' ? null : (
-              <Select
-                aria-label="插件来源"
-                variant="borderless"
-                value={tab === 'installed' ? source : marketSource}
-                onChange={tab === 'installed' ? setSource : setMarketSource}
-                options={
-                  tab === 'installed'
-                    ? [
-                        { value: 'all', label: '全部来源' },
-                        { value: 'bundled', label: '随应用提供' },
-                        { value: 'local', label: '本地安装' },
-                      ]
-                    : [
-                        { value: 'all', label: '全部来源' },
-                        { value: 'community', label: '社区来源' },
-                      ]
-                }
-              />
-            )}
             <ActionButton
               emphasis="tool"
               icon={<UploadSimple size={16} />}
@@ -167,12 +165,35 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             </ActionButton>
             <AnchoredMenu
               menu={{
+                selectable: true,
+                selectedKeys: [`filter:${tab === 'market' ? marketSource : source}`],
                 items: [
                   { key: 'market', label: '浏览插件目录' },
                   { key: 'source', label: '通过来源链接' },
                   { key: 'local', label: '从本地目录安装' },
+                  { type: 'divider' },
+                  { key: 'drafts', label: '发布草稿' },
+                  {
+                    key: 'filter',
+                    label: '来源筛选',
+                    children: [
+                      { key: 'filter:all', label: '全部来源' },
+                      ...(tab === 'market'
+                        ? [{ key: 'filter:community', label: '社区来源' }]
+                        : [
+                            { key: 'filter:bundled', label: '随应用提供' },
+                            { key: 'filter:local', label: '本地安装' },
+                          ]),
+                    ],
+                  },
                 ],
                 onClick: ({ key }) => {
+                  if (key.startsWith('filter:')) {
+                    (tab === 'market' ? setMarketSource : setSource)(key.slice(7));
+                  }
+                  if (key === 'drafts') {
+                    setTab('drafts');
+                  }
                   if (key === 'market') {
                     setTab('market');
                   }
@@ -199,7 +220,12 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           sorted.length + matchedReceipts.length + (receipts.status === 'error' ? 1 : 0),
         )}
         empty={{
-          title: '还没有安装插件',
+          title: '尚未安装插件',
+          icons: [
+            <Plug key="connection" size={28} />,
+            <Package key="package" size={28} />,
+            <PuzzlePiece key="extension" size={28} />,
+          ],
           description: '可浏览目录或检查完整的本地插件目录。',
           action: (
             <ActionButton
@@ -277,21 +303,32 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           ) : null}
           {tab === 'market' ? (
             <>
-              <div className={styles.disconnected} role="status">
-                <h2>插件目录尚未连接</h2>
-                <p>
-                  目前无法获取{marketSource === 'community' ? '社区' : '外部'}
-                  插件列表。可保存来源草稿，或检查本地插件目录后安装。
-                </p>
-                <div className={styles.actions}>
-                  <ActionButton disabled={bridge === undefined} onClick={newSource}>
-                    添加来源
-                  </ActionButton>
-                  <ActionButton disabled={bridge === undefined} onClick={() => setImporting(true)}>
-                    检查本地目录
-                  </ActionButton>
-                </div>
-              </div>
+              <EmptyState
+                title="插件目录尚未连接"
+                icons={[
+                  <Plug key="connection" size={28} />,
+                  <Package key="package" size={28} />,
+                  <PuzzlePiece key="extension" size={28} />,
+                ]}
+                description={`目前无法获取${marketSource === 'community' ? '社区' : '外部'}插件列表。可添加来源草稿或检查本地目录。`}
+                action={
+                  <div className={styles.actions}>
+                    <ActionButton
+                      emphasis="primary"
+                      disabled={bridge === undefined}
+                      onClick={newSource}
+                    >
+                      添加来源
+                    </ActionButton>
+                    <ActionButton
+                      disabled={bridge === undefined}
+                      onClick={() => setImporting(true)}
+                    >
+                      检查本地目录
+                    </ActionButton>
+                  </div>
+                }
+              />
             </>
           ) : null}
           {/* 草稿编辑器不随集合载入状态卸载，冲突回读也保留用户输入。 */}

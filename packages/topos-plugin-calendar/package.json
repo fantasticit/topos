@@ -97,6 +97,7 @@
         {
           "id": "personal-calendar",
           "layout": "page",
+          "headingOwner": "surface",
           "title": "日历",
           "slot": "route",
           "execution": "embedded",

@@ -46,7 +46,7 @@ describe('模型来源身份', () => {
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });
-  it('更多菜单经真实入口扫描本机配置，不提交导入或修改来源', async () => {
+  it('更多菜单经真实入口读取本地配置，不提交导入或修改来源', async () => {
     const run = vi.fn(async (method: string) =>
       method === 'model.presentation.get'
         ? { revision: 0, grouping: 'provider', sourceOrder: [], hiddenProfileIds: [], groups: [] }

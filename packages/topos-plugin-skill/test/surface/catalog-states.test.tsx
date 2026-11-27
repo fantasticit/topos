@@ -29,7 +29,12 @@ const item = {
 function view(callControl: ReturnType<typeof vi.fn>) {
   return render(
     <SkillCatalogPage
-      client={{ callControl } as unknown as PluginSurfaceClient}
+      client={
+        {
+          callControl,
+          call: vi.fn().mockResolvedValue({ targets: {} }),
+        } as unknown as PluginSurfaceClient
+      }
       listing={{ currentWorkspaceId: 'w1', workspaces: [{ id: 'w1', name: '工作区' }] }}
     />,
   );

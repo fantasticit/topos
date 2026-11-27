@@ -513,6 +513,7 @@ export function AppWorkspace(props: AppProps) {
                 header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
                   <WorkspaceHeader
                     connected={live.connected}
+                    surfaceOwnsHeading={pluginRoute.headingOwner === 'surface'}
                     {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
                     subpage={configCrumb}
                     current={current}

@@ -293,7 +293,7 @@ export function CalendarPage({
           }}
         />
       ) : null}
-      <header className={styles.toolbar}>
+      <header className={styles.toolbar} data-tauri-drag-region>
         <h1>日历</h1>
         {actions}
       </header>

@@ -91,3 +91,9 @@ if (handle !== undefined) {
 - 受影响13包的 typecheck/lint 通过：app、plugin-contract、plugin-acceptance、core，以及 connector-github、plugin-app-theme、plugin-artifact、plugin-automation、plugin-calendar、plugin-memory、plugin-skill、plugin-team、plugin-voice-input。只跑上述相关 Vitest，未跑全仓测试。
 - 变异1：资源成员判据故意改回 primary，导航接线3例中1例失败；变异2：删除设置排序，另1例失败；均逐字节还原，还原后3例通过。日志 `/tmp/r2a-resources-mutation.log`、`/tmp/r2a-settings-mutation.log`。
 - Impeccable 对本轮导航控件与图标的机械扫描返回空列表，无命中。`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 已 PASS（delta，`r20261127041126961-f45a08`）；只有受保护路径 info，无阻断项。未重新截图；亮暗、窄窗菜单锚定/键盘路径和原生窗口仍由指挥实机复核。
+
+### R2 集合壳接口续补（R1b，用户明确授权）
+
+R1b 已在原有声明式资源分段之外补齐共用 `CollectionShell.headingPresentation`、`headingCount`、`searchPresentation`、`tabActions` 和 `empty.icons`。用法与兼容规则见 [S1 接口补充](s1-interfaces.md#r2-集合页头补充接口r1b2026-11-26)。搜索展开、组合输入、Esc、详情返回焦点由共用件处理；各贡献继续拥有查询、范围、排序及实际数据。
+
+页面去重新增显式 `headingOwner: surface` 的 route + page 声明，链路为清单解析→宿主目录→App DTO→当前路由→WorkspaceHeader。旧路由缺省行为不变，配置子页与离线提示保留；不按贡献 id 或标题判断。实施和主干边界核验结果见 [R1b 回执](r1-b.md)。此前 R1b 所列共用接口阻塞由本次续补替代，不再需要 R1a 另做一套接口。

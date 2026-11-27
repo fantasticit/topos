@@ -63,7 +63,8 @@ export function OwnerSummonCatalog(props: {
     <CollectionShell
       layout="rows"
       title="智能体"
-      description="使用默认伙伴，或维护适合当前工作的指令与能力。"
+      headingPresentation="hidden"
+      searchPresentation="expandable"
       query={query}
       onQuery={setQuery}
       status={status}

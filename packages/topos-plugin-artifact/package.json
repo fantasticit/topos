@@ -138,6 +138,7 @@
           "icon": "books",
           "slot": "route",
           "layout": "page",
+          "headingOwner": "surface",
           "entry": "dist/surface-app/index.html",
           "lifecycle": "runtime"
         }

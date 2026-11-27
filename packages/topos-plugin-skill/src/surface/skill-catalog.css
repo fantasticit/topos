@@ -1,7 +1,7 @@
 .skill-v6-page {
   height: 100%;
   min-height: 0;
-  padding: var(--space-page-title-block) var(--space-page-inline);
+  padding: 0;
   max-width: 920px;
   margin-inline: auto;
   box-sizing: border-box;
@@ -175,7 +175,7 @@
 }
 @media (max-width: 580px) {
   .skill-v6-page {
-    padding: 12px;
+    padding: 0;
   }
   .skill-reader-layout {
     grid-template-columns: 118px minmax(0, 1fr);

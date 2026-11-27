@@ -154,6 +154,7 @@
           "icon": "users-round",
           "slot": "route",
           "layout": "page",
+          "headingOwner": "surface",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded"
