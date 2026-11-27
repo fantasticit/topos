@@ -1,0 +1,564 @@
+{
+  "sourceArchive": "meyli-brand-kit.zip",
+  "sourceArchiveSha256": "ceff25e150656c9dc4d7a9943958a9bec8dc98bd849ad766651a8fbd73fe2f61",
+  "sourceManifestChecks": 153,
+  "sourceManifestMismatches": [],
+  "inheritedAssets": [
+    {
+      "path": "logos/meyli-mark-ink.svg",
+      "sha256": "bc0c227221d4a2e674844978e5e29507533d8c6194fdbaaf84db21ecb50c352a",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-black.png",
+      "sha256": "5e836a2c6d5908032bc5c22e218bb3c9baaf2970ed4f2d29c5d3fdafdeeb10f6",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-cream.svg",
+      "sha256": "e1842dbd3cfb553b1c64b051d5102d0044a7051f2b5a74bb93ac2f8ad63ebec3",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-dark.png",
+      "sha256": "fa12b1c354041adc068dc88da1209646878e03026d192042d3ba725183554b84",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-sage.svg",
+      "sha256": "4e35db6e9de0aaf2d023a8aae5d60280ba7fbddc9f494666beecab670bd16740",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-white.png",
+      "sha256": "04f48e02a92700e4baab6f49ad5e43a6388afd88fd76daecaab80dcd20595555",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-sage.svg",
+      "sha256": "51a30ed90c53eedae861c7df242a38d51ae38bc170d3c020d923944b7099fb4d",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-white.svg",
+      "sha256": "d6f9c0b9060ab6646cc818180c1979db6447c45739ace47c138cc2e68306603a",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-cream.png",
+      "sha256": "dcbcbf523e7f0565bf34c0a708c0705f5abb609e4013bbb477340b49ce95f7f3",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-dark.svg",
+      "sha256": "495982c4bf092a348fc8844675d7b1fb727306698c78fceab1f96bf4fa123581",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-white.svg",
+      "sha256": "7526d82db2ed8befaf6a4bfed50cdf95f263b493cf27d26a7003a30c9c9b83a9",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-dark.png",
+      "sha256": "4d2029a9c59cd91315f304775d6334cd33b5932f6b03b57706fc1ea2c68ef716",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-cream.svg",
+      "sha256": "c0ef735f3e6ee61209396fce4ec249930dab283e4a191291bd5a7de74a628de3",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-white.png",
+      "sha256": "e3a2b2cbdf172e366f2b8441aed6828c991a8df38917582feeb469cfa53212c1",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-dark.svg",
+      "sha256": "ae0536a0b877c9cf4b111245ad8beba0f005260dcfca6236a7f7d438d01a11d7",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-white.svg",
+      "sha256": "52c7e2d2f5a19cfd68bd6656ae71e85d5be4528d22add4f13439e252468847c5",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-dark.svg",
+      "sha256": "1bcae5e6a6b8b879ae9b3c5a87dbf8ddc4c575a85b5c7155fef1170b9bf87980",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-cream.png",
+      "sha256": "71b5a07be6fe0160eb796726c77d6ec710b33eb2261eb0bdbb1affa4906f7614",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-black.svg",
+      "sha256": "1280c0696ecb953b670e2defa01143d6917e5182c17e0142336eea8567e08046",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-sage.svg",
+      "sha256": "1513a097f4d74b7834acd65bb3f6945b81bf7aadf7569cd43cee635169746d82",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-cream.svg",
+      "sha256": "05b44db36fab7f24220e7db43e26cfc9722fec5b84afc17d8048d0f992629bd7",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-ink.png",
+      "sha256": "7cdc6a50fb7608565f1b5e2956cee5571d5a913849cbad2faa588b779e43122a",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-forest.png",
+      "sha256": "1f11191751c17f994ea164b6aff1fe1eb59deee2fba354622976401fe00981a0",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-forest.png",
+      "sha256": "2a930338da4f110392718f497338609dde2dd055dae7f386cdca55e04f931008",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-white.png",
+      "sha256": "2625bc7f408dd0ce98ef84a3e4bed831f152ec1d0659766f9196d3a4c8afa659",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-black.png",
+      "sha256": "22314a450bc62ae2b73b27b45aac23951a296ace492967b6179548e871295859",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-ink.svg",
+      "sha256": "84e04867d5ad59bf374828efdbd17dda4a6f5a3646c8062b216ea76909767aee",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-cream.png",
+      "sha256": "4c518aa6b5c1e0c87c073802373a182f2b4af481d24ef9a11a78d64cb6f6c9a2",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-dark.svg",
+      "sha256": "c63de81b20009940258f4d696d4f854031e4ce3097b78b824544f8a959c3a1a8",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-black.svg",
+      "sha256": "3b7bdc822cb10c377fa966daaac1ed3ac4e09a03d0ab08901667494e615ca1f0",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-ink.svg",
+      "sha256": "47c5c2658277d3bfb3036bd7a27d696b4c931083eea7c5437b56992c4fcb3664",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-ink.png",
+      "sha256": "b22e9a3b489ced9f09824aa050a597cb81c05a9ca8a6f4ef383f054f4c798d07",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-forest.svg",
+      "sha256": "71e8865567884d58c8a20c26e171a92d22ffec51614dab8b48b95bee1507b129",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-forest.png",
+      "sha256": "b59cc45db0903c1a5534940bfed9c5e8d6e2d4552d24fca5f40dba858ecddab6",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-black.svg",
+      "sha256": "ab0a827f0fbaab11f8f162dd7ab0d38ebf460d8833a0957bac30648386c10851",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-ink.svg",
+      "sha256": "9d689fe130b91e48b6fed767ef9d5713af861ae6a5ae4d40113cc0ac160cfb81",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-black.png",
+      "sha256": "851aaa8b819fdba416a968f8120eb17d23b5c4c82c36caef2b732d92695bca9a",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-dark.png",
+      "sha256": "c40614b02d0f67241ed94f930946385456440492c3a30fe01df928fc2819a1cd",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-cream.svg",
+      "sha256": "72d0648d8268b36fea0a6722e789e8e6727eeb3d53abb21560e396342709f152",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-sage.svg",
+      "sha256": "2a4d127ad4068d239e5c096764d18a360b82db3b8512c5c6b04b673930b456bd",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-ink.png",
+      "sha256": "a7aefa8ab1bb193222dc8798003853b68dd46aea06d340887406534b543b193c",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-mark-black.svg",
+      "sha256": "d30d82a1c18bdf18c1ba6482c76906c9185265d9484551c5533cd8f3b8d63a50",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-lockup-forest.svg",
+      "sha256": "6bccb0f0c21b63b6c3ccb0ee01939dd9902cf7581f3c21cdc10600594432eeff",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-white.svg",
+      "sha256": "a56b874d0d67f9eb752193fd39a129428f81515cbf60ab760aff6574944895c2",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-chinese-forest.svg",
+      "sha256": "1f5f6806d960585e24ca4c4530785c914be0f3bbdf676277e5b8079c999acfcd",
+      "unchanged": true
+    },
+    {
+      "path": "logos/meyli-wordmark-forest.svg",
+      "sha256": "efed5a4a732d68501d0b6af0612e63715edb2246859893e379b4cb13a9c4d63a",
+      "unchanged": true
+    },
+    {
+      "path": "icons/meyli-tray-dark.svg",
+      "sha256": "7c3058f4a47f8500f49cf73b51c3c12cbdfae429baa48aa945045bb986c0a012",
+      "unchanged": true
+    },
+    {
+      "path": "icons/favicon.ico",
+      "sha256": "dbbe47781d26c41d043be99440c4930632bae3294115cd1d123023c5594d0f15",
+      "unchanged": true
+    },
+    {
+      "path": "icons/apple-touch-icon.png",
+      "sha256": "4ef6348bbc6d2d553ec78fdd11fc4e375fc33b783ce3e0c4c3e88746e4472fa6",
+      "unchanged": true
+    },
+    {
+      "path": "icons/meyli-tray-light.svg",
+      "sha256": "912335da14933ac279f154003176e01e6b6b1549e1a67ee66769b71c2815879a",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.icns",
+      "sha256": "d1edc2e371ba8417aa672b7266f5a50a15fc0890d7b53fca1b388e45f25dfe65",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_32x32@2x.png",
+      "sha256": "035a755f6c1d825fdd680bc445c74a3d10d63ab8c3287af14936241a609852e5",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_128x128.png",
+      "sha256": "f331c34a53f19dd638f3ec21c9c35c7b6acd9426e06090bf394aa52876f55170",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_256x256@2x.png",
+      "sha256": "f233462416d532108dcccc984b6ddbbc93347253231fc98892bf1a8eadaadc20",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_32x32.png",
+      "sha256": "fb7430ef8e34c3c660ea338188146c097568f2ca2f559e765c94bc882b0a5a46",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_512x512.png",
+      "sha256": "f233462416d532108dcccc984b6ddbbc93347253231fc98892bf1a8eadaadc20",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_16x16.png",
+      "sha256": "f169affab6c3c097412788890c6910ba32e4c935aed9ac6f4a40919bec4544c5",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_16x16@2x.png",
+      "sha256": "fb7430ef8e34c3c660ea338188146c097568f2ca2f559e765c94bc882b0a5a46",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_128x128@2x.png",
+      "sha256": "8ebfc6abe7befb444ba09b4c1f89d9aa0698d5ba80055529223ffb744c78e889",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_512x512@2x.png",
+      "sha256": "a107283b909dee3629c73e73b228a31901e18a653fb9dc63efa1667f43916a98",
+      "unchanged": true
+    },
+    {
+      "path": "icons/macos/meyli.iconset/icon_256x256.png",
+      "sha256": "8ebfc6abe7befb444ba09b4c1f89d9aa0698d5ba80055529223ffb744c78e889",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-180.png",
+      "sha256": "4ef6348bbc6d2d553ec78fdd11fc4e375fc33b783ce3e0c4c3e88746e4472fa6",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-24.png",
+      "sha256": "07deb0a51523fce9e16aaa0e614925e4caedce9bdabb2d283b0514557a3b3b9c",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-16.png",
+      "sha256": "d648698b964145f24672d927676b9f19a0ca7fd77ed555c39e7cc502afc588ca",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-32.png",
+      "sha256": "fb7430ef8e34c3c660ea338188146c097568f2ca2f559e765c94bc882b0a5a46",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-192.png",
+      "sha256": "91589b1c1990b1239f960beb4c135a106b281bca34b0156dc6c657cfbdcbfe85",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-44.png",
+      "sha256": "d5379d66e578a7c062ddf668a373c52b8eaa23da32bf084f6336a4b1f844e531",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-144.png",
+      "sha256": "2e49bd74a82631465ceb6784553a26906090aa3301dabee3b63d243949cd44ea",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-152.png",
+      "sha256": "c247efa3b6411c6abf0a3cf0a3de42f74265b1ed8dbe70907f908bb482ff521e",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-20.png",
+      "sha256": "898db505ba555df32316648fb3fb75b29024f751a1285dee8b99500cec9a5657",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-256.png",
+      "sha256": "8ebfc6abe7befb444ba09b4c1f89d9aa0698d5ba80055529223ffb744c78e889",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-48.png",
+      "sha256": "63ba9b2895eecfd30cfd038d695ffbb8e3574eac20b9cc121a36c0574779e258",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-120.png",
+      "sha256": "5abe74359f92e0a90893ded53bb85fb5a587627c1723422e7f9b0ffa97cedde2",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-22.png",
+      "sha256": "bd56f6d4465f2d1860e745601902300e4b54a79270474078644f11ec98803062",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-87.png",
+      "sha256": "629327c1cf7e0a3cefba8b42bd6ae64806f969f37b830468cee53f5e6f766c08",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-96.png",
+      "sha256": "a0c855e59c3748cd22629824e0cc8859f138e3e70b656daa3cae4d53174efe4b",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-32.png",
+      "sha256": "253db689c8cff19d37ec47c6af3c650ad0d7213b6ab8ab7f75f68d171d2c2df9",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-40.png",
+      "sha256": "9dee7895f90d6e7245f53cc2ff01583601a1d6cc9d2a22b8de9d220214e6d1ad",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-24.png",
+      "sha256": "5d6c360bc994845e80afab5d35e7164bb4b556159c85bd80bf423004da9558c6",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-80.png",
+      "sha256": "8c09f10aca8dcb8de84ecc3e2bb9a57830cf7584636c10b8e2b86024b6555f29",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-128.png",
+      "sha256": "f331c34a53f19dd638f3ec21c9c35c7b6acd9426e06090bf394aa52876f55170",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-512.png",
+      "sha256": "f233462416d532108dcccc984b6ddbbc93347253231fc98892bf1a8eadaadc20",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-16.png",
+      "sha256": "14c8137da7a43a414f98d893186314100fcab0f91abbe75b6354f1c76745f0c4",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-64.png",
+      "sha256": "035a755f6c1d825fdd680bc445c74a3d10d63ab8c3287af14936241a609852e5",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-58.png",
+      "sha256": "f32080fa5fea8e8b1b7a4c655099299d4941e53ffcbddc6ef9d04de0562297de",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-60.png",
+      "sha256": "fa6c501485b4ba9d69d3e6e7a12ea3b48f9a7ae067150b1604e13072ee2e051c",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-48.png",
+      "sha256": "8ab91f634ee47ec30f571f901685ff99dabc3192e7ae52f250c848d95350decc",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-44.png",
+      "sha256": "99d7fbaa5913fbbda19b540d332f339bc438911dc0ff6cd3526feaadb88a91a1",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-22.png",
+      "sha256": "b1afee00a3a824d41ebd0ffb1626ee065d26212e49b2dfd0c822da9a93769f5b",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-black-48.png",
+      "sha256": "dafe32e36485ecc03a4697427c011925924513dca1e2e6699e6f0bba48acd602",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-24.png",
+      "sha256": "dca0aae219ef0df641d5a734b1e48a5740bc8d2c74b655db99ac35a46f101e86",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-16.png",
+      "sha256": "f169affab6c3c097412788890c6910ba32e4c935aed9ac6f4a40919bec4544c5",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-1024.png",
+      "sha256": "a107283b909dee3629c73e73b228a31901e18a653fb9dc63efa1667f43916a98",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-167.png",
+      "sha256": "9479ab9cee513f9f9cc80165a6fc01d91b84776a99ce618b9b992f59b51954f4",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-29.png",
+      "sha256": "841069df253e5dc215cc7fdc6268d08ee7b821a8cdb2a8e129651acf42282ca8",
+      "unchanged": true
+    },
+    {
+      "path": "icons/png/meyli-tray-white-32.png",
+      "sha256": "268a50d3b66691da7f4b461666d22fc5810fb7558a247a80bbbbb2180cf00dbd",
+      "unchanged": true
+    },
+    {
+      "path": "icons/windows/meyli.ico",
+      "sha256": "db59ca57ae9f65fefa2eab17bbe212da00aece7cdc9957b3387257e2400e0f26",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/Inter-OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/Inter-Variable.ttf",
+      "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/NotoSansSC-OFL.txt",
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/NotoSansSC-UI.woff2",
+      "sha256": "709a09a01c4b34818908a436ec6c0aef171fb8f30ad53b0cf508bd57b7a4ab8b",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/BarlowCondensed-ExtraBold.woff2",
+      "sha256": "60bba3ed5528ab39ae187fd8df94c9b8183ce2243383bf0eeab2b1c3a148c651",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/Inter-Variable.woff2",
+      "sha256": "58ddae690373ccfd94d017f7d5526d4b982f680cc6935267b777c6c182bbc69d",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/NotoSansSC-Variable.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/BarlowCondensed-OFL.txt",
+      "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+      "unchanged": true
+    },
+    {
+      "path": "fonts/BarlowCondensed-ExtraBold.ttf",
+      "sha256": "724c9c25952d5f4a2d87185d9767aa006144c5f0d944dc05bf7d5d603551c260",
+      "unchanged": true
+    },
+    {
+      "path": "character/meyli-avatar-128.png",
+      "sha256": "f331c34a53f19dd638f3ec21c9c35c7b6acd9426e06090bf394aa52876f55170",
+      "unchanged": true
+    },
+    {
+      "path": "character/meyli-full-body.png",
+      "sha256": "0a9a59e360817b13e06a24cbd6359dec83c7621e84b935a06f290509a2957117",
+      "unchanged": true
+    }
+  ],
+  "newWork": [
+    "完整桌面页面/路由/状态与品牌整合",
+    "功能SVG与Sprite/映射",
+    "字体字符子集与语义主题/布局映射",
+    "品牌用法/图册/交互原型与验证"
+  ],
+  "notNewOriginalArt": [
+    "01人物、AppIcon母版",
+    "原包MEYLI/梅莉字标、独立m与组合",
+    "原包字体与系统图标"
+  ],
+  "notes": [
+    "图标格式不等于系统实装",
+    "人物不宣称全矢量；原包母版SVG含位图",
+    "没有生成新人物图像，也没有改写原图"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-26",
+  "reference_commit": "e7b087b3e2473408028e8edf3259539ecb7181be",
+  "reference": "https://github.com/makecindy/cindy",
+  "approved_icon": "上一轮 01 号：奶油白宽边 + 鼠尾草绿 + 深蓝短发动漫头像",
+  "image_generation": "内置 imagegen；新母版根据已选 01 重绘放大，保留方向，非原图逐像素裁切",
+  "character": "原始独立角色 PNG，保留柔和的光晕边缘；不作为像素级硬边抠图使用",
+  "wordmark": "Barlow Condensed ExtraBold 转曲与独立 M 叶形标记",
+  "ui": "Inter + Noto Sans SC，离线字体同包分发",
+  "scope": "独立素材与界面设计预览，不修改运行时、仓库品牌或发布应用"
+}

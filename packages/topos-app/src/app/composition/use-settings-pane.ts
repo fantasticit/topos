@@ -13,7 +13,7 @@ export function removedPaneNoticeOf(item: SettingsNavItem): string {
 }
 
 /**
- * 设置弹窗当前停在哪一格，外加「那一格消失了」时的回落与一次性提示；`open` 由关到开时回到 `initial`。
+ * 设置壳当前停在哪一格，外加「那一格消失了」时的回落与一次性提示；`open` 由关到开时回到 `initial`。
  *
  * 判据只读 `settledSettingsPane` 一处：导航变化（插件停用让一格整格撤下）时，右栏立刻按
  * 回落后的那一格画，不等下一帧；提示留到用户自己再点一格为止。
@@ -29,6 +29,11 @@ export function useSettingsPane(
   pick(pane: SettingsPane): void;
 } {
   const [picked, setPicked] = useState<SettingsPane>(initial);
+  const [requested, setRequested] = useState(initial);
+  if (requested !== initial) {
+    setRequested(initial);
+    setPicked(initial);
+  }
   const [notice, setNotice] = useState<string | undefined>(undefined);
   /*
    * 外壳首次打开后常驻（S3），初值不再随挂载重读：每一次由关到开都重新落到这次打开
