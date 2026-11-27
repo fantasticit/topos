@@ -22,7 +22,12 @@ interface Props {
 }
 
 type Item =
-  | { readonly kind: 'pane'; readonly pane: string; readonly surface: PluginCatalogSurface }
+  | {
+      readonly kind: 'pane';
+      readonly pane: string;
+      readonly parent?: string;
+      readonly surface: PluginCatalogSurface;
+    }
   | { readonly kind: 'diagnostics'; readonly surface: PluginCatalogSurface };
 
 /**
@@ -39,7 +44,14 @@ export function RetainedSettingsSurfaces(props: Props) {
       .flatMap((item) =>
         item.surface === undefined
           ? []
-          : [{ kind: 'pane' as const, pane: item.key, surface: item.surface }],
+          : [
+              {
+                kind: 'pane' as const,
+                pane: item.key,
+                ...(item.parent === undefined ? {} : { parent: item.parent }),
+                surface: item.surface,
+              },
+            ],
       ),
     ...activeCatalogSurfaces(props.catalog, 'settings')
       .filter((surface) => surface.settingsPlacement === 'diagnostics')
@@ -62,7 +74,9 @@ export function RetainedSettingsSurfaces(props: Props) {
   const active = props.open
     ? candidates
         .filter(({ value: { item } }) =>
-          item.kind === 'pane' ? item.pane === props.pane : props.pane === 'diagnostics',
+          item.kind === 'pane'
+            ? item.pane === props.pane || (item.parent === 'model' && props.pane === 'model')
+            : props.pane === 'diagnostics',
         )
         .map((candidate) => candidate.key)
     : [];
@@ -80,12 +94,17 @@ export function RetainedSettingsSurfaces(props: Props) {
         className={item.kind === 'pane' ? styles.retainedSettingsSurface : undefined}
       >
         {item.kind === 'pane' ? (
-          <PluginSettingsPane
-            surface={item.surface}
-            platform={platform}
-            visible={entry.visible}
-            onDismiss={props.onDismiss}
-          />
+          <section data-settings-section={item.pane} tabIndex={-1}>
+            {item.parent === 'model' && props.pane === 'model' ? (
+              <h2 className={styles.sectionTitle}>{item.surface.title}</h2>
+            ) : null}
+            <PluginSettingsPane
+              surface={item.surface}
+              platform={platform}
+              visible={entry.visible}
+              onDismiss={props.onDismiss}
+            />
+          </section>
         ) : (
           <section className={styles.diagnosticsSurface} data-plugin-diagnostics-surface="true">
             <PluginSurfaceHost

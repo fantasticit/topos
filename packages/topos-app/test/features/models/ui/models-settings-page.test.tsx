@@ -7,11 +7,7 @@ import { ModelSettingsProvider } from '@/features/models/application/model-setti
 afterEach(cleanup);
 describe('模型来源身份', () => {
   it('真实连接身份不与托管说明入口混用，编辑仍指向原连接', async () => {
-    const run = vi.fn(async (method: string) =>
-      method === 'model.presentation.get'
-        ? { revision: 0, grouping: 'provider', sourceOrder: [], hiddenProfileIds: [], groups: [] }
-        : {},
-    );
+    const run = vi.fn(modelResponse);
     render(
       <ModelSettingsProvider
         value={{
@@ -47,11 +43,7 @@ describe('模型来源身份', () => {
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });
   it('更多菜单经真实入口读取本地配置，不提交导入或修改来源', async () => {
-    const run = vi.fn(async (method: string) =>
-      method === 'model.presentation.get'
-        ? { revision: 0, grouping: 'provider', sourceOrder: [], hiddenProfileIds: [], groups: [] }
-        : [],
-    );
+    const run = vi.fn(modelResponse);
     render(
       <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
         <ModelsSettingsPage
@@ -74,3 +66,19 @@ describe('模型来源身份', () => {
     ).toBe(false);
   });
 });
+
+function modelResponse(method: string): Promise<unknown> {
+  if (method === 'model.presentation.get') {
+    return Promise.resolve({
+      revision: 0,
+      grouping: 'provider',
+      sourceOrder: [],
+      hiddenProfileIds: [],
+      groups: [],
+    });
+  }
+  if (method === 'auxiliary.route.get') {
+    return Promise.resolve({ revision: 0, value: { enabled: false, profileIds: [] } });
+  }
+  return Promise.resolve(method === 'model.auxiliary.list' ? { purposes: [] } : []);
+}

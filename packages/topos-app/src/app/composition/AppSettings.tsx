@@ -1,3 +1,5 @@
+import { Database, Plug } from 'lucide-react';
+import { PluginSettingsDirectory, TaskSettingsDirectory } from './SettingsDirectory.js';
 import { pluginConfigIdOf } from '@/features/capabilities/data/index.js';
 import { settingsTargetOf } from './settings-target.js';
 import { WorkspaceSettingsPage } from './workspace-settings-page.js';
@@ -151,7 +153,7 @@ export function AppSettings(props: AppSettingsProps) {
     (page) => !storagePages.some((owned) => owned.id === page.id),
   );
   const unsupplied = (page: { id: string }) => !supplied.some((one) => one.id === page.id);
-  const pages = defineSettingsPages(
+  const primaryPages = defineSettingsPages(
     SYSTEM_SETTINGS_PAGES.filter(unsupplied),
     taskSettingsPages.filter(unsupplied),
     MODEL_SETTINGS_PAGES.filter(unsupplied),
@@ -169,6 +171,43 @@ export function AppSettings(props: AppSettingsProps) {
       },
     ],
   );
+  const directoryItems = settingsNavOf(availablePanes(props), [], primaryPages).flatMap(
+    (group) => group.items,
+  );
+  const pages = defineSettingsPages(primaryPages, [
+    {
+      id: 'plugins',
+      icon: <Plug size={15} strokeWidth={1.8} />,
+      title: '插件',
+      description: '管理已安装插件提供的设置',
+      group: 'data-security',
+      order: 85,
+      component: () => (
+        <PluginSettingsDirectory
+          catalog={props.pluginCatalog ?? []}
+          configure={(pluginId) =>
+            dispatch({
+              type: 'open-plugin-config',
+              pluginId,
+              returnSettings: { pane: 'plugins', title: '插件' },
+            })
+          }
+        />
+      ),
+    },
+    {
+      id: 'task-management',
+      icon: <Database size={15} strokeWidth={1.8} />,
+      title: '任务管理',
+      description: '任务历史、导入与运行提醒',
+      group: 'data-security',
+      order: 50,
+      keywords: ['已归档', '任务导入', '自动归档', '任务状态浮窗', '自动操作'],
+      component: (context) => (
+        <TaskSettingsDirectory items={directoryItems} navigate={context.navigate} />
+      ),
+    },
+  ]);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),

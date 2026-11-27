@@ -38,6 +38,7 @@ export interface SettingsNavItem {
   readonly icon?: ReactNode;
   readonly order?: number | undefined;
   readonly keywords?: readonly string[];
+  readonly parent?: SettingsPane;
   /** 只有插件那一格带：右栏要用它挂隔离界面。 */
   readonly surface?: PluginCatalogSurface | undefined;
 }
@@ -56,7 +57,7 @@ export interface SettingsNavSection {
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
-  shortcuts: '快捷键',
+  shortcuts: '键盘快捷键',
   model: '模型',
   user: '通用',
   profile: '使用概览',
@@ -78,13 +79,13 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
 /** 平台页面保留原组；贡献按公开声明归组，不解释具体能力身份。 */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'preferences', title: '偏好设置', panes: ['user'] },
-  { id: 'model', title: '模型', panes: ['model'] },
-  { id: 'data-security', title: '工具与数据', panes: ['shortcuts', 'security', 'archived'] },
-  { id: 'support', title: '用量与支持', panes: ['diagnostics'] },
-  { id: 'connections', title: '连接', panes: [] },
-  { id: 'work-mode', title: '扩展设置', panes: [] },
-  { id: 'extensions', title: '扩展', panes: [] },
-  { id: 'about', title: '应用信息', panes: [] },
+  { id: 'model', title: '', panes: ['model'] },
+  { id: 'data-security', title: '管理', panes: ['shortcuts', 'security', 'archived'] },
+  { id: 'support', title: '支持', panes: ['diagnostics'] },
+  { id: 'connections', title: '', panes: [] },
+  { id: 'work-mode', title: '', panes: [] },
+  { id: 'extensions', title: '', panes: [] },
+  { id: 'about', title: '', panes: [] },
 ];
 const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
   user: 10,
@@ -120,6 +121,7 @@ export function settingsNavOf(
             title: PANE_TITLES[pane],
             description: PANE_DESCRIPTIONS[pane],
             order: PANE_ORDER[pane],
+            ...(pane === 'archived' ? { parent: 'task-management' } : {}),
           })),
         ...pages
           .filter((page) => page.group === group.id)
@@ -128,6 +130,7 @@ export function settingsNavOf(
             title: page.title,
             description: page.description,
             order: page.order ?? PANE_ORDER[page.id as PlatformSettingsPane],
+            ...(page.parent === undefined ? {} : { parent: page.parent }),
             ...(page.icon === undefined ? {} : { icon: page.icon }),
             ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
           })),
@@ -140,6 +143,9 @@ export function settingsNavOf(
           description: entry.description,
           surface: entry.surface,
           order: entry.surface.settingsOrder,
+          ...(entry.group === 'preferences'
+            ? {}
+            : { parent: entry.group === 'model' ? 'model' : 'plugins' }),
         }))
         .sort(settingsItemOrder),
     ],

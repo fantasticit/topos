@@ -40,7 +40,8 @@ export function useStorageSettingsPages(
       },
       {
         id: 'auto-actions',
-        title: '自动操作',
+        parent: 'task-management',
+        title: '任务整理',
         description: '管理后台执行的归档政策与计划任务。',
         group: 'data-security',
         order: 90,

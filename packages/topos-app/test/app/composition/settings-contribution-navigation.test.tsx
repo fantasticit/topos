@@ -31,10 +31,10 @@ it('设置入口从活动贡献取得目标，缺席的声明不会生成导航'
   const view = render(
     <AppSettings initialPane="auto-actions" dispatch={dispatch} pluginCatalog={catalog} />,
   );
-  await waitFor(() => expect(view.getByRole('button', { name: /管\s*理/ })).toBeDefined());
-  fireEvent.click(view.getByRole('button', { name: /管\s*理/ }));
+  await waitFor(() => expect(view.getByRole('button', { name: /^管\s*理$/ })).toBeDefined());
+  fireEvent.click(view.getByRole('button', { name: /^管\s*理$/ }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'close-settings' });
   expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'rules' });
   view.rerender(<AppSettings initialPane="auto-actions" dispatch={dispatch} pluginCatalog={[]} />);
-  expect(view.queryByRole('button', { name: /管\s*理/ })).toBeNull();
+  expect(view.queryByRole('button', { name: /^管\s*理$/ })).toBeNull();
 });

@@ -418,22 +418,20 @@ export interface PluginSettingsPaneEntry {
 }
 
 /**
- * 目录里能进设置弹窗的插件界面：活动插件的 settings 槽、`settingsPlacement: 'pane'`。
+ * 设置目录与搜索中的界面：活动插件的全部非诊断 settings 槽。
  * 停用的插件不在其中——那一格因此整格撤下，不留一个点进去才报错的入口。
  */
 export function pluginSettingsPanesOf(
   catalog: readonly PluginCatalogRow[],
 ): readonly PluginSettingsPaneEntry[] {
   return activeCatalogSurfaces(catalog, 'settings').flatMap((surface) =>
-    surface.settingsPlacement === 'pane' &&
-    surface.settingsGroup !== undefined &&
-    surface.description !== undefined
+    surface.settingsPlacement !== 'diagnostics'
       ? [
           {
             key: `plugin:${surface.pluginId}:${surface.id}` as const,
-            group: surface.settingsGroup,
+            group: surface.settingsGroup ?? 'extensions',
             title: surface.title,
-            description: surface.description,
+            description: surface.description ?? '管理此插件提供的配置',
             surface,
           },
         ]

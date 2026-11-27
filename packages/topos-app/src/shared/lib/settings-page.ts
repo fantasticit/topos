@@ -18,6 +18,8 @@ export interface SettingsPageRegistration {
   readonly icon?: ReactNode;
   readonly group: SettingsGroupId;
   readonly order?: number;
+  /** 二级页仍可搜索及直达；缺省显示为一级导航。 */
+  readonly parent?: SettingsPane;
   readonly keywords?: readonly string[];
   readonly component: ComponentType<SettingsPageContext>;
 }

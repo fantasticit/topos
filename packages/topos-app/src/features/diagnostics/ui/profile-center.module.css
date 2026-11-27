@@ -335,7 +335,7 @@
 }
 .activityCard .heatmap,
 .activityCard .months {
-  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 14px));
+  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 1fr));
 }
 .activityCard .heatmap .cell {
   aspect-ratio: 1;

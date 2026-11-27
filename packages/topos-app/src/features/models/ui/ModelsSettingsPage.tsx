@@ -1,3 +1,4 @@
+import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
 import { SettingsPageActions } from '@/shared/ui/SettingsPageActions.js';
 import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -214,6 +215,9 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           {source.kind === 'all' ? <ModelFavoritesSection /> : null}
         </div>
       </div>
+      <section data-settings-section="auxiliary" tabIndex={-1}>
+        <AuxiliaryModelsPage {...props} />
+      </section>
       {(dialog === 'export' || dialog === 'share') && port.run !== undefined ? (
         <ModelExportDialog
           channels={port.channels}
