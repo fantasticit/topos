@@ -31,6 +31,11 @@ it('真实插件入口登记控制与后台，持久目标可读，关闭后不�
   } as unknown as PluginRegistrar;
   try {
     await plugin.activate(registrar);
+    expect(contributions.get('surface:goal-controls')).toMatchObject({
+      entry: 'dist/surface-app/embedded.js',
+      export: 'mountPluginSurface',
+      definition: { slot: 'composer-addon', layout: 'popover' },
+    });
     const control = contributions.get('control:goal.set') as PluginControlContribution;
     const context = {
       home,

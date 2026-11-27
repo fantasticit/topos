@@ -1,5 +1,5 @@
 import { Drawer, Modal } from 'antd';
-import type { ComponentProps } from 'react';
+import { useId, type ComponentProps } from 'react';
 
 import { appModal } from './app-statics.js';
 import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
@@ -13,7 +13,39 @@ import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
  */
 export function AppModal(props: ComponentProps<typeof Modal>) {
   useOpenOverlay(props.open === true);
-  return <Modal centered okText="确定" cancelText="取消" {...props} />;
+  const owner = `app-modal-${useId()}`;
+  return (
+    <Modal
+      centered
+      okText="确定"
+      cancelText="取消"
+      {...props}
+      rootClassName={[props.rootClassName, owner].filter(Boolean).join(' ')}
+      afterOpenChange={(open) => {
+        if (open) {
+          focusModalContent(document.getElementsByClassName(owner)[0]);
+        }
+        props.afterOpenChange?.(open);
+      }}
+    />
+  );
+}
+
+/** 初始焦点进入当前弹窗的输入或操作区，关闭按钮保留给键盘导航。 */
+function focusModalContent(root: Element | undefined): void {
+  const selectors = [
+    '[autofocus], [data-initial-focus]',
+    '.ant-modal-body input:not([readonly]):not([disabled]):not([type="hidden"]), .ant-modal-body textarea:not([readonly]):not([disabled])',
+    '.ant-modal-footer .ant-btn-primary:not([disabled])',
+    '.ant-modal-body button:not([disabled]), .ant-modal-footer button:not([disabled])',
+  ];
+  for (const selector of selectors) {
+    const target = root?.querySelector<HTMLElement>(selector);
+    if (target !== null && target !== undefined) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+  }
 }
 
 export function AppDrawer(props: ComponentProps<typeof Drawer>) {

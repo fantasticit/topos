@@ -30,6 +30,11 @@ export function useLatestRef<T>(value: T) {
   return ref;
 }
 
+/** 两个导航引用共同服务于帧回调，始终读取当前选择。 */
+export function useWorkspaceRefs(state: { currentSessionId: string | null; route: string }) {
+  return { currentRef: useLatestRef(state.currentSessionId), routeRef: useLatestRef(state.route) };
+}
+
 export function useAppServices(bridge: HostBridge | undefined) {
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);

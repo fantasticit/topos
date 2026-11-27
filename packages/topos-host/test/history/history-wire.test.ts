@@ -185,3 +185,26 @@ it('编辑的草稿在历史提交后可独立重发，重复请求不二次派�
     await f.dispose();
   }
 });
+it('修订快照绑定权威版本并投影完整帧，过期版本不能覆盖当前窗口', async () => {
+  const f = await q1Fixture();
+  try {
+    const history = await f.rpc('task.history.read', f.ref);
+    const snapshot = await f.rpc('task.history.snapshot', {
+      ...f.ref,
+      expectedRevision: history.historyRevision,
+    });
+    expect(snapshot.historyRevision).toBe(history.historyRevision);
+    expect(snapshot.envelope).toMatchObject({
+      type: 'frames',
+      sessionId: f.ref.sessionId,
+      replay: true,
+    });
+    expect(snapshot.envelope.frames.length).toBeGreaterThan(0);
+    await f.log.append([{ type: 'user.message', text: '后续输入' }]);
+    await expect(
+      f.rpc('task.history.snapshot', { ...f.ref, expectedRevision: history.historyRevision }),
+    ).rejects.toMatchObject({ data: { code: 'HISTORY_CONFLICT' } });
+  } finally {
+    await f.dispose();
+  }
+});

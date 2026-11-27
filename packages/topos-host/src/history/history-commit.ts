@@ -8,7 +8,8 @@ import {
   assertForkPresentationBoundary,
 } from '@topos/core/session-history';
 import type { ToposHost } from '../host.js';
-import type { TaskRef } from '../task-metadata.js';
+import { requireTaskWorkspace, type TaskRef } from '../task-metadata.js';
+import { readTaskTitle } from '../task-title.js';
 import { HostError } from '../errors.js';
 import { exclusivePreference, preferenceDocuments } from '../preference-documents.js';
 import { publishTaskSeed } from '../task-seed.js';
@@ -267,7 +268,16 @@ export async function listTaskBranches(host: ToposHost, ref: TaskRef) {
     }
   }
   return {
-    items: [...refs.values()],
+    items: await Promise.all(
+      [...refs.values()].map(async (value) => {
+        try {
+          await requireTaskWorkspace(host, value);
+          return { ...value, title: await readTaskTitle(host, value), accessible: true };
+        } catch {
+          return { ...value, accessible: false };
+        }
+      }),
+    ),
     links: links.filter((r) => refs.has(JSON.stringify(r.ref))),
     truncated: keys.length === 10000,
   };

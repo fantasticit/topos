@@ -1,0 +1,147 @@
+import { describeTaskFailure } from '../../model/task-error.js';
+import { t } from '@/shared/i18n/locale.js';
+import { messageImageBlob } from '../../model/message-image.js';
+import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
+import { Button, Checkbox, Radio, Space, Spin } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
+import type { HistoryRead, MessageAnchor } from '../../model/history-actions.js';
+import { useTaskRequest } from '../tasks/TaskSession.js';
+import styles from './history-actions.module.css';
+
+export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): void }) {
+  const request = useTaskRequest();
+  const { call, active: isCurrent } = request;
+  const workspaceId = request.session?.ref.workspaceId;
+  const sessionId = request.session?.ref.sessionId;
+  const paper = useRef<HTMLDivElement>(null);
+  const [content, setContent] = useState<{
+    text: string;
+    question?: string;
+    attachments: unknown[];
+  }>();
+  const [includeQuestion, setIncludeQuestion] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [title, setTitle] = useState(true);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!workspaceId || !sessionId) {
+      return undefined;
+    }
+    void Promise.all([
+      call('task.history.export-content', { workspaceId, sessionId, anchor: props.anchor }),
+      call('task.history.read', { workspaceId, sessionId }),
+    ]).then(
+      (value) => {
+        if (active && isCurrent()) {
+          const [exported, raw] = value;
+          const history = raw as HistoryRead;
+          if (history.historyRevision !== props.anchor.historyRevision) {
+            setError('对话已更新，请关闭后重新选择消息。');
+            return;
+          }
+          const question = [...history.messages]
+            .reverse()
+            .find((item) => item.role === 'user' && item.anchor.seq < props.anchor.seq)?.text;
+          setContent({
+            ...(exported as { text: string; attachments: unknown[] }),
+            ...(question === undefined ? {} : { question }),
+          });
+        }
+      },
+      async (cause) => {
+        if (active) {
+          setError(await describeTaskFailure(call, cause));
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [props.anchor, call, isCurrent, workspaceId, sessionId]);
+  const taskTitle =
+    request.session?.sessions.find(
+      (item) => item.sessionId === sessionId && item.workspaceId === workspaceId,
+    )?.preview || t('任务对话');
+  const text = `${title ? `${taskTitle}\n\n` : ''}${includeQuestion && content?.question ? `${content.question}\n\n` : ''}${content?.text ?? ''}`;
+  const exportImage = async (copy: boolean) => {
+    if (paper.current === null) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await messageImageBlob(paper.current);
+      if (copy) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setNotice('图片已复制。');
+      } else {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = '任务对话.png';
+        link.click();
+        URL.revokeObjectURL(url);
+        setNotice('图片已交给浏览器下载。');
+      }
+    } catch (cause) {
+      setError(await describeTaskFailure(call, cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AppModal
+      open
+      title={t('导出对话图片')}
+      width={640}
+      onCancel={props.onClose}
+      footer={
+        <Space>
+          <Button onClick={props.onClose}>{t('关闭')}</Button>
+          <Button loading={busy} disabled={!content} onClick={() => void exportImage(false)}>
+            保存图片
+          </Button>
+          <Button
+            type="primary"
+            loading={busy}
+            disabled={
+              !content ||
+              typeof ClipboardItem === 'undefined' ||
+              navigator.clipboard?.write === undefined
+            }
+            onClick={() => void exportImage(true)}
+          >
+            复制图片
+          </Button>
+        </Space>
+      }
+    >
+      <Radio.Group
+        value={includeQuestion}
+        onChange={(event) => setIncludeQuestion(event.target.value as boolean)}
+        options={[
+          { value: false, label: '仅回答' },
+          { value: true, label: '包含提问', disabled: content?.question === undefined },
+        ]}
+      />
+      <Checkbox checked={title} onChange={(e) => setTitle(e.target.checked)}>
+        包含标题
+      </Checkbox>
+      <p className={styles.notice}>
+        {t('导出当前正文预览；外部图片与附件不包含，在线分享未连接。')}
+      </p>
+      {error ? <p role="alert">{error}</p> : null}
+      {content ? (
+        <div className={styles.paper} ref={paper}>
+          <MarkdownBody live={false} text={text} />
+        </div>
+      ) : (
+        <Spin />
+      )}
+      <p role="status">{notice}</p>
+    </AppModal>
+  );
+}

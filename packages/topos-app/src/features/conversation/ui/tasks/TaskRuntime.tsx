@@ -7,11 +7,12 @@ interface TaskRuntime {
   workspaceId: string;
   workspaces: readonly ListedWorkspace[];
   refresh(): Promise<unknown>;
-  open(workspaceId: string, sessionId: string): void;
+  open(workspaceId: string, sessionId: string, draft?: string): void;
   create(workspaceId: string, root?: string): Promise<void>;
   select(workspaceId: string): Promise<void>;
   prefill(text: string): void;
   configureModel(): void;
+  configureArchive?: (() => void) | undefined;
   modelReady: boolean;
 }
 const Context = createContext<TaskRuntime | undefined>(undefined);
@@ -26,6 +27,7 @@ export function TaskRuntimeProvider(props: TaskRuntime & { children: ReactNode }
     select,
     prefill,
     configureModel,
+    configureArchive,
     modelReady,
   } = props;
   const value = useMemo(
@@ -39,6 +41,7 @@ export function TaskRuntimeProvider(props: TaskRuntime & { children: ReactNode }
       select,
       prefill,
       configureModel,
+      configureArchive,
       modelReady,
     }),
     [
@@ -51,6 +54,7 @@ export function TaskRuntimeProvider(props: TaskRuntime & { children: ReactNode }
       select,
       prefill,
       configureModel,
+      configureArchive,
       modelReady,
     ],
   );

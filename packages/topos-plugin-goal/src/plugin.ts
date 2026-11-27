@@ -124,6 +124,22 @@ const background = backgroundServiceContribution(async (context) => {
 });
 const plugin: ToposPluginModule = {
   activate(registrar: PluginRegistrar) {
+    registrar.register(
+      'surface',
+      'goal-controls',
+      Object.freeze({
+        definition: {
+          id: 'goal-controls',
+          capabilityId: 'goal',
+          slot: 'composer-addon',
+          layout: 'popover',
+          title: '持续目标',
+          icon: 'target',
+        },
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
     for (const method of METHODS) {
       registrar.register('control', method, control);
     }

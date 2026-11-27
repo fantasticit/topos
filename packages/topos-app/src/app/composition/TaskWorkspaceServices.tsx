@@ -1,4 +1,11 @@
 import { SidebarSectionsProvider } from './SidebarSections.js';
+import type { RuntimeTaskControlPort } from '@/features/conversation/model/task-runtime-controls.js';
+import { TaskSidebar } from '@/features/conversation/ui/tasks/TaskSidebar.js';
+import { TaskSessionProvider } from '@/features/conversation/ui/tasks/TaskSession.js';
+import {
+  ShellContributionsProvider,
+  useShellContributions,
+} from '@/app/shell/shell-contributions.js';
 import { useStorageProtection } from './use-storage-protection.js';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
@@ -14,6 +21,7 @@ import { taskError } from '@/features/conversation/index.js';
 import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
 
 export function TaskWorkspaceServices(props: {
+  runtimeControls?: RuntimeTaskControlPort | undefined;
   bridge: HostBridge | undefined;
   workspaceId: string;
   sessionId: string | null;
@@ -24,6 +32,8 @@ export function TaskWorkspaceServices(props: {
   live: LiveState;
   models: ComponentProps<typeof AppOnboarding>['models'];
   currentModelId: string | null;
+  sidebarCollapsed?: boolean;
+  sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access';
   modelChannels: ComponentProps<typeof AppOnboarding>['modelChannels'];
   modelPurposeOptions: ComponentProps<typeof AppOnboarding>['modelPurposeOptions'];
 }) {
@@ -47,6 +57,16 @@ export function TaskWorkspaceServices(props: {
     modelPurposeOptions: props.modelPurposeOptions,
     dispatchLive,
   };
+  const contributions = useShellContributions();
+  const replaceHistory = useCallback(
+    (
+      envelope: import('@/platform/host/contracts/client-envelope.js').AgentEnvelope,
+      rows: readonly import('@/features/conversation/model/transcript/transcript-types.js').GuiRow[],
+    ) =>
+      dispatchLive({ type: 'history-snapshot', sessionId: props.sessionId ?? '', envelope, rows }),
+    [dispatchLive, props.sessionId],
+  );
+
   const refresh = useCallback(
     async () =>
       bridge === undefined ? undefined : reloadSessions(bridge, workspaceId, dispatchLive),
@@ -69,10 +89,13 @@ export function TaskWorkspaceServices(props: {
     [requestLeave, selectScope],
   );
   const open = useCallback(
-    (id: string, sessionId: string) => {
+    (id: string, sessionId: string, draft?: string) => {
       void requestLeave(async () => {
         await selectScope(id);
         dispatch({ type: 'select-session', sessionId });
+        if (draft !== undefined) {
+          dispatch({ type: 'compose-prompt', text: draft });
+        }
       }).catch((reason) => dispatchLive({ type: 'error', message: taskError(reason) }));
     },
     [requestLeave, selectScope, dispatch, dispatchLive],
@@ -99,6 +122,10 @@ export function TaskWorkspaceServices(props: {
     () => dispatch({ type: 'open-settings', pane: 'model' }),
     [dispatch],
   );
+  const configureArchive = useCallback(
+    () => dispatch({ type: 'open-settings', pane: 'archived' }),
+    [dispatch],
+  );
   const modelReady = !missingSteps({
     ...onboarding,
     displayName: onboarding.userName,
@@ -115,20 +142,46 @@ export function TaskWorkspaceServices(props: {
         select,
         prefill,
         configureModel,
+        configureArchive,
         modelReady,
       }}
     >
       <TaskIslandProvider>
-        <SidebarSectionsProvider
-          catalog={props.live.pluginCatalog}
-          bridge={bridge}
-          workspaceId={workspaceId}
-          onOpen={(route) => dispatch({ type: 'route', route })}
+        <TaskSessionProvider
+          ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
+          rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}
+          runtimeControls={props.runtimeControls}
+          sessions={props.live.sessions}
+          modelProfileId={props.currentModelId}
+          sandboxMode={props.sandboxMode ?? 'read-only'}
+          phase={
+            props.live.sessions.find((row) => row.sessionId === props.sessionId)?.phase ?? 'idle'
+          }
+          replace={replaceHistory}
         >
-          <AppOnboarding {...onboarding} />
-          <NativeWindowControls />
-          {props.children}
-        </SidebarSectionsProvider>
+          <ShellContributionsProvider
+            value={{
+              ...contributions,
+              beforeTasks: (
+                <>
+                  {contributions.beforeTasks}
+                  <TaskSidebar collapsed={props.sidebarCollapsed ?? false} />
+                </>
+              ),
+            }}
+          >
+            <SidebarSectionsProvider
+              catalog={props.live.pluginCatalog}
+              bridge={bridge}
+              workspaceId={workspaceId}
+              onOpen={(route) => dispatch({ type: 'route', route })}
+            >
+              <AppOnboarding {...onboarding} />
+              <NativeWindowControls />
+              {props.children}
+            </SidebarSectionsProvider>
+          </ShellContributionsProvider>
+        </TaskSessionProvider>
       </TaskIslandProvider>
     </TaskRuntimeProvider>
   );

@@ -1,3 +1,4 @@
+import { MessageHistoryActions } from './MessageHistoryActions.js';
 import { Button } from '@topos/ui/controls.js';
 import { Check, Copy, Warning } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -65,6 +66,11 @@ export function MessageCopyButton(props: {
   }, [copy]);
   return (
     <>
+      {'data-copy-row' in props.marker || 'data-copy-user-message' in props.marker ? (
+        <MessageHistoryActions
+          role={'data-copy-user-message' in props.marker ? 'user' : 'assistant'}
+        />
+      ) : null}
       <Button
         type="text"
         {...props.marker}

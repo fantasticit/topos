@@ -54,7 +54,7 @@ import {
   useComposeHandlers,
   useHistoricalColumns,
   useLaunchpadAssets,
-  useLatestRef,
+  useWorkspaceRefs,
   useLocalPagePreview,
   useRootVisuals,
   useDerivedLogPort,
@@ -67,10 +67,7 @@ import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
 import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
-import {
-  emptyTranscript,
-  sessionMaterializationPending,
-} from '@/features/conversation/model/index.js';
+import { sessionMaterializationPending } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon } from '@/features/launchpad/application/index.js';
 import { useMentionCandidates } from '@/features/mention-sources/index.js';
@@ -98,8 +95,7 @@ export function AppWorkspace(props: AppProps) {
   const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
   const dispatch = useGuardedAppDispatch(rawDispatch, state);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
-  const currentRef = useLatestRef(state.currentSessionId);
-  const routeRef = useLatestRef(state.route);
+  const { currentRef, routeRef } = useWorkspaceRefs(state);
   const liveDispatch = useCallback(
     (action: LiveAction) => {
       dispatchLive(action);
@@ -388,6 +384,9 @@ export function AppWorkspace(props: AppProps) {
       >
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
+          runtimeControls={props.taskRuntimeControls}
+          sidebarCollapsed={navigation.sidebarCollapsed}
+          sandboxMode={state.sandboxMode}
           sessionId={state.currentSessionId}
           bridge={bridge}
           workspaceId={state.workspaceId}
@@ -495,7 +494,7 @@ export function AppWorkspace(props: AppProps) {
                 reduceMotion={state.motion === 'reduce'}
                 userName={live.userName}
                 current={current}
-                transcript={transcript ?? emptyTranscript()}
+                transcript={transcript}
                 {...historicalColumns}
                 {...fileState.conversationProps}
                 conversationService={conversationService}

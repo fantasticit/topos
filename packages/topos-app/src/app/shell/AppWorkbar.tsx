@@ -1,3 +1,4 @@
+import { TaskHeaderTools } from '@/features/conversation/ui/tasks/TaskManagement.js';
 import type { ReactNode } from 'react';
 import { CaretLeft, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
@@ -150,6 +151,7 @@ export function AppWorkbar(props: {
         )}
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
+            <TaskHeaderTools />
             {props.overlayActions?.map((action) => {
               const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (

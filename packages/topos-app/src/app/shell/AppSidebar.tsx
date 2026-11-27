@@ -1,3 +1,5 @@
+import { taskViewSessions } from '@/features/conversation/model/task-view.js';
+import { useTaskManagement } from '@/features/conversation/ui/tasks/TaskManagement.js';
 import { useShellContributions } from './shell-contributions.js';
 import { Popover } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -19,7 +21,7 @@ import {
   SquaresFour,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { useMemo, useState, type ComponentType } from 'react';
+import { useMemo, useEffect, useState, type ComponentType } from 'react';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
@@ -97,6 +99,11 @@ export function AppSidebar(props: {
 }) {
   const { state, dispatch } = props;
   const contributions = useShellContributions();
+  const management = useTaskManagement();
+  const setEntries = management?.setEntries;
+  useEffect(() => {
+    setEntries?.((props.additionalNav ?? []).map((item) => ({ id: item.id, title: item.title })));
+  }, [props.additionalNav, setEntries]);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
@@ -109,17 +116,24 @@ export function AppSidebar(props: {
    * 缺省页面（无 primary）仍收进「更多」。平台入口目前只有「插件」一个，枢轴取它的位置。
    */
   const { primaryBefore, primaryAfter, overflowPluginNav } = useMemo(() => {
-    const additional = props.additionalNav ?? [];
-    const split = splitAtOrder(
-      additional.filter((item) => item.primary === true),
-      PRIMARY_NAV_ORDER.catalog,
-    );
+    const preferences = management?.navigation.value?.value;
+    const additional = [...(props.additionalNav ?? [])]
+      .filter((item) => !preferences?.hiddenContributionRefs.includes(item.id))
+      .sort((a, b) => {
+        const aIndex = preferences?.orderedContributionRefs.indexOf(a.id) ?? -1;
+        const bIndex = preferences?.orderedContributionRefs.indexOf(b.id) ?? -1;
+        return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex);
+      });
+    const primary = additional.filter((item) => item.primary === true);
+    const split = preferences?.orderedContributionRefs.length
+      ? { before: [], after: primary }
+      : splitAtOrder(primary, PRIMARY_NAV_ORDER.catalog);
     return {
       primaryBefore: split.before,
       primaryAfter: split.after,
       overflowPluginNav: additional.filter((item) => item.primary !== true),
     };
-  }, [props.additionalNav]);
+  }, [props.additionalNav, management?.navigation.value]);
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -144,7 +158,11 @@ export function AppSidebar(props: {
    * ——那时协议不带时间，而"内存里的按创建先后、盘上恢复的按 id 字典序"这种
    * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
-  const newestFirst = useMemo(() => byRecency(matched), [matched]);
+  const newestFirst = useMemo(
+    () =>
+      taskViewSessions(byRecency(matched), management?.view.value?.value, management?.facts ?? []),
+    [matched, management?.view.value, management?.facts],
+  );
   const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
   return (
     <>
@@ -247,6 +265,7 @@ export function AppSidebar(props: {
                       <TaskListEmpty loading={loading} />
                     ) : (
                       <SidebarWorkspaceGroups
+                        view={management?.view.value?.value}
                         workspaces={props.workspaces}
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
@@ -282,7 +301,13 @@ export function AppSidebar(props: {
            * 滚走等于用户要先滚回去才能换个地方。所以只有里面那一层滚。
            */}
           {contributions.beforeTasks}
-          <section className={styles.section}>
+          <section
+            className={styles.section}
+            data-task-view-style={management?.view.value?.value.style}
+            data-show-task-time={management?.view.value?.value.fields.includes('time') ?? true}
+            hidden={management?.mode === 'inbox' && !collapsed}
+            style={management?.mode === 'inbox' && !collapsed ? { display: 'none' } : undefined}
+          >
             {collapsed ? null : (
               <>
                 {/*
@@ -351,6 +376,7 @@ export function AppSidebar(props: {
                       <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                     ) : null}
                     <SidebarWorkspaceGroups
+                      view={management?.view.value?.value}
                       workspaces={props.workspaces}
                       sessions={sessions}
                       currentWorkspaceId={state.workspaceId}

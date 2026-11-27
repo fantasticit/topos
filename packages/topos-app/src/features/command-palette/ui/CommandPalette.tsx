@@ -1,3 +1,4 @@
+import { useTaskManagement } from '@/features/conversation/ui/tasks/TaskManagement.js';
 import { Button } from '@topos/ui/controls.js';
 import { ArrowElbowDownLeft, Folder, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -76,6 +77,7 @@ const CLOSED_VIEW: ReturnType<typeof paletteViewOf> = {
 };
 
 export function CommandPalette(props: CommandPaletteProps) {
+  const taskManagement = useTaskManagement();
   const presence = useOverlayPresence(props.open);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<PaletteScope>('all');
@@ -430,6 +432,17 @@ export function CommandPalette(props: CommandPaletteProps) {
         </div>
 
         <div className={styles.scopes}>
+          {taskManagement ? (
+            <Button
+              type="text"
+              onClick={() => {
+                props.onClose();
+                taskManagement.open('search');
+              }}
+            >
+              正文检索
+            </Button>
+          ) : null}
           {scopesOf(filesTitle).map((one) => (
             <Button
               key={one.id}

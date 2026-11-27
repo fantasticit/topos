@@ -93,8 +93,14 @@ export async function taskAttention(host: ToposHost, ref: TaskRef, now = Date.no
   }
   return {
     ref,
+    tagIds: org.tagIds,
     title: await readTaskTitle(host, ref),
     activityRevision,
+    ...(lastActivity !== undefined &&
+    'at' in lastActivity.value &&
+    typeof lastActivity.value.at === 'number'
+      ? { activityAt: lastActivity.value.at }
+      : {}),
     needsResponse,
     error,
     running,

@@ -34,6 +34,23 @@ const pages = defineSettingsPages([
 ]);
 
 describe('设置模块注册与保留', () => {
+  it('打开设置时焦点进入搜索输入，不抢占返回操作', () => {
+    const view = render(
+      <SettingsShell
+        open
+        tab="draft"
+        nav={settingsNavOf(['shortcuts'], [], pages)}
+        pages={pages}
+        onClose={() => undefined}
+        onPick={() => undefined}
+        retained={null}
+        renderPage={() => <div />}
+      />,
+    );
+    expect(document.activeElement).toBe(view.getByRole('searchbox', { name: '搜索设置' }));
+    view.unmount();
+  });
+
   it('拒绝重复注册，只保留实际提供的页面声明', () => {
     expect(() => defineSettingsPages(pages, pages)).toThrow();
     const replacements = defineSettingsPages([{ ...pages[0]!, id: 'usage' }]);

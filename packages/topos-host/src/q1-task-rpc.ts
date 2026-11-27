@@ -1,3 +1,4 @@
+import { taskHistorySnapshot } from './history/history-snapshot.js';
 import { describeLocaleError } from './locale-errors.js';
 import { readMessageExport } from './history/message-export.js';
 import { resendHistoryInput, cancelHistoryOperation } from './history/history-resend.js';
@@ -94,6 +95,8 @@ export const q1TaskMethods: Record<string, Handler> = {
   'locale.error.describe': (h, p) => describeLocaleError(h, requiredString(p, 'code')),
   'task.history.export-content': (h, p) =>
     readMessageExport(h, taskRefOf(p), asRecord(p.anchor, 'anchor') as unknown as MessageAnchor),
+  'task.history.snapshot': (h, p) =>
+    taskHistorySnapshot(h, taskRefOf(p), p.expectedRevision as number),
   'task.history.read': (h, p) => readTaskHistory(h, taskRefOf(p)),
   'task.history.preview': (h, p) =>
     previewTaskHistory(

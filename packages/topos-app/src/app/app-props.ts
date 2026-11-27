@@ -1,3 +1,4 @@
+import type { RuntimeTaskControlPort } from '@/features/conversation/model/task-runtime-controls.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
@@ -8,6 +9,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { buildPayload } from '@/shared/lib/slash.js';
 
 export interface AppProps {
+  readonly taskRuntimeControls?: RuntimeTaskControlPort | undefined;
   readonly assets?: readonly LaunchpadAsset[];
   readonly workspaces?: readonly ListedWorkspace[];
   readonly models?: readonly ListedModel[];

@@ -1,3 +1,4 @@
+import { useHistoryReveal } from '../tasks/use-history-reveal.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@topos/ui/controls.js';
@@ -149,6 +150,7 @@ export function ConversationOutline(props: {
   blocks: readonly TranscriptBlock[];
   onNavigate?: (id: string) => void;
 }) {
+  useHistoryReveal(props.onNavigate);
   const [selected, setSelected] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState({ text: '', left: 0, top: 0 });
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);

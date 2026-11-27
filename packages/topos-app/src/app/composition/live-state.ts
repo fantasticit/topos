@@ -1,3 +1,8 @@
+import {
+  applyHistorySnapshot,
+  rememberUserPreview,
+  type HistorySnapshotAction,
+} from './live-history-state.js';
 import { keepLiveSessionDetails, olderStatus } from './live-session-details.js';
 import {
   applyFrameWith,
@@ -172,6 +177,7 @@ export interface LiveState {
 }
 
 export type LiveAction =
+  | HistorySnapshotAction
   | { readonly type: 'connected'; readonly connected: boolean }
   | {
       readonly type: 'workspace-name';
@@ -325,6 +331,14 @@ function patched(state: LiveState, action: Record<string, unknown>): LiveState {
 }
 
 export function reduceLive(state: LiveState, action: LiveAction): LiveState {
+  return action.type === 'history-snapshot'
+    ? applyHistorySnapshot(state, action)
+    : reduceOrdinaryLive(state, action);
+}
+function reduceOrdinaryLive(
+  state: LiveState,
+  action: Exclude<LiveAction, HistorySnapshotAction>,
+): LiveState {
   if (action.type === 'connected') {
     const clearConnectionError = action.connected && state.lastErrorSource === 'connection';
     return {
@@ -483,6 +497,9 @@ function runOutcomeOf(
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'task.history.changed') {
+    return state;
+  }
   if (envelope.type === 'preview') {
     return {
       ...state,
@@ -700,16 +717,6 @@ function applyOneFrame(
  *
  * `lastError` 清空照旧：用户重新发了一句，上一次的失败提示不该赖在屏幕上。
  */
-function rememberUserPreview(state: LiveState, sessionId: string, text: string): LiveState {
-  return {
-    ...state,
-    lastError: '',
-    lastErrorSource: 'action',
-    sessions: state.sessions.map((session) =>
-      session.sessionId === sessionId ? { ...session, preview: text } : session,
-    ),
-  };
-}
 
 function mergeRequest(
   session: UiSession,
