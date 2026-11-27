@@ -166,6 +166,8 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
           // 焦点必须在**事件发生的这一刻**读：用户在前台看着任务跑完再切走，
           // 回来不该收到一条「任务已完成」。
           let foreground = window_in_foreground(app);
+          // 无法核对任务偏好时不投递，避免断连时沿用另一任务的通知设置。
+          enabled = false;
           if let Ok(current) = fetch(client, session, &session_id).await {
             enabled = current.client_notifications;
             if let Some(fresh) = current.sessions.into_iter().find(|one| one.session_id == session_id)

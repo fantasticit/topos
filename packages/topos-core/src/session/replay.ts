@@ -27,6 +27,7 @@
  * 事。各自实现一份的下场是两边对同一段历史给出不同的呈现，而分歧只会在用户同时用了
  * 两个宿主时才暴露。
  */
+import { filterHistoryRecords } from './history-revision.js';
 import { REPLAY_NOTICE_CODES, unknownAgentEvent } from '../protocol/events.js';
 import type { AgentEvent } from '../protocol/events.js';
 import {
@@ -473,6 +474,7 @@ export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
   options: ReplayOptions = {},
 ): readonly AgentEvent[] {
+  records = filterHistoryRecords(records);
   const approvals = new Map<string, ApprovalDecision>();
   const bySeq = new Map(records.map((record) => [record.seq, record] as const));
   const { incompletePending, conflictedPending, verifiedReceiptSeqs, hiddenSources } =

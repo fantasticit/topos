@@ -1,3 +1,4 @@
+import { stopAuxiliaryService } from './auxiliary/service.js';
 import type { WorkspaceContext } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { hostStartupTasks } from './host-wiring.js';
@@ -13,6 +14,7 @@ export async function finishHostDisposal(
     ...cleanups,
     ...hostStartupTasks(host),
     stopStorageService(processContext),
+    stopAuxiliaryService(host),
   ]);
   for (const result of results) {
     if (result.status === 'rejected') {

@@ -1,3 +1,4 @@
+export * from './task-capabilities-api.js';
 export { HOST_VERSION } from './version.js';
 export * from './system-services-api.js';
 export { readTaskTitle } from './task-title.js';

@@ -7,7 +7,15 @@ export interface PlatformInputAttachment {
   readonly name?: string;
 }
 
+export interface PlatformInputUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
 export interface PlatformInputEvent {
+  readonly usage?: PlatformInputUsage;
   readonly type: string;
   readonly inputId?: string | undefined;
   readonly text?: string | undefined;
@@ -24,6 +32,7 @@ export interface PlatformInputEvent {
 }
 
 export interface PlatformInputOutcome {
+  readonly usage?: PlatformInputUsage;
   readonly seen: boolean;
   readonly settled: boolean;
   readonly text: string;
@@ -68,6 +77,7 @@ export function projectInputOutcome(
         ...(event.runId === undefined ? {} : { runId: event.runId }),
         ...(event.at === undefined ? {} : { settledAt: event.at }),
         ...(event.interruptedBy === undefined ? {} : { interruptedBy: event.interruptedBy }),
+        ...(event.usage === undefined ? {} : { usage: event.usage }),
       };
       if (event.status !== 'ok') {
         text = options.failureText;

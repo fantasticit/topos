@@ -128,6 +128,7 @@ export type SubmitInputArgs = [
   annotations?: QueuedInput['annotations'],
   pluginSubmission?: true,
   modelGroupId?: string,
+  expectedHistory?: { workspaceId: string; throughSeq: number },
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */

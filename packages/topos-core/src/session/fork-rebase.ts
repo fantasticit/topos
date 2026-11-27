@@ -1,3 +1,4 @@
+import { historyRevisionOf, historyRevisionEvent } from './history-revision.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   TOOL_PRESENTATION_PENDING_TYPE,
@@ -93,6 +94,13 @@ function rebaseExtension(
   event: Extract<SessionEvent, { readonly type: 'extension' }>,
   mapping: ReadonlyMap<number, number>,
 ): SessionEvent {
+  const revision = historyRevisionOf(event);
+  if (revision !== undefined) {
+    return historyRevisionEvent(
+      revision.operationId,
+      revision.removedSeqs.map((seq) => mappedSeq(mapping, seq, '历史修订')),
+    );
+  }
   const payload = recordOf(event.payload);
   if (event.extType === TOOL_PRESENTATION_RECEIPT_TYPE) {
     const receipt = toolPresentationReceiptOf(event.payload);

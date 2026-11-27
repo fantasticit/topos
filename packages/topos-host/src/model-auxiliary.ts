@@ -1,4 +1,11 @@
-import { isModelCompatible, MAIN_MODEL_REQUIREMENTS } from '@topos/core';
+import {
+  listHostAuxiliaryPurposes,
+  AUXILIARY_PURPOSES,
+  auxiliaryPurpose,
+  readAuxiliaryRoute,
+  saveAuxiliaryRoute,
+} from './auxiliary/routes.js';
+import { isModelCompatible } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { readModelDoc } from './model-doc.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -39,27 +46,24 @@ export async function listAuxiliaryModels(host: ToposHost) {
     }),
   );
   return {
-    purposes: [
-      {
-        key: 'title-generation',
-        title: '任务标题',
-        ownerKind: 'host',
-        requirements: MAIN_MODEL_REQUIREMENTS,
-        availability: 'unprovided',
-        selection: null,
-        canFollowMain: false,
-        canConfigure: false,
-        enabled: false,
-        reason: 'title-generation-provider-unavailable',
-      },
-      ...purposes,
-    ],
+    purposes: [...(await listHostAuxiliaryPurposes(host)), ...purposes],
   };
 }
 
 export async function setAuxiliaryModel(host: ToposHost, params: Record<string, unknown>) {
-  if (params.key === 'title-generation') {
-    return modelError('MODEL_AUXILIARY_UNPROVIDED', '任务标题生成功能尚不可用，请使用任务重命名。');
+  if (AUXILIARY_PURPOSES.includes(params.key as never)) {
+    const purpose = auxiliaryPurpose(params.key);
+    const current = await readAuxiliaryRoute(host, purpose);
+    await saveAuxiliaryRoute(
+      host,
+      purpose,
+      (params.expectedRevision ?? current.revision) as number,
+      {
+        profileIds: params.profileId === undefined ? [] : [text(params.profileId)],
+        enabled: params.enabled !== false,
+      },
+    );
+    return listAuxiliaryModels(host);
   }
   if (Object.keys(params).some((key) => !['pluginId', 'key', 'profileId'].includes(key))) {
     return modelError('INVALID_PARAMS', '辅助模型选择参数无效，请重新选择。');

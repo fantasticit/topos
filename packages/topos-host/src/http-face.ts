@@ -15,6 +15,7 @@ import type { URL } from 'node:url';
 import type { ToposHost } from './host.js';
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { clientNotificationsEnabled, readDesktopConfig } from './desktop-config.js';
+import { taskNotificationsAllowed } from './task-organization.js';
 import type { TicketBook } from './ticket.js';
 
 export interface HttpFaceRequest {
@@ -74,9 +75,16 @@ export async function serveHttp(input: HttpFaceRequest): Promise<void> {
         ),
       )
     ).flat();
+    const target = sessions[0];
+    const taskAllowed =
+      requested === null ||
+      (target !== undefined && (await taskNotificationsAllowed(input.host, target)));
     response.writeHead(200, { ...NO_STORE, 'Content-Type': 'application/json; charset=utf-8' });
     response.end(
-      JSON.stringify({ sessions, clientNotifications: settings.clientNotifications !== false }),
+      JSON.stringify({
+        sessions,
+        clientNotifications: settings.clientNotifications !== false && taskAllowed,
+      }),
     );
     return;
   }
