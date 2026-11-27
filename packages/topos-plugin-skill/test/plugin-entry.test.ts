@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
 import { SKILL_PROMPT_FLAG } from '@/runtime.js';
+import { SKILL_LIBRARY_METHODS } from '@/library-control.js';
 
 describe('技能插件入口', () => {
   it('注册技能工具与提示词来源', async () => {
@@ -21,6 +22,7 @@ describe('技能插件入口', () => {
       ['control', 'skill.archive-upload.begin'],
       ['control', 'skill.archive-upload.append'],
       ['control', 'skill.archive-upload.finish'],
+      ['control', 'skill.archive-upload.preview'],
       ['control', 'skill.archive-upload.abort'],
       ['control', 'skill.list'],
       ['control', 'skill.composer.list'],
@@ -31,6 +33,7 @@ describe('技能插件入口', () => {
       ['control', 'skill.dormant'],
       ['control', 'skill.set-enabled'],
       ['control', 'skill.state'],
+      ...SKILL_LIBRARY_METHODS.map((method) => ['control', method]),
       ['surface', 'skills'],
       ['app-action', 'skill-command-reservations'],
       ['diagnostic', 'skill-catalog'],

@@ -11,11 +11,13 @@ import { ARCHIVE_SUFFIXES, isArchiveFile } from './archive-name.js';
 import { MAX_SKILL_ARCHIVE_BYTES } from './archive-upload-limits.js';
 import { installSkills } from './install.js';
 import { userSkillsDirOf } from './user-skills.js';
+import { previewUploadedArchive } from './import-archive-preview.js';
 
 export const ARCHIVE_UPLOAD_METHODS = [
   'skill.archive-upload.begin',
   'skill.archive-upload.append',
   'skill.archive-upload.finish',
+  'skill.archive-upload.preview',
   'skill.archive-upload.abort',
 ] as const;
 
@@ -36,6 +38,7 @@ interface UploadSession {
   nextIndex: number;
   busy: boolean;
   cancelled: boolean;
+  controller: AbortController;
   pendingOperation: Promise<unknown> | undefined;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -165,6 +168,7 @@ async function begin(context: PluginControlContext, params: Record<string, unkno
     nextIndex: 0,
     busy: false,
     cancelled: false,
+    controller: new AbortController(),
     pendingOperation: undefined,
   };
   sessions.set(uploadId, session);
@@ -215,24 +219,37 @@ async function append(context: PluginControlContext, params: Record<string, unkn
   }
 }
 
-async function finish(context: PluginControlContext, params: Record<string, unknown>) {
+async function finish(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+  previewOnly = false,
+) {
   const { uploadId, session } = ownedSession(context, params);
   if (session.uploaded !== session.expected) {
     throw new ControlError('INVALID_PARAMS', '压缩包尚未上传完整，请重试。', { rpcCode: -32602 });
   }
   session.busy = true;
   try {
-    const installation = installSkills({
-      source: session.file,
-      force: session.force,
-      skillsDir: userSkillsDirOf(
-        { home: context.home, layout: context.runtime?.layout },
-        context.userId,
-      ),
-    });
+    const signals = [session.controller.signal];
+    if (context.signal !== undefined) {
+      signals.push(context.signal);
+    }
+    const installation = previewOnly
+      ? previewUploadedArchive(
+          { ...context, signal: AbortSignal.any(signals) },
+          session.file,
+          session.name,
+        )
+      : installSkills({
+          source: session.file,
+          force: session.force,
+          skillsDir: userSkillsDirOf(
+            { home: context.home, layout: context.runtime?.layout },
+            context.userId,
+          ),
+        }).then((installed) => ({ installed }));
     session.pendingOperation = installation;
-    const installed = await installation;
-    return { installed };
+    return await installation;
   } finally {
     session.pendingOperation = undefined;
     await dispose(uploadId, session);
@@ -242,6 +259,7 @@ async function finish(context: PluginControlContext, params: Record<string, unkn
 async function abort(context: PluginControlContext, params: Record<string, unknown>) {
   const { uploadId, session } = ownedSession(context, params, true);
   session.cancelled = true;
+  session.controller.abort();
   try {
     await session.pendingOperation?.catch(() => undefined);
   } finally {
@@ -263,6 +281,9 @@ export async function handleArchiveUpload(
   }
   if (method === 'skill.archive-upload.finish') {
     return finish(context, params);
+  }
+  if (method === 'skill.archive-upload.preview') {
+    return finish(context, params, true);
   }
   if (method === 'skill.archive-upload.abort') {
     return abort(context, params);

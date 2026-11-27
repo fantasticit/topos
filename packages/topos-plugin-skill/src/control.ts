@@ -10,12 +10,14 @@ import { ARCHIVE_UPLOAD_METHODS, handleArchiveUpload, uploadNameOf } from './arc
 import { installSkills } from './install.js';
 import { handleSkillManagement, SKILL_MANAGEMENT_METHODS } from './management-control.js';
 import { userSkillsDirOf } from './user-skills.js';
+import { handleSkillLibrary, SKILL_LIBRARY_METHODS } from './library-control.js';
 
 export const SKILL_CONTROL_METHODS = [
   'skill.install-archive',
   'skill.install-dir',
   ...ARCHIVE_UPLOAD_METHODS,
   ...SKILL_MANAGEMENT_METHODS,
+  ...SKILL_LIBRARY_METHODS,
 ] as const;
 
 const STAGING_PREFIX = 'topos-skill-upload-';
@@ -99,6 +101,9 @@ export async function handleSkillControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (SKILL_LIBRARY_METHODS.includes(method as (typeof SKILL_LIBRARY_METHODS)[number])) {
+    return handleSkillLibrary(context, method, params);
+  }
   if (method === 'skill.install-archive') {
     return installArchive(context, params);
   }
