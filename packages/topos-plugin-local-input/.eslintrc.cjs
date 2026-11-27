@@ -14,6 +14,14 @@ module.exports = {
   env: { browser: false, node: true, es2022: true },
   overrides: [
     {
+      files: ['src/surface/**/*.{ts,tsx}', 'test/surface/**/*.tsx'],
+      env: { browser: true },
+      plugins: ['react', 'react-hooks'],
+      extends: ['plugin:react/recommended', 'plugin:react-hooks/recommended'],
+      settings: { react: { version: '19.2' } },
+      rules: { 'react/react-in-jsx-scope': 'off', 'react/prop-types': 'off' },
+    },
+    {
       // 测试质量门禁：强断言、不测表现层（与仓库其余包同标准）。
       files: ['test/**/*.test.ts', 'src/**/*.test.ts'],
       plugins: ['topos'],

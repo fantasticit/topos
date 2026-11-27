@@ -47,6 +47,14 @@ it('控制入口按用户与工作区隔离，远端调用不能批准，用户�
   expect(
     await runtime.control.handle({ ...context, userId: 'u2' }, 'browser-operation.read', {}),
   ).toMatchObject({ ready: false });
+  expect(
+    await runtime.control.handle({ ...context, workspaceId: 'w2' }, 'browser-operation.read', {}),
+  ).toMatchObject({ ready: false });
+  expect(await call('browser-operation.read', { taskId: 't2' })).toMatchObject({ ready: false });
+  await expect(call('browser-operation.cancel', { taskId: 't2' })).rejects.toThrow(
+    'BROWSER_SCOPE_MISMATCH',
+  );
+  expect(close).not.toHaveBeenCalled();
   runtime.closeUser('u1');
   expect(close).toHaveBeenCalledTimes(1);
   expect(perform).toHaveBeenCalledTimes(1);

@@ -14,14 +14,19 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "test": "vitest run"
   },
   "dependencies": {
     "@topos/core": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -31,7 +36,14 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "vite": "^6.0.3",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
   },
   "topos": {
     "runtimeDependencies": [
@@ -68,7 +80,31 @@
       ],
       "storage": [],
       "tools": [],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "local-input-settings",
+          "title": "快捷键与设备",
+          "icon": "keyboard",
+          "slot": "settings",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "data-security",
+          "settingsOrder": 130
+        },
+        {
+          "id": "capture-workspace",
+          "title": "截图与交接",
+          "icon": "camera",
+          "slot": "conversation-tab",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        }
+      ],
       "events": [],
       "readiness": {
         "status": "local-input.readiness"
