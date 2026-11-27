@@ -43,7 +43,9 @@ function bothRoots(): {
   return {
     home,
     cli: openCliProcess({ home, homedir: home, env: {} }),
-    host: createHostProcessContext({ home, homedir: home }),
+    host: createHostProcessContext({ home, homedir: home }, () => {
+      throw new Error('目录布局校验不应启动执行器。');
+    }),
   };
 }
 

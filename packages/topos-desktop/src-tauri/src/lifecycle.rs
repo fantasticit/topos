@@ -1,0 +1,123 @@
+//! 所有显式退出先在宿主建立窗口与后台屏障；读取失败绝不退回直接退出。
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use std::sync::atomic::{AtomicBool, Ordering};
+static CHECKING: AtomicBool = AtomicBool::new(false);
+use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
+
+pub(super) fn request_exit(app: AppHandle, restart: bool) {
+  if CHECKING.swap(true, Ordering::SeqCst) { return; }
+  tauri::async_runtime::spawn(async move {
+    if let Err(message) = guarded_exit(&app, restart, false).await {
+      let _ = app.emit("desktop-lifecycle-blocked", &message);
+      super::show_main_window(app.clone());
+      let state = control_call(&app, "desktop.lifecycle.inspect", json!({})).await.ok();
+      let discard = state.as_ref().is_some_and(only_drafts);
+      let dialog_app = app.clone();
+      let chosen = tauri::async_runtime::spawn_blocking(move || {
+        let body = if discard {
+          "有未保存的内容或未发送的草稿。仍要退出将丢弃这些内容。".to_string()
+        } else {
+          format!("{message}\n可以隐藏到后台继续运行，或返回应用处理。")
+        };
+        dialog_app.dialog().message(body).title("暂时无法退出")
+          .buttons(MessageDialogButtons::OkCancelCustom(
+            if discard { "仍要退出".into() } else { "隐藏到后台".into() }, "返回应用".into()))
+          .blocking_show()
+      }).await.unwrap_or(false);
+      if chosen && discard {
+        if let Err(message) = guarded_exit(&app, restart, true).await {
+          // 二次检查可能发现刚开始的任务；不复用用户对草稿的同意去结束任务。
+          let dialog_app = app.clone();
+          let _ = tauri::async_runtime::spawn_blocking(move || {
+            dialog_app.dialog().message(message).title("退出检查未通过")
+              .buttons(MessageDialogButtons::OkCustom("返回应用".into())).blocking_show();
+          }).await;
+        }
+      } else if chosen {
+        for window in app.webview_windows().values() { let _ = window.hide(); }
+      }
+    }
+    CHECKING.store(false, Ordering::SeqCst);
+  });
+}
+
+fn only_drafts(state: &Value) -> bool {
+  state.get("blockers").and_then(Value::as_array).is_some_and(|items| {
+    !items.is_empty() && items.iter().all(|item| item.as_str() == Some("dirty"))
+  })
+}
+
+async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool) -> Result<(), String> {
+  let session = super::session_of(app).ok_or("后台连接不可用，请恢复连接后重试。")?;
+  let mut request = format!("ws://127.0.0.1:{}/control", session.port)
+    .into_client_request().map_err(|_| "无法建立退出检查通道。")?;
+  request.headers_mut().insert("x-topos-token", session.token.parse().map_err(|_| "无法确认退出检查身份。")?);
+  let (mut socket, _) = tokio_tungstenite::connect_async(request).await.map_err(|_| "退出检查连接失败，请重试。")?;
+  let kind = if restart { "restart" } else { "quit" };
+  socket.send(Message::Text(json!({"jsonrpc":"2.0","id":1,"method":"desktop.lifecycle.prepare","params":{"kind":kind,"discardDrafts":discard_drafts}}).to_string().into()))
+    .await.map_err(|_| "退出检查未发送，请重试。")?;
+  let reply = tokio::time::timeout(std::time::Duration::from_secs(8), socket.next()).await
+    .map_err(|_| "窗口未及时确认，请保存内容后重试。")?.ok_or("退出检查连接已中断。")?
+    .map_err(|_| "退出检查读取失败。")?;
+  let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "退出检查格式无效。")?)
+    .map_err(|_| "退出检查格式无效。")?;
+  let token = value.pointer("/result/token").and_then(Value::as_str).ok_or("仍有未完成的任务或未保存内容，请处理后重试。")?;
+  socket.send(Message::Text(json!({"jsonrpc":"2.0","id":2,"method":"desktop.lifecycle.handoff","params":{"token":token}}).to_string().into()))
+    .await.map_err(|_| "退出交接未发送。")?;
+  let reply = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next()).await
+    .map_err(|_| "退出交接未确认，请重试。")?.ok_or("退出交接连接已中断。")?
+    .map_err(|_| "退出交接读取失败。")?;
+  let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "退出交接格式无效。")?)
+    .map_err(|_| "退出交接格式无效。")?;
+  if value.pointer("/result/authorized").and_then(Value::as_bool) != Some(true) {
+    return Err("退出检查已失效，请重新检查。".into());
+  }
+  if restart {
+    if let Some(state) = app.try_state::<super::Daemon>() {
+      if !state.quit.begin() { return Err("另一退出操作正在进行。".into()); }
+    }
+    for window in app.webview_windows().values() { let _ = window.hide(); }
+    let owned = app.clone();
+    // 关闭服务前仍持有 socket；交接失败由连接关闭和有效期释放宿主屏障。
+    if tauri::async_runtime::spawn_blocking(move || super::shutdown_from(&owned)).await.is_err() {
+      if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
+      return Err("后台服务交接未完成，应用已保留。请重新连接后重试。".into());
+    }
+    app.restart();
+  } else {
+    super::begin_verified_quit(app);
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(30), socket.next()).await;
+  }
+  // 不主动关闭：宿主退出关闭连接；本函数返回时进程退出门闩已关闭。
+  Ok(())
+}
+
+/// 原生模块内部的只读/投影调用，不向页面开放任意 RPC invoke。
+pub(super) async fn control_call(app: &AppHandle, method: &str, params: Value) -> Result<Value, String> {
+  let session = super::session_of(app).ok_or("后台服务未连接。")?;
+  let mut request = format!("ws://127.0.0.1:{}/control", session.port).into_client_request().map_err(|_| "控制通道无法建立。")?;
+  request.headers_mut().insert("x-topos-token", session.token.parse().map_err(|_| "控制凭证无效。")?);
+  let (mut socket, _) = tokio_tungstenite::connect_async(request).await.map_err(|_| "控制连接失败。")?;
+  socket.send(Message::Text(json!({"jsonrpc":"2.0","id":1,"method":method,"params":params}).to_string().into()))
+    .await.map_err(|_| "控制请求未发送。")?;
+  let reply = tokio::time::timeout(std::time::Duration::from_secs(3), socket.next()).await
+    .map_err(|_| "控制请求超时。")?.ok_or("控制连接已中断。")?.map_err(|_| "控制回执读取失败。")?;
+  let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "控制回执格式无效。")?).map_err(|_| "控制回执格式无效。")?;
+  value.get("result").cloned().ok_or_else(|| "后台服务拒绝了本次操作。".into())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn discard_consent_never_overrides_background_or_unknown_state() {
+    assert!(only_drafts(&json!({"blockers":["dirty"]})));
+    assert!(!only_drafts(&json!({"blockers":["dirty","running"]})));
+    assert!(!only_drafts(&json!({"blockers":["window-unavailable"]})));
+    assert!(!only_drafts(&json!({"blockers":[]})));
+    assert!(!only_drafts(&Value::Null));
+  }
+}

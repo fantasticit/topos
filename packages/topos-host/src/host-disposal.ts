@@ -1,4 +1,5 @@
 import { stopAuxiliaryService } from './auxiliary/service.js';
+import { nativeLifecycleOf } from './native/lifecycle.js';
 import type { WorkspaceContext } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { hostStartupTasks } from './host-wiring.js';
@@ -9,6 +10,7 @@ export async function finishHostDisposal(
   workspaces: Iterable<WorkspaceContext>,
   host: ToposHost,
 ): Promise<void> {
+  nativeLifecycleOf(host).dispose();
   const processContext = host.process;
   const results = await Promise.allSettled([
     ...cleanups,

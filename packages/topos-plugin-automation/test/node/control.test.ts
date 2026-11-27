@@ -16,7 +16,7 @@ import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  AUTOMATION_METHODS,
+  AUTOMATION_TASK_METHODS,
   AUTOMATION_RPC_CODE_OF,
   runAutomation,
   type AutomationRpcContext,
@@ -242,9 +242,7 @@ describe('automation.* 的控制方法', () => {
   it('在册的每一条都对得上实现，没有一条落在 UNKNOWN_METHOD 上', async () => {
     const f = await fixture();
 
-    for (const method of AUTOMATION_METHODS.filter(
-      (candidate) => !candidate.startsWith('automation.diagnostics.'),
-    )) {
+    for (const method of AUTOMATION_TASK_METHODS) {
       const params = method === 'automation.save' ? { task: DAILY } : { taskId: DAILY.taskId };
       expect(await codeOf(() => runAutomation(f.ctx, method, params))).not.toBe('UNKNOWN_METHOD');
     }
@@ -442,9 +440,7 @@ describe('后台服务在不在：今天的诚实答案是不在', () => {
     await save(f.ctx, DAILY);
     const ctx = { ...f.ctx, manualRun: async () => 'manual:one' };
 
-    for (const method of AUTOMATION_METHODS.filter(
-      (candidate) => !candidate.startsWith('automation.diagnostics.'),
-    )) {
+    for (const method of AUTOMATION_TASK_METHODS) {
       const params = method === 'automation.save' ? { task: DAILY } : { taskId: DAILY.taskId };
       if (method === 'automation.run') {
         expect(await codeOf(() => runAutomation(ctx, method, params))).toBe(

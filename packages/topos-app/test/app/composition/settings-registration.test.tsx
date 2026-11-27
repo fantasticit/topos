@@ -1,3 +1,4 @@
+import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { useState } from 'react';
@@ -16,7 +17,7 @@ function DraftPage(props: SettingsPageContext) {
       value={value}
       onChange={(event) => {
         setValue(event.target.value);
-        props.setDirty(true);
+        props.setDirty(event.target.value.length > 0);
       }}
     />
   );
@@ -64,6 +65,7 @@ describe('设置模块注册与保留', () => {
       view.container.querySelector<HTMLInputElement>('[data-draft]')!,
     );
     fireEvent.change(input, { target: { value: '保留的输入' } });
+    expect(windowEdits.read().dirty).toBe(true);
     const scroll = view.container.querySelector<HTMLElement>('[data-settings-scroll]')!;
     scroll.scrollTop = 180;
     fireEvent.scroll(scroll);
@@ -80,5 +82,8 @@ describe('设置模块注册与保留', () => {
       '保留的输入',
     );
     expect(onClose).not.toHaveBeenCalled();
+    expect(windowEdits.read().dirty).toBe(true);
+    fireEvent.change(view.container.querySelector('[data-draft]')!, { target: { value: '' } });
+    expect(windowEdits.read().dirty).toBe(false);
   });
 });

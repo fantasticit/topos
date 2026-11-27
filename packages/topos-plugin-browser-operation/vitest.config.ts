@@ -12,14 +12,8 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
-      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@test': path.resolve(__dirname, 'test'),
-      '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
-      '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
-      '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
-      '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
-      '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
@@ -34,7 +28,6 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       exclude: [
         // core 的源码经别名进来了，但它不是本包该测的代码——算进来只会让尺子说假话。
-        '../topos-core/**',
         'dist/**',
         'test/**',
         '**/*.config.ts',

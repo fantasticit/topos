@@ -175,14 +175,16 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
               after.title = fresh.title;
             }
           }
-          if enabled && !foreground {
-            deliver(
-              app,
-              Notice {
-                title,
-                body: notice_body_of(&after),
-              },
-            );
+          if enabled {
+            let claim = super::lifecycle::control_call(app, "desktop.notifications.claim", serde_json::json!({
+              "sessionId": session_id, "phase": after.phase, "foreground": foreground
+            })).await;
+            if let Ok(claim) = claim {
+              if claim.get("deliver").and_then(|v| v.as_bool()) == Some(true) {
+                let body = claim.get("body").and_then(|v| v.as_str()).unwrap_or("请返回应用查看任务状态。").to_string();
+                deliver(app, Notice { title, body });
+              }
+            }
           }
         }
         previous.insert(session_id, after);

@@ -78,7 +78,14 @@
           "purpose": "浏览器专用配置与状态",
           "dataDir": "browser-operation"
         }
-      ]
+      ],
+      "prompts": [],
+      "appActions": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
     }
   }
 }

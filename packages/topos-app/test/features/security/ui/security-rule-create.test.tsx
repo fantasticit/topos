@@ -39,9 +39,11 @@ async function openCreate(port: ReturnType<typeof portOf>) {
 }
 
 async function choose(name: string, option: RegExp) {
-  const select = screen.getByRole('combobox', { name }) as HTMLSelectElement;
-  const target = [...select.options].find((one) => option.test(one.textContent ?? ''));
-  await userEvent.selectOptions(select, target!.value);
+  await userEvent.click(screen.getByRole('combobox', { name }));
+  const target = [...document.querySelectorAll('.ant-select-item-option')].find((one) =>
+    option.test(one.getAttribute('title') ?? ''),
+  );
+  await userEvent.click(target!);
 }
 
 describe('安全中心 · 新建规则', () => {

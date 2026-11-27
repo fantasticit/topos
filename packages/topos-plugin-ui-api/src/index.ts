@@ -43,3 +43,12 @@ export {
 export { randomSurfaceId } from './random-id.js';
 
 export { surfaceRootOptions } from './surface-root.js';
+
+export {
+  SurfaceLifecycleRegistry,
+  connectWindowLifecycle,
+  type SurfaceCheckpoint,
+  type SurfaceLifecycleParticipant,
+  type LifecycleControlPort,
+  type WindowLifecycleIdentity,
+} from './surface-lifecycle.js';

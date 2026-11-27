@@ -13,7 +13,16 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { makeHome, type TempHome } from '@test/fixtures/agent-home.js';
+
+let testHome: TempHome;
+beforeEach(() => {
+  testHome = makeHome();
+});
+afterEach(async () => {
+  await testHome.cleanup();
+});
 
 import { runCli } from '@/cli.js';
 import { EXIT_CODES } from '@/exit-codes.js';
@@ -77,7 +86,8 @@ async function attempt(
     argv,
     { out: (t) => out.push(t), err: (t) => err.push(t) },
     {
-      env: options.env ?? ENV,
+      env: { ...(options.env ?? ENV), [ENV_KEYS.home]: testHome.home },
+      homedir: testHome.home,
       connect: createScriptedConnector(options.body ?? finisher),
       // 首启向导一律按"用户放弃"接：本文件验的是持续会话那条路，
       // 不注入的话缺配置的用例会去挂一个真界面，然后等到超时。
@@ -244,7 +254,8 @@ describe('接上界面之后（tasks 3.1 / 4.3）', () => {
       [],
       { out: (t) => out.push(t), err: (t) => err.push(t) },
       {
-        env: ENV,
+        env: testHome.env(ENV),
+        homedir: testHome.home,
         isTty: true,
         connect: createScriptedConnector(finisher),
         repl: {

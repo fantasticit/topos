@@ -148,5 +148,11 @@
   },
   "optionalDependencies": {
     "@topos/plugin-memory": "workspace:*"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

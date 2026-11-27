@@ -1,3 +1,4 @@
+import { useWindowLifecycle } from '@/platform/desktop/use-window-lifecycle.js';
 import { useEffect, useState } from 'react';
 
 import { sidecarNoticeOf, subscribeSidecar } from '../../platform/desktop/sidecar-notice.js';
@@ -23,6 +24,7 @@ export function useHostRuntime(
   liveDispatch: (action: LiveAction) => void,
 ): HostBridge | undefined {
   const [bridge, setBridge] = useState<HostBridge | undefined>(injected);
+  useWindowLifecycle(bridge, 'main', (error) => liveDispatch(bootstrapFailureAction(error)));
   /*
    * 壳守着 sidecar，崩了会重启并派一条通报过来（`src-tauri/src/lib.rs`）。
    * 接住它翻成人话——「未连接」回答不了"是还没连上、崩了、还是正在重启"，

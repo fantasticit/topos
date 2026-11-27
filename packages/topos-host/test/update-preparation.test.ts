@@ -41,13 +41,18 @@ it('哈希检查不是可信安装；只保存可撤销意图，重开后要求�
 
 it('更新准备消费统一重启参与者，未知状态和草稿不会被当成空闲', async () => {
   await withLocalHost(async (host) => {
-    const unknown = await readUpdatePreparation(host);
-    expect(unknown.blockers).toContain('client-state-unknown');
-    expect(unknown.blockers).toContain('background-state-unknown');
-    expect(unknown.blockers).not.toContain('restart-readiness-unavailable');
+    const idle = await readUpdatePreparation(host);
+    expect(idle.blockers).not.toContain('client-state-unknown');
+    expect(idle.blockers).not.toContain('background-state-unknown');
+    expect(idle.blockers).not.toContain('restart-readiness-unavailable');
+    const unavailable = registerRestartParticipant(host, 'window', async () => {
+      throw new Error('窗口连接已中断');
+    });
+    expect((await readUpdatePreparation(host)).blockers).toContain('participant-unavailable');
+    unavailable();
     const unregister = registerRestartParticipant(host, 'window', async () => ['draft']);
     expect((await readUpdatePreparation(host)).blockers).toContain('draft');
     unregister();
-    expect((await readUpdatePreparation(host)).blockers).toContain('client-state-unknown');
+    expect((await readUpdatePreparation(host)).blockers).toEqual(idle.blockers);
   });
 });

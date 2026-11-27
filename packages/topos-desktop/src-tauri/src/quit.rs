@@ -131,6 +131,13 @@ impl QuitGate {
     })
   }
 
+  /// 原生交接尚未完成时恢复运行；已经进入 Exiting 的流程不得被重新打开。
+  pub fn cancel(&self) {
+    self.with(|phase| {
+      if matches!(*phase, Phase::Quitting { .. }) { *phase = Phase::Running; }
+    });
+  }
+
   /// 进程正在退出（`RunEvent::Exit`，含 macOS 的 Cmd+Q）：门闩永久关上。
   pub fn seal(&self) {
     self.with(|phase| *phase = Phase::Exiting);
@@ -355,5 +362,20 @@ mod tests {
     assert!(gate.is_closed());
     assert!(!gate.begin());
     assert_eq!(gate.finish(), AfterQuit::Exit);
+  }
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+  use super::*;
+  #[test]
+  fn 交接失败解除退出门闩_已退出状态不可逆() {
+    let gate = QuitGate::default();
+    assert!(gate.begin());
+    gate.cancel();
+    assert_eq!(gate.request_open(), OpenRequest::Show);
+    gate.seal();
+    gate.cancel();
+    assert_eq!(gate.request_open(), OpenRequest::Deferred);
   }
 }

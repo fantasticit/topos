@@ -39,6 +39,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { selectNativeDependencies } from './stage-native-dependencies.mjs';
 import { assertNativeBinariesMatchTarget } from './native-binary-gate.mjs';
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
 
@@ -592,6 +593,12 @@ export async function buildSidecar(
   await writeStamp(triple, sidecarDir, nodeVersion);
   // 最后一道：整个发行目录里的原生二进制都按文件头核一遍目标格式与架构。
   // `binaries/` 只核本次放进去的那一件——那个目录里可能还留着别的三元组的旧料。
+  const nativeTarget = dependencyTargetOf(triple);
+  await Promise.all(
+    [sidecarDir, pluginCatalogDir].map((root) =>
+      selectNativeDependencies(root, `${nativeTarget.os}-${nativeTarget.cpu}`),
+    ),
+  );
   await assertBinaries([sidecarDir, pluginCatalogDir, binary], triple);
   return { sidecar: sidecarDir, pluginCatalog: pluginCatalogDir, binary };
 }

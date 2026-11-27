@@ -1,3 +1,4 @@
+import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
@@ -443,6 +444,7 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const { uploads, track: trackUpload } = useAttachmentUploads();
+  useWindowDraft(draftWithAttachments, uploads.length);
   const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);

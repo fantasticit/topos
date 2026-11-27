@@ -13,6 +13,7 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
+      "@topos/plugin-ui-api/surface-lifecycle": ["../topos-plugin-ui-api/src/surface-lifecycle.ts"],
       "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
       "@/*": ["./src/*"],
       "@test/*": ["./test/*"]

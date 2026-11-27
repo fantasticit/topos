@@ -23,6 +23,8 @@ export interface ProcessExit {
  * 结束时回收完整进程树。接口不含任何消费插件身份或协议字段。
  */
 export interface DuplexProcess {
+  /** 仅观测使用；终止仍通过登记的监督句柄。 */
+  readonly pid?: number;
   readonly exited: Promise<ProcessExit>;
   write(data: string): Promise<void>;
   end(): void;

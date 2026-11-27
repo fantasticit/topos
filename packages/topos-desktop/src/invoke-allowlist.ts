@@ -22,6 +22,13 @@
  * 通知权限，不认识工作区、会话或外部接入。
  */
 export const INVOKE_ALLOWLIST = [
+  'desktop_content_window_create',
+  'desktop_window_identity_read',
+  'desktop_window_identity_remember',
+  'desktop_dock_state',
+  'desktop_dock_select',
+  'desktop_native_ports',
+  'desktop_focus_guard_state',
   'read_json_file',
   'save_text_file',
   'open_directory',

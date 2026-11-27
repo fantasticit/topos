@@ -8,6 +8,10 @@ describe('网易邮箱连接器插件入口', () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['control', 'mail-draft.list'],
+      ['control', 'mail-draft.read'],
+      ['control', 'mail-draft.save'],
+      ['control', 'mail-draft.availability'],
       ['consumed-slot', '@topos/plugin-mcp.connectors'],
     ]);
   });

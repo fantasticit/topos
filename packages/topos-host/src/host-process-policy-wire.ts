@@ -1,3 +1,4 @@
+import { observeProcessBackend } from './native/process-monitor.js';
 import type {
   PluginDataScopeHandle,
   PluginDataScopeIdentity,
@@ -42,7 +43,7 @@ const policies = new WeakMap<ToposHost, InstalledHostProcessPolicy>();
 export function installHostProcessPolicy(host: ToposHost, options: HostProcessPolicyOptions): void {
   const platform = createNodeProcessPlatform({
     docs: host.process.docs,
-    backend: options.backend,
+    backend: observeProcessBackend(host, options.backend),
     deployment: options.deployment,
     home: host.process.home,
     environment: host.env,

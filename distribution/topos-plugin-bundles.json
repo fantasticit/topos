@@ -189,6 +189,12 @@
           "trusted": true,
           "removable": true,
           "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-assistant-channels",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
         }
       ]
     },

@@ -72,7 +72,14 @@
       "events": [],
       "readiness": {
         "status": "local-input.readiness"
-      }
+      },
+      "prompts": [],
+      "appActions": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
     }
   }
 }

@@ -1,12 +1,12 @@
 import type { TokenTotals } from '@topos/core/observability';
 import type { UsageRow } from './types.js';
 import { dayOf } from './filter.js';
-interface ModelUsage {
+export interface ModelUsage {
   model: string | null;
   sourceKey: string | null;
   tokens: { -readonly [K in keyof TokenTotals]: TokenTotals[K] };
 }
-interface DayUsage {
+export interface DayUsage {
   day: string;
   unknownRuns: number;
   models: ModelUsage[];

@@ -1,3 +1,4 @@
+import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert } from 'antd';
 import { useState } from 'react';
@@ -30,6 +31,7 @@ export function PluginModelSection(props: {
   const [saving, setSaving] = useState(false);
   const editable = props.onSetModel !== undefined;
   const dirty = slots.some((slot) => (draft[slot.key] ?? null) !== slot.profileId);
+  useWindowDraft(dirty, saving ? 1 : 0);
   const invalid = slots.some((slot) => {
     const selected = draft[slot.key] ?? null;
     return (

@@ -58,7 +58,7 @@ describe('强制接管一条被占用的会话', () => {
 
       expect((await readLock(host.process.docs, 's1'))?.pid).toBe(host.pid);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -71,7 +71,7 @@ describe('强制接管一条被占用的会话', () => {
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).toContain('s1');
       expect(host.sessions.get('s1')?.phase).toBe('idle');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -89,7 +89,7 @@ describe('强制接管一条被占用的会话', () => {
       expect(response.error).toBeUndefined();
       expect((await readLock(host.process.docs, 's1'))?.pid).toBe(host.pid);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -104,7 +104,7 @@ describe('强制接管一条被占用的会话', () => {
       expect(response.error?.code).toBe(-32602);
       expect((await readLock(host.process.docs, 's1'))?.pid).toBe(process.pid);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });
@@ -136,7 +136,7 @@ describe('被占用时的错误形状', () => {
 
       expect(response.error?.data?.code).toBe('SESSION_LOCKED');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });

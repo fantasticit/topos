@@ -15,6 +15,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "梅莉",
         "width": 1280,
         "height": 800,

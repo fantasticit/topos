@@ -35,7 +35,7 @@ async function withHost(
     await host.createSession('s2', 'w1');
     await run(host, await host.workspaceOf('w1'));
   } finally {
-    host.dispose();
+    await host.dispose();
   }
 }
 

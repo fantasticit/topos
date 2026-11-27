@@ -5,6 +5,12 @@ import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvi
 import { SkillReaderPage } from '@/surface/SkillReaderPage.js';
 import type { LibraryCall } from '@/surface/library-client.js';
 
+class Observer {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', Observer);
 afterEach(cleanup);
 const computed = window.getComputedStyle.bind(window);
 window.getComputedStyle = (element) => computed(element);

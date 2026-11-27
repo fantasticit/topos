@@ -36,16 +36,20 @@ import { selectionOf } from './diagnostics/selection.js';
 import type { DiagnosticsContext } from './diagnostics/context.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
-export const AUTOMATION_METHODS = [
-  ...CONFIGURATION_METHODS,
-  'automation.execution.read',
-  'automation.execution.cancel',
+/** 任务调度控制器拥有的方法；配置、执行状态和诊断由各自控制器处理。 */
+export const AUTOMATION_TASK_METHODS = [
   'automation.list',
   'automation.read',
   'automation.save',
   'automation.delete',
   'automation.runs',
   'automation.run',
+] as const;
+export const AUTOMATION_METHODS = [
+  ...CONFIGURATION_METHODS,
+  'automation.execution.read',
+  'automation.execution.cancel',
+  ...AUTOMATION_TASK_METHODS,
   'automation.diagnostics.targets',
   'automation.diagnostics.export',
   'automation.diagnostics.reveal-export',

@@ -1,4 +1,6 @@
 import { startAuxiliaryService } from './auxiliary/service.js';
+import type { PluginBackgroundServices } from './plugin-background-services.js';
+import { nativeLifecycleOf } from './native/lifecycle.js';
 import type { ToposHost } from './host.js';
 import { watchSummonProviderDrain } from './summon-release.js';
 import { wireToolGates } from './tool-gate.js';
@@ -15,7 +17,12 @@ export function hostStartupTasks(host: ToposHost): readonly Promise<unknown>[] {
   return startupTasks.get(host) ?? [];
 }
 
-export function wireHostServices(host: ToposHost): void {
+export function wireHostServices(host: ToposHost, background: PluginBackgroundServices): void {
+  nativeLifecycleOf(host, {
+    coverage: 'background',
+    read: () => background.readLifecycle(),
+    prepare: () => background.prepareLifecycle(),
+  });
   const auditCleanup = host.security.audit.cleanupExpired();
   // 提前处理拒绝；关闭流程仍等待并报告原始失败。
   void auditCleanup.catch(() => undefined);

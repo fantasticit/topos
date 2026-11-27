@@ -97,7 +97,7 @@ describe('派出去的过程没落地，会话也不许卡死', () => {
       // 判据是**真的派活了**，不是"没抛错"：入队的那一条永远不会有人来跑它。
       expect(started).toEqual(['第一句', '第二句']);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -118,7 +118,7 @@ describe('派出去的过程没落地，会话也不许卡死', () => {
       expect(seen).toContain('idle');
       expect(host.sessions.get('s1')?.phase).toBe('idle');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });

@@ -43,7 +43,7 @@ it('调度选项改变真实草稿，保存失败保留正文和引用后可重�
     );
   }
   render(<Fixture />);
-  fireEvent.click(screen.getByRole('button', { name: '按间隔' }));
+  fireEvent.click(screen.getByRole('radio', { name: '按间隔' }));
   fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
   await screen.findByRole('alert');
   expect(close).not.toHaveBeenCalled();

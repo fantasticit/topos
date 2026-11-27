@@ -134,6 +134,7 @@ async function launchManaged(options: ProcessLaunch): Promise<DuplexProcess> {
     throw error;
   }
   return {
+    ...(child.pid === undefined ? {} : { pid: child.pid }),
     exited,
     write: (data) => writeInput(child.stdin, data),
     end() {

@@ -61,8 +61,8 @@ describe('偏好从真实控制面到运行', () => {
         expect(JSON.stringify(requests[1])).toContain('保留原始依据');
         expect(JSON.stringify(requests[1])).not.toContain('更换默认');
         expect(await call('desktop.restart.readiness')).toMatchObject({
-          ready: false,
-          blockers: ['client-state-unknown', 'background-state-unknown'],
+          ready: true,
+          blockers: [],
         });
       },
       {

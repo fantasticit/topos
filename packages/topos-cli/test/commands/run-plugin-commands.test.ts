@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCommand, type RunCommandDeps } from '@/commands/run.js';
 import { createScriptedConnector } from '@/commands/connect.js';
+import { makeHome } from '@test/fixtures/agent-home.js';
 import { ENV_KEYS } from '@/commands/config.js';
 import type { RunArgs } from '@/commands/args.js';
 import type { RunBody } from '@/commands/serve.js';
@@ -42,11 +43,9 @@ function sink(): Writable {
 }
 
 /** 一批可回收的临时资源，用完即清。 */
-const disposals: Array<() => void> = [];
-afterEach(() => {
-  for (const dispose of disposals.splice(0)) {
-    dispose();
-  }
+const disposals: Array<() => void | Promise<void>> = [];
+afterEach(async () => {
+  await Promise.all(disposals.splice(0).map((dispose) => dispose()));
 });
 
 const REPL_ARGS: RunArgs = {
@@ -105,9 +104,12 @@ async function attempt(
       : Object.assign(base, { pluginCommands: options.sessionPluginCommands });
   const stdin = Readable.from((options.lines ?? []).map((line) => `${line}\n`));
 
+  const home = makeHome();
+  disposals.push(() => home.cleanup());
   const deps: RunCommandDeps = {
     io: { out: (t) => out.push(t), err: (t) => err.push(t) },
-    env: ENV,
+    env: home.env(ENV),
+    homedir: home.home,
     connect: createScriptedConnector(finisher),
     isTty: true,
     ...(options.pluginCommands === undefined ? {} : { pluginCommands: options.pluginCommands }),

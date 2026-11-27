@@ -54,8 +54,17 @@ describe('模型交换草稿所有权', () => {
       target: { value: 'topos://provider/import?v=1&data=abc' },
     });
     await userEvent.setup().click(screen.getByRole('button', { name: '读取并预览' }));
-    const select = screen.getByLabelText('默认对话模型') as HTMLSelectElement;
-    expect([...select.options].map((one) => one.value)).toEqual(['', 'good']);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: '默认对话模型' }));
+    expect(document.querySelector('.ant-select-item-option[title="候选甲"]')).toBeNull();
+    await user.click(document.querySelector('.ant-select-item-option[title="候选乙"]')!);
+    await user.click(screen.getByRole('button', { name: '确认导入' }));
+    await waitFor(() =>
+      expect(run).toHaveBeenCalledWith(
+        'model.exchange.confirm',
+        expect.objectContaining({ defaultProfileRef: 'good' }),
+      ),
+    );
   });
   it('关闭后迟到的预览被取消，不留下可确认草稿', async () => {
     let resolve!: (value: unknown) => void;

@@ -32,7 +32,7 @@ export async function launchChromium(executable: string, profile: string) {
       '--no-default-browser-check',
       'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], shell: false },
+    { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], shell: false, windowsHide: true },
   );
   return new ChromiumPipe(child);
 }

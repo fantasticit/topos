@@ -388,6 +388,8 @@ export interface PluginBackgroundServiceContext {
 }
 
 export interface PluginBackgroundServiceHandle {
+  /** 通用退出检查与冻结；缺席时宿主不得假定后台服务可安全退出。 */
+  readonly lifecycle?: import('./background-lifecycle.js').BackgroundLifecycleParticipant;
   /** 客户端连接期间的可选占用；返回幂等释放函数。 */
   retain?(): () => void;
   close(): void | Promise<void>;
@@ -614,3 +616,5 @@ export function backgroundServiceContribution(
 
 export * from './preview-provider.js';
 export * from './storage-maintenance.js';
+
+export type { BackgroundLifecycleParticipant } from './background-lifecycle.js';
