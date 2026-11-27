@@ -1,0 +1,281 @@
+[
+  {
+    "id": "automation-script",
+    "title": "自动化",
+    "placement": "page",
+    "description": "按保存的规则执行本机任务。",
+    "blocks": [],
+    "entries": [
+      {
+        "title": "校验项目说明",
+        "description": "工作日 09:00 · 本机脚本",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "校验项目说明",
+            "blocks": [
+              {
+                "kind": "text",
+                "body": "工作日 09:00 · Shell · 产品研发"
+              }
+            ],
+            "actions": [
+              {
+                "label": "立即运行"
+              },
+              {
+                "label": "编辑",
+                "dialog": "dialog-1"
+              },
+              {
+                "label": "停用"
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "title": "执行配置",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "配置",
+                  "值"
+                ],
+                "records": [
+                  [
+                    "文件",
+                    "scripts/check.sh"
+                  ],
+                  [
+                    "前置检查",
+                    "scripts/precheck.sh"
+                  ],
+                  [
+                    "超时",
+                    "120 秒"
+                  ],
+                  [
+                    "运行方式",
+                    "每次新建任务"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "title": "最近运行",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "运行",
+                  "结果",
+                  "说明"
+                ],
+                "records": [
+                  [
+                    "最近一次",
+                    "已完成",
+                    "检查通过，未发现失效引用"
+                  ],
+                  [
+                    "前一次",
+                    "已跳过",
+                    "没有需要检查的改动"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "整理本周变更",
+        "description": "每周一 09:00 · 已暂停",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "整理本周变更",
+            "blocks": [
+              {
+                "kind": "text",
+                "body": "每周一 09:00 · 产品研发\n这项自动化已暂停，已有配置与运行记录保留。"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "label": "新建自动化",
+        "primary": true,
+        "dialog": "dialog-1"
+      }
+    ],
+    "dialog": "dialog-1",
+    "dialogs": {
+      "dialog-1": {
+        "title": "编辑自动化",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "名称",
+            "name": "名称",
+            "control": "input",
+            "value": "校验项目说明"
+          },
+          {
+            "kind": "field",
+            "title": "执行方式",
+            "name": "execution-mode",
+            "control": "segment",
+            "value": "本机脚本",
+            "options": [
+              "AI 任务",
+              "本机脚本"
+            ]
+          },
+          {
+            "kind": "field",
+            "title": "任务内容",
+            "name": "instruction",
+            "control": "textarea",
+            "value": "核对项目配置、目录与说明，记录需要调整的内容。",
+            "rows": 4,
+            "when": {
+              "name": "execution-mode",
+              "value": "AI 任务"
+            }
+          },
+          {
+            "kind": "group",
+            "title": "脚本",
+            "blocks": [
+              {
+                "kind": "field",
+                "title": "运行环境",
+                "name": "运行环境",
+                "control": "select",
+                "value": "Shell",
+                "options": [
+                  "Shell",
+                  "Node.js"
+                ]
+              },
+              {
+                "kind": "field",
+                "title": "文件",
+                "name": "文件",
+                "control": "input",
+                "value": "scripts/check.sh"
+              },
+              {
+                "kind": "field",
+                "title": "参数",
+                "name": "参数",
+                "control": "input",
+                "value": "--mode review"
+              },
+              {
+                "kind": "field",
+                "title": "超时",
+                "name": "超时",
+                "control": "input",
+                "value": "120 秒"
+              }
+            ],
+            "when": {
+              "name": "execution-mode",
+              "value": "本机脚本"
+            }
+          },
+          {
+            "kind": "group",
+            "title": "前置检查",
+            "blocks": [
+              {
+                "kind": "field",
+                "title": "检查方式",
+                "name": "precheck",
+                "control": "select",
+                "value": "本机脚本",
+                "options": [
+                  "不使用",
+                  "本机脚本"
+                ]
+              },
+              {
+                "kind": "field",
+                "title": "检查脚本",
+                "name": "检查脚本",
+                "control": "input",
+                "value": "scripts/precheck.sh",
+                "when": {
+                  "name": "precheck",
+                  "value": "本机脚本"
+                }
+              },
+              {
+                "kind": "field",
+                "title": "失败处理",
+                "name": "失败处理",
+                "control": "select",
+                "value": "停止本轮",
+                "options": [
+                  "停止本轮",
+                  "继续执行"
+                ]
+              }
+            ],
+            "description": "语法检查失败始终阻断；返回 2 时跳过本轮。"
+          },
+          {
+            "kind": "group",
+            "title": "执行时间",
+            "blocks": [
+              {
+                "kind": "field",
+                "title": "频率",
+                "name": "频率",
+                "control": "select",
+                "value": "工作日 09:00",
+                "options": [
+                  "工作日 09:00",
+                  "每天 09:00",
+                  "每周一 09:00"
+                ]
+              },
+              {
+                "kind": "field",
+                "title": "运行方式",
+                "name": "运行方式",
+                "control": "select",
+                "value": "每次新建任务",
+                "options": [
+                  "每次新建任务",
+                  "持续任务",
+                  "绑定已有任务"
+                ]
+              }
+            ]
+          }
+        ],
+        "submit": "保存预览配置",
+        "width": 760
+      }
+    },
+    "icon": "calendar-clock",
+    "empty": {
+      "title": "暂无自动化",
+      "description": "创建一项规则，按计划执行本机任务。",
+      "action": {
+        "label": "新建自动化",
+        "dialog": "dialog-1"
+      }
+    },
+    "previewLabel": "自动化 · 本机脚本"
+  }
+]

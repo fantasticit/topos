@@ -226,7 +226,7 @@ function useSettingsFocus(
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     content.current
       ?.closest('section[data-settings-shell]')
-      ?.querySelector<HTMLElement>('button')
+      ?.querySelector<HTMLElement>('input[type="search"]')
       ?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (

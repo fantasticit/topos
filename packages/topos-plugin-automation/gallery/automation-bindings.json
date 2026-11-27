@@ -1,0 +1,171 @@
+[
+  {
+    "id": "automation-bindings",
+    "title": "自动化",
+    "placement": "page",
+    "description": "模板与运行目标",
+    "blocks": [],
+    "entries": [
+      {
+        "title": "项目资料检查",
+        "description": "工作日 09:00 · 已绑定",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "项目资料检查",
+            "blocks": [
+              {
+                "kind": "text",
+                "body": "绑定已有任务 · 核对项目配置与说明"
+              }
+            ],
+            "actions": [
+              {
+                "label": "更换目标",
+                "dialog": "dialog-1"
+              },
+              {
+                "label": "解除绑定"
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "title": "运行目标",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "项目",
+                  "状态"
+                ],
+                "records": [
+                  [
+                    "核对项目配置与说明",
+                    "空闲"
+                  ],
+                  [
+                    "归档处理",
+                    "暂停自动化"
+                  ],
+                  [
+                    "目标忙碌",
+                    "跳过本轮"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "title": "最近运行",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "运行",
+                  "结果",
+                  "说明"
+                ],
+                "records": [
+                  [
+                    "最近一次",
+                    "已完成",
+                    "检查通过，未发现失效引用"
+                  ],
+                  [
+                    "前一次",
+                    "已跳过",
+                    "没有需要检查的改动"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "label": "从模板创建",
+        "primary": true,
+        "dialog": "dialog-1"
+      }
+    ],
+    "dialog": "dialog-1",
+    "dialogs": {
+      "dialog-1": {
+        "title": "选择模板与运行目标",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "本机模板",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "模板",
+                  "执行方式"
+                ],
+                "records": [
+                  [
+                    "项目资料检查",
+                    "本机脚本"
+                  ],
+                  [
+                    "每周变更整理",
+                    "AI 任务"
+                  ]
+                ]
+              }
+            ],
+            "description": "实例与模板独立保存，模板更新不会覆盖已有配置。"
+          },
+          {
+            "kind": "field",
+            "title": "运行目标",
+            "name": "target",
+            "control": "segment",
+            "value": "绑定已有任务",
+            "options": [
+              "每次新建任务",
+              "持续任务",
+              "绑定已有任务"
+            ]
+          },
+          {
+            "kind": "field",
+            "title": "目标任务",
+            "name": "目标任务",
+            "control": "select",
+            "value": "核对项目配置与说明",
+            "when": {
+              "name": "target",
+              "value": "绑定已有任务"
+            },
+            "options": [
+              "核对项目配置与说明",
+              "整理本周变更"
+            ]
+          },
+          {
+            "kind": "notice",
+            "title": "目标保护",
+            "body": "目标运行中跳过本轮；归档或无法访问时暂停自动化，不创建替代任务。"
+          }
+        ],
+        "submit": "使用预览模板",
+        "width": 760
+      }
+    },
+    "icon": "calendar-clock",
+    "empty": {
+      "title": "暂无本机模板",
+      "description": "从空白配置开始，之后可保存为独立模板。",
+      "action": {
+        "label": "从空白创建"
+      }
+    },
+    "previewLabel": "自动化 · 模板与绑定"
+  }
+]

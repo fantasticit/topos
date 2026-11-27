@@ -130,3 +130,79 @@ pnpm --filter @topos/plugin-acceptance exec vitest run test/package/bundled-mani
 ## 留给界面阶段
 
 R1 应用壳合入后，在 gallery 使用真实 antd 组件接上述 RPC；重做亮暗/窄窗、主态/空态/失败/取消/恢复及键盘路径。独立 HTML 不作为交付或视觉验收证据。新 UI 不得展示未落地的操作，不得将未连接状态变成模拟连接结果。
+
+## 界面初稿阶段：真实壳 gallery（2026-11-27）
+
+### 本轮交付
+
+- 新增 12 个 owner gallery 入口：Q2-08、Q2-10、Q2-11、Q2-12、Q2-19、Q2-20、Q2-21、Q2-37、Q2-56、Q2-66D、Q2-66M、Q2-68。全部入口、暗色链接、实际位置、Cindy 对照和弹窗参数见 [新图册索引](../specs/q2-workbench/ux/index.md)。
+- 默认展示确定性本地样例主态；另有 empty/loading/error/unconnected 与亮暗切换。事件、SSH、邮件有本机数据时仍保持未连接；PDF 预览不可用。所有操作仅更新 React 内存或提示预览结果，不调用宿主、模型、脚本、网络服务或产品存储。
+- 设置使用真实 SettingsShell；自动化使用真实 CollectionShell 列表与详情；任务使用真实 AppShell/AppSidebar/ConversationWorkspace/AppWorkbar，右侧显示 owner 工作面。控件为 antd，设置行和分组及 DiffView 来自现有产品组件。场景数据没有进入平台包。
+- 预览数据归 8 个 owner 包的 gallery；平台新增通用图册启动模块与类型，仅解释字段、分组、表格、差异、页签和弹窗。它们不注册产品路由、surface、RPC 或持久化接口，不包含 owner 标识或业务分支。
+- 新增 `packages/topos-app/vite.gallery.config.ts`，只运行组件图册，不装配开发宿主。启动：`pnpm --filter @topos/app exec vite --config vite.gallery.config.ts`，端口 5187，编辑后手动刷新。Vite 的工作区原样 HTML 不经过 React 前导注入，因此纯图册配置关闭 HMR；已根据本地 Vite/React 插件实现核对，不改产品开发配置。owner HTML 通过 Vite 的工作区静态入口打开，具体 URL 已列入索引。
+- 已删除旧 `specs/q2-workbench/ux/*.html` 共 12 张独立稿，功能规格中的旧稿引用改为新索引。没有改产品页面行为、能力代码、manifest、依赖或锁文件；没有提交。
+
+### 参照与本轮边界
+
+已查看 Cindy 的 scheduled-dark、settings-general-dark，以及设计包场景 049 亮暗图；专用工作面的结构来自对应 renderer 源码，未声称存在其专用实机截图。设置导航 260px、阅读轨道 920px；SSH 公钥弹窗 640px；自动化编辑框 760px；技能差异工作面 560px。主题直接消费当前产品 token 与 antdTheme，不复制色表。
+
+当前只是 UI 初稿，尚无真实能力接线。壳导航提供工作上下文，内容与操作为本地预览；对真实执行、保存、发送、安装和连接没有成功结论。
+
+### 本轮检查
+
+```sh
+# 下述同一包集合分别执行 typecheck 与 lint
+pnpm --filter @topos/app --filter @topos/plugin-terminal --filter @topos/plugin-development --filter @topos/plugin-side-inquiry --filter @topos/plugin-automation --filter @topos/plugin-ssh --filter @topos/plugin-document-workshop --filter @topos/connector-netease-mail --filter @topos/plugin-learning typecheck
+pnpm --filter @topos/app --filter @topos/plugin-terminal --filter @topos/plugin-development --filter @topos/plugin-side-inquiry --filter @topos/plugin-automation --filter @topos/plugin-ssh --filter @topos/plugin-document-workshop --filter @topos/connector-netease-mail --filter @topos/plugin-learning lint
+pnpm --filter @topos/plugin-acceptance exec vitest run test/package/platform-plugin-ownership.test.ts test/package/plugin-no-platform-path.test.ts test/package/plugin-cross-package-boundary.test.ts
+node ./node_modules/@fantasticit/sumi/dist/bin.js run check
+```
+
+- 9 个受影响包 typecheck/lint 已通过；后续只复跑有代码变化的 app 包。没有跑全仓测试。47 条定向边界用例通过；本轮 Sumi 检查返回 `PASS check#r20261127062753971-d8aa47`，tier=delta，无 next。
+- 12 个入口的内嵌 JSON、唯一场景 id、12 个弹窗引用和单文件行数静态核对通过；每张入口少于 500 行。owner HTML 只含样例和图册启动 URL，没有另画的壳。
+- Vite 多入口打包退出 0，实际编译 12 个入口和真实组件；临时结果位于 `/tmp/q2-gallery-build`，没有入仓。多入口构建使用仓库根作为输入根，并将 React 解析绑定到 app 已声明的安装目录，避免根包未声明 React 导致的去重解析失败。既有大分块与预览 SDK eval 提示未在本切片修改。
+- 类型检查初次发现共享 UI / surface API 编译产物落后于已同步源码；仅运行 `pnpm --filter @topos/plugin-ui-api --filter @topos/ui build` 刷新本地产物，未修改这两个包的源码或依赖。
+- 已运行一次 Impeccable 静态检测；其紧凑字号提示改为产品字号 token。该检测不作为视觉验收。
+
+### 待指挥浏览器审阅
+
+沙箱启动 Vite 返回 `listen EPERM 127.0.0.1:5187`；Ego Lite 返回 `Failed to start ego lite`。没有提权或重复尝试同一阻塞。**未取得浏览器渲染截图，不能将打包/类型通过当作亮暗与窄窗视觉通过。**
+
+请在可监听端口的环境启动图册，逐张检查亮暗、1280px/窄窗、设置和集合滚动、自动化条件字段、SSH 公钥弹窗、失败保留编辑、键盘焦点与 Esc。指挥审阅通过后再进行真实能力接线；本轮没有新的产品方向待裁决。
+
+## 界面初稿第一轮返工（2026-11-27）
+
+本节覆盖上节已经作废的 `@fs` HTML / 专用配置入口说明。常规入口与全部相对 URL 见 [更新后的图册索引](../specs/q2-workbench/ux/index.md)。
+
+- 开工执行 boundary confirm；尝试 `git merge --ff-only codex/desktop-ux-v6` 时 ORIG_HEAD.lock 无写权限而退出。只读确认当前 HEAD 已为 `866fbbeac`，未再次尝试写 git 元数据。
+- 修改前逐张查看 Q2-15 至 Q2-26 的亮暗截图，共 24 张，均为全白。`report.tsv` 24 条记录均为 React preamble 错误；对应场景顺序为邮件、绑定、脚本、事件、Git、工作区、文档、技能、追问、SSH、偏好、终端。
+- 根因是 owner HTML 通过 `/@fs/` 原样提供，未经过 Vite React 的 HTML 前导注入。改为 app 内 `gallery/surface-design-preview.html` 加载本包入口，按通用 glob 装入 owner JSON。原 owner HTML 与专用 Vite 配置移除；无需平台认识插件名称，不改普通 `vite.config.ts`。
+- 控制条改为右下角紧凑浮动面板，提供本地样例说明、场景、状态、主题。根容器与侧栏保持整个视口高度；设置层不再额外下移 42px。
+- 中文任务/工作区名称明确接入真实壳；移除样例中的不透明可见身份。设置语义图标由图册声明补齐，集合选中态改为中性底与正文色。
+- 终端仍位于真实任务的右侧工作面；按通用 fill 数据让输出区伸展，收紧工作面间距、删除集合 600px 最小高度，避免少量条目把表格撑成整屏。
+- 公共组件修复只有 `SettingsShell.tsx` 一处初始焦点策略：首个按钮 → 搜索输入。新回归用例先因返回按钮获得焦点而失败，修后验证打开焦点、Esc 退出和原入口焦点恢复。测试明确清理此前挂载的设置根，排除前一条脏草稿弹窗的在途状态干扰。
+- 图册 Modal 初始焦点交给首个编辑字段或主操作；保留键盘 focus-visible，不禁用正常键盘焦点样式。图册输入不调用真实能力或存储。
+
+### 验证
+
+```sh
+pnpm --filter @topos/app typecheck
+pnpm --filter @topos/app lint
+pnpm --filter @topos/app exec vitest run test/app/composition/settings-registration.test.tsx test/app/composition/settings-contribution-navigation.test.tsx test/gallery/surface-design-render.test.tsx
+pnpm --filter @topos/plugin-acceptance exec vitest run test/package/platform-plugin-ownership.test.ts test/package/plugin-no-platform-path.test.ts test/package/plugin-cross-package-boundary.test.ts
+# 在 packages/topos-app 目录，复用常规配置构建当前 HTML 入口
+node --input-type=module <<'JS'
+import { build } from 'vite';
+await build({ configFile: 'vite.config.ts', build: {
+  outDir: '/tmp/q2-review-build', emptyOutDir: true,
+  rollupOptions: { input: 'gallery/surface-design-preview.html' },
+} });
+JS
+node ./node_modules/@fantasticit/sumi/dist/bin.js run check
+```
+
+常规构建与静态导入链核对已通过；构建的既有大分块/SDK eval 提示不在本切片修改。12 个场景的 24 种主题挂载及编辑焦点用例与公共设置/导航回归合计 30 条；边界 47 条。本轮 9 个受影响包 typecheck/lint 均退出 0，3 个定向测试文件共 30 条通过；不跑全仓测试。数据仍留 owner gallery，平台无插件特判；不改依赖或锁文件、不提交。
+
+新版浏览器截图仍需指挥重截；构建和 jsdom 不证明 1280×800 的像素、窄窗、原生材质或真实桌面行为。未新增产品方向待裁决，本轮没有真实能力接线。
+
+本轮最终 Sumi：`PASS check#r20261127070457253-0738b7`，tier=delta，退出 0。5 条 info 来自集成分支的既有受保护文件，本切片未修改。Impeccable 静态检测为 0 anti-patterns、1 条圆角 advisory；该提示不等于视觉验收。12 个唯一场景与索引入口再次静态核对通过。

@@ -1,0 +1,118 @@
+[
+  {
+    "id": "document-workshop",
+    "title": "文档制作",
+    "placement": "task",
+    "description": "本机源文档 · 未发布",
+    "blocks": [
+      {
+        "kind": "group",
+        "title": "文档",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "名称",
+            "name": "名称",
+            "control": "input",
+            "value": "配置检查记录.md"
+          },
+          {
+            "kind": "field",
+            "title": "格式",
+            "name": "格式",
+            "control": "segment",
+            "value": "Markdown",
+            "options": [
+              "Markdown",
+              "HTML"
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "tabs",
+        "items": [
+          {
+            "title": "源文件",
+            "blocks": [
+              {
+                "kind": "field",
+                "title": "正文",
+                "name": "正文",
+                "control": "textarea",
+                "value": "# 配置检查记录\n\n## 检查范围\n工作区配置、目录与说明。\n\n## 检查结果\n- 配置与目录一致。\n- 两处说明需要补充。\n\n## 后续操作\n核对建议后保存独立副本。",
+                "rows": 16
+              }
+            ]
+          },
+          {
+            "title": "阅读",
+            "blocks": [
+              {
+                "kind": "text",
+                "body": "# 配置检查记录\n\n## 检查范围\n工作区配置、目录与说明。\n\n## 检查结果\n- 配置与目录一致。\n- 两处说明需要补充。\n\n## 后续操作\n核对建议后保存独立副本。"
+              }
+            ]
+          },
+          {
+            "title": "PDF 预览",
+            "blocks": [
+              {
+                "kind": "notice",
+                "title": "预览不可用",
+                "body": "当前渲染能力不支持此源格式，可继续编辑和保存源文件。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "field",
+        "title": "生成要求",
+        "name": "生成要求",
+        "control": "textarea",
+        "value": "将检查结果整理为简明操作记录。",
+        "rows": 2
+      }
+    ],
+    "paneWidth": 560,
+    "actions": [
+      {
+        "label": "根据来源生成"
+      },
+      {
+        "label": "保存副本",
+        "primary": true,
+        "dialog": "dialog-1"
+      }
+    ],
+    "dialogs": {
+      "dialog-1": {
+        "title": "保存独立副本",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "文件名",
+            "name": "文件名",
+            "control": "input",
+            "value": "配置检查记录.md"
+          },
+          {
+            "kind": "text",
+            "body": "保存到当前工作区，不覆盖已有同名文件。"
+          }
+        ],
+        "submit": "保存预览副本",
+        "width": 640
+      }
+    },
+    "empty": {
+      "title": "尚未创建文档",
+      "description": "从空白源文档开始，或选择明确来源生成。",
+      "action": {
+        "label": "新建文档"
+      }
+    },
+    "previewLabel": "文档制作"
+  }
+]

@@ -1,50 +1,51 @@
-# Q2 UX 初稿索引与检查回执
+# Q2 图册初稿 · 第一轮返工
 
-12 张自包含 HTML，覆盖 11 个 G 项（G66 分为文档/邮件两个界面）。这是一份事前设计交付，不是功能实现或实机验收。所有 CSS、JS、图标均内联，不联网、不使用样本金额/版本/设备/任务/邮件/差异或模型结果。
+状态：待指挥浏览器审阅。12 个主界面覆盖 11 个 G 项，G66 分文档与邮件。原独立 HTML 和 owner HTML 已删除，场景样例归属各 owner 的 JSON。
 
-打开任一 HTML 后，用顶部“主题”和“状态”切换；也可使用 `?scheme=dark&state=empty`。支持 `scheme=light|dark`、`state=main|empty|loading|error`。主态是本机配置/编辑工作面；没有能力时明确不可用，不伪造运行中终端或已生成内容。正文中的按钮仅说明设计意图，不调用产品接口；壳导航只作版式参照，跨稿跳转使用本索引。
+## 启动与状态切换
 
-| 初稿 / 功能                                              | 暗色主态                                       | Cindy 参照与证据边界                                                                                                                                                               |
-| -------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [工作区资料](workspace-development.html) · Q2-08 / G08   | [暗色](workspace-development.html?scheme=dark) | `settings-personalization-dark.png` 的设置壳；`main/projectInfoCore.ts`、`worktree/resourceSafety.ts`、`git-snapshot/gitSnapshotCoordinator.ts` 推导开发分区，无对应工作区实机截图 |
-| [交互终端](terminal.html) · Q2-10 / G10                  | [暗色](terminal.html?scheme=dark)              | `home-dark.png` 的任务壳；`renderer/features/right-sidebar/plugins/terminal/TerminalTabBody.tsx` 推导检查器，未见终端实机截图                                                      |
-| [改动审查](git-review.html) · Q2-11 / G11                | [暗色](git-review.html?scheme=dark)            | `home-dark.png` 壳、`right-sidebar/plugins/review/` 与 `main/git-review/stageOps.ts`；具体审查分栏由源码推导                                                                       |
-| [侧边追问](side-inquiry.html) · Q2-12 / G12              | [暗色](side-inquiry.html?scheme=dark)          | `home-dark.png` 壳；`right-sidebar/plugins/side-chat/SideChatTabBody.tsx`、`background-tasks/listSessionTasks.ts` 推导，无追问实机截图                                             |
-| [脚本自动化](automation-script.html) · Q2-19 / G19       | [暗色](automation-script.html?scheme=dark)     | `scheduled-dark.png` 自动化壳；`scheduler/components/PreRunPluginFields.tsx`；设计包 light-049/dark-049 与 overlays.js 的创建字段，颜色按 R0 覆盖                                  |
-| [外部事件触发](webhook-trigger.html) · Q2-20 / G20       | [暗色](webhook-trigger.html?scheme=dark)       | `scheduled-dark.png` 的自动化壳；`main/scheduler-host/webhook/ingress.ts`、`remote.ts` 推导未连接配置，未见事件设置实机截图                                                        |
-| [模板与任务绑定](automation-bindings.html) · Q2-21 / G21 | [暗色](automation-bindings.html?scheme=dark)   | `scheduled-dark.png`；`scheduler/components/TemplateGallery.tsx`、`BoundSessionCard.tsx` 推导，模板不搬样本                                                                        |
-| [开发偏好](developer-settings.html) · Q2-37 / G37        | [暗色](developer-settings.html?scheme=dark)    | `settings-personalization-dark.png` 的行/组；`settings/TerminalShellSection.tsx`、`LinkOpenSection.tsx`、`LspBetaCell.tsx`，截图未覆盖这些屏外字段                                 |
-| [SSH 本机配置](ssh-configuration.html) · Q2-56 / G56     | [暗色](ssh-configuration.html?scheme=dark)     | `settings-personalization-dark.png` 设置壳；`settings/SshKeySetupDialog.tsx`、`main/remote-ssh/ssh-keys.ts` 推导；“管理公钥”可打开仅预览的模态表单，无 SSH 实机截图                |
-| [文档制作](document-workshop.html) · Q2-66D / G66-D      | [暗色](document-workshop.html?scheme=dark)     | `home-dark.png` 壳；`main/doc-tools/docsOutputWriter.ts`、`htmlPdfRenderer.ts` 推导编辑/预览；无文档制作实机截图                                                                   |
-| [邮件预览与草稿](mail-draft.html) · Q2-66M / G66-M       | [暗色](mail-draft.html?scheme=dark)            | `home-dark.png` 壳；`right-sidebar/plugins/mail-preview/MailCardBody.tsx`、`MailConversationView.tsx` 推导；无邮件实机截图，账号保持未连接                                         |
-| [整理为技能](skill-learning.html) · Q2-68 / G68          | [暗色](skill-learning.html?scheme=dark)        | `home-dark.png` 壳；`renderer/features/learn/LearnReviewPanel.tsx`、`main/learn-host/staging.ts`、`apply.ts` 推导，没有已生成提案或学习审阅实机截图                                |
+```sh
+pnpm --filter @topos/app dev
+```
 
-Cindy 截图根目录：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。源码根 `C/` 及设计包 `V/` 见 [spec.md](../spec.md)。对应入口、状态、作用域、失败与恢复、接口、行为级验收及拟实施文件全部在 spec 各 G 小节，不以本表代替功能规格。
+使用应用常规 Vite 开发服。所有入口经过应用内 HTML 的 React 前导注入，无需专用配置或工作区绝对 URL。默认展示有数据主态；右下角浮动面板提供本地样例说明、场景、状态和主题切换。壳占满视口高度。
 
-## 版式与主题
+URL 可追加 `&scheme=dark`，或 `&state=empty|loading|error|unconnected`。脚本、绑定、事件与 SSH 可追加 `&dialog=edit` 审阅弹窗。事件、SSH、邮件的主态仍明确未连接。全部交互仅改变本地内存样例，不执行命令、不调用网络、不写真实存储。
 
-- 尺寸依据 `slices/r0.md` 的 Cindy 源码对照：侧栏 260px、行高 36px、轨道 920px、边距 32px、组圆角 12px、组标题 16px、行名 13px、说明 12px。
-- 颜色从 `packages/topos-app/theme-palette.json` 的 semantic 亮暗值生成，每张 HTML 内嵌同一份快照；组件只用 `var(--background/foreground/muted/accent/card/border/brand/subtle)`。未来实现回到现有主题 Provider，不复制 HTML token。
-- 自包含 HTML 使用语义控件模拟 antd 尺寸；实际产品实现必须复用 antd 现有控件。这些稿不引入 UI 依赖或新产品 token。
-- 设置自然高度排布；工作台有真实任务语境、检查器/列表/详情；窄窗在 760px 以下改顺序布局，260px 侧栏改横向导航，不隐藏关键内容。430px 应能使用，尚需浏览器确认。
-- 没有装饰动效、透明材质或动态背景；支持减少动态/减少透明媒体查询。焦点有明确描边，状态不只依赖颜色；暗色首帧在 head 读取 scheme。
+## 全部入口
 
-## 本轮检查回执
+| 功能                         | 常规入口                                                                                                                                                        | owner 样例                                                               | 位置与 Cindy 对照                                                                                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q2-08 / G08 · 工作区资料     | [主态](/gallery/surface-design-preview.html?entry=workspace-development) · [暗色](/gallery/surface-design-preview.html?entry=workspace-development&scheme=dark) | `packages/topos-plugin-development/gallery/workspace-development.json`   | 设置壳；`features/cc-agent/sidebar/ProjectSettingsDialog.tsx`；隔离目录与安全点结构来自 `main/worktree/` 和 `main/git-snapshot/`。无专用实机截图。                       |
+| Q2-10 / G10 · 交互终端       | [主态](/gallery/surface-design-preview.html?entry=terminal) · [暗色](/gallery/surface-design-preview.html?entry=terminal&scheme=dark)                           | `packages/topos-plugin-terminal/gallery/terminal.json`                   | 任务右侧工作面；`features/right-sidebar/plugins/terminal/TerminalTabBody.tsx`；以 `home-dark.png` 校对任务壳，未见终端实机截图。                                         |
+| Q2-11 / G11 · 改动审查       | [主态](/gallery/surface-design-preview.html?entry=git-review) · [暗色](/gallery/surface-design-preview.html?entry=git-review&scheme=dark)                       | `packages/topos-plugin-development/gallery/git-review.json`              | 任务右侧工作面；`features/right-sidebar/plugins/review/ReviewTabBody.tsx` 与 `DiffViewer/`；文件列表、差异、暂存与提交分区来自源码。                                     |
+| Q2-12 / G12 · 侧边追问       | [主态](/gallery/surface-design-preview.html?entry=side-inquiry) · [暗色](/gallery/surface-design-preview.html?entry=side-inquiry&scheme=dark)                   | `packages/topos-plugin-side-inquiry/gallery/side-inquiry.json`           | 任务右侧工作面；`features/right-sidebar/plugins/side-chat/SideChatTabBody.tsx`；来源、独立上下文与引用动作来自源码。                                                     |
+| Q2-19 / G19 · 脚本自动化     | [主态](/gallery/surface-design-preview.html?entry=automation-script) · [暗色](/gallery/surface-design-preview.html?entry=automation-script&scheme=dark)         | `packages/topos-plugin-automation/gallery/automation-script.json`        | `scheduled-dark.png` 列表/详情；`features/scheduler/components/PreRunPluginFields.tsx`；编辑框对照设计包 049 亮暗图，颜色按 R0 中性主题覆盖。                            |
+| Q2-20 / G20 · 外部事件草稿   | [主态](/gallery/surface-design-preview.html?entry=webhook-trigger) · [暗色](/gallery/surface-design-preview.html?entry=webhook-trigger&scheme=dark)             | `packages/topos-plugin-automation/gallery/webhook-trigger.json`          | `scheduled-dark.png` 自动化上下文；`main/scheduler-host/webhook/` 推导筛选字段。本期仅本机草稿，主态仍显示未连接。                                                       |
+| Q2-21 / G21 · 模板与任务绑定 | [主态](/gallery/surface-design-preview.html?entry=automation-bindings) · [暗色](/gallery/surface-design-preview.html?entry=automation-bindings&scheme=dark)     | `packages/topos-plugin-automation/gallery/automation-bindings.json`      | `scheduled-dark.png`；`features/scheduler/components/TemplateGallery.tsx`、`BoundSessionCard.tsx`，保留归档暂停与忙碌跳过的说明。                                        |
+| Q2-37 / G37 · 开发偏好       | [主态](/gallery/surface-design-preview.html?entry=developer-settings) · [暗色](/gallery/surface-design-preview.html?entry=developer-settings&scheme=dark)       | `packages/topos-plugin-terminal/gallery/developer-settings.json`         | `settings-general-dark.png` / `settings-personalization-dark.png` 的设置密度；`components/settings/TerminalShellSection.tsx`、`LinkOpenSection.tsx`、`LspBetaCell.tsx`。 |
+| Q2-56 / G56 · SSH 本机配置   | [主态](/gallery/surface-design-preview.html?entry=ssh-configuration) · [暗色](/gallery/surface-design-preview.html?entry=ssh-configuration&scheme=dark)         | `packages/topos-plugin-ssh/gallery/ssh-configuration.json`               | 设置壳；`components/settings/SshKeySetupDialog.tsx`，公钥弹窗宽 640px；没有 SSH 实机截图，不虚构连接或主机指纹。                                                         |
+| Q2-66D / G66-D · 文档制作    | [主态](/gallery/surface-design-preview.html?entry=document-workshop) · [暗色](/gallery/surface-design-preview.html?entry=document-workshop&scheme=dark)         | `packages/topos-plugin-document-workshop/gallery/document-workshop.json` | 任务右侧工作面；`main/doc-tools/docsOutputWriter.ts`、`htmlPdfRenderer.ts` 推导源编辑/预览分区；无专用实机截图。                                                         |
+| Q2-66M / G66-M · 邮件草稿    | [主态](/gallery/surface-design-preview.html?entry=mail-draft) · [暗色](/gallery/surface-design-preview.html?entry=mail-draft&scheme=dark)                       | `packages/topos-connector-netease-mail/gallery/mail-draft.json`          | 任务右侧工作面；`features/right-sidebar/plugins/mail-preview/MailCardBody.tsx`、`MailConversationView.tsx`；主态有草稿，发送保持不可用。                                 |
+| Q2-68 / G68 · 整理为技能     | [主态](/gallery/surface-design-preview.html?entry=skill-learning) · [暗色](/gallery/surface-design-preview.html?entry=skill-learning&scheme=dark)               | `packages/topos-plugin-learning/gallery/skill-learning.json`             | `features/learn/LearnReviewPanel.tsx`，560px 审阅面、文件集合、差异与应用确认；无专用实机截图。                                                                          |
 
-- 已执行边界登记与 Sumi task/context；Sumi task 意图查询退出 0、无正文输出，路径约束由 context 取得；没有再次向用户询问已确认边界。
-- 已用看图能力查看 Cindy 的自动化、首页、个性化设置，以及设计包场景 049 的亮暗图；没有声称查看其他专用面板的实机截图。
-- Impeccable 静态检测发现标题跳级与字号比例提示：标题跳级已修正为连续层级；字体比例保留指定 Cindy/R0 的紧凑尺寸，不能为满足通用比例建议放大控件。该工具不是布局渲染器。
-- 浏览器视觉检查受阻：`ego-browser nodejs` 退出 4，提示 `Failed to start ego lite`；当前沙箱不能提权。备用 CUA 清单返回 `Browsers: Error: The browser access host is unavailable`，没有可用浏览器。没有反复重试或改系统权限，未生成初稿截图；所有稿的实际渲染、暗色、430px 窄窗和模态焦点仍需指挥审阅。
-- 本轮按用户要求不运行产品测试、构建、typecheck/lint。交付结构与脚本语法采用只读静态检查；Sumi delta 检查退出 0：`PASS check#r20261127033023269-0e27bf tier=delta`，无 next；5 条 info 是相对基线的受保护路径提示，本轮 `git status --short` 仅出现本目录新增，未修改这些包或 control。
+Cindy 源码根：`/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`（表中 `main/` 路径相对于其上级 `src/`）；截图根：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。已用看图能力核对自动化和通用设置截图，以及设计包 light-049 / dark-049；没有声称查看不存在的专用实机截图。
 
-## 指挥审阅路径
+## 真实组件与边界
 
-先审 [规格](../spec.md) 与 [3 项待裁决](../open-questions.md)，再逐张打开主态/空态及暗色。重点检查自动化创建对照 049、检查器宽度、设置组密度、SSH 公钥弹窗、前置检查选“本机脚本”后显示的参数与超时。不要把主态中未连接能力当作实现完成。
+- 应用组合复用 `AppShell`、`AppSidebar`、`AppWorkbar`、`ConversationWorkspace`、`SettingsShell`、`CollectionShell`。任务正文由真实转录组件渲染；右侧为所属 owner 的预览内容。
+- 控件复用 antd；设置分组/行复用 `@topos/ui/v6.js`；差异复用真实 `DiffView`。没有复制 R1 的壳 DOM、主题色表或另建视觉主题。字号用主题 token，支持减少动态/透明。
+- `packages/topos-app/gallery/surface-design-preview.tsx` 是图册专用的通用启动模块。owner JSON 提供预览数据；平台只解释通用字段、分组、表格、页签、差异与弹窗，不包含任何具体插件 id、标题或业务分支。此组合不是产品插件装配协议，不注册产品页面，也不导入 owner 能力。
+- 设置壳保持 260px 导航和 920px 阅读轨道；公钥弹窗 640px，自动化编辑框 760px，技能审阅工作面 560px。窄窗沿用壳的收起行为，任务工作面优先显示；集合列表/详情改顺序布局。浏览器实际效果待审。
 
-产品实现前需要补实际 HTML 渲染截图并审阅；产品实现后还需 Tauri 真机验证：终端输入/退出、系统授权与打开、Git 钩子/签名、文件竞态、密钥交互和文档渲染隔离。
+## 第一轮修复与核验
 
-## 静态交付核对结果
+- 修改前已逐张查看 Q2-15 至 Q2-26 的 24 张亮暗截图，均全白；report.tsv 均记录 React preamble 错误。现统一由应用内常规入口加载通用预览模块，消除原 `/@fs/` HTML 导致的前导缺失。
+- 右下控制面板、满高壳、中文任务与工作区名称、设置语义图标、中性集合选中态均已调整。终端仍在任务右侧工作面，输出区随面板伸展；集合移除过大的最小高度。
+- 公共设置壳初始焦点改至搜索输入，关闭后仍恢复原入口；图册弹窗初焦编辑字段或主操作，保留键盘可见焦点。
+- 使用常规 `vite.config.ts` 构建当前 HTML 入口，退出 0，产物在 `/tmp/q2-review-build`；静态导入链和 12 个场景 JSON 核对通过。构建不代表像素验收。
+- 受影响包 typecheck/lint、实际组件亮暗挂载与焦点/导航回归、边界用例和 Sumi 的最终结果见回执。没有改依赖或锁文件，没有真实能力接线。
+- **新版截图待指挥重截**：此前沙箱监听与浏览器启动均被拒绝，本轮遵循构建和静态核对的替代方案。仍需核对亮暗 1280×800、窄窗、滚动、弹窗与焦点，不声称视觉审阅通过。
 
-只读结构检查：12 张 HTML，每张四态；外部资源 0、缺失相对链接 0；Node `vm.Script` 只解析内联脚本，24 段语法通过（未执行页面脚本）。`spec.md` 顶层功能章节按 G08、G10、G11、G12、G19、G20、G21、G37、G56、G66、G68 全部存在。`git status --short` 只列本规格目录新增；未 commit/push，未更改依赖或 lockfile。
-
-视觉审核尚未完成：HTML 的主题/窄窗布局和模态焦点只是已写入的设计行为，静态语法通过不能证明这些行为实际呈现正确。对应浏览器阻塞见上文；3 项裁决也尚未由指挥确认。
+当前 HEAD 已为指挥要求的 `866fbbeac`；合并命令因 git 元数据无写权限退出，未重试。
+完整命令与结果见 [切片回执](../../../slices/q2-workbench.md)。

@@ -1,0 +1,128 @@
+[
+  {
+    "id": "webhook-trigger",
+    "title": "自动化",
+    "placement": "page",
+    "description": "保存本机事件筛选草稿。",
+    "blocks": [],
+    "unavailable": "外部事件服务尚未连接；本机筛选草稿已保留。",
+    "entries": [
+      {
+        "title": "项目文件更新",
+        "description": "事件触发 · 本机草稿",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "项目文件更新",
+            "blocks": [
+              {
+                "kind": "field",
+                "title": "事件类型",
+                "name": "事件类型",
+                "control": "select",
+                "value": "文件更新",
+                "options": [
+                  "文件更新",
+                  "代码提交"
+                ]
+              },
+              {
+                "kind": "field",
+                "title": "筛选条件",
+                "name": "筛选条件",
+                "control": "input",
+                "value": "当前项目 / docs"
+              },
+              {
+                "kind": "field",
+                "title": "后续动作",
+                "name": "后续动作",
+                "control": "select",
+                "value": "校验项目说明",
+                "options": [
+                  "校验项目说明"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "text",
+            "body": "接收地址：未提供。不会启动监听器或接收外部事件。"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "label": "编辑筛选",
+        "dialog": "dialog-1"
+      },
+      {
+        "label": "启用事件",
+        "disabled": true
+      }
+    ],
+    "dialog": "dialog-1",
+    "dialogs": {
+      "dialog-1": {
+        "title": "外部事件触发",
+        "blocks": [
+          {
+            "kind": "notice",
+            "title": "外部服务未连接",
+            "body": "当前仅可保存本机筛选草稿，不提供接收地址。"
+          },
+          {
+            "kind": "field",
+            "title": "事件类型",
+            "name": "事件类型",
+            "control": "select",
+            "value": "文件更新",
+            "options": [
+              "文件更新",
+              "代码提交",
+              "手动事件"
+            ]
+          },
+          {
+            "kind": "field",
+            "title": "筛选条件",
+            "name": "筛选条件",
+            "control": "input",
+            "value": "仅包含当前项目"
+          },
+          {
+            "kind": "field",
+            "title": "后续动作",
+            "name": "后续动作",
+            "control": "select",
+            "value": "校验项目说明",
+            "options": [
+              "校验项目说明",
+              "整理本周变更"
+            ]
+          },
+          {
+            "kind": "field",
+            "title": "事件触发",
+            "name": "事件触发",
+            "control": "switch",
+            "value": false,
+            "description": "连接服务后才能启用。"
+          }
+        ],
+        "submit": "保留预览草稿",
+        "width": 640
+      }
+    },
+    "icon": "calendar-clock",
+    "empty": {
+      "title": "暂无事件草稿",
+      "description": "可先保存本机筛选条件；外部服务尚未连接。",
+      "action": {
+        "label": "创建筛选草稿"
+      }
+    },
+    "previewLabel": "自动化 · 外部事件"
+  }
+]

@@ -1,0 +1,134 @@
+[
+  {
+    "id": "git-review",
+    "title": "改动审查",
+    "placement": "task",
+    "description": "产品研发 · 选择文件后核对差异。",
+    "blocks": [
+      {
+        "kind": "tabs",
+        "items": [
+          {
+            "title": "工作区",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "文件",
+                  "状态"
+                ],
+                "records": [
+                  [
+                    "README.md",
+                    "已修改"
+                  ],
+                  [
+                    "src/layout.ts",
+                    "已修改"
+                  ],
+                  [
+                    "notes/check.md",
+                    "未跟踪"
+                  ]
+                ]
+              },
+              {
+                "kind": "diff",
+                "before": "# 项目说明\n\n运行前检查配置。\n",
+                "after": "# 项目说明\n\n运行前检查配置与目录。\n\n完成后记录检查结果。\n"
+              }
+            ]
+          },
+          {
+            "title": "暂存区",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "文件",
+                  "状态"
+                ],
+                "records": [
+                  [
+                    "src/layout.ts",
+                    "已暂存"
+                  ]
+                ]
+              },
+              {
+                "kind": "diff",
+                "before": "export const width = 240;\n",
+                "after": "export const width = 260;\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "提交",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "提交说明",
+            "name": "提交说明",
+            "control": "textarea",
+            "value": "调整工作区布局并补充说明",
+            "rows": 3
+          }
+        ],
+        "description": "保留本机钩子与签名检查。",
+        "actions": [
+          {
+            "label": "暂存所选文件"
+          },
+          {
+            "label": "提交",
+            "primary": true,
+            "dialog": "dialog-1"
+          }
+        ]
+      },
+      {
+        "kind": "notice",
+        "title": "在线关联未连接",
+        "body": "本机差异与提交仍可使用。"
+      }
+    ],
+    "paneWidth": 560,
+    "dialogs": {
+      "dialog-1": {
+        "title": "确认提交",
+        "blocks": [
+          {
+            "kind": "text",
+            "body": "仅提交已暂存的文件。将运行本机钩子与签名检查。"
+          },
+          {
+            "kind": "table",
+            "columns": [
+              "文件",
+              "操作"
+            ],
+            "records": [
+              [
+                "src/layout.ts",
+                "已暂存"
+              ]
+            ]
+          }
+        ],
+        "submit": "确认预览提交",
+        "width": 640
+      }
+    },
+    "empty": {
+      "title": "当前没有改动",
+      "description": "文件发生变化后，可在这里核对差异。",
+      "action": {
+        "label": "刷新改动"
+      }
+    },
+    "previewLabel": "改动审查"
+  }
+]

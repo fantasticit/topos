@@ -1,0 +1,161 @@
+[
+  {
+    "id": "ssh-configuration",
+    "title": "SSH 配置",
+    "placement": "settings",
+    "description": "管理本机主机草稿与公钥。",
+    "blocks": [
+      {
+        "kind": "group",
+        "title": "本机主机",
+        "blocks": [
+          {
+            "kind": "table",
+            "columns": [
+              "名称",
+              "地址",
+              "用户"
+            ],
+            "records": [
+              [
+                "构建服务器",
+                "127.0.0.1:22",
+                "builder"
+              ]
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "label": "添加主机"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "主机草稿",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "名称",
+            "name": "名称",
+            "control": "input",
+            "value": "构建服务器"
+          },
+          {
+            "kind": "field",
+            "title": "地址",
+            "name": "地址",
+            "control": "input",
+            "value": "127.0.0.1"
+          },
+          {
+            "kind": "field",
+            "title": "端口",
+            "name": "端口",
+            "control": "input",
+            "value": "22"
+          },
+          {
+            "kind": "field",
+            "title": "用户名",
+            "name": "用户名",
+            "control": "input",
+            "value": "builder"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "身份验证",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "公钥",
+            "name": "公钥",
+            "control": "select",
+            "value": "研发工作站公钥",
+            "options": [
+              "研发工作站公钥",
+              "不使用"
+            ]
+          }
+        ],
+        "description": "密钥仅以本机引用保留；没有远端握手就不显示主机指纹。",
+        "actions": [
+          {
+            "label": "管理公钥",
+            "dialog": "dialog-1"
+          }
+        ]
+      }
+    ],
+    "unavailable": "远程执行尚未连接；可保存本机主机与公钥配置。",
+    "actions": [
+      {
+        "label": "保存草稿",
+        "primary": true
+      },
+      {
+        "label": "连接",
+        "disabled": true
+      }
+    ],
+    "dialog": "dialog-1",
+    "dialogs": {
+      "dialog-1": {
+        "title": "管理公钥",
+        "blocks": [
+          {
+            "kind": "group",
+            "title": "本机公钥",
+            "blocks": [
+              {
+                "kind": "table",
+                "columns": [
+                  "名称",
+                  "类型"
+                ],
+                "records": [
+                  [
+                    "研发工作站公钥",
+                    "Ed25519"
+                  ]
+                ]
+              }
+            ],
+            "description": "仅读取公钥，不展示或传输私钥。"
+          },
+          {
+            "kind": "field",
+            "title": "公钥内容",
+            "name": "公钥内容",
+            "control": "textarea",
+            "value": "ssh-ed25519 …（预览片段）",
+            "rows": 3
+          },
+          {
+            "kind": "text",
+            "body": "完整指纹将在读取有效公钥后显示。"
+          },
+          {
+            "kind": "notice",
+            "title": "密钥生成不可用",
+            "body": "系统安全输入能力尚未连接，可选择已有公钥。"
+          }
+        ],
+        "submit": "完成",
+        "width": 640
+      }
+    },
+    "empty": {
+      "title": "尚未添加主机",
+      "description": "先保存本机配置；当前不能建立远程连接。",
+      "action": {
+        "label": "添加主机"
+      }
+    },
+    "previewLabel": "SSH 配置",
+    "icon": "monitor"
+  }
+]
