@@ -375,6 +375,53 @@
       "workspace": "@topos/plugin-workflow",
       "windowsTests": ["test/member-workflows.test.ts"],
       "tests": ["test/member-workflows.test.ts", "test/parse.test.ts", "test/instantiate.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-host/src/task-"],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/task-metadata.test.ts",
+        "test/task-status.test.ts",
+        "test/task-file.test.ts",
+        "test/task-import.test.ts"
+      ],
+      "windowsTests": [
+        "test/task-metadata.test.ts",
+        "test/task-status.test.ts",
+        "test/task-file.test.ts",
+        "test/task-import.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-app/src/features/conversation/model/task-island-state.ts",
+        "packages/topos-app/src/features/conversation/model/composer/input-lease.ts"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/features/conversation/model/task-island-state.test.ts",
+        "test/features/conversation/model/composer/input-lease.test.ts"
+      ],
+      "windowsTests": [
+        "test/features/conversation/model/task-island-state.test.ts",
+        "test/features/conversation/model/composer/input-lease.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-contract/src/composer-input.ts",
+        "packages/topos-plugin-contract/src/surface-bridge.ts",
+        "packages/topos-plugin-contract/src/surface-parse-utils.ts"
+      ],
+      "workspace": "@topos/plugin-contract",
+      "tests": ["test/composer-input.test.ts", "test/surface-bridge.test.ts"],
+      "windowsTests": ["test/composer-input.test.ts", "test/surface-bridge.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-app/src/app/composition/notify-policy.ts"],
+      "workspace": "@topos/app",
+      "tests": ["test/app/composition/notify-policy.test.ts"],
+      "windowsTests": ["test/app/composition/notify-policy.test.ts"]
     }
   ],
   "bdd": [
@@ -391,7 +438,8 @@
         "packages/topos-host/src/session-",
         "packages/topos-host/src/history-replay",
         "packages/topos-core/src/session/",
-        "packages/topos-core/src/store/"
+        "packages/topos-core/src/store/",
+        "packages/topos-host/src/task-"
       ]
     },
     {
@@ -407,7 +455,8 @@
         "packages/topos-host/src/run-",
         "packages/topos-host/src/session-table",
         "packages/topos-host/src/envelope.ts",
-        "packages/topos-core/src/loop/"
+        "packages/topos-core/src/loop/",
+        "packages/topos-host/src/task-status.ts"
       ]
     },
     {

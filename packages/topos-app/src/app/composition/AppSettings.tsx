@@ -6,6 +6,7 @@ import {
   SystemSettingsProvider,
   type SystemPort,
 } from '@/features/diagnostics/index.js';
+import { taskSettingsPages } from '@/features/conversation/ui/tasks/settings-pages.js';
 import {
   mergeSettingsPages,
   defineSettingsPages,
@@ -184,9 +185,11 @@ export function AppSettings(props: {
   );
   const contributed = useSettingsPages();
   const supplied = props.pages ?? contributed;
+  const unsupplied = (page: { id: string }) => !supplied.some((one) => one.id === page.id);
   const pages = mergeSettingsPages(
     defineSettingsPages(
-      SYSTEM_SETTINGS_PAGES.filter((page) => !supplied.some((one) => one.id === page.id)),
+      SYSTEM_SETTINGS_PAGES.filter(unsupplied),
+      taskSettingsPages.filter(unsupplied),
       supplied,
     ),
   );

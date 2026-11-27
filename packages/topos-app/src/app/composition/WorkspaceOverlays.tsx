@@ -1,3 +1,4 @@
+import { useTaskIslandEnabled } from '@/features/conversation/ui/tasks/TaskIsland.js';
 import { interruptTurn } from '@/features/conversation/data/index.js';
 import { SessionProgressNotifications } from './SessionProgressNotifications.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
@@ -42,24 +43,27 @@ export function WorkspaceOverlays(props: {
   readonly onStop: () => void;
 }) {
   const { navigation, bridge } = props;
+  const islandEnabled = useTaskIslandEnabled();
   return (
     <>
-      <SessionProgressNotifications
-        sessions={props.sessions}
-        onStop={bridge === undefined ? undefined : (id) => interruptTurn(bridge, id)}
-        visibleSession={
-          props.state.route === 'transcript' && props.state.overlay === 'none'
-            ? props.state.currentSessionId
-            : null
-        }
-        onOpen={(session) => {
-          props.dispatch({ type: 'close-settings' });
-          if (props.state.workspaceId !== session.workspaceId) {
-            props.onSelectWorkspace(session.workspaceId);
+      {!islandEnabled ? (
+        <SessionProgressNotifications
+          sessions={props.sessions}
+          onStop={bridge === undefined ? undefined : (id) => interruptTurn(bridge, id)}
+          visibleSession={
+            props.state.route === 'transcript' && props.state.overlay === 'none'
+              ? props.state.currentSessionId
+              : null
           }
-          props.dispatch({ type: 'select-session', sessionId: session.sessionId });
-        }}
-      />
+          onOpen={(session) => {
+            props.dispatch({ type: 'close-settings' });
+            if (props.state.workspaceId !== session.workspaceId) {
+              props.onSelectWorkspace(session.workspaceId);
+            }
+            props.dispatch({ type: 'select-session', sessionId: session.sessionId });
+          }}
+        />
+      ) : null}
       {navigation.searchOpen ? (
         <ConversationSearch
           rows={props.transcriptRows}

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { loadWorkspaceAssets } from '@/features/launchpad/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-import { refreshPluginCatalog, refreshPluginCommands } from './host-commands.js';
+import { refreshPluginCatalog, refreshPluginCommands, reloadSessions } from './host-commands.js';
 import type { LiveAction } from './live-state.js';
 
 /**
@@ -27,6 +27,7 @@ export function useCatalogInvalidation(
     if (workspaceId === '') {
       return;
     }
+    void reloadSessions(bridge, workspaceId, dispatch);
     void loadWorkspaceAssets(bridge, workspaceId)
       .then((assets) => dispatch({ type: 'hydrate', ...assets }))
       .catch((error: unknown) => {

@@ -6,7 +6,8 @@ import {
 } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
-import { Launchpad } from '@/app/composition/Launchpad.js';
+import { Launchpad, LaunchpadSuggestions } from '@/app/composition/Launchpad.js';
+import { TaskActionsForSession } from '@/features/conversation/ui/tasks/TaskActions.js';
 import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
@@ -370,11 +371,17 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
     catalog: props.overlays?.catalog,
   });
   const overlays = useConversationOverlays(props);
-  const header = props.header({
+  const baseHeader = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
     overlayActions: overlays.actions,
   });
+  const header = (
+    <>
+      {baseHeader}
+      <TaskActionsForSession sessionId={props.sessionId} current={props.current} />
+    </>
+  );
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   // 检视列第一次打开之后常驻（关右栏、离开对话页只隐藏），插件分区因此不随开合重载。
   const inspectorMounted = useLatched(inspectorVisible);
@@ -417,6 +424,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
               <Launchpad userName={props.userName} />
               {props.error}
               {props.composer}
+              <LaunchpadSuggestions />
             </div>
           </div>
         ) : null}

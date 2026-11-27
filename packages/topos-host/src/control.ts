@@ -63,6 +63,7 @@ import { pluginsSettledFor } from './plugin-activation-gate.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 import { S9_METHODS } from './s9-rpc.js';
+import { taskMethods } from './task-rpc.js';
 
 /**
  * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
@@ -97,6 +98,7 @@ type MethodHandler = (
 const METHODS: Record<string, MethodHandler> = {
   ...pluginManagementMethods,
   ...S9_METHODS,
+  ...taskMethods,
   /*
    * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
    * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。

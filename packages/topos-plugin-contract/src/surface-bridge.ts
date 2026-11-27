@@ -1,5 +1,7 @@
+import { recordOf, exactKeys, nonEmptyText, smallJsonObjectOf } from './surface-parse-utils.js';
 import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { parseNotificationRequest } from './surface-notifications.js';
+import { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
 
@@ -9,6 +11,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.select',
   'composer.insertText',
   'composer.draft',
+  'composer.captureInput',
+  'composer.applyInput',
   'composer.annotate',
   'catalog.read',
   'preference.read',
@@ -46,7 +50,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
  * 小 JSON 载荷的上限（UTF-8 字节，序列化后）：输入框扩展写的附注与打开面板时交的参数。它们是
  * 一句话的配套信息，不是数据通道。
  */
-export const SURFACE_SMALL_JSON_MAX_BYTES = 4096;
+export { SURFACE_SMALL_JSON_MAX_BYTES } from './surface-parse-utils.js';
 
 /** 订阅标识由界面自带，便于先登记监听再发请求；长度上限防止把它当载荷通道。 */
 export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
@@ -134,6 +138,11 @@ export type SurfacePlatformRequest =
    * 是它的，或这条会话归它处理）。
    */
   | { readonly capability: 'composer.draft'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'composer.captureInput'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'composer.applyInput';
+      readonly input: { readonly ticket: ComposerInputTicket; readonly text: string };
+    }
   /**
    * 写调用方插件自己的那一份提交附注（`annotations[调用方]`）；`null` 清掉。键由平台按调用方定，
    * 界面自报的任何归属都不认；别的插件的那一份读不到也写不了。
@@ -251,21 +260,6 @@ export type SurfacePlatformRequest =
       };
     };
 
-function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : null;
-}
-
-function exactKeys(value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean {
-  const actual = Object.keys(value);
-  return actual.length === keys.length && actual.every((key) => keys.includes(key));
-}
-
-function nonEmptyText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
-}
-
 function parseWorkspaceRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -287,23 +281,22 @@ function parseWorkspaceRequest(
 }
 
 /** 序列化后不超过上限的纯 JSON 对象；循环引用、超限或不是对象一律不认。 */
-function smallJsonObjectOf(value: unknown): Readonly<Record<string, unknown>> | null {
-  const record = recordOf(value);
-  if (record === null) {
-    return null;
-  }
-  try {
-    const bytes = new TextEncoder().encode(JSON.stringify(record)).length;
-    return bytes <= SURFACE_SMALL_JSON_MAX_BYTES ? record : null;
-  } catch {
-    return null;
-  }
-}
-
 function parseComposerRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
+  if (capability === 'composer.captureInput') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'composer.applyInput') {
+    const ticket = parseComposerInputTicket(input.ticket);
+    return exactKeys(input, ['ticket', 'text']) &&
+      ticket !== null &&
+      nonEmptyText(input.text) &&
+      input.text.length <= 32000
+      ? { capability, input: { ticket, text: input.text } }
+      : null;
+  }
   if (capability === 'composer.draft') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { WorkspaceCenter } from '@/features/workspaces/ui/WorkspaceCenter.js';
 import { DisabledRouteState } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
@@ -94,6 +95,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   };
   return (
     <>
+      {state.route === 'workspaces' ? <WorkspaceCenter /> : null}
       <RetainedConfigPages
         entries={configEntries}
         catalog={catalog}

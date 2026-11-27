@@ -8,6 +8,10 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
+import { useState } from 'react';
+import { Welcome, OnboardingReady } from './Welcome.js';
+import { useOnboardingFocus } from './use-onboarding-focus.js';
+import { useTaskRuntime } from '@/features/conversation/ui/tasks/TaskRuntime.js';
 interface AppOnboardingProps {
   readonly bridge: HostBridge | undefined;
   readonly connected: boolean;
@@ -23,6 +27,9 @@ interface AppOnboardingProps {
   readonly dispatchLive: (action: LiveAction) => void;
 }
 export function AppOnboarding(props: AppOnboardingProps) {
+  const [started, setStarted] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const runtime = useTaskRuntime();
   const {
     bridge,
     connected,
@@ -47,8 +54,29 @@ export function AppOnboarding(props: AppOnboardingProps) {
           currentModelId,
         })
       : [];
-  return onboarding.length === 0 ? null : (
+  useOnboardingFocus(!dismissed && connected && bootstrapped && (started || onboarding.length > 0));
+  if (dismissed || !connected || !bootstrapped) {
+    return null;
+  }
+  if (onboarding.length === 0) {
+    return started ? (
+      <OnboardingReady
+        workspace={
+          workspaces.find((one) => one.id === runtime.workspaceId)?.name ??
+          workspaces[0]?.name ??
+          '已选择工作区'
+        }
+        model={models.find((one) => one.id === currentModelId)?.displayName ?? '尚未配置'}
+        onFinish={() => setDismissed(true)}
+      />
+    ) : null;
+  }
+  if (!started && workspaces.length === 0) {
+    return <Welcome onStart={() => setStarted(true)} onExit={() => setDismissed(true)} />;
+  }
+  return (
     <Onboarding
+      onExit={() => setDismissed(true)}
       displayName={userName}
       nameSkipped={nameSkipped}
       workspaces={workspaces}

@@ -10,6 +10,8 @@ describe('插件界面平台能力契约', () => {
       'workspace.select',
       'composer.insertText',
       'composer.draft',
+      'composer.captureInput',
+      'composer.applyInput',
       'composer.annotate',
       'catalog.read',
       'preference.read',

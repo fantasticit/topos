@@ -78,15 +78,28 @@ function tasksOf(value: unknown): readonly LibraryTask[] {
  */
 function useLibraryPage(client: LibrarySurfaceAppClient, service: LibraryService) {
   const [page, setPage] = useState<LibraryPage>(EMPTY_PAGE);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
   const kind = useRef('');
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const ticket = (latest.current += 1);
-    void service.search(kind.current).then((next) => {
-      if (ticket === latest.current) {
-        setPage(next);
-      }
-    });
+    setLoadState('loading');
+    setLoadError('');
+    void service
+      .search(kind.current)
+      .then((next) => {
+        if (ticket === latest.current) {
+          setPage(next);
+          setLoadState('ready');
+        }
+      })
+      .catch((reason: unknown) => {
+        if (ticket === latest.current) {
+          setLoadState('error');
+          setLoadError(reason instanceof Error ? reason.message : '文件清单无法读取，请重试。');
+        }
+      });
   }, [service]);
   useEffect(() => client.subscribe?.(LIBRARY_CHANGED_TOPIC, refresh, refresh), [client, refresh]);
   const onKindChange = useCallback(
@@ -96,7 +109,13 @@ function useLibraryPage(client: LibrarySurfaceAppClient, service: LibraryService
     },
     [refresh],
   );
-  return { page, onKindChange };
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
+  return { page, onKindChange, loadState, loadError, refresh };
 }
 
 export function LibrarySurfaceApp(props: {
@@ -105,7 +124,10 @@ export function LibrarySurfaceApp(props: {
   readonly typeSize?: number | undefined;
 }) {
   const service = useMemo(() => createLibraryService(props.client), [props.client]);
-  const { page, onKindChange } = useLibraryPage(props.client, service);
+  const { page, onKindChange, loadState, loadError, refresh } = useLibraryPage(
+    props.client,
+    service,
+  );
   const [listing, setListing] = useState<Listing>({ currentWorkspaceId: '', workspaces: [] });
   const [tasks, setTasks] = useState<readonly LibraryTask[]>([]);
   useEffect(() => {
@@ -155,6 +177,9 @@ export function LibrarySurfaceApp(props: {
     >
       <AppStatics>
         <LibraryPane
+          loadState={loadState}
+          loadError={loadError}
+          onRetry={refresh}
           items={page.rows}
           omitted={page.omitted}
           workspaces={listing.workspaces}
