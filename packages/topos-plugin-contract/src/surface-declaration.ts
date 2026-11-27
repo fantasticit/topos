@@ -1,3 +1,4 @@
+import { sidebarDeclarationOf } from './sidebar-section.js';
 /** 清单里 `declares.surfaces` 的解析：槽、布局、生命周期与各槽专属放置字段。 */
 import {
   PLUGIN_SETTINGS_GROUPS,
@@ -20,6 +21,7 @@ import {
 } from './manifest-fields.js';
 
 const SURFACE_KEYS = [
+  'sidebarSection',
   'id',
   'title',
   'icon',
@@ -115,6 +117,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
       : { execution: memberOf(raw.execution, SURFACE_EXECUTIONS, `${name}.execution`) }),
     lifecycle,
     ...overlay,
+    ...sidebarOf(raw, slot, lifecycle, name),
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
     ...pane,
     ...placement,
@@ -351,4 +354,20 @@ function headingOwnerOf(
     return fail(`${name}.headingOwner 只允许用于整页路由。`);
   }
   return { headingOwner: memberOf(raw.headingOwner, ['surface'] as const, `${name}.headingOwner`) };
+}
+
+function sidebarOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  lifecycle: PluginSurfaceLifecycle,
+  name: string,
+) {
+  if (raw.sidebarSection === undefined) {
+    return {};
+  }
+  const declaration = sidebarDeclarationOf(raw.sidebarSection);
+  if (slot !== 'route' || lifecycle !== 'runtime' || declaration === null) {
+    return fail(`${name}.sidebarSection 必须是运行期路由的有效分区声明。`);
+  }
+  return { sidebarSection: declaration };
 }

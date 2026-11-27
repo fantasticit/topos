@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginControlContribution } from '@topos/plugin-node-api';
 import plugin from '@/plugin.js';
@@ -31,6 +32,22 @@ describe('发行插件的真实贡献接线', () => {
         registrations.set(`${kind}:${id}`, value);
       },
     } as never);
+    const manifest = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as {
+      toposPlugin: {
+        declares: { surfaces: { id: string; entry: string; sidebarSection: unknown }[] };
+      };
+    };
+    const declared = manifest.toposPlugin.declares.surfaces[0]!;
+    const surface = registrations.get(`surface:${declared.id}`) as {
+      entry: string;
+      export: string;
+      definition: { sidebarSection: unknown };
+    };
+    expect(surface.entry).toBe(declared.entry);
+    expect(surface.definition.sidebarSection).toEqual(declared.sidebarSection);
+    expect(surface.export).toBe('mountPluginSurface');
     const control = registrations.get('control:companions.create') as PluginControlContribution;
     const f = fixture();
     const one = (await control.handle(f.context, 'companions.create', {

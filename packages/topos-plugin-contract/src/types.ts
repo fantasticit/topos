@@ -145,6 +145,8 @@ export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
 
 /** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
 export interface PluginSurfaceDeclaration {
+  readonly sidebarSection?:
+    import('./sidebar-section.js').PluginSidebarSectionDeclaration | undefined;
   readonly id: string;
   readonly title: string;
   readonly icon: string;

@@ -1,3 +1,4 @@
+import { sidebar, definitions } from './ui-projection.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import type { CompanionContext } from './types.js';
 import { companionStore } from './store.js';
@@ -23,6 +24,9 @@ import {
 } from './resources.js';
 
 export const COMPANION_CONTROL_METHODS = [
+  'companions.sidebar',
+  'companions.definitions',
+  'companions.import-availability',
   'companions.create',
   'companions.list',
   'companions.roster',
@@ -84,6 +88,12 @@ async function dispatchCompanions(
   const { env, executor } = entry;
   const state = await env.store.read();
   switch (method) {
+    case 'companions.sidebar':
+      return sidebar(env);
+    case 'companions.definitions':
+      return definitions(env);
+    case 'companions.import-availability':
+      return { available: adapters.imports !== undefined };
     case 'companions.create':
       return createCompanion(env, params);
     case 'companions.list':

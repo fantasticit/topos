@@ -184,6 +184,7 @@ export async function readConversation(env: CompanionContext, id: string, before
   );
   return {
     ...conversation,
+    viewerId: env.userId,
     messages: messages.slice(-100),
     hasMore: messages.length > 100,
     reactions: state.reactions.filter((one) =>

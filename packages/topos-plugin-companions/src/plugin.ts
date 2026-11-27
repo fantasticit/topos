@@ -8,6 +8,20 @@ import { companionStore } from './store.js';
 const plugin: ToposPluginModule = {
   activate(registrar) {
     const control = createCompanionControl();
+    registrar.register('surface', 'companions-home', {
+      definition: {
+        id: 'companions-home',
+        capabilityId: 'companions',
+        title: '伙伴',
+        icon: 'users-three',
+        slot: 'route',
+        layout: 'page',
+        headingOwner: 'surface',
+        sidebarSection: { method: 'companions.sidebar', order: 50 },
+      },
+      entry: 'dist/surface-app/embedded.js',
+      export: 'mountPluginSurface',
+    });
     for (const method of COMPANION_CONTROL_METHODS) {
       registrar.register('control', method, control);
     }
