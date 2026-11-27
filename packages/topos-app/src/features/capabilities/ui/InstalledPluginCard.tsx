@@ -1,4 +1,3 @@
-import { Tooltip } from 'antd';
 import { pluginCategoryGlyphOf } from './capability-identity.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import { useState } from 'react';
@@ -35,40 +34,34 @@ export function InstalledPluginCard(props: {
   };
   return (
     <article className={styles.card} data-catalog-plugin={props.row.id}>
-      <span className={styles.cardIcon} aria-hidden="true">
-        <Glyph size={22} />
-      </span>
-      <div className={styles.copy}>
-        <h3>
-          <button type="button" className={styles.name} onClick={props.onDetail}>
-            {props.row.capability.title}
-          </button>
-        </h3>
-        <Tooltip title={props.row.capability.description}>
-          <p className={styles.summary}>{props.row.capability.description}</p>
-        </Tooltip>
-        <small>
-          {props.row.source === 'bundled' ? '随应用提供' : '本地安装'} · {props.row.version}
-        </small>
-        {props.row.state === 'active' ? null : (
-          <p role="status">{pluginStateLabel(props.row.state)}</p>
-        )}
-        {block === undefined ? null : (
-          <Tooltip title={<CapabilityReason block={block} capabilities={props.capabilities} />}>
-            <span className={styles.shortStatus} tabIndex={0}>
-              {capabilityStatus(block)}
+      <button
+        type="button"
+        aria-label={props.row.capability.title}
+        className={styles.cardOpen}
+        onClick={props.onDetail}
+      >
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Glyph size={24} weight="regular" />
+        </span>
+        <span className={styles.copy}>
+          <span className={styles.cardHeading}>
+            <strong>{props.row.capability.title}</strong>
+            <span className={styles.badge}>
+              {props.row.source === 'bundled' ? '随应用提供' : '本地安装'}
             </span>
-          </Tooltip>
-        )}
-        {props.rejections.length === 0 ? null : (
-          <Tooltip title={<RejectedCommands items={props.rejections} />}>
-            <span className={styles.shortStatus} tabIndex={0}>
-              部分命令不可用
-            </span>
-          </Tooltip>
-        )}
-        {failed ? <p role="alert">启用状态未能保存，请重试。</p> : null}
-      </div>
+            {props.row.state === 'active' ? null : (
+              <span className={styles.badge}>{pluginStateLabel(props.row.state)}</span>
+            )}
+            {block === undefined || capabilityStatus(block) === null ? null : (
+              <span className={styles.badge}>{capabilityStatus(block)}</span>
+            )}
+            {props.rejections.length === 0 ? null : (
+              <span className={styles.badge}>部分命令不可用</span>
+            )}
+          </span>
+          <span className={styles.summary}>{props.row.capability.description}</span>
+        </span>
+      </button>
       <div className={styles.cardActions}>
         {toggle && block !== undefined ? (
           <CapabilityEnableAction
@@ -76,9 +69,17 @@ export function InstalledPluginCard(props: {
             capabilities={props.capabilities}
             onSetEnabled={setEnabled}
           />
-        ) : null}
-        <ActionButton onClick={props.onDetail}>详情</ActionButton>
+        ) : (
+          <ActionButton size="small" onClick={props.onDetail}>
+            详情
+          </ActionButton>
+        )}
       </div>
+      {failed ? (
+        <p className={styles.cardError} role="alert">
+          启用状态未能保存，请重试。
+        </p>
+      ) : null}
     </article>
   );
 }
@@ -104,4 +105,21 @@ function capabilityStatus(block: CapabilityRow): string | null {
     return '依赖未启用';
   }
   return block.needsConfig === undefined ? null : '需要配置';
+}
+
+/** 列表只保留摘要，完整原因集中在详情。 */
+export function InstalledPluginDetails(props: {
+  readonly pluginId: string;
+  readonly capabilities: readonly CapabilityRow[];
+  readonly rejections: ReadonlyMap<string, readonly ShownRejection[]>;
+}) {
+  const block = props.capabilities.find((entry) => entry.packageName === props.pluginId);
+  return (
+    <section aria-label="运行状态">
+      {block === undefined ? null : (
+        <CapabilityReason block={block} capabilities={props.capabilities} />
+      )}
+      <RejectedCommands items={props.rejections.get(props.pluginId) ?? []} />
+    </section>
+  );
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Empty, Input, Space, Spin } from 'antd';
+import { Button, Empty, Space, Spin } from 'antd';
 import { GearSix } from '@phosphor-icons/react';
 import type { Companion, Conversation } from '../types.js';
 import type { CompanionPort } from './port.js';
+import { CompanionRoster, CompanionRosterTools } from './CompanionRoster.js';
 import { CreateDialog } from './CreateDialog.js';
 import { ConversationView } from './ConversationView.js';
 import { ProfileView } from './ProfileView.js';
@@ -73,28 +74,32 @@ export function CompanionApp({
     setSelected(id);
     setView('conversation');
   };
-  const title = pageTitle(view, current);
+  const roster = ['roster', 'create', 'group', 'direct'].includes(view);
+  const title = roster ? '伙伴' : pageTitle(view, current);
   return (
     <main className={styles.page ?? ''}>
       <header className={styles.header ?? ''}>
         <h1>{title}</h1>
-        <Space>
-          {view === 'conversation' && companion ? (
-            <Button
-              type="text"
-              icon={<GearSix size={20} />}
-              aria-label="伙伴资料与设置"
-              onClick={() => setView('profile')}
-            />
-          ) : null}
-          {view !== 'roster' ? (
-            <Button onClick={() => setView('roster')}>全部伙伴</Button>
-          ) : (
-            <Button type="primary" onClick={() => setView('create')}>
-              新建伙伴
-            </Button>
-          )}
-        </Space>
+        {roster ? (
+          <CompanionRosterTools
+            companions={companions}
+            search={search}
+            onSearch={setSearch}
+            onView={setView}
+          />
+        ) : (
+          <Space>
+            {view === 'conversation' && companion ? (
+              <Button
+                type="text"
+                icon={<GearSix size={20} />}
+                aria-label="伙伴资料与设置"
+                onClick={() => setView('profile')}
+              />
+            ) : null}
+            {view !== 'roster' ? <Button onClick={() => setView('roster')}>全部伙伴</Button> : null}
+          </Space>
+        )}
       </header>
       {error ? (
         <div className={styles.notice ?? ''} role="alert">
@@ -132,88 +137,35 @@ export function CompanionApp({
             />
           ) : null}
           {view === 'import' ? <ImportState port={port} /> : null}
-          {view === 'roster' || ['create', 'group', 'direct'].includes(view) ? (
+          {view === 'market' ? (
+            <div className={styles.unconnected} role="status">
+              <h2>伙伴目录未连接</h2>
+              <p>当前无法获取在线伙伴目录。可返回列表，使用本机角色创建伙伴。</p>
+            </div>
+          ) : null}
+          {roster ? (
             <div className={styles.scroll ?? ''}>
-              <div className={styles.content ?? ''}>
-                <div className={styles.toolbar ?? ''}>
-                  <p>角色定义与伙伴独立保存。</p>
-                  <Input.Search
-                    aria-label="搜索伙伴"
-                    placeholder="搜索伙伴"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </div>
-                <Space wrap>
-                  <Button
-                    onClick={() => setView('group')}
-                    disabled={companions.filter((one) => one.status === 'active').length < 2}
-                  >
-                    新建群聊
-                  </Button>
-                  <Button
-                    onClick={() => setView('direct')}
-                    disabled={companions.filter((one) => one.status === 'active').length < 2}
-                  >
-                    伙伴间私聊
-                  </Button>
-                  <Button onClick={() => setView('import')}>从本机导入</Button>
-                </Space>
-                {companions.length === 0 ? (
-                  <Empty description="还没有伙伴">
-                    <Button type="primary" onClick={() => setView('create')}>
-                      新建伙伴
-                    </Button>
-                  </Empty>
-                ) : null}
-                {companions
-                  .filter((one) => one.name.includes(search))
-                  .map((one) => (
-                    <section className={styles.listRow ?? ''} key={one.id}>
-                      <div>
-                        <strong>{one.name}</strong>
-                        <p>{one.definition.persona.description}</p>
-                        <small>{statusName(one.status)}</small>
-                      </div>
-                      <Space>
-                        <Button
-                          onClick={() => {
-                            setSelected(one.conversationId);
-                            setView('profile');
-                          }}
-                        >
-                          资料
-                        </Button>
-                        <Button
-                          type="primary"
-                          onClick={() => {
-                            void port
-                              .read('companions.ensure-main', { id: one.id })
-                              .then(() => {
-                                const chat = conversations.find(
-                                  (item) => item.id === one.conversationId,
-                                );
-                                if (chat) {
-                                  open(chat);
-                                }
-                              })
-                              .catch(() => setError('对话无法打开，请检查伙伴状态后重试。'));
-                          }}
-                        >
-                          打开对话
-                        </Button>
-                      </Space>
-                    </section>
-                  ))}
-                {conversations
-                  .filter((one) => one.kind === 'group' || one.kind === 'direct')
-                  .map((one) => (
-                    <section key={one.id} className={styles.listRow ?? ''}>
-                      <strong>{one.name || '伙伴间私聊'}</strong>
-                      <Button onClick={() => open(one)}>打开对话</Button>
-                    </section>
-                  ))}
-              </div>
+              <CompanionRoster
+                companions={companions}
+                conversations={conversations}
+                search={search}
+                onProfile={(one) => {
+                  setSelected(one.conversationId);
+                  setView('profile');
+                }}
+                onConversation={(one) => {
+                  void port
+                    .read('companions.ensure-main', { id: one.id })
+                    .then(() => {
+                      const chat = conversations.find((item) => item.id === one.conversationId);
+                      if (chat) {
+                        open(chat);
+                      }
+                    })
+                    .catch(() => setError('对话无法打开，请检查伙伴状态后重试。'));
+                }}
+                onOpen={open}
+              />
             </div>
           ) : null}
           {['create', 'group', 'direct'].includes(view) ? (
@@ -237,20 +189,6 @@ export function CompanionApp({
         </>
       ) : null}
     </main>
-  );
-}
-function statusName(status: string) {
-  return (
-    (
-      {
-        active: '可用',
-        paused: '已暂停',
-        pausing: '正在暂停',
-        archived: '已归档',
-        'needs-attention': '需要处理',
-        provisioning: '正在准备',
-      } as Record<string, string>
-    )[status] ?? '不可用'
   );
 }
 function ImportState({ port }: { port: CompanionPort }) {
@@ -283,6 +221,9 @@ function ImportState({ port }: { port: CompanionPort }) {
 }
 
 function pageTitle(view: string, current: Conversation | undefined) {
+  if (view === 'market') {
+    return '发现伙伴';
+  }
   if (view === 'import') {
     return '从本机导入';
   }

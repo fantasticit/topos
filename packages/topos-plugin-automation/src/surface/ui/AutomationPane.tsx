@@ -151,8 +151,18 @@ export function AutomationPane(props: PaneProps) {
                   </div>
                 }
               >
-                <ActionButton aria-label="运行设置" icon={<Gear size={16} />} />
+                <ActionButton emphasis="tool" aria-label="运行设置" icon={<Gear size={16} />} />
               </Popover>
+            )}
+            <ActionButton
+              emphasis="tool"
+              aria-label="刷新自动化"
+              icon={<ArrowsClockwise size={16} />}
+              disabled={port.onRefresh === undefined}
+              onClick={port.onRefresh}
+            />
+            {props.editor?.onChatCreate === undefined ? null : (
+              <ActionButton onClick={props.editor.onChatCreate}>对话创建</ActionButton>
             )}
             <ActionButton
               emphasis="primary"
@@ -163,15 +173,6 @@ export function AutomationPane(props: PaneProps) {
             >
               新建自动化
             </ActionButton>
-            <ActionButton
-              aria-label="刷新自动化"
-              icon={<ArrowsClockwise size={16} />}
-              disabled={port.onRefresh === undefined}
-              onClick={port.onRefresh}
-            />
-            {props.editor?.onChatCreate === undefined ? null : (
-              <ActionButton onClick={props.editor.onChatCreate}>对话创建</ActionButton>
-            )}
           </>
         }
         status={status}

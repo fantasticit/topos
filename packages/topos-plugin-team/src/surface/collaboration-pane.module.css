@@ -926,5 +926,5 @@
 .pageHeader h1 {
   margin: 0;
   font-size: var(--fs-settings-title);
-  font-weight: 600;
+  font-weight: 500;
 }
