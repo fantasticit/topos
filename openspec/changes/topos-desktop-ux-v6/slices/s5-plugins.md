@@ -106,3 +106,63 @@ Sumi：已按当前 Codex session 完成 boundary confirm、task/context；首�
 - 沙箱不能监听环回端口，既有会话 `withHost` 夹具的端口预探测会失败；新增纯管理夹具仍创建真实 ToposHost 并走真实 dispatchControl，但不启动监听，不改既有会话夹具。没有因此宣称全部既有宿主用例通过。
 - 本地目录包的依赖范围仅支持当前 semver 检查器接受的版本约束；不解析仓库/URL/安装脚本。静态检查不保证动态 import 或原生 ABI 一定可用，实际加载失败仍由运行目录报告。
 - S8 不应回收安装账本、在途 staging 或回退材料；这些不属于其会话历史清理白名单。没有待指挥追加产品裁决；全量 BDD/集成、系统层崩溃与界面验收交指挥汇聚阶段安排。
+
+## 第二阶段 B：界面与真实入口（2026-11-26）
+
+本节承接上面的能力层，不改安装范围、包格式、来源或草稿存储协议。已实现 16 个场景的界面路径；**尚未取得运行截图与原生验收证据，不将代码接线等同于亮暗、窄窗真机验收通过。**
+
+### 场景与接线
+
+| 场景          | 实现与实际行为                                                                                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 31、32        | `PluginCollectionPage` + `InstalledPluginCard`，真实 `plugin.list` 去重目录、启停政策、异常原因和被拒命令。两列行式集合，800px 以下一列。未装配的已提交安装单独显示账本状态，不冒充运行中。                                |
+| 33、129       | 市场页保留搜索、来源筛选和名称顺序；外部与社区目录均显示未连接。可管理本机来源草稿、检查本地目录；没有推荐、认证、样本数量或虚假网络重试。                                                                                 |
+| 34            | `PluginDetailPage` 调用 `plugin.details`；显示实际版本、来源、依赖、声明和摘要，介绍/更新/权限分栏。更新未连接、授权详情不可用各自说明，不将清单当授权。                                                                   |
+| 35、93        | `PluginInstallDialog` 从实际检查预览确认；数据目录的全部工作区共用，重新打开应用后生效。内容滚动与固定操作复用 S1a `EditorDialog`，浮层沿用稳定实底，不自带壁纸。                                                          |
+| 36            | 既有 `PluginConfigPage` 通过 `PluginSettingsShell` 的 `defineSettingsPages` 注册平台承载页，复用 S1a `SettingsShell`、`SettingsGroup`。模型槽与插件 settings surface 仍走原公开宿主，隐藏时暂停活动；返回保持原集合/详情。 |
+| 113           | 原生优先、浏览器目录浏览器降级均复用 `useFolderPickerWithError`；选择完整目录→真实 inspect→确认。不接受压缩包，不执行安装脚本。                                                                                            |
+| 116、117、118 | S1a `CollectionShell` 驱动真实 loading/error/empty/no-results；失败可重新读取，来源筛选保持可见。查询和来源筛选区分；旧连接晚到应答不得覆盖新连接，草稿回读失败不覆盖输入。                                                |
+| 130           | S1a `AnchoredMenu` 提供浏览目录、来源链接、本地目录三个真实入口。资源类型分段的其他入口从清单贡献标题和路由生成，不在平台写具体插件身份。                                                                                  |
+| 131、133      | `PluginSourceDialog` 调用本地 preview，展示地址和服务未连接，再按 revision 保存来源草稿。地址变更使旧预览失效；版本冲突回读后保留输入，可重试。                                                                            |
+| 132           | `PluginPublishDraftDialog` 提供空名称/版本/说明、本地检查和本机保存；名称与版本匹配真实候选才传 candidateId，由服务端复验。草稿支持重开、编辑和确认删除；真实发布不可用。                                                  |
+
+与图稿的明确偏离沿用 spec §2：删除无真实来源的数据，安装范围改为当前数据目录；只支持完整预构建目录；市场不生成推荐区。新增「发布草稿」页签承接保存后的重开/编辑/删除，避免把本机保存误当发布。插件设置使用 S1a 注册壳；平台只注册通用承载页，不改清单贡献协议，不将插件设置实现复制到平台。
+
+参考核对继续使用第一阶段已逐一查看的 16 场景亮暗图及原型源码；本轮另复核 31/33/34/35/131 的亮暗代表图、33 与 35 的窄窗图。没有产品渲染截图，不能声称逐像素还原已验收。安装失败、取消与恢复采用既有失败/等待原语及真实阶段提示，没有新增独立视觉世界；这些状态的设备截图仍需汇聚时归档。
+
+### 导入点、签名与最小组合调整
+
+- `@/features/capabilities/ui/PluginCollectionPage.js`：`PluginCollectionPage(props: PluginCollectionPageProps)`，由真实 `AppPanes.PluginsPane` 调用；`WorkspaceRoutes` 传入现有 bridge、启停回调、清单与路由。
+- `@/features/capabilities/model/plugin-install-flow.js`：`new PluginInstallFlow(bridge: PluginManagementBridge)`；`getSnapshot()/subscribe(listener)`，`inspect(source)/confirm()/reconcile()/cancel(): Promise<void>`。确认只发送 candidateId/generation/token，取消在途互斥；确认应答丢失进入 uncertain，回读账本后才认定结果。
+- `@/features/capabilities/data/plugin-management.js`：管理 DTO、`installPreviewOf(unknown)`、`installReceiptOf(unknown)`、`readPluginDrafts<T>(bridge, kind): Promise<PluginDraftDocument<T>>`；无宿主内部包依赖，无存储路径拼接。
+- `@/features/capabilities/application/use-plugin-resource.js`：`usePluginResource<T>(load, revision?)`，返回 status/value/refresh；新连接与目录失效代际丢弃旧结果，手动回读保留现有草稿版本。
+- `@/app/composition/PluginSettingsShell.js`：`PluginSettingsShell({title,visible,onBack,children})`。使用现有注册接口，不修改 S1a 原语。通过 React portal 放到工作区 inert 区之外，保留 antd/公开界面上下文；`AppWorkspace` 仅将有效插件设置页纳入现有 `settingsOpen` 判定。原生窗口控制仍可用；打开全局设置时隐藏插件设置壳，避免两层设置同时接收 Esc。
+- `WorkspaceRoutes` 的插件集合在进入配置时 hidden/inert 保留挂载，避免丢搜索、页签、来源和详情。`CapabilityReason`/`CapabilityEnableAction` 仅导出复用原政策显示，没有另算启停或运行生效判据。
+- 宿主 `pluginInstallationServiceOf(host: ToposHost): ReturnType<typeof createPluginInstallationService>` 补显式返回类型：修复 `tsc --declaration` 对匿名类私有成员的 TS4094，未改运行语义。
+
+没有新增依赖、lockfile、RPC 或持久化格式；没有修改 S1a 公共原语。S7 的统一重启查询与重启执行接口在当前分支尚未提供，S5 只显示账本已提交后的重新打开提示，不新增另一套忙碌判据或退出动作。
+
+### 验证
+
+| 命令                                                                                                           | 结果                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter '@topos/app^...' build`                                                                         | 依赖产物补建通过；首次 App typecheck 的依赖缺失已排除。                                                                      |
+| `pnpm --filter @topos/app test test/features/capabilities test/app/composition/settings-registration.test.tsx` | 4 文件、13 用例通过。含确认互斥/取消、丢失应答回读、阻断候选、连接代际、草稿冲突保留输入、来源旧预览失效、真实 UI RPC 调用。 |
+| `pnpm --filter @topos/app typecheck` / `pnpm --filter @topos/app lint`                                         | 通过。                                                                                                                       |
+| `pnpm --filter @topos/host test test/plugin-install-rpc.test.ts test/plugin-management-drafts.test.ts`         | 2 文件、7 用例通过。                                                                                                         |
+| `pnpm --filter @topos/host build` / `typecheck` / `lint`                                                       | 通过；声明导出错误已修正。                                                                                                   |
+| `impeccable detect --json <本片 UI 目标>`                                                                      | 机械扫描返回空 findings；不替代渲染或设备验收。                                                                              |
+| `git diff --check`                                                                                             | 通过。                                                                                                                       |
+
+本轮 TDD 另复现并修复：取消回执在途时再次确认（1 条红→绿）；地址编辑后晚到的旧预览仍允许保存（1 条红→绿）。测试断言调用、身份/版本、状态和动作，不断言文案或颜色。
+
+变异：将 `plugin-install-flow.ts` 的确认门禁 `preview?.canInstall !== true` 替换为仅检查 preview 存在，运行模型用例，**5 条中 1 条失败、4 条通过**；还原后 5 条通过。变异前后文件 SHA-256 均为 `511f773a2ca1f44bf3d01e5fb829cb7cea76cd66e6ca818bed2d53c229bc2f26`，已逐字节核对还原；之后仅做格式整理及完整相关回归。
+
+### 待真机与汇聚验证
+
+- Vite 唯一一次启动尝试被 `listen EPERM: operation not permitted 127.0.0.1:5185` 阻止。没有绕过沙箱、重复换端口或将源码静态核对称为运行验收；未获得浏览器/桌面截图。
+- 需 macOS/Windows 核对全部场景亮暗、580px 窄窗、长名称/依赖、弹窗滚动与底部可达、菜单键盘、嵌套 Esc、焦点归还、配置保留/失活卸载、减少动态与减少透明。93 还需与 S7 真实壁纸合并复验稳定实底。
+- 真实本地插件目录需从产品入口完成检查→取消/失败→重新检查→安装→关闭并重开→发现/运行；本机原生目录选择器、网络断线和进程崩溃仍需设备验证。
+- S7 合入统一重启接口后接入同一忙碌结果与安全执行；当前无按钮声称可以安全重启。无需追加产品口径裁决。
+
+阶段 B 检查：`sumi run check --tier delta --base 76b54dbee9622bef9e8e22b5dbdb903d765408e2` 已通过（`check#r20261127003033799-8b0c32`）；随后补齐全局设置覆盖时的壳失活条件，并再次运行最终检查，结论见交付回复。

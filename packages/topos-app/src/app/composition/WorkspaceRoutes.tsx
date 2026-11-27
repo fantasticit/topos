@@ -90,13 +90,16 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const configPage = {
     models: props.models,
     onSetModel: connectorHandlers(props.actions).onSetCapabilityModel,
+    onBack: () => dispatch({ type: 'close-plugin-config' }),
   };
   return (
     <>
       <RetainedConfigPages
         entries={configEntries}
         catalog={catalog}
-        activePluginId={pluginPage ? configEntry?.pluginId : undefined}
+        activePluginId={
+          pluginPage && state.overlay !== 'settings' ? configEntry?.pluginId : undefined
+        }
         workspaceId={state.workspaceId}
         workspace={workspace}
         page={configPage}
@@ -108,28 +111,41 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           models={props.models}
           onSetModel={connectorHandlers(props.actions).onSetCapabilityModel}
           host={host}
+          visible={state.overlay !== 'settings'}
+          onBack={() => dispatch({ type: 'close-plugin-config' })}
         />
       ) : null}
-      {pluginPage && configEntry === undefined ? (
-        <LazyPluginsPane
-          key="plugins"
-          page="plugins"
-          restoreFocusTo={lastConfigRef.current}
-          capabilities={props.capabilities}
-          {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
-          onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
-          /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
-          models={props.models}
-          /*
-           * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
-           * 没出现，他会来这一页找答案——把答案放在他不会去的地方
-           * 等于没放。
-           */
-          commandRejections={props.pluginCommands.rejected}
-          pluginCommandsRead={props.pluginCommandsRead}
-          onRetryPluginCommands={props.onRetryPluginCommands}
-          {...connectorHandlers(props.actions)}
-        />
+      {pluginPage ? (
+        <section
+          hidden={configEntry !== undefined}
+          inert={configEntry !== undefined}
+          style={{ height: '100%', minHeight: 0 }}
+        >
+          <LazyPluginsPane
+            key="plugins"
+            bridge={props.bridge}
+            modes={catalogRoutes
+              .filter((surface) => surface.navPlacement === 'primary')
+              .map((surface) => ({ id: surface.id, label: surface.title }))}
+            onMode={(route) => dispatch({ type: 'route', route })}
+            page="plugins"
+            restoreFocusTo={lastConfigRef.current}
+            capabilities={props.capabilities}
+            {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
+            onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
+            /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
+            models={props.models}
+            /*
+             * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
+             * 没出现，他会来这一页找答案——把答案放在他不会去的地方
+             * 等于没放。
+             */
+            commandRejections={props.pluginCommands.rejected}
+            pluginCommandsRead={props.pluginCommandsRead}
+            onRetryPluginCommands={props.onRetryPluginCommands}
+            {...connectorHandlers(props.actions)}
+          />
+        </section>
       ) : null}
       {disabledRouteOf(props.pluginCatalog ?? [], state.route, catalogRoutes) ===
       undefined ? null : (

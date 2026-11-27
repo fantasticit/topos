@@ -1,0 +1,384 @@
+import { Plus } from '@phosphor-icons/react';
+import { ActionButton, AnchoredMenu, CollectionShell } from '@topos/ui/v6.js';
+import { useCallback, useState } from 'react';
+import {
+  capabilityRowsOf,
+  pluginCatalogRowsOf,
+  pluginConfigEntries,
+} from '@/features/capabilities/data/index.js';
+import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';
+import type {
+  PluginInstallPreview,
+  PluginInstallReceipt,
+  PluginManagementBridge,
+} from '@/features/capabilities/data/plugin-management.js';
+import { installReceiptOf } from '@/features/capabilities/data/plugin-management.js';
+import { PluginCommandsAlert, RejectedCommands } from '@/features/capabilities/index.js';
+import type { PluginCommandsRead, ShownRejection } from '@/features/capabilities/model/index.js';
+import { PluginDetailPage } from './PluginDetailPage.js';
+import { InstalledPluginCard } from './InstalledPluginCard.js';
+import { PluginDraftList } from './PluginDraftList.js';
+import { PluginInstallDialog, installationPhaseLabel } from './PluginInstallDialog.js';
+import styles from './plugin-management.module.css';
+
+type Catalog = ReturnType<typeof pluginCatalogRowsOf>;
+type Capabilities = ReturnType<typeof capabilityRowsOf>;
+export interface PluginCollectionPageProps {
+  readonly bridge: PluginManagementBridge | undefined;
+  readonly catalog: readonly Catalog[number][];
+  readonly capabilities: readonly Capabilities[number][];
+  readonly onConfigure: ((pluginId: string) => void) | undefined;
+  readonly onSetEnabled: ((id: string, enabled: boolean) => void | Promise<void>) | undefined;
+  readonly read: PluginCommandsRead | undefined;
+  readonly onRetryCommands: (() => Promise<void>) | undefined;
+  readonly rejections: ReadonlyMap<string, readonly ShownRejection[]>;
+  readonly orphans: readonly ShownRejection[];
+  readonly modes?: readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly onMode?: ((id: string) => void) | undefined;
+}
+export function PluginCollectionPage(props: PluginCollectionPageProps) {
+  const { bridge } = props;
+  const load = useCallback(async () => {
+    const listed = await bridge!.call('plugin.list');
+    if (!Array.isArray(listed)) {
+      throw new Error('INVALID_PLUGIN_CATALOG');
+    }
+    return { catalog: pluginCatalogRowsOf(listed), capabilities: capabilityRowsOf(listed) };
+  }, [bridge]);
+  const resource = usePluginResource(bridge === undefined ? undefined : load, props.catalog);
+  const loadReceipts = useCallback(async () => {
+    const value = await bridge!.call('plugin.installations.list');
+    if (!Array.isArray(value)) {
+      throw new Error('INVALID_INSTALLATIONS');
+    }
+    return value.map(installReceiptOf);
+  }, [bridge]);
+  const receipts = usePluginResource(bridge === undefined ? undefined : loadReceipts);
+  const [tab, setTab] = useState('installed');
+  const [source, setSource] = useState('all');
+  const [marketSource, setMarketSource] = useState('all');
+  const [query, setQuery] = useState('');
+  const [detail, setDetail] = useState<string>();
+  const [importing, setImporting] = useState(false);
+  const [creatingSource, setCreatingSource] = useState(0);
+  const [creatingPublish, setCreatingPublish] = useState(0);
+  const [candidate, setCandidate] = useState<PluginInstallPreview>();
+  const catalog = resource.value?.catalog ?? props.catalog;
+  const capabilities = resource.value?.capabilities ?? props.capabilities;
+  const configEntries = pluginConfigEntries(catalog, capabilities);
+  const sorted = [...catalog]
+    .filter(
+      (row) =>
+        (source === 'all' || row.source === source) &&
+        `${row.capability.title} ${row.capability.description}`
+          .toLocaleLowerCase()
+          .includes(query.trim().toLocaleLowerCase()),
+    )
+    .sort((left, right) => left.capability.title.localeCompare(right.capability.title, 'zh-CN'));
+  const unloaded = (receipts.value ?? []).filter(
+    (entry) =>
+      entry.phase !== 'committed' ||
+      !catalog.some((row) => row.id === entry.pluginId && row.digest === entry.digest),
+  );
+  const matchedReceipts = unloaded.filter(
+    (entry) =>
+      source !== 'bundled' &&
+      `${entry.title} ${entry.version}`
+        .toLocaleLowerCase()
+        .includes(query.trim().toLocaleLowerCase()),
+  );
+  const installedCount =
+    catalog.length + unloaded.filter((entry) => entry.phase === 'committed').length;
+  const newSource = () => {
+    setTab('market');
+    setCreatingSource((value) => value + 1);
+  };
+  const changed = () => {
+    void receipts.refresh();
+    void resource.refresh();
+  };
+  const onSetEnabled =
+    props.onSetEnabled === undefined
+      ? undefined
+      : async (id: string, enabled: boolean) => {
+          await props.onSetEnabled!(id, enabled);
+          await resource.refresh();
+        };
+  return (
+    <section className={styles.page} data-view="plugins">
+      <CollectionShell
+        title="插件"
+        description="当前数据目录下的全部工作区共用已安装的插件。"
+        query={query}
+        onQuery={setQuery}
+        segments={{
+          label: '资源类型',
+          value: 'plugins',
+          items: [{ id: 'plugins', label: '插件' }, ...(props.modes ?? [])],
+          onChange: (id) => {
+            if (id !== 'plugins') {
+              props.onMode?.(id);
+            }
+          },
+        }}
+        tabs={{
+          label: '插件范围',
+          value: tab,
+          items: [
+            { id: 'installed', label: '已安装', count: installedCount },
+            { id: 'market', label: '插件市场' },
+            { id: 'drafts', label: '发布草稿' },
+          ],
+          onChange: setTab,
+        }}
+        {...(tab === 'drafts'
+          ? {}
+          : {
+              categories: {
+                label: '插件来源',
+                value: tab === 'installed' ? source : marketSource,
+                items:
+                  tab === 'installed'
+                    ? [
+                        { id: 'all', label: '全部来源' },
+                        { id: 'bundled', label: '随应用提供' },
+                        { id: 'local', label: '本地安装' },
+                      ]
+                    : [
+                        { id: 'all', label: '全部来源' },
+                        { id: 'community', label: '社区来源' },
+                      ],
+                onChange: tab === 'installed' ? setSource : setMarketSource,
+              },
+            })}
+        actions={
+          <div className={styles.actions}>
+            <ActionButton
+              emphasis="tool"
+              disabled={bridge === undefined}
+              onClick={() => {
+                setTab('drafts');
+                setCreatingPublish((value) => value + 1);
+              }}
+            >
+              准备发布
+            </ActionButton>
+            <AnchoredMenu
+              menu={{
+                items: [
+                  { key: 'market', label: '浏览插件目录' },
+                  { key: 'source', label: '通过来源链接' },
+                  { key: 'local', label: '从本地目录安装' },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'market') {
+                    setTab('market');
+                  }
+                  if (key === 'source') {
+                    newSource();
+                  }
+                  if (key === 'local') {
+                    setImporting(true);
+                  }
+                },
+              }}
+            >
+              <ActionButton icon={<Plus />} disabled={bridge === undefined}>
+                添加插件
+              </ActionButton>
+            </AnchoredMenu>
+          </div>
+        }
+        layout="rows"
+        status={collectionStatus(
+          tab,
+          resource.status,
+          catalog.length + unloaded.length + (receipts.status === 'error' ? 1 : 0),
+          sorted.length + matchedReceipts.length + (receipts.status === 'error' ? 1 : 0),
+        )}
+        empty={{
+          title: '还没有安装插件',
+          description: '可浏览目录或检查完整的本地插件目录。',
+          action: (
+            <ActionButton disabled={bridge === undefined} onClick={() => setImporting(true)}>
+              从本地安装
+            </ActionButton>
+          ),
+        }}
+        error={{
+          message: '插件目录暂时无法读取，请重新读取。',
+          retry: () => void resource.refresh(),
+        }}
+        detail={
+          detail === undefined
+            ? undefined
+            : {
+                content: (
+                  <PluginDetailPage
+                    pluginId={detail}
+                    bridge={bridge}
+                    onConfigure={
+                      configEntries.some((entry) => entry.pluginId === detail) &&
+                      props.onConfigure !== undefined
+                        ? () => props.onConfigure?.(detail)
+                        : undefined
+                    }
+                  />
+                ),
+                onBack: () => setDetail(undefined),
+              }
+        }
+      >
+        <div className={styles.content}>
+          {props.read === 'failed' || props.read === 'stale' ? (
+            <PluginCommandsAlert stale={props.read === 'stale'} onRetry={props.onRetryCommands} />
+          ) : null}
+          {tab === 'installed' ? (
+            <>
+              <div className={styles.filters}>
+                <span>按名称排序</span>
+                <ActionButton
+                  emphasis="tool"
+                  onClick={() => {
+                    setQuery('');
+                    setSource('all');
+                  }}
+                >
+                  清除筛选
+                </ActionButton>
+              </div>
+              <div className={styles.cards}>
+                {sorted.map((row) => (
+                  <InstalledPluginCard
+                    key={row.id}
+                    row={row}
+                    capabilities={capabilities}
+                    rejections={props.rejections.get(row.id) ?? []}
+                    onDetail={() => setDetail(row.id)}
+                    onSetEnabled={onSetEnabled}
+                  />
+                ))}
+              </div>
+              <RejectedCommands items={props.orphans} />
+              <InstallationReceipts
+                entries={matchedReceipts}
+                failed={receipts.status === 'error'}
+                retry={() => void receipts.refresh()}
+              />
+            </>
+          ) : null}
+          {tab === 'market' ? (
+            <>
+              <div className={styles.disconnected} role="status">
+                <h2>插件目录尚未连接</h2>
+                <p>
+                  目前无法获取{marketSource === 'community' ? '社区' : '外部'}
+                  插件列表。可保存来源草稿，或检查本地插件目录后安装。
+                </p>
+                <div className={styles.actions}>
+                  <ActionButton disabled={bridge === undefined} onClick={newSource}>
+                    添加来源
+                  </ActionButton>
+                  <ActionButton disabled={bridge === undefined} onClick={() => setImporting(true)}>
+                    检查本地目录
+                  </ActionButton>
+                </div>
+              </div>
+            </>
+          ) : null}
+          {/* 草稿编辑器不随集合载入状态卸载，冲突回读也保留用户输入。 */}
+          {bridge === undefined ? null : (
+            <div
+              hidden={tab === 'installed'}
+              inert={tab === 'installed'}
+              className={styles.draftPanel}
+            >
+              <h2>{tab === 'drafts' ? '本机发布草稿' : '本机来源草稿'}</h2>
+              {tab === 'drafts' ? (
+                <PluginDraftList
+                  key="publish"
+                  bridge={bridge}
+                  kind="publish-drafts"
+                  create={creatingPublish}
+                  onCreated={() => setCreatingPublish(0)}
+                  candidate={candidate}
+                  onCandidate={setCandidate}
+                  query={query}
+                />
+              ) : (
+                <PluginDraftList
+                  key="sources"
+                  bridge={bridge}
+                  kind="sources"
+                  create={creatingSource}
+                  onCreated={() => setCreatingSource(0)}
+                  candidate={candidate}
+                  onCandidate={setCandidate}
+                  query={query}
+                />
+              )}
+            </div>
+          )}
+          {bridge === undefined ? <p role="status">尚未连接后台服务，暂时无法管理插件。</p> : null}
+        </div>
+      </CollectionShell>
+      {importing && bridge !== undefined ? (
+        <PluginInstallDialog
+          bridge={bridge}
+          onClose={() => setImporting(false)}
+          onChanged={changed}
+          dependencyTitles={new Map(catalog.map((entry) => [entry.id, entry.capability.title]))}
+        />
+      ) : null}
+    </section>
+  );
+}
+function collectionStatus(tab: string, status: string, count: number, matched: number) {
+  if (tab !== 'installed') {
+    return 'ready';
+  }
+  if (status === 'loading') {
+    return 'loading';
+  }
+  if (status === 'error') {
+    return 'error';
+  }
+  if (count === 0 && status !== 'unavailable') {
+    return 'empty';
+  }
+  return matched === 0 && count > 0 ? 'no-results' : 'ready';
+}
+function InstallationReceipts(props: {
+  readonly entries: readonly PluginInstallReceipt[];
+  readonly failed: boolean;
+  readonly retry: () => void;
+}) {
+  const shown = props.entries;
+  return (
+    <>
+      {props.failed ? (
+        <div role="alert">
+          <p>安装记录读取失败。</p>
+          <ActionButton onClick={props.retry}>读取安装记录</ActionButton>
+        </div>
+      ) : null}
+      {shown.length === 0 ? null : (
+        <section className={styles.receipts}>
+          <h2>本地安装记录</h2>
+          {shown.map((entry) => (
+            <div
+              key={entry.operationId}
+              data-install-operation={entry.operationId}
+              data-install-phase={entry.phase}
+            >
+              <strong>
+                {entry.title} · {entry.version}
+              </strong>
+              <p>{installationPhaseLabel(entry.phase)}</p>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}

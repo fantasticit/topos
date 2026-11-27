@@ -167,12 +167,7 @@ export function AppWorkspace(props: AppProps) {
    */
   const appearanceFailed = useAppearanceFailure(dispatchLive);
   useRouteFallback(state.route, live.pluginCatalog, live.bootstrapped, dispatch);
-  const pluginConfigCrumb = usePluginConfigCrumb(
-    state,
-    live.pluginCatalog,
-    live.capabilities,
-    dispatch,
-  );
+  const configCrumb = usePluginConfigCrumb(state, live.pluginCatalog, live.capabilities, dispatch);
   const { wallpaper, surface, pluginNav, pluginRoute, sessions } = useRootVisuals(
     preferenceService,
     state,
@@ -408,7 +403,8 @@ export function AppWorkspace(props: AppProps) {
           dispatchLive={dispatchLive}
         />
         <AppShell
-          {...{ settingsOpen: state.overlay === 'settings', scheme: state.scheme }}
+          settingsOpen={state.overlay === 'settings' || configCrumb !== undefined}
+          scheme={state.scheme}
           connected={live.connected}
           sidebarCollapsed={navigation.sidebarCollapsed}
           compactViewport={navigation.compactViewport}
@@ -518,7 +514,7 @@ export function AppWorkspace(props: AppProps) {
                 <WorkspaceHeader
                   connected={live.connected}
                   {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
-                  subpage={pluginConfigCrumb}
+                  subpage={configCrumb}
                   current={current}
                   navigation={{ state }}
                   {...{ inspectorOpen, onToggleInspector }}

@@ -14,7 +14,9 @@ import {
 
 const services = new WeakMap<ToposHost, ReturnType<typeof createPluginInstallationService>>();
 
-export function pluginInstallationServiceOf(host: ToposHost) {
+export function pluginInstallationServiceOf(
+  host: ToposHost,
+): ReturnType<typeof createPluginInstallationService> {
   let service = services.get(host);
   if (service === undefined) {
     service = createPluginInstallationService({
