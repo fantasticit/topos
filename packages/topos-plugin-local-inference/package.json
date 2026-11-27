@@ -1,0 +1,88 @@
+{
+  "name": "@topos/plugin-local-inference",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*"
+  },
+  "toposPlugin": {
+    "protocol": "1.8",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "local-inference",
+      "title": "本地推理",
+      "description": "本地推理的本机控制能力",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "internalTerms": [],
+      "controls": [
+        "inference.read",
+        "inference.configure",
+        "inference.models",
+        "inference.pull",
+        "inference.status",
+        "inference.cancel",
+        "inference.remove"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "本地推理",
+          "dataDir": "local-inference"
+        }
+      ]
+    }
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
+  }
+}

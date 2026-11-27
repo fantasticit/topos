@@ -9,6 +9,7 @@ import { resolveExportDestination } from '../export-destination.js';
 import { usageRowsOf } from './records.js';
 import { dayOf, matchesUsage } from './filter.js';
 import { usageCsv } from './csv.js';
+import { usageHistory } from './history.js';
 import type { UsageIssue, UsageQuery, UsageRow } from './types.js';
 
 export interface UsageMetadataAccess {
@@ -158,6 +159,7 @@ export async function queryUsage(host: ToposHost, query: UsageQuery, signal?: Ab
     since: times.length === 0 ? null : times.reduce((a, b) => Math.min(a, b)),
     nextCursor: end < snapshot.rows.length ? `${snapshotId}:${end}` : null,
     aggregates: aggregatesOf(snapshot.rows, query.timeZone),
+    history: usageHistory(snapshot.rows, query.timeZone, snapshot.generatedAt),
   });
 }
 

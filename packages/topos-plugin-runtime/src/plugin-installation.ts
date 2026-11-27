@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { realpath, rename, rm } from 'node:fs/promises';
+import { lstat, readFile, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { DocStore } from '@topos/core';
-import type { ToposPluginManifest } from '@topos/plugin-contract';
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
 import { inspectLocalPlugin, type LocalPluginInspection } from './local-plugin-inspection.js';
 import { loadLocalPluginCandidates } from './local-plugin-loader.js';
 import { copyPluginPackage } from './plugin-package-files.js';
+import { satisfiesSemver } from './semver.js';
+import { extractPortablePackage } from './portable-package.js';
 import { installationTargetExists } from './plugin-install-recovery.js';
 import {
   ensureInstallationRoot,
@@ -28,6 +30,7 @@ export interface PluginInstallationPreview {
   readonly digest: string;
   readonly scope: 'data-home';
   readonly source: 'local';
+  readonly action: 'install' | 'upgrade' | 'uninstall';
   readonly defaultEnabled: boolean;
   readonly effect: 'restart-required';
   readonly canInstall: boolean;
@@ -66,6 +69,41 @@ interface Candidate {
   readonly preview: PluginInstallationPreview;
 }
 
+function validateDependents(
+  action: 'upgrade' | 'uninstall' | undefined,
+  identity: string,
+  manifests: readonly ToposPluginManifest[],
+  version: string,
+) {
+  if (
+    action === 'uninstall' &&
+    manifests.some(
+      (item) =>
+        item.id !== identity &&
+        item.capability.dependencies.some(
+          (dependency) => dependency.id === identity && dependency.required,
+        ),
+    )
+  ) {
+    throw new PluginInstallationError('PLUGIN_INSTALL_REQUIRED_DEPENDENCY');
+  }
+  if (
+    action === 'upgrade' &&
+    manifests.some(
+      (item) =>
+        item.id !== identity &&
+        item.capability.dependencies.some(
+          (dependency) =>
+            dependency.required &&
+            dependency.id === identity &&
+            !satisfiesSemver(version, dependency.range),
+        ),
+    )
+  ) {
+    throw new PluginInstallationError('PLUGIN_INSTALL_DEPENDENTS_INCOMPATIBLE');
+  }
+}
+
 function receipt(record: PluginInstallationRecord): PluginInstallationReceipt {
   return {
     operationId: record.operationId,
@@ -92,6 +130,7 @@ class PluginInstallationService {
     ownerUserId: string,
     source: string,
     signal?: AbortSignal,
+    action?: 'upgrade' | 'uninstall',
   ): Promise<PluginInstallationPreview> {
     return withPluginInstallationLock(this.options.docs, async () => {
       signal?.throwIfAborted();
@@ -126,12 +165,39 @@ class PluginInstallationService {
       await writeInstallationRecord(this.options.docs, record);
       const paths = installationPaths(this.options.root, record);
       try {
-        await copyPluginPackage(source, paths.staging, signal);
+        if ((await lstat(source)).isFile()) {
+          await extractPortablePackage(source, paths.staging, signal);
+        } else {
+          await copyPluginPackage(source, paths.staging, signal);
+        }
         const inventory = await this.inventory();
-        const inspection = await inspectLocalPlugin(paths.staging, inventory.manifests, signal);
+        const identity = parseToposPluginManifest(
+          await readFile(path.join(paths.staging, 'package.json'), 'utf8'),
+        ).id;
+        const previous =
+          action === undefined
+            ? undefined
+            : (await readInstallationRecords(this.options.docs)).find(
+                (item) => item.phase === 'committed' && item.pluginId === identity,
+              );
+        if (
+          action !== undefined &&
+          (previous === undefined || previous.ownerUserId !== ownerUserId)
+        ) {
+          throw new PluginInstallationError('PLUGIN_INSTALL_OWNER_MISMATCH');
+        }
+        const inspection = await inspectLocalPlugin(
+          paths.staging,
+          inventory.manifests.filter((item) => action === undefined || item.id !== identity),
+          signal,
+        );
+        validateDependents(action, identity, inventory.manifests, inspection.manifest.version);
         record = {
           ...record,
           phase: 'preview-ready',
+          ...(action && previous
+            ? { action, previousOperationId: previous.operationId, previousDigest: previous.digest }
+            : {}),
           pluginId: inspection.manifest.id,
           title: inspection.manifest.capability.title,
           version: inspection.manifest.version,
@@ -172,7 +238,7 @@ class PluginInstallationService {
     return withPluginInstallationLock(this.options.docs, async () => {
       await ensureInstallationRoot(this.options.root);
       await this.refreshRecord(candidate);
-      if (candidate.record.phase === 'committed') {
+      if (candidate.record.phase === 'committed' || candidate.record.phase === 'queued') {
         return receipt(candidate.record);
       }
       if (candidate.record.phase !== 'preview-ready' || !candidate.preview.canInstall) {
@@ -180,18 +246,38 @@ class PluginInstallationService {
       }
       const inventory = await this.inventory();
       const paths = installationPaths(this.options.root, candidate.record);
-      const current = await inspectLocalPlugin(paths.staging, inventory.manifests);
+      const current = await inspectLocalPlugin(
+        paths.staging,
+        inventory.manifests.filter(
+          (item) => candidate.record.action === undefined || item.id !== candidate.record.pluginId,
+        ),
+      );
       if (
         inventory.revision !== candidate.record.directoryRevision ||
         current.digest !== candidate.record.digest ||
         current.blockingIssues.length > 0 ||
-        (await installationTargetExists(paths.target))
+        (candidate.record.action === undefined && (await installationTargetExists(paths.target)))
       ) {
         throw new PluginInstallationError('PLUGIN_INSTALL_CANDIDATE_CHANGED');
       }
       if (candidate.cancelRequested) {
         await this.cancelCandidate(candidate);
         throw new PluginInstallationError('PLUGIN_INSTALL_CANCELLED');
+      }
+      if (candidate.record.action !== undefined) {
+        if (
+          (await readInstallationRecords(this.options.docs)).some(
+            (item) =>
+              item.pluginId === candidate.record.pluginId &&
+              item.operationId !== candidate.record.operationId &&
+              ['queued', 'prepared'].includes(item.phase),
+          )
+        ) {
+          throw new PluginInstallationError('PLUGIN_MUTATION_PENDING');
+        }
+        candidate.record = { ...candidate.record, phase: 'queued', confirmedAt: Date.now() };
+        await writeInstallationRecord(this.options.docs, candidate.record);
+        return receipt(candidate.record);
       }
       candidate.record = { ...candidate.record, phase: 'prepared', confirmedAt: Date.now() };
       await writeInstallationRecord(this.options.docs, candidate.record);
@@ -211,16 +297,74 @@ class PluginInstallationService {
   }
 
   async cancel(ownerUserId: string, operationId: string): Promise<PluginInstallationReceipt> {
+    if (!this.candidates.has(operationId)) {
+      return withPluginInstallationLock(this.options.docs, async () => {
+        const record = (await readInstallationRecords(this.options.docs)).find(
+          (item) => item.operationId === operationId && item.ownerUserId === ownerUserId,
+        );
+        if (record?.phase !== 'queued') {
+          throw new PluginInstallationError('PLUGIN_INSTALL_CANDIDATE_UNAVAILABLE');
+        }
+        await rm(installationPaths(this.options.root, record).staging, {
+          recursive: true,
+          force: true,
+        });
+        const cancelled = { ...record, phase: 'cancelled' as const };
+        await writeInstallationRecord(this.options.docs, cancelled);
+        return receipt(cancelled);
+      });
+    }
     const candidate = this.requireCandidate(ownerUserId, operationId);
-    candidate.cancelRequested = candidate.record.phase === 'preview-ready';
+    candidate.cancelRequested = ['preview-ready', 'queued'].includes(candidate.record.phase);
     return withPluginInstallationLock(this.options.docs, async () => {
       await ensureInstallationRoot(this.options.root);
       await this.refreshRecord(candidate);
-      if (candidate.record.phase !== 'preview-ready') {
+      if (!['preview-ready', 'queued'].includes(candidate.record.phase)) {
         return receipt(candidate.record);
       }
       return this.cancelCandidate(candidate);
     });
+  }
+
+  async inspectRemoval(ownerUserId: string, pluginId: string): Promise<PluginInstallationPreview> {
+    const previous = (await readInstallationRecords(this.options.docs)).find(
+      (item) =>
+        item.pluginId === pluginId &&
+        item.phase === 'committed' &&
+        item.ownerUserId === ownerUserId,
+    );
+    if (previous === undefined) {
+      throw new PluginInstallationError('PLUGIN_INSTALL_OWNER_MISMATCH');
+    }
+    return this.inspect(
+      ownerUserId,
+      installationPaths(this.options.root, previous).target,
+      undefined,
+      'uninstall',
+    );
+  }
+
+  async inspectRestore(
+    ownerUserId: string,
+    operationId: string,
+  ): Promise<PluginInstallationPreview> {
+    const record = (await readInstallationRecords(this.options.docs)).find(
+      (item) =>
+        item.operationId === operationId &&
+        item.ownerUserId === ownerUserId &&
+        item.action !== undefined &&
+        ['committed', 'removed'].includes(item.phase),
+    );
+    if (record === undefined) {
+      throw new PluginInstallationError('PLUGIN_INSTALL_CANDIDATE_UNAVAILABLE');
+    }
+    const target = installationPaths(this.options.root, record);
+    return this.inspect(
+      ownerUserId,
+      target.quarantine,
+      undefined,
+      (await installationTargetExists(target.target)) ? 'upgrade' : undefined,
+    );
   }
 
   private async refreshRecord(candidate: Candidate): Promise<void> {
@@ -302,6 +446,7 @@ class PluginInstallationService {
   ): PluginInstallationPreview {
     return {
       candidateId: record.operationId,
+      action: record.action ?? 'install',
       pluginId: record.pluginId,
       generation: 1,
       confirmationToken: randomUUID(),

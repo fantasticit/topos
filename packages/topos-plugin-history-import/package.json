@@ -1,0 +1,87 @@
+{
+  "name": "@topos/plugin-history-import",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*"
+  },
+  "toposPlugin": {
+    "protocol": "1.8",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "history-import",
+      "title": "历史导入",
+      "description": "历史导入的本机控制能力",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "internalTerms": [],
+      "controls": [
+        "history.sources",
+        "history.scan",
+        "history.preview",
+        "history.commit",
+        "history.status",
+        "history.cancel"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "历史导入",
+          "dataDir": "history-import"
+        }
+      ]
+    }
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
+  }
+}

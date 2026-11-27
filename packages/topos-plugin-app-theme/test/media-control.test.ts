@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -66,6 +67,21 @@ describe('壁纸控制入口', () => {
         jobId: 'three',
       })) as { id: string };
       expect(imported.id).toBe(asset.id);
+      const payload = await import('node:fs/promises').then((fs) => fs.readFile(source));
+      const transfer = (await call('theme.media.transfer.begin', {
+        bytes: payload.length,
+        sha256: createHash('sha256').update(payload).digest('hex'),
+      })) as { id: string };
+      await call('theme.media.transfer.append', {
+        id: transfer.id,
+        index: 0,
+        base64: payload.toString('base64'),
+      });
+      const uploaded = (await call('theme.media.transfer.finish', {
+        id: transfer.id,
+        displayName: '分块导入',
+      })) as { id: string };
+      expect(uploaded.id).toBe(asset.id);
     } finally {
       await runtime.dispose();
       await rm(home, { recursive: true, force: true });

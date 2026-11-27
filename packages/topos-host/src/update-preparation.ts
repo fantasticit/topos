@@ -5,6 +5,11 @@ import type { ToposHost } from './host.js';
 import { HostError } from './errors.js';
 import { LocalSnapshots } from './local-snapshots.js';
 import {
+  verifyReleaseManifest,
+  type ReleaseTrustPolicy,
+  type VerifiedRelease,
+} from './release-manifest.js';
+import {
   objectOf,
   onlyKeys,
   revisionOf,
@@ -27,12 +32,18 @@ interface Candidate {
   sha256: string;
   bytes: number;
   fingerprint: string;
+  verified?: { release: VerifiedRelease; trust: ReleaseTrustPolicy };
 }
 interface Preparation {
   schemaVersion: 1;
   revision: number;
   schedule: 'none' | 'when-idle';
   candidate: { candidateId: string; sha256: string; bytes: number } | null;
+}
+const trusts = new WeakMap<ToposHost, ReleaseTrustPolicy>();
+/** 由发行组合根安装固定公钥；不接受控制面提供信任根。 */
+export function installLocalUpdateTrust(host: ToposHost, policy: ReleaseTrustPolicy): void {
+  trusts.set(host, { ...policy, keys: new Map(policy.keys) });
 }
 const accesses = new WeakMap<ToposHost, LocalUpdateAccess>();
 const readiness = new WeakMap<ToposHost, UpdateReadinessAccess>();
@@ -131,6 +142,37 @@ export async function inspectLocalUpdate(host: ToposHost, fileToken: string, sig
     state: 'inspected-blocked',
   };
 }
+export async function verifyLocalUpdate(
+  host: ToposHost,
+  candidateId: string,
+  envelope: unknown,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const policy = trusts.get(host);
+  if (policy === undefined) {
+    throw new HostError(
+      'UPDATE_TRUST_UNAVAILABLE',
+      '当前发行未配置可信签名验证，请保留安装包并等待发行方提供验证配置。',
+    );
+  }
+  const candidate = storeOf(host).get(signal ?? host, candidateId);
+  const actual = await inspectBytes(candidate.path, signal);
+  if (actual.sha256 !== candidate.sha256 || actual.fingerprint !== candidate.fingerprint) {
+    throw new HostError('UPDATE_FILE_CHANGED', '安装包已经变化，请重新选择并检查。');
+  }
+  const release = verifyReleaseManifest(envelope, policy, actual);
+  signal?.throwIfAborted();
+  candidate.verified = { release, trust: policy };
+  return {
+    candidateId,
+    ...release,
+    authenticity: 'verified',
+    compatibility: 'verified',
+    installer: 'unavailable',
+    state: 'verified-blocked',
+  };
+}
 const initial = (): Preparation => ({
   schemaVersion: 1,
   revision: 0,
@@ -166,10 +208,12 @@ function preparationOf(raw: unknown): Preparation {
   };
 }
 async function blockersFor(host: ToposHost, preparation: Preparation, owner: object) {
-  const blockers = ['authenticity-unavailable', 'compatibility-unknown', 'installer-unavailable'];
+  const blockers = ['installer-unavailable'];
+  let verified = false;
   if (preparation.candidate !== null) {
     try {
       const candidate = storeOf(host).get(owner, preparation.candidate.candidateId);
+      verified = candidate.verified?.trust === trusts.get(host) && candidate.verified !== undefined;
       if (fingerprint(await stat(candidate.path)) !== candidate.fingerprint) {
         blockers.push('reinspection-required');
       }
@@ -186,6 +230,9 @@ async function blockersFor(host: ToposHost, preparation: Preparation, owner: obj
     }
   } catch {
     blockers.push('restart-readiness-unavailable');
+  }
+  if (!verified) {
+    blockers.push('authenticity-unavailable', 'compatibility-unknown');
   }
   return [...new Set(blockers)];
 }

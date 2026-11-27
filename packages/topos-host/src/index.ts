@@ -78,3 +78,6 @@ export type {
   SandboxOption,
   SessionPhase,
 } from './types.js';
+
+export { installLocalUpdateTrust } from './update-preparation.js';
+export type { ReleaseTrustPolicy, VerifiedRelease } from './release-manifest.js';

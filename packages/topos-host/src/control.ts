@@ -40,6 +40,8 @@ import {
 } from './run-queue.js';
 import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
 import { pluginManagementMethods } from './plugin-install-rpc.js';
+import { modelFavoriteMethods } from './model-favorites.js';
+import { localCatalogMethods } from './plugin-local-catalog.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
@@ -101,6 +103,8 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   ...pluginManagementMethods,
+  ...modelFavoriteMethods,
+  ...localCatalogMethods,
   ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,
   ...q1TaskMethods,

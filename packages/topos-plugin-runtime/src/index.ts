@@ -279,3 +279,4 @@ export {
 } from './deferred-tool-groups.js';
 
 export { assertOwnerBoundModelSlot } from './model-binding-slots.js';
+export type { PluginInstallationMaintenance } from './plugin-mutation-recovery.js';

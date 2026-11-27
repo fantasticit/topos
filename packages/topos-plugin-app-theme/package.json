@@ -90,7 +90,11 @@
         "theme.media.configure",
         "theme.media.reset",
         "theme.media.read",
-        "theme.media.import-bytes"
+        "theme.media.import-bytes",
+        "theme.media.transfer.begin",
+        "theme.media.transfer.append",
+        "theme.media.transfer.finish",
+        "theme.media.transfer.cancel"
       ],
       "surfaces": [
         {

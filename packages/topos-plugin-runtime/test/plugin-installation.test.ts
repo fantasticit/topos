@@ -264,3 +264,80 @@ describe('本地插件安装事务', () => {
     expect((await readInstallationRecords(context.docs))[0]?.phase).toBe('recovery-required');
   });
 });
+
+it('升级和卸载在持久队列中等待维护窗口，取消安排保留原安装与用户数据', async () => {
+  const manager = service();
+  const installed = await manager.inspect('u1', source);
+  await manager.confirm('u1', installed);
+  const packageFile = path.join(source, 'package.json');
+  const manifest = JSON.parse(await readFile(packageFile, 'utf8'));
+  manifest.version = '1.1.0';
+  await writeFile(packageFile, JSON.stringify(manifest));
+  const upgraded = await manager.inspect('u1', source, undefined, 'upgrade');
+  expect(upgraded.canInstall).toBe(true);
+  expect((await manager.confirm('u1', upgraded)).phase).toBe('queued');
+  await recoverPluginInstallations(root, context.docs);
+  expect(
+    (await manager.list('u1')).find((item) => item.operationId === upgraded.candidateId)?.phase,
+  ).toBe('queued');
+  await recoverPluginInstallations(root, context.docs, async (commit) => commit());
+  expect(
+    (await manager.list('u1')).find((item) => item.operationId === upgraded.candidateId)?.phase,
+  ).toBe('committed');
+  const removal = await manager.inspectRemoval('u1', upgraded.pluginId);
+  await manager.confirm('u1', removal);
+  await manager.cancel('u1', removal.candidateId);
+  await recoverPluginInstallations(root, context.docs, async (commit) => commit());
+  expect((await readdir(root)).filter((name) => !name.startsWith('.'))).toHaveLength(1);
+  const next = await manager.inspectRemoval('u1', upgraded.pluginId);
+  await manager.confirm('u1', next);
+  await recoverPluginInstallations(root, context.docs, async (commit) => commit());
+  expect(
+    (await manager.list('u1')).find((item) => item.operationId === next.candidateId)?.phase,
+  ).toBe('removed');
+  expect((await readdir(root)).filter((name) => !name.startsWith('.'))).toEqual([]);
+  const restore = await service().inspectRestore('u1', next.candidateId);
+  const restoring = service();
+  const ownRestore = await restoring.inspectRestore('u1', next.candidateId);
+  expect(restore.pluginId).toBe(next.pluginId);
+  expect((await restoring.confirm('u1', ownRestore)).phase).toBe('committed');
+  await recoverPluginInstallations(root, context.docs);
+  expect((await readdir(root)).filter((name) => !name.startsWith('.'))).toHaveLength(1);
+});
+
+it('升级提交持久化失败后回退旧包，重新发现不执行新包', async () => {
+  const manager = service();
+  const initial = await manager.inspect('u1', source);
+  await manager.confirm('u1', initial);
+  const packageFile = path.join(source, 'package.json');
+  const manifest = JSON.parse(await readFile(packageFile, 'utf8'));
+  manifest.version = '1.2.0';
+  await writeFile(packageFile, JSON.stringify(manifest));
+  const upgrade = await manager.inspect('u1', source, undefined, 'upgrade');
+  await manager.confirm('u1', upgrade);
+  const docs = {
+    ...context.docs,
+    write: async (key: string, value: string) => {
+      const record = JSON.parse(value) as { operationId?: string; phase?: string };
+      if (record.operationId === upgrade.candidateId && record.phase === 'committed') {
+        throw new Error('模拟升级提交前持久化失败');
+      }
+      await context.docs.write(key, value);
+    },
+  };
+  await expect(
+    recoverPluginInstallations(root, docs, async (commit) => commit()),
+  ).rejects.toThrow();
+  const records = await readInstallationRecords(context.docs);
+  expect(records.find((record) => record.operationId === initial.candidateId)?.phase).toBe(
+    'committed',
+  );
+  expect(records.find((record) => record.operationId === upgrade.candidateId)?.phase).toBe(
+    'rolled-back',
+  );
+  const target = (await readdir(root)).find((name) => !name.startsWith('.'))!;
+  expect(JSON.parse(await readFile(path.join(root, target, 'package.json'), 'utf8')).version).toBe(
+    initial.version,
+  );
+  await recoverPluginInstallations(root, context.docs);
+});
