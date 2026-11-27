@@ -35,6 +35,18 @@ export {
 export { acquireLock, readLock, releaseLock } from './session-lock.js';
 export { createWriteLockMap, decideWriteLock } from './write-lock.js';
 export { createRunBudget, createSubprocessBudget, quotaToolResult } from './budget.js';
+export {
+  readRestartReadiness,
+  registerRestartParticipant,
+  prepareRestart,
+  type RestartParticipant,
+  type RestartReadiness,
+} from './restart-readiness.js';
+export {
+  readTaskPreferenceSnapshot,
+  freezeTaskPreferences,
+  type TaskPreferenceSnapshot,
+} from './task-preferences-snapshot.js';
 export { listProfiles, hasSecret, currentTransportParts } from './model-doc.js';
 export {
   DEFAULT_MAX_CONCURRENT_RUNS,

@@ -8,6 +8,8 @@ import { readSessionLog } from './session-logs.js';
 import { randomUUID } from 'node:crypto';
 import { requireBackgroundModel } from './local-model-provider.js';
 import { claimSessionInput } from './session-input-claim.js';
+import { freezeInputPreferences } from './task-preferences-snapshot.js';
+import { assertRestartAllowed } from './restart-readiness.js';
 const submissions = new WeakMap<object, Map<string, Promise<unknown>>>();
 /**
  * 同进程合并表保留多少条。
@@ -69,6 +71,7 @@ export async function submitUserInput(
   thinkingValue?: string,
 ): Promise<HostSession> {
   const submit = async () => {
+    assertRestartAllowed(host);
     /*
      * 幂等合并之后、主模型解析之前先问认领者：被插件接手的一句不需要主模型（没配模型也
      * 能用），也就不做思考档快照。认领者抛错原样抛给提交方，不回落主模型。
@@ -81,6 +84,8 @@ export async function submitUserInput(
     if (input.pluginSubmission === true) {
       requireBackgroundModel(profile);
     }
+    await freezeInputPreferences(host, sessionId);
+    assertRestartAllowed(host);
     return dispatch(snapshotInput(profile, input, thinkingValue));
   };
   if (input.inputId === undefined) {

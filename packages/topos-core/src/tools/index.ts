@@ -75,6 +75,11 @@ export { createWorkspaceSearchEngine } from './search-fs.js';
 
 export type { DefaultToolName, DefaultToolsOptions } from './registry.js';
 export { DEFAULT_TOOL_NAMES, createDefaultTools } from './registry.js';
+export {
+  describeBuiltinTools,
+  filterBuiltinTools,
+  type BuiltinToolDescriptor,
+} from './builtin-descriptors.js';
 
 /*
  * 长驻进程：注册表 + 两个配套工具。**注册表按会话建**（宿主那边有池子），

@@ -79,7 +79,16 @@
       "controls": [
         "theme.skin.save",
         "theme.skin.list",
-        "theme.skin.remove"
+        "theme.skin.remove",
+        "theme.media.list",
+        "theme.media.import",
+        "theme.media.select",
+        "theme.media.remove",
+        "theme.media.cancel",
+        "theme.media.status",
+        "theme.media.bundled.read",
+        "theme.media.configure",
+        "theme.media.reset"
       ],
       "surfaces": [
         {
@@ -125,6 +134,13 @@
           ],
           "prompts": []
         }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "主题与壁纸",
+          "dataDir": "themes"
+        }
       ]
     }
   },
@@ -148,7 +164,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "engines": {
     "node": ">=22"

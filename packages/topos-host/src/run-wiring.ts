@@ -13,9 +13,10 @@
  * `AgentConfig` 是靠若干次 `...` 展开拼起来的：**同一个键写两处，后写的把前一处整个
  * 盖掉，而没有任何一处会报错**。本宿主为 `extraTools` 栽过一次（两个互斥分支各写一个，
  * 一类工具悄悄消失）。于是规矩是——`toolExtensions` / `agentExtensions` / `extensions` /
- * `promptContext` 这四个键**各只由本文件的一个函数产出**，合并发生在函数体内，
- * 一眼看得全。
+ * `promptContext` 的基础片段各只由一个函数产出。最后由 `withPreferenceWiring`
+ * 显式合并冻结的用户默认与工具筛选，不覆盖已有变量或终结器。
  */
+import { withPreferenceWiring } from './preference-run-wiring.js';
 import {
   expertsWithPlugins,
   type AgentConfig,
@@ -390,7 +391,12 @@ export async function runWiringOf(input: {
   const pluginGeneration = facts.pluginGeneration;
   const pluginWiring = await pluginWiringOf(wiringInput, facts, pluginGeneration.registry);
   return {
-    wiring: pluginWiring,
+    wiring: await withPreferenceWiring(
+      input.host,
+      input.workspace.workspaceId,
+      input.submit.sessionId,
+      pluginWiring,
+    ),
     enabledPluginIds: facts.enabledPluginIds,
     pluginGeneration,
     writableRootsByMode: facts.mainWritableRoots,
