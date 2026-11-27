@@ -1,9 +1,10 @@
 import { VOICE_INPUT_SURFACE } from './browser.js';
 import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
-import { VOICE_METHODS, voiceControl } from './control.js';
+import { VOICE_METHODS, createVoiceControl } from './control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const voiceControl = createVoiceControl();
     for (const method of VOICE_METHODS) {
       registrar.register('control', method, voiceControl);
     }

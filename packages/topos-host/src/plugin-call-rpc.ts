@@ -1,5 +1,6 @@
 import { controlModelCompletion } from './plugin-control-completion.js';
 import { createPluginProcessTasks } from './plugin-process-tasks.js';
+import { createControlModelCalls } from './plugin-model-calls.js';
 import {
   createPluginPeerAccess,
   isPlatformControlContribution,
@@ -210,6 +211,7 @@ function controlContextOf(
     ...createPluginPlatformContext(host, scope),
     processTasks: createPluginProcessTasks(host, record.plugin, scope),
     completePrompt: controlModelCompletion(host, record, signal),
+    modelCalls: createControlModelCalls(host, record, signal),
     signal,
     ...(peerCaller === undefined ? {} : { peerCaller }),
     ...(registry === undefined

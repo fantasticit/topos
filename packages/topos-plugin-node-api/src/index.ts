@@ -1,5 +1,6 @@
-import type { PluginControlContribution } from './control-contribution.js';
-export type { PluginControlContribution } from './control-contribution.js';
+export { controlContribution, type PluginControlContribution } from './control-contribution.js';
+import type { PluginModelCallAccess } from './model-call-access.js';
+export * from './model-call-access.js';
 import type { PluginModelProfileAccess } from './model-binding-access.js';
 import type { PluginDiagnosticContribution } from './safe-diagnostics.js';
 export type {
@@ -527,6 +528,7 @@ export interface PluginControlContext {
   readonly completePrompt?:
     ((slot: string, prompt: string, signal?: AbortSignal) => Promise<string>) | undefined;
   readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;
+  readonly modelCalls?: PluginModelCallAccess | undefined;
   /** 仅由插件间调用执行体注入的来源身份，不从控制方法参数读取。 */
   readonly peerCaller?: PluginIdentity | undefined;
   readonly home: string;
@@ -610,17 +612,5 @@ export function backgroundServiceContribution(
   return Object.freeze({ start });
 }
 
-export function controlContribution(
-  methods: readonly string[],
-  handle: PluginControlContribution['handle'],
-  options: Pick<PluginControlContribution, 'dataScope'> = {},
-): PluginControlContribution {
-  return Object.freeze({
-    api: 'topos.platform-control.v1',
-    methods: Object.freeze([...methods]),
-    handle,
-    ...(options.dataScope === undefined ? {} : { dataScope: options.dataScope }),
-  });
-}
 export * from './preview-provider.js';
 export * from './storage-maintenance.js';

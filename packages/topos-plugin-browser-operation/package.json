@@ -1,0 +1,84 @@
+{
+  "name": "@topos/plugin-browser-operation",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "browser-operation",
+      "title": "浏览器操作",
+      "description": "独立本机浏览器，每次操作需要单独授权。",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "controls": [
+        "browser-operation.open",
+        "browser-operation.grant",
+        "browser-operation.execute",
+        "browser-operation.cancel",
+        "browser-operation.read"
+      ],
+      "readiness": {
+        "status": "browser-operation.read"
+      },
+      "tools": [],
+      "surfaces": [],
+      "events": [],
+      "lifecycles": [
+        {
+          "id": "browser-operation-scope"
+        }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "浏览器专用配置与状态",
+          "dataDir": "browser-operation"
+        }
+      ]
+    }
+  }
+}

@@ -277,3 +277,5 @@ export {
   resolveDeferredToolGroups,
   type ResolvedDeferredToolGroups,
 } from './deferred-tool-groups.js';
+
+export { assertOwnerBoundModelSlot } from './model-binding-slots.js';

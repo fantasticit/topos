@@ -672,6 +672,87 @@
       "sources": ["packages/topos-connector-netease-mail/src/local-drafts.ts"],
       "workspace": "@topos/connector-netease-mail",
       "tests": ["test/local-drafts.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-plugin-node-api/src/model-call-access.ts"],
+      "workspace": "@topos/plugin-node-api",
+      "tests": ["test/model-call-access.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-runtime/src/model-binding-slots.ts",
+        "packages/topos-plugin-runtime/src/control-contract.ts"
+      ],
+      "workspace": "@topos/plugin-runtime",
+      "tests": ["test/control-model-slots.test.ts", "test/control-contract.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-host/src/plugin-model-calls.ts"],
+      "workspace": "@topos/host",
+      "tests": ["test/plugin-model-calls.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-image-generation/src/edit.ts",
+        "packages/topos-plugin-image-generation/src/edit-adapter.ts",
+        "packages/topos-plugin-image-generation/src/edit-control.ts"
+      ],
+      "workspace": "@topos/plugin-image-generation",
+      "tests": [
+        "test/edit.test.ts",
+        "test/plugin-entry.test.ts",
+        "test/wiring.test.ts",
+        "test/public-surface.test.ts",
+        "test/edit-control.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-plugin-browser-operation/src/"],
+      "workspace": "@topos/plugin-browser-operation",
+      "tests": ["test/session.test.ts", "test/control.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-plugin-local-input/src/"],
+      "workspace": "@topos/plugin-local-input",
+      "tests": ["test/control.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-assistant-channels/src/durable-inbox.ts",
+        "packages/topos-plugin-assistant-channels/src/socket-connector.ts",
+        "packages/topos-plugin-assistant-channels/src/channel-http.ts",
+        "packages/topos-plugin-assistant-channels/src/channel-socket.ts",
+        "packages/topos-plugin-assistant-channels/src/inbox.ts",
+        "packages/topos-plugin-assistant-channels/src/engine-records.ts"
+      ],
+      "workspace": "@topos/plugin-assistant-channels",
+      "tests": [
+        "test/durable-inbox.test.ts",
+        "test/channel-http.test.ts",
+        "test/strict-source-policy.test.ts",
+        "test/engine.test.ts",
+        "test/provider.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-assistant-channel-telegram/src/"],
+      "workspace": "@topos/assistant-channel-telegram",
+      "tests": ["test/adapter.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-assistant-channel-slack/src/"],
+      "workspace": "@topos/assistant-channel-slack",
+      "tests": ["test/adapter.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-assistant-channel-discord/src/"],
+      "workspace": "@topos/assistant-channel-discord",
+      "tests": ["test/adapter.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-assistant-channel-dingtalk/src/"],
+      "workspace": "@topos/assistant-channel-dingtalk",
+      "tests": ["test/adapter.test.ts"]
     }
   ],
   "bdd": [

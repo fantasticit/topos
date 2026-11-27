@@ -17,6 +17,9 @@ export function isPlatformControlContribution(value: unknown): value is PluginCo
     Array.isArray(record.methods) &&
     record.methods.every((method) => typeof method === 'string') &&
     typeof record.handle === 'function' &&
+    (record.modelSlots === undefined ||
+      (Array.isArray(record.modelSlots) &&
+        record.modelSlots.every((slot) => typeof slot === 'string'))) &&
     (!('dataScope' in record) || record.dataScope === 'user')
   );
 }
