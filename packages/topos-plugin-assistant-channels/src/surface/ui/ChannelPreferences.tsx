@@ -1,6 +1,7 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Form, Select } from 'antd';
 import { Switch } from '@topos/ui/controls.js';
+import { SettingsGroup } from '@topos/ui/v6.js';
 import type { AssistantProfile } from '../model/assistant-types.js';
 
 /** 执行配置与通道开关放在同一设置窗口，不再打开助理管理。 */
@@ -20,8 +21,7 @@ export function ChannelPreferences({
   onSave: (draft: AssistantProfile) => void;
 }) {
   return (
-    <details>
-      <summary>任务工作区与权限</summary>
+    <SettingsGroup title="新任务默认" description="此设置用于后续创建的任务。">
       <Form
         key={`${profile.id}-${profile.revision}`}
         layout="vertical"
@@ -57,6 +57,6 @@ export function ChannelPreferences({
           保存任务设置
         </WaitButton>
       </Form>
-    </details>
+    </SettingsGroup>
   );
 }

@@ -20,8 +20,21 @@
 }
 
 .page [data-connector-center] {
-  padding: 16px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: var(--surface-content);
+  padding: 0;
+}
+
+.detail {
+  min-width: 0;
+}
+.toolbar h2 {
+  margin: 0;
+  flex: 1;
+  font-size: 16px;
+}
+.page h2 {
+  font-size: 16px;
+}
+.detail footer {
+  margin-top: 24px;
+  justify-content: flex-end;
 }

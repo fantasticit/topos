@@ -6,6 +6,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 import { VoiceInputSettings } from './VoiceInputSettings.js';
+import { VoiceTranscription } from './VoiceTranscription.js';
 import '@topos/ui/shared/theme/tokens.css';
 
 export function mountPluginSurface(element: HTMLElement, client: PluginSurfaceClient): () => void {
@@ -14,12 +15,25 @@ export function mountPluginSurface(element: HTMLElement, client: PluginSurfaceCl
   return () => root.unmount();
 }
 
-function VoiceRoot(props: { client: PluginSurfaceClient }) {
+export function mountVoiceTranscription(
+  element: HTMLElement,
+  client: PluginSurfaceClient,
+): () => void {
+  const root = createRoot(element, surfaceRootOptions());
+  root.render(<VoiceRoot client={client} transcription />);
+  return () => root.unmount();
+}
+
+function VoiceRoot(props: { client: PluginSurfaceClient; transcription?: boolean }) {
   const scheme = useColorScheme();
   const theme = useSurfaceAntdTheme(scheme);
   return (
     <ConfigProvider theme={theme} locale={zhCN}>
-      <VoiceInputSettings client={props.client} />
+      {props.transcription ? (
+        <VoiceTranscription client={props.client} />
+      ) : (
+        <VoiceInputSettings client={props.client} />
+      )}
     </ConfigProvider>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Empty, Select } from 'antd';
 import { Button, Switch } from '@topos/ui/controls.js';
 import { randomSurfaceId } from '@topos/plugin-ui-api';
-import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
+import { ConnectorDetail } from './ConnectorDetail.js';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
@@ -22,6 +22,7 @@ const DELIVERY: Record<string, string> = {
   paused: '已暂停',
 };
 export function ConnectorManagement(props: {
+  inline?: boolean | undefined;
   preferences?: ReactNode;
   connection: Connection;
   data: ConnectorListing;
@@ -42,12 +43,12 @@ export function ConnectorManagement(props: {
   const one = props.connection;
   const bindings = props.data.bindings.filter((binding) => binding.connectionId === one.id);
   return (
-    <AppModal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
+    <ConnectorDetail inline={props.inline} title={one.name} onClose={props.onClose}>
       <div className={styles.setup}>
         {props.error === '' ? null : <Alert type="error" title={props.error} showIcon />}
         <p>
           {CONNECTION_HEALTH[one.health]} ·{' '}
-          {props.data.workspaces.find((w) => w.id === one.workspaceId)?.name ?? one.workspaceId}
+          {props.data.workspaces.find((w) => w.id === one.workspaceId)?.name ?? '工作区不可用'}
         </p>
         <div className={styles.setting}>
           <div>
@@ -204,6 +205,6 @@ export function ConnectorManagement(props: {
             }
           />
         )}
-    </AppModal>
+    </ConnectorDetail>
   );
 }

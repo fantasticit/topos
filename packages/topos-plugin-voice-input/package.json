@@ -104,12 +104,23 @@
           "slot": "settings",
           "layout": "page",
           "settingsPlacement": "pane",
-          "settingsGroup": "data-security",
+          "settingsGroup": "preferences",
           "description": "配置语音输入与转写服务，未连接提供方时不可录音。",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime",
           "settingsOrder": 110
+        },
+        {
+          "id": "voice-transcription",
+          "title": "语音输入",
+          "icon": "microphone",
+          "slot": "composer-addon",
+          "layout": "popover",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "description": "选择音频文件，转写后审阅并插入当前草稿"
         }
       ],
       "appActions": [],
