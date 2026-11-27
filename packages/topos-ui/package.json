@@ -27,12 +27,13 @@
     "@tiptap/react": "^3.30.1",
     "@tiptap/starter-kit": "^3.30.1",
     "@topos/core": "workspace:*",
+    "@topos/rubber-hose-assets": "file:../../vendor/rubber-hose-assets-9608c12-complete.tgz",
     "antd": "^6.6.0",
+    "lucide-react": "^0.468.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "thinking-orbs": "^0.3.2",
-    "xgplayer": "^3.0.26",
-    "@topos/rubber-hose-assets": "file:../../vendor/rubber-hose-assets-9608c12-complete.tgz"
+    "xgplayer": "^3.0.26"
   },
   "devDependencies": {
     "@cloud/slide-preview-sdk": "file:../../vendor/nslide/slide-preview-sdk-0.1.0-nslide-23eee3b3.tgz",

@@ -57,6 +57,7 @@
     "antd": "^6.6.0",
     "border-beam": "^1.4.1",
     "dayjs": "^1.11.11",
+    "lucide-react": "^0.468.0",
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.56.0",
     "react": "19.2.8",
