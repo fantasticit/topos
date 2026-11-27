@@ -21,6 +21,8 @@ export interface HistoryMaintenanceReceipt {
   readonly backupDirectory?: string;
 }
 export interface LocalHistoryMaintenancePort {
+  /** 先取得维护独占，再读取和提交计划；内部文档事务与维护操作可以重入。 */
+  runExclusive<T>(task: () => Promise<T>): Promise<T>;
   receipt(id: string): Promise<HistoryMaintenanceReceipt | undefined>;
   snapshot(directory: string, names: readonly string[]): Promise<HistoryFileSnapshot>;
   execute(

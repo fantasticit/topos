@@ -1,5 +1,6 @@
 /** 固定来源引用；内容及副本始终由来源插件持有。 */
 export interface DefinitionSkillReference {
+  readonly snapshot?: ResolvedDefinitionSkill;
   readonly referenceId: string;
   readonly providerId: string;
   readonly sourceId: string;
@@ -26,6 +27,7 @@ export interface ResolvedDefinitionSkill {
 export interface PublishedDefinitionSkillReference {
   readonly version: 1;
   readonly kind: 'skill';
+  readonly snapshot?: ResolvedDefinitionSkill;
   readonly providerId: string;
   readonly sourceId: string;
   readonly entryId: string;

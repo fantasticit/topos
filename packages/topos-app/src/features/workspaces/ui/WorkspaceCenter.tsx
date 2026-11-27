@@ -1,12 +1,22 @@
 import { useState } from 'react';
 import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
 import { FolderOpen, Plus } from '@phosphor-icons/react';
-import { useTaskRuntime, taskError } from '@/features/conversation/ui/tasks/TaskRuntime.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal.js';
 import styles from './workspace-center.module.css';
 
-export function WorkspaceCenter() {
-  const runtime = useTaskRuntime();
+export function WorkspaceCenter({
+  runtime,
+}: {
+  runtime: {
+    connected: boolean;
+    workspaceId: string;
+    workspaces: readonly ListedWorkspace[];
+    select(id: string): Promise<void>;
+    refresh(): Promise<unknown>;
+    create(workspaceId: string, root?: string): Promise<void>;
+  };
+}) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -20,13 +30,13 @@ export function WorkspaceCenter() {
     try {
       await runtime.select(id);
     } catch (reason) {
-      setError(taskError(reason));
+      setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSelecting('');
     }
   };
   const status = () => {
-    if (runtime.bridge === undefined) {
+    if (!runtime.connected) {
       return 'error' as const;
     }
     if (runtime.workspaces.length === 0) {
@@ -47,7 +57,7 @@ export function WorkspaceCenter() {
           <ActionButton
             emphasis="primary"
             icon={<Plus />}
-            disabled={runtime.bridge === undefined}
+            disabled={!runtime.connected}
             onClick={() => setCreating(true)}
           >
             新建工作区

@@ -1,4 +1,4 @@
-import { JsonFileInput } from '@/platform/desktop/JsonFileInput.js';
+import { JsonFileInput } from '@/shared/ui/JsonFileInput.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActionButton,
@@ -39,11 +39,6 @@ function previewOf(raw: unknown): Preview {
   }
   return value as unknown as Preview;
 }
-const sourceNames: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  opencode: 'OpenCode',
-  codex: 'Codex',
-};
 const sourceStates: Record<string, string> = {
   missing: '未发现配置',
   'needs-input': '需要补充静态认证或模型',
@@ -242,7 +237,7 @@ export function ModelExchangeDialog(props: {
               {scanned.map((row, index) => (
                 <SettingsRow
                   key={index}
-                  title={sourceNames[String(row.source)] ?? '本机应用'}
+                  title={typeof row.sourceLabel === 'string' ? row.sourceLabel : '本机应用'}
                   description={sourceStates[String(row.status)] ?? '暂不可用'}
                 >
                   {null}

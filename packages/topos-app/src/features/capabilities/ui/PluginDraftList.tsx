@@ -1,12 +1,12 @@
+import { readPluginDrafts } from '../application/read-plugin-drafts.js';
 import { useCallback, useState } from 'react';
 import { ActionButton, DangerConfirmation } from '@topos/ui/v6.js';
 import {
-  readPluginDrafts,
   type PluginManagementBridge,
   type PluginSourceDraft,
   type PluginPublishDraft,
   type PluginInstallPreview,
-} from '@/features/capabilities/data/plugin-management.js';
+} from '@/features/capabilities/model/plugin-management.js';
 import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';
 import { PluginSourceDialog, PluginPublishDraftDialog } from './PluginDraftDialogs.js';
 import styles from './plugin-management.module.css';

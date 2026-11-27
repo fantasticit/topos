@@ -38,6 +38,7 @@ describe('团队插件入口', () => {
       'control:team.references.targets',
       'control:team.remove',
       'control:team.save',
+      'diagnostic:team.definition-references',
       `event:${MEMBER_WAKEUP_EVENT}`,
       'expert-package-projection:package-members',
       'interceptor:team-agent-extension',

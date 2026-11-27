@@ -1,4 +1,4 @@
-import { useTaskIslandEnabled } from '@/features/conversation/ui/tasks/TaskIsland.js';
+import { useTaskIslandEnabled } from '@/features/conversation/index.js';
 import { interruptTurn } from '@/features/conversation/data/index.js';
 import { SessionProgressNotifications } from './SessionProgressNotifications.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';

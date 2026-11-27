@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type { ToposHost } from '../host.js';
+import { createLocalHistoryMaintenance } from '@topos/core/deploy';
 import { HostError } from '../errors.js';
 import { historyScanStatus, scanCandidate } from './history-scan.js';
 import { storageKey, readStoragePreferences } from './preferences.js';
@@ -44,7 +45,10 @@ export function exclusivePlan<T>(host: ToposHost, task: () => Promise<T>): Promi
   if (!host.process.docs.runExclusive) {
     throw new HostError('STORAGE_UNSUPPORTED', '当前存储不支持安全维护，请使用本机存储后重试。');
   }
-  return host.process.docs.runExclusive(cleanupKey(host), task);
+  const runExclusive = host.process.docs.runExclusive;
+  return createLocalHistoryMaintenance(host.process.home).runExclusive(() =>
+    runExclusive(cleanupKey(host), task),
+  );
 }
 export async function scheduleCleanup(
   host: ToposHost,

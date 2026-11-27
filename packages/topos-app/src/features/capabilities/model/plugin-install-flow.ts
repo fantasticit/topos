@@ -4,7 +4,7 @@ import {
   type PluginInstallPreview,
   type PluginInstallReceipt,
   type PluginManagementBridge,
-} from '@/features/capabilities/data/plugin-management.js';
+} from '@/features/capabilities/model/plugin-management.js';
 
 export interface PluginInstallState {
   readonly phase:

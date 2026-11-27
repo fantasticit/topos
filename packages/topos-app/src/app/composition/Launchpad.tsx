@@ -1,9 +1,9 @@
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
 import { ActionButton } from '@topos/ui/v6.js';
-import { useTaskRuntime } from '@/features/conversation/ui/tasks/TaskRuntime.js';
-import logo from '@/assets/meyli/logos/meyli-lockup-forest.svg';
-import darkLogo from '@/assets/meyli/logos/meyli-lockup-cream.svg';
+import { useTaskRuntime } from '@/features/conversation/index.js';
+const logo = new URL('../../assets/meyli/logos/meyli-lockup-forest.svg', import.meta.url).href;
+const darkLogo = new URL('../../assets/meyli/logos/meyli-lockup-cream.svg', import.meta.url).href;
 import local from './launchpad-v6.module.css';
 
 /*

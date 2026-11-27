@@ -1,3 +1,6 @@
+import { JsonFileReaderProvider } from '@/shared/ui/JsonFileInput.js';
+import { chooseJsonFile, fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
+const readJsonFile = () => chooseJsonFile(window);
 import { SurfaceContextsProvider, type SurfaceContexts } from '@/app/routing/surface-retention.js';
 import { desktopOpenerOf, openDesktopLink } from '@/platform/desktop/open-link.js';
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
@@ -17,7 +20,7 @@ import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearanc
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
-import { ModelRuntimeProvider } from '@/features/models/application/task-model-choice.js';
+import { ModelRuntimeProvider } from '@/features/models/application/index.js';
 import { useFolderBrowser } from '@/features/workspaces/application/index.js';
 import { FolderBrowserModal } from '@/features/workspaces/index.js';
 import type { WorkspaceService } from '@/features/workspaces/model/index.js';
@@ -117,7 +120,13 @@ export function AppProviders(props: {
                     }}
                   >
                     <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
-                      <ModelRuntimeProvider bridge={bridge}>{props.children}</ModelRuntimeProvider>
+                      <JsonFileReaderProvider
+                        read={fileDialogInvoke(window) ? readJsonFile : undefined}
+                      >
+                        <ModelRuntimeProvider bridge={bridge}>
+                          {props.children}
+                        </ModelRuntimeProvider>
+                      </JsonFileReaderProvider>
                     </SurfaceContextsProvider>
                   </SurfaceAppearanceIntentProvider>
                 </FilePageTitleProvider>

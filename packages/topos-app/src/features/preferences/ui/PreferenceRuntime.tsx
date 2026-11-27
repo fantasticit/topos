@@ -1,11 +1,10 @@
+import { PrivacyScreen } from './PrivacyScreen.js';
 import type { PreferenceAction } from '../model/preferences-state.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ActionButton } from '@topos/ui/v6.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { HostBridge } from '@/platform/host/contracts/host-bridge.js';
 import type { AppearanceSnapshot } from '../model/preferences-state.js';
-import { loadAppShortcuts } from '../data/shortcut-storage.js';
-import { migrateDesktopBindings } from '../data/desktop-shortcuts.js';
 import { backgroundResourceOf, type BackgroundResource } from '../model/background-resource.js';
 import { useDesktopPrivacy } from '../application/use-desktop-privacy.js';
 import { BackgroundMedia } from './BackgroundMedia.js';
@@ -13,6 +12,9 @@ import styles from './preferences-v6.module.css';
 
 export function PreferenceRuntime(props: {
   bridge: HostBridge | undefined;
+  initializeBindings: (
+    bridge: HostBridge,
+  ) => Promise<import('../model/app-shortcuts.js').AppShortcuts>;
   appearance: AppearanceSnapshot;
   dispatch: (action: PreferenceAction) => void;
   onNew: () => void;
@@ -57,10 +59,8 @@ export function PreferenceRuntime(props: {
       }
     });
     if (!booted.current) {
-      void migrateDesktopBindings(
-        (method, params) => bridge.call(method, params),
-        loadAppShortcuts(),
-      )
+      void latest.current
+        .initializeBindings(bridge)
         .then((bindings) => {
           if (active) {
             booted.current = true;
@@ -140,9 +140,8 @@ export function PreferenceRuntime(props: {
         : null}
       {privacy.covered
         ? createPortal(
-            <div
+            <PrivacyScreen
               ref={layer}
-              className={styles.privacy}
               role="dialog"
               aria-modal="true"
               aria-label="隐私屏"
@@ -164,7 +163,7 @@ export function PreferenceRuntime(props: {
                 </ActionButton>
               )}
               <small>仅遮挡本应用内容，不改变系统锁定。</small>
-            </div>,
+            </PrivacyScreen>,
             document.body,
           )
         : null}

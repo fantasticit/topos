@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X, ArrowSquareOut } from '@phosphor-icons/react';
-import { useStatusWindow } from '@/platform/desktop/use-status-window.js';
-import { fileDialogInvoke } from '@/platform/desktop/file-dialogs.js';
-import type { StatusDisplay } from '@/platform/desktop/status-window.js';
+import { useStatusWindow } from '@/platform/desktop/desktop-system.js';
+import { fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
+import type { StatusDisplay } from '@/platform/desktop/desktop-system.js';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, SelectField } from '@topos/ui/v6.js';
 import { taskCall, taskError, useTaskRuntime } from './TaskRuntime.js';
 import styles from './task-pages.module.css';

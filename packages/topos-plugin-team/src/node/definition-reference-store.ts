@@ -36,6 +36,19 @@ export function mutateDefinition<T>(
   return next;
 }
 
+function snapshotOf(value: unknown, digest: string) {
+  const snapshot = value === undefined ? undefined : asRecord(value, '引用快照');
+  if (
+    snapshot !== undefined &&
+    (snapshot.digest !== digest ||
+      typeof snapshot.body !== 'string' ||
+      Buffer.byteLength(snapshot.body) > 1_048_576)
+  ) {
+    throw new ControlError('INVALID_PARAMS', '引用快照无效或超过读取上限，请重新添加来源。');
+  }
+  return snapshot === undefined ? undefined : { digest, body: snapshot.body as string };
+}
+
 export function parseReference(value: unknown, workspaceId: string): DefinitionSkillReference {
   const raw = asRecord(value, '引用来源');
   const providerId = requiredString(raw, 'providerId');
@@ -61,7 +74,9 @@ export function parseReference(value: unknown, workspaceId: string): DefinitionS
   const referenceId = createHash('sha256')
     .update(JSON.stringify([providerId, sourceId, entryId, scope, sourceWorkspaceId]))
     .digest('hex');
+  const snapshot = snapshotOf(raw.snapshot, digest);
   return {
+    ...(snapshot === undefined ? {} : { snapshot: { digest, body: snapshot.body as string } }),
     referenceId,
     providerId,
     sourceId,

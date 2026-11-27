@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { PluginCollectionPage } from '@/features/capabilities/ui/PluginCollectionPage.js';
+import { PluginCollectionPage } from '@/features/capabilities/index.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import {
   type PluginCommandsRead,

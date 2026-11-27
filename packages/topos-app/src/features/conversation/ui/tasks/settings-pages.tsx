@@ -1,4 +1,4 @@
-import { defineSettingsPages } from '@/app/composition/settings-registry.js';
+import { defineSettingsPages } from '@/shared/lib/settings-page.js';
 import { TaskImportSettings } from './TaskImportSettings.js';
 import { TaskIslandSettings } from './TaskIsland.js';
 

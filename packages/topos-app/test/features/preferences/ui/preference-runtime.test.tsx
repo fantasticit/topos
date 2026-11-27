@@ -1,3 +1,5 @@
+import { migrateDesktopBindings } from '@/features/preferences/data/desktop-shortcuts.js';
+import { loadAppShortcuts } from '@/features/preferences/data/shortcut-storage.js';
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -29,6 +31,12 @@ it('开发重复挂载后仍从宿主恢复快捷键，隐私握手失败不揭�
   const view = render(
     <StrictMode>
       <PreferenceRuntime
+        initializeBindings={(current) =>
+          migrateDesktopBindings(
+            (method, params) => current.call(method, params),
+            loadAppShortcuts(),
+          )
+        }
         bridge={bridge}
         appearance={{ ...DEFAULT_APPEARANCE, scheme: 'light' }}
         dispatch={dispatch}

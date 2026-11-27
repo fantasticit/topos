@@ -1,18 +1,18 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { ActionButton, SelectionDialog } from '@topos/ui/v6.js';
 import { defineSettingsPages, type SettingsPageContext } from './settings-registry.js';
-import type { AppSettings } from './AppSettings.js';
-import { GeneralCenter } from '@/features/preferences/ui/GeneralCenter.js';
-import { UserCenter } from '@/features/preferences/ui/UserCenter.js';
-import { PersonalizationCenter } from '@/features/preferences/ui/PersonalizationCenter.js';
-import { BuiltinToolsCenter } from '@/features/preferences/ui/BuiltinToolsCenter.js';
-import { DesktopBehaviorSettings } from '@/features/preferences/ui/DesktopBehaviorSettings.js';
-import { AppShortcutSettings } from '@/features/preferences/ui/AppShortcutSettings.js';
-import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/app-shortcuts.js';
-import { SecurityCenter } from '@/features/security/ui/SecurityCenter.js';
-import type { PreferenceCall } from '@/features/preferences/application/use-preference-resource.js';
+import type { AppSettingsProps } from './app-settings-props.js';
+import { GeneralCenter } from '@/features/preferences/index.js';
+import { UserCenter } from '@/features/preferences/index.js';
+import { PersonalizationCenter } from '@/features/preferences/index.js';
+import { BuiltinToolsCenter } from '@/features/preferences/index.js';
+import { DesktopBehaviorSettings } from '@/features/preferences/index.js';
+import { AppShortcutSettings } from '@/features/preferences/index.js';
+import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
+import { SecurityCenter } from '@/features/security/index.js';
+import type { PreferenceCall } from '@/features/preferences/application/index.js';
 
-type Ports = Parameters<typeof AppSettings>[0];
+type Ports = AppSettingsProps;
 const Context = createContext<Ports | null>(null);
 export function PreferencePageProvider(props: { ports: Ports; children: ReactNode }) {
   return <Context.Provider value={props.ports}>{props.children}</Context.Provider>;

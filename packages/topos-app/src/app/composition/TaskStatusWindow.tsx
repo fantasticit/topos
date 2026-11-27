@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
-import {
-  TaskRuntimeProvider,
-  useTaskRuntime,
-} from '@/features/conversation/ui/tasks/TaskRuntime.js';
-import {
-  TaskIslandProvider,
-  TaskIslandWindowContents,
-} from '@/features/conversation/ui/tasks/TaskIsland.js';
-import { useDesktopPrivacy } from '@/features/preferences/application/use-desktop-privacy.js';
-import { pullAppearance, adoptAppearance } from '@/features/preferences/data/appearance-sync.js';
+import { TaskRuntimeProvider, useTaskRuntime } from '@/features/conversation/index.js';
+import { TaskIslandProvider, TaskIslandWindowContents } from '@/features/conversation/index.js';
+import { useDesktopPrivacy } from '@/features/preferences/application/index.js';
+import { pullAppearance, adoptAppearance } from '@/features/preferences/data/index.js';
 import { openHostBridge, type HostBridge } from '@/platform/host/host-bridge.js';
 import { discoverHostEndpoint } from '@/platform/host/host-endpoint.js';
 import { watchHostBridge } from '@/platform/host/host-watch.js';
@@ -18,7 +12,7 @@ import { openTaskWindow } from '@/platform/desktop/status-window.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { initialState, reduceApp } from './app-state.js';
 import { useWorkspaceAppearance } from './use-workspace-appearance.js';
-import privacyStyles from '@/features/preferences/ui/preferences-v6.module.css';
+import { PrivacyScreen } from '@/features/preferences/index.js';
 
 /** 独立组合入口不启动完整工作台，不写外观，也不把主窗口草稿视为空闲。 */
 export function TaskStatusWindow() {
@@ -88,13 +82,7 @@ export function TaskStatusWindow() {
         </TaskRuntimeProvider>
       </div>
       {covered ? (
-        <div
-          className={privacyStyles.privacy}
-          role="dialog"
-          aria-modal="true"
-          aria-label="隐私屏"
-          tabIndex={-1}
-        >
+        <PrivacyScreen role="dialog" aria-modal="true" aria-label="隐私屏" tabIndex={-1}>
           <strong>{!bridge || privacy.loading ? '正在确认内容可见状态' : '工作内容已隐藏'}</strong>
           <p>
             {(privacy.error ? '当前无法确认窗口状态，内容保持隐藏。请重试。' : error) ||
@@ -103,7 +91,7 @@ export function TaskStatusWindow() {
           <ActionButton data-privacy-retry="" onClick={privacy.retry}>
             重新确认
           </ActionButton>
-        </div>
+        </PrivacyScreen>
       ) : null}
     </ConfigProvider>
   );

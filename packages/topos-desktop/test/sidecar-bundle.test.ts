@@ -222,6 +222,28 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
 
+  it('静态配置来源资源随宿主进入独立包，资源缺失明确报错', async () => {
+    const resource = path.join(staged, 'dist/local-model-import-sources.json');
+    const raw = await readFile(resource, 'utf8');
+    expect(raw).toBe(
+      await readFile(path.join(root, '../../distribution/topos-model-import-sources.json'), 'utf8'),
+    );
+    const loader = pathToFileURL(path.join(staged, 'dist/local-model-import-sources.js')).href;
+    const script = `const m = await import(${JSON.stringify(loader)}); process.stdout.write(JSON.stringify(await m.loadLocalModelSources()));`;
+    const run = () =>
+      promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], {
+        cwd: staged,
+        timeout: 15000,
+      });
+    expect(JSON.parse((await run()).stdout)).toEqual(JSON.parse(raw).sources);
+    await rm(resource);
+    try {
+      await expect(run()).rejects.toMatchObject({ stderr: expect.stringContaining('ENOENT') });
+    } finally {
+      await writeFile(resource, raw);
+    }
+  });
+
   it('铺包后的平台进程监督器能加载原生依赖并运行受管进程', async () => {
     const entry = pathToFileURL(
       path.join(staged, 'node_modules/@topos/plugin-node-api/dist/node/index.js'),

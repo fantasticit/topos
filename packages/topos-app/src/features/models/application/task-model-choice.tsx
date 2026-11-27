@@ -5,7 +5,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { HostBridge } from '@/platform/host/contracts/host-bridge.js';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 
 interface Choices {

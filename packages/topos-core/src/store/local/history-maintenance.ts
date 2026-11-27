@@ -274,6 +274,7 @@ export function createLocalHistoryMaintenance(
   fault: (stage: FaultStage) => void = () => undefined,
 ): LocalHistoryMaintenancePort {
   return {
+    runExclusive: (task) => withStorageMaintenanceGate(root, task),
     receipt: (id) =>
       withStorageMaintenanceGate(root, async () => {
         safeMaintenanceKey(id);

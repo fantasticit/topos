@@ -1,4 +1,4 @@
-import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
+import { saveTextFile } from '@/platform/desktop/desktop-system.js';
 import { useState } from 'react';
 import { Checkbox, EditorDialog, SettingsRow } from '@topos/ui/v6.js';
 import type { ListedModelChannel, ListedModel } from '@/platform/host/contracts/model-listings.js';

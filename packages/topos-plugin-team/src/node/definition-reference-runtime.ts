@@ -1,24 +1,19 @@
 import type { WorkspaceContext } from '@topos/core';
 import {
   backgroundServiceContribution,
-  type PluginPeerAccess,
   type PluginSafeDiagnosticContribution,
 } from '@topos/plugin-node-api';
-import type { ResolvedDefinitionSkill } from '../definition-reference.js';
 import { readDefinitionReferences } from './definition-reference-store.js';
 
-/** 每代独占的用户服务只持有平台签发的 peer，不缓存来源内容。 */
+/** 每代用户服务只消费定义中保存的快照，不反向依赖来源插件。 */
 export function createDefinitionReferenceRuntime() {
-  const users = new Map<
-    string,
-    { peers: PluginPeerAccess | undefined; controller: AbortController }
-  >();
+  const users = new Map<string, { controller: AbortController }>();
   const background = backgroundServiceContribution((context) => {
     if (context.userId === undefined) {
       throw new Error('无法启动引用服务：缺少当前用户。');
     }
     const userId = context.userId;
-    const entry = { peers: context.peers, controller: new AbortController() };
+    const entry = { controller: new AbortController() };
     users.set(userId, entry);
     return {
       close() {
@@ -39,29 +34,15 @@ export function createDefinitionReferenceRuntime() {
       return body;
     }
     const entry = users.get(workspace.userId);
-    if (entry?.peers === undefined) {
+    if (entry === undefined) {
       throw new Error('引用来源当前不可用，请启用来源能力后重试，或在智能体配置中移除引用。');
     }
     const snapshots: string[] = [];
     for (const reference of references) {
       entry.controller.signal.throwIfAborted();
-      const resolved = await entry.peers.call<ResolvedDefinitionSkill>(
-        reference.providerId,
-        'skill.reference.resolve',
-        {
-          sourceId: reference.sourceId,
-          digest: reference.digest,
-        },
-        { signal: entry.controller.signal },
-      );
-      if (resolved === null || typeof resolved !== 'object') {
-        throw new Error('引用来源未返回有效内容，请检查来源能力后重试。');
-      }
-      if (resolved.digest !== reference.digest || typeof resolved.body !== 'string') {
-        throw new Error('引用来源版本不一致，请重新核对引用后重试。');
-      }
-      if (Buffer.byteLength(resolved.body) > 1_048_576) {
-        throw new Error('引用内容超过读取上限，请移除该引用后重试。');
+      const resolved = reference.snapshot;
+      if (resolved === undefined || resolved.digest !== reference.digest) {
+        throw new Error('引用缺少固定内容快照，请在智能体配置中移除后重新添加引用。');
       }
       snapshots.push(
         `来源：${reference.displayName}\n内容摘要：${reference.digest}\n\n${resolved.body}`,

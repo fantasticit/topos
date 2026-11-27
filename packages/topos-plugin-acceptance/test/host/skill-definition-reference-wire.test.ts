@@ -158,8 +158,24 @@ it('真实来源、定义、peer 注册与召唤共同消费固定来源；撤�
         expect(JSON.stringify(diagnostic.payload)).not.toContain('original-instructions');
         const workspace = await host.workspaceOf('w1');
         const ref = { provider: '@topos/plugin-team', id: 'review' };
+        expect(requests).toEqual([]);
         const resolved = await resolveSummon(host, workspace, ref);
         expect(resolved.persona?.body).toContain('fixed-reference-instructions');
+        // 定义端保存固定快照，来源缺席时仍可解析；引用本身不启动模型请求。
+        await fixture.runtime.setEnabledPluginIds(
+          new Set(['@topos/plugin-work', '@topos/plugin-subagent', '@topos/plugin-team']),
+        );
+        expect((await resolveSummon(host, workspace, ref)).persona?.body).toBe(
+          resolved.persona?.body,
+        );
+        await fixture.runtime.setEnabledPluginIds(
+          new Set([
+            '@topos/plugin-work',
+            '@topos/plugin-subagent',
+            '@topos/plugin-team',
+            '@topos/plugin-skill',
+          ]),
+        );
         await provisionModel(host);
         await host.createSession('reference-run', 'w1');
         await applySummon(host, workspace, 'reference-run', ref);

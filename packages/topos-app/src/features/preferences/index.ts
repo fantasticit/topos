@@ -5,3 +5,15 @@ export {
   shortcutAriaKeys,
   shortcutLabel,
 } from '@/features/preferences/ui/shortcut-label.js';
+
+export { UserCenter } from './ui/UserCenter.js';
+
+export { PersonalizationCenter } from './ui/PersonalizationCenter.js';
+
+export { BuiltinToolsCenter } from './ui/BuiltinToolsCenter.js';
+
+export { DesktopBehaviorSettings } from './ui/DesktopBehaviorSettings.js';
+
+export { PreferenceRuntime } from './ui/PreferenceRuntime.js';
+
+export { PrivacyScreen } from './ui/PrivacyScreen.js';

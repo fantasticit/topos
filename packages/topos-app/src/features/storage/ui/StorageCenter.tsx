@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
-import type { SettingsPageContext } from '@/app/composition/settings-registry.js';
+import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import {
   formatBytes,
   type StoragePort,

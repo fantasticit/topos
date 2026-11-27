@@ -1,4 +1,4 @@
-import { saveDesktopBindings } from '@/features/preferences/data/desktop-shortcuts.js';
+import { saveDesktopBindings } from '@/features/preferences/data/index.js';
 import type { ComponentProps } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 

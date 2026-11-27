@@ -96,3 +96,8 @@ export interface DownloadSnapshot {
   text: string;
   sha256: string;
 }
+
+export interface SystemPort {
+  request<T>(method: string, params?: Record<string, unknown>): Promise<T>;
+  download(snapshot: DownloadSnapshot): Promise<void>;
+}

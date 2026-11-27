@@ -12,9 +12,9 @@ import type {
   PluginManagementBridge,
   PluginPublishDraft,
   PluginSourceDraft,
-} from '@/features/capabilities/data/plugin-management.js';
+} from '@/features/capabilities/model/plugin-management.js';
 import styles from './plugin-management.module.css';
-import { installPreviewOf } from '@/features/capabilities/data/plugin-management.js';
+import { installPreviewOf } from '@/features/capabilities/model/plugin-management.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 
 export function PluginSourceDialog(props: {

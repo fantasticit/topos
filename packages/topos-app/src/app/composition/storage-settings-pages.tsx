@@ -1,11 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import {
-  defineSettingsPages,
-  type SettingsPageContext,
-} from '@/app/composition/settings-registry.js';
-import { createStoragePort, type StorageCall } from './data/storage-port.js';
-import { StorageCenter } from './ui/StorageCenter.js';
+import { defineSettingsPages, type SettingsPageContext } from '@/shared/lib/settings-page.js';
+import { createStoragePort, type StorageCall } from '@/features/storage/data/index.js';
+import { StorageCenter } from '@/features/storage/index.js';
 export interface StorageSettingsLink {
   readonly id: string;
   readonly title: string;

@@ -78,6 +78,7 @@ export interface SkillCopyReceipt {
 }
 /** 与定义端交换的来源字段；版本缺席必须为 null。 */
 export interface DefinitionSkillSource {
+  readonly snapshot: { readonly digest: string; readonly body: string };
   readonly providerId: string;
   readonly sourceId: string;
   readonly version: string | null;

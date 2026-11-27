@@ -37,7 +37,11 @@ export function PluginConfigPage(props: {
     }
   }, [entry.pluginId, visible]);
   return (
-    <PluginSettingsShell title={entry.title} visible={visible} onBack={props.onBack}>
+    <PluginSettingsShell
+      title={entry.settings?.title ?? entry.title}
+      visible={visible}
+      onBack={props.onBack}
+    >
       <section
         ref={root}
         tabIndex={-1}

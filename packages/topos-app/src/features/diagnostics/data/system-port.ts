@@ -2,10 +2,8 @@ import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { DownloadSnapshot } from '../model/system-types.js';
 
-export interface SystemPort {
-  request<T>(method: string, params?: Record<string, unknown>): Promise<T>;
-  download(snapshot: DownloadSnapshot): Promise<void>;
-}
+import type { SystemPort } from '../model/system-types.js';
+export type { SystemPort } from '../model/system-types.js';
 /** 只下载宿主已冻结的字节；不向宿主传渲染层自选路径。 */
 export async function downloadSnapshot(
   snapshot: DownloadSnapshot,

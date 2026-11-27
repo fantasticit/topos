@@ -68,6 +68,19 @@ describe('定义引用公开操作', () => {
     });
   });
 
+  it('拒绝不匹配摘要或超限的快照，不落入定义记录', async () => {
+    const { call } = await setup();
+    for (const snapshot of [
+      { digest: 'b'.repeat(64), body: 'fixed' },
+      { digest: reference.digest, body: 'x'.repeat(1_048_577) },
+    ]) {
+      await expect(
+        call('add', { expectedRevision: 0, reference: { ...reference, snapshot } }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    }
+    expect(await call('read')).toMatchObject({ revision: 0, references: [] });
+  });
+
   it('并发修改只允许一个 revision 提交，跨工作区及缺目标被拒绝', async () => {
     const { call } = await setup();
     const results = await Promise.allSettled([

@@ -4,13 +4,14 @@ import type { PluginControlContext, PluginPeerAccess } from '@topos/plugin-node-
 import { handleAgentControl } from '@/node/agent-control.js';
 import { handleDefinitionReferenceControl } from '@/node/definition-reference-control.js';
 import { createDefinitionReferenceRuntime } from '@/node/definition-reference-runtime.js';
+import { parseReference, writeDefinitionReferences } from '@/node/definition-reference-store.js';
 import { teamSummonProvider } from '@/node/summon-catalog.js';
 
 let fixture: AgentFixture;
 afterEach(async () => fixture?.cleanup());
 
 describe('固定引用的真实人格消费入口', () => {
-  it('召唤解析固定摘要，缺来源或摘要变化拒绝，不影响原定义', async () => {
+  it('召唤只消费保存的固定快照，来源缺席不调用 peer，不影响原定义', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const workspace = fixture.workspace;
     const context = {
@@ -42,6 +43,7 @@ describe('固定引用的真实人格消费入口', () => {
         scope: 'user',
         version: null,
         displayName: '指引',
+        snapshot: { digest, body: 'fixed-body' },
       },
     });
     const runtime = createDefinitionReferenceRuntime();
@@ -56,14 +58,11 @@ describe('固定引用的真实人格消费入口', () => {
     try {
       const result = await provider.resolve({ workspace }, 'review');
       expect(result?.persona?.body).toContain('fixed-body');
-      expect(call).toHaveBeenCalledWith(
-        '@topos/plugin-skill',
-        'skill.reference.resolve',
-        { sourceId: 'catalog', digest },
-        expect.anything(),
+      expect(call).not.toHaveBeenCalled();
+      call.mockRejectedValue(new Error('来源已停用'));
+      expect((await provider.resolve({ workspace }, 'review'))?.persona?.body).toContain(
+        'fixed-body',
       );
-      call.mockResolvedValue({ digest: 'b'.repeat(64), body: 'latest-body' });
-      await expect(provider.resolve({ workspace }, 'review')).rejects.toThrow();
     } finally {
       await resource.close();
     }
@@ -82,5 +81,36 @@ describe('固定引用的真实人格消费入口', () => {
       },
     });
     expect((await provider.resolve({ workspace }, 'review'))?.unrouted).toBeDefined();
+  });
+  it('旧记录缺少快照时明确拒绝，不能静默丢弃引用', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const runtime = createDefinitionReferenceRuntime();
+    const resource = await runtime.background.start({
+      home: fixture.home,
+      userId: fixture.workspace.userId,
+    });
+    try {
+      await writeDefinitionReferences(fixture.workspace, {
+        version: 1,
+        definitionId: 'legacy',
+        revision: 1,
+        references: [
+          parseReference(
+            {
+              providerId: '@topos/plugin-skill',
+              sourceId: 'catalog',
+              digest: 'a'.repeat(64),
+              version: null,
+              scope: 'user',
+              displayName: '指引',
+            },
+            fixture.workspace.workspaceId,
+          ),
+        ],
+      });
+      await expect(runtime.instructions(fixture.workspace, 'legacy', 'original')).rejects.toThrow();
+    } finally {
+      await resource.close();
+    }
   });
 });

@@ -236,6 +236,7 @@ describe('技能副本与引用的控制链', () => {
         definitionId: 'agent-one',
         expectedRevision: 0,
         reference: {
+          snapshot: { digest: item.resource.digest, body: '# guide\n' },
           providerId: '@topos/plugin-skill',
           sourceId: item.resource.sourceId,
           digest: item.resource.digest,

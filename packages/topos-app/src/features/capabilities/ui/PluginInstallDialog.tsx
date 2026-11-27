@@ -7,7 +7,7 @@ import { PluginInstallFlow } from '@/features/capabilities/model/plugin-install-
 import type {
   PluginManagementBridge,
   PluginInstallReceipt,
-} from '@/features/capabilities/data/plugin-management.js';
+} from '@/features/capabilities/model/plugin-management.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 import { PluginDeclarations } from './PluginDetailPage.js';
 import styles from './plugin-management.module.css';

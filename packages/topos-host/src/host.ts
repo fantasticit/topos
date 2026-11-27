@@ -244,7 +244,7 @@ export class ToposHost {
     this.disposing = finishHostDisposal(
       [this.presentationRecovery.dispose(), closeHostPluginDataScopes(this), closePluginProcesses],
       this.workspaces.values(),
-      this.process,
+      this,
     );
     return this.disposing;
   }

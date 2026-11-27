@@ -26,11 +26,6 @@
           "id": "@topos/plugin-subagent",
           "range": "^0.0.1",
           "required": false
-        },
-        {
-          "id": "@topos/plugin-skill",
-          "range": "^0.0.1",
-          "required": false
         }
       ],
       "requires": [
