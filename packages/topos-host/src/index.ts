@@ -1,4 +1,8 @@
 export { HOST_VERSION } from './version.js';
+export { readTaskTitle } from './task-title.js';
+export { readTaskMetadata, renameTask, type TaskMetadata, type TaskRef } from './task-metadata.js';
+export { publishTaskSeed, type TaskSeed } from './task-seed.js';
+export { taskStatusSnapshot, type TaskStatusSnapshot } from './task-status.js';
 export { ToposHost } from './host.js';
 export { startListening } from './listen.js';
 export { mintToken, tokensEqual } from './token.js';

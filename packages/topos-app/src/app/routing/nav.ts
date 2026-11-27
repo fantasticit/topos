@@ -23,7 +23,7 @@ export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = {
   catalog: PLATFORM_CATALOG_NAV_ORDER,
 };
 
-export const MAIN_ROUTES = ['launchpad', 'transcript', 'plugins'] as const;
+export const MAIN_ROUTES = ['launchpad', 'transcript', 'plugins', 'workspaces'] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});
 
 export const FORBIDDEN_NAV = ['craft', 'plan', 'ask'] as const;

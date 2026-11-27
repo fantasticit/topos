@@ -120,15 +120,29 @@ export interface ComposerDockProps {
  * 换作用域即清空；发送时只带交给的那个插件的那一份。
  */
 function useComposerAddressState(scope: number, holder: string | undefined) {
+  const input = useRef<import('./composer-address.js').ComposerInputPort | undefined>(undefined);
   const [recipient, setRecipient] = useState<ComposerRecipientFact | undefined>();
   const notes = useRef(new Map<string, Readonly<Record<string, unknown>>>());
   const lastScope = useRef(scope);
   if (lastScope.current !== scope) {
     lastScope.current = scope;
     notes.current = new Map();
+    input.current = undefined;
   }
   const address = useMemo<ComposerAddress>(
     () => ({
+      bindInput(port) {
+        input.current = port;
+        return () => {
+          if (input.current === port) {
+            input.current = undefined;
+          }
+        };
+      },
+      input: {
+        captureInput: () => input.current?.captureInput() ?? null,
+        applyInput: (ticket, text) => input.current?.applyInput(ticket, text) ?? false,
+      },
       ...(recipient === undefined ? {} : { recipient }),
       ...(holder === undefined ? {} : { holder }),
       annotate(owner, value) {

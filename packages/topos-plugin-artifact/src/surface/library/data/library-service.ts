@@ -146,12 +146,10 @@ async function retrievePreview(
 export function createLibraryService(client: LibrarySurfaceCalls): LibraryService {
   return {
     async search(kind) {
-      const raw = await client
-        .callControl('library.search-all', {
-          limit: LIBRARY_PAGE_LIMIT,
-          ...(kind === '' ? {} : { kind }),
-        })
-        .catch(() => []);
+      const raw = await client.callControl('library.search-all', {
+        limit: LIBRARY_PAGE_LIMIT,
+        ...(kind === '' ? {} : { kind }),
+      });
       return asLibraryPage(raw);
     },
     retrieve: (id, workspaceId, signal) => retrievePreview(client, id, workspaceId, signal),

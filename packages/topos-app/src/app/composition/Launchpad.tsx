@@ -1,5 +1,10 @@
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
+import { ActionButton } from '@topos/ui/v6.js';
+import { useTaskRuntime } from '@/features/conversation/ui/tasks/TaskRuntime.js';
+import logo from '@/assets/meyli/logos/meyli-lockup-forest.svg';
+import darkLogo from '@/assets/meyli/logos/meyli-lockup-cream.svg';
+import local from './launchpad-v6.module.css';
 
 /*
  * 从 `AppPanes.tsx` 搬出来单独成文件：起始页是首屏，而那个文件里还住着插件、扩展能力、
@@ -14,6 +19,10 @@ export function Launchpad(props: { userName?: string | undefined }) {
   const name = (props.userName ?? '').trim();
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
+      <div className={local.brand}>
+        <img src={logo} className={local.light} alt={BRAND_NAME} />
+        <img src={darkLogo} className={local.dark} alt="" aria-hidden="true" />
+      </div>
       <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
         {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
       </h1>
@@ -21,5 +30,27 @@ export function Launchpad(props: { userName?: string | undefined }) {
         {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
       </p>
     </section>
+  );
+}
+export function LaunchpadSuggestions() {
+  const runtime = useTaskRuntime();
+  return (
+    <div className={local.suggestions}>
+      {!runtime.modelReady ? (
+        <div className={local.missing}>
+          <span>尚未配置可用的默认模型。草稿会保留，请先添加或选择模型。</span>
+          <ActionButton onClick={runtime.configureModel}>配置模型</ActionButton>
+        </div>
+      ) : null}
+      {[
+        '整理资料，生成摘要并保留出处',
+        '梳理一个项目，制定下一步计划',
+        '比较不同方案的依据与风险',
+      ].map((text) => (
+        <ActionButton emphasis="tool" key={text} onClick={() => runtime.prefill(text)}>
+          {text}
+        </ActionButton>
+      ))}
+    </div>
   );
 }

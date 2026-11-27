@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light"><meta charset="utf-8"><title>S2 新增状态初稿</title>
+<link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css">
+<style>
+body{margin:0;padding:36px;font:16px var(--font);background:hsl(var(--background));color:hsl(var(--foreground))}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}section{padding:24px;border:1px solid hsl(var(--border));border-radius:var(--radius-card);background:var(--surface-dialog)}h1{font-size:26px}h2{font-size:19px}p{line-height:1.7;color:var(--text-readable-secondary)}button,input{padding:12px;border:1px solid hsl(var(--border));border-radius:var(--radius-control);background:hsl(var(--card));color:inherit}footer{display:flex;gap:12px;margin-top:24px}.note{margin-top:32px}button:focus-visible,input:focus-visible{outline:2px solid hsl(var(--focus-ring))}@media(max-width:640px){main{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){section{border-width:2px}}
+</style><h1>S2 · 失败与恢复状态 · 实现前初稿</h1><main>
+<section><h2>任务名称已改变</h2><p>另一窗口已修改该任务名称。当前输入已保留，请核对最新名称后重试。</p><label>任务名称 <input value="用户输入的名称"></label><footer><button>取消</button><button>读取最新名称</button></footer></section>
+<section><h2>任务文件无法导入</h2><p>文件版本不兼容。请使用当前版本 Topos 重新导出；现有任务保持不变。</p><footer><button>关闭</button><button>重新选择文件</button></footer></section>
+<section><h2>状态服务未连接</h2><p>当前无法获取实时任务状态。请恢复连接后重试，仍可在任务页面查看已有内容。</p><footer><button>关闭浮窗</button><button>重试连接</button></footer></section>
+</main><p class="note">三帧：触发入口 → 保存/校验期间禁重复操作 → 保留输入并显示恢复动作。沿用 S1 浮层动画；减少动态时不做位移，以静态边界和文字表达。状态图不包含真实任务正文。</p>
+<script>if(location.search.includes('dark'))document.documentElement.dataset.scheme='dark';</script></html>

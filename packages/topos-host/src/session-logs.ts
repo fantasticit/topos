@@ -17,6 +17,7 @@ import type { ToposHost } from './host.js';
 import { readSessionSummon } from './session-summon.js';
 import type { HostSession } from './types.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
+import { readTaskTitle } from './task-title.js';
 
 /**
  * 一个工作区里盘上留下的全部会话（含派生运行与成员那些派生的），**每条带着它是什么
@@ -192,14 +193,10 @@ export async function titledSessions(
     const summon = await readSessionSummon(workspace, session.sessionId);
     const withSummon = summon === undefined ? session : { ...session, summon };
     const presented = await withPluginSessionPresentation(host, withSummon);
-    if (presented.presentation?.title !== undefined) {
-      out.push(presented);
-      continue;
-    }
-    const title = await firstUserTextOf(
+    const title = await readTaskTitle(
       host,
-      session.workspaceId || workspaceId,
-      session.sessionId,
+      { workspaceId: session.workspaceId || workspaceId, sessionId: session.sessionId },
+      presented.presentation?.title ?? null,
     );
     out.push(title === undefined ? presented : { ...presented, title });
   }

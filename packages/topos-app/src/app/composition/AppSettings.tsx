@@ -1,4 +1,5 @@
 import { SettingsShell } from './SettingsShell.js';
+import { taskSettingsPages } from '@/features/conversation/ui/tasks/settings-pages.js';
 import {
   mergeSettingsPages,
   useSettingsPages,
@@ -158,7 +159,11 @@ export function AppSettings(props: {
 }) {
   const open = props.open !== false;
   const contributed = useSettingsPages();
-  const pages = mergeSettingsPages(props.pages ?? contributed);
+  const modules = props.pages ?? contributed;
+  const pages = mergeSettingsPages([
+    ...taskSettingsPages.filter((page) => !modules.some((one) => one.id === page.id)),
+    ...modules,
+  ]);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),

@@ -96,3 +96,4 @@ export {
   type ToposPluginManifest,
 } from './types.js';
 export { PLATFORM_CATALOG_NAV_ORDER, RESERVED_PRIMARY_NAV_ORDERS } from './types.js';
+export { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';

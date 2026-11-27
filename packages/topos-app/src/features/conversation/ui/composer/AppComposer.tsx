@@ -419,6 +419,16 @@ export function AppComposer(props: {
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
+  useEffect(
+    () =>
+      address.bindInput?.({
+        captureInput: () =>
+          props.lock === undefined ? (editorRef.current?.captureInput() ?? null) : null,
+        applyInput: (ticket, text) =>
+          props.lock === undefined && (editorRef.current?.applyInput(ticket, text) ?? false),
+      }),
+    [address, props.lock],
+  );
   // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
   const addressed = recipient !== undefined || address.holder !== undefined;
   useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);

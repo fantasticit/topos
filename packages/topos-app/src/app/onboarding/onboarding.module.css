@@ -22,10 +22,14 @@
   gap: 24px;
   width: min(560px, 100%);
   padding: 32px;
-  border: 1px solid hsl(var(--border));
+  border: 0;
   border-radius: var(--radius-modal);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
+  background: transparent;
+}
+.exit {
+  position: absolute;
+  top: var(--shell-titlebar-height, 40px);
+  right: var(--space-page-inline);
 }
 
 /* 模型那一步要摆下整套模型中心，给它更宽的一张卡。 */

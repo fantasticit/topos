@@ -4,6 +4,12 @@
  * 写附注；**一律按调用方插件取它自己的那一份**，别的插件的收件人与附注读不到、写不了。
  */
 import { createContext, useContext } from 'react';
+import type { ComposerInputTicket } from '@topos/plugin-contract';
+
+export interface ComposerInputPort {
+  captureInput(): ComposerInputTicket | null;
+  applyInput(ticket: ComposerInputTicket, text: string): boolean;
+}
 
 export interface ComposerRecipientFact {
   readonly id: string;
@@ -13,6 +19,8 @@ export interface ComposerRecipientFact {
 }
 
 export interface ComposerAddress {
+  bindInput?: ((port: ComposerInputPort) => () => void) | undefined;
+  input?: ComposerInputPort | undefined;
   readonly recipient?: ComposerRecipientFact | undefined;
   /** 这条会话的归属插件标识（`session.holder`）。 */
   readonly holder?: string | undefined;
