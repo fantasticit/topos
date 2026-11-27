@@ -13,13 +13,13 @@ it('背景投影来自实际资源，明确无背景覆盖旧主题，恢复保�
   try {
     expect(await readBackgroundProjection(context)).toEqual([]);
     await handleMediaControl(context, 'theme.media.select', {
-      id: 'bundled:flow',
+      id: 'bundled:morning',
       playback: 'dynamic',
     });
     const projection = await readBackgroundProjection(context);
-    expect(projection[0]).toMatchObject({ kind: 'video', playback: 'dynamic' });
-    expect(projection[0]?.src?.startsWith('data:video/mp4;base64,')).toBe(true);
-    expect(projection[0]?.poster?.startsWith('data:image/jpeg;base64,')).toBe(true);
+    expect(projection[0]).toMatchObject({ kind: 'image', playback: 'dynamic' });
+    expect(projection[0]?.src?.startsWith('data:image/webp;base64,')).toBe(true);
+    expect(projection[0]?.poster).toBeUndefined();
     await handleMediaControl(context, 'theme.media.select', { id: null });
     expect(await readBackgroundProjection(context)).toMatchObject([{ kind: 'none' }]);
   } finally {

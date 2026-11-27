@@ -10,15 +10,13 @@ describe('背景合成约束', () => {
     }
   });
   it('内容浓度限制在阅读安全范围，稳定表面保持不透明', () => {
-    const value = resolveBackgroundComposition({ visibility: 100, panelOpacity: 0, blur: 40 });
-    expect(value.panelOpacity).toBe(0.52);
+    const value = resolveBackgroundComposition({ visibility: 100, blur: 40 });
     expect(value.blur).toBe(20);
     expect(value.stableOpacity).toBe(1);
   });
   it('系统减少透明与动态分别降级，Windows 保留实色窗口', () => {
     const transparent = resolveBackgroundComposition({ visibility: 80, reduceTransparency: true });
     expect(transparent.visibility).toBe(0);
-    expect(transparent.panelOpacity).toBe(1);
     const motion = resolveBackgroundComposition({
       visibility: 80,
       reduceMotion: true,
@@ -28,4 +26,10 @@ describe('背景合成约束', () => {
     expect(motion.solidWindow).toBe(true);
     expect(motion.visibility).toBe(80);
   });
+});
+
+it('所有平台都保持不透明窗口，应用壁纸不启用桌面透明', () => {
+  for (const platform of ['macos', 'windows', 'linux', 'browser'] as const) {
+    expect(resolveBackgroundComposition({ platform, visibility: 100 }).solidWindow).toBe(true);
+  }
 });

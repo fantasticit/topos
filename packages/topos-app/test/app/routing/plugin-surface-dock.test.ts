@@ -10,8 +10,8 @@ it('真实外观平台请求接到原生命令，非法路径在到达原生前�
       ? {
           supported: true,
           effectiveAssetId: 'default',
-          choices: ['default'],
-          additionalAssetsAvailable: false,
+          choices: ['default', 'portrait'],
+          additionalAssetsAvailable: true,
         }
       : undefined,
   );
@@ -38,8 +38,8 @@ it('真实外观平台请求接到原生命令，非法路径在到达原生前�
   const request = (capability: string, input = {}) =>
     performRequest(bridge, surface, 'session', { appearance }, { capability, input }, channel);
   expect(await request('appearance.dockState')).toMatchObject({ supported: true });
-  await request('appearance.selectDockIcon', { assetId: 'default' });
-  expect(invoke).toHaveBeenCalledWith('desktop_dock_select', { assetId: 'default' });
+  await request('appearance.selectDockIcon', { assetId: 'portrait' });
+  expect(invoke).toHaveBeenCalledWith('desktop_dock_select', { assetId: 'portrait' });
   await expect(request('appearance.selectDockIcon', { assetId: '../icon.png' })).rejects.toThrow();
   expect(invoke.mock.calls.filter(([command]) => command === 'desktop_dock_select')).toHaveLength(
     1,

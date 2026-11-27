@@ -34,23 +34,7 @@
    * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
    */
   --sidebar-surface: var(--background);
-  --glass-sidebar-tint-top: 0 0% 72%;
-  --glass-sidebar-tint-bottom: 0 0% 62%;
-  /*
-   * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
-   *
-   * 它不能用 `--shadow-*` 那道阶梯：那三档是四向均匀铺开的，而这里要的是"光从侧栏
-   * 打向工作纸"——偏移 14px、扩散 −24px，只在右边留一条窄边。
-   *
-   * 但**墨色必须跟着档位翻**，这正是它此前写坏的地方：原先直接写
-   * `hsl(var(--foreground) / 0.42)`，而前景色在暗色档是近白（`240 6% 96%`），
-   * 于是那条"投影"在暗色档实测成了 `rgba(244, 244, 245, 0.42)`——一圈沿着侧栏右沿
-   * 的**白光**。`--shadow-*` 自己是按亮暗两档各写一次墨色才躲开这个坑的，手写的这条
-   * 没有。两档各写一次墨色的形态、以及"亮档淡、暗档狠"（黑底上的黑影等于没有影）
-   * 这个浓度比例，都逐字照 `--shadow-*` 那道阶梯来：亮档仍旧跟着前景走，
-   * 暗档换成纯黑。**亮档的像素与改前逐位相同**，改的只是暗档那一边。
-   */
-  --sidebar-edge-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
+  --sidebar-edge-shadow: none;
   /*
    * **展开态侧栏有多宽。** 唯一的消费者是壁纸的左侧安全区那条 `calc()`（下面「壁纸
    * 怎么铺」一节）——窗口里那条侧栏自己的宽度由 `AppShell` 的 `SIDEBAR_WIDTH` 给，
@@ -123,49 +107,6 @@
    * 没有这条声明逐字节相同。判据钉在 `test/shared/theme/text-halo.test.ts`。
    */
   --text-halo: none;
-  /*
-   * **工作纸在壁纸档的那层薄纱。唯一的消费者是 `layout.module.css`。**
-   *
-   * **缺省是 40%。下面那段 52% 的论证仍然成立，但它不再是缺省——别照它写代码。**
-   * 52% 是按对比度算出来的边界值；用户看过实机之后要求退回上一版那一档
-   * （原话「图片背景的主题预设值没有之前的效果好了，如果改了算法，回滚吧，用之前的」），
-   * 于是值退回 40% 而这段论证留着。**论证没跟着退，害过一次**：
-   * 主题包生产方的 schema 曾抄了 52%，
-   * 等于告诉模型一个不存在的缺省值（独立评审挖出来的）。
-   * 真值只有两处：这一格与 `wallpaper-overlay.ts` 的 `panelOpacity`，两处都是 0.4。
-   *
-   * ── 以下是 52% 当初怎么算出来的，留作将来要调这一档时的依据 ──
-   *
-   * 52% 是算出来的，不是挑的。链条：壁纸 → 遮罩（`--bg-mask`）→ 这层纱 → 文字。
-   * 壁纸是任意一张图，所以两端都算过：纯黑与纯白。两条判据取更严的那条——
-   *
-   *  1. **正文不低于 AA**：下界只有 0.09（亮）/ 0.11（暗）。遮罩已经把两端拉向中间灰，
-   *     所以这一条根本不是瓶颈；照它取边界会得到一块没有面的屏幕，正文以下每一档都会
-   *     塌到 2.x。
-   *  2. **不得比上一版的读区更淡**：上一版这里刷的是 `--background` 的 40%，而它不透明
-   *     时该是 `--card`——暗色档那两者差着一整级（纯黑 vs 11% 灰），亮壁纸下读区因此被
-   *     顶到中灰，用户报的「对话区文字太浅」就是它。下界 0.515，由**暗色档配纯白壁纸**
-   *     给出。
-   *
-   * 取 0.52，也就是**边界而不是保守值**：用户要的是看得见壁纸。数与判据钉在
-   * `wallpaper-surfaces.test.ts`。
-   *
-   * 写 `color-mix` 而不是 `hsl(var(--card) / 52%)`：面板色收得下用户主题给的 alpha，
-   * 通道串自己会带上一格，再套一层会拼出 `hsl(H S% L% / A / 52%)`，**整条声明作废**
-   * 而且不报错（`skin.ts` 里那段裁决）。
-   *
-   * **浓度单独一格（`--surface-veil-opacity`），式子仍旧只有这一条。** 用户可以在
-   * 「外观 → 壁纸叠加」里改这一档（原话：「你在外观里加个设置 mask 和不透明度的控件，
-   * 我来实时调整」），改的办法是把那一格写到根节点的内联样式上。把整条式子搬去界面
-   * 拼的话，`color-mix` 就有了两份，而写错成 `hsl(var(--card) / N%)` 的那一份会整条
-   * 作废且不报错——正是上一段刚讲过的那个坑。
-   */
-  --surface-veil-opacity: 90%;
-  --surface-veil: color-mix(
-    in srgb,
-    hsl(var(--background)) var(--surface-veil-opacity),
-    transparent
-  );
   /*
    * **侧栏里那些次要文字的颜色。**
    *
@@ -760,7 +701,7 @@
   /* 暗色档侧栏与正文同一张纸：这一档的底已经够深，再压一级会读成「侧栏塌下去了」。 */
   --sidebar-surface: var(--card);
   /* 暗色档的投影墨色是纯黑，与 `--shadow-*` 那道阶梯同源；浓度跟着它的 lg 档走。 */
-  --sidebar-edge-shadow: 14px 0 32px -24px hsl(0 0% 0% / 0.62);
+  --sidebar-edge-shadow: none;
   /*
    * 暗色档按选中行那种最坏的底反推；0.52 在那里只有 4.07，0.58 才跨过 AA。
    * 缺省底更深不是放宽理由：同一枚次要文字会落在缺省、悬停、选中与徽章四种底上。
@@ -996,18 +937,12 @@ html[data-bg-image='on'] #root {
   background-color: transparent;
 }
 
-html[data-translucency='native'],
-html[data-translucency='native'] body,
-html[data-translucency='native'] #root {
-  background-color: transparent;
-}
-
 /*
  * **内容层的面跟着让开。**
  *
  * 上面那三层让开之后，壁纸只能从"没有任何面的地方"露出来——而工作区里几乎每一寸都被
  * 卡片、表格、面板刷过一层不透明的 `--card`，用户点名的五处全是这个形态。底由工作纸
- * 画一次就够（`layout.module.css` 的 `.main`，那层纱是 `--surface-veil`），
+ * 画一次就够（`layout.module.css` 的 `.main`，壁纸由独立媒体层绘制），
  * 面再刷一遍只会把浓度乘起来。
  *
  * **浮层不在这条里**：`--material-*` 留在实色，理由见 `--surface-content` 那段。
@@ -1076,23 +1011,21 @@ html:is([data-bg-mask='on'], [data-bg-image='on']) #root {
   --surface-menu: var(--surface-solid);
   --surface-code: var(--surface-solid);
   --surface-reader: var(--surface-solid);
-  --sidebar-surface: 0 0% 96%;
+  --sidebar-surface: var(--background);
   --composer-background: var(--surface-dialog);
 }
 :root[data-scheme='dark'] {
   --focus-ring: hsl(var(--foreground));
   --on-accent: 0 0% 10%;
-  --sidebar-surface: 0 0% 10%;
+  --sidebar-surface: var(--card);
 }
 html[data-reduced-transparency] {
   --settings-card-surface: var(--surface-solid);
-  --surface-veil-opacity: 100% !important;
   --background-visibility: 0 !important;
   --background-blur: 0px !important;
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --surface-veil-opacity: 100% !important;
     --background-visibility: 0 !important;
     --background-blur: 0px !important;
   }
@@ -1176,4 +1109,9 @@ html[data-bg-image='on']:not([data-reduced-transparency]) {
   :root {
     --settings-card-surface: var(--surface-solid);
   }
+}
+
+/* R9：工作区与导航各有稳定实底，不再透出系统桌面。 */
+:root[data-control-style='illustrated'][data-scheme='dark'] {
+  --sidebar-surface: var(--card);
 }

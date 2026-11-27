@@ -54,8 +54,8 @@ describe('壁纸控制入口', () => {
         selectedId: null,
         assets: [expect.objectContaining({ id: asset.id })],
       });
-      await call('theme.media.select', { id: 'bundled:forest' });
-      await expect(call('theme.media.remove', { id: 'bundled:forest' })).rejects.toMatchObject({
+      await call('theme.media.select', { id: 'bundled:morning' });
+      await expect(call('theme.media.remove', { id: 'bundled:morning' })).rejects.toMatchObject({
         code: 'MEDIA_BUNDLED_READONLY',
       });
       expect(changed).toHaveBeenCalled();

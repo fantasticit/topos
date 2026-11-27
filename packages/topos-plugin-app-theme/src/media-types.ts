@@ -1,5 +1,5 @@
 import { heroMediaOf, heroMediaForExtension } from './hero-media.js';
-import { isBundledWallpaper } from './bundled-media.js';
+import { isBundledWallpaper, isRetiredWallpaper } from './bundled-media.js';
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 export interface MediaAsset {
   readonly id: string;
@@ -65,6 +65,14 @@ function validAsset(asset: MediaAsset): boolean {
     (asset.posterId === undefined || /^[a-f0-9]{64}$/.test(asset.posterId))
   );
 }
+function validSelection(row: MediaIndex): boolean {
+  return (
+    row.selectedId === null ||
+    isBundledWallpaper(row.selectedId) ||
+    isRetiredWallpaper(row.selectedId) ||
+    row.assets.some((asset) => asset.id === row.selectedId)
+  );
+}
 export function decodeMediaIndex(raw: unknown): MediaIndex {
   const row = raw as MediaIndex;
   if (
@@ -79,9 +87,7 @@ export function decodeMediaIndex(raw: unknown): MediaIndex {
         asset.kind === 'video' &&
         !row.assets.some((poster) => poster.id === asset.posterId && poster.kind === 'image'),
     ) ||
-    (row.selectedId !== null &&
-      !isBundledWallpaper(row.selectedId) &&
-      !row.assets.some((a) => a.id === row.selectedId)) ||
+    !validSelection(row) ||
     !['static', 'dynamic'].includes(row.playback) ||
     row.composition === undefined ||
     !Number.isFinite(row.composition.visibility) ||
@@ -93,5 +99,7 @@ export function decodeMediaIndex(raw: unknown): MediaIndex {
   ) {
     throw new Error('MEDIA_INDEX_INVALID');
   }
-  return row;
+  return row.selectedId !== null && isRetiredWallpaper(row.selectedId)
+    ? { ...row, selectedId: null, selectionMode: 'override' }
+    : row;
 }

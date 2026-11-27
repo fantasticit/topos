@@ -6,13 +6,11 @@ import {
   SelectField,
   SettingsGroup,
   SettingsRow,
-  Switch,
   TextField,
 } from '@topos/ui/v6.js';
-import { CommittedRange } from './CommittedRange.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ColorPicker, ConfigProvider } from 'antd';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -34,17 +32,9 @@ import {
   type SurfaceAppearance,
   type SurfaceThemePack,
 } from './model.js';
-import {
-  hasWallpaper,
-  installedThemePack,
-  overlayOf,
-  removedThemePack,
-  themePackWithOverlay,
-  themePackWithoutOverlay,
-  type SurfaceOverlayPatch,
-} from './theme-pack.js';
-import { saveAndInstallThemePack } from './theme-install.js';
 import { ThemeCatalog } from './theme-catalog.js';
+import { saveAndInstallThemePack } from './theme-install.js';
+import { installedThemePack, removedThemePack } from './theme-pack.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -161,10 +151,6 @@ function AppearanceSurface(props: {
   }
   // 嵌入页的预览与控件共用宿主有效配色，不能另按媒体查询解释保存值。
   const current = { ...snapshot.appearance, scheme: controlScheme };
-  const currentPack = snapshot.themePacks.find((pack) => pack.id === current.themeId);
-  const savePack = (pack: SurfaceThemePack) => {
-    void install(pack).catch(() => setError('主题未能保存。请重试；若问题持续，请联系管理员。'));
-  };
   return (
     <ConfigProvider button={SURFACE_BUTTON_CONFIG} theme={surfaceTheme}>
       <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
@@ -185,6 +171,7 @@ function AppearanceSurface(props: {
           packs={snapshot.themePacks}
           apply={apply}
           install={install}
+          iconPicker={<DockIconSettings call={dockCall} />}
           onRemove={(id) => {
             const next = removedThemePack(snapshot, id);
             setSnapshot(next);
@@ -201,107 +188,15 @@ function AppearanceSurface(props: {
           }}
           onError={setError}
         />
-        {currentPack === undefined || !hasWallpaper(currentPack) ? null : (
-          <OverlaySection
-            client={props.client}
-            pack={currentPack}
-            scheme={current.scheme}
-            onDraft={(pack) =>
-              setSnapshot((value) => (value === null ? value : installedThemePack(value, pack)))
-            }
-            onCommit={savePack}
-          />
-        )}
         <MediaSettings client={props.client} />
-        <DockIconSettings call={dockCall} />
-        <TypographySection
-          current={current}
-          translucencyAvailable={snapshot.translucencyAvailable}
-          apply={apply}
-        />
+        <TypographySection current={current} apply={apply} />
       </main>
     </ConfigProvider>
   );
 }
 
-function OverlaySection(props: {
-  readonly client: PluginSurfaceClient;
-  readonly pack: SurfaceThemePack;
-  readonly scheme: 'light' | 'dark';
-  readonly onDraft: (pack: SurfaceThemePack) => void;
-  readonly onCommit: (pack: SurfaceThemePack) => void;
-}) {
-  const overlay = overlayOf(props.pack, props.scheme);
-  const preview = (patch: SurfaceOverlayPatch) => {
-    const pack = themePackWithOverlay(props.pack, patch);
-    props.onDraft(pack);
-    void props.client.call('appearance.previewThemePack', { pack });
-  };
-  const commit = (patch: SurfaceOverlayPatch) =>
-    props.onCommit(themePackWithOverlay(props.pack, patch));
-  return (
-    <section>
-      <h2>壁纸叠加</h2>
-      <div className="settings-panel">
-        <SettingRow label="遮罩颜色" hint="叠加在壁纸之上的遮罩色。">
-          <ColorPicker
-            disabledAlpha
-            showText
-            value={overlay.maskColor}
-            onChange={(value) => preview({ maskColor: value.toHexString().toUpperCase() })}
-            onChangeComplete={(value) => commit({ maskColor: value.toHexString().toUpperCase() })}
-          />
-        </SettingRow>
-        <OpacityRow
-          label="遮罩不透明度"
-          value={overlay.maskOpacity}
-          preview={(value) => preview({ maskOpacity: value })}
-          commit={(value) => commit({ maskOpacity: value })}
-        />
-        <OpacityRow
-          label="面板不透明度"
-          min={88}
-          value={overlay.panelOpacity}
-          preview={(value) => preview({ panelOpacity: value })}
-          commit={(value) => commit({ panelOpacity: value })}
-        />
-        <div className="setting-row">
-          <span className="hint">设置随当前壁纸保存。</span>
-          <Button onClick={() => props.onCommit(themePackWithoutOverlay(props.pack))}>
-            恢复默认
-          </Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function OpacityRow(props: {
-  readonly label: string;
-  readonly value: number;
-  readonly preview: (value: number) => void;
-  readonly min?: number;
-  readonly commit: (value: number) => void;
-}) {
-  return (
-    <SettingRow label={props.label} hint={`${String(Math.round(props.value * 100))}%`}>
-      <CommittedRange
-        label={props.label}
-        min={props.min ?? 0}
-        max={100}
-        value={Math.max(props.min ?? 0, Math.round(props.value * 100))}
-        onCommit={async (value) => {
-          props.preview(value / 100);
-          props.commit(value / 100);
-        }}
-      />
-    </SettingRow>
-  );
-}
-
 function TypographySection(props: {
   readonly current: SurfaceAppearance;
-  readonly translucencyAvailable: boolean;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
@@ -338,22 +233,6 @@ function TypographySection(props: {
           ]}
           onChange={(motion) => props.apply({ motion: motion as SurfaceAppearance['motion'] })}
         />
-      </SettingRow>
-      <SettingRow label="字体平滑" hint="使用系统字体抗锯齿。">
-        <Switch
-          checked={props.current.fontSmoothing}
-          onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
-        />
-      </SettingRow>
-      <SettingRow label="减少透明效果" hint="使用实色界面并隐藏背景媒体；系统的减少透明设置优先。">
-        <Switch
-          checked={props.current.reduceTransparency === true}
-          onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
-          aria-label="减少透明效果"
-        />
-      </SettingRow>
-      <SettingRow label="桌面透出" hint="仅在原生窗口材质可用时提供；应用内背景独立于桌面透出。">
-        <span>{props.translucencyAvailable ? '由原生窗口提供' : '当前窗口使用实色材质'}</span>
       </SettingRow>
     </SettingsGroup>
   );

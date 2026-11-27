@@ -52,8 +52,8 @@ it('减少动态效果会暂停视频、释放对象 URL，静态封面继续可
   expect(document.querySelector('img')?.getAttribute('src')).toBe(resource.poster);
 });
 
-it('明确停用媒体后恢复普通工作面，不保留图片主题状态', () => {
-  const appearance = { ...DEFAULT_APPEARANCE, scheme: 'dark' as const };
+it('旧手动透明偏好不再隐藏壁纸，明确停用后恢复普通工作面', () => {
+  const appearance = { ...DEFAULT_APPEARANCE, scheme: 'dark' as const, reduceTransparency: true };
   const resource: BackgroundResource = {
     id: 'image',
     kind: 'image',
