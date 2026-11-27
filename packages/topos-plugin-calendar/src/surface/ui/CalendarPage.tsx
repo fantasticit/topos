@@ -128,22 +128,13 @@ export function CalendarPage({
   const actions = (
     <div className={styles.actions ?? ''}>
       <Button
-        size="small"
+        type="text"
         icon={<EnvelopeSimple size={14} />}
         disabled={!available}
         onClick={() => setSyncOpen(true)}
       >
         Outlook 日历同步
       </Button>
-      <ActionButton
-        size="small"
-        emphasis="primary"
-        icon={<Plus size={14} />}
-        disabled={!available || busy}
-        onClick={create}
-      >
-        新建事项
-      </ActionButton>
       <Tooltip title="刷新日历">
         <Button
           size="small"
@@ -160,6 +151,14 @@ export function CalendarPage({
           onClick={() => void reload()}
         />
       </Tooltip>
+      <ActionButton
+        emphasis="primary"
+        icon={<Plus size={14} />}
+        disabled={!available || busy}
+        onClick={create}
+      >
+        新建事项
+      </ActionButton>
     </div>
   );
   const content = (

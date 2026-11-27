@@ -204,3 +204,15 @@
 .history {
   background: var(--settings-card-surface);
 }
+
+.page > section > div > header {
+  min-height: 36px;
+}
+.page > section > div > header h1 {
+  font-size: calc(var(--fs-settings-title) * 0.9);
+  line-height: 1.4;
+  font-weight: 500;
+}
+.page > section > div > header :global(.ant-btn) {
+  height: 36px;
+}

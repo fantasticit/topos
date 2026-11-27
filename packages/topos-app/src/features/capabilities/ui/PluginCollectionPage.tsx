@@ -20,7 +20,7 @@ import { PluginCommandsAlert } from './PluginCommandsAlert.js';
 import { RejectedCommands } from './RejectedCommands.js';
 import type { PluginCommandsRead, ShownRejection } from '@/features/capabilities/model/index.js';
 import { PluginDetailPage } from './PluginDetailPage.js';
-import { InstalledPluginCard } from './InstalledPluginCard.js';
+import { InstalledPluginCard, InstalledPluginDetails } from './InstalledPluginCard.js';
 import { PluginDraftList } from './PluginDraftList.js';
 import { PluginInstallDialog } from './PluginInstallDialog.js';
 import styles from './plugin-management.module.css';
@@ -65,11 +65,12 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
   const [detail, setDetail] = useState<string>();
   const [importing, setImporting] = useState(false);
   const [creatingSource, setCreatingSource] = useState(0);
+  const [showSources, setShowSources] = useState(false);
   const [creatingPublish, setCreatingPublish] = useState(0);
   const [candidate, setCandidate] = useState<PluginInstallPreview>();
   const [installCandidate, setInstallCandidate] = useState<PluginInstallPreview>();
   const localCatalog = tab === 'local-catalog';
-  const hideDrafts = ['installed', 'local-catalog'].includes(tab);
+  const hideDrafts = draftsHidden(tab, showSources);
   const catalog = resource.value?.catalog ?? props.catalog;
   const capabilities = resource.value?.capabilities ?? props.capabilities;
   const configEntries = pluginConfigEntries(catalog, capabilities);
@@ -98,6 +99,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
     catalog.length + unloaded.filter((entry) => entry.phase === 'committed').length;
   const newSource = () => {
     setTab('market');
+    setShowSources(true);
     setCreatingSource((value) => value + 1);
   };
   const changed = () => {
@@ -116,7 +118,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
       <CollectionShell
         title="插件"
         headingPresentation="hidden"
-        searchPresentation="field"
+        searchPresentation="expandable"
         frame="catalog"
         tabActions={
           <Select
@@ -213,7 +215,11 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 },
               }}
             >
-              <ActionButton icon={<Plus />} disabled={bridge === undefined}>
+              <ActionButton
+                emphasis="primary"
+                icon={<Plus size={14} />}
+                disabled={bridge === undefined}
+              >
                 添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
@@ -255,6 +261,13 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 content: (
                   <PluginDetailPage
                     pluginId={detail}
+                    statusDetails={
+                      <InstalledPluginDetails
+                        pluginId={detail}
+                        capabilities={capabilities}
+                        rejections={props.rejections}
+                      />
+                    }
                     bridge={bridge}
                     onConfigure={
                       configEntries.some((entry) => entry.pluginId === detail) &&
@@ -322,11 +335,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             <>
               <EmptyState
                 title="插件目录尚未连接"
-                icons={[
-                  <Plug key="connection" size={28} />,
-                  <Package key="package" size={28} />,
-                  <PuzzlePiece key="extension" size={28} />,
-                ]}
                 description={`目前无法获取${marketSource === 'community' ? '社区' : '外部'}插件列表。可添加来源草稿或检查本地目录。`}
                 action={
                   <div className={styles.actions}>
@@ -422,4 +430,8 @@ function LocalPluginCatalogSlot(props: {
   ) : (
     <p role="status">后台服务尚未连接。</p>
   );
+}
+
+function draftsHidden(tab: string, showSources: boolean) {
+  return tab !== 'drafts' && (tab !== 'market' || !showSources);
 }

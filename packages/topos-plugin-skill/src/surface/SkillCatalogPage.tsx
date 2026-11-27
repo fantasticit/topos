@@ -272,21 +272,25 @@ export function SkillCatalogPage(props: {
             key={JSON.stringify(item.resource)}
             onClick={() => setSelected(item)}
           >
-            <span className="skill-resource-mark" aria-hidden="true">
-              <Cube size={22} />
+            <span className="skill-resource-heading">
+              <span className="skill-resource-mark" aria-hidden="true">
+                <Cube size={17} weight="regular" />
+              </span>
+              <strong>{item.displayName}</strong>
+              {item.categories?.length ? (
+                <span className="skill-resource-category">
+                  {CATEGORY_LABELS[item.categories[0]!] ?? '其他'}
+                </span>
+              ) : null}
             </span>
-            <div>
-              <h2>{item.displayName}</h2>
-              <p>{item.description ?? '打开完整文件，查看技能说明。'}</p>
-              <footer>
-                {item.author === undefined ? null : <span>{item.author}</span>}
-                {item.version === undefined ? null : <span>{item.version}</span>}
-                {item.enabled === false ? <span>已停用</span> : null}
-                {item.categories?.map((one) => (
-                  <span key={one}>{CATEGORY_LABELS[one] ?? '其他'}</span>
-                ))}
-              </footer>
-            </div>
+            <span className="skill-resource-description">
+              {item.description ?? '打开完整文件，查看技能说明。'}
+            </span>
+            <span className="skill-resource-meta">
+              {item.author === undefined ? null : <span>{item.author}</span>}
+              {item.version === undefined ? null : <span>{item.version}</span>}
+              {item.enabled === false ? <span>已停用</span> : null}
+            </span>
           </button>
         ))}
       </CollectionShell>

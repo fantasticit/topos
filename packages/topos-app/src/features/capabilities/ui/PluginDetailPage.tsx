@@ -3,7 +3,7 @@ import { PluginInstallDialog } from './PluginInstallDialog.js';
 import type { PluginPackageAction } from '@/features/capabilities/model/plugin-management.js';
 import { PuzzlePiece } from '@phosphor-icons/react';
 import { ActionButton, ChoiceStrip, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';
 import type {
   PluginDetail,
@@ -13,6 +13,7 @@ import styles from './plugin-management.module.css';
 
 export function PluginDetailPage(props: {
   readonly pluginId: string;
+  readonly statusDetails?: ReactNode;
   readonly bridge: PluginManagementBridge | undefined;
   readonly onConfigure: (() => void) | undefined;
 }) {
@@ -68,6 +69,7 @@ export function PluginDetailPage(props: {
           <dd>授权详情暂不可用</dd>
         </div>
       </dl>
+      {props.statusDetails}
       <ChoiceStrip
         label="插件详情"
         kind="tabs"

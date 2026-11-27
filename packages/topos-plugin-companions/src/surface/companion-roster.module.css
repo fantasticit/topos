@@ -1,0 +1,93 @@
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.actions :global(.ant-btn) {
+  height: 36px;
+}
+.empty {
+  display: flex;
+  min-height: 320px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--text-readable-secondary);
+  text-align: center;
+  font-size: var(--fs-catalog-name);
+  line-height: 1.43;
+}
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-content: start;
+  gap: 12px;
+  max-width: 920px;
+  margin-inline: auto;
+  padding: 24px 32px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.row:hover,
+.row:focus-within {
+  background: var(--hover-bg);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.identity :global(.ant-avatar) {
+  flex-shrink: 0;
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+}
+.identity:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.copy strong {
+  font-size: calc(var(--fs-catalog-name) * 15 / 14);
+  font-weight: 500;
+}
+.copy > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-settings-label);
+  line-height: 1.54;
+  color: var(--text-readable-secondary);
+}
+.copy small {
+  color: var(--text-readable-secondary);
+}
+@media (max-width: 580px) {
+  .list {
+    padding-inline: 16px;
+  }
+}
