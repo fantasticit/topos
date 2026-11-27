@@ -1,3 +1,4 @@
+import { saveTaskExport } from './task-export-save.js';
 import type { ToposHost } from './host.js';
 import { requiredString } from './json-rpc.js';
 import { readTaskMetadata, renameTask, requireTaskWorkspace } from './task-metadata.js';
@@ -22,6 +23,7 @@ function refOf(params: Record<string, unknown>) {
   };
 }
 export const taskMethods = {
+  'task.export.save-default': saveTaskExport,
   'task.evidence': (host: ToposHost, params: Record<string, unknown>) =>
     readTaskEvidence(host, refOf(params)),
   'task-import.recover': (host: ToposHost) => recoverTaskImports(host),

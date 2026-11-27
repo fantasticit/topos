@@ -9,6 +9,7 @@ import {
   type PluginRuntimeHost,
   type PluginRuntimeHostOptions,
 } from './host-runtime.js';
+import type { PluginInstallationMaintenance } from './plugin-mutation-recovery.js';
 import { recoverPluginInstallations } from './plugin-install-recovery.js';
 import { withPluginInstallationLock } from './plugin-install-store.js';
 
@@ -21,6 +22,7 @@ export interface FilesystemPluginRuntimeHostOptions extends Omit<
   readonly bundledContentVerification?: BundledContentVerification;
   /** 组合根注入；发现与安装使用同一数据根的可恢复租约。 */
   readonly installationDocs?: DocStore;
+  readonly installationMaintenance?: PluginInstallationMaintenance;
 }
 
 export async function startFilesystemPluginRuntimeHost(
@@ -37,7 +39,11 @@ export async function startFilesystemPluginRuntimeHost(
         ...options,
         beforeDiscovery: async () => {
           try {
-            await recoverPluginInstallations(localRoot, installationDocs);
+            await recoverPluginInstallations(
+              localRoot,
+              installationDocs,
+              options.installationMaintenance,
+            );
           } catch (error) {
             recoveryFailed = true;
             throw error;

@@ -4,6 +4,9 @@ import type { DocStore } from '@topos/core';
 import { pluginKeyOf } from '@topos/plugin-contract';
 
 export const INSTALLATION_PHASES = [
+  'queued',
+  'superseded',
+  'removed',
   'inspecting',
   'preview-ready',
   'prepared',
@@ -25,6 +28,9 @@ export interface PluginInstallationRecord {
   readonly version: string;
   readonly digest: string;
   readonly directoryRevision: string;
+  readonly action?: 'upgrade' | 'uninstall';
+  readonly previousOperationId?: string;
+  readonly previousDigest?: string;
   readonly createdAt: number;
   readonly confirmedAt?: number;
   readonly installedAt?: number;
@@ -65,7 +71,16 @@ function assertRecord(value: unknown): asserts value is PluginInstallationRecord
   ) {
     throw new PluginInstallationError('PLUGIN_INSTALL_RECORD_INVALID');
   }
-  if (row.phase === 'prepared' || row.phase === 'committed') {
+  if (
+    row.action !== undefined &&
+    (!['upgrade', 'uninstall'].includes(String(row.action)) ||
+      typeof row.previousOperationId !== 'string' ||
+      !UUID.test(row.previousOperationId) ||
+      !/^sha256:[a-f0-9]{64}$/u.test(String(row.previousDigest)))
+  ) {
+    throw new PluginInstallationError('PLUGIN_INSTALL_RECORD_INVALID');
+  }
+  if (row.phase === 'prepared' || row.phase === 'committed' || row.phase === 'queued') {
     if (
       row.pluginId === '' ||
       !Number.isFinite(row.confirmedAt) ||

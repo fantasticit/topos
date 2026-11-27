@@ -1,3 +1,4 @@
+import { MediaTransfer } from './media-transfer.js';
 import { ControlError } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 import { createMediaLibrary, localMediaSource } from './media-store.js';
@@ -7,6 +8,10 @@ import type { MediaIndex } from './media-types.js';
 import { importedBytes, readMediaResource, decodeImportedBytes } from './media-bytes.js';
 
 export const MEDIA_CONTROL_METHODS = [
+  'theme.media.transfer.begin',
+  'theme.media.transfer.append',
+  'theme.media.transfer.finish',
+  'theme.media.transfer.cancel',
   'theme.media.read',
   'theme.media.import-bytes',
   'theme.media.list',
@@ -30,6 +35,7 @@ const owners = new WeakMap<
     string,
     {
       library: ReturnType<typeof createMediaLibrary>;
+      transfer: MediaTransfer;
       ready: Promise<void>;
       jobs: Map<string, MediaJob>;
     }
@@ -51,7 +57,12 @@ export function mediaOwner(context: PluginControlContext) {
       context.userId,
     ).dir;
     const library = createMediaLibrary(dir, context.runtime.storage.createDocStore(`${dir}/media`));
-    owner = { library, ready: library.recover(), jobs: new Map() };
+    owner = {
+      library,
+      transfer: new MediaTransfer(`${dir}/media/transfers`),
+      ready: library.recover(),
+      jobs: new Map(),
+    };
     users.set(context.userId, owner);
   }
   return owner;
@@ -128,6 +139,9 @@ export async function handleMediaControl(
   try {
     const owner = mediaOwner(context);
     await owner.ready;
+    if (method.startsWith('theme.media.transfer.')) {
+      return handleTransfer(context, method, params, owner);
+    }
     const reads: Record<string, () => Promise<unknown>> = {
       'theme.media.list': async () => ({
         ...(await owner.library.read()),
@@ -199,4 +213,36 @@ function mediaJobStatus(
     job.controller.abort();
   }
   return { phase: job.phase, loadedBytes: job.loaded };
+}
+
+async function handleTransfer(
+  context: PluginControlContext,
+  method: string,
+  params: Record<string, unknown>,
+  owner: ReturnType<typeof mediaOwner>,
+) {
+  if (method === 'theme.media.transfer.begin') {
+    return owner.transfer.begin(params.bytes as number, text(params, 'sha256'));
+  }
+  if (method === 'theme.media.transfer.append') {
+    return owner.transfer.append(
+      text(params, 'id'),
+      params.index as number,
+      typeof params.base64 === 'string' ? params.base64 : '',
+    );
+  }
+  if (method === 'theme.media.transfer.cancel') {
+    return owner.transfer.cancel(text(params, 'id'));
+  }
+  if (method === 'theme.media.transfer.finish') {
+    const result = await owner.transfer.finish(text(params, 'id'), (source) =>
+      owner.library.import(source, text(params, 'displayName'), {
+        ...(context.signal ? { signal: context.signal } : {}),
+        ...(typeof params.posterId === 'string' ? { posterId: params.posterId } : {}),
+      }),
+    );
+    context.clientAppearance?.changed();
+    return result;
+  }
+  throw new Error('MEDIA_PARAMETER_INVALID');
 }

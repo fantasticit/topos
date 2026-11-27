@@ -1,5 +1,9 @@
 import { lstat, rename, rm } from 'node:fs/promises';
 import type { DocStore } from '@topos/core';
+import {
+  recoverPluginMutations,
+  type PluginInstallationMaintenance,
+} from './plugin-mutation-recovery.js';
 import { pluginPackageDigest } from './package-digest.js';
 import {
   ensureInstallationRoot,
@@ -24,8 +28,13 @@ export async function installationTargetExists(target: string): Promise<boolean>
 }
 
 /** 调用方必须持安装租约，且在任何本地发现和导入之前调用。 */
-export async function recoverPluginInstallations(root: string, docs: DocStore): Promise<void> {
+export async function recoverPluginInstallations(
+  root: string,
+  docs: DocStore,
+  maintenance?: PluginInstallationMaintenance,
+): Promise<void> {
   await ensureInstallationRoot(root);
+  await recoverPluginMutations(root, docs, maintenance);
   const records = await readInstallationRecords(docs);
   for (const record of records) {
     await recoverRecord(root, docs, record);
@@ -38,6 +47,12 @@ async function recoverRecord(
   record: PluginInstallationRecord,
 ): Promise<void> {
   const paths = installationPaths(root, record);
+  if (record.action !== undefined && ['queued', 'prepared'].includes(record.phase)) {
+    if (record.phase === 'prepared') {
+      throw new PluginInstallationError('PLUGIN_INSTALL_RECOVERY_REQUIRED');
+    }
+    return;
+  }
   if (record.phase === 'recovery-required') {
     throw new PluginInstallationError('PLUGIN_INSTALL_RECOVERY_REQUIRED');
   }

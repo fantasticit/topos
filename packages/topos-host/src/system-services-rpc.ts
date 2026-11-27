@@ -21,6 +21,7 @@ import {
 import { readAbout, readComponentVersions, readLicenses } from './about/components.js';
 import {
   inspectLocalUpdate,
+  verifyLocalUpdate,
   readUpdatePreparation,
   scheduleUpdatePreparation,
   cancelUpdatePreparation,
@@ -106,6 +107,10 @@ export const SYSTEM_SERVICE_METHODS: Readonly<Record<string, Method>> = {
   'about.licenses': (host, params, signal) => {
     checked(params, []);
     return readLicenses(host, signal);
+  },
+  'local-update.verify': (host, params, signal) => {
+    checked(params, ['candidateId', 'envelope']);
+    return verifyLocalUpdate(host, requiredString(params, 'candidateId'), params.envelope, signal);
   },
   'local-update.inspect': (host, params, signal) =>
     inspectLocalUpdate(host, requiredString(checked(params, ['fileToken']), 'fileToken'), signal),

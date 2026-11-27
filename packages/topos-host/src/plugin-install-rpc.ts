@@ -34,6 +34,23 @@ export function pluginInstallationServiceOf(
 
 type Handler = (host: ToposHost, params: Record<string, unknown>, signal?: AbortSignal) => unknown;
 const handlers: Record<string, Handler> = {
+  'plugin.restore.inspect': (host, params) =>
+    pluginInstallationServiceOf(host).inspectRestore(
+      host.userId,
+      requiredString(params, 'operationId'),
+    ),
+  'plugin.upgrade.inspect': (host, params, signal) =>
+    pluginInstallationServiceOf(host).inspect(
+      host.userId,
+      requiredString(params, 'source'),
+      signal,
+      'upgrade',
+    ),
+  'plugin.uninstall.inspect': (host, params) =>
+    pluginInstallationServiceOf(host).inspectRemoval(
+      host.userId,
+      requiredString(params, 'pluginId'),
+    ),
   'plugin.details': (host, params) => pluginDetailsOf(host, requiredString(params, 'pluginId')),
   'plugin.installations.list': (host) => pluginInstallationServiceOf(host).list(host.userId),
   'plugin.install.inspect': (host, params, signal) =>
