@@ -1,8 +1,8 @@
-import { Alert } from 'antd';
-import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import { Alert, Dropdown } from 'antd';
+import { ActionButton } from '@topos/ui/v6.js';
 import { Button } from '@topos/ui/controls.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
-import { Plus } from '@phosphor-icons/react';
+import { Plus, DotsThree, PlugsConnected } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 
 import {
@@ -21,6 +21,7 @@ import {
 import { ModelAddDialog } from './model-add-dialog.js';
 import { ModelBackfillDialog } from './model-backfill-dialog.js';
 import styles from './model-center.module.css';
+import sourceStyles from './model-source-detail.module.css';
 import { ModelDetailDrawer } from './model-detail-drawer.js';
 import { ModelLibrary } from './model-library.js';
 import { ModelProfileEditor, type ProfileEditorTarget } from './model-profile-editor.js';
@@ -117,35 +118,49 @@ export function ModelCenter(props: {
         />
       )}
       {currentChannel === undefined ? null : (
-        <SettingsGroup
-          title={currentChannel.displayName}
-          description={libraryEndpointLabel(currentChannel.baseUrl)}
-        >
-          <SettingsRow
-            title={currentChannel.protocol === 'local-client' ? '本机客户端' : 'API 来源'}
-            description={
-              currentChannel.auth === 'bearer' && !currentChannel.apiKeySet
-                ? '尚未配置认证凭据，请编辑来源。'
-                : '已保存本机配置；连通性以实际读取或请求结果为准。'
-            }
+        <section className={sourceStyles.sourceDetail} aria-label="来源详情">
+          <span className={sourceStyles.sourceDetailIcon} aria-hidden="true">
+            <PlugsConnected size={20} />
+          </span>
+          <div className={sourceStyles.sourceDetailCopy}>
+            <h2>{currentChannel.displayName}</h2>
+            <p>{libraryEndpointLabel(currentChannel.baseUrl)}</p>
+            <p>
+              {currentChannel.auth === 'bearer' && !currentChannel.apiKeySet
+                ? '缺少认证凭据'
+                : '已配置，连接尚未验证'}
+            </p>
+          </div>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                {
+                  key: 'edit',
+                  label: '编辑来源',
+                  disabled: disabled || currentChannel.protocol === 'local-client',
+                  onClick: () => setEditingChannel(currentChannel),
+                },
+                {
+                  key: 'read',
+                  label: '读取模型',
+                  disabled,
+                  onClick: () => setAdding({ channel: currentChannel }),
+                },
+                { type: 'divider' },
+                {
+                  key: 'remove',
+                  label: '删除来源',
+                  danger: true,
+                  disabled,
+                  onClick: () => removeChannel(currentChannel),
+                },
+              ],
+            }}
           >
-            <ActionButton
-              disabled={disabled || currentChannel.protocol === 'local-client'}
-              onClick={() => setEditingChannel(currentChannel)}
-            >
-              编辑来源
-            </ActionButton>
-            <ActionButton
-              disabled={disabled}
-              onClick={() => setAdding({ channel: currentChannel })}
-            >
-              读取模型
-            </ActionButton>
-            <ActionButton danger disabled={disabled} onClick={() => removeChannel(currentChannel)}>
-              删除来源
-            </ActionButton>
-          </SettingsRow>
-        </SettingsGroup>
+            <ActionButton emphasis="icon" aria-label="来源操作" icon={<DotsThree size={18} />} />
+          </Dropdown>
+        </section>
       )}
       <header className={styles.pageHead}>
         {readError !== undefined && adding === undefined && currentChannel !== undefined ? (
@@ -163,7 +178,15 @@ export function ModelCenter(props: {
         ) : null}
         <div>
           <p className={styles.hint} data-model-summary="true">
-            {summaryOf(props.models, props.channels, currentModelId)}
+            {summaryOf(
+              props.models.filter(
+                (one) => props.channelId === undefined || one.channelId === props.channelId,
+              ),
+              props.channels.filter(
+                (one) => props.channelId === undefined || one.id === props.channelId,
+              ),
+              currentModelId,
+            )}
           </p>
         </div>
         <Button

@@ -1,4 +1,5 @@
 import { CommittedRange } from './CommittedRange.js';
+import './media-settings.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import {
@@ -6,7 +7,6 @@ import {
   ChoiceStrip,
   CollectionShell,
   DangerConfirmation,
-  SettingsGroup,
   SettingsRow,
 } from '@topos/ui/v6.js';
 import type { MediaIndex } from '../media-types.js';
@@ -83,115 +83,134 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
   const selected = entries.find((entry) => entry.id === value?.selectedId);
   return (
     <>
-      <SettingsGroup title="壁纸" id="background" description="选择图片或视频作为应用背景。">
-        <div className="media-actions">
-          <ActionButton onClick={() => setImporting(true)}>导入媒体</ActionButton>
-          <ActionButton onClick={() => setManage(true)}>管理壁纸</ActionButton>
-          <ActionButton emphasis="tool" onClick={() => setReset(true)}>
-            恢复背景
-          </ActionButton>
-        </div>
-        {error ? (
-          <div role="alert">
-            {error}
-            <ActionButton
-              onClick={() =>
-                void refresh()
-                  .then(() => setError(''))
-                  .catch(() => setError('背景目录仍不可用，请重新打开应用后重试。'))
-              }
-            >
-              重试
+      <section
+        className="media-section"
+        data-settings-section="background"
+        tabIndex={-1}
+        aria-label="壁纸"
+      >
+        <div className="section-heading">
+          <h2>壁纸</h2>
+          <div className="media-actions">
+            <ActionButton onClick={() => setManage(true)}>管理壁纸</ActionButton>
+            <ActionButton emphasis="tool" onClick={() => setReset(true)}>
+              恢复默认
             </ActionButton>
           </div>
-        ) : null}
-        {value === null ? (
-          <p role="status">正在读取背景目录…</p>
-        ) : (
-          <>
-            <div className="media-grid">
+        </div>
+        <div className="media-panel">
+          {error ? (
+            <div role="alert">
+              {error}
               <ActionButton
-                className="media-choice"
-                aria-pressed={value.selectedId === null && value.selectionMode === 'override'}
-                disabled={busy}
                 onClick={() =>
-                  void change('theme.media.select', { id: null }).catch(() => undefined)
+                  void refresh()
+                    .then(() => setError(''))
+                    .catch(() => setError('背景目录仍不可用，请重新打开应用后重试。'))
                 }
               >
-                <span className="media-blank" />
-                <strong>无背景</strong>
+                重试
               </ActionButton>
-              {entries.map((entry) => (
-                <MediaChoice
-                  key={entry.id}
-                  entry={entry}
-                  client={props.client}
-                  selected={entry.id === value.selectedId}
-                  busy={busy}
-                  onSelect={() =>
-                    void change('theme.media.select', {
-                      id: entry.id,
-                      playback: value.playback,
-                    }).catch(() => undefined)
-                  }
-                />
-              ))}
             </div>
-            <SettingsRow title="背景可见度" description="只调整媒体，不降低文字与弹窗的稳定性。">
-              <CommittedRange
-                label="背景可见度"
-                min={0}
-                max={100}
-                value={value.composition.visibility}
-                disabled={busy}
-                onCommit={(visibility) =>
-                  change('theme.media.configure', {
-                    composition: { ...value.composition, visibility },
-                  })
-                }
-              />
-            </SettingsRow>
-            <SettingsRow title="背景模糊" description="只模糊媒体层，正文与控件保持清晰。">
-              <CommittedRange
-                label="背景模糊"
-                min={0}
-                max={20}
-                value={value.composition.blurPx}
-                disabled={busy}
-                onCommit={(blurPx) =>
-                  change('theme.media.configure', { composition: { ...value.composition, blurPx } })
-                }
-              />
-            </SettingsRow>
-            {selected?.video ? (
-              <SettingsRow
-                title="动态壁纸"
-                description="减少动态效果或窗口不可见时使用真实封面。播放失败时自动回退。"
-              >
-                <ChoiceStrip
-                  label="壁纸播放方式"
-                  value={value.playback}
-                  items={[
-                    { id: 'static', label: '静态封面' },
-                    { id: 'dynamic', label: '播放' },
-                  ]}
-                  onChange={(playback) =>
-                    void change('theme.media.select', { id: value.selectedId, playback }).catch(
-                      () => undefined,
-                    )
+          ) : null}
+          {value === null ? (
+            <p role="status">正在读取背景目录…</p>
+          ) : (
+            <>
+              <div className="media-grid">
+                <ActionButton
+                  className="media-choice"
+                  aria-pressed={value.selectedId === null && value.selectionMode === 'override'}
+                  disabled={busy}
+                  onClick={() =>
+                    void change('theme.media.select', { id: null }).catch(() => undefined)
+                  }
+                >
+                  <span className="media-tile">
+                    <span className="media-blank" />
+                    <span className="media-name">无背景</span>
+                  </span>
+                </ActionButton>
+                {entries.map((entry) => (
+                  <MediaChoice
+                    key={entry.id}
+                    entry={entry}
+                    client={props.client}
+                    selected={entry.id === value.selectedId}
+                    busy={busy}
+                    onSelect={() =>
+                      void change('theme.media.select', {
+                        id: entry.id,
+                        playback: value.playback,
+                      }).catch(() => undefined)
+                    }
+                  />
+                ))}
+              </div>
+              <div className="media-import-row">
+                <ActionButton disabled={busy} onClick={() => setImporting(true)}>
+                  选择壁纸
+                </ActionButton>
+                <p>导入本机图片或 MP4 视频。媒体仅保存在当前电脑；视频使用静态封面预览。</p>
+              </div>
+              <SettingsRow title="背景可见度" description="只调整媒体，不降低文字与弹窗的稳定性。">
+                <CommittedRange
+                  label="背景可见度"
+                  min={0}
+                  max={100}
+                  value={value.composition.visibility}
+                  disabled={busy}
+                  onCommit={(visibility) =>
+                    change('theme.media.configure', {
+                      composition: { ...value.composition, visibility },
+                    })
                   }
                 />
               </SettingsRow>
-            ) : null}
-            <SettingsRow
-              title="在线壁纸来源"
-              description="当前未连接在线来源。可使用随应用分发的壁纸或导入本机文件。"
-            >
-              <span>未连接</span>
-            </SettingsRow>
-          </>
-        )}
-      </SettingsGroup>
+              <SettingsRow title="背景模糊" description="只模糊媒体层，正文与控件保持清晰。">
+                <CommittedRange
+                  label="背景模糊"
+                  min={0}
+                  max={20}
+                  value={value.composition.blurPx}
+                  disabled={busy}
+                  onCommit={(blurPx) =>
+                    change('theme.media.configure', {
+                      composition: { ...value.composition, blurPx },
+                    })
+                  }
+                />
+              </SettingsRow>
+              {selected?.video ? (
+                <SettingsRow
+                  title="动态壁纸"
+                  description="减少动态效果或窗口不可见时使用真实封面。播放失败时自动回退。"
+                >
+                  <ChoiceStrip
+                    label="壁纸播放方式"
+                    value={value.playback}
+                    items={[
+                      { id: 'static', label: '静态封面' },
+                      { id: 'dynamic', label: '播放' },
+                    ]}
+                    onChange={(playback) =>
+                      void change('theme.media.select', { id: value.selectedId, playback }).catch(
+                        () => undefined,
+                      )
+                    }
+                  />
+                </SettingsRow>
+              ) : null}
+              <SettingsRow
+                title="在线壁纸来源"
+                description="当前未连接在线来源。可使用随应用分发的壁纸或导入本机文件。"
+              >
+                <span>未连接</span>
+              </SettingsRow>
+            </>
+          )}
+        </div>
+      </section>
       <AppModal
         open={manage}
         title="壁纸库"
@@ -299,13 +318,21 @@ function MediaChoice(props: {
       disabled={props.busy}
       onClick={props.onSelect}
     >
-      {image && !failed ? (
-        <img alt="" src={image} onError={() => setFailed(true)} />
-      ) : (
-        <span className="media-blank">{failed ? '预览不可用' : '正在加载'}</span>
-      )}
-      <strong>{props.entry.title}</strong>
-      {props.entry.video ? <small>视频</small> : null}
+      <span className="media-tile">
+        <span className="media-thumbnail">
+          {image && !failed ? (
+            <img alt="" src={image} onError={() => setFailed(true)} />
+          ) : (
+            <span className="media-blank">{failed ? '预览不可用' : '正在加载'}</span>
+          )}
+        </span>
+        <span className="media-caption">
+          <span className="media-name" title={props.entry.title}>
+            {props.entry.title}
+          </span>
+          {props.entry.video ? <small>视频</small> : null}
+        </span>
+      </span>
     </ActionButton>
   );
 }

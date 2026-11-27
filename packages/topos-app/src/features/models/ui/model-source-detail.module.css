@@ -1,0 +1,35 @@
+.sourceDetail {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.sourceDetailIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: var(--surface-content);
+}
+.sourceDetailCopy {
+  flex: 1;
+  min-width: 0;
+}
+.sourceDetailCopy h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.sourceDetailCopy p {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
+  overflow-wrap: anywhere;
+}

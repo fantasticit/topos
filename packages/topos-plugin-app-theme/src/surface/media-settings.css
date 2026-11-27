@@ -1,0 +1,113 @@
+.media-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.media-section {
+  min-width: 0;
+}
+.media-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--settings-card-surface);
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  align-items: start;
+  gap: 8px;
+  padding: 16px;
+}
+.media-choice.ant-btn,
+.media-choice.ant-btn:hover,
+.media-choice.ant-btn:active {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+}
+.media-tile {
+  display: grid;
+  grid-template-rows: auto 20px;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.media-thumbnail {
+  display: block;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+}
+.media-choice[aria-pressed='true'] :is(img, .media-blank) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.media-choice img,
+.media-blank {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--muted));
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.media-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.media-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-readable-secondary);
+}
+.media-choice[aria-pressed='true'] .media-name {
+  color: hsl(var(--foreground));
+}
+.media-caption .media-name {
+  flex: 1;
+}
+.media-caption small {
+  flex: none;
+  font-size: var(--fs-2xs);
+  color: var(--text-readable-secondary);
+}
+.media-import-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.media-import-row p {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
+}
+@container appearance-page (max-width: 640px) {
+  .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

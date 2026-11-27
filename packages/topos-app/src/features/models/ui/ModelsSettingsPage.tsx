@@ -1,4 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Dropdown } from 'antd';
+import {
+  CaretDown,
+  Cloud,
+  PlugsConnected,
+  Stack,
+  WarningCircle,
+  CircleDashed,
+} from '@phosphor-icons/react';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
@@ -64,7 +73,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page} aria-busy={state.loading}>
-      <div className={styles.toolbar}>
+      <div className={styles.pageActions}>
         <ActionButton
           emphasis="primary"
           disabled={port.run === undefined}
@@ -72,23 +81,25 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         >
           添加来源
         </ActionButton>
-        {(['file', 'link', 'local', 'export', 'share'] as const).map((kind) => (
-          <ActionButton
-            key={kind}
-            disabled={port.run === undefined}
-            onClick={() => setDialog(kind)}
-          >
-            {
-              {
-                file: '从文件导入',
-                link: '输入分享链接',
-                local: '从本机应用导入',
-                export: '导出配置',
-                share: '分享配置',
-              }[kind]
-            }
+        <Dropdown
+          trigger={['click']}
+          disabled={port.run === undefined}
+          menu={{
+            items: [
+              { key: 'file', label: '从文件导入' },
+              { key: 'link', label: '输入分享链接' },
+              { key: 'local', label: '从本机应用导入' },
+              { type: 'divider' },
+              { key: 'export', label: '导出配置' },
+              { key: 'share', label: '分享配置' },
+            ],
+            onClick: ({ key }) => setDialog(key as 'file' | 'link' | 'local' | 'export' | 'share'),
+          }}
+        >
+          <ActionButton disabled={port.run === undefined}>
+            更多 <CaretDown size={14} />
           </ActionButton>
-        ))}
+        </Dropdown>
       </div>
       {state.error === '' && failure === '' ? null : (
         <div role="alert" className={styles.error}>
@@ -98,8 +109,8 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
       )}
       <div className={styles.split}>
         <aside className={styles.sources} aria-label="模型来源">
-          <div className={styles.row}>
-            <strong>来源顺序</strong>
+          <div className={styles.sourceHeading}>
+            <span>模型来源</span>
             <ActionButton
               emphasis="tool"
               disabled={state.settings === undefined}
@@ -108,30 +119,29 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               {sorting ? '完成排序' : '排序'}
             </ActionButton>
           </div>
-          <button
-            className={styles.source}
-            type="button"
-            aria-pressed={source.kind === 'all'}
-            onClick={() => setSource({ kind: 'all' })}
-          >
-            全部来源<span className={styles.muted}>{port.models.length} 个模型</span>
-          </button>
+          <SourceEntry
+            title="全部来源"
+            icon={<Stack size={16} />}
+            count={port.models.length}
+            status="本机模型配置"
+            selected={source.kind === 'all'}
+            onSelect={() => setSource({ kind: 'all' })}
+          />
           {channels.map((channel, index) => (
             <div key={channel.id}>
-              <button
-                className={styles.source}
-                type="button"
-                aria-pressed={source.kind === 'channel' && source.id === channel.id}
-                onClick={() => setSource({ kind: 'channel', id: channel.id })}
-              >
-                {channel.displayName}
-                <span className={styles.muted}>
-                  {port.models.filter((one) => one.channelId === channel.id).length} 个模型 ·{' '}
-                  {channel.auth === 'bearer' && !channel.apiKeySet
+              <SourceEntry
+                title={channel.displayName}
+                icon={<PlugsConnected size={16} />}
+                count={port.models.filter((one) => one.channelId === channel.id).length}
+                status={
+                  channel.auth === 'bearer' && !channel.apiKeySet
                     ? '缺少认证凭据'
-                    : '已配置 · 尚未测试连接'}
-                </span>
-              </button>
+                    : '已配置，连接尚未验证'
+                }
+                warning={channel.auth === 'bearer' && !channel.apiKeySet}
+                selected={source.kind === 'channel' && source.id === channel.id}
+                onSelect={() => setSource({ kind: 'channel', id: channel.id })}
+              />
               {sorting ? (
                 <div className={styles.toolbar}>
                   <ActionButton
@@ -152,14 +162,13 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               ) : null}
             </div>
           ))}
-          <button
-            className={styles.source}
-            type="button"
-            aria-pressed={source.kind === 'managed'}
-            onClick={() => setSource({ kind: 'managed' })}
-          >
-            托管来源<span className={styles.muted}>未连接</span>
-          </button>
+          <SourceEntry
+            title="托管来源"
+            icon={<Cloud size={16} />}
+            status="未连接"
+            selected={source.kind === 'managed'}
+            onSelect={() => setSource({ kind: 'managed' })}
+          />
         </aside>
         <div className={styles.body}>
           {source.kind === 'managed' ? (
@@ -257,5 +266,36 @@ function ManagedSourceUnavailable({ run }: { run: ModelAction | undefined }) {
         {null}
       </SettingsRow>
     </SettingsGroup>
+  );
+}
+
+function SourceEntry(props: {
+  title: string;
+  icon: ReactNode;
+  count?: number;
+  status: string;
+  warning?: boolean;
+  selected: boolean;
+  onSelect(): void;
+}) {
+  return (
+    <button
+      className={styles.source}
+      type="button"
+      aria-pressed={props.selected}
+      onClick={props.onSelect}
+      title={`${props.title} · ${props.status}`}
+    >
+      <span className={styles.sourceIcon} aria-hidden="true">
+        {props.icon}
+      </span>
+      <span className={styles.sourceName}>{props.title}</span>
+      {props.count === undefined ? null : (
+        <span className={styles.sourceCount}>{props.count} 个模型</span>
+      )}
+      <span className={styles.sourceStatus} role="img" aria-label={props.status}>
+        {props.warning ? <WarningCircle size={13} /> : <CircleDashed size={13} />}
+      </span>
+    </button>
   );
 }
