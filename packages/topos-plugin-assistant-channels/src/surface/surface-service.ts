@@ -1,3 +1,4 @@
+import type { SummaryPort } from './model/summary-port.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import type { AssistantListing, AssistantProfile } from './model/assistant-types.js';
@@ -55,6 +56,18 @@ export function assistantChannelSurfacePort(client: PluginSurfaceClient): Connec
   const control = (method: string, params: Readonly<Record<string, unknown>> = {}) =>
     client.callControl(method, params);
   const port: ConnectorPort = {
+    summaries: {
+      load: async () => {
+        const row = recordOf(await control('connector.summary.list'));
+        if (row === null || !Array.isArray(row.policies) || typeof row.available !== 'boolean') {
+          throw new Error('通知设置无法读取，请更新服务后重试。');
+        }
+        return row as unknown as Awaited<ReturnType<SummaryPort['load']>>;
+      },
+      save: (draft) => control('connector.summary.save', { ...draft }),
+      remove: (id, expectedRevision) =>
+        control('connector.summary.remove', { id, expectedRevision }),
+    },
     assistants: {
       local: async (workspaceId) => profileOf(await control('assistant.local', { workspaceId })),
       load: async () => assistantListingOf(await control('assistant.list')),

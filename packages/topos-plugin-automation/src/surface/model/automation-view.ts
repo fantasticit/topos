@@ -121,6 +121,8 @@ export interface AutomationMissedRuns {
 }
 
 export interface AutomationTaskView {
+  /** 列表回执携带的真实任务内容；旧回执缺席时不补造。 */
+  readonly prompt?: string | undefined;
   readonly taskId: string;
   readonly name: string;
   readonly enabled: boolean;

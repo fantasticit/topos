@@ -26,6 +26,11 @@
           "id": "@topos/plugin-subagent",
           "range": "^0.0.1",
           "required": false
+        },
+        {
+          "id": "@topos/plugin-skill",
+          "range": "^0.0.1",
+          "required": false
         }
       ],
       "requires": [
@@ -128,7 +133,11 @@
         "team.cards.board",
         "team.cards.collapse.read",
         "team.cards.collapse.write",
-        "team.activity.read"
+        "team.activity.read",
+        "team.references.targets",
+        "team.references.read",
+        "team.references.add",
+        "team.references.remove"
       ],
       "mentionSources": [
         {
@@ -199,7 +208,11 @@
           "id": "workspace-roster"
         }
       ],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "team.definition-references"
+        }
+      ],
       "lifecycles": [
         {
           "id": "team-session"
@@ -246,6 +259,9 @@
             "team-admin"
           ]
         }
+      ],
+      "peerOnlyControls": [
+        "team.references.add"
       ]
     }
   },
@@ -278,7 +294,11 @@
       "types": "./dist/member-ref.d.ts",
       "import": "./dist/member-ref.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./definition-reference": {
+      "types": "./dist/definition-reference.d.ts",
+      "import": "./dist/definition-reference.js"
+    }
   },
   "files": [
     "dist",

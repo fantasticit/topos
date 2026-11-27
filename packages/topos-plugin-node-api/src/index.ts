@@ -20,6 +20,7 @@ import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
 import type { PluginProcessAccess } from './process-supervisor.js';
 import type { PluginPeerAccess } from './peer-access.js';
+import type { PlatformTerminalAccess } from './input-terminals.js';
 
 export type {
   AgentRequest,
@@ -470,7 +471,7 @@ export interface PluginAgentEnvelope {
 }
 
 /** 后台插件驱动普通 agent 会话所需的领域无关端口。 */
-export interface PluginAgentAccess {
+export interface PluginAgentAccess extends PlatformTerminalAccess {
   session(sessionId: string): PluginAgentSession | undefined;
   createSession(sessionId: string, workspaceId: string): Promise<void>;
   submit(input: {

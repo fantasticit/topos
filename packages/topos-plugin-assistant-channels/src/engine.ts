@@ -1,3 +1,5 @@
+import { pollConnection } from './engine-receive.js';
+import { allowSummaryDelivery } from './summary-delivery.js';
 import {
   updateConnectionHealth,
   updateDelivery,
@@ -30,6 +32,8 @@ import type {
 } from './types.js';
 
 export class ConnectorEngine {
+  /** 摘要队列在发送前重读策略；缺校验器时保持不可发送。 */
+  summaryAllowed?: (delivery: import('./types.js').Delivery) => Promise<boolean>;
   private controller = new AbortController();
   private readonly polling = new Map<string, AbortController>();
   private readonly busy = new Set<string>();
@@ -369,6 +373,9 @@ export class ConnectorEngine {
       return;
     }
     const context = (await this.store.readSecret(`context:${binding.id}`))?.value;
+    if (!(await allowSummaryDelivery(this.store, delivery, this.summaryAllowed))) {
+      return;
+    }
     const claimed = await this.store.update((next) => {
       const current = next.deliveries.find((one) => one.id === id);
       if (current === undefined || current.state !== 'pending') {
@@ -464,7 +471,16 @@ export class ConnectorEngine {
           ) {
             const controller = new AbortController();
             this.polling.set(connection.id, controller);
-            void this.poll(connection, controller)
+            void pollConnection(
+              {
+                store: this.store,
+                signal: this.controller.signal,
+                adapter: (id) => this.adapter(id),
+                ingest: (id, messages, cursor) => this.ingest(id, messages, cursor),
+              },
+              connection,
+              controller,
+            )
               .catch(() => undefined)
               .finally(() => {
                 controller.abort();
@@ -476,53 +492,6 @@ export class ConnectorEngine {
         await delay(1000, undefined, { signal: this.controller.signal });
       } catch {
         if (this.controller.signal.aborted) {
-          return;
-        }
-      }
-    }
-  }
-
-  private async poll(connection: Connection, controller: AbortController): Promise<void> {
-    while (!controller.signal.aborted && !this.controller.signal.aborted) {
-      try {
-        const current = (await this.store.read()).connections.find(
-          (one) => one.id === connection.id,
-        );
-        if (
-          current === undefined ||
-          current.suspended === true ||
-          !current.receive ||
-          current.revision !== connection.revision
-        ) {
-          return;
-        }
-        const credential = await this.store.readSecret(connection.id);
-        if (credential === undefined) {
-          return;
-        }
-        const batch = await this.adapter(connection.provider).receive(
-          credential,
-          (await this.store.read()).cursors[connection.id] ?? '',
-          controller.signal,
-        );
-        const live = (await this.store.read()).connections.find((one) => one.id === connection.id);
-        if (controller.signal.aborted || live?.revision !== connection.revision) {
-          return;
-        }
-        await this.ingest(connection.id, batch.messages, batch.cursor);
-        await updateConnectionHealth(this.store, connection.id, 'ready');
-      } catch (error) {
-        if (controller.signal.aborted || this.controller.signal.aborted) {
-          return;
-        }
-        if (ConnectorAuthenticationError.is(error)) {
-          await updateConnectionHealth(this.store, connection.id, 'auth-required');
-          return;
-        }
-        await updateConnectionHealth(this.store, connection.id, 'offline');
-        try {
-          await delay(5000, undefined, { signal: controller.signal });
-        } catch {
           return;
         }
       }

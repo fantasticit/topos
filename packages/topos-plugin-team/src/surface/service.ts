@@ -1,3 +1,4 @@
+import type { DefinitionReferences } from '../definition-reference.js';
 import { forgetWorkspaceAvatars } from '@topos/ui/agent.js';
 import type { AgentProfile } from '../agent-profile.js';
 import type { CollaborationService, TeamDraft } from './model.js';
@@ -23,6 +24,23 @@ export function createCollaborationService(bridge: ControlPort | undefined): Col
     return bridge.call(method, params);
   };
   return {
+    async readReferences(workspaceId, definitionId) {
+      return (await call('team.references.read', {
+        workspaceId,
+        definitionId,
+      })) as DefinitionReferences;
+    },
+    async removeReference(workspaceId, definitionId, referenceId, expectedRevision) {
+      const result = recordOf(
+        await call('team.references.remove', {
+          workspaceId,
+          definitionId,
+          referenceId,
+          expectedRevision,
+        }),
+      );
+      return result.document as DefinitionReferences;
+    },
     async listAgents(workspaceId) {
       return profilesOf(await call('team.agents.list', { workspaceId }));
     },

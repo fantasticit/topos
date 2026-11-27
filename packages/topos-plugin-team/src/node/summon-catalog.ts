@@ -244,7 +244,9 @@ async function profileOfId(
   return (await workspaceAgentProfiles(workspace)).find((one) => one.id === id);
 }
 
-export function teamSummonProvider(): PluginSummonProviderContribution {
+export function teamSummonProvider(
+  instructions?: (workspace: WorkspaceContext, id: string, body: string) => Promise<string>,
+): PluginSummonProviderContribution {
   return summonProviderContribution({
     packageGroups: true,
     async list({ workspace }) {
@@ -265,7 +267,17 @@ export function teamSummonProvider(): PluginSummonProviderContribution {
         return {};
       }
       const profile = await profileOfId(workspace, id);
-      return profile === undefined ? undefined : resolutionOfProfile(workspace, profile);
+      if (profile === undefined) {
+        return undefined;
+      }
+      if (profile.runtime.kind !== 'topos') {
+        return resolutionOfProfile(workspace, profile);
+      }
+      const body =
+        instructions === undefined
+          ? profile.instructions
+          : await instructions(workspace, id, profile.instructions);
+      return resolutionOfProfile(workspace, { ...profile, instructions: body });
     },
     // 召唤改选落定时把会话交给（或收回自）外部运行方式的那一位指定的运行时。
     async transition(context) {

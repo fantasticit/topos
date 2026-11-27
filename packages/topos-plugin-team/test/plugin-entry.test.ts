@@ -19,6 +19,7 @@ describe('团队插件入口', () => {
     await plugin.activate(registrar);
 
     expect(registered.sort()).toEqual([
+      'background-service:team.definition-references',
       'consumed-slot:@topos/plugin-work.executors',
       'control:team.activity.read',
       'control:team.agents.list',
@@ -31,6 +32,10 @@ describe('团队插件入口', () => {
       'control:team.cards.collapse.write',
       'control:team.mentions.list',
       'control:team.read',
+      'control:team.references.add',
+      'control:team.references.read',
+      'control:team.references.remove',
+      'control:team.references.targets',
       'control:team.remove',
       'control:team.save',
       `event:${MEMBER_WAKEUP_EVENT}`,

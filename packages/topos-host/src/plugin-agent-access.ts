@@ -4,10 +4,12 @@ import type { ToposHost } from './host.js';
 import { selectSessionSummon } from './plugin-platform.js';
 import { readSessionLog } from './session-logs.js';
 import { USER_STOP_REASON } from './session-table.js';
+import { readInputTerminals } from './input-terminals.js';
 
 /** 把宿主内部队列、请求池和信封广播收窄成插件可用的通用 agent 端口。 */
 export function createPluginAgentAccess(host: ToposHost): PluginAgentAccess {
   const access: PluginAgentAccess = {
+    readTerminals: (query) => readInputTerminals(host, query),
     session: (sessionId) => host.sessions.get(sessionId),
     async createSession(sessionId, workspaceId): Promise<void> {
       await host.createSession(sessionId, workspaceId);

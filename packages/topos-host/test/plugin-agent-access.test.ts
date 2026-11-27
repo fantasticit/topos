@@ -95,6 +95,7 @@ describe('通用插件 agent 端口', () => {
       await expect(access.readInputOutcome('w1', 'result', 'plugin-input')).resolves.toEqual({
         seen: true,
         settled: true,
+        status: 'ok',
         text: '已经完成',
         attachments: [],
       });

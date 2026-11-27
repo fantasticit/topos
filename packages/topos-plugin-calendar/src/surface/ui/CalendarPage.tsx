@@ -2,7 +2,7 @@ import { Alert, Dropdown, Select, Tooltip } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
-import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
+import { ActionButton, ChoiceStrip } from '@topos/ui/v6.js';
 import { ArrowsClockwise, CaretDown, EnvelopeSimple, Info, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { HostBridge } from '@topos/ui/rpc.js';
@@ -70,8 +70,15 @@ export function CalendarPage({
     bridge,
     setEditing,
   );
-  const mutate = async (action: 'save' | 'remove', input: Record<string, unknown>) => {
+  const mutate = async (
+    action: 'save' | 'remove',
+    input: Record<string, unknown>,
+    rejectFailure = false,
+  ) => {
     if (bridge === undefined || busy) {
+      if (rejectFailure) {
+        throw new Error('日历当前无法保存，请等待连接恢复后重试。');
+      }
       return;
     }
     setBusy(true);
@@ -87,7 +94,10 @@ export function CalendarPage({
       } catch {
         setError('操作已保存，但列表未能更新。请刷新日历。');
       }
-    } catch {
+    } catch (cause) {
+      if (rejectFailure) {
+        throw cause;
+      }
       setError(
         action === 'remove'
           ? '删除失败，请刷新列表后重试。'
@@ -125,15 +135,15 @@ export function CalendarPage({
       >
         Outlook 日历同步
       </Button>
-      <Button
+      <ActionButton
         size="small"
-        type="primary"
+        emphasis="primary"
         icon={<Plus size={14} />}
         disabled={!available || busy}
         onClick={create}
       >
         新建事项
-      </Button>
+      </ActionButton>
       <Tooltip title="刷新日历">
         <Button
           size="small"
@@ -283,26 +293,24 @@ export function CalendarPage({
           }}
         />
       ) : null}
-      <PaneTabs
-        className={styles.tabs ?? ''}
-        activeKey={mode}
+      <header className={styles.toolbar}>
+        <h1>个人日历</h1>
+        {actions}
+      </header>
+      <ChoiceStrip
+        label="日历视图"
+        value={mode}
+        items={[
+          { id: 'month', label: '月历' },
+          { id: 'list', label: '事项列表' },
+          ...(mode === 'day' ? [{ id: 'day', label: '当日事项' }] : []),
+        ]}
         onChange={(key) => {
           returning.current = mode === 'day' && key === 'month';
           setMode(key === 'day' || key === 'list' ? key : 'month');
         }}
-        renderTabBar={(barProps, TabBar) => (
-          <div className={styles.tabBar ?? ''}>
-            <TabBar {...barProps} />
-            <div className={styles.barActions ?? ''}>{actions}</div>
-          </div>
-        )}
-        destroyOnHidden
-        items={[
-          { key: 'month', label: '月历', children: content },
-          { key: 'day', label: '当日', children: content },
-          { key: 'list', label: '事项列表', children: content },
-        ]}
       />
+      {content}
       {editing !== undefined ? (
         <CalendarEditor
           key={editing == null ? `new-${day}` : `${editing.id}:${editing.revision}`}
@@ -311,7 +319,7 @@ export function CalendarPage({
           workspaces={workspaces}
           busy={busy}
           error={error}
-          onSave={(input) => void mutate('save', input)}
+          onSave={(input) => mutate('save', input, true)}
           onCancel={() => {
             setEditing(undefined);
             setError('');

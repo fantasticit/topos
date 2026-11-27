@@ -17,7 +17,7 @@ describe('插件平台输入结果投影', () => {
         'target',
         { failureText: '运行失败' },
       ),
-    ).toEqual({ seen: true, settled: true, text: '目标结果', attachments: [] });
+    ).toEqual({ seen: true, settled: true, status: 'ok', text: '目标结果', attachments: [] });
   });
 
   it('按定位符去重有效附件并用平台提供的失败文案覆盖结果', () => {
@@ -47,8 +47,27 @@ describe('插件平台输入结果投影', () => {
     ).toEqual({
       seen: true,
       settled: true,
+      status: 'error',
       text: '运行失败',
       attachments: [{ locator: 'blob:image', mediaType: 'image/png', bytes: 7, name: '图.png' }],
+    });
+  });
+
+  it('保留中断归因、真实结束时刻与运行身份，不从文本推断终态', () => {
+    const result = projectInputOutcome(
+      [
+        { type: 'user.message', inputId: 'target' },
+        { type: 'assistant.message', text: '完成' },
+        { type: 'run.settled', status: 'interrupted', runId: 'r1', at: 123, interruptedBy: 'user' },
+      ],
+      'target',
+      { failureText: '未完成' },
+    );
+    expect(result).toMatchObject({
+      status: 'interrupted',
+      runId: 'r1',
+      settledAt: 123,
+      interruptedBy: 'user',
     });
   });
 });

@@ -1,5 +1,7 @@
+import type { SummaryPort } from './summary-port.js';
 import type { AuthState, Connection, ConnectorDraft, ConnectorListing } from './connector-types.js';
 export interface ConnectorPort {
+  readonly summaries?: SummaryPort;
   readonly routing?: { workspaceId: string; sandboxMode: 'read-only' | 'workspace-write' };
   readonly assistants?: AssistantPort;
   readonly load: () => Promise<ConnectorListing>;

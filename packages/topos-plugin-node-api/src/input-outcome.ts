@@ -1,3 +1,5 @@
+export * from './input-terminals.js';
+
 export interface PlatformInputAttachment {
   readonly locator: string;
   readonly mediaType: string;
@@ -10,6 +12,9 @@ export interface PlatformInputEvent {
   readonly inputId?: string | undefined;
   readonly text?: string | undefined;
   readonly status?: string | undefined;
+  readonly runId?: string;
+  readonly at?: number;
+  readonly interruptedBy?: string;
   readonly attachments?: readonly {
     readonly locator: string;
     readonly mediaType?: string | undefined;
@@ -23,6 +28,11 @@ export interface PlatformInputOutcome {
   readonly settled: boolean;
   readonly text: string;
   readonly attachments: readonly PlatformInputAttachment[];
+  /** 原始终态；未结束或旧日志缺席时不推测。 */
+  readonly status?: string;
+  readonly runId?: string;
+  readonly settledAt?: number;
+  readonly interruptedBy?: string;
 }
 
 export function projectInputOutcome(
@@ -34,6 +44,7 @@ export function projectInputOutcome(
   let settled = false;
   let text = '';
   const attachments = new Map<string, PlatformInputAttachment>();
+  let terminal: Partial<PlatformInputOutcome> = {};
   for (const event of events) {
     if (event.type === 'user.message') {
       if (seen) {
@@ -52,13 +63,19 @@ export function projectInputOutcome(
     }
     if (event.type === 'run.settled') {
       settled = true;
+      terminal = {
+        ...(event.status === undefined ? {} : { status: event.status }),
+        ...(event.runId === undefined ? {} : { runId: event.runId }),
+        ...(event.at === undefined ? {} : { settledAt: event.at }),
+        ...(event.interruptedBy === undefined ? {} : { interruptedBy: event.interruptedBy }),
+      };
       if (event.status !== 'ok') {
         text = options.failureText;
       }
       break;
     }
   }
-  return { seen, settled, text, attachments: [...attachments.values()] };
+  return { seen, settled, text, attachments: [...attachments.values()], ...terminal };
 }
 
 function collectAttachments(

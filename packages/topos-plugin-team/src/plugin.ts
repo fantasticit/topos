@@ -25,6 +25,11 @@ import { createTeamPluginLifecycle } from './plugin-lifecycle.js';
 import { createTeamWorkExecutorProvider } from './work-executor.js';
 import { teamRunContribution } from './run-contribution.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
+import {
+  DEFINITION_REFERENCE_METHODS,
+  definitionReferenceControl,
+} from './node/definition-reference-control.js';
+import { createDefinitionReferenceRuntime } from './node/definition-reference-runtime.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 import { TEAM_VIEW_METHODS, teamViewControl } from './node/team-views.js';
 import { MEMBER_COLLAPSE_METHODS, memberCollapseControl } from './node/member-collapse.js';
@@ -35,6 +40,8 @@ import { MEMBER_CARDS_SURFACE, TEAM_ACTIVITY_SURFACE } from './protocol/member-c
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     const lifecycle = createTeamPluginLifecycle();
+    const references = createDefinitionReferenceRuntime();
+    registrar.register('background-service', 'team.definition-references', references.background);
     const tools = toolExtensionContribution(teamToolExtension());
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
       registrar.register('tool', toolId, tools);
@@ -61,6 +68,9 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of AGENT_CONTROL_METHODS) {
       registrar.register('control', method, agentControl);
     }
+    for (const method of DEFINITION_REFERENCE_METHODS) {
+      registrar.register('control', method, definitionReferenceControl);
+    }
     for (const method of TEAM_CONTROL_METHODS) {
       registrar.register('control', method, teamControl);
     }
@@ -74,7 +84,11 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
     registrar.register('run', 'team-runtime', teamRunContribution());
     // 召唤目录（G4）：工作区写的 Agent 小队与自建 Agent；带名单的专家包由本插件补名单。
-    registrar.register('summon-provider', 'workspace-roster', teamSummonProvider());
+    registrar.register(
+      'summon-provider',
+      'workspace-roster',
+      teamSummonProvider(references.instructions),
+    );
     registrar.register(
       'expert-package-projection',
       'package-members',

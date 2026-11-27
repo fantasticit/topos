@@ -17,7 +17,9 @@ import {
   type ToolExtensionContribution,
 } from '@topos/plugin-node-api';
 
-import { pendingDeliveryPrefix } from './delivery-control.js';
+import { createSummaryService } from './summary-policy.js';
+import { SUMMARY_CONTROL_METHODS, handleSummaryControl } from './summary-control.js';
+import { flushPendingResults } from './pending-results.js';
 import { assistantRoutingStore, assistantStore } from './assistant-store.js';
 import { CONNECTOR_CONTROL_METHODS, handleConnectorControl } from './connector-control.js';
 import { ConnectorEngine } from './engine.js';
@@ -40,6 +42,7 @@ export const ASSISTANT_CHANNEL_TOOL = 'connector_send';
 interface ActiveRuntime {
   readonly context: RequiredRuntimeContext;
   readonly manager: ConnectorManager;
+  readonly summaries: ReturnType<typeof createSummaryService>;
   readonly refreshAdapters: () => Promise<void>;
   readonly stopRefreshing: () => void;
   ready: Promise<void>;
@@ -87,6 +90,13 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
     const instance: ActiveRuntime = {
       context: required,
       manager,
+      summaries: createSummaryService({
+        docs: required.runtime.docs,
+        userId: required.userId,
+        engine: manager.engine,
+        agent: required.agent,
+        requireWorkspace: (id) => required.workspace.rootOf(id),
+      }),
       refreshAdapters,
       stopRefreshing,
       ready: Promise.resolve(),
@@ -109,8 +119,15 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
       },
     };
   });
-  const control = controlContribution(CONNECTOR_CONTROL_METHODS, async (_context, method, params) =>
-    connectorControl(await requireActive(), method, params),
+  const control = controlContribution(
+    [...CONNECTOR_CONTROL_METHODS, ...SUMMARY_CONTROL_METHODS],
+    async (context, method, params) => {
+      const runtime = await requireActive();
+      if ((SUMMARY_CONTROL_METHODS as readonly string[]).includes(method)) {
+        return handleSummaryControl(runtime.summaries, method, params, context.signal);
+      }
+      return connectorControl(runtime, method, params);
+    },
   );
   const run = runContribution({
     async materialize(context) {
@@ -430,20 +447,6 @@ function outboundPort(runtime: ActiveRuntime, workspaceId: string) {
   };
 }
 
-interface PendingDelivery {
-  readonly sessionId: string;
-  readonly workspaceId: string;
-  readonly bindingId: string;
-  readonly inputId: string;
-  readonly status?: 'unavailable' | undefined;
-  readonly output?: string | undefined;
-  readonly reason?: string | undefined;
-}
-
-function pendingPrefix(runtime: ActiveRuntime): string {
-  return pendingDeliveryPrefix(runtime.context.userId);
-}
-
 function startPendingDeliveries(runtime: ActiveRuntime): () => Promise<void> {
   let running: Promise<void> = Promise.resolve();
   let busy = false;
@@ -470,56 +473,9 @@ async function flushPendingDeliveries(runtime: ActiveRuntime): Promise<void> {
   await runtime.refreshAdapters().catch((error: unknown) => {
     process.stderr.write(`[topos-plugin-assistant-channels] 提供方刷新失败：${String(error)}\n`);
   });
-  const { docs } = runtime.context.runtime;
-  for (const key of await docs.list(pendingPrefix(runtime))) {
-    await deliverPending(runtime, key).catch(() => undefined);
-  }
+  await flushPendingResults(runtime);
+  await runtime.summaries.tick();
   await runtime.manager.engine.flush();
-}
-
-async function deliverPending(runtime: ActiveRuntime, key: string): Promise<void> {
-  const { docs } = runtime.context.runtime;
-  const raw = await docs.read(key);
-  if (raw === null) {
-    return;
-  }
-  const result = JSON.parse(raw) as PendingDelivery;
-  if (result.status === 'unavailable') {
-    return;
-  }
-  const outcome = await runtime.context.agent.readInputOutcome(
-    result.workspaceId,
-    result.sessionId,
-    result.inputId,
-  );
-  if (!outcome.settled) {
-    return;
-  }
-  const listing = await runtime.manager.list();
-  const binding = listing.bindings.find((item) => item.id === result.bindingId);
-  const connection = listing.connections.find((item) => item.id === binding?.connectionId);
-  if (connection !== undefined && !listing.catalog.some((one) => one.id === connection.provider)) {
-    return;
-  }
-  try {
-    await runtime.manager.engine.queueDelivery(
-      result.bindingId,
-      outcome.text || '定时任务已结束，请在应用中查看结果。',
-      result.inputId,
-    );
-  } catch {
-    await docs.write(
-      key,
-      JSON.stringify({
-        ...result,
-        status: 'unavailable',
-        output: outcome.text,
-        reason: '通知目标已删除或不可用；任务结果已保留，请重新选择消息通道会话。',
-      } satisfies PendingDelivery),
-    );
-    return;
-  }
-  await docs.delete(key);
 }
 
 export { pendingDeliveryKey } from './delivery-control.js';

@@ -20,6 +20,7 @@ import {
   createAssistantChannelRuntimeContributions,
 } from './channel-runtime.js';
 import { DELIVERY_CONTROL_METHODS, deliveryControl } from './delivery-control.js';
+import { SUMMARY_CONTROL_METHODS } from './summary-control.js';
 import { CONNECTOR_CONTROL_METHODS } from './connector-control.js';
 import { CREDENTIAL_CONTROL_METHODS, credentialControl } from './credential-control.js';
 import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_CONFIG_SURFACE } from './browser.js';
@@ -47,7 +48,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of ASSISTANT_CONTROL_METHODS) {
       registrar.register('control', method, assistantControl);
     }
-    for (const method of CONNECTOR_CONTROL_METHODS) {
+    for (const method of [...CONNECTOR_CONTROL_METHODS, ...SUMMARY_CONTROL_METHODS]) {
       registrar.register('control', method, runtime.control);
     }
     for (const method of CREDENTIAL_CONTROL_METHODS) {
