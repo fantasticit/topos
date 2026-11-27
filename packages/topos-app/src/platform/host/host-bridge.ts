@@ -3,11 +3,7 @@ import {
   type AgentEnvelope,
 } from '@/platform/host/contracts/client-envelope.js';
 import { agentUrl, controlUrl, type HostEndpoint } from './host-endpoint.js';
-import {
-  createPluginTopicClient,
-  type OpenPluginTopicRequest,
-  type PluginTopicSubscription,
-} from './plugin-topic-client.js';
+import { createPluginTopicClient } from './plugin-topic-client.js';
 import { createRpcClient, type RpcClient } from './rpc-client.js';
 
 export type {
@@ -51,16 +47,8 @@ export class HostBridgeError extends Error {
   }
 }
 
-export interface HostBridge {
-  /** 回环 HTTP 面的公开来源；这里只含端口，不含任何控制面凭据。 */
-  readonly previewOrigin?: string | undefined;
-  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
-  attach(sessionId: string, fromSeq?: number): void;
-  subscribe(listener: (envelope: AgentEnvelope) => void): () => void;
-  openPluginTopic?(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription>;
-  close(): void;
-  readonly closed: Promise<void>;
-}
+import type { HostBridge } from './contracts/host-bridge.js';
+export type { HostBridge } from './contracts/host-bridge.js';
 
 /**
  * 建起两条通道。

@@ -78,7 +78,12 @@ export async function handleReference(
     }
     const published = await publishedResource(access, resource);
     await pinSnapshot(access, published.item, published.root);
+    const document = await readDocument(access, { resource });
+    if (typeof document.body !== 'string') {
+      throw new ControlError('SKILL_REFERENCE_UNAVAILABLE', '引用正文无法读取。请检查来源后重试。');
+    }
     const reference: DefinitionSkillSource = {
+      snapshot: { digest: resource.digest, body: document.body },
       providerId: SKILL_REFERENCE_PROVIDER,
       sourceId: resource.sourceId,
       digest: resource.digest,

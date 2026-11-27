@@ -6,7 +6,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@topos/ui/v6.js';
-import type { SettingsPageContext } from '@/app/composition/settings-registry.js';
+import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { useModelSettings } from '../application/use-model-settings.js';
 import { errorMessage, objectOf, type ModelGroup } from '../model/model-management.js';

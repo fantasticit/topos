@@ -87,3 +87,21 @@ export {
   HolderNotice,
   type HolderNoticeActions,
 } from '@/features/conversation/ui/composer/HolderNotice.js';
+
+export { TaskActions, TaskActionsForSession } from './ui/tasks/TaskActions.js';
+
+export {
+  TaskRuntimeProvider,
+  useTaskRuntime,
+  taskCall,
+  taskError,
+} from './ui/tasks/TaskRuntime.js';
+
+export {
+  TaskIslandProvider,
+  TaskIslandSettings,
+  TaskIslandWindowContents,
+  useTaskIslandEnabled,
+} from './ui/tasks/TaskIsland.js';
+
+export { taskSettingsPages } from './ui/tasks/settings-pages.js';

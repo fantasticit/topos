@@ -12,6 +12,7 @@ import { listModelSources, MANAGED_SOURCE_STATUS } from './model-sources.js';
 import { ModelExchange, exportModelConfig, modelConfigLink } from './model-exchange.js';
 import { modelError } from './model-management-values.js';
 import { scanLocalModelSources } from './local-model-import.js';
+import { loadLocalModelSources } from './local-model-import-sources.js';
 import { listAuxiliaryModels, setAuxiliaryModel } from './model-auxiliary.js';
 import { previewModelRemoval, confirmModelRemoval } from './model-removal.js';
 
@@ -82,6 +83,7 @@ export async function handleModelManagement(
     return scanLocalModelSources(
       { home: host.process.homedir, env: host.env },
       modelExchangeFor(host),
+      await loadLocalModelSources(),
     );
   }
   if (method === 'model.presentation.get' || method === 'model.group.list') {

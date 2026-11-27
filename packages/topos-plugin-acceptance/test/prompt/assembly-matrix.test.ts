@@ -70,6 +70,7 @@
  * 矩阵是静态的：改 `child.ts` / `member.ts` 的标志覆盖不会让它红，那两处的事实写在上面的
  * 角色模型里，改了代码要同步改这里。
  */
+import { DEFAULT_TASK_PREFERENCES, taskPreferencePromptVars } from '@/task-preferences.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -450,6 +451,7 @@ class MatrixBuilder {
       ...promptVarsOf({ workspaceRoot: '/workspace', env: {} }),
       // 宿主自己填的平台变量；零声明时是空串。
       [PLUGIN_INTERNAL_TERMS_VAR]: '',
+      ...taskPreferencePromptVars(DEFAULT_TASK_PREFERENCES),
     };
     for (const provider of VAR_PROVIDERS) {
       const provided =

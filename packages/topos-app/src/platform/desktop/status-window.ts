@@ -1,4 +1,4 @@
-import { fileDialogInvoke, type FileDialogGlobals } from './file-dialogs.js';
+import { fileDialogInvoke, type FileDialogGlobals } from './native-invoke.js';
 
 export interface StatusWindowPreferences {
   enabled: boolean;

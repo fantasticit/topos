@@ -58,7 +58,9 @@ async function updateReferences(
   if (
     reference !== undefined &&
     existing?.digest === reference.digest &&
-    existing.version === reference.version
+    existing.version === reference.version &&
+    existing.snapshot?.digest === reference.snapshot?.digest &&
+    existing.snapshot?.body === reference.snapshot?.body
   ) {
     return { changed: false, document };
   }

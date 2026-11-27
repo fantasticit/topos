@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type PreferenceCall = (method: string, params?: Record<string, unknown>) => Promise<unknown>;
+import type { PreferenceCall } from '../model/preference-port.js';
+export type { PreferenceCall } from '../model/preference-port.js';
 
 /** 保留最后一次完整结果；过期读取不得覆盖保存或新的作用域。 */
 export function usePreferenceResource<T>(

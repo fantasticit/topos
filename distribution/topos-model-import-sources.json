@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "files": [
+        {
+          "id": "config",
+          "root": {
+            "env": "CLAUDE_CONFIG_DIR",
+            "home": [".claude"]
+          },
+          "name": "settings.json",
+          "format": "json",
+          "maxBytes": 4194304
+        }
+      ],
+      "mapping": {
+        "kind": "summary",
+        "file": "config",
+        "protocol": "anthropic-messages",
+        "endpoint": [["env", "ANTHROPIC_BASE_URL"]],
+        "models": [
+          ["env", "ANTHROPIC_MODEL"],
+          ["env", "ANTHROPIC_DEFAULT_SONNET_MODEL"],
+          ["env", "ANTHROPIC_DEFAULT_HAIKU_MODEL"],
+          ["env", "ANTHROPIC_DEFAULT_OPUS_MODEL"]
+        ],
+        "credential": [
+          ["env", "ANTHROPIC_AUTH_TOKEN"],
+          ["env", "ANTHROPIC_API_KEY"]
+        ],
+        "dynamic": ["${"]
+      }
+    },
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "files": [
+        {
+          "id": "config",
+          "root": {
+            "env": "XDG_CONFIG_HOME",
+            "home": [".config"],
+            "suffix": ["opencode"]
+          },
+          "name": "opencode.json",
+          "format": "json",
+          "maxBytes": 4194304
+        },
+        {
+          "id": "fallback",
+          "root": {
+            "env": "XDG_CONFIG_HOME",
+            "home": [".config"],
+            "suffix": ["opencode"]
+          },
+          "name": "opencode.jsonc",
+          "format": "opaque",
+          "maxBytes": 4194304
+        },
+        {
+          "id": "auth",
+          "root": {
+            "env": "XDG_DATA_HOME",
+            "home": [".local", "share"],
+            "suffix": ["opencode"]
+          },
+          "name": "auth.json",
+          "format": "json",
+          "maxBytes": 4194304
+        }
+      ],
+      "mapping": {
+        "kind": "entries",
+        "file": "config",
+        "entries": ["provider"],
+        "protocol": {
+          "path": ["npm"],
+          "equals": "@ai-sdk/openai-compatible"
+        },
+        "endpoint": [
+          ["options", "baseURL"],
+          ["options", "baseUrl"]
+        ],
+        "credential": [["options", "apiKey"]],
+        "dynamic": ["{env:", "{file:"],
+        "name": ["name"],
+        "models": ["models"],
+        "modelName": ["name"],
+        "auth": {
+          "file": "auth",
+          "type": ["type"],
+          "equals": "api",
+          "key": ["key"]
+        },
+        "maxEntries": 50
+      }
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "files": [
+        {
+          "id": "config",
+          "root": {
+            "env": "CODEX_HOME",
+            "home": [".codex"]
+          },
+          "name": "config.toml",
+          "format": "opaque",
+          "maxBytes": 4194304
+        }
+      ]
+    }
+  ]
+}

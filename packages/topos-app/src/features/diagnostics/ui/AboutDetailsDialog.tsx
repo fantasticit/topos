@@ -1,8 +1,8 @@
-import { openDirectory, fileDialogInvoke } from '@/platform/desktop/file-dialogs.js';
+import { openDirectory, fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
 import { useState } from 'react';
 import { ActionButton, CollectionShell, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useSystemResource } from '../application/use-system-resource.js';
-import { DISTRIBUTION_LICENSES } from '../data/distribution-licenses.js';
+import { useSystemSettings } from '../application/system-context.js';
 import type { ComponentInfo, LicenseInfo, LogLocations } from '../model/system-types.js';
 import { Notice, ResourceState, SystemDialog } from './SystemPrimitives.js';
 import styles from './system-settings.module.css';
@@ -34,7 +34,8 @@ export function LicenseSourcesDialog({ onClose }: { onClose(): void }) {
   const state = useSystemResource<{ entries: LicenseInfo[]; issues: unknown[] }>('about.licenses');
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<LicenseInfo>();
-  const all = [...DISTRIBUTION_LICENSES, ...(state.data?.entries ?? [])];
+  const { distributionLicenses } = useSystemSettings();
+  const all = [...(distributionLicenses ?? []), ...(state.data?.entries ?? [])];
   const rows = all.filter((one) =>
     `${one.title} ${one.licenseId ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );

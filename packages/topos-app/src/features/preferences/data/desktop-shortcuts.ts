@@ -1,6 +1,6 @@
 import type { AppShortcuts } from '../model/app-shortcuts.js';
 import { DEFAULT_APP_SHORTCUTS, bindingOf } from '../model/app-shortcuts.js';
-import type { PreferenceCall } from '../application/use-preference-resource.js';
+import type { PreferenceCall } from '../model/preference-port.js';
 
 export async function migrateDesktopBindings(
   call: PreferenceCall,

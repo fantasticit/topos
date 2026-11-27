@@ -6,7 +6,7 @@ import type {
   PluginDetail,
   PluginManagementBridge,
   PluginDeclarationSummary,
-} from '@/features/capabilities/data/plugin-management.js';
+} from '@/features/capabilities/model/plugin-management.js';
 import styles from './plugin-management.module.css';
 
 export function PluginDeclarations({ value }: { readonly value: PluginDeclarationSummary }) {

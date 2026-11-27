@@ -7,7 +7,7 @@ import {
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad, LaunchpadSuggestions } from '@/app/composition/Launchpad.js';
-import { TaskActionsForSession } from '@/features/conversation/ui/tasks/TaskActions.js';
+import { TaskActionsForSession } from '@/features/conversation/index.js';
 import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';

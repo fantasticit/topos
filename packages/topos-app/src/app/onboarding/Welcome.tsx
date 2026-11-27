@@ -1,6 +1,8 @@
 import { ActionButton } from '@topos/ui/v6.js';
-import wordmark from '@/assets/meyli/logos/meyli-wordmark-forest.svg';
-import darkWordmark from '@/assets/meyli/logos/meyli-wordmark-cream.svg';
+const wordmark = new URL('../../assets/meyli/logos/meyli-wordmark-forest.svg', import.meta.url)
+  .href;
+const darkWordmark = new URL('../../assets/meyli/logos/meyli-wordmark-cream.svg', import.meta.url)
+  .href;
 import styles from './welcome.module.css';
 
 export function Welcome(props: { onStart(): void; onExit(): void }) {

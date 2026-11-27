@@ -1,4 +1,4 @@
-import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
+import { saveTextFile } from '@/platform/desktop/desktop-system.js';
 import { useState } from 'react';
 import { DotsThree } from '@phosphor-icons/react';
 import {

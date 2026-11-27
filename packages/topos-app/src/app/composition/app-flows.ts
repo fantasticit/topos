@@ -1,11 +1,8 @@
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
-import { keepsModelCatalog } from '@/features/models/model/model-action-refresh.js';
-import {
-  rememberTaskModel,
-  clearDraftTaskModel,
-} from '@/features/models/application/task-model-choice.js';
+import { keepsModelCatalog } from '@/features/models/model/index.js';
+import { rememberTaskModel, clearDraftTaskModel } from '@/features/models/application/index.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { notifyArchived } from '@/features/archived/index.js';

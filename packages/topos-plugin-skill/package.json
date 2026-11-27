@@ -18,7 +18,7 @@
       "dependencies": [
         {
           "id": "@topos/plugin-team",
-          "range": "*",
+          "range": "^0.0.1",
           "required": false
         }
       ],

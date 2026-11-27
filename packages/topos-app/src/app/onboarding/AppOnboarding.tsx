@@ -11,7 +11,7 @@ import type { ModelPurposeOption } from '@/features/models/model/index.js';
 import { useState } from 'react';
 import { Welcome, OnboardingReady } from './Welcome.js';
 import { useOnboardingFocus } from './use-onboarding-focus.js';
-import { useTaskRuntime } from '@/features/conversation/ui/tasks/TaskRuntime.js';
+import { useTaskRuntime } from '@/features/conversation/index.js';
 interface AppOnboardingProps {
   readonly bridge: HostBridge | undefined;
   readonly connected: boolean;

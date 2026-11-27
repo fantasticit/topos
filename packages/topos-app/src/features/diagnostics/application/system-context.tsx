@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { SystemPort } from '../data/system-port.js';
-import type { TaskChoice } from '../model/system-types.js';
+import type { SystemPort } from '../model/system-types.js';
+import type { LicenseInfo, TaskChoice } from '../model/system-types.js';
 export interface SystemSettingsAccess {
+  distributionLicenses?: readonly LicenseInfo[] | undefined;
   port?: SystemPort | undefined;
   sources: readonly { id: string; displayName: string }[];
   tasks: readonly TaskChoice[];
@@ -45,8 +46,14 @@ export function SystemSettingsProvider(
         all.map((one) => [JSON.stringify([one.workspaceId, one.sessionId]), one]),
       ).values(),
     ];
-    return { port: props.port, sources: props.sources, tasks, openTask: props.openTask };
-  }, [catalog, props.port, props.sources, props.tasks, props.openTask]);
+    return {
+      port: props.port,
+      sources: props.sources,
+      tasks,
+      openTask: props.openTask,
+      distributionLicenses: props.distributionLicenses,
+    };
+  }, [catalog, props.port, props.sources, props.tasks, props.openTask, props.distributionLicenses]);
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 export const useSystemSettings = () => useContext(Context);

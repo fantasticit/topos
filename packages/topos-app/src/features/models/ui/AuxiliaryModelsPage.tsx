@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import type { SettingsPageContext } from '@/app/composition/settings-registry.js';
+import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { errorMessage, objectOf, type AuxiliaryPurpose } from '../model/model-management.js';
 import { isListedModelCompatible } from '../model/model-compatibility.js';

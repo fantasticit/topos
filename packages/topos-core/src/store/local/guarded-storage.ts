@@ -1,16 +1,13 @@
 import path from 'node:path';
 import type { DocStore, EventStore, StoredRecord } from '../types.js';
-import { assertStorageWritable, withStorageMaintenanceGate } from './maintenance-gate.js';
+import { assertStorageWritable, withStorageAccess } from './maintenance-gate.js';
 import { registerStorageParticipant } from './maintenance-participants.js';
 
 export function guardedDocuments(home: string, store: DocStore): DocStore {
-  const run = <T>(task: () => Promise<T>) =>
-    withStorageMaintenanceGate(home, async () => {
-      await registerStorageParticipant(home);
-      return task();
-    });
+  const run = <T>(task: () => Promise<T>) => withStorageAccess(home, task);
   const mutate = <T>(key: string, task: () => Promise<T>) =>
     run(async () => {
+      await registerStorageParticipant(home);
       await assertStorageWritable(home, path.resolve(home, key));
       return task();
     });
@@ -32,7 +29,7 @@ export function guardedDocuments(home: string, store: DocStore): DocStore {
 
 export function guardedEvents<T>(home: string, root: string, store: EventStore<T>): EventStore<T> {
   const run = <R>(task: () => Promise<R>) =>
-    withStorageMaintenanceGate(home, async () => {
+    withStorageAccess(home, async () => {
       await registerStorageParticipant(home);
       return task();
     });

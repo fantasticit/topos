@@ -1,5 +1,7 @@
-import brandLockup from '../../assets/meyli/logos/meyli-lockup-forest.svg';
-import darkBrandLockup from '../../assets/meyli/logos/meyli-lockup-cream.svg';
+const brandLockup = new URL('../../assets/meyli/logos/meyli-lockup-forest.svg', import.meta.url)
+  .href;
+const darkBrandLockup = new URL('../../assets/meyli/logos/meyli-lockup-cream.svg', import.meta.url)
+  .href;
 import { BRAND_NAME } from '../lib/brand.js';
 import styles from './brand-lockup.module.css';
 

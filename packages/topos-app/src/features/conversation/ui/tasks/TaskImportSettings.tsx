@@ -1,4 +1,4 @@
-import { JsonFileInput } from '@/platform/desktop/JsonFileInput.js';
+import { JsonFileInput } from '@/shared/ui/JsonFileInput.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActionButton,

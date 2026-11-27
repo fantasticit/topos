@@ -87,3 +87,10 @@ export function taskPreferenceText(value: TaskPreferenceValue): string {
     .filter(Boolean)
     .join('\n\n');
 }
+
+/** 运行接线与静态装配使用同一份变量提供契约。 */
+export function taskPreferencePromptVars(
+  value: TaskPreferenceValue,
+): Readonly<Record<string, string>> {
+  return { userTaskPreferences: taskPreferenceText(value) };
+}

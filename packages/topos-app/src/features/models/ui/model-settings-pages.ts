@@ -1,4 +1,4 @@
-import { defineSettingsPages } from '@/app/composition/settings-registry.js';
+import { defineSettingsPages } from '@/shared/lib/settings-page.js';
 import { ModelsSettingsPage } from './ModelsSettingsPage.js';
 import { ModelGroupsPage } from './ModelGroupsPage.js';
 import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';

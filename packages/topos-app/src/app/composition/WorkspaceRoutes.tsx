@@ -1,5 +1,6 @@
+import { useTaskRuntime } from '@/features/conversation/index.js';
 import { useEffect, useMemo, useRef } from 'react';
-import { WorkspaceCenter } from '@/features/workspaces/ui/WorkspaceCenter.js';
+import { WorkspaceCenter } from '@/features/workspaces/index.js';
 import { DisabledRouteState } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
@@ -60,6 +61,7 @@ interface WorkspaceRoutesProps {
   state: AppState;
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
+  const runtime = useTaskRuntime();
   const { state, dispatch } = props;
   const shared = useSurfaceShared(props);
   const catalog = props.pluginCatalog ?? [];
@@ -95,7 +97,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   };
   return (
     <>
-      {state.route === 'workspaces' ? <WorkspaceCenter /> : null}
+      {state.route === 'workspaces' ? (
+        <WorkspaceCenter runtime={{ ...runtime, connected: runtime.bridge !== undefined }} />
+      ) : null}
       <RetainedConfigPages
         entries={configEntries}
         catalog={catalog}

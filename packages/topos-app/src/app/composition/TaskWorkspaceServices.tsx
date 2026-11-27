@@ -2,8 +2,7 @@ import { useStorageProtection } from './use-storage-protection.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
-import { TaskRuntimeProvider } from '@/features/conversation/ui/tasks/TaskRuntime.js';
-import { TaskIslandProvider } from '@/features/conversation/ui/tasks/TaskIsland.js';
+import { TaskRuntimeProvider, TaskIslandProvider } from '@/features/conversation/index.js';
 import {
   ShellContributionsProvider,
   useShellContributions,
@@ -13,7 +12,7 @@ import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { AppAction } from './app-state.js';
 import type { LiveAction, LiveState } from './live-state.js';
 import { createWorkspace, loadWorkspaceScope, reloadSessions } from './host-commands.js';
-import { taskError } from '@/features/conversation/ui/tasks/TaskRuntime.js';
+import { taskError } from '@/features/conversation/index.js';
 import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
 
 export function TaskWorkspaceServices(props: {

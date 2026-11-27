@@ -5,15 +5,16 @@ import {
   capabilityRowsOf,
   pluginCatalogRowsOf,
   pluginConfigEntries,
-} from '@/features/capabilities/data/index.js';
+} from '@/features/capabilities/model/plugin-collection.js';
 import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';
 import type {
   PluginInstallPreview,
   PluginInstallReceipt,
   PluginManagementBridge,
-} from '@/features/capabilities/data/plugin-management.js';
-import { installReceiptOf } from '@/features/capabilities/data/plugin-management.js';
-import { PluginCommandsAlert, RejectedCommands } from '@/features/capabilities/index.js';
+} from '@/features/capabilities/model/plugin-management.js';
+import { installReceiptOf } from '@/features/capabilities/model/plugin-management.js';
+import { PluginCommandsAlert } from './PluginCommandsAlert.js';
+import { RejectedCommands } from './RejectedCommands.js';
 import type { PluginCommandsRead, ShownRejection } from '@/features/capabilities/model/index.js';
 import { PluginDetailPage } from './PluginDetailPage.js';
 import { InstalledPluginCard } from './InstalledPluginCard.js';

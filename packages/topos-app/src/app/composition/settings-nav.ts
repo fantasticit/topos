@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
-import type { SettingsPageRegistration } from './settings-registry.js';
+import type {
+  SettingsPageRegistration,
+  SettingsPane,
+  SettingsGroupId,
+} from '@/shared/lib/settings-page.js';
+export type { SettingsPane, SettingsGroupId } from '@/shared/lib/settings-page.js';
 import {
-  type PluginCatalogSettingsGroup as PluginSettingsGroup,
   type PluginCatalogSurface,
   type PluginSettingsPaneEntry,
   type PluginSettingsPaneKey,
@@ -25,13 +29,10 @@ export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 export type PlatformSettingsPane =
   'shortcuts' | 'model' | 'user' | 'profile' | 'archived' | 'diagnostics' | 'security';
 
-export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey | (string & {});
-
 /**
  * 分组键。前四组同时是插件可选的平台闭集（`@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS`，
  * 用例钉住与契约一致）；「已归档」只放平台自己的内容，插件进不来。
  */
-export type SettingsGroupId = PluginSettingsGroup | 'archived';
 
 export interface SettingsNavItem {
   readonly key: SettingsPane;

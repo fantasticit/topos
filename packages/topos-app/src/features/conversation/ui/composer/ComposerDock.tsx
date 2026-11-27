@@ -1,8 +1,5 @@
 import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
-import {
-  TaskModelScope,
-  useTaskModelChoice,
-} from '@/features/models/application/task-model-choice.js';
+import { TaskModelScope, useTaskModelChoice } from '@/features/models/application/index.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
  *

@@ -231,8 +231,6 @@ export function createHostSecurity(process: ProcessContext, userId: string): Hos
     docs: process.storage.createDocStore(path.join(userSecurity, 'audit', 'index')),
     retentionDays: async () => (await readEffectiveApprovalSettings(userDocs)).auditRetentionDays,
   });
-  // 宿主启动即触发一次过期 UTC 分片清理；查询与导出前仍会再次执行。
-  void audit.cleanupExpired().catch(() => undefined);
   const context: GovernanceContext = { process, userId, userDocs, audit };
 
   return {

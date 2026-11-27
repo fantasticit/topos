@@ -1,7 +1,7 @@
 import { PuzzlePiece } from '@phosphor-icons/react';
 import { ActionButton } from '@topos/ui/v6.js';
 import { useState } from 'react';
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import type { PluginCatalogRow } from '@/features/capabilities/model/plugin-catalog.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import type { ShownRejection } from '@/features/capabilities/model/index.js';
 import { CapabilityEnableAction, CapabilityReason } from './CapabilityPane.js';

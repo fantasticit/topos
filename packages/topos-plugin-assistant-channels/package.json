@@ -77,9 +77,7 @@
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime",
-          "settingsPlacement": "pane",
-          "settingsGroup": "work-mode",
-          "description": "配置消息渠道与任务摘要通知。"
+          "settingsPlacement": "plugin"
         },
         {
           "id": "assistant-channel-settings",

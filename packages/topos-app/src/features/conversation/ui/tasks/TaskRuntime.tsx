@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { HostBridge } from '@/platform/host/contracts/host-bridge.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 
 interface TaskRuntime {

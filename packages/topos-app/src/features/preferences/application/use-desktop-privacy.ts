@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { HostBridge } from '@/platform/host/contracts/host-bridge.js';
 
 interface PrivacyView {
   readonly phase: 'visible' | 'covered';
