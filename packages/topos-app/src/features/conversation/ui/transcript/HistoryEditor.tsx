@@ -18,7 +18,7 @@ import {
   type HistoryResult,
 } from '../../model/history-actions.js';
 import { stopForHistory } from '../../model/stop-for-history.js';
-import { useTaskRequest } from '../tasks/TaskSession.js';
+import { useTaskRequest } from '../tasks/task-session-context.js';
 import { useComposerAddress } from '../composer/composer-address.js';
 import type { AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import styles from './history-actions.module.css';
@@ -139,7 +139,13 @@ function HistoryEditor({ editing }: { editing: Editing }) {
       setEditing(undefined);
     } catch (cause) {
       if (request.active()) {
-        setError(await describeTaskFailure(request.call, cause));
+        setError(
+          await describeTaskFailure(
+            request.call,
+            cause,
+            t('本次操作未完成，请保留当前输入后重试。'),
+          ),
+        );
       }
     } finally {
       if (request.active()) {
@@ -249,7 +255,9 @@ export function HistoryResendStatus() {
       }
     } catch (cause) {
       if (active()) {
-        setError(await describeTaskFailure(call, cause));
+        setError(
+          await describeTaskFailure(call, cause, t('本次操作未完成，请保留当前输入后重试。')),
+        );
       }
     } finally {
       if (active()) {

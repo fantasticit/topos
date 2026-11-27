@@ -1,18 +1,18 @@
-import { SidebarTaskGroups } from './SidebarTaskGroups.js';
-import type { TaskViewPreference } from '@/features/conversation/model/task-view.js';
+import type { TaskViewPreference } from '@/features/conversation/model/index.js';
+import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Dropdown } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
-import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
+import { SidebarTaskGroups } from './SidebarTaskGroups.js';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
-import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
-import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
 import { messageOf } from '@/shared/lib/report-error.js';
+import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
 interface WorkspaceGroupsProps {

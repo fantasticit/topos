@@ -1,9 +1,8 @@
 import { SidebarSessionRow } from '@/features/conversation/index.js';
-import type { UiSession } from '@/features/conversation/model/index.js';
-import type { TaskViewPreference } from '@/features/conversation/model/task-view.js';
+import type { TaskViewPreference, UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { t } from '@/shared/i18n/locale.js';
-import styles from '@/features/conversation/ui/tasks/task-management.module.css';
+import styles from './sidebar-task-groups.module.css';
 export function SidebarTaskGroups(props: {
   sessions: readonly UiSession[];
   view: TaskViewPreference;

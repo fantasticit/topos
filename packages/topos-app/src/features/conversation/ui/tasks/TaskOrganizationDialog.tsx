@@ -3,9 +3,9 @@ import { Button, Checkbox, Dropdown, Empty, Input, Radio, Select, Space, Spin, T
 import { DotsThree } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { useTaskRequest } from './TaskSession.js';
+import { useTaskRequest } from './task-session-context.js';
 import { useTaskResource } from './use-task-resource.js';
-import { useTaskManagement, type ViewPreferences } from './TaskManagement.js';
+import { useTaskManagement, type ViewPreferences } from './task-management-context.js';
 import styles from './task-management.module.css';
 interface TaskTag {
   id: string;

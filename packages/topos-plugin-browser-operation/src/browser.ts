@@ -1,6 +1,7 @@
 export const SURFACES = [
   {
     id: 'browser-settings',
+    description: '配置浏览器操作与本机运行环境。',
     title: '浏览器操作',
     icon: 'globe',
     slot: 'settings',
@@ -17,7 +18,7 @@ export const SURFACES = [
     title: '浏览器操作',
     icon: 'globe',
     slot: 'conversation-tab',
-    layout: 'panel',
+    layout: 'page',
     entry: 'dist/surface-app/embedded.js',
     execution: 'embedded',
     lifecycle: 'runtime',

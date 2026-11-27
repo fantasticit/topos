@@ -5,8 +5,8 @@ import { Button, DatePicker, Radio, Select, Space } from 'antd';
 import { Clock, MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { SidebarSessionRow } from '../SidebarSessionRow.js';
-import { useTaskRequest } from './TaskSession.js';
-import { useTaskManagement } from './TaskManagement.js';
+import { useTaskRequest } from './task-session-context.js';
+import { useTaskManagement } from './task-management-context.js';
 import { useTaskResource } from './use-task-resource.js';
 import type { TaskRef } from '../../model/history-actions.js';
 import type { UiSession } from '../../model/session.js';
@@ -59,7 +59,7 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
       </div>
     );
   }
-  const fields = management.view.value?.value.fields ?? ['time'];
+  const fields = management.view.value?.value?.fields ?? ['time'];
   const view = management.view.value?.value;
   const items = (resource.value?.items ?? [])
     .filter((item) => management.mode === 'inbox' || item.section !== 'archived')

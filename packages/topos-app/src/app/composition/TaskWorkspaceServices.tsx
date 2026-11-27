@@ -1,24 +1,28 @@
-import { SidebarSectionsProvider } from './SidebarSections.js';
-import type { RuntimeTaskControlPort } from '@/features/conversation/model/task-runtime-controls.js';
-import { TaskSidebar } from '@/features/conversation/ui/tasks/TaskSidebar.js';
-import { TaskSessionProvider } from '@/features/conversation/ui/tasks/TaskSession.js';
+import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
+import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
 import {
   ShellContributionsProvider,
   useShellContributions,
 } from '@/app/shell/shell-contributions.js';
-import { useStorageProtection } from './use-storage-protection.js';
-import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
-import { useCallback, type ReactNode, type ComponentProps } from 'react';
-import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
-import { TaskRuntimeProvider, TaskIslandProvider } from '@/features/conversation/index.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import {
+  taskError,
+  TaskIslandProvider,
+  TaskRuntimeProvider,
+  TaskSessionProvider,
+  TaskSidebar,
+} from '@/features/conversation/index.js';
+import type { RuntimeTaskControlPort } from '@/features/conversation/model/index.js';
+import { TaskAttention } from '@/features/native-desktop/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
+import { useCallback, type ComponentProps, type ReactNode } from 'react';
 import type { AppAction } from './app-state.js';
-import type { LiveAction, LiveState } from './live-state.js';
 import { createWorkspace, loadWorkspaceScope, reloadSessions } from './host-commands.js';
-import { taskError } from '@/features/conversation/index.js';
-import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
+import type { LiveAction, LiveState } from './live-state.js';
+import { SidebarSectionsProvider } from './SidebarSections.js';
+import { useStorageProtection } from './use-storage-protection.js';
 
 export function TaskWorkspaceServices(props: {
   runtimeControls?: RuntimeTaskControlPort | undefined;
@@ -61,7 +65,7 @@ export function TaskWorkspaceServices(props: {
   const replaceHistory = useCallback(
     (
       envelope: import('@/platform/host/contracts/client-envelope.js').AgentEnvelope,
-      rows: readonly import('@/features/conversation/model/transcript/transcript-types.js').GuiRow[],
+      rows: readonly import('@/features/conversation/model/index.js').GuiRow[],
     ) =>
       dispatchLive({ type: 'history-snapshot', sessionId: props.sessionId ?? '', envelope, rows }),
     [dispatchLive, props.sessionId],
@@ -146,7 +150,7 @@ export function TaskWorkspaceServices(props: {
         modelReady,
       }}
     >
-      <TaskIslandProvider>
+      <TaskIslandProvider attention={TaskAttention}>
         <TaskSessionProvider
           ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
           rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}

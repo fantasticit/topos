@@ -17,3 +17,5 @@ export { DesktopBehaviorSettings } from './ui/DesktopBehaviorSettings.js';
 export { PreferenceRuntime } from './ui/PreferenceRuntime.js';
 
 export { PrivacyScreen } from './ui/PrivacyScreen.js';
+
+export { LocaleSettings } from './ui/LocaleSettings.js';

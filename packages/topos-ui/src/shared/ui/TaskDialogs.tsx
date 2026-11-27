@@ -73,10 +73,14 @@ export function EditorDialog(
       {...(props.width === undefined ? {} : { width: props.width })}
       afterOpenChange={(open) => {
         if (open) {
+          // 入场期间用户已经开始输入时保留焦点，避免动画结束后截走后续按键。
+          if (frame.current?.contains(frame.current.ownerDocument.activeElement)) {
+            return;
+          }
           // 浮层入场后再定位，避免默认焦点落在关闭按钮；不改变键盘焦点样式。
           frame.current
             ?.querySelector<HTMLElement>(
-              'input:not([disabled]):not([type="hidden"]):not([aria-hidden="true"]), textarea:not([disabled]), [data-dialog-submit="true"]:not([disabled])',
+              'input:not([disabled]):not([readonly]):not([type="hidden"]):not([aria-hidden="true"]), textarea:not([disabled]), [data-dialog-submit="true"]:not([disabled])',
             )
             ?.focus({ preventScroll: true });
         }

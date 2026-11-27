@@ -1,35 +1,16 @@
-import type { RuntimeTaskControlPort } from './TaskRuntimeControls.js';
+import {
+  TaskSessionContext as Context,
+  type TaskSessionPort,
+  useTaskRequest,
+} from './task-session-context.js';
+import { ScopedRequestProvider } from '@/shared/ui/ScopedRequest.js';
 import { interfaceLocale, subscribeLocale } from '@/shared/i18n/locale.js';
-import type { UiSession } from '../../model/session.js';
 import { TaskManagementProvider } from './TaskManagement.js';
 import { MessageEditingProvider } from '../transcript/HistoryEditor.js';
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useSyncExternalStore,
-  useCallback,
-  useRef,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react';
-import type { GuiRow } from '../../model/transcript/transcript-types.js';
-import type { TaskRef } from '../../model/history-actions.js';
+import { useMemo, useSyncExternalStore, useRef, useEffect, useState, type ReactNode } from 'react';
 import type { AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import { useTaskRuntime } from './TaskRuntime.js';
 
-export interface TaskSessionPort {
-  ref: TaskRef;
-  rows: readonly GuiRow[];
-  modelProfileId: string | null;
-  sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
-  phase: string;
-  sessions: readonly UiSession[];
-  runtimeControls?: RuntimeTaskControlPort | undefined;
-  replace(envelope: AgentEnvelope, rows: readonly GuiRow[]): void;
-}
-const Context = createContext<TaskSessionPort | undefined>(undefined);
 export function TaskSessionProvider(props: TaskSessionPort & { children: ReactNode }) {
   const { bridge } = useTaskRuntime();
   const locale = useSyncExternalStore(subscribeLocale, interfaceLocale, () => 'zh-CN' as const);
@@ -135,47 +116,20 @@ export function TaskSessionProvider(props: TaskSessionPort & { children: ReactNo
   );
   return (
     <Context.Provider value={value}>
-      <TaskManagementProvider>
-        <MessageEditingProvider
-          key={`${connection.current.generation}/${props.ref.workspaceId}/${props.ref.sessionId}`}
-        >
-          {props.children}
-        </MessageEditingProvider>
-      </TaskManagementProvider>
+      <TaskRequestScope>
+        <TaskManagementProvider>
+          <MessageEditingProvider
+            key={`${connection.current.generation}/${props.ref.workspaceId}/${props.ref.sessionId}`}
+          >
+            {props.children}
+          </MessageEditingProvider>
+        </TaskManagementProvider>
+      </TaskRequestScope>
     </Context.Provider>
   );
 }
-export function useTaskSession() {
-  return useContext(Context);
-}
-export function useTaskRequest() {
-  const runtime = useTaskRuntime();
-  const session = useTaskSession();
-  const { bridge } = runtime;
-  const workspaceId = session?.ref.workspaceId;
-  const sessionId = session?.ref.sessionId;
-  const owner = useRef({ bridge, workspaceId, sessionId, alive: true });
-  owner.current = { bridge, workspaceId, sessionId, alive: true };
-  useEffect(
-    () => () => {
-      owner.current.alive = false;
-    },
-    [],
-  );
-  const call = useCallback(
-    (method: string, params?: Record<string, unknown>) =>
-      bridge
-        ? bridge.call(method, params)
-        : Promise.reject(new Error('后台服务尚未连接，请恢复连接后重试。')),
-    [bridge],
-  );
-  const active = useCallback(
-    () =>
-      owner.current.alive &&
-      owner.current.bridge === bridge &&
-      owner.current.workspaceId === workspaceId &&
-      owner.current.sessionId === sessionId,
-    [bridge, workspaceId, sessionId],
-  );
-  return { runtime, session, call, active };
+
+function TaskRequestScope({ children }: { children: ReactNode }) {
+  const request = useTaskRequest();
+  return <ScopedRequestProvider value={request}>{children}</ScopedRequestProvider>;
 }

@@ -7,7 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { TaskAttention } from '@/features/native-desktop/index.js';
+import type { ComponentType } from 'react';
+import type { TaskCall } from '../../model/history-actions.js';
+type Attention = ComponentType<{
+  call: TaskCall;
+  workspaceId: string;
+  sessionId: string;
+  revision: number;
+  onOpen(): void;
+}>;
 import { X, ArrowSquareOut } from '@phosphor-icons/react';
 import { useStatusWindow } from '@/platform/desktop/desktop-system.js';
 import { fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
@@ -41,6 +49,7 @@ interface Preferences {
   display: 'main' | { id: string };
 }
 interface IslandState {
+  attention?: Attention | undefined;
   displays: readonly StatusDisplay[];
   preferences: Preferences;
   snapshot: Snapshot | undefined;
@@ -69,7 +78,13 @@ const LABELS: Record<string, string> = {
   idle: '暂无运行',
 };
 
-export function TaskIslandProvider({ children }: { children: ReactNode }) {
+export function TaskIslandProvider({
+  children,
+  attention,
+}: {
+  children: ReactNode;
+  attention?: Attention;
+}) {
   const runtime = useTaskRuntime();
   const bridge = runtime.bridge;
   const [preferences, setPreferences] = useState<Preferences>(defaults);
@@ -176,6 +191,7 @@ export function TaskIslandProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        attention,
         displays,
         preferences,
         snapshot,
@@ -280,6 +296,7 @@ function TaskStatusList({
   items: readonly Item[];
   approvals?: boolean;
 }) {
+  const TaskAttention = useContext(Context).attention;
   const runtime = useTaskRuntime();
   const bridge = runtime.bridge;
   const call = useCallback(
@@ -305,7 +322,7 @@ function TaskStatusList({
           >
             {item.state === 'needs-input' ? '处理' : '查看'}
           </ActionButton>
-          {approvals && item.state === 'needs-input' ? (
+          {TaskAttention && approvals && item.state === 'needs-input' ? (
             <TaskAttention
               key={`${item.sessionId}:${item.statusRevision}`}
               call={call}

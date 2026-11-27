@@ -1,8 +1,11 @@
 import type { TaskCall } from './history-actions.js';
-import { t } from '@/shared/i18n/locale.js';
 /** 本地校验由本界面拥有的安全说明；系统异常不直接显示。 */
 export class TaskUiError extends Error {}
-export async function describeTaskFailure(call: TaskCall, cause: unknown): Promise<string> {
+export async function describeTaskFailure(
+  call: TaskCall,
+  cause: unknown,
+  fallback: string = '本次操作未完成，请保留当前输入后重试。',
+): Promise<string> {
   if (cause instanceof TaskUiError) {
     return cause.message;
   }
@@ -28,5 +31,5 @@ export async function describeTaskFailure(call: TaskCall, cause: unknown): Promi
   } catch {
     /* 离线时使用随应用交付的安全说明。 */
   }
-  return t('本次操作未完成，请保留当前输入后重试。');
+  return fallback;
 }

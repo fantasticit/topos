@@ -96,6 +96,10 @@ it('真实路由贯穿公开读取、副本安装、原文编辑与持久化，�
       fireEvent.click(screen.getByRole('button', { name: '创建副本' }));
       await copyFinished;
     });
+    // 复制回执先于新阅读器的磁盘读取；等待真实在途 RPC，不把默认一秒当作读取性能要求。
+    await act(async () => {
+      await Promise.all([...pending]);
+    });
     const edit = await screen.findByRole('button', { name: '编辑主正文' });
     fireEvent.click(edit);
     const textarea = screen.getByRole('textbox', { name: '主正文原文' });

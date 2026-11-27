@@ -675,3 +675,117 @@ test/workspace-files.test.ts
 - 未新增依赖、未修改锁文件、未修改守卫或默认启用策略，没有提交。实际准备成功与严格候选恢复已验证；本轮没有启动桌面 GUI，插件页及侧栏最终显示仍由指挥启动应用确认，不将候选发现结果冒充视觉验收。Windows 只执行了合成原生目标/文件头用例，没有制作 Windows 安装包。
 
 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127071116090-928f50`，delta），仅有既有受保护路径信息项；日志 `/tmp/ux6-i6-sumi.log`。暂存区为空，未提交。
+
+## Q 合入整合（收尾 8）
+
+本轮按指挥提供的 `prep4.log`、`test4.log`、`build4.log` 定位。原日志仅只读使用，已分别保留为 `/tmp/ux6-i8-supplied-{prep,test,build}.log` 后删除仓库根副本，未提交。没有新增视觉场景或原型样本数据；本轮是已批准界面的契约、接线、模块边界和交互回归修复，未制作安装包或进行真机视觉验收。
+
+### 根因与修复
+
+1. **设置贡献未同步强契约**：逐包用现有 `parseToposPluginManifest` 扫描，定位 6 个无效插件。`browser-operation`、`history-import`、`local-inference`、`local-input` 的第一个 pane 均缺 `description`；`browser-operation` 的 `browser-task`、`local-input` 的 `capture-workspace`、`image-generation` 的 `image-editor` 使用了 conversation-tab 禁止的 panel 布局；`voice-input` 的 `voice-transcription` 是 composer-addon，却携带仅允许 pane 使用的 description。补齐必填说明、按契约改 page、删除非法元数据，并同步各插件自己的 surface 定义。契约解析器和校验判据未改；修后全体插件 manifest 扫描 invalid=0。
+2. **26 处边界违规与三组循环**：任务控制/视图类型从 conversation/model 公开入口导出，UI 组件从 feature 入口导出；壳层不再深引私有文件或 CSS。侧栏小段 notice 样式移回壳自身，保留相同主题 token。DOM 图片导出从纯 model 移到 transcript UI；模型错误说明通过 UI 注入本地化 fallback。通用异步资源 hook 和结构化请求作用域移到 shared；模型页不再依赖 conversation 内部上下文，原生界面也不再跨依赖 preferences。原生窗口生命周期 hook 移到 UI，并使用既有 desktop-system 适配器；纯工作面归属逻辑仍留在 application。任务提醒组件由 app 组合根注入，不引入反向 feature 依赖。
+3. **循环拆分**：TaskSession、TaskManagement 的 context/轻 hook 与装配 Provider 分离，内部使用 context 文件，避免 Provider→对话框→Provider。LiveState 类型移到纯类型模块，历史快照 helper 接收 reducer 函数而不反向 import reducer；布局 hook 只接实际使用的最小 props。包括类型边和 CSS 的循环检查通过。`module-boundaries.test.ts` 及其守卫实现均无修改，边界 16 条全部通过。
+4. **四条队列失败的共同根因**：缺失偏好响应被当作文档后，侧栏访问 `.value.style` 抛异常并卸载整棵 App，队列节点和 RPC 因而消失；并非队列协议或断言过时。对缺失文档值保留空态/默认呈现，避免读取缺失层级。原队列 6 条（含四条失败项）和全部原断言通过，没有改队列用例。
+5. **安全规则保存的焦点竞争**：EditorDialog 的延迟入场回调在用户已聚焦工具输入框时，再把焦点移到第一个下拉输入；随后按键落错位置，工具为空导致保存禁用。临时诊断捕获到入场前焦点位于工具框、随后实际焦点转到 combobox，日志 `/tmp/ux6-i8-security-focus.log`。现在入场回调保留弹窗内已有焦点，初始定位排除 readonly 输入。新增直接触发入场回调的确定性回归，修前稳定红、修后绿；原安全规则 9 条断言未修改，未增加超时。界面不新增流程或视觉状态。
+6. **插件整包补充问题**：四包 image-understanding/subagent/work/workflow 的根别名吞掉了新增 `@topos/core/plugin-control` 子入口，补公开子入口源码别名并置于根别名前，整包复验均通过。邮件插件入口精确登记列表漏了已声明并真实接线的 `mail-draft` surface，只追加该合法贡献，原五项精确断言全部保留。伙伴发送失败后 Ant Button 内部加载动画仍拦截已启用按钮，诊断显示 disabled 已移除但 ant-btn-loading 仍在；改用已有 WaitButton，以业务 waiting 单一状态控制重试，原幂等与真实存储断言不改。技能复制流程原测试只等复制写回，随后的阅读器磁盘 RPC 仍在途；补等待真实 pending 集合，不放宽默认超时、不改持久化或公开来源保护断言。
+
+### 公共接口与接线
+
+- conversation 的 model/UI 入口增加任务控制、视图、侧栏及管理 hook 的已有公开导出；preferences 入口公开 LocaleSettings。现有 App 包任务运行时类型仍通过 feature 公开契约导出。
+- 新增 shared 的 RequestCall、useResource 和 ScopedRequestProvider/useScopedRequest，均为通用 UI 请求契约，不接触宿主内部路径或插件身份。原 usePreferenceResource 公开入口保持兼容转出。
+- TaskIslandProvider 增加可选 attention 渲染组件，由实际 app 组合根注入原 TaskAttention；提醒的 RPC 与归属字段保持原样。模型设置消费同一真实任务请求作用域，没有新增平台 RPC。
+- 包 manifest 按既有契约修正，没有新增依赖、修改锁文件、关闭校验或修改守卫。
+
+### 守卫发现的增量及处置理由
+
+沿用指挥此前五项裁决，守卫判据保持原样：
+
+- embedded-surface-entry 实际拿到 undefined 的原因是新增默认停用项未激活，并非 surface 丢接线。检查前先断言发行清单的默认停用项确实 disabled，再以真实 catalog.entries 身份集合显式全部启用，随后逐项检查原 entry/export/文件存在性；没有过滤失败项或修改默认启用策略。
+- 词汇守卫原命中 92 处：82 处“终端”是平台 TTY、CLI、进程等通用语；4 处“工作区资料”是通用文件/日志接口；5 处“本机模型”是通用模型来源；1 处“扫描本机”是存储扫描空态。这些平台能力在不安装对应插件时也成立，因此保留平台文字。terminal、development、local-inference 的 surface 标题分别对齐各自已存在的 capability 名称“工作区命令终端”“开发工作台”“本机模型服务管理”，使插件声明只占用专属概念；external-agent 的 internalTerms 移除通用“本机发现”“扫描本机”，保留真正专属“外部 Agent”。逐文件原命中及理由记录于 `/tmp/ux6-i8-vocabulary-collisions.json`，没有平台同义改写。
+- ownership 的另一命中是进程监视 gallery 的操作系统内存局部字段 memory 与插件身份撞名，改为 residentSize，同步 dataIndex、排序器和读取，不改变展示值或行为。存储扫描空态命中由前述插件专属词收窄一并解决。
+- 修后上述三个目标文件合计 26 条通过，日志 `/tmp/ux6-i8-guard-fixes.log`。新的全体 package/catalog 检查结果见下。
+
+### 验证结果
+
+| 范围                 | 命令与结果                                                                                                                                          | 证据                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 桌面实际准备         | `cd packages/topos-desktop && node scripts/prepare-bundle.mjs` 退出 0；运行期间输入有后续格式化变化，按机制不写缓存戳                               | `/tmp/ux6-i8-prepare.log`                                                                      |
+| 最终发行目录         | 三个标题调整插件重新 build 退出 0，再用同一 stagePluginCatalog 实现重铺；dist 默认完整校验探测 46 条目、46 候选、0 拒绝                             | `/tmp/ux6-i8-extra-build.log`、`/tmp/ux6-i8-restage-probe.log`、`/tmp/ux6-i8-probe-final.json` |
+| 验收 package/catalog | `pnpm --filter @topos/plugin-acceptance exec vitest run test/package test/catalog`：60 文件、307 条通过，退出 0；完整执行后台依赖闭包，不需监听端口 | `/tmp/ux6-i8-acceptance-final.log`                                                             |
+| App 整包             | `pnpm --filter @topos/app exec vitest run`：102 文件、395 条全部通过                                                                                | `/tmp/ux6-i8-app-final.log`                                                                    |
+| 最后 gallery 改动    | 原两文件定向复验：2 文件、27 条通过，含亮暗组件渲染及弹窗焦点                                                                                       | `/tmp/ux6-i8-gallery-final.log`                                                                |
+| 焦点失效模式         | 新回归修前 1 条红；删除保留现有焦点分支的变异 1 条红；逐字节恢复后原安全规则和新回归 2 文件、10 条通过                                              | `/tmp/ux6-i8-focus-red.log`、`/tmp/ux6-i8-focus-mutation.log`、`/tmp/ux6-i8-focus-final.log`   |
+
+最终公共依赖记录与实际摘要一致：`sha256:37dd184c528b946650794fa1a4342531d274a737634a2ff048fae9cb2bc8f3ac`，没有关闭校验或改用 structural。
+
+全仓静态检查按真实 workspace 枚举：packages 内 63 包的 typecheck/lint 共 126 条，另补 tools 的两条，共 64 包 128 条命令；最终结果汇总 `/tmp/ux6-i8-static-complete-results.json`。以下插件均使用 `pnpm --filter <包名> exec vitest run` 整包执行；表中保留原有 skip，不新增 skip 或延长超时。
+
+| 插件包                            | 文件结果                                  | 用例结果                                  | 退出码 | 日志                                                |
+| --------------------------------- | ----------------------------------------- | ----------------------------------------- | ------ | --------------------------------------------------- |
+| @topos/assistant-channel-dingtalk | 1 passed (1)                              | 1 passed (1)                              | 0      | `/tmp/ux6-i8-plugin-assistant-channel-dingtalk.log` |
+| @topos/assistant-channel-discord  | 1 passed (1)                              | 1 passed (1)                              | 0      | `/tmp/ux6-i8-plugin-assistant-channel-discord.log`  |
+| @topos/assistant-channel-slack    | 1 passed (1)                              | 1 passed (1)                              | 0      | `/tmp/ux6-i8-plugin-assistant-channel-slack.log`    |
+| @topos/assistant-channel-telegram | 1 passed (1)                              | 2 passed (2)                              | 0      | `/tmp/ux6-i8-plugin-assistant-channel-telegram.log` |
+| @topos/connector-canva            | 2 passed (2)                              | 2 passed (2)                              | 0      | `/tmp/ux6-i8-plugin-connector-canva.log`            |
+| @topos/connector-feishu           | 9 passed (9)                              | 23 passed (23)                            | 0      | `/tmp/ux6-i8-plugin-connector-feishu.log`           |
+| @topos/connector-github           | 3 passed (3)                              | 6 passed (6)                              | 0      | `/tmp/ux6-i8-plugin-connector-github.log`           |
+| @topos/connector-netease-mail     | 7 passed (7)                              | 19 passed (19)                            | 0      | `/tmp/ux6-i8-retest-connector-netease-mail.log`     |
+| @topos/connector-notion           | 2 passed (2)                              | 2 passed (2)                              | 0      | `/tmp/ux6-i8-plugin-connector-notion.log`           |
+| @topos/connector-tencent-meeting  | 4 passed (4)                              | 8 passed (8)                              | 0      | `/tmp/ux6-i8-plugin-connector-tencent-meeting.log`  |
+| @topos/plugin-app-theme           | 25 passed (25)                            | 164 passed (164)                          | 0      | `/tmp/ux6-i8-plugin-plugin-app-theme.log`           |
+| @topos/plugin-artifact            | 42 passed (42)                            | 329 passed (329)                          | 0      | `/tmp/ux6-i8-plugin-plugin-artifact.log`            |
+| @topos/plugin-assistant-channels  | 1 failed ； 23 passed (24)                | 1 failed ； 75 passed (76)                | 1      | `/tmp/ux6-i8-assistant-final-test.log`              |
+| @topos/plugin-automation          | 42 passed (42)                            | 476 passed (476)                          | 0      | `/tmp/ux6-i8-plugin-plugin-automation.log`          |
+| @topos/plugin-browser-operation   | 6 passed (6)                              | 8 passed (8)                              | 0      | `/tmp/ux6-i8-plugin-plugin-browser-operation.log`   |
+| @topos/plugin-calendar            | 5 passed (5)                              | 12 passed (12)                            | 0      | `/tmp/ux6-i8-plugin-plugin-calendar.log`            |
+| @topos/plugin-code-intelligence   | 4 passed (4)                              | 4 passed (4)                              | 0      | `/tmp/ux6-i8-plugin-plugin-code-intelligence.log`   |
+| @topos/plugin-companions          | 8 passed (8)                              | 30 passed (30)                            | 0      | `/tmp/ux6-i8-companions-final.log`                  |
+| @topos/plugin-context             | 24 passed (24)                            | 183 passed (183)                          | 0      | `/tmp/ux6-i8-plugin-plugin-context.log`             |
+| @topos/plugin-development         | 6 passed (6)                              | 10 passed (10)                            | 0      | `/tmp/ux6-i8-meta-plugin-development-test.log`      |
+| @topos/plugin-document-render     | 6 passed (6)                              | 27 passed (27)                            | 0      | `/tmp/ux6-i8-plugin-plugin-document-render.log`     |
+| @topos/plugin-document-workshop   | 5 passed (5)                              | 5 passed (5)                              | 0      | `/tmp/ux6-i8-plugin-plugin-document-workshop.log`   |
+| @topos/plugin-external-agent      | 3 failed ； 114 passed ； 1 skipped (118) | 3 failed ； 597 passed ； 3 skipped (603) | 1      | `/tmp/ux6-i8-plugin-plugin-external-agent.log`      |
+| @topos/plugin-goal                | 3 passed (3)                              | 6 passed (6)                              | 0      | `/tmp/ux6-i8-plugin-plugin-goal.log`                |
+| @topos/plugin-history-import      | 6 passed (6)                              | 8 passed (8)                              | 0      | `/tmp/ux6-i8-plugin-plugin-history-import.log`      |
+| @topos/plugin-image-generation    | 7 passed (7)                              | 24 passed (24)                            | 0      | `/tmp/ux6-i8-plugin-plugin-image-generation.log`    |
+| @topos/plugin-image-understanding | 5 passed (5)                              | 22 passed (22)                            | 0      | `/tmp/ux6-i8-retest-plugin-image-understanding.log` |
+| @topos/plugin-learning            | 5 passed (5)                              | 5 passed (5)                              | 0      | `/tmp/ux6-i8-plugin-plugin-learning.log`            |
+| @topos/plugin-local-inference     | 5 passed (5)                              | 9 passed (9)                              | 0      | `/tmp/ux6-i8-meta-plugin-local-inference-test.log`  |
+| @topos/plugin-local-input         | 4 passed (4)                              | 5 passed (5)                              | 0      | `/tmp/ux6-i8-plugin-plugin-local-input.log`         |
+| @topos/plugin-mcp                 | 18 passed (18)                            | 96 passed (96)                            | 0      | `/tmp/ux6-i8-plugin-plugin-mcp.log`                 |
+| @topos/plugin-memory              | 44 passed (44)                            | 320 passed (320)                          | 0      | `/tmp/ux6-i8-plugin-plugin-memory.log`              |
+| @topos/plugin-side-inquiry        | 5 passed (5)                              | 5 passed (5)                              | 0      | `/tmp/ux6-i8-plugin-plugin-side-inquiry.log`        |
+| @topos/plugin-skill               | 52 passed (52)                            | 344 passed (344)                          | 0      | `/tmp/ux6-i8-skill-final.log`                       |
+| @topos/plugin-ssh                 | 4 passed (4)                              | 4 passed (4)                              | 0      | `/tmp/ux6-i8-plugin-plugin-ssh.log`                 |
+| @topos/plugin-subagent            | 41 passed (41)                            | 223 passed (223)                          | 0      | `/tmp/ux6-i8-retest-plugin-subagent.log`            |
+| @topos/plugin-team                | 72 passed (72)                            | 676 passed (676)                          | 0      | `/tmp/ux6-i8-plugin-plugin-team.log`                |
+| @topos/plugin-terminal            | 5 passed (5)                              | 7 passed (7)                              | 0      | `/tmp/ux6-i8-meta-plugin-terminal-test.log`         |
+| @topos/plugin-trajectory          | 2 passed (2)                              | 3 passed (3)                              | 0      | `/tmp/ux6-i8-plugin-plugin-trajectory.log`          |
+| @topos/plugin-voice-input         | 7 passed (7)                              | 12 passed (12)                            | 0      | `/tmp/ux6-i8-plugin-plugin-voice-input.log`         |
+| @topos/plugin-web                 | 6 failed ； 9 passed (15)                 | 24 failed ； 103 passed (127)             | 1      | `/tmp/ux6-i8-plugin-plugin-web.log`                 |
+| @topos/plugin-wiki                | 6 passed (6)                              | 22 passed (22)                            | 0      | `/tmp/ux6-i8-plugin-plugin-wiki.log`                |
+| @topos/plugin-work                | 49 passed (49)                            | 653 passed (653)                          | 0      | `/tmp/ux6-i8-retest-plugin-work.log`                |
+| @topos/plugin-workflow            | 17 passed (17)                            | 141 passed (141)                          | 0      | `/tmp/ux6-i8-retest-plugin-workflow.log`            |
+
+全包结果为 41 包退出 0，3 包非零；其中 2 包涉及监听限制，另一包为下述原有静态路径守卫。
+
+### 需真实环境复验与待裁决
+
+需解除沙箱监听限制后原样复验的 8 文件（错误均为 listen EPERM）：
+
+- `packages/topos-plugin-external-agent/test/node/message-bridge-config.test.ts`
+- `packages/topos-plugin-external-agent/test/node/message-bridge.test.ts`
+- `packages/topos-plugin-web/test/fetch-tool.test.ts`
+- `packages/topos-plugin-web/test/fetch.test.ts`
+- `packages/topos-plugin-web/test/provider-deepseek.test.ts`
+- `packages/topos-plugin-web/test/route.test.ts`
+- `packages/topos-plugin-web/test/routed-http.test.ts`
+- `packages/topos-plugin-web/test/runtime.test.ts`
+
+external-agent 首轮并行整包中的 workspace 超时，原样单独复验 1 文件 2 条通过（`/tmp/ux6-i8-external-workspace.log`），没有修改实现、断言或超时；不把这条算作端口限制。web 为 6 文件 24 条失败及 24 条相同监听错误，没有跳过剩余执行。
+
+**待指挥裁决一条旧静态守卫**：`packages/topos-plugin-assistant-channels/test/package/standalone-surface.test.ts` 的“连接管理浮层进入应用级浮层账本”仅读 ConnectorCenter.tsx、ConnectorSetup.tsx，要求字面 AppOverlay import。R3 已把真实浮层委托至 ConnectorDetail.tsx，后者直接使用公开 AppModal，内联分支不登记浮层。没有为满足文本匹配加入无用 import、搬回组合代码，也没有改守卫。新增真实消费者行为用例 `test/surface/ui/connector-detail-overlay.test.tsx` 验证非内联登记、切回内联释放、重新打开登记及卸载释放，1 条通过（`/tmp/ux6-i8-overlay-proof.log`）。建议指挥裁决将真实委托组件纳入检查并保持账本/禁裸浮层判据，或以真实账本行为检查替换陈旧路径要求；本轮不自行改守卫放行。
+
+没有新增公共 RPC、依赖或锁文件变更；没有提交。候选发现和 jsdom 组件证据不代表真机桌面启动、原生材质或视觉验收。
+
+`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127113252561-1b9785`，delta），仅有既有受保护路径信息项；日志 `/tmp/ux6-i8-sumi.log`。工作区仅改文件，暂存区为空；三个指挥日志副本已删除。

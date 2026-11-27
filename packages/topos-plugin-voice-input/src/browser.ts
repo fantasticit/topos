@@ -17,5 +17,4 @@ export const VOICE_TRANSCRIPTION_SURFACE = Object.freeze({
   icon: 'microphone',
   slot: 'composer-addon' as const,
   layout: 'popover' as const,
-  description: '选择音频文件，转写后审阅并插入当前草稿',
 });

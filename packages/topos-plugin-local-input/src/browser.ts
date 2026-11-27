@@ -1,6 +1,7 @@
 export const SURFACES = [
   {
     id: 'local-input-settings',
+    description: '配置快捷键、截图设备与本机输入权限。',
     title: '快捷键与设备',
     icon: 'keyboard',
     slot: 'settings',
@@ -17,7 +18,7 @@ export const SURFACES = [
     title: '截图与交接',
     icon: 'camera',
     slot: 'conversation-tab',
-    layout: 'panel',
+    layout: 'page',
     entry: 'dist/surface-app/embedded.js',
     execution: 'embedded',
     lifecycle: 'runtime',

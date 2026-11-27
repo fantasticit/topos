@@ -70,7 +70,7 @@
       "surfaces": [
         {
           "id": "local-inference-settings",
-          "title": "本机模型",
+          "title": "本机模型服务管理",
           "icon": "cube",
           "slot": "settings",
           "layout": "panel",
@@ -79,7 +79,8 @@
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
           "settingsGroup": "model",
-          "settingsOrder": 70
+          "settingsOrder": 70,
+          "description": "管理本机模型服务、模型文件与运行状态。"
         }
       ],
       "appActions": [],

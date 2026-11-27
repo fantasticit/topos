@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Button, Space, Table } from 'antd';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { ArrowSquareOut, ArrowUUpLeft } from '@phosphor-icons/react';
-import { usePreferenceResource } from '@/features/preferences/application/index.js';
+import { useResource as usePreferenceResource } from '@/shared/ui/use-resource.js';
 import type { NativeCall, ProcessEntry, ProcessSnapshot } from '../model/native-port.js';
 import { NativeEmpty, NativeState } from './NativeState.js';
 import styles from './native-desktop.module.css';
-import { useMonitorOwnership } from '../application/use-monitor-ownership.js';
+import { useMonitorOwnership } from './use-monitor-ownership.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 
 /** 只提交宿主凭据，进程标识和系统编号不能充当结束权限。 */

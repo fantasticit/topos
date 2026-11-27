@@ -1,3 +1,4 @@
+import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Button, Checkbox, Input, Select, Space } from 'antd';
 import { ArrowUp, X } from '@phosphor-icons/react';
 import type { Companion, Conversation, Message, Turn } from '../types.js';
@@ -140,12 +141,12 @@ export function ChatComposer(props: Props) {
         />
         <div className={styles.composerToolbar ?? ''}>
           <span>仅本机保存</span>
-          <Button
+          <WaitButton
             type="primary"
             shape="circle"
             aria-label="发送消息"
             icon={<ArrowUp size={18} />}
-            loading={sending}
+            waiting={sending}
             disabled={
               sending ||
               inactive ||

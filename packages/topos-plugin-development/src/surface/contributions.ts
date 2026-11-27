@@ -11,7 +11,7 @@ export const surfaceContributions = [
   {
     definition: {
       id: 'workspace-development',
-      title: '工作区资料',
+      title: '开发工作台',
       icon: 'folder',
     },
     entry: 'dist/surface-app/workspace-development.js',

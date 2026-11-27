@@ -1,1 +1,1 @@
-export type PreferenceCall = (method: string, params?: Record<string, unknown>) => Promise<unknown>;
+export type { RequestCall as PreferenceCall } from '@/shared/lib/request-call.js';

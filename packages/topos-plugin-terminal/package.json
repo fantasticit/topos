@@ -412,7 +412,7 @@
       "surfaces": [
         {
           "id": "terminal-workspace",
-          "title": "终端",
+          "title": "工作区命令终端",
           "icon": "terminal-square",
           "slot": "conversation-inspector",
           "layout": "inline",

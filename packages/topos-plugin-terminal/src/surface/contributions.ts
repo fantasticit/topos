@@ -2,7 +2,7 @@ export const surfaceContributions = [
   {
     definition: {
       id: 'terminal-workspace',
-      title: '终端',
+      title: '工作区命令终端',
       icon: 'terminal-square',
     },
     entry: 'dist/surface-app/terminal-workspace.js',

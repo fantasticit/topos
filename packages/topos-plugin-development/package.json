@@ -156,7 +156,7 @@
         },
         {
           "id": "workspace-development",
-          "title": "工作区资料",
+          "title": "开发工作台",
           "icon": "folder",
           "slot": "settings",
           "layout": "panel",

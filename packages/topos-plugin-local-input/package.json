@@ -92,14 +92,15 @@
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
           "settingsGroup": "data-security",
-          "settingsOrder": 130
+          "settingsOrder": 130,
+          "description": "配置快捷键、截图设备与本机输入权限。"
         },
         {
           "id": "capture-workspace",
           "title": "截图与交接",
           "icon": "camera",
           "slot": "conversation-tab",
-          "layout": "panel",
+          "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime"

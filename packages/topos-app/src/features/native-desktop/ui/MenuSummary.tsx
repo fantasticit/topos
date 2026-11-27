@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button } from 'antd';
-import { usePreferenceResource } from '@/features/preferences/application/index.js';
+import { useResource as usePreferenceResource } from '@/shared/ui/use-resource.js';
 import type { NativeCall } from '../model/native-port.js';
 import { NativeEmpty, NativeState } from './NativeState.js';
 import styles from './native-desktop.module.css';
-import { runWindowControl } from '@/platform/desktop/window-controls.js';
+import { runWindowControl } from '@/platform/desktop/desktop-system.js';
 
 interface Summary {
   covered: boolean;

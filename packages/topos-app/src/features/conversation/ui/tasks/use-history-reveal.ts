@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { useTaskManagement } from './TaskManagement.js';
-import { useTaskRequest } from './TaskSession.js';
+import { useTaskManagement } from './task-management-context.js';
+import { useTaskRequest } from './task-session-context.js';
 import { historyRowForAnchor, type HistoryRead } from '../../model/history-actions.js';
 export function useHistoryReveal(navigate: ((id: string) => void) | undefined) {
   const management = useTaskManagement();

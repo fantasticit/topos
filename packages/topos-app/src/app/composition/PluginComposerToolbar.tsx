@@ -1,19 +1,19 @@
-import { TaskComposerTools } from '@/features/conversation/ui/tasks/TaskManagement.js';
-import { Popover } from 'antd';
-import { Button } from '@topos/ui/controls.js';
+import { TaskComposerTools } from '@/features/conversation/index.js';
 import { X } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
+import { Button } from '@topos/ui/controls.js';
+import { Popover } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { digestOf } from '@/app/routing/surface-identity.js';
-import { useLatched } from '@/shared/lib/use-latched.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
   type PluginCatalogSurface,
 } from '@/features/capabilities/data/index.js';
 import { iconKeyOf } from '@/shared/lib/agent-identity.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
 import { AgentIcon } from '@/shared/ui/AgentIcon.js';
 
 import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';

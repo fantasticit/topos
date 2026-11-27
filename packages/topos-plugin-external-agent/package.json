@@ -951,9 +951,7 @@
         }
       ],
       "internalTerms": [
-        "外部 Agent",
-        "本机发现",
-        "扫描本机"
+        "外部 Agent"
       ],
       "deferred": [
         {

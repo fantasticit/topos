@@ -1,6 +1,7 @@
+import { t } from '@/shared/i18n/locale.js';
 import { describeTaskFailure } from '../../model/task-error.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTaskRequest } from './TaskSession.js';
+import { useTaskRequest } from './task-session-context.js';
 /** 异步结果绑定当前连接与任务，切换后不把旧作用域结果写回。 */
 export function useTaskResource<T>(method: string, params: Record<string, unknown> = {}) {
   const { call, active } = useTaskRequest();
@@ -23,7 +24,11 @@ export function useTaskResource<T>(method: string, params: Record<string, unknow
       }
       return result;
     } catch (cause) {
-      const message = await describeTaskFailure(call, cause);
+      const message = await describeTaskFailure(
+        call,
+        cause,
+        t('本次操作未完成，请保留当前输入后重试。'),
+      );
       if (at === generation.current && active()) {
         setError(message);
       }
@@ -49,7 +54,11 @@ export function useTaskResource<T>(method: string, params: Record<string, unknow
         await load();
       }
     } catch (cause) {
-      const message = await describeTaskFailure(call, cause);
+      const message = await describeTaskFailure(
+        call,
+        cause,
+        t('本次操作未完成，请保留当前输入后重试。'),
+      );
       if (at === generation.current && active()) {
         setError(message);
       }

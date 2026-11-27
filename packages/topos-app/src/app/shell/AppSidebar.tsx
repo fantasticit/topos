@@ -1,9 +1,5 @@
-import { taskViewSessions } from '@/features/conversation/model/task-view.js';
-import { useTaskManagement } from '@/features/conversation/ui/tasks/TaskManagement.js';
-import { useShellContributions } from './shell-contributions.js';
-import { Popover } from 'antd';
-import { Button } from '@topos/ui/controls.js';
-import type { ReactNode } from 'react';
+import { useTaskManagement } from '@/features/conversation/index.js';
+import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
   CaretDown,
   ChatCircleDots,
@@ -12,24 +8,28 @@ import {
   CircleNotch,
   Clock,
   FunnelSimple,
+  Gear,
   ListChecks,
   MagnifyingGlass,
-  UserCircle,
-  PlusCircle,
-  Gear,
   Plus,
+  PlusCircle,
   SquaresFour,
+  UserCircle,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { useMemo, useEffect, useState, type ComponentType } from 'react';
+import { Button } from '@topos/ui/controls.js';
+import { Popover } from 'antd';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useShellContributions } from './shell-contributions.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js';
+import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { splitAtOrder } from '@/shared/lib/nav-order.js';
 import { byRecency } from '@/shared/lib/recency.js';
-import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
   PRIMARY_NAV,
@@ -40,11 +40,11 @@ import {
   type PrimaryNavId,
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
+import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
 import { TaskListEmpty } from './SidebarTaskLabel.js';
-import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 import { SidebarVersion } from './SidebarVersion.js';
-import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
+import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   catalog: SquaresFour,
@@ -303,8 +303,8 @@ export function AppSidebar(props: {
           {contributions.beforeTasks}
           <section
             className={styles.section}
-            data-task-view-style={management?.view.value?.value.style}
-            data-show-task-time={management?.view.value?.value.fields.includes('time') ?? true}
+            data-task-view-style={management?.view.value?.value?.style}
+            data-show-task-time={management?.view.value?.value?.fields.includes('time') ?? true}
             hidden={management?.mode === 'inbox' && !collapsed}
             style={management?.mode === 'inbox' && !collapsed ? { display: 'none' } : undefined}
           >

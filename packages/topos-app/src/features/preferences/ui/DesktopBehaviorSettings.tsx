@@ -17,7 +17,7 @@ import {
   readFocusGuard,
   requestSafeRestart,
   type FocusGuardState,
-} from '@/platform/desktop/native-settings.js';
+} from '@/platform/desktop/desktop-system.js';
 
 interface Behavior {
   readonly privacy?: { idleEnabled: boolean; idleMinutes: number };

@@ -1,12 +1,12 @@
 import { describeTaskFailure } from '../../model/task-error.js';
 import { t } from '@/shared/i18n/locale.js';
-import { messageImageBlob } from '../../model/message-image.js';
+import { messageImageBlob } from './message-image.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import { Button, Checkbox, Radio, Space, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import type { HistoryRead, MessageAnchor } from '../../model/history-actions.js';
-import { useTaskRequest } from '../tasks/TaskSession.js';
+import { useTaskRequest } from '../tasks/task-session-context.js';
 import styles from './history-actions.module.css';
 
 export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): void }) {
@@ -53,7 +53,9 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       },
       async (cause) => {
         if (active) {
-          setError(await describeTaskFailure(call, cause));
+          setError(
+            await describeTaskFailure(call, cause, t('本次操作未完成，请保留当前输入后重试。')),
+          );
         }
       },
     );
@@ -87,7 +89,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
         setNotice('图片已交给浏览器下载。');
       }
     } catch (cause) {
-      setError(await describeTaskFailure(call, cause));
+      setError(await describeTaskFailure(call, cause, t('本次操作未完成，请保留当前输入后重试。')));
     } finally {
       setBusy(false);
     }

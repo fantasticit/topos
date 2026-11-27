@@ -1,10 +1,14 @@
-import { useCallback } from 'react';
 import { useDesktopLayout } from '@/features/native-desktop/index.js';
-import type { ConversationWorkspaceProps } from './ConversationWorkspace.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { useCallback } from 'react';
 import type { ConversationInspectorState } from './ConversationInspector.js';
 
 export function useConversationLayout(
-  props: ConversationWorkspaceProps,
+  props: {
+    sessionId: string | null;
+    route: string;
+    overlays?: { bridge?: HostBridge | undefined } | undefined;
+  },
   inspector: ConversationInspectorState,
 ) {
   const bridge = props.overlays?.bridge;

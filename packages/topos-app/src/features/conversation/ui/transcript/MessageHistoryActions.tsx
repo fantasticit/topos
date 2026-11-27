@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { useTaskRequest } from '../tasks/TaskSession.js';
+import { useTaskRequest } from '../tasks/task-session-context.js';
 import {
   commitHistory,
   historyMessageFor,
@@ -81,7 +81,13 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
       }
     } catch (cause) {
       if (request.active()) {
-        setError(await describeTaskFailure(request.call, cause));
+        setError(
+          await describeTaskFailure(
+            request.call,
+            cause,
+            t('本次操作未完成，请保留当前输入后重试。'),
+          ),
+        );
       }
     } finally {
       if (request.active()) {
@@ -125,7 +131,13 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
       setOperation(undefined);
     } catch (cause) {
       if (request.active()) {
-        setError(await describeTaskFailure(request.call, cause));
+        setError(
+          await describeTaskFailure(
+            request.call,
+            cause,
+            t('本次操作未完成，请保留当前输入后重试。'),
+          ),
+        );
       }
     } finally {
       if (request.active()) {

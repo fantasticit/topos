@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { ResourcePolicyForm } from './ResourcePolicyForm.js';
 import { Button, Space } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import { usePreferenceResource } from '@/features/preferences/application/index.js';
+import { useResource as usePreferenceResource } from '@/shared/ui/use-resource.js';
 import type { NativeCall, ResourcePolicy } from '../model/native-port.js';
 import { NativeState } from './NativeState.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';

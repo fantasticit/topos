@@ -1,46 +1,21 @@
+import {
+  TaskManagementContext as Context,
+  useTaskManagement,
+  type ViewPreferences,
+  type NavigationPreferences,
+} from './task-management-context.js';
 import type { TaskViewFact } from '../../model/task-view.js';
 import { t } from '@/shared/i18n/locale.js';
 import type { TaskRef, MessageAnchor } from '../../model/history-actions.js';
 import { TaskRecommendation } from './TaskRecommendation.js';
 import { HistoryResendStatus } from '../transcript/HistoryEditor.js';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Dropdown, Tooltip } from 'antd';
 import { SlidersHorizontal, Tag, GitBranch, CaretDown } from '@phosphor-icons/react';
 import { useTaskResource } from './use-task-resource.js';
-import { useTaskSession } from './TaskSession.js';
+import { useTaskSession } from './task-session-context.js';
 import { TaskManagementDialog } from './TaskManagementDialog.js';
 import { TaskOrganizationDialog } from './TaskOrganizationDialog.js';
-export interface ViewPreferences {
-  style: 'list' | 'card';
-  sortBy: 'activity' | 'created';
-  groupBy: 'workspace' | 'date' | 'state' | 'none';
-  fields: string[];
-  filters: { tagIds: string[] };
-}
-export interface NavigationPreferences {
-  orderedContributionRefs: string[];
-  hiddenContributionRefs: string[];
-}
-interface Management {
-  facts: readonly TaskViewFact[];
-  setFacts(value: readonly TaskViewFact[]): void;
-  pendingReveal: { ref: TaskRef; anchor: MessageAnchor } | undefined;
-  setPendingReveal(value: { ref: TaskRef; anchor: MessageAnchor } | undefined): void;
-  revealNotice: string;
-  setRevealNotice(value: string): void;
-  entries: readonly { id: string; title: string }[];
-  setEntries(value: readonly { id: string; title: string }[]): void;
-  view: ReturnType<typeof useTaskResource<{ revision: number; value: ViewPreferences }>>;
-  navigation: ReturnType<
-    typeof useTaskResource<{ revision: number; value: NavigationPreferences }>
-  >;
-  dialog: string;
-  open(value: string): void;
-  mode: 'list' | 'inbox';
-  setMode(value: 'list' | 'inbox'): void;
-}
-const Context = createContext<Management | undefined>(undefined);
-export const useTaskManagement = () => useContext(Context);
 export function TaskManagementProvider({ children }: { children: ReactNode }) {
   const [dialog, open] = useState('');
   const [facts, setFacts] = useState<readonly TaskViewFact[]>([]);

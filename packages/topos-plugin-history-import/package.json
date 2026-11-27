@@ -79,7 +79,8 @@
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
           "settingsGroup": "data-security",
-          "settingsOrder": 70
+          "settingsOrder": 70,
+          "description": "从其他工具导入任务历史，预览后确认写入。"
         }
       ],
       "appActions": [],

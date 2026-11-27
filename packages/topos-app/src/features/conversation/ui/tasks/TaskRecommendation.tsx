@@ -5,7 +5,7 @@ import { Sparkle } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComposerInputTicket } from '@topos/plugin-contract';
 import { useComposerAddress } from '../composer/composer-address.js';
-import { useTaskRequest } from './TaskSession.js';
+import { useTaskRequest } from './task-session-context.js';
 import styles from './task-management.module.css';
 export function TaskRecommendation() {
   const { session, call, active } = useTaskRequest();
@@ -63,7 +63,9 @@ export function TaskRecommendation() {
       setSuggestion({ text: result.result, ticket: current });
     } catch (cause) {
       if (active() && generation.current === at) {
-        setError(await describeTaskFailure(call, cause));
+        setError(
+          await describeTaskFailure(call, cause, t('本次操作未完成，请保留当前输入后重试。')),
+        );
       }
     } finally {
       if (active() && generation.current === at) {

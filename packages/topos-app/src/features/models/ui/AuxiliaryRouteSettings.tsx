@@ -3,7 +3,7 @@ import { Button, Select, Switch } from 'antd';
 import { useEffect, useState } from 'react';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
-import { useTaskRequest } from '@/features/conversation/ui/tasks/TaskSession.js';
+import { useScopedRequest } from '@/shared/ui/ScopedRequest.js';
 interface Route {
   revision: number;
   value: { enabled: boolean; profileIds: string[] };
@@ -19,7 +19,7 @@ export function AuxiliaryRouteSettings({ visible }: { visible: boolean }) {
 }
 function RouteRow(props: { purpose: string; visible: boolean }) {
   const port = useModelSettingsPort();
-  const request = useTaskRequest();
+  const request = useScopedRequest();
   const { run } = port;
   const [route, setRoute] = useState<Route>();
   const [busy, setBusy] = useState(false);

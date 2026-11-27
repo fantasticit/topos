@@ -8,11 +8,11 @@ import {
   type BranchLink,
   type BranchNode,
 } from '../../model/branch-tree.js';
-import { useTaskManagement } from './TaskManagement.js';
+import { useTaskManagement } from './task-management-context.js';
 import { Button, Checkbox, Input, Select, Space, Spin, Switch, Tag, Tree } from 'antd';
 import { useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { useTaskRequest } from './TaskSession.js';
+import { useTaskRequest } from './task-session-context.js';
 import { useTaskResource } from './use-task-resource.js';
 import type { TaskRef, MessageAnchor } from '../../model/history-actions.js';
 import styles from './task-management.module.css';

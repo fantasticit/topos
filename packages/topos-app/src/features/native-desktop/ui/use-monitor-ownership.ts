@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { contentWindow } from '@/platform/desktop/content-window.js';
+import { contentWindow } from '@/platform/desktop/desktop-system.js';
 import type { NativeCall } from '../model/native-port.js';
 import {
   MONITOR_SURFACE,
   moveSurface,
   synchronizeMonitor,
   type SurfaceLease,
-} from './surface-ownership.js';
+} from '../application/surface-ownership.js';
 
 async function revealMonitor(lease: SurfaceLease | null, report: (message: string) => void) {
   if (!lease) {

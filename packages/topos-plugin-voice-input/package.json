@@ -119,8 +119,7 @@
           "layout": "popover",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime",
-          "description": "选择音频文件，转写后审阅并插入当前草稿"
+          "lifecycle": "runtime"
         }
       ],
       "appActions": [],

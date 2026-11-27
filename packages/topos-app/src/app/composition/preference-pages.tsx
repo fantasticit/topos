@@ -1,18 +1,20 @@
-import { LocaleSettings } from '@/features/preferences/ui/LocaleSettings.js';
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { ActionButton, SelectionDialog } from '@topos/ui/v6.js';
-import { defineSettingsPages, type SettingsPageContext } from './settings-registry.js';
-import type { AppSettingsProps } from './app-settings-props.js';
-import { GeneralCenter } from '@/features/preferences/index.js';
-import { UserCenter } from '@/features/preferences/index.js';
-import { PersonalizationCenter } from '@/features/preferences/index.js';
-import { BuiltinToolsCenter } from '@/features/preferences/index.js';
-import { DesktopBehaviorSettings } from '@/features/preferences/index.js';
-import { AppShortcutSettings } from '@/features/preferences/index.js';
-import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
-import { SecurityCenter } from '@/features/security/index.js';
 import { ExecutionResourceSettings } from '@/features/native-desktop/index.js';
 import type { PreferenceCall } from '@/features/preferences/application/index.js';
+import {
+  AppShortcutSettings,
+  BuiltinToolsCenter,
+  DesktopBehaviorSettings,
+  GeneralCenter,
+  LocaleSettings,
+  PersonalizationCenter,
+  UserCenter,
+} from '@/features/preferences/index.js';
+import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
+import { SecurityCenter } from '@/features/security/index.js';
+import { ActionButton, SelectionDialog } from '@topos/ui/v6.js';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import type { AppSettingsProps } from './app-settings-props.js';
+import { defineSettingsPages, type SettingsPageContext } from './settings-registry.js';
 
 type Ports = AppSettingsProps;
 const Context = createContext<Ports | null>(null);
