@@ -36,7 +36,7 @@ function usePorts() {
 function GeneralPage(context: SettingsPageContext) {
   const { ports, call } = usePorts();
   return (
-    <div style={{ display: 'grid', gap: 24 }}>
+    <div style={{ display: 'grid', gap: 'var(--space-settings-section)' }}>
       <LocaleSettings call={call} visible={context.visible} />
       <GeneralCenter
         keepAwake={ports?.keepAwake ?? false}

@@ -1,0 +1,47 @@
+.cards {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--settings-card-surface);
+  color: var(--text-primary);
+  font-size: var(--fs-settings-label);
+  line-height: 1.5;
+}
+.card > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.card > div {
+  min-width: 0;
+}
+.card h2 {
+  font-size: inherit;
+  font-weight: 500;
+  margin: 0;
+}
+.card p {
+  margin: 4px 0 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.card ol,
+.card ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.card ol {
+  list-style: decimal;
+  padding-inline-start: 18px;
+}

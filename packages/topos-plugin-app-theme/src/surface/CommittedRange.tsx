@@ -44,13 +44,15 @@ export function CommittedRange(props: {
     };
   }, []);
   return (
-    <RangeField
-      label={props.label}
-      min={props.min}
-      max={props.max}
-      value={draft}
-      disabled={props.disabled === true || busy}
-      onChange={setDraft}
-    />
+    <div className="committed-range">
+      <RangeField
+        label={props.label}
+        min={props.min}
+        max={props.max}
+        value={draft}
+        disabled={props.disabled === true || busy}
+        onChange={setDraft}
+      />
+    </div>
   );
 }

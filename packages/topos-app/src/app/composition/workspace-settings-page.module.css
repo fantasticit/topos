@@ -1,0 +1,19 @@
+.page {
+  min-width: 0;
+}
+.page h1 {
+  margin: 0;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.page h2 {
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.page h2 svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

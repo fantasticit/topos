@@ -4,6 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
   CaretDown,
+  Plus,
+  FileArrowUp,
+  Desktop,
   Cloud,
   PlugsConnected,
   Stack,
@@ -77,13 +80,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
     <div className={styles.page} aria-busy={state.loading}>
       <SettingsPageActions visible={props.visible}>
         <div className={styles.pageActions}>
-          <ActionButton
-            emphasis="primary"
-            disabled={port.run === undefined}
-            onClick={() => setCreating(true)}
-          >
-            添加来源
-          </ActionButton>
           <Dropdown
             trigger={['click']}
             disabled={port.run === undefined}
@@ -114,66 +110,91 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
       )}
       <div className={styles.split}>
         <aside className={styles.sources} aria-label="模型来源">
-          <div className={styles.sourceHeading}>
-            <span>模型来源</span>
+          <div className={styles.sourceList}>
+            <div className={styles.sourceHeading}>
+              <span>模型来源</span>
+              <ActionButton
+                emphasis="tool"
+                disabled={state.settings === undefined}
+                onClick={() => setSorting(!sorting)}
+              >
+                {sorting ? '完成排序' : '排序'}
+              </ActionButton>
+            </div>
+            <SourceEntry
+              title="全部来源"
+              icon={<Stack size={16} />}
+              count={port.models.length}
+              status="本机模型配置"
+              selected={source.kind === 'all'}
+              onSelect={() => setSource({ kind: 'all' })}
+            />
+            {channels.map((channel, index) => (
+              <div key={channel.id}>
+                <SourceEntry
+                  title={channel.displayName}
+                  icon={<PlugsConnected size={16} />}
+                  count={port.models.filter((one) => one.channelId === channel.id).length}
+                  status={
+                    channel.auth === 'bearer' && !channel.apiKeySet
+                      ? '缺少认证凭据'
+                      : '已配置，连接尚未验证'
+                  }
+                  warning={channel.auth === 'bearer' && !channel.apiKeySet}
+                  selected={source.kind === 'channel' && source.id === channel.id}
+                  onSelect={() => setSource({ kind: 'channel', id: channel.id })}
+                />
+                {sorting ? (
+                  <div className={styles.toolbar}>
+                    <ActionButton
+                      aria-label={`上移${channel.displayName}`}
+                      disabled={busy || index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      上移
+                    </ActionButton>
+                    <ActionButton
+                      aria-label={`下移${channel.displayName}`}
+                      disabled={busy || index === channels.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      下移
+                    </ActionButton>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            <SourceEntry
+              title="托管来源"
+              icon={<Cloud size={16} />}
+              status="未连接"
+              selected={source.kind === 'managed'}
+              onSelect={() => setSource({ kind: 'managed' })}
+            />
+          </div>
+          <div className={styles.sourceFooter}>
             <ActionButton
-              emphasis="tool"
-              disabled={state.settings === undefined}
-              onClick={() => setSorting(!sorting)}
+              icon={<Plus size={14} aria-hidden="true" />}
+              disabled={port.run === undefined}
+              onClick={() => setCreating(true)}
             >
-              {sorting ? '完成排序' : '排序'}
+              添加来源
+            </ActionButton>
+            <ActionButton
+              icon={<FileArrowUp size={14} aria-hidden="true" />}
+              disabled={port.run === undefined}
+              onClick={() => setDialog('file')}
+            >
+              从文件导入
+            </ActionButton>
+            <ActionButton
+              icon={<Desktop size={14} aria-hidden="true" />}
+              disabled={port.run === undefined}
+              onClick={() => setDialog('local')}
+            >
+              从本机应用导入
             </ActionButton>
           </div>
-          <SourceEntry
-            title="全部来源"
-            icon={<Stack size={16} />}
-            count={port.models.length}
-            status="本机模型配置"
-            selected={source.kind === 'all'}
-            onSelect={() => setSource({ kind: 'all' })}
-          />
-          {channels.map((channel, index) => (
-            <div key={channel.id}>
-              <SourceEntry
-                title={channel.displayName}
-                icon={<PlugsConnected size={16} />}
-                count={port.models.filter((one) => one.channelId === channel.id).length}
-                status={
-                  channel.auth === 'bearer' && !channel.apiKeySet
-                    ? '缺少认证凭据'
-                    : '已配置，连接尚未验证'
-                }
-                warning={channel.auth === 'bearer' && !channel.apiKeySet}
-                selected={source.kind === 'channel' && source.id === channel.id}
-                onSelect={() => setSource({ kind: 'channel', id: channel.id })}
-              />
-              {sorting ? (
-                <div className={styles.toolbar}>
-                  <ActionButton
-                    aria-label={`上移${channel.displayName}`}
-                    disabled={busy || index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    上移
-                  </ActionButton>
-                  <ActionButton
-                    aria-label={`下移${channel.displayName}`}
-                    disabled={busy || index === channels.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    下移
-                  </ActionButton>
-                </div>
-              ) : null}
-            </div>
-          ))}
-          <SourceEntry
-            title="托管来源"
-            icon={<Cloud size={16} />}
-            status="未连接"
-            selected={source.kind === 'managed'}
-            onSelect={() => setSource({ kind: 'managed' })}
-          />
         </aside>
         <div className={styles.body}>
           {source.kind === 'managed' ? (

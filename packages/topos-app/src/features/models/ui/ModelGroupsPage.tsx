@@ -1,11 +1,7 @@
-import { useEffect, useState } from 'react';
-import {
-  ActionButton,
-  CollectionShell,
-  DangerConfirmation,
-  SettingsGroup,
-  SettingsRow,
-} from '@topos/ui/v6.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Input } from 'antd';
+import { Plus } from '@phosphor-icons/react';
+import { ActionButton, DangerConfirmation, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { useModelSettings } from '../application/use-model-settings.js';
@@ -20,6 +16,12 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   const state = useModelSettings(port.run, props.visible);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<ModelGroup | null>();
+  const editTrigger = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (editing === undefined) {
+      editTrigger.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const [removing, setRemoving] = useState<ModelGroup>();
   const [preview, setPreview] = useState('');
   const [history, setHistory] = useState<readonly Record<string, unknown>[]>([]);
@@ -57,88 +59,119 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page}>
-      <div className={styles.groupCollection}>
-        <CollectionShell
-          title="已配置的模型组"
-          description="组合已配置的模型，按任务需要选择采用方式。"
-          query={query}
-          onQuery={setQuery}
-          layout="rows"
-          status={collectionStatus(state.loading, state.error, groups.length, shown.length)}
-          error={{ message: state.error, retry: () => void state.reload() }}
-          actions={
-            <ActionButton
-              emphasis="primary"
-              disabled={state.settings === undefined}
-              onClick={() => setEditing(null)}
-            >
-              新建模型组
-            </ActionButton>
-          }
-          empty={{
-            title: '尚无模型组',
-            description: '添加可用候选模型后，才能从任务模型选择器采用。',
+      <p className={styles.groupIntro} hidden={editing !== undefined && editing !== null}>
+        将已配置的模型组合为一个选项，在任务中选择模型组后，按所选策略采用可用模型。
+      </p>
+      <section
+        className={styles.groupSection}
+        aria-label="已配置的模型组"
+        hidden={editing !== undefined && editing !== null}
+      >
+        <div className={styles.groupHeading}>
+          <div>
+            <h2>模型组</h2>
+            <p>组合可用模型，为新任务选择采用方式。</p>
+          </div>
+          <ActionButton
+            aria-label="新建模型组"
+            icon={<Plus size={14} aria-hidden="true" />}
+            disabled={state.settings === undefined}
+            onClick={() => setEditing(null)}
+          >
+            新建
+          </ActionButton>
+        </div>
+        {groups.length > 0 ? (
+          <Input
+            aria-label="搜索模型组"
+            placeholder="搜索模型组"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            allowClear
+          />
+        ) : null}
+        {state.loading && state.settings === undefined ? (
+          <p className={styles.groupCard} role="status">
+            正在读取模型组…
+          </p>
+        ) : null}
+        {state.error !== '' ? (
+          <div className={styles.groupCard} role="alert">
+            {state.error}
+            <ActionButton onClick={() => void state.reload()}>重试</ActionButton>
+          </div>
+        ) : null}
+        {state.error === '' && !(state.loading && state.settings === undefined) ? (
+          <div className={styles.groupCard}>
+            {groups.length === 0 ? (
+              <p role="status">尚无模型组。新建模型组后，可添加已配置的模型。</p>
+            ) : null}
+            {groups.length > 0 && shown.length === 0 ? (
+              <p role="status">没有匹配的模型组。</p>
+            ) : null}
+            {shown.map((group) => (
+              <div key={group.id} className={styles.row}>
+                <div>
+                  <h3>{group.name}</h3>
+                  <p className={styles.muted}>
+                    {strategies[group.strategy]} · {group.members.length} 个候选 ·{' '}
+                    {group.reselection === 'session' ? '任务期间固定' : '每次新输入重选'}
+                  </p>
+                </div>
+                <div className={styles.toolbar}>
+                  <ActionButton
+                    onClick={(event) => {
+                      editTrigger.current = event.currentTarget;
+                      setEditing(group);
+                    }}
+                  >
+                    编辑
+                  </ActionButton>
+                  <ActionButton
+                    onClick={() => {
+                      void perform('model.group.preview', { groupId: group.id }).then(
+                        (raw) => {
+                          const pick = objectOf(raw);
+                          setPreview(
+                            port.models.find((one) => one.id === pick.profileId)?.displayName ??
+                              '当前没有可用候选，请检查来源或编辑模型组。',
+                          );
+                        },
+                        (cause) => setFailure(errorMessage(cause)),
+                      );
+                    }}
+                  >
+                    预览
+                  </ActionButton>
+                  <ActionButton danger onClick={() => setRemoving(group)}>
+                    删除
+                  </ActionButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <p className={styles.groupCaption}>
+          模型组用于这台电脑上的任务。采用方式与候选模型可在模型组中调整；预览不会推进轮转。
+        </p>
+      </section>
+      {editing === undefined || editing === null ? null : (
+        <ModelGroupEditor
+          key={editing.id}
+          inline
+          group={editing}
+          models={port.models}
+          setDirty={props.setDirty}
+          onClose={() => setEditing(undefined)}
+          onSave={async (group) => {
+            await perform('model.group.upsert', {
+              expectedRevision: state.settings?.revision,
+              group,
+            });
+            await state.reload();
           }}
-          detail={
-            editing === undefined || editing === null
-              ? undefined
-              : {
-                  content: (
-                    <ModelGroupEditor
-                      key={editing.id}
-                      inline
-                      group={editing}
-                      models={port.models}
-                      setDirty={props.setDirty}
-                      onClose={() => setEditing(undefined)}
-                      onSave={async (group) => {
-                        await perform('model.group.upsert', {
-                          expectedRevision: state.settings?.revision,
-                          group,
-                        });
-                        await state.reload();
-                      }}
-                    />
-                  ),
-                  onBack: () => setEditing(undefined),
-                }
-          }
-        >
-          {shown.map((group) => (
-            <div key={group.id} className={styles.row}>
-              <div>
-                <h3>{group.name}</h3>
-                <p className={styles.muted}>
-                  {strategies[group.strategy]} · {group.members.length} 个候选 ·{' '}
-                  {group.reselection === 'session' ? '任务期间固定' : '每次新输入重选'}
-                </p>
-              </div>
-              <div className={styles.toolbar}>
-                <ActionButton onClick={() => setEditing(group)}>编辑</ActionButton>
-                <ActionButton
-                  onClick={() => {
-                    void perform('model.group.preview', { groupId: group.id }).then(
-                      (raw) => {
-                        const pick = objectOf(raw);
-                        setPreview(
-                          port.models.find((one) => one.id === pick.profileId)?.displayName ??
-                            '当前没有可用候选，请检查来源或编辑模型组。',
-                        );
-                      },
-                      (cause) => setFailure(errorMessage(cause)),
-                    );
-                  }}
-                >
-                  预览
-                </ActionButton>
-                <ActionButton danger onClick={() => setRemoving(group)}>
-                  删除
-                </ActionButton>
-              </div>
-            </div>
-          ))}
-        </CollectionShell>
-      </div>
+        />
+      )}
       {preview === '' ? null : (
         <div role="status" className={styles.preview}>
           预览：{preview}。预览不会推进轮转。
@@ -149,16 +182,9 @@ export function ModelGroupsPage(props: SettingsPageContext) {
           {failure}
         </div>
       )}
-      <SettingsGroup title="最近选择" description="仅显示实际采用记录，不将预览记作任务选择。">
-        {history.length === 0 ? (
-          <SettingsRow
-            title="暂无采用记录"
-            description="从任务输入区选用模型组后，实际选择会显示在这里。"
-          >
-            {null}
-          </SettingsRow>
-        ) : (
-          history.slice(0, 10).map((one) => (
+      {history.length > 0 ? (
+        <SettingsGroup title="最近选择" description="仅显示实际采用记录，不将预览记作任务选择。">
+          {history.slice(0, 10).map((one) => (
             <SettingsRow
               key={String(one.decisionId)}
               title={groups.find((group) => group.id === one.groupId)?.name ?? '已移除的模型组'}
@@ -170,9 +196,9 @@ export function ModelGroupsPage(props: SettingsPageContext) {
                 · {String(objectOf(one.source).sourceTitle)}
               </span>
             </SettingsRow>
-          ))
-        )}
-      </SettingsGroup>
+          ))}
+        </SettingsGroup>
+      ) : null}
       {editing !== null ? null : (
         <ModelGroupEditor
           key="new"
@@ -208,16 +234,4 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       )}
     </div>
   );
-}
-function collectionStatus(loading: boolean, error: string, total: number, shown: number) {
-  if (loading) {
-    return 'loading';
-  }
-  if (error !== '') {
-    return 'error';
-  }
-  if (total === 0) {
-    return 'empty';
-  }
-  return shown === 0 ? 'no-results' : 'ready';
 }

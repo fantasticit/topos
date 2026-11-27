@@ -1,6 +1,6 @@
 .voice-input-settings {
   display: grid;
-  gap: 24px;
+  gap: var(--space-settings-section);
   min-width: 0;
   max-width: 920px;
   font-family: var(--font);
@@ -32,4 +32,11 @@
 .voice-input-result {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.voice-input-settings .voice-input-notice {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
 }

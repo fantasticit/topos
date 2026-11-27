@@ -167,7 +167,7 @@ export function ProfileCenter(props: {
        * 提示走 `Tooltip` 而不是原生 `title`：后者要停一秒才出来、样式跟着系统走，
        * 而这一格上要说的是"哪天、多少"——那是扫图时随手要看的东西，慢一秒就等于没有。
        */}
-      <section className={styles.section} data-profile-section="tokens">
+      <section className={`${styles.section} ${styles.activityCard}`} data-profile-section="tokens">
         <div className={styles.sectionHead}>
           <h3 className={styles.heading}>Token 活动</h3>
           <span className={styles.scope} data-token-heatmap-scope="">

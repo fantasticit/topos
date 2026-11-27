@@ -109,7 +109,7 @@ export function ShortcutRecorder(props: {
         type="text"
         disabled={value === 'none' || saving || unavailable}
         aria-label={`清除${command.label}快捷键`}
-        icon={<Trash size={16} />}
+        icon={<Trash size={14} aria-hidden="true" />}
         onClick={() => void save('none').catch(() => undefined)}
       />
       <EditorDialog

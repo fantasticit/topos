@@ -1,4 +1,3 @@
-import { SelectionCheck } from './SelectionCheck.js';
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import { ThemeImportDialog } from './ThemeImportDialog.js';
 import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
@@ -61,7 +60,6 @@ function SchemeOption(props: {
               </span>
             ) : null}
           </span>
-          {active ? <SelectionCheck /> : null}
         </span>
         <span className="scheme-name">{label}</span>
       </span>

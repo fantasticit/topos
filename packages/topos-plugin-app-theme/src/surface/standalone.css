@@ -84,7 +84,7 @@ main[data-appearance-theme-context] section h2 {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 20px;
 }
 .scheme-option.ant-btn,
 .scheme-option.ant-btn:hover,
@@ -107,17 +107,19 @@ main[data-appearance-theme-context] section h2 {
 .scheme-preview-frame {
   position: relative;
   display: block;
-  border-radius: 8px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 12px;
 }
 .scheme-option[data-active='true'] .scheme-preview-frame {
-  outline: 2px solid hsl(var(--brand));
-  outline-offset: 2px;
+  border-color: hsl(var(--brand));
 }
-.scheme-option:hover .scheme-preview-frame {
-  box-shadow: 0 0 0 1px hsl(var(--border));
+.scheme-option:not([data-active='true']):hover .scheme-preview-frame {
+  border-color: var(--border-subtle);
 }
 .scheme-grid .scheme-option.ant-btn {
-  border: 0;
+  border-width: 1px;
+  border-color: transparent;
   box-shadow: none;
 }
 .scheme-grid .scheme-option.ant-btn:not(:disabled):is(:hover, :active) {
@@ -134,8 +136,8 @@ main[data-appearance-theme-context] section h2 {
 .scheme-preview {
   position: relative;
   display: block;
-  width: 142px;
-  height: 92px;
+  width: 92px;
+  height: 60px;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
@@ -166,55 +168,55 @@ main[data-appearance-theme-context] section h2 {
 .mode-sidebar {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 31px;
+  width: 20px;
   border-inline-end: 1px solid var(--preview-line);
   background: var(--preview-sidebar);
 }
 .mode-sidebar i {
   position: absolute;
-  top: 11px;
-  left: 11px;
-  width: 9px;
-  height: 9px;
+  top: 7px;
+  left: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--preview-ink);
   opacity: 0.55;
 }
 .mode-sidebar b {
   position: absolute;
-  top: 28px;
-  left: 8px;
-  width: 15px;
-  height: 3px;
+  top: 18px;
+  left: 5px;
+  width: 10px;
+  height: 2px;
   border-radius: 2px;
   background: var(--preview-ink);
   opacity: 0.3;
 }
 .mode-sidebar b:last-child {
-  top: 36px;
-  width: 12px;
+  top: 23px;
+  width: 8px;
 }
 .mode-bubble {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 46px;
-  height: 11px;
-  border-radius: 5px;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 7px;
+  border-radius: 3px;
   background: var(--preview-ink);
   opacity: 0.22;
 }
 .mode-lines {
   position: absolute;
-  top: 32px;
-  left: 43px;
-  width: 77px;
+  top: 21px;
+  left: 28px;
+  width: 50px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 .mode-lines i {
-  height: 3px;
+  height: 2px;
   border-radius: 2px;
   background: var(--preview-ink);
   opacity: 0.45;
@@ -227,20 +229,21 @@ main[data-appearance-theme-context] section h2 {
 }
 .mode-input {
   position: absolute;
-  left: 40px;
-  right: 9px;
-  bottom: 9px;
-  height: 17px;
+  left: 26px;
+  right: 6px;
+  bottom: 6px;
+  height: 11px;
   border: 1px solid var(--preview-line);
-  border-radius: 9px;
+  border-radius: 6px;
   background: var(--preview-field);
 }
 .mode-input i {
   position: absolute;
-  right: 3px;
-  top: 4px;
-  width: 7px;
-  height: 7px;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--preview-ink);
 }
