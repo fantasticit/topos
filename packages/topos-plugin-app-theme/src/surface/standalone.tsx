@@ -1,4 +1,5 @@
 import { MediaSettings } from './MediaSettings.js';
+import { DockIconSettings } from './DockIconSettings.js';
 import {
   ActionButton as Button,
   ChoiceStrip,
@@ -78,6 +79,11 @@ function AppearanceSurface(props: {
   readonly inheritHostTheme: boolean;
 }) {
   const hostScheme = useColorScheme();
+  const dockCall = useCallback(
+    (capability: string, input?: Readonly<Record<string, unknown>>) =>
+      props.client.call(capability, input),
+    [props.client],
+  );
   const [system, setSystem] = useState(systemScheme);
   const [snapshot, setSnapshot] = useState<AppearanceSurfaceSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +212,7 @@ function AppearanceSurface(props: {
           />
         )}
         <MediaSettings client={props.client} />
+        <DockIconSettings call={dockCall} />
         <TypographySection
           current={current}
           translucencyAvailable={snapshot.translucencyAvailable}

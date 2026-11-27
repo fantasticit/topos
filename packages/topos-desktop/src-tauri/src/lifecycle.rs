@@ -10,6 +10,8 @@ use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 pub(super) fn request_exit(app: AppHandle, restart: bool) {
   if CHECKING.swap(true, Ordering::SeqCst) { return; }
   tauri::async_runtime::spawn(async move {
+    // 位置元数据尽力写入；服务失联不能使退出检查无限等待。
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), super::content_placement::flush(&app)).await;
     if let Err(message) = guarded_exit(&app, restart, false).await {
       let _ = app.emit("desktop-lifecycle-blocked", &message);
       super::show_main_window(app.clone());

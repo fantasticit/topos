@@ -12,5 +12,13 @@ import './shared/ui/markdown.css';
 
 const root = document.getElementById('root');
 if (root !== null) {
-  createRoot(root).render(isStatusWindow() ? <TaskStatusWindow /> : <App />);
+  const summary = new URLSearchParams(window.location.search).get('desktopSurface') === 'summary';
+  const content = new URLSearchParams(window.location.search).get('desktopSurface') === 'content';
+  createRoot(root).render(
+    summary || content || isStatusWindow() ? (
+      <TaskStatusWindow summary={summary} content={content} />
+    ) : (
+      <App />
+    ),
+  );
 }

@@ -9,7 +9,7 @@ export interface WindowIdentityPort {
 /** 同一控制连接串行登记/发布/确认；恢复时不复用旧检查点。 */
 export async function attachWindowLifecycle(
   bridge: HostBridge,
-  kind: 'main' | 'status',
+  kind: 'main' | 'status' | 'content',
   edits: WindowEditState,
   identities: WindowIdentityPort,
   onError: (error: unknown) => void,

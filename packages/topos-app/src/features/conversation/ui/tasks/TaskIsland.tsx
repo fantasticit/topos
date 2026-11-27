@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { TaskAttention } from '@/features/native-desktop/index.js';
 import { X, ArrowSquareOut } from '@phosphor-icons/react';
 import { useStatusWindow } from '@/platform/desktop/desktop-system.js';
 import { fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
@@ -264,8 +273,20 @@ export function TaskIslandSettings() {
     </div>
   );
 }
-function TaskStatusList({ items }: { items: readonly Item[] }) {
+function TaskStatusList({
+  items,
+  approvals = false,
+}: {
+  items: readonly Item[];
+  approvals?: boolean;
+}) {
   const runtime = useTaskRuntime();
+  const bridge = runtime.bridge;
+  const call = useCallback(
+    (method: string, params?: Record<string, unknown>) =>
+      bridge ? bridge.call(method, params) : Promise.reject(new Error('后台服务未连接。')),
+    [bridge],
+  );
   return (
     <ul className={styles.items}>
       {items.map((item) => (
@@ -284,6 +305,16 @@ function TaskStatusList({ items }: { items: readonly Item[] }) {
           >
             {item.state === 'needs-input' ? '处理' : '查看'}
           </ActionButton>
+          {approvals && item.state === 'needs-input' ? (
+            <TaskAttention
+              key={`${item.sessionId}:${item.statusRevision}`}
+              call={call}
+              workspaceId={item.workspaceId}
+              sessionId={item.sessionId}
+              revision={item.statusRevision}
+              onOpen={() => runtime.open(item.workspaceId, item.sessionId)}
+            />
+          ) : null}
         </li>
       ))}
     </ul>
@@ -324,7 +355,7 @@ function TaskIsland() {
   );
 }
 
-/** 独立窗口只消费统一投影，不装配任务编辑或审批动作。 */
+/** 独立窗口消费统一投影，仅完整的单次只读请求允许就地确认。 */
 export function TaskIslandWindowContents() {
   const island = useContext(Context);
   return (
@@ -339,7 +370,7 @@ export function TaskIslandWindowContents() {
       {island.snapshot?.incompleteWorkspaceIds.length ? (
         <p role="status">部分工作区暂不可读取。</p>
       ) : null}
-      <TaskStatusList items={island.notices.map((notice) => notice.item)} />
+      <TaskStatusList items={island.notices.map((notice) => notice.item)} approvals />
     </section>
   );
 }

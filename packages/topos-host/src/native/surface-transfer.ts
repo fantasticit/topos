@@ -74,6 +74,13 @@ export class SurfaceTransferRegistry {
       moving: this.transfers.size,
     };
   }
+  pending(owner: object, windowId: string) {
+    this.expire();
+    this.ready(owner, windowId);
+    return [...this.transfers.values()]
+      .filter((entry) => entry.target === windowId)
+      .map((entry) => ({ token: entry.token, surfaceRef: entry.ref }));
+  }
   private require(token: string) {
     const transfer = this.transfers.get(token);
     if (transfer === undefined) {

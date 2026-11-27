@@ -37,6 +37,8 @@ mod native_ports;
 mod focus_guard;
 #[path = "content-window.rs"]
 mod content_window;
+#[path = "content-placement.rs"]
+mod content_placement;
 #[path = "window-lifecycle.rs"]
 mod window_lifecycle;
 mod lifecycle;
@@ -47,6 +49,8 @@ mod system_preferences;
 mod file_dialogs;
 #[path = "status-window.rs"]
 mod status_window;
+#[path = "summary-window.rs"]
+mod summary_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
@@ -85,6 +89,12 @@ use daemon::{
 use quit::{OpenRequest, QuitGate, QuitHost};
 
 const INVOKE_ALLOWLIST: &[&str] = &[
+  "desktop_summary_ready",
+  "desktop_safe_restart",
+  "desktop_content_window_reveal",
+  "desktop_content_window_discard",
+  "desktop_content_window_target",
+  "desktop_content_window_show",
   "desktop_content_window_create",
   "desktop_window_identity_read",
   "desktop_window_identity_remember",
@@ -117,7 +127,19 @@ const INVOKE_ALLOWLIST: &[&str] = &[
 ];
 
 #[tauri::command]
-async fn desktop_content_window_create(app: AppHandle) -> Result<String, String> { content_window::create(&app).await }
+async fn desktop_content_window_create(app: AppHandle, surface_ref: Option<String>) -> Result<String, String> { content_window::create(&app, surface_ref.unwrap_or_else(|| "content".into())).await }
+#[tauri::command]
+fn desktop_summary_ready(window: tauri::WebviewWindow) -> Result<(), String> { summary_window::ready(window) }
+#[tauri::command]
+fn desktop_safe_restart(app: AppHandle) { lifecycle::request_exit(app, true); }
+#[tauri::command]
+async fn desktop_content_window_target(app: AppHandle, label: String) -> Result<String, String> { content_window::target(&app, label).await }
+#[tauri::command]
+fn desktop_content_window_show(window: tauri::WebviewWindow) -> Result<(), String> { content_window::show(window) }
+#[tauri::command]
+fn desktop_content_window_reveal(app: AppHandle, window_id: String) -> Result<(), String> { content_window::reveal(app, window_id) }
+#[tauri::command]
+async fn desktop_content_window_discard(app: AppHandle, label: String) -> Result<(), String> { content_window::discard(app, label).await }
 
 #[tauri::command]
 fn desktop_window_identity_read(window: tauri::WebviewWindow) -> Result<Option<window_lifecycle::WindowIdentity>, String> { window_lifecycle::read(&window) }
@@ -1953,14 +1975,16 @@ fn reveal_main_window(app: &AppHandle) {
 }
 
 fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
+  let summary = MenuItem::with_id(app, "summary", "任务摘要", true, None::<&str>)?;
   let open = MenuItem::with_id(app, "open", "打开梅莉", true, None::<&str>)?;
   let quit = MenuItem::with_id(app, "quit", "退出梅莉", true, None::<&str>)?;
-  let menu = Menu::with_items(app, &[&open, &quit])?;
+  let menu = Menu::with_items(app, &[&summary, &open, &quit])?;
   let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("梅莉");
   let theme = app.get_webview_window("main").and_then(|window| window.theme().ok()).unwrap_or(tauri::Theme::Light);
   tray = tray.icon(tray_icon::image(theme)).icon_as_template(cfg!(target_os = "macos"));
   tray
     .on_menu_event(|app, event| match event.id().as_ref() {
+      "summary" => { if let Err(error) = summary_window::open(app) { eprintln!("摘要窗口未能打开：{error}"); } },
       "open" => show_main_window(app.clone()),
       "quit" => quit_app(app),
       _ => {}
@@ -2029,6 +2053,12 @@ pub fn run() {
     .plugin(shortcuts::plugin())
     .invoke_handler(tauri::generate_handler![
       desktop_content_window_create,
+      desktop_summary_ready,
+      desktop_safe_restart,
+      desktop_content_window_reveal,
+      desktop_content_window_discard,
+      desktop_content_window_target,
+      desktop_content_window_show,
       desktop_window_identity_read,
       desktop_window_identity_remember,
       desktop_dock_state,
@@ -2125,7 +2155,16 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
-      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); }
+      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); content_placement::forget(window.label()); }
+      if window.label() == "desktop-summary" {
+        if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
+        if matches!(event, WindowEvent::Focused(false)) { let _ = window.hide(); }
+      }
+      if window.label().starts_with("content-") {
+        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
+        if matches!(event, WindowEvent::CloseRequested { .. }) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
+        if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
+      }
       if window.label() != "main" {
         return;
       }

@@ -19,6 +19,10 @@ export const PANE_RESIZE_HANDLE_WIDTH = 8;
 export const PANE_RESIZE_KEY_STEP = 24;
 
 export interface PaneResizeOptions {
+  /** 布局重置时恢复缺省宽度，不卸载面板与其编辑内容。 */
+  readonly resetRevision?: number;
+  /** 指针放开或键盘调节结束时保存实际比例，拖动中不写存储。 */
+  readonly onCommit?: ((width: number, available: number) => void) | undefined;
   /** 宽度写进哪个 CSS 变量。调用方的样式表用 `var(...)` 读它。 */
   readonly variable: string;
   /** 分隔条的类名。两处的类都 `composes` 同一份（`pane-resize.module.css`）。 */
@@ -79,6 +83,9 @@ export interface PaneResize {
  */
 export function usePaneResize(options: PaneResizeOptions): PaneResize {
   const [width, setWidth] = useState<number | undefined>(options.initial);
+  useEffect(() => {
+    setWidth(options.initial);
+  }, [options.resetRevision, options.initial]);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   /**
    * 面板此刻实际多宽。
@@ -185,6 +192,7 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
         if (startRef.current?.pointerId === event.pointerId) {
           startRef.current = null;
           event.currentTarget.releasePointerCapture?.(event.pointerId);
+          options.onCommit?.(currentWidth(), content?.clientWidth ?? 0);
         }
       }}
       onPointerCancel={() => {
@@ -203,6 +211,11 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
         } else if (event.key === 'End') {
           event.preventDefault();
           resizeTo(maximumWidth());
+        }
+      }}
+      onKeyUp={(event) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+          options.onCommit?.(currentWidth(), content?.clientWidth ?? 0);
         }
       }}
     />

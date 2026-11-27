@@ -21,6 +21,7 @@ import type {
   WorkspaceFileOpenRequest,
 } from '@/features/workspaces/model/index.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
+import { ProcessMonitor } from '@/features/native-desktop/index.js';
 import styles from '@/shared/ui/layout.module.css';
 
 import {
@@ -42,7 +43,8 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'files' | 'browser' | 'file-preview' | `plugin:${string}`;
+export type InspectorTabId =
+  'monitor' | 'resources' | 'files' | 'browser' | 'file-preview' | `plugin:${string}`;
 
 function pluginTabId(surface: PluginCatalogSurface): InspectorTabId {
   return `plugin:${surface.pluginId}:${surface.id}`;
@@ -146,6 +148,7 @@ export function useConversationInspector(props: {
       activeTab === 'monitor' ||
       activeTab === 'files' ||
       activeTab === 'browser' ||
+      activeTab === 'resources' ||
       pluginTabAvailable ||
       (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
@@ -270,7 +273,23 @@ export function ConversationInspector(props: {
   /** 关右栏、离开对话页时为真：整列隐藏而不卸载，插件分区保留（A 类）。 */
   readonly hidden?: boolean | undefined;
 }) {
+  const bridge = props.sections?.bridge;
+  const call = useCallback(
+    (method: string, params?: Record<string, unknown>) =>
+      bridge ? bridge.call(method, params) : Promise.reject(new Error('后台服务未连接。')),
+    [bridge],
+  );
   const tabs: InspectorTab[] = [
+    {
+      id: 'resources',
+      label: '资源',
+      panel: (
+        <ProcessMonitor
+          call={call}
+          visible={props.state.activeTab === 'resources' && props.hidden !== true}
+        />
+      ),
+    },
     {
       id: 'monitor',
       label: '任务监控',
@@ -423,8 +442,11 @@ export function ConversationInspector(props: {
             aria-labelledby={`inspector-tab-${tab.id}`}
             hidden={props.state.activeTab !== tab.id}
           >
-            {/* 列隐藏时只留「任务监控」（插件分区在里面保留）；文件、网页预览等照旧随关闭卸下。 */}
-            {props.hidden === true && tab.id !== 'monitor' && !tab.id.startsWith('plugin:')
+            {/* 通用监控保留交接连接，列隐藏时停止采样；文件、网页预览照旧随关闭卸下。 */}
+            {props.hidden === true &&
+            tab.id !== 'monitor' &&
+            tab.id !== 'resources' &&
+            !tab.id.startsWith('plugin:')
               ? null
               : tab.panel}
           </div>

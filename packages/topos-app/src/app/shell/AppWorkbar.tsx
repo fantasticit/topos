@@ -23,6 +23,8 @@ export interface WorkbarOverlayAction {
   readonly icon: string;
   readonly open: boolean;
   readonly onToggle: () => void;
+  readonly label?: string;
+  readonly disabled?: boolean;
 }
 
 /**
@@ -149,7 +151,7 @@ export function AppWorkbar(props: {
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
             {props.overlayActions?.map((action) => {
-              const label = `${action.open ? '关闭' : '打开'}${action.title}`;
+              const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (
                 <Tooltip key={action.id} title={label} placement="bottom">
                   <Button
@@ -159,6 +161,7 @@ export function AppWorkbar(props: {
                     data-conversation-overlay-toggle={action.id}
                     aria-label={label}
                     aria-pressed={action.open}
+                    disabled={action.disabled ?? false}
                     onClick={action.onToggle}
                   >
                     <PluginSurfaceIcon name={action.icon} size={18} />

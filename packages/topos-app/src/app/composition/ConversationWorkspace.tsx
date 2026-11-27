@@ -55,6 +55,7 @@ import {
 } from '@/features/conversation/index.js';
 import { useLiveInstancePortOf } from './use-live-instance-port.js';
 import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
+import { useConversationLayout } from './use-conversation-layout.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
@@ -322,6 +323,9 @@ function liveInstanceInputOf(
 function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | undefined) {
   return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
+function LayoutNotice({ message }: { message: string }) {
+  return message ? <p role="alert">{message}</p> : null;
+}
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   return (
@@ -371,14 +375,16 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
     catalog: props.overlays?.catalog,
   });
   const overlays = useConversationOverlays(props);
+  const layout = useConversationLayout(props, inspector);
   const baseHeader = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
-    overlayActions: overlays.actions,
+    overlayActions: [...overlays.actions, ...layout.actions],
   });
   const header = (
     <>
       {baseHeader}
+      <LayoutNotice message={layout.error} />
       <TaskActionsForSession sessionId={props.sessionId} current={props.current} />
     </>
   );
@@ -393,7 +399,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const resizable = inspectorVisible && !inspector.compact;
   /** 窄屏覆盖层盖满对话列时，被盖住的那一列摘出键盘与读屏序列；宽屏不摘。 */
   const overlay = useInspectorOverlayFocus(inspectorVisible, inspector.compact);
-  const resize = useTranscriptPreviewResize();
+  const resize = useTranscriptPreviewResize(layout.resetKey, layout.saveRatio);
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
   const launchpad = props.composerPlacement === 'launchpad';
@@ -447,7 +453,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
            */
           data-transcript-preview-resizable={String(resizable)}
           {...overlay.workArea}
-          style={resize.style}
+          style={{ ...layout.style, ...resize.style }}
         >
           <div
             className={styles.conversationColumn}

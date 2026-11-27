@@ -10,6 +10,77 @@ async function rpc(host: Parameters<typeof dispatchControl>[0], method: string, 
   return result.result as Record<string, unknown>;
 }
 describe('原生能力控制面', () => {
+  it('原生位置入口可持久化并按当前显示器恢复', async () => {
+    await withPreferenceHost(async (host) => {
+      const screen = { x: 0, y: 24, width: 1920, height: 1056, scale: 1, displayRef: 'display' };
+      const placement = {
+        x: 1500,
+        y: 800,
+        width: 1000,
+        height: 720,
+        scale: 1,
+        displayRef: 'display',
+        screen,
+      };
+      await rpc(host, 'desktop.placement.save', {
+        surfaceRef: 'surface',
+        expectedRevision: 0,
+        placement,
+      });
+      expect(
+        (await rpc(host, 'desktop.placement.read', { surfaceRef: 'surface' })).placement,
+      ).toEqual(placement);
+      expect(
+        (
+          await rpc(host, 'desktop.placement.restore', {
+            surfaceRef: 'surface',
+            displays: [screen],
+          })
+        ).placement,
+      ).toEqual({ x: 920, y: 360, width: 1000, height: 720 });
+    });
+  });
+  it('真实控制入口只向目标窗口提供待接工作面', async () => {
+    await withPreferenceHost(async (host) => {
+      const source = await rpc(host, 'desktop.windows.register', { kind: 'main' });
+      const target = await rpc(host, 'desktop.windows.register', { kind: 'content' });
+      const privacy = await rpc(host, 'desktop.privacy.read');
+      for (const windowId of [source.windowId, target.windowId]) {
+        await rpc(host, 'desktop.windows.checkpoint', {
+          windowId,
+          revision: 0,
+          dirty: false,
+          composing: false,
+          pendingWrites: 0,
+        });
+        await rpc(host, 'desktop.windows.ready', {
+          windowId,
+          privacyGeneration: privacy.generation,
+          covered: privacy.phase === 'covered',
+          themeReady: true,
+        });
+      }
+      const lease = await rpc(host, 'desktop.surfaces.register', {
+        windowId: source.windowId,
+        surfaceRef: 'native-resource-monitor',
+      });
+      const transfer = await rpc(host, 'desktop.surfaces.transfer', {
+        surfaceRef: lease.surfaceRef,
+        sourceWindowId: source.windowId,
+        targetWindowId: target.windowId,
+        generation: lease.generation,
+      });
+      expect(await rpc(host, 'desktop.surfaces.pending', { windowId: source.windowId })).toEqual(
+        [],
+      );
+      expect(await rpc(host, 'desktop.surfaces.pending', { windowId: target.windowId })).toEqual([
+        { token: transfer.token, surfaceRef: lease.surfaceRef },
+      ]);
+      expect((await rpc(host, 'desktop.surfaces.accept', { token: transfer.token })).windowId).toBe(
+        target.windowId,
+      );
+    });
+  });
   it('布局持久化使用修订并可撤销，非法分屏不写盘', async () => {
     await withPreferenceHost(async (host) => {
       const root = { kind: 'pane', surfaceRef: 'content-a' };

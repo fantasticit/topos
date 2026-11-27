@@ -12,11 +12,25 @@ import {
 } from '../application/use-preference-resource.js';
 import { PreferenceState } from './PreferenceState.js';
 import styles from './preferences-v6.module.css';
+import { useEffect, useState } from 'react';
+import {
+  readFocusGuard,
+  requestSafeRestart,
+  type FocusGuardState,
+} from '@/platform/desktop/native-settings.js';
 
 interface Behavior {
   readonly privacy?: { idleEnabled: boolean; idleMinutes: number };
   readonly startup?: { page: 'resume' | 'new-task' };
   readonly windowBehavior?: { focusGuardRequested: boolean };
+}
+function focusDescription(focus: FocusGuardState | null) {
+  if (!focus?.supported) {
+    return '当前环境不支持此项窗口行为。';
+  }
+  return focus.requiresRestart
+    ? '已保存，下次安全重启后生效。'
+    : '首次点击只激活窗口，避免触发窗口内操作。';
 }
 export function DesktopBehaviorSettings(props: {
   call: PreferenceCall;
@@ -30,9 +44,23 @@ export function DesktopBehaviorSettings(props: {
     props.visible,
   );
   const privacy = resource.value?.privacy ?? { idleEnabled: false, idleMinutes: 5 };
+  const [focus, setFocus] = useState<FocusGuardState | null>(null);
+  const [restartError, setRestartError] = useState('');
+  const refreshFocus = () =>
+    readFocusGuard()
+      .then(setFocus)
+      .catch(() => setFocus(null));
+  useEffect(() => {
+    if (props.visible) {
+      void refreshFocus();
+    }
+  }, [props.visible]);
   const save = (patch: Partial<Behavior>) =>
     void resource
-      .execute(() => props.call('desktop.behavior.save', { patch }))
+      .execute(async () => {
+        await props.call('desktop.behavior.save', { patch });
+        await refreshFocus();
+      })
       .catch(() => undefined);
   return (
     <div className={styles.page}>
@@ -40,16 +68,37 @@ export function DesktopBehaviorSettings(props: {
       {resource.value === null ? null : (
         <>
           <SettingsGroup title="窗口与任务" id="window">
+            {restartError ? <p role="alert">{restartError}</p> : null}
+            {focus?.requiresRestart ? (
+              <SettingsRow
+                title="窗口行为待生效"
+                description="重启前会检查任务和未保存内容；运行中的任务可保留在后台。"
+              >
+                <ActionButton
+                  onClick={() =>
+                    void requestSafeRestart().catch(() =>
+                      setRestartError('重启检查未能开始，请恢复连接后重试。'),
+                    )
+                  }
+                >
+                  安全重启
+                </ActionButton>
+              </SettingsRow>
+            ) : null}
             <SettingsRow title="任务状态提醒" description="查看运行与待确认事项。">
               <ActionButton onClick={() => props.navigate('task-island')}>
                 配置状态浮窗
               </ActionButton>
             </SettingsRow>
-            <SettingsRow
-              title="切回窗口时防止误触"
-              description="当前窗口桥尚未提供此项的有效状态，暂不可修改。"
-            >
-              <Switch aria-label="切回窗口时防止误触" checked={false} disabled />
+            <SettingsRow title="切回窗口时防止误触" description={focusDescription(focus)}>
+              <Switch
+                aria-label="切回窗口时防止误触"
+                checked={resource.value.windowBehavior?.focusGuardRequested ?? false}
+                disabled={!focus?.supported || resource.saving}
+                onChange={(focusGuardRequested) =>
+                  save({ windowBehavior: { focusGuardRequested } })
+                }
+              />
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup title="离开电脑时" id="privacy">

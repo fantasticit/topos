@@ -4,6 +4,8 @@
 
 本次仅设计；下述新增文件、RPC、类型、行为用例均为后续实现任务，不代表当前已有能力。只读源码能够确认机制，不能证明真机行为。主要界面及状态见 [UX 索引](ux/index.md)，影响实现的开放决定见 [待裁决](open-questions.md)。
 
+2026-11-27 更新：能力层已另行实施并汇入集成分支；本轮只做真实组件 gallery 初稿。旧独立 HTML 已删除，入口与状态以 [UX 索引](ux/index.md) 为准。按本轮用户指令，gallery 默认使用确定性本地样例展示主态，生产数据来源约束保持不变。浏览器亮暗对照评审仍待指挥执行。
+
 ## 证据与设计依据
 
 参考根 C = `/tmp/topos-cindy-ux-reference/apps/desktop/src/`；下文 `M/` 为 C 下 `main/`，`R/` 为 `renderer/`。Cindy 截图根为用户指定 `scratchpad/device/cindy/`，已看 `settings-general-dark.png`、`settings-appearance-dark.png`、`settings-agent-island-dark.png`。截图集没有菜单栏展开、进程监视器、分屏或离开守卫实机图；这些页面依据源码设计，不声称像素对等。
@@ -91,7 +93,7 @@ type PreparedLifecycle = {
 
 **归属／作用域／存储**：平台中性 UI 承载原语＋host 协调；内容 owner 持有正文、保存及草稿。单次导航针对当前 surface；退出覆盖全窗。checkpoint 只在内存，草稿使用各 owner 已有 schema，不另存正文副本。
 
-**入口与状态**：所有路由、设置分类、关闭按钮、快捷键及副窗回收统一经过共享契约。clean 直接继续；dirty 显示 `ux/leave-restart.html?view=leave`，首焦点在“返回编辑”；saving 禁重复提交，error 保留内容及可重试入口。Esc=取消离开，焦点回原输入；不支持 save 的 owner 只提供放弃/返回，不出现假保存。
+**入口与状态**：所有路由、设置分类、关闭按钮、快捷键及副窗回收统一经过共享契约。clean 直接继续；dirty 显示 `/gallery/q5-native-preview.html?view=leave`，首焦点在“返回编辑”；saving 禁重复提交，error 保留内容及可重试入口。Esc=取消离开，焦点回原输入；不支持 save 的 owner 只提供放弃/返回，不出现假保存。
 
 **失败／取消／恢复／降级**：保存响应落后输入 revision 就重检；窗口未响应不销毁。缺 guard 的可编辑贡献标记覆盖缺失，禁止安全关闭的放行，不误报“已保存”；只读 surface 无需伪造参与者。崩溃恢复只读 owner 已提交草稿。
 
@@ -105,7 +107,7 @@ type PreparedLifecycle = {
 
 **归属／数据／作用域**：host 复用 `restart-readiness.ts`，壳持有原生退出/重启出口。`desiredSwallowActivationClick` 与 `effectiveSwallowActivationClick` 分开，本机用户偏好持久化；实际生效值以原生确认回执为准。安全令牌只在内存，覆盖全部受信窗口与后台服务。
 
-**入口／状态**：设置→通用→应用行为，重启提示有“检查并重启”；菜单退出、维护和更新同入口。设置保存→待重启→检查→blocked（可定位）或 prepared→真实重启；没有成功重启回执不写“已重启”。`ux/leave-restart.html` 同屏设计；防误触见通用初稿。
+**入口／状态**：设置→通用→应用行为，重启提示有“检查并重启”；菜单退出、维护和更新同入口。设置保存→待重启→检查→blocked（可定位）或 prepared→真实重启；没有成功重启回执不写“已重启”。`/gallery/q5-native-preview.html?view=leave` 同屏设计；防误触见通用初稿。
 
 **失败／取消／恢复／降级**：遵循共享屏障。只读查询不能代替 prepare；缺生产参与者阻止重启并给重试/定位。macOS 构造期设置需统一重建/重启后确认；Windows 实现未确认，能力位 false 时说明当前不可用，不保存假有效值；不在 DOM 用“忽略第一下任意点击”模拟原生语义。
 
@@ -123,7 +125,7 @@ type PreparedLifecycle = {
 
 **失败／取消／恢复／降级**：失败保留原布局和草稿、销毁未接管目标。拖动取消不写盘。显示器移除时约束到可用工作区；丢失贡献显示可关闭的“内容当前不可用”条目，可见空间回流，保留可恢复引用。窄窗不压扁双列，临时单列页签，不覆盖保存的宽窗布局。重置先走 G26，并备份上一布局供撤销；不会删除内容数据。
 
-**接口／验收**：依 G26/G47/G53；Q1/Q3 surface 通过公开贡献登记。测一次移窗只有一个可编辑实例、移窗在途退出阻止、目标崩溃回滚、撤销恢复、缺贡献、跨屏缩放、窄窗键盘操作；截图见 `ux/window-layout.html`（无任务时保留空工作面）。
+**接口／验收**：依 G26/G47/G53；Q1/Q3 surface 通过公开贡献登记。测一次移窗只有一个可编辑实例、移窗在途退出阻止、目标崩溃回滚、撤销恢复、缺贡献、跨屏缩放、窄窗键盘操作；初稿入口见 `/gallery/q5-native-preview.html?view=split`（无任务时保留空工作面）。
 
 **任务／文件**：app 新 `src/features/window-layout/{model/layout-tree,model/layout-transfer,application/layout-controller}.ts`、`ui/WindowLayout.tsx`；host `src/desktop-window-registry.ts`；壳 `src-tauri/src/content-window.rs`；复用 `window_rescue.rs`。公开可移窗贡献类型入 plugin-ui-api。树与转移逻辑镜像行为测试，不测 CSS。
 
@@ -133,7 +135,7 @@ type PreparedLifecycle = {
 
 **归属／数据／存储**：host 通用受控进程策略，不进入 core 业务；协作规模属于相应既有插件（平台不得有专名或字段特判）。`ExecutionPolicy {revision,maxConcurrentCommands:number|null,priority:normal|low|lowest,capToolchainThreads:boolean}`；插件自己持有 `{softLimit,hardLimit,idleReleaseMinutes}` 并由公开设置贡献呈现。设置本机用户级；任务只消费启动时 policyRevision。
 
-**入口／状态**：设置→通用→执行资源；协作设置由贡献入口生成，不能塞进平台通用资源组。loading→ready→draft→applying→ready|failed；未连接时禁写且提供重新读取。默认沿用既有执行器策略，不在升级时自动改档。拟议预设：全速=null并发/normal/不限线程；均衡=min(64,max(2,ceil(核数/2)))/low/限线程；后台=2/lowest/限线程。数字为新策略参数，不是设备或任务样本。并发只接受null或1–64整数；限线程建议normal/low为ceil(核数/2)、lowest为ceil(核数/4)，至少1。线程环境只消费工具链声明，保留已有同名变量，不改应用运行时线程语义，Windows不注入GNU Make参数。均衡根据宿主读出的逻辑核数计算，不能用 navigator 猜；无核数则不提供该预设。保存只提交合法整值；预设三字段原子 patch。`ux/resource-policy.html`。
+**入口／状态**：设置→通用→执行资源；协作设置由贡献入口生成，不能塞进平台通用资源组。loading→ready→draft→applying→ready|failed；未连接时禁写且提供重新读取。默认沿用既有执行器策略，不在升级时自动改档。拟议预设：全速=null并发/normal/不限线程；均衡=min(64,max(2,ceil(核数/2)))/low/限线程；后台=2/lowest/限线程。数字为新策略参数，不是设备或任务样本。并发只接受null或1–64整数；限线程建议normal/low为ceil(核数/2)、lowest为ceil(核数/4)，至少1。线程环境只消费工具链声明，保留已有同名变量，不改应用运行时线程语义，Windows不注入GNU Make参数。均衡根据宿主读出的逻辑核数计算，不能用 navigator 猜；无核数则不提供该预设。保存只提交合法整值；预设三字段原子 patch。`/gallery/q5-native-preview.html?view=resources`。
 
 **失败／恢复／降级**：优先级不支持则报告 effective 与 desired 差异；POSIX 提权受限，切回normal只对新进程生效，不向用户承诺运行中可逆；线程限制仅对已声明支持环境端口的工具链生效，不承诺硬 CPU 配额。并发收缩只阻止新命令，不杀已有进程；协作硬上限收缩也不强杀已有成员。执行器缺能力时明确不支持，不只保存档位。写失败回读权威 revision，旧响应不覆盖新值。
 
@@ -147,7 +149,7 @@ type PreparedLifecycle = {
 
 **归属／数据／作用域**：桌面壳＋发行品牌资源；`DockIconChoice {assetId,revision}`，`DockIconCapability {supported,choices:[{assetId,label,previewDigest}],effectiveAssetId}`。只允许发行随包签名资产，不允许任意路径；本机用户偏好，不同步到任务。
 
-**入口／状态**：设置→外观→Dock 图标，`ux/dock-appearance.html`；loading→ready→applying→ready|failed。现有仅默认资产时显示默认项与“尚无其他可用图标”，不画未经授权的变体。macOS 专属；Windows 文案说明不支持 Dock，保留其他外观设置。
+**入口／状态**：设置→外观→Dock 图标，`/gallery/q5-native-preview.html?view=appearance`；loading→ready→applying→ready|failed。现有仅默认资产时显示默认项与“尚无其他可用图标”，不画未经授权的变体。macOS 专属；Windows 文案说明不支持 Dock，保留其他外观设置。
 
 **失败／取消／恢复／降级**：系统应用失败回滚 confirmed；选择串行化，重启读取并恢复。资源缺失回退默认并说明，不把预览当实际 Dock 成功。额外品牌变体尚未提供，见开放问题 Q5-03。
 
@@ -161,7 +163,7 @@ type PreparedLifecycle = {
 
 **归属／数据／存储**：host 统一事实投影＋壳通知 action。`AttentionEvent {eventId,epoch,revision,scope,kind,requestRef?,expiresAt}`；`RequestRef {requestId,requestRevision,runId}`；`ActionTicket {opaqueId,windowAudience,expiresAt}`，完整授权上下文只在 host。通知正文脱敏，不放完整命令/路径/私密输入。去重短期账本本机用户级，有限时长保留，不存正文；过期后不可借重启重发旧动作。
 
-**入口／状态**：设置→通用→通知；系统提醒默认“查看／处理”，点击回对应任务；可信通用审批且完整依据可展示时浮窗就地处理。系统通知第一期只导航，系统内直接批准/自由回复属 Q5-02 待裁决。`ux/notification-routing.html` 展示权限、出口规则与无请求态。
+**入口／状态**：设置→通用→通知；系统提醒默认“查看／处理”，点击回对应任务；可信通用审批且完整依据可展示时浮窗就地处理。系统通知第一期只导航，系统内直接批准/自由回复属 Q5-02 待裁决。`/gallery/q5-native-preview.html?view=notifications` 展示权限、出口规则与无请求态。
 
 **路由状态**：前台正在看该请求→页内；后台且浮窗已报告可见可交互→浮窗；浮窗不可达→系统通知（有权限）；错误事件总走一次系统提醒；全部出口不可用→应用内待处理中心留存。deliver-pending→delivered→opened/consumed/expired/withdrawn。不能因“已开启浮窗”就提前抑制系统提醒；必须有显示回执。
 
@@ -177,7 +179,7 @@ type PreparedLifecycle = {
 
 **归属／数据／持久化**：host 中性摘要、桌面菜单栏呈现；`DesktopSummary {epoch,revision,observedAt,usage:{dayStart,dayEnd,timeZone,inputTokens?,outputTokens?,cachedTokens?,coverage},tasks:TaskStatusItem[],external:'disconnected'}`。当日按当前本机 IANA 时区区间由宿主计算；没有记录为 empty，采样失败为 unavailable，不能把两者都写0。菜单栏启用偏好本机持久化，摘要只缓存内存、显示 observedAt/过期状态。
 
-**入口／状态**：设置→通用→菜单栏摘要；macOS 状态项打开 `ux/menubar-summary.html`（360px建议宽）。首页有今日 token、任务入口、新建任务；新建只激活主窗输入器，不自动执行。云余量固定“未连接”，不出现余额图或伪账号。Windows 建议托盘摘要复用同投影，见 Q5-04。
+**入口／状态**：设置→通用→菜单栏摘要；macOS 状态项打开 `/gallery/q5-native-preview.html?view=summary`（360px建议宽）。首页有今日 token、任务入口、新建任务；新建只激活主窗输入器，不自动执行。云余量固定“未连接”，不出现余额图或伪账号。Windows 建议托盘摘要复用同投影，见 Q5-04。
 
 **失败／取消／恢复／降级**：loading→ready|empty|partial|stale|disconnected；来源失败保留最近读数并标时间且禁相关危险动作。任务已删返回主窗空工作面；新建走 G26 以免覆盖编辑。摘要关闭停止轮询；隐私开启清空任务标题/数值，仅保留“打开应用”。数据未接时显示未连接而非样本。
 
@@ -191,7 +193,7 @@ type PreparedLifecycle = {
 
 **归属／数据／作用域**：扩现有 host task-status 投影和 Tauri `status-window.rs`；`StatusWindowItem {scope,state,statusRevision,requestRef?,detail?:{title,body,format},allowedActions}`，细节由通用贡献提交并脱敏。窗口位置/启用偏好本机持久，动作与正文不另存；与主窗同用户/任务事实源。
 
-**入口／状态**：设置→任务状态浮窗，位置顶部或右下，可拖动并回到屏幕安全区。`ux/task-window.html`：主态无请求时“暂无待处理事项”，连接缺失“尚未连接任务状态”；运行/排队/等待输入/已完成/失败/已取消/未产出由真实投影穷举。展开后先依据再操作；依据不完整、复杂提问或 owner 不支持就地答复时只“返回任务处理”。
+**入口／状态**：设置→任务状态浮窗，位置顶部或右下，可拖动并回到屏幕安全区。`/gallery/q5-native-preview.html?view=task-window`：主态无请求时“暂无待处理事项”，连接缺失“尚未连接任务状态”；运行/排队/等待输入/已完成/失败/已取消/未产出由真实投影穷举。展开后先依据再操作；依据不完整、复杂提问或 owner 不支持就地答复时只“返回任务处理”。
 
 **失败／取消／恢复／降级**：请求 fetch→ready→submitting→consumed|expired|failed；提交携带完整 scope+requestRevision+actionId，host CAS 一次消费；后到动作显示请求已处理。不能根据按钮文案批准。浮窗失联触发 G46 替代出口；失败保留输入。隐私 epoch 更新先遮罩、禁动作；没有窗口权限则主窗保留入口。音效建议用系统默认且初始关闭，不引入新资产。
 
@@ -205,7 +207,7 @@ type PreparedLifecycle = {
 
 **归属／数据／作用域**：host 受控进程观察与终止，壳采集自身 OS 进程数据，app 显示。`ProcessIdentity {pid,startIdentity,spawnGeneration}`；`ProcessEntry {opaqueRef,identity,parentRef?,scope?,displayName,cpuPercent:number|null,rssBytes:number|null,observedAt,canTerminate,reason?}`。CPU按单逻辑核100%可大于100，首次差分为null，不能显示0冒充测得值。根树汇总去重，同一进程不能重复加总；RSS是驻留量非唯一物理内存总量。只内存环形样本，不记录命令行或自动落日志。
 
-**入口／状态**：应用菜单→资源监视器；内容标签可独立窗口，`ux/resource-monitor.html`。首态loading→partial/ready/empty；失败保留最近样本及时间，提供重试。主表列名称、归属任务、CPU、内存、PID；窄窗横向局部滚动，操作列可达。无真实 OS 接口的本稿展示未连接与空表，绝不填示例PID。
+**入口／状态**：应用菜单→资源监视器；内容标签可独立窗口，`/gallery/q5-native-preview.html?view=monitor`。首态loading→partial/ready/empty；失败保留最近样本及时间，提供重试。主表列名称、归属任务、CPU、内存、PID；窄窗横向局部滚动，操作列可达。生产界面缺少 OS 接口时显示未连接与空表。当前 gallery 初稿按用户新指令使用隔离的确定性本地样例，不接真实采样或结束端口。
 
 **终止／失败／取消／恢复**：选中可终止根→显示范围和未保存风险→先请求 owner 取消→等待退出回执；仍在运行才允许二次确认强制结束。客户端只传 opaqueRef+sampleRevision，不允许自由PID。执行前新鲜扫描并核对出生身份/登记世代/父树/用户；身份变化、权限不足、主壳/宿主/关键共享服务一律拒绝。POSIX 终止需先建立受控冻结与身份重验步骤，失败恢复已冻结且仍属原身份的进程；Windows 使用绑定出生身份的进程句柄与受控作业范围，不在异步检查后仅凭PID发信号。适配器做不到时canTerminate=false。树终止失败不宣称结束；已终止部分列回执，解除临时冻结；支持能力不足只读。不能只 `kill(pid)` 或照抄 Cindy 命令品牌识别，须受控 spawn 登记。
 
@@ -219,7 +221,7 @@ type PreparedLifecycle = {
 
 **归属／数据／作用域**：维持现有 host `desktop-privacy-rpc.ts` 与 `desktop-behavior.ts` 控制器，壳窗口登记和首帧门；`PrivacyState {hostEpoch,generation,covered,windowAcks}`，偏好 `{idleEnabled,idleMinutes}` 继续现有本机用户配置。覆盖所有主窗、内容窗、状态窗、监视器及菜单栏摘要；不停止任务、不影响 OS 安全设置。
 
-**入口／状态**：设置→通用→离开电脑时→立即遮住；可选闲置触发。`ux/privacy-cover.html` 显示实底、单一“返回应用”，无任务标题、用户信息或底层 DOM 可访问内容。uncovered→covering→covered→uncovering→uncovered；任一窗口未确认时不宣称全部已覆盖，原生应保持该窗隐藏。
+**入口／状态**：设置→通用→离开电脑时→立即遮住；可选闲置触发。`/gallery/q5-native-preview.html?view=privacy` 显示实底、单一“返回应用”，无任务标题、用户信息或底层 DOM 可访问内容。uncovered→covering→covered→uncovering→uncovered；任一窗口未确认时不宣称全部已覆盖，原生应保持该窗隐藏。
 
 **失败／恢复／降级**：新窗先读隐私 epoch，再挂载覆盖并确认，最后 show；预热缓存窗同样重验，断连默认盖住。恢复只接受当前受信本机窗口的有意键/点击，吞掉本次输入且恢复事件不得继续触发底层按钮；mousemove、程序事件、远程消息不能恢复。覆盖时隐藏内容与读屏树，禁通知正文、系统缩略图尽力抑制并报告 OS 限制。不能将前端传来的 trusted=true 当作原生信任证据。任意本机人均可恢复，因此不是身份验证或系统锁。
 

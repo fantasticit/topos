@@ -105,3 +105,4 @@ export {
   type PluginSidebarSectionData,
   type PluginSidebarItem,
 } from './sidebar-section.js';
+export type { DockIconState } from './surface-desktop-appearance.js';

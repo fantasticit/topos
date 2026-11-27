@@ -1,4 +1,5 @@
 import { JsonFileReaderProvider } from '@/shared/ui/JsonFileInput.js';
+import { NavigationGuardDialog } from '@/shared/ui/NavigationGuard.js';
 import { chooseJsonFile, fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
 const readJsonFile = () => chooseJsonFile(window);
 import { SurfaceContextsProvider, type SurfaceContexts } from '@/app/routing/surface-retention.js';
@@ -109,6 +110,7 @@ export function AppProviders(props: {
          * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
          */}
         <AppStatics>
+          <NavigationGuardDialog />
           <FolderPickerProvider pick={folderPicker} pickWithError={folderPickerWithError}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
               <BrandIconProvider icons={brandIcons}>

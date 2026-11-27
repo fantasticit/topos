@@ -7,6 +7,7 @@ import { applyAppearance } from '@/shared/theme/appearance.js';
 import { NATIVE_STYLES, nativeSkinOf } from '@/shared/theme/skin.js';
 import type { SchemePreference } from '@/shared/theme/scheme-preference.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
+import { readDockState, selectDockIcon } from '@/platform/desktop/native-settings.js';
 
 type Dispatch = (action: AppAction) => void;
 type Paint = (appearance: Appearance, scheme: ColorScheme, preference: SchemePreference) => void;
@@ -158,6 +159,8 @@ export function appearanceSurfacePortOf(
   getState: () => AppState = () => state,
 ) {
   return Object.freeze({
+    dockState: readDockState,
+    selectDockIcon,
     tokens: async () => {
       const translucencyAvailable = await nativeMaterialAvailable();
       const current = getState();

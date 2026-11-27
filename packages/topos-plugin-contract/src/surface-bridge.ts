@@ -4,6 +4,8 @@ import { parseNotificationRequest } from './surface-notifications.js';
 import { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
+import type { DesktopAppearanceRequest } from './surface-desktop-appearance.js';
+import { parseAppearanceRequest } from './surface-appearance-requests.js';
 
 export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.current',
@@ -32,6 +34,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'notification.deliver',
   'notification.requestPermission',
   'appearance.tokens',
+  'appearance.dockState',
+  'appearance.selectDockIcon',
   'appearance.installThemePack',
   'appearance.applyTheme',
   'appearance.previewThemePack',
@@ -198,6 +202,7 @@ export type SurfacePlatformRequest =
       readonly input: Readonly<Record<never, never>>;
     }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
+  | DesktopAppearanceRequest
   | {
       readonly capability: 'appearance.installThemePack';
       readonly input: { readonly pack: Readonly<Record<string, unknown>> };
@@ -463,33 +468,6 @@ function parseExternalRequest(
   return capability === 'external.open' && exactKeys(input, ['url']) && nonEmptyText(input.url)
     ? { capability, input: { url: input.url } }
     : null;
-}
-
-function parseAppearanceRequest(
-  capability: string,
-  input: Readonly<Record<string, unknown>>,
-): SurfacePlatformRequest | null {
-  if (capability === 'appearance.tokens') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  if (capability === 'appearance.installThemePack') {
-    const pack = recordOf(input.pack);
-    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
-  }
-  if (capability === 'appearance.applyTheme') {
-    const appearance = recordOf(input.appearance);
-    return exactKeys(input, ['appearance']) && appearance !== null
-      ? { capability, input: { appearance } }
-      : null;
-  }
-  if (capability === 'appearance.previewThemePack') {
-    const pack = recordOf(input.pack);
-    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
-  }
-  if (capability === 'appearance.clearPreview') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  return null;
 }
 
 function subscriptionIdOf(value: unknown): string | null {

@@ -1,6 +1,8 @@
 import { SURFACE_BUTTON_CONFIG } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useWindowLifecycle } from '@/platform/desktop/use-window-lifecycle.js';
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { MenuSummary, ProcessMonitor } from '@/features/native-desktop/index.js';
+import { fileDialogInvoke } from '@/platform/desktop/native-invoke.js';
 import { ConfigProvider } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { TaskRuntimeProvider, useTaskRuntime } from '@/features/conversation/index.js';
@@ -17,10 +19,29 @@ import { useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { PrivacyScreen } from '@/features/preferences/index.js';
 
 /** 独立组合入口不启动完整工作台，不写外观，也不把主窗口草稿视为空闲。 */
-export function TaskStatusWindow() {
+export function TaskStatusWindow({
+  summary = false,
+  content = false,
+}: {
+  summary?: boolean;
+  content?: boolean;
+}) {
   const [bridge, setBridge] = useState<HostBridge>();
   const [error, setError] = useState('');
-  useWindowLifecycle(bridge, 'status', (reason) =>
+  const [placementError, setPlacementError] = useState('');
+  useEffect(() => {
+    const failed = () => setPlacementError('窗口位置未能保存，请恢复连接后重新调整窗口。');
+    const saved = () => setPlacementError('');
+    window.addEventListener('desktop-window-placement-error', failed);
+    window.addEventListener('desktop-window-placement-saved', saved);
+    return () => {
+      window.removeEventListener('desktop-window-placement-error', failed);
+      window.removeEventListener('desktop-window-placement-saved', saved);
+    };
+  }, []);
+  const [appearanceBridge, setAppearanceBridge] = useState<HostBridge>();
+  const appearanceReady = bridge !== undefined && appearanceBridge === bridge;
+  useWindowLifecycle(bridge, content ? 'content' : 'status', (reason) =>
     setError(reason instanceof Error ? reason.message : '窗口状态同步未完成，请重试。'),
   );
   const [state, dispatch] = useReducer(reduceApp, undefined, initialState);
@@ -58,9 +79,17 @@ export function TaskStatusWindow() {
     const failure = (reason: unknown) => {
       if (active) {
         setError(reason instanceof Error ? reason.message : '外观读取未完成。');
+        // 本地主题已由承载层同步，外观读取失败仍可展示可恢复的连接提示。
+        setAppearanceBridge(bridge);
       }
     };
-    void pullAppearance(bridge, accept).catch(failure);
+    void pullAppearance(bridge, accept)
+      .then(() => {
+        if (active) {
+          setAppearanceBridge(bridge);
+        }
+      })
+      .catch(failure);
     const unsubscribe = bridge.subscribe((event) => {
       if (event.type === 'desktop') {
         void adoptAppearance(bridge, accept).catch(failure);
@@ -71,6 +100,18 @@ export function TaskStatusWindow() {
       unsubscribe();
     };
   }, [bridge]);
+  useEffect(() => {
+    if (summary && bridge && appearanceReady && !privacy.loading) {
+      void fileDialogInvoke(window)?.('desktop_summary_ready').catch(() =>
+        setError('摘要窗口暂不可显示，请重新打开。'),
+      );
+    }
+  }, [summary, bridge, appearanceReady, privacy.loading]);
+  const call = useCallback(
+    (method: string, params?: Record<string, unknown>) =>
+      bridge ? bridge.call(method, params) : Promise.reject(new Error('后台服务未连接。')),
+    [bridge],
+  );
   const open = (workspaceId: string, sessionId: string) => {
     void openTaskWindow(workspaceId, sessionId).catch((reason: unknown) =>
       setError(reason instanceof Error ? reason.message : '无法返回任务，请在主窗口打开。'),
@@ -78,13 +119,25 @@ export function TaskStatusWindow() {
   };
   return (
     <ConfigProvider button={SURFACE_BUTTON_CONFIG} theme={theme}>
-      <div hidden={covered}>
+      <div
+        hidden={covered}
+        style={{ height: '100dvh', display: covered ? 'none' : 'flex', flexDirection: 'column' }}
+      >
         {error ? <p role="alert">{error}</p> : null}
-        <TaskRuntimeProvider {...base} bridge={bridge} open={open}>
-          <TaskIslandProvider>
-            <TaskIslandWindowContents />
-          </TaskIslandProvider>
-        </TaskRuntimeProvider>
+        {placementError ? <p role="alert">{placementError}</p> : null}
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <TaskRuntimeProvider {...base} bridge={bridge} open={open}>
+            {content && appearanceReady && !privacy.loading ? (
+              <ProcessMonitor call={call} visible detached />
+            ) : null}
+            {summary ? <MenuSummary call={call} onOpen={open} /> : null}
+            {!summary && !content ? (
+              <TaskIslandProvider>
+                <TaskIslandWindowContents />
+              </TaskIslandProvider>
+            ) : null}
+          </TaskRuntimeProvider>
+        </div>
       </div>
       {covered ? (
         <PrivacyScreen role="dialog" aria-modal="true" aria-label="隐私屏" tabIndex={-1}>

@@ -1,19 +1,40 @@
 import type { SurfaceCheckpoint, SurfaceLifecycleParticipant } from '@topos/plugin-ui-api';
+export interface NavigationEditOwner {
+  active(): boolean;
+  readonly discard?: (() => void) | undefined;
+  readonly focus?: (() => void) | undefined;
+}
+export interface WindowEditOptions {
+  revision?: number;
+  navigation?: NavigationEditOwner | undefined;
+}
+interface EditEntry {
+  dirty: boolean;
+  pendingWrites: number;
+  revision: number;
+  navigation: NavigationEditOwner | undefined;
+}
 
 /** 每个窗口独立保留草稿事实；失联及页面卸载不把已知草稿改报为空闲。 */
 export class WindowEditState implements SurfaceLifecycleParticipant {
-  private readonly entries = new Map<string, { dirty: boolean; pendingWrites: number }>();
+  private readonly entries = new Map<string, EditEntry>();
   private readonly listeners = new Set<() => void>();
   private revision = 0;
   private composing = false;
-  private frozen = false;
+  private readonly freezes = new Set<symbol>();
   constructor(private readonly setInert: (value: boolean) => void = () => {}) {}
-  update(id: string, dirty: boolean, pendingWrites: number) {
+  update(id: string, dirty: boolean, pendingWrites: number, options: WindowEditOptions = {}) {
     const old = this.entries.get(id);
-    if (old?.dirty === dirty && old.pendingWrites === pendingWrites) {
+    const revision = options.revision ?? 0;
+    if (
+      old?.dirty === dirty &&
+      old.pendingWrites === pendingWrites &&
+      old.revision === revision &&
+      old.navigation === options.navigation
+    ) {
       return;
     }
-    this.entries.set(id, { dirty, pendingWrites });
+    this.entries.set(id, { dirty, pendingWrites, revision, navigation: options.navigation });
     this.changed();
   }
   remove(id: string) {
@@ -40,11 +61,15 @@ export class WindowEditState implements SurfaceLifecycleParticipant {
     };
   }
   async freeze() {
-    this.frozen = true;
+    return this.acquireFreeze();
+  }
+  acquireFreeze() {
+    const token = Symbol();
+    this.freezes.add(token);
     this.setInert(true);
     return () => {
-      this.frozen = false;
-      this.setInert(false);
+      this.freezes.delete(token);
+      this.setInert(this.locked);
     };
   }
   subscribe(listener: () => void) {
@@ -61,7 +86,41 @@ export class WindowEditState implements SurfaceLifecycleParticipant {
     }
   }
   get locked() {
-    return this.frozen;
+    return this.freezes.size > 0;
+  }
+  navigationState() {
+    const entries = [...this.entries.values()].filter((entry) => entry.navigation?.active());
+    return {
+      revision: this.revision,
+      dirty: entries.some((entry) => entry.dirty),
+      composing: this.composing,
+      pendingWrites: entries.reduce((sum, entry) => sum + entry.pendingWrites, 0),
+      canDiscard: entries.every((entry) => !entry.dirty || entry.navigation?.discard !== undefined),
+    };
+  }
+  discardNavigation(revision: number) {
+    const state = this.navigationState();
+    if (
+      revision !== state.revision ||
+      state.composing ||
+      state.pendingWrites > 0 ||
+      !state.canDiscard ||
+      this.locked
+    ) {
+      return false;
+    }
+    for (const entry of this.entries.values()) {
+      if (entry.dirty && entry.navigation?.active()) {
+        entry.navigation.discard?.();
+      }
+    }
+    return true;
+  }
+  focusNavigation() {
+    const entry = [...this.entries.values()].find(
+      (value) => value.navigation?.active() && value.navigation.focus,
+    );
+    entry?.navigation?.focus?.();
   }
 }
 export const windowEdits = new WindowEditState((value) => {

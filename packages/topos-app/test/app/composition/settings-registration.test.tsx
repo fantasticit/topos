@@ -61,6 +61,7 @@ describe('设置模块注册与保留', () => {
       renderPage: () => <div />,
     };
     const view = render(<SettingsShell {...props} />);
+    expect(document.activeElement).toBe(view.container.querySelector('input[type="search"]'));
     const input = await waitFor(() =>
       view.container.querySelector<HTMLInputElement>('[data-draft]')!,
     );
