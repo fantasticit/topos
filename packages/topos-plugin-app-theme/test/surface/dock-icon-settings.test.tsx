@@ -47,6 +47,42 @@ it('非桌面或不支持的平台不允许调用图标写入', async () => {
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root.render(<DockIconSettings call={call} />));
-  expect(container.querySelector('button')?.disabled).toBe(true);
+  expect(container.querySelector('button')).toBeNull();
   expect(call).toHaveBeenCalledOnce();
+});
+
+it('选择发行变体后重新读取确认状态，失败保留原选择', async () => {
+  let selected = 'default';
+  const call = vi.fn(async (method: string, input?: Readonly<Record<string, unknown>>) => {
+    if (method === 'appearance.selectDockIcon') {
+      if (input?.assetId === 'dark') {
+        throw new Error('系统拒绝');
+      }
+      selected = String(input?.assetId);
+      return undefined;
+    }
+    return {
+      supported: true,
+      effectiveAssetId: selected,
+      choices: ['default', 'portrait', 'dark'],
+      additionalAssetsAvailable: true,
+    };
+  });
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root.render(<DockIconSettings call={call} />));
+  const variant = container.querySelector<HTMLButtonElement>('[data-icon-choice="portrait"]');
+  expect(variant).not.toBeNull();
+  await act(async () => variant!.click());
+  expect(call).toHaveBeenCalledWith('appearance.selectDockIcon', { assetId: 'portrait' });
+  expect(variant!.getAttribute('aria-checked')).toBe('true');
+  expect(
+    container.querySelector('[data-icon-choice="default"]')?.getAttribute('aria-checked'),
+  ).toBe('false');
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[data-icon-choice="dark"]')!.click(),
+  );
+  expect(variant!.getAttribute('aria-checked')).toBe('true');
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
 });

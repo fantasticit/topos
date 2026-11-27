@@ -1,10 +1,10 @@
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import { ThemeImportDialog } from './ThemeImportDialog.js';
 import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import { Select, Upload } from 'antd';
+import { Select } from 'antd';
+import type { ReactNode } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
-import { themePackFromImage } from './image-theme.js';
 import type { SurfaceAppearance, SurfaceThemePack } from './model.js';
 
 export function SchemeSection(props: {
@@ -71,6 +71,7 @@ export function ThemeCatalog(props: {
   readonly client: PluginSurfaceClient;
   readonly current: SurfaceAppearance;
   readonly packs: readonly SurfaceThemePack[];
+  readonly iconPicker?: ReactNode;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
   readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
   readonly onRemove: (id: string) => void;
@@ -95,9 +96,9 @@ export function ThemeCatalog(props: {
         />
       </SettingsRow>
       <SchemeSection current={props.current} apply={props.apply} />
+      {props.iconPicker}
       <SettingsRow title="本地主题">
         <ThemeImportDialog install={props.install} />
-        <ImageThemeUpload scheme={props.current.scheme} install={props.install} />
         {selected?.origin === 'user' ? (
           <Button emphasis="tool" onClick={() => remove(selected)}>
             删除主题
@@ -105,31 +106,6 @@ export function ThemeCatalog(props: {
         ) : null}
       </SettingsRow>
     </SettingsGroup>
-  );
-}
-
-function ImageThemeUpload(props: {
-  readonly scheme: SurfaceAppearance['scheme'];
-  readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
-}) {
-  return (
-    <div data-theme-create-from-image>
-      <Upload
-        accept="image/*"
-        maxCount={1}
-        showUploadList={false}
-        beforeUpload={(file) => {
-          void themePackFromImage(file, props.scheme).then((pack) => {
-            if (pack !== undefined) {
-              props.install(pack);
-            }
-          });
-          return false;
-        }}
-      >
-        <Button>从图片创建</Button>
-      </Upload>
-    </div>
   );
 }
 

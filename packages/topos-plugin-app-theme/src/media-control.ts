@@ -148,7 +148,8 @@ export async function handleMediaControl(
         bundled: await bundledWallpapers(),
         externalSource: 'not-connected',
       }),
-      'theme.media.bundled.read': () => readBundledWallpaper(text(params, 'id')),
+      'theme.media.bundled.read': () =>
+        readBundledWallpaper(text(params, 'id'), params.previewOnly === true),
       'theme.media.read': () =>
         readMediaResource(owner.library, text(params, 'id'), params.previewOnly === true),
     };

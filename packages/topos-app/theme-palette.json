@@ -46,18 +46,6 @@
     "native-workspace-surface": {
       "light": "60.00000000 16.12903226% 93.92156863%",
       "dark": "0.00000000 0.00000000% 9.41176471%"
-    },
-    "glass-sidebar-top-alpha": {
-      "light": "10.2%",
-      "dark": "7.8%"
-    },
-    "glass-sidebar-bottom-alpha": {
-      "light": "9%",
-      "dark": "7.1%"
-    },
-    "glass-sidebar-fill-strength": {
-      "light": "40%",
-      "dark": "50%"
     }
   },
   "roles": {

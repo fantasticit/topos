@@ -1,5 +1,7 @@
+import { dockIconAsset } from './dock-icon-assets.js';
+import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import { useCallback, useEffect, useState } from 'react';
-import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import { ActionButton, SettingsRow } from '@topos/ui/v6.js';
 import type { DockIconState } from '@topos/plugin-ui-api';
 
 type Call = (capability: string, input?: Readonly<Record<string, unknown>>) => Promise<unknown>;
@@ -41,17 +43,17 @@ export function DockIconSettings({ call }: { call: Call }) {
       active = false;
     };
   }, [read]);
-  const restore = async () => {
+  const select = async (assetId: string) => {
     if (saving) {
       return;
     }
     setSaving(true);
     setError('');
     try {
-      await call('appearance.selectDockIcon', { assetId: 'default' });
+      await call('appearance.selectDockIcon', { assetId });
       setState(await read());
     } catch {
-      setError('图标未能恢复，请重试。');
+      setError('图标未能应用，已保留上次选择。请重试。');
     } finally {
       setSaving(false);
     }
@@ -64,26 +66,38 @@ export function DockIconSettings({ call }: { call: Call }) {
       setError('桌面图标状态暂不可读取，请重试。');
     }
   };
+  if (state?.supported === false) {
+    return null;
+  }
   return (
-    <SettingsGroup title="Dock 图标" id="dock-icon">
+    <SettingsRow title="应用图标" description="选择应用在 Dock 或任务栏中使用的图标。">
       {!state && !error ? <p role="status">正在读取桌面图标…</p> : null}
       {state ? (
-        <SettingsRow
-          title="应用图标"
-          description={
-            state.supported
-              ? '使用梅莉默认图标。当前发行包未提供其他授权图标。'
-              : '当前环境不支持 Dock 图标选择。'
-          }
+        <div
+          className="dock-icon-choices"
+          role="radiogroup"
+          aria-label="应用图标"
+          onKeyDown={(event) => navigateAppearanceChoice(event, 'button[data-icon-choice]')}
         >
-          <ActionButton
-            disabled={!state.supported || !state.choices.includes('default')}
-            loading={saving}
-            onClick={() => void restore()}
-          >
-            恢复默认图标
-          </ActionButton>
-        </SettingsRow>
+          {state.choices.map((id) => {
+            const asset = dockIconAsset(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                data-icon-choice={id}
+                aria-label={asset.label}
+                title={asset.label}
+                aria-checked={state.effectiveAssetId === id}
+                disabled={saving}
+                onClick={() => void select(id)}
+              >
+                <img src={asset.url} alt="" draggable={false} />
+              </button>
+            );
+          })}
+        </div>
       ) : null}
       {error ? (
         <div role="alert">
@@ -93,6 +107,6 @@ export function DockIconSettings({ call }: { call: Call }) {
           </ActionButton>
         </div>
       ) : null}
-    </SettingsGroup>
+    </SettingsRow>
   );
 }

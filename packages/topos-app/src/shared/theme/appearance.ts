@@ -18,7 +18,6 @@ import {
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, designRolesOf, type ColorScheme } from './theme.js';
-import { applyOverlay } from './wallpaper-overlay.js';
 import type { SchemePreference } from './scheme-preference.js';
 
 /**
@@ -109,7 +108,7 @@ export function applyAppearance(
   root.dataset.theme = scheme;
   root.dataset.themeSource = preference;
   root.style.colorScheme = scheme;
-  if (appearance.reduceTransparency === true) {
+  if (mediaMatches('(prefers-reduced-transparency: reduce)')) {
     root.dataset.reducedTransparency = '';
   } else {
     delete root.dataset.reducedTransparency;
@@ -139,11 +138,8 @@ export function applyAppearance(
   const compositionInput: BackgroundCompositionInput = {
     scheme,
     visibility: appearance.skin.hero ? 100 : 0,
-    panelOpacity: appearance.skin.heroComposition?.panelOpacity ?? 0.52,
     ...contribution,
-    reduceTransparency:
-      appearance.reduceTransparency === true ||
-      mediaMatches('(prefers-reduced-transparency: reduce)'),
+    reduceTransparency: mediaMatches('(prefers-reduced-transparency: reduce)'),
     reduceMotion:
       appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
     platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
@@ -154,9 +150,6 @@ export function applyAppearance(
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
-    clearOverlay(root);
-    // 旧皮肤清理会撤掉面板浓度，媒体贡献在清理之后投影。
-    applyBackgroundComposition(root, compositionInput);
     delete root.dataset.nativeStyle;
     applySkinChannels(root, appearance, scheme);
     applyAliases(root, appearance, scheme);
@@ -168,7 +161,6 @@ export function applyAppearance(
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
-    clearOverlay(root);
     if (isIllustratedSkin(appearance.skin)) {
       delete root.dataset.nativeStyle;
       clearChannels(root);
@@ -206,11 +198,6 @@ export function applyAppearance(
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeHeroComposition(root, appearance.skin.heroComposition);
-  applyOverlay(
-    root,
-    appearance.skin.appearance === scheme ? appearance.skin.heroComposition : undefined,
-    scheme,
-  );
   applySkinChannels(root, appearance, scheme);
   applyAliases(root, appearance, scheme);
 }
@@ -252,17 +239,6 @@ function clearHeroComposition(root: HTMLElement): void {
   delete root.dataset.heroSafeArea;
   root.style.removeProperty('--hero-focus-x');
   root.style.removeProperty('--hero-focus-y');
-}
-
-/**
- * 壁纸叠加那两格。**缺省落哪一档由传进来的明暗说了算，不是皮肤自己那一格**：
- * 用户可以在一套浅色皮肤上开深色，按皮肤算的话他会拿到一层白遮罩压在一屏暗色上。
- *
- * 写与撤由 `wallpaper-overlay.ts` 那一份负责——「外观 → 壁纸叠加」里拖动期间那条
- * 预览路用的是同一个函数，两份的话拖出来的那一档与松手落下去的那一档会对不上。
- */
-function clearOverlay(root: HTMLElement): void {
-  applyOverlay(root, undefined, 'light');
 }
 
 /** 媒体贡献只决定合成，不能把默认或另一配色的固定皮肤色写回正文。 */

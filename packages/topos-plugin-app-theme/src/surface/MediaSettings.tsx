@@ -1,18 +1,17 @@
 import { SelectionCheck } from './SelectionCheck.js';
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
-import { CommittedRange } from './CommittedRange.js';
 import './media-settings.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import {
   ActionButton,
   ChoiceStrip,
-  CollectionShell,
   DangerConfirmation,
   SettingsRow,
+  ImagePlusIcon,
+  RotateCcwIcon,
 } from '@topos/ui/v6.js';
 import type { MediaIndex } from '../media-types.js';
-import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { MediaImportDialog } from './MediaImportDialog.js';
 
 interface Entry {
@@ -28,8 +27,6 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
   const [value, setValue] = useState<MediaView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState('');
-  const [manage, setManage] = useState(false);
   const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState<Entry | null>(null);
   const [reset, setReset] = useState(false);
@@ -94,8 +91,8 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
         <div className="section-heading">
           <h2>壁纸</h2>
           <div className="media-actions">
-            <ActionButton onClick={() => setManage(true)}>管理壁纸</ActionButton>
             <ActionButton emphasis="tool" onClick={() => setReset(true)}>
+              <RotateCcwIcon size={14} aria-hidden />
               恢复默认
             </ActionButton>
           </div>
@@ -130,7 +127,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   emphasis="tool"
                   data-media-choice
                   autoInsertSpace={false}
-                  aria-pressed={value.selectedId === null && value.selectionMode === 'override'}
+                  aria-pressed={value.selectedId === null}
                   disabled={busy}
                   onClick={() =>
                     void change('theme.media.select', { id: null }).catch(() => undefined)
@@ -139,11 +136,9 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   <span className="media-tile">
                     <span className="media-thumbnail">
                       <span className="media-blank" />
-                      {value.selectedId === null && value.selectionMode === 'override' ? (
-                        <SelectionCheck />
-                      ) : null}
+                      {value.selectedId === null ? <SelectionCheck /> : null}
                     </span>
-                    <span className="media-name">无背景</span>
+                    <span className="media-name">无</span>
                   </span>
                 </ActionButton>
                 {entries.map((entry) => (
@@ -172,46 +167,28 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   <span className="media-tile">
                     <span className="media-thumbnail">
                       <span className="media-blank media-add-preview">
-                        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                          <path d="M10 3v14M3 10h14" stroke="currentColor" strokeWidth="1.5" />
-                        </svg>
+                        <ImagePlusIcon size={22} aria-hidden />
                       </span>
                     </span>
-                    <span className="media-name">选择壁纸</span>
+                    <span className="media-name">自定义壁纸</span>
                   </span>
                 </ActionButton>
               </div>
               <div className="media-import-row">
-                <p>导入本机图片或 MP4 视频。媒体仅保存在当前电脑；视频使用静态封面预览。</p>
+                <ActionButton onClick={() => setImporting(true)}>
+                  <ImagePlusIcon size={14} aria-hidden />
+                  选择壁纸
+                </ActionButton>
+                {selected?.removable ? (
+                  <ActionButton danger disabled={busy} onClick={() => setRemoving(selected)}>
+                    移除壁纸
+                  </ActionButton>
+                ) : null}
+                <p>
+                  PNG、JPEG、WebP 图片最大 6 MiB，MP4 视频最大 100
+                  MiB。仅保存在当前电脑；视频以静态封面预览。
+                </p>
               </div>
-              <SettingsRow title="背景可见度" description="只调整媒体，不降低文字与弹窗的稳定性。">
-                <CommittedRange
-                  label="背景可见度"
-                  min={0}
-                  max={100}
-                  value={value.composition.visibility}
-                  disabled={busy}
-                  onCommit={(visibility) =>
-                    change('theme.media.configure', {
-                      composition: { ...value.composition, visibility },
-                    })
-                  }
-                />
-              </SettingsRow>
-              <SettingsRow title="背景模糊" description="只模糊媒体层，正文与控件保持清晰。">
-                <CommittedRange
-                  label="背景模糊"
-                  min={0}
-                  max={20}
-                  value={value.composition.blurPx}
-                  disabled={busy}
-                  onCommit={(blurPx) =>
-                    change('theme.media.configure', {
-                      composition: { ...value.composition, blurPx },
-                    })
-                  }
-                />
-              </SettingsRow>
               {selected?.video ? (
                 <SettingsRow
                   title="动态壁纸"
@@ -232,58 +209,10 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   />
                 </SettingsRow>
               ) : null}
-              <SettingsRow
-                title="在线壁纸来源"
-                description="当前未连接在线来源。可使用随应用分发的壁纸或导入本机文件。"
-              >
-                <span>未连接</span>
-              </SettingsRow>
             </>
           )}
         </div>
       </section>
-      <AppModal
-        open={manage}
-        title="壁纸库"
-        onCancel={() => setManage(false)}
-        footer={<ActionButton onClick={() => setManage(false)}>取消</ActionButton>}
-      >
-        <CollectionShell
-          title="本机壁纸"
-          query={query}
-          onQuery={setQuery}
-          status={
-            entries.filter((entry) => entry.title.includes(query)).length ? 'ready' : 'no-results'
-          }
-          layout="rows"
-          empty={{ title: '尚未导入壁纸' }}
-        >
-          {entries
-            .filter((entry) => entry.title.includes(query))
-            .map((entry) => (
-              <SettingsRow
-                key={entry.id}
-                title={entry.title}
-                description={entry.video ? '视频及静态封面' : '图片'}
-              >
-                <ActionButton
-                  onClick={() =>
-                    void change('theme.media.select', { id: entry.id }).catch(() => undefined)
-                  }
-                >
-                  使用
-                </ActionButton>
-                {entry.removable ? (
-                  <ActionButton danger disabled={busy} onClick={() => setRemoving(entry)}>
-                    移除
-                  </ActionButton>
-                ) : (
-                  <span>随应用提供</span>
-                )}
-              </SettingsRow>
-            ))}
-        </CollectionShell>
-      </AppModal>
       <MediaImportDialog
         open={importing}
         client={props.client}
@@ -297,7 +226,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
         confirmLabel="恢复背景"
         onConfirm={() => change('theme.media.reset')}
       >
-        <p>移除当前背景并恢复可见度与模糊设置。主题、字体和已导入文件保持不变。</p>
+        <p>恢复为无壁纸。主题、字体和已导入文件保持不变。</p>
       </DangerConfirmation>
       <DangerConfirmation
         open={removing !== null}
@@ -306,7 +235,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
         confirmLabel="移除"
         onConfirm={() => change('theme.media.remove', { id: removing?.id })}
       >
-        <p>移除“{removing?.title}”的本机副本。原始文件不受影响；正在使用的资源必须先停止使用。</p>
+        <p>移除“{removing?.title}”的本机副本。原始文件不受影响。</p>
       </DangerConfirmation>
     </>
   );

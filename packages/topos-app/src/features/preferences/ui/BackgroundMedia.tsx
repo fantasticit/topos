@@ -33,7 +33,7 @@ export function BackgroundMedia(props: {
   const [url, setUrl] = useState('');
   const media = props.resource;
   const reducedMotion = systemMotion || props.appearance.motion === 'reduce';
-  const reducedTransparency = systemTransparency || props.appearance.reduceTransparency === true;
+  const reducedTransparency = systemTransparency;
   const composition = resolveBackgroundComposition({
     visibility: media?.visibility ?? 0,
     blur: media?.blur ?? 0,

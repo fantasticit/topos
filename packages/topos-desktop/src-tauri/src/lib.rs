@@ -54,14 +54,10 @@ mod summary_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
-#[cfg(target_os = "windows")]
-#[path = "native-material-windows.rs"]
-mod native_material_windows;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
 mod tray_icon;
-// 建窗底色只在 Windows 上接线（其余平台的窗口仍由配置建），纯函数在各平台都编译以便 `cargo test`。
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+// 所有平台在建窗时按同一外观偏好设置不透明底色。
 mod window_background;
 mod window_rescue;
 mod shortcuts;
@@ -176,89 +172,12 @@ fn native_material_status(status: tauri::State<'_, NativeMaterialStatus>) -> boo
 
 struct NativeMaterialStatus(bool);
 
-/// 侧栏用不用系统材质。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SidebarMaterial {
-  /// 申请系统材质，成功才向网页报告可用。
-  Native,
-  /// 不申请任何材质 API，窗口不透明，网页走实色档。
-  Solid,
-}
-
-/**
- * **按平台判定侧栏材质，全壳只此一处。**
- *
- * 只有 macOS 申请（Sidebar 材质）。Windows 全系实色——用户 2026-10-30 裁决推翻了 #348 的
- * Windows 材质（topos-windows-solid-sidebar）；`native-material-windows.rs` 原样保留，回退时把
- * `"windows"` 加回 `Native` 一格，并把 `tauri.windows.conf.json` 改回透明窗口。两格必须一起改：
- * 只改这里会在不透明窗口上报材质可用，只改配置会在没有材质的透明窗口里露出桌面。
- * 壳建窗的底色（`create_main_window`）也以这里为判据（{@link main_window_background}），回退时不必另改。
- */
-fn sidebar_material_for(os: &str) -> SidebarMaterial {
-  match os {
-    "macos" => SidebarMaterial::Native,
-    _ => SidebarMaterial::Solid,
-  }
-}
-
-fn install_native_material(app: &tauri::App) -> bool {
-  if sidebar_material_for(std::env::consts::OS) == SidebarMaterial::Solid {
-    return false;
-  }
-  let Some(window) = app.get_webview_window("main") else {
-    return false;
-  };
-  match apply_native_material(&window) {
-    Ok(()) => true,
-    Err(error) => {
-      eprintln!("原生侧栏材质安装失败：{error}");
-      false
-    }
-  }
-}
-
-/**
- * **壳建主窗口时覆盖不覆盖配置里的底色，同样以 {@link sidebar_material_for} 为判据。**
- *
- * 判为实色：按外观偏好取不透明底（`opaque` 只在这时才调，偏好也只在这时才读），治暗色启动白闪。
- * 判为原生材质：返回 `None`，不覆盖——`background_color` 同时作用于窗口层与 WebView 层，不透明色会盖住系统材质，
- * 透明窗口配置里的 `#00000000` 必须原样留给材质。有了这一格，回退 Windows 材质才真的只改判定与窗口配置两处。
- */
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn main_window_background(
-  material: SidebarMaterial,
-  opaque: impl FnOnce() -> tauri::window::Color,
-) -> Option<tauri::window::Color> {
-  match material {
-    SidebarMaterial::Native => None,
-    SidebarMaterial::Solid => Some(opaque()),
-  }
-}
-
-#[cfg(target_os = "macos")]
-fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
-  use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
-
-  apply_vibrancy(window, NSVisualEffectMaterial::Sidebar, Some(NSVisualEffectState::Active), None)
-    .map_err(|error| error.to_string())
-}
-
-#[cfg(target_os = "windows")]
-fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
-  native_material_windows::install(window)
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
-  Err("当前平台没有侧栏原生材质".to_string())
-}
-
 /**
  * **主窗口统一由壳创建，在构造阶段应用底色与激活点击策略。**
  *
  * 主配置中这扇窗口为 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
  * 那时再改底色已经晚了一帧——暗色档用户启动时先见的那一帧浅色正是它（topos-windows-solid-sidebar
- * 裁决 2）。其余字段原样取自配置，判为实色时只多一格底色（判为原生材质时不覆盖，见 {@link main_window_background}）；
+ * 裁决 2）。其余字段原样取自配置，所有平台均覆盖不透明底色；
  * 取色规则全在 `window_background.rs`。
  *
  * 数据根与后台服务同一条解析（{@link data_root}）：盘上那份 `desktop/config.json` 就是界面写回外观偏好的地方。
@@ -279,17 +198,11 @@ fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
     focus_guard::applied(requested);
     builder.accept_first_mouse(!requested)
   };
-  let background = main_window_background(sidebar_material_for(std::env::consts::OS), || {
-    window_background::background_for_data_root(
+  let background = window_background::background_for_data_root(
       data_root(app.handle()).as_deref(),
       window_background::system_scheme(),
-    )
-  });
-  match background {
-    Some(color) => builder.background_color(color),
-    None => builder,
-  }
-  .build()?;
+    );
+  builder.background_color(background).build()?;
   Ok(())
 }
 
@@ -2004,14 +1917,9 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
 }
 
 /*
- * macOS 窗口建成后显式安装原生材质，结果保存在 NativeMaterialStatus；
- * Windows 与 Linux 不申请材质、窗口不透明（判定见 sidebar_material_for；Windows 的 DWM / Acrylic
- * 实现留在 native-material-windows.rs 作回退路径，topos-windows-solid-sidebar）。
- * 主题偏好由 set_window_theme 镜像到原生窗口；网页侧栏仅在壳报告材质能力后绘制
- * 透明渐变。若材质能力缺席，网页使用原有实色侧栏。
- *
- * macos-private-api 仍是浏览器侧 requestFullscreen() 所需，不能随着材质配置删除；
- * 该裁决及原先撤销材质的失败路径见 topos-desktop-client 的设计记录。
+ * 所有平台使用不透明窗口；native_material_status 仅保留兼容查询，始终报告不可用。
+ * 主题偏好仍由 set_window_theme 镜像到原生窗口。
+ * macos-private-api 仍用于网页 requestFullscreen()，不随材质实现删除。
  */
 
 pub fn run() {
@@ -2110,11 +2018,11 @@ pub fn run() {
       log_line(app.handle(), "[启动] 壳开始装配窗口");
       #[cfg(target_os = "windows")]
       windows_notifications::initialize(app.handle());
-      // 必须先于其后的材质、任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
+      // 必须先于其后的任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       create_main_window(app)?;
       shortcuts::initialize(app.handle());
-      let available = install_native_material(app);
-      app.manage(NativeMaterialStatus(available));
+      app.manage(NativeMaterialStatus(false));
+      dock_icon::restore(app.handle());
       #[cfg(target_os = "windows")]
       if let Some(window) = app.get_webview_window("main") {
         let theme = window.theme().unwrap_or(tauri::Theme::Light);
@@ -2578,39 +2486,6 @@ mod tests {
   #[test]
   fn 不给后台服务分配控制台窗口的那个标志值() {
     assert_eq!(daemon::CREATE_NO_WINDOW, 0x0800_0000);
-  }
-
-  /**
-   * **侧栏材质只在 macOS 申请**（topos-windows-solid-sidebar，用户 2026-10-30 裁决）。
-   * Windows 判为实色时壳不调任何材质 API，能力位报 false，网页走实色档与标题栏同底。
-   */
-  #[test]
-  fn windows_侧栏用实色不申请原生材质() {
-    assert_eq!(sidebar_material_for("windows"), SidebarMaterial::Solid);
-  }
-
-  #[test]
-  fn macos_侧栏保留原生材质() {
-    assert_eq!(sidebar_material_for("macos"), SidebarMaterial::Native);
-  }
-
-  #[test]
-  fn linux_侧栏用实色() {
-    assert_eq!(sidebar_material_for("linux"), SidebarMaterial::Solid);
-  }
-
-  /**
-   * **判为原生材质时，壳建窗不覆盖配置里的底色**（评审修订）。`background_color` 同时作用于窗口层与 WebView 层，
-   * 不透明色会盖住系统材质；回退 Windows 材质时只该改判定与窗口配置两处，不该还要记得改建窗这一格。
-   * 判为实色时才按外观偏好取不透明底，且偏好只在那时才去读。
-   */
-  #[test]
-  fn 判为原生材质时建窗不覆盖底色_判为实色时取不透明偏好底() {
-    use tauri::window::Color;
-    let dark = Color(0, 0, 0, 0xFF);
-    let native = main_window_background(SidebarMaterial::Native, || panic!("原生材质不该读外观偏好"));
-    let solid = main_window_background(SidebarMaterial::Solid, || dark);
-    assert_eq!((native, solid), (None, Some(dark)));
   }
 
   #[test]

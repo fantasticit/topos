@@ -194,7 +194,7 @@ describe('theme_save', () => {
     expect(described).toContain('safeArea');
   });
 
-  it('壁纸叠加那三格跟着一起落盘，并且说进了入参模式', async () => {
+  it('旧主题的壁纸叠加字段仍可读取，不影响其他构图', async () => {
     const one = harness();
 
     await call(one, THEME_SAVE_TOOL_NAME, {
@@ -208,10 +208,6 @@ describe('theme_save', () => {
       maskOpacity: 0.4,
       panelOpacity: 0.6,
     });
-    const described = JSON.stringify(one.tools[THEME_SAVE_TOOL_NAME]?.inputSchema);
-    expect(described).toContain('maskColor');
-    expect(described).toContain('maskOpacity');
-    expect(described).toContain('panelOpacity');
   });
 
   it('对比度不够的主题写不下去，且说得出低到多少', async () => {

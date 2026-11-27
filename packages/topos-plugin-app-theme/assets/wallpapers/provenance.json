@@ -1,11 +1,76 @@
 {
-  "date": "2026-11-26",
-  "reference_commit": "e7b087b3e2473408028e8edf3259539ecb7181be",
-  "reference": "https://github.com/makecindy/cindy",
-  "approved_icon": "上一轮 01 号：奶油白宽边 + 鼠尾草绿 + 深蓝短发动漫头像",
-  "image_generation": "内置 imagegen；新母版根据已选 01 重绘放大，保留方向，非原图逐像素裁切",
-  "character": "原始独立角色 PNG，保留柔和的光晕边缘；不作为像素级硬边抠图使用",
-  "wordmark": "Barlow Condensed ExtraBold 转曲与独立 M 叶形标记",
-  "ui": "Inter + Noto Sans SC，离线字体同包分发",
-  "scope": "独立素材与界面设计预览，不修改运行时、仓库品牌或发布应用"
+  "date": "2026-11-27",
+  "method": "OpenAI 内置 imagegen；每张资产独立生成，cwebp 仅调整尺寸和编码。",
+  "references": [
+    "/private/tmp/topos-meyli-brand-source/meyli-brand-kit/character/meyli-full-body.png",
+    "/private/tmp/topos-meyli-brand-source/meyli-brand-kit/masters/character-identity-reference.png"
+  ],
+  "promptBase": "16:10；同一成年女性，短蓝黑波浪发、绿眼睛、橄榄绿旅行外套、米白翻领、棕色旅行装备；人物在右侧，中央和左侧留安静阅读空间；精致日系手绘，无文字、标识或拼图。自然抽象款只取品牌色。",
+  "scenes": {
+    "morning": "林间晨光：白花森林，奶油雾光",
+    "moon-forest": "月下森林：冷月深墨绿森林，右侧阅读",
+    "afternoon": "午后书页：暖色窗边书房，翻阅笔记",
+    "dusk": "暮色远行：橄榄山野与铜金落日",
+    "rain": "雨夜窗畔：深蓝雨夜窗边暖光",
+    "tea": "白茶花园：奶油与鼠尾草绿庭院喝茶",
+    "sage": "青岚：鼠尾草绿与奶油流线岩层",
+    "sand": "暖砂：米白沙丘与铜金晨光",
+    "night-leaf": "墨叶：深墨绿背景右缘叶片",
+    "olive": "山影：橄榄绿远山与奶油薄雾"
+  },
+  "fullSize": [2560, 1600],
+  "thumbnailSize": [320, 200],
+  "maximumBytes": 600000,
+  "assets": [
+    {
+      "file": "afternoon.webp",
+      "bytes": 577216,
+      "sha256": "9ed466b07d70e613a0e0bc2cc106eddba9fd19ad20740d9bcc54214b09efbd25"
+    },
+    {
+      "file": "dusk.webp",
+      "bytes": 578874,
+      "sha256": "70fec11151d5fb11cd9a1f8f42f98545f1e406f79b4294fd3cdf318ecd032019"
+    },
+    {
+      "file": "moon-forest.webp",
+      "bytes": 570420,
+      "sha256": "6758f5456ad757afb99b1ad4062c7fd1c7eaae188bf5091d12909506c4f1a4ae"
+    },
+    {
+      "file": "morning.webp",
+      "bytes": 548920,
+      "sha256": "965879b858ffced42d3aca10e5183f4aef28189f3f6fffecd9f2dc8453dccd28"
+    },
+    {
+      "file": "night-leaf.webp",
+      "bytes": 265894,
+      "sha256": "92a8245dd932faa29cf5851587b369ac492fbfcfb4883eb2fc2a530a5c5d54c6"
+    },
+    {
+      "file": "olive.webp",
+      "bytes": 514514,
+      "sha256": "cba57b57fd1da19ab81b60871cb47984749ae13d483161013253772a20d82251"
+    },
+    {
+      "file": "rain.webp",
+      "bytes": 555780,
+      "sha256": "86b309c70506a5b9cb587319a3258a0e3463eca0ca469aca037bd56632c51e87"
+    },
+    {
+      "file": "sage.webp",
+      "bytes": 476050,
+      "sha256": "e73d81ae0367b8a85c6de08ca4ffa5809b7254c6fa18de66c7faaaaf00e0f0cf"
+    },
+    {
+      "file": "sand.webp",
+      "bytes": 594164,
+      "sha256": "3f17d2831e2ebc7e0f8b86d4902fdb41ead71bd4956eab70f81da8be7fa6b758"
+    },
+    {
+      "file": "tea.webp",
+      "bytes": 574424,
+      "sha256": "54b34448f504788c59fe3195ec563a3eb0359e468df45e2f7851561139c46b48"
+    }
+  ]
 }

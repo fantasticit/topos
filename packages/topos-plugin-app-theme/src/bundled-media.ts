@@ -2,43 +2,47 @@ import { mediaDigest } from './media-digest.js';
 import { readFile } from 'node:fs/promises';
 
 const WALLPAPERS = [
-  { id: 'bundled:forest', title: '森林', file: 'forest.svg', mimeType: 'image/svg+xml' },
-  { id: 'bundled:cream', title: '奶油', file: 'cream.svg', mimeType: 'image/svg+xml' },
-  { id: 'bundled:night', title: '夜航', file: 'night.svg', mimeType: 'image/svg+xml' },
-  { id: 'bundled:mist', title: '薄雾', file: 'mist.svg', mimeType: 'image/svg+xml' },
-  { id: 'bundled:flow', title: '流动', file: 'flow.mp4', mimeType: 'video/mp4' },
+  { id: 'morning', title: '梅莉 · 林间晨光' },
+  { id: 'moon-forest', title: '梅莉 · 月下森林' },
+  { id: 'afternoon', title: '梅莉 · 午后书页' },
+  { id: 'dusk', title: '梅莉 · 暮色远行' },
+  { id: 'rain', title: '梅莉 · 雨夜窗畔' },
+  { id: 'tea', title: '梅莉 · 白茶花园' },
+  { id: 'sage', title: '梅莉 · 青岚' },
+  { id: 'sand', title: '梅莉 · 暖砂' },
+  { id: 'night-leaf', title: '梅莉 · 墨叶' },
+  { id: 'olive', title: '梅莉 · 山影' },
 ] as const;
 export function isBundledWallpaper(id: string): boolean {
-  return WALLPAPERS.some((item) => item.id === id);
+  return WALLPAPERS.some((item) => `bundled:${item.id}` === id);
 }
-/** 只读取已随包分发的白名单资产，不接收路径或远程地址。 */
-export async function readBundledWallpaper(id: string) {
-  const item = WALLPAPERS.find((candidate) => candidate.id === id);
+/** 退役标识只用于兼容读取；不再作为可选资源或路径。 */
+export function isRetiredWallpaper(id: string): boolean {
+  return ['forest', 'cream', 'night', 'mist', 'flow'].some((key) => `bundled:${key}` === id);
+}
+/** 只读取随包白名单。选择器读取独立缩略图，实际背景始终读取全尺寸。 */
+export async function readBundledWallpaper(id: string, previewOnly = false) {
+  const item = WALLPAPERS.find((candidate) => `bundled:${candidate.id}` === id);
   if (item === undefined) {
     throw new Error('MEDIA_NOT_FOUND');
   }
-  const bytes = await readFile(new URL(`../assets/wallpapers/${item.file}`, import.meta.url));
-  const poster =
-    item.mimeType === 'video/mp4'
-      ? await readFile(new URL('../assets/wallpapers/flow-poster.jpg', import.meta.url))
-      : undefined;
+  const file = `${previewOnly ? 'thumbnails/' : ''}${item.id}.webp`;
+  const bytes = await readFile(new URL(`../assets/wallpapers/${file}`, import.meta.url));
   return {
-    id: item.id,
+    id,
     title: item.title,
-    mimeType: item.mimeType,
+    mimeType: 'image/webp',
     bytes: bytes.length,
     digest: await mediaDigest(bytes),
     removable: false,
-    dataUrl: `data:${item.mimeType};base64,${bytes.toString('base64')}`,
-    ...(poster === undefined
-      ? {}
-      : { posterDataUrl: `data:image/jpeg;base64,${poster.toString('base64')}` }),
+    dataUrl: `data:image/webp;base64,${bytes.toString('base64')}`,
+    posterDataUrl: undefined,
   };
 }
 export async function bundledWallpapers() {
   return Promise.all(
     WALLPAPERS.map(async (item) => {
-      const value = await readBundledWallpaper(item.id);
+      const value = await readBundledWallpaper(`bundled:${item.id}`);
       return {
         id: value.id,
         title: value.title,

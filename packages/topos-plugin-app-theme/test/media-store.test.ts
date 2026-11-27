@@ -115,3 +115,24 @@ describe('主题媒体事务', () => {
     }
   });
 });
+
+it('退役随包壁纸回退为无背景，保留用户媒体与其他偏好', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-media-retired-'));
+  const runtime = createProcessContext({ home, homedir: home });
+  const dir = runtime.layout.user('u1').dataDir('themes');
+  const docs = runtime.storage.createDocStore(path.join(dir, 'media'));
+  const library = createMediaLibrary(dir, docs);
+  try {
+    const asset = await library.import(source(), '自定义图片');
+    const index = await library.read();
+    await docs.write('index.json', JSON.stringify({ ...index, selectedId: 'bundled:night' }));
+    const restored = await library.read();
+    expect(restored.selectedId).toBeNull();
+    expect(restored.selectionMode).toBe('override');
+    expect(restored.assets).toEqual([asset]);
+    expect(restored.composition).toEqual(index.composition);
+  } finally {
+    await runtime.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});

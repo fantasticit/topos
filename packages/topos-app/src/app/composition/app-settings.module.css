@@ -137,14 +137,6 @@
   flex-direction: column;
   gap: var(--space-settings-section);
 }
-:global(html[data-translucency='native']:not([data-reduced-transparency])) .sidebar {
-  background: hsl(var(--sidebar-surface) / 0.72);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :global(html[data-translucency='native']) .sidebar {
-    background: hsl(var(--sidebar-surface));
-  }
-}
 @media (max-width: 640px) {
   .overlay {
     flex-direction: column;

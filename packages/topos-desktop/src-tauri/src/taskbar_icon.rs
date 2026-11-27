@@ -215,6 +215,7 @@ pub(super) fn install(window: &tauri::WebviewWindow, theme: Theme) -> tauri::Res
 
 #[cfg(target_os = "windows")]
 pub(super) fn handle_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+  if crate::dock_icon::has_custom_selection() { return; }
   if let tauri::WindowEvent::ThemeChanged(theme) = event {
     let Some(theme) = theme_for_window(window.label(), *theme) else {
       return;
