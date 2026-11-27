@@ -1,0 +1,249 @@
+import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
+import { ActionButton, DangerConfirmation, TextAreaField } from '@topos/ui/v6.js';
+import type { LibraryCall, LibraryItem } from './library-client.js';
+import { useSkillDocument } from './use-skill-document.js';
+import { useReadingPosition } from './use-reading-position.js';
+import { readableSkillBody } from './markdown-body.js';
+import { SkillMarkdownBody } from './skill-markdown-body.js';
+
+export type LeaveGuard = (next: () => void) => void;
+export function SkillReaderPage(props: {
+  readonly item: LibraryItem;
+  readonly call: LibraryCall;
+  readonly guard: MutableRefObject<LeaveGuard>;
+  readonly actions: ReactNode;
+  readonly sources: ReactNode;
+}) {
+  const state = useSkillDocument(props.call, props.item.resource);
+  const [leaving, setLeaving] = useState<() => void>();
+  const reading = useReadingPosition(
+    props.call,
+    props.item.resource,
+    state.document,
+    state.recovery,
+  );
+  const { scroll, progress } = reading;
+  const text = readableSkillBody(state.document?.body ?? '');
+  const [headings, setHeadings] = useState<readonly string[]>([]);
+  useEffect(() => {
+    const pane = scroll.current;
+    if (pane === null) {
+      return;
+    }
+    const read = () => {
+      const next = [
+        ...pane.querySelectorAll(
+          'article h1,article h2,article h3,article h4,article h5,article h6',
+        ),
+      ].map((heading) => heading.textContent ?? '');
+      setHeadings((previous) =>
+        JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+      );
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(pane, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [scroll]);
+  let content: ReactNode = <p role="status">正在读取正文…</p>;
+  let caption = `阅读进度 ${progress}%`;
+  if (state.editing) {
+    caption = {
+      idle: '正文尚未修改',
+      saving: '正在保存草稿…',
+      saved: '草稿已保存到本机',
+      failed: '草稿尚未保存，请重试',
+    }[state.draftStatus];
+  }
+  if (state.document !== undefined) {
+    content = (
+      <article className="skill-document">
+        <SkillMarkdownBody
+          text={text}
+          currentPath={state.document.path}
+          files={state.files?.files.map((file) => file.path) ?? []}
+          onFile={(file) => requestLeave(() => state.setPath(file))}
+        />
+      </article>
+    );
+    if (!/\.md(?:own)?$/iu.test(state.document.path)) {
+      content = (
+        <pre className="skill-source-code">
+          <code>{state.document.body}</code>
+        </pre>
+      );
+    }
+    if (state.editing) {
+      content = (
+        <TextAreaField
+          label="主正文原文"
+          value={state.body}
+          disabled={state.busy}
+          onChange={(event) => state.update(event.target.value)}
+        />
+      );
+    }
+    if (state.document.unavailable !== undefined) {
+      content = (
+        <p role="status">
+          {state.document.unavailable === 'binary'
+            ? '此文件为二进制文件，无法显示文本。'
+            : '此文件超过在线阅读上限，请使用本机编辑器查看。'}
+        </p>
+      );
+    }
+  }
+  const requestLeave: LeaveGuard = (next) => {
+    if (state.busy) {
+      return;
+    }
+    if (state.editing) {
+      setLeaving(() => next);
+    } else {
+      next();
+    }
+  };
+  useEffect(() => {
+    props.guard.current = requestLeave;
+    return () => {
+      props.guard.current = (next) => next();
+    };
+  });
+  return (
+    <section
+      className="skill-reading"
+      onKeyDownCapture={(event) => {
+        if (
+          state.editing &&
+          event.key === 'Escape' &&
+          !(event.target instanceof Element && event.target.closest('[role="dialog"]') !== null)
+        ) {
+          event.stopPropagation();
+          event.preventDefault();
+          requestLeave(() => undefined);
+        }
+      }}
+    >
+      <header className="skill-reading-header">
+        <div>
+          <p className="skill-eyebrow">
+            {props.item.resource.kind === 'catalog'
+              ? '公开技能 · 只读'
+              : `本地技能 · ${{ user: '当前用户', workspace: '当前工作区', builtin: '随应用提供 · 只读' }[props.item.resource.origin]}`}
+          </p>
+          <h1>{props.item.displayName}</h1>
+          <p>{props.item.description}</p>
+          <small>{[props.item.author, props.item.version].filter(Boolean).join(' · ')}</small>
+        </div>
+        <div className="skill-actions">
+          {state.editing ? null : props.actions}
+          {state.document?.editable && !state.editing ? (
+            <ActionButton onClick={() => state.setEditing(true)}>编辑主正文</ActionButton>
+          ) : null}
+          {state.editing ? (
+            <>
+              <ActionButton disabled={state.busy} onClick={() => requestLeave(() => undefined)}>
+                取消编辑
+              </ActionButton>
+              <ActionButton
+                emphasis="primary"
+                loading={state.busy}
+                onClick={() => {
+                  void state.save().catch(() => undefined);
+                }}
+              >
+                保存
+              </ActionButton>
+            </>
+          ) : null}
+        </div>
+      </header>
+      {props.sources}
+      {reading.failed ? (
+        <p role="status">阅读位置未能保存到本机，下次打开时可能需要重新定位。</p>
+      ) : null}
+      {state.error === undefined ? null : (
+        <div role="alert" className="skill-feedback">
+          {state.error}{' '}
+          <ActionButton onClick={() => requestLeave(state.refresh)}>重新读取</ActionButton>
+        </div>
+      )}
+      {state.recovery?.draft === undefined || state.editing ? null : (
+        <div className="skill-feedback" role="status">
+          {state.recovery.draft.recovery === 'restorable'
+            ? '此文件有尚未提交的本机草稿。'
+            : '本机草稿与当前文件不同，不能直接覆盖当前文件。'}
+          {state.recovery.draft.recovery === 'restorable' ? (
+            <ActionButton onClick={state.restore}>恢复草稿</ActionButton>
+          ) : (
+            <ActionButton
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(state.recovery!.draft!.body)
+                  .catch(() => state.setError('无法复制草稿，请检查剪贴板权限。'));
+              }}
+            >
+              复制草稿
+            </ActionButton>
+          )}
+          <ActionButton onClick={() => setLeaving(() => () => undefined)}>放弃草稿</ActionButton>
+        </div>
+      )}
+      <div className="skill-reader-layout">
+        <aside className="skill-file-rail">
+          <h2>文件</h2>
+          <nav aria-label="技能文件">
+            {state.files?.files.map((file) => (
+              <ActionButton
+                key={file.path}
+                emphasis="tool"
+                aria-current={file.path === state.document?.path ? 'page' : undefined}
+                onClick={() => requestLeave(() => state.setPath(file.path))}
+              >
+                {file.path}
+                <small>{Math.ceil(file.bytes / 1024)} KB</small>
+              </ActionButton>
+            ))}
+          </nav>
+          {state.files?.truncated ? <p>文件过多，列表未完整显示。</p> : null}
+          <h2>本文目录</h2>
+          <nav aria-label="本文目录">
+            {headings.map((heading, index) => (
+              <ActionButton
+                emphasis="tool"
+                key={index}
+                onClick={() =>
+                  scroll.current
+                    ?.querySelectorAll('h1,h2,h3,h4,h5,h6')
+                    .item(index)
+                    ?.scrollIntoView({ block: 'start' })
+                }
+              >
+                {heading}
+              </ActionButton>
+            ))}
+          </nav>
+        </aside>
+        <div className="skill-document-pane" ref={scroll} onScroll={reading.onScroll}>
+          <div className="skill-document-caption">
+            <span>{state.document?.path}</span>
+            <span>{caption}</span>
+          </div>
+          {content}
+        </div>
+      </div>
+      <DangerConfirmation
+        open={leaving !== undefined}
+        title="放弃尚未提交的修改？"
+        confirmLabel="放弃修改"
+        onClose={() => setLeaving(undefined)}
+        onConfirm={async () => {
+          await state.discard();
+          leaving?.();
+        }}
+      >
+        <p>放弃后将清除本机草稿，已保存的正文保持不变。</p>
+      </DangerConfirmation>
+    </section>
+  );
+}

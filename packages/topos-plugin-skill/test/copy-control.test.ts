@@ -318,7 +318,13 @@ describe('技能副本与引用的控制链', () => {
     });
     expect(
       (await env.call('skill.local.list', { scope: 'user', query: 'independent' })).items,
-    ).toMatchObject([{ displayName: '独立方法' }]);
+    ).toMatchObject([
+      {
+        displayName: '独立方法',
+        source: { resource: item.resource, categories: ['research'] },
+        categories: ['research'],
+      },
+    ]);
   });
 
   it('提交后响应中断，重读事务恢复原身份，重试不生成第二份', async () => {

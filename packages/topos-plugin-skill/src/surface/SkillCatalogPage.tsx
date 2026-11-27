@@ -1,0 +1,284 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActionButton, CollectionShell, SelectField } from '@topos/ui/v6.js';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import type { SkillSurfaceWorkspaceListing } from '../browser.js';
+import type { CatalogItem } from '../library-types.js';
+import { CATEGORY_LABELS, libraryCall, type LibraryItem } from './library-client.js';
+import { SkillReaderPage, type LeaveGuard } from './SkillReaderPage.js';
+import { SkillCopyDialog } from './SkillCopyDialog.js';
+import { SkillReferenceDialog, type SkillReferenceLink } from './SkillReferenceDialog.js';
+import { SkillImportDialog } from './SkillImportDialog.js';
+import { SkillSourceSwitch } from './SkillSourceSwitch.js';
+import { LocalSkillActions } from './LocalSkillActions.js';
+import './skill-catalog.css';
+import './skill-v6-dialogs.overlay.css';
+
+interface Listing {
+  readonly status: string;
+  readonly items: readonly LibraryItem[];
+  readonly stateError?: boolean;
+}
+export function SkillCatalogPage(props: {
+  readonly client: PluginSurfaceClient;
+  readonly listing: SkillSurfaceWorkspaceListing;
+}) {
+  const call = useMemo(() => libraryCall(props.client), [props.client]);
+  const [scope, setScope] = useState('user');
+  const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
+  const [tab, setTab] = useState('public');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  const [sort, setSort] = useState('name');
+  const [response, setResponse] = useState<{ key: string; listing: Listing }>();
+  const requestKey = JSON.stringify([scope, workspaceId, tab]);
+  const listing = response?.key === requestKey ? response.listing : undefined;
+  const [failure, setFailure] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [selected, setSelected] = useState<LibraryItem>();
+  const [linked, setLinked] = useState<{
+    key: string;
+    workspaceId: string;
+    link: SkillReferenceLink;
+  }>();
+  const [dialog, setDialog] = useState<'copy' | 'reference' | 'import'>();
+  const guard = useRef<LeaveGuard>((next) => next());
+  useEffect(() => {
+    let active = true;
+    setResponse(undefined);
+    setFailure(false);
+    const method = tab === 'public' ? 'skill.catalog.list' : 'skill.local.list';
+    void call<Listing>(method, { scope, workspaceId })
+      .then((reply) => {
+        if (active) {
+          setResponse({ key: requestKey, listing: reply });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setFailure(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [call, scope, workspaceId, tab, retry, requestKey]);
+  const visible = (listing?.items ?? [])
+    .filter(
+      (item) =>
+        [item.displayName, item.description, item.author].some((value) =>
+          value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+        ) &&
+        (category === 'all' || item.categories?.includes(category)),
+    )
+    .sort((a, b) =>
+      sort === 'updated'
+        ? (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+        : a.displayName.localeCompare(b.displayName, 'zh-CN'),
+    );
+  let status: 'loading' | 'error' | 'ready' | 'empty' | 'no-results' = 'loading';
+  if (failure) {
+    status = 'error';
+  } else if (listing !== undefined) {
+    status = visible.length === 0 ? 'no-results' : 'ready';
+    if (listing.items.length === 0) {
+      status = 'empty';
+    }
+  }
+  let detailActions: ReactNode = null;
+  if (selected?.resource.kind === 'catalog') {
+    detailActions = (
+      <>
+        <ActionButton onClick={() => setDialog('copy')}>创建本地副本</ActionButton>
+        <ActionButton emphasis="primary" onClick={() => setDialog('reference')}>
+          {linked?.key === JSON.stringify(selected.resource) && linked.workspaceId === workspaceId
+            ? `已添加到${linked.link.displayName}`
+            : '添加到智能体'}
+        </ActionButton>
+      </>
+    );
+  } else if (selected !== undefined) {
+    detailActions = (
+      <LocalSkillActions
+        key={JSON.stringify(selected.resource)}
+        item={selected}
+        workspaceId={workspaceId}
+        client={props.client}
+        onChanged={() => setRetry((n) => n + 1)}
+        onRemoved={() => {
+          setSelected(undefined);
+          setRetry((n) => n + 1);
+        }}
+      />
+    );
+  }
+  const remote = scope === 'remote';
+  return (
+    <main className="skill-v6-page">
+      {listing?.stateError ? (
+        <div role="alert">启用状态暂时无法读取，请检查本机资料后重试。</div>
+      ) : null}
+      <CollectionShell
+        title="技能"
+        description="从本机配置的离线公开来源发现工作方法，阅读完整说明，添加引用或创建独立副本。"
+        query={query}
+        onQuery={(next) => {
+          setQuery(next);
+          if (next === '') {
+            setCategory('all');
+          }
+        }}
+        status={status}
+        tabs={{
+          label: '技能来源',
+          value: tab,
+          onChange: setTab,
+          items: [
+            { id: 'public', label: '公开技能' },
+            { id: 'local', label: '本地技能' },
+          ],
+        }}
+        categories={{
+          label: '技能分类',
+          value: category,
+          onChange: setCategory,
+          items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
+        }}
+        actions={
+          <>
+            <SelectField
+              label="范围"
+              value={scope}
+              onChange={(event) => setScope(event.target.value)}
+            >
+              <option value="user">当前用户</option>
+              <option value="workspace">当前工作区</option>
+              <option value="remote">远程设备</option>
+            </SelectField>
+            {scope === 'workspace' ? (
+              <SelectField
+                label="工作区"
+                value={workspaceId}
+                onChange={(event) => setWorkspaceId(event.target.value)}
+              >
+                {props.listing.workspaces.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+            <SelectField
+              label="排序"
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              <option value="name">名称</option>
+              <option value="updated">更新时间</option>
+            </SelectField>
+            <ActionButton emphasis="primary" disabled={remote} onClick={() => setDialog('import')}>
+              导入技能
+            </ActionButton>
+          </>
+        }
+        empty={{
+          title: remote ? '远程设备未连接' : '此范围暂无技能',
+          description: remote
+            ? '连接能力尚未提供。请选择当前用户或工作区，继续使用本机技能。'
+            : '可导入本机目录或压缩包。公开技能仅展示已配置的真实来源。',
+        }}
+        error={{
+          message: '技能目录读取失败，筛选条件已保留。',
+          retry: () => setRetry((n) => n + 1),
+        }}
+        detail={
+          selected === undefined
+            ? undefined
+            : {
+                onBack: () => guard.current(() => setSelected(undefined)),
+                content: (
+                  <SkillReaderPage
+                    key={JSON.stringify(selected.resource)}
+                    item={selected}
+                    call={call}
+                    guard={guard}
+                    actions={detailActions}
+                    sources={
+                      <SkillSourceSwitch
+                        key={JSON.stringify(selected.resource)}
+                        item={selected}
+                        call={call}
+                        workspaceId={workspaceId}
+                        onSelect={(item) => guard.current(() => setSelected(item))}
+                      />
+                    }
+                  />
+                ),
+              }
+        }
+      >
+        {visible.map((item) => (
+          <button
+            type="button"
+            className="skill-resource-card"
+            key={JSON.stringify(item.resource)}
+            onClick={() => setSelected(item)}
+          >
+            <span className="skill-resource-mark" aria-hidden="true">
+              ✦
+            </span>
+            <div>
+              <h2>{item.displayName}</h2>
+              <p>{item.description ?? '打开完整文件，查看技能说明。'}</p>
+              <footer>
+                {item.author === undefined ? null : <span>{item.author}</span>}
+                {item.version === undefined ? null : <span>{item.version}</span>}
+                {item.enabled === false ? <span>已停用</span> : null}
+                {item.categories?.map((one) => (
+                  <span key={one}>{CATEGORY_LABELS[one] ?? '其他'}</span>
+                ))}
+              </footer>
+            </div>
+          </button>
+        ))}
+      </CollectionShell>
+      {dialog === 'copy' && selected !== undefined ? (
+        <SkillCopyDialog
+          item={selected}
+          workspaceId={workspaceId}
+          call={call}
+          onClose={() => setDialog(undefined)}
+          onCopied={(receipt) => {
+            setSelected({
+              ...(selected.resource.kind === 'catalog' ? { source: selected as CatalogItem } : {}),
+              name: receipt.name,
+              displayName: receipt.displayName,
+              resource: receipt.resource,
+            });
+            setRetry((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {dialog === 'reference' && selected !== undefined ? (
+        <SkillReferenceDialog
+          item={selected}
+          workspaceId={workspaceId}
+          call={call}
+          onClose={() => setDialog(undefined)}
+          onAdded={(link) =>
+            setLinked({ key: JSON.stringify(selected.resource), workspaceId, link })
+          }
+          onRemoved={() => setLinked(undefined)}
+        />
+      ) : null}
+      {dialog === 'import' ? (
+        <SkillImportDialog
+          client={props.client}
+          call={call}
+          workspaceId={workspaceId}
+          onClose={() => setDialog(undefined)}
+          onImported={() => setRetry((n) => n + 1)}
+        />
+      ) : null}
+    </main>
+  );
+}

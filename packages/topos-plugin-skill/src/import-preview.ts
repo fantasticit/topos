@@ -84,6 +84,7 @@ export async function createImportPreview(
   params: Record<string, unknown>,
   managedImport?: string,
 ) {
+  await cleanupExpiredPreviews(access);
   const source = requiredString(params, 'source');
   if (!path.isAbsolute(source) || !(await stat(source)).isDirectory()) {
     throw new ControlError('INVALID_PARAMS', '导入来源不是有效目录。请重新选择本机文件夹。');
@@ -184,6 +185,7 @@ export async function listCatalog(access: LibraryAccess, params: Record<string, 
   if (params.scope === 'remote') {
     return { status: 'unconnected', items: [], reason: 'provider-unavailable' };
   }
+  await cleanupExpiredPreviews(access);
   const query = typeof params.query === 'string' ? params.query.trim().toLocaleLowerCase() : '';
   const items = (await catalogItems(access)).filter(
     (item) =>
@@ -204,4 +206,21 @@ export async function listCatalog(access: LibraryAccess, params: Record<string, 
       : a.displayName.localeCompare(b.displayName, 'zh-CN'),
   );
   return { status: items.length === 0 ? 'empty' : 'ready', items, total: items.length };
+}
+
+/** 只回收有有效归属记录的过期预览；历史快照可能被定义引用，不能随暂存删除。 */
+async function cleanupExpiredPreviews(access: LibraryAccess) {
+  for (const key of await access.runtime.docs.list(libraryKey(access, 'previews'))) {
+    const record = await readRecord(access, key).catch(() => null);
+    if (record === null || typeof record.expiresAt !== 'number' || record.expiresAt >= Date.now()) {
+      continue;
+    }
+    if (
+      typeof record.previewId !== 'string' ||
+      key !== libraryKey(access, `previews/${record.previewId}.json`)
+    ) {
+      continue;
+    }
+    await discardPreview(access, { previewId: record.previewId });
+  }
 }
