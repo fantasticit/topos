@@ -1,9 +1,8 @@
-import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { EditorDialog } from '@topos/ui/v6.js';
 import { Alert, DatePicker, Form, Select } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/zh-cn.js';
-import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import type { CalendarItem } from '../model/calendar.js';
 import styles from './calendar.module.css';
 export interface WorkspaceChoice {
@@ -34,7 +33,7 @@ export function CalendarEditor({
   workspaces: readonly WorkspaceChoice[];
   busy: boolean;
   error: string;
-  onSave: (input: Record<string, unknown>) => void;
+  onSave: (input: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
   onReload: () => void;
 }) {
@@ -49,28 +48,24 @@ export function CalendarEditor({
     notes: item?.notes ?? '',
   };
   return (
-    <AppModal
+    <EditorDialog
       open
       title={item === null ? '新建事项' : '编辑事项'}
-      width={560}
-      footer={
-        <div className={styles.formFooter ?? ''}>
-          <Button disabled={busy} onClick={onCancel}>
-            取消
-          </Button>
-          <WaitButton type="primary" onClick={() => form.submit()} waiting={busy}>
-            保存
-          </WaitButton>
-        </div>
-      }
-      mask={{ closable: false }}
-      onCancel={() => {
-        if (!busy) {
-          onCancel();
-        }
+      onClose={onCancel}
+      disabled={busy}
+      onSubmit={async () => {
+        const values = await form.validateFields();
+        await onSave({
+          ...(item === null ? {} : { id: item.id, revision: item.revision }),
+          title: values.title.trim(),
+          date: values.date.format('YYYY-MM-DD'),
+          priority: values.priority,
+          dueAt: values.dueAt?.valueOf() ?? null,
+          remindAt: values.remindAt?.valueOf() ?? null,
+          workspaceId: values.workspaceId || null,
+          notes: values.notes ?? '',
+        });
       }}
-      keyboard={!busy}
-      closable={!busy}
     >
       <Form<Values>
         onKeyDown={(event) => {
@@ -84,18 +79,6 @@ export function CalendarEditor({
         disabled={busy}
         requiredMark="optional"
         className={styles.editor ?? ''}
-        onFinish={(values) =>
-          onSave({
-            ...(item === null ? {} : { id: item.id, revision: item.revision }),
-            title: values.title.trim(),
-            date: values.date.format('YYYY-MM-DD'),
-            priority: values.priority,
-            dueAt: values.dueAt?.valueOf() ?? null,
-            remindAt: values.remindAt?.valueOf() ?? null,
-            workspaceId: values.workspaceId || null,
-            notes: values.notes ?? '',
-          })
-        }
       >
         {error ? (
           <Alert
@@ -198,6 +181,6 @@ export function CalendarEditor({
           />
         </Form.Item>
       </Form>
-    </AppModal>
+    </EditorDialog>
   );
 }

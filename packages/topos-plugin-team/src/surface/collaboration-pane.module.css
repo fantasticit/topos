@@ -907,3 +907,8 @@
   align-items: center;
   gap: 6px;
 }
+
+/* v6 表单保留完整运行配置，单列阅读；权限直接排列在指令之后。 */
+.editorGrid {
+  grid-template-columns: minmax(0, 1fr);
+}

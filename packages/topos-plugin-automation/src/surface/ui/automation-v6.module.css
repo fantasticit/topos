@@ -1,0 +1,142 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  color: hsl(var(--foreground));
+  padding: var(--space-page-title-block) var(--space-page-inline);
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: automation;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  min-height: 480px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: hsl(var(--muted));
+  border-right: 1px solid hsl(var(--border));
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+  border: 0;
+  border-radius: var(--radius-card);
+  padding: 16px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.item[aria-pressed='true'],
+.item:hover {
+  background: var(--active-bg);
+}
+.item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.item span,
+.detailHead p,
+.history p {
+  color: var(--text-readable-secondary);
+  font-size: 12px;
+  margin: 0;
+}
+.detail {
+  min-width: 0;
+}
+.detailBody {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.detailHead h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.history > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  flex-wrap: wrap;
+}
+.history > div + div {
+  border-top: 1px solid hsl(var(--border));
+}
+.back {
+  display: none;
+}
+.template {
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 20px;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.selectors > div {
+  border: 0;
+  padding: 0;
+}
+@container automation (max-width: 760px) {
+  .split {
+    display: block;
+  }
+  .split[data-detail-open='false'] .detail,
+  .split[data-detail-open='true'] .list {
+    display: none;
+  }
+  .list {
+    border: 0;
+  }
+  .back {
+    display: inline-flex;
+    margin: 16px;
+  }
+  .detailBody {
+    padding: 16px;
+    gap: 20px;
+  }
+}
+
+.prompt {
+  margin: 0;
+  max-width: 65ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 对话框拥有唯一滚动区，复用字段组时取消旧侧栏的高度限制。 */
+.settings > div {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}

@@ -70,14 +70,16 @@
       "surfaces": [
         {
           "id": "assistants",
-          "title": "消息助理",
+          "title": "消息渠道",
           "icon": "chats-circle",
           "slot": "settings",
           "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime",
-          "settingsPlacement": "plugin"
+          "settingsPlacement": "pane",
+          "settingsGroup": "work-mode",
+          "description": "配置消息渠道与任务摘要通知。"
         },
         {
           "id": "assistant-channel-settings",

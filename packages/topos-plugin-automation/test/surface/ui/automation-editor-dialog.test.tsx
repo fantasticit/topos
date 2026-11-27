@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { AutomationEditorDialog } from '@/surface/ui/AutomationEditorDialog.js';
+import {
+  emptyAutomationDraft,
+  type AutomationTaskFields,
+} from '@/surface/model/automation-draft.js';
+afterEach(cleanup);
+it('调度选项改变真实草稿，保存失败保留正文和引用后可重试', async () => {
+  const submit = vi
+    .fn<(fields: AutomationTaskFields) => Promise<AutomationTaskFields | null>>()
+    .mockResolvedValueOnce(null)
+    .mockImplementation(async (fields) => fields);
+  const close = vi.fn();
+  function Fixture() {
+    const [draft, onChange] = useState({
+      ...emptyAutomationDraft('UTC'),
+      name: '资料核对',
+      prompt: '核对资料来源 @reference{source}',
+    });
+    return (
+      <AutomationEditorDialog
+        editing={{
+          draft,
+          onChange,
+          existing: false,
+          saved: false,
+          onClose: close,
+          onSubmit: submit,
+        }}
+        error=""
+        context={{
+          models: [],
+          skills: [],
+          summons: [],
+          workspaces: [],
+          onConfigureModel: vi.fn(),
+          onManageSkills: vi.fn(),
+        }}
+      />
+    );
+  }
+  render(<Fixture />);
+  fireEvent.click(screen.getByRole('button', { name: '按间隔' }));
+  fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
+  await screen.findByRole('alert');
+  expect(close).not.toHaveBeenCalled();
+  await waitFor(() => {
+    fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+  expect(submit.mock.calls[1]?.[0]).toMatchObject({
+    prompt: '核对资料来源 @reference{source}',
+    trigger: { kind: 'interval' },
+    timeZone: 'UTC',
+  });
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+});

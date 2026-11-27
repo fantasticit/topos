@@ -8,14 +8,13 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .card {
   position: relative;
   min-height: 196px;
   border-radius: var(--radius-panel);
-  cursor: pointer;
   transition:
     border-color var(--motion),
     box-shadow var(--motion);
@@ -25,11 +24,6 @@
 }
 .card :global(.ant-card-body) {
   padding: var(--card-padding);
-}
-.card:hover,
-.card:focus-visible {
-  border-color: var(--card-hover-border);
-  box-shadow: var(--shadow-sm);
 }
 .card:focus-visible {
   outline: var(--focus-ring);
@@ -219,5 +213,23 @@
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: none;
+  }
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 22px;
+}
+.cardActions > span {
+  margin-right: auto;
+  color: var(--text-readable-secondary);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

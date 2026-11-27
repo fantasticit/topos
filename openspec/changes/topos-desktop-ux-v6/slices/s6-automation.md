@@ -1,4 +1,4 @@
-# S6 阶段 A 实施回执
+# S6 实施回执
 
 日期：2026-11-26。范围：不依赖 S1a 的公开契约、插件数据层、后台消费与 Vitest；界面未改版，未提交或推送，未改锁文件。依据 design.md「spec 待裁决的裁决」，通用终态接口由 S6 实现，C10 方法名以 S6 spec 为准，来源字段兼容 S4 spec §5。
 
@@ -104,10 +104,73 @@ Red：输入结果投影新增终态断言时 3 条失败；引用端、摘要�
 - 结果：当时文件共 3 条用例，1 失败、2 通过；并发两次写均成功被断言识别。之后新增来源形状用例，最终该文件 4 条全部通过。
 - finally 逐字节还原并复核 SHA-256：`7b32c570c9edc65cad72727ba463d5de6c84df3928bef5aebad7df97db0d6505`。
 
-## 留给界面阶段与汇聚的工作
+## 阶段 A 交接（后续状态见阶段 B）
 
-- 场景 48/49、58/100、59、141 的 v6 界面仍全部留待 S1a：列表详情、创建/编辑表单、定义引用呈现、日历编排、消息渠道设置与失败/空态。现有自动化调度和日历数据机制不重写；本片未修改 S9 诊断子树。
+- 阶段 A 留待 S1a 的场景 48/49、58/100、59、141 已在阶段 B 接入，完成范围、偏离与未验收项见下文。现有自动化调度和日历数据机制不重写；未修改 S9 诊断子树。
 - S4 来源解析器尚未合入：固定主正文的消费接缝已实现并用受控 peer 验证；真实 S4↔S6、会话事实封存的完整联调，以及固定快照支持文件的运行期按需读取仍未验收。127–128 不能据本回执宣称整体 Wire 完成。
 - 未新增定义世代；应用外手工替换同 id 档案的身份识别不在保证内。正常应用内删除重建已清理引用。跨文件定义保存/删除也不是整体事务，失败需重读真实状态。
 - 终态读取仍按日志扫描，分页约束返回量，不承诺大规模日志下恒定代价；日志清理造成 cursor 超前会拒绝，需要显式停用并重新启用策略取得新边界，不自动跳过事实。
 - 未做第三方真实授权/投递，也未做亮暗、窄窗、减少透明/动态、焦点与原生材质真机验收。后续按既有图稿和 S1a 原语验证；当前没有其他需要改变产品边界的新裁决。
+
+## 阶段 B：界面贡献与真实入口
+
+日期：2026-11-26。开工已执行指定 `boundary confirm design.md`，读取 S1a 接口与 token 映射；本阶段不提交、不推送、不改锁文件或依赖。使用 impeccable、sumi-develop、React 实践、systematic-debugging 与 verification-before-completion 技能。下表表示代码接线范围，不表示真机视觉验收已完成。
+
+| 场景 | 实现与真实调用者                                                                                                                                                                      | 相对 v6 图稿的裁决与能力限制                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 48   | `topos-plugin-automation/src/surface/ui/AutomationPane.tsx`，由既有 route/standalone 挂载；集合搜索、列表详情、运行一次、编辑、启停、删除和历史记录继续调用真实端口。                 | 不复制两条样本任务。真实 prompt 经 `data/automation-commands.ts` 投影进入详情；旧回执缺席不补造。保留模板、完整运行权限及锁屏运行偏好。运行记录没有公开会话定位字段（`src/types.ts` 的 AutomationRunRecord），因此不摆无法兑现的“查看任务”。 |
+| 49   | 新 `AutomationEditorDialog.tsx`，由 AutomationPane 的真实 editing 状态挂载，复用既有任务转换、校验、工作区/模型/技能选择与调度字段。                                                  | 不摆没有独立能力的脚本选项；保留 IANA 时区、宽限窗、有效区间、权限、联网读取与正文投递配置。公共 EditorDialog 等待真实保存 Promise，失败留草稿。                                                                                             |
+| 58   | `topos-plugin-team/src/surface/OwnerSummonCatalog.tsx`，由 standalone → CollaborationPane 的目录插槽调用；集合壳、两列卡片、配置和开始任务。                                          | 真实目录为空时显示空态，不造默认人物或样本角色。既有协作小组和运行环境页签继续可达；只读条目的配置打开详情。                                                                                                                                 |
+| 100  | `topos-plugin-team/src/surface/AgentEditor.tsx`，从新建/配置入口进入；公共对话框、名称/职责/工作指令、工具权限和真实运行配置。已有内置角色同时挂载 DefinitionReferenceSettings。      | 内置运行时显示继承工作区模型，不保存虚假的独立默认模型覆盖。保留已有头像、命令行运行环境、目录、权限和能力字段；表单单列，不折叠。                                                                                                           |
+| 59   | `topos-plugin-calendar/src/surface/ui/CalendarPage.tsx`，继续由真实 surface 挂载；月历/事项列表、日期导航、日历控制面读写；CalendarEditor 接公共对话框。                              | 使用真实当前月份及本机事项；保留日视图、提醒、状态筛选和同步配置入口。未连接服务时禁止新建，不构造图稿里的日期事项或外部同步成功状态。                                                                                                       |
+| 141  | `topos-plugin-assistant-channels/src/surface/ui/ChannelSettings.tsx`，由既有 standalone/embedded 挂载；manifest 的 assistants surface 改为设置 pane，分组 work-mode、标题“消息渠道”。 | 从已安装提供方目录、真实连接和会话生成配置项；没有提供方明确未连接。摘要策略按工作区、接收会话和完成/失败事件配置，支持停用、删除、版本冲突后的取消与刷新，不假装一个全局开关可以代表全部策略。平台 channels 占位的最终移除由 S1b 汇聚完成。 |
+
+### S1a 原语与最小适配
+
+- 复用 `@topos/ui/v6.js` 的 CollectionShell、ActionButton、EditorDialog、DangerConfirmation、TextField、TextAreaField、SearchField、SelectField、ChoiceStrip、SettingsGroup、SettingsRow，以及既有 Switch/Checkbox。页面留白、文字、背景、边框、焦点使用既有主题 token；未新增字面颜色或动画。
+- 自动化桌面主从分栏位于本片 `automation-v6.module.css`。集合壳现有 detail 模式会在全部宽度隐藏列表，不能表达图稿桌面并列，因此仅在本片扩展内容布局；按内容容器宽度降为列表/详情，返回恢复原列表项焦点与搜索。未修改 S1a 公共接口。
+- 自动化正文保留公开 MentionTextArea，详情用公开 mentionPlainText 展示引用。S1a 普通文本域尚不支持引用芯片，直接替换会显示内部语法；本片只适配已有引用编辑器，不复制解析规则。公共对话框拥有唯一滚动区，取消复用字段组的旧侧栏高度上限。
+- 插件严格走 manifest/settings surface，不导入应用同包的 defineSettingsPages；遵守 S1 spec 的注册边界。实际导航键按公开规则为 `plugin:@topos/plugin-assistant-channels:assistants`。S1b 需移除 `PENDING_SETTINGS_PAGES` 的 channels 汇聚前占位，避免两项同名设置；本片未改其他切片的平台组合文件。
+
+### 新增或调整的界面接口
+
+- `packages/topos-plugin-assistant-channels/src/surface/model/summary-port.ts`：`SummaryPort.load(): Promise<{policies: SummaryPolicyView[]; available: boolean}>`、`save(draft: SummaryDraft): Promise<unknown>`、`remove(id: string, expectedRevision: number): Promise<unknown>`；从 ConnectorPort 的可选 summaries 暴露，`surface-service.ts` 接入既有三个 summary controls，无新增 RPC。
+- `packages/topos-plugin-team/src/surface/model.ts`：可选 `readReferences(workspaceId, definitionId): Promise<DefinitionReferences>`、`removeReference(workspaceId, definitionId, referenceId, expectedRevision): Promise<DefinitionReferences>`；service.ts 调用阶段 A 已注册的公开 controls；真实智能体编辑器消费。不新增依赖。
+- `packages/topos-plugin-automation/src/surface/model/automation-view.ts`：AutomationTaskView 增加可选 prompt，仅从真实列表回执提取，不改变存储格式。
+- `packages/topos-plugin-calendar/src/surface/ui/CalendarEditor.tsx`：onSave 从 void 调整为 `Promise<void>`；唯一产品调用方 CalendarPage 已接线，保存失败由公共对话框保留表单，成功才关闭。
+
+### 验证结果
+
+以下为本阶段受影响验证，分批合计 24 个文件、48 条用例通过；新增 13 条行为用例，不断言文案或颜色。没有运行全仓测试。日历页面用例隔离不属于其控制面判据的日期网格，仍从真实页面进入表单和控制面；网格本身没有据此宣称已验收。
+
+```sh
+pnpm --filter @topos/plugin-automation exec vitest run test/surface/data/automation-commands.test.ts test/surface/ui/automation-editor-dialog.test.tsx test/surface/ui/automation-pane.test.tsx test/surface/standalone-cancellation.test.tsx test/package/surface-boundary.test.ts test/package/standalone-surface.test.ts --no-file-parallelism --maxWorkers=1 --minWorkers=1
+# 6 文件，10 条通过
+pnpm --filter @topos/plugin-team exec vitest run test/surface/agent-editor.test.tsx test/surface/definition-reference-settings.test.tsx test/surface/standalone-cancellation.test.tsx test/node/definition-reference-runtime.test.ts test/node/definition-reference-control.test.ts test/package/standalone-surface.test.ts test/package/surface-browser-safe.test.ts
+# 7 文件，11 条通过
+pnpm --filter @topos/plugin-calendar exec vitest run test/surface/ui/calendar-page.test.tsx test/surface/ui/calendar-editor.test.tsx test/node/control.test.ts test/package/boundaries.test.ts
+# 前轮 5 条通过；新增断连用例后，高负载复验的界面用例超时，控制/边界的 3 条保持通过。界面最终分别执行以下两条命令。
+pnpm --filter @topos/plugin-calendar exec vitest run test/surface/ui/calendar-page.test.tsx --no-file-parallelism --maxWorkers=1 --minWorkers=1
+# 1 文件，2 条通过
+pnpm --filter @topos/plugin-calendar exec vitest run test/surface/ui/calendar-editor.test.tsx --no-file-parallelism --maxWorkers=1 --minWorkers=1 --testTimeout=30000
+# 1 文件，1 条通过；日历分批合计 4 文件、6 条通过。
+pnpm --filter @topos/plugin-assistant-channels exec vitest run test/surface/ui/channel-summary-settings.test.tsx test/surface/surface-service.test.ts test/package/standalone-surface.test.ts test/package/surface-browser-safe.test.ts test/summary-policy.test.ts test/channel-runtime.test.ts test/plugin-entry.test.ts
+# 7 文件，21 条通过
+```
+
+- 四包分别执行 `pnpm --filter @topos/plugin-<automation|team|calendar|assistant-channels> lint` 与 `typecheck`，均退出 0；依赖产物缺席时只补建 plugin-ui-api 和 ui。
+- 首轮误用 `pnpm test --` 曾额外执行消息渠道包内的 68 条既有用例；之后均用 `exec vitest run <文件...>` 精确选择，没有执行其他无关包或全仓测试。
+- TDD：摘要交互新增用例先因缺少组件报红，之后实现真实控制面适配与界面；重试测试暴露 antd 按钮异步退出 loading 的窗口，改为轮询可执行操作，不使用墙钟等待。补充的自动化表单切换用例捕获了间隔分支的旧控件引用，频率、星期与间隔单位改用 S1a ChoiceStrip 后转绿。行为用例覆盖失败保留、精确工作区/版本、不可用禁止运行、页面入口保存和模型继承。
+- 日历补充编辑中连接缺席的回归：旧保存路径会返回成功并关闭表单；现在必须 reject，保留输入。锁屏运行偏好保留提交互斥，并补充失败反馈与已确认值不变的用例。
+- 验证后段出现主机执行耗时显著增长：同一自动化组收集耗时 105 秒、日历编辑器收集耗时 52 秒，原先约 455 毫秒的编辑器用例多次触及默认整用例 5 秒预算。改为单工作线程、隔离页面测试无关的网格后，页面 2 条在原阈值内通过；编辑器最后仅在命令行给予整用例 30 秒预算，结果 1 条通过（用例 4.95 秒）。没有更改仓库超时配置、行为断言、waitFor 的 5 秒上限或跳过测试；本项需在正常负载下复验默认预算。
+- 阶段 B 变异：将 AutomationPane 的运行禁用判断 `port.service.state !== 'running' ||` 临时改为 `false ||`，运行 `test/surface/ui/automation-pane.test.tsx`，结果 1 失败、1 通过。finally 逐字节还原，SHA-256 为 `52e6e6a6b87f47cdab7ad2038e0f7ffc19445804b205686b40cbbe8c8c2a1afb`；还原后相关用例全部通过。后续增加调度选择与引用编辑的表单用例，自动化合计 9 条通过，未再修改该禁用判断。
+- `git diff --check` 通过。`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 的 delta 已通过（包括 `r20261127002612349-649450`、`r20261127003214845-c427ee`、`r20261127003522672-5a6be2`、`r20261127003807648-af0dce`）。其中一次运行遇到回执文件正在更新，按提示废弃旧结果后重跑；最后定稿复验的结果随会话汇报交付。
+- 已用看图能力核对 48、49、58、59、100、141 全部 12 张亮暗原稿，并沿原型与真实源码确认字段。实际组件的静态预览在 `/tmp/s6-preview` 经 Vite 打包成功（不是产品构建与视觉验收）；预览端口绑定返回 EPERM，Ego Lite 进程启动也被沙箱阻止，未获得实际页面截图。已关闭临时浏览器任务空间。
+
+### 未完成与真机验证
+
+1. S1b：用已声明的消息渠道设置 pane 完成平台导航汇聚，移除 channels 占位；这是 S1 spec 明确分配的组合职责，无需本片另造注册机制。
+2. S4：当前技能插件未实现 `skill.reference.resolve`；本片已有公开读取/移除与运行消费接缝，但真实来源解析、支持文件按需读取及会话事实封存的跨片端到端联调继续待汇聚，未冒充完整 Wire 验收。
+3. 48 的运行跳转：当前公开记录没有会话定位字段，本轮不推导或猜测目标。若必须提供“查看任务”，推荐由调度 owner 增补真实会话引用后再消费。
+4. 真机：六场景的亮暗对照、窄窗（含侧栏占宽）、长表单滚动与焦点、减少透明/动态、插件停用后导航回退、背景连续性与原生材质仍需桌面实测。本次类型、行为测试与静态打包不能代替这些验收。
+5. 没有真实外部授权或消息投递验收；未连接状态与本地策略保存不代表外部服务已可用。没有新增产品边界裁决请求。

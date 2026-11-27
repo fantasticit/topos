@@ -210,6 +210,7 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
   const missedRuns = asMissedRuns(raw.missedRuns);
   return {
     taskId,
+    ...(typeof task.prompt === 'string' ? { prompt: task.prompt } : {}),
     name: stringOf(task.name) === '' ? taskId : stringOf(task.name),
     // **缺 `enabled` 视为未启用**，与宿主解析层同一个极性：缺省启用意味着一份没写完的
     // 文档会自己在无人值守时跑起来。

@@ -14,7 +14,7 @@ import {
   assistantChannelSurfacePort,
   loadAssistantChannelSurfaceContext,
 } from './surface-service.js';
-import { ChannelAssistants } from './ui/ChannelAssistants.js';
+import { ChannelSettings } from './ui/ChannelSettings.js';
 import './standalone.css';
 
 async function renderAssistantChannels(root: Root, client: PluginSurfaceClient): Promise<void> {
@@ -27,23 +27,14 @@ async function renderAssistantChannels(root: Root, client: PluginSurfaceClient):
       typeSize={14}
       button={{ autoInsertSpace: false }}
     >
-      <ChannelAssistants
-        entering
-        models={context.models}
+      <ChannelSettings
+        port={port}
         onOpen={(profile) => {
           void client.call('conversation.open', {
             workspaceId: profile.workspaceId,
             sessionId: profile.sessionId,
           });
         }}
-        onWorkspaces={() => {
-          const handle = context.targets.workspaces;
-          if (handle !== undefined) {
-            void client.call('navigation.open', { handle });
-          }
-        }}
-        port={port}
-        sessionId=""
       />
     </SurfaceConfigProvider>,
   );

@@ -57,6 +57,7 @@ const PROMPT_PLACEHOLDER = `# 目标
  * 那一类——摆成一排图标按钮买到的是把整页的高度还给正文。
  */
 export function AutomationCompose(props: {
+  selectorsOnly?: boolean;
   value: AutomationDraft;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
@@ -70,39 +71,43 @@ export function AutomationCompose(props: {
   const { value, patch } = props;
   return (
     <div className={cx(styles.compose)}>
-      {/*
-       * **不摆「名称」那个标题。** 占位语已经说出了这一格是什么，而它是这一页上唯一
-       * 一行大字——再压一个标签上去只是把同一句话说两遍。读屏那一侧由 `aria-label` 管。
-       */}
-      <Input
-        className={cx(styles.title)}
-        variant="borderless"
-        data-automation-name="true"
-        aria-label="名称"
-        placeholder="定时任务名称"
-        value={value.name}
-        onChange={(event) => {
-          patch({ name: event.currentTarget.value });
-        }}
-      />
-      <AutomationIssueText issue={props.issueOf('name')} />
-      {/*
-       * **这一格不是 `Input.TextArea`，理由在 `MentionTextArea` 上写全了。**
-       * 一句话：技能是以 `@skill{id}` 这串文法写进这段正文的，而纯文本框画不出芯片
-       * ——用户在「技能」菜单里选一个，看到的是一串源码。
-       */}
-      <div className={cx(styles.prompt)}>
-        <MentionTextArea
-          hook="data-automation-prompt"
-          label="提示词"
-          placeholder={PROMPT_PLACEHOLDER}
-          text={value.prompt}
-          onChange={(next) => {
-            patch({ prompt: next });
-          }}
-        />
-      </div>
-      <AutomationIssueText issue={props.issueOf('prompt')} />
+      {props.selectorsOnly ? null : (
+        <>
+          {/*
+           * **不摆「名称」那个标题。** 占位语已经说出了这一格是什么，而它是这一页上唯一
+           * 一行大字——再压一个标签上去只是把同一句话说两遍。读屏那一侧由 `aria-label` 管。
+           */}
+          <Input
+            className={cx(styles.title)}
+            variant="borderless"
+            data-automation-name="true"
+            aria-label="名称"
+            placeholder="定时任务名称"
+            value={value.name}
+            onChange={(event) => {
+              patch({ name: event.currentTarget.value });
+            }}
+          />
+          <AutomationIssueText issue={props.issueOf('name')} />
+          {/*
+           * **这一格不是 `Input.TextArea`，理由在 `MentionTextArea` 上写全了。**
+           * 一句话：技能是以 `@skill{id}` 这串文法写进这段正文的，而纯文本框画不出芯片
+           * ——用户在「技能」菜单里选一个，看到的是一串源码。
+           */}
+          <div className={cx(styles.prompt)}>
+            <MentionTextArea
+              hook="data-automation-prompt"
+              label="提示词"
+              placeholder={PROMPT_PLACEHOLDER}
+              text={value.prompt}
+              onChange={(next) => {
+                patch({ prompt: next });
+              }}
+            />
+          </div>
+          <AutomationIssueText issue={props.issueOf('prompt')} />
+        </>
+      )}
       <div className={cx(styles.tools)}>
         <Tooltip title="留空表示这条任务不绑定工作区">
           <Select

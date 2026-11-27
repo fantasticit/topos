@@ -1,5 +1,9 @@
 .page {
   container-type: inline-size;
+  padding: var(--space-page-title-block) var(--space-page-inline);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tab-body);
   min-width: 0;
   color: hsl(var(--foreground));
 }

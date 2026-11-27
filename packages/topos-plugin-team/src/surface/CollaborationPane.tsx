@@ -1,5 +1,5 @@
 import { Alert } from 'antd';
-import { Button } from '@topos/ui/controls.js';
+import { ActionButton } from '@topos/ui/v6.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -99,8 +99,8 @@ type BuilderForm = 'agent' | 'team';
  * 是一颗会把人带走的按钮，三枚一起摆则是让用户自己猜哪一枚属于眼前这一屏。
  */
 const TAB_ACTIONS: Record<CollaborationTab, string> = {
-  catalog: '添加 Agent',
-  teams: '组建 Agent 小队',
+  catalog: '新建智能体',
+  teams: '组建协作小组',
   external: '接入远程',
 };
 
@@ -543,8 +543,8 @@ export function CollaborationPane(props: {
         destroyOnHidden
         tabBarExtraContent={
           teamEnabled ? (
-            <Button
-              type="primary"
+            <ActionButton
+              emphasis="primary"
               icon={<Plus size={14} />}
               data-pane-action={visibleTab}
               onClick={runAction}
@@ -557,7 +557,7 @@ export function CollaborationPane(props: {
         items={[
           {
             key: 'catalog',
-            label: <TabLabel tab="catalog" icon={Robot} label="Agent" count={catalogAgentCount} />,
+            label: <TabLabel tab="catalog" icon={Robot} label="智能体" count={catalogAgentCount} />,
             children: (
               <section className={styles.view} data-collaboration-view="catalog">
                 {/*
@@ -581,9 +581,7 @@ export function CollaborationPane(props: {
           },
           {
             key: 'teams',
-            label: (
-              <TabLabel tab="teams" icon={UsersThree} label="Agent 小队" count={teams.length} />
-            ),
+            label: <TabLabel tab="teams" icon={UsersThree} label="协作小组" count={teams.length} />,
             children: (
               <TeamCatalogView
                 teams={teams}
@@ -620,7 +618,7 @@ export function CollaborationPane(props: {
           },
           {
             key: 'external',
-            label: <TabLabel tab="external" icon={Cloud} label="Agent 运行时" />,
+            label: <TabLabel tab="external" icon={Cloud} label="运行环境" />,
             children: (
               <div className={styles.view} data-collaboration-view="external">
                 {/* 本机运行时的档案页由提供它的插件自己出页面（design §23.15 裁定 ③），这一档只剩接入远程。 */}
