@@ -1,3 +1,4 @@
+import { createBrowserSettings } from './settings.js';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { ControlError } from '@topos/core/plugin-control';
@@ -6,6 +7,8 @@ import { openBrowserBackend } from './backend.js';
 import { BrowserSession, type BrowserAction, type BrowserBackend } from './session.js';
 
 export const BROWSER_METHODS = [
+  'browser-operation.settings.read',
+  'browser-operation.settings.save',
   'browser-operation.open',
   'browser-operation.grant',
   'browser-operation.execute',
@@ -43,13 +46,27 @@ export function createBrowserControl(open: OpenBackend = openBrowserBackend) {
     }
     const key = userKey(context);
     if (method === 'browser-operation.read') {
-      return entries.get(key)?.session.status() ?? { ready: false, state: 'not-connected' };
+      const entry = entries.get(key);
+      if (
+        entry?.workspaceId !== context.workspaceId ||
+        (params.taskId !== undefined && params.taskId !== entry?.taskId)
+      ) {
+        return { ready: false, state: 'not-connected' };
+      }
+      return entry?.session.status() ?? { ready: false, state: 'not-connected' };
     }
     if (context.peerCaller !== undefined) {
       throw new ControlError(
         'BROWSER_LOCAL_APPROVAL_REQUIRED',
         '此操作需要在本机确认。请在应用内选择目标并批准。',
       );
+    }
+    if (method.startsWith('browser-operation.settings.')) {
+      const dir = context.runtime.layout.user(context.userId).dataDir('browser-operation');
+      const settings = createBrowserSettings(context.runtime.storage.createDocStore(dir));
+      return method === 'browser-operation.settings.read'
+        ? settings.read()
+        : settings.save(params, context.signal);
     }
     if (method === 'browser-operation.open') {
       return start(context, params, key, entries, opening, open);
@@ -58,7 +75,10 @@ export function createBrowserControl(open: OpenBackend = openBrowserBackend) {
     if (entry === undefined) {
       throw new Error('BROWSER_NOT_CONNECTED');
     }
-    if (context.workspaceId !== entry.workspaceId) {
+    if (
+      context.workspaceId !== entry.workspaceId ||
+      (params.taskId !== undefined && params.taskId !== entry.taskId)
+    ) {
       throw new Error('BROWSER_SCOPE_MISMATCH');
     }
     if (method === 'browser-operation.cancel') {

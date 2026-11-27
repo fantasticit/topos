@@ -1,10 +1,14 @@
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import { createImageEditor, IMAGE_EDIT_SLOT } from './edit-adapter.js';
-export const IMAGE_EDIT_METHODS = ['image-edit.readiness', 'image-edit.start'] as const;
+export const IMAGE_EDIT_METHODS = [
+  'image-edit.readiness',
+  'image-edit.start',
+  'image-edit.cancel',
+] as const;
 
 /** 文件编辑 RPC 与工具共用协议适配器；附件回填由调用方持有的输入票据负责。 */
 export function createImageEditControl() {
-  const active = new Set<string>();
+  const active = new Map<string, AbortController>();
   const handle = async (
     context: PluginControlContext,
     method: string,
@@ -18,6 +22,12 @@ export function createImageEditControl() {
         ready,
         ...(ready ? {} : { needsConfig: '尚未绑定支持参考图编辑的模型。请配置编辑模型后重试。' }),
       };
+    }
+    const key = `${context.userId}:${context.workspaceId}:${String(params.operationId)}`;
+    if (method === 'image-edit.cancel' && context.userId && context.workspaceId) {
+      const pending = active.get(key);
+      pending?.abort();
+      return { cancelled: pending !== undefined };
     }
     if (
       method !== 'image-edit.start' ||
@@ -35,21 +45,22 @@ export function createImageEditControl() {
     ) {
       throw new Error('IMAGE_EDIT_CONFIRMATION_REQUIRED');
     }
-    const key = `${context.userId}:${context.workspaceId}:${id}`;
     if (active.has(key)) {
       throw new Error('IMAGE_EDIT_ACTIVE');
     }
     const request = inputOf(params);
-    active.add(key);
+    const abort = new AbortController();
+    const signal = context.signal ? AbortSignal.any([context.signal, abort.signal]) : abort.signal;
+    active.set(key, abort);
     try {
       const result = await context.modelCalls.invoke(
         IMAGE_EDIT_SLOT,
         async (binding, input, signal) =>
           createImageEditor(binding, { fetchImpl: fetch, signal })(input),
         request,
-        context.signal,
+        signal,
       );
-      context.signal?.throwIfAborted();
+      signal.throwIfAborted();
       return {
         operationId: id,
         mediaType: result.mediaType,

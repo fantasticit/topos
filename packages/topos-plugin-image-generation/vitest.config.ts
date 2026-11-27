@@ -13,6 +13,8 @@ export default defineConfig({
      */
     alias: {
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
+      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@test': path.resolve(__dirname, 'test'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
@@ -27,7 +29,9 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    environmentMatchGlobs: [['test/surface/**/*.test.tsx', 'jsdom']],
+    setupFiles: ['./test/surface/setup.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

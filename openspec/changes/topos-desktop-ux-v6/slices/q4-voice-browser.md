@@ -87,3 +87,79 @@
 ## Sumi
 
 本会话已登记 `design.md` 边界，按 task/context 读取约束。收尾 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`：PASS，`check#r20261127041458522-171fbb`，delta 档；5 条信息级受保护路径记录，无阻断项。`git diff --check` 通过。
+
+## 第二阶段：gallery UX 初稿（2026-11-27）
+
+本附录记录新的设计轮次，前文为能力层实施时的历史回执。本轮仅新增 preview/gallery 与对应预览工具配置，未修改产品 src、页面行为、manifest、依赖或 lockfile；三个包的常规 tsconfig 补齐与现有测试一致的公开源码入口，避免依赖缺失的 dist；未提交。
+
+- 初稿 10 个：Q4-V1 语音设置、V2 听写回填、V3 词典历史、V4 浏览器设置、V5 浏览器工作面、V6 渠道目录、V7 连接配置、V8 截图交接、V9 快捷键设备、V10 参考图编辑。对应 G09/G41–G45/G51/G52/G54/G67 设计范围及场景 24/25/96/141；G35 通话不设计新页，G44 官方服务始终未连接。
+- 完整路由和 Cindy 源码/实机图映射见 [gallery 索引](../specs/q4-voice-browser/ux/index.md)。删除该目录原有 10 张独立 HTML。
+- 通用真实应用入口 `packages/topos-app/gallery/surface-draft-preview.html` 由参数声明 title、entry、placement；仅合成贡献，不包含任何领域知识。它装配真实 App，使用已有 settings、composer-addon、conversation-tab 承载机制；设置导航、输入器、任务右栏均为产品组件。
+- owner 预览分别在五个插件的 `gallery/`。仅导出开发期 `mountPluginSurface`，不进入现有发布构建或插件清单。正文使用 antd、产品 SettingsGroup/SettingsRow、公开 SurfaceConfigProvider 和主题 token。没有新增产品公共接口。
+- 主态给出明确标记的确定性样例；五态和亮暗通过查询参数/页内选择器切换。所有模拟操作仅组件内存，真实壳的 Web Storage 在夹具中换成内存端口。图片为本地文档素材，不把样例带入产品数据。
+- `vite.gallery.config.ts` 为独立前端服务器，复用已存在的公开源码别名并去重 React/antd，不装配宿主开发插件。`/__gallery/` 只解析本仓 packages 目录内的 owner 入口。`tsconfig.gallery.json` 是应用工具链的预览检查，不向插件引入宿主依赖；插件代码没有 import 平台内部路径。
+
+### 本轮检查命令与结果
+
+| 命令                                                                                                                                                                                                                                                                                                                   | 结果                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm --filter @topos/app exec tsc --noEmit -p tsconfig.gallery.json`                                                                                                                                                                                                                                                  | 通过；覆盖通用初稿、实际应用壳的依赖闭包及全部五个 owner 的 gallery |
+| `pnpm --filter @topos/app lint`                                                                                                                                                                                                                                                                                        | 通过                                                                |
+| `pnpm --filter @topos/app exec eslint ../topos-plugin-voice-input/gallery ../topos-plugin-assistant-channels/gallery ../topos-plugin-browser-operation/gallery ../topos-plugin-local-input/gallery ../topos-plugin-image-generation/gallery vite.gallery.config.ts --ext .ts,.tsx --env browser,node --max-warnings=0` | 通过；包原 lint 不包含新 gallery，因此另做此检查                    |
+| `pnpm --filter @topos/plugin-voice-input typecheck`、同包 `lint`                                                                                                                                                                                                                                                       | 通过                                                                |
+| `pnpm --filter @topos/plugin-browser-operation typecheck`、同包 `lint`                                                                                                                                                                                                                                                 | 通过                                                                |
+| `pnpm --filter @topos/plugin-local-input typecheck`、同包 `lint`                                                                                                                                                                                                                                                       | 通过                                                                |
+| `pnpm --filter @topos/plugin-image-generation lint`、`pnpm --filter @topos/plugin-assistant-channels lint`                                                                                                                                                                                                             | 通过                                                                |
+| `pnpm --filter @topos/app typecheck`                                                                                                                                                                                                                                                                                   | 首轮缺少 dist；补齐公开源码别名后通过，不修改产品源码               |
+| `pnpm --filter @topos/plugin-image-generation typecheck`                                                                                                                                                                                                                                                               | 首轮缺少公开子入口的 dist；补齐对应源码别名后通过                   |
+| `pnpm --filter @topos/plugin-assistant-channels typecheck`                                                                                                                                                                                                                                                             | 首轮依赖产物缺失；补齐公开依赖闭包源码别名后通过                    |
+| `.agents/skills/impeccable/scripts/impeccable detect --json <本轮 gallery 路径>`                                                                                                                                                                                                                                       | 返回 `[]`，退出码 0                                                 |
+| `git diff --check`                                                                                                                                                                                                                                                                                                     | 通过                                                                |
+
+本轮是可逆的事前设计夹具，没有修改核心逻辑，不新增或重跑业务测试，不进行变异检验。能力层的历史 75 条测试不充当本轮视觉验收。
+
+### 待指挥复验与限制
+
+- `pnpm --filter @topos/app exec vite --config vite.gallery.config.ts` 启动受沙箱监听限制，返回 `listen EPERM 127.0.0.1:5374`。没有浏览器渲染截图；不宣称亮暗、窄窗、尺寸或完整交互已通过。尝试离线 Vite 模块转换时五个 owner 均可转换，但 Vite 的 HMR 初始化也触发端口限制，该尝试不计作浏览器验收。
+- 需在可启动服务器的环境打开索引 10 个入口，逐张核对 1280×800 亮暗、640/430px、右栏窄列、浮层/抽屉/弹窗、Tab/Escape 与返回焦点。需特别确认输入器浮层默认展开、右栏默认选中相应页签，以及状态切换后样例重置符合审阅需要。
+- 三个包补齐公开源码类型入口后，常规 typecheck 已全部通过；发布构建仍使用原有配置，本轮未做打包。
+- 本轮无新增需要裁决的问题，稿件等待指挥审阅。真实能力接线、原生采集和模型/渠道联调不在本轮。
+- 本轮最终 Sumi：`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 返回 PASS，`check#r20261127062708359-589703`，delta 档，5 条信息级记录，无阻断项。
+
+## 界面初稿第一轮返工（2026-11-27）
+
+### 取证与根因
+
+- 已逐张查看 `device/gal/q4-36`～`q4-45` 的亮、暗 20 张 PNG，均为空白；`report.tsv` 记录 20 次同一 `.enabled` 异常和正文长度 0。原图没有可供密度/主题评估的界面内容，不视为视觉验收证据。
+- 首步已 boundary confirm；尝试 `git merge --ff-only codex/desktop-ux-v6` 因 ORIG_HEAD 锁写权限失败，按指挥要求跳过。只读核对当前 HEAD 已为 `866fbbeac`，不再尝试写 git 元数据。
+- 失败回归真实复现 `useTaskIslandEnabled` 访问 `preferences.enabled` 的原堆栈。旧夹具对所有未配置调用返回 undefined，导致真实组件将其当成有效偏好保存。已在夹具源头提供默认关闭、顶部位置和主显示器的偏好，提供有效空状态快照；未知调用明确拒绝，不修改或削弱产品协议。
+- 同时核对了真实壳的其他必需读取：本地隐私状态明确 visible、背景为空、快捷键用产品 DEFAULT_APP_SHORTCUTS、外观用 DEFAULT_APPEARANCE 加所选 scheme，命令表返回合法空列表形状。避免崩溃修复后又被错误隐私遮罩或初始化提示盖住。
+
+### 返工结果
+
+- 全部 10 个入口现在从常规开发服的 `/gallery/surface-draft-preview.html?entry=<owner 包目录>&view=<场景>` 打开，完整表见 [UX 索引](../specs/q4-voice-browser/ux/index.md)。删除旧的插件 HTML 跳转和专用 `vite.gallery.config.ts`。
+- app 内入口通过 `import.meta.glob` 静态发现 owner 模块并加载；模块公开开发期 previewScenes/previewEntryUrl，真实嵌入式会话复用已编译模块 URL。构建图覆盖所有 5 个 owner，不再依赖直接打开 `/@fs/` HTML 时缺失的 React preamble。常规 Vite 复用已有公开源码别名并去重 React/antd，不新增依赖。
+- 单一审阅小面板固定在右下角，包含本地样例说明、场景、状态、主题，可收起；不挤占标题栏或导航。应用壳直接指定视口高度，修正中间 Provider 包装导致的百分比高度不成立。内容留出底部操作安全空间。
+- 内部任务与工作区标识换成中文用户任务/工作区名称，品牌为梅莉。默认初始焦点移到 owner 的首个可用控件；初稿层记录键盘/指针输入方式，Tab 时保留 focus-visible，指针打开时不在关闭按钮画焦点框。快捷键编辑器使用输入框 autoFocus。没有改动产品共用的焦点行为。
+- 公共 `PluginSurfaceIcon` 仅补充通用 globe/keyboard/camera/image-square 四个映射；owner 自己选择语义图标，平台不识别或分支具体插件。未改设置导航注册、业务行为或其他组的稿件。
+- 未新增依赖、未改 lockfile、未提交。能力层无变更。图稿仍待指挥视觉复审，不冒充原生验收或产品能力接线完成。
+
+### 本轮验证
+
+| 命令或核对                                                                                                                                                                                                                                                                                 | 结果                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 修复前 `pnpm --filter @topos/app exec vitest run test/gallery/surface-draft-preview.test.tsx`                                                                                                                                                                                              | 1 条按原 `.enabled` 堆栈失败；修复后同一路径不再崩溃                                                                                                  |
+| `pnpm --filter @topos/app exec vitest run test/gallery/surface-draft-preview.test.tsx`                                                                                                                                                                                                     | 2 条通过；包含真实壳缺省状态及 10 场景 × 亮暗的 20 次挂载/交互节点/销毁自查。jsdom 出现高度 NaN 提示，不将该 DOM 环境当作尺寸验收                     |
+| `pnpm --filter @topos/app exec vitest run test/integration/vite-plugin-host.test.ts test/package/core-from-src.test.ts`                                                                                                                                                                    | 39 条通过；使用替身依赖，不监听网络端口                                                                                                               |
+| `pnpm --filter @topos/app typecheck`                                                                                                                                                                                                                                                       | 通过                                                                                                                                                  |
+| `pnpm --filter @topos/app exec tsc --noEmit -p tsconfig.gallery.json`                                                                                                                                                                                                                      | 通过，覆盖全部 owner 稿件                                                                                                                             |
+| `pnpm --filter @topos/app lint`                                                                                                                                                                                                                                                            | 通过                                                                                                                                                  |
+| `pnpm --filter @topos/app exec eslint ../topos-plugin-voice-input/gallery ../topos-plugin-assistant-channels/gallery ../topos-plugin-browser-operation/gallery ../topos-plugin-local-input/gallery ../topos-plugin-image-generation/gallery --ext .ts,.tsx --env browser --max-warnings=0` | 通过                                                                                                                                                  |
+| 基于常规 `vite.config.ts` 的 Vite `build({ build: { rollupOptions: { input: .../gallery/surface-draft-preview.html }, outDir: '/tmp/q4-gallery-review-build' } })`                                                                                                                         | 通过，最终构建 46.07 秒；完整分析 11331 模块，无缺导出。保留已有大 chunk 与第三方 eval 警告，不在本轮重构                                             |
+| 构建静态检查                                                                                                                                                                                                                                                                               | 应用 HTML 存在、5 个 owner chunk 均导出 mountPluginSurface/previewScenes/previewEntryUrl、无开发 preamble 依赖、10 个常规路由存在、无专用配置及旧入口 |
+| `git diff --check`                                                                                                                                                                                                                                                                         | 通过                                                                                                                                                  |
+| `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`                                                                                                                                                                                                                              | PASS `check#r20261127070301808-d45dd7`，delta 档，无阻断项                                                                                            |
+
+没有跑全仓测试，没有再次尝试监听端口。需指挥从新入口重截 1280×800 亮暗，并核对窄窗、右栏窄列、输入区浮层、设置初始焦点、关闭/返回焦点和实际内容滚动。DOM 回归及成功构建不能替代这一步。
+
+五个 owner 包（voice-input、browser-operation、local-input、image-generation、assistant-channels）本轮也分别执行 `pnpm --filter @topos/plugin-<包名> typecheck` 与 `lint`，共 10 条命令退出码均为 0。

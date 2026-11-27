@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActionButton, SettingsGroup } from '@topos/ui/v6.js';
+import { ActionButton } from '@topos/ui/v6.js';
 import type { ConnectorPort } from '../model/connector-port.js';
 import type { ConnectorListing } from '../model/connector-types.js';
 import type { AssistantProfile } from '../model/assistant-types.js';
@@ -17,14 +17,11 @@ export function ChannelSettings({
 }) {
   const [data, setData] = useState<ConnectorListing>();
   const [error, setError] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   return (
     <div className={styles.page}>
-      <SettingsGroup
-        framed={false}
-        title="已配置渠道"
-        description="通过已安装的渠道贡献接收通知与回复。"
-      >
-        <ConnectorCenter port={port} onChanged={setData} />
+      <ConnectorCenter port={port} onChanged={setData} onDetailChange={setDetailOpen} directory />
+      <div hidden={detailOpen}>
         {data?.connections.map((connection) => (
           <ActionButton
             key={connection.id}
@@ -45,14 +42,16 @@ export function ChannelSettings({
             打开{connection.name}会话
           </ActionButton>
         ))}
-      </SettingsGroup>
+      </div>
       {error ? (
         <div role="alert">
           渠道会话未能打开，请重试。
           <ActionButton onClick={() => setError(false)}>关闭提示</ActionButton>
         </div>
       ) : null}
-      {data === undefined ? null : <ChannelSummarySettings port={port.summaries} data={data} />}
+      {data === undefined || detailOpen ? null : (
+        <ChannelSummarySettings port={port.summaries} data={data} />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { TEST_ALIAS } from './vitest.alias.js';
 import { defineConfig } from 'vite';
 
 import { toposHostPlugin } from './vite-plugin-host.js';
@@ -8,9 +9,9 @@ import { iconWeightsPlugin } from './vite-plugin-icon-weights.js';
 export default defineConfig({
   plugins: [react(), toposHostPlugin(), iconWeightsPlugin()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-    },
+    // 开发服与初稿使用同一份公开源码入口，不依赖过期或缺失的工作区产物。
+    alias: { ...TEST_ALIAS },
+    dedupe: ['react', 'react-dom', 'antd'],
   },
   server: {
     port: 5173,

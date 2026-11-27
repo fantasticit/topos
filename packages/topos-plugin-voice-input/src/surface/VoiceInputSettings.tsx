@@ -3,12 +3,15 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
 import type { VoiceSettings } from '../settings.js';
 import './voice-input.css';
+import { VoiceLibrarySettings } from './VoiceLibrarySettings.js';
 
 export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
   const [settings, setSettings] = useState<VoiceSettings | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [library, setLibrary] = useState(false);
+  const [transcriptionReady, setTranscriptionReady] = useState(false);
   const refresh = useCallback(async () => {
     setError('');
     try {
@@ -18,6 +21,7 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
       ]);
       setSettings((value as { value: VoiceSettings }).value);
       setReason((readiness as { needsConfig: string }).needsConfig);
+      setTranscriptionReady((readiness as { transcriptionReady: boolean }).transcriptionReady);
     } catch {
       setError('语音输入设置暂时无法读取。请检查连接后重试。');
     }
@@ -40,6 +44,9 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
       setBusy(false);
     }
   };
+  if (library) {
+    return <VoiceLibrarySettings client={props.client} onBack={() => setLibrary(false)} />;
+  }
   if (!settings) {
     return (
       <div role="status">
@@ -60,15 +67,15 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
       <SettingsGroup title="输入" id="input">
         <SettingsRow
           title="语音输入"
-          description="转写引擎就绪后才能开始录音。当前不会请求麦克风或上传音频。"
+          description="本机录音端口未连接。您仍可在任务输入框中选择音频文件转写。"
         >
           <Switch aria-label="语音输入" checked={false} disabled />
         </SettingsRow>
         <SettingsRow
           title="转写模型"
-          description="当前没有可用的转写引擎，配置普通对话模型不会使此项就绪。"
+          description="在插件配置中指派语音转写模型，音频仅在逐次确认后发送。"
         >
-          <ActionButton disabled>尚未连接</ActionButton>
+          <span>{transcriptionReady ? '已连接' : '未连接'}</span>
         </SettingsRow>
         <SettingsRow title="识别语言" description="保存语言偏好；在转写引擎接入后使用。">
           <SelectField
@@ -81,6 +88,14 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
             <option value="zh-CN">简体中文</option>
             <option value="en">英语</option>
           </SelectField>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="本机数据" id="library">
+        <SettingsRow
+          title="词典与转写历史"
+          description="历史默认不保存，开启后仅保存文字，不保存音频。"
+        >
+          <ActionButton onClick={() => setLibrary(true)}>管理</ActionButton>
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="快捷操作" id="shortcuts">

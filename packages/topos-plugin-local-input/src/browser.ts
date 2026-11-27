@@ -1,0 +1,25 @@
+export const SURFACES = [
+  {
+    id: 'local-input-settings',
+    title: '快捷键与设备',
+    icon: 'keyboard',
+    slot: 'settings',
+    layout: 'page',
+    entry: 'dist/surface-app/embedded.js',
+    execution: 'embedded',
+    lifecycle: 'runtime',
+    settingsPlacement: 'pane',
+    settingsGroup: 'data-security',
+    settingsOrder: 130,
+  },
+  {
+    id: 'capture-workspace',
+    title: '截图与交接',
+    icon: 'camera',
+    slot: 'conversation-tab',
+    layout: 'panel',
+    entry: 'dist/surface-app/embedded.js',
+    execution: 'embedded',
+    lifecycle: 'runtime',
+  },
+] as const;

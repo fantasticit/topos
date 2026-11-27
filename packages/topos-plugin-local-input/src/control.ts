@@ -55,7 +55,7 @@ export function createLocalInputControl(port?: LocalInputPort) {
         throw new Error('LOCAL_INPUT_RESOURCE_LIMIT');
       }
       const capture: Capture = {
-        id: randomUUID(),
+        id: captureId(params, user),
         workspaceId: context.workspaceId,
         state: 'capturing',
         abort: new AbortController(),
@@ -150,4 +150,12 @@ async function performCapture(
   } catch {
     capture.state = signal.aborted ? 'cancelled' : 'failed';
   }
+}
+
+function captureId(params: Record<string, unknown>, user: Map<string, Capture>): string {
+  const id = params.id === undefined ? randomUUID() : textOf(params.id);
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || user.has(id)) {
+    throw new Error('LOCAL_INPUT_CAPTURE_ID_INVALID');
+  }
+  return id;
 }

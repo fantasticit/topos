@@ -1,3 +1,4 @@
+import { SURFACES } from './browser.js';
 import { createImageEditControl, IMAGE_EDIT_METHODS } from './edit-control.js';
 import { IMAGE_EDIT_SLOT, IMAGE_EDIT_TOOL } from './edit-adapter.js';
 import { imageEditToolExtension } from './runtime.js';
@@ -72,6 +73,11 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of IMAGE_EDIT_METHODS) {
       registrar.register('control', method, editControl);
     }
+    registrar.register('surface', SURFACES[0].id, {
+      definition: SURFACES[0],
+      entry: 'dist/surface-app/embedded.js',
+      export: 'mountImageEditor',
+    });
   },
 });
 

@@ -1,0 +1,25 @@
+export const SURFACES = [
+  {
+    id: 'browser-settings',
+    title: '浏览器操作',
+    icon: 'globe',
+    slot: 'settings',
+    layout: 'page',
+    entry: 'dist/surface-app/embedded.js',
+    execution: 'embedded',
+    lifecycle: 'runtime',
+    settingsPlacement: 'pane',
+    settingsGroup: 'data-security',
+    settingsOrder: 120,
+  },
+  {
+    id: 'browser-task',
+    title: '浏览器操作',
+    icon: 'globe',
+    slot: 'conversation-tab',
+    layout: 'panel',
+    entry: 'dist/surface-app/embedded.js',
+    execution: 'embedded',
+    lifecycle: 'runtime',
+  },
+] as const;

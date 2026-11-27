@@ -29,6 +29,8 @@ describe('图像生成插件入口', () => {
       ['tool', 'image_edit'],
       ['control', 'image-edit.readiness'],
       ['control', 'image-edit.start'],
+      ['control', 'image-edit.cancel'],
+      ['surface', 'image-editor'],
     ]);
     // 声明过的事件必须有回放条目，否则平台在物化时拒绝整份贡献。
     for (const call of register.mock.calls.filter(([kind]) => kind === 'event')) {
