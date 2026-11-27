@@ -47,12 +47,12 @@ export function WorkspaceCenter({
   return (
     <>
       <CollectionShell
-        title="工作区"
+        title="本机工作区"
         description="资料、任务和结果按工作区保持独立。"
         query={query}
         onQuery={setQuery}
         status={status()}
-        layout="cards"
+        layout="rows"
         actions={
           <ActionButton
             emphasis="primary"

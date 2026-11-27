@@ -1,12 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  ActionButton,
-  EditorDialog,
-  SelectField,
-  SettingsGroup,
-  SettingsRow,
-  TextAreaField,
-} from '@topos/ui/v6.js';
+import { Form, Input } from 'antd';
+import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,
   type PreferenceCall,
@@ -57,24 +51,44 @@ export function PersonalizationCenter(props: {
       {saved === null ? null : (
         <>
           <SettingsGroup title="个人偏好" id="defaults">
-            <SettingsRow
-              title="默认工作指令"
-              description={
-                saved.defaultInstructions ||
-                '为此后新建的任务设置通用偏好。已有任务保持原来的设置。'
-              }
+            <Form
+              className={styles.instructionForm}
+              layout="vertical"
+              onFinish={() => {
+                void save({ defaultInstructions: draft }, revision)
+                  .then(() => setEditing(false))
+                  .catch(() => undefined);
+              }}
             >
-              <ActionButton
-                aria-label="编辑默认工作指令"
-                onClick={() => {
-                  setDraft(saved.defaultInstructions);
-                  setRevision(saved.revision);
-                  setEditing(true);
-                }}
-              >
-                编辑
-              </ActionButton>
-            </SettingsRow>
+              <Form.Item label="默认工作指令" extra="为新任务设置工作偏好；任务中的明确要求优先。">
+                <Input.TextArea
+                  aria-label="默认工作指令"
+                  value={editing ? draft : saved.defaultInstructions}
+                  rows={7}
+                  maxLength={8000}
+                  disabled={resource.saving}
+                  onChange={(event) => {
+                    if (!editing) {
+                      setRevision(saved.revision);
+                    }
+                    setDraft(event.target.value);
+                    setEditing(true);
+                  }}
+                />
+              </Form.Item>
+              <div className={styles.formFooter}>
+                <span className={styles.muted}>
+                  {(editing ? draft : saved.defaultInstructions).length} / 8000
+                </span>
+                <ActionButton
+                  htmlType="submit"
+                  loading={resource.saving}
+                  disabled={!editing || draft === saved.defaultInstructions}
+                >
+                  保存
+                </ActionButton>
+              </div>
+            </Form>
             <SettingsRow
               title="回答语言"
               description="任务中的明确要求优先。保存后仅影响此后首次提交的新任务。"
@@ -112,27 +126,6 @@ export function PersonalizationCenter(props: {
           {props.identity?.(setIdentityDirty)}
         </>
       )}
-      <EditorDialog
-        open={editing}
-        title="默认工作指令"
-        disabled={draft.length > 8000 || draft === saved?.defaultInstructions}
-        onClose={() => {
-          setEditing(false);
-          props.setDirty(identityDirty);
-        }}
-        onSubmit={() => save({ defaultInstructions: draft }, revision)}
-      >
-        <p>用于新任务的默认偏好。任务明确要求与安全约束优先。</p>
-        <TextAreaField
-          label="工作指令"
-          value={draft}
-          rows={12}
-          maxLength={8001}
-          onChange={(event) => setDraft(event.target.value)}
-          {...(draft.length > 8000 ? { error: '工作指令最多可填写 8000 个字符。' } : {})}
-        />
-        <p className={styles.muted}>{draft.length} / 8000</p>
-      </EditorDialog>
     </div>
   );
 }

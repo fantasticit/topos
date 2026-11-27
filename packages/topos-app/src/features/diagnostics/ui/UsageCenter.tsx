@@ -201,6 +201,7 @@ export function UsageCenter(props: SystemPageProps) {
 }
 function UsageSummary({ data, onHistory }: { data: UsagePage; onHistory(): void }) {
   const has = data.totals.runs > 0;
+  const total = tokenTotal(data.totals) ?? 0;
   const metrics = [
     ['输入token', data.totals.inputTokens],
     ['输出token', data.totals.outputTokens],
@@ -217,6 +218,28 @@ function UsageSummary({ data, onHistory }: { data: UsagePage; onHistory(): void 
           </div>
         ))}
       </div>
+      <section className={styles.chartPanel} aria-label="Token 分布">
+        <h3>Token 分布</h3>
+        {has ? (
+          <div className={styles.tokenBars}>
+            {metrics.map(([label, value]) => (
+              <div className={styles.tokenBar} key={label}>
+                <span>{label}</span>
+                <span className={styles.tokenTrack}>
+                  <span
+                    style={{
+                      width: `${total > 0 ? (value / total) * 100 : 0}%`,
+                    }}
+                  />
+                </span>
+                <span>{formatCount(value)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className={styles.hint}>暂无已记录用量。完成一次模型请求后显示分布。</p>
+        )}
+      </section>
       <SettingsGroup title="统计摘要">
         <SettingsRow title="总token" description="输入、输出和两类缓存用量之和。">
           {formatCount(has ? tokenTotal(data.totals) : null)}

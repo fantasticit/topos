@@ -18,18 +18,14 @@
   gap: 10px;
 }
 
-/*
- * 段标题那一行。**底下那条线不是装饰**：没有它，标题只是一行浮在卡片上方的灰字，
- * 与"这一段的名字"读不出区别（与诊断页同一条）。
- */
+/* 分组标题与内容保持 14px 节奏，层次由内容容器表达。 */
 .sectionHead {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding-bottom: 0;
   /* --border 在亮色下是 92%，压在 100% 的卡片底上等于没有；分隔线要从前景色派生。 */
-  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
 }
 
 /*
@@ -39,8 +35,7 @@
 .heading {
   margin: 0;
   font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 500;
   color: hsl(var(--foreground) / 0.88);
 }
 
@@ -70,7 +65,11 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 10px;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
 }
 
 .tile {
@@ -78,13 +77,12 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: var(--surface-content);
+  border-radius: 6px;
+  background: hsl(var(--muted));
 }
 
 .tileValue {
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;

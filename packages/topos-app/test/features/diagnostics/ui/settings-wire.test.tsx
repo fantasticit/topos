@@ -38,7 +38,10 @@ it('设置真实注册页读取能力，切换范围不改模型，打开帮助�
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('usage.query', expect.objectContaining({ range: '30d' })),
   );
-  fireEvent.change(screen.getByRole('combobox', { name: '统计时间' }), { target: { value: '7d' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '统计时间' }));
+  fireEvent.click(
+    await screen.findByText('最近7天', { selector: '.ant-select-item-option-content' }),
+  );
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('usage.query', expect.objectContaining({ range: '7d' })),
   );

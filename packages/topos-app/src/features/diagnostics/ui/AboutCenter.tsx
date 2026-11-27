@@ -45,7 +45,7 @@ export function AboutCenter(props: SystemPageProps) {
   const version = state.data?.appVersion ?? nativeVersion;
   const close = () => setDialog(undefined);
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.about}`}>
       <CrashPreparationNotice visible={props.visible} onPrepare={() => setDialog('diagnostics')} />
       <div className={styles.identity}>
         <ProductAvatar />
@@ -57,7 +57,7 @@ export function AboutCenter(props: SystemPageProps) {
         <ActionButton onClick={() => setDialog('details')}>版本与许可</ActionButton>
       </div>
       <ResourceState {...state} retry={() => void state.reload()} />
-      <SettingsGroup title="更新与统计">
+      <SettingsGroup title="应用与运行环境" id="diagnostics">
         <SettingsRow title="应用更新" description="在线更新服务未连接，可查看本机更新准备记录。">
           <ActionButton onClick={() => setDialog('update')}>更新准备</ActionButton>
         </SettingsRow>
@@ -73,14 +73,20 @@ export function AboutCenter(props: SystemPageProps) {
         >
           <Switch aria-label="使用统计上报" checked={false} disabled />
         </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="运行组件">
-        <SettingsRow title="已装配运行环境" description="只读查看实际发行版本与组件探测结果。">
+
+        <SettingsRow
+          title="后台服务版本"
+          description={
+            state.data
+              ? `${state.data.platform} · ${state.data.architecture}`
+              : '运行环境暂不可读取'
+          }
+        >
+          <span>{state.data?.hostVersion || '不可读取'}</span>
           <ActionButton onClick={() => setDialog('components')}>查看版本</ActionButton>
         </SettingsRow>
-      </SettingsGroup>
-      <LogPolicySection visible={props.visible} />
-      <SettingsGroup title="日志与诊断" id="diagnostics">
+
+        <LogPolicySection visible={props.visible} embedded />
         <SettingsRow title="日志位置" description="查看本机记录实际位置，不移动已有文件。">
           <ActionButton onClick={() => setDialog('locations')}>查看位置</ActionButton>
         </SettingsRow>
@@ -89,8 +95,7 @@ export function AboutCenter(props: SystemPageProps) {
             预览报告
           </ActionButton>
         </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="许可与来源">
+
         <SettingsRow title="开源组件与字体" description="离线阅读实际随包许可与组件提供的声明。">
           <ActionButton onClick={() => setDialog('licenses')}>查看许可</ActionButton>
         </SettingsRow>

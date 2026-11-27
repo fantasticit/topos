@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 28px;
+  gap: 24px;
   min-width: 0;
 }
 .actions {
@@ -55,20 +55,26 @@
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  padding-block: 8px;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
 }
 .metric {
   display: grid;
-  gap: 10px;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: hsl(var(--muted));
 }
 .metric span {
   color: hsl(var(--subtle));
   font-size: var(--fs-xs);
 }
 .metric strong {
-  font-size: var(--fs-xl);
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -110,10 +116,17 @@
   font-variant-numeric: tabular-nums;
 }
 .filters {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
-  flex-wrap: wrap;
   gap: 12px;
+}
+.filters > * {
+  min-width: 0;
+}
+.filters > button {
+  justify-self: end;
+  grid-column: 1 / -1;
 }
 .identity {
   display: flex;
@@ -164,4 +177,79 @@
   .table th {
     padding: 12px 4px;
   }
+}
+
+.filters :global(.ant-select) {
+  width: 100%;
+}
+.about .identity > button {
+  margin-inline-start: auto;
+}
+.about .identity strong {
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+.chartPanel {
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
+}
+.chartPanel h3 {
+  margin: 0 0 16px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.tokenBars {
+  display: grid;
+  gap: 14px;
+}
+.tokenBar {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 88px;
+  gap: 12px;
+  align-items: center;
+  font-size: var(--fs-xs);
+}
+.tokenBar > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tokenTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: hsl(var(--muted));
+}
+.tokenTrack > span {
+  display: block;
+  height: 100%;
+  background: hsl(var(--brand));
+}
+@media (max-width: 640px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric {
+    padding: 8px;
+  }
+  .tokenBar {
+    grid-template-columns: 64px minmax(0, 1fr) 64px;
+    gap: 8px;
+  }
+}
+
+.emptyNotice {
+  padding: 16px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
+}
+.external [data-empty-state] {
+  min-height: 140px;
+  padding: 24px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
 }

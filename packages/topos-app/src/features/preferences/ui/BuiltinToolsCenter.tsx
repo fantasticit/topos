@@ -59,59 +59,67 @@ export function BuiltinToolsCenter(props: {
       }),
     );
   return (
-    <CollectionShell
-      title="内置工具"
-      description="管理真实可用的内置工具。修改从下一次运行开始生效，不中断正在运行的任务。"
-      query={query}
-      onQuery={setQuery}
-      status={status}
-      layout="rows"
-      actions={
-        <ChoiceStrip
-          label="设置范围"
-          value={scope}
-          onChange={setScope}
-          items={[
-            { id: 'user', label: '个人默认' },
-            { id: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
-          ]}
-        />
-      }
-      empty={{ title: props.workspaceId ? '当前没有可配置的内置工具' : '请先打开工作区' }}
-      error={{ message: resource.error, retry: () => void resource.refresh() }}
-    >
-      {resource.value?.commandUnavailableReason ? (
-        <p className={styles.muted}>{resource.value.commandUnavailableReason}</p>
-      ) : null}
-      {items.map((item) => (
-        <SettingsRow
-          key={item.key}
-          title={item.title}
-          description={
-            <>
-              <span>{item.description}</span>
-              <span className={styles.muted}>
-                {{ workspace: '当前工作区', user: '个人默认', default: '默认设置' }[item.source]}
-                {item.requestedEnabled && !item.effectiveEnabled ? ' · 依赖的工具未启用' : ''}
-              </span>
-            </>
-          }
-        >
-          <ActionButton
-            emphasis="tool"
-            disabled={resource.saving || !item.configurable}
-            onClick={() => void save(item.key, null).catch(() => undefined)}
-          >
-            继承默认
-          </ActionButton>
-          <Switch
-            aria-label={item.title}
-            checked={item.requestedEnabled}
-            disabled={resource.saving || !item.configurable}
-            onChange={(enabled) => void save(item.key, enabled).catch(() => undefined)}
+    <div className={styles.toolCollection}>
+      <CollectionShell
+        title="内置工具"
+        description="管理真实可用的内置工具。修改从下一次运行开始生效，不中断正在运行的任务。"
+        query={query}
+        onQuery={setQuery}
+        status={status}
+        layout="rows"
+        actions={
+          <ChoiceStrip
+            label="设置范围"
+            value={scope}
+            onChange={setScope}
+            items={[
+              { id: 'user', label: '个人默认' },
+              { id: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
+            ]}
           />
-        </SettingsRow>
-      ))}
-    </CollectionShell>
+        }
+        empty={{ title: props.workspaceId ? '当前没有可配置的内置工具' : '请先打开工作区' }}
+        error={{ message: resource.error, retry: () => void resource.refresh() }}
+      >
+        {resource.value?.commandUnavailableReason ? (
+          <p className={styles.muted}>{resource.value.commandUnavailableReason}</p>
+        ) : null}
+        <div className={styles.toolRows}>
+          {items.map((item) => (
+            <SettingsRow
+              key={item.key}
+              title={item.title}
+              description={
+                <>
+                  <span>{item.description}</span>
+                  <span className={styles.muted}>
+                    {
+                      { workspace: '当前工作区', user: '个人默认', default: '默认设置' }[
+                        item.source
+                      ]
+                    }
+                    {item.requestedEnabled && !item.effectiveEnabled ? ' · 依赖的工具未启用' : ''}
+                  </span>
+                </>
+              }
+            >
+              <ActionButton
+                emphasis="tool"
+                disabled={resource.saving || !item.configurable}
+                onClick={() => void save(item.key, null).catch(() => undefined)}
+              >
+                继承默认
+              </ActionButton>
+              <Switch
+                aria-label={item.title}
+                checked={item.requestedEnabled}
+                disabled={resource.saving || !item.configurable}
+                onChange={(enabled) => void save(item.key, enabled).catch(() => undefined)}
+              />
+            </SettingsRow>
+          ))}
+        </div>
+      </CollectionShell>
+    </div>
   );
 }

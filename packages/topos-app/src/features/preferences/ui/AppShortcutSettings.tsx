@@ -96,11 +96,6 @@ export function AppShortcutSettings(props: {
         </p>
       ) : null}
       <SettingsGroup title="应用快捷键" id="bindings">
-        <div className={styles.tableHead}>
-          <span>命令</span>
-          <span>按键绑定</span>
-          <span>操作</span>
-        </div>
         {commands.map((command) => (
           <ShortcutRecorder
             key={command.id}

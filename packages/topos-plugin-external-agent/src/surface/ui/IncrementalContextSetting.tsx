@@ -1,9 +1,9 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { useState } from 'react';
 import { Switch } from '@topos/ui/controls.js';
+import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { OperationError } from './OperationError.js';
 import type { ExternalAgentPort } from '../model/types.js';
-import styles from './monitor.module.css';
 
 export function IncrementalContextSetting(props: { enabled: boolean; port: ExternalAgentPort }) {
   const [enabled, setEnabled] = useState(props.enabled);
@@ -23,20 +23,20 @@ export function IncrementalContextSetting(props: { enabled: boolean; port: Exter
     }
   };
   return (
-    <section className={styles.stack}>
-      <label className={styles.toolbar}>
+    <SettingsGroup title="对话发送">
+      <SettingsRow
+        title="增量发送对话"
+        description="只发送尚未确认接收的内容；关闭后每轮发送公开历史，运行记录仍完整保留。"
+      >
         <Switch
+          aria-label="增量发送对话"
           checked={enabled}
           loading={showSaving}
           aria-busy={busy}
           disabled={busy || !props.port.setIncrementalContext}
           onChange={(next) => void save(next)}
         />
-        增量发送对话
-      </label>
-      <p className={styles.muted}>
-        只发送尚未确认接收的内容。关闭后每轮发送公开历史，运行记录仍完整保留。
-      </p>
+      </SettingsRow>
       {error ? (
         <OperationError
           title="对话发送设置未确认更新"
@@ -44,6 +44,6 @@ export function IncrementalContextSetting(props: { enabled: boolean; port: Exter
           guidance="请求未成功完成。请检查连接后重新选择开关；当前显示上次确认的设置。"
         />
       ) : null}
-    </section>
+    </SettingsGroup>
   );
 }

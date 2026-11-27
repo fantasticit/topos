@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 18px;
+  padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: var(--surface-content);
@@ -52,7 +52,7 @@
 
 .heroCopy > strong,
 .metrics strong {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
 }
 
 .metrics {

@@ -105,3 +105,16 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+.filePicker {
+  min-width: 0;
+}
+.filePicker input[type='file'] {
+  display: none;
+}
+.fallbackFileButton:global(.ant-btn) {
+  display: none;
+}
+.filePicker:has(input[type='file']) .fallbackFileButton {
+  display: inline-flex;
+}
