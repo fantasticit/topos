@@ -41,6 +41,7 @@ it('筛选不会改变宿主列表，并能清除搜索恢复任务', () => {
     error: '',
   };
   const { container } = render(<AutomationPane automation={port} />);
+  fireEvent.click(screen.getByRole('button', { name: '搜索自动化' }));
   const search = screen.getByRole('searchbox');
   fireEvent.change(search, { target: { value: '不存在' } });
   expect(container.querySelector('[data-automation-task]')).toBeNull();

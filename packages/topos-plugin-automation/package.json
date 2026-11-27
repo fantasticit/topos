@@ -223,6 +223,7 @@
           "icon": "calendar-clock",
           "slot": "route",
           "layout": "page",
+          "headingOwner": "surface",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime",

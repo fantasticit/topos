@@ -88,6 +88,7 @@ export interface PluginCatalogSurface {
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
   readonly collectionPlacement?: 'resources' | undefined;
+  readonly headingOwner?: 'surface' | undefined;
   readonly settingsEntry?: string | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
   readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
@@ -275,6 +276,7 @@ function surfaceOf(
     ...settings,
     ...placement,
     ...collectionPlacementOf(slot, row),
+    ...pageHeadingOf(slot, layout, row),
     ...settingsEntryOf(slot, row),
     topics: owner.topics,
     ...(owner.dependencies.length === 0 ? {} : { ownerDependencies: owner.dependencies }),
@@ -437,5 +439,15 @@ function collectionPlacementOf(
 ): Pick<PluginCatalogSurface, 'collectionPlacement'> {
   return slot === 'route' && row.collectionPlacement === 'resources'
     ? { collectionPlacement: 'resources' }
+    : {};
+}
+
+function pageHeadingOf(
+  slot: PluginCatalogSlot,
+  layout: PluginCatalogLayout,
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'headingOwner'> {
+  return slot === 'route' && layout === 'page' && row.headingOwner === 'surface'
+    ? { headingOwner: 'surface' }
     : {};
 }

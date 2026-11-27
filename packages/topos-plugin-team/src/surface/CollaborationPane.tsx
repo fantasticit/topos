@@ -507,51 +507,23 @@ export function CollaborationPane(props: {
       {error === '' ? null : (
         <Alert className={styles.pageAlert ?? ''} type="error" showIcon message={error} />
       )}
-      {/*
-       * **页标题不在这一屏上**（`topos-agent-modal-builders`）。
-       *
-       * 它从前是这里一个 `<h1>`，因为実主那条工作栏对 `layout: 'workbench'` 整条不画。
-       * 而全仓其余几页的标题都由那条栏出（一个 `<span>`）——同一件事两个主人，
-       * 字号对齐过一次，标签不同仍然看得出来。现在这一页也走那一处
-       * （`@topos/app` 的 `AppWorkbar`，里面写着当初为什么不画、以及那个理由为何失效）。
-       *
-       * 标题底沿到这一行页签之间的距离由宿主正文上内边距与根容器的负上边距共同
-       * 校准；“窗口顶到标题”那一带跟着标题一起归了工作栏。
-       */}
-      {/*
-       * **三档平铺，不保留分组**（D1）：三项都是"在智能体这件事里切一个面"，
-       * 而一行页签里再摆一个分组标题，是把竖排导航的形状硬塞进横排。
-       *
-       * `onTabClick` 与 `onChange` 都接：`onChange` 只在 key 真变了才发，重复点当前
-       * 这一档时它不发——不接前者的话，那一下点了没反应。
-       */}
-      {/*
-       * **那一枚动作摆在页签栏里，与插件页、定时任务页同一个位置**（用户要求）。
-       *
-       * 它从前在标题那一行的右端：同一个产品里，用户在插件页伸手去页签栏那一端，
-       * 到这一页要抬到标题行去找同一类东西。**跟着当前页签换**这条没变（D5）——
-       * 摆一枚在这一档上没有意义的按钮，比不摆更糟。
-       *
-       * **仍是主按钮**（`type="primary"`）：插件页那条带上摆的是工具（搜索、筛选、
-       * 装一份技能），没有唯一的主动作，因此它们都是次级；这一页那一枚是这一档的
-       * 主动作，降成描边等于这一页没有主动作。定时任务页那条带上的「对话创建」
-       * 本来就是主按钮，同一条带上主次共存在本仓已有先例。
-       */}
+      <header className={styles.pageHeader} data-tauri-drag-region>
+        <h1>智能体</h1>
+        {teamEnabled ? (
+          <ActionButton
+            emphasis="primary"
+            icon={<Plus size={14} />}
+            data-pane-action={visibleTab}
+            onClick={runAction}
+          >
+            {TAB_ACTIONS[visibleTab]}
+          </ActionButton>
+        ) : null}
+      </header>
       <PaneTabs
         className={styles.tabs ?? ''}
         activeKey={visibleTab}
         destroyOnHidden
-        tabBarExtraContent={
-          teamEnabled ? (
-            <ActionButton
-              emphasis="primary"
-              icon={<Plus size={14} />}
-              data-pane-action={visibleTab}
-              onClick={runAction}
-              children={TAB_ACTIONS[visibleTab]}
-            />
-          ) : null
-        }
         onTabClick={(key) => setTab(key as CollaborationTab)}
         onChange={(key) => setTab(key as CollaborationTab)}
         items={[

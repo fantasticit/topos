@@ -18,11 +18,6 @@
   flex-wrap: wrap;
   flex: none;
 }
-.toolbar > :global(.ant-input-affix-wrapper) {
-  margin-inline-start: auto;
-  min-width: 160px;
-  width: min(300px, 100%);
-}
 .heading {
   flex: none;
 }
@@ -52,14 +47,69 @@
   flex-direction: column;
   gap: 0;
 }
-@media (max-width: 580px) {
-  .toolbar > :global(.ant-input-affix-wrapper) {
-    order: 2;
-    width: 100%;
-  }
-}
 
 .shell,
 .shell * {
   box-sizing: border-box;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+  min-width: 0;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.search > :global(.ant-input-affix-wrapper),
+.search > :global(.ant-input) {
+  width: min(240px, 100%);
+  border-radius: 999px;
+}
+.search > [hidden] {
+  display: none;
+}
+.tabBar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.tabBar > [data-kind='tabs'] {
+  flex: 1;
+  min-width: 0;
+}
+.tabActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.titleLine > span {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+@media (max-width: 580px) {
+  .tools {
+    flex-wrap: wrap;
+  }
+  .search[data-expanded='true'] {
+    max-width: 100%;
+  }
+  .tabBar {
+    flex-wrap: wrap;
+  }
 }

@@ -914,3 +914,17 @@
 .editorGrid {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: var(--space-tab-body);
+}
+.pageHeader h1 {
+  margin: 0;
+  font-size: var(--fs-settings-title);
+  font-weight: 600;
+}

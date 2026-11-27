@@ -38,6 +38,7 @@ const SURFACE_KEYS = [
   'visibleWhen',
   'navPlacement',
   'collectionPlacement',
+  'headingOwner',
   'settingsEntry',
   'composerPlacement',
   'composerVisibility',
@@ -118,6 +119,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     ...pane,
     ...placement,
     ...collectionPlacementOf(raw, slot, name),
+    ...headingOwnerOf(raw, slot, layout, name),
     ...settingsEntryOf(raw, slot, name),
     ...composer,
   });
@@ -334,4 +336,19 @@ function collectionPlacementOf(
       `${name}.collectionPlacement`,
     ),
   };
+}
+
+function headingOwnerOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  layout: PluginSurfaceLayout,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'headingOwner'> {
+  if (raw.headingOwner === undefined) {
+    return {};
+  }
+  if (slot !== 'route' || layout !== 'page') {
+    return fail(`${name}.headingOwner 只允许用于整页路由。`);
+  }
+  return { headingOwner: memberOf(raw.headingOwner, ['surface'] as const, `${name}.headingOwner`) };
 }

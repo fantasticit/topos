@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ActionButton, ChoiceStrip, SearchField, type ChoiceItem } from './v6-controls.js';
+import { ActionButton, ChoiceStrip, type ChoiceItem } from './v6-controls.js';
+import { CollectionSearch } from './CollectionSearch.js';
 import { EmptyState } from './EmptyState.js';
 import { WaitSkeleton } from './WaitSkeleton.js';
 import styles from './collection-shell.module.css';
@@ -12,6 +13,10 @@ export interface CollectionFilter {
 }
 export interface CollectionShellProps {
   readonly title: string;
+  readonly headingPresentation?: 'section' | 'toolbar' | 'hidden';
+  readonly headingCount?: number;
+  readonly searchPresentation?: 'field' | 'expandable';
+  readonly tabActions?: ReactNode;
   readonly description?: ReactNode;
   readonly segments?: CollectionFilter;
   readonly tabs?: CollectionFilter;
@@ -25,6 +30,7 @@ export interface CollectionShellProps {
     readonly title: string;
     readonly description?: string;
     readonly action?: ReactNode;
+    readonly icons?: readonly ReactNode[];
   };
   readonly error?: { readonly message: string; readonly retry: () => void };
   readonly children: ReactNode;
@@ -49,20 +55,30 @@ export function CollectionShell(props: CollectionShellProps) {
   return (
     <section className={styles.shell} aria-label={props.title}>
       <div hidden={showingDetail} inert={showingDetail} className={styles.listFrame}>
-        <div className={styles.toolbar}>
+        <header className={styles.toolbar} data-tauri-drag-region>
           {props.segments === undefined ? null : <ChoiceStrip {...props.segments} />}
-          <SearchField
-            label={`搜索${props.title}`}
-            value={props.query}
-            onChange={(event) => props.onQuery(event.target.value)}
-          />
-          {props.actions}
-        </div>
-        <header className={styles.heading}>
-          <h1>{props.title}</h1>
-          {props.description === undefined ? null : <p>{props.description}</p>}
+          {props.headingPresentation === 'toolbar' ? <CollectionHeading {...props} /> : null}
+          <div className={styles.tools}>
+            <CollectionSearch
+              label={`搜索${props.title}`}
+              query={props.query}
+              onQuery={props.onQuery}
+              presentation={props.searchPresentation}
+            />
+            {props.actions}
+          </div>
         </header>
-        {props.tabs === undefined ? null : <ChoiceStrip {...props.tabs} kind="tabs" />}
+        {props.headingPresentation === undefined || props.headingPresentation === 'section' ? (
+          <CollectionHeading {...props} />
+        ) : null}
+        {props.tabs === undefined && props.tabActions === undefined ? null : (
+          <div className={styles.tabBar}>
+            {props.tabs === undefined ? null : <ChoiceStrip {...props.tabs} kind="tabs" />}
+            {props.tabActions === undefined ? null : (
+              <div className={styles.tabActions}>{props.tabActions}</div>
+            )}
+          </div>
+        )}
         {props.categories === undefined ? null : (
           <ChoiceStrip {...props.categories} kind="filter" />
         )}
@@ -112,6 +128,7 @@ function CollectionContent(props: CollectionShellProps) {
         title={props.empty?.title ?? '暂无内容'}
         description={props.empty?.description}
         action={props.empty?.action}
+        icons={props.empty?.icons}
       />
     );
   }
@@ -126,6 +143,18 @@ function CollectionContent(props: CollectionShellProps) {
   return (
     <div className={styles.grid} data-layout={props.layout ?? 'cards'}>
       {props.children}
+    </div>
+  );
+}
+
+function CollectionHeading(props: CollectionShellProps) {
+  return (
+    <div className={styles.heading}>
+      <div className={styles.titleLine}>
+        <h1>{props.title}</h1>
+        {props.headingCount === undefined ? null : <span>{props.headingCount} 项</span>}
+      </div>
+      {props.description === undefined ? null : <p>{props.description}</p>}
     </div>
   );
 }

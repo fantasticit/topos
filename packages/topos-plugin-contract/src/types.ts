@@ -177,6 +177,8 @@ export interface PluginSurfaceDeclaration {
   readonly navPlacement?: 'primary' | undefined;
   /** route 槽加入资源集合分段，与侧栏位置互相独立。 */
   readonly collectionPlacement?: 'resources' | undefined;
+  /** 只限整页路由：页面自行绘制唯一页头，宿主不重复标题。 */
+  readonly headingOwner?: 'surface' | undefined;
   /** route 贡献在指定设置页提供导航入口，缺席时不追加。 */
   readonly settingsEntry?: string | undefined;
   /**

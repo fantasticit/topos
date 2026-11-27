@@ -1,0 +1,61 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { InstalledPluginCard } from '@/features/capabilities/ui/InstalledPluginCard.js';
+import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+
+const row = {
+  id: 'fixture-extension',
+  version: '1.0.0',
+  digest: 'sha256:abc',
+  source: 'bundled' as const,
+  state: 'active' as const,
+  capability: { title: '示例插件', description: '扩展当前任务', icon: null },
+  surfaces: [],
+};
+const capability: CapabilityRow = {
+  id: 'fixture',
+  packageName: row.id,
+  title: row.capability.title,
+  enabled: true,
+  selfEnabled: true,
+};
+afterEach(cleanup);
+it('可切换条目提交真实启停，标题仍能打开详情', async () => {
+  const toggle = vi.fn().mockResolvedValue(undefined);
+  const detail = vi.fn();
+  render(
+    <InstalledPluginCard
+      row={row}
+      capabilities={[capability]}
+      rejections={[]}
+      onDetail={detail}
+      onSetEnabled={toggle}
+    />,
+  );
+  fireEvent.click(screen.getByRole('switch'));
+  await waitFor(() => expect(toggle).toHaveBeenCalledWith(row.id, false));
+  fireEvent.click(screen.getByRole('button', { name: row.capability.title }));
+  expect(detail).toHaveBeenCalledTimes(1);
+});
+it.each([
+  { pinned: '必备能力' },
+  { requiredBy: ['fixture-parent'] },
+  { lockedBy: 'FIXTURE_POLICY' },
+  { blockedBy: 'fixture-dependency' },
+])('受约束条目只能进入管理，不提交启停 %#', (restriction) => {
+  const toggle = vi.fn();
+  const detail = vi.fn();
+  render(
+    <InstalledPluginCard
+      row={row}
+      capabilities={[{ ...capability, ...restriction }]}
+      rejections={[]}
+      onDetail={detail}
+      onSetEnabled={toggle}
+    />,
+  );
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /管\s*理/ }));
+  expect(detail).toHaveBeenCalledTimes(1);
+  expect(toggle).not.toHaveBeenCalled();
+});

@@ -67,6 +67,9 @@ export function useRootVisuals(
   const pluginRoute = useMemo(
     () => ({
       title: pluginNav.find((item) => item.id === state.route)?.title,
+      headingOwner: live.pluginCatalog
+        .flatMap((plugin) => plugin.surfaces)
+        .find((surface) => surface.id === state.route)?.headingOwner,
       layout: live.pluginCatalog
         .flatMap((plugin) => plugin.surfaces)
         .find((surface) => surface.id === state.route)?.layout,

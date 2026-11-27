@@ -298,6 +298,8 @@ export function LibraryPane(props: {
     <section data-view="library" className={styles.page}>
       <CollectionShell
         title="我的文件"
+        headingPresentation="toolbar"
+        searchPresentation="expandable"
         query={query}
         onQuery={(value) => {
           setQuery(value);
@@ -305,7 +307,7 @@ export function LibraryPane(props: {
         }}
         status={collectionStatus(props.loadState, items.length, visible.length)}
         layout="rows"
-        actions={collectionActions}
+        tabActions={collectionActions}
         error={{
           message: props.loadError ?? '文件清单无法读取，请重试。',
           retry: props.onRetry ?? (() => props.onKindChange?.(kind)),

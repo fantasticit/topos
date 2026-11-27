@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { CollectionShell } from '@topos/ui/v6.js';
+
+afterEach(cleanup);
+function Fixture() {
+  const [query, setQuery] = useState('');
+  const [detail, setDetail] = useState(false);
+  return (
+    <CollectionShell
+      title="资源"
+      headingPresentation="hidden"
+      searchPresentation="expandable"
+      query={query}
+      onQuery={setQuery}
+      status="ready"
+      detail={
+        detail
+          ? {
+              content: <button onClick={() => setDetail(false)}>关闭详情</button>,
+              onBack: () => setDetail(false),
+            }
+          : undefined
+      }
+    >
+      <button onClick={() => setDetail(true)}>打开条目</button>
+    </CollectionShell>
+  );
+}
+it('展开搜索聚焦，组合输入不退出，Esc先清除再收起并归还焦点', () => {
+  render(<Fixture />);
+  const trigger = screen.getByRole('button', { name: '搜索资源' });
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(trigger);
+  const search = screen.getByRole('searchbox');
+  expect(document.activeElement).toBe(search);
+  fireEvent.change(search, { target: { value: 'fixture-query' } });
+  fireEvent.keyDown(search, { key: 'Escape', isComposing: true });
+  expect(search).toHaveProperty('value', 'fixture-query');
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(search).toHaveProperty('value', '');
+  fireEvent.keyDown(search, { key: 'Escape', repeat: true });
+  expect(screen.queryByRole('searchbox')).not.toBeNull();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+it('详情返回保持集合查询并归还条目焦点', async () => {
+  render(<Fixture />);
+  fireEvent.click(screen.getByRole('button', { name: '搜索资源' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'fixture-query' } });
+  const item = screen.getByRole('button', { name: '打开条目' });
+  item.focus();
+  fireEvent.click(item);
+  fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+  await waitFor(() => expect(document.activeElement).toBe(item));
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', 'fixture-query');
+});

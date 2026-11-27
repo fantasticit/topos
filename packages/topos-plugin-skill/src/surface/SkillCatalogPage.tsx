@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select } from 'antd';
-import { Cube, UploadSimple } from '@phosphor-icons/react';
+import { BookOpen, Cube, Sparkle, UploadSimple } from '@phosphor-icons/react';
 import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import type { SkillSurfaceWorkspaceListing } from '../browser.js';
+import { SKILL_SURFACE, type SkillSurfaceWorkspaceListing } from '../browser.js';
 import type { CatalogItem } from '../library-types.js';
 import { CATEGORY_LABELS, libraryCall, type LibraryItem } from './library-client.js';
 import { SkillReaderPage, type LeaveGuard } from './SkillReaderPage.js';
@@ -11,6 +11,7 @@ import { SkillCopyDialog } from './SkillCopyDialog.js';
 import { SkillReferenceDialog, type SkillReferenceLink } from './SkillReferenceDialog.js';
 import { SkillImportDialog } from './SkillImportDialog.js';
 import { SkillSourceSwitch } from './SkillSourceSwitch.js';
+import { useResourceNavigation } from './use-resource-navigation.js';
 import { LocalSkillActions } from './LocalSkillActions.js';
 import './skill-catalog.css';
 import './skill-v6-dialogs.overlay.css';
@@ -24,6 +25,7 @@ export function SkillCatalogPage(props: {
   readonly client: PluginSurfaceClient;
   readonly listing: SkillSurfaceWorkspaceListing;
 }) {
+  const navigation = useResourceNavigation(props.client);
   const call = useMemo(() => libraryCall(props.client), [props.client]);
   const [scope, setScope] = useState('user');
   const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
@@ -119,8 +121,24 @@ export function SkillCatalogPage(props: {
       {listing?.stateError ? (
         <div role="alert">启用状态暂时无法读取，请检查本机资料后重试。</div>
       ) : null}
+      {navigation.failed ? <p role="alert">插件集合暂时无法打开，请重试或使用侧栏入口。</p> : null}
       <CollectionShell
         title="技能"
+        headingPresentation="hidden"
+        searchPresentation="expandable"
+        segments={{
+          label: '资源类型',
+          value: SKILL_SURFACE.id,
+          items: [
+            ...(navigation.available ? [{ id: 'resources', label: '插件' }] : []),
+            { id: SKILL_SURFACE.id, label: SKILL_SURFACE.title },
+          ],
+          onChange: (id) => {
+            if (id === 'resources') {
+              navigation.open();
+            }
+          },
+        }}
         query={query}
         onQuery={(next) => {
           setQuery(next);
@@ -134,8 +152,16 @@ export function SkillCatalogPage(props: {
           value: tab,
           onChange: setTab,
           items: [
-            { id: 'public', label: '公开技能' },
-            { id: 'local', label: '本地技能' },
+            {
+              id: 'public',
+              label: '公开技能',
+              ...(tab === 'public' && listing !== undefined ? { count: listing.items.length } : {}),
+            },
+            {
+              id: 'local',
+              label: '本地技能',
+              ...(tab === 'local' && listing !== undefined ? { count: listing.items.length } : {}),
+            },
           ],
         }}
         categories={{
@@ -144,53 +170,63 @@ export function SkillCatalogPage(props: {
           onChange: setCategory,
           items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
         }}
+        tabActions={
+          <div className="skill-catalog-tools">
+            <Select
+              aria-label="范围"
+              variant="borderless"
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'user', label: '当前用户' },
+                { value: 'workspace', label: '当前工作区' },
+                { value: 'remote', label: '远程设备' },
+              ]}
+            />
+            {scope === 'workspace' ? (
+              <Select
+                aria-label="工作区"
+                value={workspaceId}
+                onChange={setWorkspaceId}
+                options={props.listing.workspaces.map((row) => ({
+                  value: row.id,
+                  label: row.name,
+                }))}
+              />
+            ) : null}
+            <Select
+              aria-label="排序"
+              variant="borderless"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'name', label: '按名称排序' },
+                { value: 'updated', label: '最近更新' },
+              ]}
+            />
+          </div>
+        }
         actions={
-          <>
-            <div className="skill-catalog-tools">
-              <Select
-                aria-label="范围"
-                variant="borderless"
-                value={scope}
-                onChange={setScope}
-                options={[
-                  { value: 'user', label: '当前用户' },
-                  { value: 'workspace', label: '当前工作区' },
-                  { value: 'remote', label: '远程设备' },
-                ]}
-              />
-              {scope === 'workspace' ? (
-                <Select
-                  aria-label="工作区"
-                  value={workspaceId}
-                  onChange={setWorkspaceId}
-                  options={props.listing.workspaces.map((row) => ({
-                    value: row.id,
-                    label: row.name,
-                  }))}
-                />
-              ) : null}
-              <Select
-                aria-label="排序"
-                variant="borderless"
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: 'name', label: '按名称排序' },
-                  { value: 'updated', label: '最近更新' },
-                ]}
-              />
-              <ActionButton
-                icon={<UploadSimple size={16} />}
-                disabled={remote}
-                onClick={() => setDialog('import')}
-              >
-                导入技能
-              </ActionButton>
-            </div>
-          </>
+          <ActionButton
+            icon={<UploadSimple size={16} />}
+            disabled={remote}
+            onClick={() => setDialog('import')}
+          >
+            导入技能
+          </ActionButton>
         }
         empty={{
           title: remote ? '远程设备未连接' : '此范围暂无技能',
+          icons: [
+            <Cube key="resource" size={28} />,
+            <BookOpen key="document" size={28} />,
+            <Sparkle key="method" size={28} />,
+          ],
+          action: remote ? undefined : (
+            <ActionButton emphasis="primary" onClick={() => setDialog('import')}>
+              导入技能
+            </ActionButton>
+          ),
           description: remote
             ? '连接能力尚未提供。请选择当前用户或工作区，继续使用本机技能。'
             : '可导入本机目录或压缩包。公开技能仅展示已配置的真实来源。',

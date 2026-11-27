@@ -49,3 +49,28 @@
 .action {
   margin-top: 7px;
 }
+
+.empty[data-illustrated='true'] {
+  min-height: 340px;
+  gap: 16px;
+}
+.empty[data-illustrated='true'] > strong {
+  font-size: var(--fs-xl);
+  font-weight: 500;
+}
+.iconRow {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.iconTile {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  color: var(--text-readable-secondary);
+  background: hsl(var(--card));
+}

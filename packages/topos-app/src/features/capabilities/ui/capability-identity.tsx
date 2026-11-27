@@ -1,6 +1,9 @@
 import {
   BookOpen,
   Brain,
+  Calendar,
+  Pulse,
+  Microphone,
   ClockCountdown,
   FlowArrow,
   ImageSquare,
@@ -21,6 +24,9 @@ import {
 const SYMBOLS: Readonly<Record<string, Icon>> = {
   'book-open': BookOpen,
   brain: Brain,
+  calendar: Calendar,
+  pulse: Pulse,
+  microphone: Microphone,
   'clock-countdown': ClockCountdown,
   'flow-arrow': FlowArrow,
   'image-square': ImageSquare,
@@ -37,6 +43,12 @@ const SYMBOLS: Readonly<Record<string, Icon>> = {
   'users-three': UsersThree,
 };
 
+export function capabilityGlyphOf(
+  icon: { readonly kind?: unknown; readonly name?: unknown } | null | undefined,
+) {
+  return icon?.kind === 'symbol' && typeof icon.name === 'string' ? SYMBOLS[icon.name] : undefined;
+}
+
 export function CapabilityGlyph({
   icon,
   size = 18,
@@ -45,6 +57,6 @@ export function CapabilityGlyph({
   size?: number;
 }) {
   const symbol = icon?.kind === 'symbol' ? icon.name : undefined;
-  const Glyph = symbol === undefined ? Plug : (SYMBOLS[symbol] ?? Plug);
+  const Glyph = capabilityGlyphOf(icon) ?? Plug;
   return <Glyph size={size} data-capability-glyph={symbol ?? 'plug'} />;
 }
