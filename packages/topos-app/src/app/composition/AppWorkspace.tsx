@@ -1,3 +1,4 @@
+import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
@@ -39,7 +40,6 @@ import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
-import { StartupCurtainGate, startupCurtainReady } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -385,6 +385,7 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
         surfaceContexts={useSurfaceContexts(live)}
       >
+        <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
           bridge={bridge}
           workspaceId={state.workspaceId}
@@ -397,7 +398,6 @@ export function AppWorkspace(props: AppProps) {
           modelChannels={modelChannels}
           modelPurposeOptions={modelPurposeOptions}
         >
-          <StartupCurtainGate ready={startupCurtainReady(live)} />
           <AppShell
             settingsOpen={state.overlay === 'settings' || configCrumb !== undefined}
             scheme={state.scheme}

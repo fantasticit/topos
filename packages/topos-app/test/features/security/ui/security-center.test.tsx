@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Modal } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -194,7 +194,7 @@ describe('安全中心', () => {
     vi.mocked(port.exportAudit).mockReturnValue(pending);
     render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="advanced"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '高级设置' }));
     await user.click(document.querySelector('[data-export-jsonl]') as Element);
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-default') as Element);
     expect(port.exportAudit).not.toHaveBeenCalled();
@@ -208,17 +208,22 @@ describe('安全中心', () => {
     expect(calls).toBe(1);
     expect(port.exportAudit).toHaveBeenCalledWith('jsonl', true);
   });
-  it('只在宿主提供治理端口时出现在设置的数据与安全区域', () => {
+  it('设置通过真实治理端口读取，缺席时保留未连接页', async () => {
     const state = initialState();
     const { rerender } = render(
-      <AppSettings scheme={state.scheme} dispatch={() => undefined} security={securityPort()} />,
+      <AppSettings
+        initialPane="security"
+        scheme={state.scheme}
+        dispatch={() => undefined}
+        security={securityPort()}
+      />,
     );
-
-    expect(document.querySelector('[data-settings-group="data-security"]')).not.toBeNull();
-    expect(document.querySelector('[data-settings-pane="security"]')).not.toBeNull();
-
-    rerender(<AppSettings scheme={state.scheme} dispatch={() => undefined} />);
-    expect(document.querySelector('[data-settings-pane="security"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    rerender(
+      <AppSettings initialPane="security" scheme={state.scheme} dispatch={() => undefined} />,
+    );
+    expect(document.querySelector('[data-security-overview]')).toBeNull();
+    expect(screen.getByRole('status')).not.toBeNull();
   });
 
   it('审批模式可明确修改用户默认或当前工作区覆盖', async () => {
@@ -243,7 +248,7 @@ describe('安全中心', () => {
     render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
 
-    await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '审批规则' }));
     await waitFor(() =>
       expect(document.querySelector('[data-approval-rule="rule-1"]')).not.toBeNull(),
     );
@@ -260,7 +265,7 @@ describe('安全中心', () => {
     const port = securityPort();
     render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="audit"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '审计日志' }));
     await waitFor(() => expect(document.querySelector('[data-security-audit]')).not.toBeNull());
 
     fireEvent.change(document.querySelector('[aria-label="工作区"]') as Element, {
@@ -305,7 +310,7 @@ describe('安全中心', () => {
     const port = securityPort();
     render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="advanced"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '高级设置' }));
     await user.click(document.querySelector('[data-high-risk-toggle]') as Element);
 
     expect(port.setHighRisk).not.toHaveBeenCalled();
@@ -325,7 +330,7 @@ describe('安全治理结果与归属', () => {
       await waitFor(() =>
         expect(document.querySelector('[data-security-overview]')).not.toBeNull(),
       );
-      await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+      await user.click(screen.getByRole('tab', { name: '审批规则' }));
       await waitFor(() =>
         expect(document.querySelector('[data-approval-rule="rule-1"]')).not.toBeNull(),
       );
@@ -349,7 +354,7 @@ describe('安全治理结果与归属', () => {
     vi.mocked(port.exportAudit).mockResolvedValue(exportedPath);
     render(<SecurityCenter port={port} sandboxMode="danger-full-access" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="advanced"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '高级设置' }));
     await user.click(document.querySelector('[data-export-csv]') as Element);
     await waitFor(() =>
       expect(document.querySelector('[data-security-export-path]')?.textContent).toBe(exportedPath),
@@ -366,7 +371,7 @@ describe('安全治理结果与归属', () => {
     });
     render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="audit"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '审计日志' }));
     await waitFor(() =>
       expect(document.querySelector('[data-audit-event="audit-1"]')).not.toBeNull(),
     );
@@ -381,7 +386,7 @@ describe('安全治理结果与归属', () => {
     await user.click(document.querySelector('.ant-modal-confirm-btns .ant-btn-primary') as Element);
     await waitFor(() => expect(port.saveRule).toHaveBeenCalledTimes(1));
     await user.click(document.querySelector('.ant-drawer-close') as Element);
-    await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '审批规则' }));
     await waitFor(() =>
       expect(document.querySelector('[data-approval-rule="created-from-audit"]')).not.toBeNull(),
     );
@@ -392,7 +397,7 @@ describe('安全治理结果与归属', () => {
     vi.mocked(port.setRuleEnabled).mockRejectedValueOnce(new Error('audit unavailable'));
     const screen = render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
     await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
-    await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+    await user.click(screen.getByRole('tab', { name: '审批规则' }));
     const toggle = document.querySelector('[data-rule-enabled="rule-1"]') as Element;
     await user.click(toggle);
     await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
@@ -421,7 +426,8 @@ describe('审批规则页的新建入口（UX-23）', () => {
     };
     const screen = render(<SecurityCenter port={permissive} sandboxMode="workspace-write" />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '审批规则' }));
+    await userEvent.click(await screen.findByRole('tab', { name: '审批规则' }));
+    await userEvent.click(screen.getByRole('button', { name: '新建规则' }));
     await userEvent.type(await screen.findByRole('textbox', { name: '工具' }), 'Bash');
     await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
 
@@ -436,7 +442,7 @@ describe('审批规则页的新建入口（UX-23）', () => {
   it('未开启高风险长期授权时，规则页不提供这张表', async () => {
     const screen = render(<SecurityCenter port={securityPort()} sandboxMode="workspace-write" />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '审批规则' }));
+    await userEvent.click(await screen.findByRole('tab', { name: '审批规则' }));
 
     expect(screen.queryByRole('button', { name: '保存规则' })).toBeNull();
   });

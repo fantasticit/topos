@@ -3,6 +3,7 @@ import type { RunBudgetLease } from './budget.js';
 import { enqueueIfBusy, pumpQueuedSessions, requeueIfFull } from './run-queue.js';
 import { noteSandboxGovernance } from './sandbox-audit-driver.js';
 import type { QueuedInput, SessionPhase } from './types.js';
+import { assertRestartAllowed } from './restart-readiness.js';
 
 export interface AuditedRunReservation {
   readonly lease: RunBudgetLease;
@@ -20,6 +21,7 @@ export async function reserveAuditedRun(
   phase: SessionPhase,
   fromQueue: boolean,
 ): Promise<AuditedRunReservation | undefined> {
+  assertRestartAllowed(host);
   if (!fromQueue && enqueueIfBusy(host, sessionId, phase, input)) {
     return undefined;
   }

@@ -1,3 +1,4 @@
+import { PREFERENCE_SETTINGS_PAGES, PreferencePageProvider } from './preference-pages.js';
 import { SettingsShell } from './SettingsShell.js';
 import { useMemo, useCallback } from 'react';
 import { SYSTEM_SETTINGS_PAGES } from './system-settings-pages.js';
@@ -60,7 +61,8 @@ function ShortcutPane(props: {
   appShortcuts: AppShortcuts;
   onSaveAppShortcuts: (shortcuts: AppShortcuts) => void | Promise<void>;
   composerSendShortcut?: ComposerSendShortcut | undefined;
-  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
 }) {
   if (props.pane !== 'shortcuts') {
     return null;
@@ -76,7 +78,8 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
-  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void | Promise<void>) | undefined;
   readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
@@ -121,7 +124,8 @@ export function AppSettings(props: {
   appShortcuts?: AppShortcuts;
   onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
   composerSendShortcut?: ComposerSendShortcut;
-  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
   models?: readonly ListedModel[];
   modelChannels?: readonly ListedModelChannel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
@@ -199,6 +203,7 @@ export function AppSettings(props: {
       SYSTEM_SETTINGS_PAGES.filter(unsupplied),
       taskSettingsPages.filter(unsupplied),
       MODEL_SETTINGS_PAGES.filter(unsupplied),
+      PREFERENCE_SETTINGS_PAGES.filter(unsupplied),
       supplied,
       storagePages,
     ),
@@ -220,65 +225,67 @@ export function AppSettings(props: {
       : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <SystemSettingsProvider
-      enabled={open}
-      port={props.system}
-      sources={systemSources}
-      tasks={systemTasks}
-      openTask={openSystemTask}
-    >
-      <ModelSettingsProvider
-        value={{
-          run: props.onModelAction,
-          models: props.models ?? [],
-          channels: props.modelChannels ?? [],
-          currentModelId: props.currentModelId ?? null,
-          purposeOptions: props.modelPurposeOptions,
-        }}
+    <PreferencePageProvider ports={props}>
+      <SystemSettingsProvider
+        enabled={open}
+        port={props.system}
+        sources={systemSources}
+        tasks={systemTasks}
+        openTask={openSystemTask}
       >
-        <SettingsShell
-          open={open}
-          tab={pane}
-          section={props.initialSection}
-          nav={navSections}
-          pages={pages}
-          onPick={pick}
-          onClose={close}
-          notice={notice}
-          actions={
-            <>
-              <StorageDiagnosticsEntry visible={open && pane === 'storage'} />
-              {config === undefined ? null : (
-                <Button
-                  onClick={() =>
-                    props.dispatch({
-                      type: 'open-plugin-config',
-                      pluginId: config.pluginId,
-                      returnSettings: { pane, title: current?.title ?? config.title },
-                    })
-                  }
-                >
-                  插件配置
-                </Button>
-              )}
-            </>
-          }
-          renderPage={(tab) => (
-            <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
-          )}
-          retained={
-            <RetainedSettingsSurfaces
-              open={open}
-              nav={navSections}
-              pane={pane}
-              catalog={props.pluginCatalog ?? []}
-              platform={props.pluginPlatform ?? {}}
-              onDismiss={close}
-            />
-          }
-        />
-      </ModelSettingsProvider>
-    </SystemSettingsProvider>
+        <ModelSettingsProvider
+          value={{
+            run: props.onModelAction,
+            models: props.models ?? [],
+            channels: props.modelChannels ?? [],
+            currentModelId: props.currentModelId ?? null,
+            purposeOptions: props.modelPurposeOptions,
+          }}
+        >
+          <SettingsShell
+            open={open}
+            tab={pane}
+            section={props.initialSection}
+            nav={navSections}
+            pages={pages}
+            onPick={pick}
+            onClose={close}
+            notice={notice}
+            actions={
+              <>
+                <StorageDiagnosticsEntry visible={open && pane === 'storage'} />
+                {config === undefined ? null : (
+                  <Button
+                    onClick={() =>
+                      props.dispatch({
+                        type: 'open-plugin-config',
+                        pluginId: config.pluginId,
+                        returnSettings: { pane, title: current?.title ?? config.title },
+                      })
+                    }
+                  >
+                    插件配置
+                  </Button>
+                )}
+              </>
+            }
+            renderPage={(tab) => (
+              <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+            )}
+            retained={
+              <RetainedSettingsSurfaces
+                open={open}
+                nav={navSections}
+                pane={pane}
+                catalog={props.pluginCatalog ?? []}
+                platform={props.pluginPlatform ?? {}}
+                onDismiss={close}
+              />
+            }
+          />
+        </ModelSettingsProvider>
+      </SystemSettingsProvider>
+    </PreferencePageProvider>
   );
 }
 

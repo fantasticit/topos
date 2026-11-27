@@ -33,21 +33,21 @@ function portOf(overrides: Record<string, unknown> = {}) {
   } as never;
 }
 
+async function openCreate(port: ReturnType<typeof portOf>) {
+  render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+  await userEvent.click(screen.getByRole('button', { name: '新建规则' }));
+}
+
 async function choose(name: string, option: RegExp) {
-  await userEvent.click(screen.getByRole('combobox', { name }));
-  await waitFor(() => {
-    expect(document.querySelectorAll('.ant-select-item-option-content').length).toBeGreaterThan(0);
-  });
-  const target = [
-    ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-  ].find((one) => option.test(one.textContent ?? ''));
-  await userEvent.click(target as HTMLElement);
+  const select = screen.getByRole('combobox', { name }) as HTMLSelectElement;
+  const target = [...select.options].find((one) => option.test(one.textContent ?? ''));
+  await userEvent.selectOptions(select, target!.value);
 }
 
 describe('安全中心 · 新建规则', () => {
   it('不依赖任何已有规则，直接建出一条放开整个工具的长期规则', async () => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
     await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
@@ -77,7 +77,7 @@ describe('安全中心 · 新建规则', () => {
    */
   it('用户级允许规则先弹确认，点掉就什么都不保存', async () => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await choose('作用域', /用户级/);
     await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
@@ -91,7 +91,7 @@ describe('安全中心 · 新建规则', () => {
 
   it('确认之后才保存，且带着那次确认交下去', async () => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await choose('作用域', /用户级/);
     await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
@@ -115,11 +115,11 @@ describe('安全中心 · 新建规则', () => {
    * 宿主本来就直接收——多弹一次窗只是让用户多点一次。
    */
   it.each([
-    ['工作区级的允许', /工作区级/, /允许/],
+    ['工作区级的允许', /当前工作区/, /允许/],
     ['用户级的拒绝', /用户级/, /拒绝/],
   ])('%s 不弹确认，直接保存', async (_label, scope, effect) => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await choose('作用域', scope);
     await choose('效果', effect);
@@ -136,7 +136,7 @@ describe('安全中心 · 新建规则', () => {
 
   it('选得了拒绝、用户级与另一个沙箱模式', async () => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await choose('效果', /拒绝/);
     await choose('作用域', /用户级/);
@@ -168,7 +168,7 @@ describe('安全中心 · 新建规则', () => {
 
   it('工具名为空时不提交', async () => {
     const port = portOf();
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
 
@@ -184,7 +184,7 @@ describe('安全中心 · 新建规则', () => {
         throw new Error('高风险长期授权尚未启用');
       }),
     });
-    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+    await openCreate(port);
 
     await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
     await userEvent.click(screen.getByRole('button', { name: '保存规则' }));

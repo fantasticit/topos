@@ -68,6 +68,12 @@ export {
  */
 export { COMMAND_TOOL_NAMES, isCommandTool, type CommandToolName } from '../tools/types.js';
 export { defaultToolNamesFor } from '../tools/registry.js';
+export { createDefaultTools, type DefaultToolsOptions } from '../tools/registry.js';
+export {
+  describeBuiltinTools,
+  filterBuiltinTools,
+  type BuiltinToolDescriptor,
+} from '../tools/builtin-descriptors.js';
 
 /**
  * **「`.topos` 里这个文件改不得吗」的唯一判定**，工具面与宿主的边界表共用它。

@@ -9,10 +9,12 @@ import { requiredString } from '@topos/core/plugin-control';
 import { storedSkinOf } from './control-params.js';
 import { readUserSkins, removeUserSkin, writeUserSkin } from './store.js';
 import { userThemesLocation } from './user-themes.js';
+import { MEDIA_CONTROL_METHODS, handleMediaControl } from './media-control.js';
 
 export const APP_THEME_PACKS_CATALOG = 'installed-theme-library';
 
 export const APP_THEME_CONTROL_METHODS = [
+  ...MEDIA_CONTROL_METHODS,
   'theme.skin.save',
   'theme.skin.list',
   'theme.skin.remove',
@@ -35,6 +37,9 @@ async function handleAppThemeControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if ((MEDIA_CONTROL_METHODS as readonly string[]).includes(method)) {
+    return handleMediaControl(context, method, params);
+  }
   if (method === 'theme.skin.list') {
     return readUserSkins(themesOf(context));
   }

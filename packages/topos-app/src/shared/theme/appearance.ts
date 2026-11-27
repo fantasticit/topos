@@ -1,5 +1,6 @@
 import { installBrandFonts } from './brand-fonts.js';
 import { applyBackgroundComposition } from './background-composition.js';
+import { backgroundContributionOf } from './background-contribution.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
   NATIVE_SKIN,
@@ -130,10 +131,12 @@ export function applyAppearance(
    * `tokens.css` 里那些缺省永远轮不到生效（内联样式压过一切）。
    */
   applyThemeTokens(root, appearance.skin, appearance);
+  const contribution = backgroundContributionOf(root);
   applyBackgroundComposition(root, {
     scheme,
     visibility: appearance.skin.hero ? 100 : 0,
     panelOpacity: appearance.skin.heroComposition?.panelOpacity ?? 0.9,
+    ...contribution,
     reduceTransparency:
       appearance.reduceTransparency === true ||
       mediaMatches('(prefers-reduced-transparency: reduce)'),
@@ -141,6 +144,17 @@ export function applyAppearance(
       appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
     platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
   });
+  if (contribution !== undefined) {
+    root.dataset.bgImage = 'on';
+    root.dataset.bgMask = 'off';
+    root.style.removeProperty('background-image');
+    clearHeroComposition(root);
+    clearOverlay(root);
+    delete root.dataset.nativeStyle;
+    writeChannels(root, appearance.skin.colors, scheme);
+    applyAliases(root, appearance, scheme);
+    return;
+  }
   const hero = appearance.skin.hero;
   if (appearance.skin.origin === 'native' || hero === null || hero === '') {
     root.dataset.bgImage = 'off';

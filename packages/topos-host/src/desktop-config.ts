@@ -16,6 +16,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { desktopBehaviorOf, type DesktopBehavior } from './desktop-behavior.js';
 
 export const DESKTOP_CONFIG_DIRNAME = 'desktop';
 export const DESKTOP_CONFIG_FILENAME = 'config.json';
@@ -42,7 +44,7 @@ export interface DesktopAppearance {
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
 
-export interface DesktopConfig {
+export interface DesktopConfig extends DesktopBehavior {
   /** 用户目录名。缺省即内置默认。 */
   readonly user?: string | undefined;
   /**
@@ -156,6 +158,7 @@ function desktopConfigOf(raw: Readonly<Record<string, unknown>>): DesktopConfig 
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
+      ...desktopBehaviorOf(raw),
       ...(nonBlank(parsed.user) === undefined ? {} : { user: nonBlank(parsed.user) }),
       ...(nonBlank(parsed.displayName) === undefined
         ? {}
@@ -283,10 +286,17 @@ export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
         : { ...rawAppearance, ...appearance },
   };
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, {
-    encoding: 'utf8',
-    mode: OWNER_ONLY,
-  });
-  // 文件已存在时 `mode` 不生效（`writeFile` 只在创建时用它），补一次。
-  fs.chmodSync(file, OWNER_ONLY);
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temporary, `${JSON.stringify(merged, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: OWNER_ONLY,
+      flag: 'wx',
+    });
+    fs.renameSync(temporary, file);
+  } finally {
+    if (fs.existsSync(temporary)) {
+      fs.unlinkSync(temporary);
+    }
+  }
 }

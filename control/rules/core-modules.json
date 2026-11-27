@@ -1,6 +1,69 @@
 {
   "vitest": [
     {
+      "sources": [
+        "packages/topos-app/src/features/preferences/application/",
+        "packages/topos-app/src/features/preferences/data/desktop-shortcuts.ts",
+        "packages/topos-app/src/features/preferences/model/background-resource.ts",
+        "packages/topos-app/src/features/preferences/ui/PreferenceRuntime.tsx",
+        "packages/topos-app/src/features/preferences/ui/BackgroundMedia.tsx",
+        "packages/topos-app/src/app/composition/preference-pages.tsx"
+      ],
+      "workspace": "@topos/app",
+      "tests": ["test/features/preferences/"]
+    },
+    {
+      "sources": [
+        "packages/topos-core/src/tools/builtin-descriptors.ts",
+        "packages/topos-core/src/tools/registry.ts"
+      ],
+      "workspace": "@topos/core",
+      "tests": ["test/tools/builtin-descriptors.test.ts", "test/tools/registry.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/task-preferences",
+        "packages/topos-host/src/preference-",
+        "packages/topos-host/src/restart-readiness.ts",
+        "packages/topos-host/src/builtin-tools.ts",
+        "packages/topos-host/src/desktop-behavior.ts",
+        "packages/topos-host/src/desktop-shortcuts.ts",
+        "packages/topos-host/src/host-command-config.ts",
+        "packages/topos-host/src/desktop-config.ts",
+        "packages/topos-host/prompts/07-user-preferences.md",
+        "packages/topos-host/src/desktop-privacy-rpc.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/task-preferences.test.ts",
+        "test/restart-readiness.test.ts",
+        "test/desktop-behavior.test.ts",
+        "test/preference-rpc.test.ts",
+        "test/preference-claim.test.ts",
+        "test/desktop-privacy.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-app-theme/src/media-",
+        "packages/topos-plugin-app-theme/src/bundled-media.ts",
+        "packages/topos-plugin-app-theme/assets/",
+        "packages/topos-plugin-app-theme/src/background-projection.ts"
+      ],
+      "workspace": "@topos/plugin-app-theme",
+      "tests": [
+        "test/media-store.test.ts",
+        "test/media-control.test.ts",
+        "test/bundled-media.test.ts",
+        "test/background-projection.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-plugin-voice-input/src/"],
+      "workspace": "@topos/plugin-voice-input",
+      "tests": ["test/settings.test.ts", "test/control.test.ts"]
+    },
+    {
       "sources": ["packages/topos-core/package.json"],
       "workspace": "@topos/core",
       "windowsTests": ["test/package/"],

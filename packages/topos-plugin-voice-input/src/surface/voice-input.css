@@ -1,0 +1,12 @@
+.voice-input-settings {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  max-width: 920px;
+  font-family: var(--font);
+  color: hsl(var(--foreground));
+}
+.voice-input-settings p {
+  color: hsl(var(--subtle));
+  line-height: 1.65;
+}

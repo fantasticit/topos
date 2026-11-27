@@ -1,7 +1,6 @@
-import { Alert, Tag } from 'antd';
-import { Button, Switch } from '@topos/ui/controls.js';
-import { ArrowUpRight } from '@phosphor-icons/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Alert } from 'antd';
+import { ActionButton as Button, Switch, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import { useEffect, useState } from 'react';
 
 import {
   desktopSystemState,
@@ -12,7 +11,6 @@ import {
 } from '../../../platform/desktop/desktop-system.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import { KEEP_AWAKE_DETAIL, KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';
-import { UserCenter } from './UserCenter.js';
 import styles from './general-center.module.css';
 
 const INITIAL_SYSTEM: DesktopSystemState = {
@@ -128,80 +126,59 @@ export function GeneralCenter(props: GeneralCenterProps) {
 
   return (
     <div className={styles.center}>
-      <UserCenter
-        {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
-        onSaveName={props.onSaveName}
-      />
-      <section className={styles.section} data-general-section="background">
-        <h3 className={styles.heading}>后台运行</h3>
-        <div className={styles.group}>
-          <SettingRow
-            title={KEEP_AWAKE_TITLE}
-            description={KEEP_AWAKE_DETAIL}
-            control={
-              <Switch
-                checked={props.keepAwake}
-                loading={loading}
-                disabled={props.onSaveKeepAwake === undefined}
-                data-keep-awake=""
-                onChange={(enabled) => void savePreference(props.onSaveKeepAwake, enabled)}
-              />
-            }
+      <SettingsGroup title="通知" id="notifications">
+        <SettingsRow
+          title="系统通知"
+          description="任务完成、失败或需要确认时提醒。窗口在前台时保留页内反馈。"
+        >
+          {system.notificationPermission === 'default' ? (
+            <Button loading={loading} onClick={() => void requestPermission()}>
+              去授权
+            </Button>
+          ) : (
+            <span>{permissionLabel(system)}</span>
+          )}
+        </SettingsRow>
+        <SettingsRow
+          title="任务通知"
+          description="窗口在后台时发送任务状态通知。关闭后仍可在任务列表查看进度。"
+        >
+          <Switch
+            aria-label="任务通知"
+            checked={props.clientNotifications}
+            loading={loading}
+            disabled={props.onSaveClientNotifications === undefined}
+            onChange={(value) => void savePreference(props.onSaveClientNotifications, value)}
           />
-          <SettingRow
-            title="开机自启"
-            description={`登录电脑后自动在后台启动${BRAND_NAME}，后台任务可以继续运行。`}
-            control={
-              <Switch
-                checked={system.autostart}
-                loading={loading}
-                disabled={!system.available}
-                data-autostart=""
-                onChange={(enabled) => void changeAutostart(enabled)}
-              />
-            }
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="应用行为" id="behavior">
+        <SettingsRow
+          title="登录后自动启动"
+          description={
+            system.available
+              ? `登录本机后打开${BRAND_NAME}。`
+              : '当前环境未提供登录项控制，请在桌面应用中设置。'
+          }
+        >
+          <Switch
+            aria-label="登录后自动启动"
+            checked={system.autostart}
+            loading={loading}
+            disabled={!system.available}
+            onChange={(value) => void changeAutostart(value)}
           />
-        </div>
-      </section>
-      <section className={styles.section} data-general-section="notifications">
-        <h3 className={styles.heading}>通知</h3>
-        <div className={styles.group}>
-          <SettingRow
-            title="桌面通知"
-            description="任务需要处理、执行完成或失败时，通过系统通知提醒您。"
-            control={
-              system.notificationPermission === 'default' ? (
-                <Button
-                  data-notification-permission=""
-                  icon={<ArrowUpRight size={15} />}
-                  iconPlacement="end"
-                  loading={loading}
-                  onClick={() => void requestPermission()}
-                >
-                  去授权
-                </Button>
-              ) : (
-                <Tag data-notification-permission="">{permissionLabel(system)}</Tag>
-              )
-            }
+        </SettingsRow>
+        <SettingsRow title={KEEP_AWAKE_TITLE} description={KEEP_AWAKE_DETAIL}>
+          <Switch
+            aria-label={KEEP_AWAKE_TITLE}
+            checked={props.keepAwake}
+            loading={loading}
+            disabled={props.onSaveKeepAwake === undefined}
+            onChange={(value) => void savePreference(props.onSaveKeepAwake, value)}
           />
-          <SettingRow
-            title="客户端通知"
-            description="窗口在后台时，发送任务状态通知；关闭后仍可在任务列表查看进度。"
-            control={
-              <Switch
-                checked={props.clientNotifications}
-                loading={loading}
-                disabled={props.onSaveClientNotifications === undefined}
-                data-client-notifications=""
-                onChange={(enabled) =>
-                  void savePreference(props.onSaveClientNotifications, enabled)
-                }
-              />
-            }
-          />
-        </div>
-      </section>
+        </SettingsRow>
+      </SettingsGroup>
       {error === '' ? null : <Alert type="error" showIcon title={error} />}
     </div>
   );
@@ -220,23 +197,6 @@ function permissionLabel(system: DesktopSystemState): string {
     : PERMISSION_LABEL[system.notificationPermission];
 }
 
-function SettingRow(props: {
-  readonly title: string;
-  readonly description: string;
-  readonly control: ReactNode;
-}) {
-  return (
-    <div className={styles.row}>
-      <div className={styles.copy}>
-        <strong>{props.title}</strong>
-        <span>{props.description}</span>
-      </div>
-      <div className={styles.control}>{props.control}</div>
-    </div>
-  );
-}
-
-function messageOf(reason: unknown): string {
-  const detail = reason instanceof Error ? reason.message : String(reason);
-  return `系统设置更新失败：${detail}。请稍后重试。`;
+function messageOf(_reason: unknown): string {
+  return '系统设置更新失败，当前系统状态无法确认。请重新打开本页核对后重试。';
 }
