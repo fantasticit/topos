@@ -2,28 +2,10 @@ import { hexToChannel, isChannelHex, type SkinComposition } from './skin.js';
 import { type ColorScheme } from './theme.js';
 
 /**
- * **壁纸叠加**：压在壁纸上的遮罩，与工作区面板那层薄纱。
- *
- * ## 为什么这三格挂在皮肤上，而不是一格全局设置
- *
- * 用户原话：「也许你要考虑下不同的图片要不同颜色的 mask 和不透明度。」这句是对的，
- * 而且它直接决定了这几格该存在哪儿——一张浅色的雪景要深色遮罩，一张夜景要浅色遮罩，
- * 做成全局的话换一张壁纸就得重调一遍，而上一张调好的那一套没有任何地方记着。
- * 所以它们与焦点住在同一张表（`SkinComposition`）上：**那是这张图自己的合成参数**。
- *
- * ## 缺省不许动
- *
- * 遮罩亮档白 46%、暗档黑 52%，面板那层薄纱 52%——三个数都是按最坏情况（纯黑与纯白
- * 两端的壁纸）算出来的，判据写在 `wallpaper-surfaces.test.ts`。可调不等于可以把它们
- * 改松：没设过的用户看到的必须与今天逐位相同，`wallpaper-overlay.test.ts` 第一节
- * 拿样式表里那三条逐位对账。
- *
- * ## 为什么面板那一格只交百分比
- *
- * `--card` 存的通道串**自己可能带 alpha**（用户主题允许半透明面板），
- * `hsl(var(--card) / N%)` 会拼成 `hsl(H S% L% / A / N%)`——**整条声明作废且不报错**。
- * 带透明度一律 `color-mix`，而那条式子只写在 `tokens.css` 里一份；这一层交出去的是
- * 一个百分比，拼式子的活不在这儿做第二遍。
+ * 每张皮肤的遮罩与内容浓度，仍保留原有配置和预览入口。
+ * v6 内容面缺省 .9，有效下限 .88；低于下限的旧配置只在呈现时收敛，不改写原配置。
+ * 面板色可能带 alpha，因此合成通过 CSS color-mix 完成，不再拼接第二段 alpha。
+ * 新增的背景可见度与模糊走 background-composition，不重复拥有媒体生命周期。
  */
 export interface WallpaperOverlay {
   /** 遮罩颜色，`#RRGGBB`。浓度另有一格，这里不带透明度。 */
@@ -41,8 +23,8 @@ export interface WallpaperOverlay {
  * 是同一个数。
  */
 export const DEFAULT_OVERLAY: Readonly<Record<ColorScheme, WallpaperOverlay>> = {
-  light: { maskColor: '#FFFFFF', maskOpacity: 0.46, panelOpacity: 0.4 },
-  dark: { maskColor: '#000000', maskOpacity: 0.52, panelOpacity: 0.4 },
+  light: { maskColor: '#FFFFFF', maskOpacity: 0.46, panelOpacity: 0.9 },
+  dark: { maskColor: '#000000', maskOpacity: 0.52, panelOpacity: 0.9 },
 };
 
 /** 要写到根节点上的那两格。值是 `undefined` 即**撤掉这一格**，让样式表接管。 */
@@ -69,7 +51,7 @@ export function resolveOverlay(
   return {
     maskColor: usableColor(composition?.maskColor) ?? fallback.maskColor,
     maskOpacity: usableUnit(composition?.maskOpacity) ?? fallback.maskOpacity,
-    panelOpacity: usableUnit(composition?.panelOpacity) ?? fallback.panelOpacity,
+    panelOpacity: Math.max(0.88, usableUnit(composition?.panelOpacity) ?? fallback.panelOpacity),
   };
 }
 

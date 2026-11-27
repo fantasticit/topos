@@ -1,5 +1,5 @@
-import productAvatar from '../../assets/xiaoda-product-avatar.png';
-import darkProductAvatar from '../../assets/xiaoda-product-avatar-dark.png';
+import productAvatar from '../../assets/meyli/logos/meyli-mark-forest.png';
+import darkProductAvatar from '../../assets/meyli/logos/meyli-mark-cream.png';
 import { cx } from '../lib/cx.js';
 import styles from './product-avatar.module.css';
 

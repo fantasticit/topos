@@ -12,7 +12,7 @@ import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import styles from './app-settings.module.css';
 
 interface Props {
-  /** 弹窗关闭时没有活动栏目：全部隐藏。 */
+  /** 设置关闭时没有活动栏目：全部隐藏。 */
   readonly open: boolean;
   readonly nav: readonly SettingsNavSection[];
   readonly pane: SettingsPane;
@@ -26,7 +26,7 @@ type Item =
   | { readonly kind: 'diagnostics'; readonly surface: PluginCatalogSurface };
 
 /**
- * 设置弹窗里插件那几格的统一保留层（外壳首次打开后常驻）：左栏插件栏目，以及「诊断」栏目里
+ * 设置壳里插件那几格的统一保留层（外壳首次打开后常驻）：左栏插件栏目，以及「诊断」栏目里
  * 插件自有的诊断块。访问过的隐藏保留，跨栏目、跨「关闭—重开」，不按数量、不按时间淘汰；
  * 插件停用或包摘要变化即卸载。工作区只决定命中哪一条，旧工作区的条目隐藏着、切回命中。
  * 连接不再进键：重连后由承载器续期判定，宿主没重启时不重载。
@@ -90,7 +90,7 @@ export function RetainedSettingsSurfaces(props: Props) {
           <section className={styles.diagnosticsSurface} data-plugin-diagnostics-surface="true">
             <PluginSurfaceHost
               active
-              /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+              /* 独立设置壳覆盖工作栏：断连说明由界面自己这一处给出。 */
               coversWorkbar
               visible={entry.visible}
               appearance={platform.appearance}

@@ -18,7 +18,7 @@ export function antdTheme(
       colorTextBase: surface.foreground,
       colorBgLayout: layoutBg,
       colorBgContainer: surface.card,
-      colorBgElevated: surface.card,
+      colorBgElevated: surface.solidCard ?? surface.card,
       colorText: surface.foreground,
       colorTextPlaceholder: surface.subtle,
       colorBorder: surface.border,
@@ -46,8 +46,8 @@ export function antdTheme(
        * 它们的圆角此前全是 antd 缺省的 8px，而自绘的浮层写着 12–14px——同一屏上两种
        * 圆角语言，看起来像两个产品拼起来的。三档与 `tokens.css` 的 `--radius-*` 对齐。
        */
-      borderRadius: 10,
-      borderRadiusLG: 18,
+      borderRadius: 8,
+      borderRadiusLG: 12,
       borderRadiusSM: 8,
       /*
        * **控件高度五档**，与 `tokens.css` 的 `--control-h-*` 同源：
@@ -55,7 +55,7 @@ export function antdTheme(
        * 另外两档由 `ui-material.css` 按 `data-size` 补。
        */
       controlHeightSM: 28,
-      controlHeight: 32,
+      controlHeight: 36,
       controlHeightLG: 40,
       /*
        * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和
@@ -112,7 +112,7 @@ function componentTokens(
       optionSelectedBg: surface.fill,
       optionSelectedColor: surface.foreground,
       optionActiveBg: surface.fillHover,
-      colorBgElevated: surface.card,
+      colorBgElevated: surface.solidCard ?? surface.card,
       activeBorderColor: surface.border,
       hoverBorderColor: surface.border,
       activeOutlineColor: 'transparent',
@@ -123,14 +123,14 @@ function componentTokens(
       activeShadow: 'none',
     },
     Modal: {
-      contentBg: surface.card,
-      headerBg: surface.card,
-      footerBg: surface.card,
+      contentBg: surface.solidCard ?? surface.card,
+      headerBg: surface.solidCard ?? surface.card,
+      footerBg: surface.solidCard ?? surface.card,
       // 对话框比其余浮层再大一档圆角：它是这一刻唯一在前台的东西。
       borderRadiusLG: 20,
     },
     Dropdown: {
-      colorBgElevated: surface.card,
+      colorBgElevated: surface.solidCard ?? surface.card,
       borderRadiusLG: 14,
     },
     /*
@@ -153,11 +153,11 @@ function componentTokens(
       colorBgContainer: bodyBg,
     },
     Popover: {
-      colorBgElevated: surface.card,
+      colorBgElevated: surface.solidCard ?? surface.card,
       borderRadiusLG: 14,
     },
     Tooltip: {
-      borderRadius: 10,
+      borderRadius: 8,
       /*
        * **底色与文字交还给 antd**（只改圆角）。
        *

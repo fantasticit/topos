@@ -1,3 +1,5 @@
+import { SidebarSearch } from './SidebarSearch.js';
+import { useShellContributions } from './shell-contributions.js';
 import { Popover } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
@@ -93,6 +95,8 @@ export function AppSidebar(props: {
   readonly onRevealWorkspace?: (workspaceId: string) => void;
 }) {
   const { state, dispatch } = props;
+  const contributions = useShellContributions();
+  const [query, setQuery] = useState('');
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [tasksCollapsed, setTasksCollapsed] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
@@ -131,8 +135,14 @@ export function AppSidebar(props: {
   // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
   const matched = useMemo(
     () =>
-      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
-    [state.sessions, phaseFilter],
+      state.sessions.filter(
+        (session) =>
+          (phaseFilter === 'all' || session.phase === phaseFilter) &&
+          `${session.presentation?.title ?? session.title ?? ''} ${session.preview ?? ''}`
+            .toLocaleLowerCase()
+            .includes(query.trim().toLocaleLowerCase()),
+      ),
+    [state.sessions, phaseFilter, query],
   );
   /*
    * **新的排最上面，而且截断要留新的那一头。**
@@ -206,6 +216,7 @@ export function AppSidebar(props: {
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route })}
             />
+            {collapsed ? null : <SidebarSearch value={query} onChange={setQuery} />}
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -237,7 +248,7 @@ export function AppSidebar(props: {
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
                         currentSessionId={state.currentSessionId}
-                        hideEmpty={isTaskFilterActive(phaseFilter)}
+                        hideEmpty={isTaskFilterActive(phaseFilter) || query.trim() !== ''}
                         onSelectWorkspace={props.onSelectWorkspace}
                         onSelectSession={(session) => {
                           selectWorkspaceSession(props, state, dispatch, session);
@@ -267,6 +278,7 @@ export function AppSidebar(props: {
            * 「新建任务」、文件页、插件、以及底部的「设置」全都滚出视野。那几样是导航，
            * 滚走等于用户要先滚回去才能换个地方。所以只有里面那一层滚。
            */}
+          {contributions.beforeTasks}
           <section className={styles.section}>
             {collapsed ? null : (
               <>
@@ -350,7 +362,7 @@ export function AppSidebar(props: {
                 <div className={styles.scroll} data-sidebar-scroll="true">
                   {tasksCollapsed ? null : (
                     <div className={styles.taskSectionBody}>
-                      {phaseFilter !== 'all' && sessions.length === 0 ? (
+                      {(phaseFilter !== 'all' || query.trim() !== '') && sessions.length === 0 ? (
                         <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                       ) : null}
                       <SidebarWorkspaceGroups
@@ -358,7 +370,7 @@ export function AppSidebar(props: {
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
                         currentSessionId={state.currentSessionId}
-                        hideEmpty={isTaskFilterActive(phaseFilter)}
+                        hideEmpty={isTaskFilterActive(phaseFilter) || query.trim() !== ''}
                         onSelectWorkspace={props.onSelectWorkspace}
                         onSelectSession={(session) => {
                           selectWorkspaceSession(props, state, dispatch, session);
@@ -389,7 +401,9 @@ export function AppSidebar(props: {
               </>
             )}
           </section>
+          {contributions.afterTasks}
           <div className={styles.footer}>
+            {contributions.footer}
             <SidebarTooltip active={collapsed} title="设置">
               <Button
                 type="text"

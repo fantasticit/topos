@@ -1,3 +1,4 @@
+/* v6 的现行角色与合成策略在本文件末尾；此前的低浓度推导仅保留历史背景，已由 DESIGN.md 替代。 */
 @import './palette.generated.css';
 @import '../../../../topos-ui/src/illustrated/palette.css';
 
@@ -159,7 +160,7 @@
    * 拼的话，`color-mix` 就有了两份，而写错成 `hsl(var(--card) / N%)` 的那一份会整条
    * 作废且不报错——正是上一段刚讲过的那个坑。
    */
-  --surface-veil-opacity: 40%;
+  --surface-veil-opacity: 90%;
   --surface-veil: color-mix(
     in srgb,
     hsl(var(--background)) var(--surface-veil-opacity),
@@ -297,9 +298,9 @@
    * 圆角「太挤」（内角被压成直角）或「太张」（内外弧不共心）都会在嵌套处读出张力。
    */
   --radius-chip: 8px;
-  --radius-control: 10px;
-  --radius-card: 14px;
-  --radius-panel: 18px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 12px;
   --radius-modal: 20px;
   --radius-pill: 999px;
 
@@ -566,7 +567,7 @@
   --z-image-viewer: 1200;
   /* 系统标题栏关闭后，这是退出窗口的唯一鼠标入口，必须高于所有业务浮层。 */
   --z-window-controls: 2147483647;
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
+  --font: Inter, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   /* 标题更粗、更紧、左对齐——三件一起才是 HIG 的那一档，只做字距会显得细。 */
   --tracking-title: -0.022em;
   --weight-title: 640;
@@ -1009,9 +1010,9 @@ html[data-translucency='native'] #root {
  * **浮层不在这条里**：`--material-*` 留在实色，理由见 `--surface-content` 那段。
  */
 html[data-bg-image='on'] {
-  --surface-content: transparent;
+  --surface-content: var(--surface-veil);
   /* 输入坞是图片主题下的局部例外：只让背景图轮廓透过，菜单等浮层仍保持实底。 */
-  --composer-background: color-mix(in srgb, hsl(var(--card)) 70%, transparent);
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
   /*
    * **文字这一层跟着补一块局部底。** 取值与它为什么在任意底色上都成立，见上面
    * `--text-halo` 那一格；消费者与薄纱那两处一一对应（`layout.module.css`）。
@@ -1020,7 +1021,7 @@ html[data-bg-image='on'] {
 }
 
 html[data-bg-image='on'][data-scheme='dark'] {
-  --composer-background: color-mix(in srgb, hsl(var(--card)) 42%, transparent);
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
 }
 
 html[data-bg-mask='on']::before {
@@ -1060,4 +1061,73 @@ html[data-bg-mask='on'] #root {
     --subtle: 240 6% 78%;
     --material-edge: hsl(0 0% 100% / 0.5);
   }
+}
+
+/* v6：稳定表面实底；背景可见度与内容填充分开。 */
+:root {
+  --radius-input: 18px;
+  --focus-ring: hsl(91 26% 34%);
+  --on-accent: 47 100% 98%;
+  --surface-solid: hsl(var(--card));
+  --surface-dialog: var(--surface-solid);
+  --surface-menu: var(--surface-solid);
+  --surface-code: var(--surface-solid);
+  --surface-reader: var(--surface-solid);
+  --sidebar-surface: 86 23% 94%;
+  --hover-bg: hsl(90 22% 91%);
+  --active-bg: hsl(88 25% 88%);
+  --composer-background: var(--surface-dialog);
+}
+:root[data-scheme='dark'] {
+  --focus-ring: hsl(90 33% 70%);
+  --on-accent: 130 17% 14%;
+  --sidebar-surface: 140 13% 9%;
+  --hover-bg: hsl(125 12% 21%);
+  --active-bg: hsl(116 13% 23%);
+}
+html[data-reduced-transparency] {
+  --surface-veil-opacity: 100% !important;
+  --background-visibility: 0 !important;
+  --background-blur: 0px !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface-veil-opacity: 100% !important;
+    --background-visibility: 0 !important;
+    --background-blur: 0px !important;
+  }
+}
+
+/* 合成遮罩独立于旧皮肤遮罩；可见度与模糊两个输入均在真实背景链上消费。 */
+html[data-bg-image='on']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(
+    in srgb,
+    hsl(var(--background)) calc((1 - var(--background-visibility, 0.14)) * 100%),
+    transparent
+  );
+  backdrop-filter: blur(var(--background-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--background-blur, 0px));
+}
+
+:root {
+  --material-background: var(--surface-dialog);
+  --material-thin-background: var(--surface-menu);
+  --material-thick-background: var(--surface-dialog);
+  --danger: 5 52% 41%;
+  --tone-rose: 5 52% 41%;
+  --tone-blue: 211 45% 37%;
+  --tone-green: 145 32% 30%;
+  --tone-amber: 38 65% 28%;
+}
+:root[data-scheme='dark'] {
+  --danger: 6 75% 78%;
+  --tone-rose: 6 75% 78%;
+  --tone-blue: 212 49% 75%;
+  --tone-green: 116 26% 73%;
+  --tone-amber: 36 66% 72%;
 }

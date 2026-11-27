@@ -1,5 +1,5 @@
-import brandLockup from '../../assets/xiaoda-lockup.png';
-import darkBrandLockup from '../../assets/xiaoda-lockup-dark.png';
+import brandLockup from '../../assets/meyli/logos/meyli-lockup-forest.svg';
+import darkBrandLockup from '../../assets/meyli/logos/meyli-lockup-cream.svg';
 import { BRAND_NAME } from '../lib/brand.js';
 import styles from './brand-lockup.module.css';
 
