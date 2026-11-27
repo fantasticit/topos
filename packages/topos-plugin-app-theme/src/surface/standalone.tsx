@@ -159,7 +159,8 @@ function AppearanceSurface(props: {
       </div>
     );
   }
-  const current = { ...snapshot.appearance, scheme: resolvedScheme };
+  // 嵌入页的预览与控件共用宿主有效配色，不能另按媒体查询解释保存值。
+  const current = { ...snapshot.appearance, scheme: controlScheme };
   const currentPack = snapshot.themePacks.find((pack) => pack.id === current.themeId);
   const savePack = (pack: SurfaceThemePack) => {
     void install(pack).catch(() => setError('主题未能保存。请重试；若问题持续，请联系管理员。'));

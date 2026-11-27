@@ -161,6 +161,14 @@ export function isIllustratedSkin(skin: SkinManifest): boolean {
   return skin.origin === 'native' && skin.id === 'native-rubber-hose';
 }
 
+/** 单配色皮肤不跨配色注入原色；缺少变体时由有效配色的默认色板接管。 */
+export function usesDefaultPalette(skin: SkinManifest, scheme: ColorScheme): boolean {
+  return (
+    (skin.origin === 'native' && skin.id === NATIVE_SKIN.id) ||
+    (!isIllustratedSkin(skin) && skin.appearance !== scheme)
+  );
+}
+
 export function nativeSkinOf(id: string): SkinManifest | undefined {
   return NATIVE_STYLES.find((style) => style.id === id);
 }

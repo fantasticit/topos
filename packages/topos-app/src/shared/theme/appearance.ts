@@ -12,6 +12,7 @@ import {
   hexToChannel,
   nativeStyleKey,
   skinToChannels,
+  usesDefaultPalette,
   surfaceFromSkin,
   type SkinComposition,
 } from './skin.js';
@@ -157,7 +158,7 @@ export function applyAppearance(
     // 旧皮肤清理会撤掉面板浓度，媒体贡献在清理之后投影。
     applyBackgroundComposition(root, compositionInput);
     delete root.dataset.nativeStyle;
-    writeChannels(root, appearance.skin.colors, scheme);
+    applySkinChannels(root, appearance, scheme);
     applyAliases(root, appearance, scheme);
     return;
   }
@@ -179,7 +180,7 @@ export function applyAppearance(
       } else {
         delete root.dataset.nativeStyle;
       }
-      writeChannels(root, appearance.skin.colors, scheme);
+      applySkinChannels(root, appearance, scheme);
       applyAliases(root, appearance, scheme);
       return;
     }
@@ -205,8 +206,12 @@ export function applyAppearance(
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeHeroComposition(root, appearance.skin.heroComposition);
-  applyOverlay(root, appearance.skin.heroComposition, scheme);
-  writeChannels(root, appearance.skin.colors, scheme);
+  applyOverlay(
+    root,
+    appearance.skin.appearance === scheme ? appearance.skin.heroComposition : undefined,
+    scheme,
+  );
+  applySkinChannels(root, appearance, scheme);
   applyAliases(root, appearance, scheme);
 }
 
@@ -258,6 +263,15 @@ function clearHeroComposition(root: HTMLElement): void {
  */
 function clearOverlay(root: HTMLElement): void {
   applyOverlay(root, undefined, 'light');
+}
+
+/** 媒体贡献只决定合成，不能把默认或另一配色的固定皮肤色写回正文。 */
+function applySkinChannels(root: HTMLElement, appearance: Appearance, scheme: ColorScheme): void {
+  if (usesDefaultPalette(appearance.skin, scheme) || isIllustratedSkin(appearance.skin)) {
+    clearChannels(root);
+    return;
+  }
+  writeChannels(root, appearance.skin.colors, scheme);
 }
 
 function writeChannels(

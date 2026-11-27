@@ -6,7 +6,7 @@ import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import type { PreferenceAction, PreferenceService } from '@/features/preferences/model/index.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
-import { NATIVE_SKIN, isIllustratedSkin, surfaceFromSkin } from '@/shared/theme/skin.js';
+import { isIllustratedSkin, surfaceFromSkin, usesDefaultPalette } from '@/shared/theme/skin.js';
 import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
 
 /**
@@ -104,7 +104,7 @@ export function useWorkspaceAppearance(
     if (isIllustratedSkin(skin)) {
       return illustratedSurface(scheme);
     }
-    return skin.origin === 'native' && skin.id === NATIVE_SKIN.id
+    return usesDefaultPalette(skin, scheme)
       ? surfaceOf(scheme)
       : surfaceFromSkin(skin.colors, scheme);
   }, [skin, scheme]);

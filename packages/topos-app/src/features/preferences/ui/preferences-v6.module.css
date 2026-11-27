@@ -63,6 +63,12 @@
   opacity: var(--background-visibility);
   filter: blur(var(--background-blur));
 }
+:global(html[data-scheme='dark']) .background::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--background-media-mask);
+}
 .background video {
   position: absolute;
   inset: 0;
