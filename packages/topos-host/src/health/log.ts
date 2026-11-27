@@ -26,6 +26,11 @@ import path from 'node:path';
 /** 日志上限。**与壳侧 `LOG_MAX_BYTES` 同一个数**（理由见文件头）。 */
 export const HEALTH_LOG_MAX_BYTES = 5 * 1024 * 1024;
 
+/** 后台日志的唯一落点，写入与位置查询共用。 */
+export function daemonLogPath(home: string): string {
+  return path.join(home, 'logs', 'daemon.log');
+}
+
 /** 落盘的三个动作。抽成接缝只为一件事：用例要造得出"写不出去"。 */
 export interface LogFileSink {
   /** 文件不存在时返回 0。 */

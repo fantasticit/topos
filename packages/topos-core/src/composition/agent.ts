@@ -72,6 +72,8 @@ import { promptFlagsOf } from './prompt-flags.js';
 import { promptVarsOf } from './prompt-vars.js';
 
 export interface AgentConfig extends ToolSuiteConfig {
+  /** 实际所选来源的历史快照，由组合根提供。 */
+  readonly modelSource?: { readonly sourceKey: string; readonly sourceTitle: string };
   /** 端点上的模型名，原样透传给传输层。 */
   readonly modelName: string;
   /** 覆盖进程层的端点（同一进程里对不同运行用不同端点时用它）。 */
@@ -376,6 +378,7 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
   await run.session.log.append([
     {
       type: 'run.model',
+      ...(config.modelSource === undefined ? {} : { source: { ...config.modelSource } }),
       runId: run.runId,
       model: config.modelName,
       ...(config.modelProfileId === undefined ? {} : { profileId: config.modelProfileId }),

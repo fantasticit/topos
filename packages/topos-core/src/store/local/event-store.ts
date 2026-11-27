@@ -12,7 +12,14 @@
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } from '../types.js';
+import type {
+  AppendResult,
+  EventStore,
+  SegmentInfo,
+  StoredRecord,
+  StreamId,
+  BoundedReadOptions,
+} from '../types.js';
 import { StoreError } from '../types.js';
 
 import { PRIVATE_DIRECTORY_MODE } from './atomic-write.js';
@@ -214,6 +221,30 @@ function enqueueAppend<T>(
   return task;
 }
 
+async function* readBoundedRecords<T>(
+  root: string,
+  stream: StreamId,
+  entry: StreamEntry,
+  bounded: BoundedReadOptions,
+): AsyncGenerator<StoredRecord<T>> {
+  if (!Number.isSafeInteger(bounded.maxBytes) || bounded.maxBytes <= 0) {
+    throw new StoreError('INVALID_ARGUMENT', '读取体量上限必须为正整数。');
+  }
+  bounded.signal?.throwIfAborted();
+  await entry.queue;
+  const state = await runEventStreamExclusive(root, stream, () =>
+    entry.index.snapshot(false, bounded),
+  );
+  if (state.segments.some((segment) => segment.stats.bytes !== segment.stamp.size)) {
+    throw new StoreError('CORRUPT_SEGMENT', '日志包含未完成的记录，无法安全收集。');
+  }
+  for await (const record of readIndexedStream<T>(state, 0)) {
+    bounded.signal?.throwIfAborted();
+    yield record;
+  }
+  bounded.signal?.throwIfAborted();
+}
+
 export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptions): EventStore<T> {
   const limits = {
     bytes: positiveOrInfinity(options.maxSegmentBytes, 'maxSegmentBytes'),
@@ -248,6 +279,8 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
   }
 
   return {
+    readBounded: (stream, bounded) =>
+      readBoundedRecords<T>(options.root, stream, entryFor(stream), bounded),
     withStreamPublicationLease<R>(stream: StreamId, task: () => Promise<R>): Promise<R> {
       assertStreamId(stream);
       return runEventStreamPublicationExclusive(options.root, stream, task);

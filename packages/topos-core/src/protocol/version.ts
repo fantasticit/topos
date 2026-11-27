@@ -43,8 +43,9 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   （触发延迟加载展开的工具调用，`openspec/changes/topos-deferred-capabilities`）与 `deferredFallbacks`
  *   （退回常驻的延迟组与原因，诊断用）。老端忽略即按
  *   「又一份清单」展示。
+ * - **3**：`run.model` 增加可选来源身份快照 `source`；旧记录保持来源未知，老端忽略即可。
  */
-export const PROTOCOL_MINOR_VERSION = 2;
+export const PROTOCOL_MINOR_VERSION = 3;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

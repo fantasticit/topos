@@ -22,6 +22,7 @@ export type {
   DocKey,
   DocStore,
   EventStore,
+  BoundedReadOptions,
   SegmentInfo,
   StoreErrorCode,
   StoredRecord,
