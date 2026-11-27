@@ -126,3 +126,39 @@ Q2 文件恢复未合入可用公开提供者，本轮仅通过历史预览的 `
 - 收尾补齐延期活动边界：设置延期时记录 `snoozeThroughSeq/snoozeStatusRevision/snoozeOwnerEpoch`，旧错误可延期，新错误/待确认提前唤回；读取不提交输入。新增行为用例先红后绿，相关四文件 6 条通过；该补充使宿主不同用例总数增加 1 条。
 
 - 延期状态边界同时绑定宿主代次，避免重启后拿旧进程状态序号压住新的待确认事项；最终补充涉及的用例、静态检查与 Sumi 再次定向验证。
+
+## 第二阶段 gallery 初稿回执
+
+本节只记录能力层之后的新一轮 UX 初稿，不改变上文能力完成边界。
+
+- 新增 `packages/topos-app/gallery/q1-tasks.html` 及其本地组件目录：14 个 scene，覆盖 Q1-01～13（分叉拆为确认、任务族、新分支对话三态）。新增插件自有 `packages/topos-plugin-goal/gallery/goal-preview.html` / `.js`，共 15 个主要界面入口。
+- 每屏默认有数据主态，统一提供空态/加载/失败/未连接与亮暗切换；附编辑、删除确认、延期、标签/视图/导航等子状态。完整地址与逐项 Cindy 参照见 `../specs/q1-tasks/ux/index.md`。
+- 真实组件复用：应用/设置壳、侧栏/任务行、工作栏、输入器、用户消息、Markdown 与头像；控件为 antd，主题和字号来自 token。没有修改产品页面或能力层，没有调用真实 RPC、模型、存储和剪贴板；无新增依赖、锁文件或提交。
+- 原先 13 份独立 HTML 初稿已删除。新公共承载器仅在 gallery 内按参数加载本地模块，未新增产品公共接口；插件文字和领域 UI 保持插件所有。
+- 源码独立审阅及修正记录见 UX 索引。浏览器端口被沙箱拒绝，视觉、键盘与窄窗截图均由指挥复验，本轮不能宣称视觉通过。
+
+### Gallery 验证记录
+
+- `pnpm --filter @topos/app typecheck`、`pnpm --filter @topos/app lint`：通过；`pnpm --filter @topos/plugin-goal typecheck`、`pnpm --filter @topos/plugin-goal lint`：通过。
+- 插件 gallery 额外检查：`pnpm --filter @topos/app exec eslint ../topos-plugin-goal/gallery/goal-preview.js --max-warnings=0`、`node --check packages/topos-plugin-goal/gallery/goal-preview.js`：通过。插件不新增 React/antd 依赖，由开发预览承载器注入实际组件实例。
+- `pnpm --filter @topos/plugin-acceptance exec vitest run test/package/platform-plugin-ownership.test.ts test/package/platform-neutral-vocabulary.test.ts`：25 条通过。没有修改任何守卫。
+- 依赖缺少 dist 时执行 `pnpm --filter '@topos/app^...' build`，6 个依赖包构建通过；仅构建依赖，没有全仓测试。
+- 使用 Vite Node API、`configFile:false` 与 React 插件，单独打包 `gallery/q1-tasks.html` 到 `/private/tmp/topos-q1-gallery-build`：通过。没有启动宿主插件；这是离线打包证据，不是浏览器截图。真实 Markdown 组件带来的大块体积提示保留，不改产品打包策略。
+- `.agents/skills/impeccable/scripts/impeccable detect --json packages/topos-app/gallery/q1-tasks packages/topos-plugin-goal/gallery`：返回 `[]`。`git diff --check` 通过。独立源码复核发现的五项问题及后续两个目标定位问题均已修正；没有把源码复核当作视觉通过。
+- `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`：`PASS check#r20261127062902290-98ab72`（delta，只有受保护路径 info）。回执与最后微调后再做收尾检查，结论不外推真机。
+- 不新增行为测试：本轮只新增可撤销的 gallery 初稿和本地演示状态，产品业务逻辑未改变；跨包中立性按受影响守卫验证。无新公共产品接口，无新增待裁决问题。
+
+## Gallery 第一轮审阅修正回执
+
+- 已查看指挥提供的 Q1 全部 30 张亮暗截图与 `report.tsv`，覆盖此前 15 个主要入口；本轮修正清单及相对路由见 `../specs/q1-tasks/ux/index.md`。
+- 预览控制改为右下角浮动入口，默认收起、展开提供本地样例说明/场景/状态/主题；不占应用壳标题栏或设置栏。窄窗入口缩为图标按钮，任务列表开关放入工作栏；壳继续使用 100% 视口高度。
+- 样例补充真实任务行与工作栏读取的 `preview` 字段，显示中文任务名；朗读禁用项及原因收进消息更多菜单，输入器任务控制成为图标下拉；视图/标签操作进工作栏，标签列表最小 40px 行高与轻分隔，新增标签同行输入。
+- 持续目标改用 `/gallery/contribution-preview.html?entry=...`，由应用 HTML 加载 React 入口并读取插件自己的纯 JS 预览模块；旧插件 HTML 仅作兼容跳转。缺少路径、模块加载失败、缺少导出均有提示。平台承载器不枚举插件；没有新增平台到插件的静态依赖、RPC 或存储写入。
+- 按指挥授权修复共用组件：`packages/topos-ui/src/shared/ui/AppOverlay.tsx` 打开后将焦点放至本弹窗可编辑输入或主要操作，保留调用方回调及键盘焦点样式；`SettingsShell.tsx` 聚焦搜索输入，避免返回按钮抢占焦点。`PluginSurfaceIcon.tsx` 补充中性的视图、标签、侧栏语义图标。无公共接口签名变化。
+- TDD：共用焦点新增 2 条行为用例，修复前 2 条失败，修复后通过。设置注册增加 1 条初始搜索焦点回归；搜索输入的真实可访问角色为 `searchbox`，纠正测试查询后通过。相关 3 文件共 7 条通过。
+- 变异：将共用弹窗焦点回调条件 `if (open)` 改为 `if (!open)`，2 条焦点用例均失败；逐字节还原，SHA-256 `5cda48eb6647d50595475305d88da3cc76116112552e404a70ddd641b2961b8f` 一致。恢复后重新验证，不以变异运行结果代替正常验证。
+- 已运行 app/ui/goal 的包级 typecheck 与 lint；插件预览 JS 另经 ESLint 与 `node --check`。平台插件归属与中立词汇两文件 25 条通过，未改守卫、依赖或锁文件。
+- 离线构建：通过 Vite Node API（常规 React 插件、不启宿主）同时构建两个应用 HTML 与插件预览 JS，启用 `preserveEntrySignatures: 'strict'` 保留预览导出；输出在 `/private/tmp/topos-q1-review-build`。仅作入口与导入链证据，未声称浏览器截图通过。
+- `git merge --ff-only codex/desktop-ux-v6` 因无法写入 `ORIG_HEAD.lock` 被沙箱拒绝，已按指挥要求跳过，没有重试或改 git 元数据。需指挥同步集成分支，并浏览器复验 15 个入口的亮暗/窄窗、菜单浮层、初始焦点与键盘归还。无新增待裁决事项；没有提交。
+- 最终验证：app/ui/goal 的 typecheck/lint 均退出 0；变异恢复后 3 个相关测试文件 7 条通过，插件边界 25 条通过。最终构建退出 0（1m04s），随后静态核对两个应用 HTML 的脚本文件存在，并直接导入构建后的预览模块确认 `createPreview` 为函数。保留真实 Markdown/预览组件导致的大块体积提示，不改产品打包策略。
+- Sumi 收尾：`PASS check#r20261127065837913-d74b00`（delta，5 条受保护路径 info、无待修问题）；`git diff --check` 通过。新一轮浏览器截图尚未验收。

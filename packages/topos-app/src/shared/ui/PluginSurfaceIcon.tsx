@@ -1,5 +1,8 @@
 import {
   BookOpen,
+  SlidersHorizontal,
+  SidebarSimple,
+  Tag,
   Brain,
   Microphone,
   Sparkle,
@@ -14,6 +17,9 @@ import {
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
   'book-open': BookOpen,
+  sliders: SlidersHorizontal,
+  sidebar: SidebarSimple,
+  tag: Tag,
   palette: Palette,
   brain: Brain,
   mic: Microphone,
