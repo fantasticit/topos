@@ -55,7 +55,7 @@ it.each([
     />,
   );
   expect(screen.queryByRole('switch')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /管\s*理/ }));
+  fireEvent.click(screen.getByRole('button', { name: /详\s*情/ }));
   expect(detail).toHaveBeenCalledTimes(1);
   expect(toggle).not.toHaveBeenCalled();
 });

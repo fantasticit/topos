@@ -5,7 +5,9 @@ export interface PluginDeclarationSummary {
   readonly controls: number;
   readonly surfaces: readonly { readonly title: string; readonly slot: string }[];
 }
+export type PluginPackageAction = 'install' | 'upgrade' | 'uninstall' | 'restore';
 export interface PluginInstallPreview {
+  readonly action?: PluginPackageAction;
   readonly candidateId: string;
   readonly generation: number;
   readonly confirmationToken: string;
@@ -27,6 +29,9 @@ export interface PluginInstallPreview {
 export type InstallationPhase =
   | 'inspecting'
   | 'preview-ready'
+  | 'queued'
+  | 'superseded'
+  | 'removed'
   | 'prepared'
   | 'committed'
   | 'cancelled'
@@ -112,6 +117,9 @@ export function installReceiptOf(value: unknown): PluginInstallReceipt {
   const phases: readonly unknown[] = [
     'inspecting',
     'preview-ready',
+    'queued',
+    'superseded',
+    'removed',
     'prepared',
     'committed',
     'cancelled',

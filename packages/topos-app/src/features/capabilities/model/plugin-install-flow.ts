@@ -2,6 +2,7 @@ import {
   installPreviewOf,
   installReceiptOf,
   type PluginInstallPreview,
+  type PluginPackageAction,
   type PluginInstallReceipt,
   type PluginManagementBridge,
 } from '@/features/capabilities/model/plugin-management.js';
@@ -34,16 +35,23 @@ export class PluginInstallFlow {
     this.state = state;
     this.listeners.forEach((listener) => listener());
   }
-  async inspect(source: string): Promise<void> {
+  async inspect(source: string, action: PluginPackageAction = 'install'): Promise<void> {
     if (this.state.phase === 'confirming' || this.state.phase === 'cancelling') {
       return;
     }
     const generation = ++this.generation;
     this.publish({ phase: 'inspecting' });
     try {
-      const preview = installPreviewOf(
-        await this.bridge.call('plugin.install.inspect', { source }),
-      );
+      const params: Record<string, unknown> = { source };
+      if (action === 'uninstall') {
+        delete params.source;
+        params.pluginId = source;
+      }
+      if (action === 'restore') {
+        delete params.source;
+        params.operationId = source;
+      }
+      const preview = installPreviewOf(await this.bridge.call(`plugin.${action}.inspect`, params));
       if (generation !== this.generation) {
         await this.bridge.call('plugin.install.cancel', { operationId: preview.candidateId });
         return;
@@ -54,6 +62,13 @@ export class PluginInstallFlow {
         this.publish({ phase: 'error' });
       }
     }
+  }
+  adopt(preview: PluginInstallPreview): void {
+    if (this.state.phase !== 'idle') {
+      return;
+    }
+    ++this.generation;
+    this.publish({ phase: 'preview', preview: installPreviewOf(preview) });
   }
   async confirm(): Promise<void> {
     const preview = this.state.preview;
@@ -95,7 +110,10 @@ export class PluginInstallFlow {
     }
     ++this.generation;
     const preview = this.state.preview;
-    if (preview === undefined || this.state.phase === 'result') {
+    if (
+      preview === undefined ||
+      (this.state.phase === 'result' && this.state.receipt?.phase !== 'queued')
+    ) {
       this.publish({ phase: 'idle' });
       return;
     }

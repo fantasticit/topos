@@ -1,3 +1,4 @@
+import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
@@ -185,6 +186,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               onPresentation={(patch) => void update(patch)}
             />
           )}
+          {source.kind === 'all' ? <ModelFavoritesSection /> : null}
         </div>
       </div>
       {(dialog === 'export' || dialog === 'share') && port.run !== undefined ? (

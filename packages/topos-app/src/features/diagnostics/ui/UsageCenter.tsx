@@ -1,3 +1,4 @@
+import { UsageHistoryOverview } from './UsageHistoryOverview.js';
 import { useState } from 'react';
 import {
   ActionButton,
@@ -137,6 +138,20 @@ export function UsageCenter(props: SystemPageProps) {
       ) : null}
       {data && props.tab !== 'usage-history' ? (
         <UsageSummary data={data} onHistory={() => props.navigate('usage-history')} />
+      ) : null}
+      {props.tab === 'usage-history' && data?.history ? (
+        <UsageHistoryOverview
+          history={{
+            ...data.history,
+            days: data.history.days.map((day) => ({
+              ...day,
+              models: day.models.map((model) => ({
+                ...model,
+                sourceTitle: access.sources.find((one) => one.id === model.sourceKey)?.displayName,
+              })),
+            })),
+          }}
+        />
       ) : null}
       {props.tab === 'usage-history' ? (
         <CollectionShell

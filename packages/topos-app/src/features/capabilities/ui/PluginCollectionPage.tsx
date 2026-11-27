@@ -1,3 +1,5 @@
+import { InstallationReceipts } from './InstallationReceipts.js';
+import { LocalPluginCatalog } from './LocalPluginCatalog.js';
 import { Select } from 'antd';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
 import { CaretDown, Package, Plug, Plus, PuzzlePiece, UploadSimple } from '@phosphor-icons/react';
@@ -11,7 +13,6 @@ import {
 import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';
 import type {
   PluginInstallPreview,
-  PluginInstallReceipt,
   PluginManagementBridge,
 } from '@/features/capabilities/model/plugin-management.js';
 import { installReceiptOf } from '@/features/capabilities/model/plugin-management.js';
@@ -21,7 +22,7 @@ import type { PluginCommandsRead, ShownRejection } from '@/features/capabilities
 import { PluginDetailPage } from './PluginDetailPage.js';
 import { InstalledPluginCard } from './InstalledPluginCard.js';
 import { PluginDraftList } from './PluginDraftList.js';
-import { PluginInstallDialog, installationPhaseLabel } from './PluginInstallDialog.js';
+import { PluginInstallDialog } from './PluginInstallDialog.js';
 import styles from './plugin-management.module.css';
 
 type Catalog = ReturnType<typeof pluginCatalogRowsOf>;
@@ -66,6 +67,9 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
   const [creatingSource, setCreatingSource] = useState(0);
   const [creatingPublish, setCreatingPublish] = useState(0);
   const [candidate, setCandidate] = useState<PluginInstallPreview>();
+  const [installCandidate, setInstallCandidate] = useState<PluginInstallPreview>();
+  const localCatalog = tab === 'local-catalog';
+  const hideDrafts = ['installed', 'local-catalog'].includes(tab);
   const catalog = resource.value?.catalog ?? props.catalog;
   const capabilities = resource.value?.capabilities ?? props.capabilities;
   const configEntries = pluginConfigEntries(catalog, capabilities);
@@ -138,6 +142,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           value: tab,
           items: [
             { id: 'installed', label: '已安装', count: installedCount },
+            { id: 'local-catalog', label: '本机目录' },
             {
               id: 'market',
               label: (
@@ -170,7 +175,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 items: [
                   { key: 'market', label: '浏览插件目录' },
                   { key: 'source', label: '通过来源链接' },
-                  { key: 'local', label: '从本地目录安装' },
+                  { key: 'local', label: '从本机包或目录安装' },
                   { type: 'divider' },
                   { key: 'drafts', label: '发布草稿' },
                   {
@@ -201,6 +206,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                     newSource();
                   }
                   if (key === 'local') {
+                    setInstallCandidate(undefined);
                     setImporting(true);
                   }
                 },
@@ -295,11 +301,21 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
               </div>
               <RejectedCommands items={props.orphans} />
               <InstallationReceipts
+                bridge={bridge}
                 entries={matchedReceipts}
                 failed={receipts.status === 'error'}
                 retry={() => void receipts.refresh()}
               />
             </>
+          ) : null}
+          {localCatalog ? (
+            <LocalPluginCatalogSlot
+              bridge={bridge}
+              onPreview={(value) => {
+                setInstallCandidate(value);
+                setImporting(true);
+              }}
+            />
           ) : null}
           {tab === 'market' ? (
             <>
@@ -322,7 +338,10 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                     </ActionButton>
                     <ActionButton
                       disabled={bridge === undefined}
-                      onClick={() => setImporting(true)}
+                      onClick={() => {
+                        setInstallCandidate(undefined);
+                        setImporting(true);
+                      }}
                     >
                       检查本地目录
                     </ActionButton>
@@ -333,11 +352,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           ) : null}
           {/* 草稿编辑器不随集合载入状态卸载，冲突回读也保留用户输入。 */}
           {bridge === undefined ? null : (
-            <div
-              hidden={tab === 'installed'}
-              inert={tab === 'installed'}
-              className={styles.draftPanel}
-            >
+            <div hidden={hideDrafts} inert={hideDrafts} className={styles.draftPanel}>
               <h2>{tab === 'drafts' ? '本机发布草稿' : '本机来源草稿'}</h2>
               {tab === 'drafts' ? (
                 <PluginDraftList
@@ -370,7 +385,11 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
       {importing && bridge !== undefined ? (
         <PluginInstallDialog
           bridge={bridge}
-          onClose={() => setImporting(false)}
+          initialPreview={installCandidate}
+          onClose={() => {
+            setImporting(false);
+            setInstallCandidate(undefined);
+          }}
           onChanged={changed}
           dependencyTitles={new Map(catalog.map((entry) => [entry.id, entry.capability.title]))}
         />
@@ -393,37 +412,13 @@ function collectionStatus(tab: string, status: string, count: number, matched: n
   }
   return matched === 0 && count > 0 ? 'no-results' : 'ready';
 }
-function InstallationReceipts(props: {
-  readonly entries: readonly PluginInstallReceipt[];
-  readonly failed: boolean;
-  readonly retry: () => void;
+function LocalPluginCatalogSlot(props: {
+  bridge: PluginManagementBridge | undefined;
+  onPreview: (value: PluginInstallPreview) => void;
 }) {
-  const shown = props.entries;
-  return (
-    <>
-      {props.failed ? (
-        <div role="alert">
-          <p>安装记录读取失败。</p>
-          <ActionButton onClick={props.retry}>读取安装记录</ActionButton>
-        </div>
-      ) : null}
-      {shown.length === 0 ? null : (
-        <section className={styles.receipts}>
-          <h2>本地安装记录</h2>
-          {shown.map((entry) => (
-            <div
-              key={entry.operationId}
-              data-install-operation={entry.operationId}
-              data-install-phase={entry.phase}
-            >
-              <strong>
-                {entry.title} · {entry.version}
-              </strong>
-              <p>{installationPhaseLabel(entry.phase)}</p>
-            </div>
-          ))}
-        </section>
-      )}
-    </>
+  return props.bridge ? (
+    <LocalPluginCatalog bridge={props.bridge} onPreview={props.onPreview} />
+  ) : (
+    <p role="status">后台服务尚未连接。</p>
   );
 }

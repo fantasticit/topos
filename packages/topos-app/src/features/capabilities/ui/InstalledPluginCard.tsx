@@ -80,9 +80,8 @@ export function InstalledPluginCard(props: {
             capabilities={props.capabilities}
             onSetEnabled={setEnabled}
           />
-        ) : (
-          <ActionButton onClick={props.onDetail}>管理</ActionButton>
-        )}
+        ) : null}
+        <ActionButton onClick={props.onDetail}>详情</ActionButton>
       </div>
     </article>
   );
