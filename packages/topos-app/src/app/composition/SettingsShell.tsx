@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { windowEdits } from '@/platform/desktop/window-edit-state.js';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { Button } from '@topos/ui/controls.js';
 import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
@@ -29,6 +30,8 @@ export function SettingsShell(props: SettingsShellProps) {
   const [visited, setVisited] = useState<readonly SettingsPane[]>([]);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const dirty = useRef(new Set<string>());
+  const draftId = useId();
+  useEffect(() => () => windowEdits.remove(draftId), [draftId]);
   const dirtySetters = useRef(new Map<string, (value: boolean) => void>());
   const content = useRef<HTMLDivElement>(null);
   const scroll = useRef(new Map<string, number>());
@@ -77,7 +80,8 @@ export function SettingsShell(props: SettingsShellProps) {
         dirty.current.delete(tab);
       }
     }
-  }, [props.nav]);
+    windowEdits.update(draftId, dirty.current.size > 0, 0);
+  }, [props.nav, draftId]);
   const shownPages = props.open && !visited.includes(props.tab) ? [...visited, props.tab] : visited;
   const needle = query.trim().toLocaleLowerCase();
   return (
@@ -165,6 +169,7 @@ export function SettingsShell(props: SettingsShellProps) {
                     } else {
                       dirty.current.delete(tab);
                     }
+                    windowEdits.update(draftId, dirty.current.size > 0, 0);
                   };
                   dirtySetters.current.set(tab, setDirty);
                 }

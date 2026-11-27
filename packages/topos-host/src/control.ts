@@ -1,3 +1,4 @@
+import { NATIVE_METHODS } from './native/rpc.js';
 import {
   deleteArchivedTask,
   listArchivedTasks,
@@ -99,6 +100,7 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  ...NATIVE_METHODS,
   ...pluginManagementMethods,
   ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,

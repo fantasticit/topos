@@ -68,7 +68,11 @@ function hostBlockers(host: ToposHost): string[] {
   }
   return [...blockers];
 }
-export async function readRestartReadiness(host: ToposHost): Promise<RestartReadiness> {
+export async function readRestartReadiness(
+  host: ToposHost,
+  signal?: AbortSignal,
+): Promise<RestartReadiness> {
+  signal?.throwIfAborted();
   const state = stateOf(host);
   const generation = state.generation;
   const entries = [...state.participants.values()];
@@ -81,10 +85,11 @@ export async function readRestartReadiness(host: ToposHost): Promise<RestartRead
   }
   for (const participant of entries) {
     try {
-      for (const reason of await participant.read()) {
+      for (const reason of await abortableRead(participant.read(), signal)) {
         blockers.add(reason);
       }
     } catch {
+      signal?.throwIfAborted();
       blockers.add('participant-unavailable');
     }
   }
@@ -107,6 +112,7 @@ export function assertRestartAllowed(host: ToposHost): void {
 /** 调用方实际交接前持有全部屏障，失败或取消时必须释放。 */
 export async function prepareRestart(
   host: ToposHost,
+  signal?: AbortSignal,
 ): Promise<{ snapshot: RestartReadiness; release(): void }> {
   assertRestartAllowed(host);
   const state = stateOf(host);
@@ -130,15 +136,17 @@ export async function prepareRestart(
   };
   try {
     for (const participant of state.participants.values()) {
+      signal?.throwIfAborted();
       if (participant.prepare === undefined) {
         throw new HostError(
           'RESTART_BARRIER_UNAVAILABLE',
           '当前窗口尚未支持安全重启。请保存内容后重新打开应用。',
         );
       }
-      releases.push(await participant.prepare());
+      releases.push(await prepareParticipant(() => participant.prepare!(), signal));
+      signal?.throwIfAborted();
     }
-    const snapshot = await readRestartReadiness(host);
+    const snapshot = await readRestartReadiness(host, signal);
     if (generation !== state.generation) {
       throw new HostError('RESTART_PARTICIPANT_CHANGED', '应用窗口状态已变化。请重新确认重启。');
     }
@@ -150,4 +158,67 @@ export async function prepareRestart(
     release();
     throw error;
   }
+}
+
+/** 取消不等待失联参与者；迟到取得的屏障仍必须释放。 */
+function prepareParticipant(
+  prepare: () => Promise<() => void>,
+  signal?: AbortSignal,
+): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    let cancelled = signal?.aborted === true;
+    const abort = () => {
+      cancelled = true;
+      reject(signal?.reason);
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    if (cancelled) {
+      signal?.removeEventListener('abort', abort);
+      reject(signal?.reason);
+      return;
+    }
+    void Promise.resolve()
+      .then(prepare)
+      .then(
+        (release) => {
+          signal?.removeEventListener('abort', abort);
+          if (cancelled) {
+            try {
+              release();
+            } catch {
+              /* 取消后的单个释放失败不能生成未处理拒绝。 */
+            }
+          } else {
+            resolve(release);
+          }
+        },
+        (error: unknown) => {
+          signal?.removeEventListener('abort', abort);
+          reject(error);
+        },
+      );
+  });
+}
+
+function abortableRead<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal === undefined) {
+    return pending;
+  }
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) {
+      abort();
+    }
+    void pending.then(
+      (value) => {
+        signal.removeEventListener('abort', abort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort);
+        reject(error);
+      },
+    );
+  });
 }

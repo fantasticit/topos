@@ -2,6 +2,45 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-app/src/platform/desktop/window-edit-state.ts",
+        "packages/topos-app/src/platform/desktop/window-lifecycle.ts",
+        "packages/topos-app/src/platform/desktop/use-window-lifecycle.ts",
+        "packages/topos-app/src/platform/desktop/use-window-draft.ts",
+        "packages/topos-app/src/app/composition/SettingsShell.tsx"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/platform/desktop/window-lifecycle.test.ts",
+        "test/platform/desktop/window-draft.test.tsx",
+        "test/platform/desktop/use-window-lifecycle.test.tsx",
+        "test/app/composition/settings-registration.test.tsx"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/native/",
+        "packages/topos-host/src/restart-readiness.ts",
+        "packages/topos-host/src/host-process.ts",
+        "packages/topos-host/src/host-wiring.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": ["test/native/", "test/restart-readiness.test.ts", "test/preference-rpc.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-plugin-ui-api/src/surface-lifecycle.ts"],
+      "workspace": "@topos/plugin-ui-api",
+      "tests": ["test/surface-lifecycle.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-node-api/src/node/process-birth.ts",
+        "packages/topos-plugin-node-api/src/node/supervisor.ts"
+      ],
+      "workspace": "@topos/plugin-node-api",
+      "tests": ["test/node/supervisor.test.ts", "test/node/process-birth.test.ts"]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/platform/desktop/JsonFileInput.tsx",
         "packages/topos-app/src/platform/desktop/file-dialogs.ts",
         "packages/topos-app/src/platform/desktop/status-window.ts",

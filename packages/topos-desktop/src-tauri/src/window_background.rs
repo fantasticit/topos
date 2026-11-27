@@ -111,3 +111,35 @@ pub fn system_scheme() -> Option<Scheme> {
   let light: u32 = key.get_value("AppsUseLightTheme").ok()?;
   Some(if light == 0 { Scheme::Dark } else { Scheme::Light })
 }
+
+/// macOS 从系统偏好读外观；不支持读取的平台明确返回未知，由底色算法回退。
+#[cfg(target_os = "macos")]
+pub fn system_scheme() -> Option<Scheme> {
+  use objc2::{class, msg_send, runtime::AnyObject};
+  use objc2_foundation::NSString;
+  unsafe {
+    let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+    if defaults.is_null() { return None; }
+    let key = NSString::from_str("AppleInterfaceStyle");
+    let value: *mut AnyObject = msg_send![defaults, stringForKey: &*key];
+    if value.is_null() { return Some(Scheme::Light); }
+    let dark = NSString::from_str("Dark");
+    let is_dark: objc2::runtime::Bool = msg_send![value, isEqualToString: &*dark];
+    Some(if is_dark.as_bool() { Scheme::Dark } else { Scheme::Light })
+  }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn system_scheme() -> Option<Scheme> { None }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn explicit_scheme_takes_precedence_and_system_remains_unspecified() {
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"schemePreference":"dark","scheme":"light"}}"#)), Some(Scheme::Dark));
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"schemePreference":"system","scheme":"dark"}}"#)), None);
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"scheme":"dark"}}"#)), Some(Scheme::Dark));
+    assert_eq!(chosen_scheme(None), None);
+  }
+}

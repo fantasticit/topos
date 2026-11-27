@@ -1,3 +1,4 @@
+import { assertRestartAllowed } from './restart-readiness.js';
 import { requireBackgroundModel } from './local-model-provider.js';
 import type {
   PluginBackgroundServiceContribution,
@@ -25,6 +26,8 @@ export interface PluginBackgroundServices {
   start(): void;
   retain(): () => void;
   setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void>;
+  readLifecycle(): Promise<readonly string[]>;
+  prepareLifecycle(): Promise<() => void>;
   close(): Promise<void>;
 }
 
@@ -153,7 +156,38 @@ class BackgroundServiceController implements PluginBackgroundServices {
           ];
   }
 
+  async readLifecycle(): Promise<readonly string[]> {
+    const blockers = this.#pending.size > 0 || this.#queued > 0 ? ['background-transition'] : [];
+    for (const slot of this.#slots.values()) {
+      if (slot.handle === undefined) {
+        continue;
+      }
+      if (slot.handle.lifecycle === undefined) {
+        blockers.push('background-state-unknown');
+      } else {
+        blockers.push(...(await slot.handle.lifecycle.read()));
+      }
+    }
+    return [...new Set(blockers)];
+  }
+
+  async prepareLifecycle(): Promise<() => void> {
+    const releases: (() => void)[] = [];
+    try {
+      for (const slot of this.#slots.values()) {
+        if (slot.handle?.lifecycle !== undefined) {
+          releases.push(await slot.handle.lifecycle.prepare());
+        }
+      }
+      return () => this.#releaseAll(releases);
+    } catch (error) {
+      this.#releaseAll(releases);
+      throw error;
+    }
+  }
+
   start(): void {
+    assertRestartAllowed(this.host);
     if (this.#started || this.#closed) {
       return;
     }
@@ -162,6 +196,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
   }
 
   async setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void> {
+    assertRestartAllowed(this.host);
     if (this.#closed) {
       return;
     }

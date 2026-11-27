@@ -179,7 +179,7 @@ export class ToposHost {
   constructor(options: HostOptions) {
     this.processSupervisor = options.processSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
-    this.process = createHostProcessContext(options);
+    this.process = createHostProcessContext(options, () => this);
     this.security = createHostSecurity(this.process, this.userId);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
@@ -209,7 +209,7 @@ export class ToposHost {
     this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    wireHostServices(this);
+    wireHostServices(this, this.pluginBackgroundServices);
   }
 
   onEnvelope(listener: FrameListener): () => void {

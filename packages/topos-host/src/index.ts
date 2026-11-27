@@ -77,3 +77,17 @@ export type {
   SandboxOption,
   SessionPhase,
 } from './types.js';
+
+export {
+  nativeLifecycleOf,
+  type NativeLifecycleHandoff,
+  type LifecycleKind,
+} from './native/lifecycle.js';
+export {
+  readExecutionResources,
+  saveExecutionResources,
+  resourcePreset,
+} from './native/resource-policy.js';
+export { processObservationOf, ProcessObservation } from './native/process-monitor.js';
+export { nativeAttentionOf } from './native/attention.js';
+export { desktopSummary } from './native/summary.js';

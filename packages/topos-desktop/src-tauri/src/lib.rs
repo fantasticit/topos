@@ -29,6 +29,17 @@ mod background_notifications;
 mod macos_notifications;
 mod daemon;
 mod log_stamp;
+#[path = "dock-icon.rs"]
+mod dock_icon;
+#[path = "native-ports.rs"]
+mod native_ports;
+#[path = "focus-guard.rs"]
+mod focus_guard;
+#[path = "content-window.rs"]
+mod content_window;
+#[path = "window-lifecycle.rs"]
+mod window_lifecycle;
+mod lifecycle;
 mod quit;
 mod startup_diagnostics;
 mod system_preferences;
@@ -74,6 +85,13 @@ use daemon::{
 use quit::{OpenRequest, QuitGate, QuitHost};
 
 const INVOKE_ALLOWLIST: &[&str] = &[
+  "desktop_content_window_create",
+  "desktop_window_identity_read",
+  "desktop_window_identity_remember",
+  "desktop_dock_state",
+  "desktop_dock_select",
+  "desktop_native_ports",
+  "desktop_focus_guard_state",
   "read_json_file",
   "save_text_file",
   "open_directory",
@@ -97,6 +115,23 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "native_material_status",
   "set_window_theme",
 ];
+
+#[tauri::command]
+async fn desktop_content_window_create(app: AppHandle) -> Result<String, String> { content_window::create(&app).await }
+
+#[tauri::command]
+fn desktop_window_identity_read(window: tauri::WebviewWindow) -> Result<Option<window_lifecycle::WindowIdentity>, String> { window_lifecycle::read(&window) }
+#[tauri::command]
+fn desktop_window_identity_remember(window: tauri::WebviewWindow, identity: window_lifecycle::WindowIdentity) -> Result<(), String> { window_lifecycle::remember(&window, identity) }
+
+#[tauri::command]
+fn desktop_dock_state(app: AppHandle) -> dock_icon::DockState { dock_icon::desktop_dock_state(app) }
+#[tauri::command]
+async fn desktop_dock_select(app: AppHandle, asset_id: String) -> Result<(), String> { dock_icon::desktop_dock_select(app, asset_id).await }
+#[tauri::command]
+fn desktop_native_ports() -> native_ports::NativePortAvailability { native_ports::desktop_native_ports() }
+#[tauri::command]
+fn desktop_focus_guard_state(app: AppHandle) -> focus_guard::FocusGuardState { focus_guard::state(&app) }
 
 #[tauri::command]
 fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
@@ -193,16 +228,15 @@ fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
 }
 
 /**
- * **Windows 主窗口由壳建，建之前按外观偏好算好底色。**
+ * **主窗口统一由壳创建，在构造阶段应用底色与激活点击策略。**
  *
- * `tauri.windows.conf.json` 里这扇窗口是 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
+ * 主配置中这扇窗口为 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
  * 那时再改底色已经晚了一帧——暗色档用户启动时先见的那一帧浅色正是它（topos-windows-solid-sidebar
  * 裁决 2）。其余字段原样取自配置，判为实色时只多一格底色（判为原生材质时不覆盖，见 {@link main_window_background}）；
  * 取色规则全在 `window_background.rs`。
  *
  * 数据根与后台服务同一条解析（{@link data_root}）：盘上那份 `desktop/config.json` 就是界面写回外观偏好的地方。
  */
-#[cfg(target_os = "windows")]
 fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
   let config = app
     .config()
@@ -213,6 +247,12 @@ fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
     .ok_or("配置里没有主窗口")?
     .clone();
   let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+  #[cfg(target_os = "macos")]
+  let builder = {
+    let requested = focus_guard::requested(app.handle());
+    focus_guard::applied(requested);
+    builder.accept_first_mouse(!requested)
+  };
   let background = main_window_background(sidebar_material_for(std::env::consts::OS), || {
     window_background::background_for_data_root(
       data_root(app.handle()).as_deref(),
@@ -1793,6 +1833,10 @@ impl QuitHost for ShellQuit {
  * 8 s 超时后强制结束那一手原样保留，只是挪到了收尾线程上（{@link request_shutdown}）。
  */
 fn quit_app(app: &AppHandle) {
+  lifecycle::request_exit(app.clone(), false);
+}
+
+fn begin_verified_quit(app: &AppHandle) {
   log_line(app, "[退出] 收到退出请求");
   quit::begin_quit(ShellQuit(app.clone()), |job| {
     std::thread::spawn(job);
@@ -1984,6 +2028,13 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .plugin(shortcuts::plugin())
     .invoke_handler(tauri::generate_handler![
+      desktop_content_window_create,
+      desktop_window_identity_read,
+      desktop_window_identity_remember,
+      desktop_dock_state,
+      desktop_dock_select,
+      desktop_native_ports,
+      desktop_focus_guard_state,
       read_json_file,
       save_text_file,
       open_directory,
@@ -2013,7 +2064,6 @@ pub fn run() {
       #[cfg(target_os = "windows")]
       windows_notifications::initialize(app.handle());
       // 必须先于其后的材质、任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
-      #[cfg(target_os = "windows")]
       create_main_window(app)?;
       shortcuts::initialize(app.handle());
       let available = install_native_material(app);
@@ -2075,6 +2125,7 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
+      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); }
       if window.label() != "main" {
         return;
       }
@@ -2127,6 +2178,13 @@ pub fn run() {
     .expect("error while building topos-desktop")
     .run(|app, event| {
       match event {
+        RunEvent::ExitRequested { api, .. } => {
+          let exiting = app.try_state::<Daemon>().is_some_and(|state| state.quit.is_closed());
+          if !exiting {
+            api.prevent_exit();
+            quit_app(app);
+          }
+        }
         RunEvent::Exit => {
           /*
            * 进程级退出（macOS 的 Cmd+Q、退出流程最后那次 `exit`）：门闩永久关上。

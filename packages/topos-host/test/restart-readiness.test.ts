@@ -9,9 +9,9 @@ import { openWorkspace } from '@test/support.js';
 import { withPreferenceHost as withHost } from '@test/preferences-fixture.js';
 
 describe('统一重启忙碌查询', () => {
-  it('未知客户端不算空闲，草稿与查询失败均阻止准备', async () => {
+  it('未开窗口不虚构忙碌，已登记的草稿与查询失败均阻止准备', async () => {
     await withHost(async (host) => {
-      expect((await readRestartReadiness(host)).ready).toBe(false);
+      expect((await readRestartReadiness(host)).ready).toBe(true);
       let blockers: readonly string[] = ['draft'];
       const release = registerRestartParticipant(host, 'client', {
         read: async () => blockers,
@@ -19,7 +19,8 @@ describe('统一重启忙碌查询', () => {
       });
       expect((await readRestartReadiness(host)).blockers).toContain('draft');
       blockers = [];
-      expect((await readRestartReadiness(host)).ready).toBe(false);
+      // 生产后台参与者已接线；空服务集合有确定的空闲状态。
+      expect((await readRestartReadiness(host)).ready).toBe(true);
       registerRestartParticipant(host, 'background', {
         coverage: 'background',
         read: async () => [],

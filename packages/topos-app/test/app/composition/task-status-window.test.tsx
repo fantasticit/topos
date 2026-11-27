@@ -21,7 +21,7 @@ afterEach(() => {
 
 it('独立窗握手前不展示任务，跨窗口恢复后只传原任务归属，断连重新遮挡', async () => {
   window.history.replaceState({}, '', '/?desktopSurface=task-status');
-  const invoke = vi.fn(async () => undefined);
+  const invoke = vi.fn(async (_command: string, _args?: unknown) => undefined);
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const listeners = new Set<Parameters<HostBridge['subscribe']>[0]>();
   let privacy = { phase: 'covered', generation: 1 };
@@ -32,6 +32,12 @@ it('独立窗握手前不展示任务，跨窗口恢复后只传原任务归属�
     }
     if (method.startsWith('desktop.privacy.')) {
       return privacy;
+    }
+    if (method === 'desktop.lifecycle.inspect') {
+      return { epoch: 'current', barrierId: null };
+    }
+    if (method === 'desktop.windows.register') {
+      return { windowId: 'status-a', recoveryKey: 'secret', hostEpoch: 'current' };
     }
     if (method === 'task-island.preferences.get') {
       return { enabled: true, position: 'top', display: 'main' };
@@ -68,7 +74,7 @@ it('独立窗握手前不展示任务，跨窗口恢复后只传原任务归属�
   const view = render(<TaskStatusWindow />);
   await waitFor(() => expect(call).toHaveBeenCalledWith('task-status.snapshot'));
   expect(view.queryByRole('list')).toBeNull();
-  expect(invoke).not.toHaveBeenCalled();
+  expect(invoke.mock.calls.some(([command]) => command === 'open_task_window')).toBe(false);
   await act(async () => {
     privacy = { phase: 'visible', generation: 2 };
     for (const listener of [...listeners]) {

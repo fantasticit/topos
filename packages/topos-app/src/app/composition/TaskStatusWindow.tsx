@@ -1,3 +1,4 @@
+import { useWindowLifecycle } from '@/platform/desktop/use-window-lifecycle.js';
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
@@ -18,6 +19,9 @@ import { PrivacyScreen } from '@/features/preferences/index.js';
 export function TaskStatusWindow() {
   const [bridge, setBridge] = useState<HostBridge>();
   const [error, setError] = useState('');
+  useWindowLifecycle(bridge, 'status', (reason) =>
+    setError(reason instanceof Error ? reason.message : '窗口状态同步未完成，请重试。'),
+  );
   const [state, dispatch] = useReducer(reduceApp, undefined, initialState);
   const base = useTaskRuntime();
   const privacy = useDesktopPrivacy(bridge);
