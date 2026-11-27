@@ -119,7 +119,8 @@ export function settingsPanelPropsOf(
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
   return {
-    initialPane: state.settingsPane === 'appearance' ? 'user' : (state.settingsPane ?? 'user'),
+    initialSection: state.settingsSection,
+    initialPane: state.settingsPane ?? 'user',
     dispatch,
     appShortcuts: state.appShortcuts,
     onSaveAppShortcuts: async (shortcuts: AppShortcuts) => {

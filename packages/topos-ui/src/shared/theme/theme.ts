@@ -15,6 +15,7 @@ export type Surface = Record<ThemeRole, string> & {
   /** 内置主题的主操作墨色。自定义皮肤沿用自己的品牌强调色。 */
   readonly actionInk?: ActionInk;
   readonly subtle: string;
+  readonly solidCard?: string;
   /**
    * **弱底**：选中项、被激活的那一格。
    *
@@ -28,27 +29,27 @@ export type Surface = Record<ThemeRole, string> & {
 
 /** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
 const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
-  light: { fill: '0 0% 92%', fillHover: '0 0% 87%' },
-  dark: { fill: '0 0% 17%', fillHover: '0 0% 22%' },
+  light: { fill: '88 25% 88%', fillHover: '90 22% 91%' },
+  dark: { fill: '116 13% 23%', fillHover: '125 12% 21%' },
 };
 
 /** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
 const CHANNEL: Record<ColorScheme, Record<Exclude<ThemeRole, 'brand'>, string>> = {
   light: {
-    background: '240 6% 95%',
-    foreground: '240 6% 11%',
-    muted: '240 6% 91%',
-    accent: '240 6% 11%',
+    background: '75 22% 96%',
+    foreground: '143 11% 14%',
+    muted: '86 21% 94%',
+    accent: '144 23% 23%',
     card: '0 0% 100%',
-    border: '240 6% 88%',
+    border: '90 18% 85%',
   },
   dark: {
-    background: '0 0% 0%',
-    foreground: '240 6% 96%',
-    muted: '240 6% 15%',
-    accent: '240 6% 96%',
-    card: '240 6% 11%',
-    border: '240 6% 20%',
+    background: '140 12% 10%',
+    foreground: '90 16% 90%',
+    muted: '126 11% 17%',
+    accent: '86 29% 75%',
+    card: '120 11% 14%',
+    border: '120 10% 24%',
   },
 };
 
@@ -71,9 +72,10 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     muted: cssHsl(channel.muted),
     accent: cssHsl(channel.accent),
     card: cssHsl(channel.card),
+    solidCard: cssHsl(channel.card),
     border: cssHsl(channel.border),
-    brand: cssHsl(channel.foreground),
-    subtle: cssHsl('0 0% 54%'),
+    brand: cssHsl(channel.accent),
+    subtle: cssHsl(scheme === 'light' ? '100 11% 32%' : '96 12% 69%'),
     actionInk: actionInkOf(scheme),
     fill: cssHsl(FILL[scheme].fill),
     fillHover: cssHsl(FILL[scheme].fillHover),
@@ -82,9 +84,9 @@ export function surfaceOf(scheme: ColorScheme): Surface {
 
 export function actionInkOf(scheme: ColorScheme): ActionInk {
   return {
-    fill: cssHsl(CHANNEL[scheme].foreground),
-    hover: cssHsl(scheme === 'light' ? '240 6% 19%' : '240 6% 88%'),
-    active: cssHsl(scheme === 'light' ? '240 6% 26%' : '240 6% 81%'),
+    fill: cssHsl(CHANNEL[scheme].accent),
+    hover: cssHsl(scheme === 'light' ? '144 23% 28%' : '86 29% 70%'),
+    active: cssHsl(scheme === 'light' ? '144 23% 33%' : '86 29% 65%'),
   };
 }
 
