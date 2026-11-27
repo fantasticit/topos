@@ -1,4 +1,6 @@
 import { SettingsShell } from './SettingsShell.js';
+import { useStorageSettingsPages } from '@/features/storage/index.js';
+import type { StorageCall } from '@/features/storage/data/storage-port.js';
 import {
   mergeSettingsPages,
   useSettingsPages,
@@ -98,6 +100,8 @@ export function AppSettings(props: {
    * 不给即打开。
    */
   open?: boolean;
+  storageCall?: StorageCall | undefined;
+  storageConnectionKey?: object | undefined;
   initialPane?: SettingsPane;
   initialSection?: string | undefined;
   pages?: readonly SettingsPageRegistration[];
@@ -158,7 +162,13 @@ export function AppSettings(props: {
 }) {
   const open = props.open !== false;
   const contributed = useSettingsPages();
-  const pages = mergeSettingsPages(props.pages ?? contributed);
+  const storagePages = useStorageSettingsPages(props.storageCall, props.storageConnectionKey);
+  const pages = mergeSettingsPages([
+    ...(props.pages ?? contributed).filter(
+      (page) => !storagePages.some((owned) => owned.id === page.id),
+    ),
+    ...storagePages,
+  ]);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),

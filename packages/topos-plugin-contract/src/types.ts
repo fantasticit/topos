@@ -374,6 +374,8 @@ export interface PluginContributionDeclarations {
   readonly summonProviders?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
+  /** owner 自有数据的保留说明、缓存计量和安全维护。 */
+  readonly storageMaintenance?: readonly { readonly id: string }[] | undefined;
   readonly consumedSlots: readonly unknown[];
 }
 

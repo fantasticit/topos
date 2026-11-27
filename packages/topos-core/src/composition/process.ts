@@ -202,7 +202,7 @@ export function createProcessContext(config: ProcessConfig = {}): ProcessContext
   });
   // 与 `resolveAgentHome` 取同一个来源：两处各解析一次迟早得到两个答案。
   const homedir = config.homedir ?? os.homedir();
-  const storage = selectStorageProvider(config.storage);
+  const storage = selectStorageProvider(config.storage, home);
   const registry = config.registry ?? createRegistry();
   const docs = storage.createDocStore(home);
   const blobs = storage.createBlobStore(path.join(home, BLOBS_DIRNAME));

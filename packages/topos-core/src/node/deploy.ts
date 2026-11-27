@@ -80,3 +80,9 @@ export { defaultToolNamesFor } from '../tools/registry.js';
  * 而分叉的表现是某天一条 `rm` 把捆绑的 Node 删了，应用再也起不来。
  */
 export { runtimeCriticalPaths, runtimeCriticalReason } from '../scope/runtime-access.js';
+export { createLocalHistoryMaintenance } from '../store/local/history-maintenance.js';
+export type {
+  LocalHistoryMaintenancePort,
+  HistoryFileSnapshot,
+  HistoryMaintenanceReceipt,
+} from '../store/maintenance-types.js';

@@ -46,6 +46,7 @@ describe('统一插件入口', () => {
       ['control', READINESS_METHOD],
       ['surface', DOCUMENT_RENDER_SETTINGS_SURFACE.id],
       ['background-service', DOCUMENT_RENDER_WARMUP_SERVICE],
+      ['storage-maintenance', 'local-cache'],
     ]);
     expect(calls[0]?.[2]).toEqual({ toolExtension: expect.any(Function) });
     expect((calls[1]?.[2] as { platformNeeds?: unknown }).platformNeeds).toBeUndefined();
@@ -61,6 +62,7 @@ describe('统一插件入口', () => {
     expect(parsed.declares.readiness).toEqual({ status: READINESS_METHOD });
     expect(parsed.declares.previewProviders).toEqual([{ id: 'document-render' }]);
     expect(parsed.declares.backgroundServices).toEqual([{ id: DOCUMENT_RENDER_WARMUP_SERVICE }]);
+    expect(parsed.declares.storageMaintenance).toEqual([{ id: 'local-cache' }]);
     expect(parsed.declares.prompts).toEqual([]);
     expect(parsed.capability.dependencies).toEqual([]);
     expect(parsed.capability.requires).toEqual([]);

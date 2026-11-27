@@ -1,11 +1,13 @@
 import {
   toolExtensionContribution,
+  STORAGE_MAINTENANCE_KIND,
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
 import { documentRenderReadinessControl } from './readiness.js';
 import { createRendererSource } from './renderer-source.js';
+import { documentStorageMaintenance } from './storage-maintenance.js';
 import { documentPreviewProviderContribution } from './preview-provider.js';
 import { documentRenderRunContribution, documentRenderToolExtension } from './runtime.js';
 import {
@@ -52,6 +54,7 @@ const plugin: ToposPluginModule = Object.freeze({
       DOCUMENT_RENDER_WARMUP_SERVICE,
       documentRenderWarmupService(renderers),
     );
+    registrar.register(STORAGE_MAINTENANCE_KIND, 'local-cache', documentStorageMaintenance());
   },
 });
 

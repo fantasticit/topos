@@ -44,6 +44,40 @@ const manifest: ToposPluginManifest = {
 };
 
 describe('插件激活事务', () => {
+  it('维护贡献必须声明，激活与撤销沿同一代生命周期', async () => {
+    const registry = createPluginContributionRegistry();
+    const scoped: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        storageMaintenance: [{ id: 'cache' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: scoped,
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('storage-maintenance', 'cache', { protocolVersion: 1 });
+      },
+    });
+    expect(activation.missingDeclarations).toEqual([]);
+    expect(registry.list('storage-maintenance')).toHaveLength(1);
+    await activation.revoke();
+    expect(registry.list('storage-maintenance')).toHaveLength(0);
+    await expect(
+      activatePlugin({
+        manifest: scoped,
+        generation: 2,
+        contributionSink: registry,
+        activate(registrar) {
+          registrar.register('storage-maintenance', 'undeclared', { protocolVersion: 1 });
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+  });
   it('预览提供方按声明登记并随代撤销', async () => {
     const registry = createPluginContributionRegistry();
     const previewManifest: ToposPluginManifest = {

@@ -629,3 +629,4 @@ export function controlContribution(
   });
 }
 export * from './preview-provider.js';
+export * from './storage-maintenance.js';

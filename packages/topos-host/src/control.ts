@@ -9,6 +9,9 @@ import { sessionIsEmpty } from './session-empty.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { STORAGE_METHODS, handleStorage } from './storage/rpc.js';
+import { publishStorageProtection } from './storage/protection.js';
+import { createTaskWithStorageDefaults } from './storage/new-task.js';
 import { listAppearanceThemePacks } from './appearance-theme-packs-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
 import { appearancePatchOf } from './control-appearance-params.js';
@@ -93,6 +96,8 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  'storage.protection.publish': (host, params, signal) =>
+    publishStorageProtection(host, signal, params),
   /*
    * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
    * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。
@@ -239,7 +244,11 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'sessionId'),
     ),
   'session.create': (host, params) =>
-    host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
+    createTaskWithStorageDefaults(
+      host,
+      optionalString(params, 'sessionId'),
+      optionalString(params, 'workspaceId'),
+    ),
   'session.archive': archiveSessionFrom,
   /*
    * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：
@@ -314,6 +323,7 @@ const METHODS: Record<string, MethodHandler> = {
   'session.queue.promote': (host, params) =>
     promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   ...bindMethods(MODEL_METHODS, handleModel),
+  ...bindMethods(STORAGE_METHODS, handleStorage),
   /*
    * **不留一个半吊子的关停。**
    *
