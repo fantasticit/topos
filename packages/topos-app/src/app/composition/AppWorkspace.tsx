@@ -1,3 +1,4 @@
+import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
@@ -39,7 +40,6 @@ import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
-import { StartupCurtainGate, startupCurtainReady } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -66,7 +66,6 @@ import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidati
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
 import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
-import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
 import {
   emptyTranscript,
@@ -391,8 +390,7 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
         surfaceContexts={useSurfaceContexts(live)}
       >
-        <NativeWindowControls />
-        <StartupCurtainGate ready={startupCurtainReady(live)} />
+        <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <AppOnboarding
           bridge={bridge}
           connected={live.connected}

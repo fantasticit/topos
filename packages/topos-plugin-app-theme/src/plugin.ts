@@ -15,6 +15,7 @@ import {
 } from './control.js';
 import { appThemeToolExtension } from './runtime.js';
 import { startThemeDirectoryWatch } from './watch.js';
+import { backgroundProjection } from './background-projection.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -26,6 +27,7 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('control', method, appThemeControl);
     }
     registrar.register('catalog', APP_THEME_PACKS_CATALOG, appThemePacksCatalog);
+    registrar.register('catalog', 'background-media', backgroundProjection);
     registrar.register(
       'surface',
       APP_THEME_SURFACE.id,

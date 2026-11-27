@@ -58,6 +58,14 @@ describe('壁纸控制入口', () => {
         code: 'MEDIA_BUNDLED_READONLY',
       });
       expect(changed).toHaveBeenCalled();
+      const imported = (await call('theme.media.import-bytes', {
+        base64: Buffer.from(
+          await import('node:fs/promises').then((fs) => fs.readFile(source)),
+        ).toString('base64'),
+        displayName: '浏览器导入',
+        jobId: 'three',
+      })) as { id: string };
+      expect(imported.id).toBe(asset.id);
     } finally {
       await runtime.dispose();
       await rm(home, { recursive: true, force: true });

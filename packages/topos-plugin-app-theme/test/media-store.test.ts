@@ -14,6 +14,36 @@ async function* source(bytes = png) {
 }
 
 describe('主题媒体事务', () => {
+  it('视频与自动封面同一次发布，索引失败两者均不可见且孤儿可回收', async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-media-atomic-'));
+    const runtime = createProcessContext({ home, homedir: home });
+    const dir = runtime.layout.user('u1').dataDir('themes');
+    const docs = runtime.storage.createDocStore(path.join(dir, 'media'));
+    const broken = createMediaLibrary(dir, {
+      ...docs,
+      write: async () => {
+        throw new Error('disk');
+      },
+    });
+    const library = createMediaLibrary(dir, docs);
+    const video = Buffer.from([0, 0, 0, 20, 102, 116, 121, 112, 109, 112, 52, 50]);
+    try {
+      await expect(broken.import(source(video), '视频', { posterBytes: png })).rejects.toThrow(
+        'disk',
+      );
+      expect((await library.read()).assets).toHaveLength(0);
+      await library.recover();
+      expect(await readdir(path.join(dir, 'media', 'objects'))).toEqual([]);
+      const asset = await library.import(source(video), '视频', { posterBytes: png });
+      expect((await library.read()).assets).toHaveLength(2);
+      expect((await library.read()).assets.find((item) => item.id === asset.posterId)?.kind).toBe(
+        'image',
+      );
+    } finally {
+      await runtime.dispose();
+      await rm(home, { recursive: true, force: true });
+    }
+  });
   it('视频必须引用真实封面，恢复回收孤儿而不删除未知文件，损坏索引不覆盖', async () => {
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-media-'));
     const runtime = createProcessContext({ home, homedir: home });

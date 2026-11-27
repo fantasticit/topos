@@ -1,0 +1,53 @@
+export interface BackgroundResource {
+  readonly id: string;
+  readonly kind: 'none' | 'image' | 'video';
+  readonly src?: string;
+  readonly poster?: string;
+  readonly playback: 'static' | 'dynamic';
+  readonly visibility: number;
+  readonly blur: number;
+  readonly notice?: string;
+}
+const IMAGE = /^data:image\/(?:png|jpeg|gif|bmp|webp|svg\+xml);base64,/;
+function localSource(source: unknown, video = false): source is string {
+  return (
+    typeof source === 'string' &&
+    source.length <= 140 * 1024 * 1024 &&
+    (video ? source.startsWith('data:video/mp4;base64,') : IMAGE.test(source))
+  );
+}
+function validNotice(notice: unknown): boolean {
+  return notice === undefined || (typeof notice === 'string' && notice.length <= 1000);
+}
+export function backgroundResourceOf(raw: unknown): BackgroundResource | null {
+  if (!Array.isArray(raw)) {
+    throw new Error('BACKGROUND_INVALID');
+  }
+  if (raw.length === 0) {
+    return null;
+  }
+  const value = raw[0] as BackgroundResource;
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    typeof value.id !== 'string' ||
+    !['none', 'image', 'video'].includes(value.kind) ||
+    !['static', 'dynamic'].includes(value.playback) ||
+    !Number.isFinite(value.visibility) ||
+    value.visibility < 0 ||
+    value.visibility > 100 ||
+    !Number.isFinite(value.blur) ||
+    value.blur < 0 ||
+    value.blur > 20 ||
+    !validNotice(value.notice)
+  ) {
+    throw new Error('BACKGROUND_INVALID');
+  }
+  if (value.kind === 'image' && !localSource(value.src)) {
+    throw new Error('BACKGROUND_INVALID');
+  }
+  if (value.kind === 'video' && (!localSource(value.src, true) || !localSource(value.poster))) {
+    throw new Error('BACKGROUND_INVALID');
+  }
+  return value;
+}

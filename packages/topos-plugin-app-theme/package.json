@@ -88,7 +88,9 @@
         "theme.media.status",
         "theme.media.bundled.read",
         "theme.media.configure",
-        "theme.media.reset"
+        "theme.media.reset",
+        "theme.media.read",
+        "theme.media.import-bytes"
       ],
       "surfaces": [
         {
@@ -110,6 +112,10 @@
         {
           "id": "installed-theme-library",
           "projectionTarget": "appearance.theme-packs"
+        },
+        {
+          "id": "background-media",
+          "projectionTarget": "appearance.background"
         }
       ],
       "events": [],

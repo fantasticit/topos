@@ -4,8 +4,11 @@ import { createMediaLibrary, localMediaSource } from './media-store.js';
 import { userThemesLocation } from './user-themes.js';
 import { bundledWallpapers, readBundledWallpaper } from './bundled-media.js';
 import type { MediaIndex } from './media-types.js';
+import { importedBytes, readMediaResource, decodeImportedBytes } from './media-bytes.js';
 
 export const MEDIA_CONTROL_METHODS = [
+  'theme.media.read',
+  'theme.media.import-bytes',
   'theme.media.list',
   'theme.media.import',
   'theme.media.select',
@@ -32,7 +35,7 @@ const owners = new WeakMap<
     }
   >
 >();
-function mediaOwner(context: PluginControlContext) {
+export function mediaOwner(context: PluginControlContext) {
   if (context.runtime === undefined || context.userId === undefined) {
     throw new Error('MEDIA_RUNTIME_UNAVAILABLE');
   }
@@ -74,7 +77,11 @@ async function importFor(
       owner.jobs.delete(key);
     }
   }
-  if (owner.jobs.has(id) || owner.jobs.size >= 100) {
+  if (
+    owner.jobs.has(id) ||
+    owner.jobs.size >= 100 ||
+    [...owner.jobs.values()].some((job) => job.phase === 'importing')
+  ) {
     throw new Error('MEDIA_JOB_CONFLICT');
   }
   const controller = new AbortController();
@@ -88,10 +95,15 @@ async function importFor(
   try {
     const posterId = typeof params.posterId === 'string' ? params.posterId : undefined;
     const asset = await owner.library.import(
-      localMediaSource(text(params, 'source'), controller.signal),
+      params.base64 === undefined
+        ? localMediaSource(text(params, 'source'), controller.signal)
+        : importedBytes(params.base64),
       text(params, 'displayName'),
       {
         signal: controller.signal,
+        ...(params.posterBase64 === undefined
+          ? {}
+          : { posterBytes: decodeImportedBytes(params.posterBase64, 6 * 1024 * 1024) }),
         ...(posterId === undefined ? {} : { posterId }),
         onProgress: (loaded) => {
           job.loaded = loaded;
@@ -116,28 +128,28 @@ export async function handleMediaControl(
   try {
     const owner = mediaOwner(context);
     await owner.ready;
-    if (method === 'theme.media.list') {
-      return {
+    const reads: Record<string, () => Promise<unknown>> = {
+      'theme.media.list': async () => ({
         ...(await owner.library.read()),
         bundled: await bundledWallpapers(),
         externalSource: 'not-connected',
-      };
+      }),
+      'theme.media.bundled.read': () => readBundledWallpaper(text(params, 'id')),
+      'theme.media.read': () =>
+        readMediaResource(owner.library, text(params, 'id'), params.previewOnly === true),
+    };
+    const read = reads[method];
+    if (read !== undefined) {
+      return await read();
     }
-    if (method === 'theme.media.bundled.read') {
-      return await readBundledWallpaper(text(params, 'id'));
-    }
-    if (method === 'theme.media.import') {
+    if (method === 'theme.media.import' || method === 'theme.media.import-bytes') {
+      if (method === 'theme.media.import-bytes' && typeof params.base64 !== 'string') {
+        throw new Error('MEDIA_PARAMETER_INVALID');
+      }
       return await importFor(context, params, owner);
     }
     if (method === 'theme.media.status' || method === 'theme.media.cancel') {
-      const job = owner.jobs.get(text(params, 'jobId'));
-      if (job === undefined) {
-        throw new Error('MEDIA_JOB_NOT_FOUND');
-      }
-      if (method === 'theme.media.cancel' && job.phase === 'importing') {
-        job.controller.abort();
-      }
-      return { phase: job.phase, loadedBytes: job.loaded };
+      return mediaJobStatus(owner, method, params);
     }
     if (method === 'theme.media.select') {
       const id = params.id === null ? null : text(params, 'id');
@@ -172,4 +184,19 @@ export async function handleMediaControl(
       '壁纸操作未完成：所选资源不可用或操作已取消。请重新选择媒体或重试。',
     );
   }
+}
+
+function mediaJobStatus(
+  owner: ReturnType<typeof mediaOwner>,
+  method: string,
+  params: Record<string, unknown>,
+) {
+  const job = owner.jobs.get(text(params, 'jobId'));
+  if (job === undefined) {
+    throw new Error('MEDIA_JOB_NOT_FOUND');
+  }
+  if (method === 'theme.media.cancel' && job.phase === 'importing') {
+    job.controller.abort();
+  }
+  return { phase: job.phase, loadedBytes: job.loaded };
 }

@@ -14,11 +14,13 @@
       "@/*": ["./src/*"],
       "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],
-      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"]
     },
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "noEmit": true
+    "noEmit": true,
+    "jsx": "react-jsx"
   },
   "include": ["src", "test"]
 }

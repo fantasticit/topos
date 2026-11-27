@@ -1,3 +1,4 @@
+import { PREFERENCE_SETTINGS_PAGES, PreferencePageProvider } from './preference-pages.js';
 import { SettingsShell } from './SettingsShell.js';
 import {
   mergeSettingsPages,
@@ -49,7 +50,8 @@ function ShortcutPane(props: {
   appShortcuts: AppShortcuts;
   onSaveAppShortcuts: (shortcuts: AppShortcuts) => void | Promise<void>;
   composerSendShortcut?: ComposerSendShortcut | undefined;
-  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
 }) {
   if (props.pane !== 'shortcuts') {
     return null;
@@ -65,7 +67,8 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
-  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void | Promise<void>) | undefined;
   readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
@@ -107,7 +110,8 @@ export function AppSettings(props: {
   appShortcuts?: AppShortcuts;
   onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
   composerSendShortcut?: ComposerSendShortcut;
-  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
   models?: readonly ListedModel[];
   modelChannels?: readonly ListedModelChannel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
@@ -158,7 +162,11 @@ export function AppSettings(props: {
 }) {
   const open = props.open !== false;
   const contributed = useSettingsPages();
-  const pages = mergeSettingsPages(props.pages ?? contributed);
+  const requested = props.pages ?? contributed;
+  const pages = mergeSettingsPages([
+    ...PREFERENCE_SETTINGS_PAGES.filter((page) => !requested.some((entry) => entry.id === page.id)),
+    ...requested,
+  ]);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),
@@ -176,44 +184,46 @@ export function AppSettings(props: {
       : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <SettingsShell
-      open={open}
-      tab={pane}
-      section={props.initialSection}
-      nav={navSections}
-      pages={pages}
-      onPick={pick}
-      onClose={close}
-      notice={notice}
-      actions={
-        config === undefined ? null : (
-          <Button
-            onClick={() =>
-              props.dispatch({
-                type: 'open-plugin-config',
-                pluginId: config.pluginId,
-                returnSettings: { pane, title: current?.title ?? config.title },
-              })
-            }
-          >
-            插件配置
-          </Button>
-        )
-      }
-      renderPage={(tab) => (
-        <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
-      )}
-      retained={
-        <RetainedSettingsSurfaces
-          open={open}
-          nav={navSections}
-          pane={pane}
-          catalog={props.pluginCatalog ?? []}
-          platform={props.pluginPlatform ?? {}}
-          onDismiss={close}
-        />
-      }
-    />
+    <PreferencePageProvider ports={props}>
+      <SettingsShell
+        open={open}
+        tab={pane}
+        section={props.initialSection}
+        nav={navSections}
+        pages={pages}
+        onPick={pick}
+        onClose={close}
+        notice={notice}
+        actions={
+          config === undefined ? null : (
+            <Button
+              onClick={() =>
+                props.dispatch({
+                  type: 'open-plugin-config',
+                  pluginId: config.pluginId,
+                  returnSettings: { pane, title: current?.title ?? config.title },
+                })
+              }
+            >
+              插件配置
+            </Button>
+          )
+        }
+        renderPage={(tab) => (
+          <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+        )}
+        retained={
+          <RetainedSettingsSurfaces
+            open={open}
+            nav={navSections}
+            pane={pane}
+            catalog={props.pluginCatalog ?? []}
+            platform={props.pluginPlatform ?? {}}
+            onDismiss={close}
+          />
+        }
+      />
+    </PreferencePageProvider>
   );
 }
 

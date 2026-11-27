@@ -1,7 +1,17 @@
+import { MediaSettings } from './MediaSettings.js';
+import {
+  ActionButton as Button,
+  ChoiceStrip,
+  SelectField,
+  SettingsGroup,
+  SettingsRow,
+  Switch,
+  TextField,
+} from '@topos/ui/v6.js';
+import { CommittedRange } from './CommittedRange.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ColorPicker, ConfigProvider, Segmented, Select } from 'antd';
-import { Button, Input, Slider, Switch, useIllustratedControls } from '@topos/ui/controls.js';
+import { ColorPicker, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -148,10 +158,12 @@ function AppearanceSurface(props: {
   return (
     <ConfigProvider theme={surfaceTheme}>
       <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
-        <header>
-          <h1>外观</h1>
-          <p>主题、壁纸、字体与动效</p>
-        </header>
+        {props.inheritHostTheme ? null : (
+          <header>
+            <h1>外观</h1>
+            <p>主题、壁纸、字体与动效</p>
+          </header>
+        )}
         {error === null ? null : (
           <div role="alert" className="error">
             {error}
@@ -163,7 +175,7 @@ function AppearanceSurface(props: {
           current={current}
           packs={snapshot.themePacks}
           apply={apply}
-          install={savePack}
+          install={install}
           onRemove={(id) => {
             const next = removedThemePack(snapshot, id);
             setSnapshot(next);
@@ -191,6 +203,7 @@ function AppearanceSurface(props: {
             onCommit={savePack}
           />
         )}
+        <MediaSettings client={props.client} />
         <TypographySection
           current={current}
           translucencyAvailable={snapshot.translucencyAvailable}
@@ -237,6 +250,7 @@ function OverlaySection(props: {
         />
         <OpacityRow
           label="面板不透明度"
+          min={88}
           value={overlay.panelOpacity}
           preview={(value) => preview({ panelOpacity: value })}
           commit={(value) => commit({ panelOpacity: value })}
@@ -256,16 +270,20 @@ function OpacityRow(props: {
   readonly label: string;
   readonly value: number;
   readonly preview: (value: number) => void;
+  readonly min?: number;
   readonly commit: (value: number) => void;
 }) {
   return (
     <SettingRow label={props.label} hint={`${String(Math.round(props.value * 100))}%`}>
-      <Slider
-        min={0}
+      <CommittedRange
+        label={props.label}
+        min={props.min ?? 0}
         max={100}
-        value={Math.round(props.value * 100)}
-        onChange={(value) => props.preview(value / 100)}
-        onChangeComplete={(value) => props.commit(value / 100)}
+        value={Math.max(props.min ?? 0, Math.round(props.value * 100))}
+        onCommit={async (value) => {
+          props.preview(value / 100);
+          props.commit(value / 100);
+        }}
       />
     </SettingRow>
   );
@@ -277,59 +295,57 @@ function TypographySection(props: {
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
-    <section>
-      <h2>排版与动效</h2>
-      <div className="settings-panel">
-        <TextSetting
-          label="界面字体"
-          value={props.current.font}
-          onCommit={(font) => props.apply({ font })}
+    <SettingsGroup title="排版与辅助功能" id="typography">
+      <TextSetting
+        label="界面字体"
+        value={props.current.font}
+        onCommit={(font) => props.apply({ font })}
+      />
+      <NumberSetting
+        label="界面字号"
+        value={props.current.typeSize}
+        options={TYPE_SIZES}
+        onChange={(typeSize) => props.apply({ typeSize })}
+      />
+      <TextSetting
+        label="代码字体"
+        value={props.current.monoFont}
+        onCommit={(monoFont) => props.apply({ monoFont })}
+      />
+      <NumberSetting
+        label="代码字号"
+        value={props.current.codeSize}
+        options={CODE_SIZES}
+        onChange={(codeSize) => props.apply({ codeSize })}
+      />
+      <SettingRow label="减少动态效果" hint="跟随系统，或始终减少。">
+        <ChoiceStrip
+          label="减少动态效果"
+          value={props.current.motion}
+          items={[
+            { id: 'system', label: '跟随系统' },
+            { id: 'reduce', label: '始终减少' },
+          ]}
+          onChange={(motion) => props.apply({ motion: motion as SurfaceAppearance['motion'] })}
         />
-        <NumberSetting
-          label="界面字号"
-          value={props.current.typeSize}
-          options={TYPE_SIZES}
-          onChange={(typeSize) => props.apply({ typeSize })}
+      </SettingRow>
+      <SettingRow label="字体平滑" hint="使用系统字体抗锯齿。">
+        <Switch
+          checked={props.current.fontSmoothing}
+          onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
         />
-        <TextSetting
-          label="代码字体"
-          value={props.current.monoFont}
-          onCommit={(monoFont) => props.apply({ monoFont })}
+      </SettingRow>
+      <SettingRow label="减少透明效果" hint="使用实色界面并隐藏背景媒体；系统的减少透明设置优先。">
+        <Switch
+          checked={props.current.reduceTransparency === true}
+          onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
+          aria-label="减少透明效果"
         />
-        <NumberSetting
-          label="代码字号"
-          value={props.current.codeSize}
-          options={CODE_SIZES}
-          onChange={(codeSize) => props.apply({ codeSize })}
-        />
-        <SettingRow label="减少动态效果" hint="跟随系统，或始终减少。">
-          <Segmented
-            value={props.current.motion}
-            options={[
-              { value: 'system', label: '跟随系统' },
-              { value: 'reduce', label: '始终减少' },
-            ]}
-            onChange={(motion) => props.apply({ motion: motion as SurfaceAppearance['motion'] })}
-          />
-        </SettingRow>
-        <SettingRow label="字体平滑" hint="使用系统字体抗锯齿。">
-          <Switch
-            checked={props.current.fontSmoothing}
-            onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
-          />
-        </SettingRow>
-        {/* 没有侧栏原生材质时侧栏本就是实色，不摆一个恒为禁用的开关（topos-windows-solid-sidebar）。 */}
-        {props.translucencyAvailable ? (
-          <SettingRow label="降低侧栏透明度" hint="关闭侧栏透明效果，使用实色背景。">
-            <Switch
-              checked={props.current.reduceTransparency === true}
-              onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
-              aria-label="降低侧栏透明度"
-            />
-          </SettingRow>
-        ) : null}
-      </div>
-    </section>
+      </SettingRow>
+      <SettingRow label="桌面透出" hint="仅在原生窗口材质可用时提供；应用内背景独立于桌面透出。">
+        <span>{props.translucencyAvailable ? '由原生窗口提供' : '当前窗口使用实色材质'}</span>
+      </SettingRow>
+    </SettingsGroup>
   );
 }
 
@@ -339,13 +355,9 @@ function SettingRow(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <div className="setting-row">
-      <span className="setting-copy">
-        <strong>{props.label}</strong>
-        <span className="hint">{props.hint}</span>
-      </span>
-      <span className="setting-control">{props.children}</span>
-    </div>
+    <SettingsRow title={props.label} description={props.hint}>
+      {props.children}
+    </SettingsRow>
   );
 }
 
@@ -358,11 +370,16 @@ function TextSetting(props: {
   useEffect(() => setValue(props.value), [props.value]);
   return (
     <SettingRow label={props.label} hint="提交后生效。">
-      <Input
+      <TextField
+        label={props.label}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => props.onCommit(value)}
-        onPressEnter={() => props.onCommit(value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            props.onCommit(value);
+          }
+        }}
       />
     </SettingRow>
   );
@@ -374,29 +391,19 @@ function NumberSetting(props: {
   readonly options: readonly number[];
   readonly onChange: (value: number) => void;
 }) {
-  const illustrated = useIllustratedControls();
   return (
-    <SettingRow
-      label={props.label}
-      hint={illustrated ? '拖动或使用方向键选择字号（像素）。' : '从可用档位中选择。'}
-    >
-      {illustrated ? (
-        <Slider
-          ariaLabelForHandle={props.label}
-          min={props.options[0] ?? props.value}
-          max={props.options.at(-1) ?? props.value}
-          marks={Object.fromEntries(props.options.map((value) => [value, String(value)]))}
-          step={null}
-          value={props.value}
-          onChange={props.onChange}
-        />
-      ) : (
-        <Select
-          value={props.value}
-          options={props.options.map((value) => ({ value, label: `${String(value)} px` }))}
-          onChange={props.onChange}
-        />
-      )}
+    <SettingRow label={props.label} hint="从可用档位中选择。">
+      <SelectField
+        label={props.label}
+        value={props.value}
+        onChange={(event) => props.onChange(Number(event.target.value))}
+      >
+        {props.options.map((value) => (
+          <option key={value} value={value}>
+            {value} px
+          </option>
+        ))}
+      </SelectField>
     </SettingRow>
   );
 }

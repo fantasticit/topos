@@ -1,5 +1,6 @@
+import { ThemeImportDialog } from './ThemeImportDialog.js';
+import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { Upload } from 'antd';
-import { Button } from '@topos/ui/controls.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { themePackFromImage } from './image-theme.js';
@@ -11,14 +12,15 @@ export function SchemeSection(props: {
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
-    <section data-theme-section="scheme">
-      <h2>主题</h2>
-      <div className="scheme-grid">
-        <SchemeOption scheme="light" current={props.current} apply={props.apply} />
-        <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
-        <SchemeOption scheme="system" current={props.current} apply={props.apply} />
-      </div>
-    </section>
+    <SettingsGroup title="主题与模式" id="scheme">
+      <SettingsRow title="颜色模式" description="使用浅色、深色或跟随系统。">
+        <div className="scheme-grid">
+          <SchemeOption scheme="light" current={props.current} apply={props.apply} />
+          <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
+          <SchemeOption scheme="system" current={props.current} apply={props.apply} />
+        </div>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 
@@ -31,7 +33,7 @@ function SchemeOption(props: {
   const label = { light: '浅色', dark: '深色', system: '跟随系统' }[props.scheme];
   return (
     <Button
-      type="text"
+      emphasis="tool"
       className="scheme-option"
       data-scheme-option={props.scheme}
       data-active={String(active)}
@@ -57,10 +59,7 @@ function SchemeOption(props: {
             </span>
           </span>
         </span>
-        <span className="scheme-name">
-          {label}
-          {active ? <small>使用中</small> : null}
-        </span>
+        <span className="scheme-name">{label}</span>
       </span>
     </Button>
   );
@@ -71,7 +70,7 @@ export function ThemeCatalog(props: {
   readonly current: SurfaceAppearance;
   readonly packs: readonly SurfaceThemePack[];
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
-  readonly install: (pack: SurfaceThemePack) => void;
+  readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
   readonly onRemove: (id: string) => void;
   readonly onError: (message: string) => void;
 }) {
@@ -85,7 +84,7 @@ export function ThemeCatalog(props: {
     <section data-theme-section="catalog">
       <div className="section-heading">
         <h2>样式</h2>
-        <ThemePackageUpload install={props.install} onError={props.onError} />
+        <ThemeImportDialog install={props.install} />
       </div>
       <div className="theme-grid" data-theme-catalog>
         {props.packs.map((pack) => {
@@ -93,7 +92,7 @@ export function ThemeCatalog(props: {
           return (
             <div className="theme-card" data-active={String(active)} key={pack.id}>
               <Button
-                type="text"
+                emphasis="tool"
                 className="theme-pick"
                 data-theme-option={pack.id}
                 aria-pressed={active}
@@ -103,13 +102,12 @@ export function ThemeCatalog(props: {
                   <ThemePreview pack={pack} />
                   <span className="theme-meta">
                     <span className="theme-name">{pack.name}</span>
-                    {active ? <small>使用中</small> : null}
                   </span>
                 </span>
               </Button>
               {pack.origin === 'user' ? (
                 <Button
-                  type="text"
+                  emphasis="tool"
                   size="small"
                   className="theme-remove"
                   aria-label={`删除主题 ${pack.name}`}
@@ -129,7 +127,7 @@ export function ThemeCatalog(props: {
 
 function ImageThemeUpload(props: {
   readonly scheme: SurfaceAppearance['scheme'];
-  readonly install: (pack: SurfaceThemePack) => void;
+  readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
 }) {
   return (
     <div className="theme-upload" data-theme-create-from-image>
@@ -152,28 +150,5 @@ function ImageThemeUpload(props: {
         </span>
       </Upload>
     </div>
-  );
-}
-
-function ThemePackageUpload(props: {
-  readonly install: (pack: SurfaceThemePack) => void;
-  readonly onError: (message: string) => void;
-}) {
-  return (
-    <Upload
-      accept="application/json,.json"
-      maxCount={1}
-      showUploadList={false}
-      beforeUpload={(file) => {
-        void file
-          .text()
-          .then((text) => JSON.parse(text) as SurfaceThemePack)
-          .then(props.install)
-          .catch(() => props.onError('主题包无法安装。请检查文件格式后重试。'));
-        return false;
-      }}
-    >
-      <Button data-theme-install-package>安装主题包</Button>
-    </Upload>
   );
 }

@@ -1,7 +1,9 @@
-import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Select } from 'antd';
-import { Input } from '@topos/ui/controls.js';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import {
+  ActionButton as WaitButton,
+  SearchField,
+  SelectField,
+  SettingsGroup,
+} from '@topos/ui/v6.js';
 import { useState } from 'react';
 
 import {
@@ -24,7 +26,8 @@ export function AppShortcutSettings(props: {
   readonly shortcuts: AppShortcuts;
   readonly onChange: (shortcuts: AppShortcuts) => void | Promise<void>;
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
-  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly onSaveComposerSendShortcut?:
+    ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
 }) {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
@@ -51,22 +54,21 @@ export function AppShortcutSettings(props: {
    * 发生过的那条路），而发送方式与它没有任何依赖，不该被它拖掉。靠调用顺序「让开」只是
    * 把连坐换了个方向，所以两边各自 try。
    *
-   * 发送方式那一侧现在的调用方是同步的、不抛（`App.tsx` 里走的是另一条上报通道），这个
-   * catch 是对着 prop 的类型写的防御，不是在修一条已发生的故障。
+   * 两个保存入口均等待宿主确认；任一失败都保留其当前配置，并允许单独重试。
    */
   const reset = async () => {
     setSaving(true);
     setError('');
     const failures: string[] = [];
     try {
-      props.onSaveComposerSendShortcut?.(DEFAULT_COMPOSER_SEND_SHORTCUT);
-    } catch (cause) {
-      failures.push(reasonOf(cause));
+      await props.onSaveComposerSendShortcut?.(DEFAULT_COMPOSER_SEND_SHORTCUT);
+    } catch {
+      failures.push(reasonOf());
     }
     try {
       await props.onChange(DEFAULT_APP_SHORTCUTS);
-    } catch (cause) {
-      failures.push(reasonOf(cause));
+    } catch {
+      failures.push(reasonOf());
     }
     setError(failures.join(' '));
     setSaving(false);
@@ -74,15 +76,14 @@ export function AppShortcutSettings(props: {
   return (
     <section className={styles.section} data-app-shortcut-settings="true">
       <div className={styles.toolbar}>
-        <Input
+        <SearchField
+          label="搜索快捷键"
           aria-label="搜索快捷键"
           placeholder="搜索快捷键"
-          prefix={<MagnifyingGlass size={16} />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          allowClear
         />
-        <WaitButton waiting={saving} onClick={() => void reset()}>
+        <WaitButton loading={saving} onClick={() => void reset()}>
           全部恢复默认
         </WaitButton>
       </div>
@@ -94,7 +95,7 @@ export function AppShortcutSettings(props: {
           {error}
         </p>
       ) : null}
-      <div className={styles.card}>
+      <SettingsGroup title="应用快捷键" id="bindings">
         <div className={styles.tableHead}>
           <span>命令</span>
           <span>按键绑定</span>
@@ -112,16 +113,22 @@ export function AppShortcutSettings(props: {
         {match('发送消息') ? (
           <div className={styles.row} data-shortcut-row="sendMessage">
             <span className={styles.label}>发送消息</span>
-            <Select
-              aria-label="发送消息快捷键"
+            <SelectField
+              label="发送消息快捷键"
               value={send}
-              disabled={props.onSaveComposerSendShortcut === undefined}
-              onChange={(shortcut) => props.onSaveComposerSendShortcut?.(shortcut)}
-              options={[
-                { value: 'enter', label: 'Enter' },
-                { value: 'modifier-enter', label: shortcutLabel('modifier|Enter') },
-              ]}
-            />
+              disabled={saving || props.onSaveComposerSendShortcut === undefined}
+              onChange={(event) => {
+                const shortcut = event.target.value as ComposerSendShortcut;
+                setSaving(true);
+                setError('');
+                void Promise.resolve(props.onSaveComposerSendShortcut?.(shortcut))
+                  .catch(() => setError(reasonOf()))
+                  .finally(() => setSaving(false));
+              }}
+            >
+              <option value="enter">Enter</option>
+              <option value="modifier-enter">{shortcutLabel('modifier|Enter')}</option>
+            </SelectField>
             <span className={styles.fixed}>—</span>
           </div>
         ) : null}
@@ -151,11 +158,11 @@ export function AppShortcutSettings(props: {
         !match('输入时换行') ? (
           <p className={styles.empty}>没有匹配的快捷键</p>
         ) : null}
-      </div>
+      </SettingsGroup>
     </section>
   );
 }
 
-function reasonOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : '快捷键未保存，请重试。';
+function reasonOf(): string {
+  return '快捷键未能保存。请检查系统占用与后台连接后重试。';
 }

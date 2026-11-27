@@ -13,6 +13,7 @@ describe('应用主题插件入口', () => {
       ...APP_THEME_TOOL_NAMES.map((id) => ['tool', id]),
       ...APP_THEME_CONTROL_METHODS.map((id) => ['control', id]),
       ['catalog', APP_THEME_PACKS_CATALOG],
+      ['catalog', 'background-media'],
       ['surface', 'appearance-settings'],
       ['background-service', 'theme-directory-watch'],
     ]);

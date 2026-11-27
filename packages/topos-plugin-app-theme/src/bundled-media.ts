@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { mediaDigest } from './media-digest.js';
 import { readFile } from 'node:fs/promises';
 
 const WALLPAPERS = [
@@ -27,7 +27,7 @@ export async function readBundledWallpaper(id: string) {
     title: item.title,
     mimeType: item.mimeType,
     bytes: bytes.length,
-    digest: createHash('sha256').update(bytes).digest('hex'),
+    digest: await mediaDigest(bytes),
     removable: false,
     dataUrl: `data:${item.mimeType};base64,${bytes.toString('base64')}`,
     ...(poster === undefined

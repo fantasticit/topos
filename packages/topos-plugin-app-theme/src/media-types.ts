@@ -14,6 +14,7 @@ export interface MediaIndex {
   readonly version: 1;
   readonly assets: readonly MediaAsset[];
   readonly selectedId: string | null;
+  readonly selectionMode?: 'inherit' | 'override';
   readonly playback: 'static' | 'dynamic';
   readonly composition: { readonly visibility: number; readonly blurPx: number };
 }

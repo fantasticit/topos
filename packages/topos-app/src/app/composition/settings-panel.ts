@@ -1,3 +1,4 @@
+import { saveDesktopBindings } from '@/features/preferences/data/desktop-shortcuts.js';
 import type { ComponentProps } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 
@@ -106,7 +107,8 @@ export function settingsPanelPropsOf(
     readonly onSaveName: (displayName: string) => void | Promise<void>;
     readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
-    readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+    readonly onSaveComposerSendShortcut?:
+      ((shortcut: ComposerSendShortcut) => void | Promise<void>) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
@@ -119,14 +121,21 @@ export function settingsPanelPropsOf(
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
   return {
+    workspaceId: state.workspaceId,
     initialSection: state.settingsSection,
     initialPane: state.settingsPane ?? 'user',
     dispatch,
     appShortcuts: state.appShortcuts,
     onSaveAppShortcuts: async (shortcuts: AppShortcuts) => {
-      if (shortcuts.toggleWindow !== state.appShortcuts.toggleWindow) {
-        await registerWindowShortcut(shortcuts.toggleWindow);
+      if (shell.bridge === undefined) {
+        throw new Error('后台服务未连接，快捷键未保存。');
       }
+      await saveDesktopBindings(
+        (method, params) => shell.bridge!.call(method, params),
+        state.appShortcuts,
+        shortcuts,
+        registerWindowShortcut,
+      );
       dispatch({ type: 'app-shortcuts', shortcuts });
       saveAppShortcuts(shortcuts);
     },
@@ -141,9 +150,9 @@ export function settingsPanelPropsOf(
       ? {}
       : {
           composerSendShortcut: state.composerSendShortcut,
-          onSaveComposerSendShortcut: (shortcut: ComposerSendShortcut) => {
+          onSaveComposerSendShortcut: async (shortcut: ComposerSendShortcut) => {
+            await shell.onSaveComposerSendShortcut?.(shortcut);
             dispatch({ type: 'composer-send-shortcut', shortcut });
-            shell.onSaveComposerSendShortcut?.(shortcut);
           },
         }),
     ...(port === undefined

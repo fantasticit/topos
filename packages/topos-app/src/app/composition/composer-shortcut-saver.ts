@@ -7,11 +7,16 @@ import { reportTo } from '@/shared/lib/report-error.js';
 export function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
   dispatch: (action: LiveAction) => void,
-): ((shortcut: ComposerSendShortcut) => void) | undefined {
+): ((shortcut: ComposerSendShortcut) => Promise<void>) | undefined {
   if (bridge === undefined) {
     return undefined;
   }
-  return (shortcut) => {
-    void rememberComposerSendShortcut(bridge, shortcut).catch(reportTo(dispatch));
+  return async (shortcut) => {
+    try {
+      await rememberComposerSendShortcut(bridge, shortcut);
+    } catch (cause) {
+      reportTo(dispatch)(cause);
+      throw cause;
+    }
   };
 }

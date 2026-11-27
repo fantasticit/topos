@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { mediaDigest } from './media-digest.js';
 import { mkdir, writeFile, rename, unlink, open, readdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isBundledWallpaper, readBundledWallpaper } from './bundled-media.js';
@@ -21,6 +21,7 @@ const removing = new Set<string>();
 export interface MediaImportOptions {
   readonly signal?: AbortSignal;
   readonly posterId?: string;
+  readonly posterBytes?: Uint8Array;
   readonly onProgress?: (loaded: number) => void;
 }
 
@@ -67,58 +68,103 @@ function createIndexAccess(docs: DocStore) {
 }
 
 function createImportAccess(root: string, mutate: MediaMutation) {
-  const importMedia = async (
+  return async (
     source: AsyncIterable<Uint8Array>,
     displayName: string,
     options: MediaImportOptions = {},
   ): Promise<MediaAsset> => {
     const bytes = await collectMedia(source, options);
-    const format = mediaFormat(bytes);
-    if (format.kind === 'image' && bytes.length > MAX_HERO_BYTES) {
-      throw new Error('MEDIA_TOO_LARGE');
-    }
-    if (format.kind === 'video' && options.posterId === undefined) {
+    const poster =
+      options.posterBytes === undefined
+        ? undefined
+        : await assetOf(options.posterBytes, `${displayName}封面`);
+    if (poster !== undefined && poster.kind !== 'image') {
       throw new Error('MEDIA_POSTER_REQUIRED');
     }
-    const id = createHash('sha256').update(bytes).digest('hex');
-    const asset: MediaAsset = {
-      id,
-      ...format,
-      displayName,
-      bytes: bytes.length,
-      ...(options.posterId === undefined ? {} : { posterId: options.posterId }),
-    };
-    const staged = path.join(root, `${randomUUID()}.part`);
-    activeStaging.add(staged);
+    const posterId = poster?.id ?? options.posterId;
+    const asset = await assetOf(bytes, displayName, posterId);
+    if (asset.kind === 'video' && posterId === undefined) {
+      throw new Error('MEDIA_POSTER_REQUIRED');
+    }
+    const inputs =
+      poster === undefined
+        ? [{ asset, bytes }]
+        : [
+            { asset: poster, bytes: options.posterBytes! },
+            { asset, bytes },
+          ];
+    const staged = await stageMedia(root, inputs, options.signal);
     try {
-      await mkdir(root, { recursive: true });
-      options.signal?.throwIfAborted();
-      await writeFile(staged, bytes, { mode: 0o600, flag: 'wx' });
-      options.signal?.throwIfAborted();
-      await mutate(async (index) => {
+      return await mutate(async (index) => {
         options.signal?.throwIfAborted();
-        if (
-          format.kind === 'video' &&
-          !index.assets.some((a) => a.id === options.posterId && a.kind === 'image')
-        ) {
-          throw new Error('MEDIA_POSTER_REQUIRED');
+        const assets = [...index.assets];
+        for (const input of inputs) {
+          if (!assets.some((entry) => entry.id === input.asset.id)) {
+            assets.push(input.asset);
+          }
         }
-        const assets = index.assets.some((a) => a.id === id)
-          ? index.assets
-          : [...index.assets, asset];
         decodeMediaIndex({ ...index, assets });
-        await rename(staged, path.join(root, id + format.extension));
+        for (const object of staged) {
+          await rename(object.file, object.target);
+        }
         options.signal?.throwIfAborted();
-        return { index: { ...index, assets }, result: undefined };
+        return {
+          index: { ...index, assets },
+          result: assets.find((entry) => entry.id === asset.id)!,
+        };
       });
-      // 对象先于索引发布；中断遗留的无索引对象在恢复时回收。
-      return asset;
     } finally {
-      activeStaging.delete(staged);
-      await unlink(staged).catch(() => undefined);
+      await cleanStaged(staged);
     }
   };
-  return importMedia;
+}
+async function assetOf(
+  bytes: Uint8Array,
+  displayName: string,
+  posterId?: string,
+): Promise<MediaAsset> {
+  const format = mediaFormat(bytes);
+  if (format.kind === 'image' && bytes.length > MAX_HERO_BYTES) {
+    throw new Error('MEDIA_TOO_LARGE');
+  }
+  return {
+    id: await mediaDigest(bytes),
+    ...format,
+    displayName,
+    bytes: bytes.length,
+    ...(posterId === undefined ? {} : { posterId }),
+  };
+}
+interface StagedMedia {
+  readonly file: string;
+  readonly target: string;
+}
+async function stageMedia(
+  root: string,
+  inputs: readonly { asset: MediaAsset; bytes: Uint8Array }[],
+  signal?: AbortSignal,
+): Promise<readonly StagedMedia[]> {
+  const staged: StagedMedia[] = [];
+  try {
+    await mkdir(root, { recursive: true });
+    for (const input of inputs) {
+      signal?.throwIfAborted();
+      const file = path.join(root, `${crypto.randomUUID()}.part`);
+      activeStaging.add(file);
+      staged.push({ file, target: path.join(root, input.asset.id + input.asset.extension) });
+      await writeFile(file, input.bytes, { mode: 0o600, flag: 'wx' });
+    }
+    return staged;
+  } catch (cause) {
+    await cleanStaged(staged);
+    throw cause;
+  }
+}
+async function cleanStaged(staged: readonly StagedMedia[]): Promise<void> {
+  for (const object of staged) {
+    activeStaging.delete(object.file);
+    await unlink(object.file).catch(() => undefined);
+  }
 }
 
 function createSelectionAccess(mutate: MediaMutation) {
@@ -132,7 +178,7 @@ function createSelectionAccess(mutate: MediaMutation) {
       } else if (id !== null && !index.assets.some((a) => a.id === id)) {
         throw new Error('MEDIA_NOT_FOUND');
       }
-      const next = { ...index, selectedId: id, playback };
+      const next = { ...index, selectedId: id, playback, selectionMode: 'override' as const };
       return { index: next, result: next };
     });
   const configure = async (composition: MediaIndex['composition']): Promise<MediaIndex> =>
@@ -142,7 +188,7 @@ function createSelectionAccess(mutate: MediaMutation) {
     });
   const reset = async (): Promise<MediaIndex> =>
     mutate((index) => {
-      const next = { ...EMPTY_MEDIA, assets: index.assets };
+      const next = { ...EMPTY_MEDIA, assets: index.assets, selectionMode: 'override' as const };
       return { index: next, result: next };
     });
   return { select, configure, reset };
@@ -174,7 +220,7 @@ function createReferenceAccess(
         throw new Error('MEDIA_NOT_FOUND');
       }
       const bytes = await collectMedia(localMediaSource(path.join(root, id + asset.extension)), {});
-      if (bytes.length !== asset.bytes || createHash('sha256').update(bytes).digest('hex') !== id) {
+      if (bytes.length !== asset.bytes || (await mediaDigest(bytes)) !== id) {
         throw new Error('MEDIA_CONTENT_CHANGED');
       }
       return bytes;

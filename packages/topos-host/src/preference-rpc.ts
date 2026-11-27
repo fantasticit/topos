@@ -8,8 +8,12 @@ import { readRestartReadiness } from './restart-readiness.js';
 import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import { desktopBehaviorOf } from './desktop-behavior.js';
 import { migrateDesktopShortcuts, validShortcutSet } from './desktop-shortcuts.js';
+import { PRIVACY_METHODS, handleDesktopPrivacy } from './desktop-privacy-rpc.js';
+import { listAppearanceThemePacks } from './appearance-theme-packs-rpc.js';
 
 export const PREFERENCE_METHODS = [
+  ...PRIVACY_METHODS,
+  'desktop.background.read',
   'desktop.task-preferences.read',
   'desktop.task-preferences.save',
   'desktop.restart.readiness',
@@ -24,6 +28,12 @@ export async function handlePreferenceControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if ((PRIVACY_METHODS as readonly string[]).includes(method)) {
+    return handleDesktopPrivacy(host, method, params);
+  }
+  if (method === 'desktop.background.read') {
+    return listAppearanceThemePacks(host, 'appearance.background');
+  }
   if (method === 'desktop.task-preferences.read') {
     return readTaskPreferences(host);
   }
