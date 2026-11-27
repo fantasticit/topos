@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { AutomationExecutionRecord } from './AutomationExecutionRecord.js';
+import type { AutomationControlBridge } from '../data/automation-types.js';
+import type { BindingSession } from './AutomationExecutionFields.js';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, ArrowsClockwise, Play, Timer } from '@phosphor-icons/react';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import {
@@ -32,6 +35,7 @@ import { AutomationEditorDialog } from './AutomationEditorDialog.js';
 import styles from './automation-v6.module.css';
 
 export interface AutomationEditorContext {
+  readonly sessions?: readonly BindingSession[] | undefined;
   readonly connectors?: ConnectorPort | undefined;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
@@ -46,6 +50,8 @@ export interface AutomationKeepAwake {
   readonly onChange?: ((enabled: boolean) => Promise<void>) | undefined;
 }
 interface PaneProps {
+  readonly configuration?: ReactNode;
+  readonly executionBridge?: AutomationControlBridge | undefined;
   readonly onOpenRun?:
     ((target: { workspaceId: string; sessionId: string }) => Promise<unknown>) | undefined;
   readonly automation?: AutomationPort | undefined;
@@ -81,16 +87,20 @@ export function AutomationPane(props: PaneProps) {
   if (tab === 'templates') {
     status = collectionStatus('', true, AUTOMATION_TEMPLATES.length, templates.length);
   }
+  if (tab === 'local') {
+    status = 'ready';
+  }
   if (tab === 'runs') {
     status = collectionStatus(port.error, ready, port.runs.length, runs.length);
   }
-  if (props.automation === undefined && tab !== 'templates') {
+  if (props.automation === undefined && tab !== 'templates' && tab !== 'local') {
     status = 'empty';
   }
   const detail =
     task === undefined ? null : (
       <AutomationDetail
         task={task}
+        executionBridge={props.executionBridge}
         port={port}
         workspaces={props.editor?.workspaces ?? []}
         onOpenRun={props.onOpenRun}
@@ -120,6 +130,7 @@ export function AutomationPane(props: PaneProps) {
             { id: 'tasks', label: '全部自动化' },
             { id: 'templates', label: '任务模板' },
             { id: 'runs', label: '运行记录' },
+            ...(props.configuration === undefined ? [] : [{ id: 'local', label: '本机配置' }]),
           ],
           onChange: (next) => {
             setTab(next);
@@ -204,7 +215,10 @@ export function AutomationPane(props: PaneProps) {
               </article>
             ))
           : null}
-        {tab === 'runs' ? <RunHistory runs={runs} onOpen={props.onOpenRun} /> : null}
+        {tab === 'local' ? props.configuration : null}
+        {tab === 'runs' ? (
+          <RunHistory runs={runs} onOpen={props.onOpenRun} bridge={props.executionBridge} />
+        ) : null}
       </CollectionShell>
       {props.keepAwake === undefined ? null : (
         <div className={styles.preferences}>
@@ -264,8 +278,10 @@ function AutomationDetail({
   task,
   port,
   workspaces,
+  executionBridge,
 }: {
   onOpenRun?: PaneProps['onOpenRun'];
+  executionBridge?: AutomationControlBridge | undefined;
   task: AutomationTaskView;
   port: AutomationPort;
   workspaces: readonly ListedWorkspace[];
@@ -337,6 +353,7 @@ function AutomationDetail({
         <RunHistory
           runs={port.runs.filter((one) => one.taskId === task.taskId)}
           onOpen={onOpenRun}
+          bridge={executionBridge}
         />
       </section>
       <ActionButton
@@ -366,11 +383,14 @@ function AutomationDetail({
 function RunHistory({
   runs,
   onOpen,
+  bridge,
 }: {
   runs: readonly AutomationRunView[];
   onOpen?: PaneProps['onOpenRun'];
+  bridge?: AutomationControlBridge | undefined;
 }) {
   const [error, setError] = useState(false);
+  const [selected, setSelected] = useState<string>();
   if (runs.length === 0) {
     return <p role="status">暂无运行记录。</p>;
   }
@@ -397,6 +417,20 @@ function RunHistory({
                 打开任务
               </ActionButton>
             ) : null}
+            {bridge === undefined ? null : (
+              <ActionButton
+                onClick={() => setSelected(selected === run.windowKey ? undefined : run.windowKey)}
+              >
+                执行输出
+              </ActionButton>
+            )}
+            {bridge === undefined || selected !== run.windowKey ? null : (
+              <AutomationExecutionRecord
+                bridge={bridge}
+                taskId={run.taskId}
+                windowKey={run.windowKey}
+              />
+            )}
             {run.detail === undefined ? null : <p>{run.detail}</p>}
           </div>
         ))}

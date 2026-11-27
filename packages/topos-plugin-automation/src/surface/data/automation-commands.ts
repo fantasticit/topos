@@ -1,3 +1,4 @@
+import { executionFields } from '../../execution-config.js';
 import { type AutomationControlBridge, type LoadAutomation } from './automation-types.js';
 /**
  * 定时任务这一屏的**取数那一层**：`automation.list` + `automation.runs`。
@@ -450,10 +451,17 @@ export function asAutomationTaskFields(value: unknown): AutomationTaskFields | n
   if (trigger === undefined || mode === undefined || typeof raw.graceSeconds !== 'number') {
     return null;
   }
+  let execution;
+  try {
+    execution = executionFields(raw);
+  } catch {
+    return null;
+  }
   const workspaceId = stringOf(raw.workspaceId);
   const modelProfileId = stringOf(raw.modelProfileId);
   const summon = asSummonRef(raw.summon);
   return {
+    ...execution,
     name: stringOf(raw.name),
     enabled: raw.enabled === true,
     // 没选的那几格**不带这个键**：空串在宿主那边是"点名了一个不存在的东西"。

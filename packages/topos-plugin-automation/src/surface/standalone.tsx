@@ -1,3 +1,5 @@
+import { AutomationLocalConfiguration } from './ui/AutomationLocalConfiguration.js';
+import { useBindingSessions } from './application/use-binding-sessions.js';
 import zhCN from 'antd/locale/zh_CN';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -38,6 +40,14 @@ function AutomationSurfaceApp(props: {
   readonly context: AutomationSurfaceContext;
   readonly initialSnapshot: AutomationSnapshot;
 }) {
+  const sessions = useBindingSessions(props.client);
+  const localBridge = useMemo(
+    () => ({
+      call: (method: string, params?: Readonly<Record<string, unknown>>) =>
+        props.client.callControl(method, params),
+    }),
+    [props.client],
+  );
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [keepAwake, setKeepAwake] = useState(props.context.keepAwake);
   const service = useMemo(
@@ -59,6 +69,15 @@ function AutomationSurfaceApp(props: {
   return (
     <AutomationPane
       automation={port}
+      executionBridge={localBridge}
+      configuration={
+        <AutomationLocalConfiguration
+          bridge={localBridge}
+          workspaces={props.context.workspaces}
+          tasks={port.tasks}
+          onRefresh={() => port.onRefresh?.()}
+        />
+      }
       onOpenRun={(target) => props.client.call('conversation.open', target)}
       keepAwake={{
         enabled: keepAwake,
@@ -69,6 +88,7 @@ function AutomationSurfaceApp(props: {
       }}
       editor={{
         connectors,
+        sessions,
         workspaces: props.context.workspaces,
         models: props.context.models,
         skills: listedSkills(props.context.assets),

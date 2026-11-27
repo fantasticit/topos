@@ -1,3 +1,4 @@
+import { AutomationLocalConfiguration } from './ui/AutomationLocalConfiguration.js';
 import { useMemo, useState } from 'react';
 import type { SurfaceDefinition, SurfaceProps } from '@topos/ui/surface.js';
 import { listedSkills } from './model/skill-assets.js';
@@ -22,6 +23,17 @@ function AutomationSurface({ active, context }: SurfaceProps) {
   return (
     <AutomationPane
       automation={port}
+      executionBridge={context.bridge}
+      configuration={
+        context.bridge === undefined ? undefined : (
+          <AutomationLocalConfiguration
+            bridge={context.bridge}
+            workspaces={context.workspaces}
+            tasks={port.tasks}
+            onRefresh={() => port.onRefresh?.()}
+          />
+        )
+      }
       /*
        * 「允许锁屏运行」原样从平台上下文接过来。**宿主给不出写入口时这一格只读**，
        * 而不是整条不摆——"现在是开是关"本身就是用户要知道的事。
@@ -32,6 +44,7 @@ function AutomationSurface({ active, context }: SurfaceProps) {
       }}
       editor={{
         ...context,
+        sessions: context.sessions,
         connectors,
         skills: listedSkills(context.assets),
         onManageSkills: () => undefined,

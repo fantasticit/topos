@@ -1,3 +1,4 @@
+import { AutomationExecutionFields } from './AutomationExecutionFields.js';
 import { EditorDialog, TextField, SettingsGroup } from '@topos/ui/v6.js';
 import { MentionTextArea } from '@topos/ui/shared/ui/MentionTextArea.js';
 import { automationIssuesOf, automationTaskOf } from '../model/automation-draft.js';
@@ -70,6 +71,10 @@ export function AutomationEditorDialog({
             />
           </div>
         </SettingsGroup>
+        <AutomationExecutionFields value={draft} patch={patch} sessions={context.sessions} />
+        {issues.find((one) => one.field === 'execution') === undefined ? null : (
+          <p role="alert">{issues.find((one) => one.field === 'execution')?.message}</p>
+        )}
         <div className={styles.settings}>
           <AutomationSettings
             value={draft}

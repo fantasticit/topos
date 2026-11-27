@@ -1,0 +1,40 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.header h2 {
+  margin: 0;
+  font-size: var(--fs-settings-group);
+}
+.panel p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  overflow-wrap: anywhere;
+}
+.panel :global(.ant-select) {
+  min-width: 160px;
+  max-width: 100%;
+}
+.output {
+  margin: 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
