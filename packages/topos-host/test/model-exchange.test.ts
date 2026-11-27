@@ -31,6 +31,36 @@ const payload = {
 };
 
 describe('模型配置交换事务', () => {
+  it('无凭据分享可保存待配置来源；仅真实可用的对话候选要求默认模型', async () => {
+    const docs = modelDocs();
+    const exchange = new ModelExchange(docs, 'u');
+    const missing = await exchange.preview(JSON.stringify({ ...payload, credentials: {} }), 'file');
+    expect(missing).toMatchObject({
+      defaultRequired: false,
+      items: [{ profiles: [{ canBeDefault: false }] }],
+    });
+    await exchange.confirm(missing.draftId, {});
+    const doc = (await readSystemConfig(docs)).models;
+    expect(doc.currentId).toBeNull();
+    expect(doc.channelSecrets).toEqual({});
+    const other = new ModelExchange(modelDocs(), 'u');
+    const ready = await other.preview(
+      JSON.stringify({
+        ...payload,
+        credentials: {},
+        channels: payload.channels.map((one) => ({ ...one, auth: 'none' })),
+      }),
+      'file',
+    );
+    expect(ready).toMatchObject({
+      defaultRequired: true,
+      items: [{ profiles: [{ canBeDefault: true }] }],
+    });
+    await expect(other.confirm(ready.draftId, {})).rejects.toMatchObject({
+      code: 'MODEL_DEFAULT_REQUIRED',
+    });
+    await other.confirm(ready.draftId, { defaultProfileRef: 'p' });
+  });
   it('完全重复跳过，同名异凭据需要独立改名，明确子集不会导入未选模型', async () => {
     const docs = modelDocs();
     const exchange = new ModelExchange(docs, 'u');

@@ -160,6 +160,9 @@ export interface LiveState {
   readonly lastUserText: string;
   /** 上一次提交点名的模型档案。接管之后的重发要用同一个，见 `app-flows` 的注释。 */
   readonly lastUserModelProfileId: string;
+  readonly lastUserModelSelection?:
+    import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined;
+  readonly lastUserInputId?: string | undefined;
   readonly lastUserThinkingValue?: string | undefined;
   readonly lastUserSessionId?: string | undefined;
   /** 上一次提交交给插件的附注（接管重发要原样带上）。 */
@@ -245,6 +248,9 @@ export type LiveAction =
        */
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
+      readonly modelSelection?:
+        import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined;
+      readonly inputId?: string | undefined;
       readonly thinkingValue?: string | undefined;
     };
 
@@ -378,6 +384,8 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...rememberUserPreview(state, action.sessionId, action.text),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
+      lastUserModelSelection: action.modelSelection,
+      lastUserInputId: action.inputId,
       lastUserThinkingValue: action.thinkingValue,
       lastUserSessionId: action.sessionId,
       lastUserAnnotations: action.annotations,

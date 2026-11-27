@@ -1,0 +1,59 @@
+.trigger {
+  max-width: min(260px, 50vw);
+}
+.trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(560px, 70vh);
+  overflow: hidden;
+  padding: 16px;
+  background: var(--surface-menu);
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
+}
+.list {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.list h3 {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+  margin: 12px 8px 6px;
+  font-weight: 500;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  height: auto;
+  min-height: 42px;
+}
+.row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row small {
+  display: block;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.panel footer {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 8px;
+}
+@media (max-width: 580px) {
+  .panel {
+    max-height: 60vh;
+  }
+}

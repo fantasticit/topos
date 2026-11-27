@@ -14,7 +14,7 @@ import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
 import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
-import { ModelCenter } from '@/features/models/index.js';
+import { MODEL_SETTINGS_PAGES, ModelSettingsProvider } from '@/features/models/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
 import { AppShortcutSettings, GeneralCenter } from '@/features/preferences/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -158,7 +158,11 @@ export function AppSettings(props: {
 }) {
   const open = props.open !== false;
   const contributed = useSettingsPages();
-  const pages = mergeSettingsPages(props.pages ?? contributed);
+  const supplied = props.pages ?? contributed;
+  const pages = mergeSettingsPages([
+    ...MODEL_SETTINGS_PAGES.filter((page) => !supplied.some((one) => one.id === page.id)),
+    ...supplied,
+  ]);
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),
@@ -176,44 +180,54 @@ export function AppSettings(props: {
       : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <SettingsShell
-      open={open}
-      tab={pane}
-      section={props.initialSection}
-      nav={navSections}
-      pages={pages}
-      onPick={pick}
-      onClose={close}
-      notice={notice}
-      actions={
-        config === undefined ? null : (
-          <Button
-            onClick={() =>
-              props.dispatch({
-                type: 'open-plugin-config',
-                pluginId: config.pluginId,
-                returnSettings: { pane, title: current?.title ?? config.title },
-              })
-            }
-          >
-            插件配置
-          </Button>
-        )
-      }
-      renderPage={(tab) => (
-        <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
-      )}
-      retained={
-        <RetainedSettingsSurfaces
-          open={open}
-          nav={navSections}
-          pane={pane}
-          catalog={props.pluginCatalog ?? []}
-          platform={props.pluginPlatform ?? {}}
-          onDismiss={close}
-        />
-      }
-    />
+    <ModelSettingsProvider
+      value={{
+        run: props.onModelAction,
+        models: props.models ?? [],
+        channels: props.modelChannels ?? [],
+        currentModelId: props.currentModelId ?? null,
+        purposeOptions: props.modelPurposeOptions,
+      }}
+    >
+      <SettingsShell
+        open={open}
+        tab={pane}
+        section={props.initialSection}
+        nav={navSections}
+        pages={pages}
+        onPick={pick}
+        onClose={close}
+        notice={notice}
+        actions={
+          config === undefined ? null : (
+            <Button
+              onClick={() =>
+                props.dispatch({
+                  type: 'open-plugin-config',
+                  pluginId: config.pluginId,
+                  returnSettings: { pane, title: current?.title ?? config.title },
+                })
+              }
+            >
+              插件配置
+            </Button>
+          )
+        }
+        renderPage={(tab) => (
+          <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+        )}
+        retained={
+          <RetainedSettingsSurfaces
+            open={open}
+            nav={navSections}
+            pane={pane}
+            catalog={props.pluginCatalog ?? []}
+            platform={props.pluginPlatform ?? {}}
+            onDismiss={close}
+          />
+        }
+      />
+    </ModelSettingsProvider>
   );
 }
 
@@ -229,18 +243,8 @@ function PlatformPanes({
   props: AppSettingsProps;
   onConfigureModels: () => void;
 }) {
-  const models = props.models ?? [];
   return (
     <>
-      {pane === 'model' ? (
-        <ModelCenter
-          models={models}
-          channels={props.modelChannels ?? []}
-          {...(props.currentModelId === undefined ? {} : { currentModelId: props.currentModelId })}
-          {...(props.onModelAction === undefined ? {} : { onModelAction: props.onModelAction })}
-          purposeOptions={props.modelPurposeOptions}
-        />
-      ) : null}
       <ShortcutPane
         pane={pane}
         composerSendShortcut={props.composerSendShortcut}

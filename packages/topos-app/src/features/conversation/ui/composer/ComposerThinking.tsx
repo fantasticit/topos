@@ -1,5 +1,4 @@
-import { Dropdown } from 'antd';
-import { Button } from '@topos/ui/controls.js';
+import { AnchoredMenu, ActionButton } from '@topos/ui/v6.js';
 import { Brain, CaretDown, Check } from '@phosphor-icons/react';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 
@@ -16,7 +15,8 @@ export function ComposerThinking(props: {
   const { config, value } = props;
   if (props.invalid === true) {
     return (
-      <Button
+      <ActionButton
+        emphasis="tool"
         type="text"
         className={styles.pill ?? ''}
         data-composer-thinking
@@ -29,7 +29,7 @@ export function ComposerThinking(props: {
           data-composer-compact-icon="true"
         />
         <span className={styles.label}>思考：需要配置</span>
-      </Button>
+      </ActionButton>
     );
   }
   if (config === undefined || config.kind === 'fixed') {
@@ -61,8 +61,7 @@ export function ComposerThinking(props: {
     { key: 'settings', label: '模型设置…' },
   ];
   return (
-    <Dropdown
-      trigger={['click']}
+    <AnchoredMenu
       placement="topRight"
       classNames={{ root: thinkingStyles.menu ?? '' }}
       menu={{
@@ -76,7 +75,8 @@ export function ComposerThinking(props: {
         },
       }}
     >
-      <Button
+      <ActionButton
+        emphasis="tool"
         type="text"
         className={styles.pill ?? ''}
         data-composer-thinking
@@ -95,7 +95,7 @@ export function ComposerThinking(props: {
             : currentLabel}
         </span>
         <CaretDown size={14} />
-      </Button>
-    </Dropdown>
+      </ActionButton>
+    </AnchoredMenu>
   );
 }

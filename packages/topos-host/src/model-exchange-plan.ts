@@ -1,4 +1,4 @@
-import type { ModelProfileDoc } from '@topos/core';
+import { isModelCompatible, MAIN_MODEL_REQUIREMENTS, type ModelProfileDoc } from '@topos/core';
 import type { ModelConfigExchange, ExchangeChannel } from './model-exchange-codec.js';
 import { modelError, record, strings, text } from './model-management-values.js';
 
@@ -35,6 +35,7 @@ export function previewExchangeItems(config: ModelConfigExchange, doc: ModelProf
         itemId: profile.exportId,
         label: profile.displayName,
         purpose: profile.purpose,
+        canBeDefault: !missingCredential && isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS),
       })),
       action,
       issues: [

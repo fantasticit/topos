@@ -1,7 +1,9 @@
-import { Dropdown, Segmented, type InputRef } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
-import { DotsThree, MagnifyingGlass } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { Dropdown } from 'antd';
+import { Button } from '@topos/ui/controls.js';
+import { ActionButton, ChoiceStrip, CollectionShell, Switch } from '@topos/ui/v6.js';
+import { DotsThree } from '@phosphor-icons/react';
+import { useState } from 'react';
+import type { ModelSettings } from '../model/model-management.js';
 
 import {
   type ListedModel,
@@ -43,6 +45,8 @@ const VIEW_OPTIONS = [
 ];
 
 export function ModelLibrary(props: {
+  presentation?: ModelSettings | undefined;
+  onPresentation?: ((patch: Record<string, unknown>) => void) | undefined;
   models: readonly ListedModel[];
   channels: readonly ListedModelChannel[];
   currentModelId: string | null;
@@ -51,9 +55,9 @@ export function ModelLibrary(props: {
   purposeOptions: readonly ModelPurposeOption[];
   actions: ModelRowActions;
 }) {
-  const [view, setView] = useState<LibraryView>('purpose');
+  const [localView, setView] = useState<LibraryView>('purpose');
+  const view = props.presentation?.grouping ?? localView;
   const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
-  const search = useRef<InputRef>(null);
   const groups = libraryGroups({
     models: props.models,
     channels: props.channels,
@@ -67,107 +71,125 @@ export function ModelLibrary(props: {
   };
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
-    search.current?.focus();
   };
+  let status: 'empty' | 'no-results' | 'ready' = 'ready';
+  if (props.models.length === 0) {
+    status = 'empty';
+  } else if (groups.length === 0) {
+    status = 'no-results';
+  }
   return (
-    <div className={styles.modelTable}>
-      <div className={styles.tools}>
-        <Input
-          ref={search}
-          className={styles.search ?? ''}
-          aria-label="搜索模型"
-          data-model-search="true"
-          prefix={<MagnifyingGlass size={14} aria-hidden="true" />}
-          placeholder="搜索模型名称或标识"
-          value={filters.query}
-          onChange={(event) => setFilters({ ...filters, query: event.target.value })}
-        />
-        <Segmented
-          aria-label="分组方式"
-          data-model-view="true"
-          options={VIEW_OPTIONS}
-          value={view}
-          onChange={(value) => setView(value as LibraryView)}
-        />
-        <Button
-          size="small"
-          shape="round"
-          type={filters.thinking ? 'primary' : 'default'}
-          aria-pressed={filters.thinking}
-          data-model-filter="thinking"
-          onClick={() => toggle('thinking')}
-        >
-          支持思考
-        </Button>
-        <Button
-          size="small"
-          shape="round"
-          type={filters.vision ? 'primary' : 'default'}
-          aria-pressed={filters.vision}
-          data-model-filter="vision"
-          onClick={() => toggle('vision')}
-        >
-          可看图
-        </Button>
-      </div>
-      {filtered && groups.length > 0 ? (
-        <div className={styles.filterStatus}>
-          <span role="status">
-            找到 {groups.reduce((count, group) => count + group.models.length, 0)} 个模型
-          </span>
-          <Button size="small" type="text" data-model-clear-filters onClick={clearFilters}>
-            清除筛选
-          </Button>
+    <CollectionShell
+      title="模型"
+      query={filters.query}
+      onQuery={(query) => setFilters({ ...filters, query })}
+      layout="rows"
+      status={status}
+      description="隐藏只影响选择器，不删除模型或撤销现有用途引用。"
+      actions={
+        <div className={styles.tools}>
+          <ChoiceStrip
+            label="分组方式"
+            value={view}
+            items={VIEW_OPTIONS.map((one) => ({ id: one.value, label: one.label }))}
+            onChange={(value) => {
+              setView(value as LibraryView);
+              props.onPresentation?.({ grouping: value });
+            }}
+          />
+          <ActionButton
+            aria-pressed={filters.thinking}
+            data-model-filter="thinking"
+            onClick={() => toggle('thinking')}
+          >
+            支持思考
+          </ActionButton>
+          <ActionButton
+            aria-pressed={filters.vision}
+            data-model-filter="vision"
+            onClick={() => toggle('vision')}
+          >
+            可看图
+          </ActionButton>
+          {filtered ? <ActionButton onClick={clearFilters}>清除筛选</ActionButton> : null}
         </div>
-      ) : null}
-      {groups.length === 0 ? (
-        <EmptyState
-          compact
-          title="没有匹配的模型"
-          description="请调整搜索词或清除筛选条件。"
-          action={
-            <Button data-model-clear-filters="true" onClick={clearFilters}>
+      }
+    >
+      <div className={styles.modelTable}>
+        {filtered && groups.length > 0 ? (
+          <div className={styles.filterStatus}>
+            <span role="status">
+              找到 {groups.reduce((count, group) => count + group.models.length, 0)} 个模型
+            </span>
+            <Button size="small" type="text" data-model-clear-filters onClick={clearFilters}>
               清除筛选
             </Button>
-          }
-        />
-      ) : (
-        <div className={styles.table}>
-          <div className={styles.columns} aria-hidden="true">
-            <span>模型</span>
-            <span>上下文</span>
-            <span>最大输出</span>
-            <span>思考</span>
-            <span>可接收</span>
-            <span />
           </div>
-          {groups.map((group) => (
-            <section key={group.key} data-model-group={group.key}>
-              <h4 className={styles.groupHead}>
-                {group.label}
-                <small>{group.models.length}</small>
-              </h4>
-              {group.models.map((model) => (
-                <ModelRow
-                  key={model.id}
-                  model={model}
-                  view={view}
-                  current={props.currentModelId === model.id}
-                  open={props.openModelId === model.id}
-                  selection={props.selection}
-                  purposeOptions={props.purposeOptions}
-                  actions={props.actions}
-                />
-              ))}
-            </section>
-          ))}
-        </div>
-      )}
-    </div>
+        ) : null}
+        {groups.length === 0 ? (
+          <EmptyState
+            compact
+            title="没有匹配的模型"
+            description="请调整搜索词或清除筛选条件。"
+            action={
+              <Button data-model-clear-filters="true" onClick={clearFilters}>
+                清除筛选
+              </Button>
+            }
+          />
+        ) : (
+          <div className={styles.table}>
+            <div className={styles.columns} aria-hidden="true">
+              <span>模型</span>
+              <span>上下文</span>
+              <span>最大输出</span>
+              <span>思考</span>
+              <span>可接收</span>
+              <span />
+            </div>
+            {groups.map((group) => (
+              <section key={group.key} data-model-group={group.key}>
+                <h4 className={styles.groupHead}>
+                  {group.label}
+                  <small>{group.models.length}</small>
+                </h4>
+                {group.models.map((model) => (
+                  <ModelRow
+                    key={model.id}
+                    model={model}
+                    view={view}
+                    current={props.currentModelId === model.id}
+                    open={props.openModelId === model.id}
+                    selection={props.selection}
+                    purposeOptions={props.purposeOptions}
+                    actions={props.actions}
+                    visible={!props.presentation?.hiddenProfileIds.includes(model.id)}
+                    onVisibility={
+                      props.onPresentation === undefined
+                        ? undefined
+                        : (visible) =>
+                            props.onPresentation?.({
+                              hiddenProfileIds: visible
+                                ? (props.presentation?.hiddenProfileIds.filter(
+                                    (id) => id !== model.id,
+                                  ) ?? [])
+                                : [...(props.presentation?.hiddenProfileIds ?? []), model.id],
+                            })
+                    }
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+    </CollectionShell>
   );
 }
 
 function ModelRow(props: {
+  visible?: boolean;
+  onVisibility?: ((visible: boolean) => void) | undefined;
   model: ListedModel;
   view: LibraryView;
   current: boolean;
@@ -206,7 +228,16 @@ function ModelRow(props: {
       ) : (
         <RowFacts model={model} />
       )}
-      <RowMenu {...props} />
+      <div className={styles.rowControls}>
+        <RowMenu {...props} />
+        {props.onVisibility === undefined ? null : (
+          <Switch
+            aria-label={`${model.displayName}可见性`}
+            checked={props.visible !== false}
+            onChange={props.onVisibility}
+          />
+        )}
+      </div>
     </article>
   );
 }

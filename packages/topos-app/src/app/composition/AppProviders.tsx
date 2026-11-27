@@ -17,6 +17,7 @@ import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearanc
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
+import { ModelRuntimeProvider } from '@/features/models/application/task-model-choice.js';
 import { useFolderBrowser } from '@/features/workspaces/application/index.js';
 import { FolderBrowserModal } from '@/features/workspaces/index.js';
 import type { WorkspaceService } from '@/features/workspaces/model/index.js';
@@ -116,7 +117,7 @@ export function AppProviders(props: {
                     }}
                   >
                     <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
-                      {props.children}
+                      <ModelRuntimeProvider bridge={bridge}>{props.children}</ModelRuntimeProvider>
                     </SurfaceContextsProvider>
                   </SurfaceAppearanceIntentProvider>
                 </FilePageTitleProvider>

@@ -52,6 +52,8 @@ export class ModelExchange {
     const expiresAt = this.now() + 600000;
     const doc = (await readSystemConfig(this.docs)).models;
     const snapshot = digest(doc);
+    this.requireActive();
+    const items = previewExchangeItems(config, doc);
     this.drafts.set(draftId, {
       config,
       snapshot,
@@ -62,8 +64,10 @@ export class ModelExchange {
     return {
       draftId,
       expiresAt,
-      items: previewExchangeItems(config, doc),
-      defaultRequired: currentModelProfile(doc) === null,
+      items,
+      defaultRequired:
+        currentModelProfile(doc) === null &&
+        items.some((one) => one.profiles.some((profile) => profile.canBeDefault)),
     };
   }
 

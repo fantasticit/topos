@@ -1,4 +1,8 @@
-# S3 模型：第二阶段 A 实施回执
+# S3 模型实施回执
+
+第二阶段 B 的结果见文末；下方第二阶段 A 为当时的能力层记录，其界面留项由 B 节更新。
+
+## 第二阶段 A
 
 2026-11-26。仅宿主能力、数据契约和相关测试；没有修改界面、依赖、lockfile、守卫、core 事件协议或其他切片的实现，没有提交或推送。依据 `design.md` 末尾裁决实施，S1a 尚未消费。
 
@@ -99,3 +103,82 @@ Red 证据：管理与删除入口分别因 UNKNOWN_METHOD 失败；配置交换
 3. **Claude Code 的协议范围**：已按裁决读取 JSON 和 ANTHROPIC 静态配置；当前 core 仅有兼容 API / 本机客户端，messages 不可无损转换为现有渠道。因此只给可核实的协议不支持预览。若指挥要求本阶段可执行导入，需明确增加真实 messages 传输与渠道协议的实施范围，不能通过协议改名完成。
 4. **界面阶段**：消费 S1a 设置壳、集合、控件、token、浮层及任务挂载点；接选择器 ModelSelection 回调、搜索/用途筛选/参数、组最近记录展示、来源失败态、辅助用途页、托管未连接页；补错误/冲突/窄窗事前稿。
 5. **原生文件与真机**：导入文件选择、导出保存/不覆盖原子发布、剪贴板回执均待界面桥接，不把 `{content}` 或 `{link}` 当完成通知。需 macOS/Windows 验证权限拒绝、取消/同名、亮暗/窄窗/键盘焦点、减少动态/透明；未进行供应商联网或真实生成验收。
+
+## 第二阶段 B：界面及真实入口
+
+2026-11-26。使用已合入的 S1a `@topos/ui/v6.js` 集合壳、编辑/确认对话框、输入/选择/开关/搜索/菜单原语和主题 token；没有修改 S1a 的公共实现，没有新增依赖、改 lockfile、守卫或提交代码。
+
+### 场景与实现
+
+以下是代码入口覆盖范围，**不是 25 个场景已完成真机视觉验收**。已对照设计包亮暗参考图、窄窗图与 `ux6-models.js` / 设置原型字段；产品运行截图仍受下述环境阻塞。
+
+| 场景     | 页面或组件及接线                                                                     | 偏离与界限                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 9        | UI `ComposerModel`，app 同名适配器、`ComposerDock` → `submitTurn` → `session.submit` | 使用真实档案、来源、用途、组；无样本模型。隐藏不移除组候选，当前任务选择不改全局默认。                                          |
+| 10       | `ComposerThinking` 的 S1a 菜单及当前任务参数                                         | 延续相邻参数入口，未复制原型双栏叠浮层；只列模型真实支持的档位，组选用不混入旧档案参数。                                        |
+| 14、15   | 注册 `ModelsSettingsPage` → `ModelCenter` / `model-library`                          | 来源两栏、目录搜索/用途筛选、可见性、分组，均消费真实模型和 presentation 配置。                                                 |
+| 16       | `ModelCenter` 既有模型编辑入口                                                       | 继续既有真实参数编辑与保存链，不复制原型固定参数值。                                                                            |
+| 17、18   | `provider-editor` 使用 S1a 编辑对话框                                                | 选择提供商或自定义连接，可独立保存空来源；保存不等于连接或读取成功。                                                            |
+| 19、20   | `ModelCenter` 既有目录读取、选择、资料补全、手动添加流程                             | 真实能力继续沿既有入口，不伪造目录；失败后保留来源并可重试。                                                                    |
+| 21、22   | 注册 `ModelGroupsPage`，`ModelGroupEditor`，最近采用记录                             | 现有组详情走 `CollectionShell.detail`，新建用对话框；顺序、轮转、权重和重选范围可编辑，预览不推进游标。权重为已裁决的新增字段。 |
+| 23       | 注册 `AuxiliaryModelsPage` → `model.auxiliary.list/set`                              | 真实贡献用途、兼容模型及取消绑定；标题用途保持未提供，不能保存假绑定。                                                          |
+| 90、91   | 同一模型菜单及来源对话框，继承 S1a 浮层和背景上下文                                  | 不再造一套壁纸合成或透明材质；原生观感待真机。                                                                                  |
+| 103、104 | `ModelRemovalDialog` → removal.preview / confirm                                     | 显示真实默认、用途、模型组影响；配置变化要求重新确认，不删除历史。                                                              |
+| 105      | `ModelGroupsPage` 的 S1a 危险确认                                                    | 删除配置保留历史采用，失败不关闭。                                                                                              |
+| 114      | `ModelExchangeDialog` 文件模式 → preview / confirm / cancel                          | 4 MiB 限额、脱敏预览、选择子集、改名、显式凭据确认、默认资格；无密钥配置允许保存待配置来源。                                    |
+| 115      | `ModelExportDialog` → exchange.export → Blob 下载或剪贴板                            | 已接真实浏览器动作；下载只表示发起请求，不能证明文件落盘。原生保存、原子不覆盖未接，见留项。                                    |
+| 119、120 | 来源读取错误重试、集合无结果态                                                       | 空、加载、失败、无结果分别显示；不会将网络失败伪装成空目录。                                                                    |
+| 135      | `ManagedSourceUnavailable` → model.managed.status                                    | 按设计裁决仅真实未连接态，删除样本配额、金额及授权动作。                                                                        |
+| 136      | 来源列表上下调整 → presentation.update（revision）                                   | 调整真实来源顺序；来源身份为独立判别联合，不拿字符串哨兵占用渠道 id。                                                           |
+| 137、138 | `ModelExchangeDialog` 链接、本机模式                                                 | 共享脱敏草稿和确认事务；本机逐个真实草稿确认，不声称跨草稿原子批量。协议/格式不支持按宿主扫描事实呈现。                         |
+
+真实注册入口为 `app/composition/AppSettings.tsx`，以 `defineSettingsPages` 替换三项占位并提供当前宿主调用端口。实际任务入口由 `AppProviders` 注入连接、`ComposerDock` 注入工作区/会话范围，选组字段贯穿新任务、发送及接管重发；草稿选择在任务创建后清除，避免下一任务继承。只读设置/组操作不再触发整个模型及插件目录重载。
+
+### 新增或增量接口
+
+- `@/features/models/index.js`：`MODEL_SETTINGS_PAGES`、`ModelSettingsProvider`。端口类型在 `@/features/models/model/model-management.js`：`ModelSettingsPort = { run?: ModelAction; models; channels; currentModelId; purposeOptions? }`，`ModelAction(method: string, params: Record<string, unknown>): Promise<unknown>`。注册组件引用稳定，贡献用途沿现有端口透传。
+- `@/features/models/application/task-model-choice.js`：`ModelRuntimeProvider`、`TaskModelScope`、`useTaskModelChoice`、`rememberTaskModel`、`clearDraftTaskModel`。只保留当前连接/窗口内的任务选择；不新增跨用户存储。设置读取/保存有端口与请求代际隔离，旧连接结果不能覆盖新连接。
+- `@topos/ui/features/models/model/model-selection.js`：`ModelSelection = {kind:'profile';profileId:string;thinkingValue?:string} | {kind:'group';groupId:string}`。既有 `ComposerPayload` 增加可选 `modelSelection`、`inputId`；旧调用不需要改。
+- `@topos/ui/features/models/ui/ComposerModel.js`：保留既有 `onSelect`、位置、高度及占位参数；新增可选 `groups`、`selection`、`onChange`、`requirements`、`hiddenProfileIds`、`sourceOrder`、`loading`、`error`、`onOpen`。没有组选择回调时不提供组操作，兼容原调用者。
+- `@/features/conversation/data/session-commands.js` 的 `submitTurn`、`@/app/composition/app-flows.js` 的 `takeoverAndResend` 在既有参数末尾增加可选 `modelSelection?: ModelSelection, inputId?: string`；组选用只传组和输入身份，不混入旧档案/thinking 字段。live-state 保留重发所需身份。
+- 宿主 `model.exchange.preview` 的 `items[].profiles[]` 增加 `canBeDefault: boolean`；`defaultRequired` 仅在缺默认且本草稿有实际可用候选时为真。未带凭据的分享配置可保存待配置来源，不能成为可用默认；界面以宿主资格为准。旧 DTO 缺资格字段时保留原对话用途兼容。
+
+### 第二阶段 B 验证
+
+构建缺失依赖产物：`pnpm --filter '@topos/app^...' build`（6 包通过），另 `pnpm --filter @topos/ui build` 通过。未执行全仓测试。
+
+```sh
+pnpm --filter @topos/app exec vitest run test/features/models test/integration/model-add-flow.test.tsx test/integration/model-action-refresh.test.ts test/app/composition/settings-registration.test.tsx test/app/composition/v6-dialog-behavior.test.tsx
+pnpm --filter @topos/host exec vitest run test/model-exchange.test.ts test/local-model-import.test.ts test/model-management.test.ts
+pnpm --filter @topos/app typecheck
+pnpm --filter @topos/app lint
+pnpm --filter @topos/ui typecheck
+pnpm --filter @topos/ui lint
+pnpm --filter @topos/host typecheck
+pnpm --filter @topos/host lint
+```
+
+最终界面 **9 文件 40 用例通过，退出 0，无未处理异常**；宿主 **3 文件 11 用例通过**；上述三个包的 typecheck、lint 均退出 0。修改测试的异步清理后另跑 app lint，退出 0。最终 Sumi 记录在下方收尾记录补充。
+
+行为 Red→Green 包括：组提交字段丢失、草稿关闭后迟到未取消、凭据确认、端口切换后的旧请求覆盖、真实来源 id 与说明入口碰撞、默认资格过滤、无密钥分享导入、只读操作不应重载目录。测试不断言颜色或固定产品文案。
+
+一次完整界面验证曾出现 **40 断言通过但退出 1**：React scheduler 在环境销毁后访问 window，定位到交换对话框的迟到 Promise 测试。该测试原先仅同步 cleanup，且 resolve 没有异步 act 边界；改为 await act 等待结算与卸载，不屏蔽异常或增加固定 sleep。孤立运行原测试本就通过，不能声称该异常原先稳定复现；完整重跑结果以收尾记录为准。
+
+**B 变异检验**：把 `session-commands.ts` 的 `modelSelection === undefined` 改成 `!== undefined`，运行 `test/features/models/ui/task-model-picker.test.tsx`，**1 用例失败**，真实 RPC 丢组字段并混入旧字段被捕获。随后从副本逐字节还原，`cmp` 退出 0，前后 SHA-256 均为 `7b8d78f247a30afb837f58c6c8fa99d503f39ff4218e50c691804baedea673ff`。不保留变异实现。
+
+### 第二阶段 B 留项及验证边界
+
+1. C03 标题生成仍需 S2 的带 revision 标题写入端口和 S9 的辅助调用/usage 契约；当前源码未提供，保留未提供状态。现有贡献用途绑定已接通，不另建标题存储或编造 usage。
+2. S9 仍需消费 A 节来源快照并接其单一拥有的事件协议；本片不修改 core 事件。
+3. 文件导入已接系统浏览器文件选择，链接导出已等待 `clipboard.writeText` 并处理权限失败。文件导出仅 Blob 下载请求；现有公开桥未提供原生保存及原子不覆盖回执，需指挥指定共享保存端口后续接，不能当完整原生保存验收。
+4. 本机扫描的 TOML/JSONC 和 messages 协议限制沿用 A 节事实，未新增解析器或传输依赖。
+5. **产品视觉及真机未验收**：尝试启动 Vite 时，宿主 `127.0.0.1:29353` 和 Vite `127.0.0.1:5175` 均 `listen EPERM`。未反复重试、未改监听守卫。参考图对照和 jsdom 不替代产品截图；亮暗、580px 窄窗、滚动/键盘焦点、壁纸背景、减少透明/动态、macOS/Windows 文件取消/同名/权限、剪贴板权限需允许启动的真机补验。未进行供应商请求或生成验收。
+6. A 节 runtime 档仍需指挥汇聚提交后生成受影响回执及真机材料；本片不写 git 对象或伪造证明。
+
+### 第二阶段 B 收尾检查
+
+`git diff --check` 退出 0；依赖、lockfile、control/tools 守卫均无改动。变异还原后的提交入口哈希再次核对一致。
+
+第一次最终 `sumi run check`（`check#r20261127010627214-9c81bc`）因运行期间写入本回执而主动 BLOCKED，未产生可采信检查结果。停止文件写入后重跑，不绕过输入变化保护。
+
+重跑结果：**PASS，退出 0，tier=delta，`check#r20261127010752766-5397eb`**。该轮结束后仅补记本结果；产品代码和测试未再修改。runtime 与真机验证的留项不因 delta 通过而视为完成。
