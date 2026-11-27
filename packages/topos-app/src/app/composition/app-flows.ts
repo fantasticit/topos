@@ -1,6 +1,11 @@
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
+import { keepsModelCatalog } from '@/features/models/model/model-action-refresh.js';
+import {
+  rememberTaskModel,
+  clearDraftTaskModel,
+} from '@/features/models/application/task-model-choice.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { notifyArchived } from '@/features/archived/index.js';
@@ -218,6 +223,13 @@ export async function sendLive(
       dispatchLive({ type: 'put-session', session });
       dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
       sessionId = session.sessionId;
+      if (payload.modelSelection !== undefined) {
+        rememberTaskModel(bridge, workspace.id, sessionId, payload.modelSelection);
+        clearDraftTaskModel(bridge, state.workspaceId);
+        if (workspace.id !== state.workspaceId) {
+          clearDraftTaskModel(bridge, workspace.id);
+        }
+      }
     }
     /*
      * 连**本次点名的模型档案**一起记下：撞上占用之后的那次重发得用同一个，
@@ -226,6 +238,8 @@ export async function sendLive(
     dispatchLive({
       type: 'local-user',
       annotations: payload.annotations,
+      modelSelection: payload.modelSelection,
+      inputId: payload.inputId,
       sessionId,
       text: payload.text,
       /*
@@ -245,6 +259,8 @@ export async function sendLive(
       payload.modelProfileId,
       payload.thinkingValue,
       payload.annotations,
+      payload.modelSelection,
+      payload.inputId,
     );
   } catch (error) {
     dispatchLive({
@@ -289,6 +305,9 @@ export async function runModelAction(
   params: Record<string, unknown>,
   dispatchLive: (action: LiveAction) => void,
 ): Promise<unknown> {
+  if (keepsModelCatalog(method)) {
+    return bridge.call(method, params);
+  }
   if (method === 'model.catalog.probe' && params.protocol === 'local-client') {
     return bridge.call(method, params);
   }
@@ -350,6 +369,9 @@ export function submitErrorOf(parts: {
     lastErrorSessionId: string;
     lastUserText: string;
     lastUserModelProfileId: string;
+    lastUserModelSelection?:
+      import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined;
+    lastUserInputId?: string | undefined;
     lastUserThinkingValue?: string | undefined;
     lastUserAnnotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   };
@@ -386,6 +408,8 @@ export function submitErrorOf(parts: {
         parts.live.lastUserModelProfileId === '' ? undefined : parts.live.lastUserModelProfileId,
         parts.live.lastUserThinkingValue,
         parts.live.lastUserAnnotations,
+        parts.live.lastUserModelSelection,
+        parts.live.lastUserInputId,
       );
     },
   };
@@ -408,6 +432,9 @@ export async function takeoverAndResend(
   modelProfileId?: string | undefined,
   thinkingValue?: string | undefined,
   annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
+  modelSelection?:
+    import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined,
+  inputId?: string | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -424,6 +451,8 @@ export async function takeoverAndResend(
       modelProfileId,
       thinkingValue,
       annotations,
+      modelSelection,
+      inputId,
     );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });

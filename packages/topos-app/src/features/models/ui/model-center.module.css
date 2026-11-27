@@ -69,11 +69,18 @@
  * （同一份内容同一时刻只出现一次）。列宽是这张表唯一的一处定义。
  */
 .table {
-  --model-columns: minmax(0, 1fr) 72px 72px 132px 96px 28px;
+  --model-columns: minmax(0, 1fr) 72px 72px 132px 96px 76px;
 
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.rowControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .columns,
@@ -524,7 +531,7 @@ section:first-of-type > .groupHead {
   }
 
   .row {
-    grid-template-columns: minmax(0, 1fr) 28px;
+    grid-template-columns: minmax(0, 1fr) 76px;
     row-gap: 2px;
   }
 
@@ -533,6 +540,7 @@ section:first-of-type > .groupHead {
     grid-row: 1;
   }
 
+  .rowControls,
   .rowMore {
     grid-column: 2;
     grid-row: 1 / 3;

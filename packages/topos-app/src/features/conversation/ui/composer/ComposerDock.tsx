@@ -1,4 +1,8 @@
 import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
+import {
+  TaskModelScope,
+  useTaskModelChoice,
+} from '@/features/models/application/task-model-choice.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
  *
@@ -167,6 +171,7 @@ function lockOf(gate: HolderGate | undefined): 'input' | 'send' | undefined {
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const { state, placement } = props;
+  const taskModel = useTaskModelChoice(state.workspaceId, state.currentSessionId);
   const composerKey = useComposerScopeKey(state.workspaceId, state.currentSessionId);
   /*
    * `@` 的候选按输入记住：每个工作区文件都要跑一遍正则，而输入区随根组件每帧重渲，
@@ -195,6 +200,10 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const { thinking } = props;
   const model = props.models.find((item) => item.id === props.currentModelId);
   const { address, setRecipient, notes } = useComposerAddressState(composerKey, props.holderId);
+  const thinkingError =
+    taskModel.selection?.kind === 'group'
+      ? undefined
+      : thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid);
   if (placement === 'hidden') {
     return null;
   }
@@ -219,117 +228,136 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          * 的两半。空队列时 `ComposerQueue` 自己返回 null，这里不必再判一次。
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
-        <AppComposer
-          retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
-          key={composerKey}
-          history={props.inputHistory}
-          {...lockProps(props.holder?.gate)}
-          workspaceId={state.workspaceId}
-          sandboxMode={state.sandboxMode}
-          placement={placement}
-          // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
-          pendingPrompt={state.pendingPrompt}
-          composerSendShortcut={state.composerSendShortcut}
-          stopShortcut={state.appShortcuts.stopGeneration}
-          onComposerSendShortcutChange={(shortcut) => {
-            props.dispatch({ type: 'composer-send-shortcut', shortcut });
-            props.onSaveComposerSendShortcut?.(shortcut);
-          }}
-          toolbarAddons={props.toolbarAddons}
-          {...(props.assets === undefined ? {} : { assets: props.assets })}
-          /*
-           * **两类候选合成一张表，会话过滤只作用于产物那一半。**
-           *
-           * 这里从前只写 `sessionFilesOf(...)`——于是 `@` 的候选完全等于"这条会话产出
-           * 过的东西"，用户放进 `uploads/` 的文件（无论是手动放的还是从回形针传的）
-           * 一份都挑不到。合并规则与"为什么工作区文件不许过那道门"在
-           * `workspace-files.ts` 的文件头上。
-           */
-          files={files}
-          {...(props.workspaceFiles === undefined
-            ? {}
-            : {
-                workspaceFiles: {
-                  status: props.workspaceFiles.status,
-                  truncated: props.workspaceFiles.truncated,
-                  // 上面那次 `composerFilesOf` 把这几份滤掉了，这里数的是同一批
-                  // （同一个判据函数），好让提示条说得出"少了几份、为什么"。
-                  unreferenceable,
-                },
-                // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
-                // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
-                onOpenFiles: props.workspaceFiles.onOpen,
-              })}
-          workspaces={props.workspaces}
-          dispatch={props.dispatch}
-          onSend={(payload) => {
-            if (props.queue?.onCommitEdit(payload.text) === true) {
-              return;
-            }
-            const annotations = annotationsFor(address, notes.current);
-            props.onSend(annotations === undefined ? payload : { ...payload, annotations });
-            notes.current = new Map();
-          }}
-          onRecipient={setRecipient}
-          addonsTop={props.addonsTop}
-          addonsBottom={props.addonsBottom}
-          busy={runInFlight(props.current?.phase)}
-          activity={props.activity}
-          onStop={props.onStop}
-          onSelectWorkspace={props.onSelectWorkspace}
-          onCreateWorkspace={props.onCreateWorkspace}
-          models={props.models}
-          currentModelId={props.currentModelId}
-          sendBlockedReason={
-            props.materializationPending === true
-              ? '正在恢复这条会话的展示信息，完成后可继续发送。'
-              : thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid)
-          }
-          thinkingValue={
-            model?.thinking === undefined || model.thinking.kind === 'fixed'
-              ? undefined
-              : thinking.value
-          }
-          thinkingControl={
-            <ComposerThinking
-              config={model?.thinking}
-              invalid={model?.thinkingInvalid}
-              {...thinking}
-              onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
-            />
-          }
-          onSelectModel={props.onSelectModel}
-          {
+        <TaskModelScope value={taskModel}>
+          <AppComposer
+            retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
+            key={composerKey}
+            history={props.inputHistory}
+            {...lockProps(props.holder?.gate)}
+            workspaceId={state.workspaceId}
+            sandboxMode={state.sandboxMode}
+            placement={placement}
+            // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
+            pendingPrompt={state.pendingPrompt}
+            composerSendShortcut={state.composerSendShortcut}
+            stopShortcut={state.appShortcuts.stopGeneration}
+            onComposerSendShortcutChange={(shortcut) => {
+              props.dispatch({ type: 'composer-send-shortcut', shortcut });
+              props.onSaveComposerSendShortcut?.(shortcut);
+            }}
+            toolbarAddons={props.toolbarAddons}
+            {...(props.assets === undefined ? {} : { assets: props.assets })}
             /*
-             * 两条上传路一起给。**走路径那条由界面自己判有没有原生对话框**——宿主这一侧
-             * 两条都在，而"这个环境弹不弹得出系统文件框"只有页面知道（见 `pick-upload.ts`
-             * 的三级降级）。在这里按环境挑一条的话，浏览器里跑的开发服会拿到一个点下去
-             * 什么都不发生的按钮。
-             */ ...(props.actions === undefined
+             * **两类候选合成一张表，会话过滤只作用于产物那一半。**
+             *
+             * 这里从前只写 `sessionFilesOf(...)`——于是 `@` 的候选完全等于"这条会话产出
+             * 过的东西"，用户放进 `uploads/` 的文件（无论是手动放的还是从回形针传的）
+             * 一份都挑不到。合并规则与"为什么工作区文件不许过那道门"在
+             * `workspace-files.ts` 的文件头上。
+             */
+            files={files}
+            {...(props.workspaceFiles === undefined
               ? {}
               : {
-                  onUpload: props.actions.uploadFile,
-                  onUploadPath: props.actions.uploadFilePath,
-                })
-          }
-          {...(() => {
-            /*
-             * `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
-             * 没有待答请求时**不传这个键**，而不是传一个 undefined。
-             *
-             * **外部接入会话不再例外**。提问的主通道确实是原来的外部消息会话，但外部那条
-             * 会断（收件端缺回复上下文时适配器直接抛 `waiting-user`，问题根本没送出去），
-             * 而 `awaitConnectorRun` 没有超时——两条通道都关上，这一轮就永久挂着。
-             * 两条都开不会让人答两遍：`answerRequest` 只认第一次。
-             */
-            const pending = headRequest(props.current?.pendingRequests ?? []);
-            return pending === undefined ? {} : { pending };
-          })()}
-          onAnswer={props.onAnswer}
-          {...(props.mentions === undefined ? {} : { mentions: props.mentions })}
-          {...(props.summon === undefined ? {} : { summon: props.summon })}
-          {...(props.commands === undefined ? {} : { commands: props.commands })}
-        />
+                  workspaceFiles: {
+                    status: props.workspaceFiles.status,
+                    truncated: props.workspaceFiles.truncated,
+                    // 上面那次 `composerFilesOf` 把这几份滤掉了，这里数的是同一批
+                    // （同一个判据函数），好让提示条说得出"少了几份、为什么"。
+                    unreferenceable,
+                  },
+                  // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
+                  // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
+                  onOpenFiles: props.workspaceFiles.onOpen,
+                })}
+            workspaces={props.workspaces}
+            dispatch={props.dispatch}
+            onSend={(payload) => {
+              if (props.queue?.onCommitEdit(payload.text) === true) {
+                return;
+              }
+              const annotations = annotationsFor(address, notes.current);
+              const selected = taskModel.selection;
+              const modelSelection =
+                selected?.kind === 'profile'
+                  ? {
+                      ...selected,
+                      ...(payload.thinkingValue === undefined
+                        ? {}
+                        : { thinkingValue: payload.thinkingValue }),
+                    }
+                  : selected;
+              props.onSend({
+                ...payload,
+                ...(annotations === undefined ? {} : { annotations }),
+                ...(modelSelection === undefined ? {} : { modelSelection }),
+                inputId: crypto.randomUUID(),
+              });
+              notes.current = new Map();
+            }}
+            onRecipient={setRecipient}
+            addonsTop={props.addonsTop}
+            addonsBottom={props.addonsBottom}
+            busy={runInFlight(props.current?.phase)}
+            activity={props.activity}
+            onStop={props.onStop}
+            onSelectWorkspace={props.onSelectWorkspace}
+            onCreateWorkspace={props.onCreateWorkspace}
+            models={props.models}
+            currentModelId={props.currentModelId}
+            sendBlockedReason={
+              props.materializationPending === true
+                ? '正在恢复这条会话的展示信息，完成后可继续发送。'
+                : thinkingError
+            }
+            thinkingValue={
+              model?.thinking === undefined || model.thinking.kind === 'fixed'
+                ? undefined
+                : thinking.value
+            }
+            thinkingControl={
+              taskModel.selection?.kind === 'group' ? null : (
+                <ComposerThinking
+                  config={model?.thinking}
+                  invalid={model?.thinkingInvalid}
+                  {...thinking}
+                  onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+                />
+              )
+            }
+            onSelectModel={props.onSelectModel}
+            {
+              /*
+               * 两条上传路一起给。**走路径那条由界面自己判有没有原生对话框**——宿主这一侧
+               * 两条都在，而"这个环境弹不弹得出系统文件框"只有页面知道（见 `pick-upload.ts`
+               * 的三级降级）。在这里按环境挑一条的话，浏览器里跑的开发服会拿到一个点下去
+               * 什么都不发生的按钮。
+               */ ...(props.actions === undefined
+                ? {}
+                : {
+                    onUpload: props.actions.uploadFile,
+                    onUploadPath: props.actions.uploadFilePath,
+                  })
+            }
+            {...(() => {
+              /*
+               * `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
+               * 没有待答请求时**不传这个键**，而不是传一个 undefined。
+               *
+               * **外部接入会话不再例外**。提问的主通道确实是原来的外部消息会话，但外部那条
+               * 会断（收件端缺回复上下文时适配器直接抛 `waiting-user`，问题根本没送出去），
+               * 而 `awaitConnectorRun` 没有超时——两条通道都关上，这一轮就永久挂着。
+               * 两条都开不会让人答两遍：`answerRequest` 只认第一次。
+               */
+              const pending = headRequest(props.current?.pendingRequests ?? []);
+              return pending === undefined ? {} : { pending };
+            })()}
+            onAnswer={props.onAnswer}
+            {...(props.mentions === undefined ? {} : { mentions: props.mentions })}
+            {...(props.summon === undefined ? {} : { summon: props.summon })}
+            {...(props.commands === undefined ? {} : { commands: props.commands })}
+          />
+        </TaskModelScope>
       </ComposerAddressContext.Provider>
     </div>
   );

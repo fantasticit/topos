@@ -56,10 +56,10 @@ import { failWorkspace, HostError } from './errors.js';
 import {
   listModelsFor,
   selectModelFor,
-  transportPartsFor,
   upsertModelFor,
   type LegacyHostModelProfile,
 } from './model-doc.js';
+import { selectedTransportParts, type ModelSelectionArgs } from './model-selection.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
 import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
@@ -824,8 +824,8 @@ export class ToposHost {
   }
 
   /** 这次运行该用哪个端点。**点名了不改写全局默认**，理由见 `transportPartsFor`。 */
-  async requireModel(profileId?: string) {
-    return transportPartsFor(this.process.docs, profileId);
+  async requireModel(...args: ModelSelectionArgs) {
+    return selectedTransportParts(this.process.docs, ...args);
   }
 
   async submit(...args: SubmitInputArgs): Promise<HostSession> {
@@ -867,7 +867,7 @@ export class ToposHost {
     if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
-    const { profile } = await this.requireModel(input.modelProfileId);
+    const { profile } = await this.requireModel(input.modelProfileId, input.selectedModel);
     if (input.pluginSubmission === true) {
       requireBackgroundModel(profile);
     }
