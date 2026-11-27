@@ -97,7 +97,8 @@ function componentTokens(
   return {
     Layout: {
       siderBg: layoutBg,
-      bodyBg,
+      // 页面底由共同祖先绘制，嵌套布局不再铺一块整面卡片色。
+      bodyBg: 'transparent',
       headerBg: 'transparent',
     },
     Menu: {

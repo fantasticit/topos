@@ -8,6 +8,11 @@
   width: 100%;
   min-width: 0;
 }
+.shell,
+.listFrame,
+.detail {
+  background: transparent;
+}
 .listFrame[hidden] {
   display: none;
 }

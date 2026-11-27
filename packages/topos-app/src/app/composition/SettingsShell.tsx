@@ -11,6 +11,7 @@ import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import type { SettingsPageContext, SettingsPageRegistration } from './settings-registry.js';
 import styles from './app-settings.module.css';
 import { settingsNavIcon } from './settings-nav-icon.js';
+import { PageToolbar } from '@topos/ui/shared/ui/PageToolbar.js';
 
 export interface SettingsShellProps {
   readonly open: boolean;
@@ -82,7 +83,9 @@ export function SettingsShell(props: SettingsShellProps) {
       const target = Array.from(node.querySelectorAll<HTMLElement>('[data-settings-section]')).find(
         (element) => element.dataset.settingsSection === anchor,
       );
-      target?.scrollIntoView?.({ block: 'start' });
+      if (target !== undefined) {
+        node.scrollTop += target.getBoundingClientRect().top - node.getBoundingClientRect().top;
+      }
       target?.focus({ preventScroll: true });
     }
   }, [props.tab, props.open, section, props.section]);
@@ -161,9 +164,9 @@ export function SettingsShell(props: SettingsShellProps) {
             <div className={styles.headerCopy}>
               <h1>{current?.title}</h1>
             </div>
-            <div className={styles.headerActions} ref={setActionsHost}>
+            <PageToolbar className={styles.headerActions} ref={setActionsHost}>
               {props.actions}
-            </div>
+            </PageToolbar>
           </header>
           <SettingsPageActionsHost.Provider value={actionsHost}>
             <div
@@ -249,7 +252,7 @@ function useSettingsFocus(
       content.current
         ?.closest('section[data-settings-shell]')
         ?.querySelector<HTMLElement>('input[type="search"]')
-        ?.focus();
+        ?.focus({ preventScroll: true });
     }
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -267,7 +270,7 @@ function useSettingsFocus(
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
   }, [open, content]);
 }

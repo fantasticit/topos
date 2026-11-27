@@ -82,7 +82,7 @@ export function SidebarPluginNavigation(props: {
             aria-current={overflowActive ? 'page' : undefined}
             aria-haspopup="menu"
             aria-expanded={open}
-            icon={<DotsThree size={18} weight="bold" />}
+            icon={<DotsThree size={15} />}
           >
             {props.collapsed ? undefined : '更多'}
           </Button>
