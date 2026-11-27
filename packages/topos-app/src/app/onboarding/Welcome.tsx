@@ -1,4 +1,4 @@
-import { ActionButton } from '@topos/ui/v6.js';
+import { Button } from 'antd';
 const wordmark = new URL('../../assets/meyli/logos/meyli-wordmark-forest.svg', import.meta.url)
   .href;
 const darkWordmark = new URL('../../assets/meyli/logos/meyli-wordmark-cream.svg', import.meta.url)
@@ -15,9 +15,9 @@ export function Welcome(props: { onStart(): void; onExit(): void }) {
       data-tauri-drag-region
     >
       <header>
-        <ActionButton emphasis="tool" onClick={props.onExit}>
+        <Button type="text" onClick={props.onExit}>
           直接进入工作
-        </ActionButton>
+        </Button>
       </header>
       <div className={styles.content}>
         <div className={styles.wordmark}>
@@ -32,9 +32,9 @@ export function Welcome(props: { onStart(): void; onExit(): void }) {
         <p>
           带上需要的资料，描述希望完成的工作。任务按工作区组织，需要判断或授权时会停下来等待您的确认。
         </p>
-        <ActionButton autoFocus emphasis="primary" onClick={props.onStart}>
+        <Button autoFocus type="primary" onClick={props.onStart}>
           开始使用
-        </ActionButton>
+        </Button>
       </div>
       <footer>资料保存在本机。您可以随时创建和切换工作区。</footer>
     </section>
@@ -57,9 +57,9 @@ export function OnboardingReady(props: { workspace: string; model: string; onFin
           <dt>模型</dt>
           <dd>{props.model}</dd>
         </dl>
-        <ActionButton autoFocus emphasis="primary" onClick={props.onFinish}>
+        <Button autoFocus type="primary" onClick={props.onFinish}>
           开始工作
-        </ActionButton>
+        </Button>
       </div>
     </section>
   );

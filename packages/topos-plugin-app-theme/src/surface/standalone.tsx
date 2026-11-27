@@ -40,7 +40,7 @@ import {
   type SurfaceOverlayPatch,
 } from './theme-pack.js';
 import { saveAndInstallThemePack } from './theme-install.js';
-import { SchemeSection, ThemeCatalog } from './theme-catalog.js';
+import { ThemeCatalog } from './theme-catalog.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -169,7 +169,6 @@ function AppearanceSurface(props: {
             {error}
           </div>
         )}
-        <SchemeSection current={current} apply={apply} />
         <ThemeCatalog
           client={props.client}
           current={current}

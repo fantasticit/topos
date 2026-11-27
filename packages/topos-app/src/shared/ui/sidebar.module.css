@@ -222,10 +222,6 @@
   transition: transform var(--motion);
 }
 
-.sectionChevronCollapsed {
-  transform: rotate(-90deg);
-}
-
 .taskSectionBody {
   display: flex;
   flex-direction: column;
@@ -651,6 +647,7 @@
 }
 
 .footer {
+  flex-direction: column;
   margin-top: auto;
   display: flex;
   gap: 8px;
@@ -658,7 +655,7 @@
   justify-content: space-between;
   flex: none;
   padding: 8px 0 0;
-  border-top: 1px solid hsl(var(--border));
+  border-top: 0;
 }
 
 .sider[data-collapsed='false'] .footer :global(.ant-btn) {
@@ -792,9 +789,28 @@
   gap: 2px;
   align-items: flex-start;
 }
-.footer > :global(.ant-btn) {
-  height: auto;
-  min-height: 48px;
+.identityCard {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-pill);
+  background: var(--settings-card-surface);
+}
+.identityCard > :global(.ant-btn):first-child {
+  height: 40px;
+  justify-content: flex-start;
+  padding-inline: 6px;
+}
+.identityCard > .identityAction:global(.ant-btn) {
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+  padding: 0;
 }

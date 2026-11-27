@@ -1136,3 +1136,19 @@ html[data-bg-image='on']::after {
   --tone-green: 116 26% 73%;
   --tone-amber: 36 66% 72%;
 }
+
+/* 设置卡片与工作面分层；缩略图使用固定的配色语义，不随当前档位反转。 */
+:root {
+  --fs-settings-back: calc(12rem / 7);
+  --settings-card-surface: color-mix(in srgb, hsl(var(--card)) 96%, hsl(var(--foreground)));
+  --preview-light-canvas: hsl(0 0% 97%);
+  --preview-light-sidebar: hsl(0 0% 91%);
+  --preview-light-ink: hsl(0 0% 18%);
+  --preview-light-field: hsl(0 0% 100%);
+  --preview-light-line: hsl(0 0% 84%);
+  --preview-dark-canvas: hsl(0 0% 9%);
+  --preview-dark-sidebar: hsl(0 0% 14%);
+  --preview-dark-ink: hsl(0 0% 78%);
+  --preview-dark-field: hsl(0 0% 12%);
+  --preview-dark-line: hsl(0 0% 23%);
+}

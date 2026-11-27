@@ -10,7 +10,7 @@
   margin: 0 auto;
 }
 .launchpad :global(.tiptap) {
-  min-height: 112px;
+  min-height: 80px;
 }
 
 .transcript {

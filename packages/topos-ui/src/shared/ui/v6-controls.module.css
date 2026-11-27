@@ -55,7 +55,7 @@
 .rows {
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: var(--surface-solid, hsl(var(--card)));
+  background: var(--settings-card-surface);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;

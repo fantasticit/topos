@@ -1,26 +1,23 @@
 import { ThemeImportDialog } from './ThemeImportDialog.js';
 import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import { Upload } from 'antd';
+import { Select, Upload } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { themePackFromImage } from './image-theme.js';
 import type { SurfaceAppearance, SurfaceThemePack } from './model.js';
-import { ThemePreview } from './theme-preview.js';
 
 export function SchemeSection(props: {
   readonly current: SurfaceAppearance;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
-    <SettingsGroup title="主题与模式" id="scheme">
-      <SettingsRow title="颜色模式" description="使用浅色、深色或跟随系统。">
-        <div className="scheme-grid">
-          <SchemeOption scheme="light" current={props.current} apply={props.apply} />
-          <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
-          <SchemeOption scheme="system" current={props.current} apply={props.apply} />
-        </div>
-      </SettingsRow>
-    </SettingsGroup>
+    <SettingsRow title="显示模式">
+      <div className="scheme-grid">
+        <SchemeOption scheme="light" current={props.current} apply={props.apply} />
+        <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
+        <SchemeOption scheme="system" current={props.current} apply={props.apply} />
+      </div>
+    </SettingsRow>
   );
 }
 
@@ -48,15 +45,14 @@ function SchemeOption(props: {
       }
     >
       <span className="scheme-content">
-        <span className="scheme-preview" data-scheme-preview={props.scheme} aria-hidden>
-          <span className="scheme-side" />
-          <span className="scheme-body">
-            <span className="scheme-bar" />
-            <span className="scheme-cardlet">
-              <i />
-              <i />
-              <i />
-            </span>
+        <span className="scheme-preview-frame" aria-hidden>
+          <span className="scheme-preview">
+            <ModeThumbnail dark={props.scheme === 'dark'} />
+            {props.scheme === 'system' ? (
+              <span className="scheme-split">
+                <ModeThumbnail dark />
+              </span>
+            ) : null}
           </span>
         </span>
         <span className="scheme-name">{label}</span>
@@ -80,48 +76,29 @@ export function ThemeCatalog(props: {
       .then(() => props.onRemove(pack.id))
       .catch(() => props.onError('主题未能删除。请重试；若问题持续，请联系管理员。'));
   };
+  const selected = props.packs.find((pack) => pack.id === props.current.themeId);
   return (
-    <section data-theme-section="catalog">
-      <div className="section-heading">
-        <h2>样式</h2>
+    <SettingsGroup title="主题" id="scheme">
+      <SettingsRow title="主题">
+        <Select
+          className="theme-select"
+          aria-label="主题"
+          value={props.current.themeId}
+          options={props.packs.map((pack) => ({ value: pack.id, label: pack.name }))}
+          onChange={(themeId) => props.apply({ themeId })}
+        />
+      </SettingsRow>
+      <SchemeSection current={props.current} apply={props.apply} />
+      <SettingsRow title="本地主题">
         <ThemeImportDialog install={props.install} />
-      </div>
-      <div className="theme-grid" data-theme-catalog>
-        {props.packs.map((pack) => {
-          const active = pack.id === props.current.themeId;
-          return (
-            <div className="theme-card" data-active={String(active)} key={pack.id}>
-              <Button
-                emphasis="tool"
-                className="theme-pick"
-                data-theme-option={pack.id}
-                aria-pressed={active}
-                onClick={() => props.apply({ themeId: pack.id })}
-              >
-                <span className="theme-card-content">
-                  <ThemePreview pack={pack} />
-                  <span className="theme-meta">
-                    <span className="theme-name">{pack.name}</span>
-                  </span>
-                </span>
-              </Button>
-              {pack.origin === 'user' ? (
-                <Button
-                  emphasis="tool"
-                  size="small"
-                  className="theme-remove"
-                  aria-label={`删除主题 ${pack.name}`}
-                  onClick={() => remove(pack)}
-                >
-                  删除
-                </Button>
-              ) : null}
-            </div>
-          );
-        })}
         <ImageThemeUpload scheme={props.current.scheme} install={props.install} />
-      </div>
-    </section>
+        {selected?.origin === 'user' ? (
+          <Button emphasis="tool" onClick={() => remove(selected)}>
+            删除主题
+          </Button>
+        ) : null}
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 
@@ -130,7 +107,7 @@ function ImageThemeUpload(props: {
   readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
 }) {
   return (
-    <div className="theme-upload" data-theme-create-from-image>
+    <div data-theme-create-from-image>
       <Upload
         accept="image/*"
         maxCount={1}
@@ -144,11 +121,30 @@ function ImageThemeUpload(props: {
           return false;
         }}
       >
-        <span className="theme-upload-hit">
-          <i aria-hidden />
-          <span>从图片创建</span>
-        </span>
+        <Button>从图片创建</Button>
       </Upload>
     </div>
+  );
+}
+
+/** 完整窗口分别绘制，系统预览裁切深色那一半，避免透明遮罩破坏内容层级。 */
+function ModeThumbnail(props: { readonly dark: boolean }) {
+  return (
+    <span className="mode-thumbnail" data-preview-tone={props.dark ? 'dark' : 'light'}>
+      <span className="mode-sidebar">
+        <i />
+        <b />
+        <b />
+      </span>
+      <span className="mode-bubble" />
+      <span className="mode-lines">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="mode-input">
+        <i />
+      </span>
+    </span>
   );
 }
