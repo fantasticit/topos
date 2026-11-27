@@ -41,7 +41,7 @@ export function InstalledPluginCard(props: {
         onClick={props.onDetail}
       >
         <span className={styles.cardIcon} aria-hidden="true">
-          <Glyph size={24} weight="regular" />
+          <Glyph size={24} />
         </span>
         <span className={styles.copy}>
           <span className={styles.cardHeading}>

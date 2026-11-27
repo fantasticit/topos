@@ -2,7 +2,7 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import styles from '@/features/conversation/ui/transcript/conversation-search.module.css';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { Input } from '@topos/ui/controls.js';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass } from '@topos/ui/icons.js';
 import { useDeferredValue, useMemo, useState } from 'react';
 
 const NO_MATCHES: readonly GuiRow[] = [];

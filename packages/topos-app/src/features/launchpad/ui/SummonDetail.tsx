@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from '@topos/ui/controls.js';
-import { PencilSimple, Sparkle } from '@phosphor-icons/react';
+import { PenLine as PencilSimple, Sparkles as Sparkle } from '@topos/ui/icons.js';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';

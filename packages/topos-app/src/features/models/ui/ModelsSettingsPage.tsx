@@ -3,16 +3,16 @@ import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
-  CaretDown,
+  ChevronDown as CaretDown,
   Plus,
-  FileArrowUp,
-  Desktop,
+  FileUp as FileArrowUp,
+  Monitor as Desktop,
   Cloud,
-  PlugsConnected,
-  Stack,
-  WarningCircle,
+  PlugZap as PlugsConnected,
+  Layers as Stack,
+  CircleAlert as WarningCircle,
   CircleDashed,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';

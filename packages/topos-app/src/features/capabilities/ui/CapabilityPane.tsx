@@ -1,6 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Switch, Tooltip } from '@topos/ui/v6.js';
-import { Lock } from '@phosphor-icons/react';
+import { LockKeyhole as Lock } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';

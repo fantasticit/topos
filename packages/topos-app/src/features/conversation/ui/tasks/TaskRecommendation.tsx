@@ -1,7 +1,7 @@
 import { describeTaskFailure } from '../../model/task-error.js';
 import { t } from '@/shared/i18n/locale.js';
 import { Button, Popover, Space } from 'antd';
-import { Sparkle } from '@phosphor-icons/react';
+import { Sparkles as Sparkle } from '@topos/ui/icons.js';
 import { useEffect, useRef, useState } from 'react';
 import type { ComposerInputTicket } from '@topos/plugin-contract';
 import { useComposerAddress } from '../composer/composer-address.js';

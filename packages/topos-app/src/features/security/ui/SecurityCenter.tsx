@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Alert } from 'antd';
 import { ActionButton as Button, ChoiceStrip } from '@topos/ui/v6.js';
-import { FileText, ListChecks, ShieldCheck, Sliders } from '@phosphor-icons/react';
+import { FileText, ListChecks, ShieldCheck, SlidersVertical as Sliders } from '@topos/ui/icons.js';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { ApprovalRule, SecurityAuditPage, SecurityAuditQuery } from '@topos/core/protocol';

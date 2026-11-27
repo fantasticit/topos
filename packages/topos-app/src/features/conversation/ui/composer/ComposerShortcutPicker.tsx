@@ -1,6 +1,6 @@
 import { Popover, Radio, Space } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { CaretDown } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { platformModifierLabel } from '@/features/preferences/index.js';

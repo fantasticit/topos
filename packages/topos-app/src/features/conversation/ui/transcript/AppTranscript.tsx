@@ -1,7 +1,7 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
-import { Terminal, Warning } from '@phosphor-icons/react';
+import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
-import { FolderOpen, Plus } from '@phosphor-icons/react';
+import { FolderOpen, Plus } from '@topos/ui/icons.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal.js';
 import styles from './workspace-center.module.css';

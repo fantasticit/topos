@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Input } from '../../../illustrated/controls.js';
-import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass, X } from '../../../icons.js';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { cx } from '../../../shared/lib/cx.js';

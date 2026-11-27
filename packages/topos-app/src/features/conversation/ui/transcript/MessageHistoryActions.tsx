@@ -2,13 +2,13 @@ import { describeTaskFailure, TaskUiError } from '../../model/task-error.js';
 import { t } from '@/shared/i18n/locale.js';
 import { Button, Dropdown, Checkbox, Input, Space } from 'antd';
 import {
-  DotsThree,
+  Ellipsis as DotsThree,
   GitBranch,
   Image,
-  PencilSimple,
-  Trash,
-  ArrowCounterClockwise,
-} from '@phosphor-icons/react';
+  PenLine as PencilSimple,
+  Trash2 as Trash,
+  RotateCcw as ArrowCounterClockwise,
+} from '@topos/ui/icons.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { useTaskRequest } from '../tasks/task-session-context.js';

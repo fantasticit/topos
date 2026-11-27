@@ -1,5 +1,5 @@
 import { TaskComposerTools } from '@/features/conversation/index.js';
-import { X } from '@phosphor-icons/react';
+import { X } from '@topos/ui/icons.js';
 import type { SurfaceReport } from '@topos/plugin-contract';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';

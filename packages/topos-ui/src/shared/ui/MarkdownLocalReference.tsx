@@ -1,4 +1,4 @@
-import { FileImage, FileText } from '@phosphor-icons/react';
+import { FileImage, FileText } from '../../icons.js';
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { localReferencePathOf } from '../lib/local-reference-path.js';

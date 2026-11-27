@@ -28,7 +28,7 @@ import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
  */
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { Button } from '@topos/ui/controls.js';
-import { Scroll } from '@phosphor-icons/react';
+import { Scroll } from '@topos/ui/icons.js';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import type { SessionReplay } from '@topos/core/observability';

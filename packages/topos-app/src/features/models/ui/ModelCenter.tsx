@@ -2,7 +2,7 @@ import { Alert, Dropdown } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { Button } from '@topos/ui/controls.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
-import { Plus, DotsThree, PlugsConnected } from '@phosphor-icons/react';
+import { Plus, Ellipsis as DotsThree, PlugZap as PlugsConnected } from '@topos/ui/icons.js';
 import { useCallback, useState } from 'react';
 
 import {

@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { Check, Copy } from '@phosphor-icons/react';
+import { Check, Copy } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { copyToClipboard } from '@/shared/lib/clipboard.js';

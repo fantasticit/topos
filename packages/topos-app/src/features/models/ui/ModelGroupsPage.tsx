@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input } from 'antd';
-import { Plus } from '@phosphor-icons/react';
+import { Plus } from '@topos/ui/icons.js';
 import { ActionButton, DangerConfirmation, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';

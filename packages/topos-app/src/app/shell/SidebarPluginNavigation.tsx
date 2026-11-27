@@ -1,6 +1,6 @@
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { DotsThree } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MainRoute } from '@/app/routing/nav.js';

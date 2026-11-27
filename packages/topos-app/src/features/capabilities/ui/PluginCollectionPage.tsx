@@ -2,7 +2,14 @@ import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
 import { Select } from 'antd';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
-import { CaretDown, Package, Plug, Plus, PuzzlePiece, UploadSimple } from '@phosphor-icons/react';
+import {
+  ChevronDown as CaretDown,
+  Package,
+  Plug,
+  Plus,
+  Puzzle as PuzzlePiece,
+  Upload as UploadSimple,
+} from '@topos/ui/icons.js';
 import { ActionButton, AnchoredMenu, CollectionShell } from '@topos/ui/v6.js';
 import { useCallback, useState } from 'react';
 import {

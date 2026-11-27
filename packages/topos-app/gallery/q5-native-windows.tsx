@@ -1,5 +1,10 @@
 import { useContext, useEffect, useState } from 'react';
-import { ArrowSquareOut, ArrowsClockwise, Columns, StopCircle } from '@phosphor-icons/react';
+import {
+  ExternalLink as ArrowSquareOut,
+  RefreshCw as ArrowsClockwise,
+  Columns2 as Columns,
+  CircleStop as StopCircle,
+} from '@topos/ui/icons.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import {
   Alert,

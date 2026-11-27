@@ -1,4 +1,4 @@
-import { Files, ListChecks, Scales } from '@phosphor-icons/react';
+import { Files, ListChecks, Scale as Scales } from '@topos/ui/icons.js';
 import avatar from '@/assets/meyli/meyli-avatar-128.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';

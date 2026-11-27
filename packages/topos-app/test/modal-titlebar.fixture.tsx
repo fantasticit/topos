@@ -1,4 +1,4 @@
-import { X } from '@phosphor-icons/react';
+import { X } from '@topos/ui/icons.js';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 

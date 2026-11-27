@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Dropdown } from 'antd';
-import { DotsThree, Plus } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree, Plus } from '@topos/ui/icons.js';
 import { parseSidebarSection, type PluginSidebarSectionData } from '@topos/plugin-contract';
 import {
   activeCatalogSurfaces,

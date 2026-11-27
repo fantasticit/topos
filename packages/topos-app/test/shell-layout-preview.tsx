@@ -1,4 +1,9 @@
-import { ChatCircleDots, Files, NotePencil, Plug } from '@phosphor-icons/react';
+import {
+  MessageCircleMore as ChatCircleDots,
+  Files,
+  SquarePen as NotePencil,
+  Plug,
+} from '@topos/ui/icons.js';
 import { Button, ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 

@@ -1,6 +1,6 @@
 import { t } from '@/shared/i18n/locale.js';
 import { Button, Checkbox, Dropdown, Empty, Input, Radio, Select, Space, Spin, Tag } from 'antd';
-import { DotsThree } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useState } from 'react';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { useTaskRequest } from './task-session-context.js';

@@ -67,7 +67,7 @@ export function antdTheme(
        * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和
        * 底下的内容糊成一片（`boxShadowSecondary` 是 Modal / Drawer 那一档用的）。
        */
-      boxShadow: dark ? '0 6px 16px rgba(0, 0, 0, 0.5)' : '0 6px 16px rgba(0, 0, 0, 0.08)',
+      boxShadow: dark ? '0 4px 16px rgba(0, 0, 0, 0.5)' : '0 4px 16px rgba(0, 0, 0, 0.15)',
       boxShadowSecondary: dark
         ? '0 22px 54px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.4)'
         : '0 18px 48px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06)',
@@ -119,6 +119,11 @@ function componentTokens(
     },
     Select: {
       colorBgContainer: surface.solidCard ?? surface.card,
+      borderRadius: 9999,
+      borderRadiusLG: 12,
+      optionHeight: 32,
+      optionFontSize: 14,
+      optionPadding: '6px 8px',
       optionSelectedBg: surface.fill,
       optionSelectedColor: surface.foreground,
       optionActiveBg: surface.fillHover,
@@ -127,19 +132,7 @@ function componentTokens(
       hoverBorderColor: surface.border,
       activeOutlineColor: 'transparent',
     },
-    Input: {
-      colorBgContainer: surface.solidCard ?? surface.card,
-      borderRadius: 9999,
-      borderRadiusSM: 9999,
-      borderRadiusLG: 9999,
-      controlHeightSM: 32,
-      fontSize: (typeSize * 13) / 14,
-      fontSizeSM: (typeSize * 12) / 14,
-      fontSizeLG: typeSize,
-      hoverBorderColor: surface.border,
-      activeBorderColor: surface.border,
-      activeShadow: 'none',
-    },
+    Input: inputTokens(surface, typeSize),
     Modal: {
       contentBg: surface.solidCard ?? surface.card,
       headerBg: surface.solidCard ?? surface.card,
@@ -149,7 +142,9 @@ function componentTokens(
     },
     Dropdown: {
       colorBgElevated: surface.solidCard ?? surface.card,
-      borderRadiusLG: 14,
+      borderRadiusLG: 12,
+      paddingBlock: 6,
+      fontSize: 14,
     },
     /*
      * **卡片是内容层，壁纸档下不自己刷底。**
@@ -173,27 +168,20 @@ function componentTokens(
     },
     Popover: {
       colorBgElevated: surface.solidCard ?? surface.card,
-      borderRadiusLG: 14,
+      borderRadiusLG: 12,
     },
     Tooltip: {
-      borderRadius: 8,
-      /*
-       * **底色与文字交还给 antd**（只改圆角）。
-       *
-       * 这里此前压着 `colorBgSpotlight: surface.card` 与
-       * `colorTextLightSolid: surface.foreground`，理由是"提示框采用普通实色表面"
-       * ——那是当初把整套浮层改成实色时顺手改的，而**提示条不属于那一类**。
-       *
-       * 后果实测：亮色档底 `rgb(255,255,255)`、字 `rgb(26,26,30)`，提示条成了一张
-       * 小白卡片；暗色档底 `rgb(26,26,30)`，与页面背景逐值相同，等于看不见。
-       *
-       * 提示条是这一屏**唯一刻意反色**的浮层：它靠与底下界面相反的明度把自己拔出来，
-       * 而不是靠一圈边与一层影。把它归进"和别的浮层同一种表面"，就是把它唯一的分离
-       * 手段拿走。`colorBgSpotlight` 是 antd 专门为它留的那一格，让那一格自己说话。
-       */
+      borderRadius: 12,
+      fontSize: 13,
+      paddingSM: 10,
+      paddingXS: 6,
+      colorBgSpotlight: surfaceOf('light').foreground,
+      colorTextLightSolid: surfaceOf('light').card,
     },
     Tag: {
-      borderRadiusSM: 8,
+      borderRadiusSM: 9999,
+      fontSizeSM: 11,
+      lineHeightSM: 18 / 11,
     },
     /*
      * **表格贴着窗口走，表头那两个角是方的。**
@@ -255,6 +243,23 @@ function buttonTokens(surface: Surface, typeSize: number): NonNullable<Component
     fontSizeSM: (typeSize * 13) / 14,
     fontSizeLG: (typeSize * 13) / 14,
     fontWeight: 500,
+    controlHeightSM: 28,
+    controlHeight: 32,
+    controlHeightLG: 36,
+    paddingInline: 24,
+    paddingInlineSM: 12,
+    contentFontSize: 13,
+    defaultBg: surface.solidCard ?? surface.card,
+    defaultColor: surface.foreground,
+    defaultBorderColor: surface.border,
+    defaultHoverBg: surface.fillHover,
+    defaultHoverColor: surface.foreground,
+    defaultHoverBorderColor: surface.border,
+    defaultActiveBg: surface.fill,
+    defaultActiveColor: surface.foreground,
+    defaultActiveBorderColor: surface.border,
+    defaultShadow: 'none',
+    textHoverBg: surface.fillHover,
     primaryShadow: 'none',
   };
 }
@@ -348,5 +353,23 @@ function segmentedTokens(surface: Surface, typeSize: number): NonNullable<Compon
     itemHoverBg: surface.designRoles?.['segmented-hover-bg'] ?? surface.fillHover,
     itemSelectedBg: surface.designRoles?.['segmented-selected-bg'] ?? surface.card,
     itemSelectedColor: surface.foreground,
+  };
+}
+
+function inputTokens(surface: Surface, typeSize: number): NonNullable<Components['Input']> {
+  return {
+    colorBgContainer: surface.solidCard ?? surface.card,
+    borderRadius: 9999,
+    borderRadiusSM: 9999,
+    borderRadiusLG: 9999,
+    controlHeightSM: 32,
+    fontSize: (typeSize * 13) / 14,
+    fontSizeSM: (typeSize * 12) / 14,
+    fontSizeLG: typeSize,
+    hoverBorderColor: surface.border,
+    activeBorderColor: surface.border,
+    paddingInline: 16,
+    paddingInlineSM: 12,
+    activeShadow: `inset 0 0 0 2px ${surface.border}`,
   };
 }

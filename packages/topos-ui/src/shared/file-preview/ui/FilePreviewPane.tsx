@@ -1,5 +1,5 @@
 import { Button } from '../../../illustrated/controls.js';
-import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
+import { Download as DownloadSimple, FolderOpen, X } from '../../../icons.js';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { appMessage } from '../../ui/app-statics.js';
 

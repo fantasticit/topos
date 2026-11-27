@@ -1,6 +1,12 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from '@topos/ui/controls.js';
-import { CaretRight, Plus, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
+import {
+  ChevronRight as CaretRight,
+  Plus,
+  Puzzle as PuzzlePiece,
+  Bot as Robot,
+  UsersRound as UsersThree,
+} from '@topos/ui/icons.js';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkle, GitBranch, ChatText } from '@phosphor-icons/react';
+import { Sparkles as Sparkle, GitBranch, MessageSquare as ChatText } from '@topos/ui/icons.js';
 import helpStyles from './help-center.module.css';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SystemPageProps } from '../model/system-page.js';

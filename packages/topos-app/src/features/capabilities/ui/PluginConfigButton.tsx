@@ -1,6 +1,6 @@
 import { Tooltip } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { Sliders } from '@phosphor-icons/react';
+import { SlidersVertical as Sliders } from '@topos/ui/icons.js';
 import { useId } from 'react';
 
 import rowAction from '@/shared/ui/row-action.module.css';

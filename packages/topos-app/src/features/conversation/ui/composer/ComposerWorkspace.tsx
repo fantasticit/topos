@@ -1,12 +1,12 @@
 import { Button, Input } from '@topos/ui/controls.js';
 import {
-  CaretDown,
-  CaretUp,
+  ChevronDown as CaretDown,
+  ChevronUp as CaretUp,
   Folder,
   FolderOpen,
-  MagnifyingGlass,
+  Search as MagnifyingGlass,
   Plus,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';

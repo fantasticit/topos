@@ -1,4 +1,4 @@
-import { MagnifyingGlass, Sliders } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass, SlidersVertical as Sliders } from '../../../icons.js';
 import { Button, Input } from '../../../illustrated/controls.js';
 import type { ReactNode } from 'react';
 

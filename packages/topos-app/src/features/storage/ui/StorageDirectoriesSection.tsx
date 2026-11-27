@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Tag } from 'antd';
-import { Folder, Info, CaretRight } from '@phosphor-icons/react';
+import { Folder, Info, ChevronRight as CaretRight } from '@topos/ui/icons.js';
 import { ActionButton, EditorDialog, SettingsGroup, SettingsRow, TextField } from '@topos/ui/v6.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 import type { DirectoryKind, StoragePort, StoragePreferences } from '../model/types.js';

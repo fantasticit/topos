@@ -2,15 +2,15 @@ import { SidebarTaskFilter } from './SidebarTaskFilter.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
-  Gear,
+  Settings as Gear,
   Info,
   ListChecks,
-  MagnifyingGlass,
+  Search as MagnifyingGlass,
   Plus,
-  PlusCircle,
-  SquaresFour,
-  UserCircle,
-} from '@phosphor-icons/react';
+  CirclePlus as PlusCircle,
+  Blocks as SquaresFour,
+  CircleUserRound as UserCircle,
+} from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
 import type { ReactNode } from 'react';

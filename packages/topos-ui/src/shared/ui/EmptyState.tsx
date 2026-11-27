@@ -1,4 +1,4 @@
-import { Tray } from '@phosphor-icons/react';
+import { Inbox as Tray } from '../../icons.js';
 import type { ReactNode } from 'react';
 
 import { cx } from '../lib/cx.js';

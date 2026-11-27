@@ -6,15 +6,15 @@ import { App as AntdApp, ConfigProvider, Select, Space, Alert, theme } from 'ant
 import {
   SlidersHorizontal,
   Palette,
-  Sparkle,
-  SquaresFour,
+  Sparkles as Sparkle,
+  Blocks as SquaresFour,
   Star,
   Database,
-  DownloadSimple,
+  Download as DownloadSimple,
   ChartLine,
-  Question,
+  CircleHelp as Question,
   Info,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import {
   loadPreviewScenes,
   selectedPreview,

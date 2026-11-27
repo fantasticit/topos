@@ -1,6 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Input } from '@topos/ui/controls.js';
-import { FolderOpen, X } from '@phosphor-icons/react';
+import { FolderOpen, X } from '@topos/ui/icons.js';
 import { useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 

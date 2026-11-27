@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { AppShell } from '@/app/shell/AppShell.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { Code, FolderOpen, Monitor, CircleHalf } from '@phosphor-icons/react';
+import { Code, FolderOpen, Monitor, CircleHelp as CircleHalf } from '@topos/ui/icons.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { initialState } from '@/app/composition/app-state.js';

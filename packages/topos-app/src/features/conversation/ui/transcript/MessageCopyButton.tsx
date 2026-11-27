@@ -1,6 +1,6 @@
 import { MessageHistoryActions } from './MessageHistoryActions.js';
 import { Button } from '@topos/ui/controls.js';
-import { Check, Copy, Warning } from '@phosphor-icons/react';
+import { Check, Copy, TriangleAlert as Warning } from '@topos/ui/icons.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';

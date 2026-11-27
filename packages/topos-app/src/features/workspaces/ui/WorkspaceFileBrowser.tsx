@@ -1,12 +1,12 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import {
-  ArrowClockwise,
+  RotateCw as ArrowClockwise,
   Folder,
   FolderOpen,
-  MagnifyingGlass,
-  Warning,
+  Search as MagnifyingGlass,
+  TriangleAlert as Warning,
   X,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@topos/ui/controls.js';
 

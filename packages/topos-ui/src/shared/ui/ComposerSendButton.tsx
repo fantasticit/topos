@@ -1,6 +1,6 @@
 import { Tooltip } from 'antd';
 import { Button } from '../../illustrated/controls.js';
-import { ArrowUp } from '@phosphor-icons/react';
+import { ArrowUp } from '../../icons.js';
 
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,

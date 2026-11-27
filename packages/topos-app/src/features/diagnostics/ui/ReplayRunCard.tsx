@@ -1,12 +1,12 @@
 import { Button } from '@topos/ui/controls.js';
 import {
-  CaretRight,
-  CheckCircle,
-  Prohibit,
-  Question,
-  Warning,
-  XCircle,
-} from '@phosphor-icons/react';
+  ChevronRight as CaretRight,
+  CircleCheck as CheckCircle,
+  Ban as Prohibit,
+  CircleHelp as Question,
+  TriangleAlert as Warning,
+  CircleX as XCircle,
+} from '@topos/ui/icons.js';
 import { useId, useState } from 'react';
 
 import type { SessionReplayRun } from '@topos/core/observability';

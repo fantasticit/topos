@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { Archive } from '@phosphor-icons/react';
+import { Archive } from '@topos/ui/icons.js';
 import { memo } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';

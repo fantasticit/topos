@@ -1,7 +1,7 @@
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { ActionButton, ChoiceStrip, CollectionShell, Switch } from '@topos/ui/v6.js';
-import { DotsThree } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useState } from 'react';
 import type { ModelSettings } from '../model/model-management.js';
 
@@ -371,7 +371,7 @@ function RowMenu(props: {
         className={styles.rowMore ?? ''}
         aria-label={`${model.displayName} 的更多操作`}
         data-model-more={model.id}
-        icon={<DotsThree size={16} weight="bold" aria-hidden="true" />}
+        icon={<DotsThree size={16} aria-hidden="true" />}
       />
     </Dropdown>
   );

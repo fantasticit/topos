@@ -2,7 +2,7 @@ import { TaskUiError } from '../../model/task-error.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { t } from '@/shared/i18n/locale.js';
 import { Button, DatePicker, Select, Space } from 'antd';
-import { Clock } from '@phosphor-icons/react';
+import { Clock } from '@topos/ui/icons.js';
 import { useEffect, useState } from 'react';
 import { SidebarSessionRow } from '../SidebarSessionRow.js';
 import { useTaskRequest } from './task-session-context.js';

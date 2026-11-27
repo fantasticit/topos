@@ -1,6 +1,11 @@
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { Button } from '@topos/ui/controls.js';
-import { ArrowsClockwise, CheckCircle, Question, XCircle } from '@phosphor-icons/react';
+import {
+  RefreshCw as ArrowsClockwise,
+  CircleCheck as CheckCircle,
+  CircleHelp as Question,
+  CircleX as XCircle,
+} from '@topos/ui/icons.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { RunDetail, SessionReplay } from '@topos/core/observability';

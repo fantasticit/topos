@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { XCircle } from '@phosphor-icons/react';
+import { CircleX as XCircle } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { BRAND_NAME } from '../../../shared/lib/brand.js';

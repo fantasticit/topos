@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { CopySimple, Minus, Square, X } from '@phosphor-icons/react';
+import { Copy as CopySimple, Minus, Square, X } from '@topos/ui/icons.js';
 import { createPortal } from 'react-dom';
 
 import {

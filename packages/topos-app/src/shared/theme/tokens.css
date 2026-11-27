@@ -318,20 +318,7 @@
   --hit-pointer: 32px;
   --hit-touch: 44px;
 
-  /*
-   * **图标的权重不是 CSS token。**
-   *
-   * 苹果平台上图标是**字的一部分**：SF Symbols 与 SF 字体同源，九档字重、三种尺寸。
-   * **SF Symbols 本身不能用**——它的许可只允许用于 Apple 平台的 App 界面，不得嵌入
-   * 其他平台分发，而本产品跑在 webview 里、还要出 Windows 包。
-   *
-   * 选用 Phosphor 正是因为它在结构上最接近：六档字重加 `fill` 变体。
-   * 而权重由组件的 `weight` 属性给，不是 CSS——这里曾经有过两个 `--icon-stroke*`
-   * token，配合 `stroke-width` 规则调 lucide 的描边；Phosphor 是 fill-based，
-   * 那套东西一行都不生效，所以连 token 一起撤掉，不留误导。
-   *
-   * 全局默认在 `App.tsx` 的 `IconContext.Provider`。
-   */
+  /* 图标由 @topos/ui/icons.js 统一尺寸与描边。 */
 
   /*
    * **浮层的表面**：底、边、影，外加三档尺寸。
