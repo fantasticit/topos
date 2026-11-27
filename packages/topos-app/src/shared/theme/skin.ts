@@ -111,10 +111,10 @@ function nativeStyleOf(
 }
 
 export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
-  accent: '#1B1B1F',
-  secondary: '#6E6E78',
+  accent: '#2E4939',
+  secondary: '#4F5B49',
   surface: '#FFFFFF',
-  text: '#1B1B1F',
+  text: '#202823',
 });
 
 export const NATIVE_STYLES: readonly SkinManifest[] = [
@@ -290,6 +290,7 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   const text = parseHex(colors.text);
   return {
     ...roles,
+    solidCard: `hsl(${rgbToChannel(surface)})`,
     subtle: `hsl(${channels.subtle})`,
     /*
      * 弱底由**表面色混文字色**得到，而不是让组件库从主色派生：皮肤的主色是从图里
