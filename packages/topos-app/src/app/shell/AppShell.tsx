@@ -1,3 +1,4 @@
+import { useShellContributions } from './shell-contributions.js';
 import styles from '@/shared/ui/layout.module.css';
 import { Layout } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -24,6 +25,7 @@ export const SIDEBAR_WIDTH = 236;
 export interface AppShellProps {
   readonly scheme: 'light' | 'dark';
   readonly connected: boolean;
+  readonly settingsOpen?: boolean;
   readonly sidebarCollapsed: boolean;
   readonly compactViewport: boolean;
   readonly compactSidebarOpen: boolean;
@@ -34,6 +36,7 @@ export interface AppShellProps {
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
+  const contributions = useShellContributions();
   /* Sider 收的是数值 prop；关闭态由 WindowChrome 统一给出零宽。 */
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
@@ -50,8 +53,9 @@ export function AppShell(props: AppShellProps) {
     >
       <div className={styles.shellTitlebar} data-shell-titlebar="true" data-tauri-drag-region>
         {props.titlebarTools}
+        {contributions.titlebar}
       </div>
-      <Layout hasSider className={styles.frame}>
+      <Layout hasSider className={styles.frame} inert={props.settingsOpen === true}>
         <Layout.Sider
           className={styles.responsiveSider}
           data-compact-viewport={String(props.compactViewport)}

@@ -11,7 +11,7 @@
 //! ——但停法换了。曾经有一轮它连这一样也没有（配的是"关掉应用之后后台作业继续跑"），
 //! 后果是没有任何普通用户够得着的动作能停掉后台服务，新版本发布后旧桌面端卸不掉；
 //! 现在后台运行由用户明确控制：普通关窗仍收场；开启「允许锁屏运行」后关窗只隐藏，
-//! 托盘里的「退出小搭」才执行完整收场。理由与停法写在 {@link shutdown} 与
+//! 托盘里的「退出梅莉」才执行完整收场。理由与停法写在 {@link shutdown} 与
 //! {@link request_shutdown} 上。于是那三样东西各有去处：
 //!
 //!  - `spawn_host` → 按需拉起宿主的入口脚本（见 {@link launch_daemon}），
@@ -40,6 +40,7 @@ mod windows_notifications;
 mod native_material_windows;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
+mod tray_icon;
 // 建窗底色只在 Windows 上接线（其余平台的窗口仍由配置建），纯函数在各平台都编译以便 `cargo test`。
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 mod window_background;
@@ -261,7 +262,7 @@ struct Daemon {
   /// 掉后台服务**：壳退出不带走它、关停行的对端被 `Stdio::null()` 掐掉、
   /// `host.shutdown` 要的会话凭证早被旧壳兑走。新版本发布后旧桌面端因此卸不掉。
   ///
-  /// 句柄必须留着，给普通关窗与托盘「退出小搭」提供完整收场。后台模式的关窗不会调用
+  /// 句柄必须留着，给普通关窗与托盘「退出梅莉」提供完整收场。后台模式的关窗不会调用
   /// `shutdown`，因此宿主与壳一起继续运行；用户明确退出时才取走这一格。
   child: Mutex<Option<std::process::Child>>,
   /// 已经有一轮连接在进行中。**只为挡住重入**：页面的重连循环会反复要票，
@@ -342,8 +343,8 @@ fn set_keep_awake(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), 
       .display(false)
       .idle(true)
       .sleep(false)
-      .reason("小搭正在执行后台任务")
-      .app_name("小搭")
+      .reason("梅莉正在执行后台任务")
+      .app_name("梅莉")
       .app_reverse_domain("dev.topos.desktop")
       .create()
       .map_err(|error| error.to_string())?;
@@ -1822,7 +1823,7 @@ enum CloseBehavior {
 /**
  * 关窗时隐藏还是退出。
  *
- * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出小搭」是
+ * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出梅莉」是
  * 应用内**唯一**的退出入口：关窗即隐藏、又没有托盘图标，用户就再也没有办法把这个
  * 进程停下来——单实例回调只解决"回得来吗"，不解决"出得去吗"。
  *
@@ -1864,13 +1865,12 @@ fn reveal_main_window(app: &AppHandle) {
 }
 
 fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
-  let open = MenuItem::with_id(app, "open", "打开小搭", true, None::<&str>)?;
-  let quit = MenuItem::with_id(app, "quit", "退出小搭", true, None::<&str>)?;
+  let open = MenuItem::with_id(app, "open", "打开梅莉", true, None::<&str>)?;
+  let quit = MenuItem::with_id(app, "quit", "退出梅莉", true, None::<&str>)?;
   let menu = Menu::with_items(app, &[&open, &quit])?;
-  let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("小搭");
-  if let Some(icon) = app.default_window_icon() {
-    tray = tray.icon(icon.clone());
-  }
+  let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("梅莉");
+  let theme = app.get_webview_window("main").and_then(|window| window.theme().ok()).unwrap_or(tauri::Theme::Light);
+  tray = tray.icon(tray_icon::image(theme)).icon_as_template(cfg!(target_os = "macos"));
   tray
     .on_menu_event(|app, event| match event.id().as_ref() {
       "open" => show_main_window(app.clone()),
@@ -2025,6 +2025,11 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
+      if let WindowEvent::ThemeChanged(theme) = event {
+        if window.label() == "main" {
+          tray_icon::apply(window.app_handle(), *theme);
+        }
+      }
       #[cfg(target_os = "windows")]
       taskbar_icon::handle_window_event(window, event);
       if matches!(event, WindowEvent::Moved(_)) {

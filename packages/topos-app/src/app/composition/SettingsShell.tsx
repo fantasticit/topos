@@ -1,0 +1,244 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft } from '@phosphor-icons/react';
+import { Button } from '@topos/ui/controls.js';
+import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
+import { EditorDialog } from '@topos/ui/shared/ui/TaskDialogs.js';
+import { openOverlayCount } from '@topos/ui/shared/ui/overlay-registry.js';
+import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
+import type { SettingsPageContext, SettingsPageRegistration } from './settings-registry.js';
+import styles from './app-settings.module.css';
+
+export interface SettingsShellProps {
+  readonly open: boolean;
+  readonly tab: SettingsPane;
+  readonly section?: string | undefined;
+  readonly nav: readonly SettingsNavSection[];
+  readonly pages: readonly SettingsPageRegistration[];
+  readonly notice?: string | undefined;
+  readonly actions?: ReactNode;
+  readonly retained: ReactNode;
+  readonly renderPage: (tab: SettingsPane) => ReactNode;
+  readonly onPick: (tab: SettingsPane) => void;
+  readonly onClose: () => void;
+}
+
+/** 仅保留访问过的页面；不预先挂载所有功能，也不冻结隐藏页面的宿主更新。 */
+export function SettingsShell(props: SettingsShellProps) {
+  const [query, setQuery] = useState('');
+  const [section, setSection] = useState(props.section);
+  const [visited, setVisited] = useState<readonly SettingsPane[]>([]);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const dirty = useRef(new Set<string>());
+  const dirtySetters = useRef(new Map<string, (value: boolean) => void>());
+  const content = useRef<HTMLDivElement>(null);
+  const scroll = useRef(new Map<string, number>());
+  const current = props.nav.flatMap((group) => group.items).find((item) => item.key === props.tab);
+  const navigate = (tab: SettingsPane, anchor?: string) => {
+    if (content.current !== null) {
+      scroll.current.set(props.tab, content.current.scrollTop);
+    }
+    props.onPick(tab);
+    setSection(anchor);
+  };
+  const guarded = (action: () => void) => {
+    if (dirty.current.size > 0) {
+      setPending(() => action);
+    } else {
+      action();
+    }
+  };
+  useEffect(() => {
+    if (props.open) {
+      setVisited((previous) =>
+        previous.includes(props.tab) ? previous : [...previous, props.tab],
+      );
+    }
+  }, [props.open, props.tab]);
+  useLayoutEffect(() => {
+    const node = content.current;
+    if (!props.open || node === null) {
+      return;
+    }
+    node.scrollTop = scroll.current.get(props.tab) ?? 0;
+    const anchor = section ?? props.section;
+    if (anchor !== undefined) {
+      const target = Array.from(node.querySelectorAll<HTMLElement>('[data-settings-section]')).find(
+        (element) => element.dataset.settingsSection === anchor,
+      );
+      target?.scrollIntoView?.({ block: 'start' });
+      target?.focus({ preventScroll: true });
+    }
+  }, [props.tab, props.open, section, props.section]);
+  useSettingsFocus(props.open, content, () => guarded(props.onClose));
+  useEffect(() => {
+    const available = new Set(props.nav.flatMap((group) => group.items.map((item) => item.key)));
+    for (const tab of dirty.current) {
+      if (!available.has(tab)) {
+        dirty.current.delete(tab);
+      }
+    }
+  }, [props.nav]);
+  const shownPages = props.open && !visited.includes(props.tab) ? [...visited, props.tab] : visited;
+  const needle = query.trim().toLocaleLowerCase();
+  return (
+    <section
+      className={styles.shell}
+      hidden={!props.open}
+      inert={!props.open}
+      aria-label="设置"
+      data-settings-shell
+    >
+      <div className={styles.overlay}>
+        <aside className={styles.sidebar}>
+          <header className={styles.topbar} data-tauri-drag-region>
+            <Button
+              type="text"
+              icon={<ArrowLeft size={18} />}
+              onClick={() => guarded(props.onClose)}
+            >
+              返回工作
+            </Button>
+            <SearchField
+              label="搜索设置"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索设置"
+              aria-label="搜索设置"
+            />
+          </header>
+          <nav className={styles.nav} aria-label="设置栏目">
+            {props.nav.map((group) => (
+              <div className={styles.navSection} key={group.id}>
+                <h2 className={styles.navGroup}>{group.title}</h2>
+                {group.items
+                  .filter((item) =>
+                    [item.title, item.description, ...(item.keywords ?? [])]
+                      .join(' ')
+                      .toLocaleLowerCase()
+                      .includes(needle),
+                  )
+                  .map((item) => (
+                    <Button
+                      key={item.key}
+                      type="text"
+                      icon={item.icon}
+                      aria-current={props.tab === item.key ? 'page' : undefined}
+                      data-settings-pane={item.key}
+                      data-settings-pane-group={group.id}
+                      data-active={String(props.tab === item.key)}
+                      onClick={() => guarded(() => navigate(item.key))}
+                    >
+                      {item.title}
+                    </Button>
+                  ))}
+              </div>
+            ))}
+          </nav>
+        </aside>
+        <section className={styles.body}>
+          <header className={styles.header} data-settings-header>
+            <div className={styles.headerCopy}>
+              <h1>{current?.title}</h1>
+              <span>{current?.description}</span>
+            </div>
+            {props.actions}
+          </header>
+          <div
+            className={styles.content}
+            ref={content}
+            onScroll={(event) => scroll.current.set(props.tab, event.currentTarget.scrollTop)}
+            data-settings-scroll
+          >
+            {shownPages
+              .filter((tab) =>
+                props.nav.some((group) =>
+                  group.items.some((item) => item.key === tab && item.surface === undefined),
+                ),
+              )
+              .map((tab) => {
+                const Page = props.pages.find((page) => page.id === tab)?.component;
+                let setDirty = dirtySetters.current.get(tab);
+                if (setDirty === undefined) {
+                  setDirty = (value: boolean) => {
+                    if (value) {
+                      dirty.current.add(tab);
+                    } else {
+                      dirty.current.delete(tab);
+                    }
+                  };
+                  dirtySetters.current.set(tab, setDirty);
+                }
+                const context: SettingsPageContext = {
+                  tab,
+                  section: tab === props.tab ? section : undefined,
+                  visible: props.open && tab === props.tab,
+                  navigate: (target, anchor) => guarded(() => navigate(target, anchor)),
+                  setDirty,
+                };
+                return (
+                  <div
+                    key={tab}
+                    hidden={tab !== props.tab}
+                    inert={tab !== props.tab}
+                    className={styles.page}
+                  >
+                    {Page === undefined ? props.renderPage(tab) : <Page {...context} />}
+                  </div>
+                );
+              })}
+            {props.retained}
+          </div>
+          {props.notice === undefined ? null : <div role="status">{props.notice}</div>}
+        </section>
+      </div>
+      <EditorDialog
+        title="离开设置？"
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        onSubmit={async () => {
+          pending?.();
+        }}
+        submitLabel="保留草稿并离开"
+      >
+        未保存的输入将保留在当前窗口，返回后可继续编辑。
+      </EditorDialog>
+    </section>
+  );
+}
+
+function useSettingsFocus(
+  open: boolean,
+  content: { readonly current: HTMLDivElement | null },
+  close: () => void,
+): void {
+  const handler = useRef(close);
+  handler.current = close;
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    content.current
+      ?.closest('section[data-settings-shell]')
+      ?.querySelector<HTMLElement>('button')
+      ?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        openOverlayCount() > 0 ||
+        event.defaultPrevented ||
+        (event.target instanceof Element &&
+          event.target.closest('[role=menu], [role=listbox]') !== null)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handler.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus();
+    };
+  }, [open, content]);
+}
