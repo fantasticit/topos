@@ -21,10 +21,7 @@
                 "name": "事件类型",
                 "control": "select",
                 "value": "文件更新",
-                "options": [
-                  "文件更新",
-                  "代码提交"
-                ]
+                "options": ["文件更新", "代码提交"]
               },
               {
                 "kind": "field",
@@ -39,9 +36,7 @@
                 "name": "后续动作",
                 "control": "select",
                 "value": "校验项目说明",
-                "options": [
-                  "校验项目说明"
-                ]
+                "options": ["校验项目说明"]
               }
             ]
           },
@@ -78,11 +73,7 @@
             "name": "事件类型",
             "control": "select",
             "value": "文件更新",
-            "options": [
-              "文件更新",
-              "代码提交",
-              "手动事件"
-            ]
+            "options": ["文件更新", "代码提交", "手动事件"]
           },
           {
             "kind": "field",
@@ -97,10 +88,7 @@
             "name": "后续动作",
             "control": "select",
             "value": "校验项目说明",
-            "options": [
-              "校验项目说明",
-              "整理本周变更"
-            ]
+            "options": ["校验项目说明", "整理本周变更"]
           },
           {
             "kind": "field",

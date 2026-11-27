@@ -22,19 +22,10 @@
         "blocks": [
           {
             "kind": "table",
-            "columns": [
-              "文件",
-              "变更"
-            ],
+            "columns": ["文件", "变更"],
             "records": [
-              [
-                "SKILL.md",
-                "修改"
-              ],
-              [
-                "references/checklist.md",
-                "新增"
-              ]
+              ["SKILL.md", "修改"],
+              ["references/checklist.md", "新增"]
             ]
           }
         ],
@@ -101,19 +92,10 @@
         "blocks": [
           {
             "kind": "table",
-            "columns": [
-              "文件",
-              "操作"
-            ],
+            "columns": ["文件", "操作"],
             "records": [
-              [
-                "SKILL.md",
-                "替换"
-              ],
-              [
-                "references/checklist.md",
-                "新增"
-              ]
+              ["SKILL.md", "替换"],
+              ["references/checklist.md", "新增"]
             ]
           },
           {

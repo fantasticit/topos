@@ -38,27 +38,12 @@
             "blocks": [
               {
                 "kind": "table",
-                "columns": [
-                  "配置",
-                  "值"
-                ],
+                "columns": ["配置", "值"],
                 "records": [
-                  [
-                    "文件",
-                    "scripts/check.sh"
-                  ],
-                  [
-                    "前置检查",
-                    "scripts/precheck.sh"
-                  ],
-                  [
-                    "超时",
-                    "120 秒"
-                  ],
-                  [
-                    "运行方式",
-                    "每次新建任务"
-                  ]
+                  ["文件", "scripts/check.sh"],
+                  ["前置检查", "scripts/precheck.sh"],
+                  ["超时", "120 秒"],
+                  ["运行方式", "每次新建任务"]
                 ]
               }
             ]
@@ -69,22 +54,10 @@
             "blocks": [
               {
                 "kind": "table",
-                "columns": [
-                  "运行",
-                  "结果",
-                  "说明"
-                ],
+                "columns": ["运行", "结果", "说明"],
                 "records": [
-                  [
-                    "最近一次",
-                    "已完成",
-                    "检查通过，未发现失效引用"
-                  ],
-                  [
-                    "前一次",
-                    "已跳过",
-                    "没有需要检查的改动"
-                  ]
+                  ["最近一次", "已完成", "检查通过，未发现失效引用"],
+                  ["前一次", "已跳过", "没有需要检查的改动"]
                 ]
               }
             ]
@@ -133,10 +106,7 @@
             "name": "execution-mode",
             "control": "segment",
             "value": "本机脚本",
-            "options": [
-              "AI 任务",
-              "本机脚本"
-            ]
+            "options": ["AI 任务", "本机脚本"]
           },
           {
             "kind": "field",
@@ -160,10 +130,7 @@
                 "name": "运行环境",
                 "control": "select",
                 "value": "Shell",
-                "options": [
-                  "Shell",
-                  "Node.js"
-                ]
+                "options": ["Shell", "Node.js"]
               },
               {
                 "kind": "field",
@@ -202,10 +169,7 @@
                 "name": "precheck",
                 "control": "select",
                 "value": "本机脚本",
-                "options": [
-                  "不使用",
-                  "本机脚本"
-                ]
+                "options": ["不使用", "本机脚本"]
               },
               {
                 "kind": "field",
@@ -224,10 +188,7 @@
                 "name": "失败处理",
                 "control": "select",
                 "value": "停止本轮",
-                "options": [
-                  "停止本轮",
-                  "继续执行"
-                ]
+                "options": ["停止本轮", "继续执行"]
               }
             ],
             "description": "语法检查失败始终阻断；返回 2 时跳过本轮。"
@@ -242,11 +203,7 @@
                 "name": "频率",
                 "control": "select",
                 "value": "工作日 09:00",
-                "options": [
-                  "工作日 09:00",
-                  "每天 09:00",
-                  "每周一 09:00"
-                ]
+                "options": ["工作日 09:00", "每天 09:00", "每周一 09:00"]
               },
               {
                 "kind": "field",
@@ -254,11 +211,7 @@
                 "name": "运行方式",
                 "control": "select",
                 "value": "每次新建任务",
-                "options": [
-                  "每次新建任务",
-                  "持续任务",
-                  "绑定已有任务"
-                ]
+                "options": ["每次新建任务", "持续任务", "绑定已有任务"]
               }
             ]
           }

@@ -13,23 +13,11 @@
             "blocks": [
               {
                 "kind": "table",
-                "columns": [
-                  "文件",
-                  "状态"
-                ],
+                "columns": ["文件", "状态"],
                 "records": [
-                  [
-                    "README.md",
-                    "已修改"
-                  ],
-                  [
-                    "src/layout.ts",
-                    "已修改"
-                  ],
-                  [
-                    "notes/check.md",
-                    "未跟踪"
-                  ]
+                  ["README.md", "已修改"],
+                  ["src/layout.ts", "已修改"],
+                  ["notes/check.md", "未跟踪"]
                 ]
               },
               {
@@ -44,16 +32,8 @@
             "blocks": [
               {
                 "kind": "table",
-                "columns": [
-                  "文件",
-                  "状态"
-                ],
-                "records": [
-                  [
-                    "src/layout.ts",
-                    "已暂存"
-                  ]
-                ]
+                "columns": ["文件", "状态"],
+                "records": [["src/layout.ts", "已暂存"]]
               },
               {
                 "kind": "diff",
@@ -106,16 +86,8 @@
           },
           {
             "kind": "table",
-            "columns": [
-              "文件",
-              "操作"
-            ],
-            "records": [
-              [
-                "src/layout.ts",
-                "已暂存"
-              ]
-            ]
+            "columns": ["文件", "操作"],
+            "records": [["src/layout.ts", "已暂存"]]
           }
         ],
         "submit": "确认预览提交",

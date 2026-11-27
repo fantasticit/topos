@@ -22,10 +22,7 @@
             "name": "格式",
             "control": "segment",
             "value": "Markdown",
-            "options": [
-              "Markdown",
-              "HTML"
-            ]
+            "options": ["Markdown", "HTML"]
           }
         ]
       },

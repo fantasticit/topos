@@ -16,12 +16,7 @@
             "control": "select",
             "value": "自动选择",
             "description": "已打开的终端继续使用原 Shell。",
-            "options": [
-              "自动选择",
-              "zsh",
-              "bash",
-              "sh"
-            ]
+            "options": ["自动选择", "zsh", "bash", "sh"]
           },
           {
             "kind": "field",
@@ -42,10 +37,7 @@
             "name": "网页链接",
             "control": "segment",
             "value": "系统浏览器",
-            "options": [
-              "系统浏览器",
-              "应用内浏览器"
-            ]
+            "options": ["系统浏览器", "应用内浏览器"]
           },
           {
             "kind": "field",
@@ -53,10 +45,7 @@
             "name": "本地 HTML",
             "control": "segment",
             "value": "应用内预览",
-            "options": [
-              "应用内预览",
-              "系统浏览器"
-            ]
+            "options": ["应用内预览", "系统浏览器"]
           }
         ],
         "description": "网页与本地文件分别配置。应用内浏览器需对应能力可用。"
@@ -75,19 +64,10 @@
           },
           {
             "kind": "table",
-            "columns": [
-              "检测项",
-              "结果"
-            ],
+            "columns": ["检测项", "结果"],
             "records": [
-              [
-                "本机工具链",
-                "TypeScript"
-              ],
-              [
-                "适用项目",
-                "当前工作区"
-              ]
+              ["本机工具链", "TypeScript"],
+              ["适用项目", "当前工作区"]
             ]
           }
         ],
