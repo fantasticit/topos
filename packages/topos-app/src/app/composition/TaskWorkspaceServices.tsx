@@ -1,12 +1,9 @@
+import { SidebarSectionsProvider } from './SidebarSections.js';
 import { useStorageProtection } from './use-storage-protection.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import { TaskRuntimeProvider, TaskIslandProvider } from '@/features/conversation/index.js';
-import {
-  ShellContributionsProvider,
-  useShellContributions,
-} from '@/app/shell/shell-contributions.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { AppAction } from './app-state.js';
@@ -48,7 +45,6 @@ export function TaskWorkspaceServices(props: {
     modelPurposeOptions: props.modelPurposeOptions,
     dispatchLive,
   };
-  const contributions = useShellContributions();
   const refresh = useCallback(
     async () =>
       bridge === undefined ? undefined : reloadSessions(bridge, workspaceId, dispatchLive),
@@ -110,11 +106,16 @@ export function TaskWorkspaceServices(props: {
       }}
     >
       <TaskIslandProvider>
-        <ShellContributionsProvider value={contributions}>
+        <SidebarSectionsProvider
+          catalog={props.live.pluginCatalog}
+          bridge={bridge}
+          workspaceId={workspaceId}
+          onOpen={(route) => dispatch({ type: 'route', route })}
+        >
           <AppOnboarding {...onboarding} />
           <NativeWindowControls />
           {props.children}
-        </ShellContributionsProvider>
+        </SidebarSectionsProvider>
       </TaskIslandProvider>
     </TaskRuntimeProvider>
   );

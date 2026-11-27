@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, waitFor, cleanup } from '@testing-library/react';
+import { afterEach } from 'vitest';
+import {
+  SidebarSectionsProvider,
+  useSidebarRouteInput,
+} from '@/app/composition/SidebarSections.js';
+import { useShellContributions } from '@/app/shell/shell-contributions.js';
+import { pluginCatalogRowsOf } from '@/features/capabilities/model/plugin-catalog.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+const catalog = pluginCatalogRowsOf([
+  {
+    id: '@fixture/owner',
+    version: '1',
+    digest: 'digest',
+    source: 'bundled',
+    state: 'active',
+    capability: { title: '资源', description: '', icon: null },
+    controls: ['items.read'],
+    surfaces: [
+      {
+        id: 'fixture-home',
+        title: '资源',
+        icon: 'folder',
+        slot: 'route',
+        layout: 'page',
+        lifecycle: 'runtime',
+        sidebarSection: { method: 'items.read', order: 1 },
+      },
+    ],
+  },
+]);
+const surface = catalog[0]!.surfaces[0]!;
+function Harness() {
+  const slots = useShellContributions();
+  const selection = useSidebarRouteInput(surface);
+  return (
+    <>
+      {slots.beforeTasks}
+      <input data-picked readOnly value={String(selection?.input.selection ?? '')} />
+    </>
+  );
+}
+afterEach(cleanup);
+describe('真实壳侧栏装配', () => {
+  it('由活动清单挂载分区，选择携带输入；停用后移除', async () => {
+    const call = vi.fn(async () => ({
+      items: [
+        { key: 'row-a', title: '资料核对', summary: '待确认', input: { selection: 'row-a' } },
+      ],
+      actions: [],
+    }));
+    const bridge = { call } as unknown as HostBridge;
+    const open = vi.fn();
+    const view = render(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
+    fireEvent.click(view.container.querySelector('[data-sidebar-item]')!);
+    expect(open).toHaveBeenCalledWith('fixture-home');
+    expect((view.container.querySelector('[data-picked]') as HTMLInputElement).value).toBe('row-a');
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: '@fixture/owner',
+      method: 'items.read',
+      params: { workspaceId: 'w1' },
+    });
+    view.rerender(
+      <SidebarSectionsProvider catalog={[]} bridge={bridge} workspaceId="w1" onOpen={open}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    expect(view.container.querySelector('[data-sidebar-section]')).toBeNull();
+  });
+  it('工作区隔离导航输入，切回时保留先前路由输入', async () => {
+    const bridge = {
+      call: vi.fn(async () => ({
+        items: [{ key: 'row-a', title: '条目甲', input: { selection: 'row-a' } }],
+        actions: [],
+      })),
+    } as unknown as HostBridge;
+    const open = vi.fn();
+    const view = render(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
+    fireEvent.click(view.container.querySelector('[data-sidebar-item]')!);
+    view.rerender(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w2" onOpen={open}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    expect((view.container.querySelector('[data-picked]') as HTMLInputElement).value).toBe('');
+    view.rerender(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    expect((view.container.querySelector('[data-picked]') as HTMLInputElement).value).toBe('row-a');
+  });
+  it('切换工作区后晚到旧结果不能填充新分区', async () => {
+    let resolveOld: (value: unknown) => void = () => undefined;
+    const call = vi.fn((_method: string, params?: Record<string, unknown>) => {
+      if ((params?.params as { workspaceId: string }).workspaceId === 'w1') {
+        return new Promise((resolve) => {
+          resolveOld = resolve;
+        });
+      }
+      return Promise.resolve({ items: [], actions: [] });
+    });
+    const bridge = { call } as unknown as HostBridge;
+    const view = render(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={vi.fn()}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    view.rerender(
+      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w2" onOpen={vi.fn()}>
+        <Harness />
+      </SidebarSectionsProvider>,
+    );
+    resolveOld({ items: [{ key: 'old', title: '旧条目', input: {} }], actions: [] });
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(view.container.querySelector('[data-sidebar-item]')).toBeNull();
+  });
+});

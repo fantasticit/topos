@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { parseSidebarSection, sidebarDeclarationOf } from '@/index.js';
+const item = { key: 'row-a', title: '资源条目', input: { selection: 'row-a' } };
+describe('侧栏分区公开契约', () => {
+  it('接受两个独立所有者使用的相同机制，不解释输入', () => {
+    expect(sidebarDeclarationOf({ method: 'items.read', order: 1 })).not.toBeNull();
+    expect(sidebarDeclarationOf({ method: 'entries.read', order: 2 })).not.toBeNull();
+    expect(
+      parseSidebarSection({
+        items: [item],
+        actions: [{ key: 'new', title: '新建', input: { action: 'new' } }],
+      })?.items[0]?.input,
+    ).toEqual({ selection: 'row-a' });
+  });
+  it('拒绝重复身份、越界载荷、无效计数和额外声明键', () => {
+    expect(parseSidebarSection({ items: [item, item], actions: [] })).toBeNull();
+    expect(
+      parseSidebarSection({ items: [{ ...item, input: { text: 'a'.repeat(5000) } }], actions: [] }),
+    ).toBeNull();
+    expect(parseSidebarSection({ items: [{ ...item, unread: -1 }], actions: [] })).toBeNull();
+    expect(sidebarDeclarationOf({ method: 'items.read', order: -1 })).toBeNull();
+    expect(sidebarDeclarationOf({ method: 'items.read', order: 1, extra: true })).toBeNull();
+  });
+});
+
+describe('侧栏分区清单声明', () => {
+  it('只允许运行期路由声明分区', async () => {
+    const { surfacesOf } = await import('@/surface-declaration.js');
+    const surface = {
+      id: 'fixture-home',
+      title: '资源',
+      icon: 'folder',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/page.js',
+      lifecycle: 'runtime',
+      sidebarSection: { method: 'items.read', order: 1 },
+    };
+    expect(surfacesOf([surface])[0]?.sidebarSection).toEqual({ method: 'items.read', order: 1 });
+    expect(() => surfacesOf([{ ...surface, slot: 'settings' }])).toThrow();
+    expect(() =>
+      surfacesOf([{ ...surface, sidebarSection: { method: 'items.read', order: -1 } }]),
+    ).toThrow();
+  });
+});

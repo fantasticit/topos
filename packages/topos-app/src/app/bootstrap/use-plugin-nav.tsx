@@ -78,7 +78,12 @@ export function usePluginNav(
 ): readonly PluginNavItem[] {
   const hinted = useMemo(() => firstPaintSurfaces(), []);
   const surfaces = useMemo(
-    () => (source.bootstrapped ? activeCatalogSurfaces(source.pluginCatalog, 'route') : hinted),
+    () =>
+      source.bootstrapped
+        ? activeCatalogSurfaces(source.pluginCatalog, 'route').filter(
+            (surface) => surface.sidebarSection === undefined,
+          )
+        : hinted,
     [source.bootstrapped, source.pluginCatalog, hinted],
   );
   useFirstPaintHint(

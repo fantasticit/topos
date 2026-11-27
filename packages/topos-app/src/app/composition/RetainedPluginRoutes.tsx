@@ -1,3 +1,4 @@
+import { useSidebarRouteInput } from './SidebarSections.js';
 import type { ComponentProps } from 'react';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
@@ -43,7 +44,7 @@ export function RetainedRouteSurfaces(props: {
   const retained = useRetainedSurfaces(activeKey, candidates);
   return retained.map((entry) => (
     <RetainedSurfaceFrame key={entry.key} visible={entry.visible} className={styles.retainedRoute}>
-      <PluginSurfaceHost
+      <RouteSurface
         {...props.host}
         {...(entry.value.workspace === undefined ? {} : { workspace: entry.value.workspace })}
         active
@@ -105,4 +106,15 @@ export function RetainedConfigPages(props: {
 /** 这一条配置页是否由保留层渲染（调用方据此决定还要不要自己画）。 */
 export function configPageRetained(entry: PluginConfigEntry | undefined): boolean {
   return entry !== undefined && entry.active && entry.settings !== null;
+}
+
+function RouteSurface(props: ComponentProps<typeof PluginSurfaceHost>) {
+  const selection = useSidebarRouteInput(props.surface, props.workspace?.id ?? '');
+  return (
+    <PluginSurfaceHost
+      {...props}
+      key={selection?.revision ?? 0}
+      panelInput={selection?.input ?? {}}
+    />
+  );
 }

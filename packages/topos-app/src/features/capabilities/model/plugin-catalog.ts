@@ -1,3 +1,4 @@
+import { sidebarDeclarationOf, type PluginSidebarSectionDeclaration } from '@topos/plugin-contract';
 import {
   catalogFileSourcesOf,
   type PluginCatalogFileSource,
@@ -59,6 +60,7 @@ export const PLUGIN_CATALOG_SETTINGS_GROUPS = [
 export type PluginCatalogSettingsGroup = (typeof PLUGIN_CATALOG_SETTINGS_GROUPS)[number];
 
 export interface PluginCatalogSurface {
+  readonly sidebarSection?: PluginSidebarSectionDeclaration | undefined;
   readonly pluginId: string;
   readonly pluginState: PluginCatalogState;
   readonly id: string;
@@ -255,6 +257,9 @@ function surfaceOf(
   ) {
     return null;
   }
+  if (!validSidebar(slot, lifecycle, row.sidebarSection)) {
+    return null;
+  }
   const placement = placementOf(slot, row);
   const settings = slot === 'settings' ? settingsPlacementOf(row) : {};
   if (placement === null || settings === null) {
@@ -273,6 +278,7 @@ function surfaceOf(
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
     ...hostingOf(slot, layout, row),
+    ...sidebarOf(slot, row),
     ...settings,
     ...placement,
     ...collectionPlacementOf(slot, row),
@@ -450,4 +456,18 @@ function pageHeadingOf(
   return slot === 'route' && layout === 'page' && row.headingOwner === 'surface'
     ? { headingOwner: 'surface' }
     : {};
+}
+
+function sidebarOf(slot: PluginCatalogSlot, row: Record<string, unknown>) {
+  const declaration = sidebarDeclarationOf(row.sidebarSection);
+  return slot === 'route' && row.lifecycle === 'runtime' && declaration !== null
+    ? { sidebarSection: declaration }
+    : {};
+}
+
+function validSidebar(slot: PluginCatalogSlot, lifecycle: PluginCatalogLifecycle, value: unknown) {
+  return (
+    value === undefined ||
+    (slot === 'route' && lifecycle === 'runtime' && sidebarDeclarationOf(value) !== null)
+  );
 }
