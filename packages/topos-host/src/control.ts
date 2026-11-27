@@ -36,6 +36,7 @@ import {
   updateQueued,
 } from './run-queue.js';
 import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
+import { pluginManagementMethods } from './plugin-install-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
@@ -64,7 +65,7 @@ import { SANDBOX_OPTIONS } from './types.js';
 
 /**
  * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
- * 交给插件 control 的上下文，其余方法不读。
+ * 交给插件 control 的上下文；本地插件检查也接收它以取消在途复制。
  */
 export async function dispatchControl(
   host: ToposHost,
@@ -93,6 +94,7 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  ...pluginManagementMethods,
   /*
    * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
    * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。

@@ -112,6 +112,15 @@ export {
   PluginEventReplayOwnerConflictError,
 } from './event-replay-entries.js';
 export { pluginPackageDigest } from './package-digest.js';
+export { inspectLocalPlugin, type LocalPluginInspection } from './local-plugin-inspection.js';
+export {
+  createPluginInstallationService,
+  type PluginInstallationOptions,
+  type PluginInstallationPreview,
+  type PluginInstallationReceipt,
+} from './plugin-installation.js';
+export { recoverPluginInstallations } from './plugin-install-recovery.js';
+export { PluginInstallationError, withPluginInstallationLock } from './plugin-install-store.js';
 export {
   generateBundledPluginCatalog,
   parseBundledPluginCatalog,
