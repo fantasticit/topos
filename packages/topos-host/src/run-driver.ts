@@ -617,7 +617,7 @@ async function activateScopedPluginRun(
  * 而"抛了要把格子还回去"是一条只该写一遍的规矩。
  */
 const startRun: RunDriver = async (host, submit) => {
-  const parts = await host.requireModel(submit.modelProfileId);
+  const parts = await host.requireModel(submit.modelProfileId, submit.selectedModel);
   const local = parts.profile.protocol === 'local-client';
   if (submit.preapproval !== undefined) {
     requireBackgroundModel(parts.profile);

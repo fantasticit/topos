@@ -36,6 +36,13 @@ export { acquireLock, readLock, releaseLock } from './session-lock.js';
 export { createWriteLockMap, decideWriteLock } from './write-lock.js';
 export { createRunBudget, createSubprocessBudget, quotaToolResult } from './budget.js';
 export { listProfiles, hasSecret, currentTransportParts } from './model-doc.js';
+export { modelSourceSnapshot, listModelSources, MANAGED_SOURCE_STATUS } from './model-sources.js';
+export { readModelSettings, type ModelGroup, type ModelSettings } from './model-settings.js';
+export {
+  previewModelGroup,
+  type AcceptedModelSelection,
+  type ModelGroupPick,
+} from './model-groups.js';
 export {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_USER_ID,

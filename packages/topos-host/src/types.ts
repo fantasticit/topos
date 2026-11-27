@@ -90,6 +90,8 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  readonly modelGroupId?: string;
+  readonly selectedModel?: import('./model-groups.js').AcceptedModelSelection;
   /** 来自插件提交端口，随队列保留。 */
   readonly pluginSubmission?: true;
   readonly userFrameId?: string | undefined;
@@ -312,6 +314,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
+  readonly selectedModel?: import('./model-groups.js').AcceptedModelSelection;
   readonly userFrameId?: string | undefined;
   readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;

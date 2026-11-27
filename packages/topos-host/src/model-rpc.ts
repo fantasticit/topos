@@ -40,8 +40,10 @@ import {
   sameReferences,
 } from './model-references.js';
 import type { ToposHost } from './host.js';
+import { handleModelManagement, MODEL_MANAGEMENT_METHODS } from './model-management-rpc.js';
 
 export const MODEL_METHODS = [
+  ...MODEL_MANAGEMENT_METHODS,
   'model.list',
   'model.select',
   'model.channel.upsert',
@@ -370,6 +372,9 @@ export async function handleModel(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if ((MODEL_MANAGEMENT_METHODS as readonly string[]).includes(method)) {
+    return handleModelManagement(host, method, params);
+  }
   if (method === 'model.list') {
     return listModelsWithKnowledge(host);
   }
