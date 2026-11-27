@@ -222,6 +222,16 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
     host = await startPluginRuntimeHost({
       bundled: { catalog: runtimeCatalog, root: catalogRoot },
     });
+    const disabled = host.catalog.filter((entry) => !entry.manifest.capability.defaultEnabled);
+    expect(disabled.length).toBeGreaterThan(0);
+    expect(disabled.every((entry) => entry.state === 'disabled')).toBe(true);
+    await host.revoke();
+    const enabledIds = new Set(runtimeCatalog.entries.map((entry) => entry.manifest.id));
+    // outcomes 是启动时快照；显式全启用的独立启动同时验证真实激活结果。
+    host = await startPluginRuntimeHost({
+      bundled: { catalog: runtimeCatalog, root: catalogRoot },
+      enabled: (manifest) => enabledIds.has(manifest.id),
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -263,9 +273,10 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
     }
   });
 
-  it('从真实 slot 关系派生九个 provider，并由 owner 逐一读取真实贡献', async () => {
-    expect(providers).toHaveLength(9);
-    expect(relations.filter((relation) => relation.required)).toHaveLength(9);
+  it('从真实 slot 关系派生十三个 provider，并由 owner 逐一读取真实贡献', async () => {
+    // 本次新增钉钉、Telegram、Discord、Slack 四个渠道 provider，均归渠道插件所有。
+    expect(providers).toHaveLength(13);
+    expect(relations.filter((relation) => relation.required)).toHaveLength(13);
     expect(relations.filter((relation) => !relation.required).length).toBeGreaterThan(0);
 
     for (const provider of providers) {
@@ -340,7 +351,9 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
         provider.packageRoot,
         provider.manifest.runtime.entry,
       );
+      const enabledIds = new Set(runtimeCatalog.entries.map((entry) => entry.manifest.id));
       const isolated = await startPluginRuntimeHost({
+        enabled: (manifest) => enabledIds.has(manifest.id),
         bundled: {
           catalog: runtimeCatalog,
           root: catalogRoot,

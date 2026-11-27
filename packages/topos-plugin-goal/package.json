@@ -85,7 +85,9 @@
       "events": [],
       "interceptors": [],
       "backgroundServices": [
-        "goal-controller"
+        {
+          "id": "goal-controller"
+        }
       ],
       "providedSlots": [],
       "consumedSlots": [],

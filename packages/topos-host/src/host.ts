@@ -856,6 +856,7 @@ export class ToposHost {
     sessionId: string,
     input: QueuedInput,
     fromQueue: boolean,
+    prepared?: () => void,
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
@@ -870,12 +871,10 @@ export class ToposHost {
     if (input.pluginSubmission === true) {
       requireBackgroundModel(profile);
     }
-    const session = this.sessions.require(sessionId);
-    const reservation = await reserveAuditedRun(this, sessionId, input, session.phase, fromQueue);
+    const reservation = await reserveAuditedRun(this, sessionId, input, fromQueue, prepared);
     if (reservation === undefined) {
       return this.sessions.get(sessionId) as HostSession;
     }
-    const budgetLease = reservation.lease;
     /*
      * **这一轮真的要跑了，把用户说的这一句记进帧表并发出去**（`emitFrame` 一次做完两件
      * 事；从前是「记而不发」，改动的原委见 `session-frames.ts` 的规矩一）。
@@ -884,18 +883,17 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    const userFrame =
-      input.pluginPreparationComplete === true ? undefined : userTurnFrame(input.text, input.at);
-    if (userFrame !== undefined) {
-      this.emitFrame(sessionId, userFrame);
+    const frame = input.pluginPreparationComplete ? undefined : userTurnFrame(input.text, input.at);
+    if (frame !== undefined) {
+      this.emitFrame(sessionId, frame);
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
       await this.driver(this, {
         ...input,
         sessionId,
-        budgetLease,
-        userFrameId: userFrame?.runId ?? input.userFrameId,
+        budgetLease: reservation.lease,
+        userFrameId: frame?.runId ?? input.userFrameId,
       });
     } catch (error: unknown) {
       /*
@@ -907,13 +905,13 @@ export class ToposHost {
        */
       this.sessions.setActiveInput(sessionId, undefined);
       reservation.releaseDispatch();
-      this.runBudget.cancelReservation(budgetLease);
-      this.runBudget.release(budgetLease);
+      this.runBudget.cancelReservation(reservation.lease);
+      this.runBudget.release(reservation.lease);
       drainAfterRun(this, sessionId);
       throw error;
     } finally {
       reservation.releaseDispatch();
-      this.runBudget.cancelReservation(budgetLease);
+      this.runBudget.cancelReservation(reservation.lease);
     }
     return this.sessions.get(sessionId) as HostSession;
   }

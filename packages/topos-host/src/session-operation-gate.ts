@@ -32,15 +32,38 @@ export async function serializeSessionOperation<T>(
   }
 }
 
+/** 输入准备串行；派发已预留后，提交仍等待审计与运行结果，后继输入可以进入队列。 */
+export function serializeSessionPreparation<T>(
+  host: ToposHost,
+  sessionId: string,
+  operation: (prepared: () => void) => Promise<T>,
+): Promise<T> {
+  let completion!: Promise<T>;
+  return serializeSessionOperation(host, sessionId, async () => {
+    let prepared!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      prepared = resolve;
+    });
+    completion = Promise.resolve().then(() => operation(prepared));
+    // 排队、认领或准备失败可能不进入 driver，同样必须释放临界区。
+    await Promise.race([ready, completion.then(() => undefined)]);
+  }).then(() => completion);
+}
+
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import type { HostSession, QueuedInput } from './types.js';
 export function submitSessionOperation(
   host: ToposHost,
   args: SubmitInputArgs,
   adopt: (id: string) => Promise<void>,
-  dispatch: (id: string, input: QueuedInput, fromQueue: boolean) => Promise<HostSession>,
+  dispatch: (
+    id: string,
+    input: QueuedInput,
+    fromQueue: boolean,
+    prepared: () => void,
+  ) => Promise<HostSession>,
 ): Promise<HostSession> {
-  return serializeSessionOperation(host, args[0], async () => {
+  return serializeSessionPreparation(host, args[0], async (prepared) => {
     await adopt(args[0]);
     const expected = args[10];
     if (expected !== undefined) {
@@ -60,7 +83,9 @@ export function submitSessionOperation(
     if (session !== undefined) {
       await clearTaskSnooze(host, { workspaceId: session.workspaceId, sessionId: args[0] });
     }
-    const result = await submitHostInput(host, args, (id, input) => dispatch(id, input, false));
+    const result = await submitHostInput(host, args, (id, input) =>
+      dispatch(id, input, false, prepared),
+    );
     return result;
   });
 }

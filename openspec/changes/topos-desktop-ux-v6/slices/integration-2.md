@@ -4,7 +4,7 @@
 
 ## 当前结论
 
-- 上一轮冲突解决和集成修复已由指挥以 `5793d9b1f` 提交。本轮按五项裁决续修，仅修改文件，没有 add、commit、push，没有改锁文件或新增依赖。
+- 冲突解决已由指挥以 `5793d9b1f` 提交，五项守卫裁决修复已由指挥以 `2eea01910` 提交。本次“集成收尾 4 / 5”继续处理真实环境剩余失败，结论见文末；仅修改文件，没有 add、commit、push，没有改锁文件或新增依赖。
 - `pnpm -r build` 已两次完整退出0；46个变更包的 typecheck、lint 均退出0。最后补充 CLI/自动化测试后，两包再次静态检查通过。
 - 46包均调用过 Vitest（含验收包全包）；修复后的应用、自动化、技能、团队、邮件连接器整包通过。CLI 已排除两个明确环境受限文件复验，74文件568条通过；之后新增数据根回归，settings 文件15条通过。
 - 原五项守卫已按指挥裁决处置，过程、逐项理由和本轮验证见第112行起的“指挥裁决落实”；全包仍须区分守卫结果与环境受限结果，不把跳过或加载失败计为通过。
@@ -426,3 +426,220 @@ test/sidecar-bundle.test.ts
 - 临时诊断埋点全部逐字节恢复，不遗留 console.error；`git diff --check` 通过。六个冲突文件仍需指挥 git add；同时暂存共享UI迁移的新文件与旧文件删除。
 - Sumi 最后检查 `PASS check#r20261127050027310-59a8d8 tier=delta`；5条 protected-paths 均为信息级，未放宽守卫。
 - 上一轮全量测试未转绿的5项守卫现已按用户裁决处置；本轮最终结果见“指挥裁决落实”，真实环境复验清单继续保留。
+
+## 真实环境剩余失败（集成收尾 4）
+
+本节对应指挥在真实环境的 196 文件 / 191 通过 / 5 失败、7 条失败结果。原日志只读，仓库根 `.acc-full.log` 副本已删除。本轮未重跑全仓或验收全包；以下新证据只覆盖定向范围，不能据此声称全量转绿。没有新增视觉场景，也未改变默认启用策略或用户界面。
+
+### 1. control 契约：默认停用前提与非法后台服务声明
+
+- `control-contract.test.ts` 原先用默认配置启动 desktop 目录，却要求所有目录项激活；新增渠道等默认停用项因此正确保持 disabled、错误触发全激活断言。现在先取真实目录中 `defaultEnabled: false` 的完整集合，断言非空且全部 disabled，再按该目录全部插件身份显式启用。原来的全部 active、注册集合精确相等、平台契约形状断言均保留，没有过滤失败项。
+- 调查中另发现真实加载失败：`@topos/plugin-goal` 声明 `backgroundServices: ["goal-controller"]`，但贡献声明契约按对象的 `id` 建索引，因此真实注册被拒为“未声明的贡献”。修正插件 manifest 为 `[{ "id": "goal-controller" }]`；没有修改运行时注册门或守卫。修前定向日志 `/tmp/ux6-i4-before.log`，修后同一发行目录契约用例通过。
+
+### 2. provider 生命周期：精确基线与启用身份
+
+对照 `git show main:<各插件 package.json>`，以下四个包在 main 均不存在；当前每份 manifest 都消费 `@topos/plugin-assistant-channels.connectors`，并声明对其 owner 的必需依赖。与 `q4-voice-browser.md` 的 G43 回执一致，均是本次 v6 合入的合法新增：
+
+| 新增 provider（插件包）             | 扩展点 owner（所属插件）           | main 对照            |
+| ----------------------------------- | ---------------------------------- | -------------------- |
+| `@topos/assistant-channel-dingtalk` | `@topos/plugin-assistant-channels` | 包及 manifest 不存在 |
+| `@topos/assistant-channel-telegram` | `@topos/plugin-assistant-channels` | 包及 manifest 不存在 |
+| `@topos/assistant-channel-discord`  | `@topos/plugin-assistant-channels` | 包及 manifest 不存在 |
+| `@topos/assistant-channel-slack`    | `@topos/plugin-assistant-channels` | 包及 manifest 不存在 |
+
+- provider 精确数及必需关系精确数均由 9 更新为 13，并在断言旁注明四项新增。可选关系判据保持原样。
+- 先以默认配置启动并断言所有默认停用目录项仍 disabled，再撤销这一启动；随后以真实运行目录身份集合显式全启用并重新启动。原因是 `host.outcomes` 是启动时快照，动态启用不会把后激活插件补入这份快照；重新启动保留了原“每个 provider 都有 active outcome”的精确断言。
+- 加载失败注入场景同样按真实身份集合显式全启用，确保每个 provider 真正进入被注入的加载路径。逐项 disable/re-enable、旧 generation lease 失效、无关 provider 不受影响等断言全部保留，4 条通过。
+
+### 3. CLI 命令：测试目录丢失真实授权
+
+- 临时诊断实际读取运行目录状态：`@topos/plugin-automation` 为 unavailable，代码 `PLUGIN_NATIVE_CAPABILITY_UNAVAILABLE`，原因“部署来源未允许原生能力：process”。原夹具手写 `nativeCapabilities: []`，已与新增脚本执行所需的真实 manifest 不符；命令没有激活，最终被 CLI 当未知命令返回 2，尚未走到插件参数解析。
+- 改为直接读取 `distribution/topos-plugin-bundles.json` 的真实 cli profile，随发行目录一起暂存与装配，继承生产配置中的进程能力与细分授权策略，避免另抄授权事实。命令列表仍断言退出 0、单份输出、无错误；无参数 show 仍断言退出 2 和单份错误。两条通过，未改断言或命令实现。临时诊断输出已还原，证据日志 `/tmp/ux6-i4-cli-catalog.log`。
+
+### 4. 外部输入排队：提交临界区持有整轮执行
+
+- `submitSessionOperation` 在 `serializeSessionOperation` 中等待 `submitHostInput → dispatchInput → driver` 全部结束。第一轮 driver 挂起时，第二次提交拿不到同一会话的准备锁；原用例必须等第二次提交排队返回后才调用 `model.finish`，造成稳定互等，故 30 秒超时。根因发生在外部进程启动之前。
+- 新增内部 `serializeSessionPreparation`：准备阶段仍用原串行闸；`dispatchInput` 完成模型/偏好准备、运行预算与派发位预留、开始调用 driver 后，通过 `prepared` 回调释放准备闸。提交自身继续等待原运行 Promise。准备失败、直接排队或插件认领等未进入 driver 的路径由 completion 自动释放；开始运行后的异常仍回传原提交。
+- 历史编辑仍使用原 `serializeSessionOperation`；运行期的 phase、dispatchingId 与队列由原历史空闲检查拒绝，不放松历史冲突保护。没有插件知识进入平台，也没有改队列规则、断言或超时。
+- 新增真实 Host 回归：第一轮运行时第二条提交及时返回并排队，第一轮结束后第二轮按序执行、队列清空、相位回到 idle；另测准备闸释放与原提交仍等待结果、准备前后异常不阻断后继。新用例通过。原整轮持锁的 Red 证据：`/tmp/ux6-i4-gate-red.log`。
+- 变异验证：把准备闸恢复为等待 completion，定向运行“准备完成后释放”用例，1 条失败；已逐字节还原源文件后跑完整相关 4 文件，15 条通过。变异日志 `/tmp/ux6-i4-gate-mutation.log`。
+- 原外部执行用例在沙箱内首先被 `tempHome` 的监听预检阻断。仅为诊断，临时使用无监听的临时目录并输出最终状态：输入已出队、真实外部任务已建立；后续执行因 `listen EPERM: operation not permitted 127.0.0.1` 失败，宿主回到 idle，平台队列为空。此诊断没有证明外部执行成功；临时改动已原样还原。日志 `/tmp/ux6-i4-external-state.log`，原用例必须由指挥在真实环境复验。
+
+### 5. Workflow 脚手架：main 已有缺失引用
+
+`git show main:packages/topos-cli/test/commands/scaffold.test.ts` 返回 128，确认该路径在 main 同样不存在；当前验收测试仍读取它，触发 ENOENT。按指挥“main 也失败则不动”的裁决保留测试原文件。本轮定向运行结果为 2 通过 / 1 失败，失败仍是同一缺失路径，没有过滤、跳过或补造文件。证据 `/tmp/ux6-i4-main-scaffold.log`、`/tmp/ux6-i4-workflow.log`。
+
+### 接口与验证
+
+公共包入口和插件契约没有新增或修改；仅新增宿主内部 `serializeSessionPreparation`，为内部 `submitSessionOperation` 的 dispatch 回调补充准备完成通知，并给私有 `dispatchInput` 增加可选回调。目标插件 manifest 恢复既有后台服务声明形状。
+
+| 包                         | typecheck | lint   | 定向测试结果                                                               |
+| -------------------------- | --------- | ------ | -------------------------------------------------------------------------- |
+| `@topos/plugin-acceptance` | 退出 0    | 退出 0 | 8 文件 43 条通过；另原外部用例受监听权限阻断，Workflow 2 通过 / 1 存量失败 |
+| `@topos/host`              | 退出 0    | 退出 0 | 会话准备闸、幂等、历史接线及搜索共 4 文件 15 条通过                        |
+| `@topos/plugin-goal`       | 退出 0    | 退出 0 | 整包 2 文件 5 条通过                                                       |
+
+实际命令与日志：
+
+- 三个包分别执行 `pnpm --filter <包名> typecheck`、`pnpm --filter <包名> lint`，全部退出 0；机器可读结果 `/tmp/ux6-i4-static-results.json`。
+- `pnpm --filter @topos/plugin-acceptance exec vitest run test/catalog/control-contract.test.ts test/catalog/provider-lifecycle.test.ts test/cli/automation-command-wire.test.ts test/catalog/full-activation.test.ts test/package/platform-plugin-ownership.test.ts test/package/platform-neutral-vocabulary.test.ts test/package/tool-descriptor-coverage.test.ts test/package/plugin-no-platform-layout.test.ts`：8 文件 43 条通过，退出 0；`/tmp/ux6-i4-acceptance-final.log`。
+- `pnpm --filter @topos/host exec vitest run test/session-operation-gate.test.ts test/input-idempotency.test.ts test/history/history-wire.test.ts test/history/history-search.test.ts`：4 文件 15 条通过，退出 0；`/tmp/ux6-i4-host-final.log`。
+- `pnpm --filter @topos/plugin-goal test`：2 文件 5 条通过，退出 0；`/tmp/ux6-i4-goal-tests.log`。
+- `pnpm --filter @topos/plugin-acceptance exec vitest run test/host/external-session-input/external-queue-release.test.ts`：退出 1，沙箱监听预检失败；`/tmp/ux6-i4-external.log`。
+- `pnpm --filter @topos/plugin-acceptance exec vitest run test/cli/workflow-scaffold-wire.test.ts`：退出 1，2 通过 / 1 存量缺失路径失败；`/tmp/ux6-i4-workflow.log`。
+
+### 待真实环境复验与未完成项
+
+- 必须复验 `packages/topos-plugin-acceptance/test/host/external-session-input/external-queue-release.test.ts`：确认整条外部进程、提示交付、完成事件与原目录继承成功；本轮只证明锁死锁已由可运行的回归杀死、排队后的真实任务已进入执行前置，不能声称原用例已通过。
+- `packages/topos-plugin-acceptance/test/cli/workflow-scaffold-wire.test.ts` 的缺失脚手架引用属于 main 存量，按裁决未处理；全量转绿仍会受其阻挡。
+- 无新增待裁决问题；不把本节定向通过替代真实环境验收全包结果。`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127062611156-5051f0`，delta）；仅有既有 control/渠道 manifest 的受保护路径信息项，未产生阻断或放行修改。完整日志 `/tmp/ux6-i4-sumi.log`。
+
+### 收尾 5：审计等待期间的后继输入与历史互斥
+
+指挥已在真实环境确认上一轮 `external-queue-release` 通过，验收包 external-session-input/catalog/cli 共 54 文件仅剩 Workflow 存量 1 条失败；本节接续宿主整包暴露的审计等待回归。
+
+- **根因**：Q1 的提交准备闸跨过了 `dispatchInput → reserveAuditedRun → noteSandboxGovernance` 的异步审计等待。上一轮的 `prepared` 通知位于 driver 调用后，无法覆盖审计挂起这一段。第二条提交停在 `serializeSessionOperation` 的前驱 tail，尚未进入 `submitHostInput` 或排队判据，因此 auditing 仍为 1、队列仍为空。新增无监听真实 Host 回归修前稳定失败，日志 `/tmp/ux6-i5-red.log`（1 失败 / 4 通过）；与指挥的 main 通过、撤回上一轮 host/src 仍失败证据一致。
+- **修复**：`reserveAuditedRun` 在同步建立派发位与预算预留后、等待审计前通知准备完成，释放提交准备闸。后继输入通过既有 backlog 判据进入队列；第一条提交自身仍等待原审计及运行 Promise，审计失败仍不会进入 driver。删除 driver 后的过晚通知，避免两处释放口径。当前会话 phase 由预留函数直接读取，移除调用方重复读取的 phase 参数；均为宿主内部接口，公共包入口、插件契约不变。
+- **历史互斥**：准备过程仍与历史提交共用原串行闸；释放后，预留派发位的 `dispatchingId` 保持到运行收尾。`history-commit` 仍通过原串行闸并调用原 `assertHistoryIdle`，即使 phase 尚为 idle、队列尚为空，也因派发位拒绝历史修改。新回归同时断言审计期间无 driver 启动、第二条只排队不重复审计、历史操作得到 `HISTORY_BUSY`、审计放行后两条输入按序执行。既有串行闸与历史用例均保留。
+- **原断言诊断**：直接运行原审计文件受沙箱监听预检阻断，3 条失败，日志 `/tmp/ux6-i5-original-sandbox.log`。仅为诊断，临时让 `withHost` 使用无监听预检的临时目录，原 `sandbox-audit-driver.test.ts` 文件、三个断言组及全部超时均未修改，结果 3/3 通过；随后夹具逐字节还原。日志 `/tmp/ux6-i5-original-without-port-probe.log`。该诊断不冒充原夹具下整包通过。
+
+本轮验证（不修改原审计用例断言、不放宽超时、不跳过失败文件）：
+
+| 范围                 | 命令                                                                                                                                                                                 | 结果与证据                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 宿主类型             | `pnpm --filter @topos/host typecheck`                                                                                                                                                | 退出 0；`/tmp/ux6-i5-typecheck.log`                                                                                                                                                                                               |
+| 宿主 lint            | `pnpm --filter @topos/host lint`                                                                                                                                                     | 退出 0；`/tmp/ux6-i5-lint.log`                                                                                                                                                                                                    |
+| 提交准备、幂等、历史 | `pnpm --filter @topos/host exec vitest run test/session-operation-gate.test.ts test/input-idempotency.test.ts test/history/history-wire.test.ts test/history/history-search.test.ts` | 4 文件 16 条通过，退出 0；还原变异后最终日志 `/tmp/ux6-i5-final-targeted.log`                                                                                                                                                     |
+| 原审计文件           | `pnpm --filter @topos/host exec vitest run test/sandbox-audit-driver.test.ts`                                                                                                        | 原夹具下 3 条监听预检失败；临时免端口预检诊断下原断言 3/3 通过，夹具已还原，不能代替真实环境复验                                                                                                                                  |
+| 宿主整包             | `pnpm --filter @topos/host test -- --reporter=json --outputFile=/tmp/ux6-i5-host-full-results.json`                                                                                  | 262 文件：142 通过、120 失败；1291 条：628 通过、663 失败，另 5 个未处理监听 EPERM，退出 1；`/tmp/ux6-i5-host-full.log`。本次使用默认文本报告，统计从该原始文本提取到 `/tmp/ux6-i5-host-summary.json`，没有声称得到原生 JSON 报告 |
+
+- **变异**：临时删除 `reserveAuditedRun` 审计前的 `prepared` 通知，定向运行新增审计等待回归，1 条失败（后继输入未返回）；源文件已逐字节还原。日志 `/tmp/ux6-i5-mutation.log`；还原后重新运行完整相关 4 文件 16 条通过。
+- **整包失败归因**：绝大多数由 `tempHome` 的监听预检拒绝；`deferred-plugin-providers`、`single-instance-race` 直接报监听 EPERM。另 `client-slot-release` 两条、`gates`、`model-channel-rpc`、`model-channel-e2e` 因监听异常导致等待超时，Vitest 的 5 个未处理异常逐条归属这些文件；`model-channel-e2e` 还报服务未启动的关闭错误。没有把超时本身当环境证据，而是核对到同文件的 `listen EPERM`。全部失败明细 `/tmp/ux6-i5-host-failures.json`，未发现新的非环境断言失败。
+- **真实环境交接**：优先原样复验 `test/sandbox-audit-driver.test.ts`，再跑宿主整包；本轮沙箱结果不能宣称全量转绿。上一轮外部执行已由指挥确认通过，Workflow 存量保持既有裁决。本轮不新增依赖、公共契约或视觉场景，不提交。
+
+整包待真实环境复验的完整 120 文件清单（路径相对 `packages/topos-host/`）：
+
+```text
+test/agent-shell-wire.test.ts
+test/approval-incremental.test.ts
+test/approval-publication.test.ts
+test/approval-tool-grant-wire.test.ts
+test/archived-tasks-rpc.test.ts
+test/asset-remove-rpc.test.ts
+test/assets-locks.test.ts
+test/attach-pending-authority.test.ts
+test/attach-resilience.test.ts
+test/background-rpc.test.ts
+test/background-wire.test.ts
+test/bootstrap-credential.test.ts
+test/bootstrap-wire.test.ts
+test/capability-state.test.ts
+test/catalog-invalidation-wire.test.ts
+test/client-slot-release.test.ts
+test/control-desktop-rpc.test.ts
+test/control-rpc.test.ts
+test/daemon-endpoint.test.ts
+test/daemon-lifecycle.test.ts
+test/daemon-outlives-shell.test.ts
+test/daemon-stdin-reaping.test.ts
+test/daemon-stdin-shutdown.test.ts
+test/deferred-capability-wiring.test.ts
+test/deferred-plugin-providers.test.ts
+test/derived-sessions.test.ts
+test/desktop-settings.test.ts
+test/desktop-status-e2e.test.ts
+test/gates.test.ts
+test/handover-no-duplicate-seq.test.ts
+test/history-replay.test.ts
+test/home-plugin-wire.test.ts
+test/host-approval-policy.test.ts
+test/host-command-pattern.test.ts
+test/host-persona-prompt.test.ts
+test/host-process-policy-wire.test.ts
+test/html-preview.test.ts
+test/kernel-track-removed-wire.test.ts
+test/late-frame-run.test.ts
+test/launcher-identity-wire.test.ts
+test/listen-control.test.ts
+test/listen-ticket.test.ts
+test/live-user-turn.test.ts
+test/local-model-provider.test.ts
+test/local-page-gate.test.ts
+test/media-preview.test.ts
+test/message-segment-frames.test.ts
+test/model-channel-e2e.test.ts
+test/model-channel-rpc.test.ts
+test/model.test.ts
+test/observability-rpc.test.ts
+test/plugin-agent-access.test.ts
+test/plugin-call-drain.test.ts
+test/plugin-call-request-abort.test.ts
+test/plugin-call-rpc.test.ts
+test/plugin-call-scope-close-rpc.test.ts
+test/plugin-call-scope-rpc.test.ts
+test/plugin-catalog-rpc.test.ts
+test/plugin-catalog-trust.test.ts
+test/plugin-command-rpc.test.ts
+test/plugin-diagnostics-access.test.ts
+test/plugin-enablement-rpc.test.ts
+test/plugin-lifecycle-interrupt-wire.test.ts
+test/plugin-model-rpc.test.ts
+test/plugin-platform-native-access.test.ts
+test/plugin-prompt-dirs.test.ts
+test/plugin-readiness.test.ts
+test/plugin-run-preparation.test.ts
+test/plugin-session-access.test.ts
+test/plugin-session-control.test.ts
+test/plugin-session-held-queue.test.ts
+test/plugin-session-policy.test.ts
+test/plugin-session-presentation.test.ts
+test/plugin-shared-catalog-rpc.test.ts
+test/plugin-surface-headers.test.ts
+test/plugin-surface-renewal.test.ts
+test/plugin-surface-rpc.test.ts
+test/plugin-topic-session.test.ts
+test/plugin-user-runtime.test.ts
+test/process-grant-rpc.test.ts
+test/queue-control.test.ts
+test/queue-visibility.test.ts
+test/queued-drain.test.ts
+test/queued-race.test.ts
+test/queued-resume.test.ts
+test/rate-limit-e2e.test.ts
+test/request-answer.test.ts
+test/restart-restore.test.ts
+test/run-cleanup-wire.test.ts
+test/run-failure.test.ts
+test/sandbox-audit-driver.test.ts
+test/sandbox-full-access.test.ts
+test/second-run-frames.test.ts
+test/security-audit-boundaries.test.ts
+test/security-export.test.ts
+test/security-governance.test.ts
+test/security-rpc.test.ts
+test/session-announce.test.ts
+test/session-empty.test.ts
+test/session-history.test.ts
+test/session-input-claim.test.ts
+test/session-protocol-directory.test.ts
+test/session.test.ts
+test/single-executor.test.ts
+test/single-instance-race.test.ts
+test/single-instance-wire.test.ts
+test/single-instance.test.ts
+test/socket-reset.test.ts
+test/stale-temp.test.ts
+test/startup-phases-wire.test.ts
+test/submit-annotations.test.ts
+test/summon-release.test.ts
+test/summon-rpc.test.ts
+test/upload-stream-control.test.ts
+test/user-name-wire.test.ts
+test/user-shell-path-wire.test.ts
+test/user-turn-broadcast.test.ts
+test/wire-escape-hatch.test.ts
+test/workspace-browser-locate.test.ts
+test/workspace-files.test.ts
+```
+
+`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127063749401-b4bd34`，delta），仅有既有受保护路径信息项。日志 `/tmp/ux6-i5-sumi.log`。原审计用例及临时诊断夹具最终均无改动，暂存区为空。
