@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 import {
   readAbout,
   readComponentVersions,

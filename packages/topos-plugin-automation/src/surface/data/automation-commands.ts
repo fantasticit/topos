@@ -239,8 +239,12 @@ export function asAutomationRuns(value: unknown): readonly AutomationRunView[] {
       continue;
     }
     const detail = stringOf(raw.detail);
+    const target = recordOf(raw.target);
+    const workspaceId = stringOf(target.workspaceId);
+    const sessionId = stringOf(target.sessionId);
     listed.push({
       taskId,
+      ...(workspaceId && sessionId ? { target: { workspaceId, sessionId } } : {}),
       taskName:
         stringOf(recordOf(raw.task).name) === '' ? taskId : stringOf(recordOf(raw.task).name),
       windowKey: stringOf(raw.windowKey),

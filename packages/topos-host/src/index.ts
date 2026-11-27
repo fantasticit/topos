@@ -1,5 +1,5 @@
 export { HOST_VERSION } from './version.js';
-export * from './s9-api.js';
+export * from './system-services-api.js';
 export { readTaskTitle } from './task-title.js';
 export { readTaskMetadata, renameTask, type TaskMetadata, type TaskRef } from './task-metadata.js';
 export { publishTaskSeed, type TaskSeed } from './task-seed.js';

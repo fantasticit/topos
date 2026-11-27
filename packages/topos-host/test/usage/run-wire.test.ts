@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import type { ModelTransport } from '@topos/core';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 import { provisionModel, openWorkspace } from '@/../test/support.js';
 import { queryUsage } from '@/usage/query.js';
 import { usageQueryOf } from '@/usage/filter.js';
+import { renameTask } from '@/task-metadata.js';
 import { readModelDoc, mutateModelDoc } from '@/model-doc.js';
 
 it('真实宿主运行落盘后查询同一结算，来源改名不回填旧记录', async () => {
@@ -35,7 +36,9 @@ it('真实宿主运行落盘后查询同一结算，来源改名不回填旧记�
         },
         result: undefined,
       }));
+      await renameTask(host, { workspaceId: 'w1', sessionId: 's1' }, 'custom-task-name', 0);
       const result = await queryUsage(host, query);
+      expect(result.rows[0]?.title).toBe('custom-task-name');
       expect(result.totals).toMatchObject({
         runs: 1,
         inputTokens: 10,

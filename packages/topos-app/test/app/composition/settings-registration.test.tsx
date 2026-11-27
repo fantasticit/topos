@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { SettingsShell } from '@/app/composition/SettingsShell.js';
 import {
   defineSettingsPages,
-  mergeSettingsPages,
   type SettingsPageContext,
 } from '@/app/composition/settings-registry.js';
 import { settingsNavOf, settledSettingsPane } from '@/app/composition/settings-nav.js';
@@ -34,9 +33,10 @@ const pages = defineSettingsPages([
 ]);
 
 describe('设置模块注册与保留', () => {
-  it('拒绝重复注册，替换占位后只保留一个声明', () => {
+  it('拒绝重复注册，只保留实际提供的页面声明', () => {
     expect(() => defineSettingsPages(pages, pages)).toThrow();
-    const replacements = mergeSettingsPages([{ ...pages[0]!, id: 'usage' }]);
+    const replacements = defineSettingsPages([{ ...pages[0]!, id: 'usage' }]);
+    expect(replacements).toHaveLength(1);
     expect(replacements.filter((page) => page.id === 'usage')).toHaveLength(1);
     expect(replacements.find((page) => page.id === 'usage')?.component).toBe(DraftPage);
   });

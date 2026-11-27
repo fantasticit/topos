@@ -47,7 +47,7 @@ function standardCandidates(input: LocateInput): readonly string[] {
     const roots = [input.env.ProgramFiles, input.env['ProgramFiles(x86)']].filter(
       (one): one is string => one !== undefined && one.trim() !== '',
     );
-    // 控制台入口在前：它会等转换结束，且把 `--version` 打到标准输出（S1，待真机验证）。
+    // 控制台入口在前：它会等转换结束，且把 `--version` 打到标准输出（启动阶段，待真机验证）。
     return roots.flatMap((root) =>
       ['soffice.com', 'soffice.exe'].map((exe) =>
         path.win32.join(root, 'LibreOffice', 'program', exe),

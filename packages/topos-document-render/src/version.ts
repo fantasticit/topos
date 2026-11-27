@@ -1,5 +1,5 @@
 /**
- * `soffice --version` 的解析与最低版本判定（S1）。
+ * `soffice --version` 的解析与最低版本判定（版本检查）。
  *
  * 输出形如 `LibreOffice 24.8.4.2 …` 或 `LibreOfficeDev 26.8.0.0.alpha0 …`。
  * 只接受 LibreOffice 正式版与开发版；Collabora、OpenOffice 的独立版本号不能直接与

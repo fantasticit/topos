@@ -7,9 +7,9 @@
  * 这里成立的：**「盘上是这个样子」的每一种形态都要能在单测里确定地摆出来**——
  * 空的 `gen/`、只有空白的 `index.md`、一条格式不对的日志——而去找一台真长成那样的
  * 机器是不可能的。core 的 `tools/ports.ts` 把这件事说得很清楚，本模块照办：
- * 收一个 `WorkspaceFs` 的窄切片（只要 `exists` / `readFile` / `listFiles`）。
+ * 收一个 `WorkspaceFs` 的窄分段（只要 `exists` / `readFile` / `listFiles`）。
  *
- * 切片是刻意的，与 `plugin-memory` 的 `MemoryDocStore` 同一条：多要一个方法，
+ * 分段是刻意的，与 `plugin-memory` 的 `MemoryDocStore` 同一条：多要一个方法，
  * 就是将来换实现时多一份负担，而勘察根本不写盘。
  *
  * ## `initialized: false` 时其余字段是零值——它**不是**"没有源"
@@ -37,7 +37,7 @@ import {
   type WikiSurvey,
 } from './types.js';
 
-/** 勘察要的读盘面。窄切片，理由见文件头。 */
+/** 勘察要的读盘面。窄分段，理由见文件头。 */
 export type WikiSurveyFs = Pick<WorkspaceFs, 'exists' | 'readFile' | 'listFiles'>;
 
 export interface WikiSurveyInput {

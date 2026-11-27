@@ -1,5 +1,5 @@
 /**
- * 断连冻结按布局区分说明位置（change topos-plugin-surface-retention，UX S3b）的真浏览器验收台：
+ * 断连冻结按布局区分说明位置（change topos-plugin-surface-retention，UX 断连保留）的真浏览器验收台：
  * 一张页面型界面 + 一张仿输入框卡（上方扩展、框内顶部那一行、工具条浮层），都走真实承载器与
  * 真实的输入框扩展组件。只讲平台协议，不认任何插件；`?scheme=light|dark`。
  */

@@ -1,4 +1,4 @@
-/* 隔离页与嵌入页共用 S1a 角色，不维护第二份调色板。 */
+/* 隔离页与嵌入页共用 基础界面 角色，不维护第二份调色板。 */
 :root {
   font-family: var(--font);
   --surface-background: var(--background);

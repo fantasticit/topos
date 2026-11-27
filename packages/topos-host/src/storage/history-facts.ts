@@ -114,6 +114,7 @@ export function allowedHistoryFile(name: string): boolean {
     /^events-\d{5,}\.jsonl$/.test(name) ||
     name === 'spans.jsonl' ||
     name === 'archived' ||
+    name === 'task-metadata.json' ||
     /^spill\/[^/]+\.txt$/.test(name)
   );
 }

@@ -2,9 +2,9 @@
  * 转录文件块的前后对照页（硬切 C3b）。
  *
  * `?scheme=light|dark`。同一段帧链：一轮里两份文档、两张图、一份被取代过一次的代码，
- * 第二轮十二份文件（超过一轮上限，出折叠行）。切片前后各截一次，像素一致即等价；
- * 帧的线上编码由 `test/fixtures/file-frames.ts` 给出（切片前是资料库插件的旧载荷，
- * 切片后是通用 `files` 文件块），这一页本身不认识任何插件。
+ * 第二轮十二份文件（超过一轮上限，出折叠行）。分段前后各截一次，像素一致即等价；
+ * 帧的线上编码由 `test/fixtures/file-frames.ts` 给出（分段前是资料库插件的旧载荷，
+ * 分段后是通用 `files` 文件块），这一页本身不认识任何插件。
  */
 import 'antd/dist/reset.css';
 import { ConfigProvider } from 'antd';

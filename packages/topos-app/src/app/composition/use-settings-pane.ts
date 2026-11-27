@@ -36,7 +36,7 @@ export function useSettingsPane(
   }
   const [notice, setNotice] = useState<string | undefined>(undefined);
   /*
-   * 外壳首次打开后常驻（S3），初值不再随挂载重读：每一次由关到开都重新落到这次打开
+   * 外壳首次打开后常驻，初值不再随挂载重读：每一次由关到开都重新落到这次打开
    * 指定的那一格，并清掉上一次的提示。在渲染期调整状态，避免先按旧栏目画一帧。
    */
   const [wasOpen, setWasOpen] = useState(open);

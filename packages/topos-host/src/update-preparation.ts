@@ -19,7 +19,7 @@ export interface LocalUpdateAccess {
   resolve(fileToken: string, owner: object): Promise<string>;
 }
 export interface UpdateReadinessAccess {
-  /** 仅适配S7的统一忙碌查询，不另行推断运行或草稿状态。 */
+  /** 仅适配统一忙碌查询，不另行推断运行或草稿状态。 */
   blockers(): Promise<readonly string[]>;
 }
 interface Candidate {

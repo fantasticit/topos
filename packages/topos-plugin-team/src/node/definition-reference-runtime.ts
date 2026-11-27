@@ -1,5 +1,9 @@
 import type { WorkspaceContext } from '@topos/core';
-import { backgroundServiceContribution, type PluginPeerAccess } from '@topos/plugin-node-api';
+import {
+  backgroundServiceContribution,
+  type PluginPeerAccess,
+  type PluginSafeDiagnosticContribution,
+} from '@topos/plugin-node-api';
 import type { ResolvedDefinitionSkill } from '../definition-reference.js';
 import { readDefinitionReferences } from './definition-reference-store.js';
 
@@ -46,7 +50,6 @@ export function createDefinitionReferenceRuntime() {
         'skill.reference.resolve',
         {
           sourceId: reference.sourceId,
-          entryId: reference.entryId ?? reference.sourceId,
           digest: reference.digest,
         },
         { signal: entry.controller.signal },
@@ -68,5 +71,21 @@ export function createDefinitionReferenceRuntime() {
     // 人格正文随后进入既有系统提示封存链，不另拼未记录的模型请求。
     return `${body}\n\n## 引用指引\n\n${snapshots.join('\n\n')}`;
   };
-  return { background, instructions };
+  const diagnostic: PluginSafeDiagnosticContribution = {
+    title: '引用服务',
+    offline: true,
+    async collect(context) {
+      context.signal.throwIfAborted();
+      const available = users.has(context.userId);
+      return [
+        {
+          at: null,
+          level: available ? 'info' : 'warning',
+          code: available ? 'summary' : 'unavailable',
+          fields: { count: Number(available) },
+        },
+      ];
+    },
+  };
+  return { background, instructions, diagnostic };
 }

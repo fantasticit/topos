@@ -38,6 +38,24 @@ function plugin(
 }
 
 describe('插件依赖图', () => {
+  it('双向可选调用关系可以激活，混合环只以必需依赖决定先后', () => {
+    const left = plugin('@fixture/left', [{ id: '@fixture/right', range: '*', required: false }]);
+    const right = plugin('@fixture/right', [{ id: '@fixture/left', range: '*', required: false }]);
+    const optional = resolvePluginGraph([right, left]);
+    expect(optional.blocked).toEqual([]);
+    expect(optional.ordered.map((one) => one.id).sort()).toEqual([left.id, right.id]);
+    const required = {
+      ...left,
+      capability: {
+        ...left.capability,
+        dependencies: [{ id: right.id, range: '*', required: true }],
+      },
+    };
+    const mixed = resolvePluginGraph([required, right]);
+    expect(mixed.blocked).toEqual([]);
+    expect(mixed.ordered.map((one) => one.id)).toEqual([right.id, left.id]);
+    expect(resolvePluginGraph([right, required])).toEqual(mixed);
+  });
   it('从请求集合计算 required 依赖闭包，传递剔除且不把 optional 当硬依赖', () => {
     const base = plugin('@fixture/base');
     const middle = plugin('@fixture/middle', [{ id: base.id, range: '^1.0.0', required: true }]);

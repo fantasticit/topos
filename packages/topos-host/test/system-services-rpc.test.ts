@@ -1,7 +1,7 @@
 import { openSessionLog } from '@topos/core';
 import { expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 
 it('真实控制面连通历史用量、诊断、关于与外部草稿，拒绝请求指定身份或路径', async () => {
   await withLocalHost(async (host) => {

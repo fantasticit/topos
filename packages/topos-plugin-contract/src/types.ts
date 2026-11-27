@@ -171,6 +171,8 @@ export interface PluginSurfaceDeclaration {
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
   /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
   readonly navPlacement?: 'primary' | undefined;
+  /** route 贡献在指定设置页提供导航入口，缺席时不追加。 */
+  readonly settingsEntry?: string | undefined;
   /**
    * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
    * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。

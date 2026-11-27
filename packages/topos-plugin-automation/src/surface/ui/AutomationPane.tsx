@@ -46,6 +46,8 @@ export interface AutomationKeepAwake {
   readonly onChange?: ((enabled: boolean) => Promise<void>) | undefined;
 }
 interface PaneProps {
+  readonly onOpenRun?:
+    ((target: { workspaceId: string; sessionId: string }) => Promise<unknown>) | undefined;
   readonly automation?: AutomationPort | undefined;
   readonly editor?: AutomationEditorContext | undefined;
   readonly keepAwake?: AutomationKeepAwake | undefined;
@@ -87,7 +89,12 @@ export function AutomationPane(props: PaneProps) {
   }
   const detail =
     task === undefined ? null : (
-      <AutomationDetail task={task} port={port} workspaces={props.editor?.workspaces ?? []} />
+      <AutomationDetail
+        task={task}
+        port={port}
+        workspaces={props.editor?.workspaces ?? []}
+        onOpenRun={props.onOpenRun}
+      />
     );
   return (
     <div className={styles.page} ref={root}>
@@ -194,7 +201,7 @@ export function AutomationPane(props: PaneProps) {
               </article>
             ))
           : null}
-        {tab === 'runs' ? <RunHistory runs={runs} /> : null}
+        {tab === 'runs' ? <RunHistory runs={runs} onOpen={props.onOpenRun} /> : null}
       </CollectionShell>
       {props.keepAwake === undefined ? null : <KeepAwakeSettings value={props.keepAwake} />}
       {port.editing === undefined || props.editor === undefined ? null : (
@@ -244,10 +251,12 @@ function KeepAwakeSettings({ value }: { value: AutomationKeepAwake }) {
   );
 }
 function AutomationDetail({
+  onOpenRun,
   task,
   port,
   workspaces,
 }: {
+  onOpenRun?: PaneProps['onOpenRun'];
   task: AutomationTaskView;
   port: AutomationPort;
   workspaces: readonly ListedWorkspace[];
@@ -316,7 +325,10 @@ function AutomationDetail({
       </SettingsGroup>
       <section>
         <h3>最近运行</h3>
-        <RunHistory runs={port.runs.filter((one) => one.taskId === task.taskId)} />
+        <RunHistory
+          runs={port.runs.filter((one) => one.taskId === task.taskId)}
+          onOpen={onOpenRun}
+        />
       </section>
       <ActionButton
         danger
@@ -342,12 +354,20 @@ function AutomationDetail({
     </article>
   );
 }
-function RunHistory({ runs }: { runs: readonly AutomationRunView[] }) {
+function RunHistory({
+  runs,
+  onOpen,
+}: {
+  runs: readonly AutomationRunView[];
+  onOpen?: PaneProps['onOpenRun'];
+}) {
+  const [error, setError] = useState(false);
   if (runs.length === 0) {
     return <p role="status">暂无运行记录。</p>;
   }
   return (
     <div className={styles.history}>
+      {error ? <p role="alert">任务暂时无法打开。请检查工作区与连接后重试。</p> : null}
       {[...runs]
         .sort((a, b) => b.at - a.at)
         .map((run) => (
@@ -357,6 +377,17 @@ function RunHistory({ runs }: { runs: readonly AutomationRunView[] }) {
               <p>{new Date(run.at).toLocaleString()}</p>
             </div>
             <span>{runStatusLabelOf(run.status)}</span>
+            {run.target && onOpen ? (
+              <ActionButton
+                emphasis="tool"
+                onClick={() => {
+                  setError(false);
+                  void onOpen(run.target!).catch(() => setError(true));
+                }}
+              >
+                打开任务
+              </ActionButton>
+            ) : null}
             {run.detail === undefined ? null : <p>{run.detail}</p>}
           </div>
         ))}

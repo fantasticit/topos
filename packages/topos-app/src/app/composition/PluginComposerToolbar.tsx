@@ -186,7 +186,7 @@ export function PluginComposerToolbar(props: {
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
   const { bridge, conversation } = props;
-  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
+  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(bridge !== undefined);
   if (!connectedOnce || conversation === undefined) {
     return null;

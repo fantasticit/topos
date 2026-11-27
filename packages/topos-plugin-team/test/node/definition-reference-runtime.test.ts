@@ -59,7 +59,7 @@ describe('固定引用的真实人格消费入口', () => {
       expect(call).toHaveBeenCalledWith(
         '@topos/plugin-skill',
         'skill.reference.resolve',
-        { sourceId: 'catalog', entryId: 'entry', digest },
+        { sourceId: 'catalog', digest },
         expect.anything(),
       );
       call.mockResolvedValue({ digest: 'b'.repeat(64), body: 'latest-body' });

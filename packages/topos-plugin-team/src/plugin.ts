@@ -42,6 +42,7 @@ const plugin: ToposPluginModule = Object.freeze({
     const lifecycle = createTeamPluginLifecycle();
     const references = createDefinitionReferenceRuntime();
     registrar.register('background-service', 'team.definition-references', references.background);
+    registrar.register('diagnostic', 'team.definition-references', references.diagnostic);
     const tools = toolExtensionContribution(teamToolExtension());
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
       registrar.register('tool', toolId, tools);

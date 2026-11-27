@@ -85,7 +85,7 @@ export function PluginComposerAddons(props: {
   readonly placement?: ComposerPlacement | undefined;
 }) {
   const placement = props.placement ?? 'above';
-  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
+  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(props.bridge !== undefined);
   if (!connectedOnce) {
     return null;

@@ -4,7 +4,7 @@ import { runAutoArchive, waitForPendingArchive } from './auto-archive.js';
 import { stopStorageMutations } from './lifecycle.js';
 const services = new WeakMap<
   ProcessContext,
-  { timer: ReturnType<typeof setInterval>; work: Promise<unknown> | undefined }
+  { timer: ReturnType<typeof setInterval>; pendingArchive: Promise<unknown> | undefined }
 >();
 export function startStorageService(host: ToposHost): void {
   if (services.has(host.process)) {
@@ -14,16 +14,16 @@ export function startStorageService(host: ToposHost): void {
     timer: setInterval(() => {
       tick();
     }, 60_000),
-    work: undefined as Promise<unknown> | undefined,
+    pendingArchive: undefined as Promise<unknown> | undefined,
   };
   const tick = () => {
-    if (state.work) {
+    if (state.pendingArchive) {
       return;
     }
-    state.work = runAutoArchive(host)
+    state.pendingArchive = runAutoArchive(host)
       .catch(() => undefined)
       .finally(() => {
-        state.work = undefined;
+        state.pendingArchive = undefined;
       });
   };
   state.timer.unref();
@@ -37,7 +37,7 @@ export async function stopStorageService(runtime: ProcessContext): Promise<void>
   }
   clearInterval(state.timer);
   services.delete(runtime);
-  await state.work;
+  await state.pendingArchive;
   await waitForPendingArchive(runtime);
 }
 export async function closeStorageAndBackgroundServices(

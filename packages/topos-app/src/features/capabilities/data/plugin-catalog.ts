@@ -86,6 +86,7 @@ export interface PluginCatalogSurface {
   readonly ownerDependencies?: readonly string[] | undefined;
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
+  readonly settingsEntry?: string | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
   readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
   /** composer-addon 槽：`addressed` 只在这一句交给本插件时出现。 */
@@ -259,9 +260,18 @@ function surfaceOf(
     ...hostingOf(slot, layout, row),
     ...settings,
     ...placement,
+    ...settingsEntryOf(slot, row),
     topics: owner.topics,
     ...(owner.dependencies.length === 0 ? {} : { ownerDependencies: owner.dependencies }),
   };
+}
+
+function settingsEntryOf(slot: PluginCatalogSlot, row: Record<string, unknown>) {
+  return slot === 'route' &&
+    typeof row.settingsEntry === 'string' &&
+    /^[a-z][a-z0-9-]*$/.test(row.settingsEntry)
+    ? { settingsEntry: row.settingsEntry }
+    : {};
 }
 
 function stringsOf(value: unknown): string[] {

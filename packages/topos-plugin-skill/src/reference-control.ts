@@ -26,7 +26,12 @@ export async function resolveReference(access: LibraryAccess, params: Record<str
   const resource = published.item.resource;
   const document = await readDocument(access, { resource, path: params.path });
   const listing = await listDocuments(access, { resource });
-  return { ...document, files: listing.files, truncated: listing.truncated };
+  return {
+    ...document,
+    digest: published.item.resource.digest,
+    files: listing.files,
+    truncated: listing.truncated,
+  };
 }
 
 export async function handleReference(

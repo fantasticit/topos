@@ -22,7 +22,7 @@ export interface ResolvedDefinitionSkill {
   readonly digest: string;
 }
 
-/** S4 公开来源形状；写入后由定义端规范化为 DefinitionSkillReference。 */
+/** 公开来源形状；写入后由定义端规范化为 DefinitionSkillReference。 */
 export interface PublishedDefinitionSkillReference {
   readonly version: 1;
   readonly kind: 'skill';

@@ -142,7 +142,7 @@ export async function cancelCleanup(host: ToposHost, id: string): Promise<Cleanu
     return plan;
   });
 }
-/** 可供其他切片绑定选择确认；不暴露路径或正文。 */
+/** 可供其他分段绑定选择确认；不暴露路径或正文。 */
 export function selectionDigest(ids: readonly string[]): string {
   return createHash('sha256')
     .update(JSON.stringify([...ids].sort()))

@@ -54,7 +54,7 @@ const port = {
   purge: async () => ({ deleted: 0, failed: 0 }),
 };
 
-// S5 的验收：归档提示条挂在 antd 的静态 message 上，两档主题各要看一眼。
+// 归档验收：归档提示条挂在 antd 的静态 message 上，两档主题各要看一眼。
 if (state === 'toast') {
   setTimeout(() => {
     notifyArchived(() => undefined);

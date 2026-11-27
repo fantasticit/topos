@@ -15,8 +15,9 @@ export async function modelSourceFor(
 export async function modelRecordConfigFor(
   docs: DocStore,
   profile: { readonly id: string; readonly channelId: string; readonly remoteModelId: string },
+  acceptedSource?: RunModelEvent['source'],
 ) {
-  const modelSource = await modelSourceFor(docs, profile.channelId);
+  const modelSource = acceptedSource ?? (await modelSourceFor(docs, profile.channelId));
   return {
     modelName: profile.remoteModelId,
     modelProfileId: profile.id,

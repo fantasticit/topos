@@ -127,6 +127,7 @@
           "execution": "embedded",
           "lifecycle": "runtime",
           "navPlacement": "primary",
+          "settingsEntry": "auto-actions",
           "order": 300
         },
         {

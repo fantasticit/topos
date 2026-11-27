@@ -532,6 +532,8 @@ async function activateScopedPluginRun(
  */
 const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId, submit.selectedModel);
+  const source = submit.selectedModel?.source;
+  const modelRecord = await modelRecordConfigFor(host.process.docs, parts.profile, source);
   const local = parts.profile.protocol === 'local-client';
   if (submit.preapproval !== undefined) {
     requireBackgroundModel(parts.profile);
@@ -622,7 +624,7 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ...rateLimitConfigOf(parts.profile, parts.apiKey),
       ...RUN_BUDGETS,
-      ...(await modelRecordConfigFor(host.process.docs, parts.profile)),
+      ...modelRecord,
       contextWindowTokens: parts.profile.contextWindow,
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       // 档案收图，`Read` 才把图片作为图像交给模型、循环才随请求发出（`ToolContext.imageInput`）。

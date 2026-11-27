@@ -161,3 +161,27 @@ it('不完整 JSONL 扫描不修复，安排后新增内容则安全保留', asy
     await host.dispose();
   }
 });
+
+it('已命名的历史仍可扫描，候选与备份使用同一任务元数据', async () => {
+  const { host, key } = await fixture();
+  try {
+    await host.process.docs.write(
+      `${key}/task-metadata.json`,
+      JSON.stringify({
+        schemaVersion: 1,
+        title: 'stored-display-title',
+        revision: 1,
+        updatedAt: 1,
+      }),
+    );
+    await utimes(path.join(host.process.home, key, 'task-metadata.json'), new Date(1), new Date(1));
+    const operation = startHistoryScan(host, { days: 7, includeUnarchived: false });
+    await operation.finished;
+    expect(operation.scan.candidates).toHaveLength(1);
+    const candidate = operation.scan.candidates[0]!;
+    expect(candidate.title).toBe('stored-display-title');
+    expect(candidate.snapshot.files.some((file) => file.name === 'task-metadata.json')).toBe(true);
+  } finally {
+    await host.dispose();
+  }
+});

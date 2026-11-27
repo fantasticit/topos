@@ -15,7 +15,7 @@ export interface UsageMetadataAccess {
   title(workspaceId: string, sessionId: string): Promise<string | undefined>;
 }
 const metadata = new WeakMap<ToposHost, UsageMetadataAccess>();
-/** S2接入单一标题读取端，不在本片重做手动标题优先级。 */
+/** 任务模块接入单一标题读取端，不在本模块重做手动标题优先级。 */
 export function installUsageMetadataAccess(host: ToposHost, access: UsageMetadataAccess): void {
   metadata.set(host, access);
 }

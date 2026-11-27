@@ -76,7 +76,7 @@ export interface SkillCopyReceipt {
   readonly operationId: string;
   readonly resource: SkillResourceRef;
 }
-/** 与 S6 交换的来源字段；版本缺席必须为 null。 */
+/** 与定义端交换的来源字段；版本缺席必须为 null。 */
 export interface DefinitionSkillSource {
   readonly providerId: string;
   readonly sourceId: string;

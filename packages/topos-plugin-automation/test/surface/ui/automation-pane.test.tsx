@@ -66,3 +66,31 @@ it('后台不可用不能立即运行，恢复后调用真实运行端口', () =
   fireEvent.click(button());
   expect(run).toHaveBeenCalledWith('one');
 });
+
+it('运行记录的任务入口把当时的工作区与会话交给公开导航端口', async () => {
+  const target = { workspaceId: 'original-workspace', sessionId: 'recorded-session' };
+  const open = vi.fn().mockResolvedValue(undefined);
+  render(
+    <AutomationPane
+      onOpenRun={open}
+      automation={{
+        service: { state: 'running', detail: '' },
+        tasks: [task],
+        error: '',
+        runs: [
+          {
+            taskId: task.taskId,
+            taskName: task.name,
+            windowKey: 'recorded',
+            at: 1,
+            status: 'succeeded',
+            target,
+          },
+        ],
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: '运行记录' }));
+  fireEvent.click(screen.getByRole('button', { name: '打开任务' }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith(target));
+});

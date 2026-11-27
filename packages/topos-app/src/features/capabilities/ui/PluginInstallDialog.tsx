@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { RestartReadinessNotice } from '@/shared/ui/RestartReadinessNotice.js';
 import { ActionButton, EditorDialog, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -28,6 +30,8 @@ export function PluginInstallDialog(props: {
   readonly onChanged: () => void;
   readonly dependencyTitles?: ReadonlyMap<string, string> | undefined;
 }) {
+  const { bridge } = props;
+  const readReadiness = useCallback(() => bridge.call('desktop.restart.readiness', {}), [bridge]);
   const pick = useFolderPickerWithError();
   const flow = useMemo(() => new PluginInstallFlow(props.bridge), [props.bridge]);
   const lifecycle = useMemo(() => ({ active: true, owner: flow }), [flow]);
@@ -162,6 +166,10 @@ export function PluginInstallDialog(props: {
       footer={null}
     >
       <div className={styles.form}>
+        <RestartReadinessNotice
+          active={state.receipt?.phase === 'committed'}
+          read={readReadiness}
+        />
         {state.phase === 'idle' || state.phase === 'error' ? (
           <>
             <p>选择已构建的完整插件目录。暂不支持压缩包、依赖下载或安装脚本。</p>

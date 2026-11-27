@@ -62,6 +62,7 @@ export interface ArchiveSummary {
 }
 export interface StoragePort {
   readonly connectionKey: object | undefined;
+  restartReadiness(): Promise<unknown>;
   preferences(): Promise<StoragePreferences>;
   update(
     revision: number,

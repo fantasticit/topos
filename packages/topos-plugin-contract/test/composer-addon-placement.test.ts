@@ -104,3 +104,16 @@ describe('会话观察面的打开方式', () => {
     );
   });
 });
+
+it('路由可贡献设置页入口，拒绝其他槽及不安全的目标标识', () => {
+  const route = { ...ADDON, slot: 'route', layout: 'page', settingsEntry: 'options' };
+  expect(parseToposPluginManifest(manifestWith(route)).declares.surfaces[0]?.settingsEntry).toBe(
+    'options',
+  );
+  expect(() =>
+    parseToposPluginManifest(manifestWith({ ...ADDON, settingsEntry: 'options' })),
+  ).toThrow();
+  expect(() =>
+    parseToposPluginManifest(manifestWith({ ...route, settingsEntry: '../options' })),
+  ).toThrow();
+});

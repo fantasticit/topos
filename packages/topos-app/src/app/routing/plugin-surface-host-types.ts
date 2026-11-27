@@ -17,7 +17,7 @@ export interface PluginSurfaceHostProps {
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
   /**
-   * 挂载点陈述的容器事实：这块界面处在遮挡工作栏的弹窗里（UX S3b 补充规则）。工作栏「未连接」
+   * 挂载点陈述的容器事实：这块界面处在遮挡工作栏的弹窗里（UX 断连保留 补充规则）。工作栏「未连接」
    * 此时看不见，所以非页面型布局断连时同样出说明条。只表达容器，不表达槽位或插件。
    */
   readonly coversWorkbar?: boolean | undefined;

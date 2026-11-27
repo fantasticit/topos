@@ -1,3 +1,4 @@
+import { automationRunTarget } from './run-target.js';
 import {
   AutomationError,
   deriveMissedRuns,
@@ -322,7 +323,19 @@ async function handleAutomationControl(
   if (method === 'automation.diagnostics.reveal-export') {
     return createDiagnostics(diagnosticsHostOf(context)).reveal();
   }
-  return handleAutomation(ownerOf(context), method, params);
+  const result = await handleAutomation(ownerOf(context), method, params);
+  if ('runs' in result) {
+    return {
+      ...result,
+      runs: await Promise.all(
+        result.runs.map(async (run) => ({
+          ...run,
+          target: await automationRunTarget(context.sessions, run),
+        })),
+      ),
+    };
+  }
+  return result;
 }
 
 export const automationControl = controlContribution(AUTOMATION_METHODS, handleAutomationControl);

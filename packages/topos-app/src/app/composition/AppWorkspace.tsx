@@ -387,6 +387,7 @@ export function AppWorkspace(props: AppProps) {
       >
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
+          sessionId={state.currentSessionId}
           bridge={bridge}
           workspaceId={state.workspaceId}
           workspaces={workspaces}

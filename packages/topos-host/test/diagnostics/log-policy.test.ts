@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { userDocKey } from '@topos/core';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 import {
   readLogPolicy,
   updateLogPolicy,

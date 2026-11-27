@@ -485,6 +485,55 @@
       "workspace": "@topos/app",
       "tests": ["test/app/composition/notify-policy.test.ts"],
       "windowsTests": ["test/app/composition/notify-policy.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-core/src/store/local/guarded-storage.ts",
+        "packages/topos-host/src/host-wiring.ts",
+        "packages/topos-host/src/model-source-snapshot.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/system-services-rpc.test.ts",
+        "test/diagnostics/snapshot.test.ts",
+        "test/update-preparation.test.ts",
+        "test/usage/run-wire.test.ts",
+        "test/usage/source-admission.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-app/src/app/composition/use-storage-protection.ts",
+        "packages/topos-app/src/app/composition/use-surface-navigation.ts",
+        "packages/topos-app/src/features/capabilities/data/plugin-catalog.ts"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/app/composition/storage-protection.test.tsx",
+        "test/app/composition/settings-contribution-navigation.test.tsx"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-team/src/node/definition-reference-runtime.ts",
+        "packages/topos-plugin-team/src/node/runtime-facts.ts",
+        "packages/topos-plugin-skill/src/reference-control.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "tests": ["test/host/skill-definition-reference-wire.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-automation/src/node/run-target.ts",
+        "packages/topos-plugin-automation/src/surface/data/automation-commands.ts",
+        "packages/topos-plugin-automation/src/surface/ui/AutomationPane.tsx"
+      ],
+      "workspace": "@topos/plugin-automation",
+      "tests": [
+        "test/node/run-target.test.ts",
+        "test/surface/data/automation-commands.test.ts",
+        "test/surface/ui/automation-pane.test.tsx"
+      ]
     }
   ],
   "bdd": [

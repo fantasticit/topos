@@ -30,7 +30,7 @@ export default defineConfig({
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
-      // 切片 10 统一删；本包用例已不再使用。
+      // 分段 10 统一删；本包用例已不再使用。
     },
   },
   test: {

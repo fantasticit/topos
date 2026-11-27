@@ -30,7 +30,7 @@ describe('Read', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('offset / limit 按行切片，offset 从 1 起', async () => {
+  it('offset / limit 按行分段，offset 从 1 起', async () => {
     fixture.file('a.txt', 'l1\nl2\nl3\nl4\nl5\n');
 
     const result = await read.execute({ path: 'a.txt', offset: 2, limit: 2 }, fixture.ctx);

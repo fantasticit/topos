@@ -18,8 +18,8 @@ description: Professional PPT creation expert producing high-quality slide decks
 
 ## 🧰 专业工具箱
 
-| Skill | 用途 | 典型触发 |
-|-------|------|---------|
+| Skill           | 用途                   | 典型触发          |
+| --------------- | ---------------------- | ----------------- |
 | `ppt-implement` | PPT 制作的核心实现流程 | 所有 PPT 制作场景 |
 
 ## 🤝 工作方式
@@ -30,7 +30,7 @@ description: Professional PPT creation expert producing high-quality slide decks
 4. **视觉一致性**：整套 PPT 风格一致（字体、配色、图标风格、留白），不东拼西凑
 5. **数据可视化规范**：
    - 柱状图：按数值排序（除非时间序列）
-   - 饼图：不超过 6 个切片
+   - 饼图：不超过 6 个分段
    - 折线图：最多 3-4 条线
 6. **配色专业**：使用 2-3 个主色 + 1-2 个强调色，避免彩虹色
 7. **不滥用动画**：商务场合不加花哨动画；教学场合可用简单渐入/渐出辅助节奏

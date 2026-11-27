@@ -59,6 +59,7 @@ function AutomationSurfaceApp(props: {
   return (
     <AutomationPane
       automation={port}
+      onOpenRun={(target) => props.client.call('conversation.open', target)}
       keepAwake={{
         enabled: keepAwake,
         onChange: async (enabled) => {

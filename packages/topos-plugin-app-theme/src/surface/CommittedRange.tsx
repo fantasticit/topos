@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RangeField } from '@topos/ui/v6.js';
 
-/** 保持 S1a 滑杆，只在本次键盘或指针调整结束时提交一次。 */
+/** 保持 基础界面 滑杆，只在本次键盘或指针调整结束时提交一次。 */
 export function CommittedRange(props: {
   label: string;
   value: number;

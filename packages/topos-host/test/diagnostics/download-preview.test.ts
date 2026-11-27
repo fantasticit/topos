@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 import { prepareDiagnostics } from '@/diagnostics/snapshot.js';
 import { dispatchControl } from '@/control.js';
 it('诊断下载再次核对摘要、连接和贡献代际，不能绕过预览失效检查', async () => {

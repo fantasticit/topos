@@ -114,7 +114,7 @@ export function AppWorkbar(props: {
           )}
           {/*
            * 读屏状态区域常驻（连上时为空）：读屏只播报已有区域里的变化。非页面型插件界面断连时
-           * 不各自出说明，靠这里统一表达（UX S3b 裁决 2）。
+           * 不各自出说明，靠这里统一表达（UX 断连保留 裁决 2）。
            */}
           <span role="status" className={styles.statusRegion} data-tauri-drag-region>
             {props.connected ? null : (

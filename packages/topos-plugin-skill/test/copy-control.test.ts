@@ -217,7 +217,7 @@ describe('技能副本与引用的控制链', () => {
     ).not.toContain('cancelled-guide');
   });
 
-  it('来源引用经节点验证后才调用 S6，使用裁决的签名', async () => {
+  it('来源引用经节点验证后才调用定义端，使用裁决的签名', async () => {
     const env = await setup();
     const { item } = await importCatalog(env);
     const peer = vi.fn(async () => ({ changed: true, document: { revision: 1, references: [] } }));

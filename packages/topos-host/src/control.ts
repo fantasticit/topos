@@ -65,7 +65,7 @@ import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import { pluginsSettledFor } from './plugin-activation-gate.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
-import { S9_METHODS } from './s9-rpc.js';
+import { SYSTEM_SERVICE_METHODS } from './system-services-rpc.js';
 import { taskMethods } from './task-rpc.js';
 
 /**
@@ -100,7 +100,7 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   ...pluginManagementMethods,
-  ...S9_METHODS,
+  ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,
   'storage.protection.publish': (host, params, signal) =>
     publishStorageProtection(host, signal, params),

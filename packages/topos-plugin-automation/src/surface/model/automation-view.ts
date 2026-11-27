@@ -144,6 +144,7 @@ export interface AutomationTaskView {
 export type AutomationRunStatus = 'claimed' | 'succeeded' | 'failed' | 'skipped';
 
 export interface AutomationRunView {
+  readonly target?: { readonly workspaceId: string; readonly sessionId: string } | undefined;
   readonly taskId: string;
   /**
    * 当时那一份任务叫什么。**取自记录自带的快照**，不是拿 id 现去任务表里查：

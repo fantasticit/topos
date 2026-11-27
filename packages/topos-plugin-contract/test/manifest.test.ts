@@ -41,9 +41,9 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
 describe('统一插件清单', () => {
   it('维护贡献声明接受唯一标识并拒绝重复或越界标识', () => {
     const source = JSON.parse(manifest()) as { toposPlugin: { declares: Record<string, unknown> } };
-    source.toposPlugin.declares.storageMaintenance = [{ id: 'local-cache' }];
+    source.toposPlugin.declares.storageMaintenance = [{ id: 'sample-cache-entries' }];
     expect(parseToposPluginManifest(JSON.stringify(source)).declares.storageMaintenance).toEqual([
-      { id: 'local-cache' },
+      { id: 'sample-cache-entries' },
     ]);
     source.toposPlugin.declares.storageMaintenance = [{ id: '../unsafe' }];
     expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);

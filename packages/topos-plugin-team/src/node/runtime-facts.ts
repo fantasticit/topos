@@ -172,7 +172,17 @@ async function adminRosterOf(
 export async function teamRunFactsOf(context: PluginRunContext): Promise<TeamRunFacts> {
   const teams = teamSourceOf(context.workspace, context.expertPackages);
   const summon = context.summon;
-  const name = summonedTeamNameOf(summon?.current, context.expertPackages);
+  let name = summonedTeamNameOf(summon?.current, context.expertPackages);
+  if (name !== undefined && summon?.current?.provider === TEAM_PLUGIN_ID) {
+    const profiles = await workspaceAgentProfiles(context.workspace);
+    const ownTeams = await createNodeTeamSource({
+      dir: teamsDirOf(context.workspace.scope.paths),
+    }).list();
+    // 同一提供方同时管理单个 Agent 与小队，实际定义形状决定是否装配协作运行。
+    if (profiles.some((profile) => profile.id === name) && !ownTeams.includes(name)) {
+      name = undefined;
+    }
+  }
   const team = name === undefined ? undefined : await teamRuntimeOf(context, name, teams);
   const admin: TeamAdminRuntimeConfig | undefined =
     summon === undefined || team !== undefined

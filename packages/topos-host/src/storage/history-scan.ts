@@ -6,6 +6,7 @@ import type { ToposHost } from '../host.js';
 import { HostError } from '../errors.js';
 import { allowedHistoryFile, historyFacts, liveProtection } from './history-facts.js';
 import type { HistoryCandidate, HistoryFilters, HistoryScan } from './history-types.js';
+import { readTaskTitle } from '../task-title.js';
 import { protectionSnapshot } from './protection.js';
 import { historyRestoredAt } from './restored-history.js';
 
@@ -62,7 +63,7 @@ export async function scanCandidate(
     workspaceName: (await host.workspaceOf(workspaceId)).manifest.name,
     sessionId,
     archived,
-    title: facts.title,
+    title: (await readTaskTitle(host, { workspaceId, sessionId })) ?? facts.title,
     lastActivity: facts.lastActivity,
     bytes: snapshot.files.reduce((sum, file) => sum + file.bytes, 0),
     snapshot,

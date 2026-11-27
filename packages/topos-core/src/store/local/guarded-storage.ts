@@ -55,6 +55,20 @@ export function guardedEvents<T>(home: string, root: string, store: EventStore<T
       });
       yield* records;
     },
+    ...(store.readBounded === undefined
+      ? {}
+      : ({
+          async *readBounded(stream, options) {
+            const records = await mutate(stream, async () => {
+              const selected: StoredRecord<T>[] = [];
+              for await (const record of store.readBounded!(stream, options)) {
+                selected.push(record);
+              }
+              return selected;
+            });
+            yield* records;
+          },
+        } satisfies Pick<EventStore<T>, 'readBounded'>)),
     ...(store.drop === undefined
       ? {}
       : { drop: (stream: string) => mutate(stream, () => store.drop!(stream)) }),

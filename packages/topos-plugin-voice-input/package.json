@@ -81,6 +81,7 @@
           "layout": "page",
           "settingsPlacement": "pane",
           "settingsGroup": "preferences",
+          "description": "配置语音输入与转写服务，未连接提供方时不可录音。",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime"

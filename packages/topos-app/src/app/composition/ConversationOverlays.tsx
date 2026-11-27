@@ -144,7 +144,7 @@ export function ConversationOverlayDialog(props: {
         centered
         className={styles.dialog ?? ''}
         closable={{ 'aria-label': `关闭${title}`, closeIcon: <X size={18} /> }}
-        /* 关闭不销毁：界面留在文档里，重开直接显示原状态（UX S1）。 */
+        /* 关闭不销毁：界面留在文档里，重开直接显示原状态（保留状态）。 */
         destroyOnHidden={false}
         footer={null}
         keyboard

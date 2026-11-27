@@ -32,7 +32,7 @@ export interface TaskStatusSnapshot {
 const cursors = new WeakMap<ToposHost, { epoch: string; revision: number; digest: string }>();
 const outcomes = new WeakMap<ToposHost, Map<string, { seq: number; outcome?: TaskOutcome }>>();
 
-/** 临时适配既有持久终态；S6 合入后由其公共终态事实替代。 */
+/** 临时适配既有持久终态；公共终态可用后由其公共终态事实替代。 */
 async function outcomeOf(
   host: ToposHost,
   workspaceId: string,

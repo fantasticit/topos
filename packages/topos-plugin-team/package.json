@@ -39,6 +39,11 @@
       "modelSlots": []
     },
     "declares": {
+      "diagnostics": [
+        {
+          "id": "team.definition-references"
+        }
+      ],
       "tools": [
         {
           "id": "blackboard_write",

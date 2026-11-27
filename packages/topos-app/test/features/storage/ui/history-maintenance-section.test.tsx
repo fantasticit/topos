@@ -11,6 +11,7 @@ it('关闭备份后必须确认风险，成功安排只发送所选快照身份'
     createdAt: 1,
   }));
   const port = {
+    restartReadiness: async () => ({ ready: false, blockers: ['client-state-unknown'] }),
     plan: async () => null,
     receipts: async () => [],
     scan: async () => ({ id: 'scan' }),

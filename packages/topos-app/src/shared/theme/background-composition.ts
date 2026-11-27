@@ -37,7 +37,7 @@ export function resolveBackgroundComposition(
     playMedia: input.reduceMotion !== true && visibility > 0,
   };
 }
-/** S7 可调用同一入口预览；稳定表面由 CSS 角色保持实底。 */
+/** 外观模块可调用同一入口预览；稳定表面由 CSS 角色保持实底。 */
 export function applyBackgroundComposition(
   root: HTMLElement,
   input: BackgroundCompositionInput,

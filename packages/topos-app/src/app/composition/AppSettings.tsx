@@ -1,5 +1,7 @@
 import { PREFERENCE_SETTINGS_PAGES, PreferencePageProvider } from './preference-pages.js';
 import { SettingsShell } from './SettingsShell.js';
+import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
+import { useSurfaceNavigation } from './use-surface-navigation.js';
 import { useMemo, useCallback } from 'react';
 import { SYSTEM_SETTINGS_PAGES } from './system-settings-pages.js';
 import {
@@ -11,7 +13,6 @@ import { taskSettingsPages } from '@/features/conversation/ui/tasks/settings-pag
 import { useStorageSettingsPages } from '@/features/storage/index.js';
 import type { StorageCall } from '@/features/storage/data/storage-port.js';
 import {
-  mergeSettingsPages,
   defineSettingsPages,
   useSettingsPages,
   type SettingsPageRegistration,
@@ -193,20 +194,42 @@ export function AppSettings(props: {
   );
   const contributed = useSettingsPages();
   // 存储页由其能力模块持有，优先于外部提供的同 id 页；其余模块页仅在外部未提供时补位。
-  const storagePages = useStorageSettingsPages(props.storageCall, props.storageConnectionKey);
+  const routes = useMemo(
+    () => activeCatalogSurfaces(props.pluginCatalog ?? [], 'route'),
+    [props.pluginCatalog],
+  );
+  const noConfigurations = useMemo(() => [], []);
+  const navigation = useSurfaceNavigation({ routes, configEntries: noConfigurations, dispatch });
+  const storageLinks = useMemo(
+    () =>
+      routes
+        .filter((surface) => surface.settingsEntry === 'auto-actions')
+        .map((surface) => ({
+          id: surface.id,
+          title: surface.title,
+          open: () => {
+            dispatch({ type: 'close-settings' });
+            navigation.open(navigation.targets[surface.id]!);
+          },
+        })),
+    [routes, navigation, dispatch],
+  );
+  const storagePages = useStorageSettingsPages(
+    props.storageCall,
+    props.storageConnectionKey,
+    storageLinks,
+  );
   const supplied = (props.pages ?? contributed).filter(
     (page) => !storagePages.some((owned) => owned.id === page.id),
   );
   const unsupplied = (page: { id: string }) => !supplied.some((one) => one.id === page.id);
-  const pages = mergeSettingsPages(
-    defineSettingsPages(
-      SYSTEM_SETTINGS_PAGES.filter(unsupplied),
-      taskSettingsPages.filter(unsupplied),
-      MODEL_SETTINGS_PAGES.filter(unsupplied),
-      PREFERENCE_SETTINGS_PAGES.filter(unsupplied),
-      supplied,
-      storagePages,
-    ),
+  const pages = defineSettingsPages(
+    SYSTEM_SETTINGS_PAGES.filter(unsupplied),
+    taskSettingsPages.filter(unsupplied),
+    MODEL_SETTINGS_PAGES.filter(unsupplied),
+    PREFERENCE_SETTINGS_PAGES.filter(unsupplied),
+    supplied,
+    storagePages,
   );
   const navSections = settingsNavOf(
     availablePanes(props),

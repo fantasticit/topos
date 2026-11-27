@@ -38,7 +38,7 @@ function checked(params: Record<string, unknown>, allowed: readonly string[]) {
   onlyKeys(params, allowed);
   return params;
 }
-export const S9_METHODS: Readonly<Record<string, Method>> = {
+export const SYSTEM_SERVICE_METHODS: Readonly<Record<string, Method>> = {
   'diagnostics.export-preview': (host, params, signal) => {
     checked(params, ['snapshotId', 'sha256']);
     return diagnosticExportPreview(

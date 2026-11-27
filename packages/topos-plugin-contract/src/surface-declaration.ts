@@ -36,6 +36,7 @@ const SURFACE_KEYS = [
   'order',
   'visibleWhen',
   'navPlacement',
+  'settingsEntry',
   'composerPlacement',
   'composerVisibility',
 ] as const;
@@ -114,8 +115,23 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
     ...pane,
     ...placement,
+    ...settingsEntryOf(raw, slot, name),
     ...composer,
   });
+}
+
+function settingsEntryOf(raw: Record<string, unknown>, slot: PluginSurfaceSlot, name: string) {
+  if (raw.settingsEntry === undefined) {
+    return {};
+  }
+  if (
+    slot !== 'route' ||
+    typeof raw.settingsEntry !== 'string' ||
+    !/^[a-z][a-z0-9-]*$/.test(raw.settingsEntry)
+  ) {
+    return fail(`${name}.settingsEntry 只允许 route 声明有效的设置页标识。`);
+  }
+  return { settingsEntry: raw.settingsEntry };
 }
 
 /**

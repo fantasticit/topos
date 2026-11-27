@@ -1,3 +1,4 @@
+import { useStorageProtection } from './use-storage-protection.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
@@ -20,6 +21,7 @@ import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
 export function TaskWorkspaceServices(props: {
   bridge: HostBridge | undefined;
   workspaceId: string;
+  sessionId: string | null;
   workspaces: readonly ListedWorkspace[];
   dispatch: (action: AppAction) => void;
   dispatchLive: (action: LiveAction) => void;
@@ -31,6 +33,14 @@ export function TaskWorkspaceServices(props: {
   modelPurposeOptions: ComponentProps<typeof AppOnboarding>['modelPurposeOptions'];
 }) {
   const { bridge, workspaceId, workspaces, dispatch, dispatchLive } = props;
+  useStorageProtection({
+    bridge,
+    workspaceId,
+    sessionId: props.sessionId,
+    sessions: props.live.sessions,
+    complete: props.live.bootstrapped && props.live.connected,
+    report: (message) => dispatchLive({ type: 'error', message }),
+  });
   const onboarding = {
     ...props.live,
     bridge,

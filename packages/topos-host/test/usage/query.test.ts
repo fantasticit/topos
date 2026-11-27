@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { openSessionLog } from '@topos/core';
 import { expect, it } from 'vitest';
 import { openWorkspace } from '@/../test/support.js';
-import { withLocalHost } from '@/../test/s9-support.js';
+import { withLocalHost } from '@/../test/local-host-fixture.js';
 import { queryUsage, exportUsage, installUsageMetadataAccess } from '@/usage/query.js';
 import { usageQueryOf, dayOf } from '@/usage/filter.js';
 import { installLocalExportDestinationAccess } from '@/export-destination.js';

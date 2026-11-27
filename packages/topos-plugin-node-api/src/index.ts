@@ -137,7 +137,7 @@ export interface PluginMigrationPlan {
   readonly cleanup: readonly PluginMigrationCleanup[];
 }
 
-/** 与行为模块分离；平台只向它提供 manifest 声明过的旧数据切片。 */
+/** 与行为模块分离；平台只向它提供 manifest 声明过的旧数据分段。 */
 export interface ToposPluginMigrationModule {
   migrate(input: PluginMigrationInput): PluginMigrationPlan | Promise<PluginMigrationPlan>;
 }

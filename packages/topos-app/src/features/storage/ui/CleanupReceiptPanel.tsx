@@ -1,3 +1,4 @@
+import { RestartReadinessNotice } from '@/shared/ui/RestartReadinessNotice.js';
 import { useState } from 'react';
 import { ActionButton, EditorDialog } from '@topos/ui/v6.js';
 import { formatBytes, type CleanupPlan, type StoragePort } from '../model/types.js';
@@ -55,6 +56,10 @@ export function CleanupReceiptPanel(props: {
           ) : null}
         </div>
       ) : null}
+      <RestartReadinessNotice
+        active={props.plan?.phase === 'queued'}
+        read={props.port.restartReadiness}
+      />
       {error ? <p role="alert">{error}</p> : null}
       <div className={styles.actions}>
         <ActionButton

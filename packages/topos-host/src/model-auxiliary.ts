@@ -6,7 +6,7 @@ import { modelSlotsOfManifest } from './plugin-model-slots.js';
 import { setPluginModel } from './plugin-enablement-rpc.js';
 import { modelError, text } from './model-management-values.js';
 
-/** 用途来自其真实所有者；标题写入和调用事实契约未合入前保持未提供。 */
+/** 用途来自其真实所有者；缺少标题生成提供方时保留手动重命名路径。 */
 export async function listAuxiliaryModels(host: ToposHost) {
   const doc = await readModelDoc(host.process.docs);
   const purposes = pluginCatalogOf(host).flatMap(({ manifest }) =>
@@ -50,7 +50,7 @@ export async function listAuxiliaryModels(host: ToposHost) {
         canFollowMain: false,
         canConfigure: false,
         enabled: false,
-        reason: 'title-write-port-unavailable',
+        reason: 'title-generation-provider-unavailable',
       },
       ...purposes,
     ],

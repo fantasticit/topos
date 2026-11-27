@@ -17,7 +17,7 @@
  *  - `background-position` 的**百分比是对齐语义**——偏移 = (盒长 − 图长) × p；
  *  - 百分比之外再加一个长度，则在此之上平移（`safeArea` 用的就是这一手）。
  *
- * 与 S1 初稿 `assets/hero-composition.html` 里那个 `geometry()` 是同一份算法，
+ * 与 初稿 `assets/hero-composition.html` 里那个 `geometry()` 是同一份算法，
  * 因此用例里那几个读数与图上印的逐位可对。
  */
 

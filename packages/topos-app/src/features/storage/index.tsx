@@ -6,9 +6,16 @@ import {
 } from '@/app/composition/settings-registry.js';
 import { createStoragePort, type StorageCall } from './data/storage-port.js';
 import { StorageCenter } from './ui/StorageCenter.js';
+export interface StorageSettingsLink {
+  readonly id: string;
+  readonly title: string;
+  open(): void;
+}
+const NO_LINKS: readonly StorageSettingsLink[] = [];
 export function useStorageSettingsPages(
   call: StorageCall | undefined,
   connectionKey: object | undefined,
+  links: readonly StorageSettingsLink[] = NO_LINKS,
 ) {
   const latest = useRef(call);
   useLayoutEffect(() => {
@@ -38,23 +45,37 @@ export function useStorageSettingsPages(
         title: '自动操作',
         description: '管理后台执行的归档政策与计划任务。',
         group: 'preferences',
-        component: AutoActionsCenter,
+        component: (context) => <AutoActionsCenter {...context} links={links} />,
       },
     ]);
-  }, [connected, connectionKey]);
+  }, [connected, connectionKey, links]);
 }
-function AutoActionsCenter(context: SettingsPageContext) {
+function AutoActionsCenter(
+  context: SettingsPageContext & { links: readonly StorageSettingsLink[] },
+) {
   return (
     <SettingsGroup title="自动操作">
       <SettingsRow title="自动归档" description="定期检查闲置任务；归档不删除任务历史。">
         <ActionButton onClick={() => context.navigate('storage', 'archive')}>归档设置</ActionButton>
       </SettingsRow>
-      <SettingsRow
-        title="计划任务"
-        description="尚未提供可导航的计划任务入口。安装并启用相应能力后可在此管理。"
-      >
-        <ActionButton disabled>尚不可用</ActionButton>
-      </SettingsRow>
+      {context.links.length > 0 ? (
+        context.links.map((link) => (
+          <SettingsRow
+            key={link.id}
+            title={link.title}
+            description="管理已启用能力提供的计划与执行规则。"
+          >
+            <ActionButton onClick={link.open}>管理</ActionButton>
+          </SettingsRow>
+        ))
+      ) : (
+        <SettingsRow
+          title="计划任务"
+          description="当前没有可用的计划任务入口。请启用相应插件后重新打开设置。"
+        >
+          <ActionButton disabled>尚不可用</ActionButton>
+        </SettingsRow>
+      )}
     </SettingsGroup>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * 对话里 `@` 直接指挥外部 Agent 的**收场那一半**（`session-input/conversation.ts`）：
+ * 对话里 `@` 直接调度外部 Agent 的**收场那一半**（`session-input/conversation.ts`）：
  *
  * - 平台 `start` 之后才送出：先把用户原话记进对话日志，再按地址提交任务；
  * - 任务在跑时报 running；所有任务都停下、所有提交都落定，才报 idle 并 `settled`；
@@ -135,7 +135,7 @@ async function setup(facade: Partial<Record<keyof ExternalHostFacade, unknown>>)
 async function started(inputs: Awaited<ReturnType<typeof setup>>['inputs'], text: string) {
   const address = parseAgentAddress(text);
   if (address === undefined) {
-    throw new Error('不是 @ 指挥');
+    throw new Error('不是 @ 调度');
   }
   const claim = await inputs.claim(contextOf(text), address);
   if (claim.kind !== 'claimed') {

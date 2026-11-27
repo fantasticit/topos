@@ -162,6 +162,39 @@ function topologicalOrder(
   return Object.freeze(ordered);
 }
 
+/** 可选调用关系只作为排序偏好；不能使原本可加载的依赖图成环。 */
+function addOptionalOrdering(
+  candidates: readonly ToposPluginManifest[],
+  dependencies: Map<string, readonly string[]>,
+): void {
+  const reaches = (from: string, target: string): boolean => {
+    const pending = [from];
+    const visited = new Set<string>();
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (id === target) {
+        return true;
+      }
+      if (!visited.has(id)) {
+        visited.add(id);
+        pending.push(...(dependencies.get(id) ?? []));
+      }
+    }
+    return false;
+  };
+  for (const candidate of candidates) {
+    const optional = candidate.capability.dependencies
+      .filter((entry) => !entry.required && dependencies.has(entry.id))
+      .sort((left, right) => left.id.localeCompare(right.id));
+    for (const entry of optional) {
+      const target = candidates.find((one) => one.id === entry.id)!;
+      if (satisfiesSemver(target.version, entry.range) && !reaches(entry.id, candidate.id)) {
+        dependencies.set(candidate.id, [...(dependencies.get(candidate.id) ?? []), entry.id]);
+      }
+    }
+  }
+}
+
 export function resolvePluginGraph(input: readonly ToposPluginManifest[]): PluginGraphResolution {
   const manifests = new Map<string, ToposPluginManifest>();
   const blocked: PluginDependencyIssue[] = [];
@@ -219,12 +252,14 @@ export function resolvePluginGraph(input: readonly ToposPluginManifest[]): Plugi
       manifest.capability.dependencies
         .filter(
           (one) =>
+            one.required &&
             candidateIds.has(one.id) &&
             satisfiesSemver(manifests.get(one.id)?.version ?? '', one.range),
         )
         .map((one) => one.id),
     ]),
   );
+  addOptionalOrdering(candidates, dependencies);
   const cycles = cycleMembers(candidates, dependencies);
   for (const pluginId of [...cycles].sort()) {
     const dependencyId = (dependencies.get(pluginId) ?? []).find((one) => cycles.has(one));
