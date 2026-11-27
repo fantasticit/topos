@@ -1,3 +1,4 @@
+import { releaseUpdateCall } from './updates/service.js';
 import type { ToposHost } from './host.js';
 import { requiredString } from './json-rpc.js';
 import { onlyKeys } from './local-document.js';
@@ -96,6 +97,9 @@ export const SYSTEM_SERVICE_METHODS: Readonly<Record<string, Method>> = {
     checked(params, []);
     return clearCrashPreparation(host);
   },
+  'release-update.read': (host, params) => releaseUpdateCall(host, 'read', params),
+  'release-update.check': (host, params) => releaseUpdateCall(host, 'check', params),
+  'release-update.download': (host, params) => releaseUpdateCall(host, 'download', params),
   'about.read': (host, params) => {
     checked(params, []);
     return readAbout(host);

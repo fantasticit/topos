@@ -13,7 +13,10 @@ import {
   LicenseSourcesDialog,
   LogLocationsDialog,
 } from './AboutDetailsDialog.js';
-import { LocalUpdateDialog } from './LocalUpdateDialog.js';
+import { OnlineUpdateDialog } from './OnlineUpdateDialog.js';
+import { useOnlineUpdate } from '../application/use-online-update.js';
+import { updateStatus } from '../model/online-update.js';
+import updateStyles from './online-update.module.css';
 import { LogPolicySection } from './LogPolicySection.js';
 import { CrashPreparationNotice } from './CrashPreparationNotice.js';
 import { Notice, ResourceState, SystemDialog } from './SystemPrimitives.js';
@@ -43,34 +46,79 @@ function useNativeVersion() {
 export function AboutCenter(props: SystemPageProps) {
   const state = useSystemResource<AboutInfo>('about.read', {}, props.visible);
   const nativeVersion = useNativeVersion();
+  const update = useOnlineUpdate(props.visible);
   const [dialog, setDialog] = useState<AboutDialog>();
   const version = state.data?.appVersion ?? nativeVersion;
   const desktop = desktopOpenerOf(window) !== undefined;
   const desktopVersionLabel = version ? `版本 ${version}` : '桌面版本暂不可读取';
   const close = () => setDialog(undefined);
   return (
-    <div className={`${styles.page} ${styles.about}`}>
+    <div className={`${styles.page} ${styles.about} ${updateStyles.about}`}>
       <CrashPreparationNotice visible={props.visible} onPrepare={() => setDialog('diagnostics')} />
-      <div className={styles.identity}>
-        <ProductAvatar />
-        <div>
-          <strong>MEYLI / {BRAND_NAME}</strong>
-          <p className={styles.hint}>{BRAND_TAGLINE}</p>
-          <p className={styles.hint}>{desktop ? desktopVersionLabel : '网页版'}</p>
-          <BrandRepositoryLink />
-        </div>
-        <ActionButton onClick={() => setDialog('details')}>版本与许可</ActionButton>
-      </div>
       <ResourceState {...state} retry={() => void state.reload()} />
-      <SettingsGroup title="应用与运行环境" id="diagnostics">
-        <SettingsRow title="应用更新" description="在线更新服务未连接，可查看本机更新准备记录。">
-          <ActionButton onClick={() => setDialog('update')}>更新准备</ActionButton>
+      <SettingsGroup title="应用信息" id="diagnostics">
+        <div className={updateStyles.identity}>
+          <ProductAvatar />
+          <div className={updateStyles.brand}>
+            <strong>{BRAND_NAME}</strong>
+            <p>
+              {BRAND_TAGLINE} · {desktop ? desktopVersionLabel : '网页版'}
+            </p>
+            <BrandRepositoryLink />
+          </div>
+          <ActionButton size="small" onClick={() => setDialog('details')}>
+            版本与许可
+          </ActionButton>
+        </div>
+        <SettingsRow
+          title="应用更新"
+          description={
+            update.available ? updateStatus(update.state) : '在线更新仅在桌面应用中可用。'
+          }
+        >
+          <ActionButton
+            size="small"
+            disabled={!update.available}
+            onClick={() => {
+              setDialog('update');
+              if (!['available', 'ready', 'downloading', 'checking'].includes(update.state.phase)) {
+                void update.execute('check');
+              }
+            }}
+          >
+            {['available', 'ready', 'downloading'].includes(update.state.phase)
+              ? '查看更新'
+              : '检查更新'}
+          </ActionButton>
         </SettingsRow>
         <SettingsRow
           title="空闲时自动安装更新"
-          description="可信验证器与安装器尚不可用，不会自动重启或停止任务。"
+          description={automaticDescription(
+            update.state.route,
+            update.state.idleSupported,
+            update.state.phase,
+          )}
         >
-          <Switch aria-label="空闲时自动安装更新" checked={false} disabled />
+          <Switch
+            aria-label="空闲时自动安装更新"
+            checked={update.state.automatic === true && update.state.route === 'signed'}
+            disabled={update.state.route !== 'signed' || !update.state.idleSupported}
+            onChange={(enabled) => void update.execute('automatic', enabled)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="接收预发布版本"
+          description="开启后检查预发布版本；草稿发行始终不参与更新。"
+        >
+          <Switch
+            aria-label="接收预发布版本"
+            checked={update.state.includePrerelease === true}
+            disabled={
+              !update.available ||
+              ['checking', 'downloading', 'installing'].includes(update.state.phase)
+            }
+            onChange={(enabled) => void update.execute('channel', enabled)}
+          />
         </SettingsRow>
         <SettingsRow
           title="使用统计上报"
@@ -130,7 +178,25 @@ export function AboutCenter(props: SystemPageProps) {
       {props.visible && dialog === 'diagnostics' ? (
         <DiagnosticsExportDialog onClose={close} />
       ) : null}
-      {props.visible && dialog === 'update' ? <LocalUpdateDialog onClose={close} /> : null}
+      {props.visible && dialog === 'update' ? (
+        <OnlineUpdateDialog state={update.state} execute={update.execute} onClose={close} />
+      ) : null}
     </div>
   );
+}
+
+function automaticDescription(
+  route: string | undefined,
+  supported: boolean | undefined,
+  phase: string,
+) {
+  if (phase === 'idle' || phase === 'checking') {
+    return '检查更新后可确认是否支持自动安装。';
+  }
+  if (route !== 'signed') {
+    return '此发行使用安装包更新，需要您手动完成安装。';
+  }
+  return supported
+    ? '更新下载完成后，电脑连续 10 分钟无操作且没有任务或未保存内容时自动安装。'
+    : '此系统尚不能可靠检测空闲状态，请手动重启安装。';
 }

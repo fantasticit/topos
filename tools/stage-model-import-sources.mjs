@@ -8,3 +8,8 @@ await writeFile(
   new URL('../packages/topos-host/dist/local-model-import-sources.json', import.meta.url),
   raw,
 );
+
+await writeFile(
+  new URL('../packages/topos-host/dist/distribution-brand.json', import.meta.url),
+  await readFile(new URL('../distribution/topos-brand.json', import.meta.url), 'utf8'),
+);

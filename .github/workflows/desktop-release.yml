@@ -234,6 +234,12 @@ jobs:
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
         run: pnpm --filter topos-desktop test
 
+      - name: 配置签名更新
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: node packages/topos-desktop/scripts/updater-release.mjs configure
+
       - name: 打包
         working-directory: packages/topos-desktop
         env:
@@ -244,7 +250,9 @@ jobs:
           # triple 的产物时构建会成功，装进包里的是另一个平台的 Node。完整说明见
           # `.agents/skills/desktop-packaging/SKILL.md`。
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
-        run: pnpm exec tauri build --target ${{ matrix.triple }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm exec tauri build --target ${{ matrix.triple }} --config .build-stamps/updater.conf.json
 
       - name: 核对安装包并设置下载文件名
         shell: bash
@@ -264,6 +272,14 @@ jobs:
           mkdir -p release-assets
           cp "${bundles[0]}" "release-assets/Topos-$VERSION-$PLATFORM.$EXTENSION"
 
+      - name: 收取签名更新包
+        env:
+          TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
+          RELEASE_PLATFORM: ${{ matrix.label }}
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: node packages/topos-desktop/scripts/updater-release.mjs collect
+
       - name: 收取安装包
         uses: actions/upload-artifact@v4
         with:
@@ -279,11 +295,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - uses: actions/download-artifact@v4
         with:
           pattern: topos-*
           path: artifacts
           merge-multiple: true
+
+      - name: 生成更新清单与下载校验
+        env:
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+        run: node packages/topos-desktop/scripts/updater-release.mjs manifest artifacts
 
       - name: 上传完整的安装包并发布
         env:
@@ -294,6 +319,8 @@ jobs:
           TARGETS: ${{ needs.plan.outputs.targets }}
         run: |
           expected=$(jq -er --arg v "$VERSION" '.[] | "Topos-\($v)-\(.label).\(.extension)"' <<< "$TARGETS" | sort)
+          additional=$(find artifacts -maxdepth 1 -type f \( -name '*.sig' -o -name '*.app.tar.gz' -o -name latest.json -o -name SHA256SUMS.txt \) -printf '%f\n')
+          expected=$(printf '%s\n%s\n' "$expected" "$additional" | sort -u)
           files=()
           while IFS= read -r name; do
             file="artifacts/$name"
