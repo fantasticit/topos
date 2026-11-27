@@ -643,3 +643,35 @@ test/workspace-files.test.ts
 ```
 
 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127063749401-b4bd34`，delta），仅有既有受保护路径信息项。日志 `/tmp/ux6-i5-sumi.log`。原审计用例及临时诊断夹具最终均无改动，暂存区为空。
+
+## 发行目录摘要不一致（收尾 6）
+
+基线为集成分支 `866fbbeac`。本轮没有修改 loader、摘要算法、结构校验开关或守卫，没有提交；已有未跟踪的 `packages/topos-plugin-runtime/probe.tmp.mjs` 属指挥探针，保留原样。
+
+### 根因与逐文件证据
+
+- 原发行物严格探测：候选 0、拒绝 46，全部 `PLUGIN_DEPENDENCY_DIGEST_MISMATCH`。随后用原 `stagePluginCatalog` 新建独立暂存目录，封存后立即严格探测为候选 46、拒绝 0，证明复制和原始摘要计算自洽，也排除必须依赖陈旧构建缓存才触发的问题。
+- 对这份新目录执行原 `buildSidecar` 收尾调用的 `selectNativeDependencies`，严格探测立即变为候选 0、拒绝 46。封存摘要为 `sha256:b4a5e5603e1b22f3ab2d03e842f571365651d23dc36b1991fe64804b4263f285`；筛选后为 `sha256:2919e16bdf5340278e5c5e8f497990978728dc2f986c86b0415b69edb26b6928`。原损坏发行物重复计算也稳定得到后者，非摘要算法随机性。
+- 裁剪前后逐文件核对内容 SHA-256 和可执行位：208 个文件全部为删除，0 个已有文件字节/权限修改；全部来自 `node-pty`。分布为 `deps` 178 个、`third_party/conpty` 4 个、`prebuilds/win32-arm64` 12 个、`prebuilds/win32-x64` 12 个、`prebuilds/darwin-x64` 2 个。`node-addon-api` 及其他依赖未发生变化。本次目标为 darwin-arm64；原平台筛选删除其他平台的内容是必要行为，错误在于它发生在 catalog 封存之后。
+- 日志 `/tmp/ux6-i6-diagnostic.log`；完整逐文件差异（含裁剪前摘要/可执行位）`/tmp/ux6-i6-file-diff.json`；独立诊断目录路径 `/tmp/ux6-i6-before-root.txt`。
+
+### 实现与公共接口
+
+- `StageWorkspaceBundledPluginCatalogOptions` 新增可选 `prepareRuntimeDependencies(catalogRoot): void | Promise<void>`。在全部依赖复制完成后、公共依赖摘要及各插件内容寻址摘要计算前执行；未提供时保留原暂存行为。该口子属于构建期公开 API，由受信组合根使用，不从插件 manifest 注入，也不在 loader 或运行期执行。
+- 桌面 `stagePluginCatalog` 将目标平台的原生筛选接到此口子，保证所有内容变换先于摘要封存。`buildSidecar` 末尾只再筛选不带 catalog 摘要的 sidecar，不再修改已封存 catalog。目标缺少原生文件时的失败保护、全发行物原生文件头门禁、默认完整内容校验均保持。
+- 新增回归使用同时含目标/异平台 prebuilds、本机构建目录与开发依赖目录的合成原生包：暂存整备后摘要自洽，重复整备不再改变摘要，严格候选加载成功；随后篡改保留的原生文件仍得到 `PLUGIN_DEPENDENCY_DIGEST_MISMATCH`。修前为真实摘要断言失败（1 失败 / 2 通过），日志 `/tmp/ux6-i6-red.log`。
+
+### 验证结果
+
+| 范围         | 实际命令                                                                                                                                                                                                                   | 结果                                                                                                                                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 真实桌面准备 | `cd packages/topos-desktop && node scripts/prepare-bundle.mjs`                                                                                                                                                             | 退出 0，目标 `aarch64-apple-darwin`；运行时闭包、应用、sidecar 及 catalog 均重新准备，原生文件头门禁通过；日志 `/tmp/ux6-i6-prepare.log`                                                                                                                   |
+| 完整内容校验 | 通过 dist 的 `parseBundledPluginCatalog`、`pluginPackageDigest` 和默认 `loadBundledPluginCandidates` 探测刚生成的真实目录                                                                                                  | 46 个目录条目，候选 46、拒绝 0，拒绝代码空；记录摘要与实际摘要同为 `sha256:2919e16bdf5340278e5c5e8f497990978728dc2f986c86b0415b69edb26b6928`，只保留 darwin-arm64 prebuilds。日志 `/tmp/ux6-i6-probe-final.log`，结构化结果 `/tmp/ux6-i6-probe-final.json` |
+| 运行时回归   | `pnpm --filter @topos/plugin-runtime exec vitest run test/workspace-catalog-source-maps.test.ts test/workspace-catalog.test.ts test/package-digest.test.ts test/runtime-dependencies.test.ts test/bundled-catalog.test.ts` | 5 文件 26 条通过，退出 0；变异还原后日志 `/tmp/ux6-i6-runtime-final.log`                                                                                                                                                                                   |
+| 桌面打包回归 | `pnpm --filter topos-desktop exec vitest run test/stage-native-dependencies.test.ts test/native-binary-gate.test.ts test/incremental-build.test.ts`                                                                        | 3 文件 29 条通过，退出 0；`/tmp/ux6-i6-desktop-tests.log`                                                                                                                                                                                                  |
+| 两包静态检查 | `pnpm --filter @topos/plugin-runtime typecheck`、`lint`；`pnpm --filter topos-desktop typecheck`、`lint`                                                                                                                   | 全部退出 0；`/tmp/ux6-i6-plugin-runtime-{typecheck,lint}.log`、`/tmp/ux6-i6-topos-desktop-{typecheck,lint}.log`                                                                                                                                            |
+
+- 变异：临时删除 `await options.prepareRuntimeDependencies?.(resolvedCatalog)`，定向原生依赖回归 1 条失败，错误为摘要不一致；已逐字节还原，再跑相关 5 文件 26 条通过。日志 `/tmp/ux6-i6-mutation.log`。新用例同时确认事后篡改仍被拒绝，没有关闭校验或改用 structural。
+- 未新增依赖、未修改锁文件、未修改守卫或默认启用策略，没有提交。实际准备成功与严格候选恢复已验证；本轮没有启动桌面 GUI，插件页及侧栏最终显示仍由指挥启动应用确认，不将候选发现结果冒充视觉验收。Windows 只执行了合成原生目标/文件头用例，没有制作 Windows 安装包。
+
+`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 退出 0（`PASS check#r20261127071116090-928f50`，delta），仅有既有受保护路径信息项；日志 `/tmp/ux6-i6-sumi.log`。暂存区为空，未提交。

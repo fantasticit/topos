@@ -5,7 +5,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadBundledPluginCandidates, stageWorkspaceBundledPluginCatalog } from '@/index.js';
+import {
+  loadBundledPluginCandidates,
+  pluginPackageDigest,
+  stageWorkspaceBundledPluginCatalog,
+} from '@/index.js';
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -177,4 +181,46 @@ describe('发行编译映射裁剪', () => {
     expect(tampered.candidates).toEqual([]);
     expect(tampered.rejected).toMatchObject([{ code: 'PLUGIN_DIGEST_MISMATCH' }]);
   });
+});
+
+it('原生依赖按目标裁剪后再封存摘要，后续幂等筛选不破坏严格校验', async () => {
+  const [root, catalogRoot] = await workspaceAndCatalog('topos-native-digest');
+  await plugin(root, 'selected', '@fixture/selected', {
+    dependencies: { 'fixture-native': '1.0.0' },
+  });
+  await npmPackage(root, 'fixture-native');
+  const nativeSource = path.join(root, 'node_modules', 'fixture-native');
+  for (const directory of ['prebuilds/target', 'prebuilds/foreign', 'build/Release', 'deps']) {
+    await mkdir(path.join(nativeSource, directory), { recursive: true });
+    await writeFile(path.join(nativeSource, directory, 'native.node'), directory);
+  }
+  const prepareRuntimeDependencies = async (stagedRoot: string) => {
+    const native = path.join(stagedRoot, 'node_modules', 'fixture-native');
+    await Promise.all(
+      ['prebuilds/foreign', 'build', 'deps'].map((directory) =>
+        rm(path.join(native, directory), { recursive: true, force: true }),
+      ),
+    );
+  };
+  const catalog = await stageWorkspaceBundledPluginCatalog(
+    root,
+    desktopPolicy('@fixture/selected'),
+    'desktop',
+    catalogRoot,
+    { prepareRuntimeDependencies },
+  );
+  // 再次目标整备必须幂等；第一次删文件推迟到封存后会导致这里摘要不一致。
+  await prepareRuntimeDependencies(catalogRoot);
+  expect(await pluginPackageDigest(path.join(catalogRoot, 'node_modules'))).toBe(
+    catalog.runtimeDependencies?.digest,
+  );
+  expect((await loadBundledPluginCandidates(catalog, catalogRoot)).rejected).toEqual([]);
+  expect((await loadBundledPluginCandidates(catalog, catalogRoot)).candidates).toHaveLength(1);
+  await writeFile(
+    path.join(catalogRoot, 'node_modules', 'fixture-native', 'prebuilds/target/native.node'),
+    'tampered',
+  );
+  expect((await loadBundledPluginCandidates(catalog, catalogRoot)).rejected).toMatchObject([
+    { code: 'PLUGIN_DEPENDENCY_DIGEST_MISMATCH' },
+  ]);
 });

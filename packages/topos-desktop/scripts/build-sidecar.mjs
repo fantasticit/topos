@@ -284,13 +284,17 @@ export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = h
   const { stageWorkspaceBundledPluginCatalog } =
     await import('../../topos-plugin-runtime/dist/index.js');
   const policyText = await readFile(PLUGIN_POLICY_FILE, 'utf8');
+  const nativeTarget = dependencyTargetOf(triple);
   const catalog = await stageWorkspaceBundledPluginCatalog(
     repoRoot,
     policyText,
     'desktop',
     target,
     {
-      target: dependencyTargetOf(triple),
+      target: nativeTarget,
+      // 目标裁剪会删文件，必须先于目录摘要与内容寻址，不能在封存后再改发行物。
+      prepareRuntimeDependencies: (root) =>
+        selectNativeDependencies(root, `${nativeTarget.os}-${nativeTarget.cpu}`),
     },
   );
   await writeFile(
@@ -594,11 +598,8 @@ export async function buildSidecar(
   // 最后一道：整个发行目录里的原生二进制都按文件头核一遍目标格式与架构。
   // `binaries/` 只核本次放进去的那一件——那个目录里可能还留着别的三元组的旧料。
   const nativeTarget = dependencyTargetOf(triple);
-  await Promise.all(
-    [sidecarDir, pluginCatalogDir].map((root) =>
-      selectNativeDependencies(root, `${nativeTarget.os}-${nativeTarget.cpu}`),
-    ),
-  );
+  // catalog 已在摘要封存前完成目标整备，此处只处理不带 catalog 摘要的 sidecar。
+  await selectNativeDependencies(sidecarDir, `${nativeTarget.os}-${nativeTarget.cpu}`);
   await assertBinaries([sidecarDir, pluginCatalogDir, binary], triple);
   return { sidecar: sidecarDir, pluginCatalog: pluginCatalogDir, binary };
 }
