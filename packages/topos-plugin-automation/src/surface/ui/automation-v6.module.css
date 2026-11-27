@@ -99,9 +99,10 @@
   padding: 20px;
 }
 .editor {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
+  gap: 24px;
+  align-items: start;
 }
 .selectors > div {
   border: 0;
@@ -146,4 +147,52 @@
   margin-top: 24px;
   padding-top: 20px;
   border-top: 1px solid hsl(var(--border));
+}
+
+.editorMain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.editorHint {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.help {
+  padding: 0 4px;
+  border: none;
+  color: hsl(var(--tone-blue));
+  background: transparent;
+  font: inherit;
+  cursor: help;
+}
+.help:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.runtimeSettings {
+  width: min(360px, calc(100vw - 64px));
+}
+.template {
+  margin-block: 8px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+.template h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-md);
+}
+.template p {
+  margin: 0 0 12px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+@media (max-width: 700px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
 }

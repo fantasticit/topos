@@ -43,6 +43,7 @@ export function EditorDialog(
     readonly submitLabel?: string;
     readonly disabled?: boolean;
     readonly danger?: boolean;
+    readonly width?: number;
   },
 ) {
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +69,7 @@ export function EditorDialog(
           props.onClose();
         }
       }}
+      {...(props.width === undefined ? {} : { width: props.width })}
       keyboard={!submitting}
       mask={{ closable: false }}
       footer={null}

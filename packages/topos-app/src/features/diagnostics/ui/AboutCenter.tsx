@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { BrandRepositoryLink } from './BrandRepositoryLink.js';
 import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
+import { desktopOpenerOf } from '@/platform/desktop/open-link.js';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/shared/lib/brand.js';
 import { useSystemResource } from '../application/use-system-resource.js';
 import type { AboutInfo } from '../model/system-types.js';
@@ -43,6 +45,8 @@ export function AboutCenter(props: SystemPageProps) {
   const nativeVersion = useNativeVersion();
   const [dialog, setDialog] = useState<AboutDialog>();
   const version = state.data?.appVersion ?? nativeVersion;
+  const desktop = desktopOpenerOf(window) !== undefined;
+  const desktopVersionLabel = version ? `版本 ${version}` : '桌面版本暂不可读取';
   const close = () => setDialog(undefined);
   return (
     <div className={`${styles.page} ${styles.about}`}>
@@ -52,7 +56,8 @@ export function AboutCenter(props: SystemPageProps) {
         <div>
           <strong>MEYLI / {BRAND_NAME}</strong>
           <p className={styles.hint}>{BRAND_TAGLINE}</p>
-          <p className={styles.hint}>{version ? `版本 ${version}` : '桌面版本暂不可读取'}</p>
+          <p className={styles.hint}>{desktop ? desktopVersionLabel : '网页版'}</p>
+          <BrandRepositoryLink />
         </div>
         <ActionButton onClick={() => setDialog('details')}>版本与许可</ActionButton>
       </div>
@@ -107,7 +112,7 @@ export function AboutCenter(props: SystemPageProps) {
             <strong>{BRAND_NAME}</strong>
           </div>
           <SettingsGroup title="版本信息">
-            <SettingsRow title="桌面应用">{version || '不可读取'}</SettingsRow>
+            <SettingsRow title="应用版本">{desktop ? version || '不可读取' : '网页版'}</SettingsRow>
             <SettingsRow title="后台服务">{state.data?.hostVersion || '不可读取'}</SettingsRow>
           </SettingsGroup>
           <Notice>版本取当前应用与宿主的实际信息；组件详情和许可可分别核对。</Notice>

@@ -100,9 +100,10 @@ export function ComposerModel(props: ComposerModelProps) {
                 ),
               );
               const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              const start = index < 0 && event.key === 'ArrowUp' ? 0 : index;
               const next =
                 buttons[
-                  (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+                  (start + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
                 ];
               if (next !== undefined) {
                 event.preventDefault();
@@ -119,7 +120,7 @@ export function ComposerModel(props: ComposerModelProps) {
           />
           <ChoiceStrip
             label="模型筛选"
-            kind="filter"
+            kind="segment"
             value={category}
             onChange={setCategory}
             items={[
@@ -137,7 +138,14 @@ export function ComposerModel(props: ComposerModelProps) {
           <div className={styles.list} aria-busy={props.loading === true}>
             {props.loading ? <p role="status">正在加载模型配置</p> : null}
             {models.length === 0 && groups.length === 0 && !props.loading ? (
-              <p>没有符合条件的模型，请调整筛选或配置来源。</p>
+              <div className={styles.empty} role="status">
+                <strong>{props.models.length === 0 ? '尚未配置模型' : '没有匹配的模型'}</strong>
+                <p>
+                  {props.models.length === 0
+                    ? '打开模型设置，添加来源并选择可用模型。'
+                    : '请尝试其他关键词或调整筛选条件。'}
+                </p>
+              </div>
             ) : null}
             {category === 'all' && groups.length > 0 ? (
               <section>
@@ -200,6 +208,8 @@ export function ComposerModel(props: ComposerModelProps) {
           </div>
           <footer>
             <ActionButton
+              block
+              icon={<Gear size={16} />}
               emphasis="tool"
               data-model-configure
               onClick={() => {
@@ -207,7 +217,6 @@ export function ComposerModel(props: ComposerModelProps) {
                 props.onConfigure();
               }}
             >
-              <Gear />
               模型设置
             </ActionButton>
           </footer>

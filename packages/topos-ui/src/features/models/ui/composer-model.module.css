@@ -9,11 +9,11 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   width: min(380px, calc(100vw - 32px));
   max-height: min(560px, 70vh);
   overflow: hidden;
-  padding: 16px;
+  padding: 12px;
   background: var(--surface-menu);
   color: hsl(var(--foreground));
   border: 1px solid hsl(var(--border));
@@ -37,7 +37,7 @@
   justify-content: space-between;
   text-align: start;
   height: auto;
-  min-height: 42px;
+  min-height: 38px;
 }
 .row span {
   min-width: 0;
@@ -56,4 +56,38 @@
   .panel {
     max-height: 60vh;
   }
+}
+
+.panel > [data-kind='segment'] :global(.ant-segmented) {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-control);
+}
+.panel > [data-kind='segment'] :global(.ant-segmented-group) {
+  width: 100%;
+}
+.panel > [data-kind='segment'] :global(.ant-segmented-item) {
+  flex: 1;
+  font-size: var(--fs-xs);
+}
+.panel :global(.ant-input-affix-wrapper) {
+  border-radius: var(--radius-control);
+  width: 100%;
+}
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+.empty strong {
+  font-weight: 500;
+}
+.empty p {
+  margin: 6px 0 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.panel footer > button {
+  justify-content: flex-start;
 }

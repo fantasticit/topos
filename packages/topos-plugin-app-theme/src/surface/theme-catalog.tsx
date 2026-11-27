@@ -1,3 +1,5 @@
+import { SelectionCheck } from './SelectionCheck.js';
+import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import { ThemeImportDialog } from './ThemeImportDialog.js';
 import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { Select, Upload } from 'antd';
@@ -12,7 +14,12 @@ export function SchemeSection(props: {
 }) {
   return (
     <SettingsRow title="显示模式">
-      <div className="scheme-grid">
+      <div
+        className="scheme-grid"
+        role="group"
+        aria-label="显示模式"
+        onKeyDown={(event) => navigateAppearanceChoice(event, 'button[data-scheme-option]')}
+      >
         <SchemeOption scheme="light" current={props.current} apply={props.apply} />
         <SchemeOption scheme="dark" current={props.current} apply={props.apply} />
         <SchemeOption scheme="system" current={props.current} apply={props.apply} />
@@ -54,6 +61,7 @@ function SchemeOption(props: {
               </span>
             ) : null}
           </span>
+          {active ? <SelectionCheck /> : null}
         </span>
         <span className="scheme-name">{label}</span>
       </span>

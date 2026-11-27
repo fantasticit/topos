@@ -1,3 +1,5 @@
+import { SelectionCheck } from './SelectionCheck.js';
+import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import { CommittedRange } from './CommittedRange.js';
 import './media-settings.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -117,9 +119,17 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
             <p role="status">正在读取背景目录…</p>
           ) : (
             <>
-              <div className="media-grid">
+              <div
+                className="media-grid"
+                role="group"
+                aria-label="壁纸选择"
+                onKeyDown={(event) => navigateAppearanceChoice(event, 'button[data-media-choice]')}
+              >
                 <ActionButton
                   className="media-choice"
+                  emphasis="tool"
+                  data-media-choice
+                  autoInsertSpace={false}
                   aria-pressed={value.selectedId === null && value.selectionMode === 'override'}
                   disabled={busy}
                   onClick={() =>
@@ -127,7 +137,12 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   }
                 >
                   <span className="media-tile">
-                    <span className="media-blank" />
+                    <span className="media-thumbnail">
+                      <span className="media-blank" />
+                      {value.selectedId === null && value.selectionMode === 'override' ? (
+                        <SelectionCheck />
+                      ) : null}
+                    </span>
                     <span className="media-name">无背景</span>
                   </span>
                 </ActionButton>
@@ -146,11 +161,27 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                     }
                   />
                 ))}
+                <ActionButton
+                  className="media-choice media-add"
+                  emphasis="tool"
+                  autoInsertSpace={false}
+                  disabled={busy}
+                  aria-label="导入壁纸"
+                  onClick={() => setImporting(true)}
+                >
+                  <span className="media-tile">
+                    <span className="media-thumbnail">
+                      <span className="media-blank media-add-preview">
+                        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                          <path d="M10 3v14M3 10h14" stroke="currentColor" strokeWidth="1.5" />
+                        </svg>
+                      </span>
+                    </span>
+                    <span className="media-name">选择壁纸</span>
+                  </span>
+                </ActionButton>
               </div>
               <div className="media-import-row">
-                <ActionButton disabled={busy} onClick={() => setImporting(true)}>
-                  选择壁纸
-                </ActionButton>
                 <p>导入本机图片或 MP4 视频。媒体仅保存在当前电脑；视频使用静态封面预览。</p>
               </div>
               <SettingsRow title="背景可见度" description="只调整媒体，不降低文字与弹窗的稳定性。">
@@ -314,6 +345,9 @@ function MediaChoice(props: {
   return (
     <ActionButton
       className="media-choice"
+      emphasis="tool"
+      data-media-choice
+      autoInsertSpace={false}
       aria-pressed={props.selected}
       disabled={props.busy}
       onClick={props.onSelect}
@@ -325,12 +359,13 @@ function MediaChoice(props: {
           ) : (
             <span className="media-blank">{failed ? '预览不可用' : '正在加载'}</span>
           )}
+          {props.selected ? <SelectionCheck /> : null}
+          {props.entry.video ? <small className="media-kind">视频</small> : null}
         </span>
         <span className="media-caption">
           <span className="media-name" title={props.entry.title}>
             {props.entry.title}
           </span>
-          {props.entry.video ? <small>视频</small> : null}
         </span>
       </span>
     </ActionButton>

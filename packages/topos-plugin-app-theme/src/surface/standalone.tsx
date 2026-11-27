@@ -20,7 +20,10 @@ import {
   connectPluginSurface,
   type PluginSurfaceClient,
 } from '@topos/plugin-ui-api';
-import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import {
+  SURFACE_BUTTON_CONFIG,
+  useSurfaceAntdTheme,
+} from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import {
@@ -156,7 +159,7 @@ function AppearanceSurface(props: {
     void install(pack).catch(() => setError('主题未能保存。请重试；若问题持续，请联系管理员。'));
   };
   return (
-    <ConfigProvider theme={surfaceTheme}>
+    <ConfigProvider button={SURFACE_BUTTON_CONFIG} theme={surfaceTheme}>
       <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
         {props.inheritHostTheme ? null : (
           <header>
@@ -418,7 +421,7 @@ export async function mountAppearanceSurface(
     (await connectPluginSurface('appearance-settings', { waitForThemeCommit: true }));
   const root = createRoot(element, surfaceRootOptions());
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider button={SURFACE_BUTTON_CONFIG} locale={zhCN}>
       <AppearanceSurface client={client} inheritHostTheme={inheritHostTheme} />
     </ConfigProvider>,
   );

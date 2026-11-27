@@ -14,7 +14,9 @@ it('锁屏偏好保存期间禁止重复提交，失败保留已确认值', asyn
       }),
   );
   render(<AutomationPane keepAwake={{ enabled: false, onChange: write }} />);
-  const toggle = screen.getByRole('switch');
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '运行设置' }));
+  const toggle = await screen.findByRole('switch');
   fireEvent.click(toggle);
   expect(toggle).toHaveProperty('disabled', true);
   fireEvent.click(toggle);

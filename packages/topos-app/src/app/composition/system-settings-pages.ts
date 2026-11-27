@@ -27,7 +27,7 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
     id: 'about',
     title: '关于',
     description: '应用与运行组件的信息、更新和诊断',
-    group: 'support',
+    group: 'about',
     order: 30,
     keywords: ['日志', '许可', '版本', '报告'],
     component: AboutCenter,

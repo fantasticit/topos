@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, ArrowsClockwise, Play, Timer } from '@phosphor-icons/react';
+import { Popover } from 'antd';
+import { Plus, ArrowsClockwise, Play, Timer, Gear } from '@phosphor-icons/react';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import {
   ActionButton,
@@ -128,6 +129,20 @@ export function AutomationPane(props: PaneProps) {
         }}
         actions={
           <>
+            {props.keepAwake === undefined ? null : (
+              <Popover
+                trigger="click"
+                placement="bottomRight"
+                title="运行设置"
+                content={
+                  <div className={styles.runtimeSettings}>
+                    <KeepAwakeSettings value={props.keepAwake} />
+                  </div>
+                }
+              >
+                <ActionButton aria-label="运行设置" icon={<Gear size={16} />} />
+              </Popover>
+            )}
             <ActionButton
               emphasis="primary"
               icon={<Plus size={16} />}
@@ -206,13 +221,6 @@ export function AutomationPane(props: PaneProps) {
           : null}
         {tab === 'runs' ? <RunHistory runs={runs} onOpen={props.onOpenRun} /> : null}
       </CollectionShell>
-      {props.keepAwake === undefined ? null : (
-        <div className={styles.preferences}>
-          <SettingsGroup title="运行设置">
-            <KeepAwakeSettings value={props.keepAwake} />
-          </SettingsGroup>
-        </div>
-      )}
       {port.editing === undefined || props.editor === undefined ? null : (
         <AutomationEditorDialog
           editing={port.editing}

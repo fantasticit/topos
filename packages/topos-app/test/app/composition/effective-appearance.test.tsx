@@ -49,6 +49,7 @@ describe('有效配色贯穿所有绘制层', () => {
       );
       const root = document.documentElement;
       expect(root.dataset.scheme).toBe(effective);
+      expect(result.current.button?.autoInsertSpace).toBe(false);
       expect(root.dataset.theme).toBe(effective);
       expect(root.style.colorScheme).toBe(effective);
       expect(result.current.theme?.algorithm).toBe(

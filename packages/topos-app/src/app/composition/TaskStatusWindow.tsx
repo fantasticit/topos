@@ -1,3 +1,4 @@
+import { SURFACE_BUTTON_CONFIG } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useWindowLifecycle } from '@/platform/desktop/use-window-lifecycle.js';
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { ConfigProvider } from 'antd';
@@ -76,7 +77,7 @@ export function TaskStatusWindow() {
     );
   };
   return (
-    <ConfigProvider theme={theme}>
+    <ConfigProvider button={SURFACE_BUTTON_CONFIG} theme={theme}>
       <div hidden={covered}>
         {error ? <p role="alert">{error}</p> : null}
         <TaskRuntimeProvider {...base} bridge={bridge} open={open}>

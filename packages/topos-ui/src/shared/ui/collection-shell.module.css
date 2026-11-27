@@ -78,7 +78,7 @@
 }
 .tabBar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
@@ -112,4 +112,14 @@
   .tabBar {
     flex-wrap: wrap;
   }
+}
+
+.tabBar {
+  border-bottom: 1px solid hsl(var(--border));
+}
+.tabBar :global(.ant-tabs-nav)::before {
+  border-bottom: none;
+}
+.tabBar :global(.ant-tabs-nav) {
+  margin-bottom: -1px;
 }

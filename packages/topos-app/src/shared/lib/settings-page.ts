@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { PluginSettingsGroup } from '@topos/plugin-contract';
 export type SettingsPane = string & {};
-export type SettingsGroupId = PluginSettingsGroup | 'archived' | 'support' | 'connections';
+export type SettingsGroupId =
+  PluginSettingsGroup | 'archived' | 'support' | 'connections' | 'about';
 export interface SettingsPageContext {
   readonly tab: SettingsPane;
   readonly section: string | undefined;

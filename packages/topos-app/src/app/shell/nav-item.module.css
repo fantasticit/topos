@@ -75,18 +75,15 @@
   outline-offset: var(--focus-offset);
 }
 
-.item:global(.ant-btn),
-.item:global(.ant-btn):hover,
-.item:global(.ant-btn):active {
+/* 交互态不得重新声明高度，否则会覆盖用户入口的自适应尺寸。 */
+.item:global(.ant-btn) {
   justify-content: flex-start;
   height: 36px;
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
 }
 
-.item:global(.ant-btn-icon-only),
-.item:global(.ant-btn-icon-only):hover,
-.item:global(.ant-btn-icon-only):active {
+.item:global(.ant-btn-icon-only) {
   justify-content: center;
   width: 40px;
   min-width: 40px;

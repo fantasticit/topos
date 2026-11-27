@@ -1,5 +1,8 @@
 import { installBrandFonts } from './brand-fonts.js';
-import { applyBackgroundComposition } from './background-composition.js';
+import {
+  type BackgroundCompositionInput,
+  applyBackgroundComposition,
+} from './background-composition.js';
 import { backgroundContributionOf } from './background-contribution.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
@@ -132,10 +135,10 @@ export function applyAppearance(
    */
   applyThemeTokens(root, appearance.skin, appearance);
   const contribution = backgroundContributionOf(root);
-  applyBackgroundComposition(root, {
+  const compositionInput: BackgroundCompositionInput = {
     scheme,
     visibility: appearance.skin.hero ? 100 : 0,
-    panelOpacity: appearance.skin.heroComposition?.panelOpacity ?? 0.9,
+    panelOpacity: appearance.skin.heroComposition?.panelOpacity ?? 0.52,
     ...contribution,
     reduceTransparency:
       appearance.reduceTransparency === true ||
@@ -143,13 +146,16 @@ export function applyAppearance(
     reduceMotion:
       appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
     platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
-  });
+  };
+  const composition = applyBackgroundComposition(root, compositionInput);
   if (contribution !== undefined) {
-    root.dataset.bgImage = 'on';
+    root.dataset.bgImage = composition.visibility > 0 ? 'on' : 'off';
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
     clearOverlay(root);
+    // 旧皮肤清理会撤掉面板浓度，媒体贡献在清理之后投影。
+    applyBackgroundComposition(root, compositionInput);
     delete root.dataset.nativeStyle;
     writeChannels(root, appearance.skin.colors, scheme);
     applyAliases(root, appearance, scheme);

@@ -46,10 +46,6 @@
   min-width: 0;
   aspect-ratio: 16 / 9;
 }
-.media-choice[aria-pressed='true'] :is(img, .media-blank) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
 .media-choice img,
 .media-blank {
   display: grid;
@@ -58,7 +54,7 @@
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border: 1px solid hsl(var(--border));
-  border-radius: 10px;
+  border-radius: 8px;
   background: hsl(var(--muted));
   font-size: var(--fs-xs);
   color: var(--text-readable-secondary);
@@ -78,18 +74,13 @@
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 20px;
-  color: var(--text-readable-secondary);
+  color: hsl(var(--foreground));
 }
 .media-choice[aria-pressed='true'] .media-name {
-  color: hsl(var(--foreground));
+  font-weight: 600;
 }
 .media-caption .media-name {
   flex: 1;
-}
-.media-caption small {
-  flex: none;
-  font-size: var(--fs-2xs);
-  color: var(--text-readable-secondary);
 }
 .media-import-row {
   display: flex;
@@ -110,4 +101,50 @@
   .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* 按钮不绘制整卡外框，所有状态保持同一盒模型。 */
+.media-grid .media-choice.ant-btn {
+  border: 0;
+  box-shadow: none;
+}
+.media-grid .media-choice.ant-btn:not(:disabled):is(:hover, :active) {
+  background: transparent;
+  color: inherit;
+}
+.media-thumbnail {
+  position: relative;
+  border-radius: 8px;
+}
+.media-choice:hover .media-thumbnail {
+  box-shadow: 0 0 0 1px hsl(var(--border));
+}
+.media-choice[aria-pressed='true'] .media-thumbnail {
+  outline: 2px solid hsl(var(--brand));
+  outline-offset: 2px;
+}
+.media-grid .media-choice.ant-btn:focus-visible {
+  outline: none;
+}
+.media-choice:focus-visible .media-thumbnail {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.media-choice .media-name {
+  letter-spacing: normal;
+  text-align: start;
+}
+.media-kind {
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font-size: var(--fs-2xs);
+}
+.media-add-preview {
+  border-style: dashed;
+  background: transparent;
 }

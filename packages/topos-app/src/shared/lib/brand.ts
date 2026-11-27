@@ -1,3 +1,5 @@
+import distributionBrandText from '../../../../../distribution/topos-brand.json?raw';
+
 /**
  * **这个包对用户自称什么。**
  *
@@ -35,3 +37,10 @@
  */
 export const BRAND_NAME = '梅莉';
 export const BRAND_TAGLINE = '和你一起，把事情做好。';
+
+/** 仓库地址由发行声明提供，平台不维护品牌外链字面量。 */
+export const BRAND_REPOSITORY_URL = (
+  JSON.parse(distributionBrandText) as {
+    readonly repositoryUrl: string;
+  }
+).repositoryUrl;

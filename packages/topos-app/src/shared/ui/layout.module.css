@@ -129,7 +129,8 @@
   background: hsl(var(--background));
 }
 
-:global(html[data-bg-image='on']) .root :global(.ant-layout) {
+:global(html[data-bg-image='on']) .root :global(.ant-layout),
+:global(html[data-background-contribution='on']) .root :global(.ant-layout) {
   background: transparent;
 }
 
@@ -138,8 +139,9 @@
  * 正文的 `--surface-veil` 和局部文字底 `--text-halo` 维持壁纸上的可读性。
  * 浮层不在 `.main` 内，不继承这层文字底。
  */
-:global(html[data-bg-image='on']) .main {
-  background: var(--surface-solid);
+:global(html[data-bg-image='on']) .main,
+:global(html[data-background-contribution='on']) .main {
+  background: var(--surface-veil);
   text-shadow: none;
 }
 

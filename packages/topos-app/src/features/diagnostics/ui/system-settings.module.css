@@ -281,3 +281,24 @@
     grid-row: auto;
   }
 }
+
+.repository {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.repository a {
+  overflow-wrap: anywhere;
+  color: hsl(var(--tone-blue));
+}
+.repository a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.repository [role='alert'] {
+  flex-basis: 100%;
+  color: hsl(var(--danger));
+}

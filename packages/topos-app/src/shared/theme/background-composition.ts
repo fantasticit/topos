@@ -29,8 +29,8 @@ export function resolveBackgroundComposition(
   const visibility = reduced ? 0 : bounded(input.visibility, 100, 0, 100);
   return {
     visibility,
-    backgroundAlpha: (visibility / 100) * (input.scheme === 'dark' ? 0.16 : 0.14),
-    panelOpacity: reduced ? 1 : bounded(input.panelOpacity, 0.9, 0.88, 1),
+    backgroundAlpha: visibility / 100,
+    panelOpacity: reduced ? 1 : bounded(input.panelOpacity, 0.52, 0.52, 1),
     blur: reduced ? 0 : bounded(input.blur, 0, 0, 20),
     stableOpacity: 1,
     solidWindow: input.platform !== 'macos' || reduced,

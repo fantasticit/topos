@@ -8,6 +8,8 @@ import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
+export const SURFACE_BUTTON_CONFIG = { autoInsertSpace: false } as const;
+
 const SURFACE_CHANNELS = [
   'background',
   'foreground',
@@ -45,7 +47,11 @@ export function SurfaceConfigProvider(
 ) {
   const { scheme: fallbackScheme, typeSize, ...providerProps } = props;
   const theme = useSurfaceAntdTheme(fallbackScheme, typeSize);
-  return <ConfigProvider {...providerProps} theme={theme} />;
+  const button = useMemo(
+    () => ({ ...SURFACE_BUTTON_CONFIG, ...providerProps.button }),
+    [providerProps.button],
+  );
+  return <ConfigProvider {...providerProps} button={button} theme={theme} />;
 }
 
 /** 需要附加品牌 token 的插件也复用同一份实时宿主主题快照。 */

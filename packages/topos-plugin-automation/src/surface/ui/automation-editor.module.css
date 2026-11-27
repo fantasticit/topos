@@ -577,3 +577,16 @@
   width: 68px;
   text-align: center;
 }
+
+.help {
+  margin-inline-start: 6px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: hsl(var(--tone-blue));
+  font: inherit;
+  cursor: help;
+}
+.help:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}

@@ -51,3 +51,28 @@ it('减少动态效果会暂停视频、释放对象 URL，静态封面继续可
   expect(document.querySelector('video')).toBeNull();
   expect(document.querySelector('img')?.getAttribute('src')).toBe(resource.poster);
 });
+
+it('明确停用媒体后恢复普通工作面，不保留图片主题状态', () => {
+  const appearance = { ...DEFAULT_APPEARANCE, scheme: 'dark' as const };
+  const resource: BackgroundResource = {
+    id: 'image',
+    kind: 'image',
+    playback: 'static',
+    visibility: 34,
+    blur: 0,
+    src: 'data:image/png;base64,iVBORw==',
+  };
+  const view = render(
+    <BackgroundMedia resource={resource} appearance={appearance} onError={vi.fn()} />,
+  );
+  expect(document.documentElement.dataset.bgImage).toBe('on');
+  view.rerender(
+    <BackgroundMedia
+      resource={{ ...resource, kind: 'none', visibility: 0 }}
+      appearance={appearance}
+      onError={vi.fn()}
+    />,
+  );
+  expect(document.querySelector('img')).toBeNull();
+  expect(document.documentElement.dataset.bgImage).toBe('off');
+});

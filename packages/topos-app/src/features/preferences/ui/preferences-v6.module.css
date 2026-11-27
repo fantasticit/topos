@@ -48,6 +48,7 @@
   border-radius: var(--radius-control);
 }
 .background {
+  background: hsl(var(--background));
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -66,19 +67,20 @@
   position: absolute;
   inset: 0;
 }
-:global(html[data-background-contribution='on']) {
+:global(html[data-bg-image='on'][data-background-contribution='on']) {
   background-image: none !important;
-  --surface-content: var(--surface-veil);
+  --surface-content: transparent;
 }
-:global(html[data-background-contribution='on'])::after,
-:global(html[data-background-contribution='on'])::before {
+:global(html[data-bg-image='on'][data-background-contribution='on'])::after,
+:global(html[data-bg-image='on'][data-background-contribution='on'])::before {
   display: none;
 }
-:global(html[data-background-contribution='on']) body,
-:global(html[data-background-contribution='on']) #root {
+:global(html[data-bg-image='on'][data-background-contribution='on']) :global(body),
+:global(html[data-bg-image='on'][data-background-contribution='on']) :global(#root) {
   background-color: transparent;
 }
-:global(html[data-background-contribution='on']) #root {
+/* 应用根 ID 必须保持全局，避免被模块编译改名后失去内容层级。 */
+:global(html[data-bg-image='on'][data-background-contribution='on']) :global(#root) {
   position: relative;
   z-index: 1;
 }

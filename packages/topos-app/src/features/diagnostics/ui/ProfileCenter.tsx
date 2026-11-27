@@ -1,5 +1,4 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 
 import type { RankEntry } from '@topos/core/observability';
@@ -8,7 +7,7 @@ import { dayKeyOf } from '@topos/core/observability';
 import { type StatsOverview } from '@/features/diagnostics/model/observability-types.js';
 import { timeZoneOffsetMinutes } from '@/shared/lib/time-zone-offset.js';
 import { profileViewOf, type HeatCell, type ProfileView } from '../model/profile-stats.js';
-import { tokenCellTitleOf } from '../model/token-heatmap.js';
+import { TokenActivity } from './TokenActivity.js';
 import styles from './profile-center.module.css';
 
 /**
@@ -175,24 +174,7 @@ export function ProfileCenter(props: {
             {heatmapScopeTextOf(view.tokenHeatmap)}
           </span>
         </div>
-        <div className={styles.heatmap} data-token-heatmap="">
-          {view.tokenHeatmap.map((cell) => (
-            <Tooltip key={cell.day} title={tokenCellTitleOf(cell)} mouseEnterDelay={0}>
-              <span
-                className={styles.cell}
-                data-heat-level={String(cell.level)}
-                data-token-cell={cell.day}
-              />
-            </Tooltip>
-          ))}
-        </div>
-        <div className={styles.legend}>
-          <span>少</span>
-          {[0, 1, 2, 3, 4].map((level) => (
-            <span key={level} className={styles.cell} data-heat-level={String(level)} />
-          ))}
-          <span>多</span>
-        </div>
+        <TokenActivity cells={view.tokenHeatmap} />
       </section>
 
       <section className={styles.section}>

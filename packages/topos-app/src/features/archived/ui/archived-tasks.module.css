@@ -10,7 +10,7 @@
   align-items: center;
   gap: 10px;
   padding-bottom: 4px;
-  background: var(--surface-content);
+  background: transparent;
 }
 
 .search {
@@ -190,4 +190,15 @@
 .undo:active {
   color: hsl(var(--tone-blue)) !important;
   text-decoration: underline;
+}
+
+.pane > [data-testid='archived-empty'],
+.pane > [data-testid='archived-no-match'] {
+  display: grid;
+  place-items: center;
+  padding-block: 24px;
+}
+.pane > [data-testid] > div {
+  min-height: 140px;
+  padding: 16px;
 }

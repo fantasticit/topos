@@ -417,13 +417,6 @@ export function AppSidebar(props: {
                   <Button
                     type="text"
                     className={styles.identityAction ?? ''}
-                    aria-label="搜索"
-                    icon={<MagnifyingGlass size={15} />}
-                    onClick={() => dispatch({ type: 'open-palette' })}
-                  />
-                  <Button
-                    type="text"
-                    className={styles.identityAction ?? ''}
                     aria-label="设置"
                     icon={<Gear size={15} />}
                     onClick={() => dispatch({ type: 'open-settings' })}

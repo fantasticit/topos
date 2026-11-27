@@ -83,6 +83,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'support', title: '用量与支持', panes: ['diagnostics'] },
   { id: 'connections', title: '连接', panes: [] },
   { id: 'work-mode', title: '扩展设置', panes: [] },
+  { id: 'about', title: '应用信息', panes: [] },
 ];
 const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
   user: 10,

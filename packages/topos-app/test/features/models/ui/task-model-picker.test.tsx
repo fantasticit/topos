@@ -117,3 +117,26 @@ describe('任务模型选择入口', () => {
     expect(call.mock.calls.some(([method]) => method === 'model.select')).toBe(false);
   });
 });
+
+it('搜索框向上进入最后一个模型，选中和取消后焦点返回触发器', async () => {
+  const select = vi.fn();
+  render(
+    <ComposerModel
+      models={[model, { ...model, id: 'q', displayName: '模型乙' }]}
+      currentModelId={null}
+      onSelect={select}
+      onConfigure={() => undefined}
+    />,
+  );
+  const user = userEvent.setup();
+  const trigger = document.querySelector<HTMLButtonElement>('[data-composer-model]')!;
+  await user.click(trigger);
+  await user.click(screen.getByRole('searchbox'));
+  await user.keyboard('{ArrowUp}{Enter}');
+  expect(select).toHaveBeenCalledWith('q');
+  expect(document.activeElement).toBe(trigger);
+  await user.click(trigger);
+  await user.click(screen.getByRole('searchbox'));
+  await user.keyboard('{Escape}');
+  expect(document.activeElement).toBe(trigger);
+});
