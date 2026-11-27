@@ -103,8 +103,10 @@ export function DiagnosticsExportDialog({ onClose }: { onClose(): void }) {
       });
       await port.download(frozen);
       setDownloaded(true);
-    } catch {
-      setError('本地导出未完成。请重新核对预览后重试。');
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+        setError('本地导出未完成。请重新核对预览后重试。');
+      }
     } finally {
       setBusy(false);
     }
@@ -162,7 +164,7 @@ export function DiagnosticsExportDialog({ onClose }: { onClose(): void }) {
             {JSON.stringify(preview.payload, null, 2)}
           </pre>
           {downloaded ? (
-            <p role="status">已将下载交给当前窗口。请在系统下载位置核对文件。</p>
+            <p role="status">导出操作已完成。请在所选保存位置或浏览器下载列表中核对文件。</p>
           ) : null}
           <div className={styles.actions}>
             <ActionButton disabled={busy} onClick={reset}>

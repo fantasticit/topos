@@ -1,3 +1,4 @@
+import { JsonFileInput } from '@/platform/desktop/JsonFileInput.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActionButton,
@@ -169,16 +170,13 @@ export function TaskImportSettings() {
           title="选择任务文件"
           description="仅接受 Topos 导出的版本化 JSON；原始任务不会被覆盖。"
         >
-          <input
+          <JsonFileInput
+            scopeKey={`${runtime.workspaceId}:${target}`}
             className={styles.fileInput}
-            aria-label="选择 Topos 任务文件"
-            type="file"
-            accept=".json,application/json"
+            label="选择 Topos 任务文件"
             disabled={busy || target === '' || runtime.bridge === undefined}
-            onChange={(event) => {
-              void choose(event.target.files?.[0]);
-              event.target.value = '';
-            }}
+            onFile={(file) => void choose(file)}
+            onError={(reason) => setError(taskError(reason))}
           />
         </SettingsRow>
       </SettingsGroup>

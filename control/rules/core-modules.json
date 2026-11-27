@@ -2,6 +2,24 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-app/src/platform/desktop/JsonFileInput.tsx",
+        "packages/topos-app/src/platform/desktop/file-dialogs.ts",
+        "packages/topos-app/src/platform/desktop/status-window.ts",
+        "packages/topos-app/src/platform/desktop/use-status-window.ts",
+        "packages/topos-app/src/app/composition/TaskStatusWindow.tsx",
+        "packages/topos-app/src/features/preferences/application/use-desktop-privacy.ts"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/platform/desktop/json-file-input.test.tsx",
+        "test/platform/desktop/status-window.test.ts",
+        "test/app/composition/task-status-window.test.tsx",
+        "test/features/preferences/ui/preference-runtime.test.tsx",
+        "test/features/diagnostics/data/system-port.test.ts"
+      ]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/features/preferences/application/",
         "packages/topos-app/src/features/preferences/data/desktop-shortcuts.ts",
         "packages/topos-app/src/features/preferences/model/background-resource.ts",

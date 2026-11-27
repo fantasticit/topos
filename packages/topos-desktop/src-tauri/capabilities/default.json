@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "Topos 桌面壳默认能力：窗口、对话框、通知、更新器。领域 API 走 sidecar。",
-  "windows": ["main"],
+  "windows": ["main", "task-status"],
   "permissions": [
     "core:default",
     "core:window:allow-close",

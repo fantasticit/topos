@@ -91,3 +91,17 @@
     background: var(--surface-solid);
   }
 }
+
+.nativeWindow {
+  padding: 16px;
+  min-height: 100vh;
+  color: hsl(var(--foreground));
+  background: var(--surface-solid);
+  overflow-wrap: anywhere;
+}
+.nativeWindow header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
 import { useState } from 'react';
 import { Checkbox, EditorDialog, SettingsRow } from '@topos/ui/v6.js';
 import type { ListedModelChannel, ListedModel } from '@/platform/host/contracts/model-listings.js';
@@ -50,16 +51,7 @@ export function ModelExportDialog(props: {
             if (typeof value.content !== 'string') {
               throw new Error('导出配置无法读取，请重试。');
             }
-            const url = URL.createObjectURL(
-              new Blob([value.content], { type: 'application/json' }),
-            );
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = 'topos-models.json';
-            document.body.append(anchor);
-            anchor.click();
-            anchor.remove();
-            URL.revokeObjectURL(url);
+            await saveTextFile(window, 'topos-models.json', value.content);
           }
         } catch (cause) {
           setError(errorMessage(cause));
@@ -77,7 +69,7 @@ export function ModelExportDialog(props: {
           <p>暂无可导出的 API 来源。本机客户端配置不参与配置交换。</p>
         ) : null}
         <p className={styles.muted}>
-          不包含密钥、任务内容、用途绑定或全局默认。下载由系统下载列表管理，请在下载列表中确认文件结果。
+          不包含密钥、任务内容、用途绑定或全局默认。桌面端请选择新文件名保存；浏览器端请在下载列表中确认结果。
         </p>
         {available.map((one) => (
           <SettingsRow key={one.id} title={one.displayName}>

@@ -1,3 +1,4 @@
+import { JsonFileInput } from '@/platform/desktop/JsonFileInput.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActionButton,
@@ -277,13 +278,13 @@ export function ModelExchangeDialog(props: {
                 autoComplete="off"
               />
             ) : (
-              <TextField
-                label="配置文件"
-                type="file"
-                accept=".json,application/json"
-                onChange={(event) => {
-                  file.current = event.target.files?.[0];
+              <JsonFileInput
+                label="选择配置文件"
+                disabled={busy}
+                onFile={(selectedFile) => {
+                  file.current = selectedFile;
                 }}
+                onError={(cause) => setError(errorMessage(cause))}
               />
             )}
             <ActionButton loading={busy} onClick={() => void read()}>

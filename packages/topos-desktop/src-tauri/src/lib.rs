@@ -32,6 +32,10 @@ mod log_stamp;
 mod quit;
 mod startup_diagnostics;
 mod system_preferences;
+#[path = "file-dialogs.rs"]
+mod file_dialogs;
+#[path = "status-window.rs"]
+mod status_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
@@ -70,6 +74,12 @@ use daemon::{
 use quit::{OpenRequest, QuitGate, QuitHost};
 
 const INVOKE_ALLOWLIST: &[&str] = &[
+  "read_json_file",
+  "save_text_file",
+  "open_directory",
+  "configure_status_window",
+  "status_window_displays",
+  "open_task_window",
   "pick_path",
   "pick_file",
   "pick_upload_files",
@@ -225,8 +235,10 @@ fn set_window_theme(app: AppHandle, source: String) -> Result<(), String> {
     "system" => None,
     _ => return Err("未知的外观偏好".to_string()),
   };
-  let window = app.get_webview_window("main").ok_or("主窗口不可用")?;
-  window.set_theme(theme).map_err(|error| error.to_string())
+  for (_, window) in app.webview_windows() {
+    window.set_theme(theme).map_err(|error| error.to_string())?;
+  }
+  Ok(())
 }
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
@@ -595,6 +607,38 @@ async fn plugin_asset_response(app: &AppHandle, uri: &str) -> http::Response<Vec
     .header("Access-Control-Allow-Origin", "*")
     .body(bytes)
     .unwrap_or_else(|_| http::Response::new(Vec::new()))
+}
+
+#[tauri::command]
+async fn read_json_file(app: AppHandle) -> Result<Option<file_dialogs::TextFile>, String> {
+  tauri::async_runtime::spawn_blocking(move || file_dialogs::read_json(&app))
+    .await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn save_text_file(app: AppHandle, name: String, text: String) -> Result<bool, String> {
+  tauri::async_runtime::spawn_blocking(move || file_dialogs::save_text(&app, name, text))
+    .await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<(), String> {
+  file_dialogs::open_directory(&app, path, parent)
+}
+
+#[tauri::command]
+async fn configure_status_window(app: AppHandle, enabled: bool, position: String, display: Option<String>) -> Result<(), String> {
+  status_window::configure(&app, enabled, position, display).await
+}
+
+#[tauri::command]
+fn status_window_displays(app: AppHandle) -> Result<Vec<status_window::Display>, String> {
+  status_window::displays(&app)
+}
+
+#[tauri::command]
+fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
+  status_window::open_task(&app, workspace_id, session_id)
 }
 
 #[tauri::command]
@@ -1940,6 +1984,12 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .plugin(shortcuts::plugin())
     .invoke_handler(tauri::generate_handler![
+      read_json_file,
+      save_text_file,
+      open_directory,
+      configure_status_window,
+      status_window_displays,
+      open_task_window,
       pick_path,
       pick_file,
       pick_upload_files,
@@ -2025,6 +2075,9 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
+      if window.label() != "main" {
+        return;
+      }
       if let WindowEvent::ThemeChanged(theme) = event {
         if window.label() == "main" {
           tray_icon::apply(window.app_handle(), *theme);
