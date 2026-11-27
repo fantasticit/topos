@@ -365,7 +365,7 @@
     },
     "capability": {
       "key": "terminal-capability",
-      "title": "交互终端",
+      "title": "工作区命令终端",
       "description": "交互终端本机能力。",
       "defaultEnabled": true,
       "dependencies": [],

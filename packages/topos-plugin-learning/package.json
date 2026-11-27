@@ -62,7 +62,7 @@
       "modelSlots": [
         {
           "key": "learning-generation",
-          "title": "生成模型",
+          "title": "技能学习生成模型",
           "requirements": {
             "anyOf": [
               {

@@ -4,10 +4,10 @@
 
 ## 当前结论
 
-- 六处文件内容冲突已解决，Git 索引仍保留 unmerged stage，须由指挥暂存。未提交、未推送，未修改锁文件或新增 npm 依赖。
+- 上一轮冲突解决和集成修复已由指挥以 `5793d9b1f` 提交。本轮按五项裁决续修，仅修改文件，没有 add、commit、push，没有改锁文件或新增依赖。
 - `pnpm -r build` 已两次完整退出0；46个变更包的 typecheck、lint 均退出0。最后补充 CLI/自动化测试后，两包再次静态检查通过。
 - 46包均调用过 Vitest（含验收包全包）；修复后的应用、自动化、技能、团队、邮件连接器整包通过。CLI 已排除两个明确环境受限文件复验，74文件568条通过；之后新增数据根回归，settings 文件15条通过。
-- **测试尚未全绿**：验收包的5条守卫仍失败，详情见“需要指挥裁决”；另有监听、真实主目录写入、嵌套 Seatbelt、浏览器启动受沙箱限制。没有修改守卫、放宽业务断言、增加超时或把跳过计为通过。
+- 原五项守卫已按指挥裁决处置，过程、逐项理由和本轮验证见第112行起的“指挥裁决落实”；全包仍须区分守卫结果与环境受限结果，不把跳过或加载失败计为通过。
 
 ## 冲突处置
 
@@ -47,7 +47,7 @@
 
 ## 验证命令与逐包结果
 
-范围按 `git diff --name-only main...HEAD -- packages` 去重并并入工作区本轮变更，共46包。静态命令为每包 `pnpm --filter <name> run typecheck`、`pnpm --filter <name> run lint`；Vitest 首轮为每包 `pnpm --filter <name> exec vitest run --passWithNoTests`，没有用零测试冒充有测试。experts 本来无测试文件。
+范围按 `git diff --name-only main...HEAD -- packages` 去重并并入工作区本轮变更，共46包。静态命令为每包 `pnpm --filter <name> run typecheck`、`pnpm --filter <name> run lint`；Vitest 首轮为每包 `pnpm --filter <name> exec vitest run --passWithNo用例`，没有用零测试冒充有测试。experts 本来无测试文件。
 
 日志目录 `/tmp/ux6-verification/`，原始全包为 `<目录>-vitest.log`；整包复验为 `<包短名>-final-vitest.log`；配置变更复验为 `<目录>-config-final.log`。静态JSON为 `static.json`，全包JSON为 `vitest.json`，复验为 `rerun.json`/`config-tests.json`。
 
@@ -109,16 +109,85 @@
 - `pnpm --filter @topos/plugin-automation exec vitest run test/node/control.test.ts test/node/configuration-control.test.ts test/plugin-entry.test.ts test/surface/ui/automation-editor-dialog.test.tsx`：41条通过，之后整包469条通过。
 - 设置数据根变异：把 runtime.home 改回 resolveHome，新增用例1失败；逐字节还原 True，SHA-256 `b460071c867fe99af6176b16e3e7112b4017eaf6719e8014871276ceb7bf8480`。还原后 settings 文件15条通过。日志 `/tmp/ux6-mutation-red.log`、`/tmp/ux6-settings-final.log`。
 
-## 需要指挥裁决：保留失败的5条守卫
+## 指挥裁决落实：五项守卫（5793d9b1f 之后）
 
-原命令 `pnpm --filter @topos/plugin-acceptance exec vitest run test/package`，48文件中44通过/4失败，240条中236通过/4失败；日志 `/tmp/ux6-guards-final.log`。
+本节覆盖上一轮的“五项待裁决”状态。实施依据为用户本轮逐条裁决；没有修改扫描判据、关闭断言、拆分路径字符串、放宽超时或更改默认启用策略。
 
-1. `test/package/tool-descriptor-coverage.test.ts`：所有工具描述的缺项仍为空，但总工具数被精确写死为53；新增两个完整声明工具后实际55。不删除功能、不改守卫即可保留这个失败，需要守卫owner核对增量后决定更新精确基线。
-2. `test/package/platform-neutral-vocabulary.test.ts`：新插件显示词/内部词与现有通用内容碰撞，包含“本地推理”“生成模型”“交互终端”、布局变量 slack 和原生协议举例。不能靠同义改写绕过领域判据；需owner明确通用机制的词表范围或重新裁定命名。
-3. `test/package/platform-plugin-ownership.test.ts`：新插件的 history.cancel/commit/preview/scan/status 与平台已有RPC同名；另有局部变量 library/slack 命中 owner 标识。需决定插件契约命名或有理由的通用词归属，不能默默放行。
-4. `test/package/plugin-no-platform-layout.test.ts`：渠道适配器的远端 REST 路径 `users/@me` 被识别为存储布局。它用于远端 API，不读写平台磁盘；仍未拆字符串规避扫描，也未给守卫加例外。需owner审查规则适用性。
+### 1. 工具盘点基线
 
-5. `test/catalog/full-activation.test.ts`：串行稳定制品复验后，仅“所有目录项必须 active”失败；4个新渠道适配器按真实 manifest 的 `defaultEnabled:false` 正确保持 disabled，激活 outcomes 和 diagnostics 断言已通过。不能为让旧守卫变绿而默认启用这些可选连接。需要指挥确认守卫应如何表达默认停用项，未修改测试断言。最终目录3文件中2通过/1失败，52条中51通过/1失败；运行依赖闭包47条与发行目录2条全部通过，日志 `/tmp/ux6-catalog-stable.log`。
+精确总数53更新为55。与 main 的 manifest 工具集合逐项比较，新增的是 `@topos/plugin-goal` 的 `goal_status` 与 `@topos/plugin-image-generation` 的 `image_edit`，已在原测试旁注明。完整描述缺项集合仍必须等于空对象；既有零欠账断言保留，没有删除工具或放宽为范围判断。
+
+### 2. 词汇命中逐条处置
+
+| 原命中文件/字段                                                   | 判定与处置理由                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topos-core/README.md` 的“本地推理服务”                           | 讲通用兼容端点可位于本机或云端；未装该插件也成立，保留平台说明。过宽 owner 标签改为“本机模型服务管理”，明确仅指该插件管理本机模型服务的能力。                                                                                                        |
+| `topos-core/src/model/index.ts` 的同一说明                        | 与 README 同一通用协议接入原理；保留，不把模型接入机制搬进插件。对应 owner 标签按上一条收窄。                                                                                                                                                        |
+| `topos-core/test/composition/model-channels.test.ts` 的“本地推理” | 用户可设置的来源显示名夹具，不触发本机服务管理；保留这份来源身份数据。通过收窄插件显示词消除错误归属。                                                                                                                                               |
+| `topos-host/test/model-channel-rpc.test.ts` 的同名来源夹具        | 验证来源档案往返，不依赖具体插件；保留测试语义，处理方式同上一条。                                                                                                                                                                                   |
+| `topos-host/src/plugin-control-completion.ts` 的“生成模型”        | 这是任何插件都可消费的通用文本完成端口，不含文档或技能业务；保留通用错误说明。`plugin-document-workshop` 的模型槽收窄为“文档正文生成模型”；进一步扫描发现 `plugin-learning` 同样声明过宽词，收窄为“技能学习生成模型”。两者 key、权限、模型要求不变。 |
+| `topos-cli/README.md` 两处“交互终端”                              | 指标准输入是否是 TTY，CLI 未安装终端插件时仍需这个判据；保留。终端插件的过宽显示词收窄为“工作区命令终端”，明确其工作区内 PTY 能力。                                                                                                                  |
+| `topos-cli/src/commands/args.ts` 的同一用语                       | 通用命令行输入端判定，保留；由上述 owner 标签收窄解决碰撞。                                                                                                                                                                                          |
+| `topos-cli/src/commands/dispatch.ts` 的同一用语                   | 通用 CLI 用法说明，保留；未把持续会话能力错误归给终端插件。                                                                                                                                                                                          |
+| `topos-cli/test/cli.test.ts` 的同一用语                           | 测没有 TTY 的退出与提示行为，保留真实输入端语义；未修改业务断言。                                                                                                                                                                                    |
+| `topos-app/.../model/transcript/scroll-pin.ts` 的 slack           | 纯滚动容差变量，无消息渠道语义；改名为 tolerance，常量改为 PIN_TOLERANCE_PX，数值与计算不变。                                                                                                                                                        |
+| `topos-app/.../ui/transcript/ImageFileGrid.tsx` 的 slack          | 纯剩余滚动宽度变量；改为 remainingWidth，边缘容差常量改为 EDGE_TOLERANCE_PX，计算和交互不变。                                                                                                                                                        |
+| `topos-desktop/src-tauri/src/lib.rs` 的第三方协议举例             | 协议白名单机制不需要知道某个第三方服务，删除具体服务协议示例，只保留已注册协议可能启动应用的通用说明。协议白名单代码不变。                                                                                                                           |
+
+`Slack` 品牌及其 `internalTerms: ['slack']` 确属插件专属，继续保留在 owner manifest；未删除真实专属词。上述四个精确显示标签是 owner 范围收窄，不是将插件领域词换成近义词藏进平台。没有布局、主题或执行行为改动，标签的实际产品显示仍由既有 manifest 注入链承载，未宣称真机视觉验收。
+
+### 3. 控制方法与局部变量
+
+历史导入的六个控制方法统一变为 `history-import.sources/scan/preview/commit/status/cancel`；manifest、`HISTORY_METHODS`、全部分派比较及现有调用测试同步修改。插件实际模块入口仍按同一方法清单注册；全仓核对该插件没有旧 `history.*` 字面量调用。平台已有 task.history.* 与 storage.history.* 保持原义，不提供重名旧别名。没有改变存储键、作用域或导入数据格式。
+
+原 test 先改用新命名，旧实现1条失败；更新实现后3文件4条通过，仍覆盖预览、跨主体拒绝、发布能力缺席、取消和失效预览。`topos-plugin-node-api/src/node/process-birth.ts` 的 library 只是已加载动态库句柄，改名 nativeModule，加载路径、函数签名、PID 校验和出生时间读取不变。
+
+### 4. 远端 API 路径豁免
+
+使用既有 `test/package/support/layout-debt.ts::LAYOUT_DEBT`，登记唯一文件 `packages/topos-assistant-channel-discord/src/adapter.ts`。理由明确写明：`users/@me` 是远端 REST API 当前账号路径，仅交远端请求客户端；不读写平台磁盘，不表达本机用户目录布局。此次新增误命中登记是用户明确授权，不增加实际存储布局欠账。
+
+源路径保持完整，未拆字符串或改扫描正则。原守卫的“存量登记每一条都写了理由，且文件仍然命中”继续执行，确保该豁免不会静默失效。定向6条布局用例通过。
+
+### 5. 默认配置与显式全启用
+
+完整目录测试先按默认配置启动，保存真实 manifest 标为 defaultEnabled:false 的条目状态，新增断言要求非空且全部 disabled。然后在测试准备中以目录真实身份集合调用 `setEnabledPluginIds` 显式启用全部项；原 diagnostics、outcomes、catalog 全 active 断言完全保留。没有修改任何默认启用字段，也没有只过滤失败条目。
+
+### 本轮验证
+
+- 修复前四个包级守卫：4失败/28通过；历史导入命名先改测试：1失败。四个包级守卫和完整目录激活现在合计5文件36条通过，日志 `/tmp/ux6-verdict-five-green.log`。
+- 完整激活首次触发4个底层错误，逐条展开均为测试根别名吞掉 `@topos/plugin-assistant-channels/transport` 子入口。真实 Node 的同目录激活探针退出0；在验收包 Vitest 配置中把公开 transport 子入口放到根别名前后，原36条全部通过。没有修改运行时装配或放宽激活断言，临时诊断埋点已恢复。
+- 两次区分性变异：让默认启动强制全启用，新增默认停用用例1失败/3通过；省略显式全启用，原全 active 用例1失败/3通过。每次逐字节还原，最终SHA-256 `e7a36ed55ae7bf079c7a5650fa5b6c9376a19d655242be3b1a15db0b043f7865`；还原后的完整文件由最后一次全包执行验证。日志 `/tmp/ux6-verdict-mutation-default.log`、`/tmp/ux6-verdict-mutation-explicit.log`。
+- 构建 `@topos/plugin-history-import`、`@topos/plugin-node-api` 更新真实被装配模块，两包 build 均退出0。构建结束后才运行验收包全包，未与插件源码构建并发。
+- 第一轮全包196文件：103通过/93失败；802条中506通过/290失败/6跳过，另1个未处理错误。该轮在 transport 别名补齐前执行，不能把此轮失败全部归为环境。最后一轮全包196文件中104通过/92失败；802条中511通过/289失败/2跳过，另1个未处理错误。五个本次目标文件全部通过（合计36条）；其余失败按下方额外旧用例和既有环境限制分别记录，未宣称全包转绿。
+- 本轮命令和完整日志：`/tmp/ux6-verdict-acceptance-final.log`、`/tmp/ux6-verdict-status.log`、`/tmp/ux6-verdict-verification/`；没有改锁文件，没有 add。
+
+| 受影响包                         | typecheck | lint | 本轮整包 Vitest                                                                         |
+| -------------------------------- | --------- | ---- | --------------------------------------------------------------------------------------- |
+| `topos-app`                      | 通过      | 通过 | 文件 69 通过 (69)；用例 300 通过 (300)                                                  |
+| `topos-desktop`                  | 通过      | 通过 | 文件 2 失败                                                                             | 11 通过 (13)；用例 2 失败 | 164 通过 (166)；两条失败为监听 EPERM，未跳过。 |
+| `topos-plugin-acceptance`        | 通过      | 通过 | 196文件104通过/92失败；511条通过/289失败/2跳过，另1个未处理错误。本次五项36条全部通过。 |
+| `topos-plugin-document-workshop` | 通过      | 通过 | 文件 2 通过 (2)；用例 2 通过 (2)                                                        |
+| `topos-plugin-history-import`    | 通过      | 通过 | 文件 3 通过 (3)；用例 4 通过 (4)                                                        |
+| `topos-plugin-learning`          | 通过      | 通过 | 文件 2 通过 (2)；用例 2 通过 (2)                                                        |
+| `topos-plugin-local-inference`   | 通过      | 通过 | 文件 2 通过 (2)；用例 3 通过 (3)                                                        |
+| `topos-plugin-node-api`          | 通过      | 通过 | 文件 16 通过 (16)；用例 76 通过 (76)                                                    |
+| `topos-plugin-terminal`          | 通过      | 通过 | 文件 2 通过 (2)；用例 4 通过 (4)                                                        |
+
+最终命令回执：
+
+- `pnpm --filter @topos/plugin-acceptance exec vitest run`：退出1，完整结果为上述104通过/92失败；本次五个目标文件在同一全包进程均通过。完整日志 `/tmp/ux6-verdict-acceptance-final.log`，不是用定向绿替代完整执行。
+- 9个受影响包均执行 typecheck/lint 且退出0；验收配置补公开子入口后该包再次 typecheck/lint 退出0。其余8包均整包跑 Vitest；7包通过，桌面包164通过/2失败，失败为两个已知监听EPERM用例。
+- `sumi run check`：`PASS check#r20261127051730829-d125ae tier=delta`，无阻断项，5条 protected-paths 仅信息提示。
+- `git diff --check` 与本轮格式检查通过；manifest 默认启用字段与 HEAD 逐项一致，暂存文件数0。临时埋点及两次变异均已恢复。
+- 本轮没有全仓构建/全仓测试、安装依赖、修改锁文件、add、commit 或 push。两包构建与本次受影响包验证范围如上。
+
+除本次五项裁决外，全包额外发现的非环境或待定位失败单列如下，未擅自更新其他守卫基线：
+
+- `test/catalog/control-contract.test.ts`：同样把 desktop 目录中的默认停用条目全部当成应 active 的条目。需要后续明确它的测试启用准备；本轮只改已裁决的 full-activation 文件。
+- `test/catalog/provider-lifecycle.test.ts`：provider 集合精确基线仍为9，真实发行增量后为13；还保留默认配置下必须取得全部 provider active identity 的前提。本次授权的精确基线更新仅为工具数53→55，未自行改这个额外基线。
+- `test/cli/workflow-scaffold-wire.test.ts`：静态审计仍读取已经删除的 `topos-cli/test/commands/scaffold.test.ts`，抛 ENOENT；没有删除审计或放宽检查。
+- `test/cli/automation-command-wire.test.ts` 的退出码2、`test/cli/document-render-wire.test.ts` 的工具缺席断言，在首轮全包中失败，尚未确认为环境原因；需另行定位，不能归到 EPERM 清单后宣称全绿。
+- 其余跨进程/外部运行断言常伴随 tsx IPC、监听或 Seatbelt 受限，沿用后续真实环境复验；完整原始堆栈保存在全包日志中。
 
 ## 真实环境复验
 
@@ -344,7 +413,7 @@ test/sidecar-bundle.test.ts
 
 限制说明：core 的主目录夹具要求真实 home 可写，Seatbelt 用例要求可调用 sandbox-exec；外部运行与 CLI stdio 使用 tsx CLI，其 IPC socket 被沙箱拒绝，直接探针日志 `/tmp/ux6-tsx-probe.log`。验收包浏览器隔离测试还需要原生浏览器进程权限。以上不通过不代表相应业务断言已执行。
 
-验收全包首轮还有多个文件被两个非法 manifest 的共享加载前置挡住；包级契约守卫复验已能解析并执行，具体全包结果仍需在完成上面5项裁决且允许监听的环境重跑，不能用局部绿覆盖首轮全包失败。
+验收全包首轮还有多个文件被两个非法 manifest 的共享加载前置挡住；包级契约守卫复验已能解析并执行，具体全包结果仍需在落实上面五项裁决后，仍须在允许监听的环境重跑，不能用局部绿覆盖首轮全包失败。
 
 原生复验：本轮没有 cargo 或真机验收。继续覆盖 Q5 的退出/隐藏/草稿/IME/重连/多窗口与 Windows 首帧、减少透明/动态、菜单栏/托盘；Rust 编译遵循本机可用 SDK 环境约定。
 
@@ -356,4 +425,4 @@ test/sidecar-bundle.test.ts
 - 46包静态检查全通过；CLI/自动化最后补充后再次 typecheck/lint 通过；10个配置/声明修订包整包复验均退出0。
 - 临时诊断埋点全部逐字节恢复，不遗留 console.error；`git diff --check` 通过。六个冲突文件仍需指挥 git add；同时暂存共享UI迁移的新文件与旧文件删除。
 - Sumi 最后检查 `PASS check#r20261127050027310-59a8d8 tier=delta`；5条 protected-paths 均为信息级，未放宽守卫。
-- 全量测试未转绿：明确保留上面5项守卫阻断和真实环境复验清单。
+- 上一轮全量测试未转绿的5项守卫现已按用户裁决处置；本轮最终结果见“指挥裁决落实”，真实环境复验清单继续保留。

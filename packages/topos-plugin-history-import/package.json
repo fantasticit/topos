@@ -61,12 +61,12 @@
       "consumedSlots": [],
       "internalTerms": [],
       "controls": [
-        "history.sources",
-        "history.scan",
-        "history.preview",
-        "history.commit",
-        "history.status",
-        "history.cancel"
+        "history-import.sources",
+        "history-import.scan",
+        "history-import.preview",
+        "history-import.commit",
+        "history-import.status",
+        "history-import.cancel"
       ],
       "storage": [
         {

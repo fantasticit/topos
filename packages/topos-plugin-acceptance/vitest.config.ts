@@ -13,6 +13,10 @@ export default defineConfig({
     ...inherited.resolve,
     alias: Object.fromEntries(
       Object.entries({
+        '@topos/plugin-assistant-channels/transport': path.resolve(
+          __dirname,
+          '../topos-plugin-assistant-channels/src/transport.ts',
+        ),
         '@topos/plugin-assistant-channels': path.resolve(
           __dirname,
           '../topos-plugin-assistant-channels/src/index.ts',

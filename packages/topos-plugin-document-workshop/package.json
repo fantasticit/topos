@@ -56,7 +56,7 @@
       "modelSlots": [
         {
           "key": "document-generation",
-          "title": "生成模型",
+          "title": "文档正文生成模型",
           "requirements": {
             "anyOf": [
               {

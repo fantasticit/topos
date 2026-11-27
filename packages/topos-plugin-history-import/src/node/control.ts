@@ -2,12 +2,12 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 import { HISTORY_SOURCES } from './adapters.js';
 import { HistoryImporter } from './importer.js';
 export const HISTORY_METHODS = [
-  'history.sources',
-  'history.scan',
-  'history.preview',
-  'history.commit',
-  'history.status',
-  'history.cancel',
+  'history-import.sources',
+  'history-import.scan',
+  'history-import.preview',
+  'history-import.commit',
+  'history-import.status',
+  'history-import.cancel',
 ] as const;
 const owners = new WeakMap<object, Map<string, HistoryImporter>>();
 function importerOf(context: PluginControlContext) {
@@ -38,19 +38,19 @@ export const historyControl = controlContribution(
   async (context, method, params) => {
     const importer = importerOf(context);
     context.signal?.throwIfAborted();
-    if (method === 'history.sources') {
+    if (method === 'history-import.sources') {
       return HISTORY_SOURCES;
     }
-    if (method === 'history.scan') {
+    if (method === 'history-import.scan') {
       return importer.scan(text(params, 'sourceId'), text(params, 'directory'), context.signal);
     }
-    if (method === 'history.preview') {
+    if (method === 'history-import.preview') {
       return importer.preview(text(params, 'candidateId'), context.signal);
     }
-    if (method === 'history.commit') {
+    if (method === 'history-import.commit') {
       return importer.commit(text(params, 'previewId'), text(params, 'requestId'), context.signal);
     }
-    if (method === 'history.cancel') {
+    if (method === 'history-import.cancel') {
       return importer.cancel();
     }
     return { publisher: 'unavailable', reason: 'task-seed-port-unavailable' };

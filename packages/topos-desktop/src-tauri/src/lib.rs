@@ -285,7 +285,7 @@ fn set_window_theme(app: AppHandle, source: String) -> Result<(), String> {
 ///
 /// 这条闸防的是「模型写出来的链接」：转录里那些 `<a>` 的地址由模型生成，而
 /// `file://` 能拉起本机文件、`javascript:` 在某些平台的处理器里会被当成脚本、
-/// 各家应用注册的自定义协议（`slack://`、`zoommtg://`…）更是直接启动程序。
+/// 已注册的自定义协议还可能直接启动对应应用。
 /// 黑名单挡不住下一个没听说过的协议，白名单能。
 const OPENABLE_SCHEMES: &[&str] = &["http://", "https://", "mailto:"];
 

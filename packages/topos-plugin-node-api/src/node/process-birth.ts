@@ -17,8 +17,8 @@ export async function readNodeProcessBirth(pid: number): Promise<string | null> 
     }
     if (process.platform === 'darwin') {
       const { default: koffi } = await import('koffi');
-      const library = koffi.load('/usr/lib/libproc.dylib');
-      const info = library.func(
+      const nativeModule = koffi.load('/usr/lib/libproc.dylib');
+      const info = nativeModule.func(
         'int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int size)',
       );
       // proc_bsdinfo 的两个 uint64_t 起始字段为秒与微秒；不使用仅精确到秒的 ps 输出授权。

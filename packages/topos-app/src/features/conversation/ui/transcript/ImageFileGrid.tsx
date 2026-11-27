@@ -64,7 +64,7 @@ interface OpenAt {
  * **判据是"这一头还有没有东西"**，不是"总共几张"：轨的宽度由窗口决定，五张图在宽屏上
  * 可能一眼看完。滚到头就把那一头的钮收掉——一颗点了什么都不会发生的钮比没有更糟。
  */
-const EDGE_SLACK = 8;
+const EDGE_TOLERANCE_PX = 8;
 
 /** 等边界状态提交、对侧钮挂载后再迁移焦点；测量时查 DOM 会查到上一帧。 */
 function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
@@ -78,8 +78,8 @@ function keepFocusInRail(node: HTMLDivElement, side: 'start' | 'end') {
 }
 
 function railEdgesOf(node: HTMLDivElement) {
-  const slack = node.scrollWidth - node.clientWidth - node.scrollLeft;
-  return { start: node.scrollLeft > EDGE_SLACK, end: slack > EDGE_SLACK };
+  const remainingWidth = node.scrollWidth - node.clientWidth - node.scrollLeft;
+  return { start: node.scrollLeft > EDGE_TOLERANCE_PX, end: remainingWidth > EDGE_TOLERANCE_PX };
 }
 
 function departingSideOf(

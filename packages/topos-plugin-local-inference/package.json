@@ -43,7 +43,7 @@
     },
     "capability": {
       "key": "local-inference",
-      "title": "本地推理",
+      "title": "本机模型服务管理",
       "description": "本地推理的本机控制能力",
       "defaultEnabled": false,
       "dependencies": [],
