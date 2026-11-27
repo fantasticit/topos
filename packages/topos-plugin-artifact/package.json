@@ -139,9 +139,7 @@
           "slot": "route",
           "layout": "page",
           "entry": "dist/surface-app/index.html",
-          "lifecycle": "runtime",
-          "navPlacement": "primary",
-          "order": 0
+          "lifecycle": "runtime"
         }
       ],
       "appActions": [],

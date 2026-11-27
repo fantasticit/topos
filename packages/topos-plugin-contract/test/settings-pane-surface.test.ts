@@ -101,3 +101,22 @@ describe('设置弹窗一格放置', () => {
     expect(() => parse({ ...PANE, lifecycle: 'management' })).toThrow(/pane/);
   });
 });
+
+describe('设置贡献排序', () => {
+  it('声明顺序随设置面原样保留', () => {
+    expect(parse({ ...PANE, settingsOrder: 20 })).toMatchObject({ settingsOrder: 20 });
+  });
+  it.each([-1, 0.5, '20'])('拒绝无效排序 %j', (settingsOrder) => {
+    expect(() => parse({ ...PANE, settingsOrder })).toThrow(/settingsOrder/);
+  });
+  it('非 pane 设置不允许排序', () => {
+    expect(() =>
+      parse({
+        ...without('settingsGroup'),
+        description: undefined,
+        settingsPlacement: 'plugin',
+        settingsOrder: 20,
+      }),
+    ).toThrow(/settingsOrder/);
+  });
+});

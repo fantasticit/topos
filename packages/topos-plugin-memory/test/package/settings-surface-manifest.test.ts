@@ -16,6 +16,7 @@ interface SurfaceRow {
   readonly execution?: string;
   readonly settingsPlacement?: string;
   readonly settingsGroup?: string;
+  readonly settingsOrder?: number;
 }
 
 async function surfaces(): Promise<readonly SurfaceRow[]> {
@@ -26,16 +27,17 @@ async function surfaces(): Promise<readonly SurfaceRow[]> {
 }
 
 describe('记忆设置界面的清单声明', () => {
-  it('恰好一格设置弹窗界面，放在「模型与能力」组', async () => {
+  it('恰好一格设置弹窗界面，按声明进入工具与数据组', async () => {
     expect(
       (await surfaces()).map(
-        ({ id, slot, entry, execution, settingsPlacement, settingsGroup }) => ({
+        ({ id, slot, entry, execution, settingsPlacement, settingsGroup, settingsOrder }) => ({
           id,
           slot,
           entry,
           execution,
           settingsPlacement,
           settingsGroup,
+          settingsOrder,
         }),
       ),
     ).toEqual([
@@ -45,7 +47,8 @@ describe('记忆设置界面的清单声明', () => {
         entry: 'dist/surface-app/embedded.js',
         execution: 'embedded',
         settingsPlacement: 'pane',
-        settingsGroup: 'model',
+        settingsGroup: 'data-security',
+        settingsOrder: 60,
       },
     ]);
   });

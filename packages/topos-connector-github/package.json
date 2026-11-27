@@ -45,9 +45,7 @@
           "slot": "route",
           "layout": "page",
           "lifecycle": "runtime",
-          "entry": "dist/surface-app/index.html",
-          "navPlacement": "primary",
-          "order": 41
+          "entry": "dist/surface-app/index.html"
         }
       ],
       "appActions": [],

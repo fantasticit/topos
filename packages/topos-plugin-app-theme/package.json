@@ -104,7 +104,8 @@
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
           "settingsGroup": "preferences",
-          "description": "主题、壁纸、字体与动效"
+          "description": "主题、壁纸、字体与动效",
+          "settingsOrder": 20
         }
       ],
       "appActions": [],

@@ -29,16 +29,14 @@ export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 export type PlatformSettingsPane =
   'shortcuts' | 'model' | 'user' | 'profile' | 'archived' | 'diagnostics' | 'security';
 
-/**
- * 分组键。前四组同时是插件可选的平台闭集（`@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS`，
- * 用例钉住与契约一致）；「已归档」只放平台自己的内容，插件进不来。
- */
+/** 插件设置分组使用公开契约闭集；支持、连接与归档分组可由平台页面单独使用。 */
 
 export interface SettingsNavItem {
   readonly key: SettingsPane;
   readonly title: string;
   readonly description: string;
   readonly icon?: ReactNode;
+  readonly order?: number | undefined;
   readonly keywords?: readonly string[];
   /** 只有插件那一格带：右栏要用它挂隔离界面。 */
   readonly surface?: PluginCatalogSurface | undefined;
@@ -77,35 +75,30 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
   security: '审批规则、运行防护与审计日志',
 };
 
-/**
- * 五组，按它们在左侧从上到下的先后。
- *
- * 分组的判据是**用户来这里要办的是哪一类事**，不是实现上谁挨着谁：
- *
- * - **工作方式**：管理长期存在的助理及其对话与通道。
- * - **偏好设置**：改完立刻改变自己这台机器上的使用方式。
- * - **模型与能力**：决定助理凭什么这样工作——用哪个模型、启用的能力各自怎么配。组名不写
- *   任何一块能力的名字：插件经平台闭集分组进到这一组，平台不替它们起名（design §23.13）。
- * - **数据与安全**：本机数据与运行的记录——用量、审批与审计、故障自检。
- * - **已归档**：从视野里收起来、但没有删掉的东西，来这里找回。
- *   目前只有任务一类；将来的已归档会话、已归档文件进同一组，不再各自另立一组。
- *
- * **「已归档」排在最后**：五组里只有它是"平时不去、要找东西才去"的一组，其余四组都是
- * 配置与记录。把它夹在中间，会把「模型与能力」和「数据与安全」这两组配置项劈开。
- */
+/** 分组由平台定义；贡献只声明自己的分组和位置，平台不解释贡献身份。 */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
-  { id: 'work-mode', title: '工作方式', panes: [] },
-  { id: 'preferences', title: '偏好设置', panes: ['user', 'shortcuts'] },
-  { id: 'model', title: '模型与能力', panes: ['model'] },
-  { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
-  { id: 'archived', title: '已归档', panes: ['archived'] },
+  { id: 'preferences', title: '偏好设置', panes: ['user'] },
+  { id: 'model', title: '模型', panes: ['model'] },
+  { id: 'data-security', title: '工具与数据', panes: ['shortcuts', 'security', 'archived'] },
+  { id: 'support', title: '用量与支持', panes: ['profile', 'diagnostics'] },
+  { id: 'connections', title: '连接', panes: [] },
+  { id: 'work-mode', title: '扩展设置', panes: [] },
 ];
+const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
+  user: 10,
+  model: 10,
+  shortcuts: 10,
+  security: 30,
+  archived: 50,
+  profile: 5,
+  diagnostics: 50,
+};
 
 /**
  * 把「这一刻摆得出来的那几格」摊成左侧的分组。
  *
  * **顺序只由 `SETTINGS_NAV` 说了算**：调用方给的是一个集合，它自己的先后不作数——
- * 两处各定一次顺序，迟早对不上。插件的格排在本组平台格之后、按目录顺序。**整组一格都
+ * 两处各定一次顺序，迟早对不上。插件与平台注册页共用声明顺序，未声明位置的排在本组末尾。**整组一格都
  * 不剩时连组标题一起收起来**，否则用户会看到一个下面什么都没有的标题。
  */
 export function settingsNavOf(
@@ -123,6 +116,7 @@ export function settingsNavOf(
           key: pane,
           title: PANE_TITLES[pane],
           description: PANE_DESCRIPTIONS[pane],
+          order: PANE_ORDER[pane],
         })),
       ...pages
         .filter((page) => page.group === group.id)
@@ -130,6 +124,7 @@ export function settingsNavOf(
           key: page.id,
           title: page.title,
           description: page.description,
+          order: page.order ?? PANE_ORDER[page.id as PlatformSettingsPane],
           ...(page.icon === undefined ? {} : { icon: page.icon }),
           ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
         })),
@@ -140,8 +135,9 @@ export function settingsNavOf(
           title: entry.title,
           description: entry.description,
           surface: entry.surface,
+          order: entry.surface.settingsOrder,
         })),
-    ],
+    ].sort((a, b) => (a.order ?? 1000) - (b.order ?? 1000) || a.key.localeCompare(b.key)),
   })).filter((group) => group.items.length > 0);
 }
 

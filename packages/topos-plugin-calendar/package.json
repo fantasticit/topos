@@ -96,15 +96,13 @@
       "surfaces": [
         {
           "id": "personal-calendar",
-          "navPlacement": "primary",
           "layout": "page",
           "title": "日历",
           "slot": "route",
           "execution": "embedded",
           "lifecycle": "runtime",
           "icon": "calendar-clock",
-          "entry": "dist/surface-app/embedded.js",
-          "order": 40
+          "entry": "dist/surface-app/embedded.js"
         },
         {
           "title": "事项提醒",

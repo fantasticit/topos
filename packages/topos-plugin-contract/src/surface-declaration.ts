@@ -32,10 +32,12 @@ const SURFACE_KEYS = [
   'launch',
   'settingsPlacement',
   'settingsGroup',
+  'settingsOrder',
   'description',
   'order',
   'visibleWhen',
   'navPlacement',
+  'collectionPlacement',
   'settingsEntry',
   'composerPlacement',
   'composerVisibility',
@@ -115,6 +117,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
     ...pane,
     ...placement,
+    ...collectionPlacementOf(raw, slot, name),
     ...settingsEntryOf(raw, slot, name),
     ...composer,
   });
@@ -208,9 +211,9 @@ function settingsPaneOf(
   placement: PluginSettingsPlacement | undefined,
   lifecycle: PluginSurfaceLifecycle,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'settingsGroup' | 'description'> {
+): Pick<PluginSurfaceDeclaration, 'settingsGroup' | 'description' | 'settingsOrder'> {
   if (placement !== 'pane') {
-    for (const key of ['settingsGroup', 'description'] as const) {
+    for (const key of ['settingsGroup', 'description', 'settingsOrder'] as const) {
       if (raw[key] !== undefined) {
         fail(`${name}.${key} 只允许用于 settingsPlacement 为 pane 的设置界面。`);
       }
@@ -229,7 +232,14 @@ function settingsPaneOf(
   if (description.trim() === '') {
     return fail(`${name}.description 不能为空。`);
   }
-  return { settingsGroup, description };
+  const settingsOrder = raw.settingsOrder;
+  if (
+    settingsOrder !== undefined &&
+    (typeof settingsOrder !== 'number' || !Number.isSafeInteger(settingsOrder) || settingsOrder < 0)
+  ) {
+    return fail(`${name}.settingsOrder 必须是非负整数。`);
+  }
+  return { settingsGroup, description, ...(settingsOrder === undefined ? {} : { settingsOrder }) };
 }
 
 /**
@@ -303,4 +313,25 @@ function rejectDuplicatePluginSettings(surfaces: readonly PluginSurfaceDeclarati
         `实际有 ${owned.length} 个：${owned.map((one) => one.id).join('、')}。`,
     );
   }
+}
+
+/** 集合成员只描述导航归属，不改变执行作用域或侧栏位置。 */
+function collectionPlacementOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'collectionPlacement'> {
+  if (raw.collectionPlacement === undefined) {
+    return {};
+  }
+  if (slot !== 'route') {
+    return fail(`${name}.collectionPlacement 只允许用于 route 槽。`);
+  }
+  return {
+    collectionPlacement: memberOf(
+      raw.collectionPlacement,
+      ['resources'] as const,
+      `${name}.collectionPlacement`,
+    ),
+  };
 }

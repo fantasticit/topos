@@ -72,6 +72,7 @@ export interface PluginCatalogSurface {
   readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
   /** 只有 `pane` 放置带：进设置弹窗哪个平台分组。 */
   readonly settingsGroup?: PluginCatalogSettingsGroup | undefined;
+  readonly settingsOrder?: number | undefined;
   /** 只有 `pane` 放置带：左栏这一格与右栏表头下的一行说明。 */
   readonly description?: string | undefined;
   /** 会话检视分区的排序键与占位判据；只有 conversation-inspector 槽带。 */
@@ -86,6 +87,7 @@ export interface PluginCatalogSurface {
   readonly ownerDependencies?: readonly string[] | undefined;
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
+  readonly collectionPlacement?: 'resources' | undefined;
   readonly settingsEntry?: string | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
   readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
@@ -151,7 +153,10 @@ function inspectorPlacementOf(
  */
 function settingsPlacementOf(
   row: Record<string, unknown>,
-): Pick<PluginCatalogSurface, 'settingsPlacement' | 'settingsGroup' | 'description'> | null {
+): Pick<
+  PluginCatalogSurface,
+  'settingsPlacement' | 'settingsGroup' | 'description' | 'settingsOrder'
+> | null {
   if (row.settingsPlacement === 'diagnostics') {
     return { settingsPlacement: 'diagnostics' };
   }
@@ -162,7 +167,16 @@ function settingsPlacementOf(
   const description = typeof row.description === 'string' ? row.description.trim() : '';
   return settingsGroup === null || description === ''
     ? null
-    : { settingsPlacement: 'pane', settingsGroup, description };
+    : {
+        settingsPlacement: 'pane',
+        settingsGroup,
+        description,
+        ...(typeof row.settingsOrder === 'number' &&
+        Number.isSafeInteger(row.settingsOrder) &&
+        row.settingsOrder >= 0
+          ? { settingsOrder: row.settingsOrder }
+          : {}),
+      };
 }
 
 /** 侧栏一级入口：闭集只有 `primary`，且须带非负整数 `order`；读不懂即当缺省（进插件扩展组）。 */
@@ -260,6 +274,7 @@ function surfaceOf(
     ...hostingOf(slot, layout, row),
     ...settings,
     ...placement,
+    ...collectionPlacementOf(slot, row),
     ...settingsEntryOf(slot, row),
     topics: owner.topics,
     ...(owner.dependencies.length === 0 ? {} : { ownerDependencies: owner.dependencies }),
@@ -414,4 +429,13 @@ export function pluginSettingsPanesOf(
         ]
       : [],
   );
+}
+
+function collectionPlacementOf(
+  slot: PluginCatalogSlot,
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'collectionPlacement'> {
+  return slot === 'route' && row.collectionPlacement === 'resources'
+    ? { collectionPlacement: 'resources' }
+    : {};
 }

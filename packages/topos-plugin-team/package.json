@@ -156,9 +156,7 @@
           "layout": "page",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded",
-          "navPlacement": "primary",
-          "order": 200
+          "execution": "embedded"
         },
         {
           "id": "member-cards",

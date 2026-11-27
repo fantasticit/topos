@@ -1,11 +1,10 @@
-import { Popover } from 'antd';
+import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { Check, DotsThree } from '@phosphor-icons/react';
+import { DotsThree } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MainRoute } from '@/app/routing/nav.js';
 import nav from './nav-item.module.css';
-import styles from './sidebar-plugin-navigation.module.css';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
 export interface SidebarPluginNavItem {
@@ -55,40 +54,21 @@ export function SidebarPluginNavigation(props: {
         </SidebarTooltip>
       ))}
       {overflow.length > 0 ? (
-        <Popover
+        <Dropdown
           open={open}
           onOpenChange={setOpen}
-          placement="rightTop"
-          trigger="click"
+          placement="bottomLeft"
+          trigger={['click']}
           destroyOnHidden
-          content={
-            <div className={styles.menu} role="menu" aria-label="更多插件页面">
-              {overflow.map((item) => {
-                const active = props.activeRoute === item.id;
-                return (
-                  <Button
-                    key={item.id}
-                    type="text"
-                    htmlType="button"
-                    block
-                    role="menuitem"
-                    className={styles.menuItem ?? ''}
-                    data-nav-route={item.id}
-                    data-active={String(active)}
-                    aria-current={active ? 'page' : undefined}
-                    icon={item.icon}
-                    onClick={() => {
-                      props.onSelect(item.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className={styles.menuTitle}>{item.title}</span>
-                    <Check className={styles.check} size={14} aria-hidden />
-                  </Button>
-                );
-              })}
-            </div>
-          }
+          menu={{
+            selectable: true,
+            selectedKeys: [props.activeRoute],
+            items: overflow.map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+            onClick: ({ key }) => {
+              props.onSelect(key);
+              setOpen(false);
+            },
+          }}
         >
           <Button
             type="text"
@@ -106,7 +86,7 @@ export function SidebarPluginNavigation(props: {
           >
             {props.collapsed ? undefined : '更多'}
           </Button>
-        </Popover>
+        </Dropdown>
       ) : null}
     </>
   );

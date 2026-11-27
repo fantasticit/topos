@@ -119,7 +119,7 @@
       "surfaces": [
         {
           "id": "automation",
-          "title": "定时任务",
+          "title": "自动化",
           "icon": "calendar-clock",
           "slot": "route",
           "layout": "page",
@@ -128,7 +128,7 @@
           "lifecycle": "runtime",
           "navPlacement": "primary",
           "settingsEntry": "auto-actions",
-          "order": 300
+          "order": 20
         },
         {
           "id": "automation-diagnostics",

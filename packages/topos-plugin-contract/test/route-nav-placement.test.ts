@@ -105,3 +105,19 @@ describe('route 槽 navPlacement', () => {
     }
   });
 });
+
+describe('资源集合成员独立于主导航', () => {
+  it('普通 route 可声明资源集合成员，无需 primary 或 order', () => {
+    const parsed = parseToposPluginManifest(
+      manifestWith({ ...ROUTE, collectionPlacement: 'resources' }),
+    );
+    expect(parsed.declares.surfaces[0]).toMatchObject({ collectionPlacement: 'resources' });
+    expect(parsed.declares.surfaces[0]?.navPlacement).toBeUndefined();
+  });
+  it.each([
+    { ...ROUTE, collectionPlacement: 'unknown' },
+    { ...ROUTE, slot: 'settings', collectionPlacement: 'resources' },
+  ])('拒绝非法集合声明 %j', (surface) => {
+    expect(() => parseToposPluginManifest(manifestWith(surface))).toThrow(PluginManifestError);
+  });
+});

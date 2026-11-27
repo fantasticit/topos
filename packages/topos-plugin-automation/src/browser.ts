@@ -2,7 +2,7 @@
 export const AUTOMATION_SURFACE = {
   id: 'automation',
   capabilityId: 'automation',
-  title: '定时任务',
+  title: '自动化',
   icon: 'calendar-clock',
 } as const;
 

@@ -219,8 +219,9 @@
           "execution": "embedded",
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
-          "settingsGroup": "model",
-          "description": "长期记忆与工作偏好"
+          "settingsGroup": "data-security",
+          "description": "长期记忆与工作偏好",
+          "settingsOrder": 60
         }
       ],
       "appActions": [],

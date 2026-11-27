@@ -1,3 +1,4 @@
+import { resourceCollectionModesOf } from './resource-collection-navigation.js';
 import { useTaskRuntime } from '@/features/conversation/index.js';
 import { useEffect, useMemo, useRef } from 'react';
 import { WorkspaceCenter } from '@/features/workspaces/index.js';
@@ -130,9 +131,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           <LazyPluginsPane
             key="plugins"
             bridge={props.bridge}
-            modes={catalogRoutes
-              .filter((surface) => surface.navPlacement === 'primary')
-              .map((surface) => ({ id: surface.id, label: surface.title }))}
+            modes={resourceCollectionModesOf(catalogRoutes)}
             onMode={(route) => dispatch({ type: 'route', route })}
             page="plugins"
             restoreFocusTo={lastConfigRef.current}

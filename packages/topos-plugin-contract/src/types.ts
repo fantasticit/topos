@@ -163,6 +163,8 @@ export interface PluginSurfaceDeclaration {
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
   /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
   readonly settingsGroup?: PluginSettingsGroup | undefined;
+  /** pane 设置在所属分组中的非负整数顺序；缺省排在显式声明之后。 */
+  readonly settingsOrder?: number | undefined;
   /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
   readonly description?: string | undefined;
   /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
@@ -171,6 +173,8 @@ export interface PluginSurfaceDeclaration {
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
   /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
   readonly navPlacement?: 'primary' | undefined;
+  /** route 槽加入资源集合分段，与侧栏位置互相独立。 */
+  readonly collectionPlacement?: 'resources' | undefined;
   /** route 贡献在指定设置页提供导航入口，缺席时不追加。 */
   readonly settingsEntry?: string | undefined;
   /**

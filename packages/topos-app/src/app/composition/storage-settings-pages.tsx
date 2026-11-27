@@ -34,6 +34,7 @@ export function useStorageSettingsPages(
         title: '存储空间',
         description: '数据与媒体保存在当前电脑。先查看范围，再决定清理内容。',
         group: 'data-security',
+        order: 40,
         keywords: ['目录', '缓存', '归档', '备份', '历史'],
         component: (context) => <StorageCenter {...context} port={port} />,
       },
@@ -41,7 +42,8 @@ export function useStorageSettingsPages(
         id: 'auto-actions',
         title: '自动操作',
         description: '管理后台执行的归档政策与计划任务。',
-        group: 'preferences',
+        group: 'data-security',
+        order: 90,
         component: (context) => <AutoActionsCenter {...context} links={links} />,
       },
     ]);

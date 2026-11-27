@@ -47,3 +47,47 @@
 2. 首页模式胶囊没有可直接复用的通用模式选择端口；未增加只有文案、没有行为的假控件。请指挥裁决由哪片提供真实模式选择及贡献接线。
 3. 尚未截图；由指挥在1280×800与窄窗重新对照亮暗主页、设置通用、外观，特别核对142×92缩略卡的密度。用户卡浏览器无原生版本能力时不编造版本。
 4. 必须在macOS系统浅+应用深、系统深+应用浅、跟随系统并切换系统主题，且打开/关闭外观页后核对正文、侧栏文字、输入器、提示、建议、原生Sidebar材质及窗口外观。另核对减少动态效果/减少透明、Windows实底及窄窗滚动/焦点；网页与单测不代替原生验收。
+
+## R2：共用导航与设置顺序返工（2026-11-26）
+
+本节覆盖 R1 的一级入口跨组待办与首页模式胶囊待裁决项。指挥本轮已授权修改相关发行声明；未引入缺少真实能力的首页模式控件。图稿对照与事前目标见 [R2 事前对照](r1-a-design.md#r2-事前对照2026-11-26)。本轮未提交、未推送、未改锁文件或依赖。
+
+### 完成项与根因
+
+1. **侧栏**：原有通用规则本来就是仅显式 `navPlacement: primary` 进入主导航；根因是发行声明仍把多个入口标为 primary。现在文件、日历、连接器、技能、智能体缺省进入更多，仅计划任务贡献保留 primary（order=20，平台插件入口位置为50），贡献自己的导航标题改为“自动化”。主导航顺序为新建/自动化/插件/搜索/更多；平台代码无插件身份分支。更多由 antd Dropdown + Menu 承载图标、标题、当前选择与点击关闭，替换手绘 Popover 菜单并删除失去消费者的旧样式文件。
+2. **插件集合分段**：原实现从所有 primary route 生成分段，将侧栏位置误当成资源成员资格。新增 route 声明 `collectionPlacement: resources`，契约严格限制只用于 route；只有技能目录声明加入。清单解析→宿主目录原样投影→App DTO→WorkspaceRoutes→CollectionShell 全链消费。平台集合固定项“插件”加上已启用的声明成员，目前即“插件 | 技能”。停用或移除贡献后分段撤下。
+3. **设置壳**：增加贡献的 `settingsOrder` 与平台注册页的 `order`，同组共同排序，缺省位置排在显式位置之后。顺序现在为偏好（通用、外观、个性化）→模型（来源、模型组、辅助模型）→工具与数据（快捷键、内置工具、权限、存储、已归档、记忆、导入、工作区、自动操作、状态浮窗；语音配置保留在后）→用量与支持→连接与扩展。远程连接、共享任务与扩展设置靠后。外观、记忆的分组/顺序由各自清单拥有，平台不匹配贡献名称或身份。
+4. **图标**：工作区使用文件夹、自动操作使用循环箭头、诊断使用听诊器；补齐语义图标 brain、microphone、messages-square、sparkle 的映射，避免这些声明落到通用拼图。通用保留滑杆；实际设置项各用贴切图标。
+5. **边界修复**：贡献的新标题触发两处既有平台文本命中。App DESIGN 改写为“按清单控制主导航与更多入口”的机制说明；核心 catalog 的缩进续行测试改为中性多行描述夹具，仍断言完整续行。未修改词表、豁免或边界守卫。原有产品位置测试按新位置作精确断言，未放宽声明完整性与插件边界检查。
+
+### 公共接口与 R1b 接入方法
+
+- `PluginSurfaceDeclaration.collectionPlacement?: 'resources'`：只允许 route；与 navPlacement 独立，不要求 order，不代表侧栏一级。宿主目录与 App DTO 保留该字段。
+- `PluginSurfaceDeclaration.settingsOrder?: number`：只允许 pane 设置，非负安全整数；与所属 `settingsGroup` 一起决定插入位置。不允许写在插件详情设置或其他槽。
+- `SettingsPageRegistration.order?: number`：平台注册页在所属组内的位置；本机的 support/connections 分组是平台页面分组，不扩展插件 settingsGroup 的闭集。
+- `navigation.targets` 增加 `targets.resources`，是不透明的资源集合入口句柄；`navigation.open` 按现有公开契约消费该句柄。没有新增 RPC 能力、权限或存储字段。
+- **给 R1b**：插件页已接入资源成员声明。资源贡献页需要显示同一条顶部分段时，复用 `@topos/ui/v6.js` 的 `CollectionShell.segments`：当前项使用贡献自己的 surface id/title；“插件”项使用 `navigation.targets` 返回的 resources 句柄，并经 `navigation.open` 返回。不要 import App 内部 helper，不从侧栏 primary 表推导集合成员。现有客户端可按如下方式打开集合：
+
+```ts
+const { targets } = (await client.call('navigation.targets')) as {
+  targets: Readonly<Record<string, string>>;
+};
+const handle = targets.resources;
+if (handle !== undefined) {
+  await client.call('navigation.open', { handle });
+}
+```
+
+`CollectionShell` 的属性名为 `segments`（label/value/items/onChange），不是 modes。R1b 可在自己的项上保持当前选择，仅在用户选择“插件”时调用上面的公开入口；缺少句柄时不显示无效动作。
+
+### 验证记录
+
+- 修复前新增契约测试：资源集合成员、设置顺序各1条因未知字段失败；修复后相关契约26例通过，含错误槽位、非法排序值与原有导航限制。
+- App：`pnpm --filter @topos/app exec vitest run test/app/composition/navigation-placement.test.tsx test/app/composition/settings-registration.test.tsx test/app/composition/settings-contribution-navigation.test.tsx test/app/composition/plugin-config-navigation.test.tsx test/app/composition/effective-appearance.test.tsx`，5文件14例通过。新测试覆盖真实侧栏菜单跳转/关闭、DTO字段投影、资源成员停用撤下、公开资源返回句柄与同组跨贡献排序；不断言文案或颜色。
+- 契约：`pnpm --filter @topos/plugin-contract exec vitest run test/route-nav-placement.test.ts test/settings-pane-surface.test.ts test/plugin-settings-placement.test.ts`，3文件26例通过。已执行该包 build，使依赖 dist 的宿主能读取新增声明。
+- 发行与边界：`pnpm --filter @topos/plugin-acceptance exec vitest run test/package/primary-navigation-orders.test.ts test/package/bundled-config-surfaces.test.ts test/package/bundled-manifest-contract.test.ts test/package/platform-plugin-ownership.test.ts test/package/platform-neutral-vocabulary.test.ts test/package/plugin-cross-package-boundary.test.ts`，6文件57例通过。
+- 相关 owner 用例：skill 的 `test/package/standalone-surface.test.ts` 3例、memory 的 `test/package/settings-surface-manifest.test.ts` 3例、artifact 的 `test/package-manifest.test.ts` 3例、automation 的 `test/plugin-entry.test.ts test/package/browser-safe-entry.test.ts` 3例、app-theme 的 `test/plugin-entry.test.ts` 1例，均通过。memory 的既有 Vitest 配置重复别名 warning 未扩展修改。
+- 中性夹具：`pnpm --filter @topos/core exec vitest run test/composition/catalog.test.ts`，10例通过。以上受影响用例合计120例，不含重复运行。
+- 受影响13包的 typecheck/lint 通过：app、plugin-contract、plugin-acceptance、core，以及 connector-github、plugin-app-theme、plugin-artifact、plugin-automation、plugin-calendar、plugin-memory、plugin-skill、plugin-team、plugin-voice-input。只跑上述相关 Vitest，未跑全仓测试。
+- 变异1：资源成员判据故意改回 primary，导航接线3例中1例失败；变异2：删除设置排序，另1例失败；均逐字节还原，还原后3例通过。日志 `/tmp/r2a-resources-mutation.log`、`/tmp/r2a-settings-mutation.log`。
+- Impeccable 对本轮导航控件与图标的机械扫描返回空列表，无命中。`node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 已 PASS（delta，`r20261127041126961-f45a08`）；只有受保护路径 info，无阻断项。未重新截图；亮暗、窄窗菜单锚定/键盘路径和原生窗口仍由指挥实机复核。

@@ -136,6 +136,7 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
     title: '通用',
     description: '通知、应用行为与离开电脑时的工作方式',
     group: 'preferences',
+    order: 10,
     component: GeneralPage,
   },
   {
@@ -143,13 +144,15 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
     title: '个性化',
     description: '新任务的默认工作指令与回答语言',
     group: 'preferences',
+    order: 30,
     component: PersonalizationPage,
   },
   {
     id: 'shortcuts',
     title: '快捷键',
     description: '应用命令、窗口唤起与发送方式',
-    group: 'preferences',
+    group: 'data-security',
+    order: 10,
     component: ShortcutsPage,
   },
   {
@@ -157,6 +160,7 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
     title: '内置工具',
     description: '按个人或工作区管理真实可用工具',
     group: 'data-security',
+    order: 20,
     component: ToolsPage,
   },
   {
@@ -164,6 +168,7 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
     title: '权限与执行',
     description: '授权规则、运行防护与审计记录',
     group: 'data-security',
+    order: 30,
     component: PermissionsPage,
   },
 ]);
