@@ -27,3 +27,7 @@
   padding-inline: var(--space-page-inline);
   color: hsl(var(--tone-rose));
 }
+
+.center > section > div > header {
+  display: none;
+}

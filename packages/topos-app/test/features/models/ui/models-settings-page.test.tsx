@@ -39,9 +39,38 @@ describe('模型来源身份', () => {
         />
       </ModelSettingsProvider>,
     );
-    await userEvent.setup().click(await screen.findByRole('button', { name: '编辑来源' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: '来源操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '编辑来源' }));
     expect((screen.getByLabelText('来源名称') as HTMLInputElement).value).toBe('自有连接');
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
+  });
+  it('更多菜单经真实入口扫描本机配置，不提交导入或修改来源', async () => {
+    const run = vi.fn(async (method: string) =>
+      method === 'model.presentation.get'
+        ? { revision: 0, grouping: 'provider', sourceOrder: [], hiddenProfileIds: [], groups: [] }
+        : [],
+    );
+    render(
+      <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
+        <ModelsSettingsPage
+          tab="model"
+          section={undefined}
+          visible
+          navigate={() => undefined}
+          setDirty={() => undefined}
+        />
+      </ModelSettingsProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '更多' }));
+    await user.click(await screen.findByRole('menuitem', { name: '从本机应用导入' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('model.local-import.scan', {}));
+    expect(
+      run.mock.calls.some(
+        ([method]) => method === 'model.exchange.commit' || method === 'model.channel.upsert',
+      ),
+    ).toBe(false);
   });
 });

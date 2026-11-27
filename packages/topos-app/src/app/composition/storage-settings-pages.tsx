@@ -53,7 +53,7 @@ function AutoActionsCenter(
   context: SettingsPageContext & { links: readonly StorageSettingsLink[] },
 ) {
   return (
-    <SettingsGroup title="自动操作">
+    <SettingsGroup title="任务整理">
       <SettingsRow title="自动归档" description="定期检查闲置任务；归档不删除任务历史。">
         <ActionButton onClick={() => context.navigate('storage', 'archive')}>归档设置</ActionButton>
       </SettingsRow>

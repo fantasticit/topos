@@ -45,7 +45,7 @@ export function WorkspaceCenter({
     return entries.length === 0 ? ('no-results' as const) : ('ready' as const);
   };
   return (
-    <>
+    <div className={styles.center}>
       <CollectionShell
         title="本机工作区"
         description="资料、任务和结果按工作区保持独立。"
@@ -98,6 +98,6 @@ export function WorkspaceCenter({
         onClose={() => setCreating(false)}
         onConfirm={runtime.create}
       />
-    </>
+    </div>
   );
 }
