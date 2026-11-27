@@ -78,6 +78,11 @@
         }
       ],
       "providedSlots": [],
+      "storageMaintenance": [
+        {
+          "id": "local-cache"
+        }
+      ],
       "consumedSlots": [],
       "internalTerms": []
     }

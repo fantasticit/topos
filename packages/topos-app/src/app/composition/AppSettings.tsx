@@ -7,6 +7,8 @@ import {
   type SystemPort,
 } from '@/features/diagnostics/index.js';
 import { taskSettingsPages } from '@/features/conversation/ui/tasks/settings-pages.js';
+import { useStorageSettingsPages } from '@/features/storage/index.js';
+import type { StorageCall } from '@/features/storage/data/storage-port.js';
 import {
   mergeSettingsPages,
   defineSettingsPages,
@@ -107,6 +109,8 @@ export function AppSettings(props: {
    * 不给即打开。
    */
   open?: boolean;
+  storageCall?: StorageCall | undefined;
+  storageConnectionKey?: object | undefined;
   initialPane?: SettingsPane;
   initialSection?: string | undefined;
   pages?: readonly SettingsPageRegistration[];
@@ -184,7 +188,11 @@ export function AppSettings(props: {
     [system, dispatch],
   );
   const contributed = useSettingsPages();
-  const supplied = props.pages ?? contributed;
+  // 存储页由其能力模块持有，优先于外部提供的同 id 页；其余模块页仅在外部未提供时补位。
+  const storagePages = useStorageSettingsPages(props.storageCall, props.storageConnectionKey);
+  const supplied = (props.pages ?? contributed).filter(
+    (page) => !storagePages.some((owned) => owned.id === page.id),
+  );
   const unsupplied = (page: { id: string }) => !supplied.some((one) => one.id === page.id);
   const pages = mergeSettingsPages(
     defineSettingsPages(
@@ -192,6 +200,7 @@ export function AppSettings(props: {
       taskSettingsPages.filter(unsupplied),
       MODEL_SETTINGS_PAGES.filter(unsupplied),
       supplied,
+      storagePages,
     ),
   );
   const navSections = settingsNavOf(

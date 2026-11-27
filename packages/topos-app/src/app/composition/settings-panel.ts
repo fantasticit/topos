@@ -137,6 +137,11 @@ export function settingsPanelPropsOf(
     modelPurposeOptions: shell.modelPurposeOptions,
     lastError: shell.lastError,
     onModelAction: shell.onModelAction,
+    storageConnectionKey: shell.bridge,
+    storageCall:
+      shell.bridge === undefined
+        ? undefined
+        : (method, params) => shell.bridge!.call(method, params),
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
     ...desktopPreferencePropsOf(shell),

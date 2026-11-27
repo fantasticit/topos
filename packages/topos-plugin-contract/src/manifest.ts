@@ -27,7 +27,7 @@ import {
 } from './manifest-fields.js';
 import { parseDeferredDeclarations } from './deferred-declaration.js';
 import { parseInternalTermsDeclarations } from './internal-terms-declaration.js';
-import { parseStorageDeclarations } from './storage-declaration.js';
+import { storageDeclarationsOf } from './storage-maintenance-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -90,6 +90,7 @@ const CONTRIBUTION_KEYS = [
   'providedSlots',
   'consumedSlots',
   'storage',
+  'storageMaintenance',
   'internalTerms',
   'deferred',
 ] as const;
@@ -355,7 +356,7 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
       ? {}
       : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
     ...(raw.metrics === undefined ? {} : { metrics: parseMetricDeclarations(raw.metrics) }),
-    ...(raw.storage === undefined ? {} : { storage: parseStorageDeclarations(raw.storage) }),
+    ...storageDeclarationsOf(raw),
     ...(raw.internalTerms === undefined
       ? {}
       : { internalTerms: parseInternalTermsDeclarations(raw.internalTerms) }),

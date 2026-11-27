@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { createSecurityPort } from '@/features/security/data/index.js';
@@ -51,6 +51,15 @@ export function useSettingsPorts(
   useLayoutEffect(() => {
     latest.current = dispatch;
   }, [dispatch]);
+  useEffect(
+    () =>
+      bridge?.subscribe((envelope) => {
+        if (envelope.type === 'catalog' && envelope.change === 'storage' && workspaceId !== '') {
+          void reloadSessions(bridge, workspaceId, (action) => latest.current(action));
+        }
+      }),
+    [bridge, workspaceId],
+  );
   return useMemo(
     () => ({
       workspaces,
