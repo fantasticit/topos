@@ -1,9 +1,10 @@
+import avatar from '@/assets/meyli/meyli-avatar-128.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
 import { ActionButton } from '@topos/ui/v6.js';
 import { useTaskRuntime } from '@/features/conversation/ui/tasks/TaskRuntime.js';
-import logo from '@/assets/meyli/logos/meyli-lockup-forest.svg';
-import darkLogo from '@/assets/meyli/logos/meyli-lockup-cream.svg';
+import logo from '@/assets/meyli/logos/meyli-wordmark-ink.svg';
+import darkLogo from '@/assets/meyli/logos/meyli-wordmark-white.svg';
 import local from './launchpad-v6.module.css';
 
 /*
@@ -20,15 +21,17 @@ export function Launchpad(props: { userName?: string | undefined }) {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <div className={local.brand}>
-        <img src={logo} className={local.light} alt={BRAND_NAME} />
-        <img src={darkLogo} className={local.dark} alt="" aria-hidden="true" />
+        <img src={avatar} className={local.avatar} alt="" aria-hidden="true" />
+        <span className={local.wordmark}>
+          <img src={logo} className={local.light} alt={BRAND_NAME} />
+          <img src={darkLogo} className={local.dark} alt="" aria-hidden="true" />
+        </span>
       </div>
-      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
-      </h1>
-      <p className={styles.hint} data-launchpad-description="true">
-        {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
-      </p>
+      {name === '' ? null : (
+        <p className={local.greeting} data-launchpad-greeting={name}>
+          {name}，今天想完成什么？
+        </p>
+      )}
     </section>
   );
 }

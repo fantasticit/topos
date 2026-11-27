@@ -29,27 +29,27 @@ export type Surface = Record<ThemeRole, string> & {
 
 /** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
 const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
-  light: { fill: '88 25% 88%', fillHover: '90 22% 91%' },
-  dark: { fill: '116 13% 23%', fillHover: '125 12% 21%' },
+  light: { fill: '0 0% 90%', fillHover: '0 0% 94%' },
+  dark: { fill: '0 0% 20%', fillHover: '0 0% 16%' },
 };
 
 /** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
 const CHANNEL: Record<ColorScheme, Record<Exclude<ThemeRole, 'brand'>, string>> = {
   light: {
-    background: '75 22% 96%',
-    foreground: '143 11% 14%',
-    muted: '86 21% 94%',
-    accent: '144 23% 23%',
+    background: '0 0% 96%',
+    foreground: '0 0% 13%',
+    muted: '0 0% 95%',
+    accent: '0 0% 16%',
     card: '0 0% 100%',
-    border: '90 18% 85%',
+    border: '0 0% 85%',
   },
   dark: {
-    background: '140 12% 10%',
-    foreground: '90 16% 90%',
-    muted: '126 11% 17%',
-    accent: '86 29% 75%',
-    card: '120 11% 14%',
-    border: '120 10% 24%',
+    background: '0 0% 8%',
+    foreground: '0 0% 93%',
+    muted: '0 0% 13%',
+    accent: '0 0% 90%',
+    card: '0 0% 8%',
+    border: '0 0% 22%',
   },
 };
 
@@ -75,7 +75,7 @@ export function surfaceOf(scheme: ColorScheme): Surface {
     solidCard: cssHsl(channel.card),
     border: cssHsl(channel.border),
     brand: cssHsl(channel.accent),
-    subtle: cssHsl(scheme === 'light' ? '100 11% 32%' : '96 12% 69%'),
+    subtle: cssHsl(scheme === 'light' ? '0 0% 40%' : '0 0% 65%'),
     actionInk: actionInkOf(scheme),
     fill: cssHsl(FILL[scheme].fill),
     fillHover: cssHsl(FILL[scheme].fillHover),
@@ -85,8 +85,8 @@ export function surfaceOf(scheme: ColorScheme): Surface {
 export function actionInkOf(scheme: ColorScheme): ActionInk {
   return {
     fill: cssHsl(CHANNEL[scheme].accent),
-    hover: cssHsl(scheme === 'light' ? '144 23% 28%' : '86 29% 70%'),
-    active: cssHsl(scheme === 'light' ? '144 23% 33%' : '86 29% 65%'),
+    hover: cssHsl(scheme === 'light' ? '0 0% 24%' : '0 0% 82%'),
+    active: cssHsl(scheme === 'light' ? '0 0% 30%' : '0 0% 75%'),
   };
 }
 

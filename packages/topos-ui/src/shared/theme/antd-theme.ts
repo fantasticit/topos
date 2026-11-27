@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd';
 
-import { actionInkOf, surfaceOf, type ColorScheme, type Surface } from './theme.js';
+import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
@@ -38,7 +38,8 @@ export function antdTheme(
       colorLink: surface.brand,
       colorLinkHover: surface.brand,
       colorLinkActive: surface.brand,
-      controlOutlineWidth: 0,
+      controlOutlineWidth: 2,
+      controlOutline: surface.brand,
       /*
        * **圆角与投影在这一处定，不在各 module.css 里各写一遍。**
        *
@@ -73,7 +74,7 @@ export function antdTheme(
       motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
-    components: componentTokens(surface, layoutBg, bodyBg, scheme),
+    components: componentTokens(surface, layoutBg, bodyBg),
   };
 }
 
@@ -85,7 +86,6 @@ function componentTokens(
   surface: Surface,
   layoutBg: string,
   bodyBg: string,
-  scheme: ColorScheme,
 ): NonNullable<ThemeConfig['components']> {
   const onBrand = primaryTextOn(surface.brand);
   return {
@@ -209,7 +209,7 @@ function componentTokens(
     Upload: {
       colorBorder: surface.border,
     },
-    Switch: switchTokens(scheme),
+    Switch: switchTokens(surface),
   };
 }
 
@@ -236,10 +236,14 @@ function buttonTokens(surface: Surface): NonNullable<Components['Button']> {
   };
 }
 
-function switchTokens(scheme: ColorScheme): NonNullable<Components['Switch']> {
-  const ink = actionInkOf(scheme);
+function switchTokens(surface: Surface): NonNullable<Components['Switch']> {
+  const ink = surface.actionInk ?? {
+    fill: surface.brand,
+    hover: surface.brand,
+    active: surface.brand,
+  };
   const handle = primaryTextOn(ink.fill);
-  const off = surfaceOf(scheme).subtle;
+  const off = surface.subtle;
   return {
     colorPrimary: ink.fill,
     colorPrimaryHover: ink.hover,

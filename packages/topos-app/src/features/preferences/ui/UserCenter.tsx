@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionButton, SettingsGroup, TextField } from '@topos/ui/v6.js';
+import { Form, Input, Button } from 'antd';
+import { SettingsGroup } from '@topos/ui/v6.js';
 
 export function UserCenter(props: {
   displayName?: string | undefined;
@@ -38,28 +39,31 @@ export function UserCenter(props: {
       id="identity"
       description="仅保存在本机，并随任务提示词发送给模型；留空则不使用称呼。"
     >
-      <TextField
-        label="如何称呼您"
-        value={draft}
-        disabled={busy}
-        data-user-name-input=""
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            void save();
-          }
-        }}
-      />
-      {error ? <p role="alert">{error}</p> : null}
-      <ActionButton
-        emphasis="primary"
-        data-save-user-name=""
-        loading={busy}
-        disabled={!dirty}
-        onClick={() => void save()}
-      >
-        保存称呼
-      </ActionButton>
+      <Form layout="vertical" onFinish={() => void save()}>
+        <Form.Item
+          label="如何称呼您"
+          validateStatus={error ? 'error' : ''}
+          help={error || undefined}
+        >
+          <Input
+            value={draft}
+            disabled={busy}
+            data-user-name-input=""
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </Form.Item>
+        <Form.Item style={{ marginBottom: 0 }}>
+          <Button
+            type="primary"
+            htmlType="submit"
+            data-save-user-name=""
+            loading={busy}
+            disabled={!dirty}
+          >
+            保存称呼
+          </Button>
+        </Form.Item>
+      </Form>
     </SettingsGroup>
   );
 }

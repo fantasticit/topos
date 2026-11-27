@@ -3,9 +3,10 @@
 .detail {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
-  height: 100%;
+  width: 100%;
+  min-width: 0;
 }
 .listFrame[hidden] {
   display: none;
@@ -17,7 +18,7 @@
   flex-wrap: wrap;
   flex: none;
 }
-.toolbar > label {
+.toolbar > :global(.ant-input-affix-wrapper) {
   margin-inline-start: auto;
   min-width: 160px;
   width: min(300px, 100%);
@@ -27,24 +28,24 @@
 }
 .heading h1 {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-settings-title, var(--fs-xl));
   font-weight: 600;
 }
 .heading p {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   color: var(--text-readable-secondary);
   font-size: var(--fs-sm);
 }
 .scroll {
   min-height: 0;
-  flex: 1;
+  flex: 0 1 auto;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 .grid[data-layout='rows'] {
   display: flex;
@@ -52,8 +53,13 @@
   gap: 0;
 }
 @media (max-width: 580px) {
-  .toolbar > label {
+  .toolbar > :global(.ant-input-affix-wrapper) {
     order: 2;
     width: 100%;
   }
+}
+
+.shell,
+.shell * {
+  box-sizing: border-box;
 }

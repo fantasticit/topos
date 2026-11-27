@@ -9,6 +9,9 @@
 .launchpad {
   margin: 0 auto;
 }
+.launchpad :global(.tiptap) {
+  min-height: 112px;
+}
 
 .transcript {
   width: min(var(--conversation-max-width), 100%);

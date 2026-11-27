@@ -1,13 +1,13 @@
 /* 由 scripts/generate-theme-palette.mjs 生成；修改 theme-palette.json。 */
 :root {
-  --background: 75 22% 96%;
-  --foreground: 143 11% 14%;
-  --muted: 86 21% 94%;
-  --accent: 144 23% 23%;
+  --background: 0 0% 96%;
+  --foreground: 0 0% 13%;
+  --muted: 0 0% 95%;
+  --accent: 0 0% 16%;
   --card: 0 0% 100%;
-  --border: 90 18% 85%;
-  --brand: 144 23% 23%;
-  --subtle: 100 11% 32%;
+  --border: 0 0% 85%;
+  --brand: 0 0% 16%;
+  --subtle: 0 0% 40%;
   --native-workspace-surface: 0 0% 100%;
   --glass-sidebar-top-alpha: 10.2%;
   --glass-sidebar-bottom-alpha: 9%;
@@ -15,15 +15,15 @@
 }
 
 :root[data-scheme='dark'] {
-  --background: 140 12% 10%;
-  --foreground: 90 16% 90%;
-  --muted: 126 11% 17%;
-  --accent: 86 29% 75%;
-  --card: 120 11% 14%;
-  --border: 120 10% 24%;
-  --brand: 86 29% 75%;
-  --subtle: 97 12% 69%;
-  --native-workspace-surface: 120 11% 14%;
+  --background: 0 0% 8%;
+  --foreground: 0 0% 93%;
+  --muted: 0 0% 13%;
+  --accent: 0 0% 90%;
+  --card: 0 0% 8%;
+  --border: 0 0% 22%;
+  --brand: 0 0% 90%;
+  --subtle: 0 0% 65%;
+  --native-workspace-surface: 0 0% 8%;
   --glass-sidebar-top-alpha: 7.8%;
   --glass-sidebar-bottom-alpha: 7.1%;
   --glass-sidebar-fill-strength: 50%;

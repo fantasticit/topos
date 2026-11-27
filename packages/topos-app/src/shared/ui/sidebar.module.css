@@ -783,3 +783,18 @@
     display: none;
   }
 }
+
+.identityCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+.footer > :global(.ant-btn) {
+  height: auto;
+  min-height: 48px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+}

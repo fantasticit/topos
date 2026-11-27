@@ -1,4 +1,3 @@
-import { SidebarSearch } from './SidebarSearch.js';
 import { useShellContributions } from './shell-contributions.js';
 import { Popover } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -11,8 +10,9 @@ import {
   CircleNotch,
   Clock,
   FunnelSimple,
-  GearSix,
   ListChecks,
+  MagnifyingGlass,
+  UserCircle,
   NotePencil,
   Plus,
   SquaresFour,
@@ -27,7 +27,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { splitAtOrder } from '@/shared/lib/nav-order.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
-import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
   PRIMARY_NAV,
@@ -53,6 +52,7 @@ const NAV_LABELS: Record<PrimaryNavId, string> = {
 };
 
 export function AppSidebar(props: {
+  readonly displayName?: string | undefined;
   readonly additionalNav?: readonly {
     id: MainRoute;
     title: string;
@@ -96,7 +96,6 @@ export function AppSidebar(props: {
 }) {
   const { state, dispatch } = props;
   const contributions = useShellContributions();
-  const [query, setQuery] = useState('');
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [tasksCollapsed, setTasksCollapsed] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
@@ -121,10 +120,6 @@ export function AppSidebar(props: {
       overflowPluginNav: additional.filter((item) => item.primary !== true),
     };
   }, [props.additionalNav]);
-  const afterPlatformNav = useMemo(
-    () => [...primaryAfter, ...overflowPluginNav],
-    [primaryAfter, overflowPluginNav],
-  );
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -135,14 +130,8 @@ export function AppSidebar(props: {
   // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
   const matched = useMemo(
     () =>
-      state.sessions.filter(
-        (session) =>
-          (phaseFilter === 'all' || session.phase === phaseFilter) &&
-          `${session.presentation?.title ?? session.title ?? ''} ${session.preview ?? ''}`
-            .toLocaleLowerCase()
-            .includes(query.trim().toLocaleLowerCase()),
-      ),
-    [state.sessions, phaseFilter, query],
+      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
+    [state.sessions, phaseFilter],
   );
   /*
    * **新的排最上面，而且截断要留新的那一头。**
@@ -161,9 +150,6 @@ export function AppSidebar(props: {
     <>
       <>
         <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
-          <div className={styles.brandHeader} data-sidebar-brand-header="true">
-            {collapsed ? null : <BrandLockup />}
-          </div>
           <div className={styles.nav}>
             <SidebarTooltip
               active={collapsed}
@@ -187,7 +173,7 @@ export function AppSidebar(props: {
                   dispatch({ type: 'route', route: 'launchpad' });
                 }}
               >
-                {collapsed ? undefined : '新建任务'}
+                {collapsed ? undefined : '新建'}
               </Button>
             </SidebarTooltip>
             <SidebarPluginNavigation
@@ -211,12 +197,29 @@ export function AppSidebar(props: {
               />
             ))}
             <SidebarPluginNavigation
-              items={afterPlatformNav}
+              items={primaryAfter}
               activeRoute={state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route })}
             />
-            {collapsed ? null : <SidebarSearch value={query} onChange={setQuery} />}
+            <SidebarTooltip active={collapsed} title="搜索">
+              <Button
+                type="text"
+                block={!collapsed}
+                className={nav.item ?? ''}
+                aria-label="搜索"
+                icon={<MagnifyingGlass size={16} />}
+                onClick={() => dispatch({ type: 'open-palette' })}
+              >
+                {collapsed ? undefined : '搜索'}
+              </Button>
+            </SidebarTooltip>
+            <SidebarPluginNavigation
+              items={overflowPluginNav}
+              activeRoute={state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route })}
+            />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -248,7 +251,7 @@ export function AppSidebar(props: {
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
                         currentSessionId={state.currentSessionId}
-                        hideEmpty={isTaskFilterActive(phaseFilter) || query.trim() !== ''}
+                        hideEmpty={isTaskFilterActive(phaseFilter)}
                         onSelectWorkspace={props.onSelectWorkspace}
                         onSelectSession={(session) => {
                           selectWorkspaceSession(props, state, dispatch, session);
@@ -362,7 +365,7 @@ export function AppSidebar(props: {
                 <div className={styles.scroll} data-sidebar-scroll="true">
                   {tasksCollapsed ? null : (
                     <div className={styles.taskSectionBody}>
-                      {(phaseFilter !== 'all' || query.trim() !== '') && sessions.length === 0 ? (
+                      {phaseFilter !== 'all' && sessions.length === 0 ? (
                         <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                       ) : null}
                       <SidebarWorkspaceGroups
@@ -370,7 +373,7 @@ export function AppSidebar(props: {
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
                         currentSessionId={state.currentSessionId}
-                        hideEmpty={isTaskFilterActive(phaseFilter) || query.trim() !== ''}
+                        hideEmpty={isTaskFilterActive(phaseFilter)}
                         onSelectWorkspace={props.onSelectWorkspace}
                         onSelectSession={(session) => {
                           selectWorkspaceSession(props, state, dispatch, session);
@@ -413,17 +416,20 @@ export function AppSidebar(props: {
                 data-open-settings="true"
                 data-active={String(state.route === 'settings')}
                 aria-label="设置"
-                icon={
-                  <GearSix size={16} weight={state.route === 'settings' ? 'fill' : 'regular'} />
-                }
+                icon={<UserCircle size={28} />}
+                title="设置"
                 onClick={() => {
                   dispatch({ type: 'open-settings' });
                 }}
               >
-                {collapsed ? undefined : '设置'}
+                {collapsed ? undefined : (
+                  <span className={styles.identityCopy}>
+                    <span>{props.displayName?.trim() || '本机用户'}</span>
+                    <SidebarVersion />
+                  </span>
+                )}
               </Button>
             </SidebarTooltip>
-            {collapsed ? null : <SidebarVersion />}
           </div>
         </nav>
       </>

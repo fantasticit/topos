@@ -111,14 +111,20 @@ function nativeStyleOf(
 }
 
 export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
-  accent: '#2E4939',
-  secondary: '#4F5B49',
+  accent: '#292929',
+  secondary: '#666666',
   surface: '#FFFFFF',
-  text: '#202823',
+  text: '#222222',
 });
 
 export const NATIVE_STYLES: readonly SkinManifest[] = [
   NATIVE_SKIN,
+  nativeStyleOf('native-forest', '森林绿', {
+    accent: '#2E4939',
+    secondary: '#4F5B49',
+    surface: '#FFFFFF',
+    text: '#202823',
+  }),
   nativeStyleOf('native-rubber-hose', '橡皮管动画', {
     accent: '#AD452A',
     secondary: '#A88C56',

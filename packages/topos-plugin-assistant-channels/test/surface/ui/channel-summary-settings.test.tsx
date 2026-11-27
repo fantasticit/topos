@@ -20,12 +20,12 @@ it('提交精确的工作区与目标，失败保留输入且可重试', async (
   } as SummaryPort;
   render(<ChannelSummarySettings port={port} data={data as never} />);
   fireEvent.click(await screen.findByTestId('summary-create'));
-  fireEvent.change(screen.getByTestId('summary-workspace'), { target: { value: 'w' } });
-  fireEvent.change(screen.getByTestId('summary-target'), { target: { value: 'b' } });
+  selectNext('工作区');
+  selectNext('接收会话');
   fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   await screen.findByRole('alert');
-  expect(screen.getByTestId('summary-target')).toHaveProperty('value', 'b');
+  expect(save.mock.calls[0]?.[0]).toMatchObject({ workspaceId: 'w', bindingId: 'b' });
   await waitFor(() => {
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
     expect(save).toHaveBeenCalledTimes(2);
@@ -49,3 +49,10 @@ it('终态能力缺席时不能创建通知策略', async () => {
     expect(screen.getByTestId('summary-create')).toHaveProperty('disabled', true),
   );
 });
+
+function selectNext(name: string) {
+  const control = screen.getByRole('combobox', { name });
+  fireEvent.mouseDown(control);
+  fireEvent.keyDown(control, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 });
+  fireEvent.keyDown(control, { key: 'Enter', code: 'Enter', keyCode: 13 });
+}

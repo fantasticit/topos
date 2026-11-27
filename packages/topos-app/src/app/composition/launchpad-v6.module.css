@@ -1,29 +1,42 @@
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand .avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-pill);
+}
+.wordmark {
   position: relative;
-  width: 130px;
-  margin-bottom: 22px;
+  width: 136px;
 }
-.brand img {
-  width: 100%;
+.wordmark img {
   display: block;
+  width: 100%;
 }
-.brand .dark {
+.wordmark .dark {
   display: none;
   position: absolute;
   inset: 0;
 }
-:global([data-scheme='dark']) .brand .light {
+:global([data-scheme='dark']) .wordmark .light {
   visibility: hidden;
 }
-:global([data-scheme='dark']) .brand .dark {
+:global([data-scheme='dark']) .wordmark .dark {
   display: block;
+}
+.greeting {
+  margin: 12px 0 0;
+  color: var(--text-readable-secondary);
 }
 .suggestions {
   display: flex;
   align-items: flex-start;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 24px;
+  gap: 4px;
+  padding-top: 4px;
   width: 100%;
   color: var(--text-readable-secondary);
 }

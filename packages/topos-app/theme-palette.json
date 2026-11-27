@@ -10,42 +10,42 @@
   },
   "semantic": {
     "background": {
-      "light": "75 22% 96%",
-      "dark": "140 12% 10%"
+      "light": "0 0% 96%",
+      "dark": "0 0% 8%"
     },
     "foreground": {
-      "light": "143 11% 14%",
-      "dark": "90 16% 90%"
+      "light": "0 0% 13%",
+      "dark": "0 0% 93%"
     },
     "muted": {
-      "light": "86 21% 94%",
-      "dark": "126 11% 17%"
+      "light": "0 0% 95%",
+      "dark": "0 0% 13%"
     },
     "accent": {
-      "light": "144 23% 23%",
-      "dark": "86 29% 75%"
+      "light": "0 0% 16%",
+      "dark": "0 0% 90%"
     },
     "card": {
       "light": "0 0% 100%",
-      "dark": "120 11% 14%"
+      "dark": "0 0% 8%"
     },
     "border": {
-      "light": "90 18% 85%",
-      "dark": "120 10% 24%"
+      "light": "0 0% 85%",
+      "dark": "0 0% 22%"
     },
     "brand": {
-      "light": "144 23% 23%",
-      "dark": "86 29% 75%"
+      "light": "0 0% 16%",
+      "dark": "0 0% 90%"
     },
     "subtle": {
-      "light": "100 11% 32%",
-      "dark": "97 12% 69%"
+      "light": "0 0% 40%",
+      "dark": "0 0% 65%"
     }
   },
   "component": {
     "native-workspace-surface": {
       "light": "0 0% 100%",
-      "dark": "120 11% 14%"
+      "dark": "0 0% 8%"
     },
     "glass-sidebar-top-alpha": {
       "light": "10.2%",

@@ -53,7 +53,7 @@ describe('偏好真实设置注册与控制面接线', () => {
     const call = vi.fn(async (method: string) => (method === 'security.tools.list' ? catalog : {}));
     render(<BuiltinToolsCenter call={call} workspaceId="w1" visible />);
     await screen.findByRole('switch', { name: '读取文件' });
-    fireEvent.click(screen.getByRole('button', { name: '当前工作区' }));
+    fireEvent.click(screen.getByRole('radio', { name: '当前工作区' }));
     fireEvent.click(screen.getByRole('switch', { name: '读取文件' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('security.tools.save', {

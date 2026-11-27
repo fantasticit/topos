@@ -34,8 +34,8 @@
    * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
    */
   --sidebar-surface: var(--background);
-  --glass-sidebar-tint-top: 222 80% 72%;
-  --glass-sidebar-tint-bottom: 259 25% 62%;
+  --glass-sidebar-tint-top: 0 0% 72%;
+  --glass-sidebar-tint-bottom: 0 0% 62%;
   /*
    * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
    *
@@ -57,7 +57,7 @@
    * antd 的 `Sider` 收的是一个数不是一条 CSS 声明。两处必须是同一个数，
    * 有用例钉着（`hero-composition.test.ts`）。
    */
-  --sidebar-w: 236px;
+  --sidebar-w: 260px;
   /*
    * ── 内容层的面 ───────────────────────────────────────────────────
    *
@@ -635,6 +635,11 @@
   --fs-3xl: 1.8667rem;
   --fs-4xl: 2.4rem;
   /* 同一职责共用角色；密集过程、阅读正文与页面定位保留层级。 */
+  /* 设置字号以默认 14px 为基准，跟随用户文字大小同比缩放。 */
+  --fs-settings-title: calc(10rem / 7);
+  --fs-settings-group: calc(8rem / 7);
+  --fs-settings-label: calc(13rem / 14);
+  --fs-settings-hint: calc(6rem / 7);
   --text-page-title: var(--fs-2xl);
   --text-section-title: var(--fs-md);
   --text-item-title: var(--fs-sm);
@@ -1066,24 +1071,24 @@ html[data-bg-mask='on'] #root {
 /* v6：稳定表面实底；背景可见度与内容填充分开。 */
 :root {
   --radius-input: 18px;
-  --focus-ring: hsl(91 26% 34%);
-  --on-accent: 47 100% 98%;
+  --focus-ring: hsl(var(--foreground));
+  --on-accent: 0 0% 100%;
   --surface-solid: hsl(var(--card));
   --surface-dialog: var(--surface-solid);
   --surface-menu: var(--surface-solid);
   --surface-code: var(--surface-solid);
   --surface-reader: var(--surface-solid);
-  --sidebar-surface: 86 23% 94%;
-  --hover-bg: hsl(90 22% 91%);
-  --active-bg: hsl(88 25% 88%);
+  --sidebar-surface: 0 0% 96%;
+  --hover-bg: hsl(0 0% 94%);
+  --active-bg: hsl(0 0% 90%);
   --composer-background: var(--surface-dialog);
 }
 :root[data-scheme='dark'] {
-  --focus-ring: hsl(90 33% 70%);
-  --on-accent: 130 17% 14%;
-  --sidebar-surface: 140 13% 9%;
-  --hover-bg: hsl(125 12% 21%);
-  --active-bg: hsl(116 13% 23%);
+  --focus-ring: hsl(var(--foreground));
+  --on-accent: 0 0% 10%;
+  --sidebar-surface: 0 0% 10%;
+  --hover-bg: hsl(0 0% 16%);
+  --active-bg: hsl(0 0% 20%);
 }
 html[data-reduced-transparency] {
   --surface-veil-opacity: 100% !important;

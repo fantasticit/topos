@@ -420,6 +420,7 @@ export function AppWorkspace(props: AppProps) {
             }
             sidebar={
               <AppSidebar
+                displayName={live.userName}
                 additionalNav={pluginNav}
                 loading={!live.bootstrapped}
                 state={navigation.sidebarState}

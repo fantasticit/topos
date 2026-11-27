@@ -2,8 +2,6 @@ import { useStorageProtection } from './use-storage-protection.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
-import { FolderOpen } from '@phosphor-icons/react';
-import { ActionButton } from '@topos/ui/v6.js';
 import { TaskRuntimeProvider } from '@/features/conversation/ui/tasks/TaskRuntime.js';
 import { TaskIslandProvider } from '@/features/conversation/ui/tasks/TaskIsland.js';
 import {
@@ -113,23 +111,7 @@ export function TaskWorkspaceServices(props: {
       }}
     >
       <TaskIslandProvider>
-        <ShellContributionsProvider
-          value={{
-            ...contributions,
-            beforeTasks: (
-              <>
-                {contributions.beforeTasks}
-                <ActionButton
-                  emphasis="tool"
-                  icon={<FolderOpen />}
-                  onClick={() => dispatch({ type: 'route', route: 'workspaces' })}
-                >
-                  工作区
-                </ActionButton>
-              </>
-            ),
-          }}
-        >
+        <ShellContributionsProvider value={contributions}>
           <AppOnboarding {...onboarding} />
           <NativeWindowControls />
           {props.children}

@@ -20,7 +20,7 @@ import {
  * 一个字面量的话，改宽侧栏之后焦点仍按旧宽度让，屏幕上没有任何一处报错——
  * `test/shared/theme/hero-composition.test.ts` 钉着两者相等。
  */
-export const SIDEBAR_WIDTH = 236;
+export const SIDEBAR_WIDTH = 260;
 /** 窗口布局只消费显示状态与插槽，功能数据由应用组合。 */
 export interface AppShellProps {
   readonly scheme: 'light' | 'dark';

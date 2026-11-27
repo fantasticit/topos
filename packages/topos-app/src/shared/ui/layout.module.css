@@ -139,8 +139,8 @@
  * 浮层不在 `.main` 内，不继承这层文字底。
  */
 :global(html[data-bg-image='on']) .main {
-  background: var(--surface-veil);
-  text-shadow: var(--text-halo);
+  background: var(--surface-solid);
+  text-shadow: none;
 }
 
 /*
@@ -782,7 +782,7 @@
   display: flex;
   width: min(var(--conversation-max-width), 100%);
   flex-direction: column;
-  gap: 32px;
+  gap: 16px;
 }
 
 /* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */
@@ -802,4 +802,9 @@
  */
 .dockCenter .submitError {
   width: min(var(--conversation-max-width), 100%);
+}
+
+/* 设置壳位于框架之外；覆盖时隐藏旧工作面，原生侧栏只透出系统材质。 */
+.frame[inert] {
+  visibility: hidden;
 }

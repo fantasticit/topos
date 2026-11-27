@@ -1,3 +1,4 @@
+import { WorkspaceCenter } from '@/features/workspaces/ui/WorkspaceCenter.js';
 import { PREFERENCE_SETTINGS_PAGES, PreferencePageProvider } from './preference-pages.js';
 import { SettingsShell } from './SettingsShell.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
@@ -230,6 +231,15 @@ export function AppSettings(props: {
     PREFERENCE_SETTINGS_PAGES.filter(unsupplied),
     supplied,
     storagePages,
+    [
+      {
+        id: 'workspaces',
+        title: '工作区',
+        description: '管理本机资料目录与任务范围',
+        group: 'preferences',
+        component: WorkspaceCenter,
+      },
+    ],
   );
   const navSections = settingsNavOf(
     availablePanes(props),

@@ -1,5 +1,13 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
-import { Dropdown, Tooltip as AntTooltip } from 'antd';
+import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
+import {
+  Dropdown,
+  Input as AntInput,
+  Select,
+  Segmented,
+  Tabs,
+  Radio,
+  Tooltip as AntTooltip,
+} from 'antd';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { Button, Slider } from '../../controls.js';
 import styles from './v6-controls.module.css';
@@ -41,72 +49,73 @@ export interface ChoiceStripProps {
   readonly onChange: (id: string) => void;
   readonly kind?: 'segment' | 'tabs' | 'filter';
 }
-/** 三种层级共用键盘规则，保留各自独立形状。 */
+/** 交互与键盘行为交给 antd，外层只表达信息层级。 */
 export function ChoiceStrip({ kind = 'segment', ...props }: ChoiceStripProps) {
-  const tabs = kind === 'tabs';
-  return (
-    <div
-      className={styles.choices}
-      data-kind={kind}
-      role={tabs ? 'tablist' : 'group'}
+  const items = props.items.map((item) => ({
+    value: item.id,
+    label: (
+      <>
+        {item.label}
+        {item.count === undefined ? null : <span className={styles.count}>{item.count}</span>}
+      </>
+    ),
+    disabled: item.disabled === true,
+  }));
+  let control: ReactNode = (
+    <Segmented
       aria-label={props.label}
-      onKeyDown={(event) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-          return;
-        }
-        const enabled = props.items.filter((item) => !item.disabled);
-        const current = enabled.findIndex((item) => item.id === props.value);
-        const target = choiceIndex(event.key, current, enabled.length);
-        const item = enabled[target];
-        if (item === undefined) {
-          return;
-        }
-        event.preventDefault();
-        props.onChange(item.id);
-        const buttons =
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
-        buttons[target]?.focus();
-      }}
-    >
-      {props.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role={tabs ? 'tab' : undefined}
-          aria-selected={tabs ? props.value === item.id : undefined}
-          aria-pressed={tabs ? undefined : props.value === item.id}
-          tabIndex={tabs && props.value !== item.id ? -1 : 0}
-          disabled={item.disabled}
-          data-selected={String(props.value === item.id)}
-          onClick={() => props.onChange(item.id)}
-        >
-          {item.label}
-          {item.count === undefined ? null : <span className={styles.count}>{item.count}</span>}
-        </button>
-      ))}
+      value={props.value}
+      onChange={props.onChange}
+      options={items}
+    />
+  );
+  if (kind === 'tabs') {
+    control = (
+      <Tabs
+        activeKey={props.value}
+        onChange={props.onChange}
+        items={items.map((item) => ({
+          key: item.value,
+          label: item.label,
+          disabled: item.disabled,
+        }))}
+      />
+    );
+  }
+  if (kind === 'filter') {
+    control = (
+      <Radio.Group
+        aria-label={props.label}
+        value={props.value}
+        onChange={(event) => props.onChange(String(event.target.value))}
+        options={items}
+        optionType="button"
+      />
+    );
+  }
+  return (
+    <div className={styles.choices} data-kind={kind} aria-label={props.label}>
+      {control}
     </div>
   );
 }
-function choiceIndex(key: string, current: number, length: number): number {
-  if (key === 'Home') {
-    return 0;
-  }
-  if (key === 'End') {
-    return length - 1;
-  }
-  return (current + (key === 'ArrowRight' ? 1 : -1) + length) % length;
-}
+
 export function SettingsGroup(props: {
   readonly title: string;
   readonly description?: ReactNode;
   readonly children: ReactNode;
   readonly id?: string;
+  readonly framed?: boolean;
 }) {
   return (
     <section className={styles.group} data-settings-section={props.id} tabIndex={-1}>
-      <h2>{props.title}</h2>
-      {props.description === undefined ? null : <p>{props.description}</p>}
-      <div className={styles.rows}>{props.children}</div>
+      <header className={styles.groupHeading}>
+        <h2>{props.title}</h2>
+        {props.description === undefined ? null : <p>{props.description}</p>}
+      </header>
+      <div className={props.framed === false ? styles.groupContent : styles.rows}>
+        {props.children}
+      </div>
     </section>
   );
 }
@@ -126,7 +135,7 @@ export function SettingsRow(props: {
     </div>
   );
 }
-export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'size'> {
+export interface TextFieldProps extends Omit<ComponentProps<typeof AntInput>, 'size'> {
   readonly label: string;
   readonly error?: string;
 }
@@ -136,7 +145,7 @@ export function TextField({ label, error, id, ...props }: TextFieldProps) {
   return (
     <div className={styles.field}>
       <label htmlFor={field}>{label}</label>
-      <input
+      <AntInput
         {...props}
         id={field}
         aria-invalid={error !== undefined}
@@ -151,18 +160,24 @@ export function TextField({ label, error, id, ...props }: TextFieldProps) {
   );
 }
 export function SearchField(
-  props: Omit<ComponentProps<'input'>, 'type'> & { readonly label: string },
+  props: Omit<ComponentProps<typeof AntInput>, 'type'> & { readonly label: string },
 ) {
   const { label, className, ...input } = props;
   return (
-    <label className={`${styles.search} ${className ?? ''}`}>
-      <MagnifyingGlass size={18} aria-hidden="true" />
-      <input {...input} type="search" aria-label={label} />
-    </label>
+    <AntInput
+      {...input}
+      type="search"
+      aria-label={label}
+      className={`${styles.search} ${className ?? ''}`}
+      prefix={<MagnifyingGlass size={16} aria-hidden="true" />}
+    />
   );
 }
 export function TextAreaField(
-  props: ComponentProps<'textarea'> & { readonly label: string; readonly error?: string },
+  props: ComponentProps<typeof AntInput.TextArea> & {
+    readonly label: string;
+    readonly error?: string;
+  },
 ) {
   const { label, error, id, ...input } = props;
   const generated = useId();
@@ -170,7 +185,7 @@ export function TextAreaField(
   return (
     <div className={styles.field}>
       <label htmlFor={field}>{label}</label>
-      <textarea
+      <AntInput.TextArea
         {...input}
         id={field}
         aria-invalid={error !== undefined}
@@ -212,16 +227,79 @@ export function RangeField(props: {
     </div>
   );
 }
-export function SelectField(props: ComponentProps<'select'> & { readonly label: string }) {
-  const { label, id, ...select } = props;
+export interface SelectFieldProps extends Pick<
+  ComponentProps<'select'>,
+  | 'id'
+  | 'children'
+  | 'value'
+  | 'defaultValue'
+  | 'disabled'
+  | 'className'
+  | 'style'
+  | 'autoFocus'
+  | 'aria-label'
+  | 'aria-describedby'
+  | 'aria-labelledby'
+  | 'aria-invalid'
+> {
+  readonly label: string;
+  readonly onChange?: (event: { target: { value: string } }) => void;
+}
+/** 兼容既有 option 调用方，选择、弹层与键盘均由 antd 处理。 */
+export function SelectField({
+  label,
+  id,
+  children,
+  value,
+  defaultValue,
+  onChange,
+  ...props
+}: SelectFieldProps) {
   const generated = useId();
   const field = id ?? generated;
   return (
     <div className={styles.field}>
       <label htmlFor={field}>{label}</label>
-      <select {...select} id={field} />
+      <Select
+        id={field}
+        aria-label={label}
+        disabled={props.disabled === true}
+        className={props.className ?? ''}
+        style={props.style ?? {}}
+        autoFocus={props.autoFocus === true}
+        {...Object.fromEntries(
+          Object.entries(props).filter(
+            ([key]) => key.startsWith('data-') || key.startsWith('aria-'),
+          ),
+        )}
+        {...(value === undefined ? {} : { value: String(value) })}
+        {...(defaultValue === undefined ? {} : { defaultValue: String(defaultValue) })}
+        options={selectOptions(children)}
+        onChange={(next: string) => onChange?.({ target: { value: next } })}
+      />
     </div>
   );
+}
+function selectOptions(
+  children: ReactNode,
+): { value: string; label: ReactNode; disabled: boolean }[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (
+      !isValidElement<{ value?: string | number; children?: ReactNode; disabled?: boolean }>(child)
+    ) {
+      return [];
+    }
+    if (child.type !== 'option') {
+      return selectOptions(child.props.children);
+    }
+    return [
+      {
+        value: String(child.props.value ?? ''),
+        label: child.props.children,
+        disabled: child.props.disabled === true,
+      },
+    ];
+  });
 }
 /** antd 拥有锚点定位、Esc 和焦点归还；不覆盖内部 DOM。 */
 export function AnchoredMenu(props: Omit<ComponentProps<typeof Dropdown>, 'trigger'>) {

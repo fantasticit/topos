@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
 }
 .toolbar {
@@ -16,7 +16,14 @@
   gap: 24px;
   min-width: 0;
 }
+.split {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  padding: 16px;
+}
 .sources {
+  padding-inline-end: 16px;
+  border-inline-end: 1px solid hsl(var(--border));
   max-height: calc(100dvh - 220px);
   overflow: auto;
   overscroll-behavior: contain;

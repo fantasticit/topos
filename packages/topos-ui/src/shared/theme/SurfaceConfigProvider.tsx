@@ -4,13 +4,24 @@ import { ConfigProvider } from 'antd';
 import { useLayoutEffect, useMemo, useSyncExternalStore, type ComponentProps } from 'react';
 
 import { antdTheme } from './antd-theme.js';
-import type { ColorScheme } from './theme.js';
+import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
+const SURFACE_CHANNELS = [
+  'background',
+  'foreground',
+  'muted',
+  'accent',
+  'card',
+  'border',
+  'brand',
+  'subtle',
+] as const;
+
 function hostThemeState(): string {
   const root = document.documentElement;
-  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}`;
+  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}:${SURFACE_CHANNELS.map((role) => root.style.getPropertyValue(`--${role}`)).join(';')}`;
 }
 
 function subscribeHostTheme(onChange: () => void): () => void {
@@ -56,8 +67,26 @@ export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: numb
         scheme,
         resolvedSize,
         wallpaper,
-        controlStyle === 'illustrated' ? illustratedSurface(scheme) : undefined,
+        controlStyle === 'illustrated' ? illustratedSurface(scheme) : documentSurface(scheme),
       ),
-    [scheme, resolvedSize, wallpaper, controlStyle],
+    [scheme, resolvedSize, wallpaper, controlStyle, hostState],
   );
+}
+
+/** 公开语义通道在隔离根已同步，浮层与控件使用同一份可解析的颜色。 */
+function documentSurface(scheme: ColorScheme): Surface {
+  const fallback = surfaceOf(scheme);
+  const style = getComputedStyle(document.documentElement);
+  const channels = Object.fromEntries(
+    SURFACE_CHANNELS.map((role) => {
+      const channel = style.getPropertyValue(`--${role}`).trim();
+      return [role, channel === '' ? fallback[role] : `hsl(${channel})`];
+    }),
+  ) as Pick<Surface, (typeof SURFACE_CHANNELS)[number]>;
+  return {
+    ...fallback,
+    ...channels,
+    solidCard: channels.card,
+    actionInk: { fill: channels.brand, hover: channels.brand, active: channels.brand },
+  };
 }

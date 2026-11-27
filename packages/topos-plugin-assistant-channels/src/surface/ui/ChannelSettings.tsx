@@ -19,7 +19,11 @@ export function ChannelSettings({
   const [error, setError] = useState(false);
   return (
     <div className={styles.page}>
-      <SettingsGroup title="已配置渠道" description="通过已安装的渠道贡献接收通知与回复。">
+      <SettingsGroup
+        framed={false}
+        title="已配置渠道"
+        description="通过已安装的渠道贡献接收通知与回复。"
+      >
         <ConnectorCenter port={port} onChanged={setData} />
         {data?.connections.map((connection) => (
           <ActionButton
