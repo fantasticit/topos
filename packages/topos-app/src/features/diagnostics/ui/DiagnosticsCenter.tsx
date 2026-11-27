@@ -125,7 +125,7 @@ export function DiagnosticsCenter(props: {
             {checking ? '正在检测运行环境与插件…' : null}
           </p>
         ) : (
-          <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
+          <div className={styles.probeGroup} data-doctor-verdict={doctorVerdict(report.facts)}>
             <ProbeRow
               name="endpoint"
               title="模型端点"

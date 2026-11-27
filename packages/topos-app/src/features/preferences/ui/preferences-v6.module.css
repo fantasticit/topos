@@ -82,3 +82,35 @@
   position: relative;
   z-index: 1;
 }
+
+.instructionForm,
+.identityForm {
+  padding: 16px;
+  min-width: 0;
+}
+.instructionForm {
+  border-bottom: 1px solid hsl(var(--border));
+}
+.instructionForm :global(.ant-form-item) {
+  margin-bottom: 12px;
+}
+.instructionForm textarea {
+  min-height: 160px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.formFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.toolCollection > section > div > header {
+  display: none;
+}
+.toolRows {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
+}

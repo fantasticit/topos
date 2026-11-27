@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Form, Input, Button } from 'antd';
 import { SettingsGroup } from '@topos/ui/v6.js';
+import styles from './preferences-v6.module.css';
 
 export function UserCenter(props: {
   displayName?: string | undefined;
@@ -39,13 +40,14 @@ export function UserCenter(props: {
       id="identity"
       description="仅保存在本机，并随任务提示词发送给模型；留空则不使用称呼。"
     >
-      <Form layout="vertical" onFinish={() => void save()}>
+      <Form className={styles.identityForm} layout="vertical" onFinish={() => void save()}>
         <Form.Item
           label="如何称呼您"
           validateStatus={error ? 'error' : ''}
           help={error || undefined}
         >
           <Input
+            aria-label="如何称呼您"
             value={draft}
             disabled={busy}
             data-user-name-input=""

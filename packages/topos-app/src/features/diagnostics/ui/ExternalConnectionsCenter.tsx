@@ -44,13 +44,13 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
     }
   };
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.external}`}>
       <ResourceState {...state} retry={() => void state.reload()} />
       {state.data ? (
         <Notice>
           {shared
-            ? '共享服务未连接。当前没有已共享任务；本机草稿不会产生远程访问。'
-            : '远程服务未连接。当前没有可信设备，也不会开放本机访问。'}
+            ? '共享服务未连接。可在本机准备共享范围，暂不能发布。'
+            : '远程服务未连接。本机访问保持关闭。'}
         </Notice>
       ) : null}
       {error ? (
@@ -132,7 +132,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup title="可信设备">
-            <p className={styles.hint}>暂无可信设备。连接服务可用后，才能管理设备身份与授权。</p>
+            <p className={styles.emptyNotice}>暂无可信设备。服务连接后可管理设备授权。</p>
           </SettingsGroup>
         </>
       )}

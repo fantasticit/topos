@@ -4,7 +4,13 @@ import { useSystemSettings } from '../application/system-context.js';
 import { useSystemResource } from '../application/use-system-resource.js';
 import type { LogPolicy } from '../model/system-types.js';
 import { ResourceState } from './SystemPrimitives.js';
-export function LogPolicySection({ visible }: { visible: boolean }) {
+export function LogPolicySection({
+  visible,
+  embedded = false,
+}: {
+  visible: boolean;
+  embedded?: boolean;
+}) {
   const { port } = useSystemSettings();
   const state = useSystemResource<LogPolicy>('diagnostics.log-policy.read', {}, visible);
   const [saving, setSaving] = useState(false);
@@ -24,8 +30,8 @@ export function LogPolicySection({ visible }: { visible: boolean }) {
       setSaving(false);
     }
   };
-  return (
-    <SettingsGroup title="日志设置" id="log-policy">
+  const rows = (
+    <>
       <ResourceState
         {...state}
         error={port === undefined ? '' : state.error}
@@ -60,6 +66,13 @@ export function LogPolicySection({ visible }: { visible: boolean }) {
           onChange={(value) => void update({ prepareAfterCrash: value })}
         />
       </SettingsRow>
+    </>
+  );
+  return embedded ? (
+    rows
+  ) : (
+    <SettingsGroup title="日志设置" id="log-policy">
+      {rows}
     </SettingsGroup>
   );
 }

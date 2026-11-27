@@ -259,10 +259,8 @@ export function TaskIslandSettings() {
       {island.snapshot?.incompleteWorkspaceIds.length ? (
         <p role="status">部分工作区无法读取。请恢复工作区访问后重试。</p>
       ) : null}
-      <TaskStatusList items={active} />
-      <p className={styles.notice}>
-        浏览器中浮窗仅在当前页面显示；桌面端可关闭浮窗，并通过重试连接重新打开。
-      </p>
+      {active.length > 0 ? <TaskStatusList items={active} /> : null}
+      <p className={styles.notice}>桌面端使用独立浮窗，浏览器仅在当前页面显示。</p>
     </div>
   );
 }

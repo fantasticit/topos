@@ -12,8 +12,8 @@
 }
 .split {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 16px;
   min-width: 0;
 }
 .split {
@@ -30,7 +30,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  align-self: start;
+  align-self: stretch;
   position: sticky;
   top: 0;
 }
@@ -39,8 +39,8 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 12px;
+  gap: 4px;
+  padding: 10px 12px;
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   background: transparent;
@@ -145,4 +145,23 @@
   .source {
     transition: none;
   }
+}
+
+.groupCollection > section > div > header {
+  display: none;
+}
+.groupCollection > section > div > div:last-child {
+  min-height: 0;
+}
+.groupCollection [data-empty-state] {
+  min-height: 100px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: var(--surface-content);
+  text-align: left;
+}
+.groupCollection [data-empty-state] > span {
+  display: none;
 }

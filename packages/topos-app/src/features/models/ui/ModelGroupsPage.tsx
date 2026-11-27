@@ -57,86 +57,88 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page}>
-      <CollectionShell
-        title="模型组"
-        description="组合已配置的模型，按任务需要选择采用方式。"
-        query={query}
-        onQuery={setQuery}
-        layout="rows"
-        status={collectionStatus(state.loading, state.error, groups.length, shown.length)}
-        error={{ message: state.error, retry: () => void state.reload() }}
-        actions={
-          <ActionButton
-            emphasis="primary"
-            disabled={state.settings === undefined}
-            onClick={() => setEditing(null)}
-          >
-            新建模型组
-          </ActionButton>
-        }
-        empty={{
-          title: '尚无模型组',
-          description: '添加可用候选模型后，才能从任务模型选择器采用。',
-        }}
-        detail={
-          editing === undefined || editing === null
-            ? undefined
-            : {
-                content: (
-                  <ModelGroupEditor
-                    key={editing.id}
-                    inline
-                    group={editing}
-                    models={port.models}
-                    setDirty={props.setDirty}
-                    onClose={() => setEditing(undefined)}
-                    onSave={async (group) => {
-                      await perform('model.group.upsert', {
-                        expectedRevision: state.settings?.revision,
-                        group,
-                      });
-                      await state.reload();
-                    }}
-                  />
-                ),
-                onBack: () => setEditing(undefined),
-              }
-        }
-      >
-        {shown.map((group) => (
-          <div key={group.id} className={styles.row}>
-            <div>
-              <h3>{group.name}</h3>
-              <p className={styles.muted}>
-                {strategies[group.strategy]} · {group.members.length} 个候选 ·{' '}
-                {group.reselection === 'session' ? '任务期间固定' : '每次新输入重选'}
-              </p>
+      <div className={styles.groupCollection}>
+        <CollectionShell
+          title="模型组"
+          description="组合已配置的模型，按任务需要选择采用方式。"
+          query={query}
+          onQuery={setQuery}
+          layout="rows"
+          status={collectionStatus(state.loading, state.error, groups.length, shown.length)}
+          error={{ message: state.error, retry: () => void state.reload() }}
+          actions={
+            <ActionButton
+              emphasis="primary"
+              disabled={state.settings === undefined}
+              onClick={() => setEditing(null)}
+            >
+              新建模型组
+            </ActionButton>
+          }
+          empty={{
+            title: '尚无模型组',
+            description: '添加可用候选模型后，才能从任务模型选择器采用。',
+          }}
+          detail={
+            editing === undefined || editing === null
+              ? undefined
+              : {
+                  content: (
+                    <ModelGroupEditor
+                      key={editing.id}
+                      inline
+                      group={editing}
+                      models={port.models}
+                      setDirty={props.setDirty}
+                      onClose={() => setEditing(undefined)}
+                      onSave={async (group) => {
+                        await perform('model.group.upsert', {
+                          expectedRevision: state.settings?.revision,
+                          group,
+                        });
+                        await state.reload();
+                      }}
+                    />
+                  ),
+                  onBack: () => setEditing(undefined),
+                }
+          }
+        >
+          {shown.map((group) => (
+            <div key={group.id} className={styles.row}>
+              <div>
+                <h3>{group.name}</h3>
+                <p className={styles.muted}>
+                  {strategies[group.strategy]} · {group.members.length} 个候选 ·{' '}
+                  {group.reselection === 'session' ? '任务期间固定' : '每次新输入重选'}
+                </p>
+              </div>
+              <div className={styles.toolbar}>
+                <ActionButton onClick={() => setEditing(group)}>编辑</ActionButton>
+                <ActionButton
+                  onClick={() => {
+                    void perform('model.group.preview', { groupId: group.id }).then(
+                      (raw) => {
+                        const pick = objectOf(raw);
+                        setPreview(
+                          port.models.find((one) => one.id === pick.profileId)?.displayName ??
+                            '当前没有可用候选，请检查来源或编辑模型组。',
+                        );
+                      },
+                      (cause) => setFailure(errorMessage(cause)),
+                    );
+                  }}
+                >
+                  预览
+                </ActionButton>
+                <ActionButton danger onClick={() => setRemoving(group)}>
+                  删除
+                </ActionButton>
+              </div>
             </div>
-            <div className={styles.toolbar}>
-              <ActionButton onClick={() => setEditing(group)}>编辑</ActionButton>
-              <ActionButton
-                onClick={() => {
-                  void perform('model.group.preview', { groupId: group.id }).then(
-                    (raw) => {
-                      const pick = objectOf(raw);
-                      setPreview(
-                        port.models.find((one) => one.id === pick.profileId)?.displayName ??
-                          '当前没有可用候选，请检查来源或编辑模型组。',
-                      );
-                    },
-                    (cause) => setFailure(errorMessage(cause)),
-                  );
-                }}
-              >
-                预览
-              </ActionButton>
-              <ActionButton danger onClick={() => setRemoving(group)}>
-                删除
-              </ActionButton>
-            </div>
-          </div>
-        ))}
-      </CollectionShell>
+          ))}
+        </CollectionShell>
+      </div>
       {preview === '' ? null : (
         <div role="status" className={styles.preview}>
           预览：{preview}。预览不会推进轮转。

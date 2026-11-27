@@ -9,7 +9,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 afterEach(cleanup);
 
 describe('偏好真实设置注册与控制面接线', () => {
-  it('从设置注册页面编辑默认，保存失败保留输入且不关闭编辑器', async () => {
+  it('从设置注册页面编辑默认，保存失败保留页内输入', async () => {
     const call = vi.fn(async (method: string) => {
       if (method === 'desktop.task-preferences.read') {
         return { version: 1, revision: 1, defaultInstructions: '旧值', answerLanguage: 'input' };
@@ -21,18 +21,19 @@ describe('偏好真实设置注册与控制面接线', () => {
       <AppSettings initialPane="personalization" dispatch={vi.fn()} pluginPlatform={{ bridge }} />,
     );
     await waitFor(() => expect(call).toHaveBeenCalledWith('desktop.task-preferences.read', {}));
-    fireEvent.click(await screen.findByRole('button', { name: '编辑默认工作指令' }));
-    const input = screen.getByRole('textbox', { name: '工作指令' }) as HTMLTextAreaElement;
+    const input = (await screen.findByRole('textbox', {
+      name: '默认工作指令',
+    })) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: '新的工作要求' } });
     await act(async () => {
-      fireEvent.click(document.querySelector('[role="dialog"] [data-emphasis="primary"]')!);
+      fireEvent.submit(input.closest('form')!);
     });
     expect(call).toHaveBeenCalledWith('desktop.task-preferences.save', {
       expectedRevision: 1,
       patch: { defaultInstructions: '新的工作要求' },
     });
     expect(input.value).toBe('新的工作要求');
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(input.disabled).toBe(false);
   });
   it('工具操作携带当前作用域和正确版本，不修改其他作用域', async () => {
     const catalog = {

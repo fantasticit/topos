@@ -278,16 +278,24 @@
 .settings p {
   margin: 0;
 }
-.settings > section {
-  padding: 16px 0;
-  border-bottom: 1px solid hsl(var(--border));
+.policyForm {
+  padding: 16px;
+}
+.policyForm :global(.ant-form-item) {
+  margin-bottom: 0;
+}
+.policyForm :global(.ant-input-number) {
+  width: 100%;
 }
 .policyFields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
 }
-.policyFields label {
+.policyFields {
+  margin-bottom: 14px;
+}
+.policyFields :global(.ant-form-item-label) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

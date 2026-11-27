@@ -172,7 +172,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
                 description={snapshot.proposalFormationBlockedReason}
               />
             )}
-            <div className={styles.cardHead}>
+            <div className={styles.formation}>
               <div>
                 <strong>自动整理记忆</strong>
                 <p className={styles.editorHint}>从已完成的对话中提取记忆建议，由您审核后应用。</p>

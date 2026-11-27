@@ -38,6 +38,7 @@ export function TaskImportSettings() {
   const [busy, setBusy] = useState(false);
   const [recoveryInfo, setRecoveryInfo] = useState('');
   const request = useRef('');
+  const fileInput = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current += 1;
@@ -170,14 +171,25 @@ export function TaskImportSettings() {
           title="选择任务文件"
           description="仅接受 Topos 导出的版本化 JSON；原始任务不会被覆盖。"
         >
-          <JsonFileInput
-            scopeKey={`${runtime.workspaceId}:${target}`}
-            className={styles.fileInput}
-            label="选择 Topos 任务文件"
-            disabled={busy || target === '' || runtime.bridge === undefined}
-            onFile={(file) => void choose(file)}
-            onError={(reason) => setError(taskError(reason))}
-          />
+          <div className={styles.filePicker} ref={fileInput}>
+            <JsonFileInput
+              scopeKey={`${runtime.workspaceId}:${target}`}
+              className={styles.fileInput}
+              label="选择 Topos 任务文件"
+              disabled={busy || target === '' || runtime.bridge === undefined}
+              onFile={(file) => void choose(file)}
+              onError={(reason) => setError(taskError(reason))}
+            />
+            <ActionButton
+              className={styles.fallbackFileButton ?? ''}
+              disabled={busy || target === '' || runtime.bridge === undefined}
+              onClick={() =>
+                fileInput.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()
+              }
+            >
+              选择文件
+            </ActionButton>
+          </div>
         </SettingsRow>
       </SettingsGroup>
       {runtime.bridge === undefined ? (
@@ -210,13 +222,15 @@ export function TaskImportSettings() {
       <p className={styles.notice}>
         任务正文与已包含附件导入为独立历史快照。旧权限、排队指令和运行进程不会恢复。
       </p>
-      <ActionButton
-        loading={busy}
-        disabled={runtime.bridge === undefined}
-        onClick={() => void recover()}
-      >
-        恢复未完成的导入
-      </ActionButton>
+      <div className={styles.actions}>
+        <ActionButton
+          loading={busy}
+          disabled={runtime.bridge === undefined}
+          onClick={() => void recover()}
+        >
+          恢复未完成的导入
+        </ActionButton>
+      </div>
       {recoveryInfo ? <p role="status">{recoveryInfo}</p> : null}
       {job ? (
         <SettingsGroup title="导入结果">
