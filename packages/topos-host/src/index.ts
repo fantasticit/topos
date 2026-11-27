@@ -1,4 +1,5 @@
 export { HOST_VERSION } from './version.js';
+export * from './s9-api.js';
 export { ToposHost } from './host.js';
 export { startListening } from './listen.js';
 export { mintToken, tokensEqual } from './token.js';

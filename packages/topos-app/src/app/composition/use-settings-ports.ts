@@ -5,6 +5,7 @@ import { createSecurityPort } from '@/features/security/data/index.js';
 import { reloadSessions } from '@/app/composition/host-commands.js';
 import type { LiveAction } from '@/app/composition/live-state.js';
 import { createArchivedPort } from '@/features/archived/data/index.js';
+import { createSystemPort } from '@/features/diagnostics/data/index.js';
 
 /**
  * 设置弹窗那几格要的端口，外加它们共用的工作区名册。
@@ -53,6 +54,7 @@ export function useSettingsPorts(
   return useMemo(
     () => ({
       workspaces,
+      system: bridge === undefined ? undefined : createSystemPort(bridge),
       security: bridge === undefined ? undefined : createSecurityPort(bridge, workspaceId),
       /*
        * **没连上宿主就不给这个端口**：设置里那一格随之整个不画（`availablePanes`），

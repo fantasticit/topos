@@ -1,4 +1,9 @@
 export {
+  collectSafeDiagnostics,
+  collectComponentVersions,
+  collectLicenseEntries,
+} from './safe-diagnostics.js';
+export {
   activatePlugin,
   PluginActivationError,
   type PluginActivation,

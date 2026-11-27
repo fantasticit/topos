@@ -68,6 +68,12 @@ export interface SegmentInfo {
  * 之所以不 import 会话事件类型：会话日志模块反过来要用 store 落盘，
  * 直接依赖就成环；而 store 对载荷的实际需求只有"能序列化"这一条。
  */
+export interface BoundedReadOptions {
+  /** 包括索引校验和记录读取；实现可以保守拒绝，不能先无界读取再截断。 */
+  readonly maxBytes: number;
+  readonly signal?: AbortSignal;
+}
+
 export interface EventStore<T = unknown> {
   /** 追加一批记录，返回它们占用的序号区间。 */
   append(stream: StreamId, records: readonly T[]): Promise<AppendResult>;
@@ -91,6 +97,8 @@ export interface EventStore<T = unknown> {
   withStreamPublicationLease?<R>(stream: StreamId, task: () => Promise<R>): Promise<R>;
   /** 读取 `fromSeq` **之后**的记录（缺省 0 即从头读），跨分片连续、无缺口、无重复。 */
   read(stream: StreamId, fromSeq?: number): AsyncIterable<StoredRecord<T>>;
+  /** 可选的只读有界读取；不修复源文件，超限以READ_LIMIT_EXCEEDED拒绝。 */
+  readBounded?(stream: StreamId, options: BoundedReadOptions): AsyncIterable<StoredRecord<T>>;
   /** 列出全部分片，按 index 升序。空流返回空数组。 */
   segments(stream: StreamId): Promise<readonly SegmentInfo[]>;
   /** 流内已写入的最大序号；空流为 0。断线续传与恢复用它定位。 */
@@ -269,6 +277,8 @@ export interface DocInfo {
 export type StoreErrorCode =
   /** 流 id 非法（空、超长、含路径分隔符等）。 */
   | 'INVALID_STREAM_ID'
+  /** 有界读取将超过调用方允许的源字节总量。 */
+  | 'READ_LIMIT_EXCEEDED'
   /** 文档键非法（空、含 `..` / `.` / NUL，或绝对路径落在根之外）。 */
   | 'INVALID_DOC_KEY'
   /** 定位符格式非法——先于任何文件系统访问拒绝，避免被当成相对路径解析。 */

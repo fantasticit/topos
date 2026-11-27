@@ -1,4 +1,15 @@
 import type { PluginModelProfileAccess } from './model-binding-access.js';
+import type { PluginDiagnosticContribution } from './safe-diagnostics.js';
+export type {
+  PluginSafeDiagnosticContribution,
+  PluginDiagnosticContext,
+  PluginDiagnosticResult,
+  PluginDiagnosticContribution,
+  PluginDiagnosticCollectionContext,
+  PluginSafeDiagnosticEntry,
+  PluginComponentVersion,
+  PluginLicenseEntry,
+} from './safe-diagnostics.js';
 import type { PluginSessionPresentation, ToposPluginManifest } from '@topos/plugin-contract';
 import {
   type AgentRequest,
@@ -275,24 +286,6 @@ export function appActionContribution(
   contribution: PluginAppActionContribution,
 ): PluginAppActionContribution {
   return Object.freeze(contribution);
-}
-
-export interface PluginDiagnosticContext {
-  readonly runtime: ProcessContext;
-  readonly userId: string;
-  readonly workspaceId: string;
-}
-
-/** 插件自有诊断的闭合结果；平台只负责执行、排序与展示，不解释插件领域字段。 */
-export interface PluginDiagnosticResult {
-  readonly title: string;
-  readonly status: 'ok' | 'warning' | 'failed';
-  readonly detail: string;
-  readonly metadata?: Readonly<Record<string, string | number | boolean>> | undefined;
-}
-
-export interface PluginDiagnosticContribution {
-  probe(context: PluginDiagnosticContext): PluginDiagnosticResult | Promise<PluginDiagnosticResult>;
 }
 
 export function diagnosticContribution(

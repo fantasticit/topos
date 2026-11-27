@@ -3,7 +3,7 @@ import { appendFile, readdir, stat, truncate } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash, type Hash } from 'node:crypto';
 import path from 'node:path';
-import { StoreError, type StoredRecord } from '../types.js';
+import { StoreError, type StoredRecord, type BoundedReadOptions } from '../types.js';
 import { PRIVATE_FILE_MODE } from './atomic-write.js';
 import {
   decodeLine,
@@ -129,9 +129,13 @@ async function refreshSegment(
   expectedSeq: number,
   repair: 'none' | 'observe' | 'truncate',
   trusted: Stamp | undefined,
+  maxBytes = Infinity,
 ): Promise<IndexedSegment> {
   const file = path.join(dir, segmentFileName(index));
   const stamp = await stat(file);
+  if (stamp.size > maxBytes) {
+    throw new StoreError('READ_LIMIT_EXCEEDED', '日志超过本次允许的读取体量。');
+  }
   if (previous !== undefined) {
     if (previous.stats.fromSeq !== expectedSeq) {
       corrupt(file);
@@ -182,7 +186,8 @@ export function createEventStreamIndex(dir: string, recoverSequences = false) {
   let initialized = false;
   let queue: Promise<unknown> = Promise.resolve();
   const trusted = new Map<number, Stamp>();
-  async function refresh(repair: boolean): Promise<IndexedStream> {
+  async function refresh(repair: boolean, bounded?: BoundedReadOptions): Promise<IndexedStream> {
+    bounded?.signal?.throwIfAborted();
     const indexes = await indexesOf(dir);
     const old = new Map(cached.map((segment) => [segment.index, segment]));
     const present = new Set(indexes);
@@ -191,7 +196,10 @@ export function createEventStreamIndex(dir: string, recoverSequences = false) {
     }
     const next: IndexedSegment[] = [];
     let lastSeq = 0;
+    // 校验旧前缀与读取新增部分合计至多一遍，记录交付再读一遍。
+    let remaining = bounded === undefined ? Infinity : Math.floor(bounded.maxBytes / 2);
     for (const [position, index] of indexes.entries()) {
+      bounded?.signal?.throwIfAborted();
       const recovery = repair ? 'truncate' : 'observe';
       const previous = old.get(index);
       const observedTail = previous !== undefined && previous.stats.bytes < previous.stamp.size;
@@ -202,7 +210,9 @@ export function createEventStreamIndex(dir: string, recoverSequences = false) {
         lastSeq + 1,
         (!initialized || observedTail) && position === indexes.length - 1 ? recovery : 'none',
         trusted.get(index),
+        remaining,
       );
+      remaining -= segment.stamp.size;
       next.push(segment);
       lastSeq = segment.stats.toSeq;
     }
@@ -239,12 +249,13 @@ export function createEventStreamIndex(dir: string, recoverSequences = false) {
       }
       trusted.set(index, after);
     },
-    snapshot(repair = false) {
+    snapshot(repair = false, bounded?: BoundedReadOptions) {
       const task = queue.then(async () => {
         try {
-          return await refresh(repair);
+          return await refresh(repair, bounded);
         } catch (error) {
           if (
+            bounded === undefined &&
             !initialized &&
             recoverSequences &&
             error instanceof StoreError &&

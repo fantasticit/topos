@@ -1,6 +1,6 @@
 import { stopAfterStartup } from './process-shutdown.js';
 import os from 'node:os';
-import path, { resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import { readBootstrap, settleCleanup, type BootstrapDeps } from '@topos/core';
 import { createNodeProcessRunner } from '@topos/core/deploy';
@@ -31,6 +31,7 @@ import { daemonHeartbeatPath } from '@topos/core/health';
 import {
   captureStderr,
   createRotatingLog,
+  daemonLogPath,
   startHeartbeat,
   supervisionFromArgv,
   type HeartbeatController,
@@ -302,9 +303,7 @@ export function createDesktopHost(
  * 排障日志的落点。**在数据根之下**——用户备份数据根时它跟着走，而系统临时目录
  * 会在重启时被清掉，恰好清掉的是"上一次它是怎么没的"。
  */
-export function daemonLogPath(home: string): string {
-  return path.join(home, 'logs', 'daemon.log');
-}
+export { daemonLogPath } from './health/index.js';
 
 /**
  * 调度主循环多久推进一次。

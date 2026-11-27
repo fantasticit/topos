@@ -43,7 +43,8 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   （触发延迟加载展开的工具调用，`openspec/changes/topos-deferred-capabilities`）与 `deferredFallbacks`
  *   （退回常驻的延迟组与原因，诊断用）。老端忽略即按
  *   「又一份清单」展示。
- * - **3**：插件公开输入结果保留结构化终态，并提供按日志序号恢复的工作区终态读取端口。
+ * - **3**：插件公开输入结果保留结构化终态，并提供按日志序号恢复的工作区终态读取端口；
+ *   `run.model` 增加可选来源身份快照 `source`，旧记录保持来源未知，老端忽略即可。
  */
 export const PROTOCOL_MINOR_VERSION = 3;
 
