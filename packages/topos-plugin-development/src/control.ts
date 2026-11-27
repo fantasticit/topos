@@ -1,10 +1,11 @@
 import { checkouts } from './node/checkouts.js';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
-import { controlContribution } from '@topos/plugin-node-api';
+import { scopedDocuments, controlContribution } from '@topos/plugin-node-api';
 import { exclusiveRepository } from './node/git-runner.js';
 import { mutateRepository, repositoryStatus } from './node/repository.js';
 import { safety } from './node/safety.js';
 export const DEVELOPMENT_METHODS = [
+  'development.records',
   'checkout.create',
   'checkout.inspect',
   'checkout.acquire',
@@ -22,6 +23,14 @@ export const developmentControl = controlContribution(
   DEVELOPMENT_METHODS,
   async (context, method, params) => {
     const workspaceId = requiredString(params, 'workspaceId');
+    if (method === 'development.records') {
+      if (!context.workspace) {
+        throw new ControlError('WORKSPACE_UNAVAILABLE', '工作区不可用，请重新选择。');
+      }
+      await context.workspace.rootOf(workspaceId);
+      const store = scopedDocuments<{ workspaceId?: string }>(context, 'development-workbench');
+      return (await store.list()).filter((one) => one.document.value.workspaceId === workspaceId);
+    }
     if (method === 'repository.status') {
       return repositoryStatus(context, workspaceId);
     }

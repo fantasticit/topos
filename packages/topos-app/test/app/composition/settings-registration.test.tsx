@@ -1,6 +1,6 @@
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { SettingsShell } from '@/app/composition/SettingsShell.js';
 import {
@@ -86,4 +86,34 @@ describe('设置模块注册与保留', () => {
     fireEvent.change(view.container.querySelector('[data-draft]')!, { target: { value: '' } });
     expect(windowEdits.read().dirty).toBe(false);
   });
+});
+
+it('打开设置先聚焦搜索，退出时恢复原入口焦点', async () => {
+  cleanup();
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  trigger.focus();
+  const close = vi.fn();
+  const props = {
+    open: true,
+    tab: 'draft',
+    nav: settingsNavOf([], [], pages),
+    pages,
+    retained: null,
+    renderPage: () => null,
+    onPick: vi.fn(),
+    onClose: close,
+  };
+  const view = render(<SettingsShell {...props} />);
+  try {
+    const search = view.container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(document.activeElement).toBe(search);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(close).toHaveBeenCalledOnce();
+    view.rerender(<SettingsShell {...props} open={false} />);
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    view.unmount();
+    trigger.remove();
+  }
 });

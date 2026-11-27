@@ -4,7 +4,7 @@
   min-height: 0;
   height: 100%;
   color: hsl(var(--foreground));
-  padding: 0;
+  padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-inline);
   box-sizing: border-box;
   container-type: inline-size;
   container-name: automation;

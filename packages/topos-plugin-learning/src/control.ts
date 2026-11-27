@@ -6,6 +6,7 @@ import {
   type PluginControlContext,
 } from '@topos/plugin-node-api';
 export const LEARNING_METHODS = [
+  'learning.list',
   'learning.start',
   'learning.read',
   'learning.preview',
@@ -97,6 +98,9 @@ export function createLearningControl() {
       }
       await c.workspace.rootOf(workspaceId);
       const store = storage(c);
+      if (method === 'learning.list') {
+        return (await store.list()).filter((one) => one.document.value.workspaceId === workspaceId);
+      }
       if (method === 'learning.start') {
         if (c.completePrompt === undefined) {
           throw new ControlError('MODEL_UNAVAILABLE', '当前生成模型不可用，请配置后重试。');

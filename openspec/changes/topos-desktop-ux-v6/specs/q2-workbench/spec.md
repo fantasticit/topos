@@ -1,6 +1,6 @@
 # Q2 开发工作台与自动化：功能规格与 UX 初稿
 
-状态：事前设计，等待指挥审阅；未实现任何产品能力。范围为 G08、G10–G12、G19–G21、G37、G56、G66、G68，共 11 个差距单元；G66 分文档与邮件两个子流程。日期：2026-11-26。
+状态：功能规格按 design.md 的指挥裁决执行；能力层进展见切片回执。本轮真实组件 gallery 初稿待审阅。范围为 G08、G10–G12、G19–G21、G37、G56、G66、G68，共 11 个差距单元；G66 分文档与邮件两个子流程。日期：2026-11-26。
 
 ## 设计依据与范围
 
@@ -103,7 +103,7 @@ interface OpenTargetPort {
 
 **行为验收**：① 两会话引用同目录时关闭一个不能回收；② 创建途中取消不删除用户原目录；③ diff 预览后目录被替换则拒绝恢复且不写；④ 捕获排除文件时明确保留缺口；⑤ 任务运行中移动被拒且归属未改变；⑥ 缺 Git 时工作区资料保存仍成立；⑦ 两窗口同时回收只有一次归档/删除。
 
-**实现任务/拟文件**：host `src/workspaces/profile.ts`（通用资料）；开发插件 `src/node/checkout-store.ts`、`resource-leases.ts`、`savepoint-service.ts`、`surface/WorkspaceDevelopment.tsx`；Q1 任务移动由 owner 接线；对应 `test/node/checkout-lifecycle.test.ts`、`savepoint-conflict.test.ts`。新包建议 `packages/topos-plugin-development/`，发布清单由指挥纳入。UX：Q2-08，`ux/workspace-development.html`。
+**实现任务/拟文件**：host `src/workspaces/profile.ts`（通用资料）；开发插件 `src/node/checkout-store.ts`、`resource-leases.ts`、`savepoint-service.ts`、`surface/WorkspaceDevelopment.tsx`；Q1 任务移动由 owner 接线；对应 `test/node/checkout-lifecycle.test.ts`、`savepoint-conflict.test.ts`。新包建议 `packages/topos-plugin-development/`，发布清单由指挥纳入。UX：Q2-08，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G10 交互式终端与 shell 选择
 
@@ -119,7 +119,7 @@ interface OpenTargetPort {
 
 **接口与验收**：消费 InteractiveProcessPort，shell `list/resolve` 由插件经受控探测实现。① 输入与输出 UTF-8 分块不破坏中文；② resize 到合法尺寸后程序收到变更；③ 切标签不再 spawn；④ 关闭 owner 杀掉其进程树、不影响另一 owner；⑤ 旧 generation 输出不进入重启页；⑥ 从远端 authority 打开必拒绝；⑦ 中断与退出码取真实进程事件。
 
-**实现任务/拟文件**：`packages/topos-plugin-node-api/src/interactive-process.ts`、host `src/process/interactive-process.ts`；新 `packages/topos-plugin-terminal/src/node/{sessions,shell-catalog}.ts`、`src/surface/TerminalPanel.tsx`；`test/node/sessions.test.ts`、`test/node/terminal-stream.test.ts`。桌面壳仅必要原生 PTY 适配。UX：Q2-10，`ux/terminal.html`。
+**实现任务/拟文件**：`packages/topos-plugin-node-api/src/interactive-process.ts`、host `src/process/interactive-process.ts`；新 `packages/topos-plugin-terminal/src/node/{sessions,shell-catalog}.ts`、`src/surface/TerminalPanel.tsx`；`test/node/sessions.test.ts`、`test/node/terminal-stream.test.ts`。桌面壳仅必要原生 PTY 适配。UX：Q2-10，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G11 改动审查、暂存、提交与在线关联
 
@@ -135,7 +135,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`repository.status/diff/stage/unstage/discard/commit`，写入带仓库 lease、snapshotRevision、requestId。① 外部进程修改 index 后暂存被拒；② hooks 失败没有成功回执、保留草稿；③ 连点提交不产生重复提交；④ 文件重命名/删除/冲突分别可见且不会误暂存其他文件；⑤ 未连接在线服务时无法创建/推送 PR；⑥ 本地提交与安全点写入互斥；⑦ 丢弃预览外的文件不被改动。
 
-**实现任务/拟文件**：开发插件 `src/node/{repository-status,repository-mutations,repository-write-queue,diff-selection}.ts`、`src/surface/RepositoryReview.tsx`、`test/node/{stale-review,commit-hooks}.test.ts`；连接器仅新增 availability/association-draft control，具体路径由 owner 确认。UX：Q2-11，`ux/git-review.html`。
+**实现任务/拟文件**：开发插件 `src/node/{repository-status,repository-mutations,repository-write-queue,diff-selection}.ts`、`src/surface/RepositoryReview.tsx`、`test/node/{stale-review,commit-hooks}.test.ts`；连接器仅新增 availability/association-draft control，具体路径由 owner 确认。UX：Q2-11，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G12 侧边追问、后台工作与协作观察
 
@@ -151,7 +151,7 @@ interface OpenTargetPort {
 
 **接口与验收**：派生会话声明 + `inquiry.create/promote/return-reference`；通过 peers 获取公开 outcome。① 原任务继续运行时追问可独立取消；② 来源消息被改写后不偷换来源摘要；③ 回流只创建一次输入草稿、不会发出模型请求；④ 协作终态与主对话一致；⑤ 切 scope 不回播旧数据；⑥ 关闭未创建草稿不创建会话。
 
-**实现任务/拟文件**：新 `packages/topos-plugin-side-inquiry/src/{control,inquiry-store}.ts`、`src/surface/SideInquiryPanel.tsx`、`test/inquiry-lifecycle.test.ts`；现有观察插件新增必要的 peer-only 只读 control。UX：Q2-12，`ux/side-inquiry.html`。
+**实现任务/拟文件**：新 `packages/topos-plugin-side-inquiry/src/{control,inquiry-store}.ts`、`src/surface/SideInquiryPanel.tsx`、`test/inquiry-lifecycle.test.ts`；现有观察插件新增必要的 peer-only 只读 control。UX：Q2-12，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G19 脚本自动化与前置检查
 
@@ -167,7 +167,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`automation.execution-capabilities`、`automation.run/cancel`；执行能力通过受控进程、可选前检 peers 提供，脚本不能绕过审批。① 前检 0/2/其他码产生运行/跳过/阻断；② 语法错误返回 2 仍判错误；③ 无模型时脚本可运行；④ 输出超上限仍正确等待真实退出；⑤ 停用时杀进程树且不再投递；⑥ 重启将未确认运行标 interrupted，不重放；⑦ 权限失效时即使 onError=continue 也不能放行。
 
-**实现任务/拟文件**：现有自动化 `src/types.ts`、`task-doc.ts`（版本迁移保留旧 agent 默认）、`src/node/{script-runner,precheck,execution-admission}.ts`、`src/surface/ScriptExecutionFields.tsx`；`test/node/{script-runner,precheck-cancellation}.test.ts`。拆文件守 ≤500 行。UX：Q2-19，`ux/automation-script.html`，承接 049。
+**实现任务/拟文件**：现有自动化 `src/types.ts`、`task-doc.ts`（版本迁移保留旧 agent 默认）、`src/node/{script-runner,precheck,execution-admission}.ts`、`src/surface/ScriptExecutionFields.tsx`；`test/node/{script-runner,precheck-cancellation}.test.ts`。拆文件守 ≤500 行。UX：Q2-19，[真实组件 gallery 初稿](ux/index.md)，承接 049。
 
 ## G20 Webhook 事件触发（本期未连接）
 
@@ -183,7 +183,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`trigger-adapter.availability`、未来 `provision/revoke/subscribe`；Q7 拥有服务合同与验签，Q2 只消费白名单元数据。① 保存草稿不打开网络端口；② 未连接不能创建可运行事件触发；③ 刷新仍无接收 URL/计数；④ 切换回时间触发不会丢失另一触发草稿；未来测试清单为验签、去重、撤销竞态、离线重连，本期不声称覆盖。
 
-**实现任务/拟文件**：自动化 `src/webhook-draft.ts`、`src/surface/WebhookTriggerFields.tsx`、`test/webhook-draft.test.ts`；Q7 未来适配路径未确认，不创建服务工程。UX：Q2-20，`ux/webhook-trigger.html`。
+**实现任务/拟文件**：自动化 `src/webhook-draft.ts`、`src/surface/WebhookTriggerFields.tsx`、`test/webhook-draft.test.ts`；Q7 未来适配路径未确认，不创建服务工程。UX：Q2-20，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G21 模板、持续/绑定任务与归档联动
 
@@ -199,7 +199,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`template.list/instantiate`、`binding.inspect/set/unset`；与 Q5 对齐归档/删除订阅、引用保留和 CAS。① 归档目标后自动化暂停且不创建替代任务；② 同时触发 persistent 仅一个目标；③ 模板更新不静默改变已保存任务；④ 无模板时空态可从空白创建；⑤ 目标权限撤销后不得执行；⑥ PR 跟进卡保持未连接且无远端成功记录。
 
-**实现任务/拟文件**：自动化 `src/node/{template-store,binding-resolver,binding-lifecycle}.ts`、`src/surface/AutomationBindingFields.tsx`、`test/node/binding-lifecycle.test.ts`；任务 owner 新 peer-only 生命周期投影（具体文件由 Q5 冻结）。UX：Q2-21，`ux/automation-bindings.html`，承接 048/049。
+**实现任务/拟文件**：自动化 `src/node/{template-store,binding-resolver,binding-lifecycle}.ts`、`src/surface/AutomationBindingFields.tsx`、`test/node/binding-lifecycle.test.ts`；任务 owner 新 peer-only 生命周期投影（具体文件由 Q5 冻结）。UX：Q2-21，[真实组件 gallery 初稿](ux/index.md)，承接 048/049。
 
 ## G37 终端偏好、链接打开、代码智能与兼容设置
 
@@ -215,7 +215,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`shell.list`、`open-target.availability/open`、`code-intelligence.probe/configure`。① 删除 shell 后可见不可用选项与实际使用者；② 保存失败值回滚、草稿可重试；③ 外部网页偏好不影响本地 HTML；④ 未授权协议不能传到系统；⑤ 非支持项目不贡献 LSP 工具；⑥ 旧运行不热变工具，新运行使用新配置；⑦ 没有相关模型适配时不出现可保存的兼容开关。
 
-**实现任务/拟文件**：终端插件 `src/node/preferences.ts`、`src/surface/TerminalSettings.tsx`；app `src/shared/open-target-policy.ts`（通用）及个性化偏好；新代码工具插件 `src/{readiness,configuration}.ts`、`src/surface/CodeIntelligenceSettings.tsx`；测试放各包镜像目录。UX：Q2-37，`ux/developer-settings.html`。
+**实现任务/拟文件**：终端插件 `src/node/preferences.ts`、`src/surface/TerminalSettings.tsx`；app `src/shared/open-target-policy.ts`（通用）及个性化偏好；新代码工具插件 `src/{readiness,configuration}.ts`、`src/surface/CodeIntelligenceSettings.tsx`；测试放各包镜像目录。UX：Q2-37，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G56 SSH 本机配置与公钥管理（连接未开放）
 
@@ -231,7 +231,7 @@ interface OpenTargetPort {
 
 **接口与验收**：本期 `ssh-config.list/save/remove`、`public-key.list/inspect/generate`；未来 `remote-executor.availability/connect/disconnect`、`host-trust.confirm`（指纹必须来自真实握手）。① 保存主机不产生连接请求；② 公钥检查不读取私钥正文；③ 同名密钥生成拒绝且原文件不变；④ 未授权 Include 不读取；⑤ 初稿/产品没有伪造主机指纹；未来验收另列指纹变化、取消安装、版本不兼容与远端断连。
 
-**实现任务/拟文件**：新 `packages/topos-plugin-ssh/src/node/{host-drafts,public-keys,readiness}.ts`、`src/surface/{SshSettings,SshKeySetup}.tsx`、`test/node/public-keys.test.ts`；未来传输与执行适配本期不接线。UX：Q2-56，`ux/ssh-configuration.html`。
+**实现任务/拟文件**：新 `packages/topos-plugin-ssh/src/node/{host-drafts,public-keys,readiness}.ts`、`src/surface/{SshSettings,SshKeySetup}.tsx`、`test/node/public-keys.test.ts`；未来传输与执行适配本期不接线。UX：Q2-56，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G66 本地文档制作与邮件预览
 
@@ -249,7 +249,7 @@ interface OpenTargetPort {
 
 **接口与验收**：`document-draft.create/update/preview/save`，render peers，publish 使用 expectedRevision/requestId。① 生成取消后保留手工编辑且不发布迟到文件；② 目录授权后被替换阻断保存；③ 重名文件默认不覆盖；④ 无渲染器仍可存源文件；⑤ 预览不能发起任意网络/脚本；⑥ 更新正文使旧预览不可当作当前稿。
 
-**实现任务/拟文件**：制作插件 `src/node/{draft-store,render-peer,atomic-publish}.ts`、`src/surface/DocumentWorkshop.tsx`；渲染 owner 增加必要的 peer-only 资源返回；`test/node/{publish-conflict,render-cancel}.test.ts`。UX：Q2-66D，`ux/document-workshop.html`。
+**实现任务/拟文件**：制作插件 `src/node/{draft-store,render-peer,atomic-publish}.ts`、`src/surface/DocumentWorkshop.tsx`；渲染 owner 增加必要的 peer-only 资源返回；`test/node/{publish-conflict,render-cancel}.test.ts`。UX：Q2-66D，[真实组件 gallery 初稿](ux/index.md)。
 
 ### G66-M 邮件预览与本机草稿
 
@@ -263,7 +263,7 @@ interface OpenTargetPort {
 
 **失败/取消/恢复/降级**：保存冲突保留当前编辑并展示合并入口；切账号隔离旧卡/订阅；取消编辑不发送。本期可复制草稿正文到系统邮件应用，自行操作，界面不记录发送成功。附件格式/大小/HTML 净化需实施专项确认，未确认部分不显示无效动作。
 
-**接口与验收**：`mail-draft.list/read/save`、`mail-provider.availability`；未来 `mail-provider.preview/send` 由邮件 owner 提供，审批另行进入真实授权路径。① 本机保存无网络；② 缺账号时发送不可用且草稿保留；③ 切用户不展示上个用户草稿；④ superseded 引用不能越账号；⑤ draft CAS 冲突不覆盖。拟文件：既有邮件能力中 `src/local-drafts.ts`、`src/surface/MailPreview.tsx`、`test/local-drafts.test.ts`（实际包内路径实施前确认）。UX：Q2-66M，`ux/mail-draft.html`。
+**接口与验收**：`mail-draft.list/read/save`、`mail-provider.availability`；未来 `mail-provider.preview/send` 由邮件 owner 提供，审批另行进入真实授权路径。① 本机保存无网络；② 缺账号时发送不可用且草稿保留；③ 切用户不展示上个用户草稿；④ superseded 引用不能越账号；⑤ draft CAS 冲突不覆盖。拟文件：既有邮件能力中 `src/local-drafts.ts`、`src/surface/MailPreview.tsx`、`test/local-drafts.test.ts`（实际包内路径实施前确认）。UX：Q2-66M，[真实组件 gallery 初稿](ux/index.md)。
 
 ## G68 从会话或本地来源整理技能、审查与应用
 
@@ -295,7 +295,7 @@ type ProposalFiles = readonly { path: string; body: string; digest: string }[];
 
 **行为验收**：① 来源范围之外的消息不进入模型请求；② 模型产出路径穿越/符号链接被拒；③ 审阅后提案改动使 apply 失败；④ 目标被外部修改触发 conflict 且原数据不变；⑤ 文件发布/登记故障回滚且重启可恢复；⑥ 双击应用只一个回执；⑦ 放弃清理提案、保留来源和目标；⑧ 卸载技能 owner 后不跨边界写目标；⑨ 重启中断生成不重放、待审提案仍可读。
 
-**实现任务/拟文件**：新 `packages/topos-plugin-learning/src/{control,proposal-store,source-snapshot,proposal-validation}.ts`、`src/node/generation.ts`、`src/surface/LearningReview.tsx`；技能 owner `src/{proposal-control,proposal-transaction,proposal-recovery}.ts`；镜像 `test/{proposal-cas,proposal-rollback,reviewed-set}.test.ts`。UX：Q2-68，`ux/skill-learning.html`。
+**实现任务/拟文件**：新 `packages/topos-plugin-learning/src/{control,proposal-store,source-snapshot,proposal-validation}.ts`、`src/node/generation.ts`、`src/surface/LearningReview.tsx`；技能 owner `src/{proposal-control,proposal-transaction,proposal-recovery}.ts`；镜像 `test/{proposal-cas,proposal-rollback,reviewed-set}.test.ts`。UX：Q2-68，[真实组件 gallery 初稿](ux/index.md)。
 
 ## 分期任务、验证与交付回执
 

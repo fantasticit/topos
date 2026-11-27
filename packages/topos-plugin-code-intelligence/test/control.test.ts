@@ -60,6 +60,9 @@ it('仅使用本机已安装服务完成代码查询，并回收执行附件', a
     enabled: true,
     expectedRevision: 0,
   });
+  expect(
+    await codeControl.handle(context, 'code-intelligence.probe', { workspaceId: 'w' }),
+  ).toMatchObject({ document: { revision: 1, value: { enabled: true } } });
   const result = (await codeControl.handle(context, 'code-intelligence.quick-info', {
     workspaceId: 'w',
     path: 'main.ts',
