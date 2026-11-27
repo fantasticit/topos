@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 
 import { type DiagnosticsPort } from '@/features/diagnostics/model/index.js';
+import type { SystemPort } from '@/features/diagnostics/index.js';
 import { type ArchivedPort } from '@/features/archived/model/index.js';
 import { saveAppShortcuts } from '@/features/preferences/data/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -108,6 +109,7 @@ export function settingsPanelPropsOf(
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
+    readonly system?: SystemPort | undefined;
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
@@ -120,6 +122,7 @@ export function settingsPanelPropsOf(
   const port = shell.diagnostics;
   return {
     initialSection: state.settingsSection,
+    system: shell.system,
     initialPane: state.settingsPane ?? 'user',
     dispatch,
     appShortcuts: state.appShortcuts,

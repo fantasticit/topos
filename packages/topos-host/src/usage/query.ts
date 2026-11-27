@@ -1,4 +1,5 @@
 import type { TokenTotals } from '@topos/core/observability';
+import { createHash } from 'node:crypto';
 import type { ToposHost } from '../host.js';
 import { listAllSessions, readSessionRecords, isDerivedSessionId } from '../session-logs.js';
 import { HostError } from '../errors.js';
@@ -187,4 +188,14 @@ export async function exportUsage(
       });
   }
   return snapshot.exported;
+}
+
+/** 浏览器下载只读取既有快照，不创建新的筛选或取得宿主写路径权限。 */
+export function usageExportPreview(host: ToposHost, snapshotId: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const text = usageCsv(storeOf(host).get(signal ?? host, snapshotId).rows);
+  if (Buffer.byteLength(text) > 8 * 1024 * 1024) {
+    throw new HostError('USAGE_EXPORT_TOO_LARGE', '导出内容超过上限。请缩小统计范围后重试。');
+  }
+  return { fileName: 'usage.csv', text, sha256: createHash('sha256').update(text).digest('hex') };
 }

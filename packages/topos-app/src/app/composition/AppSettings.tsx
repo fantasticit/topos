@@ -1,6 +1,14 @@
 import { SettingsShell } from './SettingsShell.js';
+import { useMemo, useCallback } from 'react';
+import { SYSTEM_SETTINGS_PAGES } from './system-settings-pages.js';
+import {
+  StorageDiagnosticsEntry,
+  SystemSettingsProvider,
+  type SystemPort,
+} from '@/features/diagnostics/index.js';
 import {
   mergeSettingsPages,
+  defineSettingsPages,
   useSettingsPages,
   type SettingsPageRegistration,
 } from './settings-registry.js';
@@ -101,6 +109,7 @@ export function AppSettings(props: {
   initialPane?: SettingsPane;
   initialSection?: string | undefined;
   pages?: readonly SettingsPageRegistration[];
+  system?: SystemPort | undefined;
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
   dispatch: (action: AppAction) => void;
@@ -157,8 +166,30 @@ export function AppSettings(props: {
   pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
   const open = props.open !== false;
+  const { system, dispatch } = props;
+  const systemSources = useMemo(() => props.modelChannels ?? [], [props.modelChannels]);
+  const systemTasks = useMemo(
+    () =>
+      (props.replaySessions ?? []).map((one) => ({ ...one, workspaceId: props.workspaceId ?? '' })),
+    [props.replaySessions, props.workspaceId],
+  );
+  const openSystemTask = useCallback(
+    async (task: { workspaceId: string; sessionId: string }) => {
+      await system?.request('workspace.select', { workspaceId: task.workspaceId });
+      dispatch({ type: 'workspace', workspaceId: task.workspaceId });
+      dispatch({ type: 'select-session', sessionId: task.sessionId });
+      dispatch({ type: 'close-settings' });
+    },
+    [system, dispatch],
+  );
   const contributed = useSettingsPages();
-  const pages = mergeSettingsPages(props.pages ?? contributed);
+  const supplied = props.pages ?? contributed;
+  const pages = mergeSettingsPages(
+    defineSettingsPages(
+      SYSTEM_SETTINGS_PAGES.filter((page) => !supplied.some((one) => one.id === page.id)),
+      supplied,
+    ),
+  );
   const navSections = settingsNavOf(
     availablePanes(props),
     pluginSettingsPanesOf(props.pluginCatalog ?? []),
@@ -176,44 +207,55 @@ export function AppSettings(props: {
       : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <SettingsShell
-      open={open}
-      tab={pane}
-      section={props.initialSection}
-      nav={navSections}
-      pages={pages}
-      onPick={pick}
-      onClose={close}
-      notice={notice}
-      actions={
-        config === undefined ? null : (
-          <Button
-            onClick={() =>
-              props.dispatch({
-                type: 'open-plugin-config',
-                pluginId: config.pluginId,
-                returnSettings: { pane, title: current?.title ?? config.title },
-              })
-            }
-          >
-            插件配置
-          </Button>
-        )
-      }
-      renderPage={(tab) => (
-        <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
-      )}
-      retained={
-        <RetainedSettingsSurfaces
-          open={open}
-          nav={navSections}
-          pane={pane}
-          catalog={props.pluginCatalog ?? []}
-          platform={props.pluginPlatform ?? {}}
-          onDismiss={close}
-        />
-      }
-    />
+    <SystemSettingsProvider
+      enabled={open}
+      port={props.system}
+      sources={systemSources}
+      tasks={systemTasks}
+      openTask={openSystemTask}
+    >
+      <SettingsShell
+        open={open}
+        tab={pane}
+        section={props.initialSection}
+        nav={navSections}
+        pages={pages}
+        onPick={pick}
+        onClose={close}
+        notice={notice}
+        actions={
+          <>
+            <StorageDiagnosticsEntry visible={open && pane === 'storage'} />
+            {config === undefined ? null : (
+              <Button
+                onClick={() =>
+                  props.dispatch({
+                    type: 'open-plugin-config',
+                    pluginId: config.pluginId,
+                    returnSettings: { pane, title: current?.title ?? config.title },
+                  })
+                }
+              >
+                插件配置
+              </Button>
+            )}
+          </>
+        }
+        renderPage={(tab) => (
+          <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+        )}
+        retained={
+          <RetainedSettingsSurfaces
+            open={open}
+            nav={navSections}
+            pane={pane}
+            catalog={props.pluginCatalog ?? []}
+            platform={props.pluginPlatform ?? {}}
+            onDismiss={close}
+          />
+        }
+      />
+    </SystemSettingsProvider>
   );
 }
 

@@ -232,3 +232,19 @@ export function discardDiagnostics(host: ToposHost, snapshotId: string, signal?:
   storeOf(host).discard(signal ?? host, snapshotId);
   return { discarded: true };
 }
+
+/** 下载桥只交付仍有效的同连接快照；浏览器不能绕过贡献换代与摘要校验。 */
+export function diagnosticExportPreview(
+  host: ToposHost,
+  snapshotId: string,
+  sha256: string,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const snapshot = storeOf(host).get(signal ?? host, snapshotId);
+  if (snapshot.sha256 !== sha256) {
+    throw new HostError('DIAGNOSTIC_HASH_MISMATCH', '诊断预览已变化。请重新准备报告。');
+  }
+  snapshot.assertCurrent();
+  return { fileName: 'diagnostics.json', text: snapshot.text, sha256: snapshot.sha256 };
+}

@@ -1,12 +1,13 @@
 import type { ToposHost } from './host.js';
 import { requiredString } from './json-rpc.js';
 import { onlyKeys } from './local-document.js';
-import { queryUsage, exportUsage } from './usage/query.js';
+import { queryUsage, exportUsage, usageExportPreview } from './usage/query.js';
 import { usageQueryOf } from './usage/filter.js';
 import {
   prepareDiagnostics,
   exportDiagnostics,
   discardDiagnostics,
+  diagnosticExportPreview,
 } from './diagnostics/snapshot.js';
 import { diagnosticSelectionOf } from './diagnostics/selection.js';
 import { diagnosticSources } from './diagnostics/sources.js';
@@ -38,6 +39,17 @@ function checked(params: Record<string, unknown>, allowed: readonly string[]) {
   return params;
 }
 export const S9_METHODS: Readonly<Record<string, Method>> = {
+  'diagnostics.export-preview': (host, params, signal) => {
+    checked(params, ['snapshotId', 'sha256']);
+    return diagnosticExportPreview(
+      host,
+      requiredString(params, 'snapshotId'),
+      requiredString(params, 'sha256'),
+      signal,
+    );
+  },
+  'usage.export-preview': (host, params, signal) =>
+    usageExportPreview(host, requiredString(checked(params, ['snapshotId']), 'snapshotId'), signal),
   'diagnostics.sources': (host, params) => {
     checked(params, []);
     return diagnosticSources(host);

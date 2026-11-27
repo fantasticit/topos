@@ -108,7 +108,7 @@ export function SettingsShell(props: SettingsShellProps) {
           </header>
           <nav className={styles.nav} aria-label="设置栏目">
             {props.nav.map((group) => (
-              <div className={styles.navSection} key={group.id}>
+              <div className={styles.navSection} key={group.id} data-settings-group={group.id}>
                 <h2 className={styles.navGroup}>{group.title}</h2>
                 {group.items
                   .filter((item) =>

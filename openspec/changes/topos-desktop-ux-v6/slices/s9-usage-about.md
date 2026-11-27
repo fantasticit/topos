@@ -77,3 +77,69 @@ pnpm --filter @topos/host exec vitest run test/s9-rpc.test.ts test/usage test/di
 - 真机待验证：macOS/Windows保存取消、冲突/拒写、硬链接发布支持、打开日志位置、真实应用版本与许可资源、异常退出交接；18场景亮暗/窄窗、键盘、减少动态效果与减少透明。未运行桌面构建或真机验收。
 
 指挥无需新增产品口径裁决；需在汇聚时接入上述唯一owner接口、合并协议次版本，并由S6确认首个安全贡献注册的接线时点。若要求不受清理影响的永久用量账本或实际安装，仍属另行裁决范围。
+
+## 第二阶段 B：界面与接线
+
+本节更新阶段A的待续状态。已按用户指定重新确认design边界，读取S1a接口/token映射，使用impeccable和React性能规范。对照18个场景的亮暗图及原型源码；没有搬入金额、版本、设备、任务或诊断编号样本。
+
+### 场景实施
+
+| 场景         | 已接通的页面/入口                                 | 真实数据及裁决适配                                                                                                                                                            |
+| ------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29、110      | 帮助页、开始使用指南                              | 三组真实入口；四步指南不写偏好。打开帮助不隐式自检，只有明确选择自检才进入原诊断页。                                                                                          |
+| 30、111      | 关于、版本与许可                                  | 实际品牌资产；应用版本沿现有原生版本API，宿主版本走about.read。读不到明确缺席，不显示候选版本。                                                                               |
+| 99、163、164 | 存储页标题栏“导出诊断”、关于/帮助中的同一诊断流程 | 来源选择→真实安全预览→摘要验证→本机下载；上传入口明确未连接、无编号，不能通过参数制造成功。                                                                                   |
+| 139、140     | 用量、用量历史、运行详情与任务定位                | 四项token、总量/缓存率、日期/来源/模型/任务筛选；冻结分页、当前页搜索、整份筛选CSV。未知、空、无结果、读取失败分别呈现。任务按工作区/会话二元身份定位，不按数组下标保存范围。 |
+| 144、168     | 远程连接、来源范围草稿                            | 无设备、不开放访问；只编辑当前用户的真实来源范围。保存使用编辑起点revision，冲突保留输入。                                                                                    |
+| 145、170     | 共享任务、本机草稿集合与范围编辑                  | 真实任务目录、只读意图与1/7天期望；无链接/倒计时/远程授权。结果引用缺能力时不包含。目录重排不改变所选任务。                                                                   |
+| 161          | 运行组件版本                                      | 只读实际清单/探测结果，缺项保留，不做版本切换器。                                                                                                                             |
+| 162          | 本地更新准备                                      | 读取实际准备记录、支持撤销；选择授权/可信验证/安装器缺席均明确阻断，没有模拟检查或安装成功。原生选择桥未接，见未完成项。                                                      |
+| 165、166     | 日志设置、日志位置                                | 保存后重新读取实际期望/生效状态，失败保留旧值；真实位置可选中或复制。缺可靠异常桥不允许启用。已接最小异常标记提示与清除，仍手动预览。                                         |
+| 167          | 许可与来源、离线长文阅读                          | 直接打包S1a实际字体的三份OFL正文，并合并宿主许可贡献；发行目录缺项不报告完整。品牌来源不推断额外授权。                                                                        |
+
+以上为代码与入口实施清单，**未宣称18场景已经通过亮暗截图、窄窗或原生设备验收**。
+
+### S1a消费与公共变化
+
+- 注册唯一入口：`packages/topos-app/src/app/composition/system-settings-pages.ts::SYSTEM_SETTINGS_PAGES`，通过 `defineSettingsPages` 声明usage/usage-history/help/about/remote/shared，`AppSettings`合并并替换同id占位；外部显式注册仍可覆盖默认声明。没有导入时注册全局表。
+- 设置、集合、表单、切换、按钮、编辑浮层均消费S1a公开原语；只在本片用 `AppModal` 薄封装只读内容浮层，保持同一AppOverlay所有者。亮暗与实底使用主题token；CSS在640px以下换行、收窄表格，并让长任务标题换行。没有新动效，不改背景真相。
+- 最小兼容补丁：`SettingsShell`原导航组补回 `data-settings-group={group.id}`。关联的既有安全页用例证明该定位点被消费；只恢复真实分组属性，没有修改安全测试或守卫。
+- 前端公开口：`features/diagnostics/data/index.ts` 导出 `createSystemPort(bridge): SystemPort`。同连接身份稳定；连接关闭停止下载发布。`use-settings-ports → settings-panel → AppSettings.system → SystemSettingsProvider` 是真实调用链，未把页面UI从端口模块提前载入。
+- 页面请求按连接、方法、筛选与代次隔离；同范围刷新失败保留旧值，换范围不把旧数据放进新范围。隐藏页暂停读取；独立草稿编辑器隐藏后保留本窗口输入，保留编辑起点revision。
+- 新增只读RPC：`usage.export-preview({snapshotId})`、`diagnostics.export-preview({snapshotId,sha256})`，回 `{fileName,text,sha256}`。从既有同连接快照读字节；诊断再次核对过期/摘要/贡献代际，CSV限制8 MiB。参数拒绝路径及未知字段，没有创建宿主任意文件写入权限。
+- 浏览器下载在SHA-256一致后发布Blob，随后释放临时地址。提示仅说明已交给当前窗口下载，不伪造宿主落盘回执。原有原生目标令牌导出端口保留；新入口的调用者位于本片UI，并有控制面与字节验证用例。
+- S8可消费公开 `StorageDiagnosticsEntry` 或同一诊断浮层；当前99入口由设置标题栏挂载。汇聚时若S8正文已挂同入口，保留一个位置，避免重复。
+
+### 本轮验证与变异
+
+已补真实行为用例：连接变化后的诊断准备恢复、迟到结果隔离、刷新失败保留、设置页注册接线、打开帮助不触发网络自检、编辑修订冲突保留、任务重排归属、正确字节下载/取消/摘要拒绝、下载时的连接/贡献代际校验。不以文案/颜色断言验收界面。
+
+```sh
+pnpm --filter @topos/app exec vitest run test/features/diagnostics test/app/composition/settings-registration.test.tsx test/integration/use-security.test.tsx
+# 最终7个文件13条通过；含旧桥注入缺closed时的兼容回归
+pnpm --filter @topos/app exec vitest run test/features/security/ui/security-center.test.tsx
+# 关联安全页17条已通过；未改安全页测试
+pnpm --filter @topos/host exec vitest run test/diagnostics/download-preview.test.ts test/diagnostics/snapshot.test.ts test/usage/download-preview.test.ts test/usage/query.test.ts test/s9-rpc.test.ts
+# 5个文件10条通过
+pnpm --filter @topos/app typecheck
+pnpm --filter @topos/app lint
+pnpm --filter @topos/host typecheck
+pnpm --filter @topos/host lint
+# 四项均退出0；依赖缺产物时已先build ui及plugin-ui-api的工作区依赖
+```
+
+下载入口的Red均先以UNKNOWN_METHOD失败，再接入真实控制面通过。连接切换用例先复现旧请求让新准备按钮持续忙碌，修复后通过。请求代次守卫手工变异（成功回调条件由 `id === generation.current` 改为 `id > 0`）使迟到结果用例失败1条，已逐字节恢复；`cmp`退出0，SHA-256为 `da6ae064a58ed828ca113b48e25c7aa544c56a934c79e841e2e8973ad1189fde`，恢复后上述13条通过。本轮前端定向与关联回归共30条、宿主10条通过。
+
+最终文档更新后执行Sumi检查，检查编号及结果见最终交付消息；不以阶段A或本轮中途的检查替代最终结果。
+
+Impeccable机械扫描执行一次，新UI没有发现阻断；仅报告未修改的旧 `profile-center.module.css` 中2px圆角建议，未扩展修复范围。
+
+### 环境证据与尚未完成
+
+- 已提供真实组件断线夹具：`packages/topos-app/test/s9-settings-preview.html`，可在正常开发环境访问并带 `pane`/`scheme` 参数。夹具不注入样本数据。为适应沙箱，另用现有esbuild生成临时单文件预览，不新增依赖。
+- 本机监听探针仍返回EPERM。Ego首次打开临时预览成功，观察到真实设置导航、关于内容、禁用项与后台断线反馈；随后截图启动报“Failed to start ego lite / default agent sandbox”。没有提升权限或反复重试，没有生成/冒充产品截图。
+- **待真机/浏览器图形复验**：18场景亮暗、580px及长标题、嵌套Esc/焦点归还、减少透明/减少动态、真实应用版本、日志复制、下载取消/拒写/文件内容，以及跨工作区任务定位。DOM与Vitest证据不能替代这些验证。
+- **仍缺共享owner能力**：原生文件选择/目标授权、可信验证与安装器、系统日志打开桥及可靠异常观测；因此162不能实际选择并检查本地安装包，166只提供真实路径与复制，不假称已打开目录。需要S1b/原生owner接入后继续。
+- 最近错误安全投影及首个插件安全贡献仍未注册，缺席时显示真实缺项；S6业务/manifest未由本片接管。S2标题reader/S7忙碌owner未合入前继续沿现有公开目录消费，不重做其规则。
+
+没有新增依赖、修改lockfile、提交或推送；没有修改其他切片spec，也没有放宽守卫。指挥需协调上述原生/贡献接线与设备验收，无新增产品口径裁决。
