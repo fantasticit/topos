@@ -89,7 +89,8 @@
   "plugins": {
     "updater": {
       "pubkey": "",
-      "endpoints": []
+      "endpoints": [],
+      "windows": { "installMode": "passive" }
     }
   }
 }

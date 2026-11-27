@@ -72,6 +72,9 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
+#[path = "online-update.rs"]
+mod online_update;
+
 use tauri::path::BaseDirectory;
 use tauri::{
   menu::{Menu, MenuItem},
@@ -112,6 +115,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "pick_file",
   "pick_upload_files",
   "check_update",
+  "desktop_update",
   "host_port",
   "mint_ticket",
   "open_external",
@@ -794,9 +798,13 @@ async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn check_update() -> Result<bool, String> {
-  Ok(false)
+async fn check_update(app: AppHandle) -> Result<bool, String> {
+  let state = online_update::command(app, "check".into(), None).await?;
+  if state["phase"] == "failed" { return Err(state["error"].as_str().unwrap_or("更新检查未完成，请重试。").into()); }
+  Ok(matches!(state["phase"].as_str(), Some("available" | "ready")))
 }
+#[tauri::command]
+async fn desktop_update(app: AppHandle, action: String, enabled: Option<bool>) -> Result<serde_json::Value, String> { online_update::command(app, action, enabled).await }
 
 /// 捆绑进包里的那个 Node。
 ///
@@ -1978,7 +1986,8 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
   let summary = MenuItem::with_id(app, "summary", "任务摘要", true, None::<&str>)?;
   let open = MenuItem::with_id(app, "open", "打开梅莉", true, None::<&str>)?;
   let quit = MenuItem::with_id(app, "quit", "退出梅莉", true, None::<&str>)?;
-  let menu = Menu::with_items(app, &[&summary, &open, &quit])?;
+  let update = MenuItem::with_id(app, "update", "检查更新…", true, None::<&str>)?;
+  let menu = Menu::with_items(app, &[&summary, &open, &update, &quit])?;
   let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("梅莉");
   let theme = app.get_webview_window("main").and_then(|window| window.theme().ok()).unwrap_or(tauri::Theme::Light);
   tray = tray.icon(tray_icon::image(theme)).icon_as_template(cfg!(target_os = "macos"));
@@ -1986,6 +1995,7 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
     .on_menu_event(|app, event| match event.id().as_ref() {
       "summary" => { if let Err(error) = summary_window::open(app) { eprintln!("摘要窗口未能打开：{error}"); } },
       "open" => show_main_window(app.clone()),
+      "update" => { show_main_window(app.clone()); online_update::menu_check(app.clone()); },
       "quit" => quit_app(app),
       _ => {}
     })
@@ -2030,6 +2040,7 @@ pub fn run() {
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(Daemon::default())
+    .manage(online_update::OnlineUpdate::default())
     /*
      * **插件前端资源的自定义协议。**
      *
@@ -2075,6 +2086,7 @@ pub fn run() {
       pick_file,
       pick_upload_files,
       check_update,
+      desktop_update,
       host_port,
       mint_ticket,
       open_external,
@@ -2089,6 +2101,11 @@ pub fn run() {
       set_window_theme
     ])
     .setup(|app| {
+      std::env::set_var("TOPOS_DESKTOP_VERSION", app.package_info().version.to_string());
+      if let Ok(directory) = app.path().download_dir() {
+        std::env::set_var("TOPOS_DOWNLOAD_DIRECTORY", directory);
+      }
+      online_update::start(app.handle().clone());
       let _ = INVOKE_ALLOWLIST;
       log_line(app.handle(), "[启动] 壳开始装配窗口");
       #[cfg(target_os = "windows")]

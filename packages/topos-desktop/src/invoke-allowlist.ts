@@ -45,6 +45,7 @@ export const INVOKE_ALLOWLIST = [
   'pick_file',
   'pick_upload_files',
   'check_update',
+  'desktop_update',
   'host_port',
   'mint_ticket',
   'open_external',

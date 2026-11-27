@@ -12,7 +12,7 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
   tauri::async_runtime::spawn(async move {
     // 位置元数据尽力写入；服务失联不能使退出检查无限等待。
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), super::content_placement::flush(&app)).await;
-    if let Err(message) = guarded_exit(&app, restart, false).await {
+    if let Err(message) = guarded_exit(&app, restart, false, false).await {
       let _ = app.emit("desktop-lifecycle-blocked", &message);
       super::show_main_window(app.clone());
       let state = control_call(&app, "desktop.lifecycle.inspect", json!({})).await.ok();
@@ -30,7 +30,7 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
           .blocking_show()
       }).await.unwrap_or(false);
       if chosen && discard {
-        if let Err(message) = guarded_exit(&app, restart, true).await {
+        if let Err(message) = guarded_exit(&app, restart, true, false).await {
           // 二次检查可能发现刚开始的任务；不复用用户对草稿的同意去结束任务。
           let dialog_app = app.clone();
           let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -46,13 +46,20 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
   });
 }
 
+pub(super) async fn install_update(app: &AppHandle) -> Result<(), String> {
+  if CHECKING.swap(true, Ordering::SeqCst) { return Err("另一退出检查正在进行，请稍后重试。".into()); }
+  let result = guarded_exit(app, true, false, true).await;
+  CHECKING.store(false, Ordering::SeqCst);
+  result
+}
+
 fn only_drafts(state: &Value) -> bool {
   state.get("blockers").and_then(Value::as_array).is_some_and(|items| {
     !items.is_empty() && items.iter().all(|item| item.as_str() == Some("dirty"))
   })
 }
 
-async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool) -> Result<(), String> {
+async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, update: bool) -> Result<(), String> {
   let session = super::session_of(app).ok_or("后台连接不可用，请恢复连接后重试。")?;
   let mut request = format!("ws://127.0.0.1:{}/control", session.port)
     .into_client_request().map_err(|_| "无法建立退出检查通道。")?;
@@ -87,6 +94,13 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool) -> R
     if tauri::async_runtime::spawn_blocking(move || super::shutdown_from(&owned)).await.is_err() {
       if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
       return Err("后台服务交接未完成，应用已保留。请重新连接后重试。".into());
+    }
+    if update {
+      if let Err(error) = super::online_update::install_staged(app) {
+        if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
+        super::show_main_window(app.clone());
+        return Err(error);
+      }
     }
     app.restart();
   } else {

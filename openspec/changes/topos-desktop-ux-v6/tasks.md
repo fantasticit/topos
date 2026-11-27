@@ -1,0 +1,7 @@
+## R8d 需要用户执行
+
+- 在安全目录生成签名密钥（不要在仓库内生成）：`pnpm --filter topos-desktop exec tauri signer generate -w /安全目录/topos-updater.key`。妥善保存口令及私钥。
+- 将私钥文件内容设置为仓库 Actions secret `TAURI_SIGNING_PRIVATE_KEY`，口令设置为 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`；将 `.pub` 文件内容设置为仓库 Actions variable `TAURI_SIGNING_PUBLIC_KEY`。例如：`gh secret set TAURI_SIGNING_PRIVATE_KEY < /安全目录/topos-updater.key`、`gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`gh variable set TAURI_SIGNING_PUBLIC_KEY < /安全目录/topos-updater.key.pub`。
+- 发版先核对版本与标签一致，使用原有 desktop-release 工作流。有私钥时四个平台均需产生签名和 updater 元数据；本机签名构建先运行 `node packages/topos-desktop/scripts/updater-release.mjs configure`，再给 `tauri build` 加 `--config .build-stamps/updater.conf.json`。不要提交生成配置。
+- 已安装的旧版本没有公钥，仍走普通安装包路径。先手动安装包含公钥的版本，之后才能使用签名更新。v0.0.9 的普通包下载与校验需要指挥在真机联网验收。
+- 指挥编译核验 Rust 更新命令、macOS/Windows 系统空闲查询、生命周期交接后安装与失败恢复；分别核对亮暗/窄窗、菜单入口、B 下载目录与校验失败删除、A 验签失败阻断和有运行任务/未保存内容时阻断重启。
