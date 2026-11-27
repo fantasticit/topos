@@ -137,3 +137,22 @@ describe('插件安装取消互斥', () => {
     expect(flow.getSnapshot().phase).toBe('idle');
   });
 });
+
+it('更新与卸载沿用冻结候选确认，排队操作可以撤销', async () => {
+  const call = vi.fn(async (method: string) => {
+    if (method.endsWith('inspect')) {
+      return preview;
+    }
+    return { ...receipt, phase: method.endsWith('cancel') ? 'cancelled' : 'queued' };
+  });
+  const flow = new PluginInstallFlow({ call });
+  await flow.inspect('/tmp/update.zip', 'upgrade');
+  expect(call).toHaveBeenCalledWith('plugin.upgrade.inspect', { source: '/tmp/update.zip' });
+  await flow.confirm();
+  expect(flow.getSnapshot().receipt?.phase).toBe('queued');
+  await flow.cancel();
+  expect(call).toHaveBeenCalledWith('plugin.install.cancel', { operationId: 'candidate-1' });
+  expect(flow.getSnapshot().phase).toBe('idle');
+  await flow.inspect('fixture-extension', 'uninstall');
+  expect(call).toHaveBeenCalledWith('plugin.uninstall.inspect', { pluginId: 'fixture-extension' });
+});

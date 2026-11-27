@@ -26,6 +26,8 @@ export function TaskActions({
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [latestTitle, setLatestTitle] = useState('');
+  const [useDefaultExport, setUseDefaultExport] = useState(true);
+  const [exported, setExported] = useState(false);
   const [attachments, setAttachments] = useState(true);
   const params = { workspaceId: runtime.workspaceId, sessionId };
   const rename = async (preserveDraft = false) => {
@@ -79,6 +81,7 @@ export function TaskActions({
       >
         <ActionButton emphasis="icon" aria-label="任务操作" icon={<DotsThree />} />
       </AnchoredMenu>
+      {exported && dialog === '' ? <p role="status">任务文件已保存到设置中的导出位置。</p> : null}
       {error && dialog === '' ? (
         <div role="alert" className={styles.error}>
           {error}
@@ -114,6 +117,19 @@ export function TaskActions({
         onClose={() => setDialog('')}
         submitLabel="导出文件"
         onSubmit={async () => {
+          setExported(false);
+          if (useDefaultExport) {
+            const result = (await operation('task.export.save-default', {
+              includeAttachments: attachments,
+            })) as { state: string };
+            if (result.state === 'exported') {
+              setExported(true);
+              return;
+            }
+            if (result.state !== 'destination-required') {
+              throw new Error('导出结果无法确认，请核对导出位置。');
+            }
+          }
           const content = (await operation('task.export', {
             includeAttachments: attachments,
           })) as string;
@@ -121,6 +137,13 @@ export function TaskActions({
         }}
       >
         <p>导出内容包含任务历史正文。旧权限与运行进程不会导出。</p>
+        <Checkbox
+          checked={useDefaultExport}
+          onChange={(event) => setUseDefaultExport(event.target.checked)}
+        >
+          保存到默认导出位置
+        </Checkbox>
+        <p>未设置默认位置时，将打开文件保存窗口。</p>
         <Checkbox checked={attachments} onChange={(event) => setAttachments(event.target.checked)}>
           包含附件内容
         </Checkbox>

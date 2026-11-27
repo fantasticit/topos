@@ -1,3 +1,4 @@
+import { UsageHistoryOverview } from './UsageHistoryOverview.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { useState } from 'react';
 import {
@@ -160,6 +161,21 @@ export function UsageCenter(props: SystemPageProps) {
       </section>
       <section data-settings-section="history" tabIndex={-1}>
         <h2>历史</h2>
+        {data?.history ? (
+          <UsageHistoryOverview
+            history={{
+              ...data.history,
+              days: data.history.days.map((day) => ({
+                ...day,
+                models: day.models.map((model) => ({
+                  ...model,
+                  sourceTitle: access.sources.find((one) => one.id === model.sourceKey)
+                    ?.displayName,
+                })),
+              })),
+            }}
+          />
+        ) : null}
         {
           <CollectionShell
             title="本机记录"

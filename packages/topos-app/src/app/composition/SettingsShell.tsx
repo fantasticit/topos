@@ -171,6 +171,7 @@ export function SettingsShell(props: SettingsShellProps) {
               ref={content}
               onScroll={(event) => scroll.current.set(props.tab, event.currentTarget.scrollTop)}
               data-settings-scroll
+              tabIndex={-1}
             >
               {shownPages
                 .filter((tab) =>
@@ -244,10 +245,12 @@ function useSettingsFocus(
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // 首焦点进入搜索，不将返回按钮呈现为默认操作。
-    content.current
-      ?.closest('section[data-settings-shell]')
-      ?.querySelector<HTMLElement>('input[type="search"]')
-      ?.focus();
+    if (openOverlayCount() === 0) {
+      content.current
+        ?.closest('section[data-settings-shell]')
+        ?.querySelector<HTMLElement>('input[type="search"]')
+        ?.focus();
+    }
     const onKey = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||

@@ -17,6 +17,20 @@ export interface UsageHistoryRow {
   requests: number | null;
 }
 export interface UsagePage {
+  history?: {
+    coverage: { basis: 'retained-events'; unknownRuns: number; unknownDates: number };
+    days: {
+      day: string;
+      unknownRuns: number;
+      models: {
+        model: string | null;
+        sourceKey: string | null;
+        sourceTitle?: string | undefined;
+        tokens: UsageTokens;
+      }[];
+    }[];
+    streak: { current: number; longest: number };
+  };
   snapshotId: string;
   generatedAt: number;
   rows: UsageHistoryRow[];

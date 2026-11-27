@@ -1,3 +1,6 @@
+import { PluginDeclarations } from './PluginDeclarations.js';
+import { PluginInstallDialog } from './PluginInstallDialog.js';
+import type { PluginPackageAction } from '@/features/capabilities/model/plugin-management.js';
 import { PuzzlePiece } from '@phosphor-icons/react';
 import { ActionButton, ChoiceStrip, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useCallback, useState } from 'react';
@@ -5,26 +8,9 @@ import { usePluginResource } from '@/features/capabilities/application/use-plugi
 import type {
   PluginDetail,
   PluginManagementBridge,
-  PluginDeclarationSummary,
 } from '@/features/capabilities/model/plugin-management.js';
 import styles from './plugin-management.module.css';
 
-export function PluginDeclarations({ value }: { readonly value: PluginDeclarationSummary }) {
-  return (
-    <SettingsGroup title="声明的能力" description="清单声明不代表已授予运行或资源访问权限。">
-      <SettingsRow title="工具与操作">
-        <span>
-          {value.tools} 项工具 · {value.controls} 项操作
-        </span>
-      </SettingsRow>
-      {value.surfaces.map((surface, index) => (
-        <SettingsRow key={`${surface.slot}-${index}`} title={surface.title}>
-          {null}
-        </SettingsRow>
-      ))}
-    </SettingsGroup>
-  );
-}
 export function PluginDetailPage(props: {
   readonly pluginId: string;
   readonly bridge: PluginManagementBridge | undefined;
@@ -36,6 +22,7 @@ export function PluginDetailPage(props: {
     [props.bridge, props.pluginId],
   );
   const resource = usePluginResource(props.bridge === undefined ? undefined : load);
+  const [action, setAction] = useState<PluginPackageAction>();
   const [tab, setTab] = useState('introduction');
   if (resource.status === 'loading') {
     return <p role="status">正在读取插件详情…</p>;
@@ -92,7 +79,28 @@ export function PluginDetailPage(props: {
           { id: 'permissions', label: '权限' },
         ]}
       />
-      {tab === 'updates' ? <p role="status">更新服务尚未连接，暂无可用的版本历史。</p> : null}
+      {tab === 'updates' ? (
+        <>
+          <p role="status">在线更新未连接。可检查本机发行包，维护期间会重新核对依赖与运行状态。</p>
+          {detail.source === 'local' ? (
+            <div className={styles.actions}>
+              <ActionButton onClick={() => setAction('upgrade')}>从本机包更新</ActionButton>
+              <ActionButton onClick={() => setAction('uninstall')}>卸载插件</ActionButton>
+            </div>
+          ) : (
+            <p>随应用提供的内容请通过应用更新维护。</p>
+          )}
+        </>
+      ) : null}
+      {action && props.bridge ? (
+        <PluginInstallDialog
+          bridge={props.bridge}
+          action={action}
+          target={action === 'uninstall' ? detail.id : undefined}
+          onClose={() => setAction(undefined)}
+          onChanged={() => void resource.refresh()}
+        />
+      ) : null}
       {tab === 'permissions' ? (
         <p role="status">当前仅能查看清单声明，无法读取完整授权详情。安装不会自动批准运行权限。</p>
       ) : null}

@@ -118,3 +118,25 @@ it('打开设置先聚焦搜索，退出时恢复原入口焦点', async () => {
     trigger.remove();
   }
 });
+
+it('只读设置内容仍优先聚焦搜索，不聚焦返回按钮', async () => {
+  cleanup();
+  const view = render(
+    <SettingsShell
+      open
+      tab="user"
+      nav={settingsNavOf(['user'])}
+      pages={[]}
+      onClose={vi.fn()}
+      onPick={vi.fn()}
+      retained={null}
+      renderPage={() => <p>本机状态</p>}
+    />,
+  );
+  try {
+    const search = view.container.querySelector('input[type="search"]');
+    await waitFor(() => expect(document.activeElement).toBe(search));
+  } finally {
+    view.unmount();
+  }
+});

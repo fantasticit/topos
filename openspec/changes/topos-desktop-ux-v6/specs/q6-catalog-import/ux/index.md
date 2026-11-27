@@ -1,58 +1,95 @@
-# Q6 UX 初稿索引
+# Q6 真实组件 gallery 初稿索引
 
-版本：Q6 D1，2026-11-26；状态：待指挥对照 Cindy 审阅。16 个主要界面，每页独立、离线、自包含。仅设计，未接产品运行端。
+版本 D3，2026-11-27。16 个主要界面已通过指挥第二轮亮暗审阅，作为实现 B 的事前设计。旧 16 份独立 HTML 已删除，不再作为设计依据。gallery 本身仍只演示本地样例；真实产品接线与阻塞项见文末「实现 B」。
 
-## 使用
+## 启动与状态
 
-直接打开 HTML；`?scheme=dark`、`?scheme=light`，默认跟随系统。`state=main|empty|loading|error` 可直达审阅状态；底部审阅工具在产品实现中不出现。主态按未连接的真实能力边界绘制，没有虚构已安装项、用量、版本与诊断编号。选择本机文件后只显示浏览器提供的真实名称、大小、类型，形成“有数据”的元数据预览，不读取正文、不传输、不冒充导入或安装成功。加载和失败选项是明确标注的布局预览。
+在仓库执行 `pnpm --filter @topos/app dev --host 127.0.0.1`，默认端口 5173，以下地址可直接打开。承载器通过静态 glob 加载本仓库 gallery 下的模块；构建检查覆盖所有 owner 的导入链，兼容上一轮 /@fs 入口；不连接宿主。若开启默认开发服务器时自动尝试启动 sidecar，这是原有开发配置的行为，gallery 自身没有宿主 bridge，也不调用 RPC。
 
-HTML 的语义控件用于离线画稿，按 antd 36px 控件几何绘制；不是另造产品控件库。实施时必须使用现有 antd 薄封装与共享 token。主态有不可用原因，按钮不假报成功；输入/选项可键盘操作，模态用原生 dialog 锁定焦点、Esc 关闭并还焦点。
+所有入口默认 `state=main` 展示有数据的主态。追加 `&scheme=dark` 查看暗色，`&scheme=light` 查看亮色；追加 `&state=empty|loading|error|disconnected` 直达空态、加载、失败或未连接。右下角审阅工具可切换 16 个场景、状态和主题；状态切换重置局部演示草稿。工具仅在 gallery 出现。推荐窗口 1280×800，并复核 580×800。
 
-## 版式与主题
+**本轮明确授权确定性样例。** 数据为 gallery 专用夹具，不读取本机目录、不扫描历史、不存密钥、不拉取模型、不写真实存储。没有复制 Cindy 的用户、设备、金额、版本或下载量。演示按钮仅改变组件内存状态或显示“未写入真实数据”，不宣称真实操作成功。缺连接状态与样例主态可分别审阅。
 
-Cindy 截图 2560×1600 为 Retina 参考，逻辑窗口按 1280×800 对照，不按截图物理像素翻倍。侧栏 260px、行高 36px、阅读轨道 920px 加左右 32px、页标题 20px/500、组名 16px、行名 13px、说明 12px、组圆角 12px、行 padding 16px。窄于 640px 导航改横向可滚，控件换行，表格局部滚动；不能通过折叠隐藏功能。
+## 全部入口
 
-颜色来自 `packages/topos-app/theme-palette.json` 的 semantic background/foreground/muted/accent/card/border/subtle 与 R0 实底侧栏；每个文件集中定义亮暗 token，其余 CSS 只消费变量。原型森林绿由 R0 中性裁决覆盖。减少动态无动画；减少透明实底；本稿不模拟原生毛玻璃。正文、浮层和禁用说明均可读。
+| 初稿                         | 功能     | gallery 地址                                                                                         | 原 v6 场景                   | Cindy 截图                                  | Cindy renderer 源码                                                          |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------- |
+| Q6-01 插件目录               | G22、G24 | [打开初稿](/gallery/q6-preview.html?view=catalog)                                                    | 31–35、113、116–118、129–133 | `plugins-dark.png`                          | `features/plugin/PluginScopePicker.tsx；PluginDevicePicker.tsx`              |
+| Q6-02 本机包检查             | G23      | [打开初稿](/gallery/q6-preview.html?view=package)                                                    | 35、113                      | `plugins-dark.png`                          | `features/plugin/UpdateAllDialog.tsx`                                        |
+| Q6-03 技能目录/正文/新版差异 | G25、G24 | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-skill/gallery/q6-preview.mjs)           | 37–47、112、121–128          | `skills-dark.png`                           | `features/skillhub/SkillhubMarketListView.tsx；SkillhubMarketDetailView.tsx` |
+| Q6-04 伙伴包导入             | G17      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-companions/gallery/q6-preview.mjs)      | 新增                         | `home-dark.png`                             | `无同路径实机截图；按伙伴侧栏与主对话上下文，包机制见 spec G17`              |
+| Q6-05 本机来源导入           | G29      | [打开初稿](/gallery/q6-preview.html?view=model-import)                                               | 138                          | `settings-providers-dark.png`               | `components/settings/ProviderImportDialog.tsx`                               |
+| Q6-06 本机模型与收藏         | G32      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-local-inference/gallery/q6-preview.mjs) | 9、14–16                     | `settings-providers-dark.png`               | `components/settings/OllamaProviderDetail.tsx`                               |
+| Q6-07 入口政策               | G34      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-memory/gallery/q6-preview.mjs)          | 13                           | `settings-personalization-dark.png`         | `components/settings/MemorySection.tsx；CompactionSection.tsx`               |
+| Q6-08 壁纸导入               | G38      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-app-theme/gallery/q6-preview.mjs)       | 76、78、81、107              | `settings-appearance-dark.png`              | `components/settings/WallpaperSection.tsx；本机媒体机制见 spec G38`          |
+| Q6-09 本机迁移               | G40      | [打开初稿](/gallery/q6-preview.html?view=migration)                                                  | 新增                         | `settings-general-dark.png`                 | `components/settings/SetupMigrationSection.tsx`                              |
+| Q6-10 其他工具历史           | G58      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-history-import/gallery/q6-preview.mjs)  | 143、169                     | `settings-providers-dark.png（仅密度参照）` | `components/settings/SessionImportSection.tsx`                               |
+| Q6-11 存储与维护计划         | G61      | [打开初稿](/gallery/q6-preview.html?view=storage)                                                    | 28、147–160                  | `settings-storage-dark.png`                 | `components/settings/StorageManagementCard.tsx`                              |
+| Q6-12 用量历史               | G62      | [打开初稿](/gallery/q6-preview.html?view=usage)                                                      | 139、140                     | `settings-usage-dark.png`                   | `components/settings/usage/UsageHistorySection.tsx；不迁入金额/计费`         |
+| Q6-13 更新/组件/许可         | G63      | [打开初稿](/gallery/q6-preview.html?view=about)                                                      | 30、161、162、167            | `settings-about-dark.png`                   | `components/settings/AboutSection.tsx`                                       |
+| Q6-14 诊断与帮助材料         | G64、G65 | [打开初稿](/gallery/q6-preview.html?view=diagnostics)                                                | 29、163–166                  | `settings-about-dark.png`                   | `components/settings/AboutSection.tsx；HelpSection.tsx`                      |
+| Q6-15 退役与替代             | G69      | [打开初稿](/gallery/q6-preview.html?view=retirement)                                                 | 新增                         | `plugins-dark.png（仅壳参照）`              | `features/plugin/RetiredFeatureDetail.tsx`                                   |
+| Q6-16 运行入口扩展包         | G70      | [打开初稿](/gallery/q6-preview.html?entry=../../topos-plugin-external-agent/gallery/q6-preview.mjs)  | 新增                         | `settings-providers-dark.png（仅密度参照）` | `components/settings/PiPackagesSection.tsx`                                  |
 
-## 界面与功能
+## 组件、上下文与审阅路径
 
-| 初稿                                          | 功能     | 原 v6 场景 / 新增编号        | Cindy 截图参照                      |
-| --------------------------------------------- | -------- | ---------------------------- | ----------------------------------- |
-| [Q6-01 插件](plugin-catalog.html)             | G22、G24 | 31–35、113、116–118、129–133 | `plugins-dark.png`                  |
-| [Q6-02 检查本机插件包](package-review.html)   | G23      | 35、113                      | `plugins-dark.png`                  |
-| [Q6-03 技能](skill-catalog.html)              | G25、G24 | 37–47、112、121–128          | `skills-dark.png`                   |
-| [Q6-04 导入伙伴包](companion-import.html)     | G17      | 新增 Q6-04                   | `home-dark.png`                     |
-| [Q6-05 从本机应用导入来源](model-import.html) | G29      | 138                          | `settings-providers-dark.png`       |
-| [Q6-06 本地模型](local-models.html)           | G32      | 9、14–16；新增 Q6-06         | `settings-providers-dark.png`       |
-| [Q6-07 记忆与上下文](memory-policy.html)      | G34      | 13                           | `settings-personalization-dark.png` |
-| [Q6-08 导入壁纸](wallpaper-import.html)       | G38      | 76、78、81、107              | `settings-appearance-dark.png`      |
-| [Q6-09 迁移助理](migration-assistant.html)    | G40      | 新增 Q6-09                   | `settings-general-dark.png`         |
-| [Q6-10 任务导入](history-import.html)         | G58      | 143、169；新增 Q6-10         | `settings-providers-dark.png`       |
-| [Q6-11 存储空间](storage-maintenance.html)    | G61      | 28、147–160                  | `settings-storage-dark.png`         |
-| [Q6-12 用量历史](usage-history.html)          | G62      | 139、140                     | `settings-usage-dark.png`           |
-| [Q6-13 关于与本地更新](about-update.html)     | G63      | 30、161、162、167            | `settings-about-dark.png`           |
-| [Q6-14 诊断与帮助](diagnostics-help.html)     | G64、G65 | 29、163–166                  | `settings-about-dark.png`           |
-| [Q6-15 扩展退役说明](retirement-notice.html)  | G69      | 新增 Q6-15                   | `plugins-dark.png`                  |
-| [Q6-16 运行入口扩展包](runtime-packages.html) | G70      | 新增 Q6-16                   | `settings-providers-dark.png`       |
+- 全部使用当前真实 `AppShell`、`AppSidebar`；设置类使用 `SettingsShell`；集合使用 `CollectionShell`。设置组与行来自 `@topos/ui/v6.js`，输入、选择、开关、表格、分段、页签、模态均为真实 antd。主题直接使用现有 `antdTheme`、`applyAppearance` 与 token，不复制色板。
+- 平台 9 份初稿位于 `packages/topos-app/gallery/q6-*.tsx`。插件 7 份模块分别放在其 owner 的 `gallery/q6-preview.mjs`；由预览承载器注入 React、antd 与公开 UI 控件，没有新增依赖、没有插件导入 app 内部路径、没有在平台源码硬编码插件身份。模块只用于初稿，未成为新的生产 UI 协议。
+- 插件集合主态的“详情”打开资源详情；“更多”打开升级/卸载核对；退役稿默认在同一集合详情中。安装预览默认打开，关闭后回到原列表。技能“阅读”进入正文，再“查看新版差异”，保留本机/另存副本后回到原内容。
+- 本机来源导入默认弹窗位于模型来源设置之上；“检查所选来源”进入脱敏确认。推理服务在模型来源的左侧来源列表/右侧详情中，拉取/取消只演示进度状态。
+- 伙伴稿从侧栏伙伴分区和主对话进入包导入；不是独立管理页面。历史稿在设置的任务导入中，选记录后预览消息与目标工作区。运行包在“智能体 → Agent 运行时”的具体入口详情中。
+- 存储“扫描历史”打开清理计划；安排/撤销切换本地队列状态。更新“核对安装条件”明确显示安装桥缺席。诊断预览与反馈草稿在帮助上下文中，始终不上传。热力格支持焦点、日期数值和选择，下面提供 token 明细表。
+- Cindy 截图按 Retina 2× 还原逻辑尺寸；侧栏 260px、设置阅读轨道 920px、行内边距 16px，组名/行名/说明继承现有设置 token。弹窗按来源内容采用 600–760px，窄窗随 antd 回退；长表局部横向滚动。
+- 减少动态关闭初稿自有动效，骨架不闪烁；减少透明为实底。Cindy 没有完整截图覆盖的新增流程，以其对应源码机制和当前产品壳推导，不能当作已完成视觉对等验收。
 
-Cindy 截图根目录：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。伙伴包、第三方历史、退役与扩展包没有对应实机操作截图；上表参照只用于壳与密度，交互机制来自 spec 所列源码，不能当作实机功能证据。`plugins-market-dark.png` 是启动等待画面，未拿它当市场内容参照。
+## 取证范围与剩余验证
 
-已查看 Cindy 的插件、技能、模型来源、存储、关于、用量、个性化、外观截图；v6 的 33、138、151、169 亮暗帧用于核对集合、确认与维护布局。其他映射是设计覆盖关系，不声称逐帧已验收。第二阶段增加的历史适配、本机迁移与生命周期界面由源码机制补足，明确偏离原型样本。
+已看图：Cindy 插件、技能、模型来源、存储、外观、个性化、通用、用量、关于、首页；v6 138 与 151 的亮暗帧。参考截图根目录沿用本 change 的只读 Cindy 路径；源码根为 `/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`。
 
-## 状态、交互与后续真机检查
+第一轮审阅的 `gal/q6-57…72-{light,dark}.png` 共 32 张已逐张查看；`report.tsv` 对应全部入口均有正文且无页面错误。重点核对并修正壳高度、侧栏身份行、导航图标、返回/关闭初始焦点、插件列表密度与蓝色普通提示。
 
-- 每页提供主态、空态、加载布局和失败布局。文件选择形成真实元数据预览；产品动作一律等待真实能力。返回、来源切换、分类切换、搜索导航与关闭对话框可操作；不承诺仅凭 HTML 完成宿主任务。
-- 数据页后续“有数据”验收必须接真实来源；用量图和 CSV 同口径，包预览显示实际权限差异，导入列表展示真实项目与损失，恢复结果展示真实日志，不能拿结构占位替代产品验收。
-- macOS/Windows 原生文件选择授权、窄窗放大字号、亮暗首帧、键盘 Tab/Enter/Esc、焦点返回、减少动态/透明、长路径、跨卷失败与取消/恢复均留给实施后真机。
-- 产品未改，不跑测试或构建；初稿浏览器观察与静态核对的实际记录见后续条目。
+返工后使用常规 `packages/topos-app/vite.config.ts` 对本入口执行 Vite 构建，已生成主入口与七个 owner 模块 chunk；静态导入链没有缺导出和开发态 React preamble 检查。入口继续从 app 开发服打开，不新增专用配置。当前浏览器工具启动被沙箱拒绝，未取得修后截图，不宣称亮暗视觉复审通过。
 
-## 本轮核对回执
+## 第一轮审阅修正
 
-- 已运行内联脚本的 `vm.Script` 语法解析：16 份均有效，没有执行产品代码。
-- 已用 Python HTMLParser 核对 16 页的本地链接、重复 ID、外部资源、主题、减少动态/透明及状态入口，发现问题 0；规格 18 节与 G 编号清单一致。检查是交付物静态核对，不是产品测试。
-- `impeccable detect --json <本目录>` 执行一次，退出码 2；发现共用按钮 hover 可能覆盖主按钮底色、审阅工具 11px 文字。已统一修正选择器并显式绑定主按钮 hover 前景/背景，将工具文字改为 12px。未将检测初次结果称为通过，未反复运行检测。
-- `ego-browser nodejs` 启动失败，退出码 4：当前沙箱无法启动 Ego Lite。随后只读查看已连接表面，返回浏览器宿主不可用、浏览器列表为空。未重复启动、未请求扩大权限、未生成或伪造截图。
-- **未完成渲染验收**：亮暗、窄窗、实际焦点与长文溢出仍需指挥在可用浏览器打开 HTML 核对。HTML 交付不等于视觉审阅通过；浏览器截图更不等于产品真机验收。
-- 本轮未运行产品测试、typecheck、lint、构建或 Sumi check；遵守本阶段只设计且不跑测试/构建的指令。`git status --short` 仅显示本规格目录新增，没有产品路径变更；未提交、未推送、未更改依赖。
-- HTML 中复制的中性语义色板仅服务自包含离线初稿，遵循本轮“内联 CSS、不联网”的交付约束；产品实现仍消费现有主题源，不把这份色板或语义控件复制进产品。
-- 伙伴包从伙伴入口进入，运行扩展包从智能体的运行时入口进入；二者不新增设置分类。其他 HTML 之间的链接仅为本设计包审阅捷径，实际导航按 spec 的入口与 owner 贡献接线。
+- `q6-58/59/63/65/69`：antd App 包装层设为满视口，沿用真实应用材质；身份行主按钮用剩余空间，图标按钮保持尺寸。插件集合用 8 项有语义名称的夹具、图标和启用分组，开关使用现有 antd 信息强调 token，主按钮仍为中性。
+- `q6-57/60/61/62/64/66/67/68/71/72`：导航以稳定 key 和各自语义图标接线；普通说明为中性文本，不再用蓝底 info Alert。
+- 共用 `SettingsShell`：初始焦点进入当前可见内容的输入/操作；只读内容聚焦容器，避开返回按钮；保留关闭后的焦点归还。画廊模态复用产品 `AppModal`，显示后聚焦内容控件，键盘导航保留 focus-visible。
+- 全部界面：工作区使用“产品研发”，用户使用“林溪”，应用品牌统一“梅莉”。右下审阅工具添加场景切换，滚动内容为工具预留底部空间。
+
+指挥需在相对路径入口重新截图，覆盖亮暗 1280×800、580px、Tab/Enter/Esc、模态焦点返回与滚动到底后的操作可达性。验证命令与实际限制见 [gallery 实施回执](../../../slices/q6-gallery.md)。
+
+## 实现 B：真实产品接线与偏离（2026-11-26）
+
+用户已确认第二轮初稿通过；事前证据为 `device/gal2/q6-55…70-{light,dark}.png` 共 32 张，本轮按页核对亮暗图，另放大核对插件集合和用量历史。以上 gallery 全部保留，生产代码没有引用 gallery 模块或样例数据。
+
+| 初稿  | 真实入口与本轮状态                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------------------------------------- |
+| Q6-01 | 侧栏「插件」→「本机目录」→读取目录→检查安装→确认；目录和包摘要由宿主检查。                                           |
+| Q6-02 | 插件→添加插件→从本机包或目录安装；插件详情→更新→本机包更新/卸载；安装记录→撤销操作/检查备份恢复。                    |
+| Q6-03 | 沿用技能插件既有目录、阅读、独立克隆入口；版本目录与三方差异能力未提供，本轮未实现新版差异。                         |
+| Q6-04 | 通用伙伴创建已存在，但包解析、冻结预览与导入适配未实现，本轮未增加无效包导入入口。                                   |
+| Q6-05 | 沿用设置→模型来源→来源操作→从本机应用导入的真实扫描、预览与确认入口，本轮不重复实现。                                |
+| Q6-06 | 设置→模型来源→全部来源→收藏模型；依赖裁决已解除，设置→本机模型可配置服务、显式检查、拉取/取消/移除，并恢复活动操作。 |
+| Q6-07 | 沿用记忆插件既有设置贡献；统一入口政策协议未提供，未伪装已统一。                                                     |
+| Q6-08 | 外观→主题插件的媒体库→导入媒体，视频走 1 MiB 分块、总摘要与封面校验；最大 100 MiB。                                  |
+| Q6-09 | 迁移计划与持久回执能力缺席，本轮未新增迁移页面。                                                                     |
+| Q6-10 | 依赖裁决已解除，设置→其他工具历史可选择来源、目录、扫描和预览正文/证据。生产发布端仍未连接，提交明确不可用。         |
+| Q6-11 | 沿用存储设置的目录、用量、维护计划；本轮把「任务导出位置」接到任务→更多→导出任务文件，未配置时转文件保存窗口。       |
+| Q6-12 | 设置→用量→查看明细：按日活动、连续活动、选定日期模型/来源用量，消费同一查询快照。                                    |
+| Q6-13 | 沿用关于→本地更新准备/组件/许可；原生文件授权及可信安装器未提供，继续明确不可用，不绕过令牌传路径。                  |
+| Q6-14 | 沿用帮助→问题诊断→准备报告/运行自检；反馈草稿持久化与异常退出原生证据接口缺席。                                      |
+| Q6-15 | 退役元数据、确认与替代迁移能力缺席，未增加虚假可执行操作。                                                           |
+| Q6-16 | 运行入口 owner 没有受控包管理端口，不提供任意命令安装界面。                                                          |
+
+偏离初稿的理由：本机 ZIP 选择暂用完整路径输入（同时保留已有目录选择器），不增加未经批准的原生文件桥；更新/卸载从详情的「更新」页签进入，不另建卡片更多菜单。收藏放在现有模型来源设置中，避免自造设置导航；参数只持久化为预设，尚不注入会话。用量用有日期与数值的中性活动格展示真实保留日期，不填造缺失日期、金额或“完整用量”，不把翻页明细重算成历史。以上属于能力/现有导航约束下的实现偏离，仍需指挥真机复审。
+
+实现范围、未交付项与复验见 [实现 B 回执](../../../slices/q6-catalog-import-ui.md)。
+
+## 界面依赖解除后的实现（2026-11-27）
+
+- Q6-06：先在插件集合启用本机服务管理，再从设置的模型分组进入「本机模型」。地址未配置、尚未验证、连接失败、模型为空、拉取中、完成/失败/取消均来自真实控制入口；重新打开页面从当前用户的活动拉取身份恢复。模型移除先确认，再由服务端检查占用，不预判可删除。
+- Q6-10：先启用历史导入，再从设置的数据分组进入「其他工具历史」。支持来源列表、原生目录选择或完整路径、受控只读扫描、分页列表、逐项正文/工具证据预览、迁移限制与取消。没有真实发布端就禁用提交并说明未连接，不能声称已创建独立副本。
+- 两页均为插件自己的 embedded surface，由现有 settingsPlacement=pane、settingsGroup 与主题 Provider 装配，不在平台添加插件分支。gallery 仍不被产品引用。已重新对照 `gal2/q6-58/59-{light,dark}.png` 和 Cindy 对应组件源码。
+- 与稿件偏离：现有模型来源页没有插件提供方详情槽，所以服务管理以插件自己的模型分组设置叶子呈现；历史也以自己的设置叶子呈现，没有在平台任务导入页点名插件。历史能力当前按单文件预览/提交，不显示虚假的批量消息数、迁移目的地或任务列表；模型服务目录不冒充平台模型配置，收藏沿用平台原有精确身份入口。需要原位嵌入时应由指挥安排通用贡献契约，不能把专属控件塞进平台。
+- 初稿中 G25 新版差异、G17 伙伴包、G34 统一政策、G40 迁移、G64/65 完整反馈与异常证据、G69 退役、G70 引擎包的能力缺口仍按实现回执记录；本轮没有以空页面宣称完成。

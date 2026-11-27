@@ -799,6 +799,7 @@
 .identityCard > :global(.ant-btn):first-child {
   flex: 1;
   min-width: 0;
+  width: auto;
   height: auto;
   min-height: 40px;
   justify-content: flex-start;
