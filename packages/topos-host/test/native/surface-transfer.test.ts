@@ -12,8 +12,14 @@ describe('跨窗口内容租约', () => {
     });
     const lease = registry.register(source, 'source', 'content-a');
     const moving = registry.begin(source, 'content-a', 'source', 'target', lease.generation);
+    expect(registry.pending(target, 'target')).toEqual([
+      { token: moving.token, surfaceRef: 'content-a' },
+    ]);
+    expect(registry.pending(source, 'source')).toEqual([]);
+    expect(() => registry.pending(source, 'target')).toThrow();
     expect(() => registry.accept(source, moving.token)).toThrow();
     const accepted = registry.accept(target, moving.token);
+    expect(registry.pending(target, 'target')).toEqual([]);
     expect(accepted.windowId).toBe('target');
     expect(registry.read().leases).toHaveLength(1);
     expect(() =>

@@ -119,6 +119,8 @@ export const NATIVE_METHODS: Readonly<Record<string, Method>> = {
   'desktop.surfaces.cancel': (host, p, signal) =>
     nativeLifecycleOf(host).surfaces.cancel(signal ?? host, requiredString(p, 'token')),
   'desktop.surfaces.read': (host) => nativeLifecycleOf(host).surfaces.read(),
+  'desktop.surfaces.pending': (host, p, signal) =>
+    nativeLifecycleOf(host).surfaces.pending(signal ?? host, requiredString(p, 'windowId')),
   'desktop.windows.register': (host, params, signal) =>
     nativeLifecycleOf(host).registerWindow(signal ?? host, requiredString(params, 'kind'), signal),
   'desktop.windows.reconnect': (host, p, signal) =>

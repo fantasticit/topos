@@ -10,6 +10,8 @@ import {
   Pulse,
   PuzzlePiece,
   UsersThree,
+  Columns,
+  ArrowCounterClockwise,
 } from '@phosphor-icons/react';
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
@@ -23,6 +25,8 @@ const ICONS: Record<string, typeof PuzzlePiece> = {
   books: Books,
   'calendar-clock': ClockCountdown,
   pulse: Pulse,
+  columns: Columns,
+  'reset-layout': ArrowCounterClockwise,
   'users-round': UsersThree,
 };
 

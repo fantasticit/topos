@@ -28,3 +28,36 @@ pub(super) async fn create(app: &AppHandle) -> Result<String, String> {
   builder.build().map_err(|_| "内容窗口未能创建。请重试。")?;
   Ok(label)
 }
+pub(super) async fn target(app: &AppHandle, label: String) -> Result<String, String> {
+  if !label.starts_with("content-") { return Err("目标窗口无效。".into()); }
+  let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(12);
+  loop {
+    if let Some(id) = super::window_lifecycle::window_id(&label)? { return Ok(id); }
+    if tokio::time::Instant::now() >= deadline {
+      if let Some(window) = app.get_webview_window(&label) { let _ = window.destroy(); }
+      return Err("目标窗口连接超时，内容仍保留在原窗口。".into());
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+  }
+}
+pub(super) fn show(window: tauri::WebviewWindow) -> Result<(), String> {
+  if !window.label().starts_with("content-") { return Err("目标窗口无效。".into()); }
+  window.show().map_err(|error| error.to_string())?;
+  window.set_focus().map_err(|error| error.to_string())
+}
+pub(super) fn reveal(app: AppHandle, window_id: String) -> Result<(), String> {
+  let label = super::window_lifecycle::content_label(&window_id)?;
+  let window = app.get_webview_window(&label).ok_or("内容窗口不可用。")?;
+  show(window)
+}
+pub(super) async fn discard(app: AppHandle, label: String) -> Result<(), String> {
+  if !label.starts_with("content-") { return Err("目标窗口无效。".into()); }
+  if let Some(id) = super::window_lifecycle::window_id(&label)? {
+    let snapshot = super::lifecycle::control_call(&app, "desktop.surfaces.read", serde_json::json!({})).await?;
+    let owned = snapshot.get("leases").and_then(|value| value.as_array()).ok_or("无法确认内容归属，请恢复连接后重试。")?
+      .iter().any(|entry| entry.get("windowId").and_then(|value| value.as_str()) == Some(id.as_str()));
+    if owned { return Err("此窗口仍承载工作内容，请先移回主窗口。".into()); }
+  }
+  if let Some(window) = app.get_webview_window(&label) { window.destroy().map_err(|error| error.to_string())?; }
+  Ok(())
+}

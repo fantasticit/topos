@@ -22,3 +22,11 @@ pub(super) fn read(window: &WebviewWindow) -> Result<Option<WindowIdentity>, Str
   Ok(identities().lock().map_err(|_| "窗口恢复信息暂时不可用。")?.get(window.label()).cloned())
 }
 pub(super) fn forget(label: &str) { if let Ok(mut entries) = identities().lock() { entries.remove(label); } }
+pub(super) fn window_id(label: &str) -> Result<Option<String>, String> {
+  Ok(identities().lock().map_err(|_| "窗口信息暂不可读取。")?.get(label).map(|entry| entry.window_id.clone()))
+}
+pub(super) fn content_label(window_id: &str) -> Result<String, String> {
+  identities().lock().map_err(|_| "窗口信息暂不可读取。")?.iter()
+    .find(|(label, identity)| label.starts_with("content-") && identity.window_id == window_id)
+    .map(|(label, _)| label.clone()).ok_or_else(|| "内容窗口已不可用，请重新打开任务。".into())
+}

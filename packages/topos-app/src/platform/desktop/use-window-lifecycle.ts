@@ -8,7 +8,7 @@ import { windowEdits } from '@/shared/ui/window-edit-state.js';
 let identity: WindowLifecycleIdentity | undefined;
 export function useWindowLifecycle(
   bridge: HostBridge | undefined,
-  kind: 'main' | 'status',
+  kind: 'main' | 'status' | 'content',
   onError: (error: unknown) => void,
 ) {
   const report = useRef(onError);

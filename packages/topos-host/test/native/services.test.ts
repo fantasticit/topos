@@ -10,6 +10,47 @@ async function rpc(host: Parameters<typeof dispatchControl>[0], method: string, 
   return result.result as Record<string, unknown>;
 }
 describe('原生能力控制面', () => {
+  it('真实控制入口只向目标窗口提供待接工作面', async () => {
+    await withPreferenceHost(async (host) => {
+      const source = await rpc(host, 'desktop.windows.register', { kind: 'main' });
+      const target = await rpc(host, 'desktop.windows.register', { kind: 'content' });
+      const privacy = await rpc(host, 'desktop.privacy.read');
+      for (const windowId of [source.windowId, target.windowId]) {
+        await rpc(host, 'desktop.windows.checkpoint', {
+          windowId,
+          revision: 0,
+          dirty: false,
+          composing: false,
+          pendingWrites: 0,
+        });
+        await rpc(host, 'desktop.windows.ready', {
+          windowId,
+          privacyGeneration: privacy.generation,
+          covered: privacy.phase === 'covered',
+          themeReady: true,
+        });
+      }
+      const lease = await rpc(host, 'desktop.surfaces.register', {
+        windowId: source.windowId,
+        surfaceRef: 'native-resource-monitor',
+      });
+      const transfer = await rpc(host, 'desktop.surfaces.transfer', {
+        surfaceRef: lease.surfaceRef,
+        sourceWindowId: source.windowId,
+        targetWindowId: target.windowId,
+        generation: lease.generation,
+      });
+      expect(await rpc(host, 'desktop.surfaces.pending', { windowId: source.windowId })).toEqual(
+        [],
+      );
+      expect(await rpc(host, 'desktop.surfaces.pending', { windowId: target.windowId })).toEqual([
+        { token: transfer.token, surfaceRef: lease.surfaceRef },
+      ]);
+      expect((await rpc(host, 'desktop.surfaces.accept', { token: transfer.token })).windowId).toBe(
+        target.windowId,
+      );
+    });
+  });
   it('布局持久化使用修订并可撤销，非法分屏不写盘', async () => {
     await withPreferenceHost(async (host) => {
       const root = { kind: 'pane', surfaceRef: 'content-a' };

@@ -15,16 +15,21 @@ const INPUT_EVENTS = [
   'contextmenu',
 ];
 export function useDesktopPrivacy(bridge: HostBridge | undefined) {
-  const [snapshot, setSnapshot] = useState<PrivacyView | null>(null);
+  const [record, setRecord] = useState<{ bridge: HostBridge; value: PrivacyView } | null>(null);
+  const snapshot = record?.bridge === bridge ? (record?.value ?? null) : null;
   const [error, setError] = useState(false);
   const connection = useRef<PrivacyConnection | null>(null);
   useEffect(() => {
     if (!bridge) {
       return undefined;
     }
-    setSnapshot(null);
+    setRecord(null);
     setError(false);
-    const current = new PrivacyConnection(bridge, setSnapshot, setError);
+    const current = new PrivacyConnection(
+      bridge,
+      (value) => setRecord({ bridge, value }),
+      setError,
+    );
     connection.current = current;
     return () => {
       current.close();

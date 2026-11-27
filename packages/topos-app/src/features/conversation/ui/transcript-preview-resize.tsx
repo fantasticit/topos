@@ -17,7 +17,10 @@ const CONVERSATION_WIDTH_MIN = 420;
  *
  * 手势、键盘与夹紧都在 `usePaneResize` 里——文件页那根用的是同一份。
  */
-export function useTranscriptPreviewResize(): PaneResize {
+export function useTranscriptPreviewResize(
+  resetRevision = 0,
+  onCommit?: (width: number, available: number) => void,
+): PaneResize {
   return usePaneResize({
     variable: '--transcript-preview-width',
     className: styles.previewResizeHandle ?? '',
@@ -26,5 +29,7 @@ export function useTranscriptPreviewResize(): PaneResize {
     min: PREVIEW_WIDTH_MIN,
     max: PREVIEW_WIDTH_MAX,
     otherMin: CONVERSATION_WIDTH_MIN,
+    resetRevision,
+    onCommit,
   });
 }
