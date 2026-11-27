@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HostBridge } from '@/platform/host/contracts/host-bridge.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 
-interface TaskRuntime {
+export interface TaskRuntime {
   bridge: HostBridge | undefined;
   workspaceId: string;
   workspaces: readonly ListedWorkspace[];
