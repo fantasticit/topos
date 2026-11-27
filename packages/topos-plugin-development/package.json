@@ -164,7 +164,7 @@
           "execution": "embedded",
           "entry": "dist/surface-app/workspace-development.js",
           "settingsPlacement": "pane",
-          "settingsGroup": "preferences",
+          "settingsGroup": "data-security",
           "description": "管理工作区资料的本机配置。",
           "settingsOrder": 41
         }

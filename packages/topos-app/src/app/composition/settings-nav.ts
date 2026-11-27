@@ -75,7 +75,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
   security: '审批规则、运行防护与审计日志',
 };
 
-/** 平台页面保留原组；贡献按来源独立分组，不解释具体能力身份。 */
+/** 平台页面保留原组；贡献按公开声明归组，不解释具体能力身份。 */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'preferences', title: '偏好设置', panes: ['user'] },
   { id: 'model', title: '模型', panes: ['model'] },
@@ -100,7 +100,7 @@ const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
  * 把「这一刻摆得出来的那几格」摊成左侧的分组。
  *
  * **顺序只由 `SETTINGS_NAV` 说了算**：调用方给的是一个集合，它自己的先后不作数——
- * 两处各定一次顺序，迟早对不上。插件独立成组，按声明顺序与名称排序；未声明位置的排在组末尾。**整组一格都
+ * 两处各定一次顺序，迟早对不上。平台项在前，插件项按声明顺序与稳定键排在后；缺省顺序排末尾。**整组一格都
  * 不剩时连组标题一起收起来**，否则用户会看到一个下面什么都没有的标题。
  */
 export function settingsNavOf(
@@ -112,40 +112,43 @@ export function settingsNavOf(
     id: group.id,
     title: group.title,
     items: [
-      ...group.panes
-        .filter((pane) => available.includes(pane) && !pages.some((page) => page.id === pane))
-        .map((pane) => ({
-          key: pane,
-          title: PANE_TITLES[pane],
-          description: PANE_DESCRIPTIONS[pane],
-          order: PANE_ORDER[pane],
-        })),
-      ...pages
-        .filter((page) => page.group === group.id)
-        .map((page) => ({
-          key: page.id,
-          title: page.title,
-          description: page.description,
-          order: page.order ?? PANE_ORDER[page.id as PlatformSettingsPane],
-          ...(page.icon === undefined ? {} : { icon: page.icon }),
-          ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
-        })),
+      ...[
+        ...group.panes
+          .filter((pane) => available.includes(pane) && !pages.some((page) => page.id === pane))
+          .map((pane) => ({
+            key: pane,
+            title: PANE_TITLES[pane],
+            description: PANE_DESCRIPTIONS[pane],
+            order: PANE_ORDER[pane],
+          })),
+        ...pages
+          .filter((page) => page.group === group.id)
+          .map((page) => ({
+            key: page.id,
+            title: page.title,
+            description: page.description,
+            order: page.order ?? PANE_ORDER[page.id as PlatformSettingsPane],
+            ...(page.icon === undefined ? {} : { icon: page.icon }),
+            ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
+          })),
+      ].sort(settingsItemOrder),
       ...plugins
-        .filter(() => group.id === 'extensions')
+        .filter((entry) => entry.group === group.id)
         .map((entry) => ({
           key: entry.key,
           title: entry.title,
           description: entry.description,
           surface: entry.surface,
           order: entry.surface.settingsOrder,
-        })),
-    ].sort(
-      (a, b) =>
-        (a.order ?? 1000) - (b.order ?? 1000) ||
-        (group.id === 'extensions' ? a.title.localeCompare(b.title, 'zh-CN') : 0) ||
-        a.key.localeCompare(b.key),
-    ),
+        }))
+        .sort(settingsItemOrder),
+    ],
   })).filter((group) => group.items.length > 0);
+}
+
+/** 未声明顺序始终位于显式顺序之后；同序不受显示标题和输入顺序影响。 */
+function settingsItemOrder(a: SettingsNavItem, b: SettingsNavItem): number {
+  return (a.order ?? Infinity) - (b.order ?? Infinity) || a.key.localeCompare(b.key);
 }
 
 export interface SettledSettingsPane {

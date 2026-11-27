@@ -1,4 +1,8 @@
-import { sidebarDeclarationOf, type PluginSidebarSectionDeclaration } from '@topos/plugin-contract';
+import {
+  PLUGIN_SETTINGS_GROUPS,
+  sidebarDeclarationOf,
+  type PluginSidebarSectionDeclaration,
+} from '@topos/plugin-contract';
 import {
   catalogFileSourcesOf,
   type PluginCatalogFileSource,
@@ -50,13 +54,8 @@ type PluginCatalogLayout = (typeof LAYOUTS)[number];
 type PluginCatalogLifecycle = (typeof LIFECYCLES)[number];
 type PluginCatalogExecution = (typeof EXECUTIONS)[number];
 export type PluginCatalogSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
-/** 与 `@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS` 同一张闭集（用例钉住两边一致）。 */
-export const PLUGIN_CATALOG_SETTINGS_GROUPS = [
-  'work-mode',
-  'preferences',
-  'model',
-  'data-security',
-] as const;
+/** 直接复用公开契约的分组闭集，避免接收端漂移。 */
+export const PLUGIN_CATALOG_SETTINGS_GROUPS = PLUGIN_SETTINGS_GROUPS;
 export type PluginCatalogSettingsGroup = (typeof PLUGIN_CATALOG_SETTINGS_GROUPS)[number];
 
 export interface PluginCatalogSurface {
@@ -151,7 +150,7 @@ function inspectorPlacementOf(
 }
 
 /**
- * settings 槽的放置。`pane` 必须带闭集分组与非空说明，缺任何一样整条界面不认（fail-closed：
+ * settings 槽的放置。`pane` 缺省进入扩展，非法分组或空说明整条界面不认（fail-closed：
  * 不把它悄悄降成插件页里的一张卡）。
  */
 function settingsPlacementOf(
@@ -166,7 +165,10 @@ function settingsPlacementOf(
   if (row.settingsPlacement !== 'pane') {
     return {};
   }
-  const settingsGroup = memberOf(row.settingsGroup, PLUGIN_CATALOG_SETTINGS_GROUPS);
+  const settingsGroup = memberOf(
+    row.settingsGroup === undefined ? 'extensions' : row.settingsGroup,
+    PLUGIN_CATALOG_SETTINGS_GROUPS,
+  );
   const description = typeof row.description === 'string' ? row.description.trim() : '';
   return settingsGroup === null || description === ''
     ? null

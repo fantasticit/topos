@@ -208,7 +208,7 @@ function overlayFieldsOf(
 }
 
 /**
- * 设置弹窗一格（U16）：`pane` 放置必填平台闭集分组与非空说明，其它放置一律拒绝这两格。
+ * 设置弹窗一格（U16）：`pane` 放置使用平台闭集分组（缺省 extensions）与非空说明，其它放置一律拒绝这两格。
  * 只允许 runtime 生命周期——停用后整格撤下，不留一个点进去才报错的入口。
  */
 function settingsPaneOf(
@@ -229,7 +229,7 @@ function settingsPaneOf(
     return fail(`${name} 的 pane 放置只允许 runtime 生命周期。`);
   }
   const settingsGroup = memberOf(
-    raw.settingsGroup,
+    raw.settingsGroup === undefined ? 'extensions' : raw.settingsGroup,
     PLUGIN_SETTINGS_GROUPS,
     `${name}.settingsGroup`,
   );

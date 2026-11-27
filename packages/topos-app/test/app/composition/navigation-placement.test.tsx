@@ -84,38 +84,82 @@ describe('导航声明从目录贯穿到真实入口', () => {
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'route', route: 'resource-entry' });
   });
 
-  it('贡献进入独立组，平台顺序与声明位置保持有效', () => {
+  it('贡献按声明归组，平台项始终在同组插件项之前', () => {
     const panes = pluginSettingsPanesOf(catalog());
     expect(panes[0]?.surface.settingsOrder).toBe(20);
     const page = { description: '', group: 'preferences' as const, component: () => null };
-    const nav = settingsNavOf([], panes, [
+    const nav = settingsNavOf(['user'], panes, [
       { ...page, id: 'last-options', title: '后置设置', order: 30 },
       { ...page, id: 'first-options', title: '前置设置', order: 10 },
     ]);
-    expect(nav[0]?.items.map((item) => item.key)).toEqual(['first-options', 'last-options']);
-    expect(nav[1]?.id).toBe('extensions');
-    expect(nav[1]?.items.map((item) => item.key)).toEqual([panes[0]!.key]);
+    expect(nav.map((group) => group.id)).toEqual(['preferences']);
+    expect(nav[0]?.items.map((item) => item.key)).toEqual([
+      'first-options',
+      'user',
+      'last-options',
+      panes[0]!.key,
+    ]);
   });
 });
 
-it('扩展按声明顺序与名称排序，并在应用信息之前；停用后同组回退', () => {
+it('各组贡献按声明顺序与稳定键排列，停用后优先回退原组平台项', () => {
   const entry = pluginSettingsPanesOf(catalog())[0]!;
   const plugins = [
     {
       ...entry,
       key: 'plugin:z' as typeof entry.key,
-      title: '乙',
       surface: { ...entry.surface, settingsOrder: 30 },
     },
-    { ...entry, key: 'plugin:b' as typeof entry.key, title: '乙' },
-    { ...entry, key: 'plugin:a' as typeof entry.key, title: '甲' },
+    { ...entry, key: 'plugin:b' as typeof entry.key, title: '甲' },
+    { ...entry, key: 'plugin:a' as typeof entry.key, title: '乙' },
+    {
+      ...entry,
+      key: 'plugin:unset' as typeof entry.key,
+      surface: { ...entry.surface, settingsOrder: undefined },
+    },
+    {
+      ...entry,
+      key: 'plugin:late' as typeof entry.key,
+      surface: { ...entry.surface, settingsOrder: 1001 },
+    },
   ];
   const pages = [
     { id: 'about', title: '应用', description: '', group: 'about' as const, component: () => null },
   ];
   const before = settingsNavOf(['user'], plugins, pages);
-  expect(before.map((group) => group.id)).toEqual(['preferences', 'extensions', 'about']);
-  expect(before[1]?.items.map((item) => item.key)).toEqual(['plugin:a', 'plugin:b', 'plugin:z']);
+  expect(before.map((group) => group.id)).toEqual(['preferences', 'about']);
+  expect(before[0]?.items.map((item) => item.key)).toEqual([
+    'user',
+    'plugin:a',
+    'plugin:b',
+    'plugin:z',
+    'plugin:late',
+    'plugin:unset',
+  ]);
   const after = settingsNavOf(['user'], plugins.slice(0, 2), pages);
-  expect(settledSettingsPane('plugin:a', before, after).pane).toBe('plugin:b');
+  expect(settledSettingsPane('plugin:a', before, after).pane).toBe('user');
+});
+
+it('目录接收缺省分组，拒绝非法分组，并保留每个闭集声明', () => {
+  const row = catalog()[0]!;
+  const base = row.surfaces.find((surface) => surface.settingsPlacement === 'pane')!;
+  const groups = ['preferences', 'model', 'data-security', 'work-mode', 'extensions'] as const;
+  const surfaces = [
+    ...groups.map((settingsGroup) => ({ ...base, id: settingsGroup, settingsGroup })),
+    { ...base, id: 'default', settingsGroup: undefined },
+    { ...base, id: 'invalid', settingsGroup: 'unknown' },
+  ];
+  const rows = pluginCatalogRowsOf([{ ...row, surfaces }]);
+  const panes = pluginSettingsPanesOf(rows);
+  expect(panes.map((entry) => entry.surface.id)).not.toContain('invalid');
+  expect(panes.find((entry) => entry.surface.id === 'default')?.group).toBe('extensions');
+  const nav = settingsNavOf([], panes);
+  for (const group of groups) {
+    expect(
+      nav.find((section) => section.id === group)?.items.map((item) => item.surface?.id),
+    ).toEqual(group === 'extensions' ? ['default', group] : [group]);
+  }
+  expect(pluginSettingsPanesOf([{ ...rows[0]!, state: 'disabled' }])).toEqual([]);
+  const after = settingsNavOf(['model']);
+  expect(settledSettingsPane(panes[0]!.key, nav, after).pane).toBe('model');
 });

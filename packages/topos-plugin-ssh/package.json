@@ -93,7 +93,7 @@
           "execution": "embedded",
           "entry": "dist/surface-app/ssh-configuration.js",
           "settingsPlacement": "pane",
-          "settingsGroup": "preferences",
+          "settingsGroup": "data-security",
           "description": "管理SSH 本机配置的本机配置。",
           "settingsOrder": 40
         }

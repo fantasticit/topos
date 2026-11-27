@@ -140,6 +140,7 @@ export const PLUGIN_SETTINGS_GROUPS = [
   'preferences',
   'model',
   'data-security',
+  'extensions',
 ] as const;
 export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
 
@@ -165,7 +166,7 @@ export interface PluginSurfaceDeclaration {
   readonly launch?: 'surface' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
-  /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
+  /** pane 所属的平台分组；缺省 extensions，其它放置不得声明。 */
   readonly settingsGroup?: PluginSettingsGroup | undefined;
   /** pane 设置在所属分组中的非负整数顺序；缺省排在显式声明之后。 */
   readonly settingsOrder?: number | undefined;

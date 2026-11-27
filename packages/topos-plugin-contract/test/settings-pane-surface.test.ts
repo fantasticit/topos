@@ -72,6 +72,7 @@ describe('设置弹窗一格放置', () => {
       'preferences',
       'model',
       'data-security',
+      'extensions',
     ]);
     for (const group of PLUGIN_SETTINGS_GROUPS) {
       expect(parse({ ...PANE, settingsGroup: group })).toMatchObject({ settingsGroup: group });
@@ -81,8 +82,8 @@ describe('设置弹窗一格放置', () => {
     }
   });
 
-  it('pane 放置必须声明分组与非空说明', () => {
-    expect(() => parse(without('settingsGroup'))).toThrow(/settingsGroup/);
+  it('pane 缺省分组进入扩展，仍须提供非空说明', () => {
+    expect(parse(without('settingsGroup'))?.settingsGroup).toBe('extensions');
     expect(() => parse(without('description'))).toThrow(/description/);
     expect(() => parse({ ...PANE, description: '' })).toThrow(/description/);
   });

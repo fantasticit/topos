@@ -432,7 +432,7 @@
           "execution": "embedded",
           "entry": "dist/surface-app/developer-settings.js",
           "settingsPlacement": "pane",
-          "settingsGroup": "preferences",
+          "settingsGroup": "data-security",
           "description": "管理开发偏好的本机配置。",
           "settingsOrder": 41
         }
