@@ -68,6 +68,27 @@ describe('定义引用公开操作', () => {
     });
   });
 
+  it('来源身份由记录提供并与签发调用方一致，不依赖固定来源包', async () => {
+    const { call, context } = await setup();
+    const providerId = '@fixture/reference-source';
+    const peerContext = {
+      ...context,
+      peerCaller: { id: providerId, version: '0.0.1', generation: 1 },
+    };
+    const invoke = (referenceValue: unknown) =>
+      handleDefinitionReferenceControl(peerContext, 'team.references.add', {
+        definitionId: 'review',
+        expectedRevision: 0,
+        reference: referenceValue,
+      });
+    await expect(
+      invoke({ ...reference, providerId: '@fixture/another-source' }),
+    ).rejects.toMatchObject({ code: 'REFERENCE_SOURCE_MISMATCH' });
+    expect(await call('read')).toMatchObject({ revision: 0, references: [] });
+    await invoke({ ...reference, providerId });
+    expect(await call('read')).toMatchObject({ revision: 1, references: [{ providerId }] });
+  });
+
   it('拒绝不匹配摘要或超限的快照，不落入定义记录', async () => {
     const { call } = await setup();
     for (const snapshot of [

@@ -97,3 +97,35 @@
 - `pnpm --filter @topos/plugin-assistant-channels exec vitest run test/plugin-entry.test.ts test/surface/surface-service.test.ts test/surface/ui/channel-summary-settings.test.tsx`：3 文件 4/4。
 - app、渠道插件的 `typecheck` 与 `lint` 均退出 0。没有提交、修改 lockfile、新增依赖或修改守卫；原端口/真机待验范围不变。
 - 续办完成后重新执行 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check`：`PASS`，退出 0、无 next，仅 5 项 protected-paths 的 info。回执更新后再固定文件重跑，不使用此前 PASS 冒充本次结果。
+
+## 最后两项实机回归：修复前根因记录
+
+指挥实测 app 276/276、team 673/673、external-agent 全过；本节处理余下两项，继续忽略已裁决的 workflow-scaffold-wire 既有问题。
+
+- 引用边界：真实跨插件守卫复现 1 红 19 绿。F1 删除 team→skill manifest 依赖后，`definition-reference-store` 仍以固定来源包名校验 providerId，构成无声明的反向知识依赖；不能仅恢复 manifest 或改守卫。
+- 自动归档：原 S8 用例复现 1 红 1 绿。无端口诊断显示独立 scanCandidate 能取得候选，但在归档文档事务内重验抛 `WRITE_CONFLICT`，栈从 scanCandidate 的 snapshot 进入 maintenance-gate 的共享→维护升级拒收。回执为 archived=0、retained=0、failed=1。归档源码本身未被上轮修复更改，触发点是 F4 新增升级拒收后，未为自动归档这个既有调用者补外层维护独占；history-plan 已补但 auto-archive 漏接。这是上轮修复接线遗漏。
+
+### 修复与区分性验证
+
+- 引用来源：删除固定来源包常量，providerId 作为来源方写入的记录身份参与引用身份计算和持久化；添加时从 `PluginControlContext.peerCaller.id` 取得宿主签发身份并传入解析器，来源不一致返回 `REFERENCE_SOURCE_MISMATCH`。真实添加入口已有 peerOnlyControls 保护，不接收参数伪造调用方身份；读取旧记录只解析既有身份，不反向查询或执行来源。新增通用来源用例验证另一合法来源可添加、伪造其他来源被拒绝且不落盘。manifest 仍只有来源端→定义端的单向依赖，未恢复反向依赖或改守卫。
+- 自动归档：每个候选在归档标记的文档事务之前，先通过既有 `LocalHistoryMaintenancePort.runExclusive` 取得维护独占；策略修订、停止状态、候选指纹重验与归档写入仍在同一原子范围内。不移除升级拒收、不放宽闲置条件、不修改原用例或超时。再次核对 scanCandidate 全部调用者：公开扫描在文档调用退出后取快照，history-plan/history-startup 已有外层维护租约，此次补齐 auto-archive。
+- 无新增 RPC、包依赖或 manifest 依赖；解析器内部增加可选 callerId 参数，仅添加路径传入，持久读取保持兼容。产品界面、文案与既有协议未变化。
+
+修复前：原跨包边界文件 1 红 19 绿，原 auto-archive 文件 1 红 1 绿；新增来源身份用例在旧实现失败。修复后的新鲜定向命令：
+
+| 命令                                                                                                                                                                                                    | 结果                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm --filter @topos/plugin-acceptance exec vitest run test/package/plugin-cross-package-boundary.test.ts test/package/distribution-catalog.test.ts test/host/skill-definition-reference-wire.test.ts` | 3 文件 23/23，原边界守卫 20/20，真实发行图无环且真实引用接线成立 |
+| `pnpm --filter @topos/host exec vitest run test/storage/auto-archive.test.ts test/storage/history.test.ts test/startup-disposal.test.ts`                                                                | 3 文件 9/9，原归档用例 2/2，含用户恢复后重算闲置期及关停不再归档 |
+| `pnpm --filter @topos/plugin-team exec vitest run test/node/definition-reference-control.test.ts test/node/definition-reference-runtime.test.ts test/plugin-entry.test.ts`                              | 3 文件 9/9                                                       |
+| `pnpm --filter @topos/host typecheck` / `lint` / `build`                                                                                                                                                | 均退出 0                                                         |
+| `pnpm --filter @topos/plugin-team typecheck` / `lint` / `build`                                                                                                                                         | 均退出 0                                                         |
+
+变异验证（均 finally 逐字节还原，并重跑上述绿色组合）：
+
+1. 将自动归档的外层维护独占替为普通异步调用，原 auto-archive 闲置归档用例准确变红 1 条（另一条通过），日志 `/tmp/ux6-last-mut-archive.log`。
+2. 去掉真实 handler 向解析器传递 `peerCaller.id`，来源身份伪造用例准确变红 1 条（其余 5 条通过），日志 `/tmp/ux6-last-mut-provider-caller.log`。
+
+两个指定原文件与所有相关组合均通过，不将指挥提供的全包实测结果冒充本轮沙箱全量结果。workflow 既有问题继续忽略；不提交、不改锁文件、不改守卫。
+
+本次最后两项修复的 `node ./node_modules/@fantasticit/sumi/dist/bin.js run check` 已返回 `PASS`、退出 0，无 next；仅原有 5 项 protected-paths info。回执更新后再以固定文件完整复跑，不使用先前轮次的 PASS 替代本轮结果。

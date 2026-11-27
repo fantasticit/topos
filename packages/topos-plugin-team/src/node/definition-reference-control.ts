@@ -42,13 +42,14 @@ async function updateReferences(
   method: string,
   params: Record<string, unknown>,
   signal?: AbortSignal,
+  callerId?: string,
 ) {
   signal?.throwIfAborted();
   await targetOf(workspace, id);
   const document = await readDefinitionReferences(workspace, id);
   const reference =
     method === 'team.references.add'
-      ? parseReference(params.reference, workspace.workspaceId)
+      ? parseReference(params.reference, workspace.workspaceId, callerId)
       : undefined;
   const referenceId = reference?.referenceId ?? requiredString(params, 'referenceId');
   const existing = document.references.find((one) => one.referenceId === referenceId);
@@ -125,7 +126,7 @@ export async function handleDefinitionReferenceControl(
     throw new ControlError('INVALID_PARAMS', '无法识别引用操作。');
   }
   return mutateDefinition(workspace, id, () =>
-    updateReferences(workspace, id, method, params, context.signal),
+    updateReferences(workspace, id, method, params, context.signal, context.peerCaller?.id),
   );
 }
 export const definitionReferenceControl = controlContribution(
