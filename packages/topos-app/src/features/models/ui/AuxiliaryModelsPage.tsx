@@ -38,6 +38,9 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
       live = false;
     };
   }, [run, props.visible, revision]);
+  const additional = purposes?.filter(
+    (purpose) => !['title-generation', 'prompt-recommendation'].includes(purpose.key),
+  );
   return (
     <div className={styles.page}>
       <AuxiliaryRouteSettings visible={props.visible} />
@@ -47,18 +50,15 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           <ActionButton onClick={() => setRevision((one) => one + 1)}>重试</ActionButton>
         </div>
       )}
-      <SettingsGroup
-        title="后台辅助"
-        description="用途由真实功能提供；独立绑定模型，不支持时不会自动切换来源。设置不会触发请求或改变主任务模型。"
-      >
-        {purposes === undefined ? (
-          <SettingsRow title="正在加载辅助用途">{null}</SettingsRow>
-        ) : (
-          purposes
-            .filter(
-              (purpose) => !['title-generation', 'prompt-recommendation'].includes(purpose.key),
-            )
-            .map((purpose) => (
+      {additional?.length === 0 ? null : (
+        <SettingsGroup
+          title="后台辅助"
+          description="用途由真实功能提供；独立绑定模型，不支持时不会自动切换来源。设置不会触发请求或改变主任务模型。"
+        >
+          {purposes === undefined ? (
+            <SettingsRow title="正在加载辅助用途">{null}</SettingsRow>
+          ) : (
+            additional?.map((purpose) => (
               <SettingsRow
                 key={purpose.key}
                 title={purpose.title}
@@ -103,19 +103,9 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
                 </SelectField>
               </SettingsRow>
             ))
-        )}
-      </SettingsGroup>
-      <SettingsGroup title="来源与可用性">
-        <SettingsRow
-          title="沿用主模型"
-          description="仅由支持该行为的用途声明；未绑定的贡献用途不会自动使用全局默认模型。"
-        >
-          {null}
-        </SettingsRow>
-        <SettingsRow title="连接不可用" description="保留原内容，不自动重发。">
-          <ActionButton onClick={() => props.navigate('model')}>查看来源</ActionButton>
-        </SettingsRow>
-      </SettingsGroup>
+          )}
+        </SettingsGroup>
+      )}
     </div>
   );
 }

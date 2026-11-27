@@ -83,9 +83,9 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  max-width: 984px;
+  max-width: 964px;
   margin-inline: auto;
-  padding: 44px 32px var(--space-settings-header);
+  padding: 44px 24px var(--space-settings-header) 20px;
 }
 .headerCopy {
   display: flex;
@@ -108,7 +108,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 32px 32px;
+  padding: 0 24px 32px 20px;
 }
 .page,
 .retainedSettingsSurface {
@@ -125,7 +125,7 @@
 .retainedSettingsSurface {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  gap: var(--space-settings-section);
 }
 .diagnosticsSurface {
   flex: none;
@@ -227,4 +227,10 @@
 }
 .content {
   overflow-anchor: none;
+}
+
+.sectionTitle {
+  margin: var(--space-settings-section) 0 14px;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
 }

@@ -155,7 +155,7 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
   },
   {
     id: 'shortcuts',
-    title: '快捷键',
+    title: '键盘快捷键',
     description: '应用命令、窗口唤起与发送方式',
     group: 'data-security',
     order: 10,

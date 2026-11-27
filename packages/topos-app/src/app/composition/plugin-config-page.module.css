@@ -42,3 +42,9 @@
     animation: none;
   }
 }
+
+.surface > h2 {
+  margin: 0 0 14px;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
+}

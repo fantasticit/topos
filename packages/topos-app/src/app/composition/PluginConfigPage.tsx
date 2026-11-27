@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
-import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SettingsSurface } from './SettingsSurface.js';
 import type { PluginConfigEntry } from '@/features/capabilities/data/index.js';
 import { PluginModelSection } from '@/features/capabilities/index.js';
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
@@ -60,17 +61,21 @@ export function PluginConfigPage(props: {
             />
           </SettingsGroup>
         )}
-        {entry.settings === null ? null : (
-          <div className={styles.surface} data-plugin-config-surface="true">
+        {[
+          ...(entry.settings === null ? [] : [entry.settings]),
+          ...(entry.additionalSettings ?? []),
+        ].map((surface) => (
+          <section key={surface.id} className={styles.surface} data-plugin-config-surface="true">
+            {surface.id === entry.settings?.id ? null : <h2>{surface.title}</h2>}
             {entry.active ? (
-              <ConfigSurface surface={entry.settings} host={props.host} visible={visible} />
+              <ConfigSurface surface={surface} host={props.host} visible={visible} />
             ) : (
               <p className={styles.state} role="status" data-plugin-config-state="inactive">
                 启用该插件后才能配置。
               </p>
             )}
-          </div>
-        )}
+          </section>
+        ))}
       </section>
     </PluginSettingsShell>
   );
@@ -100,7 +105,7 @@ function ConfigSurface(props: {
     );
   }
   return (
-    <PluginSurfaceHost
+    <SettingsSurface
       key={attempt}
       {...props.host}
       active

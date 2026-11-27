@@ -133,7 +133,7 @@ export type PluginSurfaceExecution = 'embedded' | 'isolated';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
 /**
  * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
- * 组标题由平台定。「已归档」不在其中——那一组放的是内容，不是设置。
+ * 组标题由平台定。preferences 表示核心偏好，可进入一级导航；model 并入模型供应商，其他分组由插件设置目录承载。「已归档」不在其中——那一组放的是内容，不是设置。
  */
 export const PLUGIN_SETTINGS_GROUPS = [
   'work-mode',

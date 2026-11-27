@@ -1,8 +1,8 @@
 /**
  * 插件配置二级页的入口判据（topos-plugin-config-subpage 裁决 1、2、6）：**只看声明**。
  *
- * 一个插件有配置入口，当且仅当它声明了「从插件页进入」的 settings 界面（`settingsPlacement` 为 `plugin`
- * 或缺省），或其能力块带模型槽。这里不出现任何插件的 id 或名字。
+ * 一个插件有配置入口，当且仅当它声明了非诊断 settings 界面，或其能力块带模型槽。
+ * 分组只决定入口层级，不能让插件详情丢失同一份设置。这里不出现任何插件的 id 或名字。
  */
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 
@@ -18,6 +18,8 @@ export interface PluginConfigEntry {
   readonly title: string;
   /** 插件自己的配置界面；没有声明则为 `null`（只剩平台的「模型」一节）。 */
   readonly settings: PluginCatalogSurface | null;
+  /** 同一插件的其他公开设置界面，按清单顺序保留。 */
+  readonly additionalSettings?: readonly PluginCatalogSurface[];
   /** 模型槽；没有则空数组。 */
   readonly models: ModelSlots;
   /** 能力块（带当前指派）；只有在有模型槽时才有意义。 */
@@ -26,13 +28,11 @@ export interface PluginConfigEntry {
   readonly active: boolean;
 }
 
-/** 声明了「从插件页进入」的 settings 界面的那一个（契约保证至多一个）。 */
+/** 首个非诊断设置界面；其余界面由 additionalSettings 保留。 */
 export function pluginSettingsSurfaceOf(plugin: PluginCatalogRow): PluginCatalogSurface | null {
   return (
     plugin.surfaces.find(
-      (surface) =>
-        surface.slot === 'settings' &&
-        (surface.settingsPlacement === undefined || surface.settingsPlacement === 'plugin'),
+      (surface) => surface.slot === 'settings' && surface.settingsPlacement !== 'diagnostics',
     ) ?? null
   );
 }
@@ -53,6 +53,13 @@ function entryOf(
     pluginId,
     title: plugin?.capability.title ?? capability?.title ?? '未命名插件',
     settings,
+    additionalSettings:
+      plugin?.surfaces.filter(
+        (surface) =>
+          surface.slot === 'settings' &&
+          surface.settingsPlacement !== 'diagnostics' &&
+          surface.id !== settings?.id,
+      ) ?? [],
     models,
     capability: capability ?? null,
     active: catalogActive && (capability?.enabled ?? true),
@@ -98,9 +105,12 @@ export function pluginConfigTargets(
   entries: readonly PluginConfigEntry[],
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    entries.map((entry) => [
-      entry.settings?.id ?? `plugin-config:${entry.pluginId}`,
-      pluginConfigHandle(entry.pluginId),
+    entries.flatMap((entry) => [
+      [entry.settings?.id ?? `plugin-config:${entry.pluginId}`, pluginConfigHandle(entry.pluginId)],
+      ...(entry.additionalSettings ?? []).map((surface) => [
+        surface.id,
+        pluginConfigHandle(entry.pluginId),
+      ]),
     ]),
   );
 }
