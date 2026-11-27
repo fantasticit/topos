@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    /*
+     * **产出选项集中在这里**：`tsconfig.json` 那份只做类型检查（理由写在它的 `noEmit` 上）。
+     * 少任何一条，装出去的包就没有类型或调试信息，而 `tsc` 一声不吭。
+     */
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "test", "src/**/*.test.ts"]
+}

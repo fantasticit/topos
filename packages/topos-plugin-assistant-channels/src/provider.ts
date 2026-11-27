@@ -69,6 +69,7 @@ function validSetup(value: unknown): boolean {
     !Array.isArray(setup.credentialFields) ||
     setup.credentialFields.length > 20 ||
     !['authenticated-account', 'allowlist'].includes(setup.senderMode) ||
+    (setup.requireAllowlist !== undefined && typeof setup.requireAllowlist !== 'boolean') ||
     (setup.verificationCodeLabel !== undefined && !validText(setup.verificationCodeLabel, 100))
   ) {
     return false;

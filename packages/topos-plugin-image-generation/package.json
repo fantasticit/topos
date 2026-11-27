@@ -74,6 +74,25 @@
               }
             ]
           }
+        },
+        {
+          "key": "topos.image-edit",
+          "title": "参考图编辑模型",
+          "hint": "参考图与修改要求会发送至此模型。",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "image-generation",
+                "inputModalities": [
+                  "text",
+                  "image"
+                ],
+                "outputModalities": [
+                  "image"
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -91,10 +110,26 @@
             "version": 1,
             "tone": "violet"
           }
+        },
+        {
+          "id": "image_edit",
+          "title": "编辑图片",
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         }
       ],
       "prompts": [],
-      "controls": [],
+      "controls": [
+        "image-edit.readiness",
+        "image-edit.start"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [

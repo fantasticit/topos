@@ -3,7 +3,7 @@ import type { DocStore } from '@topos/core';
 export interface VoiceSettings {
   readonly version: 1;
   readonly revision: number;
-  readonly enabled: false;
+  readonly enabled: boolean;
   readonly language: 'auto' | 'zh-CN' | 'en';
   readonly shortcut: 'none';
 }
@@ -23,7 +23,7 @@ function decode(raw: unknown): VoiceSettings {
     value.version !== 1 ||
     !Number.isSafeInteger(value.revision) ||
     value.revision < 0 ||
-    value.enabled !== false ||
+    typeof value.enabled !== 'boolean' ||
     !['auto', 'zh-CN', 'en'].includes(value.language) ||
     value.shortcut !== 'none'
   ) {
@@ -32,13 +32,16 @@ function decode(raw: unknown): VoiceSettings {
   return {
     version: 1,
     revision: value.revision,
-    enabled: false,
+    enabled: value.enabled,
     language: value.language,
     shortcut: 'none',
   };
 }
-/** 本轮没有转写引擎：可保存语言偏好，不能通过配置假装已启用采集。 */
-export function createVoiceSettings(docs: DocStore) {
+/** 启用意图与真实模型就绪分开校验；没有绑定时保留键盘路径。 */
+export function createVoiceSettings(
+  docs: DocStore,
+  providerReady: () => Promise<boolean> = async () => false,
+) {
   const read = async (): Promise<VoiceSettings> => {
     const raw = await docs.read(KEY);
     return raw === null ? DEFAULT : decode(JSON.parse(raw));
@@ -48,7 +51,10 @@ export function createVoiceSettings(docs: DocStore) {
     patch: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
   ): Promise<VoiceSettings> => {
-    if (patch.enabled === true || (patch.shortcut !== undefined && patch.shortcut !== 'none')) {
+    if (
+      (patch.enabled === true && !(await providerReady())) ||
+      (patch.shortcut !== undefined && patch.shortcut !== 'none')
+    ) {
       throw new Error('VOICE_PROVIDER_UNAVAILABLE');
     }
     if (Object.keys(patch).some((key) => !['enabled', 'language', 'shortcut'].includes(key))) {

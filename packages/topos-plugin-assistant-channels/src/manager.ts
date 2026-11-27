@@ -169,6 +169,7 @@ export class ConnectorManager {
     }
     const connection: Connection = {
       ...draft,
+      ...(adapter.definition.setup?.requireAllowlist === true ? { requireAllowlist: true } : {}),
       ...(one.session.state.account === undefined ? {} : { account: one.session.state.account }),
       allowedSenders,
       id,

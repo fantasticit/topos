@@ -98,6 +98,30 @@
           "trusted": true,
           "removable": false,
           "nativeCapabilities": ["process"]
+        },
+        {
+          "package": "@topos/assistant-channel-telegram",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-slack",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-discord",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-dingtalk",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
         }
       ]
     },
@@ -731,6 +755,42 @@
           "nativeCapabilities": [],
           "trusted": true,
           "removable": true
+        },
+        {
+          "package": "@topos/plugin-browser-operation",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-telegram",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-slack",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-discord",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-dingtalk",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-local-input",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
         }
       ]
     }

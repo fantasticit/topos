@@ -132,6 +132,22 @@ export function materializePluginModelBindingSlots(
       ownerBound.add(contribution.slot);
     }
   }
+  for (const record of registry.list('control')) {
+    if (!enabled.some((plugin) => samePlugin(plugin, record.plugin))) {
+      continue;
+    }
+    const slots = objectOf(record.value)?.modelSlots;
+    if (!Array.isArray(slots)) {
+      continue;
+    }
+    for (const slot of slots) {
+      if (typeof slot !== 'string') {
+        throw new Error('PLUGIN_MODEL_SLOT_INVALID');
+      }
+      assertOwnerBoundModelSlot(registry, record, slot);
+      ownerBound.add(slot);
+    }
+  }
   for (const record of registry.list('run')) {
     if (!enabled.some((plugin) => samePlugin(plugin, record.plugin))) {
       continue;

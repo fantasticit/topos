@@ -20,6 +20,7 @@ export interface ConnectorDefinition {
     }[];
     verificationCodeLabel?: string;
     senderMode: 'authenticated-account' | 'allowlist';
+    requireAllowlist?: boolean;
   };
   capabilities: {
     receiveTasks: boolean;
@@ -56,6 +57,7 @@ export interface ConnectorAdapterContext {
   documentNamespace?: string;
 }
 export interface Connection {
+  requireAllowlist?: boolean;
   /** 宿主指定的共享任务会话；不指定时保持外部聊天隔离。 */
   targetSessionId?: string;
   /** 桌面助理归属；缺省为旧连接，宿主迁移时补齐。 */

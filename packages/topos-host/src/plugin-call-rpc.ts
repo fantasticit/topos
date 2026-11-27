@@ -1,3 +1,4 @@
+import { createControlModelCalls } from './plugin-model-calls.js';
 import {
   createPluginPeerAccess,
   isPlatformControlContribution,
@@ -206,6 +207,7 @@ function controlContextOf(
   const registry = host.pluginContributions;
   return Object.freeze({
     ...createPluginPlatformContext(host, scope),
+    modelCalls: createControlModelCalls(host, record, signal),
     signal,
     ...(peerCaller === undefined ? {} : { peerCaller }),
     ...(registry === undefined

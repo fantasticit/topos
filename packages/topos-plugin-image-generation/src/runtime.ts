@@ -1,3 +1,5 @@
+import { createEditTool } from './edit.js';
+import { createImageEditor, canEdit } from './edit-adapter.js';
 /**
  * 图像生成接进一次运行的那几样：命名空间、模型槽与工具贡献。
  *
@@ -117,6 +119,7 @@ function outletsOf(
   const peers = peersOf?.(session.workspace.userId);
   return {
     runId: run.runId,
+    signal: run.signal,
     emit: events,
     record: (event) => session.log.append([event]),
     ...(peers === undefined
@@ -129,4 +132,20 @@ function outletsOf(
           }),
         }),
   };
+}
+
+/** 独立的参考图绑定，不由文生图就绪推断编辑能力。 */
+export function imageEditToolExtension(
+  binding: PluginResolvedModelBinding | undefined,
+  peersOf?: (userId: string) => PluginPeerAccess | undefined,
+): ToolExtension {
+  return ({ config, run }) =>
+    binding === undefined || !canEdit(binding)
+      ? []
+      : [
+          createEditTool(
+            createImageEditor(binding, { fetchImpl: fetch, signal: run.signal }),
+            outletsOf(run, config, peersOf),
+          ),
+        ];
 }

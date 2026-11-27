@@ -14,6 +14,9 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@test/*": ["./test/*"],
       // tsc 与 vitest 看同一份 core 源码。指到 dist 的话，core 的 src 改坏了本包
       // 照样过——`@topos/doctor` 的 vitest 配置里写着这条教训，那条同样适用于类型检查。
       // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。

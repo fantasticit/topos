@@ -1,0 +1,78 @@
+{
+  "name": "@topos/plugin-local-input",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "local-input",
+      "title": "本机输入与捕获",
+      "description": "管理本机捕获与输入交接；未连接原生端口时不可执行。",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "controls": [
+        "local-input.readiness",
+        "local-input.capture.start",
+        "local-input.capture.read",
+        "local-input.capture.cancel",
+        "local-input.handoff.insert"
+      ],
+      "lifecycles": [
+        {
+          "id": "local-input-scope"
+        }
+      ],
+      "storage": [],
+      "tools": [],
+      "surfaces": [],
+      "events": [],
+      "readiness": {
+        "status": "local-input.readiness"
+      }
+    }
+  }
+}
