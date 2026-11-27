@@ -1013,7 +1013,7 @@ html[data-translucency='native'] #root {
  * **浮层不在这条里**：`--material-*` 留在实色，理由见 `--surface-content` 那段。
  */
 html[data-bg-image='on'] {
-  --surface-content: var(--surface-veil);
+  --surface-content: transparent;
   /* 输入坞是图片主题下的局部例外：只让背景图轮廓透过，菜单等浮层仍保持实底。 */
   --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
   /*
@@ -1036,7 +1036,7 @@ html[data-bg-mask='on']::before {
   background: hsl(var(--bg-mask));
 }
 
-html[data-bg-mask='on'] #root {
+html:is([data-bg-mask='on'], [data-bg-image='on']) #root {
   position: relative;
   z-index: 1;
 }
@@ -1098,7 +1098,7 @@ html[data-reduced-transparency] {
   }
 }
 
-/* 合成遮罩独立于旧皮肤遮罩；可见度与模糊两个输入均在真实背景链上消费。 */
+/* 旧皮肤只叠可见度遮罩；动态媒体的可见度与模糊由媒体层消费。 */
 html[data-bg-image='on']::after {
   content: '';
   position: fixed;
@@ -1110,8 +1110,7 @@ html[data-bg-image='on']::after {
     hsl(var(--background)) calc((1 - var(--background-visibility, 0.14)) * 100%),
     transparent
   );
-  backdrop-filter: blur(var(--background-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--background-blur, 0px));
+  /* 媒体在自身元素上模糊；整窗不再创建采样正文的合成层。 */
 }
 
 :root {

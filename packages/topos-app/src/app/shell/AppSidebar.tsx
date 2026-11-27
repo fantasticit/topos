@@ -3,6 +3,7 @@ import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
   Gear,
+  Info,
   ListChecks,
   MagnifyingGlass,
   Plus,
@@ -176,9 +177,7 @@ export function AppSidebar(props: {
                 data-new-task="true"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
-                icon={
-                  <PlusCircle size={16} weight={state.route === 'launchpad' ? 'fill' : 'regular'} />
-                }
+                icon={<PlusCircle size={15} />}
                 onClick={() => {
                   props.onNew?.();
                   dispatch({ type: 'route', route: 'launchpad' });
@@ -382,7 +381,7 @@ export function AppSidebar(props: {
                   data-open-settings="true"
                   data-active={String(state.route === 'settings')}
                   aria-label="设置"
-                  icon={<UserCircle size={28} />}
+                  icon={<UserCircle size={27} />}
                   title="设置"
                   onClick={() => {
                     dispatch({ type: 'open-settings' });
@@ -401,8 +400,15 @@ export function AppSidebar(props: {
                   <Button
                     type="text"
                     className={styles.identityAction ?? ''}
+                    aria-label="关于"
+                    icon={<Info size={12} />}
+                    onClick={() => dispatch({ type: 'open-settings', pane: 'about' })}
+                  />
+                  <Button
+                    type="text"
+                    className={styles.identityAction ?? ''}
                     aria-label="设置"
-                    icon={<Gear size={15} />}
+                    icon={<Gear size={12} />}
                     onClick={() => dispatch({ type: 'open-settings' })}
                   />
                 </>

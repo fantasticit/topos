@@ -2,3 +2,4 @@
 export * from './shared/ui/v6-controls.js';
 export * from './shared/ui/TaskDialogs.js';
 export * from './shared/ui/CollectionShell.js';
+export * from './shared/ui/PageToolbar.js';

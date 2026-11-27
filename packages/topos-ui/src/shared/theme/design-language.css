@@ -44,3 +44,38 @@
 :root .ant-btn-icon-only {
   border-radius: var(--radius-control);
 }
+
+/* 自定义 SVG 同样占据图标槽，菜单间距不依赖 antd 的图标类名。 */
+:root :is(.ant-dropdown-menu, .ant-menu) :is(.ant-dropdown-menu-item, .ant-menu-item) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+:root
+  :is(.ant-dropdown-menu, .ant-menu)
+  :is(.ant-dropdown-menu-item, .ant-menu-item)
+  > :is(svg, .ant-dropdown-menu-item-icon, .ant-menu-item-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  margin-inline-end: 0;
+  vertical-align: middle;
+}
+:root :is(.ant-dropdown-menu-title-content, .ant-menu-title-content) {
+  min-width: 0;
+}
+:root .ant-menu .ant-menu-title-content {
+  margin-inline-start: 0;
+}
+
+:root :is(.ant-dropdown-menu-item-icon, .ant-menu-item-icon) svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

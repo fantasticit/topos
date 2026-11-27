@@ -1,0 +1,33 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  order: -1;
+}
+.primary,
+.toolbar > :global(.ant-btn-primary),
+.toolbar > [data-emphasis='primary'] {
+  order: 2;
+}
+.toolbar :global(.ant-btn-icon-only) {
+  background: transparent;
+  box-shadow: none;
+}
+.toolbar :global(.ant-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.toolbar :global(.ant-btn-icon) svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

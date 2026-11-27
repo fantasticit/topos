@@ -1,16 +1,9 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import {
-  Dropdown,
-  Input as AntInput,
-  Select,
-  Segmented,
-  Tabs,
-  Radio,
-  Tooltip as AntTooltip,
-} from 'antd';
+import { Dropdown, Input as AntInput, Select, Segmented, Radio, Tooltip as AntTooltip } from 'antd';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { Button, Slider } from '../../controls.js';
 import styles from './v6-controls.module.css';
+import { PaneTabs } from './PaneTabs.js';
 
 export { Switch, Checkbox, Input } from '../../controls.js';
 export function Tooltip(props: ComponentProps<typeof AntTooltip>) {
@@ -71,7 +64,7 @@ export function ChoiceStrip({ kind = 'segment', ...props }: ChoiceStripProps) {
   );
   if (kind === 'tabs') {
     control = (
-      <Tabs
+      <PaneTabs
         activeKey={props.value}
         onChange={props.onChange}
         items={items.map((item) => ({

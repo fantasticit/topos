@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ActionButton, ChoiceStrip, type ChoiceItem } from './v6-controls.js';
 import { CollectionSearch } from './CollectionSearch.js';
+import { PageToolbar, type PageToolbarProps } from './PageToolbar.js';
 import { EmptyState } from './EmptyState.js';
 import { WaitSkeleton } from './WaitSkeleton.js';
 import styles from './collection-shell.module.css';
@@ -26,6 +27,8 @@ export interface CollectionShellProps {
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly actions?: ReactNode;
+  readonly secondaryAction?: PageToolbarProps['secondary'];
+  readonly primaryAction?: PageToolbarProps['primary'];
   readonly layout?: 'cards' | 'rows';
   readonly status: 'ready' | 'loading' | 'empty' | 'error' | 'no-results';
   readonly empty?: {
@@ -64,15 +67,21 @@ export function CollectionShell(props: CollectionShellProps) {
         <header className={styles.toolbar} data-tauri-drag-region>
           {props.segments === undefined ? null : <ChoiceStrip {...props.segments} />}
           {props.headingPresentation === 'toolbar' ? <CollectionHeading {...props} /> : null}
-          <div className={styles.tools}>
-            <CollectionSearch
-              label={`搜索${props.title}`}
-              query={props.query}
-              onQuery={props.onQuery}
-              presentation={props.searchPresentation}
-            />
+          <PageToolbar
+            className={styles.tools}
+            search={
+              <CollectionSearch
+                label={`搜索${props.title}`}
+                query={props.query}
+                onQuery={props.onQuery}
+                presentation={props.searchPresentation}
+              />
+            }
+            secondary={props.secondaryAction}
+            primary={props.primaryAction}
+          >
             {props.actions}
-          </div>
+          </PageToolbar>
         </header>
         {props.headingPresentation === undefined ||
         props.headingPresentation === 'section' ||

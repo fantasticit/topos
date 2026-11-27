@@ -220,3 +220,11 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* 设置工作面覆盖旧应用栏，交通灯仍由原生窗口承载。 */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .shell {
+  inset: 0;
+}
+.content {
+  overflow-anchor: none;
+}

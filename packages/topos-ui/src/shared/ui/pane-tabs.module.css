@@ -1,3 +1,10 @@
 .tabs[data-pane-divider='false'] :global(.ant-tabs-nav)::before {
   display: none;
 }
+
+.frame {
+  display: contents;
+}
+.tabs {
+  overflow-anchor: none;
+}

@@ -151,32 +151,39 @@ function SidebarSection(props: {
         <Button type="text" size="small" onClick={() => props.onOpen({})}>
           {props.surface.title}
         </Button>
-        {data?.actions[0] ? (
-          <Button
-            type="text"
-            size="small"
-            aria-label={data.actions[0].title}
-            data-sidebar-primary-action={data.actions[0].key}
-            icon={<Plus size={16} />}
-            onClick={() => props.onOpen(data.actions[0]!.input)}
-          />
-        ) : null}
-        {data && data.actions.length > 1 ? (
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: data.actions.slice(1).map((one) => ({ key: one.key, label: one.title })),
-              onClick: ({ key }) => {
-                const action = data.actions.find((one) => one.key === key);
-                if (action) {
-                  props.onOpen(action.input);
-                }
-              },
-            }}
-          >
-            <Button type="text" size="small" aria-label="分区操作" icon={<DotsThree size={16} />} />
-          </Dropdown>
-        ) : null}
+        <div className={styles.actions}>
+          {data?.actions[0] ? (
+            <Button
+              type="text"
+              size="small"
+              aria-label={data.actions[0].title}
+              data-sidebar-primary-action={data.actions[0].key}
+              icon={<Plus size={13} />}
+              onClick={() => props.onOpen(data.actions[0]!.input)}
+            />
+          ) : null}
+          {data && data.actions.length > 1 ? (
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: data.actions.slice(1).map((one) => ({ key: one.key, label: one.title })),
+                onClick: ({ key }) => {
+                  const action = data.actions.find((one) => one.key === key);
+                  if (action) {
+                    props.onOpen(action.input);
+                  }
+                },
+              }}
+            >
+              <Button
+                type="text"
+                size="small"
+                aria-label="分区操作"
+                icon={<DotsThree size={13} />}
+              />
+            </Dropdown>
+          ) : null}
+        </div>
       </header>
       {props.workspaceId ? null : <p>请先选择工作区</p>}
       {failed ? (
@@ -200,7 +207,7 @@ function SidebarSection(props: {
             {(item.initials?.length ? item.initials : [item.title.slice(0, 1)])
               .slice(0, 2)
               .map((initial, index) => (
-                <Avatar size={item.initials && item.initials.length > 1 ? 26 : 38} key={index}>
+                <Avatar size={item.initials && item.initials.length > 1 ? 30 : 48} key={index}>
                   {initial}
                 </Avatar>
               ))}
