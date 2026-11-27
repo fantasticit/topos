@@ -1,87 +1,34 @@
 ---
-name: 小搭 Topos
-description: 通用 agent 运行时的个人桌面工作平台
-hig:
-  baseline: 'Apple Human Interface Guidelines · 27 系列（2026）'
-  mode: Operate
-  layers: 'UI 层（导航与浮层，实色表面）/ 内容层（工作面，安静）'
+name: 梅莉 Meyli
+mode: Operate
 colors:
-  background: 'hsl(240 6% 95%)'
-  foreground: 'hsl(240 6% 11%)'
-  card: 'hsl(0 0% 100%)'
-  muted: 'hsl(240 6% 91%)'
-  border: 'hsl(240 6% 88%)'
-  accent: 'hsl(240 6% 11%)'
-  brand: 'hsl(240 6% 11%)'
-  tone-slate: 'hsl(220 9% 42%)'
-  tone-blue: 'hsl(211 100% 44%)'
-  tone-violet: 'hsl(265 60% 50%)'
-  tone-teal: 'hsl(178 70% 30%)'
-  tone-amber: 'hsl(32 95% 38%)'
-  tone-green: 'hsl(145 63% 32%)'
-  tone-rose: 'hsl(348 75% 45%)'
-  tone-cyan: 'hsl(199 85% 33%)'
-  tone-indigo: 'hsl(232 62% 48%)'
-  danger: 'hsl(3 79% 52%)'
-  background-dark: 'hsl(0 0% 0%)'
-  foreground-dark: 'hsl(240 6% 96%)'
-  card-dark: 'hsl(240 6% 11%)'
-  border-dark: 'hsl(240 6% 20%)'
-  accent-dark: 'hsl(240 6% 96%)'
-  brand-dark: 'hsl(240 6% 96%)'
+  background: '#f7f8f4'
+  foreground: '#202823'
+  card: '#ffffff'
+  accent: '#2e4939'
+  background-dark: '#171d19'
+  foreground-dark: '#e6eae2'
+  card-dark: '#202820'
+  accent-dark: '#c2d2ad'
 typography:
   body:
-    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'
+    fontFamily: "Inter, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '1rem'
     lineHeight: 1.6
+  brand:
+    fontFamily: 'Barlow Condensed'
+    fontWeight: 800
   mono:
-    fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace'
-    fontSize: '0.8667rem'
-  heading:
-    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif'
-    fontSize: '1.6rem'
-    fontWeight: 640
-    lineHeight: 1.3
-    letterSpacing: '-0.022em'
-  caption:
-    fontFamily: '-apple-system, BlinkMacSystemFont, system-ui, sans-serif'
-    fontSize: 'calc(6rem / 7)'
-    lineHeight: 1.5
+    fontFamily: "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace"
 rounded:
-  chip: '8px'
-  control: '10px'
-  card: '14px'
-  panel: '18px'
-  modal: '20px'
+  control: '8px'
+  input: '18px'
+  card: '12px'
+  panel: '12px'
   pill: '999px'
-spacing:
-  card-content: '8px'
-  card-section: '12px'
-  card: '16px'
-  panel: '24px'
-concentric:
-  rule: 'inner = outer − padding'
-  fallback: '子容器独立出现时取自己的固定档'
-components:
-  card:
-    backgroundColor: '{colors.card}'
-    borderColor: '{colors.border}'
-    rounded: '{rounded.card}'
-    padding: '16px'
-  modal:
-    backgroundColor: '{colors.card}'
-    rounded: '{rounded.modal}'
-    maxHeight: 'calc(100vh - 96px)'
-  list-row:
-    borderTopColor: '{colors.border}'
-    padding: '12px 16px'
-  control-heights:
-    mini: '22px'
-    small: '28px'
-    medium: '32px'
-    large: '40px'
-    xlarge: '48px'
 ---
+
+> **2026-11-26 v6 更新**：品牌、颜色、字体、内容合成与设置壳以文末「桌面 UX v6 基线」为准，下文与之冲突处作废；其余规则（间距、命中区、三态、动效、无障碍、浮层等）继续有效。
 
 # 视觉世界
 
@@ -317,3 +264,41 @@ Windows 包。
 问题标题与常规字重材料分层，原文强调保留；长材料使用六行预览与全文展开。单选、多选使用原生选择组件，选择与提交分离；「其他回答」默认收起。主要提交操作在前，取消作为次级操作。审批的完整命令与权限范围可查看、可复制，长命令局部滚动。
 
 同一时刻只有当前队头可以作答，底部输入区仅提供等待提示与返回入口；历史请求收成可展开的记录。亮暗主题复用同一套语义 token，430px 窗口保持纵向选项和可换行操作区。此次事前设计、用户确认与实际截图见 [审批与提问设计](../../openspec/changes/topos-approval-ask-user-redesign/design.md)。
+
+## 桌面 UX v6 基线（覆盖上文冲突处）
+
+2026-11-26。本文件的品牌、颜色、字体、内容合成与设置壳裁决替代此前“小搭”、中性灰基线、图片背景下低浓度工作纸以及居中模态设置的裁决。规格与事前图稿见 [S1 设计记录](../../openspec/changes/topos-desktop-ux-v6/slices/s1-design.md) 和对应 change 的 brand-v6.md。
+
+### 品牌与字体
+
+产品名为梅莉，运行时与包名仍为 Topos。字标使用用户品牌包内已转曲的 `src/assets/meyli/logos/meyli-lockup-{forest,cream}.svg`，产品身份标记使用同源 mark；不以系统字体重新拼字标。桌面 App 图标从 `../topos-desktop/app-icon.png` 通过既有 Tauri icon 流程派生，托盘使用独立单色图，不缩小应用图标代替。
+
+离线字体通过 FontFace 注册，实际排版仍统一消费 `--font`。Inter 为拉丁正文，Noto Sans SC 全量字体覆盖动态中文界面与用户内容，Barlow Condensed 800 为品牌字。品牌字体仅在相应品牌角色使用。OFL、品牌来源和原始哈希位于资产目录，交付文件哈希见 slices/s1-brand-assets.md。用户已选择的正文、等宽字体与字号保持优先，不因品牌更新被重置。
+
+### 角色与材质
+
+森林绿/奶油白构成品牌，辅助文字浅色 #4F5B49、深色 #AFBAA8。组件用语义 token，不在组件里复制色值。颜色映射见 slices/s1-token-map.md；生成调色板仍从 theme-palette.json 生成，不手改生成文件。
+
+内容面填充 88–100%，缺省 90%。背景可见度、模糊与内容浓度独立；弹窗、菜单、代码、长文使用稳定实底。减少透明时强制实底；减少动态时媒体使用静态状态，播放生命周期由媒体 owner 管理。Windows 始终实色窗口并保留首帧预热；macOS 原生材质以真机为准。
+
+### 骨架与密度
+
+侧栏 236px，设置导航 240px，集合主区最大阅读宽度按各模块内容密度确定。任务侧栏含品牌、主要入口、原位搜索、真实任务、动态贡献和底部设置；不新增账户体系或样本身份。现有用户→工作区→会话→运行的归属不变。
+
+设置采用窗口内独立壳，搜索固定、导航与内容独立滚动；窄窗横向导航。设置组标题在行容器外，内部多行只用分隔线；不套多层卡片。注册页支持 tab/section 定位、脏草稿和滚动保留；插件页消失回退沿用公开清单与原承载机制。
+
+集合采用模式分段→搜索动作→标题说明→数量页签→分类→资源网格。分段为互斥模式，下划线页签为内容范围，轻筛选为当前分类，三者不合成同一种胶囊。详情返回保留原列表、筛选和滚动。
+
+### 控件与交互
+
+常规按钮 36px；图标命中区至少 32px，触摸按既有 44px 规则。主操作胶囊，次操作描边，工具操作无底。输入有外置标签，错误有文字，焦点清楚可见，状态不能只靠颜色。
+
+选择弹窗固定搜索、列表滚动、底部取消固定。编辑弹窗固定标题和提交区，中部滚动；提交中禁止重复提交，失败保留输入。弹窗继续走 AppOverlay/OwnedPopconfirm，菜单使用锚定触发器。Esc 先退出最上层，关闭归还焦点。原生拖动区和窗口按钮不因界面重排丢失。
+
+状态变化 160ms，进入采用减速曲线；减少动态时去掉位移与弹性。不得用动效掩盖状态缺失或用固定等待代替完成信号。
+
+### 内容与验收
+
+界面来自真实能力和贡献，不复制原型的金额、设备、版本、任务或编号。图册 0、60–67 不生成产品页。具体能力页由所属模块实现，S1a 的统一“尚未提供”只用于汇聚前占位，S1b 负责替换与组合接线。中文文字采用企业产品措辞，不暴露内部标识。
+
+亮暗/窄窗、空/失败/禁用、键盘、减少透明/动态分别验收；网页证据不替代 macOS/Windows 原生验收。
