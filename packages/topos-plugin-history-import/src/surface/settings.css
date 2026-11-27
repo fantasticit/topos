@@ -1,0 +1,54 @@
+.history-import-settings {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  max-width: 920px;
+  margin-inline: auto;
+  color: hsl(var(--foreground));
+}
+.history-import-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.history-import-toolbar h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  flex: 1;
+}
+.history-import-note {
+  margin: 0;
+  color: hsl(var(--subtle));
+  line-height: 1.7;
+}
+.history-import-reader {
+  display: grid;
+  gap: 16px;
+  max-height: 65vh;
+  overflow: auto;
+}
+.history-import-message {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font: inherit;
+}
+.history-import-file {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .history-import-toolbar {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-import-settings *,
+  .history-import-settings *::before,
+  .history-import-settings *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -70,6 +70,18 @@ function nameOf(value: unknown): string {
   }
   return value;
 }
+/** 设置重新打开后只恢复当前用户的活动操作，不列出其他用户的任务。 */
+function activePullOf(context: PluginControlContext) {
+  const active = [...jobsOf(context).values()].find((job) => job.phase === 'pulling');
+  return active
+    ? {
+        operationId: active.operationId,
+        model: active.model,
+        phase: active.phase,
+        progress: { ...active.progress },
+      }
+    : null;
+}
 async function handle(
   context: PluginControlContext,
   method: string,
@@ -98,6 +110,7 @@ async function handle(
   const config = await configOf(context);
   if (method === 'inference.read') {
     return {
+      activePull: activePullOf(context),
       ...config,
       availability: config.endpoint ? 'configured' : 'not-connected',
       engine: 'Ollama',

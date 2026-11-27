@@ -48,3 +48,36 @@
 需要指挥复验亮暗 1280×800、900px/580px、Tab/Enter/Esc 和焦点返回、减少动态/减少透明。验证本机 ZIP、摘要篡改、卸载归属、排队保留/撤销、重启维护与备份恢复；大视频解码/封面、分块取消、100 MiB 边界及已入库封面取消后保留（封面本身是独立库资源）；默认目录发布与保存窗口取消；真实保留用量和未知日期。没有启动端口、没有产品真机截图，也没有声称网页构建等于原生验收。没有 Rust 改动。
 
 设计偏离与全部 16 张映射见 `specs/q6-catalog-import/ux/index.md`；gallery 样例未被产品引用。后续需先补上述 owner 能力/依赖并复审偏离，再完成其余界面，不把本轮部分接线算作全部完成。
+
+## 解除阻塞续作（2026-11-27）
+
+本节覆盖上一轮对两个插件前端依赖的待裁决状态。依赖已获指挥授权并完成声明；其余能力缺口仍未自动解除，不将本节视为全部 16 张界面完成。
+
+### 新增真实入口与行为
+
+1. Q6-06/G32：插件集合启用「本机模型服务管理」→设置→模型分组的「本机模型」。首次仅读取用户本机配置，不自动探测服务；用户保存地址后显式检查，才读取真实已安装模型。拉取和移除各需确认，取消绑定真实操作身份，状态未知不伪造完成；移除仍由服务检查占用。无地址、空模型、读取失败与拉取失败均有下一步。
+2. 同页活动恢复：关闭设置不撤销已确认的后台拉取。重新打开读取当前用户活动任务并继续显示/取消；服务重启后无活动身份则不复活旧界面任务。取消后迟到的拉取中快照不能覆盖终态。模型收藏仍在模型来源「全部来源」，服务目录不冒充已配置的平台模型。
+3. Q6-10/G58：启用「历史导入」→设置→数据分组的「其他工具历史」。来源列表来自真实 control；通过公开 `folder.pick` 或完整本机路径显式选择目录，扫描、取消、单文件预览、正文分页与只读工具证据均接线。未适配/未确认格式明确标注不可用。生产发布端仍未注入，当前不能创建独立副本，预览内的提交明确禁用；没有虚假工作区或任务计数。
+
+### 接口与依赖
+
+- `inference.read` 兼容新增 `activePull: null | { operationId: string; model: string; phase: 'pulling'; progress: Record<string, unknown> }`。仅返回当前运行时、当前用户的活动拉取；实现与调用仍在 owner 内，无新增宿主方法。读取路径：`packages/topos-plugin-local-inference/src/node/control.ts` 的 `inferenceControl`。
+- 两个清单各增加一个 `settings` / `panel` / `embedded` / `runtime` surface，分别为 `local-inference-settings`、`history-import-settings`，沿用 `settingsPlacement: pane`，分组分别 `model`、`data-security`。注册定义见各包 `src/settings-surface.ts`；组合根 `src/plugin.ts` 真实注册；编译入口均为 `dist/surface-app/embedded.js`，导出 `mountPluginSurface(element, client): () => void`。
+- 各自声明 React 19.2.8、React DOM 19.2.8、antd ^6.6.0、公开 UI 与 UI SDK workspace 依赖；类型、Vite、React 插件、ESLint React 插件、Testing Library 和 jsdom 均沿用仓库已有版本。没有新增仓库外包，没有改锁文件。
+- 为验证复用当前已安装包，在被忽略的 node_modules 中建立开发链接，不下载依赖。尚未重新安装生成 `.bin/vite`，所以标准 `pnpm --filter <包> build` 曾停在 vite 命令缺失；改用各包已解析的 `node_modules/vite/bin/vite.js` 执行同一配置验证。指挥统一安装锁文件后复验标准构建脚本。
+
+### 本轮验证
+
+- `pnpm --filter @topos/plugin-local-inference exec vitest run test/node/control.test.ts test/node/client.test.ts test/surface/inference-controller.test.ts test/surface/local-inference-settings.test.tsx test/surface/registration.test.ts`：5 文件、9 用例通过。
+- `pnpm --filter @topos/plugin-history-import exec vitest run test/node/importer.test.ts test/surface/history-controller.test.ts test/surface/history-import-settings.test.tsx test/surface/registration.test.ts`：4 文件、5 用例通过。
+- 两包的 `pnpm --filter <包> typecheck` 与 `lint` 均通过。只运行上述定向用例，没有跑全仓测试；本轮没有修改宿主与 ZIP 能力，因此未重复运行宿主测试。
+- TDD：新控制器先运行因缺实现失败；活动恢复用例在旧读取响应上失败 1 条；取消与迟到状态交错用例先失败 1 条，修正后通过。组件用例覆盖实际确认/调用顺序与发布端缺席的禁用提交；注册用例核对清单与组合根接线。
+- 变异：将服务读取的活动操作改为 null，1 条用例失败；将历史预览发布可用性判断反转，1 条用例失败。两文件均逐字节还原，随后上述 14 条定向用例全绿。
+- 两包 `tsc -p tsconfig.build.json` 与各包 `node_modules/vite/bin/vite.js build --config <该包>/vite.surface.config.ts --mode embedded` 均通过，产物导出真实挂载入口。静态机械设计检查 `impeccable detect --json <两包的 src/surface>` 返回空问题数组。
+- `sumi run check`：本轮通过，记录 `r20261127084056800-fdeb21`，delta，退出码 0。基准范围的其他包 control 提示均为 info，本轮没有修改这些文件。
+
+### 仍需交接
+
+历史发布端缺席属于真实阻塞；其他仍缺的包格式、版本差异、统一政策、迁移编排、可信安装器、退出证据、反馈草稿、退役元数据及引擎受控包端口，沿用上一轮未交付清单。它们不能靠这次依赖授权变为可执行界面。没有再次请求相同依赖批准，也没有新增待用户选择的问题。
+
+指挥复验两页亮暗 1280×800、900/580px、键盘焦点/模态返回、减少动态；启用/停用插件时导航出现/消失；本机服务不可达、真实拉取/取消/占用删除、关闭重开恢复；选目录取消、空目录、不支持格式、扫描取消和来源文件变化、长正文与证据文本。没有监听端口、真机截图或 Rust 改动。偏离初稿的设置叶子归属见 `ux/index.md`，不声称完成原位贡献槽。
