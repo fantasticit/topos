@@ -54,3 +54,21 @@ it('下载正确字节并释放临时地址，取消后不能发布文件', asyn
   expect(revoke).toHaveBeenCalledWith('blob:local-report');
   vi.useRealTimers();
 });
+
+it('原生保存取消不报告发布，也不退回浏览器下载', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const invoke = vi.fn(async () => false);
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+  const text = '{}';
+  await expect(
+    downloadSnapshot({
+      fileName: 'report.json',
+      text,
+      sha256: createHash('sha256').update(text).digest('hex'),
+    }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(invoke).toHaveBeenCalledWith('save_text_file', { name: 'report.json', text });
+  expect(click).not.toHaveBeenCalled();
+  click.mockRestore();
+});

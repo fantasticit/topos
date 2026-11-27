@@ -76,8 +76,10 @@ export function UsageCenter(props: SystemPageProps) {
           snapshotId: data.snapshotId,
         }),
       );
-    } catch {
-      setError('导出未完成。请刷新记录后重试。');
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+        setError('导出未完成。请刷新记录后重试。');
+      }
     } finally {
       setExporting(false);
     }

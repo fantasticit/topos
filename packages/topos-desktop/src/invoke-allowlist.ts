@@ -22,6 +22,12 @@
  * 通知权限，不认识工作区、会话或外部接入。
  */
 export const INVOKE_ALLOWLIST = [
+  'read_json_file',
+  'save_text_file',
+  'open_directory',
+  'configure_status_window',
+  'status_window_displays',
+  'open_task_window',
   'pick_path',
   'pick_file',
   'pick_upload_files',

@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X, ArrowSquareOut } from '@phosphor-icons/react';
+import { useStatusWindow } from '@/platform/desktop/use-status-window.js';
+import { fileDialogInvoke } from '@/platform/desktop/file-dialogs.js';
+import type { StatusDisplay } from '@/platform/desktop/status-window.js';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, SelectField } from '@topos/ui/v6.js';
 import { taskCall, taskError, useTaskRuntime } from './TaskRuntime.js';
 import styles from './task-pages.module.css';
@@ -29,6 +32,7 @@ interface Preferences {
   display: 'main' | { id: string };
 }
 interface IslandState {
+  displays: readonly StatusDisplay[];
   preferences: Preferences;
   snapshot: Snapshot | undefined;
   error: string;
@@ -38,6 +42,7 @@ interface IslandState {
 }
 const defaults: Preferences = { enabled: false, position: 'top', display: 'main' };
 const Context = createContext<IslandState>({
+  displays: [],
   preferences: defaults,
   snapshot: undefined,
   error: '',
@@ -65,6 +70,7 @@ export function TaskIslandProvider({ children }: { children: ReactNode }) {
   const [refresh, setRefresh] = useState(0);
   const [notices, setNotices] = useState<IslandNotice<Item>[]>([]);
   const last = useRef<Snapshot | undefined>(undefined);
+  const { displays } = useStatusWindow(preferences, refresh, runtime.open, setPreferenceError);
   useEffect(() => {
     let active = true;
     setPreferenceError('');
@@ -161,6 +167,7 @@ export function TaskIslandProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        displays,
         preferences,
         snapshot,
         notices,
@@ -193,14 +200,14 @@ export function TaskIslandSettings() {
       <SettingsGroup title="显示" description="集中查看任务状态并返回原任务处理确认。">
         <SettingsRow
           title="显示状态浮窗"
-          description="在应用内显示活动任务；后台系统通知仍按通知偏好发送。"
+          description="桌面端使用独立置顶窗口，不打断当前操作；后台通知沿用通知偏好。"
         >
           <Switch
             checked={island.preferences.enabled}
             onChange={(enabled) => save({ ...island.preferences, enabled })}
           />
         </SettingsRow>
-        <SettingsRow title="位置" description="浮窗保持在当前应用窗口的可用区域内。">
+        <SettingsRow title="位置" description="浮窗保持在所选显示器的可用区域内。">
           <SelectField
             label="浮窗位置"
             value={island.preferences.position}
@@ -211,10 +218,31 @@ export function TaskIslandSettings() {
               })
             }
           >
-            <option value="top">窗口顶部</option>
-            <option value="bottom-right">窗口右下角</option>
+            <option value="top">屏幕顶部</option>
+            <option value="bottom-right">屏幕右下角</option>
           </SelectField>
         </SettingsRow>
+        {fileDialogInvoke(window) ? (
+          <SettingsRow title="显示器" description="显示器断开后使用主窗口所在显示器。">
+            <SelectField
+              label="浮窗显示器"
+              value={island.preferences.display === 'main' ? 'main' : island.preferences.display.id}
+              onChange={(event) =>
+                save({
+                  ...island.preferences,
+                  display: event.target.value === 'main' ? 'main' : { id: event.target.value },
+                })
+              }
+            >
+              <option value="main">跟随主窗口</option>
+              {island.displays.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </SelectField>
+          </SettingsRow>
+        ) : null}
       </SettingsGroup>
       {error || island.error ? (
         <div className={styles.error} role="alert">
@@ -232,7 +260,9 @@ export function TaskIslandSettings() {
         <p role="status">部分工作区无法读取。请恢复工作区访问后重试。</p>
       ) : null}
       <TaskStatusList items={active} />
-      <p className={styles.notice}>浮窗仅在当前应用窗口显示，不覆盖其他应用。</p>
+      <p className={styles.notice}>
+        浏览器中浮窗仅在当前页面显示；桌面端可关闭浮窗，并通过重试连接重新打开。
+      </p>
     </div>
   );
 }
@@ -268,7 +298,12 @@ function TaskIsland() {
   const identity = items
     .map((item) => `${item.workspaceId}:${item.sessionId}:${item.statusRevision}`)
     .join('|');
-  if (!island.preferences.enabled || items.length === 0 || dismissed === identity) {
+  if (
+    fileDialogInvoke(window) ||
+    !island.preferences.enabled ||
+    items.length === 0 ||
+    dismissed === identity
+  ) {
     return null;
   }
   return (
@@ -288,5 +323,25 @@ function TaskIsland() {
       </header>
       <TaskStatusList items={items} />
     </aside>
+  );
+}
+
+/** 独立窗口只消费统一投影，不装配任务编辑或审批动作。 */
+export function TaskIslandWindowContents() {
+  const island = useContext(Context);
+  return (
+    <section className={styles.nativeWindow} aria-label="任务状态">
+      <header>
+        <strong>任务状态</strong>
+        <ActionButton onClick={island.retry}>重试连接</ActionButton>
+      </header>
+      {island.error ? <p role="alert">{island.error}</p> : null}
+      {island.snapshot === undefined ? <p role="status">正在读取任务状态…</p> : null}
+      {island.snapshot && island.notices.length === 0 ? <p>当前没有需要提醒的任务。</p> : null}
+      {island.snapshot?.incompleteWorkspaceIds.length ? (
+        <p role="status">部分工作区暂不可读取。</p>
+      ) : null}
+      <TaskStatusList items={island.notices.map((notice) => notice.item)} />
+    </section>
   );
 }

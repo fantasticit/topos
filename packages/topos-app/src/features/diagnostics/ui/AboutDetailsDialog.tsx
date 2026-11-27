@@ -1,3 +1,4 @@
+import { openDirectory, fileDialogInvoke } from '@/platform/desktop/file-dialogs.js';
 import { useState } from 'react';
 import { ActionButton, CollectionShell, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useSystemResource } from '../application/use-system-resource.js';
@@ -111,6 +112,21 @@ export function LogLocationsDialog({ onClose }: { onClose(): void }) {
               </span>
             }
           >
+            {one.path && fileDialogInvoke(window) ? (
+              <ActionButton
+                onClick={() => {
+                  void openDirectory(window, one.path!, true).catch((reason: unknown) =>
+                    setError(
+                      reason instanceof Error
+                        ? reason.message
+                        : '无法打开日志目录，请复制路径后重试。',
+                    ),
+                  );
+                }}
+              >
+                打开目录
+              </ActionButton>
+            ) : null}
             <ActionButton
               disabled={!one.path}
               onClick={() => {

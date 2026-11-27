@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
 import { useState } from 'react';
 import { DotsThree } from '@phosphor-icons/react';
 import {
@@ -12,14 +13,6 @@ import { taskCall, taskError, useTaskRuntime } from './TaskRuntime.js';
 import styles from './task-pages.module.css';
 import { TaskEvidence } from './TaskEvidence.js';
 
-function saveFile(content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'topos-task.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 export function TaskActions({
   sessionId,
   title,
@@ -124,7 +117,7 @@ export function TaskActions({
           const content = (await operation('task.export', {
             includeAttachments: attachments,
           })) as string;
-          saveFile(content);
+          await saveTextFile(window, 'topos-task.json', content);
         }}
       >
         <p>导出内容包含任务历史正文。旧权限与运行进程不会导出。</p>

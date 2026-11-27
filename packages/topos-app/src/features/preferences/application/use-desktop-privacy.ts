@@ -34,7 +34,7 @@ export function useDesktopPrivacy(bridge: HostBridge | undefined) {
     };
   }, [bridge]);
   return {
-    covered: bridge !== undefined && snapshot?.phase !== 'visible',
+    covered: bridge !== undefined && (error || snapshot?.phase !== 'visible'),
     loading: snapshot === null,
     error,
     retry: () => connection.current?.read(),
@@ -80,6 +80,7 @@ class PrivacyConnection {
   }
   private fail() {
     if (this.session.active) {
+      this.session.snapshot = null;
       this.onError(true);
     }
   }

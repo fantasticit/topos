@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/platform/desktop/file-dialogs.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { DownloadSnapshot } from '../model/system-types.js';
 
@@ -20,16 +21,8 @@ export async function downloadSnapshot(
     throw new Error('导出内容与预览不一致，请重新读取后导出。');
   }
   signal?.throwIfAborted();
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = snapshot.fileName;
-  document.body.append(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+  if ((await saveTextFile(window, snapshot.fileName, snapshot.text)) === 'cancelled') {
+    throw new DOMException('文件保存已取消。', 'AbortError');
   }
 }
 const ports = new WeakMap<HostBridge, SystemPort>();
