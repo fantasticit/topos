@@ -252,7 +252,7 @@ export function AgentEditorView(props: {
               <small>
                 {overridable
                   ? '该智能体 的命令行进程会在这里启动；工作区根仍然可达，用于读取素材与写出交付。'
-                  : '内置运行时走 Topos 自己的沙箱，可读范围只有工作区根。'}
+                  : '内置运行时在沙箱中执行，可读范围仅限工作区根目录。'}
               </small>
             </label>
             <label>

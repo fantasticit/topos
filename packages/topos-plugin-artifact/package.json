@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-artifact",
   "version": "0.0.1",
-  "description": "Topos 交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
+  "description": "交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {

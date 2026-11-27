@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-external-agent",
   "version": "0.0.1",
-  "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
+  "description": "外部 Agent：委派执行、持续会话与隔离开发",
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {

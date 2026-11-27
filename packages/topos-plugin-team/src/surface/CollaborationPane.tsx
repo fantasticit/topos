@@ -303,7 +303,7 @@ export function CollaborationPane(props: {
       ...builtins.map((item) => ({
         id: item.id,
         name: identities.get(item.id) ?? item.displayName ?? item.id,
-        description: item.description ?? 'Topos 内置 Agent',
+        description: item.description ?? '内置 Agent',
         runtime: 'topos',
         canCoordinate: item.id === COORDINATOR.id,
       })),

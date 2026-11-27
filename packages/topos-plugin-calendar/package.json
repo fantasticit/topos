@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-calendar",
   "version": "0.0.1",
-  "description": "Topos 个人日历插件：事项、AI 工具、页面与提醒",
+  "description": "个人日历插件：事项、AI 工具、页面与提醒",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

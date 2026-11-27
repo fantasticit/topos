@@ -43,7 +43,7 @@ function assertSchemaVersion(stored: Record<string, unknown>, key: DocKey): void
   if ((version as number) > 1) {
     throw new MemoryError(
       'unsupported-version',
-      `记忆候选 ${key} 要求读取版本 ${String(version)}；请升级 Topos。`,
+      `记忆候选 ${key} 要求读取版本 ${String(version)}；请升级应用。`,
     );
   }
 }

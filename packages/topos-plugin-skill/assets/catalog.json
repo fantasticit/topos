@@ -7,7 +7,7 @@
       "id": "create-topos-plugin",
       "name": "create-topos-plugin",
       "displayName": "插件开发",
-      "description": "创建符合 Topos 扩展协议的插件。",
+      "description": "创建符合扩展协议的插件。",
       "directory": "skills/create-topos-plugin",
       "categories": ["development"]
     }

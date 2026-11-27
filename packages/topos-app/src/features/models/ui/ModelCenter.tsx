@@ -190,7 +190,7 @@ export function ModelCenter(props: {
           </p>
         </div>
         <Button
-          type="primary"
+          type="default"
           icon={<Plus size={14} aria-hidden="true" />}
           data-model-add="true"
           disabled={disabled}

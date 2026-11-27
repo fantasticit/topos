@@ -92,7 +92,8 @@
   gap: 10px;
 }
 .cardActions {
-  flex: 0 0 auto;
+  flex: 0 0 64px;
+  justify-content: flex-end;
   align-items: center;
 }
 .filters {

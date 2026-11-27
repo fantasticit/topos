@@ -80,7 +80,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'preferences', title: '偏好设置', panes: ['user'] },
   { id: 'model', title: '模型', panes: ['model'] },
   { id: 'data-security', title: '工具与数据', panes: ['shortcuts', 'security', 'archived'] },
-  { id: 'support', title: '用量与支持', panes: ['profile', 'diagnostics'] },
+  { id: 'support', title: '用量与支持', panes: ['diagnostics'] },
   { id: 'connections', title: '连接', panes: [] },
   { id: 'work-mode', title: '扩展设置', panes: [] },
 ];

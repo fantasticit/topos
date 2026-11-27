@@ -1,3 +1,4 @@
+import { MemoryFormation } from './MemoryFormation.js';
 import { MemoryReadState } from './MemoryReadState.js';
 import { Alert, ConfigProvider, Tag } from 'antd';
 import { Button, Switch } from '@topos/ui/controls.js';
@@ -47,7 +48,10 @@ const EMPTY: MemorySnapshot = {
   proposalFormationBlockedReason: null,
 };
 
-export function MemoryCenter(props: { readonly port: MemoryPort }) {
+export function MemoryCenter(props: {
+  readonly port: MemoryPort;
+  readonly onConfigure?: (() => Promise<void>) | undefined;
+}) {
   const action = useMemoryAction();
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
@@ -164,35 +168,24 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
                 description={action.feedback.description}
               />
             )}
-            {snapshot.proposalFormationBlockedReason === null ? null : (
-              <Alert
-                type="warning"
-                showIcon
-                title="自动整理暂不可用"
-                description={snapshot.proposalFormationBlockedReason}
-              />
-            )}
-            <div className={styles.formation}>
-              <div>
-                <strong>自动整理记忆</strong>
-                <p className={styles.editorHint}>从已完成的对话中提取记忆建议，由您审核后应用。</p>
-              </div>
-              <Switch
-                checked={snapshot.proposalFormationEnabled}
-                disabled={
-                  action.pending ||
-                  (!snapshot.proposalFormationEnabled &&
-                    snapshot.proposalFormationBlockedReason !== null)
-                }
-                data-memory-proposal-formation
-                onChange={(enabled) => {
-                  void action.execute('无法保存自动整理设置', async () => {
-                    await props.port.setProposalFormation(enabled);
-                    setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
-                  });
-                }}
-              />
-            </div>
+            <MemoryFormation
+              enabled={snapshot.proposalFormationEnabled}
+              pending={action.pending}
+              blockedReason={snapshot.proposalFormationBlockedReason}
+              onConfigure={
+                props.onConfigure === undefined
+                  ? undefined
+                  : () => {
+                      void action.execute('无法打开配置', props.onConfigure!);
+                    }
+              }
+              onChange={(enabled) => {
+                void action.execute('无法保存自动整理设置', async () => {
+                  await props.port.setProposalFormation(enabled);
+                  setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
+                });
+              }}
+            />
             <ProposalSection
               proposals={snapshot.proposals}
               problems={snapshot.proposalProblems}

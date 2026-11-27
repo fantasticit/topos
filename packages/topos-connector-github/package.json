@@ -1,7 +1,7 @@
 {
   "name": "@topos/connector-github",
   "version": "0.0.1",
-  "description": "Topos GitHub 外部工具连接器插件",
+  "description": "GitHub 外部工具连接器插件",
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {

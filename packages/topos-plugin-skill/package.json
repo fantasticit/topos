@@ -201,7 +201,7 @@
       ]
     }
   },
-  "description": "Topos 技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
+  "description": "技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

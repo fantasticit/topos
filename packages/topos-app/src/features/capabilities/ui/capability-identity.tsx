@@ -1,5 +1,7 @@
 import {
   BookOpen,
+  Sliders,
+  SquaresFour,
   Brain,
   Calendar,
   Pulse,
@@ -59,4 +61,23 @@ export function CapabilityGlyph({
   const symbol = icon?.kind === 'symbol' ? icon.name : undefined;
   const Glyph = capabilityGlyphOf(icon) ?? Plug;
   return <Glyph size={size} data-capability-glyph={symbol ?? 'plug'} />;
+}
+
+/** 缺少图标时按公开贡献类别选择，不按插件身份分支。 */
+export function pluginCategoryGlyphOf(plugin: {
+  readonly capability: { readonly icon: Readonly<Record<string, unknown>> | null };
+  readonly controls?: readonly string[] | undefined;
+  readonly surfaces: readonly { readonly slot: string }[];
+}): Icon {
+  const declared = capabilityGlyphOf(plugin.capability.icon);
+  if (declared !== undefined) {
+    return declared;
+  }
+  if (plugin.surfaces.some((surface) => surface.slot === 'route')) {
+    return SquaresFour;
+  }
+  if (plugin.surfaces.some((surface) => surface.slot === 'settings')) {
+    return Sliders;
+  }
+  return plugin.controls?.length ? StackSimple : Plug;
 }

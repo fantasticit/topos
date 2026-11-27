@@ -155,7 +155,7 @@
       ]
     }
   },
-  "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
+  "description": "桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

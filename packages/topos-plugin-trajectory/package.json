@@ -46,7 +46,7 @@
       ]
     }
   },
-  "description": "Topos 轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",
+  "description": "轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,7 +1,7 @@
 {
   "name": "@topos/connector-notion",
   "version": "0.0.1",
-  "description": "Topos notion 外部工具连接器插件",
+  "description": "notion 外部工具连接器插件",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {

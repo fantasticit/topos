@@ -1,3 +1,4 @@
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { JsonFileInput } from '@/shared/ui/JsonFileInput.js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -146,7 +147,7 @@ export function TaskImportSettings() {
     <div className={styles.page}>
       <SettingsGroup
         title="导入来源"
-        description="检查 Topos 任务文件后，在所选工作区创建独立副本。"
+        description={`检查${BRAND_NAME}任务文件后，在所选工作区创建独立副本。`}
       >
         <SettingsRow title="目标工作区">
           <SelectField
@@ -169,13 +170,13 @@ export function TaskImportSettings() {
         </SettingsRow>
         <SettingsRow
           title="选择任务文件"
-          description="仅接受 Topos 导出的版本化 JSON；原始任务不会被覆盖。"
+          description={`仅接受${BRAND_NAME}导出的版本化 JSON；原始任务不会被覆盖。`}
         >
           <div className={styles.filePicker} ref={fileInput}>
             <JsonFileInput
               scopeKey={`${runtime.workspaceId}:${target}`}
               className={styles.fileInput}
-              label="选择 Topos 任务文件"
+              label={`选择${BRAND_NAME}任务文件`}
               disabled={busy || target === '' || runtime.bridge === undefined}
               onFile={(file) => void choose(file)}
               onError={(reason) => setError(taskError(reason))}

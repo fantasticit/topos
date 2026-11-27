@@ -1,7 +1,7 @@
 import type { WorkspaceContext } from '@topos/core';
 import {
   backgroundServiceContribution,
-  type PluginSafeDiagnosticContribution,
+  type PluginDiagnosticContribution,
 } from '@topos/plugin-node-api';
 import { readDefinitionReferences } from './definition-reference-store.js';
 
@@ -52,9 +52,17 @@ export function createDefinitionReferenceRuntime() {
     // 人格正文随后进入既有系统提示封存链，不另拼未记录的模型请求。
     return `${body}\n\n## 引用指引\n\n${snapshots.join('\n\n')}`;
   };
-  const diagnostic: PluginSafeDiagnosticContribution = {
+  const diagnostic: PluginDiagnosticContribution = {
     title: '引用服务',
     offline: true,
+    probe(context) {
+      const available = users.has(context.userId);
+      return {
+        title: '引用服务',
+        status: available ? 'ok' : 'warning',
+        detail: available ? '引用服务可用。' : '引用服务尚未启动，请重新启用相关能力后重试。',
+      };
+    },
     async collect(context) {
       context.signal.throwIfAborted();
       const available = users.has(context.userId);

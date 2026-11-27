@@ -1,7 +1,7 @@
 import { surfaceRootOptions } from '@topos/plugin-ui-api';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
@@ -64,6 +64,24 @@ export function MemorySurfaceApp(props: {
       ),
     [props.client, props.workspaceId],
   );
+  const [configureHandle, setConfigureHandle] = useState<string>();
+  useEffect(() => {
+    let alive = true;
+    void props.client.call('navigation.targets').then(
+      (value) => {
+        const target = (value as { targets?: Record<string, string> })?.targets?.[
+          'plugin-config:@topos/plugin-memory'
+        ];
+        if (alive && typeof target === 'string') {
+          setConfigureHandle(target);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [props.client]);
   const brand = brandColor();
   const surfaceTheme = useSurfaceAntdTheme(props.scheme ?? 'light');
   return (
@@ -78,7 +96,16 @@ export function MemorySurfaceApp(props: {
         },
       }}
     >
-      <MemoryCenter port={port} />
+      <MemoryCenter
+        port={port}
+        onConfigure={
+          configureHandle === undefined
+            ? undefined
+            : async () => {
+                await props.client.call('navigation.open', { handle: configureHandle });
+              }
+        }
+      />
     </ConfigProvider>
   );
 }

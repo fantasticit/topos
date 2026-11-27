@@ -11,6 +11,7 @@ type SurfaceHostProps = Parameters<typeof PluginSurfaceHost>[0];
 export interface PluginSettingsPlatform {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge?: SurfaceHostProps['bridge'];
+  readonly navigation?: SurfaceHostProps['navigation'];
   readonly workspace?: SurfaceHostProps['workspace'];
   readonly workspaces?: SurfaceHostProps['workspaces'];
   readonly onWorkspace?: SurfaceHostProps['onWorkspace'];
@@ -63,6 +64,7 @@ export function PluginSettingsPane(props: {
         surface={props.surface}
         appearance={props.platform.appearance}
         bridge={props.platform.bridge}
+        navigation={props.platform.navigation}
         workspace={props.platform.workspace}
         workspaces={props.platform.workspaces}
         onWorkspace={props.platform.onWorkspace}

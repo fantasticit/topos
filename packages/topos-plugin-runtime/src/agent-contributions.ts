@@ -391,11 +391,13 @@ export async function materializePluginDiagnostics(
     await Promise.all(
       records.map(async (record) => {
         const value = objectOf(record.value) as PluginDiagnosticContribution | undefined;
+        const title =
+          typeof value?.title === 'string' && value.title.trim() ? value.title.trim() : '扩展检测';
         if (typeof value?.probe !== 'function') {
           return {
-            title: record.id,
+            title,
             status: 'failed' as const,
-            detail: '插件诊断贡献缺少 probe 实现。',
+            detail: '此检测当前不可用，请更新插件后重试。',
           };
         }
         try {
@@ -405,7 +407,7 @@ export async function materializePluginDiagnostics(
           return result;
         } catch (error: unknown) {
           return {
-            title: record.id,
+            title,
             status: 'failed' as const,
             detail: error instanceof Error ? error.message : String(error),
           };

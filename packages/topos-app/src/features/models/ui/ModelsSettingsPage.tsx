@@ -1,3 +1,4 @@
+import { SettingsPageActions } from '@/shared/ui/SettingsPageActions.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
@@ -73,34 +74,37 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page} aria-busy={state.loading}>
-      <div className={styles.pageActions}>
-        <ActionButton
-          emphasis="primary"
-          disabled={port.run === undefined}
-          onClick={() => setCreating(true)}
-        >
-          添加来源
-        </ActionButton>
-        <Dropdown
-          trigger={['click']}
-          disabled={port.run === undefined}
-          menu={{
-            items: [
-              { key: 'file', label: '从文件导入' },
-              { key: 'link', label: '输入分享链接' },
-              { key: 'local', label: '从本机应用导入' },
-              { type: 'divider' },
-              { key: 'export', label: '导出配置' },
-              { key: 'share', label: '分享配置' },
-            ],
-            onClick: ({ key }) => setDialog(key as 'file' | 'link' | 'local' | 'export' | 'share'),
-          }}
-        >
-          <ActionButton disabled={port.run === undefined}>
-            更多 <CaretDown size={14} />
+      <SettingsPageActions visible={props.visible}>
+        <div className={styles.pageActions}>
+          <ActionButton
+            emphasis="primary"
+            disabled={port.run === undefined}
+            onClick={() => setCreating(true)}
+          >
+            添加来源
           </ActionButton>
-        </Dropdown>
-      </div>
+          <Dropdown
+            trigger={['click']}
+            disabled={port.run === undefined}
+            menu={{
+              items: [
+                { key: 'file', label: '从文件导入' },
+                { key: 'link', label: '输入分享链接' },
+                { key: 'local', label: '从本机应用导入' },
+                { type: 'divider' },
+                { key: 'export', label: '导出配置' },
+                { key: 'share', label: '分享配置' },
+              ],
+              onClick: ({ key }) =>
+                setDialog(key as 'file' | 'link' | 'local' | 'export' | 'share'),
+            }}
+          >
+            <ActionButton disabled={port.run === undefined}>
+              更多 <CaretDown size={14} />
+            </ActionButton>
+          </Dropdown>
+        </div>
+      </SettingsPageActions>
       {state.error === '' && failure === '' ? null : (
         <div role="alert" className={styles.error}>
           {failure || state.error}

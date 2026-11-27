@@ -1,3 +1,5 @@
+import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
+import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft } from '@phosphor-icons/react';
@@ -26,8 +28,18 @@ export interface SettingsShellProps {
 
 /** 仅保留访问过的页面；不预先挂载所有功能，也不冻结隐藏页面的宿主更新。 */
 export function SettingsShell(props: SettingsShellProps) {
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
   const [section, setSection] = useState(props.section);
+  const [requestedSection, setRequestedSection] = useState(props.section);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (requestedSection !== props.section || wasOpen !== props.open) {
+    setRequestedSection(props.section);
+    setWasOpen(props.open);
+    if (props.open) {
+      setSection(props.section);
+    }
+  }
   const [visited, setVisited] = useState<readonly SettingsPane[]>([]);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const dirty = useRef(new Set<string>());
@@ -41,8 +53,9 @@ export function SettingsShell(props: SettingsShellProps) {
     if (content.current !== null) {
       scroll.current.set(props.tab, content.current.scrollTop);
     }
-    props.onPick(tab);
-    setSection(anchor);
+    const target = settingsTargetOf(tab, anchor);
+    props.onPick(target.tab);
+    setSection(target.section);
   };
   const guarded = (action: () => void) => {
     if (dirty.current.size > 0) {
@@ -132,7 +145,9 @@ export function SettingsShell(props: SettingsShellProps) {
                       data-settings-pane={item.key}
                       data-settings-pane-group={group.id}
                       data-active={String(props.tab === item.key)}
-                      onClick={() => guarded(() => navigate(item.key))}
+                      onClick={() =>
+                        guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
+                      }
                     >
                       {item.title}
                     </Button>
@@ -146,54 +161,58 @@ export function SettingsShell(props: SettingsShellProps) {
             <div className={styles.headerCopy}>
               <h1>{current?.title}</h1>
             </div>
-            {props.actions}
+            <div className={styles.headerActions} ref={setActionsHost}>
+              {props.actions}
+            </div>
           </header>
-          <div
-            className={styles.content}
-            ref={content}
-            onScroll={(event) => scroll.current.set(props.tab, event.currentTarget.scrollTop)}
-            data-settings-scroll
-          >
-            {shownPages
-              .filter((tab) =>
-                props.nav.some((group) =>
-                  group.items.some((item) => item.key === tab && item.surface === undefined),
-                ),
-              )
-              .map((tab) => {
-                const Page = props.pages.find((page) => page.id === tab)?.component;
-                let setDirty = dirtySetters.current.get(tab);
-                if (setDirty === undefined) {
-                  setDirty = (value: boolean) => {
-                    if (value) {
-                      dirty.current.add(tab);
-                    } else {
-                      dirty.current.delete(tab);
-                    }
-                    windowEdits.update(draftId, dirty.current.size > 0, 0);
+          <SettingsPageActionsHost.Provider value={actionsHost}>
+            <div
+              className={styles.content}
+              ref={content}
+              onScroll={(event) => scroll.current.set(props.tab, event.currentTarget.scrollTop)}
+              data-settings-scroll
+            >
+              {shownPages
+                .filter((tab) =>
+                  props.nav.some((group) =>
+                    group.items.some((item) => item.key === tab && item.surface === undefined),
+                  ),
+                )
+                .map((tab) => {
+                  const Page = props.pages.find((page) => page.id === tab)?.component;
+                  let setDirty = dirtySetters.current.get(tab);
+                  if (setDirty === undefined) {
+                    setDirty = (value: boolean) => {
+                      if (value) {
+                        dirty.current.add(tab);
+                      } else {
+                        dirty.current.delete(tab);
+                      }
+                      windowEdits.update(draftId, dirty.current.size > 0, 0);
+                    };
+                    dirtySetters.current.set(tab, setDirty);
+                  }
+                  const context: SettingsPageContext = {
+                    tab,
+                    section: tab === props.tab ? (section ?? props.section) : undefined,
+                    visible: props.open && tab === props.tab,
+                    navigate: (target, anchor) => guarded(() => navigate(target, anchor)),
+                    setDirty,
                   };
-                  dirtySetters.current.set(tab, setDirty);
-                }
-                const context: SettingsPageContext = {
-                  tab,
-                  section: tab === props.tab ? section : undefined,
-                  visible: props.open && tab === props.tab,
-                  navigate: (target, anchor) => guarded(() => navigate(target, anchor)),
-                  setDirty,
-                };
-                return (
-                  <div
-                    key={tab}
-                    hidden={tab !== props.tab}
-                    inert={tab !== props.tab}
-                    className={styles.page}
-                  >
-                    {Page === undefined ? props.renderPage(tab) : <Page {...context} />}
-                  </div>
-                );
-              })}
-            {props.retained}
-          </div>
+                  return (
+                    <div
+                      key={tab}
+                      hidden={tab !== props.tab}
+                      inert={tab !== props.tab}
+                      className={styles.page}
+                    >
+                      {Page === undefined ? props.renderPage(tab) : <Page {...context} />}
+                    </div>
+                  );
+                })}
+              {props.retained}
+            </div>
+          </SettingsPageActionsHost.Provider>
           {props.notice === undefined ? null : <div role="status">{props.notice}</div>}
         </section>
       </div>

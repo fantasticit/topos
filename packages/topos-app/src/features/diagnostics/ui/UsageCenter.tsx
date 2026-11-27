@@ -1,3 +1,4 @@
+import { ProfileCenter } from './ProfileCenter.js';
 import { useState } from 'react';
 import {
   ActionButton,
@@ -86,104 +87,126 @@ export function UsageCenter(props: SystemPageProps) {
   };
   return (
     <div className={styles.page}>
-      <div className={styles.filters}>
-        <UsageTaskFilter
-          onChange={(next) => {
-            setScope(next);
-            setCursors([undefined]);
-          }}
-        />
-        <SelectField
-          label="统计时间"
-          value={range}
-          onChange={(event) => change(setRange, event.target.value)}
-        >
-          <option value="7d">最近7天</option>
-          <option value="30d">最近30天</option>
-          <option value="today">今天</option>
-          <option value="all">全部保留记录</option>
-        </SelectField>
-        <SelectField
-          label="模型来源"
-          value={source}
-          onChange={(event) => change(setSource, event.target.value)}
-        >
-          <option value="">全部来源</option>
-          {access.sources.map((one) => (
-            <option key={one.id} value={one.id}>
-              {one.displayName}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="模型"
-          value={model}
-          onChange={(event) => change(setModel, event.target.value)}
-        >
-          <option value="">全部模型</option>
-          {[...new Set([...models, ...(model ? [model] : [])])].map((one) => (
-            <option key={one}>{one}</option>
-          ))}
-        </SelectField>
-        <ActionButton onClick={() => void state.reload()} loading={state.loading}>
-          刷新
+      <nav className={styles.actions} aria-label="使用情况分段">
+        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'overview')}>
+          概览
         </ActionButton>
-      </div>
-      <ResourceState {...state} retry={() => void state.reload()} />
-      {error ? (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      ) : null}
-      {data && props.tab !== 'usage-history' ? (
-        <UsageSummary data={data} onHistory={() => props.navigate('usage-history')} />
-      ) : null}
-      {props.tab === 'usage-history' ? (
-        <CollectionShell
-          title="本机记录"
-          query={query}
-          onQuery={setQuery}
-          layout="rows"
-          description="搜索仅作用于当前页。导出包含当前筛选的全部记录。"
-          status={collectionStatus(state.loading, state.error, data?.rows.length, rows.length)}
-          empty={{
-            title: '暂无用量记录',
-            description: '完成一次模型请求后，可在这里核对本机保留的用量。',
-          }}
-          error={{ message: state.error, retry: () => void state.reload() }}
-          actions={
-            <ActionButton
-              loading={exporting}
-              disabled={
-                !data || state.loading || (data.totals.runs === 0 && data.rows.length === 0)
-              }
-              onClick={() => void download()}
-            >
-              导出CSV
-            </ActionButton>
-          }
-        >
-          <UsageTable rows={rows} onDetail={setDetail} />
-          <div className={styles.actions}>
-            <ActionButton
-              disabled={cursors.length === 1 || state.loading}
-              onClick={() => setCursors((old) => old.slice(0, -1))}
-            >
-              上一页
-            </ActionButton>
-            <ActionButton
-              disabled={!data?.nextCursor || state.loading}
-              onClick={() => {
-                if (data?.nextCursor) {
-                  setCursors((old) => [...old, data.nextCursor!]);
+        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'details')}>
+          明细
+        </ActionButton>
+        <ActionButton emphasis="tool" onClick={() => props.navigate('usage', 'history')}>
+          历史
+        </ActionButton>
+      </nav>
+      <section data-settings-section="overview" tabIndex={-1}>
+        {access.loadStats === undefined ? (
+          <p className={styles.hint}>使用概览当前不可用。</p>
+        ) : (
+          <ProfileCenter onLoad={access.loadStats} />
+        )}
+      </section>
+      <section data-settings-section="details" tabIndex={-1} className={styles.page}>
+        <h2>明细</h2>
+        <div className={styles.filters}>
+          <UsageTaskFilter
+            onChange={(next) => {
+              setScope(next);
+              setCursors([undefined]);
+            }}
+          />
+          <SelectField
+            label="统计时间"
+            value={range}
+            onChange={(event) => change(setRange, event.target.value)}
+          >
+            <option value="7d">最近7天</option>
+            <option value="30d">最近30天</option>
+            <option value="today">今天</option>
+            <option value="all">全部保留记录</option>
+          </SelectField>
+          <SelectField
+            label="模型来源"
+            value={source}
+            onChange={(event) => change(setSource, event.target.value)}
+          >
+            <option value="">全部来源</option>
+            {access.sources.map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.displayName}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="模型"
+            value={model}
+            onChange={(event) => change(setModel, event.target.value)}
+          >
+            <option value="">全部模型</option>
+            {[...new Set([...models, ...(model ? [model] : [])])].map((one) => (
+              <option key={one}>{one}</option>
+            ))}
+          </SelectField>
+          <ActionButton onClick={() => void state.reload()} loading={state.loading}>
+            刷新
+          </ActionButton>
+        </div>
+        <ResourceState {...state} retry={() => void state.reload()} />
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : null}
+        {data ? <UsageSummary data={data} /> : null}
+      </section>
+      <section data-settings-section="history" tabIndex={-1}>
+        <h2>历史</h2>
+        {
+          <CollectionShell
+            title="本机记录"
+            query={query}
+            onQuery={setQuery}
+            layout="rows"
+            description="搜索仅作用于当前页。导出包含当前筛选的全部记录。"
+            status={collectionStatus(state.loading, state.error, data?.rows.length, rows.length)}
+            empty={{
+              title: '暂无用量记录',
+              description: '完成一次模型请求后，可在这里核对本机保留的用量。',
+            }}
+            error={{ message: state.error, retry: () => void state.reload() }}
+            actions={
+              <ActionButton
+                loading={exporting}
+                disabled={
+                  !data || state.loading || (data.totals.runs === 0 && data.rows.length === 0)
                 }
-              }}
-            >
-              下一页
-            </ActionButton>
-          </div>
-        </CollectionShell>
-      ) : null}
+                onClick={() => void download()}
+              >
+                导出CSV
+              </ActionButton>
+            }
+          >
+            <UsageTable rows={rows} onDetail={setDetail} />
+            <div className={styles.actions}>
+              <ActionButton
+                disabled={cursors.length === 1 || state.loading}
+                onClick={() => setCursors((old) => old.slice(0, -1))}
+              >
+                上一页
+              </ActionButton>
+              <ActionButton
+                disabled={!data?.nextCursor || state.loading}
+                onClick={() => {
+                  if (data?.nextCursor) {
+                    setCursors((old) => [...old, data.nextCursor!]);
+                  }
+                }}
+              >
+                下一页
+              </ActionButton>
+            </div>
+          </CollectionShell>
+        }
+      </section>
       {data?.issues.length ? (
         <Notice>
           部分记录缺少来源、日期或完整用量。统计仅按已记录数值计算，不能视为完整计量；清理历史后总量可能减少。
@@ -199,7 +222,7 @@ export function UsageCenter(props: SystemPageProps) {
     </div>
   );
 }
-function UsageSummary({ data, onHistory }: { data: UsagePage; onHistory(): void }) {
+function UsageSummary({ data }: { data: UsagePage }) {
   const has = data.totals.runs > 0;
   const total = tokenTotal(data.totals) ?? 0;
   const metrics = [
@@ -248,9 +271,6 @@ function UsageSummary({ data, onHistory }: { data: UsagePage; onHistory(): void 
           {data.cacheHitRate === null
             ? '暂无可计算记录'
             : `${(data.cacheHitRate * 100).toFixed(1)}%`}
-        </SettingsRow>
-        <SettingsRow title="用量历史" description="按日期、模型来源与任务核对。">
-          <ActionButton onClick={onHistory}>查看明细</ActionButton>
         </SettingsRow>
       </SettingsGroup>
     </>

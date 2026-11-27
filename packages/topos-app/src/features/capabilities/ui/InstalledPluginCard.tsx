@@ -1,5 +1,5 @@
 import { Tooltip } from 'antd';
-import { capabilityGlyphOf } from './capability-identity.js';
+import { pluginCategoryGlyphOf } from './capability-identity.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import { useState } from 'react';
 import type { PluginCatalogRow } from '@/features/capabilities/model/plugin-catalog.js';
@@ -21,7 +21,7 @@ export function InstalledPluginCard(props: {
   readonly onSetEnabled: ((id: string, enabled: boolean) => Promise<void>) | undefined;
 }) {
   const block = props.capabilities.find((entry) => entry.packageName === props.row.id);
-  const Glyph = capabilityGlyphOf(props.row.capability.icon);
+  const Glyph = pluginCategoryGlyphOf(props.row);
   const toggle =
     block !== undefined && props.onSetEnabled !== undefined && capabilityToggleAvailable(block);
   const [failed, setFailed] = useState(false);
@@ -36,11 +36,7 @@ export function InstalledPluginCard(props: {
   return (
     <article className={styles.card} data-catalog-plugin={props.row.id}>
       <span className={styles.cardIcon} aria-hidden="true">
-        {Glyph === undefined ? (
-          Array.from(props.row.capability.title.trim())[0]?.toLocaleUpperCase()
-        ) : (
-          <Glyph size={22} />
-        )}
+        <Glyph size={22} />
       </span>
       <div className={styles.copy}>
         <h3>

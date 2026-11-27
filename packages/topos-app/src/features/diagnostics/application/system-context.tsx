@@ -1,7 +1,9 @@
+import type { StatsOverview } from '../model/observability-types.js';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SystemPort } from '../model/system-types.js';
 import type { LicenseInfo, TaskChoice } from '../model/system-types.js';
 export interface SystemSettingsAccess {
+  loadStats?: (() => Promise<StatsOverview>) | undefined;
   distributionLicenses?: readonly LicenseInfo[] | undefined;
   port?: SystemPort | undefined;
   sources: readonly { id: string; displayName: string }[];
@@ -47,13 +49,22 @@ export function SystemSettingsProvider(
       ).values(),
     ];
     return {
+      loadStats: props.loadStats,
       port: props.port,
       sources: props.sources,
       tasks,
       openTask: props.openTask,
       distributionLicenses: props.distributionLicenses,
     };
-  }, [catalog, props.port, props.sources, props.tasks, props.openTask, props.distributionLicenses]);
+  }, [
+    catalog,
+    props.loadStats,
+    props.port,
+    props.sources,
+    props.tasks,
+    props.openTask,
+    props.distributionLicenses,
+  ]);
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 export const useSystemSettings = () => useContext(Context);

@@ -1,3 +1,4 @@
+import { BRAND_NAME } from './brand.js';
 import {
   validateModelChannel,
   validateModelProfile,
@@ -134,7 +135,7 @@ function parseLink(source: string): string {
     names.length !== 2 ||
     !names.includes('data')
   ) {
-    return modelError('INVALID_PARAMS', '模型配置链接格式不受支持，请使用 Topos 配置链接。');
+    return modelError('INVALID_PARAMS', `模型配置链接格式不受支持，请使用${BRAND_NAME}配置链接。`);
   }
   const encoded = url.searchParams.get('data') ?? '';
   if (!/^[A-Za-z0-9_-]+$/.test(encoded)) {

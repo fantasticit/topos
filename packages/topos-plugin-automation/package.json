@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-automation",
   "version": "0.0.1",
-  "description": "Topos 定时任务插件：触发形态判定、任务文档、调度循环与模型可用的四件工具",
+  "description": "定时任务插件：触发形态判定、任务文档、调度循环与模型可用的四件工具",
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {

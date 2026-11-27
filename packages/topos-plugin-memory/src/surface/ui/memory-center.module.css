@@ -231,3 +231,12 @@
   border-radius: 12px;
   background: var(--surface-content);
 }
+
+.formationStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}

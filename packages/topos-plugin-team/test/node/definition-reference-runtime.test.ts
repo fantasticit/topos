@@ -114,3 +114,19 @@ describe('固定引用的真实人格消费入口', () => {
     }
   });
 });
+
+it('引用服务自检按用户隔离，并随服务关闭恢复不可用', async () => {
+  const runtime = createDefinitionReferenceRuntime();
+  const context = { runtime: {} as never, userId: 'u1', workspaceId: 'w1' };
+  const probe = (
+    runtime.diagnostic as unknown as {
+      probe(value: typeof context): { status: string };
+    }
+  ).probe;
+  expect(probe(context).status).toBe('warning');
+  const resource = await runtime.background.start({ home: '/tmp', userId: 'u1' });
+  expect(probe(context).status).toBe('ok');
+  expect(probe({ ...context, userId: 'u2' }).status).toBe('warning');
+  await resource.close();
+  expect(probe(context).status).toBe('warning');
+});

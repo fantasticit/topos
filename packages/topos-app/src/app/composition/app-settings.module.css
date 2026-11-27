@@ -118,6 +118,7 @@
   min-width: 0;
 }
 .page > * {
+  flex: none;
   width: 100%;
   min-width: 0;
 }
@@ -127,6 +128,8 @@
   min-height: 100%;
 }
 .diagnosticsSurface {
+  flex: none;
+  margin-top: 32px;
   min-height: 32rem;
 }
 .shortcutStack {
@@ -208,4 +211,12 @@
 }
 :global(html[data-platform='macos'][data-titlebar='overlay']) .topbar {
   padding-top: calc(var(--shell-titlebar-height) + 28px);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }

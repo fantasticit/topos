@@ -8,19 +8,11 @@ import {
 export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'usage',
-    title: '用量',
+    title: '使用情况',
     description: '核对本机保留记录的token用量',
     group: 'support',
     order: 10,
-    keywords: ['统计', '缓存'],
-    component: UsageCenter,
-  },
-  {
-    id: 'usage-history',
-    title: '用量历史',
-    description: '按日期、来源、模型与任务核对记录',
-    group: 'support',
-    order: 20,
+    keywords: ['统计', '缓存', '使用概览', '用量', '用量历史', 'profile', 'usage-history'],
     component: UsageCenter,
   },
   {

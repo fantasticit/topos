@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-context",
   "version": "0.0.1",
-  "description": "Topos 上下文插件：溢出、压缩、临近提醒（含 blob_read 与它那一节提示词）",
+  "description": "上下文插件：溢出、压缩、临近提醒（含 blob_read 与它那一节提示词）",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {

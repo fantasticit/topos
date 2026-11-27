@@ -348,7 +348,7 @@ export async function executeExternalCliRun(
     return 2;
   }
   if (context.sessionHost === undefined) {
-    context.io.err('当前命令行宿主不支持持续会话，请更新 Topos 命令行后重试。');
+    context.io.err('当前命令行宿主不支持持续会话，请更新命令行程序后重试。');
     return 2;
   }
   const prompt =

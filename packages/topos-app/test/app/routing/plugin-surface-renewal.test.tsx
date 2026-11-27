@@ -421,3 +421,25 @@ it.each(['hide', 'unmount'] as const)('续期期间 %s 后不会继续提交写�
   });
   expect(call.mock.calls.every(([method]) => method !== 'plugin.call')).toBe(true);
 });
+
+it('设置界面未握手时进入失败态，重试签发新会话', async () => {
+  fakeClock();
+  const host = fakeHost();
+  const view = render(
+    <PluginSurfaceHost active surface={{ ...isolated, slot: 'settings' }} bridge={host.bridge()} />,
+  );
+  await settle();
+  expect(host.opens()).toBe(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  expect(view.container.querySelector('[data-surface-state="failed"]')).not.toBeNull();
+  const retry = view.container.querySelector<HTMLButtonElement>('button');
+  expect(retry).not.toBeNull();
+  await act(async () => {
+    retry!.click();
+  });
+  await settle();
+  expect(host.opens()).toBe(2);
+  expect(view.container.querySelector('[data-surface-state="failed"]')).toBeNull();
+});

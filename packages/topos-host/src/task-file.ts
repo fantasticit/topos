@@ -1,3 +1,4 @@
+import { BRAND_NAME } from './brand.js';
 import { createHash } from 'node:crypto';
 import { PROTOCOL_MAJOR_VERSION } from '@topos/core/protocol';
 import { HostError } from './errors.js';
@@ -53,7 +54,7 @@ export interface TaskFile {
 export function taskFileError(): never {
   throw new HostError(
     'INVALID_TASK_FILE',
-    '任务文件格式无效或超出支持范围。请重新导出 Topos 任务文件后重试。',
+    `任务文件格式无效或超出支持范围。请重新导出${BRAND_NAME}任务文件后重试。`,
   );
 }
 export function taskFileDigest(bytes: string | Uint8Array): string {
@@ -212,7 +213,10 @@ export function parseTaskFile(raw: string): TaskFile {
     formatVersion.major !== 1 ||
     protocol.major !== PROTOCOL_MAJOR_VERSION
   ) {
-    throw new HostError('TASK_FILE_VERSION', '任务文件版本不兼容。请使用当前版本 Topos 重新导出。');
+    throw new HostError(
+      'TASK_FILE_VERSION',
+      `任务文件版本不兼容。请使用当前版本${BRAND_NAME}重新导出。`,
+    );
   }
   const tasks = unique(array(row.tasks, TASK_FILE_LIMITS.tasks).map(entry));
   const blobs = unique(array(row.blobs, TASK_FILE_LIMITS.messages).map(blob));

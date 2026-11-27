@@ -1,3 +1,5 @@
+import { pluginConfigIdOf } from '@/features/capabilities/data/index.js';
+import { settingsTargetOf } from './settings-target.js';
 import { WorkspaceSettingsPage } from './workspace-settings-page.js';
 import { DISTRIBUTION_LICENSES } from '@/features/diagnostics/data/index.js';
 import type { AppSettingsProps } from './app-settings-props.js';
@@ -19,7 +21,7 @@ import { SecurityCenter } from '@/features/security/index.js';
 import { ArchivedTasksPane } from '@/features/archived/index.js';
 import type { ArchivedPort } from '@/features/archived/model/index.js';
 
-import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
+import { DiagnosticsCenter } from '@/features/diagnostics/index.js';
 
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
 import { MODEL_SETTINGS_PAGES, ModelSettingsProvider } from '@/features/models/index.js';
@@ -83,7 +85,6 @@ function availablePanes(props: {
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'shortcuts',
     'model',
-    ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
     /*
      * **不给端口就不摆这一格**（与本文件其余几格同一条）：摆一个永远转圈的列表，
      * 比没有那一格糟得多。归档页的入口只有这里，见
@@ -122,7 +123,11 @@ export function AppSettings(props: AppSettingsProps) {
     [props.pluginCatalog],
   );
   const noConfigurations = useMemo(() => [], []);
-  const navigation = useSurfaceNavigation({ routes, configEntries: noConfigurations, dispatch });
+  const navigation = useSurfaceNavigation({
+    routes,
+    configEntries: props.pluginConfigs ?? noConfigurations,
+    dispatch,
+  });
   const storageLinks = useMemo(
     () =>
       routes
@@ -174,7 +179,7 @@ export function AppSettings(props: AppSettingsProps) {
     item: current,
     notice,
     pick,
-  } = useSettingsPane(props.initialPane ?? 'user', navSections, open);
+  } = useSettingsPane(settingsTargetOf(props.initialPane ?? 'user').tab, navSections, open);
   const config =
     current?.surface === undefined
       ? undefined
@@ -183,6 +188,7 @@ export function AppSettings(props: AppSettingsProps) {
   return (
     <PreferencePageProvider ports={props}>
       <SystemSettingsProvider
+        loadStats={props.onLoadStats}
         distributionLicenses={DISTRIBUTION_LICENSES}
         enabled={open}
         port={props.system}
@@ -202,7 +208,7 @@ export function AppSettings(props: AppSettingsProps) {
           <SettingsShell
             open={open}
             tab={pane}
-            section={props.initialSection}
+            section={settingsTargetOf(props.initialPane ?? 'user', props.initialSection).section}
             nav={navSections}
             pages={pages}
             onPick={pick}
@@ -235,7 +241,27 @@ export function AppSettings(props: AppSettingsProps) {
                 nav={navSections}
                 pane={pane}
                 catalog={props.pluginCatalog ?? []}
-                platform={props.pluginPlatform ?? {}}
+                platform={{
+                  ...props.pluginPlatform,
+                  navigation: {
+                    targets: navigation.targets,
+                    open(handle) {
+                      const pluginId = pluginConfigIdOf(handle);
+                      if (
+                        pluginId !== null &&
+                        props.pluginConfigs?.some((entry) => entry.pluginId === pluginId)
+                      ) {
+                        dispatch({
+                          type: 'open-plugin-config',
+                          pluginId,
+                          returnSettings: { pane, title: current?.title ?? '' },
+                        });
+                      } else {
+                        navigation.open(handle);
+                      }
+                    },
+                  },
+                }}
                 onDismiss={close}
               />
             }
@@ -278,9 +304,6 @@ function PlatformPanes({
             ? {}
             : { onSaveClientNotifications: props.onSaveClientNotifications })}
         />
-      ) : null}
-      {pane === 'profile' && props.onLoadStats !== undefined ? (
-        <ProfileCenter onLoad={props.onLoadStats} />
       ) : null}
       {pane === 'diagnostics' &&
       props.onCheckDoctor !== undefined &&
