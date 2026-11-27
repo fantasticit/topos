@@ -337,7 +337,7 @@
 }
 
 :root .ant-btn-lg {
-  height: var(--control-h-lg);
+  height: 36px;
   border-radius: var(--radius-pill);
 }
 
@@ -444,17 +444,7 @@
  * 需要第二处时照那条写，别在这里立一个没有消费者的抽象。
  */
 
-/*
- * ── 图标的权重不在 CSS 里 ─────────────────────────────────────────────
- *
- * 这里曾经写过两条 `stroke-width` 规则，用来把 lucide 的 2px 均匀描边收到与正文同权。
- * **换成 Phosphor 之后它们是死代码**：Phosphor 的图标是 fill-based（`fill` + path），
- * 压根没有 stroke 可调，规则匹配得到也改不动任何像素。
- *
- * 新的做法在 `App.tsx`：`IconContext.Provider` 给出全局默认（weight 与 size），
- * 这是这套图标库自己的通道。选中态的 `fill` 变体由各处显式传 `weight`——
- * 它是一次渲染决定，CSS 表达不了。
- */
+/* 图标由 @topos/ui/icons.js 统一尺寸与描边。 */
 
 /* ── 排版：标题更粗、更紧、左对齐 ─────────────────────────────────────── */
 

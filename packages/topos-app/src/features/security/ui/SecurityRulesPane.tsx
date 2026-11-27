@@ -1,6 +1,6 @@
 import { Alert, Popconfirm, Select, Tag } from 'antd';
 import { Button, Switch } from '@topos/ui/controls.js';
-import { Copy, GlobeHemisphereWest, Trash } from '@phosphor-icons/react';
+import { Copy, Globe as GlobeHemisphereWest, Trash2 as Trash } from '@topos/ui/icons.js';
 import { useMemo, useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';

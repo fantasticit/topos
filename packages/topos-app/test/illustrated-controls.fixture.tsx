@@ -1,5 +1,5 @@
 import 'antd/dist/reset.css';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass } from '@topos/ui/icons.js';
 import '@/shared/theme/tokens.css';
 import { Button, Checkbox, Input, Progress, Slider, Switch } from '@topos/ui/controls.js';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';

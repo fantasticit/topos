@@ -6,27 +6,27 @@ import {
   Terminal,
   GitBranch,
   FileText,
-  Envelope,
-  GlobeSimple,
+  Mail as Envelope,
+  Globe as GlobeSimple,
   Keyboard,
   Camera,
-  ImageSquare,
+  Image as ImageSquare,
   SlidersHorizontal,
-  SidebarSimple,
+  PanelLeft as SidebarSimple,
   Tag,
   Brain,
-  Microphone,
-  Sparkle,
-  Chats,
+  Mic as Microphone,
+  Sparkles as Sparkle,
+  MessagesSquare as Chats,
   Palette,
-  Books,
-  ClockCountdown,
-  Pulse,
-  PuzzlePiece,
-  UsersThree,
-  Columns,
-  ArrowCounterClockwise,
-} from '@phosphor-icons/react';
+  Library as Books,
+  CalendarClock as ClockCountdown,
+  Activity as Pulse,
+  Puzzle as PuzzlePiece,
+  UsersRound as UsersThree,
+  Columns2 as Columns,
+  RotateCcw as ArrowCounterClockwise,
+} from '@topos/ui/icons.js';
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
   code: Code,
@@ -63,7 +63,7 @@ export function pluginSurfaceIconOf(name: string): typeof PuzzlePiece {
   return ICONS[name] ?? PuzzlePiece;
 }
 
-/** 插件声明语义图标名，宿主负责映射到统一图标库（Phosphor）。 */
+/** 插件声明语义图标名，宿主负责映射到统一线性图标库。 */
 export function PluginSurfaceIcon({ name, size = 16 }: { name: string; size?: number }) {
   const Icon = pluginSurfaceIconOf(name);
   return <Icon size={size} />;

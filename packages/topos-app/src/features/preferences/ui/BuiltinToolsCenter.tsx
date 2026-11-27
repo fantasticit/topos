@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Select } from 'antd';
-import { Wrench } from '@phosphor-icons/react';
+import { Wrench } from '@topos/ui/icons.js';
 import { CollectionShell, ActionButton, SettingsRow, Switch } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,

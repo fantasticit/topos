@@ -1,4 +1,4 @@
-import { CaretDown } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
 import { useState, type ReactNode } from 'react';
 
 import { durationTextOf } from '@/shared/lib/moment-text.js';

@@ -1,5 +1,5 @@
 import { Tag, Typography } from 'antd';
-import { CaretDown } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown } from '../../icons.js';
 import { useState, type ReactNode } from 'react';
 
 import { cx } from '../lib/cx.js';

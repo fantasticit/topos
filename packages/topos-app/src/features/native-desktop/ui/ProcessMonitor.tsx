@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Space, Table } from 'antd';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { ArrowSquareOut, ArrowUUpLeft } from '@phosphor-icons/react';
+import { ExternalLink as ArrowSquareOut, Undo2 as ArrowUUpLeft } from '@topos/ui/icons.js';
 import { useResource as usePreferenceResource } from '@/shared/ui/use-resource.js';
 import type { NativeCall, ProcessEntry, ProcessSnapshot } from '../model/native-port.js';
 import { NativeEmpty, NativeState } from './NativeState.js';

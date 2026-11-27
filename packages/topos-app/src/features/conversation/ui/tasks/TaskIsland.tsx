@@ -16,7 +16,7 @@ type Attention = ComponentType<{
   revision: number;
   onOpen(): void;
 }>;
-import { X, ArrowSquareOut } from '@phosphor-icons/react';
+import { X, ExternalLink as ArrowSquareOut } from '@topos/ui/icons.js';
 import { useStatusWindow } from '@/platform/desktop/desktop-system.js';
 import { fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
 import type { StatusDisplay } from '@/platform/desktop/desktop-system.js';

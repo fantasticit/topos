@@ -1,6 +1,6 @@
 import { saveTextFile } from '@/platform/desktop/desktop-system.js';
 import { useState } from 'react';
-import { DotsThree } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import {
   ActionButton,
   AnchoredMenu,

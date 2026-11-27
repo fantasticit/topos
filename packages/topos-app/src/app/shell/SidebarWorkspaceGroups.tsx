@@ -1,5 +1,12 @@
 import type { TaskViewPreference } from '@/features/conversation/model/index.js';
-import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
+import {
+  Ellipsis as DotsThree,
+  Folder,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Trash2 as Trash,
+} from '@topos/ui/icons.js';
 import { Button, Input } from '@topos/ui/controls.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Dropdown } from 'antd';

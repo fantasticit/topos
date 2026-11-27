@@ -79,3 +79,59 @@
   height: 16px;
   flex: none;
 }
+
+/* 图标按自身视框居中，插件贡献的图标也占同一个固定槽。 */
+svg.lucide {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+:root .ant-btn {
+  gap: 6px;
+}
+:root .ant-btn-icon-only {
+  border-radius: var(--radius-pill);
+}
+:root :is(.ant-dropdown-menu, .ant-select-dropdown) {
+  border: 1px solid var(--border-subtle);
+  padding: 4px;
+}
+:root :is(.ant-dropdown-menu-item-group-title, .ant-select-item-group) {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+:root :is(.ant-dropdown-menu-item-divider, .ant-divider) {
+  border-color: var(--border-subtle);
+}
+:root .ant-dropdown-menu-item svg.lucide {
+  stroke-width: 1.5;
+}
+:root
+  .ant-dropdown-menu-item:is(:hover, :focus-visible, .ant-dropdown-menu-item-selected)
+  svg.lucide {
+  stroke-width: 2;
+}
+:root .ant-select-item-option {
+  border-radius: 8px;
+}
+:root .ant-tooltip-inner {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.375;
+}
+:root .ant-input-prefix {
+  margin-inline-end: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  svg.lucide {
+    transition: none;
+    animation: none;
+  }
+}
+
+:root .ant-tag {
+  padding-inline: 8px;
+  font-weight: 500;
+  line-height: 18px;
+}

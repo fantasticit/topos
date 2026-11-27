@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Input, type InputRef } from 'antd';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass } from '../../icons.js';
 import { ActionButton } from './v6-controls.js';
 import styles from './collection-shell.module.css';
 

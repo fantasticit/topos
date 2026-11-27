@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { ArrowCounterClockwise, Folder, Trash } from '@phosphor-icons/react';
+import { RotateCcw as ArrowCounterClockwise, Folder, Trash2 as Trash } from '@topos/ui/icons.js';
 
 import {
   archivedTitleOf,

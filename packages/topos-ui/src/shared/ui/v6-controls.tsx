@@ -1,6 +1,6 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
 import { Dropdown, Input as AntInput, Select, Segmented, Radio, Tooltip as AntTooltip } from 'antd';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { ICON_SIZE, Search as MagnifyingGlass } from '../../icons.js';
 import { Button, Slider } from '../../controls.js';
 import styles from './v6-controls.module.css';
 import { PaneTabs } from './PaneTabs.js';
@@ -163,7 +163,7 @@ export function SearchField(
       type="search"
       aria-label={label}
       className={`${styles.search} ${className ?? ''}`}
-      prefix={<MagnifyingGlass size={16} aria-hidden="true" />}
+      prefix={<MagnifyingGlass size={ICON_SIZE.chrome} aria-hidden="true" />}
     />
   );
 }

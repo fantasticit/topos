@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy } from '@phosphor-icons/react';
+import { Copy } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import { BRAND_REPOSITORY_URL } from '@/shared/lib/brand.js';
 import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';

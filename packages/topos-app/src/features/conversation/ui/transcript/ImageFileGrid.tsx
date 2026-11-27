@@ -25,7 +25,7 @@
  * 互斥逻辑盯错了状态、判据恒假、一次都没触发。
  */
 import { Button } from '@topos/ui/controls.js';
-import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeft, ChevronRight as CaretRight } from '@topos/ui/icons.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { isImageFileRow } from '@/features/conversation/model/transcript/transcript-images.js';

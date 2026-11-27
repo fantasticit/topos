@@ -2,7 +2,7 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import { Alert } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
-import { ArrowRight, Check, Cpu, FolderOpen, Robot } from '@phosphor-icons/react';
+import { ArrowRight, Check, Cpu, FolderOpen, Bot as Robot } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { ModelCenter } from '@/features/models/index.js';

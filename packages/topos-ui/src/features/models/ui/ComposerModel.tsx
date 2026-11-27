@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CaretDown, Check, Gear } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown, Check, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
   ListedModel,

@@ -1,4 +1,4 @@
-import { LinkBreak } from '@phosphor-icons/react';
+import { Unlink as LinkBreak } from '@topos/ui/icons.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import styles from './plugin-surface-host.module.css';

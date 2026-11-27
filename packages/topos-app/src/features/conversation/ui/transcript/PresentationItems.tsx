@@ -2,12 +2,12 @@ import { Tag, Tooltip, Typography } from 'antd';
 import {
   Check,
   CircleDashed,
-  CircleNotch,
-  Prohibit,
-  Warning,
-  WarningCircle,
-  type Icon,
-} from '@phosphor-icons/react';
+  LoaderCircle as CircleNotch,
+  Ban as Prohibit,
+  TriangleAlert as Warning,
+  CircleAlert as WarningCircle,
+  type LucideIcon as Icon,
+} from '@topos/ui/icons.js';
 
 import processStyles from '@topos/ui/shared/ui/process-card.module.css';
 import type { AgentTone } from '@/shared/lib/agent-identity.js';

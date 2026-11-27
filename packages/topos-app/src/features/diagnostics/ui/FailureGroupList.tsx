@@ -1,5 +1,9 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretRight, Prohibit, XCircle } from '@phosphor-icons/react';
+import {
+  ChevronRight as CaretRight,
+  Ban as Prohibit,
+  CircleX as XCircle,
+} from '@topos/ui/icons.js';
 import { useId, useState } from 'react';
 
 import type { FailureGroup } from '../model/failure-groups.js';

@@ -1,4 +1,9 @@
-import { DotsThree, GearSix, NotePencil, SidebarSimple } from '@phosphor-icons/react';
+import {
+  Ellipsis as DotsThree,
+  Settings as GearSix,
+  SquarePen as NotePencil,
+  PanelLeft as SidebarSimple,
+} from '@topos/ui/icons.js';
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 
@@ -29,7 +34,7 @@ export function ShellTitlebarTools(props: {
         aria-label={sidebarLabel}
         aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.toggleSidebar)}
         title={`${sidebarLabel}${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
-        icon={<SidebarSimple size={17} />}
+        icon={<SidebarSimple size={15} />}
         onClick={props.actions.toggleSidebar}
       />
       {props.collapsed ? (
@@ -40,7 +45,7 @@ export function ShellTitlebarTools(props: {
           aria-label="新建任务"
           aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.newTask)}
           title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
-          icon={<NotePencil size={17} />}
+          icon={<NotePencil size={15} />}
           onClick={props.actions.onNew}
         />
       ) : null}
@@ -61,7 +66,7 @@ export function ShellTitlebarTools(props: {
           data-shell-more-toggle="true"
           aria-label="更多操作"
           title="更多操作"
-          icon={<DotsThree size={18} />}
+          icon={<DotsThree size={15} />}
         />
       </Dropdown>
     </div>

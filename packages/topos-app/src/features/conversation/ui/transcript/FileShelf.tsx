@@ -1,4 +1,4 @@
-import { CaretRight, Files } from '@phosphor-icons/react';
+import { ChevronRight as CaretRight, Files } from '@topos/ui/icons.js';
 
 import { isFileOverflowRow } from '@/features/conversation/model/transcript/transcript-files.js';
 import { splitImageFiles } from '@/features/conversation/model/transcript/transcript-images.js';

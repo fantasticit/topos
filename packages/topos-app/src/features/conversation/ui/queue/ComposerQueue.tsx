@@ -17,7 +17,12 @@ import { type ComposerQueueProps } from '@/features/conversation/model/queue/com
  * 两枚常驻按钮。编辑同样不在这里另造一个纯文本输入框，而是把整项交回主编辑器。
  */
 import { Button } from '@topos/ui/controls.js';
-import { ArrowElbowDownRight, DotsSixVertical, Pencil, Trash } from '@phosphor-icons/react';
+import {
+  CornerDownRight as ArrowElbowDownRight,
+  GripVertical as DotsSixVertical,
+  Pencil,
+  Trash2 as Trash,
+} from '@topos/ui/icons.js';
 import {
   useState,
   type DragEvent,

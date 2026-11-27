@@ -1,5 +1,5 @@
 import { Typography } from 'antd';
-import { X } from '@phosphor-icons/react';
+import { X } from '../../../icons.js';
 
 import { AppModal } from '../../ui/AppOverlay.js';
 

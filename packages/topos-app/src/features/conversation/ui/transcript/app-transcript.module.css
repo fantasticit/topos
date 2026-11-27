@@ -554,17 +554,7 @@
   line-height: 0;
 }
 
-/*
- * **不要在这里做光学补偿。**
- *
- * 这里原先有一条 `transform: translateY(-1px)`，是照着 lucide 的 24×24 viewBox 调出来的
- * ——那套图形在画布里偏下，靠上提 1px 才和文字看齐。换成 Phosphor（256×256、图形本身
- * 视觉居中）之后，同一条补偿把图标顶偏了一像素，屏幕上就是「图标和文字没对齐」。
- *
- * 图标与文字的垂直关系由 `.noticeIcon` 的 `height: 1.5em` + `align-items: center` 负责，
- * 那是与行高挂钩的、换图标库也成立的做法。逐像素的补偿只对某一套图形成立，
- * 换一套就成了错的，而且没有任何东西会报错。
- */
+/* 图标按行高居中，与共享视框对齐，不在页面添加逐像素位移。 */
 .noticeIcon :global(svg) {
   display: block;
   width: var(--icon-glyph-sm);

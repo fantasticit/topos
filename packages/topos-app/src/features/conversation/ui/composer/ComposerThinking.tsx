@@ -1,5 +1,5 @@
 import { AnchoredMenu, ActionButton } from '@topos/ui/v6.js';
-import { Brain, CaretDown, Check } from '@phosphor-icons/react';
+import { Brain, ChevronDown as CaretDown, Check } from '@topos/ui/icons.js';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 
 import styles from '@/shared/ui/composer-menu.module.css';

@@ -1,7 +1,7 @@
 import { PluginDeclarations } from './PluginDeclarations.js';
 import { PluginInstallDialog } from './PluginInstallDialog.js';
 import type { PluginPackageAction } from '@/features/capabilities/model/plugin-management.js';
-import { PuzzlePiece } from '@phosphor-icons/react';
+import { Puzzle as PuzzlePiece } from '@topos/ui/icons.js';
 import { ActionButton, ChoiceStrip, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useCallback, useState, type ReactNode } from 'react';
 import { usePluginResource } from '@/features/capabilities/application/use-plugin-resource.js';

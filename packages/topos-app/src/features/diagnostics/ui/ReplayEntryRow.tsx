@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { CheckCircle, CircleDashed, XCircle } from '@phosphor-icons/react';
+import { CircleCheck as CheckCircle, CircleDashed, CircleX as XCircle } from '@topos/ui/icons.js';
 import { useMemo, useState } from 'react';
 
 import type { ReplayEntry, ReplayToolCall } from '@topos/core/observability';

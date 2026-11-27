@@ -1,5 +1,5 @@
 import { Button, Checkbox, DatePicker, Dropdown, Input, Popover, Radio, Select, Tag } from 'antd';
-import { Clock, DotsThree } from '@phosphor-icons/react';
+import { Clock, Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useState } from 'react';
 import { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';

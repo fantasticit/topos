@@ -1,13 +1,13 @@
 import {
   Files,
-  BracketsCurly,
-  ArrowsLeftRight,
-  FolderSimple,
+  Braces as BracketsCurly,
+  ArrowLeftRight as ArrowsLeftRight,
+  Folder as FolderSimple,
   ListChecks,
-  TextAa,
+  Type as TextAa,
   FileText,
-  Export,
-} from '@phosphor-icons/react';
+  Share as Export,
+} from '@topos/ui/icons.js';
 import { PreviewModal as Modal } from './q6-preview-modal.js';
 import { useState } from 'react';
 import {

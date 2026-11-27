@@ -1,6 +1,6 @@
 import { Alert, Form, Select } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass } from '@topos/ui/icons.js';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 

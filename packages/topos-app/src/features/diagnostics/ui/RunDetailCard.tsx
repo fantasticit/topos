@@ -1,4 +1,4 @@
-import { Warning } from '@phosphor-icons/react';
+import { TriangleAlert as Warning } from '@topos/ui/icons.js';
 
 import { RUN_INSPECT_ISSUE_LABELS } from '../model/run-inspect-labels.js';
 import type { RunInspectView } from '../model/run-inspect-view.js';

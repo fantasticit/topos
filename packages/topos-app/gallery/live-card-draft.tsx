@@ -10,7 +10,11 @@
  *
  * 只渲染真实组件、不连宿主、中性合成插件；`?scheme=light|dark`，`?narrow=1` 切 390px。
  */
-import { ArrowClockwise, PlugsConnected, Warning } from '@phosphor-icons/react';
+import {
+  RotateCw as ArrowClockwise,
+  PlugZap as PlugsConnected,
+  TriangleAlert as Warning,
+} from '@topos/ui/icons.js';
 import { Button, ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 

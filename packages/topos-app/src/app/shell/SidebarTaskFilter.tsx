@@ -1,13 +1,13 @@
 import {
-  CaretDown,
-  ChatCircleDots,
+  ChevronDown as CaretDown,
+  MessageCircleMore as ChatCircleDots,
   Check,
-  CheckCircle,
-  CircleNotch,
+  CircleCheck as CheckCircle,
+  LoaderCircle as CircleNotch,
   Clock,
-  FunnelSimple,
-  WarningCircle,
-} from '@phosphor-icons/react';
+  ListFilter as FunnelSimple,
+  CircleAlert as WarningCircle,
+} from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
 import type { ComponentType } from 'react';

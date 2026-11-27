@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Progress } from 'antd';
-import { ArrowsClockwise } from '@phosphor-icons/react';
+import { RefreshCw as ArrowsClockwise } from '@topos/ui/icons.js';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import {

@@ -1,4 +1,4 @@
-import { PuzzlePiece, WarningCircle } from '@phosphor-icons/react';
+import { Puzzle as PuzzlePiece, CircleAlert as WarningCircle } from '@topos/ui/icons.js';
 import { CollectionShell } from '@topos/ui/shared/ui/CollectionShell.js';
 import { useMemo, useState } from 'react';
 

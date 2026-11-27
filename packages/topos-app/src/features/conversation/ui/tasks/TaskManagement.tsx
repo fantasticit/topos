@@ -11,7 +11,7 @@ import { TaskRecommendation } from './TaskRecommendation.js';
 import { HistoryResendStatus } from '../transcript/HistoryEditor.js';
 import { useState, type ReactNode } from 'react';
 import { Button, Dropdown, Tooltip } from 'antd';
-import { SlidersHorizontal, Tag, GitBranch, CaretDown } from '@phosphor-icons/react';
+import { SlidersHorizontal, Tag, GitBranch, ChevronDown as CaretDown } from '@topos/ui/icons.js';
 import { useTaskResource } from './use-task-resource.js';
 import { useTaskSession } from './task-session-context.js';
 import { TaskManagementDialog } from './TaskManagementDialog.js';

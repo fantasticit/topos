@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretDown } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
 import { useEffect, useRef, useState } from 'react';
 
 import {

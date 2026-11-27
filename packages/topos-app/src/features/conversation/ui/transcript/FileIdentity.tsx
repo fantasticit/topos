@@ -1,17 +1,17 @@
 import {
   File,
   FileCode,
-  FileCsv,
+  FileSpreadsheet as FileCsv,
   FileImage,
   FileAudio,
   FileVideo,
-  FilePdf,
-  FilePpt,
+  FileText as FilePdf,
+  Presentation as FilePpt,
   FileText,
-  FileXls,
-  FileZip,
-  type Icon,
-} from '@phosphor-icons/react';
+  FileSpreadsheet as FileXls,
+  FileArchive as FileZip,
+  type LucideIcon as Icon,
+} from '@topos/ui/icons.js';
 
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import styles from '@/features/conversation/ui/transcript/artifact-file-identity.module.css';
@@ -104,7 +104,7 @@ export function FileIdentity(props: {
         data-file-tone={presentation.tone}
         aria-hidden="true"
       >
-        <Icon size={24} weight="fill" />
+        <Icon size={24} />
       </span>
       <span className={styles.copy} data-session-file-copy="true">
         <span className={styles.name} data-session-file-name="true" title={props.name}>

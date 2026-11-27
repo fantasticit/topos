@@ -1,7 +1,7 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Card } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { PencilSimple } from '@phosphor-icons/react';
+import { PenLine as PencilSimple } from '@topos/ui/icons.js';
 import { useMemo, useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';

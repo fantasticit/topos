@@ -1,35 +1,35 @@
 import {
   Archive,
   Palette,
-  ArrowsClockwise,
+  RefreshCw as ArrowsClockwise,
   FolderOpen,
   Stethoscope,
-  ChartBar,
+  ChartColumn as ChartBar,
   ChartLine,
-  CircleHalf,
+  CircleHelp as CircleHalf,
   Database,
-  DownloadSimple,
+  FileUp as DownloadSimple,
   Gauge,
-  HardDrives,
+  HardDrive as HardDrives,
   Info,
   Keyboard,
-  Monitor,
-  MonitorArrowUp,
-  Network,
-  Question,
+  MonitorSmartphone as Monitor,
+  MonitorUp as MonitorArrowUp,
+  Waypoints as Network,
+  CircleHelp as Question,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkle,
-  SquaresFour,
+  Settings2,
+  Sparkles as Sparkle,
+  Boxes as SquaresFour,
   Users,
   Wrench,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import type { ComponentType } from 'react';
 import type { SettingsNavItem } from './settings-nav.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 
-const ICONS: Readonly<Record<string, ComponentType<{ size?: number }>>> = {
-  user: SlidersHorizontal,
+const ICONS: Readonly<Record<string, ComponentType<{ size?: number; strokeWidth?: number }>>> = {
+  user: Settings2,
   appearance: Palette,
   personalization: Sparkle,
   shortcuts: Keyboard,
@@ -63,6 +63,6 @@ export function settingsNavIcon(item: SettingsNavItem) {
   if (item.surface !== undefined) {
     return <PluginSurfaceIcon name={item.surface.icon} size={15} />;
   }
-  const Icon = ICONS[item.key] ?? SlidersHorizontal;
-  return <Icon size={15} />;
+  const Icon = ICONS[item.key] ?? Settings2;
+  return <Icon size={15} strokeWidth={1.8} />;
 }

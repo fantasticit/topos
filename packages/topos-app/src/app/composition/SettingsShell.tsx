@@ -2,7 +2,7 @@ import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
 import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeft } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
 import { EditorDialog } from '@topos/ui/shared/ui/TaskDialogs.js';

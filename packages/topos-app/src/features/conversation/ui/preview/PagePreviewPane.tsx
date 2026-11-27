@@ -1,13 +1,13 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Button, Input } from '@topos/ui/controls.js';
 import {
-  ArrowClockwise,
+  RotateCw as ArrowClockwise,
   ArrowLeft,
   ArrowRight,
-  ArrowSquareOut,
-  GlobeSimple,
-  Warning,
-} from '@phosphor-icons/react';
+  ExternalLink as ArrowSquareOut,
+  Globe as GlobeSimple,
+  TriangleAlert as Warning,
+} from '@topos/ui/icons.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { BrowserAddressError } from '@/features/conversation/model/browser-navigation.js';

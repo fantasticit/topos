@@ -2,15 +2,15 @@ import { Button, Dropdown, Input, Space, Tooltip } from 'antd';
 import {
   Copy,
   SlidersHorizontal,
-  CaretDown,
-  DotsThree,
+  ChevronDown as CaretDown,
+  Ellipsis as DotsThree,
   GitBranch,
-  PencilSimple,
-  ArrowCounterClockwise,
-  SpeakerHigh,
+  PenLine as PencilSimple,
+  RotateCcw as ArrowCounterClockwise,
+  Volume2 as SpeakerHigh,
   Image,
-  Trash,
-} from '@phosphor-icons/react';
+  Trash2 as Trash,
+} from '@topos/ui/icons.js';
 import { useState, useLayoutEffect, type ReactNode } from 'react';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';

@@ -10,7 +10,12 @@
  * 截断同理：列不全就说出口（`control/rules/user-facing-copy.md`）。
  */
 import { Button } from '@topos/ui/controls.js';
-import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';
+import {
+  FileSearch as FileMagnifyingGlass,
+  FileText,
+  FolderOpen,
+  Bot as Robot,
+} from '@topos/ui/icons.js';
 import { useEffect } from 'react';
 
 import { revealInView } from '@/features/launchpad/index.js';

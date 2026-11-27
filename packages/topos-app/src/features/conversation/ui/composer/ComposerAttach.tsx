@@ -1,6 +1,6 @@
 import type { TrackedUpload } from './use-attachment-uploads.js';
 import { Button } from '@topos/ui/controls.js';
-import { Paperclip } from '@phosphor-icons/react';
+import { Paperclip } from '@topos/ui/icons.js';
 import { useRef, useState } from 'react';
 
 import {

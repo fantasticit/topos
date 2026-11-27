@@ -3,7 +3,10 @@
  * 动作按 DOM 顺序在输入区之前可聚焦；输入区经 `aria-describedby` 指向这张卡的正文。
  */
 import { Button } from '@topos/ui/controls.js';
-import { DotsThreeCircle, WarningCircle } from '@phosphor-icons/react';
+import {
+  CircleEllipsis as DotsThreeCircle,
+  CircleAlert as WarningCircle,
+} from '@topos/ui/icons.js';
 
 import type { HolderGate } from '@/features/conversation/model/composer/holder-gate.js';
 import styles from './holder-notice.module.css';
