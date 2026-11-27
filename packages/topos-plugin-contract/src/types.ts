@@ -17,6 +17,8 @@ export type ProcessHealthV1 = 'none' | 'process' | 'owner-probe';
 export type ProcessSha256Digest = `sha256:${string}`;
 
 export interface ProcessPermissionsV1 {
+  /** 缺省拒绝交互设备；声明、发行上限与用户授权必须同时允许。 */
+  readonly pty?: boolean | undefined;
   readonly args: {
     readonly fixedPrefixes: readonly (readonly string[])[];
     readonly allowTrailing: boolean;

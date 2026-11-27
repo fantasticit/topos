@@ -15,6 +15,7 @@ import {
 } from '@topos/plugin-node-api/node';
 import { createScopeEpoch } from '@topos/plugin-runtime';
 
+import { processTaskRoot } from './plugin-process-tasks.js';
 import type { ToposHost } from './host.js';
 import { createPluginProcessScope, type PluginProcessScope } from './plugin-process-scope.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -47,7 +48,7 @@ export function installHostProcessPolicy(host: ToposHost, options: HostProcessPo
     environment: host.env,
     ...(options.resolver === undefined ? {} : { resolver: options.resolver }),
     ...(options.now === undefined ? {} : { now: options.now }),
-    ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
+    workspaceRootOf: options.workspaceRootOf ?? ((scope) => processTaskRoot(host, scope.id)),
     catalogOf: (plugin) => {
       const entry = pluginCatalogOf(host).find(
         (candidate) =>

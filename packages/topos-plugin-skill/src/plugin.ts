@@ -1,3 +1,4 @@
+import { proposalRecovery } from './proposal-recovery.js';
 import {
   appActionContribution,
   diagnosticContribution,
@@ -48,6 +49,7 @@ function registerExpertPackageContributions(registrar: PluginRegistrar): void {
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    registrar.register('lifecycle', 'skill-proposal-recovery', proposalRecovery);
     registrar.register('tool', SKILL_TOOL_NAME, toolExtensionContribution(skillToolExtension()));
     registrar.register(
       'tool',

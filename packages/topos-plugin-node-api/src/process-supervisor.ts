@@ -26,12 +26,15 @@ export interface DuplexProcess {
   readonly exited: Promise<ProcessExit>;
   write(data: string): Promise<void>;
   end(): void;
+  resize?(columns: number, rows: number): void;
+  interrupt?(): void;
   /** 必须终止所属进程树，包括已退出父进程留下的后代。 */
   stop(): Promise<void>;
 }
 
 /** 组合根已经裁决过的长进程启动参数。 */
 export interface ProcessLaunch {
+  readonly pty?: { readonly columns: number; readonly rows: number } | undefined;
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
@@ -49,6 +52,7 @@ export interface ProcessSupervisor {
 
 /** 插件可见的声明式启动请求；不携带 executable path、cwd 实值或环境值。 */
 export interface PluginProcessLaunch {
+  readonly pty?: { readonly columns: number; readonly rows: number } | undefined;
   readonly requestId: string;
   readonly executableId: string;
   readonly args: readonly string[];

@@ -34,7 +34,8 @@
     "@topos/core": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "cross-spawn": "7.0.6",
-    "koffi": "3.1.5"
+    "koffi": "3.1.5",
+    "node-pty": "1.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

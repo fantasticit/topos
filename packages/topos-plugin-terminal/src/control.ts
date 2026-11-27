@@ -1,0 +1,273 @@
+import { PREFERENCE_METHODS, terminalPreferences, resolveShell } from './preferences.js';
+import { randomUUID } from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
+import { ControlError, requiredString } from '@topos/core/plugin-control';
+import {
+  controlContribution,
+  scopedDocuments,
+  type DuplexProcess,
+  type PluginControlContext,
+} from '@topos/plugin-node-api';
+
+export const TERMINAL_METHODS = [
+  ...PREFERENCE_METHODS,
+  'terminal.open',
+  'terminal.list',
+  'terminal.read',
+  'terminal.write',
+  'terminal.resize',
+  'terminal.interrupt',
+  'terminal.close',
+] as const;
+interface Descriptor {
+  id: string;
+  generation: string;
+  workspaceId: string;
+  sessionId: string;
+  requestId: string;
+  shellId?: string;
+  fallback?: boolean;
+  state: 'starting' | 'running' | 'exited' | 'failed' | 'interrupted';
+  exitCode?: number | null;
+}
+interface Entry {
+  descriptor: Descriptor;
+  child?: DuplexProcess;
+  close(): Promise<void>;
+  sequence: number;
+  chunks: { sequence: number; text: string }[];
+}
+function count(value: unknown): number {
+  if (!Number.isSafeInteger(value) || Number(value) < 1 || Number(value) > 1000) {
+    throw new ControlError('INVALID_PARAMS', '终端尺寸必须是 1 至 1000 的整数。');
+  }
+  return Number(value);
+}
+function scoped(context: PluginControlContext) {
+  return scopedDocuments<Descriptor>(context, 'terminal-sessions');
+}
+type OwnerRegistry = WeakMap<object, Map<string, Map<string, Promise<Entry>>>>;
+function entries(owners: OwnerRegistry, context: PluginControlContext) {
+  if (context.runtime === undefined || context.userId === undefined) {
+    throw new ControlError('SCOPE_UNAVAILABLE', '当前终端作用域不可用，请重新打开任务。');
+  }
+  const users: Map<string, Map<string, Promise<Entry>>> = owners.get(context.runtime) ?? new Map();
+  owners.set(context.runtime, users);
+  const found: Map<string, Promise<Entry>> = users.get(context.userId) ?? new Map();
+  users.set(context.userId, found);
+  return found;
+}
+
+function terminalOutput(entry: Entry) {
+  const decoder = new StringDecoder('utf8');
+  return (bytes: Uint8Array) => {
+    const text = decoder.write(Buffer.from(bytes));
+    if (!text) {
+      return;
+    }
+    entry.chunks.push({ sequence: ++entry.sequence, text });
+    while (
+      entry.chunks.length > 256 ||
+      Buffer.byteLength(entry.chunks.map((x) => x.text).join('')) > 256 * 1024
+    ) {
+      entry.chunks.shift();
+    }
+  };
+}
+
+async function openTerminal(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): Promise<Entry> {
+  const workspaceId = requiredString(params, 'workspaceId');
+  const sessionId = requiredString(params, 'sessionId');
+  const requestId = requiredString(params, 'requestId');
+  const columns = count(params.columns);
+  const rows = count(params.rows);
+  if (
+    context.processTasks === undefined ||
+    !(await context.sessions?.exists?.(workspaceId, sessionId))
+  ) {
+    throw new ControlError(
+      'TERMINAL_UNAVAILABLE',
+      '本机任务或执行能力不可用，请检查任务与执行授权。',
+    );
+  }
+  const store = scoped(context);
+  const descriptor: Descriptor = {
+    id: randomUUID(),
+    generation: randomUUID(),
+    workspaceId,
+    sessionId,
+    requestId,
+    state: 'starting',
+  };
+  await store.write(descriptor.id, 0, descriptor);
+  const attachment = await context.processTasks.open({ workspaceId, operationId: descriptor.id });
+  let closing: Promise<void> | undefined;
+  let settled: Promise<void> = Promise.resolve();
+  let attachmentClosed: Promise<void> | undefined;
+  const closeAttachment = () => (attachmentClosed ??= attachment.close());
+  const entry: Entry = {
+    descriptor,
+    sequence: 0,
+    chunks: [],
+    close() {
+      closing ??= (async () => {
+        await entry.child?.stop();
+        await settled;
+        await closeAttachment();
+      })();
+      return closing;
+    },
+  };
+  const output = terminalOutput(entry);
+  try {
+    const shell = await resolveShell(context);
+    descriptor.shellId = shell.id;
+    descriptor.fallback = shell.fallback;
+    entry.child = await attachment.processes.launch({
+      requestId: 'interactive',
+      executableId: `shell-${shell.id}`,
+      args: [],
+      inheritEnvKeys: ['PATH', 'LANG'],
+      cwdKind: 'workspace',
+      cwdReference: attachment.processes.workspaceCwd,
+      network: false,
+      gui: false,
+      signals: ['terminate', 'interrupt'],
+      readyDeadlineMs: 5000,
+      health: 'process',
+      restart: { maxAttempts: 0, windowMs: 60000 },
+      stdout: output,
+      stderr: output,
+      pty: { columns, rows },
+    });
+    descriptor.state = 'running';
+    await store.write(descriptor.id, 1, descriptor);
+    settled = entry.child.exited
+      .then(async (exit) => {
+        descriptor.state = 'exited';
+        descriptor.exitCode = exit.code;
+        await store.write(descriptor.id, 2, descriptor);
+      })
+      .catch(() => {
+        descriptor.state = 'failed';
+      })
+      .finally(closeAttachment)
+      .catch(() => undefined);
+    return entry;
+  } catch (error) {
+    descriptor.state = 'failed';
+    await closeAttachment();
+    await store.write(descriptor.id, 1, descriptor);
+    throw error;
+  }
+}
+
+async function actOnTerminal(entry: Entry, method: string, params: Record<string, unknown>) {
+  if (method === 'terminal.read') {
+    const after = typeof params.afterSequence === 'number' ? params.afterSequence : 0;
+    return {
+      ...entry.descriptor,
+      chunks: entry.chunks.filter((x) => x.sequence > after),
+      sequence: entry.sequence,
+      gap: after < (entry.chunks[0]?.sequence ?? 1) - 1,
+    };
+  }
+  if (method === 'terminal.close') {
+    await entry.close();
+    return { ...entry.descriptor };
+  }
+  if (entry.descriptor.state !== 'running') {
+    throw new ControlError('PROCESS_CLOSED', '终端进程已结束，请新建终端后重试。');
+  }
+  if (method === 'terminal.write') {
+    await entry.child!.write(requiredString(params, 'text'));
+  } else if (method === 'terminal.resize') {
+    entry.child!.resize!(count(params.columns), count(params.rows));
+  } else if (method === 'terminal.interrupt') {
+    entry.child!.interrupt!();
+  } else {
+    throw new ControlError('UNKNOWN_METHOD', '终端操作不可用。');
+  }
+  return { ...entry.descriptor };
+}
+export function createTerminalControl() {
+  const owners = new WeakMap<object, Map<string, Map<string, Promise<Entry>>>>();
+  return controlContribution(
+    TERMINAL_METHODS,
+    async (context, method, params) => {
+      context.userScope?.assertActive();
+      context.signal?.throwIfAborted();
+      if (PREFERENCE_METHODS.includes(method as (typeof PREFERENCE_METHODS)[number])) {
+        return terminalPreferences(context, method, params);
+      }
+      const owned = entries(owners, context);
+      if (method === 'terminal.list') {
+        return Promise.all(
+          (await scoped(context).list()).map(async ({ document }) => {
+            const live = await owned.get(document.value.requestId);
+            return (
+              live?.descriptor ?? {
+                ...document.value,
+                state: ['starting', 'running'].includes(document.value.state)
+                  ? 'interrupted'
+                  : document.value.state,
+              }
+            );
+          }),
+        );
+      }
+      if (method === 'terminal.open') {
+        const requestId = requiredString(params, 'requestId');
+        let pending = owned.get(requestId);
+        if (pending === undefined) {
+          const live = await Promise.all(owned.values());
+          if (
+            live.filter((x) => ['starting', 'running'].includes(x.descriptor.state)).length >= 16 ||
+            owned.size >= 1024
+          ) {
+            throw new ControlError(
+              'LIMIT_EXCEEDED',
+              '终端数量已达到上限，请关闭终端或重新打开任务后重试。',
+            );
+          }
+          pending = openTerminal(context, params);
+          owned.set(requestId, pending);
+          pending.catch(() => owned.delete(requestId));
+        }
+        const entry = await pending;
+        if (
+          entry.descriptor.workspaceId !== params.workspaceId ||
+          entry.descriptor.sessionId !== params.sessionId
+        ) {
+          throw new ControlError('SCOPE_MISMATCH', '请求与原任务不匹配，请重新打开终端。');
+        }
+        return { ...entry.descriptor };
+      }
+      const entry = (await Promise.all(owned.values())).find((x) => x.descriptor.id === params.id);
+      if (
+        entry === undefined ||
+        entry.descriptor.workspaceId !== params.workspaceId ||
+        entry.descriptor.sessionId !== params.sessionId
+      ) {
+        throw new ControlError('NOT_FOUND', '终端不属于当前任务，请重新打开。');
+      }
+      if (entry.descriptor.generation !== params.generation) {
+        throw new ControlError('STALE_GENERATION', '终端已重新启动，请刷新后重试。');
+      }
+      if (
+        !(await context.sessions?.exists?.(
+          entry.descriptor.workspaceId,
+          entry.descriptor.sessionId,
+        ))
+      ) {
+        await entry.close();
+        throw new ControlError('ACCESS_DENIED', '任务访问已失效，终端已关闭。');
+      }
+      return actOnTerminal(entry, method, params);
+    },
+    { dataScope: 'user' },
+  );
+}

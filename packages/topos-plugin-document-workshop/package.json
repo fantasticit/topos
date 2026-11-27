@@ -1,0 +1,107 @@
+{
+  "name": "@topos/plugin-document-workshop",
+  "version": "0.0.1",
+  "description": "文档制作本机能力",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src test --ext .ts --max-warnings=0"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "document-workshop-capability",
+      "title": "文档制作",
+      "description": "文档制作本机能力。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [
+        {
+          "key": "document-generation",
+          "title": "生成模型",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat",
+                "outputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          },
+          "optional": true
+        }
+      ]
+    },
+    "declares": {
+      "controls": [
+        "document-draft.read",
+        "document-draft.save",
+        "document-draft.generate",
+        "document-draft.publish",
+        "document-draft.preview"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "文档制作",
+          "dataDir": "document-workshop"
+        }
+      ],
+      "runs": [
+        {
+          "id": "document-generator"
+        }
+      ],
+      "tools": [],
+      "prompts": [],
+      "surfaces": [],
+      "appActions": [],
+      "catalogs": [],
+      "events": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}

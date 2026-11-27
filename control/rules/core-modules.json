@@ -552,6 +552,90 @@
         "test/surface/data/automation-commands.test.ts",
         "test/surface/ui/automation-pane.test.tsx"
       ]
+    },
+    {
+      "sources": ["packages/topos-plugin-terminal/src/"],
+      "workspace": "@topos/plugin-terminal",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-development/src/"],
+      "workspace": "@topos/plugin-development",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-side-inquiry/src/"],
+      "workspace": "@topos/plugin-side-inquiry",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-learning/src/"],
+      "workspace": "@topos/plugin-learning",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-ssh/src/"],
+      "workspace": "@topos/plugin-ssh",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-document-workshop/src/"],
+      "workspace": "@topos/plugin-document-workshop",
+      "tests": ["test/"]
+    },
+    {
+      "sources": ["packages/topos-plugin-code-intelligence/src/"],
+      "workspace": "@topos/plugin-code-intelligence",
+      "tests": ["test/"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/plugin-process-tasks.ts",
+        "packages/topos-host/src/plugin-control-completion.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": [
+        "test/plugin-process-tasks.test.ts",
+        "test/plugin-control-completion.test.ts",
+        "test/plugin-process-scope.test.ts"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-node-api/src/scoped-documents.ts",
+        "packages/topos-plugin-node-api/src/node/pty-supervisor.ts"
+      ],
+      "workspace": "@topos/plugin-node-api",
+      "tests": ["test/scoped-documents.test.ts", "test/node/pty-supervisor.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-skill/src/proposal-control.ts",
+        "packages/topos-plugin-skill/src/proposal-files.ts",
+        "packages/topos-plugin-skill/src/proposal-recovery.ts",
+        "packages/topos-plugin-skill/src/proposal-transaction.ts"
+      ],
+      "workspace": "@topos/plugin-skill",
+      "tests": ["test/proposal-control.test.ts", "test/proposal-transaction.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-automation/src/execution-config.ts",
+        "packages/topos-plugin-automation/src/node/script-runner.ts",
+        "packages/topos-plugin-automation/src/node/binding-target.ts",
+        "packages/topos-plugin-automation/src/node/configuration-control.ts"
+      ],
+      "workspace": "@topos/plugin-automation",
+      "tests": [
+        "test/node/script-runner.test.ts",
+        "test/node/dispatch.test.ts",
+        "test/node/configuration-control.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-connector-netease-mail/src/local-drafts.ts"],
+      "workspace": "@topos/connector-netease-mail",
+      "tests": ["test/local-drafts.test.ts"]
     }
   ],
   "bdd": [

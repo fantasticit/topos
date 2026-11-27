@@ -1,3 +1,5 @@
+import { bindingTarget } from './binding-target.js';
+import { runScriptTask } from './script-runner.js';
 import { cancelAutomationDelivery, registerAutomationDelivery } from './delivery.js';
 
 import { parseUnattendedPreapproval, type UnattendedPreapproval } from '@topos/core';
@@ -122,14 +124,28 @@ export function createAutomationDispatch(
 ) {
   const runtime = runtimeOf(context);
   return async (task: AutomationTask, window: ScheduleWindow): Promise<void> => {
+    if (task.execution !== undefined || task.precheck !== undefined) {
+      const result = await runScriptTask(
+        { ...context, runtime: runtime.process, userId: runtime.userId },
+        task,
+        window,
+      );
+      if (task.execution !== undefined || result.state !== 'succeeded') {
+        return;
+      }
+    }
     const workspaceId = task.workspaceId;
     if (workspaceId === undefined || workspaceId.trim() === '') {
       throw missingWorkspace(task);
     }
-    const sessionId =
+    const fallbackSessionId =
       automationSessionIdOfRun(task.taskId, window.idempotencyKey) ??
       automationSessionIdOf(task.taskId, window.startEpochMs);
-    await runtime.agent.createSession(sessionId, workspaceId);
+    const target = await bindingTarget(context, task, fallbackSessionId);
+    const sessionId = target.sessionId;
+    if (target.create) {
+      await runtime.agent.createSession(sessionId, workspaceId);
+    }
 
     if (task.summon !== undefined) {
       // 名字不对时**当场抛**，由调用方留一条失败记录——静默忽略是这里唯一不许有的结局。
@@ -145,7 +161,7 @@ export function createAutomationDispatch(
         bindingId: task.deliveryTarget,
       });
     }
-    outcomes?.expect(sessionId, task, window.idempotencyKey);
+    outcomes?.expect(sessionId, target.task, window.idempotencyKey);
     try {
       await runtime.agent.submit({
         sessionId,

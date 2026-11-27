@@ -137,6 +137,10 @@ class ActiveProcessRegistry {
       exited: handle.exited,
       write: (data: string) => handle.write(data),
       end: () => handle.end(),
+      ...(handle.resize === undefined
+        ? {}
+        : { resize: (columns: number, rows: number) => handle.resize!(columns, rows) }),
+      ...(handle.interrupt === undefined ? {} : { interrupt: () => handle.interrupt!() }),
       stop: () => this.stop(record),
     });
   }
@@ -172,6 +176,7 @@ export interface NodeProcessPolicy {
 
 function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
   return {
+    ...(launch.pty === undefined ? {} : { pty: true }),
     requestId: launch.requestId,
     executableId: launch.executableId,
     args: launch.args,
@@ -210,6 +215,17 @@ async function resolveLaunchCwd(
       code: invalidated() ? 'scope-expired' : 'cwd-resolution-failed',
     };
   }
+}
+
+function inheritedEnvironment(
+  keys: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+) {
+  return Object.fromEntries(
+    keys.flatMap((key) =>
+      environment[key] === undefined ? [] : [[key, environment[key]!] as const],
+    ),
+  );
 }
 
 async function launchAuthorized(
@@ -284,16 +300,15 @@ async function launchAuthorized(
     await registry.abort(record);
     return cwd;
   }
-  const environment = Object.fromEntries(
-    decision.authorized.intent.env.inheritKeys.flatMap((key) => {
-      const value = options.environment[key];
-      return value === undefined ? [] : [[key, value] as const];
-    }),
+  const environment = inheritedEnvironment(
+    decision.authorized.intent.env.inheritKeys,
+    options.environment,
   );
   try {
     registry.attach(
       record,
       await options.backend.launch(decision.authorized, {
+        ...(request.launch.pty === undefined ? {} : { pty: request.launch.pty }),
         command: decision.authorized.executable.path,
         args: decision.authorized.intent.args,
         cwd: cwd.cwd,

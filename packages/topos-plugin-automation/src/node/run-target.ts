@@ -8,7 +8,8 @@ export async function automationRunTarget(
   run: AutomationRunRecord,
 ): Promise<{ workspaceId: string; sessionId: string } | undefined> {
   const workspaceId = run.task.workspaceId;
-  const sessionId = automationSessionIdOfRun(run.taskId, run.windowKey);
+  const sessionId =
+    run.task.binding?.sessionId ?? automationSessionIdOfRun(run.taskId, run.windowKey);
   if (!workspaceId || !sessionId || run.status === 'skipped' || sessions?.exists === undefined) {
     return undefined;
   }

@@ -226,6 +226,9 @@ export type AutomationApprovedMode = (typeof AUTOMATION_APPROVED_MODES)[number];
  * 而这正是我们要的——比一个悄悄少填一格的转换函数好。
  */
 export interface AutomationTask extends ScheduledTask {
+  readonly execution?: import('./execution-config.js').AutomationExecution | undefined;
+  readonly precheck?: import('./execution-config.js').LocalScript | undefined;
+  readonly binding?: import('./execution-config.js').AutomationBinding | undefined;
   /** 宿主解释的不透明结果投递目标；调度器不读取凭据。 */
   readonly deliveryTarget?: string | undefined;
   readonly name: string;

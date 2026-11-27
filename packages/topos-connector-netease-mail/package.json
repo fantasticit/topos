@@ -26,7 +26,12 @@
     "declares": {
       "tools": [],
       "prompts": [],
-      "controls": [],
+      "controls": [
+        "mail-draft.list",
+        "mail-draft.read",
+        "mail-draft.save",
+        "mail-draft.availability"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [],
@@ -40,6 +45,13 @@
       ],
       "internalTerms": [
         "netease mail"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "邮件本机草稿",
+          "dataDir": "mail-local-drafts"
+        }
       ]
     }
   },
@@ -75,7 +87,8 @@
     "@topos/plugin-node-api": "workspace:*",
     "imapflow": "2.0.0",
     "mailparser": "3.9.23",
-    "nodemailer": "10.0.1"
+    "nodemailer": "10.0.1",
+    "@topos/core": "workspace:*"
   },
   "devDependencies": {
     "@types/mailparser": "3.4.6",

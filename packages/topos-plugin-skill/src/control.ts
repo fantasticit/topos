@@ -1,3 +1,4 @@
+import { handleProposal, PROPOSAL_METHODS } from './proposal-control.js';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { userSkillsDirOf } from './user-skills.js';
 import { handleSkillLibrary, SKILL_LIBRARY_METHODS } from './library-control.js';
 
 export const SKILL_CONTROL_METHODS = [
+  ...PROPOSAL_METHODS,
   'skill.install-archive',
   'skill.install-dir',
   ...ARCHIVE_UPLOAD_METHODS,
@@ -101,6 +103,9 @@ export async function handleSkillControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (PROPOSAL_METHODS.includes(method as (typeof PROPOSAL_METHODS)[number])) {
+    return handleProposal(context, method, params);
+  }
   if (SKILL_LIBRARY_METHODS.includes(method as (typeof SKILL_LIBRARY_METHODS)[number])) {
     return handleSkillLibrary(context, method, params);
   }

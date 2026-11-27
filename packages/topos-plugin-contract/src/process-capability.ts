@@ -13,6 +13,7 @@ const REQUEST_KEYS = ['id', 'version', 'requestId', 'executables'] as const;
 const PACKAGED_KEYS = ['id', 'source', 'path', 'sha256', 'permissions'] as const;
 const SYSTEM_KEYS = ['id', 'source', 'commandNames', 'userSelected', 'permissions'] as const;
 const PERMISSION_KEYS = [
+  'pty',
   'args',
   'env',
   'cwd',
@@ -141,6 +142,7 @@ export function parseProcessPermissionsV1(
     cwd: Object.freeze({
       kinds: membersOf(cwd.kinds, CWD_KINDS, `${name}.cwd.kinds`) as readonly ProcessCwdKindV1[],
     }),
+    ...(raw.pty === undefined ? {} : { pty: booleanOf(raw.pty, `${name}.pty`) }),
     network: booleanOf(raw.network, `${name}.network`),
     gui: booleanOf(raw.gui, `${name}.gui`),
     signals: membersOf(raw.signals, SIGNALS, `${name}.signals`) as readonly ProcessSignalV1[],
