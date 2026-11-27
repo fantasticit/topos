@@ -1,3 +1,4 @@
+import { HistoryEditableMessage } from './HistoryEditor.js';
 import type { ReactNode } from 'react';
 
 import { splitAttachments } from '@/features/conversation/model/attachments/attachment-text.js';
@@ -7,7 +8,7 @@ import { MentionText } from '@/shared/ui/MentionText.js';
 export function UserMessage(props: { text: string; onOpenFile?: (id: string) => void }): ReactNode {
   const { body, attachments } = splitAttachments(props.text);
   return (
-    <>
+    <HistoryEditableMessage>
       <AttachmentCards
         attachments={attachments}
         {...(props.onOpenFile === undefined ? {} : { onOpen: props.onOpenFile })}
@@ -20,7 +21,7 @@ export function UserMessage(props: { text: string; onOpenFile?: (id: string) => 
           />
         </span>
       )}
-    </>
+    </HistoryEditableMessage>
   );
 }
 

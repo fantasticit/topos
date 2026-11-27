@@ -1,3 +1,4 @@
+import { TaskComposerTools } from '@/features/conversation/ui/tasks/TaskManagement.js';
 import { Popover } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { X } from '@phosphor-icons/react';
@@ -231,21 +232,24 @@ export function pluginComposerToolbarOf(
   workspace: Readonly<{ id: string; name: string }> | undefined,
 ) {
   return (
-    <PluginComposerToolbar
-      appearance={appearance}
-      bridge={bridge}
-      catalog={catalog}
-      conversation={
-        current === undefined
-          ? undefined
-          : {
-              sessionId: current.sessionId,
-              title: current.title ?? '',
-              pulse,
-              phase: current.phase,
-            }
-      }
-      workspace={workspace}
-    />
+    <>
+      <TaskComposerTools />
+      <PluginComposerToolbar
+        appearance={appearance}
+        bridge={bridge}
+        catalog={catalog}
+        conversation={
+          current === undefined
+            ? undefined
+            : {
+                sessionId: current.sessionId,
+                title: current.title ?? '',
+                pulse,
+                phase: current.phase,
+              }
+        }
+        workspace={workspace}
+      />
+    </>
   );
 }

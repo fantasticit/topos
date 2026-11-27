@@ -814,3 +814,14 @@
   border-radius: var(--radius-pill);
   padding: 0;
 }
+
+/* 视图偏好只改变任务列表，保留既有工作区操作与固定导航。 */
+.section[data-task-view-style='card'] [data-session] {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  padding: 8px;
+  margin-block: 4px;
+}
+.section[data-show-task-time='false'] [data-session-time] {
+  display: none;
+}

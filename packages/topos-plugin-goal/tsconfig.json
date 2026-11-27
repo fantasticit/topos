@@ -17,7 +17,9 @@
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"]
-    }
+    },
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["src", "test"]
 }

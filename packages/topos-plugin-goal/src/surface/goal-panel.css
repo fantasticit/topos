@@ -1,0 +1,34 @@
+.goal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  font-family: var(--font);
+  font-size: var(--fs-settings-label);
+}
+.goal-panel p {
+  margin: 0;
+  line-height: 1.6;
+}
+.goal-panel label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.goal-notice {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-settings-hint);
+}
+@media (max-width: 900px) {
+  .goal-panel {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-panel * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

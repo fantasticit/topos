@@ -1,3 +1,4 @@
+export { taskHistorySnapshot } from './history/history-snapshot.js';
 /** 任务能力公共入口；外部客户端优先调用同名控制面 RPC，插件不依赖宿主实现。 */
 export { readTaskHistory, type MessageAnchor } from './history/history-read.js';
 export {

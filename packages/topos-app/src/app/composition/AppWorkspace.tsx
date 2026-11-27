@@ -54,7 +54,7 @@ import {
   useComposeHandlers,
   useHistoricalColumns,
   useLaunchpadAssets,
-  useLatestRef,
+  useWorkspaceRefs,
   useLocalPagePreview,
   useRootVisuals,
   useDerivedLogPort,
@@ -97,8 +97,7 @@ export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
   const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
-  const currentRef = useLatestRef(state.currentSessionId);
-  const routeRef = useLatestRef(state.route);
+  const { currentRef, routeRef } = useWorkspaceRefs(state);
   const liveDispatch = useCallback(
     (action: LiveAction) => {
       dispatchLive(action);
@@ -387,6 +386,9 @@ export function AppWorkspace(props: AppProps) {
       >
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
+          runtimeControls={props.taskRuntimeControls}
+          sidebarCollapsed={navigation.sidebarCollapsed}
+          sandboxMode={state.sandboxMode}
           sessionId={state.currentSessionId}
           bridge={bridge}
           workspaceId={state.workspaceId}

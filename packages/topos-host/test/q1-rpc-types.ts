@@ -1,3 +1,4 @@
+import type { taskHistorySnapshot } from '@/history/history-snapshot.js';
 import type { readMessageExport } from '@/history/message-export.js';
 import type { describeLocaleError } from '@/locale-errors.js';
 import type { resendHistoryInput } from '@/history/history-resend.js';
@@ -26,6 +27,7 @@ import type { saveAuxiliaryRoute } from '@/auxiliary/routes.js';
 import type { cancelAuxiliary, readAuxiliaryCall, generateAuxiliary } from '@/auxiliary/calls.js';
 type Result<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 export interface Q1RpcResults {
+  'task.history.snapshot': Result<typeof taskHistorySnapshot>;
   'auxiliary.cancel': Result<typeof cancelAuxiliary>;
   'auxiliary.status': Result<typeof readAuxiliaryCall>;
   'task.history.export-content': Result<typeof readMessageExport>;

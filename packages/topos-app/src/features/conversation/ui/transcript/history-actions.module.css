@@ -1,0 +1,38 @@
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.notice {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-settings-hint);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(680px, 100%);
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+}
+.paper {
+  padding: 24px;
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+@media (max-width: 900px) {
+  .editor {
+    padding: 8px;
+  }
+  .paper {
+    padding: 16px;
+  }
+}

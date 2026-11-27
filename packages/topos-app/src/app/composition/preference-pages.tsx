@@ -1,3 +1,4 @@
+import { LocaleSettings } from '@/features/preferences/ui/LocaleSettings.js';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { ActionButton, SelectionDialog } from '@topos/ui/v6.js';
 import { defineSettingsPages, type SettingsPageContext } from './settings-registry.js';
@@ -33,6 +34,7 @@ function GeneralPage(context: SettingsPageContext) {
   const { ports, call } = usePorts();
   return (
     <div style={{ display: 'grid', gap: 24 }}>
+      <LocaleSettings call={call} visible={context.visible} />
       <GeneralCenter
         keepAwake={ports?.keepAwake ?? false}
         clientNotifications={ports?.clientNotifications ?? true}

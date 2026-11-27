@@ -1,3 +1,4 @@
+import { AuxiliaryRouteSettings } from './AuxiliaryRouteSettings.js';
 import { useEffect, useState } from 'react';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
@@ -39,6 +40,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
   }, [run, props.visible, revision]);
   return (
     <div className={styles.page}>
+      <AuxiliaryRouteSettings visible={props.visible} />
       {error === '' ? null : (
         <div role="alert" className={styles.error}>
           {error}
@@ -52,53 +54,57 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
         {purposes === undefined ? (
           <SettingsRow title="正在加载辅助用途">{null}</SettingsRow>
         ) : (
-          purposes.map((purpose) => (
-            <SettingsRow
-              key={purpose.key}
-              title={purpose.title}
-              description={
-                purpose.canConfigure
-                  ? '独立绑定；不支持时不会自动切换其他来源。'
-                  : '当前版本尚未提供此用途，保留现有任务内容。'
-              }
-            >
-              <SelectField
-                label={`${purpose.title}模型`}
-                disabled={busy || !purpose.canConfigure || port.run === undefined}
-                value={purpose.selection?.profileId ?? ''}
-                onChange={(event) => {
-                  const profileId = event.target.value;
-                  setBusy(true);
-                  void port
-                    .run?.('model.auxiliary.set', {
-                      pluginId: purpose.ownerId,
-                      key: purpose.key,
-                      ...(profileId === '' ? {} : { profileId }),
-                    })
-                    .then(
-                      () => setRevision((one) => one + 1),
-                      (cause) => setError(errorMessage(cause)),
-                    )
-                    .finally(() => setBusy(false));
-                }}
+          purposes
+            .filter(
+              (purpose) => !['title-generation', 'prompt-recommendation'].includes(purpose.key),
+            )
+            .map((purpose) => (
+              <SettingsRow
+                key={purpose.key}
+                title={purpose.title}
+                description={
+                  purpose.canConfigure
+                    ? '独立绑定；不支持时不会自动切换其他来源。'
+                    : '当前版本尚未提供此用途，保留现有任务内容。'
+                }
               >
-                <option value="">{purpose.canConfigure ? '未单独绑定' : '尚未提供'}</option>
-                {port.models
-                  .filter(
-                    (model) =>
-                      !port.channels.some(
-                        (channel) =>
-                          channel.id === model.channelId && channel.protocol === 'local-client',
-                      ) && isListedModelCompatible(model, purpose.requirements),
-                  )
-                  .map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.displayName} · {model.channelDisplayName}
-                    </option>
-                  ))}
-              </SelectField>
-            </SettingsRow>
-          ))
+                <SelectField
+                  label={`${purpose.title}模型`}
+                  disabled={busy || !purpose.canConfigure || port.run === undefined}
+                  value={purpose.selection?.profileId ?? ''}
+                  onChange={(event) => {
+                    const profileId = event.target.value;
+                    setBusy(true);
+                    void port
+                      .run?.('model.auxiliary.set', {
+                        pluginId: purpose.ownerId,
+                        key: purpose.key,
+                        ...(profileId === '' ? {} : { profileId }),
+                      })
+                      .then(
+                        () => setRevision((one) => one + 1),
+                        (cause) => setError(errorMessage(cause)),
+                      )
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  <option value="">{purpose.canConfigure ? '未单独绑定' : '尚未提供'}</option>
+                  {port.models
+                    .filter(
+                      (model) =>
+                        !port.channels.some(
+                          (channel) =>
+                            channel.id === model.channelId && channel.protocol === 'local-client',
+                        ) && isListedModelCompatible(model, purpose.requirements),
+                    )
+                    .map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.displayName} · {model.channelDisplayName}
+                      </option>
+                    ))}
+                </SelectField>
+              </SettingsRow>
+            ))
         )}
       </SettingsGroup>
       <SettingsGroup title="来源与可用性">

@@ -1,3 +1,6 @@
+import type { RuntimeTaskControlPort } from '@/features/conversation/model/task-runtime-controls.js';
+import { TaskSidebar } from '@/features/conversation/ui/tasks/TaskSidebar.js';
+import { TaskSessionProvider } from '@/features/conversation/ui/tasks/TaskSession.js';
 import { useStorageProtection } from './use-storage-protection.js';
 import { useCallback, type ReactNode, type ComponentProps } from 'react';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
@@ -16,6 +19,7 @@ import { taskError } from '@/features/conversation/index.js';
 import { missingSteps } from '@/app/onboarding/onboarding-steps.js';
 
 export function TaskWorkspaceServices(props: {
+  runtimeControls?: RuntimeTaskControlPort | undefined;
   bridge: HostBridge | undefined;
   workspaceId: string;
   sessionId: string | null;
@@ -26,6 +30,8 @@ export function TaskWorkspaceServices(props: {
   live: LiveState;
   models: ComponentProps<typeof AppOnboarding>['models'];
   currentModelId: string | null;
+  sidebarCollapsed?: boolean;
+  sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access';
   modelChannels: ComponentProps<typeof AppOnboarding>['modelChannels'];
   modelPurposeOptions: ComponentProps<typeof AppOnboarding>['modelPurposeOptions'];
 }) {
@@ -49,6 +55,15 @@ export function TaskWorkspaceServices(props: {
     dispatchLive,
   };
   const contributions = useShellContributions();
+  const replaceHistory = useCallback(
+    (
+      envelope: import('@/platform/host/contracts/client-envelope.js').AgentEnvelope,
+      rows: readonly import('@/features/conversation/model/transcript/transcript-types.js').GuiRow[],
+    ) =>
+      dispatchLive({ type: 'history-snapshot', sessionId: props.sessionId ?? '', envelope, rows }),
+    [dispatchLive, props.sessionId],
+  );
+
   const refresh = useCallback(
     async () =>
       bridge === undefined ? undefined : reloadSessions(bridge, workspaceId, dispatchLive),
@@ -65,9 +80,14 @@ export function TaskWorkspaceServices(props: {
     [bridge, dispatchLive, dispatch],
   );
   const open = useCallback(
-    (id: string, sessionId: string) => {
+    (id: string, sessionId: string, draft?: string) => {
       void select(id)
-        .then(() => dispatch({ type: 'select-session', sessionId }))
+        .then(() => {
+          dispatch({ type: 'select-session', sessionId });
+          if (draft !== undefined) {
+            dispatch({ type: 'compose-prompt', text: draft });
+          }
+        })
         .catch((reason) => dispatchLive({ type: 'error', message: taskError(reason) }));
     },
     [select, dispatch, dispatchLive],
@@ -90,6 +110,10 @@ export function TaskWorkspaceServices(props: {
     () => dispatch({ type: 'open-settings', pane: 'model' }),
     [dispatch],
   );
+  const configureArchive = useCallback(
+    () => dispatch({ type: 'open-settings', pane: 'archived' }),
+    [dispatch],
+  );
   const modelReady = !missingSteps({
     ...onboarding,
     displayName: onboarding.userName,
@@ -106,14 +130,38 @@ export function TaskWorkspaceServices(props: {
         select,
         prefill,
         configureModel,
+        configureArchive,
         modelReady,
       }}
     >
       <TaskIslandProvider>
-        <ShellContributionsProvider value={contributions}>
+        <ShellContributionsProvider
+          value={{
+            ...contributions,
+            beforeTasks: (
+              <>
+                {contributions.beforeTasks}
+                <TaskSidebar collapsed={props.sidebarCollapsed ?? false} />
+              </>
+            ),
+          }}
+        >
           <AppOnboarding {...onboarding} />
           <NativeWindowControls />
-          {props.children}
+          <TaskSessionProvider
+            ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
+            rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}
+            runtimeControls={props.runtimeControls}
+            sessions={props.live.sessions}
+            modelProfileId={props.currentModelId}
+            sandboxMode={props.sandboxMode ?? 'read-only'}
+            phase={
+              props.live.sessions.find((row) => row.sessionId === props.sessionId)?.phase ?? 'idle'
+            }
+            replace={replaceHistory}
+          >
+            {props.children}
+          </TaskSessionProvider>
         </ShellContributionsProvider>
       </TaskIslandProvider>
     </TaskRuntimeProvider>

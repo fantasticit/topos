@@ -5,6 +5,10 @@ export {
   visibleRows,
 } from '@/features/conversation/model/index.js';
 export { App } from './app/App.js';
+export type {
+  RuntimeTaskControlPort,
+  RuntimeTaskControl,
+} from './features/conversation/model/task-runtime-controls.js';
 export { initialState, reduceApp } from './app/composition/app-state.js';
 export {
   FORBIDDEN_NAV,
