@@ -6,7 +6,6 @@ import { writeFileAtomic } from '@topos/core/extension';
 import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
 import type { DefinitionReferences, DefinitionSkillReference } from '../definition-reference.js';
 
-export const DEFINITION_SKILL_PROVIDER = '@topos/plugin-skill';
 const queues = new Map<string, Promise<unknown>>();
 
 export function referenceFile(workspace: WorkspaceContext, id: string): string {
@@ -49,12 +48,27 @@ function snapshotOf(value: unknown, digest: string) {
   return snapshot === undefined ? undefined : { digest, body: snapshot.body as string };
 }
 
-export function parseReference(value: unknown, workspaceId: string): DefinitionSkillReference {
-  const raw = asRecord(value, '引用来源');
+function providerOf(raw: Record<string, unknown>, callerId?: string): string {
   const providerId = requiredString(raw, 'providerId');
+  if (callerId !== undefined && callerId !== providerId) {
+    throw new ControlError(
+      'REFERENCE_SOURCE_MISMATCH',
+      '引用来源与当前调用方不一致，请重新选择来源。',
+    );
+  }
+  return providerId;
+}
+
+export function parseReference(
+  value: unknown,
+  workspaceId: string,
+  callerId?: string,
+): DefinitionSkillReference {
+  const raw = asRecord(value, '引用来源');
+  const providerId = providerOf(raw, callerId);
   const sourceId = requiredString(raw, 'sourceId');
   const digest = requiredString(raw, 'digest');
-  if (providerId !== DEFINITION_SKILL_PROVIDER || !/^[a-f0-9]{64}$/.test(digest)) {
+  if (!/^[a-f0-9]{64}$/.test(digest)) {
     throw new ControlError('INVALID_PARAMS', '引用来源或内容摘要无效，请重新选择来源。');
   }
   const published = raw.kind === 'skill' && raw.version === 1;

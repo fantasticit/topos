@@ -1,3 +1,4 @@
+import { createLocalHistoryMaintenance } from '@topos/core/deploy';
 import { markSessionArchived, archivedSessionKey } from '../archived-sessions.js';
 import type { ToposHost } from '../host.js';
 import { readStoragePreferences, storageKey } from './preferences.js';
@@ -44,34 +45,37 @@ async function archive(host: ToposHost): Promise<ArchiveSummary> {
         await host.workspaceOf(candidate.workspaceId),
         candidate.sessionId,
       );
-      await host.process.docs.runExclusive?.(key, async () => {
-        const policy = await readStoragePreferences(host.process.docs, host.userId);
-        const current = await scanCandidate(
-          host,
-          candidate.workspaceId,
-          candidate.sessionId,
-          scan.filters,
-          Date.now(),
-        );
-        if (
-          storageMutationsStopped(host.process) ||
-          policy.revision !== prefs.revision ||
-          !policy.archive.enabled ||
-          !current ||
-          current.snapshot.fingerprint !== candidate.snapshot.fingerprint
-        ) {
-          summary.retained++;
-          return;
-        }
-        if (host.sessions.get(candidate.sessionId)?.workspaceId === candidate.workspaceId) {
-          await host.archiveSession(candidate.sessionId);
-        } else {
-          await markSessionArchived(
-            await host.workspaceOf(candidate.workspaceId),
+      // 候选重验会读取维护快照，先取得独占租约，再进入归档标记事务。
+      await createLocalHistoryMaintenance(host.process.home).runExclusive(async () => {
+        await host.process.docs.runExclusive?.(key, async () => {
+          const policy = await readStoragePreferences(host.process.docs, host.userId);
+          const current = await scanCandidate(
+            host,
+            candidate.workspaceId,
             candidate.sessionId,
+            scan.filters,
+            Date.now(),
           );
-        }
-        summary.archived++;
+          if (
+            storageMutationsStopped(host.process) ||
+            policy.revision !== prefs.revision ||
+            !policy.archive.enabled ||
+            !current ||
+            current.snapshot.fingerprint !== candidate.snapshot.fingerprint
+          ) {
+            summary.retained++;
+            return;
+          }
+          if (host.sessions.get(candidate.sessionId)?.workspaceId === candidate.workspaceId) {
+            await host.archiveSession(candidate.sessionId);
+          } else {
+            await markSessionArchived(
+              await host.workspaceOf(candidate.workspaceId),
+              candidate.sessionId,
+            );
+          }
+          summary.archived++;
+        });
       });
     } catch {
       summary.failed++;
