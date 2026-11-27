@@ -9,9 +9,16 @@
 .page {
   display: flex;
   height: 100%;
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
   min-height: 100%;
   flex-direction: column;
   gap: 16px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
 }
 
 .toolbar,

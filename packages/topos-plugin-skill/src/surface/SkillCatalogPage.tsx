@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionButton, CollectionShell, SelectField } from '@topos/ui/v6.js';
+import { Select } from 'antd';
+import { Cube, UploadSimple } from '@phosphor-icons/react';
+import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { SkillSurfaceWorkspaceListing } from '../browser.js';
 import type { CatalogItem } from '../library-types.js';
@@ -119,7 +121,6 @@ export function SkillCatalogPage(props: {
       ) : null}
       <CollectionShell
         title="技能"
-        description="从本机配置的离线公开来源发现工作方法，阅读完整说明，添加引用或创建独立副本。"
         query={query}
         onQuery={(next) => {
           setQuery(next);
@@ -145,39 +146,47 @@ export function SkillCatalogPage(props: {
         }}
         actions={
           <>
-            <SelectField
-              label="范围"
-              value={scope}
-              onChange={(event) => setScope(event.target.value)}
-            >
-              <option value="user">当前用户</option>
-              <option value="workspace">当前工作区</option>
-              <option value="remote">远程设备</option>
-            </SelectField>
-            {scope === 'workspace' ? (
-              <SelectField
-                label="工作区"
-                value={workspaceId}
-                onChange={(event) => setWorkspaceId(event.target.value)}
+            <div className="skill-catalog-tools">
+              <Select
+                aria-label="范围"
+                variant="borderless"
+                value={scope}
+                onChange={setScope}
+                options={[
+                  { value: 'user', label: '当前用户' },
+                  { value: 'workspace', label: '当前工作区' },
+                  { value: 'remote', label: '远程设备' },
+                ]}
+              />
+              {scope === 'workspace' ? (
+                <Select
+                  aria-label="工作区"
+                  value={workspaceId}
+                  onChange={setWorkspaceId}
+                  options={props.listing.workspaces.map((row) => ({
+                    value: row.id,
+                    label: row.name,
+                  }))}
+                />
+              ) : null}
+              <Select
+                aria-label="排序"
+                variant="borderless"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: 'name', label: '按名称排序' },
+                  { value: 'updated', label: '最近更新' },
+                ]}
+              />
+              <ActionButton
+                icon={<UploadSimple size={16} />}
+                disabled={remote}
+                onClick={() => setDialog('import')}
               >
-                {props.listing.workspaces.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </SelectField>
-            ) : null}
-            <SelectField
-              label="排序"
-              value={sort}
-              onChange={(event) => setSort(event.target.value)}
-            >
-              <option value="name">名称</option>
-              <option value="updated">更新时间</option>
-            </SelectField>
-            <ActionButton emphasis="primary" disabled={remote} onClick={() => setDialog('import')}>
-              导入技能
-            </ActionButton>
+                导入技能
+              </ActionButton>
+            </div>
           </>
         }
         empty={{
@@ -224,7 +233,7 @@ export function SkillCatalogPage(props: {
             onClick={() => setSelected(item)}
           >
             <span className="skill-resource-mark" aria-hidden="true">
-              ✦
+              <Cube size={22} />
             </span>
             <div>
               <h2>{item.displayName}</h2>

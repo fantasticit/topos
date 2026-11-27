@@ -294,10 +294,11 @@ export function CalendarPage({
         />
       ) : null}
       <header className={styles.toolbar}>
-        <h1>个人日历</h1>
+        <h1>日历</h1>
         {actions}
       </header>
       <ChoiceStrip
+        kind="tabs"
         label="日历视图"
         value={mode}
         items={[

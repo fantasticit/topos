@@ -298,7 +298,6 @@ export function LibraryPane(props: {
     <section data-view="library" className={styles.page}>
       <CollectionShell
         title="我的文件"
-        description="查看已登记的任务文件。名称搜索仅在已加载清单中进行。"
         query={query}
         onQuery={(value) => {
           setQuery(value);

@@ -5,6 +5,22 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { SkillCatalogPage } from '@/surface/SkillCatalogPage.js';
 
 afterEach(cleanup);
+class Observer {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', Observer);
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn(() => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })),
+});
 const item = {
   name: 'guide',
   displayName: '方法',
@@ -47,7 +63,10 @@ it('远程范围保持未连接，不回退本地列表', async () => {
   await waitFor(() =>
     expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1),
   );
-  fireEvent.change(screen.getByRole('combobox', { name: '范围' }), { target: { value: 'remote' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '范围' }));
+  fireEvent.click(
+    await screen.findByText('远程设备', { selector: '.ant-select-item-option-content' }),
+  );
   await waitFor(() =>
     expect(mock).toHaveBeenLastCalledWith('skill.catalog.list', {
       scope: 'remote',

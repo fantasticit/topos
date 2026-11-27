@@ -1,7 +1,9 @@
 .skill-v6-page {
   height: 100%;
   min-height: 0;
-  padding: var(--space-page-block) var(--space-page-inline);
+  padding: var(--space-page-title-block) var(--space-page-inline);
+  max-width: 920px;
+  margin-inline: auto;
   box-sizing: border-box;
   color: hsl(var(--foreground));
   font-family: var(--font);
@@ -17,7 +19,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   cursor: pointer;
-  min-height: 160px;
+  min-height: 116px;
   width: 100%;
   overflow-wrap: anywhere;
 }
@@ -30,14 +32,15 @@
   outline-offset: 3px;
 }
 .skill-resource-card h2 {
-  font-size: var(--fs-base);
-  margin: 0 0 10px;
+  font-size: var(--fs-md);
+  margin: 0 0 6px;
   font-weight: 600;
 }
 .skill-resource-card p {
   color: hsl(var(--subtle));
   line-height: 1.65;
-  margin: 0 0 18px;
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
 }
 .skill-resource-card footer {
   display: flex;
@@ -47,9 +50,14 @@
   font-size: var(--fs-xs);
 }
 .skill-resource-mark {
-  color: hsl(var(--accent));
-  font-size: 25px;
-  padding-top: 2px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
 }
 .skill-reading {
   display: flex;
@@ -216,4 +224,33 @@
   .skill-v6-page [data-layout='cards'] {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.skill-catalog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.skill-catalog-tools .ant-select {
+  min-width: 112px;
+  max-width: 200px;
+}
+.skill-v6-page [data-kind='filter'] .ant-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper {
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-readable-secondary);
+}
+.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper::before {
+  display: none;
+}
+.skill-v6-page [data-kind='filter'] .ant-radio-button-wrapper-checked {
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
 }

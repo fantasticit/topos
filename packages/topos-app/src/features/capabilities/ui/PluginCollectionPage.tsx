@@ -1,4 +1,5 @@
-import { Plus } from '@phosphor-icons/react';
+import { Select } from 'antd';
+import { CaretDown, Plus, UploadSimple } from '@phosphor-icons/react';
 import { ActionButton, AnchoredMenu, CollectionShell } from '@topos/ui/v6.js';
 import { useCallback, useState } from 'react';
 import {
@@ -109,7 +110,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
     <section className={styles.page} data-view="plugins">
       <CollectionShell
         title="插件"
-        description="当前数据目录下的全部工作区共用已安装的插件。"
         query={query}
         onQuery={setQuery}
         segments={{
@@ -132,37 +132,38 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           ],
           onChange: setTab,
         }}
-        {...(tab === 'drafts'
-          ? {}
-          : {
-              categories: {
-                label: '插件来源',
-                value: tab === 'installed' ? source : marketSource,
-                items:
-                  tab === 'installed'
-                    ? [
-                        { id: 'all', label: '全部来源' },
-                        { id: 'bundled', label: '随应用提供' },
-                        { id: 'local', label: '本地安装' },
-                      ]
-                    : [
-                        { id: 'all', label: '全部来源' },
-                        { id: 'community', label: '社区来源' },
-                      ],
-                onChange: tab === 'installed' ? setSource : setMarketSource,
-              },
-            })}
         actions={
           <div className={styles.actions}>
+            {tab === 'drafts' ? null : (
+              <Select
+                aria-label="插件来源"
+                variant="borderless"
+                value={tab === 'installed' ? source : marketSource}
+                onChange={tab === 'installed' ? setSource : setMarketSource}
+                options={
+                  tab === 'installed'
+                    ? [
+                        { value: 'all', label: '全部来源' },
+                        { value: 'bundled', label: '随应用提供' },
+                        { value: 'local', label: '本地安装' },
+                      ]
+                    : [
+                        { value: 'all', label: '全部来源' },
+                        { value: 'community', label: '社区来源' },
+                      ]
+                }
+              />
+            )}
             <ActionButton
               emphasis="tool"
+              icon={<UploadSimple size={16} />}
               disabled={bridge === undefined}
               onClick={() => {
                 setTab('drafts');
                 setCreatingPublish((value) => value + 1);
               }}
             >
-              准备发布
+              发布插件
             </ActionButton>
             <AnchoredMenu
               menu={{
@@ -185,7 +186,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
               }}
             >
               <ActionButton icon={<Plus />} disabled={bridge === undefined}>
-                添加插件
+                添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
           </div>
@@ -201,8 +202,12 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           title: '还没有安装插件',
           description: '可浏览目录或检查完整的本地插件目录。',
           action: (
-            <ActionButton disabled={bridge === undefined} onClick={() => setImporting(true)}>
-              从本地安装
+            <ActionButton
+              emphasis="primary"
+              disabled={bridge === undefined}
+              onClick={() => setTab('market')}
+            >
+              浏览插件市场
             </ActionButton>
           ),
         }}
@@ -236,18 +241,20 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           ) : null}
           {tab === 'installed' ? (
             <>
-              <div className={styles.filters}>
-                <span>按名称排序</span>
-                <ActionButton
-                  emphasis="tool"
-                  onClick={() => {
-                    setQuery('');
-                    setSource('all');
-                  }}
-                >
-                  清除筛选
-                </ActionButton>
-              </div>
+              {query !== '' || source !== 'all' ? (
+                <div className={styles.filters}>
+                  <span>{sorted.length + matchedReceipts.length} 项结果</span>
+                  <ActionButton
+                    emphasis="tool"
+                    onClick={() => {
+                      setQuery('');
+                      setSource('all');
+                    }}
+                  >
+                    清除筛选
+                  </ActionButton>
+                </div>
+              ) : null}
               <div className={styles.cards}>
                 {sorted.map((row) => (
                   <InstalledPluginCard

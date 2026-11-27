@@ -11,7 +11,7 @@ it('从真实页面入口切换事项列表并通过控制面保存', async () =
     <CalendarPage bridge={{ call } as unknown as HostBridge} workspaces={[]} onCompose={vi.fn()} />,
   );
   await waitFor(() => expect(call).toHaveBeenCalledWith('calendar.list'));
-  fireEvent.click(screen.getByRole('button', { name: '事项列表' }));
+  fireEvent.click(screen.getByRole('tab', { name: '事项列表' }));
   fireEvent.click(screen.getByRole('button', { name: '新建事项' }));
   fireEvent.change(screen.getByRole('textbox', { name: '事项名称' }), {
     target: { value: '核对资料' },
