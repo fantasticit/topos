@@ -275,3 +275,9 @@ S4 的 127 选择来源和目标 → targets/read 获取 revision → 预览来�
 ## 7. 本阶段核对记录
 
 上轮直接查看十二张亮暗图并读取原型、Cindy 与 Topos 源码；本轮补核对 input-outcome、peer-access、delivery-control、engine-records、summon-catalog 的真实消费与注册约束。Sumi task/context 本轮已执行，context 返回目标路径摘要；共享状态读取回执未记录，工具提示由沙箱外会话补记，不修改沙箱或共享状态。未执行 boundary confirm、run check、测试、构建、提交或推送。
+
+## R10c（2026-11-27）
+
+自动化列表按真实工作区分组，详情呈现调度、模型、运行方式与最近记录；新建弹窗选择空白、模板或对话创建；本机配置通过插件设置页访问。取消不创建，失败保留既有任务与输入。
+
+设计依据与亮暗参照：[R10 设计记录](../../design.md#r10--r10c-自动化与模型供应商2026-11-27)。这是用户提供的既有设计参照复用，实际原生截图由指挥验收。

@@ -53,7 +53,7 @@ describe('模型组设置接线', () => {
     expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('测试组');
     fail = false;
     await user.click(screen.getByRole('button', { name: /保\s*存/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('名称')).toBeNull());
     expect(
       run.mock.calls.filter(([method]) => method === 'model.presentation.get').length,
     ).toBeGreaterThan(1);

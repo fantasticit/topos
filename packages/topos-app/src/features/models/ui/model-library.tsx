@@ -12,14 +12,7 @@ import {
 import { cx } from '../../../shared/lib/cx.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.js';
 import type { DefaultModelSelection } from '../application/use-default-model-selection.js';
-import {
-  ESTIMATE_PREFIX,
-  embeddingDetailLabel,
-  formatTokenCount,
-  inputModalitiesLabel,
-  isEstimated,
-  thinkingLabel,
-} from '../model/model-capability.js';
+import { embeddingDetailLabel } from '../model/model-capability.js';
 import { MAIN_MODEL_REQUIREMENTS, isListedModelCompatible } from '../model/model-compatibility.js';
 import {
   EMPTY_FILTERS,
@@ -55,20 +48,18 @@ export function ModelLibrary(props: {
   purposeOptions: readonly ModelPurposeOption[];
   actions: ModelRowActions;
 }) {
-  const [localView, setView] = useState<LibraryView>('purpose');
+  const [localView, setView] = useState<LibraryView>('provider');
+  const [purpose, setPurpose] = useState('all');
   const view = props.presentation?.grouping ?? localView;
   const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
   const groups = libraryGroups({
-    models: props.models,
+    models: props.models.filter((one) => purpose === 'all' || one.purpose === purpose),
     channels: props.channels,
     options: props.purposeOptions,
     view,
     filters,
   });
   const filtered = filters.query.trim() !== '' || filters.thinking || filters.vision;
-  const toggle = (key: 'thinking' | 'vision') => {
-    setFilters({ ...filters, [key]: !filters[key] });
-  };
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
   };
@@ -85,32 +76,32 @@ export function ModelLibrary(props: {
       onQuery={(query) => setFilters({ ...filters, query })}
       layout="rows"
       status={status}
-      description="隐藏只影响选择器，不删除模型或撤销现有用途引用。"
+      headingCount={props.models.length}
+      headingPresentation="toolbar"
+      searchPresentation="field"
       actions={
         <div className={styles.tools}>
           <ChoiceStrip
-            label="分组方式"
-            value={view}
-            items={VIEW_OPTIONS.map((one) => ({ id: one.value, label: one.label }))}
-            onChange={(value) => {
-              setView(value as LibraryView);
-              props.onPresentation?.({ grouping: value });
-            }}
+            label="模型类型"
+            value={purpose}
+            items={[
+              { id: 'all', label: '全部' },
+              ...props.purposeOptions.map((one) => ({ id: one.value, label: one.label })),
+            ]}
+            onChange={setPurpose}
           />
-          <ActionButton
-            aria-pressed={filters.thinking}
-            data-model-filter="thinking"
-            onClick={() => toggle('thinking')}
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: VIEW_OPTIONS.map((one) => ({ key: one.value, label: one.label })),
+              onClick: ({ key }) => {
+                setView(key as LibraryView);
+                props.onPresentation?.({ grouping: key });
+              },
+            }}
           >
-            支持思考
-          </ActionButton>
-          <ActionButton
-            aria-pressed={filters.vision}
-            data-model-filter="vision"
-            onClick={() => toggle('vision')}
-          >
-            可看图
-          </ActionButton>
+            <ActionButton>{view === 'provider' ? '按厂商分组' : '按用途分组'}</ActionButton>
+          </Dropdown>
           {filtered ? <ActionButton onClick={clearFilters}>清除筛选</ActionButton> : null}
         </div>
       }
@@ -138,15 +129,7 @@ export function ModelLibrary(props: {
             }
           />
         ) : (
-          <div className={styles.table}>
-            <div className={styles.columns} aria-hidden="true">
-              <span>模型</span>
-              <span>上下文</span>
-              <span>最大输出</span>
-              <span>思考</span>
-              <span>可接收</span>
-              <span />
-            </div>
+          <div className={styles.providerModels}>
             {groups.map((group) => (
               <section key={group.key} data-model-group={group.key}>
                 <h4 className={styles.groupHead}>
@@ -225,9 +208,7 @@ function ModelRow(props: {
       </div>
       {confirming ? (
         <span className={styles.rowNote}>{suggestionNote(model, props.purposeOptions)}</span>
-      ) : (
-        <RowFacts model={model} />
-      )}
+      ) : null}
       <div className={styles.rowControls}>
         <RowMenu {...props} />
         {props.onVisibility === undefined ? null : (
@@ -291,49 +272,6 @@ function suggestionNote(model: ListedModel, options: readonly ModelPurposeOption
   return purposeHasConsumer(suggested, options)
     ? `建议改为「${label}」`
     : `建议改为「${label}」；当前没有功能使用此类模型`;
-}
-
-function capacity(value: number | undefined, estimated: boolean): string {
-  return value === undefined
-    ? '—'
-    : `${estimated ? ESTIMATE_PREFIX : ''}${formatTokenCount(value)}`;
-}
-
-function RowFacts(props: { model: ListedModel }) {
-  const { model } = props;
-  const sources = model.knowledge?.sources;
-  const embedding = model.purpose === 'embedding';
-  const windowEstimated = !embedding && isEstimated(sources?.contextWindow);
-  const outputEstimated = isEstimated(sources?.maxOutputTokens);
-  const thinking = thinkingLabel(model);
-  return (
-    <div className={styles.facts}>
-      <span
-        className={cx(styles.factNumber, windowEstimated && styles.estimated)}
-        data-label="上下文"
-        data-model-fact="context"
-      >
-        {capacity(embedding ? undefined : model.contextWindow, windowEstimated)}
-      </span>
-      <span
-        className={cx(styles.factNumber, outputEstimated && styles.estimated)}
-        data-label="输出"
-        data-model-fact="output"
-      >
-        {capacity(model.knowledge?.maxOutputTokens, outputEstimated)}
-      </span>
-      <span
-        className={cx(styles.fact, thinking === '不支持' && styles.factMuted)}
-        data-label="思考"
-        data-model-fact="thinking"
-      >
-        {thinking}
-      </span>
-      <span className={styles.factDim} data-label="可接收" data-model-fact="input">
-        {inputModalitiesLabel(model)}
-      </span>
-    </div>
-  );
 }
 
 function RowMenu(props: {

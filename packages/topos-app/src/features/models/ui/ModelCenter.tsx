@@ -1,7 +1,6 @@
 import { Alert, Dropdown } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { Button } from '@topos/ui/controls.js';
-import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
 import { Plus, Ellipsis as DotsThree, PlugZap as PlugsConnected } from '@topos/ui/icons.js';
 import { useCallback, useState } from 'react';
 
@@ -13,7 +12,7 @@ import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.js';
 import { useDefaultModelSelection } from '../application/use-default-model-selection.js';
 import { backfillModels } from '../model/model-backfill.js';
-import { needsPurposeConfirmation, libraryEndpointLabel } from '../model/model-library.js';
+import { libraryEndpointLabel } from '../model/model-library.js';
 import {
   CORE_MODEL_PURPOSE_OPTIONS,
   type ModelPurposeOption,
@@ -27,7 +26,7 @@ import { ModelLibrary } from './model-library.js';
 import { ModelProfileEditor, type ProfileEditorTarget } from './model-profile-editor.js';
 import { updateProfile, type ModelAction } from './model-profile-update.js';
 import { ProviderEditor } from './provider-editor.js';
-import { ProviderPane, type ChannelReadRecord } from './provider-pane.js';
+import type { ChannelReadRecord } from './provider-pane.js';
 import type { ModelSettings } from '../model/model-management.js';
 import { ModelRemovalDialog, type ModelRemovalTarget } from './ModelRemovalDialog.js';
 
@@ -103,7 +102,11 @@ export function ModelCenter(props: {
     const references = [...new Set(affected.flatMap((model) => model.references))];
     setRemoving({ kind: 'channel', id: channel.id, name: channel.displayName, references });
   };
-  const incomplete = backfillModels(props.models);
+  const incomplete = backfillModels(
+    props.models.filter(
+      (one) => props.channelId === undefined || one.channelId === props.channelId,
+    ),
+  );
   const openModel = props.models.find((model) => model.id === openModelId);
   const currentChannel = props.channels.find((one) => one.id === props.channelId);
   const readError = currentChannel === undefined ? undefined : reads[currentChannel.id]?.error;
@@ -125,11 +128,7 @@ export function ModelCenter(props: {
           <div className={sourceStyles.sourceDetailCopy}>
             <h2>{currentChannel.displayName}</h2>
             <p>{libraryEndpointLabel(currentChannel.baseUrl)}</p>
-            <p>
-              {currentChannel.auth === 'bearer' && !currentChannel.apiKeySet
-                ? '缺少认证凭据'
-                : '已配置，连接尚未验证'}
-            </p>
+            <p>{channelStatus(currentChannel, reads[currentChannel.id])}</p>
           </div>
           <Dropdown
             trigger={['click']}
@@ -140,6 +139,12 @@ export function ModelCenter(props: {
                   label: '编辑来源',
                   disabled: disabled || currentChannel.protocol === 'local-client',
                   onClick: () => setEditingChannel(currentChannel),
+                },
+                {
+                  key: 'backfill',
+                  label: '补全模型资料',
+                  disabled: disabled || incomplete.length === 0,
+                  onClick: () => setBackfilling(incomplete),
                 },
                 {
                   key: 'read',
@@ -161,6 +166,12 @@ export function ModelCenter(props: {
             <ActionButton emphasis="icon" aria-label="来源操作" icon={<DotsThree size={18} />} />
           </Dropdown>
         </section>
+      )}
+      {currentChannel === undefined ? null : (
+        <div className={sourceStyles.remoteStatus}>
+          <strong>允许被远程调用</strong>
+          <p>远程服务未连接，当前供应商仅供本机使用。</p>
+        </div>
       )}
       <header className={styles.pageHead}>
         {readError !== undefined && adding === undefined && currentChannel !== undefined ? (
@@ -196,86 +207,36 @@ export function ModelCenter(props: {
           disabled={disabled}
           onClick={() => setAdding(currentChannel === undefined ? {} : { channel: currentChannel })}
         >
-          添加模型
+          刷新模型
         </Button>
       </header>
-      <PaneTabs
-        showDivider={false}
-        className={styles.tabs ?? ''}
-        items={[
-          {
-            key: 'models',
-            label: '模型',
-            children: (
-              <div className={styles.tabBody}>
-                {incomplete.length === 0 ? null : (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    className={styles.notice ?? ''}
-                    data-model-backfill-notice={String(incomplete.length)}
-                    title={backfillTitle(incomplete)}
-                    description="上下文窗口、最大输出和思考能力可从模型资料库补全；您手动填写的内容不会被覆盖。"
-                    action={
-                      <Button
-                        size="small"
-                        disabled={disabled}
-                        data-model-backfill-open="true"
-                        onClick={() => setBackfilling(incomplete)}
-                      >
-                        查看并补全
-                      </Button>
-                    }
-                  />
-                )}
-                {props.models.length === 0 ? (
-                  <EmptyState
-                    title="添加第一个模型"
-                    description={`选择提供商并填写 API 密钥，${BRAND_NAME}会自动读取可用模型及其能力。`}
-                  />
-                ) : (
-                  <ModelLibrary
-                    models={props.models.filter(
-                      (one) => props.channelId === undefined || one.channelId === props.channelId,
-                    )}
-                    channels={props.channels}
-                    currentModelId={currentModelId}
-                    openModelId={openModelId}
-                    selection={defaultSelection}
-                    purposeOptions={purposeOptions}
-                    presentation={props.presentation}
-                    onPresentation={props.onPresentation}
-                    actions={{
-                      onOpen: (model) => setOpenModelId(model.id),
-                      onEdit: (model) => setProfileEditor({ mode: 'edit', model }),
-                      onCopy: (model) => setProfileEditor({ mode: 'copy', model }),
-                      onRemove: removeProfile,
-                    }}
-                  />
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'providers',
-            label: '提供商',
-            children: (
-              <ProviderPane
-                channels={props.channels.filter(
-                  (one) => props.channelId === undefined || one.id === props.channelId,
-                )}
-                models={props.models}
-                reads={reads}
-                disabled={disabled}
-                run={run}
-                onAddModels={(channel) => setAdding({ channel })}
-                onEdit={setEditingChannel}
-                onRemove={removeChannel}
-              />
-            ),
-          },
-        ].filter((item) => props.channelId === undefined || item.key !== 'providers')}
-      />
+      <div className={styles.tabBody}>
+        {props.models.length === 0 ? (
+          <EmptyState
+            title="添加第一个模型"
+            description={`选择提供商并填写 API 密钥，${BRAND_NAME}会自动读取可用模型及其能力。`}
+          />
+        ) : (
+          <ModelLibrary
+            models={props.models.filter(
+              (one) => props.channelId === undefined || one.channelId === props.channelId,
+            )}
+            channels={props.channels}
+            currentModelId={currentModelId}
+            openModelId={openModelId}
+            selection={defaultSelection}
+            purposeOptions={purposeOptions}
+            presentation={props.presentation}
+            onPresentation={props.onPresentation}
+            actions={{
+              onOpen: (model) => setOpenModelId(model.id),
+              onEdit: (model) => setProfileEditor({ mode: 'edit', model }),
+              onCopy: (model) => setProfileEditor({ mode: 'copy', model }),
+              onRemove: removeProfile,
+            }}
+          />
+        )}
+      </div>
       <ModelDetailDrawer
         model={openModel}
         currentModelId={currentModelId}
@@ -354,8 +315,12 @@ export function ModelCenter(props: {
   );
 }
 
-function backfillTitle(models: readonly ListedModel[]): string {
-  const confirm = models.filter(needsPurposeConfirmation).length;
-  const base = `${models.length} 个模型的资料不完整`;
-  return confirm === 0 ? `${base}。` : `${base}，其中 ${confirm} 个的用途需要确认。`;
+function channelStatus(channel: ListedModelChannel, read?: ChannelReadRecord): string {
+  if (channel.auth === 'bearer' && !channel.apiKeySet) {
+    return '缺少认证凭据';
+  }
+  if (read === undefined) {
+    return '已配置，连接尚未验证';
+  }
+  return read.error ? '连接失败' : '模型目录已读取';
 }

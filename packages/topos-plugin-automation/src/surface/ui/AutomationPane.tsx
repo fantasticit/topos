@@ -2,17 +2,10 @@ import { AutomationExecutionRecord } from './AutomationExecutionRecord.js';
 import type { AutomationControlBridge } from '../data/automation-types.js';
 import type { BindingSession } from './AutomationExecutionFields.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Popover } from 'antd';
-import { Plus, ArrowsClockwise, Play, Timer, Gear } from '@phosphor-icons/react';
+import { Modal } from 'antd';
+import { Plus, RefreshCw, Play, Timer, Pencil, Pause } from '@topos/ui/icons.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
-import {
-  ActionButton,
-  CollectionShell,
-  DangerConfirmation,
-  SettingsGroup,
-  SettingsRow,
-  Switch,
-} from '@topos/ui/v6.js';
+import { ActionButton, DangerConfirmation, SettingsRow, Switch } from '@topos/ui/v6.js';
 import type {
   LaunchpadAsset,
   ListedModel,
@@ -51,6 +44,7 @@ export interface AutomationKeepAwake {
   readonly onChange?: ((enabled: boolean) => Promise<void>) | undefined;
 }
 interface PaneProps {
+  readonly view?: 'tasks' | 'settings' | undefined;
   readonly configuration?: ReactNode;
   readonly executionBridge?: AutomationControlBridge | undefined;
   readonly onOpenRun?:
@@ -59,11 +53,10 @@ interface PaneProps {
   readonly editor?: AutomationEditorContext | undefined;
   readonly keepAwake?: AutomationKeepAwake | undefined;
 }
-/** 真实调度快照驱动列表与详情；窄窗返回保持集合壳的搜索和焦点。 */
+/** 真实调度快照驱动列表与详情；窄窗返回保持列表焦点。 */
 export function AutomationPane(props: PaneProps) {
   const port: AutomationPort = props.automation ?? emptyAutomation();
-  const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('tasks');
+  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
@@ -74,39 +67,29 @@ export function AutomationPane(props: PaneProps) {
       root.current?.querySelector<HTMLHeadingElement>('[data-automation-detail] h2')?.focus();
     }
   }, [selected]);
-  const tasks = port.tasks.filter((task) =>
-    task.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-  );
+  const tasks = port.tasks;
   const task = tasks.find((one) => one.taskId === selected) ?? tasks[0];
-  const ready = port.service.state !== 'unknown';
-  let status = collectionStatus(port.error, ready, port.tasks.length, tasks.length);
-  const normalized = query.trim().toLocaleLowerCase();
-  const templates = AUTOMATION_TEMPLATES.filter((one) =>
-    `${one.name} ${one.description}`.toLocaleLowerCase().includes(normalized),
-  );
-  const runs = port.runs.filter((one) => one.taskName.toLocaleLowerCase().includes(normalized));
-  if (tab === 'templates') {
-    status = collectionStatus('', true, AUTOMATION_TEMPLATES.length, templates.length);
-  }
-  if (tab === 'local') {
-    status = 'ready';
-  }
-  if (tab === 'runs') {
-    status = collectionStatus(port.error, ready, port.runs.length, runs.length);
-  }
-  if (props.automation === undefined && tab !== 'templates' && tab !== 'local') {
-    status = 'empty';
-  }
+  const groups = [...new Set(tasks.map((one) => one.workspaceId))];
   const detail =
     task === undefined ? null : (
       <AutomationDetail
+        key={task.taskId}
         task={task}
         executionBridge={props.executionBridge}
         port={port}
         workspaces={props.editor?.workspaces ?? []}
+        models={props.editor?.models ?? []}
         onOpenRun={props.onOpenRun}
       />
     );
+  if (props.view === 'settings') {
+    return (
+      <div className={styles.preferences}>
+        {props.keepAwake === undefined ? null : <KeepAwakeSettings value={props.keepAwake} />}
+        {props.configuration}
+      </div>
+    );
+  }
   return (
     <div className={styles.page} ref={root}>
       {port.capabilityDisabled || port.service.state !== 'running' ? (
@@ -116,126 +99,123 @@ export function AutomationPane(props: PaneProps) {
             : port.service.detail || '后台服务未连接，当前无法确认任务是否会按时执行。'}
         </p>
       ) : null}
-      <CollectionShell
-        title="自动化"
-        headingPresentation="toolbar"
-        headingCount={port.tasks.length}
-        searchPresentation="expandable"
-        query={query}
-        onQuery={setQuery}
-        layout="rows"
-        tabs={{
-          label: '自动化视图',
-          value: tab,
-          items: [
-            { id: 'tasks', label: '全部自动化' },
-            { id: 'templates', label: '任务模板' },
-            { id: 'runs', label: '运行记录' },
-            ...(props.configuration === undefined ? [] : [{ id: 'local', label: '本机配置' }]),
-          ],
-          onChange: (next) => {
-            setTab(next);
-            setSelected(undefined);
-          },
-        }}
-        actions={
-          <>
-            {props.keepAwake === undefined ? null : (
-              <Popover
-                trigger="click"
-                placement="bottomRight"
-                title="运行设置"
-                content={
-                  <div className={styles.runtimeSettings}>
-                    <KeepAwakeSettings value={props.keepAwake} />
-                  </div>
-                }
-              >
-                <ActionButton emphasis="tool" aria-label="运行设置" icon={<Gear size={16} />} />
-              </Popover>
-            )}
-            <ActionButton
-              emphasis="tool"
-              aria-label="刷新自动化"
-              icon={<ArrowsClockwise size={16} />}
-              disabled={port.onRefresh === undefined}
-              onClick={port.onRefresh}
-            />
-            {props.editor?.onChatCreate === undefined ? null : (
-              <ActionButton onClick={props.editor.onChatCreate}>对话创建</ActionButton>
-            )}
-            <ActionButton
-              emphasis="primary"
-              icon={<Plus size={16} />}
-              data-automation-new
-              disabled={port.onNew === undefined}
-              onClick={() => port.onNew?.()}
-            >
-              新建自动化
-            </ActionButton>
-          </>
-        }
-        status={status}
-        empty={{
-          title: tab === 'runs' ? '暂无运行记录' : '尚无自动化',
-          description: '新建自动化，设置任务内容和执行时间。',
-          icons: [<Timer key="timer" size={28} />],
-        }}
-        error={{ message: port.error, retry: () => port.onRefresh?.() }}
-      >
-        {port.actionError ? <p role="alert">{port.actionError}</p> : null}
-        {tab === 'tasks' ? (
-          <div className={styles.split} data-detail-open={selected !== undefined}>
-            <div className={styles.list}>
-              {tasks.map((one) => (
-                <button
-                  type="button"
-                  className={styles.item}
-                  key={one.taskId}
-                  data-automation-task={one.taskId}
-                  aria-pressed={task?.taskId === one.taskId}
-                  onClick={(event) => {
-                    origin.current = event.currentTarget;
-                    setSelected(one.taskId);
-                  }}
-                >
-                  <strong>{one.name}</strong>
-                  <span>
-                    {triggerTextOf(one.trigger, one.timeZone)} ·{' '}
-                    {one.enabled ? nextRunTextOf(one.nextRun, one.timeZone) : '已停用'}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className={styles.detail}>
-              <ActionButton className={styles.back ?? ''} onClick={() => setSelected(undefined)}>
-                返回列表
-              </ActionButton>
-              {detail}
-            </div>
-          </div>
-        ) : null}
-        {tab === 'templates'
-          ? AUTOMATION_TEMPLATES.filter((one) =>
-              `${one.name}${one.description}`.includes(query),
-            ).map((one) => (
-              <article className={styles.template} key={one.id}>
-                <h2>{one.name}</h2>
-                <p>{one.description}</p>
+      <header className={styles.pageHeader}>
+        <div>
+          <Timer size={18} strokeWidth={1.75} />
+          <h1>自动化</h1>
+          <span>共 {tasks.length} 条</span>
+        </div>
+        <ActionButton
+          emphasis="primary"
+          icon={<Plus size={16} />}
+          data-automation-new
+          disabled={port.onNew === undefined}
+          onClick={() => setCreating(true)}
+        >
+          新建自动化
+        </ActionButton>
+      </header>
+      {port.error ? (
+        <p role="alert">
+          {port.error}
+          <ActionButton onClick={port.onRefresh}>重试</ActionButton>
+        </p>
+      ) : null}
+      {port.actionError ? <p role="alert">{port.actionError}</p> : null}
+      <div className={styles.split} data-detail-open={selected !== undefined}>
+        <div className={styles.list}>
+          {groups.map((workspaceId) => (
+            <details key={workspaceId ?? 'unbound'} open className={styles.ownerGroup}>
+              <summary>
+                <span>
+                  {props.editor?.workspaces.find((one) => one.id === workspaceId)?.name ??
+                    '未绑定工作区'}
+                </span>
                 <ActionButton
-                  disabled={port.onNew === undefined}
-                  onClick={() => port.onNew?.(one.draft)}
-                >
-                  使用模板
-                </ActionButton>
-              </article>
-            ))
-          : null}
-        {tab === 'local' ? props.configuration : null}
-        {tab === 'runs' ? (
-          <RunHistory runs={runs} onOpen={props.onOpenRun} bridge={props.executionBridge} />
-        ) : null}
-      </CollectionShell>
+                  emphasis="tool"
+                  aria-label="刷新自动化"
+                  icon={<RefreshCw size={13} />}
+                  disabled={port.onRefresh === undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    port.onRefresh?.();
+                  }}
+                />
+              </summary>
+              {tasks
+                .filter((one) => one.workspaceId === workspaceId)
+                .map((one) => (
+                  <button
+                    type="button"
+                    className={styles.item}
+                    key={one.taskId}
+                    data-automation-task={one.taskId}
+                    aria-pressed={task?.taskId === one.taskId}
+                    onClick={(event) => {
+                      origin.current = event.currentTarget;
+                      setSelected(one.taskId);
+                    }}
+                  >
+                    <strong>{one.name}</strong>
+                    {one.executionKind === undefined ? null : (
+                      <small className={styles.typeBadge}>脚本</small>
+                    )}
+                    <span>{one.enabled ? nextRunTextOf(one.nextRun, one.timeZone) : '已停用'}</span>
+                  </button>
+                ))}
+            </details>
+          ))}
+          {tasks.length === 0 ? <p className={styles.empty}>暂无自动化</p> : null}
+        </div>
+        <div className={styles.detail}>
+          <ActionButton className={styles.back ?? ''} onClick={() => setSelected(undefined)}>
+            返回列表
+          </ActionButton>
+          {detail ?? (
+            <div className={styles.empty}>
+              <Timer size={28} strokeWidth={1.5} />
+              <p>新建自动化，设置任务内容和执行时间。</p>
+            </div>
+          )}
+        </div>
+      </div>
+      <Modal open={creating} title="新建自动化" footer={null} onCancel={() => setCreating(false)}>
+        <div className={styles.creationChoices}>
+          <ActionButton
+            onClick={() => {
+              setCreating(false);
+              port.onNew?.();
+            }}
+          >
+            从空白开始
+          </ActionButton>
+          {props.editor?.onChatCreate === undefined ? null : (
+            <ActionButton
+              onClick={() => {
+                setCreating(false);
+                props.editor?.onChatCreate?.();
+              }}
+            >
+              通过对话创建
+            </ActionButton>
+          )}
+          <h3>任务模板</h3>
+          {AUTOMATION_TEMPLATES.map((one) => (
+            <button
+              type="button"
+              className={styles.templateChoice}
+              key={one.id}
+              onClick={() => {
+                setCreating(false);
+                port.onNew?.(one.draft);
+              }}
+            >
+              <strong>{one.name}</strong>
+              <span>{one.description}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
       {port.editing === undefined || props.editor === undefined ? null : (
         <AutomationEditorDialog
           editing={port.editing}
@@ -287,6 +267,7 @@ function AutomationDetail({
   task,
   port,
   workspaces,
+  models,
   executionBridge,
 }: {
   onOpenRun?: PaneProps['onOpenRun'];
@@ -294,6 +275,7 @@ function AutomationDetail({
   task: AutomationTaskView;
   port: AutomationPort;
   workspaces: readonly ListedWorkspace[];
+  models: readonly ListedModel[];
 }) {
   const [deleting, setDeleting] = useState(false);
   const blocked =
@@ -307,6 +289,9 @@ function AutomationDetail({
         <div>
           <h2 tabIndex={-1}>{task.name}</h2>
           <p>
+            {triggerTextOf(task.trigger, task.timeZone)} · {taskExecutionSummary(task, models)}
+          </p>
+          <p>
             {task.workspaceId === undefined
               ? '未绑定工作区'
               : (workspaces.find((one) => one.id === task.workspaceId)?.name ?? '工作区不可用')}
@@ -314,15 +299,16 @@ function AutomationDetail({
         </div>
         <div className={styles.actions}>
           <ActionButton
-            icon={<Play size={14} />}
+            icon={<Play size={12} strokeWidth={2.25} />}
             disabled={blocked || port.runningTaskId !== undefined}
             loading={port.runningTaskId === task.taskId}
             data-automation-run={task.taskId}
             onClick={() => port.onRunNow?.(task.taskId)}
           >
-            运行一次
+            立即运行
           </ActionButton>
           <ActionButton
+            icon={<Pencil size={12} strokeWidth={2} />}
             data-automation-edit={task.taskId}
             disabled={port.onEdit === undefined}
             onClick={() => port.onEdit?.(task.taskId)}
@@ -330,6 +316,13 @@ function AutomationDetail({
             编辑
           </ActionButton>
           <ActionButton
+            icon={
+              task.enabled ? (
+                <Pause size={12} strokeWidth={2} />
+              ) : (
+                <Play size={12} strokeWidth={2} />
+              )
+            }
             data-automation-toggle={task.taskId}
             disabled={port.onSetEnabled === undefined}
             onClick={() => port.onSetEnabled?.(task.taskId, !task.enabled)}
@@ -339,26 +332,12 @@ function AutomationDetail({
         </div>
       </header>
       <AutomationMissedNote task={task} />
-      <SettingsGroup title="执行规则">
-        <SettingsRow title="任务内容">
-          <p className={styles.prompt}>
-            {task.prompt === undefined
-              ? '任务内容尚未读取，请打开编辑查看。'
-              : mentionPlainText(task.prompt)}
-          </p>
-        </SettingsRow>
-        <SettingsRow title="执行时间" description={task.timeZone}>
-          <span>{triggerTextOf(task.trigger, task.timeZone)}</span>
-        </SettingsRow>
-        <SettingsRow title="下一次运行">
-          <span>{nextRunTextOf(task.nextRun, task.timeZone)}</span>
-        </SettingsRow>
-        <SettingsRow title="运行权限">
-          <span>{executionScopeLabelOf(task.approvedMode, task.networkRead)}</span>
-        </SettingsRow>
-      </SettingsGroup>
+      <p className={styles.scheduleSummary}>
+        {executionScopeLabelOf(task.approvedMode, task.networkRead)}
+      </p>
+      {task.prompt ? <p className={styles.prompt}>{mentionPlainText(task.prompt)}</p> : null}
       <section>
-        <h3>最近运行</h3>
+        <h3>最近运行 · {port.runs.filter((one) => one.taskId === task.taskId).length}</h3>
         <RunHistory
           runs={port.runs.filter((one) => one.taskId === task.taskId)}
           onOpen={onOpenRun}
@@ -447,15 +426,23 @@ function RunHistory({
   );
 }
 
-function collectionStatus(error: string, ready: boolean, total: number, visible: number) {
-  if (error !== '') {
-    return 'error' as const;
+function bindingLabel(kind: AutomationTaskView['bindingKind']): string {
+  if (kind === 'persistent') {
+    return '持续任务';
   }
-  if (!ready) {
-    return 'loading' as const;
+  if (kind === 'existing') {
+    return '已有任务';
   }
-  if (total === 0) {
-    return 'empty' as const;
+  return '新任务';
+}
+
+function taskExecutionSummary(task: AutomationTaskView, models: readonly ListedModel[]): string {
+  if (task.executionKind === 'script') {
+    return '本机脚本';
   }
-  return visible === 0 ? ('no-results' as const) : ('ready' as const);
+  const model =
+    task.modelProfileId === undefined
+      ? '沿用默认模型'
+      : (models.find((one) => one.id === task.modelProfileId)?.displayName ?? '模型不可用');
+  return `${model} · ${bindingLabel(task.bindingKind)}`;
 }

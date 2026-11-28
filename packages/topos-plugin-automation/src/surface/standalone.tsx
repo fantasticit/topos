@@ -36,6 +36,7 @@ function openTarget(
 }
 
 function AutomationSurfaceApp(props: {
+  readonly view?: 'tasks' | 'settings' | undefined;
   readonly client: PluginSurfaceClient;
   readonly context: AutomationSurfaceContext;
   readonly initialSnapshot: AutomationSnapshot;
@@ -68,6 +69,7 @@ function AutomationSurfaceApp(props: {
   );
   return (
     <AutomationPane
+      view={props.view}
       automation={port}
       executionBridge={localBridge}
       configuration={
@@ -124,6 +126,7 @@ async function renderAutomation(
   root: Root,
   client: PluginSurfaceClient,
   ownsClient: boolean,
+  view?: 'tasks' | 'settings',
 ): Promise<void> {
   const [context, initialSnapshot, scheme] = await Promise.all([
     loadAutomationSurfaceContext(client),
@@ -138,7 +141,12 @@ async function renderAutomation(
   await new Promise<void>((resolve) => {
     root.render(
       <AutomationTheme initialScheme={scheme} onReady={resolve}>
-        <AutomationSurfaceApp client={client} context={context} initialSnapshot={initialSnapshot} />
+        <AutomationSurfaceApp
+          view={view}
+          client={client}
+          context={context}
+          initialSnapshot={initialSnapshot}
+        />
       </AutomationTheme>,
     );
   });
@@ -153,14 +161,18 @@ function Mounted(props: { readonly onReady: () => void; readonly children: React
 export async function mountAutomationSurface(
   element: HTMLElement,
   providedClient?: PluginSurfaceClient,
+  view?: 'tasks' | 'settings',
 ): Promise<() => void> {
   const root = createRoot(element, surfaceRootOptions());
   let ownedClient: PluginSurfaceClient | undefined;
   try {
     const client =
       providedClient ??
-      (ownedClient = await connectPluginSurface('automation', { waitForThemeCommit: true }));
-    await renderAutomation(root, client, ownedClient !== undefined);
+      (ownedClient = await connectPluginSurface(
+        view === 'settings' ? 'automation-settings' : 'automation',
+        { waitForThemeCommit: true },
+      ));
+    await renderAutomation(root, client, ownedClient !== undefined, view);
     return () => {
       root.unmount();
       ownedClient?.close();

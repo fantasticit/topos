@@ -21,6 +21,7 @@ import {
   Bug as LucideBug,
   Calendar as LucideCalendar,
   CalendarClock as LucideCalendarClock,
+  Timer as LucideTimer,
   Camera as LucideCamera,
   ChartColumn as LucideChartColumn,
   ChartLine as LucideChartLine,
@@ -333,3 +334,5 @@ export const Waypoints = /* @__PURE__ */ platformIcon(LucideWaypoints);
 export const MonitorSmartphone = /* @__PURE__ */ platformIcon(LucideMonitorSmartphone);
 
 export const UserRound = /* @__PURE__ */ platformIcon(LucideUserRound);
+
+export const Timer = /* @__PURE__ */ platformIcon(LucideTimer);

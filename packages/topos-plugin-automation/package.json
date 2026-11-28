@@ -228,8 +228,18 @@
           "execution": "embedded",
           "lifecycle": "runtime",
           "navPlacement": "primary",
-          "settingsEntry": "auto-actions",
           "order": 20
+        },
+        {
+          "id": "automation-settings",
+          "title": "自动化设置",
+          "icon": "calendar-clock",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/settings-embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "plugin"
         },
         {
           "id": "automation-diagnostics",
@@ -371,7 +381,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded && vite build --config vite.surface.config.ts --mode embedded-diagnostics",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded && vite build --config vite.surface.config.ts --mode embedded-diagnostics && vite build --config vite.surface.config.ts --mode embedded-settings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

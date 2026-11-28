@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ModelsSettingsPage } from '@/features/models/ui/ModelsSettingsPage.js';
 import { ModelSettingsProvider } from '@/features/models/application/model-settings-context.js';
@@ -42,7 +42,7 @@ describe('模型来源身份', () => {
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });
-  it('更多菜单经真实入口读取本地配置，不提交导入或修改来源', async () => {
+  it('左栏入口经真实能力读取本地配置，不提交导入或修改来源', async () => {
     const run = vi.fn(modelResponse);
     render(
       <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
@@ -56,8 +56,7 @@ describe('模型来源身份', () => {
       </ModelSettingsProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: '更多' }));
-    await user.click(await screen.findByRole('menuitem', { name: '从本机应用导入' }));
+    await user.click(screen.getByRole('button', { name: '从本机应用导入' }));
     await waitFor(() => expect(run).toHaveBeenCalledWith('model.local-import.scan', {}));
     expect(
       run.mock.calls.some(
@@ -82,3 +81,64 @@ function modelResponse(method: string): Promise<unknown> {
   }
   return Promise.resolve(method === 'model.auxiliary.list' ? { purposes: [] } : []);
 }
+
+it('供应商排序和模型开关以真实修订提交，切换供应商保持模型身份', async () => {
+  const channel = {
+    id: 'first',
+    displayName: '连接一',
+    protocol: 'openai-compatible' as const,
+    baseUrl: 'http://127.0.0.1:9',
+    auth: 'none' as const,
+    apiKeySet: false,
+  };
+  const model = {
+    id: 'profile-one',
+    channelId: channel.id,
+    displayName: '模型一',
+    channelDisplayName: channel.displayName,
+    remoteModelId: 'remote-one',
+    purpose: 'chat',
+    inputModalities: ['text'] as const,
+    outputModalities: ['text'] as const,
+    defaults: { purpose: 'chat' },
+    references: [],
+  };
+  const run = vi.fn(modelResponse);
+  const { container } = render(
+    <ModelSettingsProvider
+      value={{
+        run,
+        models: [model],
+        channels: [channel, { ...channel, id: 'second', displayName: '连接二' }],
+        currentModelId: null,
+      }}
+    >
+      <ModelsSettingsPage
+        tab="model"
+        section={undefined}
+        visible
+        navigate={() => undefined}
+        setDirty={() => undefined}
+      />
+    </ModelSettingsProvider>,
+  );
+  const user = userEvent.setup();
+  await waitFor(() => expect(run).toHaveBeenCalledWith('model.presentation.get', {}));
+  await user.click(await screen.findByRole('switch', { name: '模型一可见性' }));
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith('model.presentation.update', {
+      hiddenProfileIds: ['profile-one'],
+      expectedRevision: 0,
+    }),
+  );
+  const draggable = container.querySelectorAll('[draggable="true"]');
+  fireEvent.drop(draggable[1]!, { dataTransfer: { getData: () => 'first' } });
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith('model.presentation.update', {
+      sourceOrder: ['second', 'first'],
+      expectedRevision: 0,
+    }),
+  );
+  await user.click(screen.getByRole('button', { name: /连接二 0 个模型/ }));
+  expect(container.querySelector('[data-model-profile="profile-one"]')).toBeNull();
+});
