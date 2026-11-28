@@ -1,8 +1,18 @@
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
+export interface PluginOAuthCallback {
+  state: string;
+  signal: AbortSignal;
+  redirectUri: string;
+  completion: Promise<void>;
+  close: () => void;
+}
+
 /** 单次授权占有独立回环端口；state 与 code 不进入日志或持久化存储。 */
-export async function createPluginOAuthCallback(onCode: (code: string) => Promise<void>) {
+export async function createPluginOAuthCallback(
+  onCode: (code: string) => Promise<void>,
+): Promise<PluginOAuthCallback> {
   const state = randomBytes(32).toString('base64url');
   const controller = new AbortController();
   let used = false;
