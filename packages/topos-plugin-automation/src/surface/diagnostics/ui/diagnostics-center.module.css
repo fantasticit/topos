@@ -72,7 +72,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: var(--card-padding-compact) var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
   transition: border-color var(--motion);
@@ -355,7 +355,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
 }

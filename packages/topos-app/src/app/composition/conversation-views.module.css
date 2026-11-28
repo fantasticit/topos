@@ -68,7 +68,7 @@
   height: 72px;
   margin: 20px var(--space-page-inline);
   border-radius: var(--radius-control);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 @media (max-width: 720px) {

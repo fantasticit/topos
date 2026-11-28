@@ -57,7 +57,7 @@
   border-radius: var(--radius-control);
 }
 .imageSlot[data-wiki-image-placeholder='true'] {
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 .imageError {
   display: flex;

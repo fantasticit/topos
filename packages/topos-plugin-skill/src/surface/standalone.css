@@ -66,8 +66,8 @@ body,
 }
 
 .skill-tab[aria-selected='true'] {
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
+  background: var(--surface-row-selected);
+  color: hsl(var(--foreground));
   font-weight: 650;
 }
 

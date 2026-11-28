@@ -328,7 +328,7 @@
 }
 
 .pinned {
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--surface-border);
   padding: 6px 0;
   background: var(--surface-card);
   flex: none;
@@ -371,8 +371,8 @@
   gap: 16px;
   height: 40px;
   padding: 0 16px;
-  border-top: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / 0.4);
+  border-top: 1px solid var(--surface-border);
+  background: var(--surface-card);
   font-size: var(--fs-xs);
   color: hsl(var(--subtle));
   flex: none;

@@ -20,6 +20,6 @@
   white-space: pre-wrap;
   padding: 12px;
   margin-top: 8px;
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   border-radius: var(--radius-control);
 }

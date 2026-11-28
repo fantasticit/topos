@@ -197,7 +197,7 @@
   padding: 6px 10px;
   border-radius: var(--radius-chip);
   overflow-wrap: anywhere;
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 .outcome {

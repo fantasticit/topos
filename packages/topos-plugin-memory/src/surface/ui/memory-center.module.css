@@ -62,7 +62,7 @@
 
 .card {
   padding: var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
   transition: border-color var(--motion);
@@ -90,8 +90,8 @@
 
 .sourceTag:global(.ant-tag) {
   margin: 0;
-  border-color: hsl(var(--border));
-  background: hsl(var(--muted) / 0.52);
+  border-color: var(--surface-border);
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.7);
   height: var(--card-tag-height);
   padding-inline: var(--card-tag-padding);
@@ -167,9 +167,9 @@
 
 .empty {
   padding: 18px;
-  border: 1px dashed hsl(var(--border));
+  border: 1px dashed var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--muted) / 0.35);
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.56);
   text-align: center;
 }
@@ -213,7 +213,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 12px;
   background: var(--surface-card);
 }
@@ -227,7 +227,7 @@
 .section > [data-empty-state] {
   min-height: 120px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 12px;
   background: var(--surface-card);
 }

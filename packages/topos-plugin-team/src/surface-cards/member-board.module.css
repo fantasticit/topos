@@ -232,7 +232,7 @@
  */
 .expert[data-member-status='failed'] .reason {
   border-left-color: hsl(var(--tone-rose) / 0.55);
-  background: hsl(var(--tone-rose) / 0.08);
+  background: var(--surface-card);
 }
 
 .content {

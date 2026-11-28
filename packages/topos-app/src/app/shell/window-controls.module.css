@@ -39,12 +39,12 @@
 }
 
 .control:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }
 
 .control:active {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
 }
 
 .control:focus-visible {
@@ -53,6 +53,6 @@
 }
 
 .control[data-window-control='close']:hover {
-  background: hsl(var(--tone-rose) / 0.14);
+  background: var(--surface-row-hover);
   color: hsl(var(--tone-rose));
 }

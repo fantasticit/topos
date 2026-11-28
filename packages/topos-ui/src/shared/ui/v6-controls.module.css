@@ -218,13 +218,13 @@
   display: none;
 }
 .choices[data-kind='filter'] :global(.ant-radio-button-wrapper-checked) {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
   color: var(--text-primary);
   font-weight: 500;
 }
 .choices[data-kind='filter']
   :global(.ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled)):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .choices :global(.ant-segmented-item):focus-within,
 .choices :global(.ant-radio-button-wrapper):focus-within,

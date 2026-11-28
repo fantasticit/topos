@@ -22,7 +22,7 @@
   align-items: center;
   gap: 16px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
 }
@@ -65,7 +65,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
 }
@@ -222,7 +222,7 @@
   height: auto;
   min-width: 0;
   padding: 16px;
-  border-bottom-color: hsl(var(--border));
+  border-bottom-color: var(--surface-border);
   border-radius: 0;
   background: var(--surface-card);
   color: hsl(var(--foreground));
@@ -237,7 +237,7 @@
 
 .auditRow:hover,
 .auditRow:focus-visible {
-  background: hsl(var(--muted) / 0.55);
+  background: var(--surface-row-hover);
 }
 
 .auditSummary,

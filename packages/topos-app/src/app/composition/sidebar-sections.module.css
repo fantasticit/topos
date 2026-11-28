@@ -149,10 +149,10 @@
   visibility: hidden;
 }
 .itemRow[data-selected='true'] {
-  background: var(--sidebar-active-bg);
+  background: var(--surface-row-selected);
 }
 .itemRow:hover {
-  background: var(--sidebar-hover-bg);
+  background: var(--surface-row-hover);
 }
 .itemMenu:global(.ant-btn) {
   position: absolute;

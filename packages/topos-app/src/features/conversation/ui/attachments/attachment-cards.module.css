@@ -38,7 +38,7 @@
   block-size: auto;
   box-sizing: border-box;
   padding: 4px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
   color: hsl(var(--foreground));
@@ -64,7 +64,7 @@ button.face {
   block-size: 66px;
   overflow: hidden;
   border-radius: calc(var(--radius-card) - 5px);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.66);
 }
 
@@ -127,7 +127,7 @@ button.face {
   inline-size: 26px;
   block-size: 26px;
   padding: 0;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 50%;
   background: var(--surface-card);
   color: hsl(var(--foreground));

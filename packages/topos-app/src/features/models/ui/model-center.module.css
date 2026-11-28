@@ -133,7 +133,7 @@ section:first-of-type > .groupHead {
 }
 
 .row:hover {
-  background: hsl(var(--muted) / 0.65);
+  background: var(--surface-row-hover);
 }
 
 .rowOpen,

@@ -20,7 +20,7 @@
   box-sizing: border-box;
   max-height: 50vh;
   padding: var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-panel);
   background: var(--surface-card);
   color: hsl(var(--foreground));
@@ -139,7 +139,7 @@
   font-size: var(--fs-sm);
 }
 .option:has(input:checked) {
-  background: hsl(var(--muted));
+  background: var(--surface-row-selected);
 }
 .customToggle {
   align-self: flex-start;

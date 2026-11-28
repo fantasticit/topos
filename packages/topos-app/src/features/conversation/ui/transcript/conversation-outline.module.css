@@ -160,7 +160,7 @@
 }
 
 .compactItem[aria-current='location'] {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
   font-weight: 600;
 }
 

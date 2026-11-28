@@ -17,9 +17,9 @@
   gap: 8px 14px;
   margin-bottom: 10px;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
-  background: hsl(var(--muted) / 0.5);
+  background: var(--surface-card);
 }
 .summaryFacts {
   display: flex;
@@ -66,7 +66,7 @@
 .step {
   position: relative;
   min-width: 0;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
   background: var(--surface-card);
   overflow: hidden;

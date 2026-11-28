@@ -47,8 +47,8 @@
   place-items: center;
   border-color: transparent;
   border-radius: 50%;
-  background: hsl(var(--foreground));
-  color: var(--surface-content);
+  background: var(--surface-control);
+  color: hsl(var(--foreground));
   cursor: pointer;
 }
 

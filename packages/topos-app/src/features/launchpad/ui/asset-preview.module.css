@@ -75,7 +75,7 @@
 .chip:global(.ant-tag) {
   margin: 0;
   border: 0;
-  background: hsl(var(--muted));
+  background: var(--surface-control);
   color: hsl(var(--foreground) / 0.78);
 }
 
@@ -92,7 +92,7 @@
   align-items: baseline;
   padding: 8px 10px;
   border-radius: var(--radius-chip);
-  background: hsl(var(--muted) / 0.55);
+  background: var(--surface-card);
 }
 
 .fact dt {

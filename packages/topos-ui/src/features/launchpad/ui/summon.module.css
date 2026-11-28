@@ -79,7 +79,7 @@
 
 /* 当前带着的那一位：底色标出来，否则一列里读不出「我现在带着谁」。 */
 .rowCurrent {
-  background: hsl(var(--tone-blue) / 0.12);
+  background: var(--surface-row-selected);
 }
 
 /*
@@ -196,13 +196,13 @@
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
   color: hsl(var(--tone));
-  background: hsl(var(--tone) / 0.14);
+  background: var(--surface-row-hover);
 }
 
 .chip:global(.ant-btn)[data-summon-chip='true']:hover,
 .chip:global(.ant-btn)[data-summon-chip='true']:active {
   border-color: hsl(var(--tone) / 0.58);
-  background: hsl(var(--tone) / 0.14);
+  background: var(--surface-row-hover);
   color: hsl(var(--tone));
 }
 

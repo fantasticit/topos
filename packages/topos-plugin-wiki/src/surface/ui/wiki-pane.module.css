@@ -92,7 +92,7 @@
 }
 .groupTab[aria-selected='true'] {
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.07);
+  background: var(--surface-row-selected);
   font-weight: 550;
 }
 .groupTab:focus-visible {
@@ -160,7 +160,7 @@
  */
 .folderRow:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover),
 .folderRow:global(.ant-btn):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .pageList [data-wiki-page][aria-current='page'] > span {
   font-weight: 600;
@@ -223,10 +223,10 @@
  * 「写了等于没写」。这里凑到 (0,6,0)，胜负与两张样式表谁先进场无关。
  */
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):active {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
   transform: translateY(1px);
 }
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled)) {

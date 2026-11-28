@@ -106,7 +106,7 @@
   flex-shrink: 0;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   background: var(--surface-card);
   color: hsl(var(--foreground));

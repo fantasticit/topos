@@ -28,7 +28,7 @@
   min-width: 5em;
 }
 .rich th {
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   font-weight: 600;
 }
 .rich p {

@@ -5,6 +5,10 @@ export const SURFACE_PROPERTIES = [
   '--surface-card-hover',
   '--surface-overlay',
   '--surface-input',
+  '--surface-control',
+  '--surface-row-hover',
+  '--surface-row-selected',
+  '--surface-border',
 ] as const;
 export type SurfaceColors = Partial<Record<(typeof SURFACE_PROPERTIES)[number], string>>;
 

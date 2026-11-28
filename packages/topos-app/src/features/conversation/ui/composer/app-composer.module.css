@@ -73,7 +73,7 @@
 
 .menu button:hover,
 .menu button:active {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 
 .menu button:focus-visible {
@@ -102,7 +102,7 @@
     background var(--motion);
 }
 
-/* 背景层与菜单是兄弟合成层，避免祖先的 backdrop-filter 截断菜单的背景采样。 */
+/* 输入表面与菜单分层绘制，不采样或模糊正文。 */
 .body::before {
   content: '';
   position: absolute;
@@ -111,11 +111,6 @@
   border-radius: inherit;
   background: var(--composer-background);
   pointer-events: none;
-}
-
-:global(html[data-bg-image='on']) .body::before {
-  -webkit-backdrop-filter: var(--wallpaper-card-filter);
-  backdrop-filter: var(--wallpaper-card-filter);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
@@ -400,7 +395,7 @@
 .form [data-composer-model='true']:hover,
 .footer [data-workspace-pick='true']:hover,
 .footer [data-permission-pick='true']:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .form [data-composer-model='true'] {
   max-width: 210px;

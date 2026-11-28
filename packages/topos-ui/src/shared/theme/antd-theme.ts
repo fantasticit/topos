@@ -11,17 +11,30 @@ export function antdTheme(
 ): ThemeConfig {
   const dark = scheme === 'dark';
   const layoutBg = wallpaper ? 'transparent' : surface.background;
-  const bodyBg = wallpaper ? 'transparent' : surface.card;
-  const roles = surface.designRoles ?? designRolesOf(scheme);
+  const baseRoles = surface.designRoles ?? designRolesOf(scheme);
   const style =
     typeof document === 'undefined' ? undefined : getComputedStyle(document.documentElement);
+  const resolved = (name: string, fallback: string) =>
+    style?.getPropertyValue(name).trim() || fallback;
+  const roles = {
+    ...baseRoles,
+    'text-primary': resolved('--text-primary', baseRoles['text-primary']),
+    'text-secondary': resolved('--text-secondary', baseRoles['text-secondary']),
+    'text-tertiary': resolved('--text-tertiary', baseRoles['text-tertiary']),
+    'hover-bg': resolved('--surface-row-hover', baseRoles['hover-bg']),
+    'active-bg': resolved('--surface-row-selected', baseRoles['active-bg']),
+    'segmented-track': resolved('--surface-control', baseRoles['segmented-track']),
+    'segmented-selected-bg': resolved('--surface-row-selected', baseRoles['segmented-selected-bg']),
+    'segmented-hover-bg': resolved('--surface-row-hover', baseRoles['segmented-hover-bg']),
+  };
   const wallpaperText = wallpaper
     ? style?.getPropertyValue('--wallpaper-readable-secondary').trim()
     : '';
   const containers = {
     overlay:
       style?.getPropertyValue('--surface-overlay').trim() || surface.solidCard || surface.card,
-    input: style?.getPropertyValue('--surface-input').trim() || surface.solidCard || surface.card,
+    input: resolved('--surface-control', surface.solidCard ?? surface.card),
+    card: resolved('--surface-card', surface.card),
   };
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -29,14 +42,14 @@ export function antdTheme(
       colorBgBase: surface.card,
       colorTextBase: surface.foreground,
       colorBgLayout: layoutBg,
-      colorBgContainer: surface.card,
+      colorBgContainer: containers.card,
       colorBgElevated: containers.overlay,
       colorText: roles['text-primary'],
       colorTextSecondary: wallpaperText || surface.subtle,
       colorTextTertiary: roles['text-tertiary'],
       colorTextDisabled: roles['text-disabled'],
       colorTextPlaceholder: surface.subtle,
-      colorBorder: surface.border,
+      colorBorder: resolved('--surface-border', surface.border),
       colorBorderSecondary: surface.border,
       colorFillSecondary: surface.muted,
       /*
@@ -45,8 +58,8 @@ export function antdTheme(
        */
       colorPrimaryBg: surface.fill,
       colorPrimaryBgHover: surface.fillHover,
-      controlItemBgActive: surface.fill,
-      controlItemBgActiveHover: surface.fillHover,
+      controlItemBgActive: roles['active-bg'],
+      controlItemBgActiveHover: roles['hover-bg'],
       controlItemBgHover: roles['hover-bg'],
       // 链接与选择控件保留皮肤的品牌强调色。
       colorPrimary: surface.brand,
@@ -90,9 +103,8 @@ export function antdTheme(
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
     components: componentTokens(
-      { ...surface, designRoles: roles },
+      { ...surface, designRoles: roles, fill: roles['active-bg'], fillHover: roles['hover-bg'] },
       layoutBg,
-      bodyBg,
       typeSize,
       containers,
     ),
@@ -106,9 +118,8 @@ export function antdTheme(
 function componentTokens(
   surface: Surface,
   layoutBg: string,
-  bodyBg: string,
   typeSize: number,
-  containers: { overlay: string; input: string },
+  containers: { overlay: string; input: string; card: string },
 ): NonNullable<ThemeConfig['components']> {
   const onBrand = primaryTextOn(surface.brand);
   return {
@@ -125,7 +136,7 @@ function componentTokens(
       itemSelectedBg: surface.designRoles?.['sidebar-active-bg'] ?? surface.fill,
       itemSelectedColor: surface.foreground,
     },
-    Button: buttonTokens(surface, typeSize),
+    Button: buttonTokens({ ...surface, solidCard: containers.input }, typeSize),
     Tabs: tabsTokens(surface),
     Checkbox: {
       colorWhite: onBrand,
@@ -163,25 +174,11 @@ function componentTokens(
       paddingBlock: 6,
       fontSize: 14,
     },
-    /*
-     * **卡片是内容层，壁纸档下不自己刷底。**
-     *
-     * 多处插件 Surface 与插件目录卡片都走
-     * `Card`，它读 `colorBgContainer`。那一格在全局仍是实色——输入框、选择器那一批
-     * 要的是一口"井"，透了就没有井沿了——所以让路这件事逐组件说，不动全局。
-     *
-     * **表格没有跟着走这条路**：`Table` 的表头底、悬停底、排序底是 antd 拿
-     * `onBackground` 压在容器色上算出来的**实色**，而 `onBackground('transparent')`
-     * 的结果是纯黑——实测表头变成一条黑带。那一处的让位改写在
-     * `app-library.module.css` 上，理由记在那里。
-     *
-     * **浮层不在此列**：模态、下拉、气泡读 `colorBgElevated`，那一格一个字不改。
-     * `bodyBg` 在无壁纸时就是 `surface.card`，因此这一行在缺省主题下逐字节等于原样。
-     */
+    // 卡片与控件使用公开表面；浮层继续使用高不透明度的独立角色。
     Card: {
       borderRadiusLG: 12,
       boxShadowTertiary: 'none',
-      colorBgContainer: bodyBg,
+      colorBgContainer: containers.card,
     },
     Popover: {
       colorBgElevated: containers.overlay,
@@ -218,6 +215,11 @@ function componentTokens(
      */
     Table: {
       headerBorderRadius: 0,
+      colorBgContainer: containers.card,
+      headerBg: containers.card,
+      rowHoverBg: surface.fillHover,
+      rowSelectedBg: surface.fill,
+      rowSelectedHoverBg: surface.fillHover,
     },
     Segmented: segmentedTokens(surface, typeSize),
     Slider: {

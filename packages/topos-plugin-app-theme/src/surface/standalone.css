@@ -3,8 +3,7 @@
   font-family: var(--font);
   --surface-background: var(--background);
   --surface-foreground: var(--foreground);
-  --surface-card: var(--card);
-  --surface-border: var(--border);
+  --appearance-border-channel: var(--border);
   --appearance-hint-channel: var(--subtle);
   --surface-danger: var(--danger);
   --surface-focus: var(--focus-ring);
@@ -24,8 +23,7 @@ body,
 main[data-appearance-theme-context='host'] {
   --surface-background: var(--card);
   --surface-foreground: var(--foreground);
-  --surface-card: var(--workspace-surface);
-  --surface-border: var(--border);
+  --appearance-border-channel: var(--border);
   --appearance-hint-channel: var(--subtle);
   --surface-danger: var(--danger);
   --surface-focus: var(--accent);
@@ -336,7 +334,7 @@ main[data-appearance-theme-context] section h2 {
   top: 4px;
   right: 4px;
   z-index: 1;
-  background: hsl(var(--surface-card) / 0.86);
+  background: var(--surface-control);
 }
 
 .theme-preview {
@@ -402,7 +400,7 @@ main[data-appearance-theme-context] section h2 {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px dashed hsl(var(--surface-border));
+  border: 1px dashed hsl(var(--appearance-border-channel));
   border-radius: 10px;
   color: hsl(var(--appearance-hint-channel));
   cursor: pointer;

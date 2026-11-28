@@ -72,7 +72,7 @@
 
 .table .workspaceRow > td {
   height: var(--control-h-lg);
-  background: var(--hover-bg);
+  background: var(--surface-card);
 }
 
 .table .groupRow > td {
@@ -487,7 +487,7 @@
 }
 
 .table :global(tr).selectedRow > :global(td) {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
 }
 
 .previewMeta {

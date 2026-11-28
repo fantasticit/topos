@@ -17,7 +17,7 @@
   gap: 4px;
   padding: 10px;
   color: hsl(var(--foreground));
-  background: hsl(var(--muted));
+  background: var(--surface-control);
   font-variant-numeric: tabular-nums;
 }
 .days button[aria-pressed='true'] {

@@ -1,0 +1,202 @@
+[
+  {
+    "wallpaper": "morning",
+    "scheme": "light",
+    "visibility": 0.37,
+    "bodyMinimum": 7.600042404031506,
+    "secondaryMinimum": 7.600042404031506,
+    "controlMinimum": 7.933581417140029,
+    "bodyAtMeanRgb": 15.502121937211074,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "light",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0004125530157744,
+    "secondaryMinimum": 1.0004125530157744,
+    "controlMinimum": 1.0574898177961767,
+    "bodyAtMeanRgb": 11.319004482259597,
+    "failingCardPixelPercent": 12.165771484375
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "bodyMinimum": 9.188003190556865,
+    "secondaryMinimum": 9.188003190556865,
+    "controlMinimum": 9.59125736679844,
+    "bodyAtMeanRgb": 11.389316150870131,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "dark",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0,
+    "secondaryMinimum": 1.0,
+    "controlMinimum": 1.095532653482826,
+    "bodyAtMeanRgb": 1.6511702098248662,
+    "failingCardPixelPercent": 88.4347900390625
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "light",
+    "visibility": 0.37,
+    "bodyMinimum": 7.4021786077445,
+    "secondaryMinimum": 7.4021786077445,
+    "controlMinimum": 7.738440045843125,
+    "bodyAtMeanRgb": 8.975234688691474,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "light",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0000990302096076,
+    "secondaryMinimum": 1.0000990302096076,
+    "controlMinimum": 1.0,
+    "bodyAtMeanRgb": 1.5596557256437282,
+    "failingCardPixelPercent": 94.760302734375
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "bodyMinimum": 9.188003190556865,
+    "secondaryMinimum": 9.188003190556865,
+    "controlMinimum": 9.59125736679844,
+    "bodyAtMeanRgb": 17.878763482067328,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "dark",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0,
+    "secondaryMinimum": 1.0,
+    "controlMinimum": 1.095532653482826,
+    "bodyAtMeanRgb": 12.508585163387455,
+    "failingCardPixelPercent": 5.48583984375
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "light",
+    "visibility": 0.37,
+    "bodyMinimum": 7.460640465127891,
+    "secondaryMinimum": 7.460640465127891,
+    "controlMinimum": 7.7961085470285045,
+    "bodyAtMeanRgb": 13.63504896352427,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "light",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0003452971787612,
+    "secondaryMinimum": 1.0003452971787612,
+    "controlMinimum": 1.0163905741514636,
+    "bodyAtMeanRgb": 7.545119666067646,
+    "failingCardPixelPercent": 28.1390625
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "bodyMinimum": 9.188003190556865,
+    "secondaryMinimum": 9.188003190556865,
+    "controlMinimum": 9.59125736679844,
+    "bodyAtMeanRgb": 13.13263223710591,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "dark",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0,
+    "secondaryMinimum": 1.0,
+    "controlMinimum": 1.095532653482826,
+    "bodyAtMeanRgb": 2.5175174341661695,
+    "failingCardPixelPercent": 72.6862060546875
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "light",
+    "visibility": 0.37,
+    "bodyMinimum": 7.487023126093603,
+    "secondaryMinimum": 7.487023126093603,
+    "controlMinimum": 7.822139156503066,
+    "bodyAtMeanRgb": 12.014999849839848,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "light",
+    "visibility": 1.0,
+    "bodyMinimum": 1.000164310703361,
+    "secondaryMinimum": 1.000164310703361,
+    "controlMinimum": 1.0234461819389569,
+    "bodyAtMeanRgb": 4.844225836630355,
+    "failingCardPixelPercent": 36.87900390625
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "bodyMinimum": 9.237183816450276,
+    "secondaryMinimum": 9.237183816450276,
+    "controlMinimum": 9.640166291596964,
+    "bodyAtMeanRgb": 14.814787337358938,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "dark",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0111333035475687,
+    "secondaryMinimum": 1.0111333035475687,
+    "controlMinimum": 1.1076375521906858,
+    "bodyAtMeanRgb": 3.9928404433524634,
+    "failingCardPixelPercent": 64.959375
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "light",
+    "visibility": 0.37,
+    "bodyMinimum": 7.422151712408605,
+    "secondaryMinimum": 7.422151712408605,
+    "controlMinimum": 7.758145002493805,
+    "bodyAtMeanRgb": 9.123864885549594,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "light",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0000524326254119,
+    "secondaryMinimum": 1.0000524326254119,
+    "controlMinimum": 1.0054376222190138,
+    "bodyAtMeanRgb": 1.655014140586256,
+    "failingCardPixelPercent": 92.27690429687499
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "bodyMinimum": 9.211778050414024,
+    "secondaryMinimum": 9.211778050414024,
+    "controlMinimum": 9.614899742925665,
+    "bodyAtMeanRgb": 17.754717242944484,
+    "failingCardPixelPercent": 0.0
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "dark",
+    "visibility": 1.0,
+    "bodyMinimum": 1.0053848199741457,
+    "secondaryMinimum": 1.0053848199741457,
+    "controlMinimum": 1.1013872779804326,
+    "bodyAtMeanRgb": 11.834972589682401,
+    "failingCardPixelPercent": 8.041064453125001
+  }
+]

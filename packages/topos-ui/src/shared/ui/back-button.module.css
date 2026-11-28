@@ -10,7 +10,7 @@
 }
 .back:global(.ant-btn):hover {
   color: var(--text-primary);
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 
 .heading {

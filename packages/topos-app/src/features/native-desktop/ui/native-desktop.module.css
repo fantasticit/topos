@@ -21,7 +21,7 @@
   font-size: var(--fs-sm);
 }
 .selected > td {
-  background: hsl(var(--muted)) !important;
+  background: var(--surface-row-selected) !important;
   color: hsl(var(--foreground));
 }
 .panel tr:focus-visible {

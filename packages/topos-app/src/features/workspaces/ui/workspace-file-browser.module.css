@@ -49,7 +49,7 @@
 .header button:hover,
 .treeRow:hover,
 .more:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .header button > svg,
 .treeRow > svg {
@@ -121,7 +121,7 @@
   white-space: nowrap;
 }
 .panel .treeRow[data-selected='true'] {
-  background: var(--active-bg) !important;
+  background: var(--surface-row-selected) !important;
   font-weight: 600;
 }
 .selectionMark {

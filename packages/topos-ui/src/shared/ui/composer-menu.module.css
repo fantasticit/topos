@@ -10,7 +10,7 @@
   min-height: 32px;
   max-width: 220px;
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.72);
   padding: 4px 10px;
   box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.06);

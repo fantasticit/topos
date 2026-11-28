@@ -357,7 +357,7 @@
 
 .inputToggle:hover,
 .bodyToggle:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.8);
 }
 
@@ -378,7 +378,7 @@
   max-height: 220px;
   overflow: auto;
   border-radius: var(--radius-chip);
-  background: hsl(var(--foreground) / 0.05);
+  background: var(--surface-control);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   line-height: 1.55;

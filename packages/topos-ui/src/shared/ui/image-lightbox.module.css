@@ -148,7 +148,7 @@
 
 .chrome:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover),
 .chrome:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):active) {
-  background: hsl(var(--image-viewer-foreground) / 0.16);
+  background: var(--surface-row-hover);
   color: hsl(var(--image-viewer-foreground));
 }
 

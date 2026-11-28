@@ -10,9 +10,9 @@
   min-width: 0;
   margin: 0;
   padding: 6px 10px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
-  background: hsl(var(--foreground) / 0.025);
+  background: var(--surface-control);
 }
 
 :is(.choices, .choices > :global(.illustrated-control)) > :global(.ant-checkbox-wrapper-checked) {

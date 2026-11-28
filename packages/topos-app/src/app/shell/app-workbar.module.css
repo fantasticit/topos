@@ -197,7 +197,7 @@
 
 .workbarButton:hover,
 .workbarButton[aria-pressed='true'] {
-  background: hsl(var(--foreground) / 0.08);
+  background: var(--surface-row-hover);
 }
 .workbarButton > svg {
   flex: none;

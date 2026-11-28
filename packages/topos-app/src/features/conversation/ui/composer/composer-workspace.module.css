@@ -15,6 +15,6 @@
 }
 .trigger:global(.ant-btn):hover,
 .trigger:global(.ant-btn):focus-visible {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }

@@ -93,7 +93,7 @@
 .actions > :global(.ant-btn):focus-visible,
 .userActions > :global(.ant-btn):hover,
 .userActions > :global(.ant-btn):focus-visible {
-  background: hsl(var(--foreground) / 0.06);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.75);
 }
 
@@ -136,7 +136,7 @@
 
 .userBubble {
   max-width: 72%;
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   border-radius: var(--radius-panel);
   padding: 10px 14px;
@@ -295,7 +295,7 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.72);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   border: 1px solid hsl(var(--foreground) / 0.08);
   border-radius: var(--radius-chip);
   padding: 10px 12px;
@@ -333,10 +333,10 @@
   max-width: 720px;
   margin: 0 auto;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-panel);
   background: var(--surface-card);
-  box-shadow: var(--shadow-md);
+  box-shadow: none;
   text-align: left;
 }
 
@@ -347,7 +347,7 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
   color: inherit;
@@ -356,7 +356,7 @@
 }
 
 .approvalChoice:hover {
-  background: hsl(var(--muted));
+  background: var(--surface-row-hover);
 }
 
 /*
@@ -407,7 +407,7 @@
   width: 100%;
   min-height: 70px;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
   color: hsl(var(--foreground));
@@ -420,7 +420,7 @@
 
 .fileCard:hover {
   border-color: hsl(var(--foreground) / 0.18);
-  background: hsl(var(--muted) / 0.45);
+  background: var(--surface-row-hover);
 }
 
 .fileCard:focus-visible {
@@ -782,7 +782,7 @@
   grid-row: 1;
   width: fit-content;
   max-width: 100%;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 12px;
   background: var(--surface-card);
   padding: 12px 14px;

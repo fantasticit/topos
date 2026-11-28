@@ -112,7 +112,7 @@
 
 /* 键盘选中的那一行要比 hover 更明确：它是"回车就会执行"的那一条。底色加一档，不加彩边。 */
 .rowActive {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
 }
 
 .row:focus-visible {
@@ -289,6 +289,6 @@
 }
 
 .linkRow:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.85);
 }

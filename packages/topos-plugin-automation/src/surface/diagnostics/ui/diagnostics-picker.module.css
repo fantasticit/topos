@@ -44,7 +44,7 @@
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--radius-card);
-  background: hsl(var(--tone-amber) / 0.1);
+  background: var(--surface-card);
   color: hsl(var(--tone-amber));
   font-size: var(--fs-xs);
   line-height: 1.6;

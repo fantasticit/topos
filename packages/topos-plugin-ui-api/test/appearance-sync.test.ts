@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { SURFACE_PROPERTIES } from '@topos/plugin-contract';
+
 import { createAppearanceSync } from '@/appearance-sync.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,7 +35,7 @@ it('外观扩展字段进入文档根；旧消息清除先前风格与动效', (
   sync.stop();
 });
 
-it('五个表面值同步到隔离文档，旧消息撤销上次表面覆盖', () => {
+it('全部公开表面值同步到隔离文档，旧消息撤销上次表面覆盖', () => {
   vi.stubGlobal(
     'MutationObserver',
     class {
@@ -55,9 +57,13 @@ it('五个表面值同步到隔离文档，旧消息撤销上次表面覆盖', (
     kind: 'topos.surface.appearance',
     scheme: 'dark',
     backgroundImage: 'on',
-    surfaces: { '--surface-card': 'inherit' },
+    surfaces: Object.fromEntries(SURFACE_PROPERTIES.map((name) => [name, 'inherit'])),
   });
-  expect(values.get('--surface-card')).toBe('inherit');
+  expect([...values.keys()]).toEqual([...SURFACE_PROPERTIES]);
+  expect(values.has('--surface-control')).toBe(true);
+  expect(values.has('--surface-row-hover')).toBe(true);
+  expect(values.has('--surface-row-selected')).toBe(true);
+  expect(values.has('--surface-border')).toBe(true);
   sync.apply({ kind: 'topos.surface.appearance', scheme: 'light', backgroundImage: 'off' });
   expect(values.size).toBe(0);
   sync.stop();

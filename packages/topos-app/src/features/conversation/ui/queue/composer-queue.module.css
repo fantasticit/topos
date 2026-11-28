@@ -9,7 +9,7 @@
   min-height: 0;
   margin: 0 auto 6px;
   padding: 8px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
 }
@@ -63,7 +63,7 @@
 
 .dragging {
   opacity: 0.55;
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 .text {

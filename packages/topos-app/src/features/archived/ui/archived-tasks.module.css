@@ -72,7 +72,7 @@
 }
 
 .row:hover {
-  background: hsl(var(--foreground) / 0.045);
+  background: var(--surface-row-hover);
 }
 
 .who {

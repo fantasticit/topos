@@ -12,7 +12,7 @@
   max-width: 16em;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: hsl(var(--muted));
+  background: var(--surface-control);
   color: hsl(var(--foreground) / 0.8);
   font-size: var(--fs-2xs);
   overflow: hidden;
@@ -30,5 +30,5 @@
 }
 
 .chipButton:hover {
-  background: var(--active-bg);
+  background: var(--surface-row-hover);
 }

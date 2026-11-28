@@ -194,7 +194,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--foreground) / 0.08);
   border-radius: var(--radius-chip);
-  background: hsl(var(--muted) / 0.45);
+  background: var(--surface-card);
   white-space: pre-wrap;
   line-height: 1.65;
 }
@@ -209,7 +209,7 @@
   padding: 8px 10px;
   border: 1px solid hsl(var(--foreground) / 0.12);
   border-radius: var(--radius-chip);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   white-space: pre-wrap;
 }
 
@@ -221,7 +221,7 @@
  */
 .card[data-status='failed'] .detailBody[data-process-detail='reason'] {
   border-left-color: hsl(var(--tone-rose) / 0.55);
-  background: hsl(var(--tone-rose) / 0.08);
+  background: var(--surface-card);
 }
 
 .detailBody pre {

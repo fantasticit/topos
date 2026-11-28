@@ -11,7 +11,7 @@
 .media-panel {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 12px;
   background: var(--surface-card);
 }
@@ -53,9 +53,9 @@
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: 8px;
-  background: hsl(var(--muted));
+  background: var(--surface-control);
   font-size: var(--fs-xs);
   color: var(--text-readable-secondary);
 }

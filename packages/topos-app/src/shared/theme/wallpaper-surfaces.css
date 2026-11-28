@@ -2,63 +2,69 @@
 :root:root {
   --surface-page: hsl(var(--background));
   --surface-card: hsl(var(--card));
-  --surface-card-hover: hsl(var(--muted));
+  --surface-control: hsl(var(--card));
+  --surface-row-hover: hsl(var(--muted));
+  --surface-row-selected: hsl(var(--muted));
+  --surface-card-hover: var(--surface-row-hover);
   --surface-overlay: hsl(var(--card));
-  --surface-input: hsl(var(--card));
+  --surface-input: var(--surface-control);
   --wallpaper-veil-color: white;
   --wallpaper-card-fill: var(--surface-card);
   --wallpaper-card-filter: none;
-  --wallpaper-card-border: var(--border-subtle);
+  --surface-border: hsl(var(--border));
+  --wallpaper-card-border: var(--surface-border);
+  --hover-bg: var(--surface-row-hover);
+  --active-bg: var(--surface-row-selected);
+  --segmented-track: var(--surface-control);
+  --segmented-selected-bg: var(--surface-row-selected);
+  --segmented-hover-bg: var(--surface-row-hover);
+  --composer-background: var(--surface-control);
   --settings-page-surface: var(--surface-page);
   --settings-card-surface: var(--surface-card);
   --surface-dialog: var(--surface-overlay);
   --surface-menu: var(--surface-overlay);
-  --sidebar-active-bg: hsl(0 0% 0% / 0.06);
-  --sidebar-hover-bg: hsl(0 0% 0% / 0.05);
+  --sidebar-active-bg: var(--surface-row-selected);
+  --sidebar-hover-bg: var(--surface-row-hover);
 }
 :root:root[data-scheme='dark'] {
   --wallpaper-veil-color: black;
-  --sidebar-active-bg: hsl(0 0% 100% / 0.09);
-  --sidebar-hover-bg: hsl(0 0% 100% / 0.05);
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-page: transparent;
-  --surface-card: hsl(var(--card) / 0.78);
-  --surface-card-hover: hsl(var(--card) / 0.88);
+  --surface-card: rgb(255 255 255 / 0.04);
+  --surface-control: rgb(255 255 255 / 0.08);
+  --surface-row-hover: rgb(0 0 0 / 0.04);
+  --surface-row-selected: rgb(0 0 0 / 0.08);
+  --surface-border: rgb(0 0 0 / 0.1);
+  --border-subtle: var(--surface-border);
   --surface-overlay: hsl(var(--card) / 0.96);
-  --surface-input: hsl(var(--card) / 0.72);
+  --foreground: 0 0% 8%;
+  --wallpaper-readable-secondary: hsl(var(--foreground));
+  --text-primary: hsl(var(--foreground));
+  --text-description: hsl(var(--foreground));
+  --text-tertiary: hsl(var(--foreground));
+  --text-halo: none;
   --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
   --composer-background: var(--surface-input);
-  --surface-reader: hsl(var(--card) / 0.88);
-  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.82);
-  --sidebar-text-dim: hsl(var(--foreground) / 0.82);
-  --wallpaper-nav-text: hsl(var(--foreground) / 0.82);
+  --surface-reader: var(--surface-card);
+  --sidebar-text-dim: hsl(var(--foreground));
+  --wallpaper-nav-text: hsl(var(--foreground));
   --text-secondary: var(--wallpaper-readable-secondary);
-  --wallpaper-card-border: hsl(var(--foreground) / 0.12);
   --text-readable-secondary: var(--wallpaper-readable-secondary);
 }
 html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
-  --surface-input: hsl(0 0% 7% / 0.64);
-  --surface-reader: hsl(var(--card) / 0.84);
+  --foreground: 0 0% 96%;
+  --surface-card: rgb(0 0 0 / 0.04);
+  --surface-control: rgb(0 0 0 / 0.08);
+  --surface-row-hover: rgb(255 255 255 / 0.06);
+  --surface-row-selected: rgb(255 255 255 / 0.1);
+  --surface-border: rgb(255 255 255 / 0.12);
 }
-html[data-bg-image='on']
-  :is([data-wallpaper-surface], .ant-card):not(
-    [role='dialog'] *,
-    .ant-modal *,
-    .ant-dropdown *,
-    pre,
-    code
-  ) {
+html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
   background: var(--surface-card);
-  border-color: var(--wallpaper-card-border);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-html[data-bg-image='on']
-  :is([data-wallpaper-surface], .ant-card, .ant-input-affix-wrapper, .ant-select-selector)
-  :is(.ant-input, .ant-input-affix-wrapper, .ant-select-selector):not(.ant-modal *) {
-  background: transparent;
+  border-color: var(--surface-border);
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -80,10 +86,49 @@ html[data-bg-image='on']
   html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
     --surface-page: hsl(var(--background));
     --surface-card: hsl(var(--card));
-    --surface-card-hover: hsl(var(--muted));
+    --surface-control: hsl(var(--card));
+    --surface-row-hover: hsl(var(--muted));
+    --surface-row-selected: hsl(var(--muted));
+    --surface-border: hsl(var(--border));
     --surface-overlay: hsl(var(--card));
-    --surface-input: hsl(var(--card));
     --surface-reader: var(--surface-solid);
     --wallpaper-sidebar-fill: hsl(var(--sidebar-surface));
   }
+}
+
+/* 共用表面只绘制一次；输入控件的内部文本层保持透明。 */
+:root
+  :is(
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-select-selector,
+    .ant-btn-default,
+    .ant-segmented
+  ) {
+  background: var(--surface-control);
+  border-color: var(--surface-border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root :is(.ant-input-affix-wrapper, .ant-input-number) .ant-input {
+  background: transparent;
+}
+html[data-bg-image='on']:not([data-reduced-transparency]) {
+  -webkit-font-smoothing: auto;
+  --conversation-secondary: hsl(var(--foreground));
+  --subtle: var(--foreground);
+}
+html[data-bg-image='on'] :is(.ant-input, .ant-select-selection-item, .ant-btn-default) {
+  color: hsl(var(--foreground));
+  text-shadow: none;
+}
+
+:root .ant-btn-default:not(:disabled):hover,
+:root .ant-segmented-item:not(.ant-segmented-item-disabled):hover {
+  background: var(--surface-row-hover);
+}
+:root .ant-btn-default:not(:disabled):active,
+:root .ant-segmented-item-selected {
+  background: var(--surface-row-selected);
 }

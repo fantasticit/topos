@@ -43,10 +43,10 @@
    */
   max-height: calc(100% - var(--activity-dock-top, 16px) - 12px - var(--dock-height, 168px));
   padding: 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-md);
+  background: var(--surface-card);
+  box-shadow: none;
 }
 
 .head {
@@ -406,7 +406,7 @@
   width: 7px;
   height: 7px;
   border-radius: var(--radius-pill);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   box-shadow: 0 0 0 1.5px hsl(var(--tone) / 0.7);
 }
 
@@ -672,9 +672,9 @@
   align-items: stretch;
   justify-content: center;
   padding: 5px 8px;
-  border-color: hsl(var(--border));
+  border-color: var(--surface-border);
   border-radius: var(--radius-chip);
-  background: hsl(var(--card));
+  background: var(--surface-row-hover);
   box-shadow: none;
   color: hsl(var(--tone));
   text-align: left;

@@ -2,29 +2,39 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CARD =
-  /(?:^|[.\s,#-])(?:[\w-]*(?:card|panel|tile|list|row|item|notice|empty|failure|failed)[\w-]*)\b/i;
-const CONTENT = /avatar|icon|badge|mark|thumb|handle|skeleton|::before|::after|\b(?:pre|code)\b/i;
-const STABLE = /dialog|modal|popover|tooltip|dropdown/i;
-const LEGACY =
-  /var\(--(?:surface-solid|settings-card-surface)\)|hsl\(var\(--(?:card|background|muted)\)\)/;
+const SURFACE =
+  /card|panel|tile|list|row|item|notice|empty|failure|failed|input|select|button|btn|segment|control|composer|bubble|suggestion|textarea|field|search|track/i;
+const CONTENT =
+  /avatar|icon|badge|mark(?!ed)|thumb|handle|skeleton|preview|swatch|progress|cacheTrack|laneTrack|rowStatus|rowMissing|stateSwitch|mode-bubble|mode-input|topicTag|\.kind\b|data-diff-|data-phase|\b(?:pre|code)\b/i;
+const STABLE = /dialog|modal|popover|tooltip|dropdown|lightbox|ant-btn-primary/i;
+const BACKGROUND =
+  /^(?:transparent|none|inherit|initial|unset|var\(--surface-(?:card|card-hover|control|input|row-hover|row-selected|overlay)\))$/;
 
-/** 检查卡片底板，图像内容、状态标记与浮层由各自语义角色管理。 */
+/** 卡片和控件只能消费公开表面角色，不能自行生成 tint 或采样背景。 */
 export function opaqueCardBackgrounds(css) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const findings = [];
   for (const rule of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selector = rule[1].trim();
-    if (!CARD.test(selector) || CONTENT.test(selector) || STABLE.test(selector)) {
+    for (const override of rule[2].matchAll(
+      /(--surface-(?:card|control|row-hover|row-selected|border))\s*:\s*([^;{}]+)/g,
+    )) {
+      findings.push({ selector, value: `${override[1]}: ${override[2]}` });
+    }
+    if (!SURFACE.test(selector) || CONTENT.test(selector) || STABLE.test(selector)) {
       continue;
     }
-    for (const declaration of rule[2].matchAll(/\bbackground(?:-color)?\s*:\s*([^;{}]+)/g)) {
-      const value = declaration[1].trim();
-      const literal =
-        /^(?:#[\da-f]{3,8}\b|(?:rgba?|hsla?)\(|(?:black|white)\b)/i.test(value) &&
-        !/\/\s*0?\.\d|transparent/.test(value) &&
-        !/(?:rgba|hsla)\([^)]*,\s*0?\.\d+\s*\)/.test(value);
-      if (LEGACY.test(value) || literal) {
+    for (const declaration of rule[2].matchAll(
+      /(?:^|;)\s*((?:-webkit-)?backdrop-filter|background(?:-color)?)\s*:\s*([^;{}]+)/g,
+    )) {
+      const property = declaration[1];
+      const value = declaration[2].trim().replace(/\s*!important$/, '');
+      const ornament = /::before|::after/.test(selector) && !/composer/i.test(selector);
+      if (
+        property.includes('backdrop-filter')
+          ? value !== 'none'
+          : !ornament && !BACKGROUND.test(value)
+      ) {
         findings.push({ selector, value });
       }
     }
@@ -55,10 +65,14 @@ export async function scanSurfaceBackgrounds(
   for (const entry of entries.filter((one) => one.isDirectory())) {
     const dir = path.join(packages, entry.name, 'src');
     const platform = ['topos-app', 'topos-ui'].includes(entry.name);
-    files.push(...(await cssFiles(platform ? dir : path.join(dir, 'surface'))));
+    if (platform || entry.name.startsWith('topos-plugin-')) {
+      files.push(...(await cssFiles(dir)));
+    }
   }
   const findings = [];
-  for (const file of files.filter((one) => !one.includes('/shared/theme/'))) {
+  for (const file of files.filter(
+    (one) => !one.includes('/shared/theme/') && !one.includes('/illustrated/'),
+  )) {
     for (const result of opaqueCardBackgrounds(await readFile(file, 'utf8'))) {
       findings.push({ file: path.relative(root, file), ...result });
     }

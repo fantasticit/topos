@@ -38,7 +38,7 @@
 }
 
 .item:hover {
-  background: var(--sidebar-hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }
 
@@ -47,7 +47,7 @@
  * （谁在干、什么状态）；导航上再来一条彩边，一屏就有两套互相抢的语言。
  */
 .item[data-active='true'] {
-  background: var(--sidebar-active-bg);
+  background: var(--surface-row-selected);
   color: hsl(var(--foreground));
   font-weight: 500;
 }
@@ -68,7 +68,7 @@
   ).item[data-active='true'],
 .item[data-active='true']:hover,
 .item[data-active='true']:focus-visible {
-  background: var(--sidebar-active-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }
 
