@@ -21,6 +21,7 @@ export function useDesktopLayout(props: {
   call: NativeCall;
   sessionId: string | null;
   enabled: boolean;
+  restoreOpen?: boolean | undefined;
   open: () => void;
   close: () => void;
 }) {
@@ -51,7 +52,7 @@ export function useDesktopLayout(props: {
         setDocument(layout);
         setError('');
         setResetKey((key) => key + 1);
-        if (layout.root) {
+        if (layout.root && latest.current.restoreOpen !== false) {
           latest.current.open();
         }
       })

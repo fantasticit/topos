@@ -433,3 +433,11 @@
   align-items: center;
   gap: 4px;
 }
+
+.contextRow:has(> .contextTools:empty) {
+  display: none;
+}
+
+.toolbarRight :global([data-composer-addon-progress='true']) {
+  order: 1;
+}

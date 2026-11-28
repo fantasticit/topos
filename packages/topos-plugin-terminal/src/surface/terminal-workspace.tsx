@@ -39,6 +39,24 @@ export function terminalText(text: string) {
     .replace(new RegExp(`${escape}\\[[0-?]*[ -/]*[@-~]`, 'gu'), '')
     .replace(/[^\n]*\r(?!\n)/gu, '');
 }
+async function authorizeTerminal(client: PluginSurfaceClient): Promise<boolean> {
+  const preferences = (await client.callControl('terminal.preferences.read')) as {
+    document: { value: { shellId: string } } | null;
+    shells: { id: string; command: string }[];
+  };
+  const shell =
+    preferences.shells.find((one) => one.id === preferences.document?.value.shellId) ??
+    preferences.shells[0];
+  if (!shell) {
+    throw new Error('尚未发现可用 Shell，请在开发偏好中检查配置。');
+  }
+  const result = (await client.call('process-grants.authorize', {
+    requests: [
+      { requestId: 'interactive', executableId: `shell-${shell.id}`, command: shell.command },
+    ],
+  })) as { authorized?: boolean };
+  return result.authorized === true;
+}
 export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
   const list = useResource(
     async () =>
@@ -48,6 +66,8 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
     [client, workspaceId, sessionId],
   );
   const [selected, setSelected] = useState<Terminal>();
+  const [authorized, setAuthorized] = useState(false);
+  const [denied, setDenied] = useState(false);
   const [output, setOutput] = useState('');
   const [gap, setGap] = useState(false);
   const [input, setInput] = useState('');
@@ -130,6 +150,13 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
             disabled={operation.pending}
             onClick={() =>
               void operation.run(async () => {
+                setDenied(false);
+                const allowed = await authorizeTerminal(client);
+                setAuthorized(allowed);
+                if (!allowed) {
+                  setDenied(true);
+                  return;
+                }
                 const result = (await client.callControl('terminal.open', {
                   workspaceId,
                   sessionId,
@@ -143,11 +170,23 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
               })
             }
           >
-            新建终端
+            {authorized ? '新建终端' : '需要授权 · 允许在工作区执行命令'}
           </Button>
         </div>
       </header>
-      <Feedback error={list.error || operation.error} loading={list.loading} retry={list.reload} />
+      {denied ? (
+        <p role="status">未授予命令执行权限，终端尚未启动。需要使用时可重新授权。</p>
+      ) : null}
+      <Feedback
+        error={
+          list.error ||
+          (operation.error.includes('grant-missing-or-revoked')
+            ? '命令执行授权已失效，请重新授权后新建终端。'
+            : operation.error)
+        }
+        loading={list.loading}
+        retry={list.reload}
+      />
       {!list.loading && list.value?.length === 0 && !selected ? (
         <p role="status">尚无终端。新建终端后可在当前任务的工作区执行命令。</p>
       ) : null}

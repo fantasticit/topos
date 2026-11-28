@@ -9,6 +9,10 @@
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
+import {
+  ComposerToolbarProvider,
+  ComposerToolbarSlot,
+} from '@/features/conversation/ui/composer/composer-toolbar-context.js';
 import { PluginComposerToolbar } from '@/app/composition/PluginComposerToolbar.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -78,23 +82,26 @@ const appearance = {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <ConfigProvider theme={antdTheme(scheme)}>
-    <main
-      data-composer-popover-shot
-      style={{
-        height: 440,
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'flex-end',
-        padding: 24,
-      }}
-    >
-      <PluginComposerToolbar
-        appearance={appearance}
-        bridge={bridge}
-        catalog={catalog}
-        conversation={{ sessionId: 'shot', title: '验收', pulse: 1, phase: 'idle' }}
-        workspace={{ id: 'w1', name: '示例' }}
-      />
-    </main>
+    <ComposerToolbarProvider>
+      <main
+        data-composer-popover-shot
+        style={{
+          height: 440,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'flex-end',
+          padding: 24,
+        }}
+      >
+        <ComposerToolbarSlot />
+        <PluginComposerToolbar
+          appearance={appearance}
+          bridge={bridge}
+          catalog={catalog}
+          conversation={{ sessionId: 'shot', title: '验收', pulse: 1, phase: 'idle' }}
+          workspace={{ id: 'w1', name: '示例' }}
+        />
+      </main>
+    </ComposerToolbarProvider>
   </ConfigProvider>,
 );

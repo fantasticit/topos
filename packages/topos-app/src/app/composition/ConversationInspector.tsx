@@ -1,4 +1,9 @@
 import {
+  readInspectorVisibility,
+  writeInspectorVisibility,
+  type InspectorKind,
+} from './inspector-visibility.js';
+import {
   lazy,
   Suspense,
   useCallback,
@@ -20,6 +25,7 @@ import type {
   WorkspaceBrowserPort,
   WorkspaceFileOpenRequest,
 } from '@/features/workspaces/model/index.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { Folder, Globe, X } from 'lucide-react';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
@@ -66,6 +72,7 @@ export interface ConversationInspectorState {
   readonly compact: boolean;
   readonly previewOpen: boolean;
   readonly visible: boolean;
+  readonly restoreOpen: boolean;
   readonly browser: SidebarBrowserState;
   readonly selectTab: (tab: InspectorTabId) => void;
   readonly toggle: () => void;
@@ -73,6 +80,7 @@ export interface ConversationInspectorState {
 }
 
 export function useConversationInspector(props: {
+  readonly kind?: InspectorKind | undefined;
   readonly sessionId: string | null;
   readonly workspaceFiles:
     | {
@@ -88,9 +96,13 @@ export function useConversationInspector(props: {
   readonly catalog?: readonly PluginCatalogRow[] | undefined;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
+  const kind = props.kind ?? 'standard';
+  const remembered = readInspectorVisibility(kind);
+  const restoreOpen = remembered ?? kind === 'standard';
   const [activeTab, setActiveTab] = useState<InspectorTabId>('files');
   const [requestedVisible, setRequestedVisible] = useState(false);
   const activatedPage = useRef<string | null>(null);
+  const openWorkspaceFiles = useStableCallback(props.onOpenWorkspaceFiles);
   const browser = useSidebarBrowser({
     sessionId: props.sessionId,
     requestedPage: props.view.visiblePage,
@@ -113,9 +125,13 @@ export function useConversationInspector(props: {
   const visible = requestedVisible || previewOpen;
 
   useEffect(() => {
-    setRequestedVisible(false);
+    const restored = props.sessionId !== null && readInspectorVisibility(kind) === true;
+    setRequestedVisible(restored);
     setActiveTab('files');
-  }, [props.sessionId, compact]);
+    if (restored) {
+      openWorkspaceFiles();
+    }
+  }, [props.sessionId, compact, kind, openWorkspaceFiles]);
   useEffect(() => {
     if (filesOpen) {
       setRequestedVisible(true);
@@ -160,6 +176,7 @@ export function useConversationInspector(props: {
     }
   }, [activeTab, artifactOpen, pluginTabAvailable]);
   const close = useCallback(() => {
+    writeInspectorVisibility(kind, false);
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
     if (props.view.visiblePage !== null) {
@@ -169,9 +186,10 @@ export function useConversationInspector(props: {
       props.view.setTranscriptPreview(null);
     }
     document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
-  }, [props.workspaceFiles, props.view]);
+  }, [props.workspaceFiles, props.view, kind]);
 
   const selectTab = (tab: InspectorTabId) => {
+    writeInspectorVisibility(kind, true);
     setActiveTab(tab);
     setRequestedVisible(true);
     if (tab === 'files' && !filesOpen) {
@@ -184,6 +202,7 @@ export function useConversationInspector(props: {
       close();
       return;
     }
+    writeInspectorVisibility(kind, true);
     setActiveTab('files');
     props.onOpenWorkspaceFiles();
     setRequestedVisible(true);
@@ -204,6 +223,7 @@ export function useConversationInspector(props: {
 
   return {
     activeTab,
+    restoreOpen,
     pluginTabs,
     compact,
     previewOpen,

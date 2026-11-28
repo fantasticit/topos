@@ -162,7 +162,7 @@ export function AppWorkbar(props: {
           <div className={styles.actions} data-workbar-actions="true">
             {props.hideTaskTools ? null : <TaskHeaderTools />}
             <div ref={header.attach} className={styles.actions} />
-            {props.overlayActions?.map((action) => {
+            {(props.hideTaskTools ? [] : props.overlayActions)?.map((action) => {
               const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (
                 <Tooltip key={action.id} title={label} placement="bottom">

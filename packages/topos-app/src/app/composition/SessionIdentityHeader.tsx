@@ -30,10 +30,10 @@ export function SessionIdentityHeader(props: {
     (one) => one.pluginId === settings?.pluginId && one.id === settings.surfaceId,
   );
   const lockup = (
-    <>
+    <span className={styles.lockup}>
       <IdentityAvatar name={props.identity.name} src={props.identity.avatar} size={24} />
       <span className={styles.name}>{props.identity.name}</span>
-    </>
+    </span>
   );
   return (
     <>
@@ -52,7 +52,7 @@ export function SessionIdentityHeader(props: {
                 <Button
                   type="text"
                   aria-label={settings.title}
-                  icon={<Settings2 size={15} />}
+                  icon={<Settings2 size={18} />}
                   onClick={() => setOpen(true)}
                 />,
                 header.target,

@@ -65,10 +65,10 @@ export function usageReport(usage: Usage | undefined): {
   readonly label: string;
 } {
   if (usage === undefined) {
-    return { label: '查看上下文用量' };
+    return { label: '上下文用量待计算 · 明细' };
   }
   const ratio = usageRatio(usage);
-  return { progress: ratio, label: `查看上下文用量，已使用 ${(ratio * 100).toFixed(1)}%` };
+  return { progress: ratio, label: `上下文用量 ${String(Math.round(ratio * 100))}% · 明细` };
 }
 
 export interface ConversationFacts {

@@ -6,6 +6,7 @@ import type { ConversationInspectorState } from './ConversationInspector.js';
 export function useConversationLayout(
   props: {
     sessionId: string | null;
+    current?: unknown;
     route: string;
     overlays?: { bridge?: HostBridge | undefined } | undefined;
   },
@@ -20,7 +21,8 @@ export function useConversationLayout(
   const layout = useDesktopLayout({
     call,
     sessionId: props.sessionId,
-    enabled: props.route === 'transcript',
+    enabled: props.route === 'transcript' && props.current !== undefined,
+    restoreOpen: inspector.restoreOpen,
     open: () => inspector.selectTab(inspector.activeTab),
     close: inspector.close,
   });

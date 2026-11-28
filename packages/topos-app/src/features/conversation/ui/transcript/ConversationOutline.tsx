@@ -32,6 +32,7 @@ function CompactOutline(props: {
   readonly activeId: string | null;
   readonly onNavigate: (id: string) => void;
   readonly inHeader?: boolean;
+  readonly inMenu?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -93,7 +94,9 @@ function CompactOutline(props: {
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
-      />
+      >
+        {props.inMenu ? '对话目录' : null}
+      </Button>
       {open ? (
         <div id={id} ref={panel} className={styles.compactList} role="group" aria-label="消息定位">
           {props.blocks.map((block) => {
@@ -200,10 +203,20 @@ export function ConversationOutline(props: {
   if (props.blocks.length === 0) {
     return null;
   }
-  if (header.target) {
+  const target = header.compact ? header.menuTarget : header.target;
+  if (header.compact && !target) {
+    return null;
+  }
+  if (target) {
     return createPortal(
-      <CompactOutline inHeader blocks={props.blocks} activeId={activeId} onNavigate={navigateTo} />,
-      header.target,
+      <CompactOutline
+        inHeader
+        inMenu={header.compact}
+        blocks={props.blocks}
+        activeId={activeId}
+        onNavigate={navigateTo}
+      />,
+      target,
     );
   }
   return (

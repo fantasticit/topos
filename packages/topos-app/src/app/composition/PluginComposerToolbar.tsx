@@ -4,7 +4,7 @@ import { TaskComposerTools } from '@/features/conversation/index.js';
 import { X } from '@topos/ui/icons.js';
 import type { SurfaceReport } from '@topos/plugin-contract';
 import { Button } from '@topos/ui/controls.js';
-import { Popover } from 'antd';
+import { Popover, Tooltip } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
@@ -135,7 +135,7 @@ function ComposerPopoverAddon(props: {
   // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
   const element = (
     <Popover
-      trigger={report.progress === undefined ? 'click' : ['hover', 'focus', 'click']}
+      trigger="click"
       placement="topRight"
       open={open && visible}
       onOpenChange={(next) => {
@@ -152,32 +152,33 @@ function ComposerPopoverAddon(props: {
       destroyOnHidden={false}
       content={content}
     >
-      <Button
-        ref={trigger}
-        type="text"
-        htmlType="button"
-        data-composer-addon-trigger={surface.id}
-        hidden={!visible}
-        aria-label={report.label ?? surface.title}
-        aria-expanded={open}
-        title={surface.title}
-        {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
-        icon={
-          report.progress === undefined ? (
-            <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
-          ) : (
-            <ProgressRing progress={report.progress} />
-          )
-        }
+      <Tooltip
+        title={report.label ?? surface.title}
+        trigger={['hover', 'focus']}
+        open={open ? false : undefined}
       >
-        {report.progress === undefined ? null : (report.caption ?? surface.title)}
-        {report.progress === undefined ? null : ` ${String(Math.round(report.progress * 100))}%`}
-      </Button>
+        <Button
+          ref={trigger}
+          type="text"
+          htmlType="button"
+          data-composer-addon-trigger={surface.id}
+          data-composer-addon-progress={report.progress === undefined ? undefined : 'true'}
+          hidden={!visible}
+          aria-label={report.label ?? surface.title}
+          aria-expanded={open}
+          {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
+          icon={
+            report.progress === undefined ? (
+              <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
+            ) : (
+              <ProgressRing progress={report.progress} />
+            )
+          }
+        />
+      </Tooltip>
     </Popover>
   );
-  return toolbar.target && report.progress === undefined
-    ? createPortal(element, toolbar.target)
-    : element;
+  return toolbar.target ? createPortal(element, toolbar.target) : null;
 }
 
 /**

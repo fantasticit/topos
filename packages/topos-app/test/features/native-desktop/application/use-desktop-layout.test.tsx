@@ -43,3 +43,23 @@ describe('布局保存与恢复', () => {
     expect(revision).toBe(6);
   });
 });
+
+it('关闭自动展开时仍读取布局与比例，用户分屏操作继续可用', async () => {
+  const root = { kind: 'split', axis: 'x', ratios: [0.6, 0.4] };
+  const call = vi.fn(async () => ({ revision: 1, root }));
+  const open = vi.fn();
+  const { result } = renderHook(() =>
+    useDesktopLayout({
+      call,
+      sessionId: 'identity-session',
+      enabled: true,
+      open,
+      close: vi.fn(),
+      restoreOpen: false,
+    }),
+  );
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  expect(open).not.toHaveBeenCalled();
+  act(() => result.current.split());
+  await waitFor(() => expect(open).toHaveBeenCalledOnce());
+});

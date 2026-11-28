@@ -1088,6 +1088,7 @@ function NativeControls(props: { external: boolean; children: import('react').Re
 }
 
 function AnsweringComposer(props: {
+  toolbarAddons?: import('react').ReactNode;
   external?: boolean | undefined;
   thinkingControl?: import('react').ReactNode;
   workspaceId: string;
@@ -1178,6 +1179,7 @@ function AnsweringComposer(props: {
                      */}
                     {props.thinkingControl}
                   </NativeControls>
+                  <ComposerToolbarSlot />
                   {props.busy ? (
                     <SendButton
                       busy
@@ -1192,6 +1194,7 @@ function AnsweringComposer(props: {
           </ComposerBeam>
         </div>
       </form>
+      {props.toolbarAddons}
     </div>
   );
 }
@@ -1206,6 +1209,7 @@ function AnsweringComposer(props: {
  */
 function answering(
   props: {
+    toolbarAddons?: import('react').ReactNode;
     external?: boolean | undefined;
     workspaceId: string;
     sandboxMode: ComposerState['sandboxMode'];
@@ -1230,6 +1234,7 @@ function answering(
 ) {
   return (
     <AnsweringComposer
+      toolbarAddons={props.toolbarAddons}
       external={props.external}
       workspaceId={props.workspaceId}
       sandboxMode={props.sandboxMode}

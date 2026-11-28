@@ -17,3 +17,13 @@
   align-items: center;
   line-height: 24px;
 }
+
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lockup > :first-child {
+  flex: none;
+}

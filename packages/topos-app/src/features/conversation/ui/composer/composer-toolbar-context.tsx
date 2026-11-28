@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-/** 可操作的输入扩展放入工具栏，用量扩展保留在框外。 */
+/** 输入扩展统一放入工具栏；承载器常驻，数据上报不改变入口位置。 */
 const ComposerToolbarContext = createContext<{
   target: HTMLSpanElement | null;
   attach: (node: HTMLSpanElement | null) => void;

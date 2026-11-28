@@ -6,6 +6,7 @@ import styles from './conversation-tool-menu.module.css';
 
 /** 低频表单按需打开，工具正文不在任务右栏常驻堆叠。 */
 export function ConversationToolMenu(props: {
+  readonly inline?: boolean;
   readonly actions: readonly {
     readonly id: string;
     readonly title: string;
@@ -15,6 +16,22 @@ export function ConversationToolMenu(props: {
 }) {
   if (props.actions.length === 0) {
     return null;
+  }
+  if (props.inline) {
+    return (
+      <div className={styles.menu}>
+        {props.actions.map((action) => (
+          <Button
+            key={action.id}
+            type="text"
+            onClick={action.onToggle}
+            icon={<PluginSurfaceIcon name={action.icon} size={16} />}
+          >
+            {action.title}
+          </Button>
+        ))}
+      </div>
+    );
   }
   return (
     <div className={styles.tools}>

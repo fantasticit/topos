@@ -1,7 +1,8 @@
-import { ConversationHeaderProvider } from '@/features/conversation/index.js';
+import { inspectorKindOf } from './inspector-visibility.js';
 import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
 import { SessionIdentityContext, MessageReplyContext } from '@/features/conversation/index.js';
 import {
+  ConversationHeaderProvider,
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
   RequestInteractionProvider,
@@ -327,7 +328,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
       <MessageReplyContext.Provider value={props.onReply}>
         <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
-          <ConversationHeaderProvider>
+          <ConversationHeaderProvider compact={inspectorKindOf(props.current) === 'identity'}>
             <ConversationWorkspaceContent {...props} />
           </ConversationHeaderProvider>
         </AttachmentPreviewContext.Provider>
@@ -369,6 +370,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
   const sections = inspectorSectionsOf(props);
   const inspector = useConversationInspector({
+    kind: inspectorKindOf(props.current),
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
     view: props.view,
@@ -385,7 +387,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const header = (
     <>
       {baseHeader}
-      <ConversationHeaderAddons context={props} actions={overlays.actions} error={layout.error} />
+      <ConversationHeaderAddons context={props} actions={overlays.actions} layout={layout} />
     </>
   );
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);

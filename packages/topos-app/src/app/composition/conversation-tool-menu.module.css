@@ -2,3 +2,13 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.menu :global(.ant-btn) {
+  justify-content: flex-start;
+}
