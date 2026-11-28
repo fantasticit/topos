@@ -97,7 +97,7 @@
       "metrics": [
         {
           "key": "expert-dispatch",
-          "title": "Agent · 子代理"
+          "title": "协作任务"
         }
       ],
       "backgroundServices": [],

@@ -5,7 +5,7 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { TaskArchiveSettings } from '@/features/storage/index.js';
 import { createStoragePort, type StorageCall } from '@/features/storage/data/index.js';
-import { useMemo } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { SettingsPageContext } from './settings-registry.js';
 import type { SettingsNavItem } from './settings-nav.js';
 
@@ -47,15 +47,46 @@ export function PluginSettingsDirectory(props: {
   );
 }
 
-export function TaskSettingsDirectory(props: {
+interface TaskDirectoryProps {
   readonly items: readonly SettingsNavItem[];
   readonly navigate: SettingsPageContext['navigate'];
   readonly call?: StorageCall | undefined;
+  readonly connectionKey?: object | undefined;
   readonly visible: boolean;
-}) {
+}
+type TaskDirectorySource = Omit<TaskDirectoryProps, 'navigate' | 'visible'>;
+const TaskDirectoryContext = createContext<TaskDirectorySource>({ items: [] });
+export function TaskSettingsProvider(props: { value: TaskDirectorySource; children: ReactNode }) {
+  return (
+    <TaskDirectoryContext.Provider value={props.value}>
+      {props.children}
+    </TaskDirectoryContext.Provider>
+  );
+}
+/** 稳定的页面类型保留读取与未保存状态，实时输入由上下文提供。 */
+export function TaskSettingsPage(context: SettingsPageContext) {
+  const source = useContext(TaskDirectoryContext);
+  return (
+    <TaskSettingsDirectory {...source} navigate={context.navigate} visible={context.visible} />
+  );
+}
+export function TaskSettingsDirectory(props: TaskDirectoryProps) {
+  const latest = useRef(props.call);
+  useLayoutEffect(() => {
+    latest.current = props.call;
+  }, [props.call]);
+  const connected = props.call !== undefined;
   const port = useMemo(
-    () => (props.call ? createStoragePort(props.call) : undefined),
-    [props.call],
+    () =>
+      connected
+        ? createStoragePort((method, params) => {
+            if (!latest.current) {
+              return Promise.reject(new Error('后台服务尚未连接。'));
+            }
+            return latest.current(method, params);
+          }, props.connectionKey)
+        : undefined,
+    [connected, props.connectionKey],
   );
   return (
     <>
@@ -65,7 +96,7 @@ export function TaskSettingsDirectory(props: {
           .filter((item) => item.parent === 'task-management')
           .map((item) => (
             <SettingsRow key={item.key} title={item.title} description={item.description}>
-              <ActionButton onClick={() => props.navigate(item.key)}>管理</ActionButton>
+              <ActionButton onClick={() => props.navigate(item.key)}>{item.title}</ActionButton>
             </SettingsRow>
           ))}
       </SettingsGroup>

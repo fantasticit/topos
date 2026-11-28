@@ -133,7 +133,7 @@ export function DiagnosticsCenter(props: {
           <div className={styles.probeGroup} data-doctor-verdict={doctorVerdict(report.facts)}>
             <ProbeRow
               name="endpoint"
-              title="模型端点"
+              title="模型服务连接"
               ok={report.facts.endpoint.reachable}
               detail={
                 <EndpointDetail report={report} onConfigureModels={props.onConfigureModels} />
@@ -141,7 +141,7 @@ export function DiagnosticsCenter(props: {
             />
             <ProbeRow
               name="sandbox"
-              title="沙箱"
+              title="文件访问保护"
               ok={report.facts.sandbox.available}
               detail={sandboxDetailOf(report)}
             />
@@ -254,7 +254,13 @@ function EndpointDetail({
     return (
       <div className={styles.endpointDetail}>
         <span>
-          尚未配置：{endpoint.missing.join('、')}
+          未设置
+          {endpoint.missing
+            .map(
+              (key) =>
+                ({ baseUrl: '服务地址', model: '模型', apiKey: '访问密钥' })[key] ?? '连接信息',
+            )
+            .join('和')}
           。配置齐全之前不会发出请求。请在模型设置中补齐上述项。
         </span>
         {onConfigureModels === undefined ? null : (

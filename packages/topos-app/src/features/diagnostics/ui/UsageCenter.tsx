@@ -248,7 +248,9 @@ export function UsageCenter(props: SystemPageProps) {
       ) : null}
       <p className={styles.hint}>
         仅统计本机保留记录，不包含金额、预算或远程额度。
-        {data ? ` 更新于 ${new Date(data.generatedAt).toLocaleString()}。` : ''}
+        {data
+          ? ` 更新于 ${new Date(data.generatedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replaceAll('/', '-')}。`
+          : ''}
       </p>
       {props.visible && detail ? (
         <UsageDetail row={detail} close={() => setDetail(undefined)} />
@@ -260,8 +262,8 @@ function UsageSummary({ data }: { data: UsagePage }) {
   const has = data.totals.runs > 0;
   const total = tokenTotal(data.totals) ?? 0;
   const metrics = [
-    ['输入token', data.totals.inputTokens],
-    ['输出token', data.totals.outputTokens],
+    ['输入 Token', data.totals.inputTokens],
+    ['输出 Token', data.totals.outputTokens],
     ['缓存读取', data.totals.cacheReadTokens],
     ['缓存写入', data.totals.cacheWriteTokens],
   ] as const;
@@ -298,7 +300,7 @@ function UsageSummary({ data }: { data: UsagePage }) {
         )}
       </section>
       <SettingsGroup title="统计摘要">
-        <SettingsRow title="总token" description="输入、输出和两类缓存用量之和。">
+        <SettingsRow title="总 Token" description="输入、输出和两类缓存用量之和。">
           {formatCount(has ? tokenTotal(data.totals) : null)}
         </SettingsRow>
         <SettingsRow title="缓存命中率" description="缓存读取占已记录输入总量的比例。">
@@ -325,7 +327,7 @@ function UsageTable({
           <th>日期</th>
           <th>任务</th>
           <th className={styles.optional}>模型</th>
-          <th>总token</th>
+          <th>总 Token</th>
         </tr>
       </thead>
       <tbody>
@@ -385,7 +387,7 @@ function UsageDetail({ row, close }: { row: UsageHistoryRow; close(): void }) {
         <SettingsRow title="请求次数">{formatCount(row.requests)}</SettingsRow>
         {(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const).map(
           (key, i) => (
-            <SettingsRow key={key} title={['输入token', '输出token', '缓存读取', '缓存写入'][i]}>
+            <SettingsRow key={key} title={['输入 Token', '输出 Token', '缓存读取', '缓存写入'][i]}>
               {formatCount(row.tokens?.[key])}
             </SettingsRow>
           ),

@@ -44,14 +44,15 @@ export function WallpaperVisibility(props: {
       ? (props.value.composition.darkVisibility ?? props.value.composition.visibility)
       : props.value.composition.visibility;
   return (
-    <SettingsRow title="壁纸可见度" description={`为保证文字清晰，可见度已限制在 ${limit}%`}>
+    <SettingsRow title="壁纸可见度" description={`为保证文字清晰，最高可设置为 ${limit}%`}>
       <div className="wallpaper-visibility">
         <Slider
           aria-label="壁纸可见度"
           min={0}
-          max={limit}
+          max={100}
+          marks={{ [limit]: `${limit}% 上限` }}
           value={Math.min(draft ?? stored, limit)}
-          onChange={(value) => setDraft(value)}
+          onChange={(value) => setDraft(Math.min(value, limit))}
           onChangeComplete={(value) => {
             const next = {
               ...props.value.composition,

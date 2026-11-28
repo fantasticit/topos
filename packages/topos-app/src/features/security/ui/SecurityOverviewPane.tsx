@@ -50,8 +50,8 @@ export function SecurityOverviewPane(props: {
           type="warning"
           showIcon
           data-full-access-warning
-          title="当前沙箱为完全访问"
-          description="工作区边界不限制文件与进程访问。审批规则和内核强制保护仍然生效，未获批准的敏感操作不会执行。"
+          title="当前文件访问范围为完全访问"
+          description="工作区边界不限制文件与进程访问。审批规则和文件访问保护仍然生效，未获批准的敏感操作不会执行。"
         />
       ) : null}
       <section className={styles.hero}>
@@ -65,7 +65,7 @@ export function SecurityOverviewPane(props: {
           <span>当前审批模式</span>
           <strong>{APPROVAL_MODE_LABELS[settings.mode]}</strong>
           <small>来源：{MODE_SOURCE_LABELS[settings.modeSource]}</small>
-          <small data-current-sandbox>当前沙箱：{sandboxModeLabelOf(props.sandboxMode)}</small>
+          <small data-current-sandbox>文件访问范围：{sandboxModeLabelOf(props.sandboxMode)}</small>
         </div>
         <Select
           aria-label="审批模式设置范围"
@@ -73,7 +73,7 @@ export function SecurityOverviewPane(props: {
           disabled={saving}
           onChange={setModeScope}
           options={[
-            { value: 'workspace', label: '当前工作区覆盖', disabled: !props.port.workspaceId },
+            { value: 'workspace', label: '当前工作区设置', disabled: !props.port.workspaceId },
             { value: 'user', label: '用户默认设置' },
           ]}
         />
@@ -105,13 +105,10 @@ export function SecurityOverviewPane(props: {
         <header className={styles.cardHeader}>
           <div>
             <Stack size={18} />
-            <strong>内核插件信任</strong>
+            <strong>插件权限</strong>
           </div>
-          <Tag>独立治理</Tag>
         </header>
-        <p>
-          插件代码信任与工具调用授权保持独立；安全中心统一展示审计，不会把代码信任转换成长期调用规则。
-        </p>
+        <p>插件自身的代码权限和它能调用的工具分开管理。允许插件运行不会自动批准工具调用。</p>
         <Button icon={<ArrowSquareOut size={14} />} onClick={props.onOpenPlugins}>
           打开插件配置
         </Button>

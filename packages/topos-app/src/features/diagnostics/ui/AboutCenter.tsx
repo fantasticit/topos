@@ -20,10 +20,10 @@ import { updateStatus } from '../model/online-update.js';
 import updateStyles from './online-update.module.css';
 import { LogPolicySection } from './LogPolicySection.js';
 import { CrashPreparationNotice } from './CrashPreparationNotice.js';
-import { Notice, ResourceState, SystemDialog } from './SystemPrimitives.js';
+import { ResourceState } from './SystemPrimitives.js';
 import styles from './system-settings.module.css';
 
-type AboutDialog = 'details' | 'components' | 'licenses' | 'locations' | 'diagnostics' | 'update';
+type AboutDialog = 'components' | 'licenses' | 'locations' | 'diagnostics' | 'update';
 function useNativeVersion() {
   const [version, setVersion] = useState<string>();
   useEffect(() => {
@@ -68,9 +68,6 @@ export function AboutCenter(props: SystemPageProps) {
             </p>
             <BrandRepositoryLink />
           </div>
-          <ActionButton size="small" onClick={() => setDialog('details')}>
-            版本与许可
-          </ActionButton>
         </div>
         <SettingsRow
           title="应用更新"
@@ -156,23 +153,6 @@ export function AboutCenter(props: SystemPageProps) {
           <ActionButton onClick={() => setDialog('licenses')}>查看许可</ActionButton>
         </SettingsRow>
       </SettingsGroup>
-      {props.visible && dialog === 'details' ? (
-        <SystemDialog title="版本与许可" onClose={close}>
-          <div className={styles.identity}>
-            <img src={appIcon} alt="" width={48} height={48} />
-            <strong>{BRAND_NAME}</strong>
-          </div>
-          <SettingsGroup title="版本信息">
-            <SettingsRow title="应用版本">{desktop ? version || '不可读取' : '网页版'}</SettingsRow>
-            <SettingsRow title="后台服务">{state.data?.hostVersion || '不可读取'}</SettingsRow>
-          </SettingsGroup>
-          <Notice>版本取当前应用与宿主的实际信息；组件详情和许可可分别核对。</Notice>
-          <div className={styles.actions}>
-            <ActionButton onClick={() => setDialog('components')}>运行组件</ActionButton>
-            <ActionButton onClick={() => setDialog('licenses')}>阅读许可</ActionButton>
-          </div>
-        </SystemDialog>
-      ) : null}
       {props.visible && dialog === 'components' ? (
         <ComponentVersionsDialog onClose={close} />
       ) : null}

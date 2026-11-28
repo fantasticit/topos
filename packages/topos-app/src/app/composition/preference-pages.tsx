@@ -36,7 +36,7 @@ function usePorts() {
 function GeneralPage(context: SettingsPageContext) {
   const { ports, call } = usePorts();
   return (
-    <div style={{ display: 'grid', gap: 'var(--space-settings-section)' }}>
+    <div style={{ display: 'grid', gap: 0 }}>
       <SettingsGroup title="本机使用">
         <SettingsRow
           title={ports?.displayName?.trim() || '本机用户'}

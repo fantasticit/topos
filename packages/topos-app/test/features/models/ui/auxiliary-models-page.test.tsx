@@ -72,6 +72,23 @@ it('未配置模型时可从页首进入供应商页，收藏只在底部管理'
   const sections = [...view.container.querySelectorAll('[data-settings-section]')];
   expect(sections.at(-1)?.getAttribute('data-settings-section')).toBe('favorites');
 });
+it('无可用模型时用途开关和连接检查均不能发起写入或调用', async () => {
+  const { view, run, call } = setup();
+  const card = view.container.querySelector<HTMLElement>(
+    '[data-settings-section="title-generation"]',
+  )!;
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith('auxiliary.route.get', { purpose: 'title-generation' }),
+  );
+  const enabled = within(card).getByRole('switch');
+  expect(enabled.hasAttribute('disabled')).toBe(true);
+  const check = within(card).getByRole('button');
+  expect(check.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(enabled);
+  fireEvent.click(check);
+  expect(run.mock.calls.some(([method]) => method === 'auxiliary.route.set')).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
 it('用途开关提交原修订，连接检查保留任务归属并在行内显示结果', async () => {
   const { view, run, call } = setup([model]);
   const card = view.container.querySelector<HTMLElement>(
