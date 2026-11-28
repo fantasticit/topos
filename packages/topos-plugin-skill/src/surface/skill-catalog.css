@@ -265,13 +265,7 @@
 }
 
 .skill-v6-page > section > div > header {
-  margin-bottom: 28px;
-}
-.skill-v6-page [data-introduction='true'] {
-  margin-bottom: 20px;
-}
-.skill-v6-page [data-introduction='true'] p {
-  line-height: 24px;
+  margin-bottom: 16px;
 }
 .skill-v6-page [data-kind='filter'] {
   overflow-x: auto;

@@ -115,14 +115,17 @@ export function AutomationPane(props: PaneProps) {
           <h1>自动化</h1>
           <span>共 {tasks.length} 条</span>
         </div>
-        <ActionButton
-          emphasis="primary"
-          icon={<Plus size={16} />}
-          data-automation-new
-          onClick={beginCreate}
-        >
-          新建自动化
-        </ActionButton>
+        {tasks.length === 0 ? null : (
+          <ActionButton
+            emphasis="primary"
+            className={styles.primaryAction!}
+            icon={<Plus size={14} strokeWidth={2.5} />}
+            data-automation-new
+            onClick={beginCreate}
+          >
+            新建自动化
+          </ActionButton>
+        )}
       </header>
       {port.error ? (
         <p role="alert">
@@ -138,6 +141,8 @@ export function AutomationPane(props: PaneProps) {
           <p>设置任务内容和执行时间，按计划自动运行。</p>
           <ActionButton
             emphasis="primary"
+            className={styles.primaryAction!}
+            data-automation-new
             icon={<Plus size={14} strokeWidth={2.5} />}
             onClick={beginCreate}
           >

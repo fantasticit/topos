@@ -318,3 +318,15 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* 主操作读取宿主的明暗语义角色，避免隔离根用品牌灰阶替代操作强调。 */
+.primaryAction:global(.ant-btn-primary):not(:disabled) {
+  background: hsl(var(--accent));
+  color: var(--action-foreground);
+}
+.primaryAction:global(.ant-btn-primary):not(:disabled):hover {
+  background: var(--action-hover);
+}
+.primaryAction:global(.ant-btn-primary):not(:disabled):active {
+  background: var(--action-active);
+}

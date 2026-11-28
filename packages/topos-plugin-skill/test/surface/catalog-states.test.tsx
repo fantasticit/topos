@@ -81,16 +81,21 @@ it('远程范围保持未连接，不回退本地列表', async () => {
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
 });
 
-it('顶部搜索常驻并实际筛选，切换范围不重复挂载选择器', async () => {
+it('展开搜索后实际筛选，Esc 清空后关闭并归还焦点', async () => {
   const mock = vi.fn(async () => ({ status: 'ready', items: [item] }));
   const page = view(mock);
+  const trigger = page.getByRole('button', { name: '搜索技能' });
+  fireEvent.click(trigger);
   const search = page.getByRole('searchbox');
   await waitFor(() =>
     expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1),
   );
   fireEvent.change(search, { target: { value: 'unmatched' } });
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
-  fireEvent.change(search, { target: { value: '' } });
+  fireEvent.keyDown(search, { key: 'Escape' });
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1);
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(document.activeElement).toBe(trigger);
+  expect(page.queryByRole('searchbox')).toBeNull();
   expect(page.getAllByRole('combobox', { name: '范围' })).toHaveLength(1);
 });
