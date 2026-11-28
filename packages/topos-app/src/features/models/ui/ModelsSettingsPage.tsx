@@ -206,10 +206,15 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <div className={styles.body}>
           {source === undefined ? (
             <div className={styles.empty}>
-              <p>尚未添加供应商</p>
+              <strong>尚未添加供应商</strong>
               <p className={styles.muted}>选择供应商并填写连接信息，即可使用模型。</p>
               <ProviderChoices
                 compact
+                onMore={() => {
+                  setInitialKind(undefined);
+                  setInitialApi(undefined);
+                  setCreating(true);
+                }}
                 providers={contributions.providers}
                 onProvider={(kind) => {
                   setInitialKind(kind);
@@ -222,16 +227,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                   setCreating(true);
                 }}
               />
-              <ActionButton
-                disabled={port.run === undefined}
-                onClick={() => {
-                  setInitialKind(undefined);
-                  setInitialApi(undefined);
-                  setCreating(true);
-                }}
-              >
-                添加供应商
-              </ActionButton>
             </div>
           ) : (
             <>

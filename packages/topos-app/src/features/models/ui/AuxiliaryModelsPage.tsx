@@ -72,7 +72,9 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           <SettingsRow title="用途模型">
             <SelectField
               label={`${purpose.title}模型`}
-              disabled={busy || !purpose.canConfigure || port.run === undefined}
+              disabled={
+                busy || !purpose.canConfigure || port.run === undefined || port.models.length === 0
+              }
               value={purpose.selection?.profileId ?? ''}
               onChange={(event) => {
                 const profileId = event.target.value;

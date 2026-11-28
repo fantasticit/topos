@@ -1,5 +1,9 @@
 import { Database, Plug } from 'lucide-react';
-import { PluginSettingsDirectory, TaskSettingsDirectory } from './SettingsDirectory.js';
+import {
+  PluginSettingsDirectory,
+  TaskSettingsPage,
+  TaskSettingsProvider,
+} from './SettingsDirectory.js';
 import { pluginConfigIdOf } from '@/features/capabilities/data/index.js';
 import { settingsTargetOf } from './settings-target.js';
 import { WorkspaceSettingsPage } from './workspace-settings-page.js';
@@ -206,14 +210,7 @@ export function AppSettings(props: AppSettingsProps) {
       group: 'data-security',
       order: 50,
       keywords: ['已归档', '任务导入', '自动归档', '任务状态浮窗', '自动操作'],
-      component: (context) => (
-        <TaskSettingsDirectory
-          items={directoryItems}
-          navigate={context.navigate}
-          call={props.storageCall}
-          visible={context.visible}
-        />
-      ),
+      component: TaskSettingsPage,
     },
   ]);
   const navSections = settingsNavOf(
@@ -234,86 +231,94 @@ export function AppSettings(props: AppSettingsProps) {
 
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
-    <PreferencePageProvider ports={props}>
-      <SystemSettingsProvider
-        loadStats={props.onLoadStats}
-        distributionLicenses={DISTRIBUTION_LICENSES}
-        enabled={open}
-        port={props.system}
-        renderSourceIcon={(sourceKey, name) => (
-          <ProviderSourceLogo sourceKey={sourceKey} name={name} />
-        )}
-        sources={systemSources}
-        tasks={systemTasks}
-        openTask={openSystemTask}
-      >
-        <ModelSettingsProvider
-          value={{
-            run: props.onModelAction,
-            models: props.models ?? [],
-            channels: props.modelChannels ?? [],
-            currentModelId: props.currentModelId ?? null,
-            purposeOptions: props.modelPurposeOptions,
-          }}
+    <TaskSettingsProvider
+      value={{
+        items: directoryItems,
+        call: props.storageCall,
+        connectionKey: props.storageConnectionKey,
+      }}
+    >
+      <PreferencePageProvider ports={props}>
+        <SystemSettingsProvider
+          loadStats={props.onLoadStats}
+          distributionLicenses={DISTRIBUTION_LICENSES}
+          enabled={open}
+          port={props.system}
+          renderSourceIcon={(sourceKey, name) => (
+            <ProviderSourceLogo sourceKey={sourceKey} name={name} />
+          )}
+          sources={systemSources}
+          tasks={systemTasks}
+          openTask={openSystemTask}
         >
-          <SettingsShell
-            open={open}
-            tab={pane}
-            section={settingsTargetOf(props.initialPane ?? 'user', props.initialSection).section}
-            nav={navSections}
-            pages={pages}
-            onPick={(tab, section) => {
-              if (tab === 'plugins') {
-                close();
-                props.dispatch({ type: 'route', route: 'plugins' });
-                return;
-              }
-              pick(tab);
-              props.dispatch({
-                type: 'open-settings',
-                pane: tab,
-                ...(section === undefined ? {} : { section }),
-              });
+          <ModelSettingsProvider
+            value={{
+              run: props.onModelAction,
+              models: props.models ?? [],
+              channels: props.modelChannels ?? [],
+              currentModelId: props.currentModelId ?? null,
+              purposeOptions: props.modelPurposeOptions,
             }}
-            onClose={close}
-            notice={notice}
-            renderPage={(tab) => (
-              <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
-            )}
-            retained={
-              <RetainedSettingsSurfaces
-                open={open}
-                nav={navSections}
-                pane={pane}
-                catalog={props.pluginCatalog ?? []}
-                platform={{
-                  ...props.pluginPlatform,
-                  navigation: {
-                    targets: navigation.targets,
-                    open(handle) {
-                      const pluginId = pluginConfigIdOf(handle);
-                      if (
-                        pluginId !== null &&
-                        props.pluginConfigs?.some((entry) => entry.pluginId === pluginId)
-                      ) {
-                        dispatch({
-                          type: 'open-plugin-config',
-                          pluginId,
-                          returnSettings: { pane, title: current?.title ?? '' },
-                        });
-                      } else {
-                        navigation.open(handle);
-                      }
+          >
+            <SettingsShell
+              open={open}
+              tab={pane}
+              section={settingsTargetOf(props.initialPane ?? 'user', props.initialSection).section}
+              nav={navSections}
+              pages={pages}
+              onPick={(tab, section) => {
+                if (tab === 'plugins') {
+                  close();
+                  props.dispatch({ type: 'route', route: 'plugins' });
+                  return;
+                }
+                pick(tab);
+                props.dispatch({
+                  type: 'open-settings',
+                  pane: tab,
+                  ...(section === undefined ? {} : { section }),
+                });
+              }}
+              onClose={close}
+              notice={notice}
+              renderPage={(tab) => (
+                <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
+              )}
+              retained={
+                <RetainedSettingsSurfaces
+                  open={open}
+                  nav={navSections}
+                  pane={pane}
+                  catalog={props.pluginCatalog ?? []}
+                  platform={{
+                    ...props.pluginPlatform,
+                    navigation: {
+                      targets: navigation.targets,
+                      open(handle) {
+                        const pluginId = pluginConfigIdOf(handle);
+                        if (
+                          pluginId !== null &&
+                          props.pluginConfigs?.some((entry) => entry.pluginId === pluginId)
+                        ) {
+                          dispatch({
+                            type: 'open-plugin-config',
+                            pluginId,
+                            returnSettings: { pane, title: current?.title ?? '' },
+                          });
+                        } else {
+                          navigation.open(handle);
+                        }
+                      },
                     },
-                  },
-                }}
-                onDismiss={close}
-              />
-            }
-          />
-        </ModelSettingsProvider>
-      </SystemSettingsProvider>
-    </PreferencePageProvider>
+                  }}
+                  onDismiss={close}
+                />
+              }
+            />
+          </ModelSettingsProvider>
+        </SystemSettingsProvider>
+      </PreferencePageProvider>
+    </TaskSettingsProvider>
   );
 }
 

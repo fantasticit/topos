@@ -293,7 +293,11 @@
 }
 .repository a {
   overflow-wrap: anywhere;
-  color: hsl(var(--tone-blue));
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.repository a:hover {
+  text-decoration: underline;
 }
 .repository a:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -331,4 +335,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 28px;
+}
+
+.advanced {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.scopeTab[aria-selected='true'] {
+  background: var(--surface-row-selected);
+  color: var(--text-primary);
+  font-weight: 600;
 }

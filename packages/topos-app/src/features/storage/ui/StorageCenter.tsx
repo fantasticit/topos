@@ -1,82 +1,65 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Progress } from 'antd';
 import { RefreshCw as ArrowsClockwise } from '@topos/ui/icons.js';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
-import {
-  formatBytes,
-  type StoragePort,
-  type StoragePreferences,
-  type StorageUsage,
-  type StorageDirectories,
-} from '../model/types.js';
+import { formatBytes, type StoragePort, type StoragePreferences } from '../model/types.js';
 import { StorageDirectoriesSection } from './StorageDirectoriesSection.js';
 import { ArchivePolicySection } from './ArchivePolicySection.js';
 import { HistoryMaintenanceSection } from './HistoryMaintenanceSection.js';
 import { CacheManagementSection } from './CacheManagementSection.js';
 import styles from './storage.module.css';
+import { useStorageRead } from './use-storage-read.js';
 
 export function StorageCenter(props: SettingsPageContext & { port: StoragePort | undefined }) {
-  const [directories, setDirectories] = useState<StorageDirectories>();
-  const [prefs, setPrefs] = useState<StoragePreferences>();
-  const [failure, setFailure] = useState('');
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (!props.visible || !props.port) {
-      return;
-    }
-    let active = true;
-    setFailure('');
-    void Promise.all([props.port.preferences(), props.port.directories?.()])
-      .then(([value, locations]) => {
-        if (active) {
-          setPrefs(value);
-          setDirectories(locations);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setFailure('存储设置无法读取，请检查后台服务连接后重试。');
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [props.port, props.visible, revision]);
+  const preferences = useStorageRead(props.port, 'preferences', props.visible);
+  const directories = useStorageRead(props.port, 'directories', props.visible);
+  const prefs = preferences.value;
   if (!props.port) {
     return <p role="status">尚未连接后台服务。连接后可管理本机目录和任务历史。</p>;
   }
-  if (failure) {
-    return (
-      <div role="alert">
-        <p>{failure}</p>
-        <ActionButton onClick={() => setRevision((value) => value + 1)}>重新加载</ActionButton>
-      </div>
-    );
-  }
-  if (!prefs) {
-    return <WaitSkeleton label="正在读取存储设置" rows={8} />;
-  }
   return (
     <div className={styles.page}>
-      <StorageDirectoriesSection
-        port={props.port}
-        preferences={prefs}
-        directories={directories}
-        saved={setPrefs}
-        setDirty={props.setDirty}
-      />
+      {preferences.error || directories.error ? (
+        <div role="alert">
+          <p>目录设置读取失败，请检查后台服务连接后重试。</p>
+          <ActionButton
+            onClick={() => {
+              preferences.retry();
+              directories.retry();
+            }}
+          >
+            重试
+          </ActionButton>
+        </div>
+      ) : null}
+      {preferences.loading || directories.loading ? (
+        <WaitSkeleton label="正在读取目录设置" rows={3} />
+      ) : null}
+      {prefs && !directories.loading && !directories.error ? (
+        <StorageDirectoriesSection
+          port={props.port}
+          preferences={prefs}
+          directories={directories.value}
+          saved={preferences.saved}
+          setDirty={props.setDirty}
+        />
+      ) : null}
       <StorageUsageSection port={props.port} visible={props.visible} preferences={prefs} />
       <CacheManagementSection port={props.port} />
-      <ArchivePolicySection port={props.port} preferences={prefs} saved={setPrefs} />
+      {prefs ? (
+        <ArchivePolicySection port={props.port} preferences={prefs} saved={preferences.saved} />
+      ) : null}
       <HistoryMaintenanceSection port={props.port} visible={props.visible} />
-      <WarningSection
-        port={props.port}
-        preferences={prefs}
-        saved={setPrefs}
-        setDirty={props.setDirty}
-      />
+      {prefs ? (
+        <WarningSection
+          port={props.port}
+          preferences={prefs}
+          saved={preferences.saved}
+          setDirty={props.setDirty}
+        />
+      ) : null}
     </div>
   );
 }
@@ -87,43 +70,15 @@ function StorageUsageSection({
 }: {
   port: StoragePort;
   visible: boolean;
-  preferences: StoragePreferences;
+  preferences: StoragePreferences | undefined;
 }) {
-  const [usage, setUsage] = useState<StorageUsage>();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-  useEffect(() => {
-    if (!visible) {
-      return;
-    }
-    let active = true;
-    setBusy(true);
-    setError('');
-    void port
-      .usage()
-      .then((value) => {
-        if (active) {
-          setUsage(value);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setError('存储占用无法读取，请检查文件权限后刷新。');
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setBusy(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [port, refresh, visible]);
+  const state = useStorageRead(port, 'usage', visible);
+  const usage = state.value;
+  const busy = state.loading;
   const parts = usage?.parts;
-  const threshold = preferences.historyWarning.thresholdBytes;
+  const threshold = preferences?.historyWarning.thresholdBytes;
   const warning =
+    preferences !== undefined &&
     !preferences.historyWarning.muted &&
     threshold !== undefined &&
     parts !== null &&
@@ -171,7 +126,7 @@ function StorageUsageSection({
         <ActionButton
           icon={<ArrowsClockwise size={14} aria-hidden="true" />}
           loading={busy}
-          onClick={() => setRefresh((value) => value + 1)}
+          onClick={state.retry}
         >
           刷新存储占用
         </ActionButton>
@@ -187,7 +142,8 @@ function StorageUsageSection({
       {warning ? (
         <p role="status">任务历史已达到提醒阈值。可在下方扫描历史，核对后再决定清理内容。</p>
       ) : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {busy ? <WaitSkeleton label="正在读取存储占用" rows={2} /> : null}
+      {state.error ? <p role="alert">存储占用读取失败，请检查后台服务连接后刷新。</p> : null}
     </section>
   );
 }

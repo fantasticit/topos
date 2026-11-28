@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { ActionButton } from '@topos/ui/v6.js';
-import type { StoragePort, StoragePreferences } from '../model/types.js';
+import type { StoragePort } from '../model/types.js';
+import { useStorageRead } from './use-storage-read.js';
 import { ArchivePolicySection } from './ArchivePolicySection.js';
 
 /** 与存储页共用同一偏好版本与写入端口。 */
@@ -11,45 +12,21 @@ export function TaskArchiveSettings({
   port: StoragePort | undefined;
   visible: boolean;
 }) {
-  const [preferences, setPreferences] = useState<StoragePreferences>();
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!port || !visible) {
-      return;
-    }
-    let active = true;
-    setError(false);
-    void port.preferences().then(
-      (value) => {
-        if (active) {
-          setPreferences(value);
-        }
-      },
-      () => {
-        if (active) {
-          setError(true);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [port, visible, retry]);
+  const state = useStorageRead(port, 'preferences', visible);
   if (!port) {
     return <p role="status">连接后台服务后可设置自动归档。</p>;
   }
-  if (error) {
+  if (state.error) {
     return (
       <div role="alert">
-        自动归档设置无法读取。
-        <ActionButton onClick={() => setRetry((value) => value + 1)}>重试</ActionButton>
+        自动归档设置读取失败，请检查后台服务连接后重试。
+        <ActionButton onClick={state.retry}>重试</ActionButton>
       </div>
     );
   }
-  return preferences ? (
-    <ArchivePolicySection port={port} preferences={preferences} saved={setPreferences} />
+  return state.value ? (
+    <ArchivePolicySection port={port} preferences={state.value} saved={state.saved} />
   ) : (
-    <p role="status">正在读取归档设置…</p>
+    <WaitSkeleton label="正在读取归档设置" rows={3} />
   );
 }

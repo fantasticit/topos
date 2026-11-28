@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 36px;
+  gap: 0;
   width: 100%;
   align-content: start;
   min-width: 0;
@@ -175,4 +175,24 @@
   .toolHeading > :global(.ant-select) {
     width: 100%;
   }
+}
+
+.toolFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 380px);
+  flex: none;
+}
+.toolFilters > * {
+  flex: 1;
+  min-width: 160px;
+}
+
+.toolRows {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  overflow: hidden;
 }

@@ -1,7 +1,7 @@
 .center {
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 0;
 }
 
 .section {

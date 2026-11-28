@@ -9,6 +9,7 @@ export function ProviderChoices(props: {
   onProvider(kind: string): void;
   onApi(id: string): void;
   compact?: boolean;
+  onMore?: () => void;
 }) {
   const contributed = props.providers.filter((one) => one.available);
   const presets = presetProviders().filter(
@@ -34,6 +35,9 @@ export function ProviderChoices(props: {
           {providerShortName(one)}
         </ActionButton>
       ))}
+      {props.compact && props.onMore ? (
+        <ActionButton onClick={props.onMore}>更多供应商…</ActionButton>
+      ) : null}
       {props.compact ? null : (
         <ActionButton icon={<Plug size={20} />} onClick={() => props.onApi('custom')}>
           自定义 API

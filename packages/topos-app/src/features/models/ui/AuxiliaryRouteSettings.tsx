@@ -108,6 +108,16 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
         ),
     )
     .map((model) => ({ value: model.id, label: model.displayName }));
+  const unavailable = !route || busy || !run || options.length === 0;
+  const validSelection = options.some((one) => one.value === route?.value.profileIds[0]);
+  let checkDescription = '执行一次真实低成本请求，产生独立用量。';
+  if (options.length === 0) {
+    checkDescription = '请先添加模型供应商。';
+  } else if (!request.session?.ref.sessionId) {
+    checkDescription = '请先打开一个任务，再执行真实连接检查。';
+  } else if (!route?.value.enabled || !validSelection) {
+    checkDescription = '请先启用此用途并选择可用模型。';
+  }
   return (
     <SettingsGroup
       id={props.purpose}
@@ -122,7 +132,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
         <Switch
           aria-label={`启用${title}`}
           checked={route?.value.enabled ?? false}
-          disabled={!route || busy}
+          disabled={unavailable}
           onChange={(enabled) => void save({ ...route!.value, enabled })}
         />
       </SettingsRow>
@@ -132,25 +142,24 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
       >
         <Select
           mode="multiple"
+          placeholder="选择模型"
           maxCount={3}
           aria-label={`${title}模型`}
           style={{ width: 280, maxWidth: '100%' }}
           value={route?.value.profileIds ?? []}
           options={options}
-          disabled={!route || busy}
+          disabled={unavailable}
           onChange={(profileIds) => void save({ ...route!.value, profileIds })}
         />
       </SettingsRow>
-      <SettingsRow
-        title={t('检查连接')}
-        description={
-          request.session?.ref.sessionId
-            ? '执行一次真实低成本请求，产生独立用量。'
-            : '请先打开一个任务，再执行真实连接检查。'
-        }
-      >
+      <SettingsRow title={t('检查连接')} description={checkDescription}>
         <Button
-          disabled={busy || !route?.value.profileIds.length || !request.session?.ref.sessionId}
+          disabled={
+            unavailable ||
+            !route?.value.enabled ||
+            !validSelection ||
+            !request.session?.ref.sessionId
+          }
           onClick={() => void check()}
         >
           检查连接

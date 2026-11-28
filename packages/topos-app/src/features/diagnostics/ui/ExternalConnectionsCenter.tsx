@@ -171,6 +171,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
         <div role="tablist" aria-label="共享任务范围" className={styles.actions}>
           <ActionButton
             role="tab"
+            className={styles.scopeTab ?? ''}
             aria-selected={scope === 'owned'}
             onClick={() => setScope('owned')}
           >
@@ -178,6 +179,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
           </ActionButton>
           <ActionButton
             role="tab"
+            className={styles.scopeTab ?? ''}
             aria-selected={scope === 'joined'}
             onClick={() => setScope('joined')}
           >
@@ -203,7 +205,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
         ) : null}
       </SettingsGroup>
       {!shared || scope === 'owned' ? (
-        <>
+        <div className={styles.advanced}>
           <ActionButton
             emphasis="tool"
             aria-expanded={advanced}
@@ -212,7 +214,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
             高级：本机访问范围
           </ActionButton>
           {advanced ? <LocalConnectionOptions {...props} /> : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

@@ -4,9 +4,9 @@ import {
   subscribeLocale,
   resolveInterfaceLocale,
 } from '@/shared/i18n/locale.js';
-import { Select, Spin } from 'antd';
+import { Spin } from 'antd';
 import { useEffect, useSyncExternalStore } from 'react';
-import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import { SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,
   type PreferenceCall,
@@ -35,22 +35,23 @@ export function LocaleSettings(props: { call: PreferenceCall; visible: boolean }
         title={t('显示语言')}
         description="当前版本仅支持简体中文；显示语言与回答语言分别保存。"
       >
-        <Select
-          aria-label={t('显示语言')}
+        <SelectField
+          label={t('显示语言')}
           value={resolveInterfaceLocale(resource.value?.effectiveLocale)}
           disabled={!resource.value || resource.saving}
-          options={[{ value: 'zh-CN', label: t('简体中文') }]}
-          onChange={(requested) =>
+          onChange={(event) =>
             void resource
               .execute(() =>
                 props.call('locale.preferences.set', {
-                  requested,
+                  requested: event.target.value,
                   expectedRevision: resource.value!.revision,
                 }),
               )
               .catch(() => undefined)
           }
-        />
+        >
+          <option value="zh-CN">{t('简体中文')}</option>
+        </SelectField>
       </SettingsRow>
       {resource.loading ? <Spin /> : null}
       {resource.error ? <p role="alert">{resource.error}</p> : null}

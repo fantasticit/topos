@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Select } from 'antd';
+import { Input, Select } from 'antd';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { FileText, FilePlus, FilePen, FolderSearch, Search, Terminal, Wrench } from 'lucide-react';
-import { CollectionShell, ActionButton, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { ActionButton, SettingsRow, Switch } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,
   type PreferenceCall,
@@ -69,68 +70,77 @@ export function BuiltinToolsCenter(props: {
         <div>
           <p>设置个人默认值，或为当前工作区单独配置。修改从下一次运行开始生效。</p>
         </div>
-        <Select
-          aria-label="设置范围"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'user', label: '个人默认' },
-            { value: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
-          ]}
-        />
-      </div>
-      <CollectionShell
-        title="内置工具"
-        headingPresentation="hidden"
-        searchPresentation="field"
-        query={query}
-        onQuery={setQuery}
-        status={status}
-        layout="rows"
-        empty={{ title: props.workspaceId ? '当前没有可配置的内置工具' : '请先打开工作区' }}
-        error={{ message: resource.error, retry: () => void resource.refresh() }}
-      >
-        {resource.value?.commandUnavailableReason ? (
-          <p className={styles.muted}>命令执行环境不可用，请在权限与执行设置中检查运行环境。</p>
-        ) : null}
-        <div className={styles.toolRows}>
-          {items.map((item) => (
-            <SettingsRow
-              key={item.key}
-              title={
-                <span className={styles.toolTitle}>
-                  <item.Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-                  {item.title}
-                </span>
-              }
-              description={
-                <>
-                  <span>{item.description}</span>
-                  {item.requestedEnabled && !item.effectiveEnabled ? (
-                    <span className={styles.muted}>依赖的工具未启用</span>
-                  ) : null}
-                </>
-              }
-            >
-              {item.source !== 'default' ? (
-                <ActionButton
-                  emphasis="tool"
-                  disabled={resource.saving || !item.configurable}
-                  onClick={() => void save(item.key, null).catch(() => undefined)}
-                >
-                  恢复默认
-                </ActionButton>
-              ) : null}
-              <Switch
-                aria-label={item.title}
-                checked={item.requestedEnabled}
-                disabled={resource.saving || !item.configurable}
-                onChange={(enabled) => void save(item.key, enabled).catch(() => undefined)}
-              />
-            </SettingsRow>
-          ))}
+        <div className={styles.toolFilters}>
+          <Input
+            type="search"
+            aria-label="搜索工具"
+            placeholder="搜索工具"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Select
+            aria-label="设置范围"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'user', label: '个人默认' },
+              { value: 'workspace', label: '当前工作区', disabled: !props.workspaceId },
+            ]}
+          />
         </div>
-      </CollectionShell>
+      </div>
+      {status === 'loading' ? <WaitSkeleton label="正在读取工具" rows={4} /> : null}
+      {status === 'error' ? (
+        <div role="alert">
+          {resource.error}
+          <ActionButton onClick={() => void resource.refresh()}>重试</ActionButton>
+        </div>
+      ) : null}
+      {status === 'empty' ? (
+        <p role="status">{props.workspaceId ? '当前没有可配置的内置工具' : '请先打开工作区'}</p>
+      ) : null}
+      {status === 'no-results' ? <p role="status">没有匹配的工具，请调整搜索条件。</p> : null}
+      {resource.value?.commandUnavailableReason ? (
+        <p className={styles.muted}>命令执行环境不可用，请在权限与执行设置中检查运行环境。</p>
+      ) : null}
+      <div className={styles.toolRows} hidden={items.length === 0}>
+        {items.map((item) => (
+          <SettingsRow
+            key={item.key}
+            title={
+              <span className={styles.toolTitle}>
+                <item.Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                {item.title}
+              </span>
+            }
+            description={
+              <>
+                <span>{item.description}</span>
+                {item.requestedEnabled && !item.effectiveEnabled ? (
+                  <span className={styles.muted}>依赖的工具未启用</span>
+                ) : null}
+              </>
+            }
+          >
+            {item.source !== 'default' ? (
+              <ActionButton
+                emphasis="tool"
+                disabled={resource.saving || !item.configurable}
+                onClick={() => void save(item.key, null).catch(() => undefined)}
+              >
+                恢复默认
+              </ActionButton>
+            ) : null}
+            <Switch
+              aria-label={item.title}
+              checked={item.requestedEnabled}
+              disabled={resource.saving || !item.configurable}
+              onChange={(enabled) => void save(item.key, enabled).catch(() => undefined)}
+            />
+          </SettingsRow>
+        ))}
+      </div>
+
       {props.onExternalTools ? (
         <ActionButton onClick={props.onExternalTools}>管理外部工具连接</ActionButton>
       ) : null}
