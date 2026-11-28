@@ -23,6 +23,6 @@ export async function mountPluginSurface(element: HTMLElement, client: PluginSur
       scheme={appearance.appearance?.scheme === 'dark' ? 'dark' : 'light'}
     />,
   );
-  await client.report({ height: 440 });
+
   return () => root.unmount();
 }

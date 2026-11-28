@@ -109,13 +109,11 @@
           "id": "document-workshop",
           "title": "文档制作",
           "icon": "file-text",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-overlay",
+          "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/document-workshop.js",
-          "order": 440,
-          "visibleWhen": "always"
+          "entry": "dist/surface-app/document-workshop.js"
         }
       ],
       "appActions": [],

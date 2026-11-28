@@ -46,7 +46,6 @@ export function MailDraft({ client, workspaceId }: Scope) {
   return (
     <>
       <header className={styles.header}>
-        <h2>邮件草稿</h2>
         <Button
           disabled={operation.pending}
           onClick={() => {

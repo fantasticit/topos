@@ -146,13 +146,12 @@
           "id": "git-review",
           "title": "改动审查",
           "icon": "git-branch",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-tab",
+          "layout": "page",
           "lifecycle": "runtime",
           "execution": "embedded",
           "entry": "dist/surface-app/git-review.js",
-          "order": 410,
-          "visibleWhen": "always"
+          "order": 410
         },
         {
           "id": "workspace-development",

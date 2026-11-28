@@ -407,3 +407,22 @@
 .form [data-composer-model='true'] {
   max-width: 210px;
 }
+
+.contextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-xs);
+}
+.contextTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}

@@ -21,14 +21,14 @@ export function ComposerWorkspace(props: {
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   onSelect: (workspaceId: string) => void;
-  onCreate?: (workspaceId: string, root?: string) => void;
+  onCreate?: ((workspaceId: string, root?: string) => void) | undefined;
   /**
    * 在系统文件管理器里打开这个工作区的文件夹。**不给即不显示入口。**
    *
    * 与下面那条「打开本地文件夹」不是一回事，两者容易混：那一条是**挑一个目录来
    * 新建工作区**，这一枚是**去看一个已有工作区的目录**。
    */
-  onReveal?: (workspaceId: string) => void;
+  onReveal?: ((workspaceId: string) => void) | undefined;
 }) {
   // 同 `CreateWorkspaceModal`：挑目录由装配点交下来，没有 provider 时退回原生那一条。
   const provided = useFolderPicker();

@@ -132,7 +132,7 @@ function ComposerPopoverAddon(props: {
   // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
   return (
     <Popover
-      trigger="click"
+      trigger={report.progress === undefined ? 'click' : ['hover', 'focus', 'click']}
       placement="topRight"
       open={open && visible}
       onOpenChange={(next) => {
@@ -167,7 +167,9 @@ function ComposerPopoverAddon(props: {
           )
         }
       >
-        {report.caption}
+        {report.progress === undefined ? null : '本任务 · '}
+        {report.caption ?? surface.title}
+        {report.progress === undefined ? null : ` ${String(Math.round(report.progress * 100))}%`}
       </Button>
     </Popover>
   );

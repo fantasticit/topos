@@ -12,17 +12,21 @@ function fixture() {
     },
   };
   let phase = 'idle';
+  let activeInputId: string | undefined;
+  let cancellations = 0;
   let outcome: PlatformInputOutcome = { seen: true, settled: false, text: '', attachments: [] };
   const agent = {
-    session: () => ({ workspaceId: 'w', phase, hasPendingInput: false }),
+    session: () => ({ workspaceId: 'w', phase, activeInputId, hasPendingInput: false }),
     listPending: () => [],
     submit: async (input: { inputId?: string }) => {
       inputs.push(input);
+      activeInputId = input.inputId;
       phase = 'running';
       outcome = { seen: true, settled: false, text: '', attachments: [] };
     },
     readInputOutcome: async () => outcome,
     cancel: () => {
+      cancellations++;
       phase = 'idle';
     },
   } as unknown as PluginAgentAccess;
@@ -30,6 +34,10 @@ function fixture() {
   return {
     controller,
     inputs,
+    cancelled: () => cancellations,
+    ordinaryInput: () => {
+      activeInputId = 'ordinary';
+    },
     read: () => saved!,
     idle: () => {
       phase = 'idle';
@@ -115,4 +123,38 @@ it('普通正文不判完成，缺少结构化裁决后保持暂停', async () =
   expect(f.read().status).toBe('paused');
   expect(f.read().reason).toBe('verdict-missing');
   expect(f.inputs).toHaveLength(1);
+});
+
+it('用户完成目标后不再追加轮次，迟到裁决不能重新激活目标', async () => {
+  const f = fixture();
+  const active = await f.controller.set({
+    objective: '核对资料',
+    maxTurns: null,
+    maxTokens: null,
+    expectedRevision: 0,
+  });
+  await f.controller.complete();
+  expect(f.read().status).toBe('completed');
+  expect(f.cancelled()).toBe(1);
+  f.settle();
+  await f.controller.tick();
+  expect(f.inputs).toHaveLength(1);
+  await expect(
+    f.controller.verdict(active!.lastInputId!, 'continue', active!.generation),
+  ).rejects.toThrow();
+  expect(f.read().status).toBe('completed');
+});
+
+it('完成目标不取消同一任务中后续的普通输入', async () => {
+  const f = fixture();
+  await f.controller.set({
+    objective: '核对资料',
+    maxTurns: null,
+    maxTokens: null,
+    expectedRevision: 0,
+  });
+  f.ordinaryInput();
+  await f.controller.complete();
+  expect(f.read().status).toBe('completed');
+  expect(f.cancelled()).toBe(0);
 });

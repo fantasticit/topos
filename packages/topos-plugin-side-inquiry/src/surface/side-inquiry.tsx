@@ -42,7 +42,6 @@ export function SideInquiry({ client, workspaceId, sessionId }: Scope) {
   return (
     <>
       <header className={styles.header}>
-        <h2>侧边追问</h2>
         <Button
           disabled={operation.pending}
           onClick={() => {

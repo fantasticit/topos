@@ -49,9 +49,19 @@ it('任务工作面从真实上下文启动、明确授权导航，停止撤销�
     }
     return { ready, authorized };
   });
-  render(<BrowserTask client={{ call, callControl } as unknown as PluginSurfaceClient} />);
+  render(
+    <BrowserTask
+      client={
+        {
+          call,
+          callControl,
+          report: vi.fn(async () => undefined),
+        } as unknown as PluginSurfaceClient
+      }
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: '打开独立浏览器' }));
-  const navigate = screen.getByRole('button', { name: '允许并打开' });
+  const navigate = await screen.findByRole('button', { name: '允许并打开' });
   fireEvent.change(screen.getByRole('textbox', { name: '页面地址' }), {
     target: { value: 'http://127.0.0.1/project' },
   });

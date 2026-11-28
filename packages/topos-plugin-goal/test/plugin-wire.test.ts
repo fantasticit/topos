@@ -34,7 +34,7 @@ it('真实插件入口登记控制与后台，持久目标可读，关闭后不�
     expect(contributions.get('surface:goal-controls')).toMatchObject({
       entry: 'dist/surface-app/embedded.js',
       export: 'mountPluginSurface',
-      definition: { slot: 'composer-addon', layout: 'popover' },
+      definition: { slot: 'composer-addon', layout: 'inline' },
     });
     const control = contributions.get('control:goal.set') as PluginControlContribution;
     const context = {
@@ -63,6 +63,11 @@ it('真实插件入口登记控制与后台，持久目标可读，关闭后不�
     const handle = await background.start(context);
     const read = await control.handle(context, 'goal.read', { workspaceId: 'w', sessionId: 's' });
     expect(read).toMatchObject({ status: 'paused', reason: 'restart-review' });
+    const complete = contributions.get('control:goal.complete') as PluginControlContribution;
+    await complete.handle(context, 'goal.complete', { workspaceId: 'w', sessionId: 's' });
+    expect(
+      await control.handle(context, 'goal.read', { workspaceId: 'w', sessionId: 's' }),
+    ).toMatchObject({ status: 'completed' });
     await handle.close();
     expect(submitted).toBe(1);
     expect(contributions.has('tool:goal_status')).toBe(true);

@@ -117,3 +117,27 @@ it('路由可贡献设置页入口，拒绝其他槽及不安全的目标标识'
     parseToposPluginManifest(manifestWith({ ...route, settingsEntry: '../options' })),
   ).toThrow();
 });
+
+it('会话顶部扩展与独立工具顺序从清单贯穿解析', () => {
+  const banner = parseToposPluginManifest(manifestWith({ ...ADDON, composerPlacement: 'header' }));
+  expect(banner.declares.surfaces[0]?.composerPlacement).toBe('header');
+  const tool = parseToposPluginManifest(
+    manifestWith({ ...ADDON, slot: 'conversation-tab', layout: 'page', order: 40 }),
+  );
+  expect(tool.declares.surfaces[0]?.order).toBe(40);
+  expect(
+    parseToposPluginManifest(
+      manifestWith({
+        ...ADDON,
+        slot: 'conversation-tab',
+        layout: 'page',
+        visibleWhen: 'when-active',
+      }),
+    ).declares.surfaces[0]?.visibleWhen,
+  ).toBe('when-active');
+  expect(() =>
+    parseToposPluginManifest(
+      manifestWith({ ...ADDON, slot: 'conversation-tab', layout: 'page', order: -1 }),
+    ),
+  ).toThrow();
+});

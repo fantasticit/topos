@@ -1,29 +1,45 @@
 .goal-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  padding: 8px 20px;
   color: hsl(var(--foreground));
-  background: hsl(var(--card));
   font-family: var(--font);
-  font-size: var(--fs-settings-label);
+  font-size: var(--fs-sm);
 }
 .goal-panel p {
   margin: 0;
   line-height: 1.6;
 }
+.goal-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.goal-objective {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 680px;
+  padding-block: 8px;
+}
 .goal-panel label {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
 }
 .goal-notice {
   color: hsl(var(--muted-foreground));
-  font-size: var(--fs-settings-hint);
+  font-size: var(--fs-xs);
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .goal-panel {
-    padding: 12px;
+    padding: 8px 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

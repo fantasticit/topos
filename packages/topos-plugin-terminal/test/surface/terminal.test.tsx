@@ -22,7 +22,9 @@ it('输入与中断绑定当前任务和终端代，不重复启动', async () =
   });
   render(
     <TerminalPane
-      client={{ callControl } as unknown as PluginSurfaceClient}
+      client={
+        { callControl, report: vi.fn(async () => undefined) } as unknown as PluginSurfaceClient
+      }
       workspaceId="workspace"
       workspaceName="研发"
       sessionId="session"

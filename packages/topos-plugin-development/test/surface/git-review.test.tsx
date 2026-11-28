@@ -20,7 +20,9 @@ it('暂存动作携带已审阅快照和显式文件选择', async () => {
   }));
   render(
     <GitReview
-      client={{ callControl } as unknown as PluginSurfaceClient}
+      client={
+        { callControl, report: vi.fn(async () => undefined) } as unknown as PluginSurfaceClient
+      }
       workspaceId="workspace"
       workspaceName="研发"
       sessionId="task"
