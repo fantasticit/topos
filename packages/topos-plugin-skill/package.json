@@ -215,6 +215,7 @@
     "network": {
       "hosts": [
         "api.skillhub.cn",
+        "skillhub-1388575217.cos.accelerate.myqcloud.com",
         "clawhub.ai"
       ]
     }

@@ -47,7 +47,7 @@ describe('插件出网权限与有界响应', () => {
           }),
       ),
     );
-    await expect(port.fetch({ url })).rejects.toMatchObject({ code: 'NETWORK_HOST_DENIED' });
+    await expect(port.fetch({ url })).rejects.toMatchObject({ code: 'NETWORK_REDIRECT_BLOCKED' });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it('请求全程超时包含响应体读取', async () => {

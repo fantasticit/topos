@@ -118,6 +118,12 @@ async function fetchHub(context: PluginControlContext, request: PluginNetworkReq
     return await context.network!.fetch(request);
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
+    if (code === 'NETWORK_REDIRECT_BLOCKED' && !context.signal?.aborted) {
+      throw new ControlError(
+        code,
+        '下载地址不在允许范围内。请联系来源维护者确认下载地址，或使用其他可信来源。',
+      );
+    }
     if (
       context.signal?.aborted ||
       [

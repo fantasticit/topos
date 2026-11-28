@@ -42,7 +42,7 @@ export function networkHost(value: string): string {
   }
   return parsed.host;
 }
-function destination(raw: string, hosts: Set<string>): URL {
+function destination(raw: string, hosts: Set<string>, deniedCode = 'NETWORK_HOST_DENIED'): URL {
   const url = new URL(raw);
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (
@@ -55,7 +55,7 @@ function destination(raw: string, hosts: Set<string>): URL {
   if (!hosts.has(url.host)) {
     throw Object.assign(
       new PluginPortError(
-        'NETWORK_HOST_DENIED',
+        deniedCode,
         `来源域名 ${url.host} 未获得访问授权。请确认来源可信后授权并重试。`,
       ),
       { host: url.host },
@@ -170,7 +170,7 @@ async function follow(
     if (location === null) {
       return failure('NETWORK_REDIRECT_INVALID', '来源返回了无效重定向');
     }
-    const next = destination(new URL(location, url).href, hosts);
+    const next = destination(new URL(location, url).href, hosts, 'NETWORK_REDIRECT_BLOCKED');
     if (next.origin !== url.origin) {
       delete headers.authorization;
     }
