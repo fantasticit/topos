@@ -279,14 +279,6 @@
   display: none;
 }
 
-.preferences {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-subtle);
-}
-
 .empty {
   display: flex;
   flex: 1;

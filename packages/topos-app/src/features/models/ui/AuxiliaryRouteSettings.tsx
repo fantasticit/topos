@@ -110,6 +110,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
     .map((model) => ({ value: model.id, label: model.displayName }));
   return (
     <SettingsGroup
+      id={props.purpose}
       title={title}
       description={
         props.purpose === 'title-generation'
@@ -117,7 +118,6 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           : '默认关闭；建议只填入草稿，不自动发送。'
       }
     >
-      {error ? <p role="alert">{error}</p> : null}
       <SettingsRow title={t('启用')} description="保存此选项不会立即发起模型请求。">
         <Switch
           aria-label={`启用${title}`}
@@ -155,6 +155,8 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
         >
           检查连接
         </Button>
+        {error ? <p role="alert">{error}</p> : null}
+        {status ? <p role="status">{status}</p> : null}
         {requestId ? (
           <Button
             onClick={() =>
@@ -167,7 +169,6 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           </Button>
         ) : null}
       </SettingsRow>
-      <p role="status">{status}</p>
     </SettingsGroup>
   );
 }

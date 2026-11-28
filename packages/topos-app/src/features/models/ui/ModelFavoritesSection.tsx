@@ -77,6 +77,7 @@ export function ModelFavoritesSection() {
   };
   return (
     <SettingsGroup
+      id="favorites"
       title="收藏模型"
       description="收藏绑定当前模型与来源。参数保存在本机，暂不自动应用到对话。"
     >

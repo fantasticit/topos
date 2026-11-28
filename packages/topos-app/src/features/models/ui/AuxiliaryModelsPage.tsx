@@ -1,3 +1,4 @@
+import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { AuxiliaryRouteSettings } from './AuxiliaryRouteSettings.js';
 import { useEffect, useState } from 'react';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
@@ -43,6 +44,13 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
   );
   return (
     <div className={styles.page}>
+      <p className={styles.hint}>用于在后台处理任务标题、下一步建议等辅助用途。</p>
+      {port.models.length === 0 ? (
+        <div role="status">
+          <p>尚未配置模型，请先添加模型供应商。</p>
+          <ActionButton onClick={() => props.navigate('model')}>先添加模型供应商</ActionButton>
+        </div>
+      ) : null}
       <AuxiliaryRouteSettings visible={props.visible} />
       {error === '' ? null : (
         <div role="alert" className={styles.error}>
@@ -50,62 +58,63 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           <ActionButton onClick={() => setRevision((one) => one + 1)}>重试</ActionButton>
         </div>
       )}
-      {additional?.length === 0 ? null : (
+      {purposes === undefined && !error ? <p role="status">正在加载辅助用途…</p> : null}
+      {additional?.map((purpose) => (
         <SettingsGroup
-          title="后台辅助"
-          description="用途由真实功能提供；独立绑定模型，不支持时不会自动切换来源。设置不会触发请求或改变主任务模型。"
+          key={purpose.key}
+          id={purpose.key}
+          title={purpose.title}
+          description={purpose.canConfigure ? '为此用途独立绑定兼容模型。' : '当前用途暂不可配置。'}
         >
-          {purposes === undefined ? (
-            <SettingsRow title="正在加载辅助用途">{null}</SettingsRow>
-          ) : (
-            additional?.map((purpose) => (
-              <SettingsRow
-                key={purpose.key}
-                title={purpose.title}
-                description={
-                  purpose.canConfigure ? undefined : '当前版本尚未提供此用途，保留现有任务内容。'
-                }
-              >
-                <SelectField
-                  label={`${purpose.title}模型`}
-                  disabled={busy || !purpose.canConfigure || port.run === undefined}
-                  value={purpose.selection?.profileId ?? ''}
-                  onChange={(event) => {
-                    const profileId = event.target.value;
-                    setBusy(true);
-                    void port
-                      .run?.('model.auxiliary.set', {
-                        pluginId: purpose.ownerId,
-                        key: purpose.key,
-                        ...(profileId === '' ? {} : { profileId }),
-                      })
-                      .then(
-                        () => setRevision((one) => one + 1),
-                        (cause) => setError(errorMessage(cause)),
-                      )
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  <option value="">{purpose.canConfigure ? '未单独绑定' : '尚未提供'}</option>
-                  {port.models
-                    .filter(
-                      (model) =>
-                        !port.channels.some(
-                          (channel) =>
-                            channel.id === model.channelId && channel.protocol === 'local-client',
-                        ) && isListedModelCompatible(model, purpose.requirements),
-                    )
-                    .map((model) => (
-                      <option key={model.id} value={model.id}>
-                        {model.displayName} · {model.channelDisplayName}
-                      </option>
-                    ))}
-                </SelectField>
-              </SettingsRow>
-            ))
-          )}
+          <SettingsRow title="启用" description="此用途由所属功能控制启用，此处仅管理模型绑定。">
+            <span>未提供独立开关</span>
+          </SettingsRow>
+          <SettingsRow title="用途模型">
+            <SelectField
+              label={`${purpose.title}模型`}
+              disabled={busy || !purpose.canConfigure || port.run === undefined}
+              value={purpose.selection?.profileId ?? ''}
+              onChange={(event) => {
+                const profileId = event.target.value;
+                setBusy(true);
+                void port
+                  .run?.('model.auxiliary.set', {
+                    pluginId: purpose.ownerId,
+                    key: purpose.key,
+                    ...(profileId === '' ? {} : { profileId }),
+                  })
+                  .then(
+                    () => setRevision((one) => one + 1),
+                    (cause) => setError(errorMessage(cause)),
+                  )
+                  .finally(() => setBusy(false));
+              }}
+            >
+              <option value="">{purpose.canConfigure ? '未单独绑定' : '尚未提供'}</option>
+              {port.models
+                .filter(
+                  (model) =>
+                    !port.channels.some(
+                      (channel) =>
+                        channel.id === model.channelId && channel.protocol === 'local-client',
+                    ) && isListedModelCompatible(model, purpose.requirements),
+                )
+                .map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.displayName} · {model.channelDisplayName}
+                  </option>
+                ))}
+            </SelectField>
+          </SettingsRow>
+          <SettingsRow
+            title="检查连接"
+            description="此用途尚未提供独立连接检查，请在所属功能中验证。"
+          >
+            <ActionButton disabled>检查连接</ActionButton>
+          </SettingsRow>
         </SettingsGroup>
-      )}
+      ))}
+      <ModelFavoritesSection />
     </div>
   );
 }
