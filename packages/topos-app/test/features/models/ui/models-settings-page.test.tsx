@@ -56,7 +56,8 @@ describe('模型来源身份', () => {
       </ModelSettingsProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: '从本机应用导入' }));
+    await user.click(screen.getByRole('button', { name: '管理供应商连接' }));
+    await user.click(await screen.findByRole('menuitem', { name: '从本机应用导入' }));
     await waitFor(() => expect(run).toHaveBeenCalledWith('model.local-import.scan', {}));
     expect(
       run.mock.calls.some(

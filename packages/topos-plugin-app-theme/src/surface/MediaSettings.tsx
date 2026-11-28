@@ -135,7 +135,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                 >
                   <span className="media-tile">
                     <span className="media-thumbnail">
-                      <span className="media-blank" />
+                      <span className="media-blank">无</span>
                       {value.selectedId === null ? <SelectionCheck /> : null}
                     </span>
                     <span className="media-name">无</span>

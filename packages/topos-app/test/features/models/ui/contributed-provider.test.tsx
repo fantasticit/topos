@@ -127,3 +127,32 @@ it('详情开关更新选择器偏好，获取动作携带供应商身份并取�
     }),
   );
 });
+
+it('供应商选择接入同一密钥表单，并把实际输入交给来源保存接口', async () => {
+  const saved = vi.fn();
+  const run = vi.fn(async () => ({ id: 'api-source' }));
+  render(
+    <ProviderAddDialog providers={[]} channels={[]} run={run} onClose={vi.fn()} onSaved={saved} />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '来源名称' })),
+  );
+  const address = screen.getByRole('textbox', { name: '服务地址' }) as HTMLInputElement;
+  await user.clear(address);
+  await user.type(address, 'http://127.0.0.1:9010/v1');
+  await user.type(screen.getByLabelText('API 密钥'), 'private-test-key');
+  await user.click(screen.getByRole('button', { name: '保存来源' }));
+  await waitFor(() => expect(saved).toHaveBeenCalledWith('api-source'));
+  expect(run).toHaveBeenCalledWith(
+    'model.channel.upsert',
+    expect.objectContaining({
+      providerId: 'openai',
+      baseUrl: 'http://127.0.0.1:9010/v1',
+      auth: 'bearer',
+      apiKey: 'private-test-key',
+    }),
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+});

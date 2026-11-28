@@ -30,15 +30,15 @@ export function RemoteScopeDraftDialog(props: {
   return (
     <EditorDialog
       open={props.active}
-      title="远程访问范围草稿"
+      title="远程访问范围"
       onClose={props.onClose}
       onSubmit={submit}
-      submitLabel="保存本机草稿"
+      submitLabel="保存本机配置"
       disabled={!port}
     >
       <div className={styles.checks}>
         <Notice>
-          远程服务未连接，没有可信设备。此处仅保存来源范围意图，不开放端口或共享密钥。
+          远程服务未连接，没有可信设备。此处仅保存模型访问范围，不开放端口或共享密钥。
         </Notice>
         {sources.length ? (
           sources.map((one) => (
@@ -60,7 +60,7 @@ export function RemoteScopeDraftDialog(props: {
         )}
         {selected.some((key) => !sources.some((one) => one.id === key)) ? (
           <Notice>
-            草稿中包含已不可用的来源。保存前请移除失效范围。
+            配置中包含已不可用的来源。保存前请移除失效范围。
             <ActionButton
               onClick={() => {
                 setSelected((old) => old.filter((key) => sources.some((one) => one.id === key)));
@@ -107,10 +107,10 @@ export function TaskShareDraftDialog(props: {
   return (
     <EditorDialog
       open={props.active}
-      title="共享任务范围草稿"
+      title="共享任务查看范围"
       onClose={props.onClose}
       onSubmit={submit}
-      submitLabel="保存本机草稿"
+      submitLabel="保存本机配置"
       disabled={!port || !valid}
     >
       <div className={styles.checks}>
@@ -122,7 +122,7 @@ export function TaskShareDraftDialog(props: {
             props.dirty(true);
           }}
         >
-          <option value="">选择真实任务</option>
+          <option value="">选择已有任务</option>
           {index && !valid ? (
             <option value={index} disabled>
               所选任务已不可用

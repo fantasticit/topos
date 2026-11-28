@@ -49,23 +49,18 @@ export function LogPolicySection({
           onChange={(value) => void update({ debugEnabled: value })}
         />
       </SettingsRow>
-      <SettingsRow
-        title="异常退出后准备诊断"
-        description={
-          state.data?.capabilities.crashObservation === 'available'
-            ? '下次打开后先预览，仍需手动导出。'
-            : '当前无法可靠识别异常退出，此选项暂不可用。'
-        }
-      >
-        <Switch
-          aria-label="异常退出后准备诊断"
-          checked={state.data?.effective.prepareAfterCrash ?? false}
-          disabled={
-            !state.data || saving || state.data.capabilities.crashObservation !== 'available'
-          }
-          onChange={(value) => void update({ prepareAfterCrash: value })}
-        />
-      </SettingsRow>
+      {state.data?.capabilities.crashObservation === 'available' ? (
+        <SettingsRow title="异常退出后准备诊断" description="下次打开后先预览，仍需手动导出。">
+          <Switch
+            aria-label="异常退出后准备诊断"
+            checked={state.data?.effective.prepareAfterCrash ?? false}
+            disabled={
+              !state.data || saving || state.data.capabilities.crashObservation !== 'available'
+            }
+            onChange={(value) => void update({ prepareAfterCrash: value })}
+          />
+        </SettingsRow>
+      ) : null}
     </>
   );
   return embedded ? (

@@ -138,7 +138,7 @@ function StorageUsageSection({
     >
       <div className={styles.usageCopy}>
         <h3>本机存储空间</h3>
-        <p>当前用户的本机文件占用。共享缓存及外部备份位置不计入此汇总。</p>
+        <p>查看任务历史、备份和其他本机文件的占用。</p>
         {parts ? (
           <Progress
             percent={parts.history + parts.backups + parts.other > 0 ? 100 : 0}

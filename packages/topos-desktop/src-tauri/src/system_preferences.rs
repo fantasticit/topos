@@ -348,3 +348,22 @@ mod tests {
     assert!(!enabled.get());
   }
 }
+
+/// 固定目标，页面无法传入任意系统协议或命令。
+pub(super) fn open_notification_settings(app: &AppHandle) -> Result<(), String> {
+  #[cfg(target_os = "macos")]
+  let target = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
+  #[cfg(target_os = "windows")]
+  let target = "ms-settings:notifications";
+  #[cfg(any(target_os = "macos", target_os = "windows"))]
+  {
+    tauri_plugin_opener::OpenerExt::opener(app)
+      .open_url(target, None::<&str>)
+      .map_err(|_| "无法打开系统通知设置，请从系统设置中打开通知。".to_string())
+  }
+  #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+  {
+    let _ = app;
+    Err("请在系统设置中打开应用通知权限。".to_string())
+  }
+}

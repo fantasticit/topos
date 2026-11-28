@@ -1,15 +1,5 @@
+import { Check } from '@topos/ui/icons.js';
 import './appearance-choice.css';
 export function SelectionCheck() {
-  return (
-    <svg className="appearance-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="m3 8 3 3 7-7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Check className="appearance-check" size={16} strokeWidth={2} aria-hidden="true" />;
 }

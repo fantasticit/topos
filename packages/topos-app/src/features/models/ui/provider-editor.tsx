@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
 import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { normalizedBaseUrl } from '../model/model-channel-url.js';
-import { baseUrlProblemOf, providerGroups } from '../model/model-providers.js';
+import {
+  baseUrlProblemOf,
+  providerGroups,
+  providerOf,
+  providerShortName,
+  authOfProvider,
+} from '../model/model-providers.js';
 import { errorMessage, objectOf } from '../model/model-management.js';
 import styles from './model-management.module.css';
 
@@ -10,15 +16,20 @@ export function ProviderEditor(props: {
   channels: readonly ListedModelChannel[];
   excludedProviderIds?: readonly string[];
   editing?: ListedModelChannel | undefined;
+  initialProviderId?: string | undefined;
+  onBack?: (() => void) | undefined;
   onClose(): void;
   onSaved(channelId: string): void;
   onSave(draft: Record<string, unknown>): Promise<unknown>;
 }) {
   const initial = props.editing;
-  const [providerId, setProviderId] = useState(initial?.providerId ?? 'custom');
-  const [displayName, setDisplayName] = useState(initial?.displayName ?? '');
-  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? '');
-  const [auth, setAuth] = useState<'bearer' | 'none'>(initial?.auth ?? 'bearer');
+  const preset = providerOf(props.initialProviderId ?? 'custom');
+  const [providerId, setProviderId] = useState(initial?.providerId ?? preset.id);
+  const [displayName, setDisplayName] = useState(
+    initial?.displayName ?? (preset.id === 'custom' ? '' : providerShortName(preset)),
+  );
+  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? preset.baseUrl);
+  const [auth, setAuth] = useState<'bearer' | 'none'>(initial?.auth ?? authOfProvider(preset.id));
   const [apiKey, setApiKey] = useState('');
   const [clearApiKey, setClearApiKey] = useState(false);
   const [error, setError] = useState('');
@@ -76,23 +87,32 @@ export function ProviderEditor(props: {
             {error}
           </div>
         )}
-        <SelectField
-          label="提供商"
-          value={providerId}
-          onChange={(event) => setProviderId(event.target.value)}
-        >
-          {providerGroups().map((group) => (
-            <optgroup key={group.label} label={group.label}>
-              {group.options
-                .filter((one) => !props.excludedProviderIds?.includes(one.value))
-                .map((one) => (
-                  <option key={one.value} value={one.value}>
-                    {one.label}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </SelectField>
+        {props.onBack ? (
+          <ActionButton emphasis="tool" onClick={props.onBack}>
+            重新选择供应商
+          </ActionButton>
+        ) : null}
+        {props.onBack ? (
+          <p>{providerShortName(providerOf(providerId))}</p>
+        ) : (
+          <SelectField
+            label="提供商"
+            value={providerId}
+            onChange={(event) => setProviderId(event.target.value)}
+          >
+            {providerGroups().map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options
+                  .filter((one) => !props.excludedProviderIds?.includes(one.value))
+                  .map((one) => (
+                    <option key={one.value} value={one.value}>
+                      {one.label}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </SelectField>
+        )}
         <TextField
           label="来源名称"
           value={displayName}

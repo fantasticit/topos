@@ -103,9 +103,9 @@ export function ProfileCenter(props: {
           <span className={styles.scope}>跨全部工作区</span>
         </div>
         <div className={styles.tiles}>
-          <Tile name="conversations" label="对话次数" value={view.conversations} />
-          <Tile name="sessions" label="会话总数（含派生）" value={view.sessions} />
-          <Tile name="turns" label="轮次" value={view.turns} />
+          <Tile name="conversations" label="直接创建的对话" value={view.conversations} />
+          <Tile name="sessions" label="全部对话" value={view.sessions} />
+          <Tile name="turns" label="已记录交互轮次" value={view.turns} />
           <Tile name="current-streak" label="当前连续天数" value={view.currentStreakDays} />
           <Tile name="longest-streak" label="最长连续天数" value={view.longestStreakDays} />
           <Tile
@@ -115,10 +115,7 @@ export function ProfileCenter(props: {
             display={durationTextOf(view.longestSessionMs)}
           />
         </div>
-        <p className={styles.hint}>
-          「对话次数」不含派生会话（由其它能力代为发起的会话）；「会话总数」包含它们，因为它们同样消耗
-          token。
-        </p>
+        <p className={styles.hint}>对话数量包含尚未发送消息的对话；交互轮次按已保留记录统计。</p>
       </section>
 
       {view.tokens === undefined ? null : (
@@ -174,7 +171,11 @@ export function ProfileCenter(props: {
             {heatmapScopeTextOf(view.tokenHeatmap)}
           </span>
         </div>
-        <TokenActivity cells={view.tokenHeatmap} />
+        {view.tokenHeatmap.some((cell) => cell.count > 0) ? (
+          <TokenActivity cells={view.tokenHeatmap} />
+        ) : (
+          <p className={styles.empty}>暂无用量记录。完成模型请求后可查看每日用量。</p>
+        )}
       </section>
 
       <section className={styles.section}>

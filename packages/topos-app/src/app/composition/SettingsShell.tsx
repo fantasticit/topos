@@ -106,14 +106,19 @@ export function SettingsShell(props: SettingsShellProps) {
   }, [props.nav, draftId]);
   const shownPages = props.open && !visited.includes(props.tab) ? [...visited, props.tab] : visited;
   const needle = query.trim().toLocaleLowerCase();
-  const navigation = flatSettingsItems(props.nav).filter(
-    (item) =>
-      (needle !== '' || item.parent === undefined) &&
-      [item.title, item.description, ...(item.keywords ?? [])]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(needle),
-  );
+  const navigation = flatSettingsItems(props.nav)
+    .filter(
+      (item) =>
+        (needle !== '' || item.parent === undefined) &&
+        [item.title, item.description, ...(item.keywords ?? [])]
+          .join(' ')
+          .toLocaleLowerCase()
+          .includes(needle),
+    )
+    .map((item) => ({
+      ...item,
+      group: props.nav.find((group) => group.items.some((one) => one.key === item.key)),
+    }));
   return (
     <section
       className={styles.shell}
@@ -136,20 +141,26 @@ export function SettingsShell(props: SettingsShellProps) {
           </header>
           <nav className={styles.nav} aria-label="设置栏目">
             <div className={styles.navSection}>
-              {navigation.map((item) => (
-                <Button
-                  key={item.key}
-                  type="text"
-                  icon={settingsNavIcon(item)}
-                  aria-current={props.tab === item.key ? 'page' : undefined}
-                  data-settings-pane={item.key}
-                  data-active={String(props.tab === item.key || current?.parent === item.key)}
-                  onClick={() =>
-                    guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
-                  }
-                >
-                  {item.title}
-                </Button>
+              {navigation.map((item, index) => (
+                <div key={item.key} className={styles.navEntry}>
+                  {item.group?.title &&
+                  (index === 0 || item.group.id !== navigation[index - 1]?.group?.id) ? (
+                    <p className={styles.navGroupTitle}>{item.group.title}</p>
+                  ) : null}
+                  <Button
+                    key={item.key}
+                    type="text"
+                    icon={settingsNavIcon(item)}
+                    aria-current={props.tab === item.key ? 'page' : undefined}
+                    data-settings-pane={item.key}
+                    data-active={String(props.tab === item.key || current?.parent === item.key)}
+                    onClick={() =>
+                      guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
+                    }
+                  >
+                    {item.title}
+                  </Button>
+                </div>
               ))}
             </div>
           </nav>

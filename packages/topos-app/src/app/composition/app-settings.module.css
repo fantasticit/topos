@@ -1,4 +1,8 @@
 .shell {
+  --wallpaper-card-fill: hsl(var(--card));
+  --settings-page-surface: hsl(var(--background));
+  --settings-card-surface: hsl(var(--card));
+  --surface-content: hsl(var(--card));
   --settings-inline-inset: 44px;
   --settings-track-width: 920px;
   position: fixed;
@@ -6,7 +10,7 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  background: transparent;
+  background: var(--settings-page-surface);
   color: var(--text-primary);
 }
 .shell *,
@@ -26,15 +30,13 @@
   overflow: hidden;
 }
 .sidebar {
-  -webkit-backdrop-filter: var(--wallpaper-card-filter);
-  backdrop-filter: var(--wallpaper-card-filter);
   display: flex;
   flex-direction: column;
   width: 260px;
   flex: none;
   min-height: 0;
   border-inline-end: 0;
-  background: var(--wallpaper-sidebar-fill, var(--settings-page-surface));
+  background: var(--settings-page-surface);
 }
 .topbar {
   display: flex;
@@ -51,18 +53,21 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 24px 24px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
 }
 .navSection {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.navSection > button {
+.navSection button {
+  flex: none;
   justify-content: flex-start;
   min-height: 36px;
   border-radius: var(--radius-pill);
 }
-.navSection > button[data-active='true'] {
+.navSection button[data-active='true'] {
   background: var(--sidebar-active-bg);
   font-weight: 500;
 }
@@ -166,7 +171,7 @@
     flex-direction: row;
     flex: none;
   }
-  .navSection > button {
+  .navSection button {
     flex: none;
   }
   .header {
@@ -181,7 +186,7 @@
   border-radius: var(--radius-pill);
   background: var(--settings-card-surface);
 }
-.navSection > button {
+.navSection button {
   gap: 10px;
   padding-inline: 12px;
 }
@@ -203,6 +208,9 @@
 
 /* 设置工作面覆盖旧应用栏，交通灯仍由原生窗口承载。 */
 :global(html[data-platform='macos'][data-titlebar='overlay']) .shell {
+  --settings-page-surface: hsl(var(--background));
+  --settings-card-surface: hsl(var(--card));
+  --surface-content: hsl(var(--card));
   inset: 0;
 }
 .content {
@@ -215,7 +223,7 @@
   font-weight: 500;
 }
 
-.navSection > button {
+.navSection button {
   height: 36px;
   font-size: var(--fs-navigation);
   font-weight: 400;
@@ -253,6 +261,36 @@
 }
 @media (max-width: 640px) {
   .shell {
+    --settings-page-surface: hsl(var(--background));
+    --settings-card-surface: hsl(var(--card));
+    --surface-content: hsl(var(--card));
     --settings-inline-inset: 16px;
+  }
+}
+
+.navEntry {
+  flex: none;
+}
+.navEntry > button {
+  width: 100%;
+}
+.navDivider {
+  height: 12px;
+}
+@media (max-width: 640px) {
+  .navDivider {
+    display: none;
+  }
+}
+
+.navGroupTitle {
+  margin: 16px 12px 6px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .navGroupTitle {
+    display: none;
   }
 }

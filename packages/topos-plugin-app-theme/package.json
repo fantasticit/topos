@@ -79,6 +79,7 @@
       "controls": [
         "theme.skin.save",
         "theme.skin.list",
+        "theme.skin.reveal",
         "theme.skin.remove",
         "theme.media.list",
         "theme.media.import",

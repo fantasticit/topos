@@ -31,7 +31,7 @@ export function BrandRepositoryLink() {
           }
         }}
       >
-        {BRAND_REPOSITORY_URL}
+        源代码
       </a>
       <ActionButton
         emphasis="tool"

@@ -226,3 +226,8 @@ export { runWindowControl } from './window-controls.js';
 export { readFocusGuard, requestSafeRestart, type FocusGuardState } from './native-settings.js';
 
 export { desktopUpdateAdapter } from './native-settings.js';
+
+/** 原生壳只打开预先声明的系统通知设置页。 */
+export async function openNotificationSettings(globals: DesktopSystemGlobals): Promise<void> {
+  await invokeRequired(globals, 'open_notification_settings');
+}
