@@ -24,15 +24,23 @@ export function usePluginConnection(
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
     setValue(undefined);
-    if (!bridge || !enabled) {
+    if (!enabled) {
+      return;
+    }
+    if (!bridge) {
+      setValue({ state: 'unavailable', reason: '后台服务未连接，请恢复连接后重试。' });
       return;
     }
     let active = true;
     void bridge
       .call(PLUGIN_CONNECTION_RPC_METHODS.status, { pluginId })
       .then((result) => {
-        if (active && result !== null) {
-          setValue(connectionStatusOf(result));
+        if (active) {
+          setValue(
+            result === null
+              ? { state: 'unavailable', reason: '连接状态尚不可用，请刷新状态。' }
+              : connectionStatusOf(result),
+          );
         }
       })
       .catch(() => {

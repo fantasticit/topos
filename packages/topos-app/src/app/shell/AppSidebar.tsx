@@ -56,6 +56,7 @@ export function AppSidebar(props: {
     icon: ReactNode;
     /** 进侧栏一级；缺省进入动态「更多」菜单。 */
     primary?: boolean;
+    collectionPlacement?: 'resources' | undefined;
     /** 一级入口的排位，与平台入口共用一根 order 数轴。 */
     order?: number | undefined;
   }[];
@@ -112,6 +113,7 @@ export function AppSidebar(props: {
   const { primaryBefore, primaryAfter, overflowPluginNav } = useMemo(() => {
     const preferences = management?.navigation.value?.value;
     const additional = [...(props.additionalNav ?? [])]
+      .filter((item) => item.collectionPlacement !== 'resources')
       .filter((item) => !preferences?.hiddenContributionRefs.includes(item.id))
       .sort((a, b) => {
         const aIndex = preferences?.orderedContributionRefs.indexOf(a.id) ?? -1;
@@ -194,18 +196,25 @@ export function AppSidebar(props: {
               items={primaryBefore}
               activeRoute={state.route}
               collapsed={collapsed}
-              onSelect={(route) => dispatch({ type: 'route', route })}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
                 id={id}
                 collapsed={collapsed}
-                active={navActive(id, state.route)}
+                active={
+                  navActive(id, state.route) ||
+                  (id === 'catalog' &&
+                    props.additionalNav?.some(
+                      (item) => item.id === state.route && item.collectionPlacement === 'resources',
+                    ) === true)
+                }
                 onClick={() => {
                   dispatch({
                     type: 'route',
                     route: routeForNav(id),
+                    root: true,
                   });
                 }}
               />
@@ -214,7 +223,7 @@ export function AppSidebar(props: {
               items={primaryAfter}
               activeRoute={state.route}
               collapsed={collapsed}
-              onSelect={(route) => dispatch({ type: 'route', route })}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
             <SidebarTooltip active={collapsed} title="搜索">
               <Button
@@ -234,7 +243,7 @@ export function AppSidebar(props: {
               items={overflowPluginNav}
               activeRoute={state.route}
               collapsed={collapsed}
-              onSelect={(route) => dispatch({ type: 'route', route })}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**

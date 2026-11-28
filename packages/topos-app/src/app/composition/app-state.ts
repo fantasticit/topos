@@ -131,7 +131,7 @@ export type AppAction =
   | { readonly type: 'open-palette' }
   | { readonly type: 'close-palette' }
   | { readonly type: 'select-session'; readonly sessionId: string }
-  | { readonly type: 'route'; readonly route: AppState['route'] }
+  | { readonly type: 'route'; readonly route: AppState['route']; readonly root?: boolean }
   | {
       readonly type: 'open-plugin-config';
       readonly pluginId: string;

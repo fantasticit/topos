@@ -1,0 +1,10 @@
+ ✓ test/surface/hub-catalog-loading.test.ts (1 test) 3ms
+ ✓ test/surface/catalog-states.test.tsx (4 tests) 646ms
+   ✓ 技能模块可切换本地与公开目录并打开真实来源管理入口 307ms
+ ✓ test/surface/hub-workflow.test.tsx (2 tests) 1094ms
+   ✓ 从公开来源卡片阅读包后安装，再从同一作用域卸载真实副本 866ms
+ ✓ test/surface/catalog-workflow.test.tsx (1 test) 950ms
+   ✓ 真实路由贯穿公开读取、副本安装、原文编辑与持久化，不修改公开来源 950ms
+ Test Files  4 passed (4)
+      Tests  8 passed (8)
+   Duration  3.22s (transform 1.13s, setup 0ms, collect 4.40s, tests 2.69s, environment 537ms, prepare 124ms)

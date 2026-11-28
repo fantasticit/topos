@@ -1,7 +1,8 @@
 import { PluginConnection } from './PluginConnection.js';
 import { PluginDetailActions } from './PluginDetailActions.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
-import { PluginDeclarations } from './PluginDeclarations.js';
+import { PluginCatalogIcon } from './PluginCatalogIcon.js';
+import type { PluginCatalogRow } from '../model/plugin-catalog.js';
 import { PluginInstallDialog } from './PluginInstallDialog.js';
 import type { PluginPackageAction } from '@/features/capabilities/model/plugin-management.js';
 import { Puzzle as PuzzlePiece } from '@topos/ui/icons.js';
@@ -16,6 +17,8 @@ import styles from './plugin-management.module.css';
 
 export function PluginDetailPage(props: {
   readonly pluginId: string;
+  readonly catalogRow?: PluginCatalogRow | undefined;
+  readonly moduleNavigation?: ReactNode;
   readonly capabilities?: readonly CapabilityRow[];
   readonly onSetEnabled?: ((id: string, enabled: boolean) => Promise<void>) | undefined;
   readonly dependencyConfigurations?: readonly {
@@ -42,7 +45,7 @@ export function PluginDetailPage(props: {
     return (
       <div role="alert">
         <p>暂时无法读取插件详情。</p>
-        <ActionButton onClick={() => void resource.refresh()}>重新读取</ActionButton>
+        <ActionButton onClick={() => void resource.refresh()}>刷新状态</ActionButton>
       </div>
     );
   }
@@ -52,32 +55,37 @@ export function PluginDetailPage(props: {
     ['active', 'degraded'].includes(detail.state);
   return (
     <article className={styles.detail} data-plugin-detail={detail.id}>
+      {props.moduleNavigation}
       <header className={styles.identity}>
         <span className={styles.symbol} aria-hidden="true">
-          <PuzzlePiece size={32} />
+          {props.catalogRow ? (
+            <PluginCatalogIcon row={props.catalogRow} size={40} />
+          ) : (
+            <PuzzlePiece size={32} />
+          )}
         </span>
         <div>
           <h1>{detail.title}</h1>
           <p>{detail.description}</p>
-          {detail.connection && detail.connection.kind !== 'none' && active ? (
-            <PluginConnection
-              key={detail.id}
-              pluginId={detail.id}
-              title={detail.title}
-              connection={detail.connection}
-              bridge={props.bridge}
-            />
-          ) : (
-            <PluginDetailActions
-              pluginId={detail.id}
-              state={detail.state}
-              capabilities={props.capabilities ?? []}
-              onConfigure={props.onConfigure}
-              onSetEnabled={props.onSetEnabled}
-            />
-          )}
         </div>
       </header>
+      {detail.connection && detail.connection.kind !== 'none' && active ? (
+        <PluginConnection
+          key={detail.id}
+          pluginId={detail.id}
+          title={detail.title}
+          connection={detail.connection}
+          bridge={props.bridge}
+        />
+      ) : (
+        <PluginDetailActions
+          pluginId={detail.id}
+          state={detail.state}
+          capabilities={props.capabilities ?? []}
+          onConfigure={props.onConfigure}
+          onSetEnabled={props.onSetEnabled}
+        />
+      )}
       {props.statusDetails}
       <ChoiceStrip
         label="插件详情"
@@ -119,24 +127,17 @@ export function PluginDetailPage(props: {
       {tab === 'introduction' ? (
         <>
           {(props.dependencyConfigurations ?? []).length > 0 ? (
-            <div>
-              <p>相关设置可在以下依赖插件中管理。</p>
+            <div className={styles.relatedSettings}>
+              <p>管理此连接使用的相关设置。</p>
               <div className={styles.actions}>
                 {props.dependencyConfigurations?.map((entry) => (
                   <ActionButton key={entry.id} onClick={entry.open}>
-                    配置{entry.title}
+                    {entry.title}
                   </ActionButton>
                 ))}
               </div>
             </div>
           ) : null}
-          {detail.contributions.tools === 0 &&
-          detail.contributions.controls === 0 &&
-          detail.contributions.surfaces.length === 0 ? (
-            <p>当前清单未声明可直接使用的工具与操作。</p>
-          ) : (
-            <PluginDeclarations value={detail.contributions} />
-          )}
         </>
       ) : null}
       {tab === 'details' ? (

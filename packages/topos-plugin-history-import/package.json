@@ -62,7 +62,11 @@
       "description": "历史导入的本机控制能力",
       "defaultEnabled": false,
       "dependencies": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "archive-restore"
+      }
     },
     "declares": {
       "tools": [],

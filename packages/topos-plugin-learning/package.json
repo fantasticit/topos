@@ -85,7 +85,11 @@
           },
           "optional": true
         }
-      ]
+      ],
+      "icon": {
+        "kind": "symbol",
+        "name": "graduation-cap"
+      }
     },
     "declares": {
       "controls": [

@@ -37,11 +37,13 @@ export function SkillCatalogCards(props: {
             <span className="skill-resource-description">
               {item.description ?? '打开完整文件，查看技能说明。'}
             </span>
-            <span className="skill-resource-meta">
-              {item.author === undefined ? null : <span>{item.author}</span>}
-              {item.version === undefined ? null : <span>{item.version}</span>}
-              {item.enabled === false ? <span>已停用</span> : null}
-            </span>
+            {item.author !== undefined || item.version !== undefined || item.enabled === false ? (
+              <span className="skill-resource-meta">
+                {item.author === undefined ? null : <span>{item.author}</span>}
+                {item.version === undefined ? null : <span>{item.version}</span>}
+                {item.enabled === false ? <span>已停用</span> : null}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>

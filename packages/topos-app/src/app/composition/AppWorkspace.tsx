@@ -94,8 +94,8 @@ const NO_WORKSPACES = [] as const;
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
   const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
-  const dispatch = useGuardedAppDispatch(rawDispatch, state);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
+  const dispatch = useGuardedAppDispatch(rawDispatch, state, live.pluginCatalog);
   const { currentRef, routeRef } = useWorkspaceRefs(state);
   const liveDispatch = useCallback(
     (action: LiveAction) => {

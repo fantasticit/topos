@@ -1,4 +1,22 @@
 import {
+  FileImage,
+  MessagesSquare,
+  BotMessageSquare,
+  SquareTerminal,
+  Hammer,
+  CodeXml,
+  MessageCircleQuestion,
+  GraduationCap,
+  KeyRound,
+  FilePenLine,
+  ContactRound,
+  AppWindow,
+  Keyboard,
+  Cpu,
+  ArchiveRestore,
+  Target,
+} from 'lucide-react';
+import {
   BookOpen,
   SlidersVertical as Sliders,
   Blocks as SquaresFour,
@@ -24,6 +42,23 @@ import {
 } from '@topos/ui/icons.js';
 
 const SYMBOLS: Readonly<Record<string, Icon>> = {
+  'file-image': FileImage,
+  'messages-square': MessagesSquare,
+  'bot-message-square': BotMessageSquare,
+  'square-terminal': SquareTerminal,
+  hammer: Hammer,
+  'code-xml': CodeXml,
+  'message-circle-question': MessageCircleQuestion,
+  'graduation-cap': GraduationCap,
+  'key-round': KeyRound,
+  'file-pen-line': FilePenLine,
+  'contact-round': ContactRound,
+  'app-window': AppWindow,
+  keyboard: Keyboard,
+  cpu: Cpu,
+  'archive-restore': ArchiveRestore,
+  target: Target,
+
   'book-open': BookOpen,
   brain: Brain,
   calendar: Calendar,

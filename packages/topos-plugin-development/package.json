@@ -114,7 +114,11 @@
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "hammer"
+      }
     },
     "declares": {
       "controls": [

@@ -12,7 +12,7 @@
   gap: 8px;
 }
 .skill-hub-toolbar {
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 .skill-hub-toolbar .ant-select {
   min-width: 180px;
@@ -151,4 +151,23 @@
 .skill-hub-preview .markdown-flow :is(div, table) {
   min-width: 0;
   max-width: 100%;
+}
+
+.skill-hub-toolbar > :nth-child(3) {
+  margin-inline-start: auto;
+}
+.skill-hub-empty {
+  text-align: center;
+  padding: 48px 24px;
+  background: var(--surface-solid);
+  border-radius: 12px;
+}
+.skill-hub-grid .skill-resource-card {
+  background: var(--surface-solid);
+  min-height: auto;
+  gap: 10px;
+  padding: 18px;
+}
+.skill-hub-grid .skill-resource-meta {
+  margin-top: 6px;
 }

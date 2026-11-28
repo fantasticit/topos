@@ -1,4 +1,5 @@
 import { resolveConversation } from './resolve-conversation.js';
+import type { PluginCatalogRow } from '@/features/capabilities/model/plugin-catalog.js';
 import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
 import { useCallback, useRef } from 'react';
@@ -8,7 +9,9 @@ import { createWorkspaceCommands } from './workspace-commands.js';
 
 function changesContext(action: AppAction, current: AppState) {
   if (action.type === 'route') {
-    return action.route !== current.route || current.pluginConfig !== undefined;
+    return (
+      action.root === true || action.route !== current.route || current.pluginConfig !== undefined
+    );
   }
   if (action.type === 'select-session') {
     return action.sessionId !== current.currentSessionId;
@@ -30,16 +33,28 @@ function changesContext(action: AppAction, current: AppState) {
   return false;
 }
 /** 用户导航与运行期状态更新分开；同一会话的流式更新不弹离开确认。 */
-export function useGuardedAppDispatch(dispatch: (action: AppAction) => void, current: AppState) {
+export function useGuardedAppDispatch(
+  dispatch: (action: AppAction) => void,
+  current: AppState,
+  catalog: readonly PluginCatalogRow[] = [],
+) {
   const request = useNavigationGuard();
   const latest = useRef(current);
   latest.current = current;
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
   return useCallback(
     (action: AppAction) => {
-      if (changesContext(action, latest.current)) {
-        void request(() => dispatch(action));
-      } else {
+      const navigate = () => {
+        if (action.type === 'route' && action.root === true) {
+          resetModuleLocation(action.route, latest.current.workspaceId, catalogRef.current);
+        }
         dispatch(action);
+      };
+      if (changesContext(action, latest.current)) {
+        void request(navigate);
+      } else {
+        navigate();
       }
     },
     [dispatch, request],
@@ -82,4 +97,27 @@ export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorks
         }
       }),
   };
+}
+
+/** 根入口重置其拥有的位置；历史恢复使用另一入口，不清空详情。 */
+function resetModuleLocation(
+  route: string,
+  workspaceId: string,
+  catalog: readonly PluginCatalogRow[],
+) {
+  const views = { ...surfaceLocations.snapshot() };
+  if (route === 'plugins') {
+    views['platform:catalog'] = null;
+  }
+  for (const plugin of catalog) {
+    for (const surface of plugin.surfaces) {
+      if (
+        surface.id === route ||
+        (route === 'plugins' && surface.collectionPlacement === 'resources')
+      ) {
+        views[`${plugin.id}:${surface.id}:${workspaceId}`] = null;
+      }
+    }
+  }
+  surfaceLocations.restore(views);
 }

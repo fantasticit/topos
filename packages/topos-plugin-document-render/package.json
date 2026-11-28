@@ -13,7 +13,7 @@
       "description": "把工作区中的 PDF 与 Office 文档逐页渲染成图片，用于核对版面。转换由本机 LibreOffice 在受限环境中完成：可读取本机文件、不能写入；文档中的外部链接与字段不会被更新。",
       "icon": {
         "kind": "symbol",
-        "name": "stack-simple"
+        "name": "file-image"
       },
       "defaultEnabled": true,
       "dependencies": [],

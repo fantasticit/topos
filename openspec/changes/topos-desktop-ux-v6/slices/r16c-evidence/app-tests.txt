@@ -1,0 +1,15 @@
+ ✓ test/app/shell/use-navigation-history.test.tsx (5 tests) 17ms
+ ✓ test/features/capabilities/ui/plugin-connection.test.tsx (6 tests) 268ms
+ ✓ test/features/capabilities/ui/plugin-management-wire.test.tsx (3 tests) 405ms
+ ✓ test/app/composition/guarded-workspace-commands.test.tsx (2 tests) 166ms
+ ✓ test/app/composition/navigation-placement.test.tsx (7 tests) 193ms
+ ✓ test/features/capabilities/ui/local-plugin-catalog.test.tsx (2 tests) 737ms
+   ✓ 打开本机安装不能继承发布草稿的候选身份 530ms
+ ✓ test/app/composition/plugin-config-navigation.test.tsx (2 tests) 262ms
+ ✓ test/features/capabilities/application/use-plugin-resource.test.tsx (2 tests) 113ms
+ ✓ test/app/composition/module-root-navigation.test.tsx (2 tests) 678ms
+   ✓ 详情页再次点击侧栏模块入口回列表，后退恢复原详情 404ms
+ ✓ test/features/capabilities/ui/installed-plugin-card.test.tsx (7 tests) 152ms
+ Test Files  10 passed (10)
+      Tests  38 passed (38)
+   Duration  5.00s (transform 2.31s, setup 710ms, collect 11.26s, tests 2.99s, environment 2.22s, prepare 376ms)

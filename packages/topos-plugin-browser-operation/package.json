@@ -63,7 +63,11 @@
       "defaultEnabled": false,
       "dependencies": [],
       "requires": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "app-window"
+      }
     },
     "declares": {
       "controls": [

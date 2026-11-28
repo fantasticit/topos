@@ -63,7 +63,11 @@
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "key-round"
+      }
     },
     "declares": {
       "controls": [

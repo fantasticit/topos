@@ -16,6 +16,7 @@ export interface PluginNavItem {
   readonly iconName: string;
   /** 入口进侧栏一级（「新建任务」之后，与平台入口按 order 交错），否则进插件扩展组。 */
   readonly primary: boolean;
+  readonly collectionPlacement?: 'resources' | undefined;
   /** 一级入口的排位（manifest `order`），与平台入口共用一根数轴。 */
   readonly order?: number | undefined;
 }
@@ -90,10 +91,11 @@ export function usePluginNav(
     visual.scheme,
     useMemo(
       () =>
-        surfaces.map(({ id, title, icon, navPlacement, order }) => ({
+        surfaces.map(({ id, title, icon, navPlacement, order, collectionPlacement }) => ({
           id,
           title,
           icon,
+          collectionPlacement,
           ...(navPlacement === 'primary' && order !== undefined ? { navPlacement, order } : {}),
         })),
       [surfaces],
@@ -103,14 +105,17 @@ export function usePluginNav(
   );
   return useMemo(
     () =>
-      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement, order }) => ({
-        id,
-        title,
-        icon: <PluginSurfaceIcon name={icon} />,
-        iconName: icon,
-        primary: navPlacement === 'primary',
-        ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
-      })),
+      orderedNavSurfaces(surfaces).map(
+        ({ id, title, icon, navPlacement, order, collectionPlacement }) => ({
+          id,
+          title,
+          icon: <PluginSurfaceIcon name={icon} />,
+          iconName: icon,
+          collectionPlacement,
+          primary: navPlacement === 'primary',
+          ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
+        }),
+      ),
     [surfaces],
   );
 }

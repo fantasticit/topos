@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Segmented, Select, Spin } from 'antd';
+import { Alert, Button, Segmented, Select } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubFailure, HubPage, HubSkill } from '../hub-types.js';
 import type { HubInstallReceipt } from '../hub-install.js';
@@ -8,7 +8,7 @@ import { HubSourceManager, type HubSourcesReply } from './HubSourceManager.js';
 import { HubDetail } from './HubDetail.js';
 import './skill-hub.css';
 
-import { loadHubGroups, type HubGroup as Group } from './hub-catalog-client.js';
+import { hubRead, loadHubGroups, type HubGroup as Group } from './hub-catalog-client.js';
 
 export function HubCatalog(props: {
   readonly sourceFilter: string;
@@ -53,34 +53,49 @@ export function HubCatalog(props: {
     setLoading(true);
     setError(undefined);
     setGroups([]);
+    void hubRead(() =>
+      call<{ items: readonly HubInstallReceipt[] }>('skill.hub.installed', { scope, workspaceId }),
+    )
+      .then((local) => {
+        if (active) {
+          setInstalled(local.items);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setInstalled([]);
+        }
+      });
     const timer = setTimeout(() => {
-      void Promise.all([
-        call<HubSourcesReply>('skill.hub.sources'),
-        call<{ items: readonly HubInstallReceipt[] }>('skill.hub.installed', {
-          scope,
-          workspaceId,
-        }),
-      ])
-        .then(async ([sources, local]) => {
+      void hubRead(() => call<HubSourcesReply>('skill.hub.sources'))
+        .then(async (sources) => {
           if (!active) {
             return;
           }
           setSettings(sources);
+          setLoading(false);
           if (
             !['all', 'local-catalog'].includes(filter) &&
             !sources.sources.some((one) => one.id === filter)
           ) {
             setFilter('all');
           }
-          setInstalled(local.items);
-          const result = await loadHubGroups(call, sources.sources, query, sort, categoryBySource);
-          if (active) {
-            setGroups(result);
-          }
+          setGroups(
+            sources.sources
+              .filter((source) => source.enabled)
+              .map((source) => ({ source, items: [], next: null, loading: true })),
+          );
+          await loadHubGroups(call, sources.sources, query, sort, categoryBySource, (group) => {
+            if (active) {
+              setGroups((rows) =>
+                rows.map((one) => (one.source.id === group.source.id ? group : one)),
+              );
+            }
+          });
         })
-        .catch((failure: Error) => {
+        .catch((failure: unknown) => {
           if (active) {
-            setError(failure.message);
+            setError(failure instanceof Error ? failure.message : '技能来源无法读取，请重试。');
           }
         })
         .finally(() => {
@@ -101,13 +116,15 @@ export function HubCatalog(props: {
   const more = async (group: Group) => {
     setGroups((rows) => rows.map((one) => (one === group ? { ...one, loading: true } : one)));
     try {
-      const result = await call<HubPage & { error?: HubFailure }>('skill.hub.list', {
-        sourceId: group.source.id,
-        query,
-        category: categoryBySource[group.source.id] ?? 'all',
-        sort,
-        page: group.next,
-      });
+      const result = await hubRead(() =>
+        call<HubPage & { error?: HubFailure }>('skill.hub.list', {
+          sourceId: group.source.id,
+          query,
+          category: categoryBySource[group.source.id] ?? 'all',
+          sort,
+          page: group.next,
+        }),
+      );
       if (keyRef.current !== requestKey) {
         return;
       }
@@ -195,9 +212,15 @@ export function HubCatalog(props: {
           action={<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>}
         />
       ) : null}
-      {loading ? <Spin aria-label="正在读取技能源" /> : null}
+      {filter !== 'local-catalog' && loading ? <p role="status">正在读取技能来源…</p> : null}
       {!loading && groups.length === 0 && !error ? (
-        <p>尚未启用技能源。请在“管理来源”中添加或启用来源。</p>
+        <div className="skill-hub-empty" role="status">
+          <strong>尚未启用技能来源</strong>
+          <p>添加或启用来源后，可浏览公开技能。</p>
+          <Button onClick={() => setManaging(true)} disabled={!settings}>
+            管理来源
+          </Button>
+        </div>
       ) : null}
       {settings?.sources.some((source) => source.id === filter && !source.enabled) ? (
         <p role="status">所选来源已停用。请在“管理来源”中启用后重试。</p>
@@ -211,6 +234,7 @@ export function HubCatalog(props: {
         .map((group) => (
           <section key={group.source.id} className="skill-hub-group" aria-label={group.source.name}>
             <h3>{group.source.name}</h3>
+            {group.loading ? <p role="status">正在读取此来源…</p> : null}
             {group.categoryError ? <small>来源分类暂时不可用，可继续浏览或重试。</small> : null}
             {group.error ? (
               <Alert
@@ -218,7 +242,9 @@ export function HubCatalog(props: {
                 role="alert"
                 description={
                   <>
+                    <strong>来源暂时无法连接</strong>
                     <p>{group.error.message}</p>
+                    <Button onClick={() => setManaging(true)}>管理来源</Button>
                     {group.error.retryAfter ? (
                       <p>建议等待 {group.error.retryAfter} 秒后重试。</p>
                     ) : null}
@@ -239,7 +265,7 @@ export function HubCatalog(props: {
                 action={<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>}
               />
             ) : null}
-            {!group.error && !group.items.length ? (
+            {!group.loading && !group.error && !group.items.length ? (
               <p className="skill-hub-hint">此来源没有符合筛选条件的公开技能。</p>
             ) : null}
             <div className="skill-hub-grid">
@@ -260,6 +286,7 @@ export function HubCatalog(props: {
                       {item.summary || '打开说明，阅读技能内容与附带文件。'}
                     </span>
                     <span className="skill-resource-meta">
+                      {item.owner ? <span>{item.owner}</span> : null}
                       {item.downloads === undefined ? null : (
                         <span>{item.downloads.toLocaleString()} 次下载</span>
                       )}

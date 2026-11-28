@@ -11,6 +11,8 @@ class Observer {
   disconnect() {}
 }
 vi.stubGlobal('ResizeObserver', Observer);
+const computed = window.getComputedStyle.bind(window);
+window.getComputedStyle = (element) => computed(element);
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn(() => ({
@@ -81,21 +83,53 @@ it('远程范围保持未连接，不回退本地列表', async () => {
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
 });
 
-it('展开搜索后实际筛选，Esc 清空后关闭并归还焦点', async () => {
+it('可见搜索实际筛选，清空后恢复结果且保留搜索入口', async () => {
   const mock = vi.fn(async () => ({ status: 'ready', items: [item] }));
   const page = view(mock);
-  const trigger = page.getByRole('button', { name: '搜索技能' });
-  fireEvent.click(trigger);
   const search = page.getByRole('searchbox');
   await waitFor(() =>
     expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1),
   );
   fireEvent.change(search, { target: { value: 'unmatched' } });
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
-  fireEvent.keyDown(search, { key: 'Escape' });
+  fireEvent.change(search, { target: { value: '' } });
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(1);
   fireEvent.keyDown(search, { key: 'Escape' });
-  expect(document.activeElement).toBe(trigger);
-  expect(page.queryByRole('searchbox')).toBeNull();
+  expect(page.getByRole('searchbox')).toBe(search);
   expect(page.getAllByRole('combobox', { name: '范围' })).toHaveLength(1);
+});
+
+it('技能模块可切换本地与公开目录并打开真实来源管理入口', async () => {
+  const callControl = vi.fn(async (method: string) => {
+    if (method === 'skill.hub.sources') {
+      return { revision: 0, sources: [], secretsAvailable: false };
+    }
+    return { status: 'ready', items: [] };
+  });
+  const call = vi.fn(async (method: string) =>
+    method === 'navigation.targets' ? { targets: { resources: 'resource-handle' } } : {},
+  );
+  render(
+    <SkillCatalogPage
+      client={{ call, callControl } as unknown as PluginSurfaceClient}
+      listing={{ currentWorkspaceId: 'w1', workspaces: [] }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: '本地技能' }));
+  await waitFor(() =>
+    expect(callControl).toHaveBeenCalledWith('skill.local.list', {
+      scope: 'user',
+      workspaceId: 'w1',
+    }),
+  );
+  fireEvent.click(screen.getByRole('tab', { name: '公开技能' }));
+  fireEvent.click(screen.getByRole('radio', { name: '插件' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('navigation.open', { handle: 'resource-handle' }),
+  );
+  const manage = await screen.findAllByRole('button', { name: '管理来源' });
+  await waitFor(() => expect(manage[0]).toHaveProperty('disabled', false));
+  fireEvent.click(manage[0]!);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.querySelector('button')).not.toBeNull();
 });

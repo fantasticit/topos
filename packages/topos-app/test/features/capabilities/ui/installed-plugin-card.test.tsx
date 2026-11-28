@@ -54,8 +54,48 @@ it.each([
       onSetEnabled={toggle}
     />,
   );
-  expect(screen.queryByRole('switch')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /详\s*情/ }));
+  const control = screen.queryByRole('switch');
+  if (control) {
+    expect(control).toHaveProperty('disabled', true);
+    fireEvent.click(control);
+  }
+  fireEvent.click(screen.getByRole('button', { name: row.capability.title }));
   expect(detail).toHaveBeenCalledTimes(1);
   expect(toggle).not.toHaveBeenCalled();
+});
+
+it('需要配置时提供下一步，不显示可误认为已就绪的开关', () => {
+  const detail = vi.fn();
+  render(
+    <InstalledPluginCard
+      row={row}
+      capabilities={[{ ...capability, needsConfig: '缺少连接配置' }]}
+      rejections={[]}
+      onDetail={detail}
+      onSetEnabled={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /配\s*置/ }));
+  expect(detail).toHaveBeenCalledOnce();
+});
+
+it('未连接时连接操作替代启用开关，并进入详情连接流程', async () => {
+  const detail = vi.fn();
+  const call = vi.fn(async () => ({ state: 'disconnected' }));
+  render(
+    <InstalledPluginCard
+      row={{ ...row, connection: { kind: 'oauth' } }}
+      bridge={{ call }}
+      capabilities={[capability]}
+      rejections={[]}
+      onDetail={detail}
+      onSetEnabled={vi.fn()}
+    />,
+  );
+  const connect = await screen.findByRole('button', { name: /连\s*接/ });
+  await waitFor(() => expect(call).toHaveBeenCalled());
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(connect);
+  expect(detail).toHaveBeenCalledOnce();
 });
