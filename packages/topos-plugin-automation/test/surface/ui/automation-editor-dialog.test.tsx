@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AutomationEditorDialog } from '@/surface/ui/AutomationEditorDialog.js';
 import {
@@ -98,6 +98,62 @@ it('缺少模型时保留编辑器并调用配置入口，不提交任务', () =
   );
   fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
   expect(submit).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '配置模型' }));
+  fireEvent.click(within(screen.getByRole('status')).getByRole('button'));
   expect(configure).toHaveBeenCalledOnce();
+});
+
+it('无模型时从执行方式切换本机脚本，保存真实脚本字段而不要求模型', async () => {
+  const submit = vi.fn(async (fields: AutomationTaskFields) => fields);
+  const close = vi.fn();
+  function Fixture() {
+    const [draft, onChange] = useState({
+      ...emptyAutomationDraft('UTC'),
+      name: '本机校验',
+      prompt: '校验工作区',
+      workspaceId: 'w',
+    });
+    return (
+      <AutomationEditorDialog
+        editing={{
+          draft,
+          onChange,
+          existing: false,
+          saved: false,
+          onClose: close,
+          onSubmit: submit,
+        }}
+        error=""
+        context={{
+          models: [],
+          skills: [],
+          summons: [],
+          workspaces: [],
+          onConfigureModel: vi.fn(),
+          onManageSkills: vi.fn(),
+        }}
+      />
+    );
+  }
+  render(<Fixture />);
+  fireEvent.click(screen.getByRole('radio', { name: '本机脚本' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '脚本文件' }), {
+    target: { value: 'scripts/check.sh' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: '脚本参数' }), {
+    target: { value: 'two words\n--verify' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(submit).toHaveBeenCalledOnce();
+  expect(submit.mock.calls[0]?.[0]).toMatchObject({
+    workspaceId: 'w',
+    execution: {
+      kind: 'script',
+      script: {
+        runtime: 'sh',
+        path: 'scripts/check.sh',
+        args: ['two words', '--verify'],
+      },
+    },
+  });
 });

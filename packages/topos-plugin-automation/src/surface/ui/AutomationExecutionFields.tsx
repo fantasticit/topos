@@ -1,5 +1,5 @@
 import { Input, InputNumber, Select, Switch } from 'antd';
-import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import { ChoiceStrip, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { LocalScript } from '../../execution-config.js';
 import type { AutomationDraft } from '../model/automation-draft.js';
 
@@ -14,10 +14,12 @@ export function AutomationExecutionFields({
   value,
   patch,
   sessions,
+  showMethod = true,
 }: {
   value: AutomationDraft;
   patch(next: Partial<AutomationDraft>): void;
   sessions?: readonly BindingSession[] | undefined;
+  showMethod?: boolean;
 }) {
   const script = value.execution?.script;
   const choices = (sessions ?? [])
@@ -28,22 +30,8 @@ export function AutomationExecutionFields({
     choices.push({ value: selected, label: '原绑定任务（不可访问）' });
   }
   return (
-    <SettingsGroup title="执行方式">
-      <SettingsRow title="任务类型">
-        <Select
-          aria-label="任务类型"
-          value={script === undefined ? 'prompt' : 'script'}
-          options={[
-            { value: 'prompt', label: '模型任务' },
-            { value: 'script', label: '本机脚本' },
-          ]}
-          onChange={(kind) =>
-            patch({
-              execution: kind === 'script' ? { kind: 'script', script: blankScript() } : undefined,
-            })
-          }
-        />
-      </SettingsRow>
+    <SettingsGroup title={showMethod ? '执行方式' : '运行选项'}>
+      {showMethod ? <AutomationExecutionMethod value={value} patch={patch} /> : null}
       {script === undefined ? null : (
         <ScriptFields
           label="脚本"
@@ -100,6 +88,33 @@ export function AutomationExecutionFields({
     </SettingsGroup>
   );
 }
+/** 首屏直接选择执行方式；不依赖模型配置也能创建本机脚本任务。 */
+export function AutomationExecutionMethod({
+  value,
+  patch,
+}: {
+  value: AutomationDraft;
+  patch(next: Partial<AutomationDraft>): void;
+}) {
+  return (
+    <SettingsRow title="执行方式" density="compact">
+      <ChoiceStrip
+        label="执行方式"
+        value={value.execution === undefined ? 'prompt' : 'script'}
+        items={[
+          { id: 'prompt', label: '模型任务' },
+          { id: 'script', label: '本机脚本' },
+        ]}
+        onChange={(kind) =>
+          patch({
+            execution: kind === 'script' ? { kind: 'script', script: blankScript() } : undefined,
+          })
+        }
+      />
+    </SettingsRow>
+  );
+}
+
 function ScriptFields({
   label,
   value,

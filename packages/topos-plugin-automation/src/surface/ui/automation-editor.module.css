@@ -590,3 +590,19 @@
 .help:focus-visible {
   outline: 2px solid var(--focus-ring);
 }
+
+/* 对话框只复用选择器，正文为空时不保留旧编辑页的分隔线。 */
+.selectorsOnly {
+  padding: 0;
+  border: none;
+}
+.selectorsOnly .tools {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* 同排选择器都使用次级按钮边框，模型弹层内的工具按钮不受影响。 */
+.selectorsOnly [data-composer-model] {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-solid);
+}
