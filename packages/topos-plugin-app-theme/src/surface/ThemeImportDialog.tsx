@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ActionButton, EditorDialog, TextAreaField, TextField } from '@topos/ui/v6.js';
+import { ActionButton, EditorDialog, TextAreaField, FilePicker } from '@topos/ui/v6.js';
 import type { SurfaceThemePack } from './model.js';
 
 export function ThemeImportDialog(props: {
   install: (pack: SurfaceThemePack) => void | Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const install = async () => {
@@ -37,12 +38,17 @@ export function ThemeImportDialog(props: {
         disabled={draft.trim() === ''}
       >
         <p>选择主题 JSON 或粘贴内容。主题先由本机校验，校验失败不会替换当前主题。</p>
-        <TextField
+        <FilePicker
           label="主题文件"
-          type="file"
+          file={file}
+          maxBytes={16 * 1024 * 1024}
+          hint="JSON，最大 16 MiB"
           accept="application/json,.json"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
+          onChange={(file) => {
+            setFile(file);
+            if (!file) {
+              setDraft('');
+            }
             if (file && file.size <= 16 * 1024 * 1024) {
               void file
                 .text()

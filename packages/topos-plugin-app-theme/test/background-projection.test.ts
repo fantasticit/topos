@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createProcessContext } from '@topos/core';
 import { handleMediaControl } from '@/media-control.js';
+import { readBundledWallpaper } from '@/bundled-media.js';
 import { readBackgroundProjection } from '@/background-projection.js';
 
 it('背景投影来自实际资源，明确无背景覆盖旧主题，恢复保留媒体', async () => {
@@ -25,6 +26,9 @@ it('背景投影来自实际资源，明确无背景覆盖旧主题，恢复保�
     });
     expect(projection[0]?.src?.startsWith('data:image/webp;base64,')).toBe(true);
     expect(projection[0]?.poster).toBeUndefined();
+    expect(projection[0]?.focalPoint).toEqual(
+      (await readBundledWallpaper('bundled:morning')).focalPoint,
+    );
     await handleMediaControl(context, 'theme.media.select', { id: null });
     expect(await readBackgroundProjection(context)).toMatchObject([{ kind: 'none' }]);
   } finally {

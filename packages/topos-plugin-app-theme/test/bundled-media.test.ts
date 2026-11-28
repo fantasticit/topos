@@ -31,3 +31,14 @@ it('目录只读取缩略图，完整资源仅在单张读取时加载', async (
   expect(items[0]!.digest).toBe(preview.digest);
   expect(items[0]!.bytes).toBeLessThan(full.bytes);
 });
+
+it('每张内置资源在目录与实际读取中携带同一合法焦点', async () => {
+  for (const item of await bundledWallpapers()) {
+    const full = await readBundledWallpaper(item.id);
+    expect(full.focalPoint).toEqual(item.focalPoint);
+    expect(full.focalPoint.x).toBeGreaterThanOrEqual(0);
+    expect(full.focalPoint.x).toBeLessThanOrEqual(1);
+    expect(full.focalPoint.y).toBeGreaterThanOrEqual(0);
+    expect(full.focalPoint.y).toBeLessThanOrEqual(1);
+  }
+});

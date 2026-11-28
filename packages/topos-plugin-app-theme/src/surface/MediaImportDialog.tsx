@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { ActionButton, EditorDialog, TextField } from '@topos/ui/v6.js';
+import { ActionButton, EditorDialog, FilePicker } from '@topos/ui/v6.js';
 import { transferMedia } from './media-transfer-client.js';
 import { fileBase64, videoPoster } from './media-file.js';
 
@@ -127,13 +127,16 @@ export function MediaImportDialog(props: {
       disabled={!file}
     >
       <p>图片最大 6 MiB，MP4 视频最大 100 MiB。导入不会自动替换当前背景。</p>
-      <TextField
+      <FilePicker
         label="选择本机媒体"
-        type="file"
+        draggable
+        file={file}
+        maxBytes={(selected) => (selected.type === 'video/mp4' ? 100 : 6) * 1024 * 1024}
+        hint="PNG、JPEG、GIF、BMP、WebP 图片最大 6 MiB；MP4 视频最大 100 MiB"
         accept="image/png,image/jpeg,image/gif,image/bmp,image/webp,video/mp4"
         disabled={busy}
-        onChange={(event) => {
-          setFile(event.target.files?.[0] ?? null);
+        onChange={(selected) => {
+          setFile(selected);
           setError('');
         }}
       />

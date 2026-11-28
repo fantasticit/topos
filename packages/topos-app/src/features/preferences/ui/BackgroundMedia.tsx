@@ -138,7 +138,7 @@ export function BackgroundMedia(props: {
       style={
         {
           '--background-visibility': String(composition.backgroundAlpha),
-          '--background-blur': `${composition.blur}px`,
+          '--background-position': `${(media.focalPoint?.x ?? 0.5) * 100}% ${(media.focalPoint?.y ?? 0.5) * 100}%`,
         } as CSSProperties
       }
     >

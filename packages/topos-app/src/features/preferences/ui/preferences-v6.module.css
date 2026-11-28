@@ -48,7 +48,7 @@
   border-radius: var(--radius-control);
 }
 .background {
-  background: hsl(var(--background));
+  background: var(--wallpaper-veil-color);
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -61,7 +61,7 @@
   height: 100%;
   object-fit: cover;
   opacity: var(--background-visibility);
-  filter: blur(var(--background-blur));
+  object-position: var(--background-position, center);
 }
 .background video {
   position: absolute;

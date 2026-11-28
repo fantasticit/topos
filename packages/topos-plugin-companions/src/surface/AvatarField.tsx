@@ -1,3 +1,4 @@
+import { HiddenFileInput } from '@topos/ui/v6.js';
 import { useRef, useState } from 'react';
 import { Button, Popover } from 'antd';
 import { Camera } from '@phosphor-icons/react';
@@ -69,10 +70,9 @@ export function AvatarField({
           </span>
         </Button>
       </Popover>
-      <input
-        hidden
+      <HiddenFileInput
         ref={input}
-        type="file"
+
         accept="image/png,image/jpeg,image/webp"
         onChange={(event) => {
           const selected = event.target.files?.[0];

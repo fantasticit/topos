@@ -284,3 +284,7 @@
     display: none;
   }
 }
+
+:global(html[data-bg-image='on']) .sidebar {
+  border-inline-end: 1px solid var(--wallpaper-card-border);
+}

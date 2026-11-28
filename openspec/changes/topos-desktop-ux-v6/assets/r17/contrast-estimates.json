@@ -1,0 +1,102 @@
+[
+  {
+    "wallpaper": "morning",
+    "scheme": "亮",
+    "averageRgb": [210.46, 199.93, 179.57],
+    "imageLuminance": 0.6411,
+    "sidebar": 7.98,
+    "composer": 15.09,
+    "card": 15.83,
+    "suggestion": 7.98
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "暗",
+    "averageRgb": [210.46, 199.93, 179.57],
+    "imageLuminance": 0.6411,
+    "sidebar": 7.52,
+    "composer": 14.11,
+    "card": 10.83,
+    "suggestion": 7.52
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "亮",
+    "averageRgb": [39.6, 49.95, 43.19],
+    "imageLuminance": 0.048,
+    "sidebar": 5.27,
+    "composer": 13.09,
+    "card": 14.4,
+    "suggestion": 5.27
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "暗",
+    "averageRgb": [39.6, 49.95, 43.19],
+    "imageLuminance": 0.048,
+    "sidebar": 11.25,
+    "composer": 16.27,
+    "card": 11.85,
+    "suggestion": 11.25
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "亮",
+    "averageRgb": [183.08, 158.5, 130.11],
+    "imageLuminance": 0.434,
+    "sidebar": 7.27,
+    "composer": 14.57,
+    "card": 15.46,
+    "suggestion": 7.27
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "暗",
+    "averageRgb": [183.08, 158.5, 130.11],
+    "imageLuminance": 0.434,
+    "sidebar": 8.57,
+    "composer": 14.71,
+    "card": 11.1,
+    "suggestion": 8.57
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "亮",
+    "averageRgb": [146.67, 121.13, 101.74],
+    "imageLuminance": 0.2292,
+    "sidebar": 6.61,
+    "composer": 14.09,
+    "card": 15.12,
+    "suggestion": 6.61
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "暗",
+    "averageRgb": [146.67, 121.13, 101.74],
+    "imageLuminance": 0.2292,
+    "sidebar": 9.57,
+    "composer": 15.24,
+    "card": 11.35,
+    "suggestion": 9.57
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "亮",
+    "averageRgb": [55.2, 50.43, 50.69],
+    "imageLuminance": 0.0596,
+    "sidebar": 5.34,
+    "composer": 13.14,
+    "card": 14.44,
+    "suggestion": 5.34
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "暗",
+    "averageRgb": [55.2, 50.43, 50.69],
+    "imageLuminance": 0.0596,
+    "sidebar": 11.19,
+    "composer": 16.22,
+    "card": 11.82,
+    "suggestion": 11.19
+  }
+]

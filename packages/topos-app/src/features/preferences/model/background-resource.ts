@@ -7,6 +7,7 @@ export interface BackgroundResource {
   readonly visibility: number;
   readonly darkVisibility?: number;
   readonly blur: number;
+  readonly focalPoint?: { readonly x: number; readonly y: number };
   readonly notice?: string;
 }
 const IMAGE = /^data:image\/(?:png|jpeg|gif|bmp|webp|svg\+xml);base64,/;
@@ -39,6 +40,7 @@ export function backgroundResourceOf(raw: unknown): BackgroundResource | null {
     value.visibility > 100 ||
     !validDarkVisibility(value.darkVisibility) ||
     !validBlur(value.blur) ||
+    !validFocalPoint(value.focalPoint) ||
     !validNotice(value.notice)
   ) {
     throw new Error('BACKGROUND_INVALID');
@@ -58,4 +60,13 @@ function validDarkVisibility(value: number | undefined): boolean {
 
 function validBlur(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && value <= 20;
+}
+
+function validFocalPoint(value: BackgroundResource['focalPoint']): boolean {
+  return (
+    value === undefined ||
+    (value !== null &&
+      typeof value === 'object' &&
+      [value.x, value.y].every((part) => Number.isFinite(part) && part >= 0 && part <= 1))
+  );
 }

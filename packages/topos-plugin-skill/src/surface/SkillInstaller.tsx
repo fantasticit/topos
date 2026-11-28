@@ -1,4 +1,5 @@
-import { FolderOpen, UploadSimple } from '@phosphor-icons/react';
+import { FilePicker } from '@topos/ui/v6.js';
+import { FolderOpen } from '@phosphor-icons/react';
 import { Alert, Modal, Radio } from 'antd';
 import { Button, Checkbox, Progress } from '@topos/ui/controls.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
@@ -55,7 +56,6 @@ export function SkillInstaller(props: {
   readonly onClose: () => void;
   readonly onInstalled: (names: readonly string[]) => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   const pickContainer = useRef<HTMLSpanElement>(null);
   const restorePickerFocus = useRef(false);
   const [source, setSource] = useState<'archive' | 'directory'>('archive');
@@ -165,33 +165,25 @@ export function SkillInstaller(props: {
         <Radio value="directory">本地文件夹</Radio>
       </Radio.Group>
       {source === 'archive' ? (
-        <p className="skill-install-hint">上传 ZIP、TGZ、TAR.GZ 或 TAR 压缩包。</p>
+        <FilePicker
+          label="技能压缩包"
+          accept=".zip,.tgz,.tar.gz,.tar"
+          hint="ZIP、TGZ、TAR.GZ 或 TAR，最大 256 MiB"
+          maxBytes={256 * 1024 * 1024}
+          file={file}
+          disabled={busy}
+          onChange={(selected) => {
+            setFile(selected ?? undefined);
+            setForce(false);
+            setFailure('');
+          }}
+        />
       ) : (
         <p className="skill-install-hint">
           选择包含 SKILL.md 的文件夹；也可选择包含多个技能子文件夹的目录。
         </p>
       )}
-      <input
-        ref={input}
-        hidden
-        type="file"
-        accept=".zip,.tgz,.tar.gz,.tar"
-        onChange={(event) => {
-          setFile(event.currentTarget.files?.[0]);
-          setForce(false);
-          setFailure('');
-          event.currentTarget.value = '';
-        }}
-      />
-      {source === 'archive' ? (
-        <Button
-          disabled={busy}
-          icon={<UploadSimple size={15} />}
-          onClick={() => input.current?.click()}
-        >
-          选择压缩包
-        </Button>
-      ) : (
+      {source !== 'directory' ? null : (
         <span ref={pickContainer}>
           <Button
             disabled={busy || picking}
@@ -209,7 +201,7 @@ export function SkillInstaller(props: {
       )}
       {source !== 'archive' || file === undefined ? null : (
         <p className="skill-install-selection">
-          将安装为 <code>{planned}</code> · {file.name}
+          将安装为 <code>{planned}</code>
         </p>
       )}
       {source === 'directory' || clash ? (

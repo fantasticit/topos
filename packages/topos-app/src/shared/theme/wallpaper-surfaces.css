@@ -1,22 +1,32 @@
 /* 应用壁纸只做均匀遮罩；阅读卡片独立着色，不采样和模糊正文。 */
 :root:root {
+  --wallpaper-veil-color: white;
   --wallpaper-card-fill: var(--surface-solid);
   --wallpaper-card-filter: none;
   --wallpaper-card-border: var(--border-subtle);
 }
+:root[data-scheme='dark'] {
+  --wallpaper-veil-color: black;
+}
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.88);
-  --wallpaper-sidebar-fill: hsl(var(--sidebar-surface) / 0.84);
+  --wallpaper-card-fill: hsl(var(--card) / 0.78);
+  --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
   --settings-card-surface: var(--wallpaper-card-fill);
-  --composer-background: var(--wallpaper-card-fill);
-  --surface-reader: var(--wallpaper-card-fill);
-  --wallpaper-readable-secondary: hsl(0 0% 32%);
+  --composer-background: hsl(var(--card) / 0.72);
+  --surface-reader: hsl(var(--card) / 0.88);
+  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.82);
+  --sidebar-text-dim: hsl(var(--foreground) / 0.82);
+  --wallpaper-nav-text: hsl(var(--foreground) / 0.82);
+  --text-secondary: var(--wallpaper-readable-secondary);
+  --wallpaper-card-border: hsl(var(--foreground) / 0.12);
   --text-readable-secondary: var(--wallpaper-readable-secondary);
 }
 html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.84);
-  --wallpaper-readable-secondary: hsl(0 0% 78%);
+  --wallpaper-card-fill: hsl(var(--card) / 0.78);
+  --composer-background: hsl(0 0% 7% / 0.64);
+  --surface-reader: hsl(var(--card) / 0.84);
+  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.82);
 }
 html[data-bg-image='on']
   :is([data-wallpaper-surface], .ant-card):not(
@@ -56,6 +66,8 @@ html[data-bg-image='on']
   html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
     --wallpaper-card-fill: var(--surface-solid);
     --wallpaper-sidebar-fill: hsl(var(--sidebar-surface));
+    --composer-background: var(--surface-solid);
+    --surface-reader: var(--surface-solid);
     --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
   }
 }

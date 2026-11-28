@@ -1,3 +1,4 @@
+import { FilePicker } from '@topos/ui/v6.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton, ChoiceStrip, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -148,12 +149,14 @@ export function SkillImportDialog(props: {
               ]}
             />
             {kind === 'archive' ? (
-              <TextField
+              <FilePicker
                 label="技能压缩包"
-                type="file"
+                file={file}
+                maxBytes={256 * 1024 * 1024}
+                hint="ZIP、TGZ 或 TAR.GZ，最大 256 MiB"
                 accept=".zip,.tar.gz,.tgz"
                 disabled={busy}
-                onChange={(event) => setFile(event.target.files?.[0])}
+                onChange={(selected) => setFile(selected ?? undefined)}
               />
             ) : (
               <>

@@ -39,7 +39,6 @@ export function TaskImportSettings() {
   const [busy, setBusy] = useState(false);
   const [recoveryInfo, setRecoveryInfo] = useState('');
   const request = useRef('');
-  const fileInput = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current += 1;
@@ -172,7 +171,7 @@ export function TaskImportSettings() {
           title="选择任务文件"
           description={`仅接受${BRAND_NAME}导出的版本化 JSON；原始任务不会被覆盖。`}
         >
-          <div className={styles.filePicker} ref={fileInput}>
+          <div className={styles.filePicker}>
             <JsonFileInput
               scopeKey={`${runtime.workspaceId}:${target}`}
               className={styles.fileInput}
@@ -181,15 +180,6 @@ export function TaskImportSettings() {
               onFile={(file) => void choose(file)}
               onError={(reason) => setError(taskError(reason))}
             />
-            <ActionButton
-              className={styles.fallbackFileButton ?? ''}
-              disabled={busy || target === '' || runtime.bridge === undefined}
-              onClick={() =>
-                fileInput.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()
-              }
-            >
-              选择文件
-            </ActionButton>
           </div>
         </SettingsRow>
       </SettingsGroup>

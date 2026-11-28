@@ -34,3 +34,20 @@ it('背景只接受受限本机内容，视频必须有图片封面，不能把�
   ).toThrow();
   expect(backgroundResourceOf([])).toBe(null);
 });
+
+it('焦点拒绝非有限数及越界数据，旧资源仍可读取', () => {
+  const resource = {
+    id: 'focus',
+    kind: 'image',
+    src: 'data:image/webp;base64,AAAA',
+    visibility: 50,
+    blur: 0,
+    playback: 'static',
+  };
+  expect(
+    backgroundResourceOf([{ ...resource, focalPoint: { x: 0.7, y: 0.4 } }])?.focalPoint,
+  ).toEqual({ x: 0.7, y: 0.4 });
+  for (const x of [NaN, -0.1, 1.1]) {
+    expect(() => backgroundResourceOf([{ ...resource, focalPoint: { x, y: 0.5 } }])).toThrow();
+  }
+});

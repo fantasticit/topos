@@ -2,16 +2,16 @@ import { mediaDigest } from './media-digest.js';
 import { readFile } from 'node:fs/promises';
 
 const WALLPAPERS = [
-  { id: 'morning', title: '梅莉 · 林间晨光' },
-  { id: 'moon-forest', title: '梅莉 · 月下森林' },
-  { id: 'afternoon', title: '梅莉 · 午后书页' },
-  { id: 'dusk', title: '梅莉 · 暮色远行' },
-  { id: 'rain', title: '梅莉 · 雨夜窗畔' },
-  { id: 'tea', title: '梅莉 · 白茶花园' },
-  { id: 'sage', title: '梅莉 · 青岚' },
-  { id: 'sand', title: '梅莉 · 暖砂' },
-  { id: 'night-leaf', title: '梅莉 · 墨叶' },
-  { id: 'olive', title: '梅莉 · 山影' },
+  { id: 'morning', title: '梅莉 · 林间晨光', focalPoint: { x: 0.73, y: 0.45 } },
+  { id: 'moon-forest', title: '梅莉 · 月下森林', focalPoint: { x: 0.68, y: 0.44 } },
+  { id: 'afternoon', title: '梅莉 · 午后书页', focalPoint: { x: 0.7, y: 0.48 } },
+  { id: 'dusk', title: '梅莉 · 暮色远行', focalPoint: { x: 0.66, y: 0.46 } },
+  { id: 'rain', title: '梅莉 · 雨夜窗畔', focalPoint: { x: 0.65, y: 0.45 } },
+  { id: 'tea', title: '梅莉 · 白茶花园', focalPoint: { x: 0.5, y: 0.5 } },
+  { id: 'sage', title: '梅莉 · 青岚', focalPoint: { x: 0.5, y: 0.5 } },
+  { id: 'sand', title: '梅莉 · 暖砂', focalPoint: { x: 0.5, y: 0.5 } },
+  { id: 'night-leaf', title: '梅莉 · 墨叶', focalPoint: { x: 0.5, y: 0.5 } },
+  { id: 'olive', title: '梅莉 · 山影', focalPoint: { x: 0.5, y: 0.5 } },
 ] as const;
 export function isBundledWallpaper(id: string): boolean {
   return WALLPAPERS.some((item) => `bundled:${item.id}` === id);
@@ -31,6 +31,7 @@ export async function readBundledWallpaper(id: string, previewOnly = false) {
   return {
     id,
     title: item.title,
+    focalPoint: item.focalPoint,
     mimeType: 'image/webp',
     bytes: bytes.length,
     digest: await mediaDigest(bytes),
@@ -46,6 +47,7 @@ export async function bundledWallpapers() {
       return {
         id: value.id,
         title: value.title,
+        focalPoint: value.focalPoint,
         mimeType: value.mimeType,
         bytes: value.bytes,
         digest: value.digest,

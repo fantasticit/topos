@@ -12,6 +12,7 @@ interface BackgroundProjection {
   readonly visibility: number;
   readonly darkVisibility?: number;
   readonly blur: number;
+  readonly focalPoint?: { readonly x: number; readonly y: number };
   readonly notice?: string;
 }
 export async function readBackgroundProjection(
@@ -41,6 +42,7 @@ export async function readBackgroundProjection(
         ...common,
         kind: asset.mimeType === 'video/mp4' ? 'video' : 'image',
         src: asset.dataUrl,
+        focalPoint: asset.focalPoint,
         poster: asset.posterDataUrl,
       },
     ];

@@ -941,14 +941,14 @@ html[data-bg-image='on'] {
    * **文字这一层跟着补一块局部底。** 取值与它为什么在任意底色上都成立，见上面
    * `--text-halo` 那一格；消费者与薄纱那两处一一对应（`layout.module.css`）。
    */
-  --text-halo: 0 0 2px hsl(var(--background) / 0.85), 0 0 5px hsl(var(--background) / 0.85);
+  --text-halo: none;
 }
 
 html[data-bg-image='on'][data-scheme='dark'] {
   --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
 }
 
-html[data-bg-mask='on']::before {
+html[data-bg-mask='on']:not([data-bg-image='on'])::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -1026,7 +1026,7 @@ html[data-bg-image='on']::after {
   pointer-events: none;
   background: color-mix(
     in srgb,
-    hsl(var(--background)) calc((1 - var(--background-visibility, 0.14)) * 100%),
+    var(--wallpaper-veil-color) calc((1 - var(--background-visibility, 0.37)) * 100%),
     transparent
   );
   /* 媒体在自身元素上模糊；整窗不再创建采样正文的合成层。 */

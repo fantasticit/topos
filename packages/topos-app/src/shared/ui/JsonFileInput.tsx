@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActionButton } from '@topos/ui/v6.js';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { FilePicker } from '@topos/ui/v6.js';
+
 type JsonFileReader = (() => Promise<File | undefined>) | undefined;
 const Reader = createContext<JsonFileReader>(undefined);
 export function JsonFileReaderProvider(props: { read: JsonFileReader; children: ReactNode }) {
@@ -17,59 +17,27 @@ export function JsonFileInput(props: {
   onError(error: unknown): void;
 }) {
   const read = useContext(Reader);
-  const [pending, setPending] = useState(false);
-  const [name, setName] = useState('');
-  const generation = useRef(0);
-  useEffect(() => {
-    setName('');
-    return () => {
-      generation.current += 1;
-    };
-  }, [props.scopeKey]);
-  if (!read) {
-    return (
-      <input
-        type="file"
+  const [file, setFile] = useState<File | null>(null);
+  useEffect(() => setFile(null), [props.scopeKey]);
+  return (
+    <div className={props.className}>
+      <FilePicker
+        label={props.label}
+        scopeKey={props.scopeKey}
         accept=".json,application/json"
-        aria-label={props.label}
-        className={props.className}
+        maxBytes={16 * 1024 * 1024}
+        hint="JSON，最大 16 MiB"
         disabled={props.disabled}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) {
-            props.onFile(file);
+        file={file}
+        read={read}
+        onError={props.onError}
+        onChange={(selected) => {
+          setFile(selected);
+          if (selected) {
+            props.onFile(selected);
           }
-          event.target.value = '';
         }}
       />
-    );
-  }
-  return (
-    <>
-      <ActionButton
-        disabled={props.disabled || pending}
-        loading={pending}
-        onClick={() => {
-          const current = generation.current;
-          setPending(true);
-          void read()
-            .then((file) => {
-              if (file && current === generation.current) {
-                setName(file.name);
-                props.onFile(file);
-              }
-            })
-            .catch((reason: unknown) => {
-              if (current === generation.current) {
-                props.onError(reason);
-              }
-            })
-            .finally(() => setPending(false));
-        }}
-      >
-        {props.label}
-      </ActionButton>
-      {name ? <span role="status">{name}</span> : null}
-    </>
+    </div>
   );
 }

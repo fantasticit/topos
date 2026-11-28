@@ -1,3 +1,4 @@
+import { HiddenFileInput } from '@topos/ui/v6.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 /**
  * **两张表单共用的身份控件**（`topos-agent-identity` D6）。
@@ -192,10 +193,10 @@ export function AvatarField(props: {
          * **选同一张图两次也要再问一遍**：不把 `value` 清回空串的话，第二次选中的还是
          * 那份文件，`change` 一个都不发——用户会以为点了没反应。
          */}
-        <input
+        <HiddenFileInput
           ref={fileRef}
           className={identity.file}
-          type="file"
+
           aria-label="选择头像文件"
           accept={AVATAR_MEDIA_TYPES.join(',')}
           onChange={(event) => {

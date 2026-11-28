@@ -1,3 +1,4 @@
+import { IdentityAvatar } from '@topos/ui/v6.js';
 import avatar from '@/assets/meyli/meyli-avatar-128.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
@@ -19,7 +20,7 @@ export function Launchpad(props: { userName?: string | undefined }) {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <div className={local.brand}>
-        <img src={avatar} className={local.avatar} alt="" aria-hidden="true" />
+        <IdentityAvatar src={avatar} name={BRAND_NAME} size={36} />
         <span className={local.wordmark}>
           <img src={logo} className={local.light} alt={BRAND_NAME} />
           <img src={darkLogo} className={local.dark} alt="" aria-hidden="true" />
