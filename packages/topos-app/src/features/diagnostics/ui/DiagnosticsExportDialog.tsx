@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton, Checkbox, SelectField } from '@topos/ui/v6.js';
 import type { SessionReplay } from '@topos/core/observability';
@@ -116,7 +117,7 @@ export function DiagnosticsExportDialog({ onClose }: { onClose(): void }) {
       <SystemDialog
         title="诊断上传未连接"
         onClose={onClose}
-        actions={<ActionButton onClick={() => setUpload(false)}>返回本地导出</ActionButton>}
+        actions={<BackButton onClick={() => setUpload(false)}>返回本地导出</BackButton>}
       >
         <Notice>当前未连接诊断服务，没有上传内容，也没有诊断编号。你可以将报告保存在本机。</Notice>
       </SystemDialog>

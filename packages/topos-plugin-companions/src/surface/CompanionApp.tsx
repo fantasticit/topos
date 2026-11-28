@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { Avatar, Button, Dropdown, Empty, Spin } from 'antd';
 import { Ellipsis, PanelRight } from '@topos/ui/shared/ui/icons.js';
 import type { Companion, Conversation } from '../types.js';
@@ -18,8 +19,14 @@ export function CompanionApp({
 }) {
   const [people, setPeople] = useState<Companion[]>([]);
   const [chats, setChats] = useState<Conversation[]>([]);
-  const [selected, setSelected] = useState('');
-  const [view, setView] = useState('conversation');
+  const [location, navigate, initialize] = usePageLocation(port.location, {
+    selected: '',
+    view: 'conversation',
+  });
+  const { selected, view } = location;
+  const setSelected = (selected: string) => navigate((current) => ({ ...current, selected }));
+  const setView = (view: string) => navigate((current) => ({ ...current, view }));
+  const mainConversations = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState(false);
@@ -33,6 +40,9 @@ export function CompanionApp({
     const conversations = await port.conversations();
     setPeople(companions);
     setChats(conversations.filter((one) => one.kind === 'main'));
+    mainConversations.current = new Set(
+      conversations.filter((one) => one.kind === 'main').map((one) => one.id),
+    );
     return companions;
   }, [port]);
   useEffect(() => {
@@ -46,12 +56,14 @@ export function CompanionApp({
             : companions?.find((one) => !['deleted', 'archived'].includes(one.status))
                 ?.conversationId;
         const one = companions?.find((item) => item.conversationId === id);
-        if (one) {
+        if (one && !mainConversations.current.has(id!)) {
           await port.read('companions.ensure-main', { id: one.id });
         }
         if (current) {
-          setSelected(id ?? '');
-          setView(input.view === 'create' ? 'create' : 'conversation');
+          initialize({
+            selected: id ?? '',
+            view: input.view === 'create' ? 'create' : 'conversation',
+          });
           setError('');
         }
       })

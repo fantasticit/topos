@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Space } from 'antd';
 import type { NativeCall } from '../model/native-port.js';
@@ -91,9 +92,9 @@ export function TaskAttention(props: {
         </>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
-      <Button size="small" type="text" onClick={props.onOpen}>
+      <BackButton size="small" onClick={props.onOpen}>
         返回任务处理
-      </Button>
+      </BackButton>
     </div>
   );
 }

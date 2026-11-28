@@ -132,6 +132,10 @@ export function initialState(): AppState {
 export const initialStateFrom = (value: AppState | undefined): AppState => value ?? initialState();
 
 export type AppAction =
+  | {
+      readonly type: 'restore-location';
+      readonly location: import('@/app/shell/use-navigation-history.js').NavigationLocation;
+    }
   | PreferenceAction
   | { readonly type: 'appearance-commit'; readonly id: number }
   | {
@@ -251,6 +255,19 @@ function reducePluginConfig(state: AppState, action: AppAction): AppState | unde
 }
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
+  if (action.type === 'restore-location') {
+    const target = action.location;
+    return {
+      ...state,
+      route: target.route,
+      workspaceId: target.workspaceId,
+      currentSessionId: target.sessionId,
+      overlay: target.settings ? 'settings' : 'none',
+      settingsPane: target.settings?.pane,
+      settingsSection: target.settings?.section,
+      pluginConfig: target.pluginConfig,
+    };
+  }
   if (action.type === 'appearance-commit') {
     return { ...state, appearanceCommitId: action.id };
   }

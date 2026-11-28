@@ -9,7 +9,11 @@ import {
 } from '@/features/capabilities/data/index.js';
 import { resourceCollectionModesOf } from '@/app/composition/resource-collection-navigation.js';
 import { useSurfaceNavigation } from '@/app/composition/use-surface-navigation.js';
-import { settingsNavOf, settledSettingsPane } from '@/app/composition/settings-nav.js';
+import {
+  flatSettingsItems,
+  settingsNavOf,
+  settledSettingsPane,
+} from '@/app/composition/settings-nav.js';
 
 function catalog() {
   const surface = { slot: 'route', layout: 'page', lifecycle: 'runtime', icon: 'folder' };
@@ -98,6 +102,12 @@ describe('导航声明从目录贯穿到真实入口', () => {
       'user',
       'last-options',
       panes[0]!.key,
+    ]);
+    expect(flatSettingsItems(nav).map((item) => item.key)).toEqual([
+      'first-options',
+      'user',
+      panes[0]!.key,
+      'last-options',
     ]);
   });
 });

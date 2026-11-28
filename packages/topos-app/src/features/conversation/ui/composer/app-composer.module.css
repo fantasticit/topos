@@ -116,8 +116,8 @@
 }
 
 :global(html[data-bg-image='on']) .body::before {
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: var(--wallpaper-card-filter);
+  backdrop-filter: var(--wallpaper-card-filter);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {

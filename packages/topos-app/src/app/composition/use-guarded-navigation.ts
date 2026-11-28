@@ -1,3 +1,4 @@
+import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
 import { useCallback, useRef } from 'react';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
@@ -54,11 +55,8 @@ export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorks
         if (target.workspaceId !== input.state.workspaceId) {
           commands.handleSelectWorkspace(target.workspaceId);
         }
-        input.dispatch(
-          target.sessionId === null
-            ? { type: 'route', route: target.route }
-            : { type: 'select-session', sessionId: target.sessionId },
-        );
+        surfaceLocations.restore(target.views ?? {});
+        input.dispatch({ type: 'restore-location', location: target });
       });
     },
     handleNew: () => request(commands.handleNew).then(() => undefined),

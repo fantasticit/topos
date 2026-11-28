@@ -1,3 +1,4 @@
+import { createLocationFeed } from './client-location.js';
 import type {
   SurfaceAppearancePush,
   SurfaceAppearanceReady,
@@ -31,6 +32,8 @@ export interface PluginSurfaceEnvironment {
    */
   addKeyListener?(listener: (event: KeyboardEvent) => void): void;
   removeKeyListener?(listener: (event: KeyboardEvent) => void): void;
+  addMouseListener?(listener: (event: MouseEvent) => void): void;
+  removeMouseListener?(listener: (event: MouseEvent) => void): void;
   /**
    * 接手宿主为本次文档响应签发的样式 nonce（见 `style-nonce.ts`）。连接时最先调用，
    * 早于界面渲染任何组件，于是组件库注入的样式都带着它。
@@ -73,6 +76,7 @@ export interface PluginSurfaceClient {
    * 已到的那一组立刻交给它。返回退订函数。
    */
   onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
+  onLocation?(listener: (value: string | null) => void): () => void;
   close(): void;
 }
 
@@ -141,6 +145,8 @@ function browserEnvironment(options?: PluginSurfaceConnectionOptions): PluginSur
     addMessageListener: (listener) => window.addEventListener('message', listener),
     removeMessageListener: (listener) => window.removeEventListener('message', listener),
     ...lateKeyListeners(),
+    addMouseListener: (listener) => window.addEventListener('mouseup', listener),
+    removeMouseListener: (listener) => window.removeEventListener('mouseup', listener),
     adoptStyleNonce: () => {
       adoptDocumentStyleNonce(document);
     },
@@ -316,6 +322,23 @@ function forwardEscape(
 ): () => void {
   const listener = (event: KeyboardEvent) => {
     if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.defaultPrevented &&
+      !event.isComposing &&
+      !event.cancelBubble &&
+      (event.code === 'BracketLeft' || event.code === 'BracketRight')
+    ) {
+      event.preventDefault();
+      void client
+        .call('navigation.history', {
+          direction: event.code === 'BracketLeft' ? 'back' : 'forward',
+        })
+        .catch(() => undefined);
+      return;
+    }
+    if (
       event.key !== 'Escape' ||
       event.isComposing ||
       event.defaultPrevented ||
@@ -326,7 +349,40 @@ function forwardEscape(
     client.call('surface.dismiss').catch(() => undefined);
   };
   environment.addKeyListener?.(listener);
-  return () => environment.removeKeyListener?.(listener);
+  const mouse = (event: MouseEvent) => {
+    if (event.button !== 3 && event.button !== 4) {
+      return;
+    }
+    event.preventDefault();
+    void client
+      .call('navigation.history', { direction: event.button === 3 ? 'back' : 'forward' })
+      .catch(() => undefined);
+  };
+  environment.addMouseListener?.(mouse);
+  return () => {
+    environment.removeKeyListener?.(listener);
+    environment.removeMouseListener?.(mouse);
+  };
+}
+
+function completeResponse(
+  pending: Map<
+    string,
+    { readonly resolve: (value: unknown) => void; readonly reject: (reason: Error) => void }
+  >,
+  value: unknown,
+): void {
+  const response = responseOf(value);
+  const request = response === null ? undefined : pending.get(response.requestId);
+  if (response === null || request === undefined) {
+    return;
+  }
+  pending.delete(response.requestId);
+  if (response.outcome.ok) {
+    request.resolve(response.outcome.value);
+  } else {
+    request.reject(new Error(response.outcome.message));
+  }
 }
 
 function clientOf(
@@ -342,9 +398,13 @@ function clientOf(
   >();
   const topics = new Map<string, TopicListener>();
   const instances = createInstanceFeed();
+  const locations = createLocationFeed();
   let closed = false;
   const receiveAppearance = appearanceReceiver(port, applyAppearance, () => closed);
   port.onmessage = (event) => {
+    if (locations.receive(event.data)) {
+      return;
+    }
     if (receiveAppearance(event.data)) {
       return;
     }
@@ -356,17 +416,7 @@ function clientOf(
       deliverTopic(topics, push);
       return;
     }
-    const response = responseOf(event.data);
-    const request = response === null ? undefined : pending.get(response.requestId);
-    if (response === null || request === undefined) {
-      return;
-    }
-    pending.delete(response.requestId);
-    if (response.outcome.ok) {
-      request.resolve(response.outcome.value);
-    } else {
-      request.reject(new Error(response.outcome.message));
-    }
+    completeResponse(pending, event.data);
   };
   port.start();
   const client: PluginSurfaceClient = {
@@ -407,6 +457,7 @@ function clientOf(
     async report(summary) {
       await this.call('surface.report', { ...summary });
     },
+    onLocation: locations.subscribe,
     onInstances(listener) {
       return instances.add(listener);
     },
@@ -416,6 +467,7 @@ function clientOf(
       }
       closed = true;
       onClose();
+      locations.clear();
       topics.clear();
       instances.clear();
       port.onmessage = null;

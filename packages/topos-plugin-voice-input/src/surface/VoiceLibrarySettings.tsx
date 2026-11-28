@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Empty, Input, List, Popconfirm, Switch, Tabs } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -67,7 +68,7 @@ export function VoiceLibrarySettings({
     <section className="voice-input-settings">
       <header className="voice-input-toolbar">
         <h2>词典与历史</h2>
-        <Button onClick={onBack}>返回语音设置</Button>
+        <BackButton onClick={onBack}>返回语音设置</BackButton>
       </header>
       {error && (
         <div role="alert">

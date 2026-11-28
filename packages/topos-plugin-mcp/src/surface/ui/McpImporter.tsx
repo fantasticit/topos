@@ -1,7 +1,8 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Space } from 'antd';
 import { Button, Checkbox, Input } from '@topos/ui/controls.js';
-import { ArrowLeft, CheckCircle } from '@phosphor-icons/react';
+import { CheckCircle } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { type McpPort } from '@/surface/model/mcp-port.js';
@@ -67,15 +68,9 @@ export function McpImporter(props: {
     <section className={styles.page} data-mcp-importer="true">
       <header className={styles.pageHeader}>
         <div>
-          <Button
-            type="text"
-            icon={<ArrowLeft size={16} />}
-            disabled={busy}
-            aria-label="返回 MCP 服务列表"
-            onClick={props.onClose}
-          >
+          <BackButton disabled={busy} aria-label="返回 MCP 服务列表" onClick={props.onClose}>
             返回
-          </Button>
+          </BackButton>
           <h2>导入 MCP 配置</h2>
           <p>支持包含 mcpServers 的常见 JSON 格式。检查完成前不会写入配置。</p>
         </div>
@@ -142,7 +137,7 @@ export function McpImporter(props: {
             ) : null}
             <div className={styles.formActions}>
               <Space wrap>
-                <Button
+                <BackButton
                   disabled={busy}
                   data-mcp-import-back="true"
                   onClick={() => {
@@ -151,7 +146,7 @@ export function McpImporter(props: {
                   }}
                 >
                   返回修改
-                </Button>
+                </BackButton>
                 <WaitButton
                   type="primary"
                   waiting={busy}

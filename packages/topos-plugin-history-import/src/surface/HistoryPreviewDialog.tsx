@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useState, useSyncExternalStore } from 'react';
 import { Table } from 'antd';
 import { ActionButton, Checkbox } from '@topos/ui/v6.js';
@@ -26,9 +27,9 @@ export function HistoryPreviewDialog({ controller }: { controller: HistoryContro
       mask={{ closable: false }}
       footer={
         <div className="history-import-toolbar">
-          <ActionButton disabled={state.pending} onClick={close}>
+          <BackButton disabled={state.pending} onClick={close}>
             返回列表
-          </ActionButton>
+          </BackButton>
           <ActionButton
             loading={state.pending}
             disabled={!confirmed || preview.publisher !== 'available'}

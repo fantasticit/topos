@@ -1,0 +1,85 @@
+/* 壁纸只在应用背景绘制。表面在自身采样，浮层与代码继续使用实底。 */
+:root:root {
+  --wallpaper-card-fill: var(--surface-solid);
+  --wallpaper-card-filter: none;
+  --wallpaper-card-border: hsl(var(--border));
+}
+html:root[data-bg-image='on']:not([data-reduced-transparency]) {
+  --wallpaper-card-opacity: 78%;
+  --wallpaper-readable-secondary: hsl(0 0% 27%);
+  --text-readable-secondary: var(--wallpaper-readable-secondary);
+  --wallpaper-card-fill: color-mix(
+    in srgb,
+    var(--surface-solid) var(--wallpaper-card-opacity),
+    transparent
+  );
+  --wallpaper-card-filter: blur(20px);
+  --wallpaper-card-border: hsl(var(--foreground) / 0.12);
+  --wallpaper-sidebar-fill: var(--wallpaper-card-fill);
+  --settings-card-surface: var(--wallpaper-card-fill);
+  --composer-background: var(--wallpaper-card-fill);
+}
+html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
+  --wallpaper-card-opacity: 76%;
+  --wallpaper-readable-secondary: hsl(0 0% 85%);
+  --wallpaper-card-border: hsl(var(--foreground) / 0.18);
+}
+html[data-bg-image='on']
+  :is(
+    [data-wallpaper-surface],
+    .ant-card,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector
+  ):not(.ant-modal *):not([role='dialog'] *):not(.ant-dropdown *) {
+  background: var(--wallpaper-card-fill);
+  border-color: var(--wallpaper-card-border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-bg-image='on']
+  :is(
+    [data-wallpaper-surface],
+    .ant-card,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector
+  )[data-wallpaper-visible='true']:not(.ant-modal *):not([role='dialog'] *):not(.ant-dropdown *) {
+  -webkit-backdrop-filter: var(--wallpaper-card-filter);
+  backdrop-filter: var(--wallpaper-card-filter);
+}
+/* 一个表面只模糊一次，内部字段保留同一层采样；弹窗和菜单不参与。 */
+html[data-bg-image='on']
+  :is([data-wallpaper-surface], .ant-card, .ant-input-affix-wrapper)
+  :is(
+    [data-wallpaper-surface],
+    .ant-card,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector
+  ):not(.ant-modal *):not([role='dialog'] *):not(.ant-dropdown *) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html:root:root[data-bg-image='on'] {
+    --wallpaper-card-fill: var(--surface-solid);
+    --wallpaper-card-filter: none;
+    --settings-card-surface: var(--surface-solid);
+    --composer-background: var(--surface-solid);
+  }
+}
+
+/* 输入坞自身的伪元素已负责采样，内部编辑区不能再建一层模糊。 */
+html[data-bg-image='on']
+  [data-composer-body]
+  .ant-input:not(.ant-modal *):not([role='dialog'] *):not(.ant-dropdown *) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-bg-image='on'] [data-sidebar] {
+  --sidebar-text-dim: var(--wallpaper-readable-secondary);
+}

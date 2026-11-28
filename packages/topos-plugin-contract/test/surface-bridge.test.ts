@@ -36,6 +36,8 @@ describe('插件界面平台能力契约', () => {
       'preference.write',
       'navigation.targets',
       'navigation.open',
+      'navigation.location',
+      'navigation.history',
       'conversation.current',
       'conversation.list',
       'conversation.create',
@@ -321,4 +323,16 @@ describe('插件界面平台能力契约', () => {
     });
     expect(parseSurfacePlatformRequest('surface.report', { caption: 'x'.repeat(25) })).toBeNull();
   });
+});
+
+it('位置只接受有界的界面自有状态，历史方向为闭集', () => {
+  expect(parseSurfacePlatformRequest('navigation.location', { value: '{}' })).not.toBeNull();
+  expect(
+    parseSurfacePlatformRequest('navigation.location', { value: 'x'.repeat(16385) }),
+  ).toBeNull();
+  expect(
+    parseSurfacePlatformRequest('navigation.location', { value: '{}', owner: 'other' }),
+  ).toBeNull();
+  expect(parseSurfacePlatformRequest('navigation.history', { direction: 'back' })).not.toBeNull();
+  expect(parseSurfacePlatformRequest('navigation.history', { direction: 'outside' })).toBeNull();
 });

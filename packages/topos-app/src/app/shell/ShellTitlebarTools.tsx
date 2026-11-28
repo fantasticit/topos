@@ -28,6 +28,12 @@ export function ShellTitlebarTools(props: {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
   const management = useTaskManagement();
   const inbox = management?.mode === 'inbox';
+  const unread = !inbox && management?.facts.some((fact) => fact.section === 'attention');
+  const modifier = /Mac/i.test(window.navigator.platform || window.navigator.userAgent)
+    ? '⌘'
+    : 'Ctrl+';
+  const backLabel = `后退（${modifier}[）`,
+    forwardLabel = `前进（${modifier}]）`;
   const sidebarLabel = props.collapsed ? '展开侧边栏' : '收起侧边栏';
 
   return (
@@ -65,27 +71,31 @@ export function ShellTitlebarTools(props: {
       <Button
         type="text"
         aria-label="后退"
-        title="后退"
+        title={backLabel}
         icon={<ArrowLeft size={15} />}
         disabled={!props.history?.canBack}
+        disabledReason={`${backLabel}：没有可返回的页面`}
         onClick={props.history?.goBack}
       />
       <Button
         type="text"
         aria-label="前进"
-        title="前进"
+        title={forwardLabel}
         icon={<ArrowRight size={15} />}
         disabled={!props.history?.canForward}
+        disabledReason={`${forwardLabel}：没有可前往的页面`}
         onClick={props.history?.goForward}
       />
       {management ? (
         <Button
           type="text"
-          aria-label={inbox ? '返回任务列表' : '打开收件箱'}
-          title={inbox ? '返回任务列表' : '打开收件箱'}
+          aria-label={inbox ? '离开收件箱' : '进入收件箱'}
+          title={inbox ? '离开收件箱' : '进入收件箱'}
           aria-pressed={inbox}
           icon={<ListChecks size={15} />}
           data-task-list-mode-toggle
+          data-unread={unread}
+          aria-description={unread ? '有待处理任务' : undefined}
           onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
         />
       ) : null}

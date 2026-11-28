@@ -58,7 +58,7 @@
  * 侧栏底会在顶部多出一条实色带。
  */
 :global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
-  background: hsl(var(--sidebar-surface));
+  background: var(--wallpaper-sidebar-fill, hsl(var(--sidebar-surface)));
 }
 
 /*
@@ -139,7 +139,7 @@
  */
 :global(html[data-bg-image='on']) .main,
 :global(html[data-background-contribution='on']) .main {
-  background: hsl(var(--card) / var(--reading-surface-opacity, 1));
+  background: var(--surface-content);
   text-shadow: none;
 }
 
@@ -159,7 +159,9 @@
 .root :global(.ant-layout-sider) {
   border: 0;
   overflow: hidden;
-  background: hsl(var(--sidebar-surface));
+  background: var(--wallpaper-sidebar-fill, hsl(var(--sidebar-surface)));
+  -webkit-backdrop-filter: var(--wallpaper-card-filter);
+  backdrop-filter: var(--wallpaper-card-filter);
   /* 墨色必须按亮暗两档翻，不能直接写前景色——理由与两档取值见 `tokens.css` 那一格。 */
   box-shadow: var(--sidebar-edge-shadow);
 }
@@ -763,4 +765,15 @@
 }
 .shellTitlebarTools :global(.ant-btn[aria-pressed='true']) {
   background: var(--sidebar-active-bg);
+}
+
+.shellTitlebarTools :global([data-unread='true'])::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--brand));
 }

@@ -68,3 +68,28 @@
 .sidebar[data-show-task-time='false'] :global([data-session-time]) {
   display: none;
 }
+
+.inboxActions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  opacity: 0;
+  background: var(--sidebar-active-bg);
+  border-radius: var(--radius-pill);
+}
+:global([data-has-row-action]):hover > .inboxActions,
+:global([data-has-row-action]):focus-within > .inboxActions {
+  opacity: 1;
+}
+.inboxActions :global(.ant-btn) {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+@media (hover: none) {
+  .inboxActions {
+    opacity: 1;
+  }
+}

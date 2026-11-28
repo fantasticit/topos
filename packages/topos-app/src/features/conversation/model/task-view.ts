@@ -3,6 +3,7 @@ import type { TaskRef } from './history-actions.js';
 export interface TaskViewFact {
   ref: TaskRef;
   tagIds: string[];
+  section?: string;
   activityAt?: number;
 }
 export interface TaskViewPreference {

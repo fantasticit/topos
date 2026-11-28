@@ -1,0 +1,14 @@
+.back:global(.ant-btn) {
+  align-self: flex-start;
+  justify-content: flex-start;
+  width: max-content;
+  max-width: 100%;
+  padding-inline: 0;
+  gap: 8px;
+  color: var(--text-readable-secondary);
+  background: transparent;
+}
+.back:global(.ant-btn):hover {
+  color: var(--text-primary);
+  background: var(--hover-bg);
+}

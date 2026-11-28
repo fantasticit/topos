@@ -547,7 +547,7 @@ const UserTurn = memo(function UserTurn(props: {
        * `user-select: none`（`native-chrome.css`），只在这个属性圈住的地方放开——
        * 用户自己打的这几句话正是他最想原样复制走的内容之一。
        */}
-      <div className={styles.userBubble} data-selectable>
+      <div data-wallpaper-surface className={styles.userBubble} data-selectable>
         <UserMessage
           text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}

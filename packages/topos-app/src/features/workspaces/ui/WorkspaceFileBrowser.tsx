@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import {
   RotateCw as ArrowClockwise,
@@ -387,15 +388,14 @@ export default function WorkspaceFileBrowser(props: {
         <section ref={previewRegion} className={styles.preview} tabIndex={-1} aria-label="文件预览">
           <div className={styles.previewContent}>
             {selected !== null && preview === null ? (
-              <Button
+              <BackButton
                 ref={bindPreviewAction}
                 className={styles.returnFileList ?? ''}
                 data-close-preview
-                type="text"
                 onClick={clearPreview}
               >
                 返回文件列表
-              </Button>
+              </BackButton>
             ) : null}
             {preview ? (
               <FilePreviewPane

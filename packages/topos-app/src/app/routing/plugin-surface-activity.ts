@@ -21,7 +21,7 @@ export function runSurfaceRequest<T>(
   if (capability === 'topic.subscribe' || capability === 'topic.unsubscribe') {
     return operation();
   }
-  if (capability === 'navigation.open') {
+  if (capability === 'navigation.open' || capability === 'navigation.history') {
     // 导航由当前页面主动发起，成功后会隐藏自身；只在执行前核验可见性。
     if (!activity.isVisible()) {
       return Promise.reject(new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。'));

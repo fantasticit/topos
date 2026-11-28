@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { MemoryView } from './MemoryView.js';
 import { useEffect, useState } from 'react';
 import { Button, Input, Select, Spin, Tabs } from 'antd';
@@ -59,9 +60,7 @@ export function ProfileView({
   return (
     <div className={styles.scroll ?? ''}>
       <div className={styles.content ?? ''}>
-        <Button type="text" onClick={() => navigate('conversation')}>
-          返回主对话
-        </Button>
+        <BackButton onClick={() => navigate('conversation')}>返回主对话</BackButton>
         <Tabs
           activeKey={view}
           onChange={navigate}

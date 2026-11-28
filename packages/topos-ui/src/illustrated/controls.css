@@ -165,3 +165,32 @@
     height: 74px;
   }
 }
+
+/* 原生禁用按钮不参与焦点；外层只解释原因，不允许执行操作。 */
+.disabled-action-hint {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+}
+.disabled-action-hint > span {
+  display: inline-flex;
+  border-radius: inherit;
+}
+.disabled-action-hint[data-block='true'],
+.disabled-action-hint[data-block='true'] > span {
+  display: flex;
+  width: 100%;
+}
+.disabled-action-hint > span:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.disabled-action-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

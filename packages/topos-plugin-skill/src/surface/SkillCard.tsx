@@ -90,6 +90,7 @@ export function SkillCard(
   };
   return (
     <article
+      data-wallpaper-surface
       className="skill-card"
       data-state={enabled ? undefined : 'off'}
       role="listitem"

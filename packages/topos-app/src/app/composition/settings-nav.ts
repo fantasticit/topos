@@ -148,7 +148,7 @@ export function settingsNavOf(
             : { parent: entry.group === 'model' ? 'model' : 'plugins' }),
         }))
         .sort(settingsItemOrder),
-    ].sort(settingsItemOrder),
+    ],
   })).filter((group) => group.items.length > 0);
 }
 
@@ -189,7 +189,7 @@ export function settledSettingsPane(
 
 /** 一级清单展平；贡献与平台项共用公开 order，不按贡献身份特判。 */
 export function flatSettingsItems(sections: readonly SettingsNavSection[]): SettingsNavItem[] {
-  const items = sections.flatMap((section) => section.items);
+  const items = sections.flatMap((section) => [...section.items].sort(settingsItemOrder));
   const usage = items.filter((item) => item.key === 'usage');
   const result = items.filter((item) => item.key !== 'usage');
   const model = result.findIndex((item) => item.key === 'model');

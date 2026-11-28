@@ -33,7 +33,7 @@ export function InstalledPluginCard(props: {
     }
   };
   return (
-    <article className={styles.card} data-catalog-plugin={props.row.id}>
+    <article data-wallpaper-surface className={styles.card} data-catalog-plugin={props.row.id}>
       <button
         type="button"
         aria-label={props.row.capability.title}

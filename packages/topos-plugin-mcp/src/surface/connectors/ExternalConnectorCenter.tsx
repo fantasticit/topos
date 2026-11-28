@@ -1,9 +1,10 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useEffect, useState } from 'react';
 import { Alert, Form, Tag } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
-import { ArrowLeft, BookOpen, FileText, Plug, Sliders, VideoCamera } from '@phosphor-icons/react';
+import { BookOpen, FileText, Plug, Sliders, VideoCamera } from '@phosphor-icons/react';
 import type { McpPort, McpConnectorDefinition } from '@/surface/model/index.js';
 import { McpCenter } from '@/surface/index.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -68,15 +69,13 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   if (managing) {
     return (
       <section className={styles.center}>
-        <Button
+        <BackButton
           className={styles.backButton ?? ''}
           size="small"
-          type="text"
-          icon={<ArrowLeft size={16} />}
           onClick={() => setManaging(false)}
         >
           返回连接器
-        </Button>
+        </BackButton>
         <McpCenter port={port} />
       </section>
     );

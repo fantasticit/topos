@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowUpRight } from '@phosphor-icons/react';
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
+import { ArrowUpRight } from '@phosphor-icons/react';
 import { Select } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -75,9 +76,7 @@ export function ItemDetail(props: {
       }}
     >
       <header className="detail-toolbar">
-        <Button type="text" icon={<ArrowLeft size={16} />} onClick={back}>
-          返回 {label}
-        </Button>
+        <BackButton onClick={back}>返回 {label}</BackButton>
         {item && (
           <Button
             type="text"

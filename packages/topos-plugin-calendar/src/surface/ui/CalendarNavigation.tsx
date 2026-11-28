@@ -1,5 +1,6 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { Button } from '@topos/ui/controls.js';
-import { ArrowLeft, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import type { RefObject } from 'react';
 import { dayDate, localDay, moveMonth } from '../model/calendar.js';
 import styles from './calendar.module.css';
@@ -19,9 +20,9 @@ export function CalendarNavigation({
   return (
     <div className={styles.monthNav ?? ''} data-daily={daily}>
       {daily ? (
-        <Button size="small" icon={<ArrowLeft size={14} />} onClick={onBack}>
+        <BackButton size="small" onClick={onBack}>
           返回月历
-        </Button>
+        </BackButton>
       ) : null}
       <h2 data-daily={daily} ref={heading} tabIndex={-1} aria-live="polite">
         {dayDate(day).toLocaleDateString(

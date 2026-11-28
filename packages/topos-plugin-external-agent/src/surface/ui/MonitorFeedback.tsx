@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Alert } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -104,9 +105,9 @@ export function MonitorFeedback(props: {
       title="还没有 Agent 运行记录"
       description="在输入框中输入 @，选择 Agent 后发送任务。"
       action={
-        <Button className={styles.feedbackAction ?? ''} onClick={props.onReturn}>
+        <BackButton className={styles.feedbackAction ?? ''} onClick={props.onReturn}>
           返回输入区
-        </Button>
+        </BackButton>
       }
     />
   );

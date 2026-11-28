@@ -51,6 +51,7 @@ export interface PluginSurfaceHostProps {
    */
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly models?: readonly unknown[] | undefined;
+  readonly location?: ReturnType<typeof import('./surface-location-store.js').surfaceLocationPort>;
   readonly navigation?:
     | {
         readonly targets: Readonly<Record<string, string>>;
@@ -102,6 +103,7 @@ export type SurfacePlatform = Pick<
   | 'inputRequest'
   | 'models'
   | 'navigation'
+  | 'location'
   | 'onCompose'
   | 'onPickFolder'
   | 'onConversation'

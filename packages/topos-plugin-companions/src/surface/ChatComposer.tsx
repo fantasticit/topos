@@ -101,7 +101,7 @@ export function ChatComposer(props: Props) {
           />
         </div>
       ) : null}
-      <div className={styles.composer ?? ''}>
+      <div data-wallpaper-surface className={styles.composer ?? ''}>
         <Input.TextArea
           autoFocus={props.autoFocus}
           aria-label="消息内容"

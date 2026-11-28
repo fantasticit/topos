@@ -39,7 +39,7 @@ export function Launchpad(props: { userName?: string | undefined }) {
 export function LaunchpadSuggestions() {
   const runtime = useTaskRuntime();
   return (
-    <div className={local.suggestions}>
+    <div data-wallpaper-surface className={local.suggestions}>
       {[
         { text: '整理资料，生成摘要并保留出处', Icon: Files },
         { text: '梳理一个项目，制定下一步计划', Icon: ListChecks },
