@@ -8,8 +8,8 @@ import {
   Search as MagnifyingGlass,
   Plus,
   CirclePlus as PlusCircle,
-  Blocks as SquaresFour,
-  CircleUserRound as UserCircle,
+  Plug,
+  UserRound,
 } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
@@ -40,8 +40,8 @@ import { SidebarTooltip } from './SidebarTooltip.js';
 import { SidebarVersion } from './SidebarVersion.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 
-const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  catalog: SquaresFour,
+const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  catalog: Plug,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
@@ -177,7 +177,7 @@ export function AppSidebar(props: {
                 data-new-task="true"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
-                icon={<PlusCircle size={15} />}
+                icon={<PlusCircle size={15} strokeWidth={1.8} />}
                 onClick={() => {
                   props.onNew?.();
                   dispatch({ type: 'route', route: 'launchpad' });
@@ -220,7 +220,7 @@ export function AppSidebar(props: {
                 aria-label="搜索"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
                 data-global-search="true"
-                icon={<MagnifyingGlass size={16} />}
+                icon={<MagnifyingGlass size={15} strokeWidth={1.8} />}
                 onClick={() => dispatch({ type: 'open-palette' })}
               >
                 {collapsed ? undefined : '搜索'}
@@ -381,7 +381,7 @@ export function AppSidebar(props: {
                   data-open-settings="true"
                   data-active={String(state.route === 'settings')}
                   aria-label="设置"
-                  icon={<UserCircle size={27} />}
+                  icon={<UserRound size={15} strokeWidth={1.75} />}
                   title="设置"
                   onClick={() => {
                     dispatch({ type: 'open-settings' });
@@ -505,7 +505,7 @@ function NavButton(props: {
         data-nav={props.id}
         data-active={String(props.active)}
         aria-label={label}
-        icon={<Icon size={16} />}
+        icon={<Icon size={15} strokeWidth={1.8} />}
         onClick={props.onClick}
       >
         {props.collapsed ? undefined : label}

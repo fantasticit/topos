@@ -1,3 +1,4 @@
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useEffect, useState } from 'react';
 import { Progress } from 'antd';
 import { RefreshCw as ArrowsClockwise } from '@topos/ui/icons.js';
@@ -8,6 +9,7 @@ import {
   type StoragePort,
   type StoragePreferences,
   type StorageUsage,
+  type StorageDirectories,
 } from '../model/types.js';
 import { StorageDirectoriesSection } from './StorageDirectoriesSection.js';
 import { ArchivePolicySection } from './ArchivePolicySection.js';
@@ -16,6 +18,7 @@ import { CacheManagementSection } from './CacheManagementSection.js';
 import styles from './storage.module.css';
 
 export function StorageCenter(props: SettingsPageContext & { port: StoragePort | undefined }) {
+  const [directories, setDirectories] = useState<StorageDirectories>();
   const [prefs, setPrefs] = useState<StoragePreferences>();
   const [failure, setFailure] = useState('');
   const [revision, setRevision] = useState(0);
@@ -25,11 +28,11 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
     }
     let active = true;
     setFailure('');
-    void props.port
-      .preferences()
-      .then((value) => {
+    void Promise.all([props.port.preferences(), props.port.directories?.()])
+      .then(([value, locations]) => {
         if (active) {
           setPrefs(value);
+          setDirectories(locations);
         }
       })
       .catch(() => {
@@ -53,13 +56,14 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
     );
   }
   if (!prefs) {
-    return <p role="status">正在读取存储设置…</p>;
+    return <WaitSkeleton label="正在读取存储设置" rows={8} />;
   }
   return (
     <div className={styles.page}>
       <StorageDirectoriesSection
         port={props.port}
         preferences={prefs}
+        directories={directories}
         saved={setPrefs}
         setDirty={props.setDirty}
       />
@@ -148,7 +152,8 @@ function StorageUsageSection({
             strokeColor="var(--text-primary)"
             showInfo={false}
             aria-label="已计量存储中任务历史所占比例"
-            size="small"
+            size={{ height: 8 }}
+            trailColor="var(--border-subtle)"
           />
         ) : null}
       </div>

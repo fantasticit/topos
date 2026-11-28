@@ -1,3 +1,4 @@
+import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
 import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
@@ -65,7 +66,7 @@ import { useHostActions, usePluginCommandsRetry } from '@/app/composition/use-ho
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
-import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
+import { AppShell } from '@/app/shell/AppShell.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
 import { sessionMaterializationPending } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
@@ -320,6 +321,7 @@ export function AppWorkspace(props: AppProps) {
     handleSelectModel,
     handleCreateWorkspace,
     handleSelectWorkspace,
+    handleBrowseHistory,
     handleNew: handleNativeNew,
     workspaceManagement,
     handleSend,
@@ -408,13 +410,13 @@ export function AppWorkspace(props: AppProps) {
             compactSidebarOpen={navigation.compactSidebarOpen}
             onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
             titlebarTools={
-              <ShellTitlebarTools
+              <ShellNavigationTools
+                state={state}
+                dispatch={dispatch}
+                workspaces={workspaces}
+                navigate={handleBrowseHistory}
                 collapsed={navigation.sidebarCollapsed}
-                shortcuts={state.appShortcuts}
-                actions={{
-                  ...navigation.commands,
-                  onOpenSettings: () => dispatch({ type: 'open-settings' }),
-                }}
+                actions={navigation.commands}
               />
             }
             sidebar={

@@ -11,12 +11,11 @@ import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { useSurfaceNavigation } from './use-surface-navigation.js';
 import { useMemo, useCallback } from 'react';
 import { SYSTEM_SETTINGS_PAGES } from './system-settings-pages.js';
-import { StorageDiagnosticsEntry, SystemSettingsProvider } from '@/features/diagnostics/index.js';
+import { SystemSettingsProvider } from '@/features/diagnostics/index.js';
 import { taskSettingsPages } from '@/features/conversation/index.js';
 import { useStorageSettingsPages } from './storage-settings-pages.js';
 
 import { defineSettingsPages, useSettingsPages } from './settings-registry.js';
-import { Button } from '@topos/ui/controls.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 
@@ -219,10 +218,7 @@ export function AppSettings(props: AppSettingsProps) {
     notice,
     pick,
   } = useSettingsPane(settingsTargetOf(props.initialPane ?? 'user').tab, navSections, open);
-  const config =
-    current?.surface === undefined
-      ? undefined
-      : props.pluginConfigs?.find((entry) => entry.pluginId === current.surface?.pluginId);
+
   const close = () => props.dispatch({ type: 'close-settings' });
   return (
     <PreferencePageProvider ports={props}>
@@ -253,24 +249,6 @@ export function AppSettings(props: AppSettingsProps) {
             onPick={pick}
             onClose={close}
             notice={notice}
-            actions={
-              <>
-                <StorageDiagnosticsEntry visible={open && pane === 'storage'} />
-                {config === undefined ? null : (
-                  <Button
-                    onClick={() =>
-                      props.dispatch({
-                        type: 'open-plugin-config',
-                        pluginId: config.pluginId,
-                        returnSettings: { pane, title: current?.title ?? config.title },
-                      })
-                    }
-                  >
-                    插件配置
-                  </Button>
-                )}
-              </>
-            }
             renderPage={(tab) => (
               <PlatformPanes pane={tab} props={props} onConfigureModels={() => pick('model')} />
             )}

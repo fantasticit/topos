@@ -33,9 +33,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
   padding: 0;
   color: hsl(var(--foreground) / 0.72);
 }
@@ -753,4 +753,14 @@
   .bodyCentered {
     padding-block: calc(max(64px, 18vh) + 18px) 24px;
   }
+}
+
+.shellTitlebarTools :global(.ant-btn) {
+  border-radius: var(--radius-pill);
+}
+.shellTitlebarTools :global(.ant-btn[data-task-list-mode-toggle]) {
+  margin-inline-start: 12px;
+}
+.shellTitlebarTools :global(.ant-btn[aria-pressed='true']) {
+  background: var(--sidebar-active-bg);
 }

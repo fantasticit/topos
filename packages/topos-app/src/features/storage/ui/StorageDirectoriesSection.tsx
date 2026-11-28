@@ -3,7 +3,12 @@ import { Tag } from 'antd';
 import { Folder, Info, ChevronRight as CaretRight } from '@topos/ui/icons.js';
 import { ActionButton, EditorDialog, SettingsGroup, SettingsRow, TextField } from '@topos/ui/v6.js';
 import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
-import type { DirectoryKind, StoragePort, StoragePreferences } from '../model/types.js';
+import type {
+  DirectoryKind,
+  StoragePort,
+  StoragePreferences,
+  StorageDirectories,
+} from '../model/types.js';
 import styles from './storage.module.css';
 
 const directories = [
@@ -26,6 +31,7 @@ const directories = [
 export function StorageDirectoriesSection(props: {
   port: StoragePort;
   preferences: StoragePreferences;
+  directories: StorageDirectories | undefined;
   saved(value: StoragePreferences): void;
   setDirty(dirty: boolean): void;
 }) {
@@ -50,18 +56,23 @@ export function StorageDirectoriesSection(props: {
     <>
       <div className={styles.directories} data-settings-section="directories" tabIndex={-1}>
         {directories.map((entry) => {
-          const path = props.preferences.directories[entry.kind];
+          const custom = props.preferences.directories[entry.kind];
+          const location = props.directories?.[entry.kind];
+          const path = custom ?? location?.path;
+          const source = custom ? 'custom' : location?.source;
           return (
             <section key={entry.kind} className={styles.directoryCard} aria-label={entry.title}>
               <div className={styles.directoryMain}>
                 <div className={styles.directoryCopy}>
                   <h3>
                     {entry.title}
-                    {path ? null : <Tag bordered={false}>未设置</Tag>}
+                    {source === 'custom' ? null : (
+                      <Tag bordered={false}>{directoryBadge(source)}</Tag>
+                    )}
                   </h3>
                   <span className={styles.directoryPath} title={path}>
                     <Folder size={15} aria-hidden="true" />
-                    {path ? <DirectoryPath path={path} /> : '尚未设置目录'}
+                    {path ? <DirectoryPath path={path} /> : directoryPlaceholder(source)}
                   </span>
                 </div>
                 <div className={styles.actions}>
@@ -166,4 +177,17 @@ function DirectoryPath({ path }: { path: string }) {
       ))}
     </span>
   );
+}
+
+function directoryBadge(source: string | undefined): string {
+  if (source === 'default') {
+    return '默认';
+  }
+  if (source === 'workspace') {
+    return '当前工作区';
+  }
+  return '每次选择';
+}
+function directoryPlaceholder(source: string | undefined): string {
+  return source === 'workspace' ? '选择工作区后显示生效位置' : '导出时选择保存位置';
 }

@@ -10,6 +10,7 @@ import { openOverlayCount } from '@topos/ui/shared/ui/overlay-registry.js';
 import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
 import type { SettingsPageContext, SettingsPageRegistration } from './settings-registry.js';
 import styles from './app-settings.module.css';
+import { flatSettingsItems } from './settings-nav.js';
 import { settingsNavIcon } from './settings-nav-icon.js';
 import { PageToolbar } from '@topos/ui/shared/ui/PageToolbar.js';
 
@@ -101,19 +102,14 @@ export function SettingsShell(props: SettingsShellProps) {
   }, [props.nav, draftId]);
   const shownPages = props.open && !visited.includes(props.tab) ? [...visited, props.tab] : visited;
   const needle = query.trim().toLocaleLowerCase();
-  const navigation = props.nav
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          (needle !== '' || item.parent === undefined) &&
-          [item.title, item.description, ...(item.keywords ?? [])]
-            .join(' ')
-            .toLocaleLowerCase()
-            .includes(needle),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
+  const navigation = flatSettingsItems(props.nav).filter(
+    (item) =>
+      (needle !== '' || item.parent === undefined) &&
+      [item.title, item.description, ...(item.keywords ?? [])]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(needle),
+  );
   return (
     <section
       className={styles.shell}
@@ -142,27 +138,23 @@ export function SettingsShell(props: SettingsShellProps) {
             />
           </header>
           <nav className={styles.nav} aria-label="设置栏目">
-            {navigation.map((group) => (
-              <div className={styles.navSection} key={group.id} data-settings-group={group.id}>
-                {group.title ? <h2 className={styles.navGroup}>{group.title}</h2> : null}
-                {group.items.map((item) => (
-                  <Button
-                    key={item.key}
-                    type="text"
-                    icon={settingsNavIcon(item)}
-                    aria-current={props.tab === item.key ? 'page' : undefined}
-                    data-settings-pane={item.key}
-                    data-settings-pane-group={group.id}
-                    data-active={String(props.tab === item.key || current?.parent === item.key)}
-                    onClick={() =>
-                      guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
-                    }
-                  >
-                    {item.title}
-                  </Button>
-                ))}
-              </div>
-            ))}
+            <div className={styles.navSection}>
+              {navigation.map((item) => (
+                <Button
+                  key={item.key}
+                  type="text"
+                  icon={settingsNavIcon(item)}
+                  aria-current={props.tab === item.key ? 'page' : undefined}
+                  data-settings-pane={item.key}
+                  data-active={String(props.tab === item.key || current?.parent === item.key)}
+                  onClick={() =>
+                    guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
+                  }
+                >
+                  {item.title}
+                </Button>
+              ))}
+            </div>
           </nav>
         </aside>
         <section className={styles.body}>
@@ -177,6 +169,7 @@ export function SettingsShell(props: SettingsShellProps) {
                 </Button>
               )}
               <h1>{current?.title}</h1>
+              {current?.description ? <p>{current.description}</p> : null}
             </div>
             <PageToolbar className={styles.headerActions} ref={setActionsHost}>
               {props.actions}
