@@ -1,3 +1,4 @@
+import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select } from 'antd';
 import { BookOpen, Cube, Sparkle, UploadSimple } from '@phosphor-icons/react';
@@ -38,7 +39,7 @@ export function SkillCatalogPage(props: {
   const listing = response?.key === requestKey ? response.listing : undefined;
   const [failure, setFailure] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [selected, setSelected] = useState<LibraryItem>();
+  const [selected, setSelected] = usePageLocation<LibraryItem | undefined>(props.client, undefined);
   const [linked, setLinked] = useState<{
     key: string;
     workspaceId: string;

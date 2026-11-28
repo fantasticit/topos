@@ -2,7 +2,7 @@ import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
 import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft } from '@topos/ui/icons.js';
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { Button } from '@topos/ui/controls.js';
 import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
 import { EditorDialog } from '@topos/ui/shared/ui/TaskDialogs.js';
@@ -24,7 +24,7 @@ export interface SettingsShellProps {
   readonly actions?: ReactNode;
   readonly retained: ReactNode;
   readonly renderPage: (tab: SettingsPane) => ReactNode;
-  readonly onPick: (tab: SettingsPane) => void;
+  readonly onPick: (tab: SettingsPane, section?: string) => void;
   readonly onClose: () => void;
 }
 
@@ -56,7 +56,11 @@ export function SettingsShell(props: SettingsShellProps) {
       scroll.current.set(props.tab, content.current.scrollTop);
     }
     const target = settingsTargetOf(tab, anchor);
-    props.onPick(target.tab);
+    if (target.section === undefined) {
+      props.onPick(target.tab);
+    } else {
+      props.onPick(target.tab, target.section);
+    }
     setSection(target.section);
   };
   const guarded = (action: () => void) => {
@@ -121,14 +125,13 @@ export function SettingsShell(props: SettingsShellProps) {
       <div className={styles.overlay}>
         <aside className={styles.sidebar}>
           <header className={styles.topbar} data-tauri-drag-region>
-            <Button
-              type="text"
+            <BackButton
+              iconSize={20}
               className={styles.back ?? ''}
-              icon={<ArrowLeft size={20} />}
               onClick={() => guarded(props.onClose)}
             >
               设置
-            </Button>
+            </BackButton>
             <SearchField
               label="搜索设置"
               value={query}
@@ -159,21 +162,23 @@ export function SettingsShell(props: SettingsShellProps) {
         </aside>
         <section className={styles.body}>
           <header className={styles.header} data-settings-header>
-            <div className={styles.headerCopy}>
-              {current?.parent === undefined ? null : (
-                <Button type="text" onClick={() => guarded(() => navigate(current.parent!))}>
-                  返回
-                  {props.nav
-                    .flatMap((group) => group.items)
-                    .find((item) => item.key === current.parent)?.title ?? '设置'}
-                </Button>
-              )}
-              <h1>{current?.title}</h1>
-              {current?.description ? <p>{current.description}</p> : null}
+            <div className={styles.track} data-settings-track="header">
+              <div className={styles.headerCopy}>
+                {current?.parent === undefined ? null : (
+                  <BackButton onClick={() => guarded(() => navigate(current.parent!))}>
+                    返回
+                    {props.nav
+                      .flatMap((group) => group.items)
+                      .find((item) => item.key === current.parent)?.title ?? '设置'}
+                  </BackButton>
+                )}
+                <h1>{current?.title}</h1>
+                {current?.description ? <p>{current.description}</p> : null}
+              </div>
+              <PageToolbar className={styles.headerActions} ref={setActionsHost}>
+                {props.actions}
+              </PageToolbar>
             </div>
-            <PageToolbar className={styles.headerActions} ref={setActionsHost}>
-              {props.actions}
-            </PageToolbar>
           </header>
           <SettingsPageActionsHost.Provider value={actionsHost}>
             <div
@@ -215,7 +220,7 @@ export function SettingsShell(props: SettingsShellProps) {
                       key={tab}
                       hidden={tab !== props.tab}
                       inert={tab !== props.tab}
-                      className={styles.page}
+                      className={`${styles.page} ${styles.track}`}
                     >
                       {Page === undefined ? props.renderPage(tab) : <Page {...context} />}
                     </div>

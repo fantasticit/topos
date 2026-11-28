@@ -1,3 +1,5 @@
+import { usePageLocation, type PageLocationPort } from '@topos/ui/shared/ui/use-page-location.js';
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { AutomationExecutionRecord } from './AutomationExecutionRecord.js';
 import type { AutomationControlBridge } from '../data/automation-types.js';
 import type { BindingSession } from './AutomationExecutionFields.js';
@@ -44,6 +46,7 @@ export interface AutomationKeepAwake {
   readonly onChange?: ((enabled: boolean) => Promise<void>) | undefined;
 }
 interface PaneProps {
+  readonly location?: PageLocationPort;
   readonly view?: 'tasks' | 'settings' | undefined;
   readonly configuration?: ReactNode;
   readonly executionBridge?: AutomationControlBridge | undefined;
@@ -57,7 +60,7 @@ interface PaneProps {
 export function AutomationPane(props: PaneProps) {
   const port: AutomationPort = props.automation ?? emptyAutomation();
   const [creating, setCreating] = useState(false);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = usePageLocation<string | undefined>(props.location, undefined);
   const root = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -123,7 +126,7 @@ export function AutomationPane(props: PaneProps) {
       ) : null}
       {port.actionError ? <p role="alert">{port.actionError}</p> : null}
       <div className={styles.split} data-detail-open={selected !== undefined}>
-        <div className={styles.list}>
+        <div data-wallpaper-surface className={styles.list}>
           {groups.map((workspaceId) => (
             <details key={workspaceId ?? 'unbound'} open className={styles.ownerGroup}>
               <summary>
@@ -168,9 +171,9 @@ export function AutomationPane(props: PaneProps) {
           {tasks.length === 0 ? <p className={styles.empty}>暂无自动化</p> : null}
         </div>
         <div className={styles.detail}>
-          <ActionButton className={styles.back ?? ''} onClick={() => setSelected(undefined)}>
+          <BackButton className={styles.back ?? ''} onClick={() => setSelected(undefined)}>
             返回列表
-          </ActionButton>
+          </BackButton>
           {detail ?? (
             <div className={styles.empty}>
               <Timer size={28} strokeWidth={1.5} />
@@ -284,7 +287,11 @@ function AutomationDetail({
     port.service.state !== 'running' ||
     port.onRunNow === undefined;
   return (
-    <article className={styles.detailBody} data-automation-detail={task.taskId}>
+    <article
+      data-wallpaper-surface
+      className={styles.detailBody}
+      data-automation-detail={task.taskId}
+    >
       <header className={styles.detailHead}>
         <div>
           <h2 tabIndex={-1}>{task.name}</h2>

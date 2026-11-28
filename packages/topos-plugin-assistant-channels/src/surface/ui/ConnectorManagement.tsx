@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Alert, Empty, Select } from 'antd';
@@ -193,7 +194,7 @@ export function ConnectorManagement(props: {
             title="请先核对收件端，继续发送可能产生重复消息。"
             action={
               <>
-                <Button onClick={() => setResendingId(undefined)}>返回</Button>
+                <BackButton onClick={() => setResendingId(undefined)}>返回</BackButton>
                 <WaitButton
                   disabled={props.busy && props.operation !== `delivery:${resendingId}`}
                   waiting={props.operation === `delivery:${resendingId}`}

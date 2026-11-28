@@ -1,5 +1,6 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ActionButton } from '@topos/ui/v6.js';
+
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import styles from './channel-settings.module.css';
 
@@ -38,7 +39,7 @@ export function ConnectorDetail(props: {
     <section ref={section} className={styles.detail} aria-label={props.title}>
       <header className={styles.toolbar}>
         <h2>{props.title}</h2>
-        <ActionButton onClick={props.onClose}>返回连接列表</ActionButton>
+        <BackButton onClick={props.onClose}>返回连接列表</BackButton>
       </header>
       {props.children}
       {props.footer && <footer className={styles.toolbar}>{props.footer}</footer>}

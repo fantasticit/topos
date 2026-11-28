@@ -116,8 +116,8 @@ it('跨工作区历史恢复只确认一次，确认前不改变位置', async (
   await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2));
   expect(dispatch).toHaveBeenNthCalledWith(1, { type: 'workspace', workspaceId: 'previous' });
   expect(dispatch).toHaveBeenNthCalledWith(2, {
-    type: 'select-session',
-    sessionId: 'previous-session',
+    type: 'restore-location',
+    location: { workspaceId: 'previous', route: 'transcript', sessionId: 'previous-session' },
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

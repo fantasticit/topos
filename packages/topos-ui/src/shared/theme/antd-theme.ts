@@ -13,6 +13,12 @@ export function antdTheme(
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const bodyBg = wallpaper ? 'transparent' : surface.card;
   const roles = surface.designRoles ?? designRolesOf(scheme);
+  const wallpaperText =
+    wallpaper && typeof document !== 'undefined'
+      ? getComputedStyle(document.documentElement)
+          .getPropertyValue('--wallpaper-readable-secondary')
+          .trim()
+      : '';
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
@@ -22,7 +28,7 @@ export function antdTheme(
       colorBgContainer: surface.card,
       colorBgElevated: surface.solidCard ?? surface.card,
       colorText: roles['text-primary'],
-      colorTextSecondary: surface.subtle,
+      colorTextSecondary: wallpaperText || surface.subtle,
       colorTextTertiary: roles['text-tertiary'],
       colorTextDisabled: roles['text-disabled'],
       colorTextPlaceholder: surface.subtle,

@@ -1,3 +1,4 @@
+import { surfaceLocationPort } from './surface-location-store.js';
 import type { PluginSurfaceHostProps, SurfacePlatform } from './plugin-surface-host-types.js';
 
 export function assembleSurfacePlatform(
@@ -8,6 +9,9 @@ export function assembleSurfacePlatform(
   folderPicker: SurfacePlatform['onPickFolder'],
 ): SurfacePlatform {
   return {
+    location: surfaceLocationPort(
+      `${props.surface.pluginId}:${props.surface.id}:${props.workspace?.id ?? ''}`,
+    ),
     ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
     ...(openPanel === undefined ? {} : { openPanel }),
     onAuthorizeProcesses,

@@ -1,4 +1,4 @@
-export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 6 });
+export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 7 });
 
 export type {
   PluginSurfaceDeclaration,

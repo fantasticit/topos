@@ -205,6 +205,12 @@ function openSurfacePort(
       }
     },
   );
+  const stopLocation = platform.current.location?.subscribe(() => {
+    channel.port1.postMessage({
+      kind: 'topos.surface.location',
+      value: platform.current.location?.read() ?? null,
+    });
+  });
   input.pushInstances.current = (value) => {
     const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
     channel.port1.postMessage(push);
@@ -213,6 +219,7 @@ function openSurfacePort(
     input.pushInstances.current(input.instances.current);
   }
   return () => {
+    stopLocation?.();
     stopAppearance();
     disposePort();
   };

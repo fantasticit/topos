@@ -69,6 +69,7 @@ function AutomationSurfaceApp(props: {
   );
   return (
     <AutomationPane
+      location={props.client}
       view={props.view}
       automation={port}
       executionBridge={localBridge}

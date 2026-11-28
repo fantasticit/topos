@@ -4,3 +4,4 @@ export * from './shared/ui/TaskDialogs.js';
 export * from './shared/ui/CollectionShell.js';
 export * from './shared/ui/PageToolbar.js';
 export { ImagePlus as ImagePlusIcon, RotateCcw as RotateCcwIcon } from 'lucide-react';
+export { BackButton } from './shared/ui/BackButton.js';

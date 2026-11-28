@@ -1,3 +1,4 @@
+import { parsePageNavigationRequest, type PageNavigationRequest } from './surface-navigation.js';
 import { recordOf, exactKeys, nonEmptyText, smallJsonObjectOf } from './surface-parse-utils.js';
 import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { parseNotificationRequest } from './surface-notifications.js';
@@ -21,6 +22,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'preference.write',
   'navigation.targets',
   'navigation.open',
+  'navigation.location',
+  'navigation.history',
   'conversation.current',
   'conversation.list',
   'conversation.create',
@@ -171,6 +174,7 @@ export type SurfacePlatformRequest =
       readonly capability: 'preference.write';
       readonly input: { readonly key: 'keepAwake'; readonly value: boolean };
     }
+  | PageNavigationRequest
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
@@ -363,6 +367,10 @@ function parseNavigationRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
+  const page = parsePageNavigationRequest(capability, input);
+  if (page !== null) {
+    return page;
+  }
   if (capability === 'navigation.targets') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }

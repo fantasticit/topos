@@ -1,10 +1,10 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { useMemo, useState } from 'react';
 import { Alert, Dropdown, Segmented, Select } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
 import {
-  ArrowLeft,
   ArrowsClockwise,
   CaretRight,
   Folder,
@@ -321,9 +321,8 @@ export function WikiPane(props: {
           </aside>
           <main className={styles.reader}>
             <div className={styles.readerTools}>
-              <Button
+              <BackButton
                 aria-label="返回上一页"
-                icon={<ArrowLeft size={15} />}
                 disabled={history.length === 0}
                 onClick={() => {
                   const previous = history.at(-1) ?? selected;

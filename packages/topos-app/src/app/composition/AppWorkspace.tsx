@@ -411,9 +411,10 @@ export function AppWorkspace(props: AppProps) {
             onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
             titlebarTools={
               <ShellNavigationTools
-                state={state}
-                dispatch={dispatch}
-                workspaces={workspaces}
+                hidden={state.overlay === 'settings' || configCrumb !== undefined}
+                state={{ ...state, sessions }}
+                catalog={live.pluginCatalog}
+                {...{ dispatch, workspaces }}
                 navigate={handleBrowseHistory}
                 collapsed={navigation.sidebarCollapsed}
                 actions={navigation.commands}

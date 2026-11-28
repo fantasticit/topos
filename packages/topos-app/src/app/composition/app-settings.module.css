@@ -1,4 +1,6 @@
 .shell {
+  --settings-inline-inset: 44px;
+  --settings-track-width: 920px;
   position: fixed;
   inset: var(--titlebar-inset, 0px) 0 0;
   z-index: 100;
@@ -24,13 +26,15 @@
   overflow: hidden;
 }
 .sidebar {
+  -webkit-backdrop-filter: var(--wallpaper-card-filter);
+  backdrop-filter: var(--wallpaper-card-filter);
   display: flex;
   flex-direction: column;
   width: 260px;
   flex: none;
   min-height: 0;
   border-inline-end: 0;
-  background: var(--settings-page-surface);
+  background: var(--wallpaper-sidebar-fill, var(--settings-page-surface));
 }
 .topbar {
   display: flex;
@@ -77,9 +81,9 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  max-width: 964px;
-  margin-inline: auto;
-  padding: 44px 44px var(--space-settings-header);
+  padding: 44px var(--settings-inline-inset) var(--space-settings-header);
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
 }
 .headerCopy {
   display: flex;
@@ -102,12 +106,13 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 44px 32px;
+  padding: 0 var(--settings-inline-inset) 32px;
+  scrollbar-gutter: stable;
 }
 .page,
 .retainedSettingsSurface {
   width: 100%;
-  max-width: 920px;
+  max-width: var(--settings-track-width);
   margin-inline: auto;
   min-width: 0;
 }
@@ -165,10 +170,10 @@
     flex: none;
   }
   .header {
-    padding: 20px 16px;
+    padding-block: 20px;
   }
   .content {
-    padding: 0 16px 24px;
+    padding-block: 0 24px;
   }
 }
 
@@ -176,7 +181,7 @@
   justify-content: flex-start;
   gap: 10px;
   height: 32px;
-  padding-inline: 8px;
+  padding-inline: 0;
   font-size: var(--fs-settings-back);
   font-weight: 500;
 }
@@ -240,9 +245,26 @@
 }
 @media (max-width: 640px) {
   .header {
-    padding-inline: 16px;
+    padding-inline: var(--settings-inline-inset);
   }
   .content {
-    padding-inline: 16px;
+    padding-inline: var(--settings-inline-inset);
+  }
+}
+
+.track {
+  width: 100%;
+  max-width: var(--settings-track-width);
+  margin-inline: auto;
+}
+.header > .track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+@media (max-width: 640px) {
+  .shell {
+    --settings-inline-inset: 16px;
   }
 }

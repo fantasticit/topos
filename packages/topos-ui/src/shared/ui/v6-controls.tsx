@@ -106,7 +106,10 @@ export function SettingsGroup(props: {
         <h2>{props.title}</h2>
         {props.description === undefined ? null : <p>{props.description}</p>}
       </header>
-      <div className={props.framed === false ? styles.groupContent : styles.rows}>
+      <div
+        data-wallpaper-surface={props.framed === false ? undefined : true}
+        className={props.framed === false ? styles.groupContent : styles.rows}
+      >
         {props.children}
       </div>
     </section>

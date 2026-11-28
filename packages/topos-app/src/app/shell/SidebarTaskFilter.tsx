@@ -15,7 +15,7 @@ import { useTaskManagement } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
-/** 模式与状态共享一个视图入口，选择状态时返回全部任务列表。 */
+/** 列表标题只负责状态筛选，收件箱模式统一由顶部清单按钮切换。 */
 export function SidebarTaskFilter(props: {
   phase: 'all' | UiSession['phase'];
   loading: boolean;
@@ -28,25 +28,6 @@ export function SidebarTaskFilter(props: {
       trigger="click"
       content={
         <div className={styles.taskFilters} data-task-filters="true">
-          {management === undefined ? null : (
-            <Button
-              type="text"
-              size="small"
-              block
-              data-task-filter="inbox"
-              aria-pressed={management.mode === 'inbox'}
-              data-active={String(management.mode === 'inbox')}
-              onClick={() => {
-                props.onPhase('all');
-                management.setMode('inbox');
-              }}
-            >
-              <span className={styles.filterLabel}>收件箱</span>
-              {management.mode === 'inbox' ? (
-                <Check className={styles.filterCheck} size={14} />
-              ) : null}
-            </Button>
-          )}
           {SESSION_FILTERS.map((filter) => {
             const Icon = filter.Icon;
             const active = management?.mode !== 'inbox' && props.phase === filter.value;
@@ -62,7 +43,6 @@ export function SidebarTaskFilter(props: {
                 data-tone={filter.tone}
                 aria-pressed={active}
                 onClick={() => {
-                  management?.setMode('list');
                   props.onPhase(filter.value);
                 }}
               >

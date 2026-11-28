@@ -183,6 +183,9 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               type="primary"
               data-workspace-rename-confirm="true"
               disabled={draftName.trim() === '' || pending === 'rename'}
+              disabledReason={
+                pending === 'rename' ? '正在保存名称，请稍候。' : '请先输入工作区名称。'
+              }
               aria-busy={pending === 'rename'}
               loading={renameIndicator}
               onClick={async () => {

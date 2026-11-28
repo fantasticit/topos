@@ -42,6 +42,7 @@ export function EditorDialog(
     readonly onSubmit: () => Promise<void>;
     readonly submitLabel?: string;
     readonly disabled?: boolean;
+    readonly disabledReason?: string;
     readonly danger?: boolean;
     readonly width?: number;
   },
@@ -104,6 +105,7 @@ export function EditorDialog(
             loading={submitting}
             danger={props.danger === true}
             disabled={props.disabled === true}
+            disabledReason={props.disabledReason}
             onClick={() => void submit()}
           >
             {props.submitLabel ?? '保存'}

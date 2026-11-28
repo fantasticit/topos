@@ -1,3 +1,4 @@
+import { BackButton } from '../../ui/BackButton.js';
 import { Button } from '../../../illustrated/controls.js';
 import { Download as DownloadSimple, FolderOpen, X } from '../../../icons.js';
 import { useMemo, useState, type ComponentProps } from 'react';
@@ -172,15 +173,26 @@ export function FilePreviewPane(props: {
               onClick={props.onReveal}
             />
           )}
-          <Button
-            ref={props.closeRef}
-            type="text"
-            aria-label={props.closeLabel ?? '关闭预览'}
-            title={props.closeLabel}
-            data-close-preview="true"
-            icon={<X size={16} />}
-            onClick={props.onClose}
-          />
+          {props.closeLabel?.startsWith('返回') ? (
+            <BackButton
+              ref={props.closeRef}
+              aria-label={props.closeLabel}
+              data-close-preview="true"
+              onClick={props.onClose}
+            >
+              {props.closeLabel}
+            </BackButton>
+          ) : (
+            <Button
+              ref={props.closeRef}
+              type="text"
+              aria-label={props.closeLabel ?? '关闭预览'}
+              title={props.closeLabel}
+              data-close-preview="true"
+              icon={<X size={16} />}
+              onClick={props.onClose}
+            />
+          )}
         </div>
       </header>
       <div className={styles.previewBody}>

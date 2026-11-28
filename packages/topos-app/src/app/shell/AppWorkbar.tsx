@@ -1,6 +1,6 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { TaskHeaderTools } from '@/features/conversation/index.js';
 import {
-  ChevronLeft as CaretLeft,
   PanelLeft as SidebarSimple,
   WifiOff as WifiSlash,
   MessageSquare,
@@ -31,6 +31,7 @@ export interface WorkbarOverlayAction {
   readonly onToggle: () => void;
   readonly label?: string;
   readonly disabled?: boolean;
+  readonly disabledReason?: string;
 }
 
 /**
@@ -170,6 +171,7 @@ export function AppWorkbar(props: {
                     aria-label={label}
                     aria-pressed={action.open}
                     disabled={action.disabled ?? false}
+                    disabledReason={action.disabledReason}
                     onClick={action.onToggle}
                   >
                     <PluginSurfaceIcon name={action.icon} size={18} />
@@ -205,19 +207,14 @@ function WorkbarBack(props: {
   readonly label?: string | undefined;
 }) {
   return (
-    <Button
-      type="default"
-      htmlType="button"
+    <BackButton
       className={styles.back ?? ''}
       data-workbar-back="true"
       aria-label={props.label ?? `返回${props.parentTitle}列表`}
       onClick={props.onBack}
     >
-      <CaretLeft size={14} aria-hidden />
-      <span className={styles.backLabel}>
-        {props.label === undefined ? props.parentTitle : '返回设置'}
-      </span>
-    </Button>
+      <span className={styles.backLabel}>{props.label ?? props.parentTitle}</span>
+    </BackButton>
   );
 }
 
@@ -233,15 +230,14 @@ function WorkbarCrumbs(props: {
       data-tauri-drag-region
       className={styles.crumbs}
     >
-      <Button
-        type="link"
+      <BackButton
         htmlType="button"
         className={styles.crumbParent ?? ''}
         data-workbar-crumb-parent="true"
         onClick={props.subpage.onBack}
       >
         {props.parentTitle}
-      </Button>
+      </BackButton>
       <span className={styles.crumbSeparator} aria-hidden>
         /
       </span>

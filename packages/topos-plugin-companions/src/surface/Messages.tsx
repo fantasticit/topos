@@ -36,6 +36,7 @@ export function Messages(props: {
       {props.messages.map((message) => (
         <article
           key={message.id}
+          data-wallpaper-surface
           className={styles.message ?? ''}
           data-role={message.senderId === props.viewerId ? 'user' : 'assistant'}
         >

@@ -1,3 +1,4 @@
+import { navigateSurfaceHistory } from './surface-location-store.js';
 import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
 import {
   isNotificationRequest,
@@ -40,6 +41,16 @@ function performPreferenceAndNavigation(
     return platform.onSaveKeepAwake === undefined
       ? Promise.reject(new Error('该偏好设置当前不可修改。'))
       : platform.onSaveKeepAwake(request.input.value).then(() => ({ accepted: true }));
+  }
+  if (request.capability === 'navigation.history') {
+    navigateSurfaceHistory(request.input.direction);
+    return Promise.resolve({ accepted: true });
+  }
+  if (request.capability === 'navigation.location') {
+    if (request.input.value !== undefined) {
+      platform.location?.write(request.input.value);
+    }
+    return Promise.resolve(platform.location?.read() ?? null);
   }
   if (request.capability === 'navigation.targets') {
     return Promise.resolve({ targets: platform.navigation?.targets ?? {} });

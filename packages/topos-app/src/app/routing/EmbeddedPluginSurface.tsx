@@ -22,6 +22,7 @@ export interface EmbeddedSurfaceModule {
 }
 
 interface EmbeddedPluginSurfaceProps {
+  readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];
   readonly exportName: string;
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly loadModule: (url: string) => Promise<EmbeddedSurfaceModule>;
@@ -107,6 +108,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         : { dismiss: callbacks.current.onDismiss }),
     };
     const handle = createEmbeddedSurfaceClient({
+      location: callbacks.current.location,
       topics,
       perform: (capability, input) => {
         const request = callbacks.current.perform({ capability, input: { ...input } }, channel);

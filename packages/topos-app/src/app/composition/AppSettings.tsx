@@ -246,7 +246,14 @@ export function AppSettings(props: AppSettingsProps) {
             section={settingsTargetOf(props.initialPane ?? 'user', props.initialSection).section}
             nav={navSections}
             pages={pages}
-            onPick={pick}
+            onPick={(tab, section) => {
+              pick(tab);
+              props.dispatch({
+                type: 'open-settings',
+                pane: tab,
+                ...(section === undefined ? {} : { section }),
+              });
+            }}
             onClose={close}
             notice={notice}
             renderPage={(tab) => (

@@ -2,7 +2,7 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { randomSurfaceId } from '@topos/plugin-ui-api';
 import type { Companion, Conversation, Message, Turn } from '../types.js';
 
-export type SurfaceClient = Pick<PluginSurfaceClient, 'call' | 'callControl'>;
+export type SurfaceClient = Pick<PluginSurfaceClient, 'call' | 'callControl' | 'onLocation'>;
 export type ConversationPage = Conversation & {
   viewerId: string;
   messages: Message[];
@@ -20,6 +20,7 @@ export function createPort(client: SurfaceClient, workspaceId: string) {
     client.callControl(method, { ...params, workspaceId }) as Promise<T>;
   return {
     workspaceId,
+    location: client,
     read,
     async write<T>(method: string, params: Record<string, unknown>): Promise<T> {
       const key = JSON.stringify([method, params]);

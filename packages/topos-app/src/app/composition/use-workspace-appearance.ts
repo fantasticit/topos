@@ -1,5 +1,5 @@
 import { illustratedSurface } from '@topos/ui/illustrated/surface.js';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { systemScheme } from '@/shared/theme/scheme-preference.js';
 import type { AppState } from './app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
@@ -95,7 +95,11 @@ export function useWorkspaceAppearance(
     fontSmoothing,
     reduceTransparency,
   ]);
-  const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
+  const wallpaper = useSyncExternalStore(
+    subscribeWallpaper,
+    effectiveWallpaper,
+    effectiveWallpaper,
+  );
   /*
    * **记住，别每次渲染现算。** 它会一路进到 antd 的 `ConfigProvider`（`AppProviders`），
    * 身份一变全应用的 antd 组件就全部重渲——而根组件每收一帧就渲染一次。
@@ -109,4 +113,16 @@ export function useWorkspaceAppearance(
       : surfaceFromSkin(skin.colors, scheme);
   }, [skin, scheme]);
   return { wallpaper, surface };
+}
+
+function effectiveWallpaper() {
+  return document.documentElement.dataset.bgImage === 'on';
+}
+function subscribeWallpaper(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-bg-image'],
+  });
+  return () => observer.disconnect();
 }

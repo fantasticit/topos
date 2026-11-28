@@ -1,3 +1,4 @@
+import { useVisibleWallpaperSurfaces } from '@topos/ui/shared/theme/visible-wallpaper-surfaces.js';
 import { JsonFileReaderProvider } from '@/shared/ui/JsonFileInput.js';
 import { NavigationGuardDialog } from '@/shared/ui/NavigationGuard.js';
 import { chooseJsonFile, fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
@@ -53,6 +54,7 @@ export function AppProviders(props: {
   readonly surfaceContexts?: SurfaceContexts | null | undefined;
   readonly children: ReactNode;
 }) {
+  useVisibleWallpaperSurfaces(props.wallpaper);
   const bridge = props.bridge;
   const openLink = useMemo(
     () =>

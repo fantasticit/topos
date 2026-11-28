@@ -51,11 +51,23 @@ export function AppShell(props: AppShellProps) {
       data-sidebar-collapsed={String(props.sidebarCollapsed)}
       data-compact-viewport={String(props.compactViewport)}
     >
-      <div className={styles.shellTitlebar} data-shell-titlebar="true" data-tauri-drag-region>
+      <div
+        className={styles.shellTitlebar}
+        data-shell-titlebar="true"
+        data-tauri-drag-region
+        inert={props.settingsOpen === true}
+      >
         {props.titlebarTools}
-        {contributions.titlebar}
+        {props.settingsOpen ? null : contributions.titlebar}
       </div>
-      <Layout hasSider className={styles.frame} inert={props.settingsOpen === true}>
+      <Layout
+        hasSider
+        className={styles.frame}
+        hidden={props.settingsOpen === true}
+        aria-hidden={props.settingsOpen === true}
+        inert={props.settingsOpen === true}
+        style={props.settingsOpen ? { display: 'none' } : undefined}
+      >
         <Layout.Sider
           className={styles.responsiveSider}
           data-compact-viewport={String(props.compactViewport)}

@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton.js';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ActionButton, ChoiceStrip, type ChoiceItem } from './v6-controls.js';
 import { CollectionSearch } from './CollectionSearch.js';
@@ -112,9 +113,7 @@ export function CollectionShell(props: CollectionShellProps) {
       {showingDetail ? (
         <div className={styles.detail}>
           <header>
-            <ActionButton emphasis="tool" onClick={props.detail?.onBack}>
-              返回列表
-            </ActionButton>
+            <BackButton onClick={props.detail?.onBack}>返回列表</BackButton>
           </header>
           <div className={styles.scroll}>{props.detail?.content}</div>
         </div>

@@ -1,3 +1,4 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import {
   createContext,
   useCallback,
@@ -180,9 +181,9 @@ export function NavigationGuardDialog() {
         ) : null}
         {!state.canDiscard ? <p role="status">当前内容不支持直接丢弃，请返回原位置处理。</p> : null}
         <Space>
-          <ActionButton disabled={guard.busy} onClick={guard.cancel}>
+          <BackButton disabled={guard.busy} onClick={guard.cancel}>
             返回编辑
-          </ActionButton>
+          </BackButton>
           {guard.pending ? (
             <ActionButton
               danger
