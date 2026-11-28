@@ -143,6 +143,7 @@
   },
   "topos": {
     "runtimeDependencies": [
+      "@topos/plugin-mcp",
       "imapflow",
       "mailparser",
       "nodemailer"

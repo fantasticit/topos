@@ -1,4 +1,4 @@
-import { asSession } from '@/features/conversation/data/sessions-parse.js';
+import { asSession } from '@/features/conversation/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /** 请求超时后不再交付解析结果，避免重试期间发生晚到导航。 */

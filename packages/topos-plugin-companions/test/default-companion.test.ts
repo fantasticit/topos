@@ -28,9 +28,12 @@ describe('默认伙伴与持续对话入口', () => {
     });
     const section = (await control.handle(f.context, 'companions.sidebar', {})) as {
       items: unknown[];
-      actions: unknown[];
+      actions: { key: string; input: { view: string } }[];
     };
     expect(section.items).toHaveLength(0);
-    expect(section.actions).toHaveLength(1);
+    expect(section.actions.map(({ key, input }) => [key, input.view])).toEqual([
+      ['create', 'create'],
+      ['manage', 'list'],
+    ]);
   });
 });

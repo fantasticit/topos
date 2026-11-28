@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useConversationHeader } from '@/features/conversation/ui/conversation-header-context.js';
+import { useConversationHeader } from '@/features/conversation/index.js';
 import styles from './session-identity-header.module.css';
 import { SurfaceDrawer } from './SurfaceDrawer.js';
 import { useState } from 'react';

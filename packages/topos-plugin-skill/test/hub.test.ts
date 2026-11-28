@@ -37,7 +37,12 @@ async function setup() {
       requests.push(url);
       const list = url.hostname === 'api.skillhub.cn' ? tencent : clawhub;
       let value: unknown = list;
-      if (url.pathname.endsWith('/versions')) {
+      if (url.pathname.endsWith('/categories')) {
+        value = {
+          items: [{ key: 'research', name: '研究' }],
+          categories: [{ slug: 'research', label: '研究' }],
+        };
+      } else if (url.pathname.endsWith('/versions')) {
         value = { versions: [{ version: '1.0.0' }] };
       } else if (url.pathname.includes('/skills/')) {
         value = {
@@ -86,6 +91,29 @@ async function setup() {
   };
 }
 describe('公开来源与本机安装真实控制链', () => {
+  it.each(['tencent', 'clawhub'])(
+    '来源 %s 的分类、详情、版本与连接测试经公开控制分发',
+    async (sourceId) => {
+      const env = await setup();
+      const input = { sourceId, slug: 'guide', owner: 'author' };
+      const taxonomy = (await env.call('skill.hub.categories', input)) as unknown as {
+        categories: { id: string }[];
+      };
+      expect(taxonomy.categories.map((one) => one.id)).toEqual(['research']);
+      const detail = (await env.call('skill.hub.detail', input)) as unknown as {
+        sourceId: string;
+        slug: string;
+      };
+      expect([detail.sourceId, detail.slug]).toEqual([sourceId, 'guide']);
+      const versions = (await env.call('skill.hub.versions', input)) as unknown as {
+        versions: string[];
+      };
+      expect(versions.versions).toEqual(['1.0.0']);
+      const listing = await env.call('skill.hub.test', { sourceId });
+      expect(listing.items.length).toBeGreaterThan(0);
+    },
+  );
+
   it('预设、增改排序、停用与删除在重新读取后保留', async () => {
     const env = await setup();
     const initial = await env.call('skill.hub.sources');

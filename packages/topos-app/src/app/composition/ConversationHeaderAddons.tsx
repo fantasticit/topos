@@ -1,12 +1,11 @@
 import { createPortal } from 'react-dom';
 import { Button, Popover } from 'antd';
 import { Ellipsis } from 'lucide-react';
-import { useConversationHeader } from '@/features/conversation/ui/conversation-header-context.js';
+import { useConversationHeader } from '@/features/conversation/index.js';
 import { ConversationToolMenu } from './ConversationToolMenu.js';
 import type { ComponentProps } from 'react';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginComposerAddons } from './PluginComposerAddons.js';
-import type { ConversationWorkspace } from './ConversationWorkspace.js';
 
 export function ConversationHeaderAddons({
   context,
@@ -15,7 +14,19 @@ export function ConversationHeaderAddons({
 }: {
   readonly actions: ComponentProps<typeof ConversationToolMenu>['actions'];
   readonly error: string;
-  readonly context: ComponentProps<typeof ConversationWorkspace>;
+  readonly context: {
+    readonly sessionId: string | null;
+    readonly workspace?: ComponentProps<typeof PluginComposerAddons>['workspace'];
+    readonly overlays?:
+      | {
+          readonly catalog?: ComponentProps<typeof PluginComposerAddons>['catalog'] | undefined;
+          readonly appearance?: ComponentProps<typeof PluginComposerAddons>['appearance'];
+          readonly bridge?: ComponentProps<typeof PluginComposerAddons>['bridge'];
+        }
+      | undefined;
+    readonly current: { preview?: string | undefined; phase?: string | undefined } | undefined;
+    readonly transcript: { lastSeq: number };
+  };
 }) {
   const header = useConversationHeader();
   const hasHeaderAddons = activeCatalogSurfaces(

@@ -34,12 +34,7 @@ export interface AppState {
    * 时有意义：`reduceApp` 保证任何离开插件页的动作、以及侧栏再点「插件」，都把它清掉。
    */
   readonly pluginConfig?:
-    | {
-        readonly pluginId: string;
-        readonly returnSettings?:
-          { readonly pane: SettingsPane; readonly title: string } | undefined;
-      }
-    | undefined;
+    import('@/app/routing/navigation-location.js').PluginConfigLocation | undefined;
   readonly scheme: 'light' | 'dark';
   readonly schemePreference?: SchemePreference | undefined;
   readonly systemScheme?: 'light' | 'dark' | undefined;
@@ -134,7 +129,7 @@ export const initialStateFrom = (value: AppState | undefined): AppState => value
 export type AppAction =
   | {
       readonly type: 'restore-location';
-      readonly location: import('@/app/shell/use-navigation-history.js').NavigationLocation;
+      readonly location: import('@/app/routing/navigation-location.js').NavigationLocation;
     }
   | PreferenceAction
   | { readonly type: 'appearance-commit'; readonly id: number }

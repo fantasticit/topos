@@ -6,6 +6,7 @@ export {
   type ParsedPluginEventType,
   type PluginEventType,
 } from './event-type.js';
+export { DECLARATION_KEYS } from './manifest-fields.js';
 export { parseToposPluginManifest } from './manifest.js';
 export { RESERVED_TOOL_NAMES, TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';

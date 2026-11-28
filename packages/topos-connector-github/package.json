@@ -127,6 +127,8 @@
     "@types/react-dom": "^19.2.0"
   },
   "topos": {
-    "runtimeDependencies": []
+    "runtimeDependencies": [
+      "@topos/plugin-mcp"
+    ]
   }
 }

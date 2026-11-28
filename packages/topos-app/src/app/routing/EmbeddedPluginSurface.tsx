@@ -16,10 +16,8 @@ import {
 } from './plugin-surface-topics.js';
 import styles from './plugin-surface-host.module.css';
 
-export interface EmbeddedSurfaceModule {
-  readonly __toposSurfaceCss?: string | undefined;
-  readonly [name: string]: unknown;
-}
+import type { EmbeddedSurfaceModule } from './embedded-surface-module.js';
+export type { EmbeddedSurfaceModule } from './embedded-surface-module.js';
 
 interface EmbeddedPluginSurfaceProps {
   readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];

@@ -87,7 +87,6 @@ export function AutomationEditorDialog({
           {missingModel ? (
             <div role="status">
               <p>尚未配置可用模型。请先添加模型供应商，或选择本机脚本任务。</p>
-              <ActionButton onClick={context.onConfigureModel}>配置模型</ActionButton>
             </div>
           ) : null}
           {error === '' ? null : <p role="alert">{error}</p>}

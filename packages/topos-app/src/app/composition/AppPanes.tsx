@@ -1,3 +1,5 @@
+import { pageLocationPort } from '@/app/routing/surface-location-store.js';
+const collectionLocation = pageLocationPort('platform:catalog');
 import { useMemo } from 'react';
 
 import { PluginCollectionPage } from '@/features/capabilities/index.js';
@@ -55,6 +57,7 @@ export function PluginsPane(props: {
   const rejections = useMemo(() => new Map([...placed.catalog, ...placed.capability]), [placed]);
   return (
     <PluginCollectionPage
+      location={collectionLocation}
       bridge={props.bridge}
       catalog={props.pluginCatalog ?? []}
       capabilities={props.capabilities ?? []}

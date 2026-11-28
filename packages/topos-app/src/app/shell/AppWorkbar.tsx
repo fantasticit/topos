@@ -1,4 +1,4 @@
-import { useConversationHeader } from '@/features/conversation/ui/conversation-header-context.js';
+import { useConversationHeader } from '@/features/conversation/index.js';
 import { PanelRight as SidebarSimple } from 'lucide-react';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { TaskHeaderTools } from '@/features/conversation/index.js';

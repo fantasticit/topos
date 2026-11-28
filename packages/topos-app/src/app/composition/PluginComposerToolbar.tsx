@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useComposerToolbar } from '@/features/conversation/ui/composer/composer-toolbar-context.js';
+import { useComposerToolbar } from '@/features/conversation/index.js';
 import { TaskComposerTools } from '@/features/conversation/index.js';
 import { X } from '@topos/ui/icons.js';
 import type { SurfaceReport } from '@topos/plugin-contract';

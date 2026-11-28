@@ -1,9 +1,6 @@
-import { ConversationHeaderProvider } from '@/features/conversation/ui/conversation-header-context.js';
+import { ConversationHeaderProvider } from '@/features/conversation/index.js';
 import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
-import {
-  SessionIdentityContext,
-  MessageReplyContext,
-} from '@/features/conversation/ui/session-presentation-context.js';
+import { SessionIdentityContext, MessageReplyContext } from '@/features/conversation/index.js';
 import {
   AttachmentPreviewContext,
   type AttachmentPreviewPort,

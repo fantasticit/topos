@@ -91,6 +91,7 @@
   },
   "topos": {
     "runtimeDependencies": [
+      "@topos/plugin-mcp",
       "tar"
     ]
   }

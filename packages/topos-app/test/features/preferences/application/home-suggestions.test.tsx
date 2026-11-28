@@ -1,13 +1,20 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderView, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LaunchpadSuggestions } from '@/app/composition/Launchpad.js';
 import { GeneralCenter } from '@/features/preferences/ui/GeneralCenter.js';
 import { TaskRuntimeProvider } from '@/features/conversation/ui/tasks/TaskRuntime.js';
 import {
+  homeSuggestionsStore,
   readHomeSuggestionsHidden,
   saveHomeSuggestionsHidden,
 } from '@/features/preferences/data/home-suggestions-storage.js';
-import { useHomeSuggestions } from '@/features/preferences/application/use-home-suggestions.js';
+import {
+  HomeSuggestionsProvider,
+  useHomeSuggestions,
+} from '@/features/preferences/application/use-home-suggestions.js';
+
+const render = (ui: import('react').ReactNode) =>
+  renderView(<HomeSuggestionsProvider value={homeSuggestionsStore}>{ui}</HomeSuggestionsProvider>);
 
 function Suggestions({ prefill }: { prefill: (text: string) => void }) {
   return (

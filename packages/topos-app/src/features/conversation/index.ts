@@ -116,3 +116,10 @@ export {
 export { TaskComposerTools, TaskHeaderTools } from './ui/tasks/TaskManagement.js';
 export { TaskSessionProvider } from './ui/tasks/TaskSession.js';
 export { TaskSidebar } from './ui/tasks/TaskSidebar.js';
+
+export {
+  ConversationHeaderProvider,
+  useConversationHeader,
+} from './ui/conversation-header-context.js';
+export { SessionIdentityContext, MessageReplyContext } from './ui/session-presentation-context.js';
+export { useComposerToolbar } from './ui/composer/composer-toolbar-context.js';

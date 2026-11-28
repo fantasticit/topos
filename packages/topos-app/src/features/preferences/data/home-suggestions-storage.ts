@@ -33,3 +33,9 @@ export function subscribeHomeSuggestions(listener: () => void): () => void {
     window.removeEventListener(CHANGED_EVENT, listener);
   };
 }
+
+export const homeSuggestionsStore = {
+  read: readHomeSuggestionsHidden,
+  save: saveHomeSuggestionsHidden,
+  subscribe: subscribeHomeSuggestions,
+};

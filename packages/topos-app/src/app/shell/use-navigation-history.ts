@@ -2,14 +2,8 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import type { AppState } from '@/app/composition/app-state.js';
 import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 
-export interface NavigationLocation {
-  route: AppState['route'];
-  workspaceId: string;
-  sessionId: string | null;
-  settings?: { pane: string; section?: string | undefined } | undefined;
-  pluginConfig?: AppState['pluginConfig'];
-  views?: Readonly<Record<string, string | null>>;
-}
+import type { NavigationLocation } from '@/app/routing/navigation-location.js';
+export type { NavigationLocation } from '@/app/routing/navigation-location.js';
 export function locationOf(
   state: AppState,
   views = surfaceLocations.snapshot(),

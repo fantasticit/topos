@@ -4,3 +4,5 @@ export { markPersistedAppearance } from '@/features/preferences/application/appe
 export { useDesktopPrivacy } from './use-desktop-privacy.js';
 
 export { usePreferenceResource, type PreferenceCall } from './use-preference-resource.js';
+
+export { HomeSuggestionsProvider } from './use-home-suggestions.js';

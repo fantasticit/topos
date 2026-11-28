@@ -7,7 +7,7 @@ import type { InputRequestPlatformPort } from './plugin-surface-input-request.js
 import type { SurfaceComposerPort, SurfacePanelOpener } from './plugin-surface-hosting.js';
 import type { SurfaceTopicSource } from './plugin-surface-topics.js';
 import type { SurfaceFailureReason } from './plugin-surface-load.js';
-import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
+import type { EmbeddedSurfaceModule } from './embedded-surface-module.js';
 
 export interface PluginSurfaceHostProps {
   readonly active: boolean;

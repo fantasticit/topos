@@ -1,5 +1,4 @@
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
-import { pageLocationPort } from '@/app/routing/surface-location-store.js';
 import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
 import { Select } from 'antd';
@@ -37,6 +36,7 @@ import styles from './plugin-management.module.css';
 type Catalog = ReturnType<typeof pluginCatalogRowsOf>;
 type Capabilities = ReturnType<typeof capabilityRowsOf>;
 export interface PluginCollectionPageProps {
+  readonly location?: Parameters<typeof usePageLocation>[0] | undefined;
   readonly bridge: PluginManagementBridge | undefined;
   readonly catalog: readonly Catalog[number][];
   readonly capabilities: readonly Capabilities[number][];
@@ -49,7 +49,6 @@ export interface PluginCollectionPageProps {
   readonly modes?: readonly { readonly id: string; readonly label: string }[] | undefined;
   readonly onMode?: ((id: string) => void) | undefined;
 }
-const collectionLocation = pageLocationPort('platform:catalog');
 
 export function PluginCollectionPage(props: PluginCollectionPageProps) {
   const { bridge } = props;
@@ -73,7 +72,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
   const [source, setSource] = useState('all');
   const [marketSource, setMarketSource] = useState('all');
   const [query, setQuery] = useState('');
-  const [detail, setDetail] = usePageLocation<string | undefined>(collectionLocation, undefined);
+  const [detail, setDetail] = usePageLocation<string | undefined>(props.location, undefined);
   const [importing, setImporting] = useState(false);
   const [creatingSource, setCreatingSource] = useState(0);
   const [showSources, setShowSources] = useState(false);

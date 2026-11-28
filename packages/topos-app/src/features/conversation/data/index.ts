@@ -8,4 +8,4 @@ export {
   startSession,
   submitTurn,
 } from '@/features/conversation/data/session-commands.js';
-export { asSessions } from '@/features/conversation/data/sessions-parse.js';
+export { asSession, asSessions } from '@/features/conversation/data/sessions-parse.js';

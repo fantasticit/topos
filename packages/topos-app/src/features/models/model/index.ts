@@ -1,4 +1,5 @@
 export {
+  MAIN_MODEL_REQUIREMENTS,
   groupedModelOptions,
   isListedModelCompatible,
 } from '@/features/models/model/model-compatibility.js';

@@ -1,9 +1,6 @@
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
-import {
-  isListedModelCompatible,
-  MAIN_MODEL_REQUIREMENTS,
-} from '@/features/models/model/model-compatibility.js';
+import { isListedModelCompatible, MAIN_MODEL_REQUIREMENTS } from '@/features/models/model/index.js';
 
 /** 任务选择优先于默认模型；模型组的成员与执行策略仍由宿主校验。 */
 export function composerModelReady(
