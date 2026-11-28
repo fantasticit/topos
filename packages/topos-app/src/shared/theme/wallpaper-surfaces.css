@@ -64,10 +64,10 @@ html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency
   --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
   --text-tertiary: hsl(var(--foreground) / 0.6);
   --surface-card: rgb(0 0 0 / 0.28);
-  --surface-control: rgb(0 0 0 / 0.08);
+  --surface-control: rgb(24 24 24 / 0.82);
   --surface-row-hover: rgb(255 255 255 / 0.06);
   --surface-row-selected: rgb(255 255 255 / 0.1);
-  --surface-border: rgb(255 255 255 / 0.12);
+  --surface-border: rgb(255 255 255 / 0.18);
 }
 html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
   background: var(--surface-card);
@@ -193,4 +193,14 @@ html:root[data-reduced-transparency] {
 }
 :root .ant-switch-disabled {
   opacity: 0.35;
+}
+
+:root .ant-select-arrow {
+  color: var(--text-readable-secondary);
+  opacity: 1;
+}
+:root .ant-btn-default:disabled {
+  opacity: 1;
+  color: var(--text-tertiary);
+  border-color: var(--surface-border);
 }

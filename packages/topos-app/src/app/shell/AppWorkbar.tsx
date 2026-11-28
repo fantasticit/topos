@@ -165,7 +165,12 @@ export function AppWorkbar(props: {
             {(props.hideTaskTools ? [] : props.overlayActions)?.map((action) => {
               const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (
-                <Tooltip key={action.id} title={label} placement="bottom">
+                <Tooltip
+                  key={action.id}
+                  title={label}
+                  placement="bottom"
+                  trigger={['hover', 'focus']}
+                >
                   <Button
                     type="text"
                     htmlType="button"
@@ -184,7 +189,7 @@ export function AppWorkbar(props: {
               );
             })}
             {props.onToggleInspector === undefined ? null : (
-              <Tooltip title={inspectorLabel} placement="bottom">
+              <Tooltip title={inspectorLabel} placement="bottom" trigger={['hover', 'focus']}>
                 <Button
                   type="text"
                   htmlType="button"

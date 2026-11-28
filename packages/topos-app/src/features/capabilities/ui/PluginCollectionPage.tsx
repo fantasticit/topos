@@ -1,7 +1,6 @@
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
-import { Monitor } from 'lucide-react';
 import { InstalledPluginGroups } from './InstalledPluginGroups.js';
 import { Select } from 'antd';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
@@ -164,7 +163,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
         actions={
           <div className={styles.actions}>
             <ActionButton
-              emphasis="tool"
+              emphasis="secondary"
               icon={<UploadSimple size={16} />}
               disabled={bridge === undefined}
               onClick={() => {
@@ -230,7 +229,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
         }
         scopeActions={
           <>
-            <Monitor size={14} />
             <Select
               aria-label="安装范围"
               value="global"
@@ -296,6 +294,8 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                               {
                                 id: entry.pluginId,
                                 title: entry.settings?.title ?? '连接设置',
+                                description: catalog.find((row) => row.id === entry.pluginId)
+                                  ?.capability.description,
                                 open: () => props.onConfigure?.(entry.pluginId),
                               },
                             ],

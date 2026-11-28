@@ -9,11 +9,7 @@ import { useSystemResource } from '../application/use-system-resource.js';
 import type { AboutInfo } from '../model/system-types.js';
 import type { SystemPageProps } from '../model/system-page.js';
 import { DiagnosticsExportDialog } from './DiagnosticsExportDialog.js';
-import {
-  ComponentVersionsDialog,
-  LicenseSourcesDialog,
-  LogLocationsDialog,
-} from './AboutDetailsDialog.js';
+import { LicenseSourcesDialog, LogLocationsDialog } from './AboutDetailsDialog.js';
 import { OnlineUpdateDialog } from './OnlineUpdateDialog.js';
 import { useOnlineUpdate } from '../application/use-online-update.js';
 import { updateStatus } from '../model/online-update.js';
@@ -23,7 +19,7 @@ import { CrashPreparationNotice } from './CrashPreparationNotice.js';
 import { ResourceState } from './SystemPrimitives.js';
 import styles from './system-settings.module.css';
 
-type AboutDialog = 'components' | 'licenses' | 'locations' | 'diagnostics' | 'update';
+type AboutDialog = 'licenses' | 'locations' | 'diagnostics' | 'update';
 function useNativeVersion() {
   const [version, setVersion] = useState<string>();
   useEffect(() => {
@@ -136,7 +132,6 @@ export function AboutCenter(props: SystemPageProps) {
           }
         >
           <span>{state.data?.hostVersion || '不可读取'}</span>
-          <ActionButton onClick={() => setDialog('components')}>查看版本</ActionButton>
         </SettingsRow>
 
         <LogPolicySection visible={props.visible} embedded />
@@ -153,9 +148,7 @@ export function AboutCenter(props: SystemPageProps) {
           <ActionButton onClick={() => setDialog('licenses')}>查看许可</ActionButton>
         </SettingsRow>
       </SettingsGroup>
-      {props.visible && dialog === 'components' ? (
-        <ComponentVersionsDialog onClose={close} />
-      ) : null}
+
       {props.visible && dialog === 'licenses' ? <LicenseSourcesDialog onClose={close} /> : null}
       {props.visible && dialog === 'locations' ? <LogLocationsDialog onClose={close} /> : null}
       {props.visible && dialog === 'diagnostics' ? (

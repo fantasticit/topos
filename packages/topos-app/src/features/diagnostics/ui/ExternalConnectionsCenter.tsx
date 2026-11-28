@@ -162,7 +162,6 @@ function LocalConnectionOptions(props: SystemPageProps) {
 /** 服务就绪前不显示无法操作的授权控件；已有本机配置仍可从高级入口访问。 */
 export function ExternalConnectionsCenter(props: SystemPageProps) {
   const [help, setHelp] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const shared = props.tab === 'shared';
   return (
     <div className={styles.page}>
@@ -183,16 +182,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
           </p>
         ) : null}
       </SettingsGroup>
-      <div className={styles.advanced}>
-        <ActionButton
-          emphasis="tool"
-          aria-expanded={advanced}
-          onClick={() => setAdvanced(!advanced)}
-        >
-          高级：本机访问范围
-        </ActionButton>
-        {advanced ? <LocalConnectionOptions {...props} /> : null}
-      </div>
+      <LocalConnectionOptions {...props} />
     </div>
   );
 }

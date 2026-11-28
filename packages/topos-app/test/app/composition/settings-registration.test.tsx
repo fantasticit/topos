@@ -34,7 +34,7 @@ const pages = defineSettingsPages([
 ]);
 
 describe('设置模块注册与保留', () => {
-  it('打开设置时焦点进入搜索输入，不抢占返回操作', () => {
+  it('打开设置时焦点进入容器，搜索保持未编辑状态', () => {
     const view = render(
       <SettingsShell
         open
@@ -47,7 +47,7 @@ describe('设置模块注册与保留', () => {
         renderPage={() => <div />}
       />,
     );
-    expect(document.activeElement).toBe(view.getByRole('searchbox', { name: '搜索设置' }));
+    expect(document.activeElement).toBe(view.container.querySelector('[data-settings-shell]'));
     view.unmount();
   });
 
@@ -78,7 +78,7 @@ describe('设置模块注册与保留', () => {
       renderPage: () => <div />,
     };
     const view = render(<SettingsShell {...props} />);
-    expect(document.activeElement).toBe(view.container.querySelector('input[type="search"]'));
+    expect(document.activeElement).toBe(view.container.querySelector('[data-settings-shell]'));
     const input = await waitFor(() =>
       view.container.querySelector<HTMLInputElement>('[data-draft]')!,
     );
@@ -106,7 +106,7 @@ describe('设置模块注册与保留', () => {
   });
 });
 
-it('打开设置先聚焦搜索，退出时恢复原入口焦点', async () => {
+it('打开设置聚焦容器，退出时恢复原入口焦点', async () => {
   cleanup();
   const trigger = document.createElement('button');
   document.body.append(trigger);
@@ -124,7 +124,7 @@ it('打开设置先聚焦搜索，退出时恢复原入口焦点', async () => {
   };
   const view = render(<SettingsShell {...props} />);
   try {
-    const search = view.container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const search = view.container.querySelector<HTMLElement>('[data-settings-shell]')!;
     expect(document.activeElement).toBe(search);
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(close).toHaveBeenCalledOnce();
@@ -136,7 +136,7 @@ it('打开设置先聚焦搜索，退出时恢复原入口焦点', async () => {
   }
 });
 
-it('只读设置内容仍优先聚焦搜索，不聚焦返回按钮', async () => {
+it('只读设置内容聚焦容器，不激活搜索', async () => {
   cleanup();
   const view = render(
     <SettingsShell
@@ -151,7 +151,7 @@ it('只读设置内容仍优先聚焦搜索，不聚焦返回按钮', async () =
     />,
   );
   try {
-    const search = view.container.querySelector('input[type="search"]');
+    const search = view.container.querySelector('[data-settings-shell]');
     await waitFor(() => expect(document.activeElement).toBe(search));
   } finally {
     view.unmount();

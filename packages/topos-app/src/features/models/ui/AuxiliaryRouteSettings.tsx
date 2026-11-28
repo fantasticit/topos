@@ -152,7 +152,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           onChange={(profileIds) => void save({ ...route!.value, profileIds })}
         />
       </SettingsRow>
-      <SettingsRow title={t('检查连接')} description={checkDescription}>
+      <SettingsRow title="连接状态" description={checkDescription}>
         <Button
           disabled={
             unavailable ||

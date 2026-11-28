@@ -39,7 +39,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
 }
 .card {
@@ -102,6 +102,7 @@
 }
 
 .useTemplate {
+  margin-top: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -114,4 +115,9 @@
 }
 .header h1 {
   font-size: var(--fs-lg);
+}
+
+.header {
+  min-height: 72px;
+  box-sizing: border-box;
 }

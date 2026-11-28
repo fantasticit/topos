@@ -276,3 +276,11 @@
   height: 32px;
   padding: 0;
 }
+
+.actions {
+  gap: 8px;
+}
+.actions > :global(.ant-btn):has(> .ant-btn-icon):has(> span:not(.ant-btn-icon)) {
+  width: auto;
+  padding-inline: 8px;
+}

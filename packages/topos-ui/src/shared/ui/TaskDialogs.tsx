@@ -94,7 +94,7 @@ export function EditorDialog(
       destroyOnHidden={false}
       closable={!submitting}
     >
-      <div className={styles.frame} ref={frame}>
+      <div className={styles.frame} ref={frame} data-editor-frame>
         <div className={styles.scroll}>{props.children}</div>
         {failed ? <div role="alert">提交失败，输入已保留。请检查后重试。</div> : null}
         <footer>

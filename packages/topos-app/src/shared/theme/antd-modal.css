@@ -174,3 +174,35 @@
  * `.ant-modal-container` 与 `.ant-modal-body` 的计算值，亮暗两档四组取值逐位不变
  * （`Modal.contentBg` 本来就是 `surface.card`，也就是 `hsl(var(--card))`）。
  */
+
+/* 内容区的中轴与侧栏分界一致；设置壳拥有自己的导航宽度。 */
+@media (min-width: 1100px) {
+  html:has([data-shell][data-sidebar-collapsed='false'][data-compact-viewport='false'])
+    .ant-modal-root
+    .ant-modal-wrap.ant-modal-centered {
+    padding-inline-start: var(--sidebar-w);
+  }
+  html:has([data-settings-shell]:not([hidden])) .ant-modal-root .ant-modal-wrap.ant-modal-centered {
+    padding-inline-start: var(--sidebar-w);
+  }
+}
+.ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
+  padding-bottom: 0;
+  max-width: calc(100% - 48px);
+}
+
+.ant-modal-root
+  .ant-modal-wrap
+  .ant-modal.ant-modal
+  > *
+  > .ant-modal-body:has(> [data-editor-frame]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ant-modal-root :is(.ant-modal-footer, [data-editor-frame] > footer) .ant-btn {
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
+}

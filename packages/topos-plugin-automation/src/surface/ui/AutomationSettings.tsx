@@ -104,13 +104,14 @@ function AutomationTimingFields(props: {
 }) {
   return (
     <RailBlock title="执行时间">
-      <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
       <TimeZoneField
         value={props.value}
         zones={props.timeZones}
         issue={props.issueOf('timeZone')}
         patch={props.patch}
       />
+      <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
+
       <EffectiveRangeField value={props.value} issueOf={props.issueOf} patch={props.patch} />
     </RailBlock>
   );
@@ -345,6 +346,7 @@ function TimeZoneField(props: {
     >
       <Select
         data-automation-timezone="true"
+        aria-label="时区"
         showSearch
         placeholder="选择一个时区"
         value={current === '' ? undefined : current}

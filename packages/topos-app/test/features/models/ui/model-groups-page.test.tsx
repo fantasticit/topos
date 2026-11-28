@@ -71,7 +71,7 @@ it('没有可用模型时不能创建模型组或发起写入', async () => {
     hiddenProfileIds: [],
     grouping: 'provider',
   }));
-  const { getByRole, queryByLabelText, queryByText } = render(
+  const { queryByRole, queryByLabelText, queryByText } = render(
     <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
       <ModelGroupsPage
         tab="model-groups"
@@ -84,9 +84,7 @@ it('没有可用模型时不能创建模型组或发起写入', async () => {
   );
   await waitFor(() => expect(run).toHaveBeenCalledWith('model.presentation.get', {}));
   await waitFor(() => expect(queryByText('正在读取模型组…')).toBeNull());
-  const create = getByRole('button', { name: '新建模型组' });
-  expect(create.hasAttribute('disabled')).toBe(true);
-  fireEvent.click(create);
+  expect(queryByRole('button', { name: '新建模型组' })).toBeNull();
   expect(queryByLabelText('名称')).toBeNull();
   expect(run.mock.calls.some(([method]) => method === 'model.group.upsert')).toBe(false);
 });

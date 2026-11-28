@@ -27,7 +27,7 @@ export function PluginSettingsDirectory(props: {
     ).map((pane) => pane.surface.pluginId),
   );
   return (
-    <div>
+    <div className={styles.pluginDirectory} data-wallpaper-surface>
       {plugins.length === 0 ? (
         <p role="status">当前没有提供设置的插件。</p>
       ) : (
@@ -40,7 +40,7 @@ export function PluginSettingsDirectory(props: {
                 {plugin.capability.title}
               </span>
             }
-            description={plugin.capability.description}
+            description={plugin.capability.description.replace(/[。.!！?？]?$/, '。')}
           >
             {configurable.has(plugin.id) ? (
               <ActionButton onClick={() => props.configure(plugin.id)}>设置</ActionButton>
@@ -102,7 +102,11 @@ export function TaskSettingsDirectory(props: TaskDirectoryProps) {
         {props.items
           .filter((item) => item.parent === 'task-management')
           .map((item) => (
-            <SettingsRow key={item.key} title={item.title} description={item.description}>
+            <SettingsRow
+              key={item.key}
+              title={item.title}
+              description={item.description?.replace(/[。.!！?？]?$/, '。')}
+            >
               <ActionButton onClick={() => props.navigate(item.key)}>
                 {taskActionOf(item.key)}
               </ActionButton>

@@ -108,7 +108,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
             </SelectField>
           </SettingsRow>
           <SettingsRow
-            title="检查连接"
+            title="连接状态"
             description="此用途尚未提供独立连接检查，请在所属功能中验证。"
           >
             <ActionButton disabled>检查连接</ActionButton>

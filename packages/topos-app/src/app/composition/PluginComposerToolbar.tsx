@@ -58,7 +58,7 @@ function ProgressRing(props: {
       data-pressure={props.tone === 'warning' ? 'high' : 'normal'}
     >
       <circle className={styles.ringTrack} cx="10" cy="10" r="8" pathLength="100" />
-      {value === undefined ? null : (
+      {value === undefined || value === 0 ? null : (
         <circle
           className={styles.ringProgress}
           cx="10"

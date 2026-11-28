@@ -142,7 +142,9 @@ export function BuiltinToolsCenter(props: {
       </div>
 
       {props.onExternalTools ? (
-        <ActionButton onClick={props.onExternalTools}>管理外部工具连接</ActionButton>
+        <div>
+          <ActionButton onClick={props.onExternalTools}>管理外部工具连接</ActionButton>
+        </div>
       ) : null}
       <p className={styles.toolCaption}>工作区设置优先于个人默认值，恢复默认后沿用上一级配置。</p>
     </div>

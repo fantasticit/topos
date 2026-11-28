@@ -1,4 +1,5 @@
 .frame {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -6,6 +7,7 @@
   max-height: min(70dvh, 680px);
 }
 .scroll {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -19,4 +21,10 @@
 }
 .danger {
   color: hsl(var(--danger));
+}
+
+.frame > footer :global(.ant-btn) {
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
 }

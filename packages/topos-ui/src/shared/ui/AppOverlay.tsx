@@ -21,6 +21,7 @@ export function AppModal(props: ComponentProps<typeof Modal>) {
       okText="确定"
       cancelText="取消"
       {...props}
+      width={modalWidth(props.width)}
       getContainer={props.getContainer ?? themePopupContainer}
       rootClassName={[props.rootClassName, owner].filter(Boolean).join(' ')}
       afterOpenChange={(open) => {
@@ -169,4 +170,15 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
     value !== null &&
     typeof (value as PromiseLike<unknown>).then === 'function'
   );
+}
+
+/** 统一弹窗尺寸档；响应式或百分比宽度交还调用方。 */
+function modalWidth(width: ComponentProps<typeof Modal>['width']) {
+  if (typeof width !== 'number') {
+    return width ?? 640;
+  }
+  if (width <= 480) {
+    return 480;
+  }
+  return width <= 640 ? 640 : 800;
 }

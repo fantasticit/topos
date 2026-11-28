@@ -68,7 +68,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       <section
         className={styles.groupSection}
         aria-label="已配置的模型组"
-        hidden={editing !== undefined}
+        hidden={editing !== undefined || (port.models.length === 0 && groups.length === 0)}
       >
         <div className={styles.groupHeading}>
           <div>

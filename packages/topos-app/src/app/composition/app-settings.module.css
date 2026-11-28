@@ -28,7 +28,7 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 260px;
+  width: var(--sidebar-w);
   flex: none;
   min-height: 0;
   overflow: hidden;
@@ -367,4 +367,17 @@
   .pinnedNav {
     display: none;
   }
+}
+
+.pluginDirectory {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+.navSection button[data-active='true'] {
+  background: var(--surface-row-selected);
+}
+.navSection button:not([data-active='true']):hover {
+  background: var(--surface-row-hover);
 }

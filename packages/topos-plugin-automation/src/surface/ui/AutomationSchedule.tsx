@@ -197,7 +197,7 @@ function TimeOfDayFields(props: {
 }): ReactNode {
   const { value, issueOf, onPatch } = props;
   return (
-    <AutomationField label="时刻" hint="按下方所选时区的本地时间执行。">
+    <AutomationField label="时刻" hint="按所选时区的本地时间执行。">
       <TimePicker
         format="HH:mm"
         needConfirm={false}

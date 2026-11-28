@@ -68,7 +68,7 @@
   ).item[data-active='true'],
 .item[data-active='true']:hover,
 .item[data-active='true']:focus-visible {
-  background: var(--surface-row-hover);
+  background: var(--surface-row-selected);
   color: hsl(var(--foreground));
 }
 
@@ -97,4 +97,9 @@
 
 .item[data-pressed='true'] {
   background: var(--surface-row-hover);
+}
+
+.item:global(.ant-btn)[data-active='true'] {
+  font-weight: 500;
+  border-color: var(--surface-border);
 }

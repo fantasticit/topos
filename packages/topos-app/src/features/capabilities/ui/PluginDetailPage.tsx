@@ -24,6 +24,7 @@ export function PluginDetailPage(props: {
   readonly dependencyConfigurations?: readonly {
     readonly id: string;
     readonly title: string;
+    readonly description?: string | undefined;
     readonly open: () => void;
   }[];
   readonly statusDetails?: ReactNode;
@@ -135,9 +136,9 @@ export function PluginDetailPage(props: {
               <p>此连接依赖以下能力，可分别管理其连接配置。</p>
               <div className={styles.actions}>
                 {props.dependencyConfigurations?.map((entry) => (
-                  <ActionButton key={entry.id} onClick={entry.open}>
-                    管理{entry.title.replace(/设置$/, '')}
-                  </ActionButton>
+                  <SettingsRow key={entry.id} title={entry.title} description={entry.description}>
+                    <ActionButton onClick={entry.open}>设置</ActionButton>
+                  </SettingsRow>
                 ))}
               </div>
             </div>

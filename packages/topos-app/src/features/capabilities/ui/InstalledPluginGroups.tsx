@@ -45,12 +45,12 @@ export function InstalledPluginGroups(
         </section>
       ) : null}
       {bundled.length ? (
-        <details className={styles.pluginGroup} open={props.query.trim() ? true : undefined}>
-          <summary>
+        <section className={styles.pluginGroup} aria-label="应用内置">
+          <h2>
             应用内置 <span>{bundled.length}</span>
-          </summary>
+          </h2>
           {cards(bundled)}
-        </details>
+        </section>
       ) : null}
     </>
   );

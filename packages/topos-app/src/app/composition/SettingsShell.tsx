@@ -57,6 +57,10 @@ export function SettingsShell(props: SettingsShellProps) {
     if (props.open && nav.current) {
       nav.current.scrollTop = navScroll.current.top;
       nav.current.scrollLeft = navScroll.current.left;
+      nav.current.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
+        block: 'nearest',
+        inline: 'nearest',
+      });
     }
   }, [props.tab, props.open]);
   const scroll = useRef(new Map<string, number>());
@@ -142,6 +146,7 @@ export function SettingsShell(props: SettingsShellProps) {
       inert={!props.open}
       aria-label="设置"
       data-settings-shell
+      tabIndex={-1}
     >
       <div className={styles.overlay}>
         <aside className={styles.sidebar}>
@@ -283,15 +288,10 @@ function useSettingsFocus(
       return;
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // 普通入口聚焦搜索；已定位的深链目标保持焦点，不覆盖用途定位。
-    const sectionFocused =
-      document.activeElement?.hasAttribute('data-settings-section') &&
-      content.current?.contains(document.activeElement);
-    if (openOverlayCount() === 0 && !sectionFocused) {
-      content.current
-        ?.closest('section[data-settings-shell]')
-        ?.querySelector<HTMLElement>('input[type="search"]')
-        ?.focus({ preventScroll: true });
+    // 深链保留目标焦点；普通入口进入设置容器，不触发搜索输入态。
+    const shell = content.current?.closest<HTMLElement>('section[data-settings-shell]');
+    if (openOverlayCount() === 0 && !shell?.contains(document.activeElement)) {
+      shell?.focus({ preventScroll: true });
     }
 
     const onKey = (event: KeyboardEvent) => {

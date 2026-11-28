@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Copy } from '@topos/ui/icons.js';
-import { ActionButton } from '@topos/ui/v6.js';
+import { Tooltip, ActionButton } from '@topos/ui/v6.js';
 import { BRAND_REPOSITORY_URL } from '@/shared/lib/brand.js';
 import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
 import styles from './system-settings.module.css';
@@ -33,13 +33,15 @@ export function BrandRepositoryLink() {
       >
         源代码
       </a>
-      <ActionButton
-        emphasis="tool"
-        size="small"
-        aria-label="复制项目地址"
-        icon={<Copy size={14} />}
-        onClick={() => void copy()}
-      />
+      <Tooltip title="复制项目地址">
+        <ActionButton
+          emphasis="tool"
+          size="small"
+          aria-label="复制项目地址"
+          icon={<Copy size={14} />}
+          onClick={() => void copy()}
+        />
+      </Tooltip>
       {copied ? <span role="status">已复制</span> : null}
       {failed ? <span role="alert">复制未完成，请选择地址手动复制。</span> : null}
     </div>

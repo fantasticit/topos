@@ -379,11 +379,7 @@
   box-shadow: none;
 }
 
-/* 滚动提示附着在滚动区末端，页脚始终保留真实操作。 */
-.editorDialog :global(.ant-modal-body) > div > div:first-child {
-  mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
-  padding-bottom: 16px;
-}
+/* 正文滚动由公共对话框负责，末行不使用遮罩隐藏。 */
 .editorMain > [data-density='compact'] {
   padding-inline: 0;
 }
@@ -401,4 +397,15 @@
 
 .editorMain > [data-settings-section] {
   padding-block-start: 0;
+}
+
+/* 表单字段不参与纵向压缩，唯一滚动区由对话框持有。 */
+.editorMain > *,
+.settings > *,
+.editorMain > div > * {
+  flex-shrink: 0;
+}
+.pageHeader {
+  min-height: 72px;
+  box-sizing: border-box;
 }
