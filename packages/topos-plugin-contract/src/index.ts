@@ -114,3 +114,6 @@ export {
   parseModelProviders,
   type ModelProviderDeclaration,
 } from './model-provider-declaration.js';
+export * from './connection-declaration.js';
+
+export * from './connection-implementation.js';

@@ -41,6 +41,24 @@
       "internalTerms": [
         "dingtalk"
       ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "fields": [
+        {
+          "key": "clientId",
+          "label": "Client ID",
+          "secret": true,
+          "required": true
+        },
+        {
+          "key": "clientSecret",
+          "label": "Client Secret",
+          "secret": true,
+          "required": true
+        }
+      ]
     }
   },
   "type": "module",

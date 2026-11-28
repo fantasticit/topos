@@ -200,7 +200,7 @@ async function invokeTracked<T>(
 }
 
 /** 本次调用的平台上下文：通用端口 + 本代排空信号 + 绑定本代身份的插件间调用端口。 */
-function controlContextOf(
+export function controlContextOf(
   host: ToposHost,
   record: OwnedPluginContribution,
   signal: AbortSignal,

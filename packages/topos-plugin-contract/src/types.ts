@@ -1,3 +1,4 @@
+import type { PluginConnectionDeclaration } from './connection-declaration.js';
 import type { PluginReadinessDeclaration } from './readiness-declaration.js';
 
 export interface PluginProtocolVersion {
@@ -434,6 +435,7 @@ export interface PluginSessionPresentation {
 
 export interface ToposPluginManifest {
   readonly network?: { readonly hosts: readonly string[] } | undefined;
+  readonly connection?: PluginConnectionDeclaration;
   readonly id: string;
   readonly version: string;
   readonly protocol: PluginProtocolVersion;

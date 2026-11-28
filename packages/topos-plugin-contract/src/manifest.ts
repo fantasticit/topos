@@ -1,6 +1,10 @@
 import { catalogsOf } from './catalog-declaration.js';
 import { networkOf } from './network-declaration.js';
 import {
+  parseConnectionDeclaration,
+  assertConnectionControlOwnership,
+} from './connection-declaration.js';
+import {
   type PluginCapabilityDeclaration,
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
@@ -18,6 +22,7 @@ import { parseReadinessDeclaration } from './readiness-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
+  DECLARATION_KEYS,
   arrayOf,
   fail,
   memberOf,
@@ -37,16 +42,6 @@ import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
-const DECLARATION_KEYS = [
-  'network',
-  'protocol',
-  'runtime',
-  'migration',
-  'capability',
-  'declares',
-  'annotations',
-  'extensions',
-] as const;
 const CAPABILITY_KEYS = [
   'key',
   'title',
@@ -487,10 +482,12 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const extensions = extensionsOf(raw.extensions);
   const protocol = protocolOf(raw.protocol);
   const declares = contributionsOf(raw.declares);
+  assertConnectionControlOwnership(declares.controls);
   assertProtocolCoversDeclares(protocol, declares);
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
+    connection: parseConnectionDeclaration(raw.connection),
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol,

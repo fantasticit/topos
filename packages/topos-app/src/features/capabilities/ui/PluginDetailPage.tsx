@@ -1,3 +1,4 @@
+import { PluginConnection } from './PluginConnection.js';
 import { PluginDetailActions } from './PluginDetailActions.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { PluginDeclarations } from './PluginDeclarations.js';
@@ -46,6 +47,9 @@ export function PluginDetailPage(props: {
     );
   }
   const detail = resource.value;
+  const active =
+    props.capabilities?.find((entry) => entry.packageName === detail.id)?.enabled ??
+    ['active', 'degraded'].includes(detail.state);
   return (
     <article className={styles.detail} data-plugin-detail={detail.id}>
       <header className={styles.identity}>
@@ -55,13 +59,23 @@ export function PluginDetailPage(props: {
         <div>
           <h1>{detail.title}</h1>
           <p>{detail.description}</p>
-          <PluginDetailActions
-            pluginId={detail.id}
-            state={detail.state}
-            capabilities={props.capabilities ?? []}
-            onConfigure={props.onConfigure}
-            onSetEnabled={props.onSetEnabled}
-          />
+          {detail.connection && detail.connection.kind !== 'none' && active ? (
+            <PluginConnection
+              key={detail.id}
+              pluginId={detail.id}
+              title={detail.title}
+              connection={detail.connection}
+              bridge={props.bridge}
+            />
+          ) : (
+            <PluginDetailActions
+              pluginId={detail.id}
+              state={detail.state}
+              capabilities={props.capabilities ?? []}
+              onConfigure={props.onConfigure}
+              onSetEnabled={props.onSetEnabled}
+            />
+          )}
         </div>
       </header>
       {props.statusDetails}
@@ -104,23 +118,16 @@ export function PluginDetailPage(props: {
       ) : null}
       {tab === 'introduction' ? (
         <>
-          {props.onConfigure === undefined ? (
-            <div role="status">
-              <p>此插件未提供独立配置入口，当前无法在此查看外部账号的连接状态。</p>
-              {(props.dependencyConfigurations ?? []).length === 0 ? (
-                <p>可在「详细信息」中查看依赖；如需连接外部服务，请使用提供连接配置的插件。</p>
-              ) : (
-                <>
-                  <p>可打开以下依赖插件的配置，管理其提供的连接。</p>
-                  <div className={styles.actions}>
-                    {props.dependencyConfigurations?.map((entry) => (
-                      <ActionButton key={entry.id} onClick={entry.open}>
-                        配置{entry.title}
-                      </ActionButton>
-                    ))}
-                  </div>
-                </>
-              )}
+          {(props.dependencyConfigurations ?? []).length > 0 ? (
+            <div>
+              <p>相关设置可在以下依赖插件中管理。</p>
+              <div className={styles.actions}>
+                {props.dependencyConfigurations?.map((entry) => (
+                  <ActionButton key={entry.id} onClick={entry.open}>
+                    配置{entry.title}
+                  </ActionButton>
+                ))}
+              </div>
             </div>
           ) : null}
           {detail.contributions.tools === 0 &&

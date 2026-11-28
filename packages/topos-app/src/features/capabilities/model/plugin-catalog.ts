@@ -1,4 +1,8 @@
 import {
+  parseConnectionDeclaration,
+  type PluginConnectionDeclaration,
+} from '@topos/plugin-contract';
+import {
   PLUGIN_SETTINGS_GROUPS,
   sidebarDeclarationOf,
   type PluginSidebarSectionDeclaration,
@@ -106,6 +110,7 @@ export type PluginInspectorSurface = PluginCatalogSurface & {
 };
 
 export interface PluginCatalogRow {
+  readonly connection?: PluginConnectionDeclaration;
   readonly id: string;
   readonly version: string;
   readonly digest: string;
@@ -348,6 +353,9 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     digest: row.digest,
     source,
     state,
+    ...(row.connection === undefined
+      ? {}
+      : { connection: parseConnectionDeclaration(row.connection) }),
     capability: {
       title: capability.title,
       description: capability.description,

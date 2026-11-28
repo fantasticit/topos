@@ -11,6 +11,7 @@ export function pluginDetailsOf(host: ToposHost, pluginId: string) {
   }
   const { manifest } = entry;
   return {
+    connection: manifest.connection ?? { kind: 'none' as const },
     id: manifest.id,
     title: manifest.capability.title,
     description: manifest.capability.description,

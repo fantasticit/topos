@@ -47,6 +47,7 @@ export interface PluginInstallReceipt {
   readonly digest: string;
 }
 export interface PluginDetail {
+  readonly connection?: import('@topos/plugin-contract').PluginConnectionDeclaration;
   readonly id: string;
   readonly title: string;
   readonly description: string;

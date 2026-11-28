@@ -41,6 +41,10 @@
       "internalTerms": [
         "tencent"
       ]
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "连接腾讯会议并提供会议管理工具。"
     }
   },
   "type": "module",

@@ -41,6 +41,18 @@
       "internalTerms": [
         "discord"
       ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "fields": [
+        {
+          "key": "token",
+          "label": "Bot token",
+          "secret": true,
+          "required": true
+        }
+      ]
     }
   },
   "type": "module",

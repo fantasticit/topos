@@ -82,3 +82,14 @@ export function extensionsOf(
   const metadata = openObject(extensions.metadata, 'toposPlugin.extensions.metadata');
   return Object.freeze(metadata === undefined ? {} : { metadata });
 }
+export const DECLARATION_KEYS = [
+  'network',
+  'connection',
+  'protocol',
+  'runtime',
+  'migration',
+  'capability',
+  'declares',
+  'annotations',
+  'extensions',
+] as const;

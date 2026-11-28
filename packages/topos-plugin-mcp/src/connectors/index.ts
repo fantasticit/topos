@@ -9,3 +9,5 @@ export type {
   SaveMcpConnector,
 } from './types.js';
 export { createMcpConnectorRegistry, isMcpConnectorProvider } from './registry.js';
+
+export { createMcpConnectionControl } from './connection-control.js';

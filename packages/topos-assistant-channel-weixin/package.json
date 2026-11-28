@@ -41,6 +41,10 @@
       "internalTerms": [
         "weixin"
       ]
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "通过微信接收请求并投递助理回复。"
     }
   },
   "type": "module",

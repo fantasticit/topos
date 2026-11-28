@@ -64,6 +64,24 @@
           "dataDir": "mail-local-drafts"
         }
       ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "连接网易邮箱并提供邮件处理工具。",
+      "fields": [
+        {
+          "key": "email",
+          "label": "邮箱地址",
+          "secret": false,
+          "required": true
+        },
+        {
+          "key": "authorizationCode",
+          "label": "客户端授权码",
+          "secret": true,
+          "required": true
+        }
+      ]
     }
   },
   "type": "module",

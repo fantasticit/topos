@@ -1,3 +1,4 @@
+export * from './connection.js';
 import type { PluginSessionInitializationAccess } from './session-initialization.js';
 export * from './session-initialization.js';
 import type { PluginUserProfileAccess } from './user-profile.js';
