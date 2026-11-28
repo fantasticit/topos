@@ -1,4 +1,7 @@
-import { AutomationExecutionFields } from './AutomationExecutionFields.js';
+import {
+  AutomationExecutionFields,
+  AutomationExecutionMethod,
+} from './AutomationExecutionFields.js';
 import { ActionButton, EditorDialog, TextField, SettingsGroup } from '@topos/ui/v6.js';
 import { MentionTextArea } from '@topos/ui/shared/ui/MentionTextArea.js';
 import { automationIssuesOf, automationTaskOf } from '../model/automation-draft.js';
@@ -29,6 +32,7 @@ export function AutomationEditorDialog({
     <EditorDialog
       open
       width={720}
+      rootClassName={styles.editorDialog!}
       title={editing.existing ? '编辑自动化' : '新建自动化'}
       onClose={editing.onClose}
       disabled={issues.length !== 0 || missingModel}
@@ -48,6 +52,59 @@ export function AutomationEditorDialog({
         data-automation-editor-screen={editing.existing ? 'edit' : 'new'}
       >
         <div className={styles.editorMain}>
+          {error === '' ? null : <p role="alert">{error}</p>}
+          <TextField
+            label="任务标题"
+            placeholder="为自动化命名"
+            value={draft.name}
+            onChange={(event) => patch({ name: event.target.value })}
+          />
+          <AutomationExecutionMethod value={draft} patch={patch} />
+          <AutomationSettings
+            timing="only"
+            value={draft}
+            issueOf={(field) => issues.find((one) => one.field === field)}
+            patch={patch}
+          />
+          {missingModel ? (
+            <div role="status" className={styles.modelNotice}>
+              <p>尚未配置可用模型。请添加模型供应商，或将执行方式切换为本机脚本。</p>
+              <ActionButton onClick={context.onConfigureModel}>去配置</ActionButton>
+            </div>
+          ) : null}
+          <div className={styles.promptField}>
+            <span>任务内容</span>
+            <MentionTextArea
+              label="任务内容"
+              placeholder="例如：汇总工作区中本周新增的资料，列出要点和来源。"
+              text={draft.prompt}
+              onChange={(prompt) => patch({ prompt })}
+            />
+          </div>
+          <SettingsGroup title={draft.execution === undefined ? '工作区与模型' : '工作区'}>
+            <div className={styles.selectors}>
+              <AutomationCompose
+                selectorsOnly
+                value={draft}
+                workspaces={context.workspaces}
+                models={context.models}
+                skills={context.skills}
+                summons={context.summons}
+                issueOf={(field) => issues.find((one) => one.field === field)}
+                onConfigureModel={context.onConfigureModel}
+                onManageSkills={context.onManageSkills}
+                patch={patch}
+              />
+            </div>
+          </SettingsGroup>
+          <p className={styles.editorHint}>
+            退出应用后不再执行，错过的任务不会补跑。
+            <Tooltip trigger={['hover', 'focus']} title={AUTOMATION_LIFECYCLE_SCOPE}>
+              <button type="button" className={styles.help}>
+                执行说明
+              </button>
+            </Tooltip>
+          </p>
           {editing.existing ? null : (
             <div className={styles.editorActions}>
               <Dropdown
@@ -76,53 +133,19 @@ export function AutomationEditorDialog({
               ) : null}
             </div>
           )}
-          <p className={styles.editorHint}>
-            退出应用后不再执行，错过的任务不会补跑。
-            <Tooltip trigger={['hover', 'focus']} title={AUTOMATION_LIFECYCLE_SCOPE}>
-              <button type="button" className={styles.help}>
-                执行说明
-              </button>
-            </Tooltip>
-          </p>
-          {missingModel ? (
-            <div role="status">
-              <p>尚未配置可用模型。请先添加模型供应商，或选择本机脚本任务。</p>
-            </div>
-          ) : null}
-          {error === '' ? null : <p role="alert">{error}</p>}
-          <TextField
-            label="任务标题"
-            value={draft.name}
-            onChange={(event) => patch({ name: event.target.value })}
-          />
-          <MentionTextArea
-            label="任务内容"
-            text={draft.prompt}
-            onChange={(prompt) => patch({ prompt })}
-          />
-          <SettingsGroup title="工作区与模型">
-            <div className={styles.selectors}>
-              <AutomationCompose
-                selectorsOnly
-                value={draft}
-                workspaces={context.workspaces}
-                models={context.models}
-                skills={context.skills}
-                summons={context.summons}
-                issueOf={(field) => issues.find((one) => one.field === field)}
-                onConfigureModel={context.onConfigureModel}
-                onManageSkills={context.onManageSkills}
-                patch={patch}
-              />
-            </div>
-          </SettingsGroup>
         </div>
         <div className={styles.settings}>
-          <AutomationExecutionFields value={draft} patch={patch} sessions={context.sessions} />
+          <AutomationExecutionFields
+            showMethod={false}
+            value={draft}
+            patch={patch}
+            sessions={context.sessions}
+          />
           {issues.find((one) => one.field === 'execution') === undefined ? null : (
             <p role="alert">{issues.find((one) => one.field === 'execution')?.message}</p>
           )}
           <AutomationSettings
+            timing="omit"
             value={draft}
             connectors={context.connectors}
             issueOf={(field) => issues.find((one) => one.field === field)}

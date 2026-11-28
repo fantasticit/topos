@@ -102,7 +102,7 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
 });
 
-it('新建入口直接调用真实创建端口', () => {
+it.each([false, true])('列表有无任务（%s）均可从页头创建，不依赖空态入口', (populated) => {
   const create = vi.fn();
   const { container } = render(
     <AutomationPane
@@ -116,14 +116,14 @@ it('新建入口直接调用真实创建端口', () => {
       }}
       automation={{
         service: { state: 'running', detail: '' },
-        tasks: [],
+        tasks: populated ? [task] : [],
         runs: [],
         error: '',
         onNew: create,
       }}
     />,
   );
-  fireEvent.click(container.querySelector('[data-automation-new]')!);
+  fireEvent.click(container.querySelector('header [data-automation-new]')!);
   expect(create).toHaveBeenCalledOnce();
 });
 

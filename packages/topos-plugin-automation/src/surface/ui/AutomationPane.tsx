@@ -117,26 +117,26 @@ export function AutomationPane(props: PaneProps) {
         <div>
           <Timer size={18} strokeWidth={1.75} />
           <h1>自动化</h1>
-          <span>共 {tasks.length} 条</span>
+          <span>共 {port.tasks.length} 条</span>
         </div>
         <div className={styles.headerActions}>
-          <CollectionSearch
-            label="搜索自动化"
-            query={query}
-            onQuery={setQuery}
-            presentation="expandable"
-          />
           {port.tasks.length === 0 ? null : (
-            <ActionButton
-              emphasis="primary"
-              className={styles.primaryAction!}
-              icon={<Plus size={14} strokeWidth={2.5} />}
-              data-automation-new
-              onClick={beginCreate}
-            >
-              新建自动化
-            </ActionButton>
+            <CollectionSearch
+              label="搜索自动化"
+              query={query}
+              onQuery={setQuery}
+              presentation="expandable"
+            />
           )}
+          <ActionButton
+            emphasis="primary"
+            className={styles.primaryAction!}
+            icon={<Plus size={14} strokeWidth={2.5} />}
+            data-automation-new
+            onClick={beginCreate}
+          >
+            新建自动化
+          </ActionButton>
         </div>
       </header>
       {port.error ? (

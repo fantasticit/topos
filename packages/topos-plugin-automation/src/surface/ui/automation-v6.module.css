@@ -1,8 +1,10 @@
 .page {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: 100%;
   height: 100%;
+  flex: 1;
+  background: var(--surface-solid);
   color: hsl(var(--foreground));
   padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-inline);
   box-sizing: border-box;
@@ -221,6 +223,7 @@
   padding: 0;
 }
 .pageHeader {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -292,6 +295,7 @@
 }
 
 .emptyPage {
+  min-height: 360px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -336,4 +340,40 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.modelNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-solid);
+}
+.modelNotice p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-readable-secondary);
+}
+.promptField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.editorDialog :global([role='textbox'][contenteditable]) {
+  background: var(--surface-solid);
+}
+.editorDialog :global(.ant-input),
+.editorDialog :global([role='textbox'][contenteditable]) {
+  border-radius: var(--radius-control);
+}
+:root .editorDialog :global(.ant-input):focus,
+:root .editorDialog :global(.ant-input):focus-visible,
+:root .editorDialog :global([role='textbox'][contenteditable]):focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+  box-shadow: none;
 }

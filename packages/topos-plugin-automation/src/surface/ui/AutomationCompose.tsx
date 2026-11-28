@@ -1,6 +1,7 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Select, Tooltip } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
+import { Input } from '@topos/ui/controls.js';
+import { ActionButton } from '@topos/ui/v6.js';
 import { FolderOpen, Puzzle as PuzzlePiece, Bot as Robot } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
@@ -70,7 +71,7 @@ export function AutomationCompose(props: {
 }) {
   const { value, patch } = props;
   return (
-    <div className={cx(styles.compose)}>
+    <div className={cx(styles.compose, props.selectorsOnly && styles.selectorsOnly)}>
       {props.selectorsOnly ? null : (
         <>
           {/*
@@ -125,7 +126,7 @@ export function AutomationCompose(props: {
             }}
           />
         </Tooltip>
-        <AssetRow {...props} />
+        {value.execution === undefined ? <AssetRow {...props} /> : null}
       </div>
     </div>
   );
@@ -142,6 +143,7 @@ export function AutomationCompose(props: {
  *   那几份技能，两样都在 `createAgent` 那一刻定死，一段文本改变不了它们。
  */
 function AssetRow(props: {
+  selectorsOnly?: boolean;
   value: AutomationDraft;
   models: readonly ListedModel[];
   skills: readonly LaunchpadAsset[];
@@ -171,57 +173,59 @@ function AssetRow(props: {
        * 拿不到那个状态；而 `pointerdown` 早于 `click`，因此面板第一帧就落在算好的
        * 位置上，不会先画错再跳一下。
        */}
-      <span
-        className={cx(styles.menu)}
-        data-automation-model="true"
-        ref={model.ref}
-        onPointerDownCapture={model.measure}
-      >
-        <ComposerModel
-          models={props.models}
-          currentModelId={value.modelProfileId === '' ? null : value.modelProfileId}
-          placeholder="默认模型"
-          placement={model.float?.side === 'below' ? 'down-start' : 'up-start'}
-          /*
-           * **量出来的高度也要用上。** 三个菜单都调了 `useMenuFloat()`，而这一格此前
-           * 只取了 `side`，`maxHeight` 被扔掉——旁边那两个走 `<MenuFloat>` 收进了剩余
-           * 空间，只有它仍按自带的 `min(360px, 50vh)` 画。1366×768 的笔记本上任一侧
-           * 只剩约 290px，被裁掉的正是底部那颗「配置自定义模型」。
-           */
-          {...(model.float === null ? {} : { maxHeight: model.float.maxHeight })}
-          onSelect={(profileId) => {
-            patch({ modelProfileId: profileId });
-          }}
-          onConfigure={props.onConfigureModel}
-        />
-      </span>
+      {props.selectorsOnly && props.models.length === 0 ? null : (
+        <span
+          className={cx(styles.menu)}
+          data-automation-model="true"
+          ref={model.ref}
+          onPointerDownCapture={model.measure}
+        >
+          <ComposerModel
+            models={props.models}
+            currentModelId={value.modelProfileId === '' ? null : value.modelProfileId}
+            placeholder="默认模型"
+            placement={model.float?.side === 'below' ? 'down-start' : 'up-start'}
+            /*
+             * **量出来的高度也要用上。** 三个菜单都调了 `useMenuFloat()`，而这一格此前
+             * 只取了 `side`，`maxHeight` 被扔掉——旁边那两个走 `<MenuFloat>` 收进了剩余
+             * 空间，只有它仍按自带的 `min(360px, 50vh)` 画。1366×768 的笔记本上任一侧
+             * 只剩约 290px，被裁掉的正是底部那颗「配置自定义模型」。
+             */
+            {...(model.float === null ? {} : { maxHeight: model.float.maxHeight })}
+            onSelect={(profileId) => {
+              patch({ modelProfileId: profileId });
+            }}
+            onConfigure={props.onConfigureModel}
+          />
+        </span>
+      )}
       <span className={cx(styles.menu)} ref={skills.ref}>
         <Tooltip title="技能会以引用的形式写入上方提示词">
-          <Button
-            type="text"
+          <ActionButton
             icon={<PuzzlePiece size={14} />}
             data-automation-skills="true"
             aria-expanded={open === 'skills'}
             onClick={toggle('skills', skills)}
           >
             技能
-          </Button>
+          </ActionButton>
         </Tooltip>
       </span>
-      <span className={cx(styles.menu)} ref={summon.ref}>
-        <Tooltip title="指定一位专家，这条任务运行时将装载他的设定与技能">
-          <Button
-            type="text"
-            icon={<Robot size={14} />}
-            data-automation-summon="true"
-            data-automation-summon-current={value.summon === null ? '' : value.summon.id}
-            aria-expanded={open === 'summon'}
-            onClick={toggle('summon', summon)}
-          >
-            专家
-          </Button>
-        </Tooltip>
-      </span>
+      {props.summons.length === 0 ? null : (
+        <span className={cx(styles.menu)} ref={summon.ref}>
+          <Tooltip title="选择本次任务使用的角色设定与技能">
+            <ActionButton
+              icon={<Robot size={14} />}
+              data-automation-summon="true"
+              data-automation-summon-current={value.summon === null ? '' : value.summon.id}
+              aria-expanded={open === 'summon'}
+              onClick={toggle('summon', summon)}
+            >
+              执行角色
+            </ActionButton>
+          </Tooltip>
+        </span>
+      )}
       {/*
        * **两个面板都挂在这一行上，不挂在各自的按钮上。**
        *

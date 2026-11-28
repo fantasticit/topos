@@ -32,20 +32,16 @@ export function AutomationSettings(props: {
   timeZones?: readonly string[] | undefined;
   issueOf: IssueOf;
   patch: Patch;
+  timing?: 'only' | 'omit';
 }) {
   const { value, issueOf, patch } = props;
+  const timing = <AutomationTimingFields {...props} />;
+  if (props.timing === 'only') {
+    return timing;
+  }
   return (
     <div className={cx(styles.rail)}>
-      <RailBlock title="计划时间">
-        <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
-        <TimeZoneField
-          value={value}
-          zones={props.timeZones}
-          issue={issueOf('timeZone')}
-          patch={patch}
-        />
-        <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
-      </RailBlock>
+      {props.timing === 'omit' ? null : timing}
 
       <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
         <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
@@ -96,6 +92,26 @@ export function AutomationSettings(props: {
         />
       </RailBlock>
     </div>
+  );
+}
+
+function AutomationTimingFields(props: {
+  value: AutomationDraft;
+  timeZones?: readonly string[] | undefined;
+  issueOf: IssueOf;
+  patch: Patch;
+}) {
+  return (
+    <RailBlock title="执行时间">
+      <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
+      <TimeZoneField
+        value={props.value}
+        zones={props.timeZones}
+        issue={props.issueOf('timeZone')}
+        patch={props.patch}
+      />
+      <EffectiveRangeField value={props.value} issueOf={props.issueOf} patch={props.patch} />
+    </RailBlock>
   );
 }
 
