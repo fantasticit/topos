@@ -101,6 +101,9 @@ export function PluginConnection(props: {
   if (!enabled) {
     return null;
   }
+  const incomplete = (props.connection.fields ?? []).some(
+    (field) => field.required && !(values[field.key] ?? '').trim(),
+  );
   const connected = status.value?.state === 'connected';
   const disconnect = async () => {
     if (!props.bridge) {
@@ -122,7 +125,7 @@ export function PluginConnection(props: {
     }
   };
   const connect = async () => {
-    if (!props.bridge) {
+    if (!props.bridge || incomplete || busy || waiting) {
       return;
     }
     setBusy(true);
@@ -157,7 +160,7 @@ export function PluginConnection(props: {
       setBusy(false);
     }
   };
-  let actionLabel = '连接';
+  let actionLabel = status.value?.state === 'needs-config' ? '配置' : '连接';
   if (connected) {
     actionLabel = '断开';
   }
@@ -194,7 +197,7 @@ export function PluginConnection(props: {
       {open ? (
         <AppModal
           open
-          title={`连接${props.title}`}
+          title={`连接 ${props.title}`}
           onCancel={() => {
             if (!busy) {
               void cancel().catch(() => setFailed(true));
@@ -220,24 +223,35 @@ export function PluginConnection(props: {
                 autoComplete="off"
                 required={field.required}
                 value={values[field.key] ?? ''}
-                placeholder={field.placeholder}
+                placeholder={field.placeholder ?? `请输入${field.label}`}
                 onChange={(event) =>
                   setValues((old) => ({ ...old, [field.key]: event.target.value }))
                 }
                 disabled={busy || waiting}
               />
             ))}
+            {props.connection.docsUrl ? (
+              <ActionButton
+                onClick={() => void openExternalLink(window, props.connection.docsUrl!)}
+              >
+                如何获取连接凭据
+              </ActionButton>
+            ) : null}
             {failed ? <p role="alert">未能完成连接，请检查配置后重试。</p> : null}
-            <div className={styles.actions}>
-              {waiting ? (
+            <div className={styles.dialogActions}>
+              <ActionButton
+                disabled={busy}
+                onClick={() => void cancel().catch(() => setFailed(true))}
+              >
+                {waiting ? '取消授权' : '取消'}
+              </ActionButton>
+              {waiting ? null : (
                 <ActionButton
-                  onClick={() => void cancel().catch(() => setFailed(true))}
-                  disabled={busy}
+                  emphasis="primary"
+                  htmlType="submit"
+                  loading={busy}
+                  disabled={busy || incomplete}
                 >
-                  取消授权
-                </ActionButton>
-              ) : (
-                <ActionButton emphasis="primary" htmlType="submit" loading={busy} disabled={busy}>
                   连接
                 </ActionButton>
               )}

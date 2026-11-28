@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Modal, Select, Switch } from 'antd';
+import { Alert, Button, Input, Modal, Select, Switch, Dropdown } from 'antd';
+import {
+  Ellipsis,
+  ChevronUp as ArrowUp,
+  ChevronDown as ArrowDown,
+  Trash2,
+} from '@topos/ui/icons.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubSource } from '../hub-types.js';
 import type { LibraryCall } from './library-client.js';
@@ -45,7 +51,7 @@ export function HubSourceManager(props: {
   const move = (index: number, by: number) => {
     const rows = [...current.sources];
     const [row] = rows.splice(index, 1);
-    if (row) {
+    if (row && index + by >= 0 && index + by < current.sources.length) {
       rows.splice(index + by, 0, row);
       void run(() => save(rows));
     }
@@ -110,18 +116,46 @@ export function HubSourceManager(props: {
                 >
                   编辑
                 </Button>
-                <Button disabled={busy || index === 0} onClick={() => move(index, -1)}>
-                  上移
-                </Button>
-                <Button
-                  disabled={busy || index === current.sources.length - 1}
-                  onClick={() => move(index, 1)}
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      {
+                        key: 'up',
+                        label: '上移',
+                        icon: <ArrowUp size={14} />,
+                        disabled: busy || index === 0,
+                      },
+                      {
+                        key: 'down',
+                        label: '下移',
+                        icon: <ArrowDown size={14} />,
+                        disabled: busy || index === current.sources.length - 1,
+                      },
+                      { type: 'divider' },
+                      {
+                        key: 'remove',
+                        label: '删除来源',
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        disabled: busy,
+                      },
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === 'remove') {
+                        setRemoving(source);
+                      } else {
+                        move(index, key === 'up' ? -1 : 1);
+                      }
+                    },
+                  }}
                 >
-                  下移
-                </Button>
-                <Button danger disabled={busy} onClick={() => setRemoving(source)}>
-                  删除
-                </Button>
+                  <Button
+                    aria-label={`${source.name}的更多操作`}
+                    icon={<Ellipsis size={16} />}
+                    disabled={busy}
+                  />
+                </Dropdown>
               </div>
             </div>
           ))}
@@ -289,6 +323,7 @@ export function HubSourceManager(props: {
         open={removing !== undefined}
         title={`删除${removing?.name ?? '来源'}？`}
         okText="删除来源"
+        okButtonProps={{ danger: true, icon: <Trash2 size={14} /> }}
         cancelText="取消"
         confirmLoading={busy}
         closable={!busy}

@@ -1,4 +1,6 @@
 import { ChoiceStrip } from '@topos/ui/v6.js';
+import dayjs from 'dayjs';
+import { TimePicker } from 'antd';
 import { Input } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 
@@ -187,16 +189,7 @@ function IntervalFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
   );
 }
 
-/**
- * 时刻。**周期与单次两档共用这一格**，因此它单独成一个部件。
- *
- * 两个数字摆在一个冒号两边，读起来就是钟面上的那个时刻；拆成「小时」「分钟」两格
- * 带标题的表单行，用户要自己把它们拼回去，而那两行还各占一段高度。读屏那一侧
- * 由两个 `aria-label` 管，它们与拆开时是同一对名字。
- *
- * 用文本框而不是数字框：数字框会把 `24` 悄悄夹回 `23`，于是用户敲错了却什么反馈都没有
- * ——而当场的反馈正是这一页要提供的东西。
- */
+/** 合并为本地时刻控件，存储仍使用原小时与分钟字段。 */
 function TimeOfDayFields(props: {
   value: AutomationDraft;
   issueOf: IssueOf;
@@ -205,27 +198,21 @@ function TimeOfDayFields(props: {
   const { value, issueOf, onPatch } = props;
   return (
     <AutomationField label="时刻" hint="按下方所选时区的本地时间执行。">
-      <div className={cx(styles.clock)}>
-        <Input
-          data-automation-hour="true"
-          aria-label="小时"
-          className={cx(styles.clockPart)}
-          value={value.hour}
-          onChange={(event) => {
-            onPatch({ hour: event.currentTarget.value });
-          }}
-        />
-        <span aria-hidden="true">:</span>
-        <Input
-          data-automation-minute="true"
-          aria-label="分钟"
-          className={cx(styles.clockPart)}
-          value={value.minute}
-          onChange={(event) => {
-            onPatch({ minute: event.currentTarget.value });
-          }}
-        />
-      </div>
+      <TimePicker
+        format="HH:mm"
+        needConfirm={false}
+        data-automation-time
+        aria-label="执行时刻"
+        className={cx(styles.time)}
+        value={
+          issueOf('hour') || issueOf('minute')
+            ? null
+            : dayjs(`2000-01-01T${value.hour.padStart(2, '0')}:${value.minute.padStart(2, '0')}`)
+        }
+        onChange={(time) =>
+          onPatch({ hour: time?.format('HH') ?? '', minute: time?.format('mm') ?? '' })
+        }
+      />
       <AutomationIssues issueOf={issueOf} />
     </AutomationField>
   );

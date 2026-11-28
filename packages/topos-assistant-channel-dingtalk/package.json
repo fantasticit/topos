@@ -23,8 +23,8 @@
       ],
       "modelSlots": [],
       "icon": {
-        "kind": "brand",
-        "name": "brand-mark-3e81509a15ee"
+        "kind": "symbol",
+        "name": "messages-square"
       }
     },
     "declares": {
@@ -44,12 +44,6 @@
       ],
       "internalTerms": [
         "dingtalk"
-      ],
-      "brandIcons": [
-        {
-          "id": "brand-mark-3e81509a15ee",
-          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODg4ODg4IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNSA0aDE0bC01IDdoNEw5IDIxbDItOEg2bDQtNHoiLz48L3N2Zz4="
-        }
       ]
     },
     "connection": {

@@ -138,3 +138,28 @@ it('浏览器授权由平台打开，取消只撤销当前尝试，不调用账�
     call.mock.calls.some(([method]) => method === PLUGIN_CONNECTION_RPC_METHODS.disconnect),
   ).toBe(false);
 });
+
+it('必填凭据为空或仅空白时不发送连接请求', async () => {
+  const call = vi.fn(async (_method: string) => ({ state: 'needs-config' }));
+  const view = render(
+    <PluginConnection
+      pluginId="fixture"
+      title="示例插件"
+      connection={{ kind: 'apiKey', fields: [{ key: 'token', label: '访问令牌', required: true }] }}
+      bridge={{ call }}
+    />,
+  );
+  const primary = view.container.querySelector<HTMLButtonElement>('[data-connection-primary]')!;
+  await waitFor(() => expect(primary.disabled).toBe(false));
+  fireEvent.click(primary);
+  const form = (await screen.findByRole('dialog')).querySelector('form')!;
+  fireEvent.submit(form);
+  expect(call.mock.calls.some(([method]) => method === PLUGIN_CONNECTION_RPC_METHODS.connect)).toBe(
+    false,
+  );
+  fireEvent.change(screen.getByLabelText('访问令牌'), { target: { value: '   ' } });
+  fireEvent.submit(form);
+  expect(call.mock.calls.some(([method]) => method === PLUGIN_CONNECTION_RPC_METHODS.connect)).toBe(
+    false,
+  );
+});

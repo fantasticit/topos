@@ -853,3 +853,15 @@ R17 追加接口与表面裁决：`SurfaceAppearancePush.surfaces`是五个公�
 ### 弹窗内下拉点击回归（实施前诊断）
 
 本次不改变可见布局或配色，沿用既有亮暗图。安全规则创建单跑9用例中4失败。真实组件DOM中，下拉祖先body/html的pointer-events均为auto；组件库只在下拉已关闭时写入pointer-events:none。聚焦追踪捕获AppModal在入场回调中重新聚焦首个表单输入，与用户已经打开的下拉竞争。先补可控入场完成边界的行为用例，再修复通用初始焦点所有权；不强制覆盖pointer-events，不改原安全测试，不关闭指针检查或动画。Modal/Drawer中的Select、Dropdown、DatePicker均做真实组件交互回归。
+
+## R19 · r19b 插件、技能与自动化复审
+
+实施前结构稿：[亮暗布局](assets/r19b/structure-draft.png)。沿用场景 031/034/037/043/048/049，不复制原型样本。对照 Cindy `features/skillhub/SkillhubHomeView.tsx:306–351` 的独立工具栏与正文引言、`components/new-chat/PluginConnectionForm.tsx:76–86` 的必填校验和独立提交、`features/scheduler/components/ScheduleFormDialog.tsx:875–930` 的固定页头。此次无新增动画，沿用既有弹窗开闭及减少动态效果路径。
+
+- 插件和技能均消费 CollectionShell 的隐藏标题工具栏，不在分段控件旁塞入大标题。公开来源与分类/排序分两行，来源分组不重复徽标，卡片阅读动作明确。
+- 连接状态决定「配置 / 连接 / 断开」；表单标题与名称间留空格，必填空白不调用连接端口，取消关闭并清空凭据；帮助地址由插件清单声明。
+- 来源保留测试与编辑，将排序和危险删除收进更多菜单，首尾禁用与删除确认继续有效。
+- 自动化共用同一个新建按钮组件；移除页头宽泛 span 颜色规则对按钮的覆盖。空态使用剩余高度居中；标题之后先呈现任务内容，再呈现执行方式与时间；时刻用 HH:mm 选择器，时区显示本地化名称及当前 GMT 偏移，数据仍保持原 IANA 标识。表单底部渐隐提示可滚动。
+- 不修改 R19a 的主题 token、共享外壳及 R19c 设置页。在线插件市场没有服务接口，保留真实未接入原因与本地安装路径，不增加无效重试或虚构推荐。
+
+r19b 补充：F-PL-11 核对发现现有 `PluginDeclarations` 没有详情页调用者；权限页签接回真实 `detail.contributions`，只显示清单统计与贡献名称，不把声明说成授权。F-PL-1 增加真实列表的「按名称排序 / 本地安装优先」，不补造在线推荐。N-13 搜索占位由 R19a 所有的公共组件缺属性造成，本片提供 `assets/r19b/shared-search.patch`，待 owner 汇聚；不通过 DOM 修改或复制搜索实现绕过边界。

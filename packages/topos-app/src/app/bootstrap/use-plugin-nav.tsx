@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
+import { PluginCatalogIcon } from '@/features/capabilities/ui/PluginCatalogIcon.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
@@ -105,17 +106,26 @@ export function usePluginNav(
   );
   return useMemo(
     () =>
-      orderedNavSurfaces(surfaces).map(
-        ({ id, title, icon, navPlacement, order, collectionPlacement }) => ({
+      orderedNavSurfaces(surfaces).map((surface) => {
+        const { id, title, icon, navPlacement, order, collectionPlacement } = surface;
+        const plugin = source.pluginCatalog.find((row) =>
+          row.surfaces.some((one) => one.id === id),
+        );
+        return {
           id,
           title,
-          icon: <PluginSurfaceIcon name={icon} />,
+          icon:
+            plugin?.capability.icon?.kind === 'brand' ? (
+              <PluginCatalogIcon row={plugin} size={16} />
+            ) : (
+              <PluginSurfaceIcon name={icon} />
+            ),
           iconName: icon,
           collectionPlacement,
           primary: navPlacement === 'primary',
           ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
-        }),
-      ),
-    [surfaces],
+        };
+      }),
+    [surfaces, source.pluginCatalog],
   );
 }

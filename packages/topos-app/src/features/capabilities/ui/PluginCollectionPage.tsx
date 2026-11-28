@@ -73,6 +73,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
   const receipts = usePluginResource(bridge === undefined ? undefined : loadReceipts);
   const [tab, setTab] = useState('installed');
   const [source, setSource] = useState('all');
+  const [sort, setSort] = useState('name');
   const [marketSource, setMarketSource] = useState('all');
   const [query, setQuery] = useState('');
   const [detail, setDetail] = usePageLocation<string | undefined>(props.location, undefined);
@@ -95,7 +96,12 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           .toLocaleLowerCase()
           .includes(query.trim().toLocaleLowerCase()),
     )
-    .sort((left, right) => left.capability.title.localeCompare(right.capability.title, 'zh-CN'));
+    .sort(
+      (left, right) =>
+        (sort === 'local-first'
+          ? Number(right.source === 'local') - Number(left.source === 'local')
+          : 0) || left.capability.title.localeCompare(right.capability.title, 'zh-CN'),
+    );
   const unloaded = (receipts.value ?? []).filter(
     (entry) =>
       entry.phase !== 'committed' ||
@@ -232,6 +238,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
         }
         tabActions={
           <div className={styles.actions}>
+            <InstalledSort tab={tab} value={sort} onChange={setSort} />
             <Monitor size={14} />
             <Select
               aria-label="安装范围"
@@ -480,4 +487,18 @@ function LocalPluginCatalogSlot(props: {
 
 function draftsHidden(tab: string, showSources: boolean) {
   return tab !== 'drafts' && (tab !== 'market' || !showSources);
+}
+
+function InstalledSort(props: { tab: string; value: string; onChange: (value: string) => void }) {
+  return props.tab !== 'installed' ? null : (
+    <Select
+      aria-label="插件排序"
+      value={props.value}
+      onChange={props.onChange}
+      options={[
+        { value: 'name', label: '按名称排序' },
+        { value: 'local-first', label: '本地安装优先' },
+      ]}
+    />
+  );
 }

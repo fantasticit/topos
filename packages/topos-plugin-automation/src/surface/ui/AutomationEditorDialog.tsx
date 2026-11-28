@@ -60,6 +60,15 @@ export function AutomationEditorDialog({
             value={draft.name}
             onChange={(event) => patch({ name: event.target.value })}
           />
+          <div className={styles.promptField}>
+            <span>任务内容</span>
+            <MentionTextArea
+              label="任务内容"
+              placeholder="例如：汇总工作区中本周新增的资料，列出要点和来源。"
+              text={draft.prompt}
+              onChange={(prompt) => patch({ prompt })}
+            />
+          </div>
           <AutomationExecutionMethod value={draft} patch={patch} />
           <AutomationSettings
             timing="only"
@@ -73,15 +82,6 @@ export function AutomationEditorDialog({
               <ActionButton onClick={context.onConfigureModel}>去配置</ActionButton>
             </div>
           ) : null}
-          <div className={styles.promptField}>
-            <span>任务内容</span>
-            <MentionTextArea
-              label="任务内容"
-              placeholder="例如：汇总工作区中本周新增的资料，列出要点和来源。"
-              text={draft.prompt}
-              onChange={(prompt) => patch({ prompt })}
-            />
-          </div>
           <SettingsGroup title={draft.execution === undefined ? '工作区与模型' : '工作区'}>
             <div className={styles.selectors}>
               <AutomationCompose

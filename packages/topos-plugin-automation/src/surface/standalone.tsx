@@ -168,6 +168,7 @@ export async function mountAutomationSurface(
   providedClient?: PluginSurfaceClient,
   view?: 'tasks' | 'settings',
 ): Promise<() => void> {
+  element.classList.add('automation-surface-root');
   const root = createRoot(element, surfaceRootOptions());
   let ownedClient: PluginSurfaceClient | undefined;
   try {
@@ -180,10 +181,12 @@ export async function mountAutomationSurface(
     await renderAutomation(root, client, ownedClient !== undefined, view);
     return () => {
       root.unmount();
+      element.classList.remove('automation-surface-root');
       ownedClient?.close();
     };
   } catch (error) {
     root.unmount();
+    element.classList.remove('automation-surface-root');
     ownedClient?.close();
     throw error;
   }

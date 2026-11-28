@@ -80,9 +80,11 @@
           "key": "token",
           "label": "细粒度访问令牌",
           "secret": true,
-          "required": true
+          "required": true,
+          "placeholder": "github_pat_…"
         }
-      ]
+      ],
+      "docsUrl": "https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
     }
   },
   "type": "module",
