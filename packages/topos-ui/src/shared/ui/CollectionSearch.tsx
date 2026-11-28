@@ -70,6 +70,7 @@ export function CollectionSearch(props: {
           ref={field}
           id={id}
           aria-label={props.label}
+          placeholder={props.label}
           type="search"
           value={props.query}
           prefix={props.presentation === 'expandable' ? undefined : <MagnifyingGlass size={16} />}

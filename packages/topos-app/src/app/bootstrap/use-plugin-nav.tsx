@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
-import { PluginCatalogIcon } from '@/features/capabilities/ui/PluginCatalogIcon.js';
+import { PluginCatalogIcon } from '@/features/capabilities/index.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';

@@ -42,6 +42,7 @@ export async function readBackgroundProjection(
       {
         ...common,
         kind: asset.mimeType === 'video/mp4' ? 'video' : 'image',
+        contrastMode: 'average',
         src: asset.dataUrl,
         focalPoint: asset.focalPoint,
         poster: asset.posterDataUrl,

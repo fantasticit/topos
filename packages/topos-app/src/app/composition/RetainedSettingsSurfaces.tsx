@@ -91,7 +91,7 @@ export function RetainedSettingsSurfaces(props: Props) {
       <RetainedSurfaceFrame
         key={entry.key}
         visible={entry.visible}
-        className={item.kind === 'pane' ? styles.retainedSettingsSurface : undefined}
+        className={styles.retainedSettingsSurface}
       >
         {item.kind === 'pane' ? (
           <section data-settings-section={item.pane} tabIndex={-1}>

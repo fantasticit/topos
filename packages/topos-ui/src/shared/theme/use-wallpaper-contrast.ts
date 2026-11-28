@@ -2,8 +2,26 @@ import { useEffect, useState } from 'react';
 import { wallpaperVisibilityLimit, type Rgb } from './wallpaper-contrast.js';
 import type { ColorScheme } from './theme.js';
 
-/** 有界取样图片平均颜色；跨源或解码失败时保留最差端点上限。 */
-export async function imageMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
+/** 首次加载取样全尺寸资源；失败不缓存，最多保留十六张图片的结果。 */
+const samples = new Map<string, Promise<Rgb>>();
+export function imageMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
+  const key = `${scheme}:${src}`;
+  const cached = samples.get(key);
+  if (cached) {
+    return cached;
+  }
+  const pending = decodeMeanRgb(src, scheme).catch((error: unknown) => {
+    samples.delete(key);
+    throw error;
+  });
+  if (samples.size >= 16) {
+    samples.delete(samples.keys().next().value!);
+  }
+  samples.set(key, pending);
+  return pending;
+}
+
+async function decodeMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
   const image = new Image();
   image.src = src;
   await image.decode();

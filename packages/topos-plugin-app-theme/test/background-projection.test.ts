@@ -20,6 +20,7 @@ it('背景投影来自实际资源，明确无背景覆盖旧主题，恢复保�
     const projection = await readBackgroundProjection(context);
     expect(projection[0]).toMatchObject({
       kind: 'image',
+      contrastMode: 'average',
       playback: 'dynamic',
       visibility: 37,
       darkVisibility: 27,

@@ -9,7 +9,6 @@ describe('网易邮箱连接器插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['connection', 'connection'],
-      ['surface', 'mail-draft'],
       ['control', 'mail-draft.list'],
       ['control', 'mail-draft.read'],
       ['control', 'mail-draft.save'],

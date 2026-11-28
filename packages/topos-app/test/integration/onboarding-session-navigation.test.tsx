@@ -42,7 +42,7 @@ it('退出引导后无模型的普通任务切换仍保持会话视图', async (
       expect(view.container.querySelector('[data-composer-dock="bottom"]')).not.toBeNull(),
     );
     expect(view.container.querySelector('[data-onboarding]')).toBeNull();
-    expect(view.container.querySelector('[data-model-required]')).not.toBeNull();
+    expect(view.container.querySelector('[data-composer-model]')).not.toBeNull();
     expect(host.attached).toContain(session.sessionId);
   }
 });

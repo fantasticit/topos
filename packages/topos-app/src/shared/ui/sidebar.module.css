@@ -819,6 +819,8 @@
   flex: none;
 }
 
+/* 当前工作区用下划线补充颜色判据，不改变文字宽度。 */
 .workspaceGroup[data-current='true'] .workspaceName {
-  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

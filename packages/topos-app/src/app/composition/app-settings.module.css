@@ -31,6 +31,7 @@
   width: 260px;
   flex: none;
   min-height: 0;
+  overflow: hidden;
   border-inline-end: 0;
   background: var(--settings-sidebar-fill, var(--settings-page-surface));
 }

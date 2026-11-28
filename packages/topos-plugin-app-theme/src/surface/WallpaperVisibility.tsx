@@ -12,15 +12,18 @@ export function WallpaperVisibility(props: {
   onChange: (composition: MediaIndex['composition']) => Promise<unknown>;
 }) {
   const scheme = useColorScheme();
-  const custom = props.value.assets.some((one) => one.id === props.value.selectedId);
+  const bundled = props.value.selectedId?.startsWith('bundled:') === true;
   const [image, setImage] = useState<{ id: string; src: string }>();
   const [draft, setDraft] = useState<number>();
   useEffect(() => {
     let active = true;
     const id = props.value.selectedId;
-    if (custom && id) {
+    if (id) {
       void props.client
-        .callControl('theme.media.read', { id, previewOnly: true })
+        .callControl(bundled ? 'theme.media.bundled.read' : 'theme.media.read', {
+          id,
+          previewOnly: !bundled,
+        })
         .then((raw) => {
           const result = raw as { dataUrl?: string; posterDataUrl?: string };
           const src = result.posterDataUrl ?? result.dataUrl;
@@ -33,24 +36,27 @@ export function WallpaperVisibility(props: {
     return () => {
       active = false;
     };
-  }, [props.client, props.value.selectedId, custom]);
+  }, [props.client, props.value.selectedId, bundled]);
   const limit = useWallpaperVisibilityLimit(
     image?.id === props.value.selectedId ? image.src : undefined,
     scheme,
-    custom,
+    true,
   );
   const stored =
     scheme === 'dark'
       ? (props.value.composition.darkVisibility ?? props.value.composition.visibility)
       : props.value.composition.visibility;
   return (
-    <SettingsRow title="壁纸可见度" description={`为保证文字清晰，最高可设置为 ${limit}%`}>
+    <SettingsRow
+      title="壁纸可见度"
+      description={stored > limit ? '为保证文字清晰，已调整至当前可用范围。' : undefined}
+    >
       <div className="wallpaper-visibility">
         <Slider
           aria-label="壁纸可见度"
           min={0}
-          max={100}
-          marks={{ [limit]: `${limit}% 上限` }}
+          max={limit}
+          tooltip={{ open: false }}
           value={Math.min(draft ?? stored, limit)}
           onChange={(value) => setDraft(Math.min(value, limit))}
           onChangeComplete={(value) => {

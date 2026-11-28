@@ -107,9 +107,11 @@ it('侧栏用户入口、图标和其他按钮的交互状态不改变盒模型'
     />,
   );
   const targets = [
-    ...container.querySelectorAll('button, [data-open-settings] svg, [data-open-settings] span'),
+    ...container.querySelectorAll(
+      `button, .${sidebar.identityCard} svg, .${sidebar.identityCard} span`,
+    ),
   ];
-  expect(container.querySelector('[data-open-settings]')).not.toBeNull();
+  expect(container.querySelector(`.${sidebar.identityCard}`)).not.toBeNull();
   const baseline = targets.map(geometryOf);
   for (const state of ['hover', 'active', 'focus', 'focus-visible']) {
     const nodes = [...container.querySelectorAll('*')];

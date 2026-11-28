@@ -5,3 +5,4 @@ export { PluginModelSection } from '@/features/capabilities/ui/PluginModelSectio
 export { PluginConfigButton } from '@/features/capabilities/ui/PluginConfigButton.js';
 
 export { PluginCollectionPage } from './ui/PluginCollectionPage.js';
+export { PluginCatalogIcon } from './ui/PluginCatalogIcon.js';

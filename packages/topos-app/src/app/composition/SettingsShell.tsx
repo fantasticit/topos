@@ -49,6 +49,14 @@ export function SettingsShell(props: SettingsShellProps) {
   useEffect(() => () => windowEdits.remove(draftId), [draftId]);
   const dirtySetters = useRef(new Map<string, (value: boolean) => void>());
   const content = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const navScroll = useRef({ top: 0, left: 0 });
+  useLayoutEffect(() => {
+    if (props.open && nav.current) {
+      nav.current.scrollTop = navScroll.current.top;
+      nav.current.scrollLeft = navScroll.current.left;
+    }
+  }, [props.tab, props.open]);
   const scroll = useRef(new Map<string, number>());
   const previousPage = useRef<{ tab: string; open: boolean } | undefined>(undefined);
   const current = props.nav.flatMap((group) => group.items).find((item) => item.key === props.tab);
@@ -145,7 +153,17 @@ export function SettingsShell(props: SettingsShellProps) {
               aria-label="搜索设置"
             />
           </header>
-          <nav className={styles.nav} aria-label="设置栏目">
+          <nav
+            className={styles.nav}
+            ref={nav}
+            onScroll={(event) => {
+              navScroll.current = {
+                top: event.currentTarget.scrollTop,
+                left: event.currentTarget.scrollLeft,
+              };
+            }}
+            aria-label="设置栏目"
+          >
             <div className={styles.navSection}>
               {navigation.map((item, index) => (
                 <div key={item.key} className={styles.navEntry}>

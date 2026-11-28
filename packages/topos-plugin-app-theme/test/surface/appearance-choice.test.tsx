@@ -37,7 +37,7 @@ afterEach(async () => {
 });
 
 it('方向键选择壁纸经真实控制端口保存，选中语义同步更新', async () => {
-  let selectedId = 'first';
+  let selectedId = 'bundled:first';
   const callControl = vi.fn(async (method: string, params?: { id?: string }) => {
     if (method === 'theme.media.select') {
       selectedId = params?.id ?? '';
@@ -49,8 +49,8 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
         selectionMode: 'override',
         assets: [],
         bundled: [
-          { id: 'first', title: '壁纸甲', mimeType: 'image/png' },
-          { id: 'second', title: '壁纸乙', mimeType: 'image/png' },
+          { id: 'bundled:first', title: '壁纸甲', mimeType: 'image/png' },
+          { id: 'bundled:second', title: '壁纸乙', mimeType: 'image/png' },
         ],
         playback: 'static',
         composition: { visibility: 34, blurPx: 0 },
@@ -61,8 +61,12 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
   await act(async () =>
     root.render(<MediaSettings client={{ callControl } as unknown as PluginSurfaceClient} />),
   );
+  expect(callControl).toHaveBeenCalledWith('theme.media.bundled.read', {
+    id: 'bundled:first',
+    previewOnly: false,
+  });
   const slider = container.querySelector<HTMLElement>('[role="slider"]')!;
-  expect(Number(slider.getAttribute('aria-valuemax'))).toBe(100);
+  expect(Number(slider.getAttribute('aria-valuemax'))).toBe(wallpaperVisibilityLimit('light'));
   expect(Number(slider.getAttribute('aria-valuenow'))).toBe(34);
   await act(async () => {
     slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', keyCode: 35, bubbles: true }));
@@ -84,7 +88,7 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
   });
   expect(callControl).toHaveBeenCalledWith(
     'theme.media.select',
-    expect.objectContaining({ id: 'second' }),
+    expect.objectContaining({ id: 'bundled:second' }),
   );
   const updated = container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
   expect(updated[1]?.getAttribute('aria-pressed')).toBe('false');

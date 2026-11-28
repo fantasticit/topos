@@ -43,10 +43,10 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --border-subtle: var(--surface-border);
   --surface-overlay: hsl(var(--background) / 0.98);
   --foreground: 0 0% 8%;
-  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
+  --wallpaper-readable-secondary: rgb(0 0 0 / 0.68);
   --text-primary: hsl(var(--foreground));
-  --text-description: hsl(var(--foreground) / 0.8);
-  --text-tertiary: hsl(var(--foreground) / 0.6);
+  --text-description: var(--wallpaper-readable-secondary);
+  --text-tertiary: rgb(0 0 0 / 0.52);
   --text-halo: none;
   --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
@@ -59,6 +59,9 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
 }
 html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
   --foreground: 0 0% 96%;
+  --text-description: hsl(var(--foreground) / 0.8);
+  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
+  --text-tertiary: hsl(var(--foreground) / 0.6);
   --surface-card: rgb(0 0 0 / 0.04);
   --surface-control: rgb(0 0 0 / 0.08);
   --surface-row-hover: rgb(255 255 255 / 0.06);
