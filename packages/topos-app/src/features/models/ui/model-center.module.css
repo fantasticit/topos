@@ -598,3 +598,17 @@ section:first-of-type > .groupHead {
     flex-wrap: wrap;
   }
 }
+
+.providerModels .row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 10px;
+}
+.providerModels .rowNote {
+  grid-column: 1;
+  grid-row: 2;
+  text-align: start;
+}
+.providerModels .rowControls {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}

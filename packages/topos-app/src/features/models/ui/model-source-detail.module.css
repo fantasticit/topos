@@ -33,3 +33,17 @@
   color: var(--text-readable-secondary);
   overflow-wrap: anywhere;
 }
+
+.remoteStatus {
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+}
+.remoteStatus strong {
+  font-weight: 500;
+}
+.remoteStatus p {
+  margin: 6px 0 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}

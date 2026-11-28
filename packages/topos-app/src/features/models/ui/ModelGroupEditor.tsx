@@ -207,7 +207,7 @@ export function ModelGroupEditor(props: {
   if (props.inline) {
     return (
       <div className={styles.page}>
-        <h2>{props.group?.name}</h2>
+        <h2>{props.group?.name ?? '新建模式'}</h2>
         {fields}
         <div className={styles.toolbar}>
           <ActionButton

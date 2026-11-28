@@ -121,6 +121,9 @@ export interface AutomationMissedRuns {
 }
 
 export interface AutomationTaskView {
+  readonly modelProfileId?: string | undefined;
+  readonly executionKind?: 'script' | undefined;
+  readonly bindingKind?: 'new' | 'persistent' | 'existing' | undefined;
   /** 列表回执携带的真实任务内容；旧回执缺席时不补造。 */
   readonly prompt?: string | undefined;
   readonly taskId: string;

@@ -13,9 +13,7 @@ it('锁屏偏好保存期间禁止重复提交，失败保留已确认值', asyn
         reject = fail;
       }),
   );
-  render(<AutomationPane keepAwake={{ enabled: false, onChange: write }} />);
-  expect(screen.queryByRole('switch')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '运行设置' }));
+  render(<AutomationPane view="settings" keepAwake={{ enabled: false, onChange: write }} />);
   const toggle = await screen.findByRole('switch');
   fireEvent.click(toggle);
   expect(toggle).toHaveProperty('disabled', true);
@@ -35,21 +33,20 @@ const task = {
   nextRun: { state: 'unknown' },
   approvedMode: 'read-only',
 } as const;
-it('筛选不会改变宿主列表，并能清除搜索恢复任务', () => {
+it('按归属选择任务不改变宿主数据，编辑仍使用原任务身份', () => {
+  const edit = vi.fn();
   const port: AutomationPort = {
     service: { state: 'running', detail: '' },
-    tasks: [task],
+    tasks: [task, { ...task, taskId: 'two', workspaceId: 'second' }],
     runs: [],
     error: '',
+    onEdit: edit,
   };
   const { container } = render(<AutomationPane automation={port} />);
-  fireEvent.click(screen.getByRole('button', { name: '搜索自动化' }));
-  const search = screen.getByRole('searchbox');
-  fireEvent.change(search, { target: { value: '不存在' } });
-  expect(container.querySelector('[data-automation-task]')).toBeNull();
-  fireEvent.change(search, { target: { value: '' } });
-  expect(container.querySelector('[data-automation-task]')).not.toBeNull();
-  expect(port.tasks).toHaveLength(1);
+  fireEvent.click(container.querySelector('[data-automation-task="two"]')!);
+  fireEvent.click(container.querySelector('[data-automation-edit="two"]')!);
+  expect(edit).toHaveBeenCalledWith('two');
+  expect(port.tasks).toHaveLength(2);
 });
 it('后台不可用不能立即运行，恢复后调用真实运行端口', () => {
   const run = vi.fn();
@@ -93,7 +90,25 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
       }}
     />,
   );
-  fireEvent.click(screen.getByRole('tab', { name: '运行记录' }));
   fireEvent.click(screen.getByRole('button', { name: '打开任务' }));
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
+});
+
+it('新建入口选择空白后调用真实创建端口，取消不会创建', () => {
+  const create = vi.fn();
+  const { container } = render(
+    <AutomationPane
+      automation={{
+        service: { state: 'running', detail: '' },
+        tasks: [],
+        runs: [],
+        error: '',
+        onNew: create,
+      }}
+    />,
+  );
+  fireEvent.click(container.querySelector('[data-automation-new]')!);
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '从空白开始' }));
+  expect(create).toHaveBeenCalledOnce();
 });

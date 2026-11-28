@@ -211,6 +211,7 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
   const missedRuns = asMissedRuns(raw.missedRuns);
   return {
     taskId,
+    ...taskSummaryFields(task),
     ...(typeof task.prompt === 'string' ? { prompt: task.prompt } : {}),
     name: stringOf(task.name) === '' ? taskId : stringOf(task.name),
     // **缺 `enabled` 视为未启用**，与宿主解析层同一个极性：缺省启用意味着一份没写完的
@@ -226,6 +227,22 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
     networkRead: task.networkRead === true,
     ...(workspaceId === '' ? {} : { workspaceId }),
     ...(missedRuns === undefined ? {} : { missedRuns }),
+  };
+}
+
+function taskSummaryFields(
+  task: Record<string, unknown>,
+): Pick<AutomationTaskView, 'modelProfileId' | 'executionKind' | 'bindingKind'> {
+  const modelProfileId = stringOf(task.modelProfileId);
+  const execution = recordOf(task.execution);
+  const binding = recordOf(task.binding);
+  const bindingKind = binding.kind;
+  return {
+    ...(modelProfileId ? { modelProfileId } : {}),
+    ...(execution.kind === 'script' ? { executionKind: 'script' as const } : {}),
+    ...(bindingKind === 'new' || bindingKind === 'persistent' || bindingKind === 'existing'
+      ? { bindingKind }
+      : {}),
   };
 }
 

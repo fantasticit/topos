@@ -59,26 +59,29 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page}>
-      <p className={styles.groupIntro} hidden={editing !== undefined && editing !== null}>
+      <p className={styles.groupIntro} hidden={editing !== undefined}>
         将已配置的模型组合为一个选项，在任务中选择模型组后，按所选策略采用可用模型。
       </p>
       <section
         className={styles.groupSection}
         aria-label="已配置的模型组"
-        hidden={editing !== undefined && editing !== null}
+        hidden={editing !== undefined}
       >
         <div className={styles.groupHeading}>
           <div>
-            <h2>模型组</h2>
+            <h2>模式</h2>
             <p>组合可用模型，为新任务选择采用方式。</p>
           </div>
           <ActionButton
             aria-label="新建模型组"
             icon={<Plus size={14} aria-hidden="true" />}
             disabled={state.settings === undefined}
-            onClick={() => setEditing(null)}
+            onClick={(event) => {
+              editTrigger.current = event.currentTarget;
+              setEditing(null);
+            }}
           >
-            新建
+            新建模式
           </ActionButton>
         </div>
         {groups.length > 0 ? (
@@ -155,9 +158,9 @@ export function ModelGroupsPage(props: SettingsPageContext) {
           模型组用于这台电脑上的任务。采用方式与候选模型可在模型组中调整；预览不会推进轮转。
         </p>
       </section>
-      {editing === undefined || editing === null ? null : (
+      {editing === undefined ? null : (
         <ModelGroupEditor
-          key={editing.id}
+          key={editing?.id ?? 'new'}
           inline
           group={editing}
           models={port.models}
@@ -199,22 +202,6 @@ export function ModelGroupsPage(props: SettingsPageContext) {
           ))}
         </SettingsGroup>
       ) : null}
-      {editing !== null ? null : (
-        <ModelGroupEditor
-          key="new"
-          group={editing}
-          models={port.models}
-          setDirty={props.setDirty}
-          onClose={() => setEditing(undefined)}
-          onSave={async (group) => {
-            await perform('model.group.upsert', {
-              expectedRevision: state.settings?.revision,
-              group,
-            });
-            await state.reload();
-          }}
-        />
-      )}
       {removing === undefined ? null : (
         <DangerConfirmation
           open

@@ -56,7 +56,7 @@
   padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-settings-section);
+  gap: 20px;
   min-width: 0;
 }
 .detailHead {
@@ -215,4 +215,103 @@
 }
 .page > section > div > header :global(.ant-btn) {
   height: 36px;
+}
+
+.page {
+  padding: 0;
+}
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.pageHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pageHeader h1 {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  margin: 0;
+}
+.pageHeader span,
+.scheduleSummary {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.split {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.list,
+.detail {
+  overflow-y: auto;
+}
+.ownerGroup summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  cursor: pointer;
+  font-size: var(--fs-xs);
+}
+.ownerGroup .item {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+}
+.detailBody {
+  gap: 20px;
+}
+.detailBody h3 {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 20px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+.creationChoices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.templateChoice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: start;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--settings-card-surface);
+  color: inherit;
+  cursor: pointer;
+}
+.templateChoice span {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.templateChoice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+.typeBadge {
+  align-self: flex-start;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-readable-secondary);
 }

@@ -6,6 +6,13 @@ import { fileURLToPath } from 'node:url';
 const packageRoot = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig(({ mode }) => {
+  if (mode === 'embedded-settings') {
+    return embeddedSurfaceBuild(
+      packageRoot,
+      'src/surface/settings-embedded.ts',
+      'settings-embedded.js',
+    );
+  }
   if (mode === 'embedded-diagnostics') {
     return embeddedSurfaceBuild(
       packageRoot,
