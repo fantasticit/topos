@@ -1,3 +1,4 @@
+import styles from './session-identity-header.module.css';
 import { SurfaceDrawer } from './SurfaceDrawer.js';
 import { useState } from 'react';
 import { Button } from 'antd';
@@ -37,7 +38,7 @@ export function SessionIdentityHeader(props: {
         type="text"
         disabled={!surface}
         onClick={() => setOpen(true)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+        className={styles.title ?? ''}
       >
         {lockup}
       </Button>

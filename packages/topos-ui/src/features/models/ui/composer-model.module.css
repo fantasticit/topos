@@ -91,3 +91,12 @@
 .panel footer > button {
   justify-content: flex-start;
 }
+
+/* 内联配置动作按内容定宽，不继承选择触发器的整行宽度。 */
+:global(:root) .configure:global(.ant-btn) {
+  width: auto;
+  flex: none;
+  height: 28px;
+  padding-inline: 12px;
+  font-size: 13px;
+}

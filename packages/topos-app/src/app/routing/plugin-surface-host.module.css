@@ -183,3 +183,14 @@
   color: hsl(var(--subtle));
   font-size: var(--fs-xs);
 }
+
+/* 各类嵌入页共享可用高度；自然布局页面仍可由根容器滚到底。 */
+.embedded {
+  height: 100%;
+  overflow: auto;
+}
+.embedded > [data-plugin-surface-root] {
+  min-height: 100%;
+  height: 100%;
+  background: transparent;
+}

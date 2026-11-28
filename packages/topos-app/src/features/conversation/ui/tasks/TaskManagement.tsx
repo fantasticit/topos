@@ -5,12 +5,10 @@ import {
   type NavigationPreferences,
 } from './task-management-context.js';
 import type { TaskViewFact } from '../../model/task-view.js';
-import { t } from '@/shared/i18n/locale.js';
 import type { TaskRef, MessageAnchor } from '../../model/history-actions.js';
 import { HistoryResendStatus } from '../transcript/HistoryEditor.js';
 import { useState, type ReactNode } from 'react';
-import { Button, Dropdown } from 'antd';
-import { Ellipsis } from '@topos/ui/icons.js';
+import { TaskActions } from './TaskActions.js';
 import { useTaskResource } from './use-task-resource.js';
 import { useTaskSession } from './task-session-context.js';
 import { TaskManagementDialog } from './TaskManagementDialog.js';
@@ -62,23 +60,8 @@ export function TaskHeaderTools() {
   if (!management || !session?.ref.sessionId) {
     return null;
   }
-  return (
-    <Dropdown
-      trigger={['click']}
-      menu={{
-        items: [
-          { key: 'branches', label: t('任务分支') },
-          { key: 'organization', label: t('视图与标签') },
-          { key: 'controls', label: t('通知与任务控制') },
-          { key: 'recovery', label: t('恢复中断任务') },
-          { key: 'search', label: t('搜索任务正文') },
-        ],
-        onClick: ({ key }) => management.open(key),
-      }}
-    >
-      <Button type="text" aria-label="更多任务操作" icon={<Ellipsis size={18} />} />
-    </Dropdown>
-  );
+  const current = session.sessions.find((one) => one.sessionId === session.ref.sessionId);
+  return <TaskActions sessionId={session.ref.sessionId} title={current?.title} />;
 }
 export function TaskComposerTools() {
   return <HistoryResendStatus />;

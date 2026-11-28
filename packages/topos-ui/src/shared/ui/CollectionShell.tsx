@@ -75,7 +75,7 @@ export function CollectionShell(props: CollectionShellProps) {
                 label={`搜索${props.title}`}
                 query={props.query}
                 onQuery={props.onQuery}
-                presentation={props.searchPresentation}
+                presentation={props.searchPresentation ?? 'expandable'}
               />
             }
             secondary={props.secondaryAction}
@@ -102,6 +102,8 @@ export function CollectionShell(props: CollectionShellProps) {
         )}
         <div
           className={styles.scroll}
+          data-collection-scroll
+          tabIndex={0}
           ref={list}
           onScroll={(event) => {
             scroll.current = event.currentTarget.scrollTop;

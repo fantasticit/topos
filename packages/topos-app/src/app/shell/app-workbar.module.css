@@ -178,7 +178,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .workbarButton {
@@ -253,4 +253,24 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+/* 对话标题与操作共用一行，避免有自定义标题时落入第二个网格行。 */
+.content[data-workbar-content-layout='conversation'] {
+  display: flex;
+}
+.content[data-workbar-content-layout='conversation'] .lead {
+  flex: 0 1 auto;
+}
+.content[data-workbar-content-layout='conversation'] .thread {
+  flex: 1;
+}
+.content[data-workbar-content-layout='conversation'] .actions {
+  margin-inline-start: auto;
+}
+.actions :global(.ant-btn) {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
 }

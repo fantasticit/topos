@@ -17,6 +17,7 @@ export interface ActionButtonProps extends ComponentProps<typeof Button> {
 export function ActionButton({ emphasis = 'secondary', className, ...props }: ActionButtonProps) {
   return (
     <Button
+      size={emphasis === 'secondary' || emphasis === 'tool' ? 'small' : 'middle'}
       {...props}
       type={
         ({ primary: 'primary', secondary: 'default', tool: 'text', icon: 'text' } as const)[

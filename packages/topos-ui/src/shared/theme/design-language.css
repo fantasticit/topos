@@ -136,23 +136,34 @@ svg.lucide {
   line-height: 18px;
 }
 
-/* 复合输入只有容器一处焦点反馈，内部编辑面不再绘制浏览器默认轮廓。 */
-:root :is(input, textarea, [contenteditable='true']):focus-visible {
-  outline: none;
-}
-:root :is(.ant-input, .ant-input-affix-wrapper, .ant-select-selector, .ant-picker):focus-within {
-  outline: none;
-  border-color: hsl(var(--focus-accent));
-}
-:root :is(.ant-input-affix-wrapper, [data-composer='true']):focus-within {
-  border-color: var(--composer-border-focus);
-}
+/* 焦点由输入容器承担；antd 内部编辑、选择及分段节点不绘制第二层。 */
 :root
-  :is(.ant-input-affix-wrapper, [data-composer='true'])
-  :is(input, textarea, [contenteditable='true']):is(:focus, :focus-visible) {
+  :is(
+    .ant-input,
+    .ant-select input,
+    .ant-input-affix-wrapper input,
+    .ant-picker input,
+    .ant-segmented input,
+    [data-composer='true'] input,
+    [data-composer='true'] textarea,
+    [data-composer='true'] [contenteditable='true']
+  ):is(:focus, :focus-visible) {
   outline: none !important;
   box-shadow: none !important;
 }
-:root :is(input, textarea):focus-visible:not(.ant-input) {
-  box-shadow: inset 0 0 0 1px hsl(var(--focus-accent));
+:root :is(.ant-input-affix-wrapper, .ant-picker):focus-within {
+  outline: none;
+  border-color: hsl(var(--focus-accent));
+  box-shadow: none;
+}
+:root .ant-input:not(.ant-input-affix-wrapper input):focus {
+  border-color: hsl(var(--focus-accent));
+}
+:root .ant-select:is(.ant-select-focused, .ant-select-open) .ant-select-selector {
+  outline: none;
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+:root .ant-select:not(.ant-select-open):has(input:focus-visible) .ant-select-selector {
+  border-color: hsl(var(--focus-accent));
 }

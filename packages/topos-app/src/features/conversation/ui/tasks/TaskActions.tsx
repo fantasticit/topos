@@ -9,6 +9,7 @@ import {
   EditorDialog,
   TextField,
 } from '@topos/ui/v6.js';
+import { useTaskManagement } from './task-management-context.js';
 import { taskCall, taskError, useTaskRuntime } from './TaskRuntime.js';
 import styles from './task-pages.module.css';
 import { TaskEvidence } from './TaskEvidence.js';
@@ -21,6 +22,7 @@ export function TaskActions({
   title: string | undefined;
 }) {
   const runtime = useTaskRuntime();
+  const management = useTaskManagement();
   const [dialog, setDialog] = useState('');
   const [draft, setDraft] = useState('');
   const [revision, setRevision] = useState(0);
@@ -68,9 +70,20 @@ export function TaskActions({
             { key: 'export', label: '导出任务文件' },
             { key: 'evidence', label: '查看导入历史记录' },
             { key: 'archive', label: '归档任务' },
+            ...(management === undefined
+              ? []
+              : [
+                  { key: 'branches', label: '任务分支' },
+                  { key: 'organization', label: '视图与标签' },
+                  { key: 'controls', label: '通知与任务控制' },
+                  { key: 'recovery', label: '恢复中断任务' },
+                  { key: 'search', label: '搜索任务正文' },
+                ]),
           ],
           onClick: ({ key }) => {
-            if (key === 'rename') {
+            if (['branches', 'organization', 'controls', 'recovery', 'search'].includes(key)) {
+              management?.open(key);
+            } else if (key === 'rename') {
               void rename();
             } else {
               setDialog(key);
@@ -79,7 +92,7 @@ export function TaskActions({
           },
         }}
       >
-        <ActionButton emphasis="icon" aria-label="任务操作" icon={<DotsThree />} />
+        <ActionButton emphasis="icon" aria-label="任务操作" icon={<DotsThree size={18} />} />
       </AnchoredMenu>
       {exported && dialog === '' ? <p role="status">任务文件已保存到设置中的导出位置。</p> : null}
       {error && dialog === '' ? (
@@ -171,17 +184,5 @@ export function TaskActions({
         <TaskEvidence sessionId={sessionId} />
       </EditorDialog>
     </div>
-  );
-}
-export function TaskActionsForSession(props: {
-  sessionId: string | null;
-  current: { title?: string | undefined; preview?: string | undefined } | undefined;
-}) {
-  return props.sessionId === null ? null : (
-    <TaskActions
-      key={props.sessionId}
-      sessionId={props.sessionId}
-      title={props.current?.title ?? props.current?.preview}
-    />
   );
 }

@@ -431,3 +431,12 @@
     height: 44px;
   }
 }
+
+/* 查询编辑面不叠加第二层焦点框，由整个查询行表达键盘位置。 */
+.query:focus-within {
+  border-bottom-color: hsl(var(--focus-accent));
+}
+.field:is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}

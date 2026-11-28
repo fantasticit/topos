@@ -50,7 +50,8 @@
 .toolbar {
   display: flex;
   justify-content: flex-end;
-  padding: 0 var(--space-page-inline);
+  align-items: center;
+  gap: 8px;
 }
 .floating {
   position: fixed;

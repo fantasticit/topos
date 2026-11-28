@@ -1,10 +1,7 @@
+import { PanelRight as SidebarSimple } from 'lucide-react';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { TaskHeaderTools } from '@/features/conversation/index.js';
-import {
-  PanelLeft as SidebarSimple,
-  WifiOff as WifiSlash,
-  MessageSquare,
-} from '@topos/ui/icons.js';
+import { WifiOff as WifiSlash, MessageSquare } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
@@ -74,11 +71,13 @@ export function AppWorkbar(props: {
    */
   const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
   const subpage = props.subpage;
-  const hasRouteTitle = title !== undefined || props.leading !== undefined || subpage !== undefined;
+  const hasRouteTitle = title !== undefined || subpage !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
   const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
   const hasActions =
-    (props.overlayActions?.length ?? 0) > 0 || props.onToggleInspector !== undefined;
+    props.threadId !== undefined ||
+    (props.overlayActions?.length ?? 0) > 0 ||
+    props.onToggleInspector !== undefined;
   return (
     <header
       data-testid="workbar"
