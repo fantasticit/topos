@@ -46,6 +46,10 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
   expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe(
     '待配置后发送',
   );
+  const modelTrigger = view.container.querySelector('[data-composer-model]');
+  expect(modelTrigger).not.toBeNull();
+  fireEvent.click(modelTrigger!);
+  expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings', pane: 'model' });
   const configure = view.container.querySelector('[data-model-required] button');
   expect(configure).not.toBeNull();
   fireEvent.click(configure!);

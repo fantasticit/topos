@@ -4,7 +4,7 @@
 }
 
 .editor {
-  min-height: 72px;
+  min-height: 56px;
   max-height: 200px;
   overflow: auto;
   outline: none;
@@ -18,7 +18,7 @@
 }
 
 .editor :global(p.is-editor-empty:first-child)::before {
-  color: var(--conversation-secondary);
+  color: var(--text-readable-secondary);
   content: attr(data-placeholder);
   float: left;
   height: 0;

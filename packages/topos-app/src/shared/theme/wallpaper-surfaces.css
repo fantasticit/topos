@@ -5,14 +5,14 @@
   --wallpaper-card-border: var(--border-subtle);
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.8);
+  --wallpaper-card-fill: var(--surface-solid);
   --settings-card-surface: var(--wallpaper-card-fill);
   --composer-background: var(--wallpaper-card-fill);
   --wallpaper-readable-secondary: hsl(0 0% 32%);
   --text-readable-secondary: var(--wallpaper-readable-secondary);
 }
 html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.78);
+  --wallpaper-card-fill: var(--surface-solid);
   --wallpaper-readable-secondary: hsl(0 0% 78%);
 }
 html[data-bg-image='on']

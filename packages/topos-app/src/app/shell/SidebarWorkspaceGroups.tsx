@@ -109,7 +109,9 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       {isCollapsed ? <Folder size={13} /> : <FolderOpen size={13} />}
                     </span>
                     <span className={styles.workspaceName}>{workspace.name}</span>
-                    <span className={styles.workspaceCount}>{sessions.length}</span>
+                    {sessions.length > 0 ? (
+                      <span className={styles.workspaceCount}>{sessions.length}</span>
+                    ) : null}
                   </Button>
                   {props.onNewTask === undefined ? null : (
                     <Button

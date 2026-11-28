@@ -50,6 +50,7 @@ export function ComposerPermission(props: {
         data-permission-pick="true"
         title={`权限：${sandboxModeLabelOf(props.sandboxMode)}`}
         data-sandbox-mode={props.sandboxMode}
+        data-sandbox-danger={props.sandboxMode === UNRESTRICTED}
         aria-expanded={open}
         onClick={() => {
           if (open) {

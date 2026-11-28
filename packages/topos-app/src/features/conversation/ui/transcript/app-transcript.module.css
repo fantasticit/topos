@@ -807,10 +807,8 @@
 }
 
 @media (hover: hover) {
-  .assistant:not([data-agent-identity='true']):not(:hover):not(:focus-within) .actions,
-  .list:not(:has([data-agent-identity='true']))
-    .userTurn:not(:hover):not(:focus-within)
-    .userActions {
+  .assistant:not(:hover):not(:focus-within) .actions,
+  .userTurn:not(:hover):not(:focus-within) .userActions {
     opacity: 0;
   }
 }

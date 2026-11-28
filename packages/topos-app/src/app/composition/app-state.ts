@@ -103,19 +103,8 @@ export function initialState(): AppState {
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
-    /*
-     * **开箱即完全访问。**
-     *
-     * 这一档不经沙箱接缝（`topos-sandbox` D2）：工作区边界不生效，命令改得动本机
-     * 任何文件。把它定成缺省是一次显式的产品决定——省掉每开一个会话先拨一次开关，
-     * 代价是那道边界从第一句话起就不在。
-     *
-     * **只有这一处放宽**，两道闸没跟着开：宿主对"客户端没说"仍兜底
-     * `workspace-write`（`control.ts` 的 `sandboxOf`），运行时关键路径照旧挡在
-     * 不受限分支之前（`guard.ts` 的 `runtimeCriticalOutside`）——完全访问放开的是
-     * 工作区之外的读写，不是让 agent 去改自己的会话日志与审计链。
-     */
-    sandboxMode: 'danger-full-access',
+    // 初次输入使用只读权限，完全访问仍须用户在输入框中显式确认。
+    sandboxMode: 'read-only',
     workspaceId: '',
     sidebarCollapsed: false,
     appShortcuts: loadAppShortcuts(),
