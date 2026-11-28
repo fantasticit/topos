@@ -46,6 +46,7 @@ export function MessageCopyButton(props: {
   readonly text: string | (() => string);
   readonly label: string;
   readonly messageId?: string;
+  readonly allowComment?: boolean;
   readonly copiedLabel: string;
   /** 这一侧自己的钉子（`data-copy-row` / `data-copy-user-message`），原样铺到按钮上。 */
   readonly marker: Readonly<Record<string, string>>;
@@ -98,7 +99,7 @@ export function MessageCopyButton(props: {
           );
         }}
       />
-      {props.messageId ? (
+      {props.messageId && props.allowComment !== false ? (
         <MessageCommentAction text={props.text} messageId={props.messageId} />
       ) : null}
       {'data-copy-row' in props.marker ? <MessageSpeechAction text={props.text} /> : null}

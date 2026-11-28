@@ -328,8 +328,7 @@
 }
 
 .workspaceRow:hover .workspaceAction,
-.workspaceRow:focus-within .workspaceAction,
-.workspaceGroup[data-current='true'] > .workspaceRow .workspaceAction {
+.workspaceRow:focus-within .workspaceAction {
   opacity: 1;
 }
 

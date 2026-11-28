@@ -1,1 +1,5 @@
 @import '@topos/ui/shared/ui/composer-menu.module.css';
+
+.pill[data-sandbox-danger='true'] svg:first-child {
+  color: hsl(var(--destructive));
+}

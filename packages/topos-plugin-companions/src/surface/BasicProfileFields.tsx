@@ -20,10 +20,11 @@ export function BasicProfileFields(props: {
         <AvatarField name={props.name} value={props.avatar} onChange={props.onAvatar} />
       </div>
       <label className={styles.field}>
-        名称
+        名称（必填）
         <Input
           autoFocus={props.autoFocus ?? false}
           aria-label="伙伴名称"
+          required
           value={props.name}
           maxLength={64}
           onChange={(event) => props.onName(event.target.value)}

@@ -3,7 +3,7 @@ export const AUTOMATION_SURFACE = {
   id: 'automation',
   capabilityId: 'automation',
   title: '自动化',
-  icon: 'calendar-clock',
+  icon: 'timer',
 } as const;
 
 export const AUTOMATION_DIAGNOSTICS_SURFACE = {
@@ -17,5 +17,5 @@ export const AUTOMATION_SETTINGS_SURFACE = {
   id: 'automation-settings',
   capabilityId: 'automation',
   title: '自动化设置',
-  icon: 'calendar-clock',
+  icon: 'timer',
 } as const;

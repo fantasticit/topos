@@ -76,7 +76,7 @@ export function ComposerModel(props: ComposerModelProps) {
         data-composer-model="true"
         onClick={props.onConfigure}
       >
-        配置模型
+        选择模型
       </ActionButton>
     );
   }

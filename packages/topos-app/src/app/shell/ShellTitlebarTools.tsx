@@ -6,8 +6,6 @@ import {
   PanelLeft as SidebarSimple,
 } from '@topos/ui/icons.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
-import { Menu } from 'lucide-react';
-import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
@@ -28,7 +26,6 @@ export function ShellTitlebarTools(props: {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
   const management = useTaskManagement();
   const inbox = management?.mode === 'inbox';
-  const unread = !inbox && management?.facts.some((fact) => fact.section === 'attention');
   const modifier = /Mac/i.test(window.navigator.platform || window.navigator.userAgent)
     ? '⌘'
     : 'Ctrl+';
@@ -50,26 +47,15 @@ export function ShellTitlebarTools(props: {
       />
       {props.collapsed ? null : (
         <>
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: [{ key: 'settings', label: '设置', icon: <GearSix size={16} /> }],
-              onClick: ({ key }) => {
-                if (key === 'settings') {
-                  props.actions.onOpenSettings();
-                }
-              },
-            }}
-          >
-            <Button
-              type="text"
-              htmlType="button"
-              data-shell-more-toggle="true"
-              aria-label="应用菜单"
-              title="应用菜单"
-              icon={<Menu size={15} />}
-            />
-          </Dropdown>
+          <Button
+            type="text"
+            htmlType="button"
+            data-shell-more-toggle="true"
+            aria-label="设置"
+            title="设置"
+            icon={<GearSix size={15} />}
+            onClick={props.actions.onOpenSettings}
+          />
           <Button
             type="text"
             aria-label="后退"
@@ -96,8 +82,6 @@ export function ShellTitlebarTools(props: {
               aria-pressed={inbox}
               icon={<ListChecks size={15} />}
               data-task-list-mode-toggle
-              data-unread={unread}
-              aria-description={unread ? '有待处理任务' : undefined}
               onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
             />
           ) : null}

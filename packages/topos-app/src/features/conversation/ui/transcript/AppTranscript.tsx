@@ -309,6 +309,9 @@ function TranscriptPaneView(props: {
                     ) : (
                       <AssistantTurn
                         rows={block.rows}
+                        allowComment={blocks
+                          .slice(0, item.index)
+                          .some((one) => one.kind === 'user')}
                         today={today}
                         phase={turnPhaseOf(
                           block.rows,
@@ -693,6 +696,7 @@ function compactMessage(
 }
 
 function AssistantTurn(props: {
+  allowComment: boolean;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -813,6 +817,7 @@ function AssistantTurn(props: {
             <MessageCopyButton
               text={text}
               messageId={copyId}
+              allowComment={props.allowComment}
               label="复制这条回复"
               copiedLabel="已复制这条回复"
               marker={{ 'data-copy-row': copyId }}

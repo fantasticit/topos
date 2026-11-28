@@ -33,7 +33,7 @@ export function composerModelGate(
   return {
     required,
     configured,
-    external: addressed || (required && !configured),
+    external: addressed,
     reason: blocked ?? (required ? '请先配置模型后发送。' : undefined),
   };
 }

@@ -14,9 +14,8 @@ import {
   type PluginCatalogRow,
   type PluginCatalogSurface,
 } from '@/features/capabilities/data/index.js';
-import { iconKeyOf } from '@/shared/lib/agent-identity.js';
 import { useLatched } from '@/shared/lib/use-latched.js';
-import { AgentIcon } from '@/shared/ui/AgentIcon.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 
 import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';
 import styles from './plugin-composer-toolbar.module.css';
@@ -67,7 +66,7 @@ function ProgressRing(props: { readonly progress: number }) {
 function ComposerPopoverAddon(props: {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge: ToolbarBridge | undefined;
-  readonly conversation: ToolbarConversation;
+  readonly conversation?: ToolbarConversation | undefined;
   readonly surface: PluginCatalogSurface;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
@@ -80,7 +79,7 @@ function ComposerPopoverAddon(props: {
   openRef.current = open;
   const [report, setReport] = useState<SurfaceReport>({});
   const trigger = useRef<HTMLButtonElement>(null);
-  const sessionId = props.conversation.sessionId;
+  const sessionId = props.conversation?.sessionId;
   /*
    * **换会话就把手上的上报清掉。** 那份数属于上一条会话，留着就是拿别人的数冒充这一条的；
    * 新会话的数由插件自己重算后再报上来。
@@ -116,7 +115,7 @@ function ComposerPopoverAddon(props: {
           appearance={props.appearance}
           bridge={props.bridge}
           composer={composer}
-          conversation={props.conversation}
+          {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
           onDismiss={() => {
             // 只收起此刻开着的这一个；关着时 Esc 不该把焦点拽到触发钮上。
             if (!openRef.current) {
@@ -169,12 +168,18 @@ function ComposerPopoverAddon(props: {
           {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
           icon={
             report.progress === undefined ? (
-              <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
+              <PluginSurfaceIcon name={surface.icon} size={18} />
             ) : (
               <ProgressRing progress={report.progress} />
             )
           }
-        />
+        >
+          {report.progress === undefined ? null : (
+            <span className={styles.progressLabel}>
+              {report.label ?? `${surface.title} ${Math.round(report.progress * 100)}%`}
+            </span>
+          )}
+        </Button>
       </Tooltip>
     </Popover>
   );
@@ -184,7 +189,7 @@ function ComposerPopoverAddon(props: {
 /**
  * 输入框工具条上的插件触发钮（`composer-addon` 槽、`popover` 布局，design §23.11）。
  *
- * 应用不识别插件标识、也不持有插件状态：插件 active、后台已连上、当前有会话时才画；
+ * 应用不识别插件标识、也不持有插件状态：插件 active、后台曾连接时即可显示；首页也能写入当前草稿；
  * 任何一条不满足都整枚不出、不占位，也不发起任何调用。
  */
 export function PluginComposerToolbar(props: {
@@ -197,7 +202,7 @@ export function PluginComposerToolbar(props: {
   const { bridge, conversation } = props;
   // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(bridge !== undefined);
-  if (!connectedOnce || conversation === undefined) {
+  if (!connectedOnce) {
     return null;
   }
   const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(

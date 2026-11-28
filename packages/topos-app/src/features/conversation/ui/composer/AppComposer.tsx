@@ -52,7 +52,6 @@ import {
   ComposerSendButton as SendButton,
   type ComposerActivity,
 } from '@/features/conversation/ui/composer/ComposerSendButton.js';
-import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { useComposerToolbarFit } from '@/features/conversation/ui/composer/use-composer-toolbar-fit.js';
@@ -125,16 +124,6 @@ function AttachRefusal(props: { readonly message: string; readonly onDismiss: ()
       onClose={props.onDismiss}
     />
   );
-}
-
-function OptionalShortcutPicker(props: {
-  readonly shortcut: ComposerSendShortcut;
-  readonly onChange: ((shortcut: ComposerSendShortcut) => void) | undefined;
-}) {
-  if (props.onChange === undefined) {
-    return null;
-  }
-  return <ComposerShortcutPicker shortcut={props.shortcut} onChange={props.onChange} />;
 }
 
 /**
@@ -310,10 +299,6 @@ function identityPlaceholder(
     return undefined;
   }
   return (history?.length ?? 0) === 0 ? `你好，${identity.name}！` : '继续聊一聊…';
-}
-
-function externalContext(addressed: boolean, identity: ReturnType<typeof useSessionIdentity>) {
-  return addressed || Boolean(identity);
 }
 
 export function AppComposer(props: {
@@ -1005,7 +990,7 @@ export function AppComposer(props: {
                       onPick={placeMention}
                     />
                     <ComposerFooter
-                      external={externalContext(addressed, identity)}
+                      external={addressed}
                       workspaceId={props.workspaceId}
                       workspaces={workspaces}
                       sandboxMode={props.sandboxMode}
@@ -1063,10 +1048,6 @@ export function AppComposer(props: {
                       onSend={() => {
                         formRef.current?.requestSubmit();
                       }}
-                    />
-                    <OptionalShortcutPicker
-                      shortcut={composerSendShortcut}
-                      onChange={props.onComposerSendShortcutChange}
                     />
                   </div>
                 </div>

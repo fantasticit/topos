@@ -92,7 +92,12 @@ export function TaskActions({
           },
         }}
       >
-        <ActionButton emphasis="icon" aria-label="任务操作" icon={<DotsThree size={18} />} />
+        <ActionButton
+          emphasis="icon"
+          aria-label="任务操作"
+          title="任务操作"
+          icon={<DotsThree size={18} />}
+        />
       </AnchoredMenu>
       {exported && dialog === '' ? <p role="status">任务文件已保存到设置中的导出位置。</p> : null}
       {error && dialog === '' ? (

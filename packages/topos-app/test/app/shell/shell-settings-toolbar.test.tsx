@@ -49,8 +49,7 @@ it('设置期间移除可聚焦工具条，关闭后仍可返回设置前的导�
   act(() => dispatch({ type: 'route', route: 'plugins' }));
   fireEvent.click(view.getByRole('button', { name: '收起侧边栏' }));
   expect(toggleSidebar).toHaveBeenCalledOnce();
-  fireEvent.click(view.getByRole('button', { name: '应用菜单' }));
-  fireEvent.click(await view.findByRole('menuitem', { name: '设置' }));
+  fireEvent.click(view.container.querySelector('[data-shell-more-toggle]')!);
   expect(view.container.querySelector('[data-shell-titlebar-tools]')).toBeNull();
   expect(view.container.querySelector('[data-shell-titlebar] button')).toBeNull();
   act(() => dispatch({ type: 'close-settings' }));

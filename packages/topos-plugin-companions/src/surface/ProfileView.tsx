@@ -157,7 +157,7 @@ export function ProfileView({
         ) : null}
       </div>
       {view === 'profile' ? (
-        <SettingsGroup title="基本资料">
+        <section aria-label="基本资料">
           <BasicProfileFields
             name={name}
             instructions={instructions}
@@ -176,7 +176,7 @@ export function ProfileView({
           />
           {!name.trim() ? <p role="alert">请填写名称。</p> : null}
           {!instructions.trim() ? <p role="alert">请填写人设与指令。</p> : null}
-        </SettingsGroup>
+        </section>
       ) : null}
       {view === 'memory' ? <MemoryView port={port} companionId={companion.id} /> : null}
       {view === 'capabilities' ? (

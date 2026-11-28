@@ -63,7 +63,17 @@ export function SidebarPluginNavigation(props: {
           menu={{
             selectable: true,
             selectedKeys: [props.activeRoute],
-            items: overflow.map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+            items: [
+              {
+                type: 'group',
+                label: '扩展',
+                children: overflow.map((item) => ({
+                  key: item.id,
+                  label: item.title,
+                  icon: item.icon,
+                })),
+              },
+            ],
             onClick: ({ key }) => {
               props.onSelect(key);
               setOpen(false);

@@ -765,14 +765,3 @@
 .shellTitlebarTools :global(.ant-btn[aria-pressed='true']) {
   background: var(--sidebar-active-bg);
 }
-
-.shellTitlebarTools :global([data-unread='true'])::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 5px;
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: hsl(var(--brand));
-}

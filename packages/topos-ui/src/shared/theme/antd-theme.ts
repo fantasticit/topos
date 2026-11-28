@@ -365,9 +365,9 @@ function segmentedTokens(surface: Surface, typeSize: number): NonNullable<Compon
 function inputTokens(surface: Surface, typeSize: number): NonNullable<Components['Input']> {
   return {
     colorBgContainer: surface.solidCard ?? surface.card,
-    borderRadius: 9999,
-    borderRadiusSM: 9999,
-    borderRadiusLG: 9999,
+    borderRadius: 8,
+    borderRadiusSM: 8,
+    borderRadiusLG: 8,
     controlHeightSM: 32,
     fontSize: (typeSize * 13) / 14,
     fontSizeSM: (typeSize * 12) / 14,
@@ -376,6 +376,6 @@ function inputTokens(surface: Surface, typeSize: number): NonNullable<Components
     activeBorderColor: surface.border,
     paddingInline: 16,
     paddingInlineSM: 12,
-    activeShadow: `inset 0 0 0 2px ${surface.border}`,
+    activeShadow: 'none',
   };
 }

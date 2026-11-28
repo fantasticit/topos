@@ -7,7 +7,9 @@
 }
 
 .notice :global(.ant-btn-link) {
-  color: inherit;
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 3px;
   padding-inline: 0;
   height: auto;
   font-weight: 500;
