@@ -1,15 +1,16 @@
+import { ProviderGlyph } from './ProviderGlyph.js';
 import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
 import { ModelFavoritesSection } from './ModelFavoritesSection.js';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
   ChevronDown as CaretDown,
   Plus,
   FileUp as FileArrowUp,
   Monitor as Desktop,
-  PlugZap as PlugsConnected,
   CircleAlert as WarningCircle,
   CircleDashed,
+  CircleCheck,
 } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
@@ -19,12 +20,20 @@ import { errorMessage, orderedChannels } from '../model/model-management.js';
 import { ModelCenter } from './ModelCenter.js';
 import { ModelExchangeDialog } from './ModelExchangeDialog.js';
 import { ModelExportDialog } from './ModelExportDialog.js';
-import { ProviderEditor } from './provider-editor.js';
+import { ProviderAddDialog, useContributedProviders } from './contributed-providers.js';
+import { ContributedProviderDetail } from './ContributedProviderDetail.js';
 import styles from './model-management.module.css';
 
 export function ModelsSettingsPage(props: SettingsPageContext) {
   const port = useModelSettingsPort();
   const state = useModelSettings(port.run, props.visible);
+  const contributions = useContributedProviders(port.run, props.visible);
+  const [initialKind, setInitialKind] = useState<string>();
+  const [connections, setConnections] = useState<Record<string, string>>({});
+  const reportConnection = useCallback(
+    (id: string, status: string) => setConnections((current) => ({ ...current, [id]: status })),
+    [],
+  );
   const [sourceChoice, setSource] = useState<string>();
   const [preference, setPreference] = useState<'auxiliary' | 'favorites'>();
   useEffect(() => {
@@ -87,6 +96,29 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
       <div className={styles.split}>
         <aside className={styles.sources} aria-label="模型供应商">
           <div className={styles.sourceList}>
+            {contributions.detected
+              .filter(
+                (one) =>
+                  !channels.some(
+                    (channel) =>
+                      channel.provider?.kind === one.kind &&
+                      channel.provider.baseUrl === one.baseUrl,
+                  ),
+              )
+              .map((one) => (
+                <div key={one.kind} className={styles.muted}>
+                  检测到 {one.displayName}
+                  <ActionButton
+                    emphasis="tool"
+                    onClick={() => {
+                      setInitialKind(one.kind);
+                      setCreating(true);
+                    }}
+                  >
+                    添加
+                  </ActionButton>
+                </div>
+              ))}
             {channels.length > 1 ? (
               <div className={styles.sourceHeading}>
                 <span>拖动排序</span>
@@ -116,14 +148,25 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               >
                 <SourceEntry
                   title={channel.displayName}
-                  icon={<PlugsConnected size={16} />}
-                  count={port.models.filter((one) => one.channelId === channel.id).length}
-                  status={
-                    channel.auth === 'bearer' && !channel.apiKeySet
-                      ? '缺少认证凭据'
-                      : '已配置，连接尚未验证'
+                  icon={
+                    <ProviderGlyph
+                      icon={
+                        contributions.providers.find((one) => one.kind === channel.provider?.kind)
+                          ?.icon
+                      }
+                      size={16}
+                    />
                   }
-                  warning={channel.auth === 'bearer' && !channel.apiKeySet}
+                  count={
+                    channel.provider?.catalog?.length ??
+                    port.models.filter((one) => one.channelId === channel.id).length
+                  }
+                  status={sourceStatus(channel, connections[channel.id])}
+                  connected={connections[channel.id] === 'connected'}
+                  warning={
+                    channel.providerAvailable === false ||
+                    (channel.auth === 'bearer' && !channel.apiKeySet)
+                  }
                   selected={source?.id === channel.id}
                   onSelect={() => setSource(channel.id)}
                 />
@@ -152,7 +195,10 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
             <ActionButton
               icon={<Plus size={14} aria-hidden="true" />}
               disabled={port.run === undefined}
-              onClick={() => setCreating(true)}
+              onClick={() => {
+                setInitialKind(undefined);
+                setCreating(true);
+              }}
             >
               添加供应商
             </ActionButton>
@@ -192,21 +238,44 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           {source === undefined ? (
             <div className={styles.empty}>
               <p>尚未添加供应商</p>
-              <ActionButton disabled={port.run === undefined} onClick={() => setCreating(true)}>
+              <ActionButton
+                disabled={port.run === undefined}
+                onClick={() => {
+                  setInitialKind(undefined);
+                  setCreating(true);
+                }}
+              >
                 添加供应商
               </ActionButton>
             </div>
           ) : (
-            <ModelCenter
-              models={port.models}
-              channels={port.channels}
-              currentModelId={port.currentModelId}
-              onModelAction={port.run}
-              purposeOptions={port.purposeOptions}
-              channelId={source.id}
-              presentation={state.settings}
-              onPresentation={(patch) => void update(patch)}
-            />
+            <>
+              {source.provider !== undefined && port.run !== undefined ? (
+                <ContributedProviderDetail
+                  key={source.id}
+                  onConnection={reportConnection}
+                  channel={source}
+                  provider={contributions.providers.find(
+                    (one) => one.kind === source.provider?.kind,
+                  )}
+                  models={port.models}
+                  settings={state.settings}
+                  run={port.run}
+                  onPresentation={(patch) => void update(patch)}
+                />
+              ) : (
+                <ModelCenter
+                  models={port.models}
+                  channels={port.channels}
+                  currentModelId={port.currentModelId}
+                  onModelAction={port.run}
+                  purposeOptions={port.purposeOptions}
+                  channelId={source.id}
+                  presentation={state.settings}
+                  onPresentation={(patch) => void update(patch)}
+                />
+              )}
+            </>
           )}
         </div>
       </div>
@@ -242,14 +311,16 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         />
       ) : null}
       {creating && port.run !== undefined ? (
-        <ProviderEditor
+        <ProviderAddDialog
+          providers={contributions.providers}
+          initialKind={initialKind}
+          run={port.run}
           channels={port.channels}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             setCreating(false);
             setSource(id);
           }}
-          onSave={(draft) => port.run!('model.channel.upsert', draft)}
         />
       ) : null}
       {(dialog === 'file' || dialog === 'link' || dialog === 'local') && port.run !== undefined ? (
@@ -269,6 +340,7 @@ function SourceEntry(props: {
   count?: number;
   status: string;
   warning?: boolean;
+  connected?: boolean;
   selected: boolean;
   onSelect(): void;
 }) {
@@ -288,8 +360,35 @@ function SourceEntry(props: {
         <span className={styles.sourceCount}>{props.count} 个模型</span>
       )}
       <span className={styles.sourceStatus} role="img" aria-label={props.status}>
-        {props.warning ? <WarningCircle size={13} /> : <CircleDashed size={13} />}
+        {props.warning ? (
+          <WarningCircle size={13} />
+        ) : (
+          <ConnectionMark connected={props.connected} />
+        )}
       </span>
     </button>
   );
+}
+
+function sourceStatus(
+  channel: import('@/platform/host/contracts/model-listings.js').ListedModelChannel,
+  status?: string,
+) {
+  if (channel.providerAvailable === false) {
+    return '来源插件已停用';
+  }
+  if (status === 'connected') {
+    return '已连接';
+  }
+  if (status === 'failed') {
+    return '无法连接';
+  }
+  if (status === 'checking') {
+    return '正在检测连接';
+  }
+  return channel.auth === 'bearer' && !channel.apiKeySet ? '缺少认证凭据' : '已配置，连接尚未验证';
+}
+
+function ConnectionMark({ connected }: { connected?: boolean | undefined }) {
+  return connected ? <CircleCheck size={13} /> : <CircleDashed size={13} />;
 }

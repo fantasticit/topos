@@ -8,6 +8,7 @@ import styles from './model-management.module.css';
 
 export function ProviderEditor(props: {
   channels: readonly ListedModelChannel[];
+  excludedProviderIds?: readonly string[];
   editing?: ListedModelChannel | undefined;
   onClose(): void;
   onSaved(channelId: string): void;
@@ -82,11 +83,13 @@ export function ProviderEditor(props: {
         >
           {providerGroups().map((group) => (
             <optgroup key={group.label} label={group.label}>
-              {group.options.map((one) => (
-                <option key={one.value} value={one.value}>
-                  {one.label}
-                </option>
-              ))}
+              {group.options
+                .filter((one) => !props.excludedProviderIds?.includes(one.value))
+                .map((one) => (
+                  <option key={one.value} value={one.value}>
+                    {one.label}
+                  </option>
+                ))}
             </optgroup>
           ))}
         </SelectField>

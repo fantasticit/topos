@@ -337,6 +337,7 @@ export interface PluginDeferredDeclaration {
 }
 
 export interface PluginContributionDeclarations {
+  readonly modelProviders?: readonly import('./model-provider-declaration.js').ModelProviderDeclaration[];
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];

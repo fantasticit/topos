@@ -112,6 +112,8 @@ export interface ModelKnowledgeStatus {
 }
 
 export interface ListedModelChannel {
+  readonly provider?: import('@topos/core').ModelChannel['provider'];
+  readonly providerAvailable?: boolean;
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;

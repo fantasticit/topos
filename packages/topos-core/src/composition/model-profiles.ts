@@ -11,6 +11,12 @@ export const MODEL_MODALITIES = ['text', 'image', 'audio', 'video'] as const;
 export type ModelModality = (typeof MODEL_MODALITIES)[number];
 
 export interface ModelChannel {
+  readonly provider?: {
+    readonly kind: string;
+    readonly ownerId: string;
+    readonly baseUrl: string;
+    readonly catalog?: readonly { readonly id: string; readonly displayName?: string }[];
+  };
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;
@@ -95,6 +101,7 @@ export interface ModelBindingSlot {
 }
 
 export interface ModelProfileDoc {
+  readonly providerMigrations?: readonly string[];
   readonly currentId: string | null;
   /** 桌面选用本机客户端时，保留之前的共享 API 默认档案。 */
   readonly previousApiId?: string;

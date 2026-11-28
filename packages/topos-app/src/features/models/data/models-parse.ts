@@ -184,6 +184,12 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
     return [
       {
         id: channel.id,
+        ...(providerMetadata(channel.provider) === undefined
+          ? {}
+          : { provider: providerMetadata(channel.provider)! }),
+        ...(typeof channel.providerAvailable === 'boolean'
+          ? { providerAvailable: channel.providerAvailable }
+          : {}),
         displayName: channel.displayName,
         ...(typeof channel.providerId === 'string' ? { providerId: channel.providerId } : {}),
         protocol: channel.protocol === 'local-client' ? 'local-client' : 'openai-compatible',
@@ -193,4 +199,30 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
       },
     ];
   });
+}
+
+function providerMetadata(raw: unknown): ListedModelChannel['provider'] {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const value = raw as Record<string, unknown>;
+  return typeof value.kind === 'string' &&
+    typeof value.ownerId === 'string' &&
+    typeof value.baseUrl === 'string'
+    ? {
+        kind: value.kind,
+        ownerId: value.ownerId,
+        baseUrl: value.baseUrl,
+        ...(Array.isArray(value.catalog)
+          ? {
+              catalog: value.catalog
+                .filter((one) => typeof one?.id === 'string')
+                .map((one) => ({
+                  id: one.id,
+                  ...(typeof one.displayName === 'string' ? { displayName: one.displayName } : {}),
+                })),
+            }
+          : {}),
+      }
+    : undefined;
 }

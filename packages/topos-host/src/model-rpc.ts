@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_METHODS, handleModelProvider } from './model-provider-rpc.js';
 import { validateThinking } from '@topos/core/thinking';
 import { randomUUID } from 'node:crypto';
 
@@ -44,6 +45,7 @@ import { handleModelManagement, MODEL_MANAGEMENT_METHODS } from './model-managem
 
 export const MODEL_METHODS = [
   ...MODEL_MANAGEMENT_METHODS,
+  ...MODEL_PROVIDER_METHODS,
   'model.list',
   'model.select',
   'model.channel.upsert',
@@ -372,6 +374,9 @@ export async function handleModel(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if ((MODEL_PROVIDER_METHODS as readonly string[]).includes(method)) {
+    return handleModelProvider(host, method, params);
+  }
   if ((MODEL_MANAGEMENT_METHODS as readonly string[]).includes(method)) {
     return handleModelManagement(host, method, params);
   }
