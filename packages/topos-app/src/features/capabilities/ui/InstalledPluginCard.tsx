@@ -56,7 +56,7 @@ export function InstalledPluginCard(props: {
         className={styles.cardOpen}
         onClick={props.onDetail}
       >
-        <span className={styles.cardIcon} aria-hidden="true">
+        <span data-plugin-icon className={styles.cardIcon} aria-hidden="true">
           <PluginCatalogIcon row={props.row} size={24} />
         </span>
         <span className={styles.copy}>

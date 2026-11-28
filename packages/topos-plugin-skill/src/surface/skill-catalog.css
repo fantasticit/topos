@@ -15,12 +15,12 @@
   gap: 6px;
   text-align: left;
   padding: 12px;
-  background: hsl(var(--card));
+  background: var(--settings-card-surface);
   color: inherit;
   border: 0.5px solid var(--border-subtle);
   border-radius: 12px;
   cursor: pointer;
-  min-height: 100px;
+  min-height: 0;
   width: 100%;
   overflow-wrap: anywhere;
 }
@@ -66,7 +66,10 @@
   font-size: var(--fs-settings-hint);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .skill-resource-meta {
   display: flex;
@@ -280,4 +283,18 @@
   flex-shrink: 0;
   padding-inline: 12px;
   font-size: var(--fs-settings-hint);
+}
+
+.skill-resource-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.skill-resource-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: hsl(var(--subtle));
 }

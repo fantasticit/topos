@@ -1,3 +1,4 @@
+import { localSkillSummary } from './local-skill-summary.js';
 import { recoverHubTransactions } from './hub-install.js';
 import path from 'node:path';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
@@ -111,7 +112,9 @@ export async function listLocalSkills(access: LibraryAccess, params: Record<stri
       const dir = await layer.source.dirOf?.(name);
       indexed.set(name, {
         name,
-        ...(dir == null ? { displayName: name } : await display(access, dir, name)),
+        ...(dir == null
+          ? { displayName: name }
+          : { ...(await display(access, dir, name)), ...(await localSkillSummary(dir)) }),
         enabled: !disabled.has(name),
         resource: {
           kind: 'local',

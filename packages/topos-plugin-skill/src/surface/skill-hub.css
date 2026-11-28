@@ -1,5 +1,6 @@
 .skill-hub-catalog {
   grid-column: 1 / -1;
+  align-content: start;
   display: grid;
   gap: 24px;
   min-width: 0;
@@ -32,6 +33,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 .skill-hub-hint,
 .skill-hub-source-row small {
@@ -163,7 +165,7 @@
   border-radius: 12px;
 }
 .skill-hub-grid .skill-resource-card {
-  background: var(--surface-solid);
+  background: var(--settings-card-surface);
   min-height: auto;
   gap: 10px;
   padding: 18px;

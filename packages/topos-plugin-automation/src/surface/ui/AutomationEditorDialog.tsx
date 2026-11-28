@@ -9,8 +9,7 @@ import type { AutomationEditing } from '../model/automation-view.js';
 import type { AutomationEditorContext } from './AutomationPane.js';
 import { AutomationCompose } from './AutomationCompose.js';
 import { AutomationSettings } from './AutomationSettings.js';
-import { Dropdown, Tooltip } from 'antd';
-import { AUTOMATION_TEMPLATES } from '../model/automation-templates.js';
+import { Tooltip } from 'antd';
 import { AUTOMATION_LIFECYCLE_SCOPE } from '@topos/plugin-automation';
 import styles from './automation-v6.module.css';
 
@@ -19,10 +18,12 @@ export function AutomationEditorDialog({
   editing,
   context,
   error,
+  onChooseTemplate,
 }: {
   editing: AutomationEditing;
   context: AutomationEditorContext;
   error: string;
+  onChooseTemplate?: (() => void) | undefined;
 }) {
   const draft = editing.draft;
   const issues = automationIssuesOf(draft);
@@ -107,20 +108,16 @@ export function AutomationEditorDialog({
           </p>
           {editing.existing ? null : (
             <div className={styles.editorActions}>
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: AUTOMATION_TEMPLATES.map((one) => ({ key: one.id, label: one.name })),
-                  onClick: ({ key }) => {
-                    const template = AUTOMATION_TEMPLATES.find((one) => one.id === key);
-                    if (template) {
-                      patch(template.draft);
-                    }
-                  },
-                }}
-              >
-                <ActionButton>选择任务模板</ActionButton>
-              </Dropdown>
+              {onChooseTemplate ? (
+                <button
+                  type="button"
+                  className={styles.help}
+                  data-automation-template-link
+                  onClick={onChooseTemplate}
+                >
+                  从模板选择
+                </button>
+              ) : null}
               {context.onChatCreate ? (
                 <ActionButton
                   onClick={() => {

@@ -326,3 +326,44 @@ describe('技能资源控制面的真实存储链', () => {
     ).not.toHaveProperty('draft');
   });
 });
+
+it('本地目录返回当前正文描述，缺少 frontmatter 时返回首段摘要', async () => {
+  const env = await setup();
+  const resource = await env.plant(
+    'user',
+    '---\ndescription: >\n  当前文件的说明\n  与适用范围\n---\n# 标题\n\n正文摘要。\n',
+  );
+  const listed = await env.call('skill.local.list', { scope: 'user' });
+  expect(listed.items.find((item) => item.name === 'guide')).toMatchObject({
+    description: '当前文件的说明 与适用范围',
+    resource: { kind: resource.kind, origin: resource.origin },
+  });
+  await env.plant(
+    'user',
+    '# 标题\n\n正文首段，说明实际用途。\n下一行仍属首段。\n\n第二段不进入摘要。',
+  );
+  const refreshed = await env.call('skill.local.list', { scope: 'user' });
+  expect(refreshed.items.find((item) => item.name === 'guide')).toMatchObject({
+    description: '正文首段，说明实际用途。 下一行仍属首段。',
+  });
+});
+
+it('目录图像只来自所选技能内的有界文件，拒绝越界声明', async () => {
+  const env = await setup();
+  await env.plant('user', '# 技能\n\n真实摘要');
+  const root = env.runtime.layout.user('u1').dataDir('skills');
+  const image = Buffer.from('真实图像字节');
+  await writeFile(path.join(root, 'guide', 'mark.png'), image);
+  await writeFile(path.join(root, 'guide', 'skill.json'), JSON.stringify({ avatar: 'mark.png' }));
+  const listed = await env.call('skill.local.list', { scope: 'user' });
+  expect(listed.items.find((item) => item.name === 'guide')).toMatchObject({
+    icon: `data:image/png;base64,${image.toString('base64')}`,
+  });
+  await writeFile(
+    path.join(root, 'guide', 'skill.json'),
+    JSON.stringify({ avatar: '../mark.png' }),
+  );
+  await writeFile(path.join(root, 'mark.png'), image);
+  const refreshed = await env.call('skill.local.list', { scope: 'user' });
+  expect(refreshed.items.find((item) => item.name === 'guide')).not.toHaveProperty('icon');
+});

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { emptyAutomationDraft } from '@/surface/model/automation-draft.js';
+import { AUTOMATION_TEMPLATES } from '@/surface/model/automation-templates.js';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AutomationPane } from '@/surface/ui/AutomationPane.js';
@@ -168,4 +170,95 @@ it('页头搜索仅筛选显示，不改变任务身份或触发运行', () => {
   expect(run).not.toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
   expect(container.querySelector('[data-automation-task="one"]')).not.toBeNull();
+});
+
+it('模板页搜索真实模板，选择后经新建端口预填且不保存或运行', () => {
+  const create = vi.fn();
+  const run = vi.fn();
+  const { container } = render(
+    <AutomationPane
+      automation={{
+        service: { state: 'running', detail: '' },
+        tasks: [],
+        runs: [],
+        error: '',
+        onNew: create,
+        onRunNow: run,
+      }}
+      editor={{
+        workspaces: [],
+        models: [],
+        skills: [],
+        summons: [],
+        onConfigureModel: vi.fn(),
+        onManageSkills: vi.fn(),
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /模\s*板/ }));
+  const selected = AUTOMATION_TEMPLATES[0]!;
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜索任务模板' }), {
+    target: { value: selected.name },
+  });
+  const cards = container.querySelectorAll('[data-automation-template]');
+  expect(cards.length).toBe(1);
+  fireEvent.click(cards[0]!);
+  expect(create).toHaveBeenCalledWith(selected.draft);
+  expect(run).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-automation-template]')).toBeNull();
+});
+
+it('已有新建草稿返回模板页后仍保留，选择模板清除脚本执行并保留工作区', () => {
+  const change = vi.fn();
+  const close = vi.fn();
+  const draft = {
+    ...emptyAutomationDraft('UTC'),
+    workspaceId: 'workspace-kept',
+    modelProfileId: 'model-kept',
+    execution: {
+      kind: 'script' as const,
+      script: { runtime: 'sh' as const, path: '/tmp/task.sh', args: [], timeoutMs: 5000 },
+    },
+  };
+  const { container } = render(
+    <AutomationPane
+      automation={{
+        service: { state: 'running', detail: '' },
+        tasks: [],
+        runs: [],
+        error: '',
+        editing: {
+          draft,
+          existing: false,
+          saved: false,
+          onChange: change,
+          onClose: close,
+          onSubmit: vi.fn(),
+        },
+      }}
+      editor={{
+        workspaces: [],
+        models: [],
+        skills: [],
+        summons: [],
+        onConfigureModel: vi.fn(),
+        onManageSkills: vi.fn(),
+      }}
+    />,
+  );
+  fireEvent.click(document.querySelector('[data-automation-template-link]')!);
+  fireEvent.click(screen.getByRole('button', { name: '返回自动化' }));
+  expect(change).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(document.querySelector('[data-automation-template-link]')!);
+  fireEvent.click(container.querySelector('[data-automation-template]')!);
+  expect(change).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ...AUTOMATION_TEMPLATES[0]!.draft,
+      workspaceId: draft.workspaceId,
+      modelProfileId: draft.modelProfileId,
+      execution: undefined,
+      binding: undefined,
+    }),
+  );
 });
