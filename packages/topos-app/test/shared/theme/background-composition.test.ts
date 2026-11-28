@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveBackgroundComposition } from '@/shared/theme/background-composition.js';
+import {
+  applyBackgroundComposition,
+  resolveBackgroundComposition,
+} from '@/shared/theme/background-composition.js';
 
 describe('背景合成约束', () => {
   it('用户可见度直接映射媒体强度，不按主题二次衰减', () => {
@@ -31,5 +34,16 @@ describe('背景合成约束', () => {
 it('所有平台都保持不透明窗口，应用壁纸不启用桌面透明', () => {
   for (const platform of ['macos', 'windows', 'linux', 'browser'] as const) {
     expect(resolveBackgroundComposition({ platform, visibility: 100 }).solidWindow).toBe(true);
+  }
+});
+
+it('最高壁纸可见度仍把阅读安全下限应用到正文共同衬底', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    const root = document.createElement('div');
+    const value = applyBackgroundComposition(root, { visibility: 100, scheme });
+    expect(value.stableOpacity).toBeGreaterThanOrEqual(0.52);
+    expect(Number(root.style.getPropertyValue('--reading-surface-opacity'))).toBeGreaterThanOrEqual(
+      0.52,
+    );
   }
 });

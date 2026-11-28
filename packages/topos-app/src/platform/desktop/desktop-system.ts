@@ -224,3 +224,5 @@ export { type StatusDisplay } from './status-window.js';
 export { contentWindow } from './content-window.js';
 export { runWindowControl } from './window-controls.js';
 export { readFocusGuard, requestSafeRestart, type FocusGuardState } from './native-settings.js';
+
+export { desktopUpdateAdapter } from './native-settings.js';

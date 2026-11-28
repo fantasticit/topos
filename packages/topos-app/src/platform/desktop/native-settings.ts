@@ -38,3 +38,12 @@ export async function requestSafeRestart() {
   }
   await invoke('desktop_safe_restart');
 }
+
+/** 更新桥接只开放固定命令；应用层不直接接触原生 invoke。 */
+export function desktopUpdateAdapter() {
+  const invoke = fileDialogInvoke(window);
+  return invoke
+    ? (action: string, enabled?: boolean) =>
+        invoke('desktop_update', { action, ...(enabled === undefined ? {} : { enabled }) })
+    : undefined;
+}

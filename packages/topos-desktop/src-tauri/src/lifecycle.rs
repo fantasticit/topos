@@ -73,7 +73,7 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
     .map_err(|_| "退出检查读取失败。")?;
   let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "退出检查格式无效。")?)
     .map_err(|_| "退出检查格式无效。")?;
-  let token = value.pointer("/result/token").and_then(Value::as_str).ok_or("仍有未完成的任务或未保存内容，请处理后重试。")?;
+  let token = value.pointer("/result/token").and_then(Value::as_str).ok_or_else(|| reply_reason(&value, "仍有未完成的任务或未保存内容，请处理后重试。"))?;
   socket.send(Message::Text(json!({"jsonrpc":"2.0","id":2,"method":"desktop.lifecycle.handoff","params":{"token":token}}).to_string().into()))
     .await.map_err(|_| "退出交接未发送。")?;
   let reply = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next()).await
@@ -96,11 +96,10 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
       return Err("后台服务交接未完成，应用已保留。请重新连接后重试。".into());
     }
     if update {
-      if let Err(error) = super::online_update::install_staged(app) {
+      recover_failed_install(super::online_update::install_staged(app), || {
         if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
-        super::show_main_window(app.clone());
-        return Err(error);
-      }
+        super::reopen_in_place(app);
+      })?;
     }
     app.restart();
   } else {
@@ -111,23 +110,42 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
   Ok(())
 }
 
+fn recover_failed_install(result: Result<(), String>, recover: impl FnOnce()) -> Result<(), String> {
+  if result.is_err() { recover(); }
+  result
+}
+fn reply_reason(value: &Value, fallback: &str) -> String {
+  value.pointer("/error/message").and_then(Value::as_str)
+    .filter(|reason| !reason.trim().is_empty()).unwrap_or(fallback).to_string()
+}
+
 /// 原生模块内部的只读/投影调用，不向页面开放任意 RPC invoke。
 pub(super) async fn control_call(app: &AppHandle, method: &str, params: Value) -> Result<Value, String> {
-  let session = super::session_of(app).ok_or("后台服务未连接。")?;
-  let mut request = format!("ws://127.0.0.1:{}/control", session.port).into_client_request().map_err(|_| "控制通道无法建立。")?;
-  request.headers_mut().insert("x-topos-token", session.token.parse().map_err(|_| "控制凭证无效。")?);
-  let (mut socket, _) = tokio_tungstenite::connect_async(request).await.map_err(|_| "控制连接失败。")?;
+  let session = super::session_of(app).ok_or("后台服务暂不可用，请恢复连接后重试。")?;
+  let mut request = format!("ws://127.0.0.1:{}/control", session.port).into_client_request().map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?;
+  request.headers_mut().insert("x-topos-token", session.token.parse().map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?);
+  let (mut socket, _) = tokio_tungstenite::connect_async(request).await.map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?;
   socket.send(Message::Text(json!({"jsonrpc":"2.0","id":1,"method":method,"params":params}).to_string().into()))
-    .await.map_err(|_| "控制请求未发送。")?;
+    .await.map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?;
   let reply = tokio::time::timeout(std::time::Duration::from_secs(3), socket.next()).await
-    .map_err(|_| "控制请求超时。")?.ok_or("控制连接已中断。")?.map_err(|_| "控制回执读取失败。")?;
-  let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "控制回执格式无效。")?).map_err(|_| "控制回执格式无效。")?;
-  value.get("result").cloned().ok_or_else(|| "后台服务拒绝了本次操作。".into())
+    .map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?.ok_or("后台服务暂不可用，请恢复连接后重试。")?.map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?;
+  let value: Value = serde_json::from_str(reply.to_text().map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?).map_err(|_| "后台服务暂不可用，请恢复连接后重试。")?;
+  value.get("result").cloned().ok_or_else(|| reply_reason(&value, "后台服务未能完成操作，请稍后重试。"))
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  #[test]
+  fn 安装失败触发服务与前端恢复而成功不恢复() {
+    let mut recovered = 0;
+    let error = recover_failed_install(Err("安装失败".into()), || recovered += 1);
+    assert_eq!(recovered, 1);
+    assert_eq!(error.unwrap_err(), "安装失败");
+    assert!(recover_failed_install(Ok(()), || recovered += 1).is_ok());
+    assert_eq!(recovered, 1);
+    assert_eq!(reply_reason(&json!({"error":{"message":"仍有任务运行，请结束后重试。"}}), "默认"), "仍有任务运行，请结束后重试。");
+  }
   #[test]
   fn discard_consent_never_overrides_background_or_unknown_state() {
     assert!(only_drafts(&json!({"blockers":["dirty"]})));

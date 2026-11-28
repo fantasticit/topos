@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fileDialogInvoke } from '@/platform/desktop/native-invoke.js';
 import type { OnlineUpdateState } from '../model/online-update.js';
-export function useOnlineUpdate(visible: boolean) {
+export function useOnlineUpdate(
+  visible: boolean,
+  invoke?: (action: string, enabled?: boolean) => Promise<unknown>,
+) {
   const [state, setState] = useState<OnlineUpdateState>({ phase: 'idle' });
   const generation = useRef(0);
-  const invoke = fileDialogInvoke(window);
   const execute = useCallback(
     async (action: string, enabled?: boolean) => {
       if (!invoke) {
@@ -18,7 +19,7 @@ export function useOnlineUpdate(visible: boolean) {
         setState((old) => ({ ...old, phase: 'downloading', received: 0 }));
       }
       try {
-        const next = (await invoke('desktop_update', { action, enabled })) as OnlineUpdateState;
+        const next = (await invoke(action, enabled)) as OnlineUpdateState;
         if (current === generation.current) {
           setState(next);
         }
@@ -43,7 +44,7 @@ export function useOnlineUpdate(visible: boolean) {
     const read = async () => {
       const current = generation.current;
       try {
-        const next = (await invoke('desktop_update', { action: 'read' })) as OnlineUpdateState;
+        const next = (await invoke('read')) as OnlineUpdateState;
         if (active && current === generation.current) {
           setState(next);
         }

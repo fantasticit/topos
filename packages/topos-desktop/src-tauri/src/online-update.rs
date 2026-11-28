@@ -1,4 +1,9 @@
 //! 签名安装由原生层持有；普通安装包的网络与摘要由宿主负责。
+#[path = "online-update-source.rs"]
+mod source;
+#[path = "online-update-menu.rs"]
+mod menu;
+pub use menu::menu_check;
 use serde_json::{json, Value};
 use std::sync::{
   atomic::{AtomicBool, Ordering},
@@ -15,6 +20,24 @@ pub struct OnlineUpdate {
   busy: AtomicBool,
   beta: AtomicBool,
   automatic: AtomicBool,
+}
+impl OnlineUpdate {
+  fn record_failure(&self, reason: String, installing: bool) {
+    let mut state = self.state.lock().unwrap();
+    apply_failure(&mut state, reason, installing);
+    if state["phase"] == "failed" {
+      *self.update.lock().unwrap() = None;
+      *self.bytes.lock().unwrap() = None;
+    }
+  }
+  fn prepare_check(&self) -> bool {
+    let mut state = self.state.lock().unwrap();
+    if protected_phase(&state) { return false; }
+    *self.update.lock().unwrap() = None;
+    *self.bytes.lock().unwrap() = None;
+    *state = json!({"phase":"checking","route":"package"});
+    true
+  }
 }
 impl Default for OnlineUpdate {
   fn default() -> Self {
@@ -39,82 +62,84 @@ fn snapshot(app: &AppHandle) -> Value {
 fn set(app: &AppHandle, value: Value) {
   *app.state::<OnlineUpdate>().state.lock().unwrap() = value;
 }
+fn protected_phase(state: &Value) -> bool {
+  matches!(state["phase"].as_str(), Some("downloading" | "ready" | "installing"))
+}
+fn try_begin(busy: &AtomicBool) -> bool {
+  busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+}
+fn apply_failure(state: &mut Value, reason: String, installing: bool) {
+  // 安装屏障拒绝时仍处于 ready；已验证字节不失效。
+  if !(installing && state["phase"] == "ready") {
+    state["phase"] = json!("failed");
+  }
+  state["error"] = json!(reason);
+}
 fn failure(app: &AppHandle, reason: String) {
-  let mut value = snapshot(app);
-  value["phase"] = json!("failed");
-  value["error"] = json!(reason);
-  set(app, value);
+  app.state::<OnlineUpdate>().record_failure(reason, false);
+}
+fn signed_failure(app: &AppHandle, error: &tauri_plugin_updater::Error) -> String {
+  let (code, reason) = source::updater_failure(error);
+  let mut state = snapshot(app);
+  state["errorCode"] = json!(code);
+  set(app, state);
+  reason.into()
+}
+async fn check_signed(app: &AppHandle, mut state: Value, endpoint: String, expected: Option<&str>) -> Result<(), String> {
+  state["phase"] = json!("checking");
+  state["route"] = json!("signed");
+  set(app, state.clone());
+  if let Err((code, reason)) = source::inspect(&endpoint).await {
+    state["errorCode"] = json!(code);
+    set(app, state);
+    return Err(reason.into());
+  }
+  let updater = app.updater_builder()
+    .endpoints(vec![endpoint.parse().map_err(|_| "更新地址无效，请联系管理员。")?])
+    .map_err(|_| "签名更新配置无效，请从发布页安装已配置公钥的版本后重试。")?
+    .timeout(Duration::from_secs(30)).build()
+    .map_err(|_| "签名更新配置无效，请从发布页安装已配置公钥的版本后重试。")?;
+  if let Some(update) = updater.check().await.map_err(|error| signed_failure(app, &error))? {
+    if expected.is_some_and(|version| version != update.version) {
+      return Err("发行版本与签名清单不一致，请稍后重新检查。".into());
+    }
+    state["candidate"] = json!({"version":update.version, "notes":update.body.as_deref().unwrap_or(""), "hasUpdater":true});
+    state["phase"] = json!("available");
+    *app.state::<OnlineUpdate>().update.lock().unwrap() = Some(update);
+  } else {
+    state["phase"] = json!("current");
+    state["candidate"] = Value::Null;
+  }
+  state["error"] = Value::Null;
+  state["errorCode"] = Value::Null;
+  set(app, state);
+  Ok(())
 }
 async fn check(app: &AppHandle) -> Result<(), String> {
   let service = app.state::<OnlineUpdate>();
-  set(app, json!({"phase":"checking","route":"package"}));
-  *service.update.lock().unwrap() = None;
-  *service.bytes.lock().unwrap() = None;
+  if !service.prepare_check() { return Ok(()); }
   let beta = service.beta.load(Ordering::SeqCst);
-  super::lifecycle::control_call(
-    app,
-    "release-update.check",
-    json!({"includePrerelease":beta}),
-  )
-  .await?;
+  let brand: Value = serde_json::from_str(include_str!("../../../../distribution/topos-brand.json"))
+    .map_err(|_| "发行配置无法读取，请联系管理员。")?;
+  let pubkey = app.config().plugins.0.get("updater").and_then(|v| v.get("pubkey"))
+    .and_then(Value::as_str).unwrap_or("");
+  // 独立签名端点不依赖源码仓库公开，也不先请求源码仓库的发行 API。
+  if !pubkey.is_empty() && brand["updateEndpoint"].as_str().is_some() {
+    let repository = brand["releaseRepository"].as_str().or_else(|| brand["repositoryUrl"].as_str()).unwrap_or("");
+    let state = json!({"releasePage":format!("{}/releases", repository.trim_end_matches('/'))});
+    return check_signed(app, state, source::endpoint(&brand, beta, None)?, None).await;
+  }
+  super::lifecycle::control_call(app, "release-update.check", json!({"includePrerelease":beta})).await?;
   loop {
     tokio::time::sleep(Duration::from_millis(250)).await;
     let mut state = super::lifecycle::control_call(app, "release-update.read", json!({})).await?;
-    if state["phase"] == "checking" {
-      continue;
-    }
-    let pubkey = app
-      .config()
-      .plugins
-      .0
-      .get("updater")
-      .and_then(|v| v.get("pubkey"))
-      .and_then(Value::as_str)
-      .unwrap_or("");
+    if state["phase"] == "checking" { continue; }
     if state["candidate"]["hasUpdater"] == true && !pubkey.is_empty() {
-      let brand: Value =
-        serde_json::from_str(include_str!("../../../../distribution/topos-brand.json"))
-          .map_err(|_| "发行配置无法读取。")?;
-      let repository = brand["repositoryUrl"].as_str().ok_or("发行仓库未配置。")?;
-      let endpoint = if beta {
-        format!(
-          "{repository}/releases/download/{}/latest.json",
-          state["candidate"]["tag"].as_str().ok_or("发行版本无效。")?
-        )
-      } else {
-        format!("{repository}/releases/latest/download/latest.json")
-      };
-      let mut checking = state.clone();
-      checking["phase"] = json!("checking");
-      checking["route"] = json!("signed");
-      set(app, checking);
-      let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint.parse().map_err(|_| "更新地址无效。")?])
-        .map_err(|_| "签名更新配置无效，请从项目仓库安装已配置公钥的发行版本后重试。")?
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|_| "签名更新配置无效，请从项目仓库安装已配置公钥的发行版本后重试。")?;
-      if let Some(update) = updater
-        .check()
-        .await
-        .map_err(|_| "签名更新清单读取失败，请重新检查。")?
-      {
-        if Some(update.version.as_str()) != state["candidate"]["version"].as_str() {
-          return Err("发行版本与签名清单不一致，请稍后重新检查。".into());
-        }
-        *service.update.lock().unwrap() = Some(update);
-        let mut signed = state;
-        signed["phase"] = json!("available");
-        signed["route"] = json!("signed");
-        signed["error"] = Value::Null;
-        set(app, signed);
-        return Ok(());
-      }
+      let endpoint = source::endpoint(&brand, beta, state["candidate"]["tag"].as_str())?;
+      let expected = state["candidate"]["version"].as_str().map(str::to_string);
+      return check_signed(app, state, endpoint, expected.as_deref()).await;
     }
-    if state["updaterPublished"] == true && !pubkey.is_empty() {
-      state["route"] = json!("signed");
-    }
+    if state["updaterPublished"] == true && !pubkey.is_empty() { state["route"] = json!("signed"); }
     set(app, state);
     return Ok(());
   }
@@ -122,7 +147,15 @@ async fn check(app: &AppHandle) -> Result<(), String> {
 async fn download(app: &AppHandle) -> Result<(), String> {
   let update = app.state::<OnlineUpdate>().update.lock().unwrap().clone();
   if let Some(update) = update {
+    if let Err((code, reason)) = source::inspect(update.download_url.as_str()).await {
+      let mut state = snapshot(app);
+      state["errorCode"] = json!(code);
+      set(app, state);
+      return Err(reason.into());
+    }
     let mut state = snapshot(app);
+    state["errorCode"] = Value::Null;
+    state["error"] = Value::Null;
     state["phase"] = json!("downloading");
     state["received"] = json!(0);
     set(app, state);
@@ -139,7 +172,7 @@ async fn download(app: &AppHandle) -> Result<(), String> {
         || {},
       )
       .await
-      .map_err(|_| "签名更新下载或验签失败，请重新检查并下载。")?;
+      .map_err(|error| signed_failure(app, &error))?;
     *app.state::<OnlineUpdate>().bytes.lock().unwrap() = Some(bytes);
     let mut state = snapshot(app);
     state["phase"] = json!("ready");
@@ -183,7 +216,7 @@ pub async fn command(
     }
     return Ok(snapshot(&app));
   }
-  if service.busy.swap(true, Ordering::SeqCst) {
+  if !try_begin(&service.busy) {
     return Ok(snapshot(&app));
   }
   let result = match action.as_str() {
@@ -215,12 +248,16 @@ pub async fn command(
     _ => Err("当前更新状态不支持此操作，请重新检查更新。".into()),
   };
   if let Err(reason) = result {
-    failure(&app, reason);
+    service.record_failure(reason, action == "install");
   }
   service.busy.store(false, Ordering::SeqCst);
   Ok(snapshot(&app))
 }
 pub fn install_staged(app: &AppHandle) -> Result<(), String> {
+  let mut state = snapshot(app);
+  state["phase"] = json!("installing");
+  state["error"] = Value::Null;
+  set(app, state);
   let service = app.state::<OnlineUpdate>();
   let update = service
     .update
@@ -234,9 +271,6 @@ pub fn install_staged(app: &AppHandle) -> Result<(), String> {
     .unwrap()
     .take()
     .ok_or("更新文件不可用，请重新下载。")?;
-  let mut state = snapshot(app);
-  state["phase"] = json!("installing");
-  set(app, state);
   update
     .install(bytes)
     .map_err(|_| "更新安装失败，请重新启动应用后重试。".into())
@@ -329,133 +363,67 @@ fn system_idle_seconds() -> f64 {
   0.0
 }
 
-/// 托盘入口不依赖设置页面是否已挂载，原生对话框始终能完成检查和安装。
-pub fn menu_check(app: AppHandle) {
-  use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-  tauri::async_runtime::spawn(async move {
-    let _ = command(app.clone(), "check".into(), None).await;
-    let state = snapshot(&app);
-    let available = state["phase"] == "available";
-    let message = match state["phase"].as_str() {
-      Some("available") => format!(
-        "发现新版本 {}。\n{}",
-        state["candidate"]["version"].as_str().unwrap_or(""),
-        state["candidate"]["notes"]
-          .as_str()
-          .unwrap_or("")
-          .chars()
-          .take(1800)
-          .collect::<String>()
-      ),
-      Some("current") => "当前应用已是最新版本。".into(),
-      _ => state["error"]
-        .as_str()
-        .unwrap_or("更新检查未完成，请稍后重新检查。")
-        .into(),
-    };
-    let handle = app.clone();
-    let selected = tauri::async_runtime::spawn_blocking(move || {
-      let buttons = if available {
-        MessageDialogButtons::OkCancelCustom("下载更新".into(), "稍后".into())
-      } else {
-        MessageDialogButtons::OkCustom("关闭".into())
-      };
-      handle
-        .dialog()
-        .message(message)
-        .title("应用更新")
-        .buttons(buttons)
-        .blocking_show()
-    })
-    .await
-    .unwrap_or(false);
-    if !available || !selected {
-      return;
-    }
-    let _ = command(app.clone(), "download".into(), None).await;
-    loop {
-      let state = command(app.clone(), "read".into(), None)
-        .await
-        .unwrap_or_default();
-      if state["phase"] != "downloading" {
-        break;
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn 重复检查保护两条路线的下载和暂存() {
+    for route in ["signed", "package"] {
+      for phase in ["downloading", "ready", "installing"] {
+        assert!(protected_phase(&json!({"route":route,"phase":phase})));
       }
-      tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    let state = snapshot(&app);
-    let signed = state["route"] == "signed";
-    let ready = state["phase"] == "ready";
-    let message = if ready {
-      if signed {
-        "更新已通过签名验证，重启应用后完成安装。".into()
-      } else {
-        format!("安装包已通过 SHA256 校验。请打开下载目录，运行安装包或解压便携包，然后重新启动应用。\n{}", state["path"].as_str().unwrap_or(""))
-      }
-    } else {
-      state["error"]
-        .as_str()
-        .unwrap_or("下载未完成，请重新检查并下载。")
-        .into()
-    };
-    let handle = app.clone();
-    let selected = tauri::async_runtime::spawn_blocking(move || {
-      let buttons = if ready {
-        MessageDialogButtons::OkCancelCustom(
-          if signed {
-            "重启并安装".into()
-          } else {
-            "打开下载目录".into()
-          },
-          "稍后".into(),
-        )
-      } else {
-        MessageDialogButtons::OkCustom("关闭".into())
-      };
-      handle
-        .dialog()
-        .message(message)
-        .title("应用更新")
-        .buttons(buttons)
-        .blocking_show()
-    })
-    .await
-    .unwrap_or(false);
-    if ready && selected {
-      if signed {
-        let result = command(app.clone(), "install".into(), None)
-          .await
-          .unwrap_or_default();
-        if result["phase"] == "failed" {
-          let message = result["error"]
-            .as_str()
-            .unwrap_or("安装未完成，请重新检查更新。")
-            .to_string();
-          app
-            .dialog()
-            .message(message)
-            .title("更新未完成")
-            .show(|_| {});
-        }
-      } else if let Some(path) = state["path"]
-        .as_str()
-        .and_then(|p| std::path::Path::new(p).parent())
-      {
-        use tauri_plugin_opener::OpenerExt;
-        if app
-          .opener()
-          .open_path(path.to_string_lossy().as_ref(), None::<&str>)
-          .is_err()
-        {
-          app
-            .dialog()
-            .message(format!(
-              "下载目录未能打开，请在文件管理器中打开：{}",
-              path.display()
-            ))
-            .title("应用更新")
-            .show(|_| {});
-        }
+      for phase in ["failed", "current", "available", "idle"] {
+        assert!(!protected_phase(&json!({"route":route,"phase":phase})));
       }
     }
-  });
+  }
+  #[test]
+  fn 路线切换清除旧暂存而重复托盘检查保留() {
+    let service = OnlineUpdate::default();
+    for route in ["signed", "package"] {
+      *service.state.lock().unwrap() = json!({"phase":"ready","route":route});
+      *service.bytes.lock().unwrap() = Some(vec![1, 2, 3]);
+      assert!(!service.prepare_check());
+      assert_eq!(*service.bytes.lock().unwrap(), Some(vec![1, 2, 3]));
+      assert_eq!(service.state.lock().unwrap()["route"], route);
+      *service.state.lock().unwrap() = json!({"phase":"failed","route":route});
+      assert!(service.prepare_check());
+      assert!(service.bytes.lock().unwrap().is_none());
+      assert_eq!(service.state.lock().unwrap()["route"], "package");
+    }
+  }
+  #[test]
+  fn 同时操作只能有一个拥有者() {
+    let busy = AtomicBool::new(false);
+    assert!(try_begin(&busy));
+    assert!(!try_begin(&busy));
+    busy.store(false, Ordering::SeqCst);
+    assert!(try_begin(&busy));
+    let busy = std::sync::Arc::new(AtomicBool::new(false));
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+    let threads: Vec<_> = (0..8).map(|_| {
+      let busy = busy.clone();
+      let barrier = barrier.clone();
+      std::thread::spawn(move || { barrier.wait(); usize::from(try_begin(&busy)) })
+    }).collect();
+    assert_eq!(threads.into_iter().map(|thread| thread.join().unwrap()).sum::<usize>(), 1);
+  }
+  #[test]
+  fn 安装屏障拒绝仍可直接安装而真实失败需重新下载() {
+    let service = OnlineUpdate::default();
+    *service.state.lock().unwrap() = json!({"phase":"ready","route":"signed","candidate":{"version":"1.2.0"}});
+    *service.bytes.lock().unwrap() = Some(vec![1, 2, 3]);
+    let candidate = service.state.lock().unwrap()["candidate"].clone();
+    service.record_failure("仍有未保存内容".into(), true);
+    assert_eq!(service.state.lock().unwrap()["phase"], "ready");
+    assert_eq!(service.state.lock().unwrap()["candidate"], candidate);
+    assert_eq!(*service.bytes.lock().unwrap(), Some(vec![1, 2, 3]));
+    assert!(!service.prepare_check());
+    *service.state.lock().unwrap() = json!({"phase":"installing","route":"signed"});
+    service.record_failure("安装失败".into(), true);
+    assert_eq!(service.state.lock().unwrap()["phase"], "failed");
+    assert!(service.bytes.lock().unwrap().is_none());
+    assert!(service.prepare_check());
+  }
 }

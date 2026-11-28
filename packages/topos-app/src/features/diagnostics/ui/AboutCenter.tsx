@@ -1,3 +1,4 @@
+import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
 import { useEffect, useState } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
 import { BrandRepositoryLink } from './BrandRepositoryLink.js';
@@ -46,7 +47,8 @@ function useNativeVersion() {
 export function AboutCenter(props: SystemPageProps) {
   const state = useSystemResource<AboutInfo>('about.read', {}, props.visible);
   const nativeVersion = useNativeVersion();
-  const update = useOnlineUpdate(props.visible);
+  const [updateAdapter] = useState(desktopUpdateAdapter);
+  const update = useOnlineUpdate(props.visible, updateAdapter);
   const [dialog, setDialog] = useState<AboutDialog>();
   const version = state.data?.appVersion ?? nativeVersion;
   const desktop = desktopOpenerOf(window) !== undefined;

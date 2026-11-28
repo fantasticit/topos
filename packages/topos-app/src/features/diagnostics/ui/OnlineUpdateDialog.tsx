@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Progress } from 'antd';
+import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
 import { openDirectory } from '@/platform/desktop/desktop-system.js';
 import { SystemDialog } from './SystemPrimitives.js';
 import { updateProgress, updateStatus, type OnlineUpdateState } from '../model/online-update.js';
@@ -32,6 +33,21 @@ export function OnlineUpdateDialog({
       onClose={onClose}
       actions={
         <>
+          {state.phase === 'failed' && state.releasePage ? (
+            <Button
+              href={state.releasePage}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                if (desktopOpenerOf(window)) {
+                  event.preventDefault();
+                  void openExternalLink(window, state.releasePage!);
+                }
+              }}
+            >
+              打开发布页
+            </Button>
+          ) : null}
           {!busy && state.phase !== 'available' && state.phase !== 'ready' ? (
             <Button onClick={() => void execute('check')}>重新检查</Button>
           ) : null}
@@ -54,6 +70,9 @@ export function OnlineUpdateDialog({
       }
     >
       <div role={state.phase === 'failed' ? 'alert' : 'status'}>{updateStatus(state)}</div>
+      {state.phase === 'ready' && state.error ? (
+        <p role="alert">{state.error}已下载的更新将保留，处理后可再次安装。</p>
+      ) : null}
       <DownloadProgress state={state} />
       {state.candidate ? (
         <div className={styles.notes} role="region" aria-label="更新说明" tabIndex={0}>

@@ -42,7 +42,7 @@ export async function readBundledWallpaper(id: string, previewOnly = false) {
 export async function bundledWallpapers() {
   return Promise.all(
     WALLPAPERS.map(async (item) => {
-      const value = await readBundledWallpaper(`bundled:${item.id}`);
+      const value = await readBundledWallpaper(`bundled:${item.id}`, true);
       return {
         id: value.id,
         title: value.title,

@@ -1,3 +1,4 @@
+import { UpdateFailure } from './failure.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,13 +12,30 @@ export async function releaseResponse(fetcher: ReleaseFetch, url: string, timeou
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Topos-Desktop' },
     });
   } catch {
-    throw new Error('无法连接更新服务器，请检查网络后点击「重新检查」。');
+    throw new UpdateFailure('network', '无法连接更新服务器，请检查网络后点击「重新检查」。');
   }
-  if (response.status === 403 || response.status === 429) {
-    throw new Error('GitHub 请求受限，请稍后点击「重新检查」。');
+  if (
+    response.status === 429 ||
+    (response.status === 403 &&
+      (response.headers.get('x-ratelimit-remaining') === '0' ||
+        response.headers.has('retry-after')))
+  ) {
+    throw new UpdateFailure(
+      'rate-limit',
+      '发布服务请求次数已达上限，请稍后重新检查，或打开发布页手动下载。',
+    );
+  }
+  if (response.status === 404 || response.status === 403) {
+    throw new UpdateFailure(
+      'source-unavailable',
+      '无法访问发布源。请确认发布仓库可公开访问，或联系管理员。',
+    );
   }
   if (!response.ok) {
-    throw new Error(`更新请求未完成（HTTP ${response.status}），请检查网络后重试。`);
+    throw new UpdateFailure(
+      'source-unavailable',
+      '发布源暂不可用，请稍后重新检查，或打开发布页手动下载。',
+    );
   }
   return response;
 }
@@ -92,7 +110,10 @@ export async function downloadRelease(
       await reader.cancel();
     }
     if (received !== asset.size || hash.digest('hex') !== expected) {
-      throw new Error('安装包 SHA256 校验失败，文件已丢弃。请重新检查并下载。');
+      throw new UpdateFailure(
+        'verification',
+        '安装包 SHA256 校验失败，文件已丢弃。请重新检查并下载。',
+      );
     }
     await file.sync();
     await file.close();

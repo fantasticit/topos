@@ -16,6 +16,8 @@ async function fixture(
     | 'checksum'
     | 'rate'
     | 'rate429'
+    | 'private'
+    | 'forbidden'
     | 'network'
     | 'current'
     | 'no-asset'
@@ -39,7 +41,13 @@ async function fixture(
         throw new Error('连接不可用');
       }
       if (mode === 'rate' || mode === 'rate429') {
-        return new Response('', { status: mode === 'rate' ? 403 : 429 });
+        return new Response('', {
+          status: mode === 'rate' ? 403 : 429,
+          headers: { 'x-ratelimit-remaining': '0' },
+        });
+      }
+      if (mode === 'private' || mode === 'forbidden') {
+        return new Response('', { status: mode === 'private' ? 404 : 403 });
       }
       if (url.includes('api.github.com')) {
         return Response.json([
@@ -129,4 +137,61 @@ describe('在线更新真实下载与恢复', () => {
       expect(await readdir(directory)).toEqual([]);
     },
   );
+});
+
+it.each([
+  ['private', 'source-unavailable'],
+  ['forbidden', 'source-unavailable'],
+  ['rate', 'rate-limit'],
+  ['rate429', 'rate-limit'],
+  ['network', 'network'],
+  ['no-asset', 'no-platform-asset'],
+] as const)('失败分类可供界面选择恢复动作：%s', async (mode, code) => {
+  const { service } = await fixture(mode);
+  service.check(false);
+  const state = await service.settled();
+  expect(state.errorCode).toBe(code);
+  expect(state.releasePage).toBe('https://github.com/a/b/releases');
+});
+it('托盘重复检查保留已验证下载，不再次请求发行源', async () => {
+  const { service, requests } = await fixture();
+  service.check(false);
+  await service.settled();
+  service.download();
+  const ready = await service.settled();
+  expect(service.check(false)).toEqual(ready);
+  expect(requests).toHaveLength(3);
+});
+
+it('独立公开发行仓库接管检查和发布页，源码地址保持独立', async () => {
+  const requests: string[] = [];
+  const service = createReleaseUpdateService({
+    repositoryUrl: 'https://github.com/a/source',
+    releaseRepository: 'https://github.com/a/public',
+    version: '1.0.0',
+    platform: 'darwin',
+    arch: 'arm64',
+    downloadDirectory: '/tmp',
+    fetch: async (url) => {
+      requests.push(url);
+      return new Response('', { status: 404 });
+    },
+  });
+  service.check(false);
+  const state = await service.settled();
+  expect(requests).toEqual(['https://api.github.com/repos/a/public/releases/latest']);
+  expect(state.releasePage).toBe('https://github.com/a/public/releases');
+});
+
+it('服务保留分类错误的原因，不被文件系统错误分支覆盖', async () => {
+  const { releaseResponse } = await import('@/updates/download.js');
+  const reason = await releaseResponse(
+    async () => new Response('', { status: 404 }),
+    'https://github.com/a/b',
+  ).catch((error: unknown) => error);
+  const { service } = await fixture('private');
+  service.check(false);
+  const state = await service.settled();
+  // 验证错误跨服务边界原样传递，不绑定任何具体文案。
+  expect(state.error).toBe((reason as Error).message);
 });

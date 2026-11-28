@@ -1,5 +1,8 @@
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import {
+  pluginSettingsPanesOf,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/index.js';
 import type { SettingsPageContext } from './settings-registry.js';
 import type { SettingsNavItem } from './settings-nav.js';
 
@@ -13,6 +16,11 @@ export function PluginSettingsDirectory(props: {
       (surface) => surface.slot === 'settings' && surface.settingsPlacement !== 'diagnostics',
     ),
   );
+  const configurable = new Set(
+    pluginSettingsPanesOf(
+      props.catalog.filter((plugin) => plugin.state === 'active' || plugin.state === 'degraded'),
+    ).map((pane) => pane.surface.pluginId),
+  );
   return (
     <SettingsGroup title="插件设置" description="选择插件以管理其提供的设置。">
       {plugins.length === 0 ? (
@@ -24,7 +32,11 @@ export function PluginSettingsDirectory(props: {
             title={plugin.capability.title}
             description={plugin.capability.description}
           >
-            <ActionButton onClick={() => props.configure(plugin.id)}>设置</ActionButton>
+            {configurable.has(plugin.id) ? (
+              <ActionButton onClick={() => props.configure(plugin.id)}>设置</ActionButton>
+            ) : (
+              <span role="status">已停用</span>
+            )}
           </SettingsRow>
         ))
       )}
