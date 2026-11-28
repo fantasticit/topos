@@ -1,3 +1,4 @@
+import { useWallpaperVisibilityLimit } from '@topos/ui/shared/theme/use-wallpaper-contrast.js';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { BackgroundResource } from '../model/background-resource.js';
@@ -34,11 +35,18 @@ export function BackgroundMedia(props: {
   const media = props.resource;
   const reducedMotion = systemMotion || props.appearance.motion === 'reduce';
   const reducedTransparency = systemTransparency;
+  const limit = useWallpaperVisibilityLimit(
+    media?.kind === 'video' ? media.poster : media?.src,
+    props.appearance.scheme,
+    media?.contrastMode === 'average',
+  );
   const composition = resolveBackgroundComposition({
-    visibility:
+    visibility: Math.min(
+      limit,
       (props.appearance.scheme === 'dark'
         ? (media?.darkVisibility ?? media?.visibility)
         : media?.visibility) ?? 0,
+    ),
     blur: media?.blur ?? 0,
     reduceMotion: reducedMotion,
     reduceTransparency: reducedTransparency,

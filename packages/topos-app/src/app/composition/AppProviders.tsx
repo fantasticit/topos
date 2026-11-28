@@ -8,7 +8,11 @@ import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { antdTheme } from '@/shared/theme/antd-theme.js';
+import {
+  useSurfaceAntdTheme,
+  themePopupContainer,
+} from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import type { antdTheme } from '@/shared/theme/antd-theme.js';
 import { brandIconMapOf, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
@@ -96,13 +100,15 @@ export function AppProviders(props: {
     () => folderPickerOf(window, pick, { onFailure: 'throw' }),
     [pick],
   );
-  const theme = useMemo(
-    () => antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface),
-    [props.scheme, props.typeSize, props.wallpaper, props.surface],
-  );
+  const theme = useSurfaceAntdTheme(props.scheme, props.typeSize, props.surface, props.wallpaper);
   return (
     <ExternalLinkProvider open={openLink}>
-      <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
+      <ConfigProvider
+        getPopupContainer={themePopupContainer}
+        locale={zhCN}
+        theme={theme}
+        button={BUTTON_CONFIG}
+      >
         {/*
          * **命令式浮层的 holder 挂在这里**，紧贴 `ConfigProvider` 之内。
          *

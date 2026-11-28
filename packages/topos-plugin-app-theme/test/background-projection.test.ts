@@ -57,7 +57,11 @@ it('大视频只投影真实封面，避免超过控制消息上限而断开整�
     const asset = await owner.library.import(source(), '大视频', { posterBytes: poster });
     await owner.library.select(asset.id, 'dynamic');
     const projection = await readBackgroundProjection(context);
-    expect(projection[0]).toMatchObject({ kind: 'image', playback: 'static' });
+    expect(projection[0]).toMatchObject({
+      kind: 'image',
+      playback: 'static',
+      contrastMode: 'average',
+    });
     expect(projection[0]?.src?.startsWith('data:image/png;base64,')).toBe(true);
     expect(JSON.stringify(projection).length).toBeLessThan(32 * 1024 * 1024);
   } finally {

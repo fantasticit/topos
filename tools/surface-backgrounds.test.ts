@@ -1,6 +1,10 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { opaqueCardBackgrounds, scanSurfaceBackgrounds } from './check-surface-backgrounds.mjs';
+import {
+  opaqueCardBackgrounds,
+  scanSurfaceBackgrounds,
+  unmanagedSurfaceBorders,
+} from './check-surface-backgrounds.mjs';
 
 test('卡片审计拒绝旧实底和直接颜色，保留公开角色与状态标记', () => {
   const broken =
@@ -31,6 +35,21 @@ test('控件和卡片拒绝自定义 tint 与背景模糊，浮层和媒体内�
   assert.equal(
     opaqueCardBackgrounds(
       '.dialog {background: var(--surface-overlay); backdrop-filter: none} .thumbnail {background: var(--preview-fill)} .input {background: var(--surface-control)} .row:hover {background: var(--surface-row-hover)}',
+    ).length,
+    0,
+  );
+});
+
+test('边框拒绝文字通道和 currentColor，接受分隔与边框角色', () => {
+  assert.equal(
+    unmanagedSurfaceBorders(
+      '.query {border-bottom: 1px solid currentColor} .field {border-color: hsl(var(--foreground))}',
+    ).length,
+    2,
+  );
+  assert.equal(
+    unmanagedSurfaceBorders(
+      '.query {border-bottom: 1px solid var(--surface-divider)} .field {border-color: var(--surface-border)}',
     ).length,
     0,
   );

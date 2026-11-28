@@ -1,3 +1,4 @@
+import { WallpaperVisibility } from './WallpaperVisibility.js';
 import { SelectionCheck } from './SelectionCheck.js';
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
 import './media-settings.css';
@@ -189,6 +190,14 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                   MiB。仅保存在当前电脑；视频以静态封面预览。
                 </p>
               </div>
+              {value.selectedId ? (
+                <WallpaperVisibility
+                  key={value.selectedId}
+                  value={value}
+                  client={props.client}
+                  onChange={(composition) => change('theme.media.configure', { composition })}
+                />
+              ) : null}
               {selected?.video ? (
                 <SettingsRow
                   title="动态壁纸"

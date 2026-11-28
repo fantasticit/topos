@@ -463,7 +463,7 @@
 }
 
 .inspectorTabs button[aria-selected='true'] {
-  border-color: hsl(var(--foreground) / 0.08);
+  border-color: var(--surface-border);
   background: var(--surface-row-selected);
   color: hsl(var(--foreground));
   font-weight: 600;

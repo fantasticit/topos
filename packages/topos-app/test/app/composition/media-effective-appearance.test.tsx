@@ -11,6 +11,7 @@ import {
 import { BackgroundMedia } from '@/features/preferences/ui/BackgroundMedia.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { surfaceOf, designRolesOf } from '@/shared/theme/theme.js';
+import { wallpaperVisibilityLimit } from '@topos/ui/shared/theme/wallpaper-contrast.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import { setBackgroundContribution } from '@/shared/theme/background-contribution.js';
 
@@ -87,6 +88,9 @@ it('系统偏好覆盖遗留配色，媒体挂载后默认色板、antd 与选�
     expect(selected?.getAttribute('data-active')).toBe('true');
     expect(root.dataset.themeSource).toBe('system');
     expect(root.dataset.backgroundContribution).toBe('on');
+    expect(Number(root.style.getPropertyValue('--background-visibility'))).toBe(
+      wallpaperVisibilityLimit(scheme) / 100,
+    );
     expect(result.current.theme?.algorithm).toBe(
       scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
     );

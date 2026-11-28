@@ -1,3 +1,4 @@
+import { themePopupContainer } from '../theme/theme-popup-container.js';
 import { Drawer, Modal } from 'antd';
 import { useId, type ComponentProps } from 'react';
 
@@ -20,6 +21,7 @@ export function AppModal(props: ComponentProps<typeof Modal>) {
       okText="确定"
       cancelText="取消"
       {...props}
+      getContainer={props.getContainer ?? themePopupContainer}
       rootClassName={[props.rootClassName, owner].filter(Boolean).join(' ')}
       afterOpenChange={(open) => {
         if (open) {
@@ -50,7 +52,7 @@ function focusModalContent(root: Element | undefined): void {
 
 export function AppDrawer(props: ComponentProps<typeof Drawer>) {
   useOpenOverlay(props.open === true);
-  return <Drawer {...props} />;
+  return <Drawer {...props} getContainer={props.getContainer ?? themePopupContainer} />;
 }
 
 /**

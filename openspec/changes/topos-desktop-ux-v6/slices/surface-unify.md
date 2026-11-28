@@ -122,3 +122,55 @@
 4. 轨迹包存量测试 1 项失败，不属于本片实现；提交/合并由指挥处理。
 
 最终冻结源码后的 Sumi：`PASS check#r20261128093649990-8a5baa tier=delta`，无 next；`git diff --check` 通过，R17 再次扫描 222 CSS、0 违规。最终测试/格式修订后的 `@topos/tools lint`、相关 Prettier 检查与修改样式 ESLint 均通过。此处仅追加验证回执，未再修改源码。
+
+## 追加 129–131 与指挥纠正（2026-11-28，覆盖首轮未完成项）
+
+本轮从已合入 R18 的 `5d8b383aa` 开始，boundary confirm 成功，重新查询 task/context。事前看过用户129/130/131图，先在 design.md 记录追加裁决，再实现；壁纸滑块沿用设计包亮暗070的既有结构，在同一设置组增加上限说明。使用 systematic-debugging、impeccable、vercel-react-best-practices 与 verification-before-completion。未提交，未新增依赖或改 lockfile。
+
+### 根因与实现
+
+1. **129 浮层主题**：主 `AppProviders` 的纯 useMemo 在 React 渲染期读取 `getComputedStyle`，而根主题由随后 layout effect 提交，能复现“新 scheme + 旧 CSS 色值”的混合配置。现在主根也订阅根主题提交，复用公开 `useSurfaceAntdTheme`；配色不匹配时禁止读旧文档色值，提交后再解析当前角色。Surface Provider 快照包含根 inline 样式与减少透明标记，避免同 scheme 的表面覆盖被漏掉。React portal 保持 Provider，弹出组件统一取所属文档 body；AppModal/AppDrawer 显式配置同一 getContainer，主根与隔离根的 ConfigProvider 提供同一 getPopupContainer。主根已有 AppStatics 承接 Message/Notification/命令式确认，未引入脱离上下文的静态调用。Modal/Drawer/Popover/Dropdown/Select仍用高不透明 overlay，输入用 control，Tooltip 保留已有反色高对比语义。没有把截图假设当作唯一实机根因。
+2. **130 命令分隔线**：直接发现 `.query:focus-within` 把底边换成 focus-accent；改用新公共 `--surface-divider`，与筛选行、底部栏同源。亮黑8% / 暗白8%，焦点不改变分隔线；输入自身不叠 outline/shadow。全仓 CSS 的边框/分隔线直接引用 foreground/currentColor 已迁到 border 角色，focus 保留独立语义；R17 加入文字通道边框扫描，223 CSS、0违规。内容图标的 SVG stroke/currentColor 不属于边框，没有误改。
+3. **131 侧栏稳定**：平台通用 SidebarSections 的初始 data 是 null，重挂载时没有占位或跨挂载缓存。新增 WeakMap 按连接隔离缓存，再按工作区、owner、surface和读取方法分区；有缓存立即显示并后台刷新。读取依赖不再跟随每次现造的 surface 对象，普通路由选择不重复读取或替换节点。key 只有工作区和贡献身份，本来就不含 route，保留该隔离边界；真正重挂载也先消费对应缓存。连接改变即隐藏旧连接内容，晚到结果有清理保护。首次骨架与真实卡片使用**同一个 itemRow 类，height/min-height均64px**；首次失败在相同高度槽反馈，有数据时错误留在原卡片。选中/hover只画外层行，内部按钮透明规则提高到足以覆盖 antd 状态选择器的特异度，避免外矩形加内胶囊。
+4. **协议纠正**：首轮把测试失败称作“存量”不准确。R15b为可选 `conversationMenu` 增加协议次版本1.12，旧字段仍保留、没有主版本断代；`manifest.ts:assertProtocolCoversDeclares` 明确拒绝“声明该字段但低于1.12”。轨迹 owner 使用该声明，所以精确期望更新到1.12；断言未放宽，2用例通过。
+5. **R18 衔接**：保留技能抽屉固定头部/独立滚动正文/底部操作的三段结构、设置滚动布局与供应商 logo；不重写这些实现。浮层根继续 overlay，抽屉内选择块消费 control，内部技能卡仍消费 card。技能详情与阅读导航9用例通过。
+
+### 可见度裁决与真实接线
+
+普通卡片单独计算的上限是亮52%/暗45%；为了保护悬停、选中行上的正文，最终按四类表面共同最差值计算。五张实际2560×1600资源全图逐像素求最大合格整数百分比：
+
+| 壁纸        | 模式  | 单张最大整数 | 统一上限 | 统一上限处最差正文比值 |
+| ----------- | ----- | ------------ | -------- | ---------------------- |
+| morning     | light | 47%          | 46%      | 4.7348:1               |
+| morning     | dark  | 37%          | 37%      | 4.6404:1               |
+| moon-forest | light | 46%          | 46%      | 4.5650:1               |
+| moon-forest | dark  | 37%          | 37%      | 4.6404:1               |
+| afternoon   | light | 46%          | 46%      | 4.6151:1               |
+| afternoon   | dark  | 37%          | 37%      | 4.6404:1               |
+| dusk        | light | 46%          | 46%      | 4.6377:1               |
+| dusk        | dark  | 38%          | 37%      | 4.6705:1               |
+| rain        | light | 46%          | 46%      | 4.5821:1               |
+| rain        | dark  | 38%          | 37%      | 4.6549:1               |
+
+因此统一上限为 **亮46%、暗37%**，最低分别为 **4.5650:1、4.6404:1**。上调一档时至少一张不满足4.5:1，故这是包含选中/悬停保护后的最大整数档。复算脚本与逐图结果：[visibility-limits.py](../assets/surface-unify/visibility-limits.py)、[visibility-limits.json](../assets/surface-unify/visibility-limits.json)。算法与现有媒体层一次sRGB alpha合成对应；没有加厚卡片背景，也没有修改用户已保存的原始选择。
+
+共享数学与浏览器采样入口在 `@topos/ui/shared/theme/wallpaper-contrast` / `use-wallpaper-contrast`。自定义图片按有界256×256平均sRGB计算（透明像素先合成到对应主题底），再以WCAG公式搜索最大整数档；图片载入、切换、解码失败时先用上述保守上限，异步结果只作用于当前图片和当前配色。平均色工况不承诺自定义图片每个局部像素都达到4.5:1，自定义配色需真机复核实际墨色。
+
+外观 owner 的 WallpaperVisibility 用 Slider显示真实上限，键盘提交经 `theme.media.configure` 保存当前配色对应值，并显示「为保证文字清晰，可见度已限制在 xx%」。BackgroundMedia也调用同一个数学入口，在真实合成入口夹紧已有高设置，避免只限制滑块。自定义视频按静态封面分析，未知资源保守回退。新增 `appearance.background` 投影的可选中性字段 `contrastMode: 'average'`：owner提供策略，平台不认识内置资源的身份；旧资源缺字段时按保守上限读取，未知策略拒收。没有新增RPC方法或协议主版本变化。
+
+### 本轮验证与区分力
+
+- UI主题回归先红：新 scheme 仍读取旧文档值的用例1项失败；修复后 `pnpm --filter @topos/ui exec vitest run test/shared/theme/surface-config-provider.test.ts test/shared/theme/wallpaper-contrast.test.ts` **7通过**。真实 AppModal portal 内的根类与输入角色随亮暗切换，不断言颜色字面量；数学用例验证上限达标且下一整数不达标。
+- 侧栏回归先红：首次没有占位；修复后 `pnpm --filter @topos/app exec vitest run test/app/composition/sidebar-sections.test.tsx` **8通过**，覆盖缓存重挂载、节点不替换/不出现占位、占位与卡片同高度结构、连接和工作区隔离、晚到结果与失败重试。
+- `pnpm --filter @topos/app exec vitest run test/app/composition/media-effective-appearance.test.tsx test/shared/theme/hotfix-wallpaper.test.ts test/features/preferences/model/background-resource.test.ts` **8通过**（2+3+3）；另跑 `test/app/composition/effective-appearance.test.tsx` **6通过**。
+- `pnpm --filter @topos/plugin-app-theme exec vitest run test/surface/appearance-choice.test.tsx test/background-projection.test.ts` **4通过**；包含真实 Slider End键提交上限到 configure 端口、资源平均策略投影。
+- `pnpm --filter @topos/plugin-trajectory exec vitest run test/package/standalone-surface.test.ts` **2通过**。
+- `pnpm --filter @topos/plugin-skill exec vitest run test/surface/hub-detail.test.tsx test/surface/reader-navigation.test.tsx` **9通过**。
+- `pnpm --filter @topos/tools exec vitest run --root .. tools/surface-backgrounds.test.ts` **4通过**；新增边框通道反例；命令分隔线用例曾检出底部栏仍使用另一角色，修正后通过。
+- 变异：将 BackgroundMedia的Math.min改成Math.max，真实合成用例1项变红（期望0.37却得到1）；逐字节恢复，SHA-256前后均 `65b31444747063b139ba0a9d0b5fe193e91a529cd2e746ca130cb049a613c0c7`；恢复后相关用例通过。
+- 受影响的 `@topos/app`、`@topos/ui`、`@topos/plugin-app-theme`、`@topos/plugin-automation`、`@topos/plugin-team`、`@topos/plugin-trajectory` 分别运行 typecheck/lint；`@topos/tools` lint与审计用例通过。中间复杂度/curly错误已修正，没有放宽规则。
+- `pnpm --filter @topos/ui build` 通过，用于更新共享入口的本机跨包构建产物。未跑全仓测试。Sumi最终简报在本节末追加。
+
+真机仍待验：129实际添加模型来源弹窗在亮暗切换及保持打开时的计算样式；130聚焦前后边线；131进入伙伴对话时的真实布局；五张壁纸×亮暗在最终上限的实际字形对比度、自定义图片解码与滑块提示，以及系统减少透明。沿用首轮已记录的沙箱浏览器/端口限制，没有冒充截图验收。
+
+本轮冻结源码后的最终结果：`PASS check#r20261128103927073-c7a1df tier=delta`，边界已确认，无 next；5条均为 info 级既有 protected-paths 提示。本轮未修改这些清单/control文件。最终 `git diff --check` 通过；逐图 JSON 再校验10组最大档均达标、下一整数均失败、统一档取五图最小值。此处仅追加检查结果，未再改源码。真机点按上节交指挥复核。

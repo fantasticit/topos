@@ -306,3 +306,67 @@ it('会话卡片准备目标后经统一导航进入会话，失败可重试且�
     params: { id: 'row-a', workspaceId: 'w1' },
   });
 });
+
+it('导航重挂载优先显示同一作用域缓存，首次占位与卡片共用高度结构', async () => {
+  let resolve: (value: unknown) => void = () => undefined;
+  const call = vi.fn(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const bridge = { call } as unknown as HostBridge;
+  const content = () => (
+    <SidebarSectionsProvider
+      catalog={catalog}
+      bridge={bridge}
+      workspaceId="stable"
+      onOpen={() => undefined}
+    >
+      <Harness />
+    </SidebarSectionsProvider>
+  );
+  const first = render(content());
+  const placeholder = first.container.querySelector('[data-sidebar-placeholder]');
+  expect(placeholder).not.toBeNull();
+  const rowClass = placeholder?.className;
+  await act(async () =>
+    resolve({ items: [{ key: 'stable-row', title: '条目', input: {} }], actions: [] }),
+  );
+  const row = first.container.querySelector('[data-sidebar-row]');
+  expect(row?.classList.contains(rowClass!)).toBe(true);
+  fireEvent.click(first.container.querySelector('[data-sidebar-item]')!);
+  expect(first.container.querySelector('[data-sidebar-row]')).toBe(row);
+  expect(call).toHaveBeenCalledTimes(1);
+  first.unmount();
+  const second = render(content());
+  expect(second.container.querySelector('[data-sidebar-placeholder]')).toBeNull();
+  expect(second.container.querySelector('[data-sidebar-row]')?.classList.contains(rowClass!)).toBe(
+    true,
+  );
+});
+
+it('连接身份变化不显示旧连接缓存，旧请求也不能回填', async () => {
+  const oldBridge = {
+    call: vi.fn(async () => ({
+      items: [{ key: 'private-row', title: '条目', input: {} }],
+      actions: [],
+    })),
+  } as unknown as HostBridge;
+  const renderSection = (bridge: HostBridge) => (
+    <SidebarSectionsProvider
+      catalog={catalog}
+      bridge={bridge}
+      workspaceId="isolated"
+      onOpen={() => undefined}
+    >
+      <Harness />
+    </SidebarSectionsProvider>
+  );
+  const view = render(renderSection(oldBridge));
+  await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
+  const nextBridge = { call: () => new Promise(() => undefined) } as unknown as HostBridge;
+  view.rerender(renderSection(nextBridge));
+  expect(view.container.querySelector('[data-sidebar-item]')).toBeNull();
+  expect(view.container.querySelector('[data-sidebar-placeholder]')).not.toBeNull();
+});

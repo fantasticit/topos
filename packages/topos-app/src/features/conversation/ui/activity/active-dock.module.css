@@ -339,8 +339,8 @@
   flex-shrink: 0;
   width: 12px;
   height: 9px;
-  border-left: 1px solid hsl(var(--foreground) / 0.25);
-  border-bottom: 1px solid hsl(var(--foreground) / 0.25);
+  border-left: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--surface-border);
   border-bottom-left-radius: 3px;
 }
 
@@ -350,7 +350,7 @@
   left: 3px;
   right: 0;
   bottom: 3px;
-  border-bottom: 1px solid hsl(var(--foreground) / 0.25);
+  border-bottom: 1px solid var(--surface-border);
 }
 
 /*

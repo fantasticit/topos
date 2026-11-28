@@ -51,7 +51,7 @@ button.face {
 }
 
 .card button.face:global(.ant-btn):not(:disabled):hover {
-  border-color: hsl(var(--foreground) / 0.42);
+  border-color: var(--surface-border);
   background: var(--surface-card);
   color: hsl(var(--foreground));
 }

@@ -3,7 +3,7 @@ import { SidebarSectionItem } from './SidebarSectionItem.js';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Dropdown } from 'antd';
 import { Ellipsis, Plus } from '@topos/ui/icons.js';
-import { parseSidebarSection, type PluginSidebarSectionData } from '@topos/plugin-contract';
+import { useSidebarSectionData } from './use-sidebar-section-data.js';
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
@@ -113,7 +113,6 @@ function SidebarSection(props: {
     input: Readonly<Record<string, unknown>>;
     title: string;
   }>();
-  const [data, setData] = useState<PluginSidebarSectionData | null>(null);
   const [openError, setOpenError] = useState<{ id: string; message: string }>();
   const [opening, setOpening] = useState<string>();
   const mounted = useRef(true);
@@ -160,45 +159,15 @@ function SidebarSection(props: {
       }
     }
   };
-  const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let current = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const read = async () => {
-      try {
-        if (props.bridge === undefined || !props.workspaceId) {
-          return;
-        }
-        const value = await props.bridge.call('plugin.call', {
-          pluginId: props.surface.pluginId,
-          method: props.surface.sidebarSection!.method,
-          params: { workspaceId: props.workspaceId },
-        });
-        const parsed = parseSidebarSection(value);
-        if (parsed === null) {
-          throw new Error();
-        }
-        if (current) {
-          setData(parsed);
-          setFailed(false);
-        }
-      } catch {
-        if (current) {
-          setFailed(true);
-        }
-      } finally {
-        if (current) {
-          timer = setTimeout(() => void read(), 3000);
-        }
-      }
-    };
-    void read();
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [props.bridge, props.workspaceId, props.surface, retry]);
+  const { data, failed } = useSidebarSectionData(
+    props.bridge,
+    props.workspaceId,
+    props.surface.pluginId,
+    props.surface.id,
+    props.surface.sidebarSection!.method,
+    retry,
+  );
   return (
     <section
       className={styles.section}
@@ -242,10 +211,22 @@ function SidebarSection(props: {
         </div>
       </header>
       {props.workspaceId ? null : <p>请先选择工作区</p>}
+      {!data && !failed && props.workspaceId ? (
+        <div
+          className={styles.itemRow}
+          data-sidebar-placeholder
+          role="status"
+          aria-label="正在读取列表"
+        >
+          <span className={styles.skeleton} aria-hidden />
+        </div>
+      ) : null}
       {failed && !data?.items.length ? (
-        <Button type="text" onClick={() => setRetry((value) => value + 1)}>
-          暂时无法读取，重试
-        </Button>
+        <div className={styles.itemRow} role="alert">
+          <Button type="text" onClick={() => setRetry((value) => value + 1)}>
+            暂时无法读取，重试
+          </Button>
+        </div>
       ) : null}
       {data?.items.map((item) => (
         <SidebarSectionItem

@@ -226,7 +226,7 @@
  * 选择器要写到 antd 那一长串：它的悬停规则特异性更高，会把描边改回透明。
  */
 .hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover) {
-  border-color: hsl(var(--foreground) / 0.45);
+  border-color: var(--surface-border);
   background: var(--surface-row-hover);
 }
 

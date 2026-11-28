@@ -13,7 +13,9 @@ export function antdTheme(
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const baseRoles = surface.designRoles ?? designRolesOf(scheme);
   const style =
-    typeof document === 'undefined' ? undefined : getComputedStyle(document.documentElement);
+    typeof document === 'undefined' || document.documentElement.dataset['scheme'] !== scheme
+      ? undefined
+      : getComputedStyle(document.documentElement);
   const resolved = (name: string, fallback: string) =>
     style?.getPropertyValue(name).trim() || fallback;
   const roles = {

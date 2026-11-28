@@ -42,6 +42,22 @@ export function opaqueCardBackgrounds(css) {
   return findings;
 }
 
+/** 分隔线和控件边框必须通过专用角色，不借用文字颜色。 */
+export function unmanagedSurfaceBorders(css) {
+  const findings = [];
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const rule of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const declaration of rule[2].matchAll(/(?:^|;)\s*border[\w-]*\s*:\s*([^;{}]+)/g)) {
+      if (
+        /currentColor|var\(--(?:foreground|surface-foreground|text-primary)\)/i.test(declaration[1])
+      ) {
+        findings.push({ selector: rule[1].trim(), value: declaration[1].trim() });
+      }
+    }
+  }
+  return findings;
+}
+
 async function cssFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   const nested = await Promise.all(
@@ -73,7 +89,8 @@ export async function scanSurfaceBackgrounds(
   for (const file of files.filter(
     (one) => !one.includes('/shared/theme/') && !one.includes('/illustrated/'),
   )) {
-    for (const result of opaqueCardBackgrounds(await readFile(file, 'utf8'))) {
+    const css = await readFile(file, 'utf8');
+    for (const result of [...opaqueCardBackgrounds(css), ...unmanagedSurfaceBorders(css)]) {
       findings.push({ file: path.relative(root, file), ...result });
     }
   }

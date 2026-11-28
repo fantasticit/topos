@@ -286,7 +286,7 @@ main[data-appearance-theme-context] section h2 {
 }
 
 .theme-card[data-active='true'] {
-  border-color: hsl(var(--surface-foreground) / 0.68);
+  border-color: var(--surface-border);
   box-shadow: 0 0 0 2px hsl(var(--surface-foreground) / 0.16);
 }
 

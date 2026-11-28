@@ -12,6 +12,7 @@
   --wallpaper-card-fill: var(--surface-card);
   --wallpaper-card-filter: none;
   --surface-border: hsl(var(--border));
+  --surface-divider: rgb(0 0 0 / 0.08);
   --wallpaper-card-border: var(--surface-border);
   --hover-bg: var(--surface-row-hover);
   --active-bg: var(--surface-row-selected);
@@ -28,6 +29,7 @@
 }
 :root:root[data-scheme='dark'] {
   --wallpaper-veil-color: black;
+  --surface-divider: rgb(255 255 255 / 0.08);
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-page: transparent;

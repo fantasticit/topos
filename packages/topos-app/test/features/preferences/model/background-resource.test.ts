@@ -51,3 +51,18 @@ it('焦点拒绝非有限数及越界数据，旧资源仍可读取', () => {
     expect(() => backgroundResourceOf([{ ...resource, focalPoint: { x, y: 0.5 } }])).toThrow();
   }
 });
+
+it('平均亮度策略是可选扩展，未知策略拒收', () => {
+  const resource = {
+    id: 'local',
+    kind: 'image',
+    src: 'data:image/png;base64,iVBORw==',
+    visibility: 100,
+    blur: 0,
+    playback: 'static',
+  };
+  expect(backgroundResourceOf([{ ...resource, contrastMode: 'average' }])?.contrastMode).toBe(
+    'average',
+  );
+  expect(() => backgroundResourceOf([{ ...resource, contrastMode: 'unknown' }])).toThrow();
+});

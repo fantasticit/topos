@@ -16,7 +16,7 @@
 }
 
 :is(.choices, .choices > :global(.illustrated-control)) > :global(.ant-checkbox-wrapper-checked) {
-  border-color: hsl(var(--foreground) / 0.48);
+  border-color: var(--surface-border);
 }
 
 .customOption {

@@ -186,7 +186,7 @@
 }
 
 .templateCard:hover {
-  border-color: hsl(var(--foreground) / 0.28);
+  border-color: var(--surface-border);
   background: var(--surface-card-hover);
 }
 

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { MediaSettings } from '@/surface/MediaSettings.js';
+import { wallpaperVisibilityLimit } from '@topos/ui/shared/theme/wallpaper-contrast.js';
 import { SchemeSection } from '@/surface/theme-catalog.js';
 import type { SurfaceAppearance } from '@/surface/model.js';
 
@@ -59,6 +60,20 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
   });
   await act(async () =>
     root.render(<MediaSettings client={{ callControl } as unknown as PluginSurfaceClient} />),
+  );
+  const slider = container.querySelector<HTMLElement>('[role="slider"]')!;
+  expect(Number(slider.getAttribute('aria-valuemax'))).toBe(wallpaperVisibilityLimit('light'));
+  await act(async () => {
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', keyCode: 35, bubbles: true }));
+  });
+  await act(async () => {
+    slider.dispatchEvent(new KeyboardEvent('keyup', { key: 'End', keyCode: 35, bubbles: true }));
+  });
+  expect(callControl).toHaveBeenCalledWith(
+    'theme.media.configure',
+    expect.objectContaining({
+      composition: expect.objectContaining({ visibility: wallpaperVisibilityLimit('light') }),
+    }),
   );
   const choices = container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
   expect(choices[1]?.getAttribute('aria-pressed')).toBe('true');

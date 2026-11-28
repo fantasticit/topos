@@ -182,7 +182,7 @@
   height: 28px;
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid hsl(var(--foreground) / 0.12);
+  border: 1px solid var(--surface-border);
   background: hsl(var(--card));
 }
 
@@ -296,7 +296,7 @@
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.72);
   background: var(--surface-card);
-  border: 1px solid hsl(var(--foreground) / 0.08);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   padding: 10px 12px;
   overflow-wrap: anywhere;
@@ -419,7 +419,7 @@
 }
 
 .fileCard:hover {
-  border-color: hsl(var(--foreground) / 0.18);
+  border-color: var(--surface-border);
   background: var(--surface-row-hover);
 }
 

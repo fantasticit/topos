@@ -29,7 +29,7 @@
   gap: 12px;
   padding-bottom: 8px;
   /* --border 在亮色下是 92%，压在 100% 的卡片底上等于没有；分隔线要从前景色派生。 */
-  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
+  border-bottom: 1px solid var(--surface-border);
 }
 
 /*
@@ -294,7 +294,7 @@
   display: flex;
   overflow: hidden;
   flex-direction: column;
-  border-top: 1px solid hsl(var(--foreground) / 0.1);
+  border-top: 1px solid var(--surface-border);
 }
 
 .occurrence {
@@ -302,7 +302,7 @@
   align-items: center;
   gap: 10px;
   padding: 4px 2px;
-  border-bottom: 1px solid hsl(var(--foreground) / 0.07);
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .occurrence:last-child {

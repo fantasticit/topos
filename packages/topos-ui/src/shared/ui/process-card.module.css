@@ -180,7 +180,7 @@
 .detailBody[data-process-detail='plain'] {
   overflow-x: auto;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--foreground) / 0.07);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   background: hsl(var(--muted));
   white-space: pre-wrap;
@@ -192,7 +192,7 @@
 /* 普通说明正文不是终端输出：保留换行，但使用阅读排版与弱表面承载。 */
 .detailBody[data-process-detail='prose'] {
   padding: 12px 14px;
-  border: 1px solid hsl(var(--foreground) / 0.08);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   background: var(--surface-card);
   white-space: pre-wrap;
@@ -207,7 +207,7 @@
  */
 .detailBody[data-process-detail='reason'] {
   padding: 8px 10px;
-  border: 1px solid hsl(var(--foreground) / 0.12);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   background: var(--surface-card);
   white-space: pre-wrap;

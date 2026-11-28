@@ -155,7 +155,7 @@
   position: absolute;
   z-index: 2;
   inset: -4px;
-  border: 2px solid hsl(var(--foreground));
+  border: 2px solid var(--surface-border);
   border-radius: 5px;
   content: '';
 }

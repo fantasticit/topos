@@ -1,3 +1,4 @@
+import { themePopupContainer } from './theme-popup-container.js';
 import { illustratedSurface } from '../../illustrated/surface.js';
 import '../../illustrated/supplemental.css';
 import { ConfigProvider } from 'antd';
@@ -14,6 +15,7 @@ import {
 
 type ProviderProps = Omit<ComponentProps<typeof ConfigProvider>, 'theme'>;
 
+export { themePopupContainer } from './theme-popup-container.js';
 export const SURFACE_BUTTON_CONFIG = { autoInsertSpace: false } as const;
 
 const DESIGN_ROLE_NAMES = Object.keys(designRolesOf('light'));
@@ -31,7 +33,7 @@ const SURFACE_CHANNELS = [
 
 function hostThemeState(): string {
   const root = document.documentElement;
-  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}:${[...SURFACE_CHANNELS, ...DESIGN_ROLE_NAMES].map((role) => root.style.getPropertyValue(`--${role}`)).join(';')}`;
+  return `${root.dataset['scheme'] ?? ''}:${root.dataset['bgImage'] ?? ''}:${root.dataset['themeRequest'] ?? ''}:${root.style.getPropertyValue('--type-size')}:${root.dataset['controlStyle'] ?? ''}:${root.style.cssText}:${root.dataset['reducedTransparency'] ?? ''}`;
 }
 
 function subscribeHostTheme(onChange: () => void): () => void {
@@ -43,6 +45,7 @@ function subscribeHostTheme(onChange: () => void): () => void {
       'data-bg-image',
       'data-theme-request',
       'data-control-style',
+      'data-reduced-transparency',
       'style',
     ],
   });
@@ -59,16 +62,30 @@ export function SurfaceConfigProvider(
     () => ({ ...SURFACE_BUTTON_CONFIG, ...providerProps.button }),
     [providerProps.button],
   );
-  return <ConfigProvider {...providerProps} button={button} theme={theme} />;
+  return (
+    <ConfigProvider
+      getPopupContainer={themePopupContainer}
+      {...providerProps}
+      button={button}
+      theme={theme}
+    />
+  );
 }
 
 /** 需要附加品牌 token 的插件也复用同一份实时宿主主题快照。 */
-export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: number) {
+export function useSurfaceAntdTheme(
+  fallbackScheme: ColorScheme,
+  typeSize?: number,
+  surface?: Surface,
+  wallpaperOverride?: boolean,
+) {
   const hostState = useSyncExternalStore(subscribeHostTheme, hostThemeState, hostThemeState);
   const [hostScheme, backgroundImage, requestSequence, hostTypeSize, controlStyle] =
     hostState.split(':');
-  const scheme = hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
-  const wallpaper = backgroundImage === 'on';
+  const currentScheme =
+    hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
+  const scheme = wallpaperOverride !== undefined ? fallbackScheme : currentScheme;
+  const wallpaper = wallpaperOverride ?? backgroundImage === 'on';
   const parsedSize = Number.parseFloat(hostTypeSize ?? '');
   const resolvedSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : typeSize;
   useLayoutEffect(() => {
@@ -81,9 +98,10 @@ export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: numb
         scheme,
         resolvedSize,
         wallpaper,
-        controlStyle === 'illustrated' ? illustratedSurface(scheme) : documentSurface(scheme),
+        surface ??
+          (controlStyle === 'illustrated' ? illustratedSurface(scheme) : documentSurface(scheme)),
       ),
-    [scheme, resolvedSize, wallpaper, controlStyle, hostState],
+    [scheme, resolvedSize, wallpaper, controlStyle, hostState, surface],
   );
 }
 

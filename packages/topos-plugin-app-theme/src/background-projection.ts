@@ -12,6 +12,7 @@ interface BackgroundProjection {
   readonly visibility: number;
   readonly darkVisibility?: number;
   readonly blur: number;
+  readonly contrastMode?: 'average';
   readonly focalPoint?: { readonly x: number; readonly y: number };
   readonly notice?: string;
 }
@@ -64,6 +65,7 @@ export async function readBackgroundProjection(
       {
         ...common,
         kind: 'image',
+        contrastMode: 'average',
         src: poster!,
         playback: 'static',
         notice: '该视频超过当前可播放大小，已使用静态封面。请压缩到 16 MiB 以内后重新导入。',
@@ -75,6 +77,7 @@ export async function readBackgroundProjection(
     {
       ...common,
       kind: asset.kind,
+      contrastMode: 'average',
       src: `data:${asset.mimeType};base64,${Buffer.from(bytes).toString('base64')}`,
       poster,
     },

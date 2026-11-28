@@ -29,7 +29,7 @@
   min-height: 76px;
   align-items: center;
   gap: 12px;
-  border: 1px solid hsl(var(--foreground) / 0.16);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-panel);
   padding: 12px;
   background: hsl(var(--foreground) / 0.035);
@@ -42,7 +42,7 @@
 }
 
 .folderChoice:hover {
-  border-color: hsl(var(--foreground) / 0.34);
+  border-color: var(--surface-border);
   background: hsl(var(--foreground) / 0.06);
 }
 
