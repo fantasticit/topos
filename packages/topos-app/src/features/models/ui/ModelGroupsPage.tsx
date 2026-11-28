@@ -59,9 +59,6 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page}>
-      <p className={styles.groupIntro} hidden={editing !== undefined}>
-        将已配置的模型组合为一个选项，在任务中选择模型组后，按所选策略采用可用模型。
-      </p>
       <section
         className={styles.groupSection}
         aria-label="已配置的模型组"
@@ -69,19 +66,22 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       >
         <div className={styles.groupHeading}>
           <div>
-            <h2>模式</h2>
-            <p>组合可用模型，为新任务选择采用方式。</p>
+            <p>
+              {port.models.length === 0
+                ? '请先在模型供应商中添加可用模型。'
+                : '将多个可用模型组合，按顺序、轮流或权重选择。'}
+            </p>
           </div>
           <ActionButton
             aria-label="新建模型组"
             icon={<Plus size={14} aria-hidden="true" />}
-            disabled={state.settings === undefined}
+            disabled={state.settings === undefined || port.models.length === 0}
             onClick={(event) => {
               editTrigger.current = event.currentTarget;
               setEditing(null);
             }}
           >
-            新建模式
+            新建模型组
           </ActionButton>
         </div>
         {groups.length > 0 ? (
@@ -154,9 +154,6 @@ export function ModelGroupsPage(props: SettingsPageContext) {
             ))}
           </div>
         ) : null}
-        <p className={styles.groupCaption}>
-          模型组用于这台电脑上的任务。采用方式与候选模型可在模型组中调整；预览不会推进轮转。
-        </p>
       </section>
       {editing === undefined ? null : (
         <ModelGroupEditor
@@ -177,7 +174,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       )}
       {preview === '' ? null : (
         <div role="status" className={styles.preview}>
-          预览：{preview}。预览不会推进轮转。
+          预览：{preview}
         </div>
       )}
       {failure === '' ? null : (

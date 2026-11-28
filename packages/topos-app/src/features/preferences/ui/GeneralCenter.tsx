@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import {
   desktopSystemState,
+  openNotificationSettings,
   requestDesktopNotificationPermission,
   setAutostart,
   type DesktopNotificationPermission,
@@ -126,6 +127,26 @@ export function GeneralCenter(props: GeneralCenterProps) {
     }
   };
 
+  let permissionAction = <span>{permissionLabel(system)}</span>;
+  if (system.notificationPermission === 'default') {
+    permissionAction = (
+      <Button loading={loading} onClick={() => void requestPermission()}>
+        去授权
+      </Button>
+    );
+  } else if (system.notificationPermission === 'denied' && system.available) {
+    permissionAction = (
+      <Button
+        onClick={() =>
+          void openNotificationSettings(window).catch(() =>
+            setError('无法打开系统通知设置，请在系统设置中开启应用通知权限。'),
+          )
+        }
+      >
+        打开系统通知设置
+      </Button>
+    );
+  }
   return (
     <div className={styles.center}>
       <SettingsGroup title="通知" id="notifications">
@@ -133,13 +154,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
           title="系统通知"
           description="任务完成、失败或需要确认时提醒。窗口在前台时保留页内反馈。"
         >
-          {system.notificationPermission === 'default' ? (
-            <Button loading={loading} onClick={() => void requestPermission()}>
-              去授权
-            </Button>
-          ) : (
-            <span>{permissionLabel(system)}</span>
-          )}
+          {permissionAction}
         </SettingsRow>
         <SettingsRow
           title="任务通知"
@@ -208,6 +223,9 @@ export function GeneralCenter(props: GeneralCenterProps) {
  * `granted` / `denied` / `default`）一律照实说。
  */
 function permissionLabel(system: DesktopSystemState): string {
+  if (system.notificationPermission === 'denied' && !system.available) {
+    return '通知已被拒绝，请在浏览器的网站设置中允许通知。';
+  }
   return system.notificationPermission === 'unavailable' && !system.available
     ? NO_DESKTOP_LABEL
     : PERMISSION_LABEL[system.notificationPermission];

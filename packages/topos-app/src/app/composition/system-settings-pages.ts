@@ -10,8 +10,8 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
     id: 'usage',
     title: '使用情况',
     description: '核对本机保留记录的token用量',
-    group: 'support',
-    order: 10,
+    group: 'model',
+    order: 15,
     keywords: ['统计', '缓存', '使用概览', '用量', '用量历史', 'profile', 'usage-history'],
     component: UsageCenter,
   },
@@ -35,7 +35,7 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'remote',
     title: '远程连接',
-    description: '查看服务状态与本机来源范围草稿',
+    description: '查看远程连接的可用状态',
     group: 'connections',
     order: 10,
     component: ExternalConnectionsCenter,
@@ -43,7 +43,7 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'shared',
     title: '共享任务',
-    description: '查看服务状态与本机只读范围草稿',
+    description: '查看共享任务与服务可用状态',
     group: 'connections',
     order: 20,
     component: ExternalConnectionsCenter,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActionButton, CollectionShell, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { ActionButton, CollectionShell, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useSystemSettings } from '../application/system-context.js';
 import { useSystemResource } from '../application/use-system-resource.js';
 import type { ExternalDrafts, ShareDraft } from '../model/system-types.js';
@@ -7,7 +7,7 @@ import { collectionStatus, type SystemPageProps } from '../model/system-page.js'
 import { RemoteScopeDraftDialog, TaskShareDraftDialog } from './ExternalDraftDialogs.js';
 import { Notice, ResourceState } from './SystemPrimitives.js';
 import styles from './system-settings.module.css';
-export function ExternalConnectionsCenter(props: SystemPageProps) {
+function LocalConnectionOptions(props: SystemPageProps) {
   const { port, tasks } = useSystemSettings();
   const state = useSystemResource<ExternalDrafts>('external.drafts.read', {}, props.visible);
   const [editing, setEditing] = useState(false);
@@ -38,7 +38,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
       });
       await state.reload();
     } catch {
-      setError('草稿移除未完成。请刷新后重试。');
+      setError('待发布任务移除未完成。请刷新后重试。');
     } finally {
       setRemoving(false);
     }
@@ -63,7 +63,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
       ) : null}
       {shared ? (
         <CollectionShell
-          title="本机共享草稿"
+          title="待发布任务"
           query={query}
           onQuery={setQuery}
           layout="rows"
@@ -74,8 +74,8 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
             rows.length,
           )}
           empty={{
-            title: '暂无共享草稿',
-            description: '可从真实任务准备只读范围；保存后仍只留在本机。',
+            title: '暂无待发布任务',
+            description: '选择已有任务并设置查看范围，服务启用后再发布。',
           }}
           error={{ message: state.error, retry: () => void state.reload() }}
           actions={
@@ -107,7 +107,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
                   编辑范围
                 </ActionButton>
                 <ActionButton disabled={removing} onClick={() => void remove(one)}>
-                  移除草稿
+                  移除
                 </ActionButton>
               </div>
             </SettingsRow>
@@ -117,18 +117,12 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
         <>
           <SettingsGroup title="本机访问">
             <SettingsRow
-              title="允许远程访问此电脑"
-              description="远程身份和授权服务未连接，当前不可启用。"
-            >
-              <Switch aria-label="允许远程访问此电脑" checked={false} disabled />
-            </SettingsRow>
-            <SettingsRow
               title="模型来源"
-              description="设备访问不等于共享密钥，来源草稿也不会授予调用权限。"
+              description="仅管理本机配置；启用远程服务后仍需单独授权。"
             >
               <ActionButton onClick={() => props.navigate('model')}>管理模型来源</ActionButton>
             </SettingsRow>
-            <SettingsRow title="来源范围草稿" description="只保存当前用户在本机的范围意图。">
+            <SettingsRow title="模型访问范围" description="选择以后允许远程设备访问的模型来源。">
               <ActionButton disabled={!state.data} onClick={() => setEditing(true)}>
                 编辑本机范围
               </ActionButton>
@@ -140,7 +134,7 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
         </>
       )}
       {state.data?.issues.length || state.data?.invalidSourceKeys.length ? (
-        <Notice>部分草稿引用已不可用，请重新核对范围后保存。</Notice>
+        <Notice>部分任务或模型已不可用，请重新核对范围后保存。</Notice>
       ) : null}
       {editing && state.data && shared ? (
         <TaskShareDraftDialog
@@ -160,6 +154,65 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
           saved={state.reload}
           dirty={props.setDirty}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/** 服务就绪前不显示无法操作的授权控件；已有本机配置仍可从高级入口访问。 */
+export function ExternalConnectionsCenter(props: SystemPageProps) {
+  const [scope, setScope] = useState('owned');
+  const [help, setHelp] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const shared = props.tab === 'shared';
+  return (
+    <div className={styles.page}>
+      {shared ? (
+        <div role="tablist" aria-label="共享任务范围" className={styles.actions}>
+          <ActionButton
+            role="tab"
+            aria-selected={scope === 'owned'}
+            onClick={() => setScope('owned')}
+          >
+            我发起的
+          </ActionButton>
+          <ActionButton
+            role="tab"
+            aria-selected={scope === 'joined'}
+            onClick={() => setScope('joined')}
+          >
+            我加入的
+          </ActionButton>
+        </div>
+      ) : null}
+      <SettingsGroup title={shared ? '共享服务未连接' : '远程服务未连接'}>
+        <p>
+          {shared
+            ? '当前版本尚未提供共享服务，暂时无法发布或加入共享任务。现有任务仍可在本机使用。'
+            : '当前版本尚未提供远程连接服务，此电脑未开放远程访问。本机任务与模型连接不受影响。'}
+        </p>
+        <ActionButton onClick={() => setHelp(!help)} aria-expanded={help}>
+          了解如何启用
+        </ActionButton>
+        {help ? (
+          <p role="status">
+            {shared
+              ? '需要可用的共享服务、身份验证和任务访问授权。当前没有可填写的服务连接入口；请等待支持此能力的发行版本。'
+              : '需要可用的远程连接服务与设备授权。当前没有可填写的连接入口；请等待支持此能力的发行版本。'}
+          </p>
+        ) : null}
+      </SettingsGroup>
+      {!shared || scope === 'owned' ? (
+        <>
+          <ActionButton
+            emphasis="tool"
+            aria-expanded={advanced}
+            onClick={() => setAdvanced(!advanced)}
+          >
+            高级：本机访问范围
+          </ActionButton>
+          {advanced ? <LocalConnectionOptions {...props} /> : null}
+        </>
       ) : null}
     </div>
   );

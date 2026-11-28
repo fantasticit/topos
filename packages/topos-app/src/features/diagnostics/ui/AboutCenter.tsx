@@ -2,7 +2,7 @@ import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
 import { useEffect, useState } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
 import { BrandRepositoryLink } from './BrandRepositoryLink.js';
-import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
+import appIcon from '../../../assets/meyli/meyli-app-icon-128.png';
 import { desktopOpenerOf } from '@/platform/desktop/open-link.js';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/shared/lib/brand.js';
 import { useSystemResource } from '../application/use-system-resource.js';
@@ -60,7 +60,7 @@ export function AboutCenter(props: SystemPageProps) {
       <ResourceState {...state} retry={() => void state.reload()} />
       <SettingsGroup title="应用信息" id="diagnostics">
         <div className={updateStyles.identity}>
-          <ProductAvatar />
+          <img src={appIcon} alt="" width={48} height={48} />
           <div className={updateStyles.brand}>
             <strong>{BRAND_NAME}</strong>
             <p>
@@ -78,56 +78,57 @@ export function AboutCenter(props: SystemPageProps) {
             update.available ? updateStatus(update.state) : '在线更新仅在桌面应用中可用。'
           }
         >
-          <ActionButton
-            size="small"
-            disabled={!update.available}
-            onClick={() => {
-              setDialog('update');
-              if (!['available', 'ready', 'downloading', 'checking'].includes(update.state.phase)) {
-                void update.execute('check');
-              }
-            }}
+          {update.available ? (
+            <ActionButton
+              size="small"
+              onClick={() => {
+                setDialog('update');
+                if (
+                  !['available', 'ready', 'downloading', 'checking'].includes(update.state.phase)
+                ) {
+                  void update.execute('check');
+                }
+              }}
+            >
+              {['available', 'ready', 'downloading'].includes(update.state.phase)
+                ? '查看更新'
+                : '检查更新'}
+            </ActionButton>
+          ) : null}
+        </SettingsRow>
+        {update.state.route === 'signed' && update.state.idleSupported ? (
+          <SettingsRow
+            title="空闲时自动安装更新"
+            description={automaticDescription(
+              update.state.route,
+              update.state.idleSupported,
+              update.state.phase,
+            )}
           >
-            {['available', 'ready', 'downloading'].includes(update.state.phase)
-              ? '查看更新'
-              : '检查更新'}
-          </ActionButton>
-        </SettingsRow>
-        <SettingsRow
-          title="空闲时自动安装更新"
-          description={automaticDescription(
-            update.state.route,
-            update.state.idleSupported,
-            update.state.phase,
-          )}
-        >
-          <Switch
-            aria-label="空闲时自动安装更新"
-            checked={update.state.automatic === true && update.state.route === 'signed'}
-            disabled={update.state.route !== 'signed' || !update.state.idleSupported}
-            onChange={(enabled) => void update.execute('automatic', enabled)}
-          />
-        </SettingsRow>
-        <SettingsRow
-          title="接收预发布版本"
-          description="开启后检查预发布版本；草稿发行始终不参与更新。"
-        >
-          <Switch
-            aria-label="接收预发布版本"
-            checked={update.state.includePrerelease === true}
-            disabled={
-              !update.available ||
-              ['checking', 'downloading', 'installing'].includes(update.state.phase)
-            }
-            onChange={(enabled) => void update.execute('channel', enabled)}
-          />
-        </SettingsRow>
-        <SettingsRow
-          title="使用统计上报"
-          description="服务未连接，当前保持关闭。本机token统计仍可使用。"
-        >
-          <Switch aria-label="使用统计上报" checked={false} disabled />
-        </SettingsRow>
+            <Switch
+              aria-label="空闲时自动安装更新"
+              checked={update.state.automatic === true && update.state.route === 'signed'}
+              disabled={update.state.route !== 'signed' || !update.state.idleSupported}
+              onChange={(enabled) => void update.execute('automatic', enabled)}
+            />
+          </SettingsRow>
+        ) : null}
+        {update.available ? (
+          <SettingsRow
+            title="接收预发布版本"
+            description="开启后检查预发布版本；草稿发行始终不参与更新。"
+          >
+            <Switch
+              aria-label="接收预发布版本"
+              checked={update.state.includePrerelease === true}
+              disabled={
+                !update.available ||
+                ['checking', 'downloading', 'installing'].includes(update.state.phase)
+              }
+              onChange={(enabled) => void update.execute('channel', enabled)}
+            />
+          </SettingsRow>
+        ) : null}
 
         <SettingsRow
           title="后台服务版本"
@@ -158,7 +159,7 @@ export function AboutCenter(props: SystemPageProps) {
       {props.visible && dialog === 'details' ? (
         <SystemDialog title="版本与许可" onClose={close}>
           <div className={styles.identity}>
-            <ProductAvatar />
+            <img src={appIcon} alt="" width={48} height={48} />
             <strong>{BRAND_NAME}</strong>
           </div>
           <SettingsGroup title="版本信息">

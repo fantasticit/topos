@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
+import { ActionButton, EditorDialog, TextField } from '@topos/ui/v6.js';
 import type { ModelProviderDeclaration } from '@topos/plugin-contract';
 import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { errorMessage, objectOf, type ModelAction } from '../model/model-management.js';
+import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderEditor } from './provider-editor.js';
 import styles from './model-management.module.css';
 
@@ -71,13 +72,14 @@ export function ProviderAddDialog(props: {
   providers: readonly ContributedProvider[];
   channels: readonly ListedModelChannel[];
   initialKind?: string | undefined;
+  initialApi?: string | undefined;
   run: ModelAction;
   onClose(): void;
   onSaved(id: string): void;
 }) {
   const { run } = props;
   const [kind, setKind] = useState(props.initialKind ?? '');
-  const [api, setApi] = useState(false);
+  const [api, setApi] = useState(props.initialApi);
   const provider = props.providers.find((one) => one.kind === kind);
   const [baseUrl, setBaseUrl] = useState(provider?.defaultBaseUrl ?? '');
   const [status, setStatus] = useState<'idle' | 'checking' | 'connected' | 'failed'>('idle');
@@ -106,9 +108,11 @@ export function ProviderAddDialog(props: {
       live = false;
     };
   }, [provider, baseUrl, run, probeRevision]);
-  if (api) {
+  if (api !== undefined) {
     return (
       <ProviderEditor
+        initialProviderId={api}
+        onBack={() => setApi(undefined)}
         excludedProviderIds={props.providers.map((one) => one.kind)}
         channels={props.channels}
         onClose={props.onClose}
@@ -138,25 +142,25 @@ export function ProviderAddDialog(props: {
       }}
     >
       <div className={styles.form}>
-        <SelectField
-          label="供应商"
-          value={kind}
-          onChange={(event) => {
-            const chosen = props.providers.find((one) => one.kind === event.target.value);
-            setKind(event.target.value);
-            setBaseUrl(chosen?.defaultBaseUrl ?? '');
-            setCredentials({});
-          }}
-        >
-          <option value="">请选择供应商</option>
-          {props.providers
-            .filter((one) => one.available)
-            .map((one) => (
-              <option key={one.kind} value={one.kind}>
-                {one.displayName}
-              </option>
-            ))}
-        </SelectField>
+        {provider === undefined ? (
+          <>
+            <p>选择供应商后填写服务地址与凭据。API 密钥仅保存在本机。</p>
+            <ProviderChoices
+              providers={props.providers}
+              onApi={setApi}
+              onProvider={(chosenKind) => {
+                const chosen = props.providers.find((one) => one.kind === chosenKind);
+                setKind(chosenKind);
+                setBaseUrl(chosen?.defaultBaseUrl ?? '');
+                setCredentials({});
+              }}
+            />
+          </>
+        ) : (
+          <ActionButton emphasis="tool" onClick={() => setKind('')}>
+            重新选择供应商
+          </ActionButton>
+        )}
         {provider ? (
           <>
             <TextField
@@ -197,7 +201,6 @@ export function ProviderAddDialog(props: {
             {error}
           </p>
         ) : null}
-        <ActionButton onClick={() => setApi(true)}>添加 API 供应商</ActionButton>
       </div>
     </EditorDialog>
   );

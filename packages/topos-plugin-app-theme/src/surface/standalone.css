@@ -542,3 +542,15 @@ main[data-appearance-theme-context] section h2 {
 main[data-appearance-theme-context] [data-settings-section='scheme'] > header {
   display: none;
 }
+
+.theme-choice-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-choice-label .theme-preview {
+  width: 32px;
+  height: 20px;
+  flex: none;
+  border-radius: 4px;
+}

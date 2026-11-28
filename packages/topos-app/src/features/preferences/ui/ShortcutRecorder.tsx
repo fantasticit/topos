@@ -6,7 +6,7 @@ import {
 import { conflictingCommand } from '@/features/preferences/model/shortcut-commands.js';
 import { shortcutLabel } from '@/features/preferences/ui/shortcut-label.js';
 import { ActionButton as Button } from '@topos/ui/v6.js';
-import { Trash2 as Trash } from '@topos/ui/icons.js';
+import { Pencil, Trash2 as Trash } from '@topos/ui/icons.js';
 import { useState, type KeyboardEvent } from 'react';
 import { nativeShortcutInvoke } from '../../../platform/desktop/native-shortcuts.js';
 import styles from './app-shortcut-settings.module.css';
@@ -105,13 +105,26 @@ export function ShortcutRecorder(props: {
           </span>
         ) : null}
       </div>
-      <Button
-        type="text"
-        disabled={value === 'none' || saving || unavailable}
-        aria-label={`清除${command.label}快捷键`}
-        icon={<Trash size={14} aria-hidden="true" />}
-        onClick={() => void save('none').catch(() => undefined)}
-      />
+      <div className={styles.rowActions}>
+        <Button
+          type="text"
+          disabled={unavailable || saving}
+          aria-label={`编辑${command.label}快捷键`}
+          icon={<Pencil size={15} aria-hidden="true" />}
+          onClick={() => {
+            setDraftBinding(value);
+            setRecording(true);
+            setError('');
+          }}
+        />
+        <Button
+          type="text"
+          disabled={value === 'none' || saving || unavailable}
+          aria-label={`清除${command.label}快捷键`}
+          icon={<Trash size={15} aria-hidden="true" />}
+          onClick={() => void save('none').catch(() => undefined)}
+        />
+      </div>
       <EditorDialog
         open={recording}
         title={`编辑快捷键：${command.label}`}

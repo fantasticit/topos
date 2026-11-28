@@ -1,4 +1,6 @@
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
+import { ThemePreview } from './theme-preview.js';
+import { exportThemePack } from './theme-export.js';
 import { ThemeImportDialog } from './ThemeImportDialog.js';
 import { ActionButton as Button, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { Select } from 'antd';
@@ -72,6 +74,7 @@ export function ThemeCatalog(props: {
   readonly current: SurfaceAppearance;
   readonly packs: readonly SurfaceThemePack[];
   readonly iconPicker?: ReactNode;
+  readonly onRefresh?: () => void;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
   readonly install: (pack: SurfaceThemePack) => void | Promise<void>;
   readonly onRemove: (id: string) => void;
@@ -91,7 +94,15 @@ export function ThemeCatalog(props: {
           className="theme-select"
           aria-label="主题"
           value={props.current.themeId}
-          options={props.packs.map((pack) => ({ value: pack.id, label: pack.name }))}
+          options={props.packs.map((pack) => ({
+            value: pack.id,
+            label: (
+              <span className="theme-choice-label">
+                <ThemePreview pack={pack} />
+                {pack.name}
+              </span>
+            ),
+          }))}
           onChange={(themeId) => props.apply({ themeId })}
         />
       </SettingsRow>
@@ -99,6 +110,21 @@ export function ThemeCatalog(props: {
       {props.iconPicker}
       <SettingsRow title="本地主题">
         <ThemeImportDialog install={props.install} />
+        {selected ? <Button onClick={() => exportThemePack(selected)}>导出主题</Button> : null}
+        <Button
+          onClick={() =>
+            void props.client
+              .callControl('theme.skin.reveal')
+              .catch(() => props.onError('主题目录未能打开，请确认后台连接后重试。'))
+          }
+        >
+          打开目录
+        </Button>
+        {props.onRefresh ? (
+          <Button emphasis="tool" onClick={props.onRefresh}>
+            刷新
+          </Button>
+        ) : null}
         {selected?.origin === 'user' ? (
           <Button emphasis="tool" onClick={() => remove(selected)}>
             删除主题

@@ -169,6 +169,7 @@ function AppearanceSurface(props: {
           client={props.client}
           current={current}
           packs={snapshot.themePacks}
+          onRefresh={refresh}
           apply={apply}
           install={install}
           iconPicker={<DockIconSettings call={dockCall} />}

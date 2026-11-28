@@ -20,6 +20,7 @@ export function PersonalizationCenter(props: {
   setDirty: (dirty: boolean) => void;
   identity?: (onDirty: (dirty: boolean) => void) => ReactNode;
   onManage: () => void;
+  onWorkspace: () => void;
 }) {
   const resource = usePreferenceResource<TaskDefaults>(
     props.call,
@@ -68,6 +69,10 @@ export function PersonalizationCenter(props: {
                   aria-label="默认工作指令"
                   value={editing ? draft : saved.defaultInstructions}
                   rows={7}
+                  placeholder={
+                    '例如：\n请用简体中文回答。\n先说明结论，再列出关键依据。\n修改文件前先说明影响范围。'
+                  }
+                  style={{ resize: 'none' }}
                   maxLength={8000}
                   disabled={resource.saving}
                   onChange={(event) => {
@@ -81,7 +86,8 @@ export function PersonalizationCenter(props: {
               </Form.Item>
               <div className={styles.formFooter}>
                 <span className={styles.muted}>
-                  {(editing ? draft : saved.defaultInstructions).length} / 8000
+                  {(editing ? draft : saved.defaultInstructions).length.toLocaleString('zh-CN')} /
+                  8,000
                 </span>
                 <ActionButton
                   htmlType="submit"
@@ -113,11 +119,10 @@ export function PersonalizationCenter(props: {
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup title="任务上下文" id="context">
-            <SettingsRow
-              title="工作区约定"
-              description="任务继续使用当前工作区提供的约定；当前未提供单独关闭此项的能力。"
-            >
-              <span className={styles.muted}>由工作区提供</span>
+            <SettingsRow title="工作区约定" description="在工作区中查看文件位置和当前约定。">
+              <ActionButton emphasis="tool" onClick={props.onWorkspace}>
+                在工作区中查看
+              </ActionButton>
             </SettingsRow>
             <SettingsRow
               title="已保存偏好"

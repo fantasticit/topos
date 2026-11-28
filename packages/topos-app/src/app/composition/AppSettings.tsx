@@ -203,7 +203,12 @@ export function AppSettings(props: AppSettingsProps) {
       order: 50,
       keywords: ['已归档', '任务导入', '自动归档', '任务状态浮窗', '自动操作'],
       component: (context) => (
-        <TaskSettingsDirectory items={directoryItems} navigate={context.navigate} />
+        <TaskSettingsDirectory
+          items={directoryItems}
+          navigate={context.navigate}
+          call={props.storageCall}
+          visible={context.visible}
+        />
       ),
     },
   ]);
@@ -247,6 +252,11 @@ export function AppSettings(props: AppSettingsProps) {
             nav={navSections}
             pages={pages}
             onPick={(tab, section) => {
+              if (tab === 'plugins') {
+                close();
+                props.dispatch({ type: 'route', route: 'plugins' });
+                return;
+              }
               pick(tab);
               props.dispatch({
                 type: 'open-settings',

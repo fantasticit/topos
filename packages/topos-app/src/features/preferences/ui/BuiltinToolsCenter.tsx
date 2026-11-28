@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Select } from 'antd';
-import { Wrench } from '@topos/ui/icons.js';
+import { FileText, FilePlus, FilePen, FolderSearch, Search, Terminal, Wrench } from 'lucide-react';
 import { CollectionShell, ActionButton, SettingsRow, Switch } from '@topos/ui/v6.js';
 import {
   usePreferenceResource,
@@ -26,6 +26,7 @@ export function BuiltinToolsCenter(props: {
   call: PreferenceCall;
   workspaceId?: string | undefined;
   visible: boolean;
+  onExternalTools?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('user');
@@ -36,9 +37,11 @@ export function BuiltinToolsCenter(props: {
     props.visible,
   );
   const items =
-    resource.value?.items.filter((item) =>
-      `${item.title} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase()),
-    ) ?? [];
+    resource.value?.items
+      .map((item) => ({ ...item, ...toolPresentation(item.key, item.title, item.description) }))
+      .filter((item) =>
+        `${item.title} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase()),
+      ) ?? [];
   let status: 'loading' | 'error' | 'empty' | 'no-results' | 'ready' = 'ready';
   if (resource.loading && resource.value === null) {
     status = 'loading';
@@ -64,7 +67,6 @@ export function BuiltinToolsCenter(props: {
     <div className={styles.toolCollection}>
       <div className={styles.toolHeading}>
         <div>
-          <h2>内置工具</h2>
           <p>设置个人默认值，或为当前工作区单独配置。修改从下一次运行开始生效。</p>
         </div>
         <Select
@@ -80,6 +82,7 @@ export function BuiltinToolsCenter(props: {
       <CollectionShell
         title="内置工具"
         headingPresentation="hidden"
+        searchPresentation="field"
         query={query}
         onQuery={setQuery}
         status={status}
@@ -88,7 +91,7 @@ export function BuiltinToolsCenter(props: {
         error={{ message: resource.error, retry: () => void resource.refresh() }}
       >
         {resource.value?.commandUnavailableReason ? (
-          <p className={styles.muted}>{resource.value.commandUnavailableReason}</p>
+          <p className={styles.muted}>命令执行环境不可用，请在权限与执行设置中检查运行环境。</p>
         ) : null}
         <div className={styles.toolRows}>
           {items.map((item) => (
@@ -96,7 +99,7 @@ export function BuiltinToolsCenter(props: {
               key={item.key}
               title={
                 <span className={styles.toolTitle}>
-                  <Wrench size={16} aria-hidden="true" />
+                  <item.Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                   {item.title}
                 </span>
               }
@@ -128,7 +131,41 @@ export function BuiltinToolsCenter(props: {
           ))}
         </div>
       </CollectionShell>
+      {props.onExternalTools ? (
+        <ActionButton onClick={props.onExternalTools}>管理外部工具连接</ActionButton>
+      ) : null}
       <p className={styles.toolCaption}>工作区设置优先于个人默认值，恢复默认后沿用上一级配置。</p>
     </div>
   );
+}
+
+function toolPresentation(key: string, title: string, description: string) {
+  const definitions: Record<string, { title: string; description: string; Icon: typeof Wrench }> = {
+    PowerShell: {
+      title: '执行系统命令',
+      description: '在允许的工作目录中运行系统命令，每次操作独立执行。',
+      Icon: Terminal,
+    },
+    BackgroundOutput: {
+      title: '查看后台命令输出',
+      description: '读取正在后台执行的命令输出。',
+      Icon: FileText,
+    },
+    BackgroundKill: {
+      title: '停止后台命令',
+      description: '停止当前任务启动的后台命令。',
+      Icon: Terminal,
+    },
+    Read: { title: '读取文件', description: '读取工作区中的文件内容。', Icon: FileText },
+    Write: { title: '写入文件', description: '创建文件或保存完整内容。', Icon: FilePlus },
+    Edit: { title: '编辑文件', description: '修改已有文件中的指定内容。', Icon: FilePen },
+    Glob: { title: '查找文件', description: '按文件名或路径查找工作区文件。', Icon: FolderSearch },
+    Grep: { title: '搜索文件内容', description: '在工作区文件中查找文字。', Icon: Search },
+    Bash: {
+      title: '执行命令',
+      description: '在允许的工作目录中运行命令，每次操作独立执行。',
+      Icon: Terminal,
+    },
+  };
+  return definitions[key] ?? { title, description, Icon: Wrench };
 }

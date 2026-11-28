@@ -3,6 +3,9 @@ import {
   pluginSettingsPanesOf,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
+import { TaskArchiveSettings } from '@/features/storage/index.js';
+import { createStoragePort, type StorageCall } from '@/features/storage/data/index.js';
+import { useMemo } from 'react';
 import type { SettingsPageContext } from './settings-registry.js';
 import type { SettingsNavItem } from './settings-nav.js';
 
@@ -47,16 +50,25 @@ export function PluginSettingsDirectory(props: {
 export function TaskSettingsDirectory(props: {
   readonly items: readonly SettingsNavItem[];
   readonly navigate: SettingsPageContext['navigate'];
+  readonly call?: StorageCall | undefined;
+  readonly visible: boolean;
 }) {
+  const port = useMemo(
+    () => (props.call ? createStoragePort(props.call) : undefined),
+    [props.call],
+  );
   return (
-    <SettingsGroup title="任务管理" description="管理任务历史、导入与运行提醒。">
-      {props.items
-        .filter((item) => item.parent === 'task-management')
-        .map((item) => (
-          <SettingsRow key={item.key} title={item.title} description={item.description}>
-            <ActionButton onClick={() => props.navigate(item.key)}>管理</ActionButton>
-          </SettingsRow>
-        ))}
-    </SettingsGroup>
+    <>
+      <TaskArchiveSettings port={port} visible={props.visible} />
+      <SettingsGroup title="历史与提醒">
+        {props.items
+          .filter((item) => item.parent === 'task-management')
+          .map((item) => (
+            <SettingsRow key={item.key} title={item.title} description={item.description}>
+              <ActionButton onClick={() => props.navigate(item.key)}>管理</ActionButton>
+            </SettingsRow>
+          ))}
+      </SettingsGroup>
+    </>
   );
 }

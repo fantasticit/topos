@@ -116,7 +116,7 @@ function nativeStyleOf(
   };
 }
 
-export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
+export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '梅莉默认', {
   accent: '#292929',
   secondary: '#666666',
   surface: '#FFFFFF',

@@ -1,17 +1,11 @@
+import { ProviderChoices } from './ProviderChoices.js';
+import { ProviderLogo } from './ProviderLogo.js';
 import { ProviderGlyph } from './ProviderGlyph.js';
 import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
 import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
-import {
-  ChevronDown as CaretDown,
-  Plus,
-  FileUp as FileArrowUp,
-  Monitor as Desktop,
-  CircleAlert as WarningCircle,
-  CircleDashed,
-  CircleCheck,
-} from '@topos/ui/icons.js';
+import { Plus, CircleAlert as WarningCircle, CircleDashed, CircleCheck } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
@@ -29,6 +23,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   const state = useModelSettings(port.run, props.visible);
   const contributions = useContributedProviders(port.run, props.visible);
   const [initialKind, setInitialKind] = useState<string>();
+  const [initialApi, setInitialApi] = useState<string>();
   const [connections, setConnections] = useState<Record<string, string>>({});
   const reportConnection = useCallback(
     (id: string, status: string) => setConnections((current) => ({ ...current, [id]: status })),
@@ -132,9 +127,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                 </ActionButton>
               </div>
             ) : null}
-            {channels.length === 0 ? (
-              <p className={styles.muted}>添加供应商以配置模型连接。</p>
-            ) : null}
+
             {channels.map((channel, index) => (
               <div
                 key={channel.id}
@@ -149,13 +142,17 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                 <SourceEntry
                   title={channel.displayName}
                   icon={
-                    <ProviderGlyph
-                      icon={
-                        contributions.providers.find((one) => one.kind === channel.provider?.kind)
-                          ?.icon
-                      }
-                      size={16}
-                    />
+                    channel.provider ? (
+                      <ProviderGlyph
+                        icon={
+                          contributions.providers.find((one) => one.kind === channel.provider?.kind)
+                            ?.icon
+                        }
+                        size={16}
+                      />
+                    ) : (
+                      <ProviderLogo id={channel.providerId ?? 'custom'} size={16} />
+                    )
                   }
                   count={
                     channel.provider?.catalog?.length ??
@@ -192,44 +189,31 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
             ))}
           </div>
           <div className={styles.sourceFooter}>
-            <ActionButton
-              icon={<Plus size={14} aria-hidden="true" />}
-              disabled={port.run === undefined}
-              onClick={() => {
-                setInitialKind(undefined);
-                setCreating(true);
-              }}
-            >
-              添加供应商
-            </ActionButton>
-            <ActionButton
-              icon={<FileArrowUp size={14} aria-hidden="true" />}
-              disabled={port.run === undefined}
-              onClick={() => setDialog('file')}
-            >
-              从文件导入
-            </ActionButton>
-            <ActionButton
-              icon={<Desktop size={14} aria-hidden="true" />}
-              disabled={port.run === undefined}
-              onClick={() => setDialog('local')}
-            >
-              从本机应用导入
-            </ActionButton>
             <Dropdown
               trigger={['click']}
               disabled={port.run === undefined}
               menu={{
                 items: [
+                  ...(channels.length ? [{ key: 'add', label: '添加供应商' }] : []),
+                  { key: 'file', label: '从文件导入' },
+                  { key: 'local', label: '从本机应用导入' },
                   { key: 'link', label: '输入分享链接' },
-                  { key: 'export', label: '导出配置' },
-                  { key: 'share', label: '分享配置' },
+                  { key: 'export', label: '导出配置', disabled: !channels.length },
+                  { key: 'share', label: '分享配置', disabled: !channels.length },
                 ],
-                onClick: ({ key }) => setDialog(key as 'link' | 'export' | 'share'),
+                onClick: ({ key }) => {
+                  if (key === 'add') {
+                    setInitialKind(undefined);
+                    setInitialApi(undefined);
+                    setCreating(true);
+                  } else {
+                    setDialog(key as 'file' | 'local' | 'link' | 'export' | 'share');
+                  }
+                },
               }}
             >
-              <ActionButton>
-                管理配置 <CaretDown size={14} />
+              <ActionButton icon={<Plus size={14} />} aria-label="管理供应商连接">
+                管理连接
               </ActionButton>
             </Dropdown>
           </div>
@@ -238,10 +222,26 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           {source === undefined ? (
             <div className={styles.empty}>
               <p>尚未添加供应商</p>
+              <p className={styles.muted}>选择供应商并填写连接信息，即可使用模型。</p>
+              <ProviderChoices
+                compact
+                providers={contributions.providers}
+                onProvider={(kind) => {
+                  setInitialKind(kind);
+                  setInitialApi(undefined);
+                  setCreating(true);
+                }}
+                onApi={(id) => {
+                  setInitialKind(undefined);
+                  setInitialApi(id);
+                  setCreating(true);
+                }}
+              />
               <ActionButton
                 disabled={port.run === undefined}
                 onClick={() => {
                   setInitialKind(undefined);
+                  setInitialApi(undefined);
                   setCreating(true);
                 }}
               >
@@ -314,6 +314,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <ProviderAddDialog
           providers={contributions.providers}
           initialKind={initialKind}
+          initialApi={initialApi}
           run={port.run}
           channels={port.channels}
           onClose={() => setCreating(false)}

@@ -54,6 +54,7 @@ export const INVOKE_ALLOWLIST = [
   'set_background_enabled',
   'set_keep_awake',
   'request_notification_permission',
+  'open_notification_settings',
   'set_window_shortcut',
   'toggle_fullscreen',
   'native_material_status',

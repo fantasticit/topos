@@ -41,7 +41,8 @@
   margin: 10px 0 0;
   padding: 0;
 }
-.card ol {
+.card ol,
+.card ul {
   list-style: decimal;
   padding-inline-start: 18px;
 }

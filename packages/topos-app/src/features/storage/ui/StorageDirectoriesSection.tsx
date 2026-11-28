@@ -76,17 +76,18 @@ export function StorageDirectoriesSection(props: {
                   </span>
                 </div>
                 <div className={styles.actions}>
-                  <ActionButton
-                    disabled={!path}
-                    icon={<Folder size={14} aria-hidden="true" />}
-                    onClick={() => {
-                      void props.port
-                        .reveal(entry.kind)
-                        .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
-                    }}
-                  >
-                    打开目录
-                  </ActionButton>
+                  {path ? (
+                    <ActionButton
+                      icon={<Folder size={14} aria-hidden="true" />}
+                      onClick={() => {
+                        void props.port
+                          .reveal(entry.kind)
+                          .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
+                      }}
+                    >
+                      打开目录
+                    </ActionButton>
+                  ) : null}
                   <ActionButton onClick={() => open(entry.kind)}>
                     更改目录 <CaretRight size={14} aria-hidden="true" />
                   </ActionButton>

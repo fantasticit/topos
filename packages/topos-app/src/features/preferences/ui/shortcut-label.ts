@@ -11,7 +11,7 @@ export function shortcutLabel(binding: AppShortcutBinding): string {
     ...(parts.includes('shift') ? [isMac() ? '⇧' : 'Shift'] : []),
     keyLabel(parts.at(-1) ?? ''),
   ];
-  return labels.join(isMac() ? ' ' : ' + ');
+  return labels.join(isMac() ? '' : ' + ');
 }
 
 export function shortcutAriaKeys(binding: AppShortcutBinding): string | undefined {

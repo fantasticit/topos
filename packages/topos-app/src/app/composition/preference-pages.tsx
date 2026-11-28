@@ -11,7 +11,7 @@ import {
 } from '@/features/preferences/index.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
-import { ActionButton, SelectionDialog } from '@topos/ui/v6.js';
+import { ActionButton, SelectionDialog, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import type { AppSettingsProps } from './app-settings-props.js';
 import { defineSettingsPages, type SettingsPageContext } from './settings-registry.js';
@@ -37,6 +37,16 @@ function GeneralPage(context: SettingsPageContext) {
   const { ports, call } = usePorts();
   return (
     <div style={{ display: 'grid', gap: 'var(--space-settings-section)' }}>
+      <SettingsGroup title="本机使用">
+        <SettingsRow
+          title={ports?.displayName?.trim() || '本机用户'}
+          description="工作记录保存在当前电脑。"
+        >
+          <ActionButton onClick={() => context.navigate('storage', 'directories')}>
+            查看数据目录
+          </ActionButton>
+        </SettingsRow>
+      </SettingsGroup>
       <LocaleSettings call={call} visible={context.visible} />
       <GeneralCenter
         keepAwake={ports?.keepAwake ?? false}
@@ -64,6 +74,7 @@ function PersonalizationPage(context: SettingsPageContext) {
         visible={context.visible}
         setDirty={context.setDirty}
         onManage={() => setManage(true)}
+        onWorkspace={() => context.navigate('workspaces')}
         identity={(onDirty) =>
           ports?.onSaveName === undefined ? null : (
             <UserCenter
@@ -108,7 +119,15 @@ function PersonalizationPage(context: SettingsPageContext) {
 function ToolsPage(context: SettingsPageContext) {
   const { ports, call } = usePorts();
   return (
-    <BuiltinToolsCenter call={call} visible={context.visible} workspaceId={ports?.workspaceId} />
+    <BuiltinToolsCenter
+      call={call}
+      visible={context.visible}
+      workspaceId={ports?.workspaceId}
+      onExternalTools={() => {
+        ports?.dispatch({ type: 'close-settings' });
+        ports?.dispatch({ type: 'route', route: 'plugins' });
+      }}
+    />
   );
 }
 function ShortcutsPage() {
@@ -164,7 +183,7 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'builtin-tools',
     title: '内置工具',
-    description: '按个人或工作区管理真实可用工具',
+    description: '管理文件、搜索与命令工具的使用权限',
     group: 'data-security',
     order: 20,
     component: ToolsPage,
