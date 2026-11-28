@@ -1,3 +1,4 @@
+import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import {
   createContext,
   useCallback,
@@ -43,11 +44,18 @@ export function clearDraftTaskModel(bridge: HostBridge, workspaceId: string) {
   }
 }
 const Bridge = createContext<HostBridge | undefined>(undefined);
+const Channels = createContext<readonly ListedModelChannel[]>([]);
+export const useModelChannels = () => useContext(Channels);
 export function ModelRuntimeProvider(props: {
   bridge: HostBridge | undefined;
+  channels?: readonly ListedModelChannel[] | undefined;
   children: ReactNode;
 }) {
-  return <Bridge.Provider value={props.bridge}>{props.children}</Bridge.Provider>;
+  return (
+    <Bridge.Provider value={props.bridge}>
+      <Channels.Provider value={props.channels ?? []}>{props.children}</Channels.Provider>
+    </Bridge.Provider>
+  );
 }
 export function useTaskModelChoice(workspaceId: string, sessionId: string | null) {
   const bridge = useContext(Bridge);

@@ -288,3 +288,33 @@
 :global(html[data-bg-image='on']) .sidebar {
   border-inline-end: 1px solid var(--wallpaper-card-border);
 }
+
+/* 所有设置正文遵循同一收缩边界，长表格与控件不能扩大滚动容器。 */
+.content {
+  min-width: 0;
+  overflow-x: hidden;
+}
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.content [data-settings-page-tabs] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 0;
+  background: var(--surface-overlay);
+  border-bottom: 1px solid var(--border-subtle);
+}
+:global(html[data-reduced-transparency]) .content [data-settings-page-tabs] {
+  background: var(--surface-solid);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .content [data-settings-page-tabs] {
+    background: var(--surface-solid);
+  }
+}
+
+.header {
+  background: var(--surface-overlay);
+}

@@ -81,8 +81,6 @@
   padding: 0;
   margin: 0;
   list-style: none;
-  max-height: 240px;
-  overflow: auto;
 }
 .skill-hub-files li {
   display: flex;
@@ -172,4 +170,62 @@
 }
 .skill-hub-grid .skill-resource-meta {
   margin-top: 6px;
+}
+
+/* 抽屉由页头、唯一正文滚动区和页脚组成，操作不随长文移出视口。 */
+.skill-hub-drawer .ant-drawer-body {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.skill-hub-drawer .ant-drawer-header,
+.skill-hub-drawer .ant-drawer-footer {
+  flex: none;
+  min-width: 0;
+  background: var(--surface-card);
+}
+.skill-hub-heading {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.skill-hub-heading h2,
+.skill-hub-heading p,
+.skill-hub-detail p,
+.skill-hub-footer p {
+  margin: 0;
+}
+.skill-hub-heading h2 {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.skill-hub-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  font-size: var(--fs-settings-hint);
+  font-weight: 400;
+}
+.skill-hub-heading-meta label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.skill-hub-heading-meta .ant-select {
+  width: 140px;
+  max-width: 100%;
+}
+.skill-hub-footer {
+  display: grid;
+  gap: 8px;
+}
+.skill-hub-files li > span {
+  min-width: 0;
+}
+.skill-hub-files li > span:last-child {
+  flex: none;
 }

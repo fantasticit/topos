@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -82,7 +83,7 @@ it('详情确定最新版本，切换后仅安装所选版本的已校验凭据'
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   expect(mock).toHaveBeenCalledWith('skill.hub.preview', {
     sourceId: 'source',
     slug: 'guide',
@@ -98,11 +99,11 @@ it('详情确定最新版本，切换后仅安装所选版本的已校验凭据'
       version: '1',
     }),
   );
-  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
   await act(async () => {
     pending.resolve(preview('1'));
   });
-  fireEvent.click(await screen.findByRole('button', { name: '确认安装' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^安\s*装$/ }));
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith('skill.hub.install', {
       previewId: 'preview-1',
@@ -130,10 +131,10 @@ it('详情读取失败不下载或安装，重试成功才允许安装', async (
   mount(mock);
   await screen.findByRole('alert');
   expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.preview')).toHaveLength(0);
-  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
   failed = false;
   fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.detail')).toHaveLength(2);
 });
 it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
@@ -151,7 +152,7 @@ it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   await select('2');
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
@@ -160,11 +161,11 @@ it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
     ),
   );
   await select('1');
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   await act(async () => {
     old.resolve(preview('2'));
   });
-  fireEvent.click(screen.getByRole('button', { name: '确认安装' }));
+  fireEvent.click(screen.getByRole('button', { name: /^安\s*装$/ }));
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
       'skill.hub.install',
@@ -191,10 +192,10 @@ it('版本列表读取失败仍可预览当前版本，重试恢复历史版本'
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   failed = false;
   fireEvent.click(screen.getByRole('button', { name: '重试版本列表' }));
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   await select('2');
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
@@ -222,10 +223,10 @@ it('包预览失败不保留旧安装入口，重试读取同一版本', async (
   });
   mount(mock);
   await screen.findByRole('alert');
-  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
   failed = false;
   fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
-  fireEvent.click(await screen.findByRole('button', { name: '确认安装' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^安\s*装$/ }));
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
       'skill.hub.install',
@@ -250,9 +251,45 @@ it('长说明与代码块位于可收缩容器，元数据不进入 Markdown 标
     };
   });
   mount(mock);
-  await screen.findByRole('button', { name: '确认安装' });
+  await screen.findByRole('button', { name: /^安\s*装$/ });
   const detail = document.querySelector('.skill-hub-detail')!;
-  expect(detail.querySelector('dl')).not.toBeNull();
+  expect(detail.querySelector('article')).not.toBeNull();
   expect(detail.querySelector('.markdown-flow h2')).toBeNull();
   expect(detail.querySelector('pre')).not.toBeNull();
+});
+
+it('三段抽屉把版本留在页头，正文与文件留在中段，操作留在固定页脚', async () => {
+  const mock = vi.fn(async (method: string) => {
+    if (method === 'skill.hub.detail') {
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['1'] };
+    }
+    return preview('1');
+  });
+  mount(mock);
+  await screen.findByRole('combobox', { name: '技能版本' });
+  await waitFor(() => expect(document.querySelector('.skill-hub-preview')).not.toBeNull());
+  const drawer = document.querySelector('.skill-hub-drawer')!;
+  const header = drawer.querySelector('.ant-drawer-header')!;
+  const body = drawer.querySelector('.ant-drawer-body')!;
+  const footer = drawer.querySelector('.ant-drawer-footer')!;
+  expect(header.contains(screen.getByRole('combobox', { name: '技能版本' }))).toBe(true);
+  expect(body.querySelector('.skill-hub-preview')).not.toBeNull();
+  expect(body.querySelector('.skill-hub-files')).not.toBeNull();
+  expect(footer).not.toBeNull();
+  expect(footer.querySelector('button[data-hub-install]')).not.toBeNull();
+  expect(body.querySelector('button[data-hub-install]')).toBeNull();
+  const sheet = document.createElement('style');
+  sheet.textContent = readFileSync('src/surface/skill-hub.css', 'utf8');
+  document.head.append(sheet);
+  try {
+    expect(getComputedStyle(body).overflow).toBe('auto');
+    expect(getComputedStyle(body).minHeight).toBe('0');
+    expect(getComputedStyle(footer).flex).toBe('0 0 auto');
+    expect(getComputedStyle(body.querySelector('.skill-hub-files')!).overflow).not.toBe('auto');
+  } finally {
+    sheet.remove();
+  }
 });

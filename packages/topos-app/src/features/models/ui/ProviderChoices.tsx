@@ -2,7 +2,6 @@ import { ActionButton } from '@topos/ui/v6.js';
 import { Plug } from 'lucide-react';
 import { presetProviders, providerShortName } from '../model/model-providers.js';
 import type { ContributedProvider } from './contributed-providers.js';
-import { ProviderGlyph } from './ProviderGlyph.js';
 import { ProviderLogo } from './ProviderLogo.js';
 import styles from './model-management.module.css';
 export function ProviderChoices(props: {
@@ -21,7 +20,7 @@ export function ProviderChoices(props: {
         <ActionButton
           key={one.kind}
           onClick={() => props.onProvider(one.kind)}
-          icon={<ProviderGlyph icon={one.icon} size={20} />}
+          icon={<ProviderLogo id={one.kind} name={one.displayName} />}
         >
           {one.displayName}
         </ActionButton>

@@ -1,6 +1,5 @@
 import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderLogo } from './ProviderLogo.js';
-import { ProviderGlyph } from './ProviderGlyph.js';
 import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
 import { ModelFavoritesSection } from './ModelFavoritesSection.js';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -142,17 +141,11 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                 <SourceEntry
                   title={channel.displayName}
                   icon={
-                    channel.provider ? (
-                      <ProviderGlyph
-                        icon={
-                          contributions.providers.find((one) => one.kind === channel.provider?.kind)
-                            ?.icon
-                        }
-                        size={16}
-                      />
-                    ) : (
-                      <ProviderLogo id={channel.providerId ?? 'custom'} size={16} />
-                    )
+                    <ProviderLogo
+                      id={channel.provider?.kind ?? channel.providerId ?? 'custom'}
+                      name={channel.displayName}
+                      size={16}
+                    />
                   }
                   count={
                     channel.provider?.catalog?.length ??

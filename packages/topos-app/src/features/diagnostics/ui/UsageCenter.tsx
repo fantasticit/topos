@@ -1,3 +1,4 @@
+import { ProviderSourceLogo } from '@/features/models/index.js';
 import { UsageHistoryOverview } from './UsageHistoryOverview.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { useState } from 'react';
@@ -90,18 +91,25 @@ export function UsageCenter(props: SystemPageProps) {
   };
   return (
     <div className={styles.page}>
-      <ChoiceStrip
-        kind="tabs"
-        label="使用情况分区"
-        value={section ?? 'overview'}
-        items={[
-          { id: 'overview', label: '概览' },
-          { id: 'details', label: '明细' },
-          { id: 'history', label: '历史' },
-        ]}
-        onChange={(next) => props.navigate('usage', next)}
-      />
-      <section hidden={section !== 'overview'} data-settings-section="overview" tabIndex={-1}>
+      <div data-settings-page-tabs>
+        <ChoiceStrip
+          kind="tabs"
+          label="使用情况分区"
+          value={section ?? 'overview'}
+          items={[
+            { id: 'overview', label: '概览' },
+            { id: 'details', label: '明细' },
+            { id: 'history', label: '历史' },
+          ]}
+          onChange={(next) => props.navigate('usage', next)}
+        />
+      </div>
+      <section
+        hidden={section !== 'overview'}
+        data-settings-section="overview"
+        data-settings-scroll-behavior="preserve"
+        tabIndex={-1}
+      >
         {access.loadStats === undefined ? (
           <p className={styles.hint}>使用概览当前不可用。</p>
         ) : (
@@ -111,6 +119,7 @@ export function UsageCenter(props: SystemPageProps) {
       <section
         hidden={section !== 'details'}
         data-settings-section="details"
+        data-settings-scroll-behavior="preserve"
         tabIndex={-1}
         className={styles.page}
       >
@@ -165,7 +174,12 @@ export function UsageCenter(props: SystemPageProps) {
         ) : null}
         {data ? <UsageSummary data={data} /> : null}
       </section>
-      <section hidden={section !== 'history'} data-settings-section="history" tabIndex={-1}>
+      <section
+        hidden={section !== 'history'}
+        data-settings-section="history"
+        data-settings-scroll-behavior="preserve"
+        tabIndex={-1}
+      >
         {data?.history ? (
           <UsageHistoryOverview
             history={{
@@ -328,7 +342,14 @@ function UsageTable({
             </td>
             <td className={styles.optional}>
               {row.model || '模型未知'}
-              <p className={styles.hint}>{row.source.title || '来源未知'}</p>
+              <p className={styles.hint}>
+                <ProviderSourceLogo
+                  sourceKey={row.source.key}
+                  name={row.source.title ?? undefined}
+                  size={16}
+                />{' '}
+                {row.source.title || '来源未知'}
+              </p>
             </td>
             <td>{formatCount(tokenTotal(row.tokens))}</td>
           </tr>
@@ -361,7 +382,14 @@ function UsageDetail({ row, close }: { row: UsageHistoryRow; close(): void }) {
       <SettingsGroup title="本次运行">
         {error ? <p role="alert">{error}</p> : null}
         <SettingsRow title="模型">{row.model || '未知'}</SettingsRow>
-        <SettingsRow title="模型来源">{row.source.title || '未知'}</SettingsRow>
+        <SettingsRow title="模型来源">
+          <ProviderSourceLogo
+            sourceKey={row.source.key}
+            name={row.source.title ?? undefined}
+            size={16}
+          />{' '}
+          {row.source.title || '未知'}
+        </SettingsRow>
         <SettingsRow title="请求次数">{formatCount(row.requests)}</SettingsRow>
         {(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const).map(
           (key, i) => (

@@ -1,7 +1,8 @@
+import { ProviderLogo } from './ProviderLogo.js';
 import { Alert, Dropdown } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { Button } from '@topos/ui/controls.js';
-import { Plus, Ellipsis as DotsThree, PlugZap as PlugsConnected } from '@topos/ui/icons.js';
+import { Plus, Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useCallback, useState } from 'react';
 
 import {
@@ -123,7 +124,10 @@ export function ModelCenter(props: {
       {currentChannel === undefined ? null : (
         <section className={sourceStyles.sourceDetail} aria-label="来源详情">
           <span className={sourceStyles.sourceDetailIcon} aria-hidden="true">
-            <PlugsConnected size={20} />
+            <ProviderLogo
+              id={currentChannel.provider?.kind ?? currentChannel.providerId ?? 'custom'}
+              name={currentChannel.displayName}
+            />
           </span>
           <div className={sourceStyles.sourceDetailCopy}>
             <h2>{currentChannel.displayName}</h2>
