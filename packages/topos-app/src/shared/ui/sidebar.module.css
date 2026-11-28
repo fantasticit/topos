@@ -253,8 +253,7 @@
   transition: background-color var(--motion);
 }
 
-.workspaceRow:hover,
-.workspaceGroup[data-current='true'] > .workspaceRow {
+.workspaceRow:hover {
   background: var(--surface-row-hover);
 }
 
@@ -662,19 +661,6 @@
   width: auto;
 }
 
-.version {
-  flex: none;
-  max-width: 50%;
-  min-width: 0;
-  padding-inline-end: 10px;
-  overflow: hidden;
-  color: hsl(var(--foreground) / 0.72);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sider[data-collapsed='true'] .footer {
   justify-content: center;
   width: 100%;
@@ -777,78 +763,35 @@
   }
 }
 
-/* 用户卡整体承载 hover，主入口不再叠一块导航胶囊。 */
-.identityCopy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-}
+/* 用户卡只呈现身份信息，设置沿用顶部入口。 */
 .identityCard {
   display: flex;
   align-items: center;
-  gap: 4px;
   width: 100%;
   min-width: 0;
   height: 40px;
-  padding: 0 6px;
+  padding: 0 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
   background: var(--surface-card);
-  transition: background-color var(--motion);
 }
-.identityCard:hover {
-  background: var(--surface-row-hover);
-}
-.sider .identityCard > :global(.ant-btn):first-child {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  height: 36px;
-  min-height: 0;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-.identityCard > :global(.ant-btn):first-child :global(.ant-btn-icon) {
+.identityCopy {
   display: flex;
-  flex: none;
-  width: 27px;
-  height: 27px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--sidebar-hover-bg);
   align-items: center;
-  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
-.sider .identityCard > .identityAction:global(.ant-btn) {
+.identityCopy > svg {
   flex: none;
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-pill);
-  padding: 0;
-  background: transparent;
 }
-.identityCard:has(.identityAction:hover) {
-  background: var(--surface-card);
-}
-.identityCopy > span:first-child {
-  max-width: 100%;
+.identityCopy > span {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  line-height: 1.286;
-}
-.identityCopy > .version {
-  max-width: 100%;
-  padding: 0;
-  font-size: calc(10rem / 14);
-  line-height: 1.3;
+  font-size: var(--fs-navigation);
+  font-weight: 500;
 }
 
 /* 视图偏好只改变任务列表，保留既有工作区操作与固定导航。 */
@@ -860,15 +803,6 @@
 }
 .section[data-show-task-time='false'] [data-session-time] {
   display: none;
-}
-
-.identityCopy > span:first-child {
-  font-size: var(--fs-navigation);
-  font-weight: 600;
-}
-
-.sider .identityCard > :global(.ant-btn):first-child:not(:disabled):hover {
-  background: transparent;
 }
 
 .sider .nav :global(.ant-btn-icon) {
@@ -883,4 +817,8 @@
   width: 15px;
   height: 15px;
   flex: none;
+}
+
+.workspaceGroup[data-current='true'] .workspaceName {
+  font-weight: 500;
 }

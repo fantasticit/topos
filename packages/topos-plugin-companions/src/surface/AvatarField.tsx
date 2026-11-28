@@ -1,7 +1,7 @@
 import { HiddenFileInput } from '@topos/ui/v6.js';
 import { useRef, useState } from 'react';
 import { Button, Popover } from 'antd';
-import { Camera } from '@phosphor-icons/react';
+import { Camera } from '@topos/ui/icons.js';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import { AvatarCropDialog } from './AvatarCropDialog.js';
 import { AVATAR_PRESETS, avatarSource } from './avatar-presets.js';
@@ -17,6 +17,8 @@ export function AvatarField({
   onChange: (value: string | undefined) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const source = avatarSource(value);
+  const hasIdentity = Boolean(source || name.trim());
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File>();
   const [error, setError] = useState('');
@@ -64,10 +66,16 @@ export function AvatarField({
         }
       >
         <Button type="text" aria-label="更换头像" className={styles.trigger!}>
-          <IdentityAvatar name={name} src={avatarSource(value)} size={56} />
-          <span className={styles.camera}>
-            <Camera size={12} aria-hidden="true" />
-          </span>
+          {hasIdentity ? (
+            <IdentityAvatar name={name} src={source} size={56} />
+          ) : (
+            <Camera size={24} aria-hidden="true" />
+          )}
+          {hasIdentity ? (
+            <span className={styles.camera}>
+              <Camera size={12} aria-hidden="true" />
+            </span>
+          ) : null}
         </Button>
       </Popover>
       <HiddenFileInput

@@ -32,15 +32,17 @@ export function LaunchpadSuggestions() {
         <ActionButton
           emphasis="tool"
           aria-label="换一批"
-          icon={<Shuffle size={14} />}
+          icon={<Shuffle size={11} strokeWidth={2} />}
           onClick={() =>
             setBatch((value) => (value + 1) % Math.ceil(HOME_PROMPT_TEMPLATES.length / 4))
           }
-        />
+        >
+          换一批
+        </ActionButton>
         <ActionButton
           emphasis="tool"
           aria-label="不再显示"
-          icon={<X size={14} />}
+          icon={<X size={11} strokeWidth={2} />}
           onClick={() => {
             try {
               preference.setHidden(true);
@@ -48,7 +50,9 @@ export function LaunchpadSuggestions() {
               setError('无法保存首页建议偏好，请重试。');
             }
           }}
-        />
+        >
+          不再显示
+        </ActionButton>
       </div>
       {error ? <p role="alert">{error}</p> : null}
     </div>

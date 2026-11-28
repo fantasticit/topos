@@ -54,6 +54,7 @@
       "surfaces": [
         {
           "id": "context-usage",
+          "composerTrigger": "status",
           "title": "上下文用量",
           "icon": "database",
           "slot": "composer-addon",

@@ -1,4 +1,5 @@
-import { render, cleanup } from '@testing-library/react';
+import { SidebarPluginNavigation } from '@/app/shell/SidebarPluginNavigation.js';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SidebarWorkspaceGroups } from '@/app/shell/SidebarWorkspaceGroups.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
@@ -59,4 +60,26 @@ it('导航选中任务或隐藏会话时保留目录树节点、行内操作与�
     expect(row.className).toBe(originalClass);
     expect([...row.parentElement!.querySelectorAll('button')]).toEqual([...action]);
   }
+});
+
+it('更多菜单将连接入口放入二级菜单，选择后仍导航到真实路由', async () => {
+  const onSelect = vi.fn();
+  const view = render(
+    <SidebarPluginNavigation
+      items={[
+        { id: 'ordinary', title: '示例页面', icon: null },
+        { id: 'connected', title: '示例扩展', icon: null, extension: true },
+      ]}
+      activeRoute="ordinary"
+      collapsed={false}
+      onSelect={onSelect}
+    />,
+  );
+  fireEvent.click(view.getByRole('button', { name: '更多' }));
+  const submenu = await view.findByRole('menuitem', { name: '扩展' });
+  fireEvent.mouseEnter(submenu);
+  const destination = await view.findByRole('menuitem', { name: '示例扩展' });
+  fireEvent.click(destination);
+  expect(onSelect).toHaveBeenCalledOnce();
+  expect(onSelect).toHaveBeenCalledWith('connected');
 });

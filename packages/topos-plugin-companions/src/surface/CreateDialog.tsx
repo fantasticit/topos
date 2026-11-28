@@ -37,6 +37,7 @@ export function CreateDialog(props: {
         instructions={instructions}
         avatar={avatar}
         autoFocus
+        showInstructions={false}
         onName={setName}
         onInstructions={setInstructions}
         onAvatar={setAvatar}

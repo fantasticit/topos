@@ -42,27 +42,32 @@ const FIRST_REPORT_HEIGHT = 64;
  * 撤掉过渡。
  */
 function ProgressRing(props: {
-  readonly progress: number;
+  readonly progress?: number | undefined;
   readonly tone?: 'neutral' | 'warning' | undefined;
 }) {
-  const value = Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
+  const value =
+    props.progress === undefined
+      ? undefined
+      : Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
   return (
     <svg
       className={styles.ring}
       viewBox="0 0 20 20"
       aria-hidden="true"
-      data-addon-progress={String(value)}
+      data-addon-progress={value === undefined ? undefined : String(value)}
       data-pressure={props.tone === 'warning' ? 'high' : 'normal'}
     >
       <circle className={styles.ringTrack} cx="10" cy="10" r="8" pathLength="100" />
-      <circle
-        className={styles.ringProgress}
-        cx="10"
-        cy="10"
-        r="8"
-        pathLength="100"
-        strokeDasharray={`${String(value)} 100`}
-      />
+      {value === undefined ? null : (
+        <circle
+          className={styles.ringProgress}
+          cx="10"
+          cy="10"
+          r="8"
+          pathLength="100"
+          strokeDasharray={`${String(value)} 100`}
+        />
+      )}
     </svg>
   );
 }
@@ -171,17 +176,20 @@ function ComposerPopoverAddon(props: {
           aria-expanded={open}
           {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
           icon={
-            report.progress === undefined ? (
+            surface.composerTrigger !== 'status' ? (
               <PluginSurfaceIcon name={surface.icon} size={18} />
             ) : (
               <ProgressRing progress={report.progress} tone={report.progressTone} />
             )
           }
-        ></Button>
+        >
+          {surface.composerTrigger === 'status' ? null : surface.title}
+        </Button>
       </Tooltip>
     </Popover>
   );
-  return toolbar.target ? createPortal(element, toolbar.target) : null;
+  const target = surface.composerTrigger === 'status' ? toolbar.target : toolbar.menuTarget;
+  return target ? createPortal(element, target) : null;
 }
 
 /**

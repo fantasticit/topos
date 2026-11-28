@@ -3,6 +3,11 @@
 }
 .trigger:global(.ant-btn) {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-control);
+  border: 1px solid var(--surface-border);
   height: 64px;
   width: 64px;
   padding: 4px;

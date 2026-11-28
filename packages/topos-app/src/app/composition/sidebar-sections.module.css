@@ -79,7 +79,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-readable-secondary);
+  color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .actions {

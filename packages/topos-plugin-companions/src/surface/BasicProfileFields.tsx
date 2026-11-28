@@ -8,6 +8,7 @@ export function BasicProfileFields(props: {
   instructions: string;
   avatar: string | undefined;
   autoFocus?: boolean;
+  showInstructions?: boolean;
   onName: (value: string) => void;
   onInstructions: (value: string) => void;
   onAvatar: (value: string | undefined) => void;
@@ -30,18 +31,20 @@ export function BasicProfileFields(props: {
           onChange={(event) => props.onName(event.target.value)}
         />
       </label>
-      <label className={styles.field}>
-        人设与指令
-        <Input.TextArea
-          aria-label="人设与指令"
-          value={props.instructions}
-          maxLength={16384}
-          autoSize={{ minRows: 4, maxRows: 12 }}
-          onChange={(event) => props.onInstructions(event.target.value)}
-          onCompositionStart={props.onCompositionStart}
-          onCompositionEnd={props.onCompositionEnd}
-        />
-      </label>
+      {props.showInstructions === false ? null : (
+        <label className={styles.field}>
+          人设与指令
+          <Input.TextArea
+            aria-label="人设与指令"
+            value={props.instructions}
+            maxLength={16384}
+            autoSize={{ minRows: 4, maxRows: 12 }}
+            onChange={(event) => props.onInstructions(event.target.value)}
+            onCompositionStart={props.onCompositionStart}
+            onCompositionEnd={props.onCompositionEnd}
+          />
+        </label>
+      )}
     </div>
   );
 }

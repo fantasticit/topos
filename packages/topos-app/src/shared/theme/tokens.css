@@ -459,7 +459,7 @@
    * 各写一个的话夹紧会算错，而屏幕上只表现为拖到头时差几个像素。
    */
   --pane-resize-handle-width: 8px;
-  --focus-accent: var(--brand);
+  --focus-accent: var(--tone-blue);
   --focus-ring: 2px solid hsl(var(--focus-accent) / 0.8);
   --focus-offset: 2px;
 
@@ -673,7 +673,7 @@
 
 /* 用户皮肤的主色可以与表面同色，焦点使用有对比度的前景通道。 */
 :root[data-skin]:not([data-skin='native']) {
-  --focus-accent: var(--foreground);
+  --focus-accent: var(--tone-blue);
 }
 
 :root[data-scheme='dark'] {
@@ -990,7 +990,7 @@ html:is([data-bg-mask='on'], [data-bg-image='on']) #root {
 /* v6：稳定表面实底；背景可见度与内容填充分开。 */
 :root {
   --radius-input: 18px;
-  --focus-ring: hsl(var(--foreground));
+  --focus-ring: hsl(var(--tone-blue) / 0.7);
   --on-accent: 0 0% 100%;
   --surface-solid: hsl(var(--card));
   --surface-dialog: var(--surface-solid);
@@ -1001,7 +1001,7 @@ html:is([data-bg-mask='on'], [data-bg-image='on']) #root {
   --composer-background: var(--surface-dialog);
 }
 :root[data-scheme='dark'] {
-  --focus-ring: hsl(var(--foreground));
+  --focus-ring: hsl(var(--tone-blue) / 0.7);
   --on-accent: 0 0% 10%;
   --sidebar-surface: var(--card);
 }

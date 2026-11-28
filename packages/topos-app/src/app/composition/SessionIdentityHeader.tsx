@@ -3,7 +3,7 @@ import { useConversationHeader } from '@/features/conversation/index.js';
 import styles from './session-identity-header.module.css';
 import { SurfaceDrawer } from './SurfaceDrawer.js';
 import { useState } from 'react';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 import { Settings2 } from '@topos/ui/icons.js';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import type { PluginSessionIdentity } from '@topos/plugin-contract';
@@ -49,12 +49,14 @@ export function SessionIdentityHeader(props: {
         <>
           {header.target
             ? createPortal(
-                <Button
-                  type="text"
-                  aria-label={settings.title}
-                  icon={<Settings2 size={18} />}
-                  onClick={() => setOpen(true)}
-                />,
+                <Tooltip title={settings.title} trigger={['hover', 'focus']}>
+                  <Button
+                    type="text"
+                    aria-label={settings.title}
+                    icon={<Settings2 size={18} />}
+                    onClick={() => setOpen(true)}
+                  />
+                </Tooltip>,
                 header.target,
               )
             : null}

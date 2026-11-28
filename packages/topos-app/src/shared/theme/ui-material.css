@@ -38,8 +38,10 @@
    * 所以让这一圈本来就在的边框去当那条边界，位置正好落在元素外沿，与外投影贴在一起。
    */
   border: 1px solid var(--material-edge);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
 /*
@@ -65,8 +67,10 @@
  */
 :root .ant-popover .ant-popover-container {
   border: 1px solid var(--material-edge);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
 /*
@@ -95,31 +99,24 @@
  * 对话框是这一刻唯一在前台的东西：材质更厚（尺寸越大材质越"厚"），
  * 配合遮罩的压暗层把注意力圈在这一件事上。
  */
+:root .ant-modal .ant-modal-container,
 :root .ant-modal-content,
 :root .ant-drawer-content {
   border: 1px solid var(--material-edge);
-  background: var(--material-thick-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-thick-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
-/*
- * **打断主流程的任务才压暗。**
- *
- * 官方把这两种情形分开写了：任务打断主流程时，材质**配一层压暗**把注意力聚过来，
- * 让这一页读成一个明确、有目的的空间；任务与主流程**并行**时，材质自己做分隔就够，
- * 压暗反而把「你还在原来那件事里」这个事实抹掉。
- *
- * 落到这个界面上：对话框是打断（要做完才能回去），抽屉是并行（边看边改）。
- * 遮罩都保留一点环境色而不是纯黑——弹出的一瞬间整套材质突然变成中性黑，
- * 会读成"换了个界面"，而它其实只是浮起来一层。
- */
-:root .ant-modal-mask {
-  background: var(--modal-mask-background);
+/* 弹窗与抽屉使用同一层轻遮罩，背景压暗与浮层底色分别消费独立角色。 */
+:root .ant-modal-root .ant-modal-mask {
+  background: var(--overlay-mask);
 }
 
-/* 并行那一档：只留一层极薄的压暗把底下的内容推远，不遮断它。 */
-:root .ant-drawer-mask {
-  background: hsl(var(--background) / 0.18);
+/* 抽屉保留背景位置，遮罩阻止误操作其后的输入区。 */
+:root .ant-drawer .ant-drawer-mask {
+  background: var(--overlay-mask);
 }
 
 /*

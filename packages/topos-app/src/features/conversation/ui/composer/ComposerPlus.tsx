@@ -1,3 +1,4 @@
+import { ComposerMenuSlot } from './composer-toolbar-context.js';
 import { FolderPlus } from 'lucide-react';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from '@topos/ui/controls.js';
@@ -125,6 +126,7 @@ export function ComposerPlus(props: {
             data-plus-menu={pane === null ? undefined : 'true'}
           >
             {props.renderAttachment?.(() => setOpen(null))}
+            <ComposerMenuSlot />
             {props.onAddFiles === undefined ? null : (
               <Button
                 type="text"

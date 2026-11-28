@@ -110,7 +110,10 @@
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
-  overflow: hidden;
+  min-height: 64px;
+  height: auto;
+  padding-block: 8px;
+  overflow: visible;
 }
 .listRow > :global(.ant-btn):last-child {
   flex: none;

@@ -6,13 +6,15 @@
   --surface-row-hover: hsl(var(--muted));
   --surface-row-selected: hsl(var(--muted));
   --surface-card-hover: var(--surface-row-hover);
-  --surface-overlay: hsl(var(--card));
+  --surface-overlay: hsl(var(--background) / 0.98);
   --surface-input: var(--surface-control);
   --wallpaper-veil-color: white;
   --wallpaper-card-fill: var(--surface-card);
   --wallpaper-card-filter: none;
   --surface-border: hsl(var(--border));
   --surface-divider: rgb(0 0 0 / 0.08);
+  --overlay-mask: rgb(0 0 0 / 0.1);
+  --overlay-filter: blur(24px);
   --wallpaper-card-border: var(--surface-border);
   --hover-bg: var(--surface-row-hover);
   --active-bg: var(--surface-row-selected);
@@ -39,18 +41,18 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-row-selected: rgb(0 0 0 / 0.08);
   --surface-border: rgb(0 0 0 / 0.1);
   --border-subtle: var(--surface-border);
-  --surface-overlay: hsl(var(--card) / 0.96);
+  --surface-overlay: hsl(var(--background) / 0.98);
   --foreground: 0 0% 8%;
-  --wallpaper-readable-secondary: hsl(var(--foreground));
+  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
   --text-primary: hsl(var(--foreground));
-  --text-description: hsl(var(--foreground));
-  --text-tertiary: hsl(var(--foreground));
+  --text-description: hsl(var(--foreground) / 0.8);
+  --text-tertiary: hsl(var(--foreground) / 0.6);
   --text-halo: none;
   --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
   --composer-background: var(--surface-input);
   --surface-reader: var(--surface-card);
-  --sidebar-text-dim: hsl(var(--foreground));
+  --sidebar-text-dim: var(--text-secondary);
   --wallpaper-nav-text: hsl(var(--foreground));
   --text-secondary: var(--wallpaper-readable-secondary);
   --text-readable-secondary: var(--wallpaper-readable-secondary);
@@ -71,7 +73,7 @@ html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
   backdrop-filter: none;
 }
 /* 主操作在媒体上保持实色。 */
-:root .ant-btn-primary:not(:disabled) {
+:root .ant-btn-primary {
   background: hsl(var(--accent));
   color: var(--action-foreground);
 }
@@ -92,7 +94,8 @@ html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
     --surface-row-hover: hsl(var(--muted));
     --surface-row-selected: hsl(var(--muted));
     --surface-border: hsl(var(--border));
-    --surface-overlay: hsl(var(--card));
+    --surface-overlay: hsl(var(--background));
+    --overlay-filter: none;
     --surface-reader: var(--surface-solid);
     --wallpaper-sidebar-fill: hsl(var(--sidebar-surface));
   }
@@ -118,8 +121,7 @@ html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
 }
 html[data-bg-image='on']:not([data-reduced-transparency]) {
   -webkit-font-smoothing: auto;
-  --conversation-secondary: hsl(var(--foreground));
-  --subtle: var(--foreground);
+  --conversation-secondary: var(--text-secondary);
 }
 html[data-bg-image='on'] :is(.ant-input, .ant-select-selection-item, .ant-btn-default) {
   color: hsl(var(--foreground));
@@ -133,4 +135,21 @@ html[data-bg-image='on'] :is(.ant-input, .ant-select-selection-item, .ant-btn-de
 :root .ant-btn-default:not(:disabled):active,
 :root .ant-segmented-item-selected {
   background: var(--surface-row-selected);
+}
+
+:root .ant-btn-primary:disabled,
+:root .ant-btn-primary.ant-btn-disabled {
+  background: hsl(var(--accent));
+  color: var(--action-foreground);
+  opacity: 0.45;
+}
+:root :is(input, textarea)::placeholder,
+:root .ant-select-selection-placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+
+html:root[data-reduced-transparency] {
+  --surface-overlay: hsl(var(--background));
+  --overlay-filter: none;
 }
