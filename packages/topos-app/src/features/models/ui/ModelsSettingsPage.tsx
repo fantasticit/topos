@@ -8,7 +8,6 @@ import {
   FileUp as FileArrowUp,
   Monitor as Desktop,
   PlugZap as PlugsConnected,
-  Layers as Stack,
   CircleAlert as WarningCircle,
   CircleDashed,
 } from '@topos/ui/icons.js';
@@ -23,16 +22,14 @@ import { ModelExportDialog } from './ModelExportDialog.js';
 import { ProviderEditor } from './provider-editor.js';
 import styles from './model-management.module.css';
 
-type SourceChoice =
-  { kind: 'all' } | { kind: 'auxiliary' } | { kind: 'favorites' } | { kind: 'channel'; id: string };
-
 export function ModelsSettingsPage(props: SettingsPageContext) {
   const port = useModelSettingsPort();
   const state = useModelSettings(port.run, props.visible);
-  const [sourceChoice, setSource] = useState<SourceChoice>();
+  const [sourceChoice, setSource] = useState<string>();
+  const [preference, setPreference] = useState<'auxiliary' | 'favorites'>();
   useEffect(() => {
     if (props.section === 'auxiliary') {
-      setSource({ kind: 'auxiliary' });
+      setPreference('auxiliary');
     }
   }, [props.section]);
   const [sorting, setSorting] = useState(false);
@@ -41,15 +38,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   const [dialog, setDialog] = useState<'file' | 'link' | 'local' | 'export' | 'share'>();
   const [creating, setCreating] = useState(false);
   const channels = orderedChannels(port.channels, state.settings?.sourceOrder ?? []);
-  const fallback: SourceChoice =
-    channels[0] === undefined ? { kind: 'all' } : { kind: 'channel', id: channels[0].id };
-  let source = sourceChoice ?? fallback;
-  if (
-    source.kind === 'channel' &&
-    !channels.some((one) => source.kind === 'channel' && one.id === source.id)
-  ) {
-    source = fallback;
-  }
+  const source = channels.find((one) => one.id === sourceChoice) ?? channels[0];
   const update = async (patch: Record<string, unknown>) => {
     if (busy) {
       return;
@@ -77,7 +66,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
     void update({ sourceOrder: order });
   };
   const move = (index: number, direction: number) => {
-    setSource(source);
+    setSource(source?.id);
     const order = channels.map((one) => one.id);
     const other = order[index + direction];
     const current = order[index];
@@ -98,24 +87,22 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
       <div className={styles.split}>
         <aside className={styles.sources} aria-label="模型供应商">
           <div className={styles.sourceList}>
-            <div className={styles.sourceHeading}>
-              <span>拖动排序</span>
-              <ActionButton
-                emphasis="tool"
-                disabled={state.settings === undefined}
-                onClick={() => setSorting(!sorting)}
-              >
-                {sorting ? '完成排序' : '调整排序'}
-              </ActionButton>
-            </div>
-            <SourceEntry
-              title="全部来源"
-              icon={<Stack size={16} />}
-              count={port.models.length}
-              status="本机模型配置"
-              selected={source.kind === 'all'}
-              onSelect={() => setSource({ kind: 'all' })}
-            />
+            {channels.length > 1 ? (
+              <div className={styles.sourceHeading}>
+                <span>拖动排序</span>
+                <ActionButton
+                  emphasis="tool"
+                  disabled={busy || state.settings === undefined}
+                  aria-pressed={sorting}
+                  onClick={() => setSorting(!sorting)}
+                >
+                  调整顺序
+                </ActionButton>
+              </div>
+            ) : null}
+            {channels.length === 0 ? (
+              <p className={styles.muted}>添加供应商以配置模型连接。</p>
+            ) : null}
             {channels.map((channel, index) => (
               <div
                 key={channel.id}
@@ -137,8 +124,8 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                       : '已配置，连接尚未验证'
                   }
                   warning={channel.auth === 'bearer' && !channel.apiKeySet}
-                  selected={source.kind === 'channel' && source.id === channel.id}
-                  onSelect={() => setSource({ kind: 'channel', id: channel.id })}
+                  selected={source?.id === channel.id}
+                  onSelect={() => setSource(channel.id)}
                 />
                 {sorting ? (
                   <div className={styles.toolbar}>
@@ -160,20 +147,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                 ) : null}
               </div>
             ))}
-            <SourceEntry
-              title="辅助模型"
-              icon={<Desktop size={16} />}
-              status="本机设置"
-              selected={source.kind === 'auxiliary'}
-              onSelect={() => setSource({ kind: 'auxiliary' })}
-            />
-            <SourceEntry
-              title="收藏模型"
-              icon={<Stack size={16} />}
-              status="本机设置"
-              selected={source.kind === 'favorites'}
-              onSelect={() => setSource({ kind: 'favorites' })}
-            />
           </div>
           <div className={styles.sourceFooter}>
             <ActionButton
@@ -216,26 +189,49 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           </div>
         </aside>
         <div className={styles.body}>
-          {source.kind === 'auxiliary' ? (
-            <section data-settings-section="auxiliary" tabIndex={-1}>
-              <AuxiliaryModelsPage {...props} />
-            </section>
-          ) : null}
-          {source.kind === 'favorites' ? <ModelFavoritesSection /> : null}
-          {source.kind === 'all' || source.kind === 'channel' ? (
+          {source === undefined ? (
+            <div className={styles.empty}>
+              <p>尚未添加供应商</p>
+              <ActionButton disabled={port.run === undefined} onClick={() => setCreating(true)}>
+                添加供应商
+              </ActionButton>
+            </div>
+          ) : (
             <ModelCenter
               models={port.models}
               channels={port.channels}
               currentModelId={port.currentModelId}
               onModelAction={port.run}
               purposeOptions={port.purposeOptions}
-              channelId={source.kind === 'channel' ? source.id : undefined}
+              channelId={source.id}
               presentation={state.settings}
               onPresentation={(patch) => void update(patch)}
             />
-          ) : null}
+          )}
         </div>
       </div>
+      <section aria-label="模型偏好" className={styles.preferences}>
+        <div className={styles.toolbar}>
+          <ActionButton
+            aria-pressed={preference === 'auxiliary'}
+            onClick={() => setPreference('auxiliary')}
+          >
+            辅助模型
+          </ActionButton>
+          <ActionButton
+            aria-pressed={preference === 'favorites'}
+            onClick={() => setPreference('favorites')}
+          >
+            收藏模型
+          </ActionButton>
+        </div>
+        {preference === 'auxiliary' ? (
+          <section data-settings-section="auxiliary" tabIndex={-1}>
+            <AuxiliaryModelsPage {...props} />
+          </section>
+        ) : null}
+        {preference === 'favorites' ? <ModelFavoritesSection /> : null}
+      </section>
       {(dialog === 'export' || dialog === 'share') && port.run !== undefined ? (
         <ModelExportDialog
           channels={port.channels}
@@ -251,7 +247,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             setCreating(false);
-            setSource({ kind: 'channel', id });
+            setSource(id);
           }}
           onSave={(draft) => port.run!('model.channel.upsert', draft)}
         />
