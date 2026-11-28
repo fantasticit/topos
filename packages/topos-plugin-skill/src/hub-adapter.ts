@@ -16,14 +16,17 @@ function categoriesOf(raw: Record<string, unknown>): readonly string[] {
   const category = text(raw.category);
   return category === undefined ? [] : [category];
 }
-function itemMetadata(raw: Record<string, unknown>) {
+function itemMetadata(source: HubSource, raw: Record<string, unknown>) {
   const stats = raw.stats == null ? raw : objectOrEmpty(raw.stats);
   const version =
     text(objectOrEmpty(raw.latestVersion).version) ??
     text(objectOrEmpty(raw.tags).latest) ??
     text(raw.version);
   const owner =
-    text(raw.ownerHandle) ?? text(objectOrEmpty(raw.namespace).handle) ?? text(raw.ownerName);
+    source.kind === 'tencent-skillhub'
+      ? (text(objectOrEmpty(raw.namespace).handle) ?? text(raw.ownerName))
+      : text(raw.ownerHandle);
+  const publisherName = text(raw.publisherName);
   const downloads = count(stats.downloads);
   const installs = count(stats.installs);
   const createdAt = count(raw.createdAt ?? raw.created_at);
@@ -33,6 +36,7 @@ function itemMetadata(raw: Record<string, unknown>) {
     ...(updatedAt === undefined ? {} : { updatedAt }),
     ...(version === undefined ? {} : { version }),
     ...(owner === undefined ? {} : { owner }),
+    ...(publisherName === undefined ? {} : { publisherName }),
     ...(downloads === undefined ? {} : { downloads }),
     ...(installs === undefined ? {} : { installs }),
   };
@@ -53,7 +57,7 @@ export function hubItem(source: HubSource, value: unknown): HubSkill {
       text(raw.description_zh) ??
       text(raw.description) ??
       '',
-    ...itemMetadata(raw),
+    ...itemMetadata(source, raw),
     categories: categoriesOf(raw),
   };
 }
@@ -138,19 +142,20 @@ function tencent(context: PluginControlContext, source: HubSource): HubAdapter {
       return { items, next: more ? String(page + 1) : null };
     },
     async detail(slug, owner) {
-      const raw = await http.json(`/api/v1/skills/${encodeURIComponent(slug)}`, {
-        ownerHandle: owner,
-      });
+      const raw = await http.json(`/api/v1/skills/${encodeURIComponent(slug)}`);
       return hubItem(source, {
         ...record(raw.skill),
         latestVersion: raw.latestVersion,
         namespace: raw.namespace,
-        ownerHandle: text(objectOrEmpty(raw.owner).handle) ?? owner,
+        ownerName: text(record(raw.skill).ownerName) ?? owner,
+        publisherName: text(objectOrEmpty(raw.owner).displayName),
       });
     },
-    versions: (slug, owner) => allVersions(http, slug, owner),
-    download: (slug, version, owner) =>
-      http.bytes('/api/v1/download', { slug, version, ownerHandle: owner }, 64 * 1024 * 1024),
+    async versions(slug) {
+      return versionsOf(await http.json(`/api/v1/skills/${encodeURIComponent(slug)}/versions`));
+    },
+    download: (slug, version) =>
+      http.bytes('/api/v1/download', { slug, version }, 64 * 1024 * 1024),
   };
 }
 function clawhub(context: PluginControlContext, source: HubSource): HubAdapter {

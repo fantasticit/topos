@@ -4,11 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createProcessContext, openWorkspaceContext } from '@topos/core';
 import type { PluginControlContext, PluginNetworkAccess } from '@topos/plugin-node-api';
-import type { HubSource } from '@/hub-types.js';
+import type { HubSkill, HubSource } from '@/hub-types.js';
 import { handleSkillControl } from '@/control.js';
 import { makeZip } from '@test/support/archive.js';
 import tencent from '@test/fixtures/hub/sample-tencent-list.json';
 import clawhub from '@test/fixtures/hub/sample-clawhub-list.json';
+import namespaceDetail from '@test/fixtures/hub/tencent-namespace-detail.json';
 
 interface Reply {
   readonly sources: HubSource[];
@@ -25,7 +26,7 @@ afterEach(async () => {
   }
 });
 const body = '---\nname: guide\ndescription: A complete guide\n---\n# Guide\n';
-async function setup() {
+async function setup(namespaceFixture = false) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-hub-test-'));
   const runtime = createProcessContext({ home });
   const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
@@ -37,6 +38,33 @@ async function setup() {
       requests.push(url);
       const list = url.hostname === 'api.skillhub.cn' ? tencent : clawhub;
       let value: unknown = list;
+      if (namespaceFixture) {
+        value =
+          url.hostname === 'api.skillhub.cn'
+            ? {
+                code: 0,
+                data: {
+                  skills: [
+                    {
+                      ...namespaceDetail.skill,
+                      namespace: namespaceDetail.namespace,
+                      ownerName: 'ake',
+                      publisher: namespaceDetail.owner,
+                    },
+                  ],
+                  total: 1,
+                },
+              }
+            : {
+                items: [
+                  {
+                    ...namespaceDetail.skill,
+                    ownerHandle: 'author',
+                    namespace: namespaceDetail.namespace,
+                  },
+                ],
+              };
+      }
       if (url.pathname.endsWith('/categories')) {
         value = {
           items: [{ key: 'research', name: '研究' }],
@@ -44,6 +72,11 @@ async function setup() {
         };
       } else if (url.pathname.endsWith('/versions')) {
         value = { versions: [{ version: '1.0.0' }] };
+      } else if (namespaceFixture && url.pathname.includes('/skills/')) {
+        value =
+          url.hostname === 'api.skillhub.cn'
+            ? namespaceDetail
+            : { ...namespaceDetail, owner: { handle: 'author' } };
       } else if (url.pathname.includes('/skills/')) {
         value = {
           skill: {
@@ -324,4 +357,64 @@ it('安装中断留下的旧副本在本地目录真实读取入口恢复', asyn
   await expect(readFile(path.join(area, 'transaction.json'))).rejects.toMatchObject({
     code: 'ENOENT',
   });
+});
+
+it.each(['tencent', 'clawhub'])(
+  '来源 %s 从列表身份贯穿详情、版本、预览与本机安装',
+  async (sourceId) => {
+    const env = await setup(true);
+    const page = (await env.call('skill.hub.list', { sourceId })) as unknown as {
+      items: HubSkill[];
+    };
+    const item = page.items[0]!;
+    const owner = sourceId === 'tencent' ? 'ake' : 'author';
+    expect(item.owner).toBe(owner);
+    const identity = { sourceId, slug: item.slug, owner: item.owner };
+    const detail = (await env.call('skill.hub.detail', identity)) as unknown as HubSkill;
+    expect([detail.slug, detail.owner]).toEqual([item.slug, owner]);
+    if (sourceId === 'tencent') {
+      expect(detail.publisherName).toBe(namespaceDetail.owner.displayName);
+    }
+    const history = (await env.call('skill.hub.versions', identity)) as unknown as {
+      versions: string[];
+    };
+    expect(history.versions).toEqual(['1.0.0']);
+    const preview = await env.call('skill.hub.preview', {
+      ...identity,
+      version: history.versions[0],
+    });
+    const receipt = await env.call('skill.hub.install', {
+      previewId: preview.previewId,
+      scope: 'user',
+    });
+    expect(receipt).toMatchObject({ slug: item.slug, owner, version: '1.0.0' });
+    const root = env.runtime.layout.user('u1').dataDir('skills');
+    expect(await readFile(path.join(root, receipt.name, 'SKILL.md'), 'utf8')).toBe(body);
+    const requests = env.requests.filter(
+      (url) => url.pathname.includes('/skills/') || url.pathname.endsWith('/download'),
+    );
+    expect(requests.length).toBe(4);
+    for (const url of requests) {
+      expect(url.searchParams.get('ownerHandle')).toBe(sourceId === 'tencent' ? null : owner);
+    }
+    expect(Object.fromEntries(requests.at(-1)!.searchParams)).toEqual(
+      sourceId === 'tencent'
+        ? { slug: item.slug, version: '1.0.0' }
+        : { slug: item.slug, version: '1.0.0', ownerHandle: owner },
+    );
+  },
+);
+
+it.each(['tencent', 'clawhub'])('来源 %s 拒绝身份不一致的预览且不下载', async (sourceId) => {
+  const env = await setup(true);
+  await expect(
+    env.call('skill.hub.preview', {
+      sourceId,
+      slug: 'dev-god',
+      owner: 'another-publisher',
+      version: '1.0.0',
+    }),
+  ).rejects.toMatchObject({ code: 'HUB_OWNER_MISMATCH' });
+  expect(env.requests.some((url) => url.pathname.endsWith('/download'))).toBe(false);
+  expect((await env.call('skill.hub.installed', { scope: 'user' })).items).toHaveLength(0);
 });

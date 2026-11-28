@@ -69,7 +69,8 @@ it('真实详情保持身份、版本和本地化描述，缺失可选对象不�
   ).detail(data.slug);
   expect(item).toMatchObject({
     slug: data.slug,
-    owner: data.owner.handle,
+    owner: data.namespace.handle,
+    publisherName: data.owner.displayName,
     version: data.latestVersion.version,
     summary: data.skill.summary_zh,
     createdAt: data.skill.createdAt,

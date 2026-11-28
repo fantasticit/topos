@@ -88,6 +88,7 @@ export function HubDetail(props: {
     };
   }, [props.call, sourceId, slug, owner, version, retry]);
   const selectedVersion = version ?? detail?.version ?? versions[0];
+  const publisher = detail?.publisherName ?? props.item.publisherName ?? detail?.owner ?? owner;
   const changed = props.installed !== undefined;
   const current = changed && props.installed.version === selectedVersion;
   return (
@@ -99,7 +100,7 @@ export function HubDetail(props: {
             <h2>{detail?.name ?? props.item.name}</h2>
             <p className="skill-hub-hint">
               来源：{props.sourceName}
-              {(detail?.owner ?? owner) ? ` · ${detail?.owner ?? owner}` : ''}
+              {publisher ? ` · ${publisher}` : ''}
             </p>
             <div className="skill-hub-heading-meta">
               <label>
@@ -132,37 +133,30 @@ export function HubDetail(props: {
         footer={
           <div className="skill-hub-footer">
             {failure ? (
-              <Alert
-                type="error"
-                role="alert"
-                description={
-                  <>
-                    <p>{failure.message || '技能预览未完成，请重试。'}</p>
-                    <Button onClick={() => setRetry((value) => value + 1)}>重试预览</Button>
-                    {failure.host ? (
-                      <Button
-                        onClick={() => {
-                          void props.client
-                            .call('network.authorize', { host: failure.host })
-                            .then((value) => {
-                              if ((value as { authorized?: boolean }).authorized) {
-                                setRetry((n) => n + 1);
-                              }
-                            })
-                            .catch((error: Error) =>
-                              setFailure({
-                                code: 'NETWORK_AUTHORIZATION_FAILED',
-                                message: error.message,
-                              }),
-                            );
-                        }}
-                      >
-                        授权访问 {failure.host}
-                      </Button>
-                    ) : null}
-                  </>
-                }
-              />
+              <div className="skill-hub-row-actions">
+                <Button onClick={() => setRetry((value) => value + 1)}>重试预览</Button>
+                {failure.host ? (
+                  <Button
+                    onClick={() => {
+                      void props.client
+                        .call('network.authorize', { host: failure.host })
+                        .then((value) => {
+                          if ((value as { authorized?: boolean }).authorized) {
+                            setRetry((n) => n + 1);
+                          }
+                        })
+                        .catch((error: Error) =>
+                          setFailure({
+                            code: 'NETWORK_AUTHORIZATION_FAILED',
+                            message: error.message,
+                          }),
+                        );
+                    }}
+                  >
+                    授权访问 {failure.host}
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
             {busy ? (
               <p role="status" className="skill-hub-hint">
@@ -222,6 +216,14 @@ export function HubDetail(props: {
           <p className="skill-hub-hint">请先检查说明与文件；安装不会执行包内程序。</p>
           {preview === undefined && failure === undefined ? (
             <Spin aria-label="正在读取技能包" />
+          ) : null}
+          {failure ? (
+            <HubPreviewFailure
+              failure={failure}
+              item={props.item}
+              detail={detail}
+              showSummary={preview === undefined}
+            />
           ) : null}
           {preview ? (
             <>
@@ -317,6 +319,26 @@ function HubStatistics({ item, detail }: { item: HubSkill; detail: HubSkill | un
     <>
       {downloads === undefined ? null : <span>下载 {downloads.toLocaleString()}</span>}
       {installs === undefined ? null : <span>安装 {installs.toLocaleString()}</span>}
+    </>
+  );
+}
+
+function HubPreviewFailure(props: {
+  failure: HubFailure;
+  item: HubSkill;
+  detail: HubSkill | undefined;
+  showSummary: boolean;
+}) {
+  return (
+    <>
+      {props.showSummary ? (
+        <p>{props.detail?.summary || props.item.summary || '该来源尚未提供技能简介。'}</p>
+      ) : null}
+      <Alert
+        type="error"
+        role="alert"
+        description={props.failure.message || '技能预览未完成，请重试。'}
+      />
     </>
   );
 }

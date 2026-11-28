@@ -9,7 +9,9 @@ export interface HubSource {
 export interface HubSkill {
   readonly sourceId: string;
   readonly slug: string;
+  /** 腾讯为发布命名空间，ClawHub 为 ownerHandle；不使用账号显示名参与身份比较。 */
   readonly owner?: string;
+  readonly publisherName?: string;
   readonly name: string;
   readonly summary: string;
   readonly version?: string;
