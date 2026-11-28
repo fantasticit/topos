@@ -5,6 +5,7 @@ import type { ToposHost } from '../host.js';
 import { isHolderAlive, readLock } from '../session-lock.js';
 import { retainedByProvider } from './providers.js';
 import { protectionSnapshot } from './protection.js';
+import { persistentPresentation } from '../persistent-sessions.js';
 import { withPluginSessionPresentation } from '../plugin-session-presentation.js';
 
 /** 直接只读解析字节，不触发 EventStore 的尾部修复或序号恢复。 */
@@ -99,7 +100,7 @@ export async function liveProtection(
     workspaceId,
     phase: 'idle',
   });
-  if (presented.presentation?.pinned) {
+  if (presented.presentation?.pinned || persistentPresentation(presented.presentation)) {
     return true;
   }
   const lock = await readLock(host.process.docs, sessionId);

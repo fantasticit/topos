@@ -22,7 +22,7 @@ function snapshot(value: unknown): DefinitionSnapshot {
   return structuredClone(one);
 }
 export async function ensureMain(env: CompanionContext, id: string) {
-  const one = companionOf(await env.store.read(), id);
+  let one = companionOf(await env.store.read(), id);
   if (!one.greeting) {
     one.greeting = `您好{称呼}，我是${one.name}。您可以直接告诉我需要协助的事情。`;
     await env.store.update((state) => {
@@ -34,13 +34,33 @@ export async function ensureMain(env: CompanionContext, id: string) {
     fail('CAPABILITY_UNAVAILABLE', '当前宿主无法打开对话，请启用运行能力。');
   }
   checkContext(env.context);
+  if (
+    agent.restoreSession &&
+    !(await agent.restoreSession(one.canonicalSessionId, env.workspaceId)) &&
+    one.status !== 'provisioning'
+  ) {
+    const previousId = one.canonicalSessionId;
+    one = await env.store.update((state) => {
+      const current = companionOf(state, id);
+      if (current.canonicalSessionId === previousId) {
+        current.canonicalSessionId = randomUUID();
+        current.revision++;
+        const link = state.links.find((item) => item.sessionId === previousId);
+        if (link) {
+          link.sessionId = current.canonicalSessionId;
+        }
+      }
+      return current;
+    });
+  }
   await ensureSession(env.context, env.workspaceId, one.canonicalSessionId);
   checkContext(env.context);
-  if (!['active', 'provisioning', 'needs-attention'].includes(one.status)) {
-    return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
-  }
   const live = agent.session(one.canonicalSessionId);
   if (live && ['running', 'queued', 'needs-input'].includes(live.phase)) {
+    return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
+  }
+  if (!['active', 'provisioning', 'needs-attention'].includes(one.status)) {
+    await initializeMain(env, one);
     return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
   }
   await bindInstanceMemory(env.context, {
@@ -58,18 +78,21 @@ export async function ensureMain(env: CompanionContext, id: string) {
       current.status = 'active';
     }
   });
-  if (agent.initializeSession) {
+  await initializeMain(env, one);
+  return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
+}
+async function initializeMain(env: CompanionContext, one: Companion) {
+  if (env.context.agent?.initializeSession) {
     const profile = await env.context.userProfile?.read();
     const greeting = one.greeting?.replace(
       '{称呼}',
       profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
     );
-    await agent.initializeSession(one.canonicalSessionId, env.workspaceId, {
+    await env.context.agent.initializeSession(one.canonicalSessionId, env.workspaceId, {
       presentation: { title: one.name, identity: identityOf(one), hidden: true, reusable: false },
       greeting,
     });
   }
-  return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
 }
 export async function createCompanion(env: CompanionContext, params: Record<string, unknown>) {
   const name = text(params, 'name');
@@ -175,6 +198,7 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
         .digest('hex');
       const previousSessionId = current.canonicalSessionId;
       current.canonicalSessionId = randomUUID();
+      current.status = 'provisioning';
       const link = state.links.find((item) => item.sessionId === previousSessionId);
       if (link) {
         link.sessionId = current.canonicalSessionId;
@@ -184,7 +208,7 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
     }),
   );
   await ensureMain(env, reset.id);
-  return reset;
+  return companionOf(await env.store.read(), reset.id);
 }
 export async function updateCompanion(env: CompanionContext, params: Record<string, unknown>) {
   const previous = companionOf(await env.store.read(), text(params, 'id'));

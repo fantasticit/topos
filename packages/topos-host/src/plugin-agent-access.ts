@@ -1,3 +1,4 @@
+import { restoreOwnedSession } from './persistent-sessions.js';
 import { projectInputOutcome, type PluginAgentAccess } from '@topos/plugin-node-api';
 
 import type { ToposHost } from './host.js';
@@ -8,7 +9,10 @@ import { initializeSession, claimSessionOwnership } from './session-initializati
 import { USER_STOP_REASON } from './session-table.js';
 import { readInputTerminals } from './input-terminals.js';
 
-export type UnownedPluginAgentAccess = Omit<PluginAgentAccess, 'initializeSession'>;
+export type UnownedPluginAgentAccess = Omit<
+  PluginAgentAccess,
+  'initializeSession' | 'restoreSession'
+>;
 
 export function createPluginAgentAccess(host: ToposHost): UnownedPluginAgentAccess;
 export function createPluginAgentAccess(host: ToposHost, owner: string): PluginAgentAccess;
@@ -32,6 +36,8 @@ export function createPluginAgentAccess(host: ToposHost, owner?: string): Plugin
     ...(owner === undefined
       ? {}
       : {
+          restoreSession: (id: string, workspace: string) =>
+            restoreOwnedSession(host, owner, id, workspace),
           initializeSession: (
             id: string,
             workspace: string,

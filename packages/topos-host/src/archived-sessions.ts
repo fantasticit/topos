@@ -66,6 +66,7 @@ export async function archivedAtOf(
 export async function clearSessionArchived(
   workspace: WorkspaceContext,
   sessionId: string,
+  beforeRestore?: () => Promise<void>,
 ): Promise<boolean> {
   const key = archivedSessionKey(workspace, sessionId);
   if (!(await workspace.process.docs.exists(key))) {
@@ -75,6 +76,7 @@ export async function clearSessionArchived(
     if (!(await workspace.process.docs.exists(key))) {
       return false;
     }
+    await beforeRestore?.();
     await rememberHistoryRestoration(workspace, sessionId);
     return workspace.process.docs.delete(key);
   };

@@ -1,4 +1,5 @@
 import { closeHostPluginConnections } from './plugin-connection-rpc.js';
+import { assertSessionArchivable } from './persistent-sessions.js';
 import { clearTaskSnooze } from './task-organization.js';
 import { submitSessionOperation } from './session-operation-gate.js';
 import { answerRequestWithStatus } from './request-status.js';
@@ -737,8 +738,8 @@ export class ToposHost {
   }
 
   async archiveSession(sessionId: string): Promise<void> {
-    const held = this.sessions.get(sessionId);
-    const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
+    const workspaceId = this.sessions.get(sessionId)?.workspaceId ?? this.selectedWorkspaceId;
+    await assertSessionArchivable(this, workspaceId, sessionId);
     this.sessions.interrupt(sessionId, '该会话已归档');
     // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
     dropSessionPools(this.pools, sessionId, '该会话已归档');

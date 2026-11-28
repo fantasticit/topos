@@ -50,3 +50,27 @@ describe('后台恢复与终态订阅', () => {
     expect(f.submit).toHaveBeenCalledTimes(2);
   });
 });
+
+it('启动逐工作区检查已有主会话，重复启动保持同一主线且不新增默认档案', async () => {
+  const f = fixture();
+  const control = createCompanionControl();
+  const one = (await control.handle(f.context, 'companions.create', {
+    requestId: 'startup',
+    name: '核对',
+    definitionId: 'role',
+  })) as Companion;
+  const restore = vi.fn(async (_sessionId: string, _workspaceId: string) => true);
+  f.context.agent!.restoreSession = restore;
+  const background = companionBackground(control);
+  const first = await background.start(f.context);
+  await first.close();
+  const second = await background.start(f.context);
+  await second.close();
+  expect(restore.mock.calls).toEqual([
+    [one.canonicalSessionId, 'w1'],
+    [one.canonicalSessionId, 'w1'],
+  ]);
+  expect(await control.handle(f.context, 'companions.get', { id: one.id })).toMatchObject({
+    canonicalSessionId: one.canonicalSessionId,
+  });
+});

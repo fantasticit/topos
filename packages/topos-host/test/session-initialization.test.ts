@@ -96,3 +96,35 @@ it('仅有配置元数据的会话仍写入一次开场消息', async () => {
     (await log.records()).filter((one) => one.value.type === 'assistant.message'),
   ).toHaveLength(1);
 });
+
+it('恢复端口校验所有者，归档标记仅移除一次且不重复记录恢复事件', async () => {
+  const { f, host, session } = await setup();
+  const access = createPluginAgentAccess(host, '@fixture/identity');
+  await access.initializeSession!(session.sessionId, session.workspaceId, input);
+  const marker = `${f.workspace.scope.paths.sessions}/${session.sessionId}/archived`;
+  await f.runtime.docs.write(marker, '1');
+  await expect(
+    createPluginAgentAccess(host, '@fixture/other').restoreSession!(
+      session.sessionId,
+      session.workspaceId,
+    ),
+  ).rejects.toMatchObject({ code: 'SESSION_OWNER_MISMATCH' });
+  expect(await f.runtime.docs.exists(marker)).toBe(true);
+  expect(
+    await Promise.all([
+      access.restoreSession!(session.sessionId, session.workspaceId),
+      access.restoreSession!(session.sessionId, session.workspaceId),
+    ]),
+  ).toEqual([true, true]);
+  expect(await f.runtime.docs.exists(marker)).toBe(false);
+  const records = await openSessionLog({
+    store: f.workspace.events,
+    sessionId: session.sessionId,
+  }).records();
+  expect(
+    records.filter(
+      ({ value }) => value.type === 'extension' && value.extType === 'topos.session.restored',
+    ),
+  ).toHaveLength(1);
+  expect(records.filter(({ value }) => value.type === 'assistant.message')).toHaveLength(1);
+});

@@ -1,3 +1,5 @@
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
+import { persistentPresentation } from './persistent-sessions.js';
 import { serializeSessionOperation } from './session-operation-gate.js';
 import { listSessionEntries, listWorkspaceIds } from '@topos/core';
 import { isDerivedSessionId } from '@topos/core/protocol';
@@ -44,6 +46,9 @@ function snoozeState(
     (org.snooze.kind === 'indefinite' || Date.parse(org.snooze.at) > now);
   return { snoozed, snooze: wokeForAttention ? null : org.snooze };
 }
+function keepsSession(presentation?: PluginSessionPresentation): boolean {
+  return presentation?.pinned === true || persistentPresentation(presentation);
+}
 export async function taskAttention(host: ToposHost, ref: TaskRef, now = Date.now()) {
   const { records } = await historyRecords(host, ref);
   const workspace = await host.workspaceOf(ref.workspaceId);
@@ -67,7 +72,7 @@ export async function taskAttention(host: ToposHost, ref: TaskRef, now = Date.no
   const unread = activityRevision > org.readThroughActivity;
   const protection = await protectionSnapshot(host);
   const retained =
-    presented.presentation?.pinned === true ||
+    keepsSession(presented.presentation) ||
     protection.refs.some(
       (r) => r.workspaceId === ref.workspaceId && r.sessionId === ref.sessionId,
     ) ||
@@ -120,7 +125,10 @@ export async function taskAttentionSnapshot(host: ToposHost, signal?: AbortSigna
       const entries = await listSessionEntries(await host.workspaceOf(workspaceId));
       for (const entry of entries.filter((e) => !isDerivedSessionId(e.sessionId)).slice(0, 1000)) {
         signal?.throwIfAborted();
-        items.push(await taskAttention(host, { workspaceId, sessionId: entry.sessionId }));
+        const item = await taskAttention(host, { workspaceId, sessionId: entry.sessionId });
+        if (item.sourcePresentation?.hidden !== true) {
+          items.push(item);
+        }
       }
       if (entries.length > 1000) {
         incompleteWorkspaceIds.push(workspaceId);

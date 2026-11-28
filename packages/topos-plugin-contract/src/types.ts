@@ -419,6 +419,7 @@ export interface PluginSessionIdentity {
 }
 
 export interface PluginSessionPresentation {
+  /** 与 hidden: true、reusable: false 同时存在时声明为贡献方维护的持续会话，不参与普通任务归档。 */
   readonly identity?: PluginSessionIdentity | undefined;
   readonly title?: string | undefined;
   readonly icon?: string | undefined;
