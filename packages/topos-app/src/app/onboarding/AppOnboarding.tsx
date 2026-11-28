@@ -8,7 +8,7 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Welcome, OnboardingReady } from './Welcome.js';
 import { useOnboardingFocus } from './use-onboarding-focus.js';
 import { useTaskRuntime } from '@/features/conversation/index.js';
@@ -54,6 +54,12 @@ export function AppOnboarding(props: AppOnboardingProps) {
           currentModelId,
         })
       : [];
+  // 初次就绪或完成后不再因配置缺项重新进入；具体操作在其入口提示。
+  useEffect(() => {
+    if (connected && bootstrapped && bridge !== undefined && onboarding.length === 0 && !started) {
+      setDismissed(true);
+    }
+  }, [connected, bootstrapped, bridge, onboarding.length, started]);
   useOnboardingFocus(!dismissed && connected && bootstrapped && (started || onboarding.length > 0));
   if (dismissed || !connected || !bootstrapped) {
     return null;

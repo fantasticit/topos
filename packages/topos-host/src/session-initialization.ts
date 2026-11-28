@@ -79,8 +79,18 @@ export async function initializeSession(
         keyOf(workspace.scope.paths.sessions, sessionId),
         JSON.stringify({ owner, presentation }),
       );
-      if (input.greeting?.trim() && (await log.records()).length === 0) {
+      let records = await log.records();
+      const hasMessage = records.some(
+        (record) =>
+          record.value.type === 'user.message' || record.value.type === 'assistant.message',
+      );
+      if (input.greeting?.trim() && !hasMessage) {
         await log.append([{ type: 'assistant.message', text: input.greeting, at: Date.now() }]);
+        records = await log.records();
+      }
+      // 静态消息没有运行帧；首轮运行前的日志必须进入历史前缀。
+      if (session.lastSeq === 0) {
+        host.sessions.setHistoryBoundary(sessionId, records.at(-1)?.seq ?? 0);
       }
       host.broadcast({
         type: 'session',

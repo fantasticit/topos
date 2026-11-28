@@ -6,6 +6,11 @@ export interface PluginSidebarSectionDeclaration {
   readonly order: number;
 }
 export interface PluginSidebarItem {
+  /** 打开会话前由贡献方准备目标；方法限于该贡献方自身的控制面。 */
+  readonly openSession?: {
+    readonly method: string;
+    readonly input: Readonly<Record<string, unknown>>;
+  };
   readonly sessionId?: string;
   readonly actions?: readonly {
     readonly presentation?: 'drawer';
@@ -75,6 +80,7 @@ function itemOf(value: unknown): PluginSidebarItem | null {
     return null;
   }
   return {
+    ...openSessionMetadata(row),
     ...actionMetadata(actions),
     ...sessionMetadata(row),
     key: row.key,
@@ -129,6 +135,7 @@ function validItemMetadata(row: Record<string, unknown>) {
       avatar.length <= 131072 &&
       /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(avatar));
   return (
+    openSessionOf(row.openSession) !== null &&
     validSessionId(row.sessionId) &&
     validAvatar &&
     (stamp === undefined || (Number.isSafeInteger(stamp) && Number(stamp) >= 0))
@@ -191,4 +198,23 @@ function validSessionId(value: unknown) {
     value === undefined ||
     (typeof value === 'string' && Boolean(value.trim()) && value.length <= 160)
   );
+}
+
+function openSessionOf(value: unknown): PluginSidebarItem['openSession'] | null {
+  if (value === undefined) {
+    return undefined;
+  }
+  const row = recordOf(value);
+  const input = row ? smallJsonObjectOf(row.input) : null;
+  return row &&
+    typeof row.method === 'string' &&
+    /^[a-z][a-z0-9.-]{0,127}$/u.test(row.method) &&
+    input
+    ? { method: row.method, input }
+    : null;
+}
+
+function openSessionMetadata(row: Record<string, unknown>) {
+  const openSession = openSessionOf(row.openSession);
+  return openSession ? { openSession } : {};
 }

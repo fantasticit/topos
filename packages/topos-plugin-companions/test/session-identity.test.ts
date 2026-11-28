@@ -64,7 +64,7 @@ it('评论复用独立平台会话并绑定同一实例，重复打开不新建�
   expect(f.submit).not.toHaveBeenCalled();
 });
 
-it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新增未知工具，重置不换会话', async () => {
+it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新增未知工具，重置保留档案身份并新建主会话', async () => {
   const f = fixture();
   f.context.agent!.listTools = async () => [{ id: 'check', name: '检查', available: true }];
   const control = createCompanionControl();
@@ -101,6 +101,7 @@ it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新�
     expectedRevision: preserved.revision,
     requestId: 'reset',
   })) as Companion;
-  expect(reset.canonicalSessionId).toBe(one!.canonicalSessionId);
+  expect(reset.canonicalSessionId).not.toBe(one!.canonicalSessionId);
+  expect(reset.id).toBe(one!.id);
   expect(reset.definition.persona.body).not.toBe(updated.definition.persona.body);
 });

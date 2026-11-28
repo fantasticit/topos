@@ -1,3 +1,4 @@
+import { composerModelReady } from './composer-model-readiness.js';
 import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
 import { TaskModelScope, useTaskModelChoice } from '@/features/models/application/index.js';
 /**
@@ -227,6 +228,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <TaskModelScope value={taskModel}>
           <AppComposer
+            modelReady={composerModelReady(
+              props.models,
+              props.currentModelId,
+              taskModel.selection,
+              Boolean(props.queue?.editing),
+            )}
             retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
             key={composerKey}
             history={props.inputHistory}

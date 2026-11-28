@@ -386,17 +386,16 @@ export function AppWorkspace(props: AppProps) {
       >
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
+          {...{ bridge, workspaces, models }}
+          navigate={handleBrowseHistory}
           runtimeControls={props.taskRuntimeControls}
           sidebarCollapsed={navigation.sidebarCollapsed}
           sandboxMode={state.sandboxMode}
           sessionId={state.currentSessionId}
-          bridge={bridge}
           workspaceId={state.workspaceId}
-          workspaces={workspaces}
           dispatch={rawDispatch}
           dispatchLive={dispatchLive}
           live={live}
-          models={models}
           currentModelId={currentModelId}
           modelChannels={modelChannels}
           modelPurposeOptions={modelPurposeOptions}
@@ -604,6 +603,7 @@ export function AppWorkspace(props: AppProps) {
                 }
                 management={
                   <WorkspaceRoutes
+                    navigate={handleBrowseHistory}
                     appearance={appearance}
                     actions={actions}
                     workspaces={workspaces}

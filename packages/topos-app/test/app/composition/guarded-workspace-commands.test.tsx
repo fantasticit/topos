@@ -68,12 +68,17 @@ it('真实新建命令在确认前不调用宿主，确认后才创建并选择�
 
 it('跨工作区历史恢复只确认一次，确认前不改变位置', async () => {
   const dispatch = vi.fn();
+  const call = vi.fn(async (method: string) =>
+    method === 'session.resolve'
+      ? { workspaceId: 'previous', sessionId: 'previous-session', phase: 'idle' }
+      : [],
+  );
   function Controls() {
     const [text, setText] = useState('未发送');
     const input = useRef<HTMLInputElement>(null);
     useWindowDraft(text, 0, { active: () => input.current !== null, discard: () => setText('') });
     const commands = useGuardedWorkspaceCommands({
-      bridge: undefined,
+      bridge: { call } as unknown as HostBridge,
       state: { ...initialState(), workspaceId: 'current' },
       current: undefined,
       workspaces: [
@@ -110,10 +115,15 @@ it('跨工作区历史恢复只确认一次，确认前不改变位置', async (
   );
   fireEvent.click(view.container.querySelector('[data-browse-history]')!);
   expect(dispatch).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
   fireEvent.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: '仍要离开' }),
   );
   await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2));
+  expect(call).toHaveBeenCalledWith('session.resolve', {
+    workspaceId: 'previous',
+    sessionId: 'previous-session',
+  });
   expect(dispatch).toHaveBeenNthCalledWith(1, { type: 'workspace', workspaceId: 'previous' });
   expect(dispatch).toHaveBeenNthCalledWith(2, {
     type: 'restore-location',

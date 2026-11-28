@@ -1,4 +1,4 @@
-import { resolveSession } from './session-resolve.js';
+import { resolveSession, sessionResolveDeadline } from './session-resolve.js';
 import { NATIVE_METHODS } from './native/rpc.js';
 import {
   deleteArchivedTask,
@@ -89,8 +89,14 @@ export async function dispatchControl(
     return failure(null, error);
   }
   try {
-    await pluginsSettledFor(host, request.method);
-    const result = await handle(host, request.method, request.params, signal);
+    const execute = async () => {
+      await pluginsSettledFor(host, request.method);
+      return handle(host, request.method, request.params, signal);
+    };
+    const result =
+      request.method === 'session.resolve'
+        ? await sessionResolveDeadline(execute)
+        : await execute();
     return rpcSuccess(request.id, result);
   } catch (error) {
     return failure(request.id, error);

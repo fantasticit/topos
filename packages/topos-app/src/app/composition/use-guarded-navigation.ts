@@ -1,3 +1,4 @@
+import { resolveConversation } from './resolve-conversation.js';
 import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
 import { useCallback, useRef } from 'react';
@@ -51,7 +52,18 @@ export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorks
     ...commands,
     handleBrowseHistory: (target: NavigationLocation) => {
       // 工作区与页面作为一次导航确认，不能分别请求而导致部分恢复。
-      return request(() => {
+      return request(async () => {
+        if (target.sessionId) {
+          if (!input.bridge) {
+            throw new Error('后台服务尚未连接，请恢复连接后重试。');
+          }
+          const session = await resolveConversation(
+            input.bridge,
+            target.workspaceId,
+            target.sessionId,
+          );
+          input.dispatchLive({ type: 'put-session', session });
+        }
         if (target.workspaceId !== input.state.workspaceId) {
           commands.handleSelectWorkspace(target.workspaceId);
         }

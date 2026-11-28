@@ -1,4 +1,5 @@
 /** 插件界面的工作区与会话两组请求（从 `PluginSurfaceHost.tsx` 分出，那份文件贴着行数上限）。 */
+import { resolveConversation } from '../composition/resolve-conversation.js';
 import type { SurfacePlatformRequest } from '@topos/plugin-contract';
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
 
@@ -28,8 +29,10 @@ interface RequestPlatform {
         readonly title?: string | undefined;
       }[]
     | undefined;
-  readonly onOpenConversationById?: ((workspaceId: string, sessionId: string) => void) | undefined;
-  readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  readonly onOpenConversationById?:
+    ((workspaceId: string, sessionId: string) => void | Promise<void>) | undefined;
+  readonly onConversation?:
+    ((workspaceId: string, sessionId: string) => void | Promise<void>) | undefined;
   readonly onCreateConversation?:
     ((summon: SummonRef | undefined, prompt: string) => void) | undefined;
   readonly onReveal?: ((key: string) => boolean) | undefined;
@@ -109,8 +112,8 @@ export function performConversationRequest(
   if (request.capability === 'conversation.open') {
     if (platform.onOpenConversationById && platform.workspace?.id === request.input.workspaceId) {
       const { workspaceId, sessionId } = request.input;
-      return bridge.call('session.resolve', { workspaceId, sessionId }).then(() => {
-        platform.onOpenConversationById?.(workspaceId, sessionId);
+      return resolveConversation(bridge, workspaceId, sessionId).then(async () => {
+        await platform.onOpenConversationById?.(workspaceId, sessionId);
         return { accepted: true };
       });
     }

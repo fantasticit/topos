@@ -2,6 +2,43 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-app/src/app/onboarding/AppOnboarding.tsx",
+        "packages/topos-app/src/app/composition/TaskWorkspaceServices.tsx",
+        "packages/topos-app/src/features/conversation/ui/composer/composer-model-readiness.ts",
+        "packages/topos-app/src/features/conversation/ui/composer/ComposerDock.tsx",
+        "packages/topos-app/src/features/conversation/ui/composer/AppComposer.tsx"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/integration/onboarding-session-navigation.test.tsx",
+        "test/features/conversation/ui/composer/model-required.test.tsx"
+      ]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/session-resolve.ts",
+        "packages/topos-host/src/session-initialization.ts"
+      ],
+      "workspace": "@topos/host",
+      "tests": ["test/session-resolve.test.ts", "test/session-initialization.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-app/src/app/composition/resolve-conversation.ts",
+        "packages/topos-app/src/app/composition/use-guarded-navigation.ts",
+        "packages/topos-app/src/app/composition/live-session-details.ts"
+      ],
+      "workspace": "@topos/app",
+      "tests": [
+        "test/app/composition/resolve-conversation.test.ts",
+        "test/app/composition/hidden-session-open.test.ts",
+        "test/app/composition/sidebar-sections.test.tsx",
+        "test/app/composition/guarded-workspace-commands.test.tsx",
+        "test/app/routing/session-open.test.ts"
+      ]
+    },
+    {
+      "sources": [
         "packages/topos-core/src/session/history-revision.ts",
         "packages/topos-core/src/session-history.ts"
       ],

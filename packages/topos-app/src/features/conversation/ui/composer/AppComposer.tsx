@@ -1,3 +1,5 @@
+import { composerModelGate } from './composer-model-readiness.js';
+import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
@@ -299,6 +301,7 @@ export function AppComposer(props: {
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
+  modelReady?: boolean | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -434,6 +437,7 @@ export function AppComposer(props: {
   );
   // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
   const addressed = recipient !== undefined || address.holder !== undefined;
+  const modelGate = composerModelGate(props.modelReady, addressed, blocked, props.models);
   useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draftWithAttachments));
   const [plusOpen, setPlusOpen] = useState(false);
@@ -801,7 +805,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploads.length > 0, locked)) {
+            if (sendDisabled(false, modelGate.reason, uploads.length > 0, locked)) {
               return;
             }
             props.onSend?.(
@@ -854,6 +858,11 @@ export function AppComposer(props: {
                     onPick={pickSlash}
                   />
                 </DocumentOverlay>
+                <ModelRequiredNotice
+                  required={modelGate.required}
+                  configured={modelGate.configured}
+                  onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+                />
                 <SendRefusal message={blocked} />
                 <RestoreFailedPrompt
                   prompt={props.retryPrompt}
@@ -977,7 +986,7 @@ export function AppComposer(props: {
                     <OptionalSummonChip summon={props.summon} />
                   </div>
                   <div className={styles.toolbarRight} data-composer-tools="right">
-                    <NativeControls external={addressed}>
+                    <NativeControls external={modelGate.external}>
                       <ComposerModel
                         models={props.models ?? []}
                         currentModelId={props.currentModelId ?? null}
@@ -999,7 +1008,7 @@ export function AppComposer(props: {
                       activity={props.activity}
                       disabled={sendDisabled(
                         stopsInsteadOfSends,
-                        blocked,
+                        modelGate.reason,
                         uploads.length > 0,
                         locked,
                       )}

@@ -22,6 +22,7 @@ export async function sidebar(env: CompanionContext) {
         return {
           key: one.id,
           sessionId: companion.canonicalSessionId,
+          openSession: { method: 'companions.ensure-main', input: { id: one.id } },
           title: one.name.slice(0, 160),
           summary: (latest?.text ?? one.summary ?? '尚无消息').slice(0, 300),
           unread: one.unread,
@@ -52,7 +53,10 @@ export async function sidebar(env: CompanionContext) {
         };
       }),
     ),
-    actions: [{ key: 'create', title: '新建伙伴', input: { view: 'create' } }],
+    actions: [
+      { key: 'create', title: '新建伙伴', input: { view: 'create' } },
+      { key: 'manage', title: '管理伙伴', input: { view: 'list' } },
+    ],
   };
 }
 export async function definitions(env: CompanionContext) {

@@ -6,12 +6,14 @@ import styles from './sidebar-sections.module.css';
 
 export function SidebarSectionItem({
   item,
+  disabled,
   selected,
   onOpen,
   onAction,
 }: {
   onAction?: ((action: NonNullable<PluginSidebarItem['actions']>[number]) => void) | undefined;
   item: PluginSidebarItem;
+  disabled?: boolean;
   selected: boolean;
   onOpen: (input: Readonly<Record<string, unknown>>) => void;
 }) {
@@ -33,6 +35,7 @@ export function SidebarSectionItem({
       <div className={styles.itemRow} data-selected={selected}>
         <Button
           type="text"
+          disabled={disabled ?? false}
           className={styles.item ?? ''}
           data-sidebar-item={item.key}
           aria-current={selected ? 'page' : undefined}

@@ -154,3 +154,94 @@ it('空分区保留唯一创建动作，原样传回贡献路由输入', async (
   const selection = view.container.querySelector('[data-action]') as HTMLInputElement;
   expect(JSON.parse(selection.value)).toEqual({ view: 'create' });
 });
+
+it('会话卡片准备目标后经统一导航进入会话，失败可重试且不打开管理页', async () => {
+  const { useReducer } = await import('react');
+  const { initialState, reduceApp } = await import('@/app/composition/app-state.js');
+  const { emptyLive, reduceLive } = await import('@/app/composition/live-state.js');
+  const { useGuardedWorkspaceCommands } =
+    await import('@/app/composition/use-guarded-navigation.js');
+  let fail = true;
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'session.resolve') {
+      if (fail) {
+        throw new Error('unavailable');
+      }
+      return {
+        workspaceId: 'w1',
+        sessionId: 'private',
+        phase: 'idle',
+        presentation: { hidden: true, identity: { name: '本机助理' } },
+      };
+    }
+    if (params?.method === 'items.open') {
+      return { sessionId: 'private' };
+    }
+    return {
+      items: [
+        {
+          key: 'row-a',
+          sessionId: 'private',
+          openSession: { method: 'items.open', input: { id: 'row-a' } },
+          title: '本机助理',
+          input: { selection: 'row-a' },
+        },
+      ],
+      actions: [],
+    };
+  });
+  const bridge = { call } as unknown as HostBridge;
+  const manage = vi.fn();
+  function NavigationHarness() {
+    const [state, dispatch] = useReducer(reduceApp, { ...initialState(), workspaceId: 'w1' });
+    const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
+    const commands = useGuardedWorkspaceCommands({
+      bridge,
+      state,
+      dispatch,
+      dispatchLive,
+      current: undefined,
+      workspaces: [],
+      onSend: undefined,
+    });
+    return (
+      <SidebarSectionsProvider
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w1"
+        sessionId={state.currentSessionId}
+        onOpen={manage}
+        onOpenSession={async (sessionId) => {
+          await commands.handleBrowseHistory({ route: 'transcript', workspaceId: 'w1', sessionId });
+        }}
+      >
+        <Harness />
+        <output
+          data-view={state.route}
+          data-session={state.currentSessionId}
+          data-known={live.sessions.length}
+        />
+      </SidebarSectionsProvider>
+    );
+  }
+  const view = render(<NavigationHarness />);
+  await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
+  fireEvent.click(view.container.querySelector('[data-sidebar-item]')!);
+  await view.findByRole('alert');
+  expect(view.container.querySelector('[data-view]')?.getAttribute('data-view')).toBe('launchpad');
+  fail = false;
+  fireEvent.click(view.getByRole('alert').querySelector('button')!);
+  await waitFor(() =>
+    expect(view.container.querySelector('[data-view]')?.getAttribute('data-session')).toBe(
+      'private',
+    ),
+  );
+  expect(view.container.querySelector('[data-view]')?.getAttribute('data-view')).toBe('transcript');
+  expect(view.container.querySelector('[data-view]')?.getAttribute('data-known')).toBe('1');
+  expect(manage).not.toHaveBeenCalled();
+  expect(call).toHaveBeenCalledWith('plugin.call', {
+    pluginId: '@fixture/owner',
+    method: 'items.open',
+    params: { id: 'row-a', workspaceId: 'w1' },
+  });
+});

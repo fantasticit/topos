@@ -82,3 +82,36 @@ it('管理入口保留位置历史，恢复位置不创建伙伴或打开会话'
   expect(callControl.mock.calls.map(([method]) => method)).toEqual(['companions.list']);
   expect(call.mock.calls.some(([method]) => method === 'conversation.open')).toBe(false);
 });
+
+it('列表行打开失败后重试重新执行目标准备与会话导航', async () => {
+  const f = fixture();
+  const control = createCompanionControl();
+  const callControl = vi.fn(
+    async (method: string, params: Readonly<Record<string, unknown>> = {}) =>
+      control.handle(f.context, method, params as Record<string, unknown>),
+  );
+  const one = (await callControl('companions.create', {
+    name: '核对助理',
+    definitionId: 'role',
+    requestId: 'create',
+  })) as Companion;
+  let failed = true;
+  const call = vi.fn(async (method: string) => {
+    if (method === 'conversation.open' && failed) {
+      throw new Error('unavailable');
+    }
+    return { accepted: true };
+  });
+  const view = render(<CompanionApp port={createPort({ call, callControl }, 'w1')} input={{}} />);
+  fireEvent.click(await view.findByRole('button', { name: one.name }));
+  await view.findByRole('alert');
+  failed = false;
+  fireEvent.click(view.getByRole('alert').querySelector('button')!);
+  await waitFor(() =>
+    expect(call.mock.calls.filter(([method]) => method === 'conversation.open')).toHaveLength(2),
+  );
+  await waitFor(() => expect(view.queryByRole('alert')).toBeNull());
+  expect(
+    callControl.mock.calls.filter(([method]) => method === 'companions.ensure-main'),
+  ).toHaveLength(2);
+});

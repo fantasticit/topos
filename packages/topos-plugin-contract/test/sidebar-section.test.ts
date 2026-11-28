@@ -69,3 +69,13 @@ it('行菜单保留抽屉目标和所有者输入，拒绝重复动作与非法�
   expect(parseSidebarSection(value([action, action]))).toBeNull();
   expect(parseSidebarSection(value([{ ...action, presentation: 'script' }]))).toBeNull();
 });
+
+it('准备会话的控制请求保留所有者载荷，拒绝非法方法与越界输入', () => {
+  const openSession = { method: 'items.open', input: { id: 'one' } };
+  const value = (openSession: unknown) => ({ items: [{ ...item, openSession }], actions: [] });
+  expect(parseSidebarSection(value(openSession))?.items[0]?.openSession).toEqual(openSession);
+  expect(parseSidebarSection(value({ ...openSession, method: '../other' }))).toBeNull();
+  expect(
+    parseSidebarSection(value({ ...openSession, input: { text: 'a'.repeat(5000) } })),
+  ).toBeNull();
+});

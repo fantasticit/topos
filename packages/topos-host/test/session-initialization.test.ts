@@ -14,12 +14,13 @@ async function setup() {
     sessionId: f.session.sessionId,
     workspaceId: f.workspace.workspaceId,
     phase: 'idle' as const,
+    lastSeq: 0,
   };
   const host = {
     process: f.runtime,
     userId: f.workspace.userId,
     workspaceOf: async () => f.workspace,
-    sessions: { get: () => session },
+    sessions: { get: () => session, setHistoryBoundary: vi.fn() },
     broadcast: vi.fn(),
   } as unknown as ToposHost;
   return { f, host, session };
@@ -82,4 +83,16 @@ it('已有会话历史不会插入或覆盖开场消息', async () => {
     input,
   );
   expect((await log.records()).map((one) => one.value.type)).toEqual(['user.message']);
+});
+
+it('仅有配置元数据的会话仍写入一次开场消息', async () => {
+  const { f, host, session } = await setup();
+  const log = openSessionLog({ store: f.workspace.events, sessionId: session.sessionId });
+  await log.append([{ type: 'extension', namespace: '@fixture/owner', data: {} } as never]);
+  const access = createPluginAgentAccess(host, '@fixture/identity');
+  await access.initializeSession!(session.sessionId, session.workspaceId, input);
+  await access.initializeSession!(session.sessionId, session.workspaceId, input);
+  expect(
+    (await log.records()).filter((one) => one.value.type === 'assistant.message'),
+  ).toHaveLength(1);
 });

@@ -25,6 +25,9 @@ import { SidebarSectionsProvider } from './SidebarSections.js';
 import { useStorageProtection } from './use-storage-protection.js';
 
 export function TaskWorkspaceServices(props: {
+  navigate: (
+    location: import('@/app/shell/use-navigation-history.js').NavigationLocation,
+  ) => Promise<boolean>;
   runtimeControls?: RuntimeTaskControlPort | undefined;
   bridge: HostBridge | undefined;
   workspaceId: string;
@@ -150,6 +153,7 @@ export function TaskWorkspaceServices(props: {
         modelReady,
       }}
     >
+      <AppOnboarding {...onboarding} />
       <TaskIslandProvider attention={TaskAttention}>
         <TaskSessionProvider
           ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
@@ -179,9 +183,18 @@ export function TaskWorkspaceServices(props: {
               bridge={bridge}
               workspaceId={workspaceId}
               sessionId={props.sessionId}
+              onOpenSession={async (sessionId) => {
+                const accepted = await props.navigate({
+                  route: 'transcript',
+                  workspaceId,
+                  sessionId,
+                });
+                if (!accepted) {
+                  throw new DOMException('已取消打开对话。', 'AbortError');
+                }
+              }}
               onOpen={(route) => dispatch({ type: 'route', route })}
             >
-              <AppOnboarding {...onboarding} />
               <NativeWindowControls />
               {props.children}
             </SidebarSectionsProvider>

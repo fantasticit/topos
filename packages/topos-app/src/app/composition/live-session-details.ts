@@ -9,7 +9,12 @@ export function keepLiveSessionDetails(
   incoming: readonly UiSession[],
 ): readonly UiSession[] {
   const previous = new Map(current.map((session) => [session.sessionId, session]));
-  return incoming.map((session) => {
+  const ids = new Set(incoming.map((session) => session.sessionId));
+  // 任务列表的缺席不能撤销独立解析过的会话；显式移除仍走原移除路径。
+  const retained = current.filter(
+    (session) => session.presentation?.hidden && !ids.has(session.sessionId),
+  );
+  return [...incoming, ...retained].map((session) => {
     const prior = previous.get(session.sessionId);
     if (prior === undefined || prior.workspaceId !== session.workspaceId) {
       return session;

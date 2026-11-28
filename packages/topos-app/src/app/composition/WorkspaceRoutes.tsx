@@ -34,6 +34,9 @@ import {
   RetainedRouteSurfaces,
 } from './RetainedPluginRoutes.js';
 interface WorkspaceRoutesProps {
+  navigate: (
+    location: import('@/app/shell/use-navigation-history.js').NavigationLocation,
+  ) => Promise<boolean>;
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
@@ -181,10 +184,13 @@ function hostPropsOf(
   navigation: ReturnType<typeof useSurfaceNavigation>,
   currentWorkspace: ListedWorkspace | undefined,
 ) {
-  const { state, dispatch } = props;
+  const { state } = props;
   const openConversation = (workspaceId: string, sessionId: string) => {
-    props.onSelectWorkspace(workspaceId);
-    dispatch({ type: 'select-session', sessionId });
+    return props.navigate({ route: 'transcript', workspaceId, sessionId }).then((accepted) => {
+      if (!accepted) {
+        throw new DOMException('已取消打开对话。', 'AbortError');
+      }
+    });
   };
   return {
     appearance: props.appearance,

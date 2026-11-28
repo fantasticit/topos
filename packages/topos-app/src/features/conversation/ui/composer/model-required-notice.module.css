@@ -1,0 +1,7 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-sm);
+}

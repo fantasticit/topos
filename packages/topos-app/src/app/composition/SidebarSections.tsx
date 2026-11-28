@@ -41,6 +41,7 @@ export function SidebarSectionsProvider(props: {
   workspaceId: string;
   sessionId?: string | null | undefined;
   onOpen: (id: string) => void;
+  onOpenSession?: ((sessionId: string) => Promise<void>) | undefined;
   children: ReactNode;
 }) {
   const contributions = useShellContributions();
@@ -74,6 +75,7 @@ export function SidebarSectionsProvider(props: {
                   workspaceId={scope}
                   selected={selection}
                   sessionId={props.sessionId}
+                  onOpenSession={props.onOpenSession}
                   onOpen={(input) => {
                     const next = {
                       target: sectionTarget(surface),
@@ -105,12 +107,42 @@ function SidebarSection(props: {
   selected: Selection | null;
   sessionId?: string | null | undefined;
   onOpen: (input: Readonly<Record<string, unknown>>) => void;
+  onOpenSession?: ((sessionId: string) => Promise<void>) | undefined;
 }) {
   const [drawer, setDrawer] = useState<{
     input: Readonly<Record<string, unknown>>;
     title: string;
   }>();
   const [data, setData] = useState<PluginSidebarSectionData | null>(null);
+  const [openError, setOpenError] = useState<string>();
+  const [opening, setOpening] = useState(false);
+  const openSession = async (id: string) => {
+    setOpening(true);
+    setOpenError(undefined);
+    try {
+      const item = data?.items.find((one) => one.sessionId === id);
+      let target = id;
+      if (item?.openSession) {
+        if (!props.bridge) {
+          throw new Error('后台服务尚未连接。');
+        }
+        const result = (await props.bridge.call('plugin.call', {
+          pluginId: props.surface.pluginId,
+          method: item.openSession.method,
+          params: { ...item.openSession.input, workspaceId: props.workspaceId },
+        })) as { sessionId?: unknown };
+        if (typeof result?.sessionId !== 'string' || !result.sessionId) {
+          throw new Error('目标对话不可用。');
+        }
+        target = result.sessionId;
+      }
+      await props.onOpenSession?.(target);
+    } catch {
+      setOpenError(id);
+    } finally {
+      setOpening(false);
+    }
+  };
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -198,6 +230,14 @@ function SidebarSection(props: {
           暂时无法读取，重试
         </Button>
       ) : null}
+      {openError ? (
+        <p role="alert">
+          对话无法打开，请重试。
+          <Button disabled={opening} onClick={() => void openSession(openError)}>
+            重试
+          </Button>
+        </p>
+      ) : null}
       {data?.items.map((item) => (
         <SidebarSectionItem
           key={item.key}
@@ -215,7 +255,14 @@ function SidebarSection(props: {
               props.onOpen(action.input);
             }
           }}
-          onOpen={props.onOpen}
+          disabled={opening}
+          onOpen={(input) => {
+            if (item.sessionId && props.onOpenSession) {
+              void openSession(item.sessionId);
+            } else {
+              props.onOpen(input);
+            }
+          }}
         />
       ))}
       {drawer ? (

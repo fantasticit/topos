@@ -162,7 +162,7 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
   if (!one.builtin) {
     fail('INVALID_PARAMS', '仅默认伙伴可以恢复初始资料。');
   }
-  return env.store.update((state) =>
+  const reset = await env.store.update((state) =>
     request(state, `reset:${text(params, 'requestId')}`, params, () => {
       const current = companionOf(state, one.id);
       revision(current.revision, params.expectedRevision);
@@ -173,10 +173,18 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
       current.definition.hash = createHash('sha256')
         .update(JSON.stringify(current.definition.persona))
         .digest('hex');
+      const previousSessionId = current.canonicalSessionId;
+      current.canonicalSessionId = randomUUID();
+      const link = state.links.find((item) => item.sessionId === previousSessionId);
+      if (link) {
+        link.sessionId = current.canonicalSessionId;
+      }
       current.revision += 1;
       return current;
     }),
   );
+  await ensureMain(env, reset.id);
+  return reset;
 }
 export async function updateCompanion(env: CompanionContext, params: Record<string, unknown>) {
   const previous = companionOf(await env.store.read(), text(params, 'id'));
