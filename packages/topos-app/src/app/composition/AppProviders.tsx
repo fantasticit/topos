@@ -37,6 +37,8 @@ import type { WorkspaceService } from '@/features/workspaces/model/index.js';
 const BUTTON_CONFIG = { autoInsertSpace: false } as const;
 
 export function AppProviders(props: {
+  readonly modelChannels?:
+    readonly import('@/platform/host/contracts/model-listings.js').ListedModelChannel[] | undefined;
   readonly scheme: 'light' | 'dark';
   readonly typeSize: number;
   readonly wallpaper: boolean;
@@ -125,7 +127,7 @@ export function AppProviders(props: {
                       <JsonFileReaderProvider
                         read={fileDialogInvoke(window) ? readJsonFile : undefined}
                       >
-                        <ModelRuntimeProvider bridge={bridge}>
+                        <ModelRuntimeProvider bridge={bridge} channels={props.modelChannels}>
                           {props.children}
                         </ModelRuntimeProvider>
                       </JsonFileReaderProvider>

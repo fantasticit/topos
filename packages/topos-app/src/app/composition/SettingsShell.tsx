@@ -50,6 +50,7 @@ export function SettingsShell(props: SettingsShellProps) {
   const dirtySetters = useRef(new Map<string, (value: boolean) => void>());
   const content = useRef<HTMLDivElement>(null);
   const scroll = useRef(new Map<string, number>());
+  const previousPage = useRef<{ tab: string; open: boolean } | undefined>(undefined);
   const current = props.nav.flatMap((group) => group.items).find((item) => item.key === props.tab);
   const navigate = (tab: SettingsPane, anchor?: string) => {
     if (content.current !== null) {
@@ -80,15 +81,20 @@ export function SettingsShell(props: SettingsShellProps) {
   useLayoutEffect(() => {
     const node = content.current;
     if (!props.open || node === null) {
+      previousPage.current = { tab: props.tab, open: props.open };
       return;
     }
-    node.scrollTop = scroll.current.get(props.tab) ?? 0;
+    const entering = !previousPage.current?.open || previousPage.current.tab !== props.tab;
+    previousPage.current = { tab: props.tab, open: props.open };
+    if (entering) {
+      node.scrollTop = scroll.current.get(props.tab) ?? 0;
+    }
     const anchor = section ?? props.section;
     if (anchor !== undefined) {
       const target = Array.from(node.querySelectorAll<HTMLElement>('[data-settings-section]')).find(
         (element) => element.dataset.settingsSection === anchor,
       );
-      if (target !== undefined) {
+      if (target !== undefined && target.dataset.settingsScrollBehavior !== 'preserve') {
         node.scrollTop += target.getBoundingClientRect().top - node.getBoundingClientRect().top;
       }
       target?.focus({ preventScroll: true });

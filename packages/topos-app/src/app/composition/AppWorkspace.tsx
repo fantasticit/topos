@@ -374,6 +374,7 @@ export function AppWorkspace(props: AppProps) {
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
       <AppProviders
         scheme={state.scheme}
+        modelChannels={modelChannels}
         typeSize={state.typeSize}
         wallpaper={wallpaper}
         surface={surface}

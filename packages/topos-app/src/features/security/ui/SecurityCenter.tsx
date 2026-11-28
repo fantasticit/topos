@@ -108,13 +108,15 @@ export function SecurityCenter(props: {
       {error === '' ? null : (
         <Alert closable type="error" showIcon title={error} onClose={() => setError('')} />
       )}
-      <ChoiceStrip
-        label="权限与执行页面"
-        kind="tabs"
-        value={tab}
-        items={TABS.map(({ id, label }) => ({ id, label }))}
-        onChange={(id) => setTab(id as SecurityTab)}
-      />
+      <div data-settings-page-tabs>
+        <ChoiceStrip
+          label="权限与执行页面"
+          kind="tabs"
+          value={tab}
+          items={TABS.map(({ id, label }) => ({ id, label }))}
+          onChange={(id) => setTab(id as SecurityTab)}
+        />
+      </div>
       {tab === 'overview' ? (
         <SecurityOverviewPane
           overview={overview}

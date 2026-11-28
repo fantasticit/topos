@@ -1,4 +1,4 @@
-import { ProviderGlyph } from './ProviderGlyph.js';
+import { ProviderLogo } from './ProviderLogo.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Dropdown } from 'antd';
 import { MoreHorizontal, Plus } from 'lucide-react';
@@ -63,7 +63,10 @@ export function ContributedProviderDetail(props: {
     <div>
       <header className={sourceStyles.sourceDetail}>
         <span className={sourceStyles.sourceDetailIcon}>
-          <ProviderGlyph icon={props.provider?.icon} size={20} />
+          <ProviderLogo
+            id={channel.provider?.kind ?? channel.providerId ?? 'custom'}
+            name={channel.displayName}
+          />
         </span>
         <div className={sourceStyles.sourceDetailCopy}>
           <h2>{channel.displayName}</h2>

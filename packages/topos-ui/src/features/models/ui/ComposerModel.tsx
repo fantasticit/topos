@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ChevronDown as CaretDown, Check, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
@@ -34,6 +34,7 @@ export interface ComposerModelProps {
   readonly onChange?: ((selection: ModelSelection) => void) | undefined;
   readonly onSelect: (profileId: string) => void;
   readonly onConfigure: () => void;
+  readonly renderSourceIcon?: ((channelId: string) => ReactNode) | undefined;
 }
 export function ComposerModel(props: ComposerModelProps) {
   const [open, setOpen] = useState(false);
@@ -189,7 +190,9 @@ export function ComposerModel(props: ComposerModelProps) {
               const entries = models.filter((one) => one.channelId === channelId);
               return entries.length === 0 ? null : (
                 <section key={channelId} data-model-channel-group={channelId}>
-                  <h3>{entries[0]?.channelDisplayName}</h3>
+                  <h3>
+                    {props.renderSourceIcon?.(channelId)} {entries[0]?.channelDisplayName}
+                  </h3>
                   {entries.map((model) => (
                     <ActionButton
                       key={model.id}

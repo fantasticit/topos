@@ -1,3 +1,4 @@
+import { ProviderSourceLogo } from './ProviderSourceLogo.js';
 import { useCallback } from 'react';
 import {
   ComposerModel as ModelPicker,
@@ -36,6 +37,7 @@ export function ComposerModel(props: ComposerModelProps) {
   return (
     <ModelPicker
       {...props}
+      renderSourceIcon={(channelId) => <ProviderSourceLogo sourceKey={channelId} size={16} />}
       hiddenProfileIds={state.settings?.hiddenProfileIds ?? props.hiddenProfileIds}
       sourceOrder={state.settings?.sourceOrder ?? props.sourceOrder}
       groups={scope === null ? props.groups : groups}
