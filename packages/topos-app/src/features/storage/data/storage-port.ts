@@ -8,6 +8,7 @@ export function createStoragePort(call: StorageCall, connectionKey?: object): St
     connectionKey,
     restartReadiness: () => call('desktop.restart.readiness', {}),
     preferences: () => read('preferences.read'),
+    directories: () => read('directories.read'),
     update: (revision, patch) => read('preferences.update', { revision, patch }),
     usage: () => read('usage.refresh'),
     reveal: (kind) => read('directory.reveal', { kind }),

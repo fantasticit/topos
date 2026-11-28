@@ -1,9 +1,12 @@
 import {
-  Ellipsis as DotsThree,
+  ArrowLeft,
+  ArrowRight,
+  ListChecks,
   Settings as GearSix,
-  SquarePen as NotePencil,
   PanelLeft as SidebarSimple,
 } from '@topos/ui/icons.js';
+import { useTaskManagement } from '@/features/conversation/index.js';
+import { Menu } from 'lucide-react';
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 
@@ -15,6 +18,7 @@ import styles from '@/shared/ui/layout.module.css';
 export function ShellTitlebarTools(props: {
   readonly collapsed: boolean;
   readonly shortcuts: AppShortcuts;
+  readonly history?: { canBack: boolean; canForward: boolean; goBack(): void; goForward(): void };
   readonly actions: {
     readonly toggleSidebar: () => void;
     readonly onNew: () => void;
@@ -22,7 +26,8 @@ export function ShellTitlebarTools(props: {
   };
 }) {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
-  const newTaskShortcut = shortcutLabel(props.shortcuts.newTask);
+  const management = useTaskManagement();
+  const inbox = management?.mode === 'inbox';
   const sidebarLabel = props.collapsed ? '展开侧边栏' : '收起侧边栏';
 
   return (
@@ -37,18 +42,6 @@ export function ShellTitlebarTools(props: {
         icon={<SidebarSimple size={15} />}
         onClick={props.actions.toggleSidebar}
       />
-      {props.collapsed ? (
-        <Button
-          type="text"
-          htmlType="button"
-          data-titlebar-new-task="true"
-          aria-label="新建任务"
-          aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.newTask)}
-          title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
-          icon={<NotePencil size={15} />}
-          onClick={props.actions.onNew}
-        />
-      ) : null}
       <Dropdown
         trigger={['click']}
         menu={{
@@ -64,11 +57,38 @@ export function ShellTitlebarTools(props: {
           type="text"
           htmlType="button"
           data-shell-more-toggle="true"
-          aria-label="更多操作"
-          title="更多操作"
-          icon={<DotsThree size={15} />}
+          aria-label="应用菜单"
+          title="应用菜单"
+          icon={<Menu size={15} />}
         />
       </Dropdown>
+      <Button
+        type="text"
+        aria-label="后退"
+        title="后退"
+        icon={<ArrowLeft size={15} />}
+        disabled={!props.history?.canBack}
+        onClick={props.history?.goBack}
+      />
+      <Button
+        type="text"
+        aria-label="前进"
+        title="前进"
+        icon={<ArrowRight size={15} />}
+        disabled={!props.history?.canForward}
+        onClick={props.history?.goForward}
+      />
+      {management ? (
+        <Button
+          type="text"
+          aria-label={inbox ? '返回任务列表' : '打开收件箱'}
+          title={inbox ? '返回任务列表' : '打开收件箱'}
+          aria-pressed={inbox}
+          icon={<ListChecks size={15} />}
+          data-task-list-mode-toggle
+          onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { effectiveStorageDirectories } from './effective-directories.js';
 import type { ToposHost } from '../host.js';
 import { HostError } from '../errors.js';
 import { revealCommandOf, revealPath } from '../reveal.js';
@@ -44,6 +45,7 @@ function planView(plan: CleanupPlan | undefined) {
   };
 }
 const handlers: Record<string, Handler> = {
+  'storage.directories.read': (host) => effectiveStorageDirectories(host),
   'storage.preferences.read': (host) => readStoragePreferences(host.process.docs, host.userId),
   'storage.preferences.update': async (host, params) => {
     if (
@@ -64,11 +66,12 @@ const handlers: Record<string, Handler> = {
   },
   'storage.directory.reveal': async (host, params) => {
     const prefs = await readStoragePreferences(host.process.docs, host.userId);
+    const directories = await effectiveStorageDirectories(host);
     const kind = text(params, 'kind');
     const target =
       kind === 'backup'
         ? prefs.backupDirectory
-        : prefs.directories[kind as keyof typeof prefs.directories];
+        : directories[kind as keyof typeof directories]?.path;
     if (!target) {
       throw new HostError('STORAGE_DIRECTORY', '尚未设置该位置，请先选择本机目录。');
     }

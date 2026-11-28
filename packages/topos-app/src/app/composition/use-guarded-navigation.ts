@@ -1,3 +1,4 @@
+import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
 import { useCallback, useRef } from 'react';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import type { AppAction, AppState } from './app-state.js';
@@ -47,6 +48,19 @@ export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorks
   const commands = createWorkspaceCommands(input);
   return {
     ...commands,
+    handleBrowseHistory: (target: NavigationLocation) => {
+      // 工作区与页面作为一次导航确认，不能分别请求而导致部分恢复。
+      return request(() => {
+        if (target.workspaceId !== input.state.workspaceId) {
+          commands.handleSelectWorkspace(target.workspaceId);
+        }
+        input.dispatch(
+          target.sessionId === null
+            ? { type: 'route', route: target.route }
+            : { type: 'select-session', sessionId: target.sessionId },
+        );
+      });
+    },
     handleNew: () => request(commands.handleNew).then(() => undefined),
     handleSelectWorkspace: (id: string) => {
       void request(() => commands.handleSelectWorkspace(id));

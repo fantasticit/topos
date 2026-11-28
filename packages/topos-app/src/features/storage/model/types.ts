@@ -1,4 +1,11 @@
 export type DirectoryKind = 'dialogue' | 'projects' | 'exports';
+export type StorageDirectories = Record<
+  DirectoryKind,
+  {
+    path?: string;
+    source: 'custom' | 'default' | 'workspace' | 'selection';
+  }
+>;
 export interface StoragePreferences {
   schemaVersion: 1;
   revision: number;
@@ -64,6 +71,7 @@ export interface StoragePort {
   readonly connectionKey: object | undefined;
   restartReadiness(): Promise<unknown>;
   preferences(): Promise<StoragePreferences>;
+  directories?(): Promise<StorageDirectories>;
   update(
     revision: number,
     patch: Partial<Omit<StoragePreferences, 'schemaVersion' | 'revision'>>,
