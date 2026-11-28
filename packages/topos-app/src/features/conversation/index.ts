@@ -90,7 +90,7 @@ export {
 } from '@/features/conversation/ui/composer/HolderNotice.js';
 export { useTranscriptPreviewResize } from '@/features/conversation/ui/transcript-preview-resize.js';
 
-export { TaskActions, TaskActionsForSession } from './ui/tasks/TaskActions.js';
+export { TaskActions } from './ui/tasks/TaskActions.js';
 
 export {
   TaskRuntimeProvider,

@@ -53,7 +53,7 @@
 }
 .scroll {
   min-height: 0;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -168,4 +168,14 @@
   .shell[data-frame='catalog'] {
     padding-inline: 16px;
   }
+}
+
+/* 高度由承载区提供，工具栏固定，超出内容只在正文滚动。 */
+.shell {
+  height: 100%;
+}
+.listFrame,
+.detail {
+  flex: 1;
+  overflow: hidden;
 }

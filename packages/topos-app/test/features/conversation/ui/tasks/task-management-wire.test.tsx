@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { TaskRuntimeProvider } from '@/features/conversation/ui/tasks/TaskRuntime.js';
 import { TaskSessionProvider } from '@/features/conversation/ui/tasks/TaskSession.js';
+import { TaskHeaderTools } from '@/features/conversation/ui/tasks/TaskManagement.js';
 import { TaskManagementDialog } from '@/features/conversation/ui/tasks/TaskManagementDialog.js';
 import { MessageHistoryActions } from '@/features/conversation/ui/transcript/MessageHistoryActions.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -260,4 +261,27 @@ it('任务组合根规范化旧宿主英文语言响应，不让局部翻译切�
       : undefined,
   );
   await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'));
+});
+
+it('合并后的顶栏菜单保留当前任务的重命名入口与作用域', async () => {
+  const { call } = harness(<TaskHeaderTools />, (method) => {
+    if (method === 'session.metadata') {
+      return { revision: 4, title: '当前任务' };
+    }
+    return {};
+  });
+  fireEvent.click(screen.getByRole('button', { name: '任务操作' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '重命名' }));
+  await waitFor(() => expect(call).toHaveBeenCalledWith('session.metadata', ref));
+});
+it('合并后的顶栏菜单仍能打开管理操作并读取当前任务', async () => {
+  const { call } = harness(<TaskHeaderTools />, (method) => {
+    if (method === 'task.organize.get') {
+      return { revision: 4, notificationsMuted: false };
+    }
+    return {};
+  });
+  fireEvent.click(screen.getByRole('button', { name: '任务操作' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '通知与任务控制' }));
+  await waitFor(() => expect(call).toHaveBeenCalledWith('task.organize.get', ref));
 });

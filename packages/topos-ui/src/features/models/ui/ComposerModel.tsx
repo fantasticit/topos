@@ -70,7 +70,12 @@ export function ComposerModel(props: ComposerModelProps) {
   };
   if (props.models.length === 0 && !props.loading) {
     return (
-      <ActionButton data-composer-model="true" onClick={props.onConfigure}>
+      <ActionButton
+        size="small"
+        className={styles.configure ?? ''}
+        data-composer-model="true"
+        onClick={props.onConfigure}
+      >
         配置模型
       </ActionButton>
     );

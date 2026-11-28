@@ -8,7 +8,6 @@ import {
   type AttachmentPreviewPort,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
-  TaskActionsForSession,
   ScrollToLatest,
   TranscriptPane,
   ThumbnailSourceProvider,
@@ -387,7 +386,6 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
     <>
       {baseHeader}
       <ConversationHeaderAddons context={props} actions={overlays.actions} error={layout.error} />
-      <TaskActionsForSession sessionId={props.sessionId} current={props.current} />
     </>
   );
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);

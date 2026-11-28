@@ -427,7 +427,6 @@
 :root .ant-input-affix-wrapper-focused,
 :root .ant-input-outlined:focus,
 :root .ant-input-outlined:focus-within,
-:root .ant-select-focused .ant-select-selector,
 :root .ant-picker-focused {
   outline: none;
   border-color: hsl(var(--focus-accent));
