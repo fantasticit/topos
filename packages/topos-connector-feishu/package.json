@@ -49,6 +49,10 @@
       "internalTerms": [
         "feishu"
       ]
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "连接飞书并提供协作与办公工具。"
     }
   },
   "type": "module",

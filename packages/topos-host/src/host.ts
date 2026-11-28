@@ -1,3 +1,4 @@
+import { closeHostPluginConnections } from './plugin-connection-rpc.js';
 import { clearTaskSnooze } from './task-organization.js';
 import { submitSessionOperation } from './session-operation-gate.js';
 import { answerRequestWithStatus } from './request-status.js';
@@ -229,6 +230,7 @@ export class ToposHost {
     if (this.disposing !== undefined) {
       return this.disposing;
     }
+    closeHostPluginConnections(this);
     disposeUploads(this);
     stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。

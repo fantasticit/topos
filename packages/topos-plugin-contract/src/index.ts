@@ -109,3 +109,7 @@ export {
 export type { DockIconState } from './surface-desktop-appearance.js';
 
 export { sessionIdentityOf } from './session-presentation-parser.js';
+
+export * from './connection-declaration.js';
+
+export * from './connection-implementation.js';

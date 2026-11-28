@@ -1,3 +1,5 @@
+import { PluginConnectionBadge } from './PluginConnection.js';
+import type { PluginManagementBridge } from '../model/plugin-management.js';
 import { pluginCategoryGlyphOf } from './capability-identity.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import { useState } from 'react';
@@ -13,6 +15,7 @@ import { RejectedCommands } from './RejectedCommands.js';
 import styles from './plugin-management.module.css';
 
 export function InstalledPluginCard(props: {
+  readonly bridge?: PluginManagementBridge | undefined;
   readonly row: PluginCatalogRow;
   readonly capabilities: readonly CapabilityRow[];
   readonly rejections: readonly ShownRejection[];
@@ -55,6 +58,11 @@ export function InstalledPluginCard(props: {
             {block === undefined || capabilityStatus(block) === null ? null : (
               <span className={styles.badge}>{capabilityStatus(block)}</span>
             )}
+            <PluginConnectionBadge
+              bridge={props.bridge}
+              pluginId={props.row.id}
+              connection={props.row.connection}
+            />
             {props.rejections.length === 0 ? null : (
               <span className={styles.badge}>部分命令不可用</span>
             )}

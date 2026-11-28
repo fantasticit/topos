@@ -12,3 +12,5 @@ export type {
 export type { ConnectorProvider } from './provider.js';
 export type { InboundMessage } from './inbox.js';
 export { createSocketConnector } from './socket-connector.js';
+
+export { createChannelConnectionControl } from './connection-control.js';

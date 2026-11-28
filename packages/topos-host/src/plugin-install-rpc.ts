@@ -1,3 +1,10 @@
+import { PLUGIN_CONNECTION_RPC_METHODS } from '@topos/plugin-contract';
+import {
+  cancelPluginConnection,
+  pluginConnectionStatus,
+  connectPlugin,
+  disconnectPlugin,
+} from './plugin-connection-rpc.js';
 import path from 'node:path';
 import { createPluginInstallationService, PluginInstallationError } from '@topos/plugin-runtime';
 import { HostError } from './errors.js';
@@ -34,6 +41,17 @@ export function pluginInstallationServiceOf(
 
 type Handler = (host: ToposHost, params: Record<string, unknown>, signal?: AbortSignal) => unknown;
 const handlers: Record<string, Handler> = {
+  [PLUGIN_CONNECTION_RPC_METHODS.cancel]: (host, params) => {
+    cancelPluginConnection(host, requiredString(params, 'pluginId'), params.attemptId);
+    return { cancelled: true };
+  },
+  [PLUGIN_CONNECTION_RPC_METHODS.status]: (host, params) =>
+    pluginConnectionStatus(host, requiredString(params, 'pluginId')),
+  [PLUGIN_CONNECTION_RPC_METHODS.connect]: (host, params) =>
+    connectPlugin(host, requiredString(params, 'pluginId'), params.fields),
+  [PLUGIN_CONNECTION_RPC_METHODS.disconnect]: (host, params) =>
+    disconnectPlugin(host, requiredString(params, 'pluginId')),
+
   'plugin.restore.inspect': (host, params) =>
     pluginInstallationServiceOf(host).inspectRestore(
       host.userId,

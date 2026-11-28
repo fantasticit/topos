@@ -41,6 +41,24 @@
       "internalTerms": [
         "wecom"
       ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过企业微信接收请求并投递助理回复。",
+      "fields": [
+        {
+          "key": "botId",
+          "label": "机器人 ID",
+          "secret": false,
+          "required": true
+        },
+        {
+          "key": "secret",
+          "label": "机器人 Secret",
+          "secret": true,
+          "required": true
+        }
+      ]
     }
   },
   "type": "module",

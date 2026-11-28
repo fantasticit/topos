@@ -39,6 +39,10 @@
         }
       ],
       "internalTerms": []
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "连接 Canva 并提供设计协作工具。"
     }
   },
   "type": "module",

@@ -1,3 +1,8 @@
+import {
+  CONNECTION_CONTRIBUTION_KIND,
+  CONNECTION_CONTRIBUTION_ID,
+  isConnectionContribution,
+} from '@topos/plugin-contract';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
   guardModelVisibleProjector,
@@ -80,6 +85,9 @@ function idsOf(items: readonly unknown[]): readonly string[] {
 function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
   const declarations = manifest.declares;
   return new Set([
+    ...(manifest.connection && manifest.connection.kind !== 'none'
+      ? [`${CONNECTION_CONTRIBUTION_KIND}:${CONNECTION_CONTRIBUTION_ID}`]
+      : []),
     ...idsOf(declarations.tools).map((id) => `tool:${id}`),
     ...idsOf(declarations.prompts).map((id) => `prompt:${id}`),
     ...declarations.controls.map((id) => `control:${id}`),
@@ -110,13 +118,19 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
   ]);
 }
 
-/** 注册期契约门：目前只有 control 有平台契约标记，不合格即激活失败（fail-closed）。 */
+/** 注册期契约门：control 与 connection 共用声明后校验模式，不合格即激活失败（fail-closed）。 */
 function assertContributionContract(
   plugin: PluginIdentity,
   kind: string,
   id: string,
   value: unknown,
 ): void {
+  if (kind === CONNECTION_CONTRIBUTION_KIND && !isConnectionContribution(value)) {
+    throw new PluginActivationError(
+      'PLUGIN_CONTRIBUTION_INVALID',
+      `插件 ${plugin.id} 注册的连接实现不符合公开契约。`,
+    );
+  }
   if (kind !== 'control') {
     return;
   }

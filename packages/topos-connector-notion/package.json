@@ -41,6 +41,10 @@
       "internalTerms": [
         "notion"
       ]
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "连接 Notion 并提供文档与知识库工具。"
     }
   },
   "type": "module",

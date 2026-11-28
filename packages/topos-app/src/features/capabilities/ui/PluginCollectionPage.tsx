@@ -332,6 +332,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
               <div className={styles.cards}>
                 {sorted.map((row) => (
                   <InstalledPluginCard
+                    bridge={bridge}
                     key={row.id}
                     row={row}
                     capabilities={capabilities}

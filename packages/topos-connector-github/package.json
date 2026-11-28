@@ -61,6 +61,18 @@
       "internalTerms": [
         "github 块"
       ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "连接 GitHub 并提供代码仓库工具。",
+      "fields": [
+        {
+          "key": "token",
+          "label": "细粒度访问令牌",
+          "secret": true,
+          "required": true
+        }
+      ]
     }
   },
   "type": "module",

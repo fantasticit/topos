@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { PluginManifestError, parseToposPluginManifest, pluginIdOf, pluginKeyOf } from '@/index.js';
+import {
+  CONNECTION_METHODS,
+  PluginManifestError,
+  parseToposPluginManifest,
+  pluginIdOf,
+  pluginKeyOf,
+} from '@/index.js';
 
 function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
   return JSON.stringify({
@@ -764,4 +770,13 @@ it('运行期反馈界面可以独立于当前路由声明', () => {
   ];
   const parsed = parseToposPluginManifest(JSON.stringify(source));
   expect(parsed.declares.surfaces).toMatchObject([{ id: 'feedback', slot: 'app-feedback' }]);
+});
+
+it('连接协议方法保留给通用贡献，清单不得将其声明为插件 control', () => {
+  const raw = JSON.parse(manifest());
+  raw.toposPlugin.connection = { kind: 'apiKey' };
+  raw.toposPlugin.declares.controls = [...CONNECTION_METHODS];
+  expect(() => parseToposPluginManifest(JSON.stringify(raw))).toThrow(PluginManifestError);
+  raw.toposPlugin.declares.controls = [];
+  expect(parseToposPluginManifest(JSON.stringify(raw)).connection).toEqual({ kind: 'apiKey' });
 });

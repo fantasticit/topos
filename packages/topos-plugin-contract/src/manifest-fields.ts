@@ -63,3 +63,14 @@ export function memberOf<const T extends readonly string[]>(
   }
   return text as T[number];
 }
+
+export const DECLARATION_KEYS = [
+  'connection',
+  'protocol',
+  'runtime',
+  'migration',
+  'capability',
+  'declares',
+  'annotations',
+  'extensions',
+] as const;

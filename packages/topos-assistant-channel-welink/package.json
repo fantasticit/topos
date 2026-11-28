@@ -57,6 +57,10 @@
       "internalTerms": [
         "welink"
       ]
+    },
+    "connection": {
+      "kind": "oauth",
+      "description": "通过 WeLink 扫码授权创建助手，接收 WeLink 消息并投递助理回复。"
     }
   },
   "topos": {
