@@ -8,6 +8,9 @@ import { active, checkContext, companionOf, conversationOf, fail } from './valid
 const terminal = (turn: Turn) =>
   ['completed', 'no-output', 'failed', 'cancelled'].includes(turn.status);
 function finish(state: State, turn: Turn, step: TurnStep, outcome: PlatformInputOutcome) {
+  if (outcome.usage !== undefined) {
+    turn.usage = outcome.usage;
+  }
   if (turn.status === 'stopping') {
     step.status = 'cancelled';
     turn.status = 'cancelled';
@@ -36,6 +39,7 @@ function finish(state: State, turn: Turn, step: TurnStep, outcome: PlatformInput
   turn.status = 'queued';
   if (turn.next === turn.steps.length) {
     turn.status = state.messages.some((one) => one.turnId === turn.id) ? 'completed' : 'no-output';
+    turn.settledAt = Date.now();
   }
 }
 function inputText(state: State, turn: Turn): string {
@@ -152,7 +156,11 @@ export class TurnExecutor {
         provider: COMPANIONS_PLUGIN_ID,
         id: step.companionId,
       });
-      await assertExecutionAccess(context, payload.one.modelProfileId);
+      await assertExecutionAccess(context, payload.one.modelProfileId, {
+        id: payload.one.id,
+        workspaceId: this.env.workspaceId,
+        sessionId: step.sessionId,
+      });
       checkContext(context);
       // 提交前重读封口状态；持久化 submitting 以后，任何不确定结果都只对账，绝不盲重发。
       const state = await store.read();

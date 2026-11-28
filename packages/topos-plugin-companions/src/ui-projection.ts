@@ -1,3 +1,7 @@
+import { URL } from 'node:url';
+import { readFileSync } from 'node:fs';
+const avatarPath = '../assets/meyli-avatar-128.png';
+const defaultAvatar = `data:image/png;base64,${readFileSync(new URL(avatarPath, import.meta.url)).toString('base64')}`;
 import type { CompanionContext } from './types.js';
 import { roster } from './roster.js';
 import { checkContext } from './validation.js';
@@ -15,18 +19,18 @@ export async function sidebar(env: CompanionContext) {
       return {
         key: one.id,
         title: one.name.slice(0, 160),
-        summary: (one.summary ?? '').slice(0, 300),
+        summary: (one.summary ?? '尚无消息').slice(0, 300),
         unread: one.unread,
         initials,
+        updatedAt: one.updatedAt ?? undefined,
+        ...(state.companions.find((item) => item.id === one.id)?.definition.definitionId ===
+        'meyli-default'
+          ? { avatar: defaultAvatar }
+          : {}),
         input: { view: 'conversation', conversationId: one.conversationId },
       };
     }),
-    actions: [
-      { key: 'create', title: '新建伙伴', input: { view: 'create' } },
-      { key: 'group', title: '新建群聊', input: { view: 'group' } },
-      { key: 'direct', title: '伙伴间私聊', input: { view: 'direct' } },
-      { key: 'import', title: '从本机导入', input: { view: 'import' } },
-    ],
+    actions: [{ key: 'create', title: '新建伙伴', input: { view: 'create' } }],
   };
 }
 export async function definitions(env: CompanionContext) {

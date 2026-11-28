@@ -7,11 +7,10 @@ import {
 import type { TaskViewFact } from '../../model/task-view.js';
 import { t } from '@/shared/i18n/locale.js';
 import type { TaskRef, MessageAnchor } from '../../model/history-actions.js';
-import { TaskRecommendation } from './TaskRecommendation.js';
 import { HistoryResendStatus } from '../transcript/HistoryEditor.js';
 import { useState, type ReactNode } from 'react';
-import { Button, Dropdown, Tooltip } from 'antd';
-import { SlidersHorizontal, Tag, GitBranch, CaretDown } from '@phosphor-icons/react';
+import { Button, Dropdown } from 'antd';
+import { Ellipsis } from 'lucide-react';
 import { useTaskResource } from './use-task-resource.js';
 import { useTaskSession } from './task-session-context.js';
 import { TaskManagementDialog } from './TaskManagementDialog.js';
@@ -64,51 +63,23 @@ export function TaskHeaderTools() {
     return null;
   }
   return (
-    <>
-      <Tooltip title={t('任务分支')}>
-        <Button
-          type="text"
-          icon={<GitBranch />}
-          aria-label={t('任务分支')}
-          onClick={() => management.open('branches')}
-        />
-      </Tooltip>
-      <Tooltip title={t('视图与标签')}>
-        <Button
-          type="text"
-          icon={<Tag />}
-          aria-label={t('任务组织')}
-          onClick={() => management.open('organization')}
-        />
-      </Tooltip>
-    </>
+    <Dropdown
+      trigger={['click']}
+      menu={{
+        items: [
+          { key: 'branches', label: t('任务分支') },
+          { key: 'organization', label: t('视图与标签') },
+          { key: 'controls', label: t('通知与任务控制') },
+          { key: 'recovery', label: t('恢复中断任务') },
+          { key: 'search', label: t('搜索任务正文') },
+        ],
+        onClick: ({ key }) => management.open(key),
+      }}
+    >
+      <Button type="text" aria-label="更多任务操作" icon={<Ellipsis size={18} />} />
+    </Dropdown>
   );
 }
 export function TaskComposerTools() {
-  const management = useTaskManagement();
-  const session = useTaskSession();
-  if (!management || !session?.ref.sessionId) {
-    return null;
-  }
-  return (
-    <>
-      <HistoryResendStatus />
-      <TaskRecommendation />
-      <Dropdown
-        trigger={['click']}
-        menu={{
-          items: [
-            { key: 'controls', label: t('通知与任务控制') },
-            { key: 'recovery', label: t('恢复中断任务') },
-            { key: 'search', label: t('搜索任务正文') },
-          ],
-          onClick: ({ key }) => management.open(key),
-        }}
-      >
-        <Button size="small" type="text" icon={<SlidersHorizontal />}>
-          任务控制 <CaretDown size={12} />
-        </Button>
-      </Dropdown>
-    </>
-  );
+  return <HistoryResendStatus />;
 }

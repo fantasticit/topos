@@ -1,10 +1,9 @@
 import { ChatComposer } from './ChatComposer.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Empty, Spin } from 'antd';
-import { X } from '@phosphor-icons/react';
+import { X } from '@topos/ui/shared/ui/icons.js';
 import type { Companion, Conversation, Message } from '../types.js';
 import type { CompanionPort, ConversationPage } from './port.js';
-import { TransferDialog } from './TransferDialog.js';
 import { Messages } from './Messages.js';
 import styles from './surface.module.css';
 
@@ -30,7 +29,6 @@ export function ConversationView(props: {
       ? conversation.participantIds.slice(-1)
       : conversation.participantIds,
   );
-  const [transfer, setTransfer] = useState<Message>();
   const [thread, setThread] = useState<Conversation>();
   const [root, setRoot] = useState<Message>();
   const scroll = useRef<HTMLDivElement>(null);
@@ -227,12 +225,13 @@ export function ConversationView(props: {
           {page?.messages.length === 0 ? <Empty description="开始这段对话" /> : null}
           {page ? (
             <Messages
+              port={port}
+              turns={page.turns}
               viewerId={page.viewerId}
               messages={page.messages.filter((one) => one.id !== root?.id || !thread)}
               companions={companions}
               reactions={page.reactions}
               onQuote={setQuote}
-              onTransfer={setTransfer}
               onThread={
                 conversation.kind === 'thread' ? undefined : (message) => void openThread(message)
               }
@@ -273,17 +272,6 @@ export function ConversationView(props: {
           autoFocus={Boolean(props.onClose)}
         />
       </section>
-      {transfer ? (
-        <TransferDialog
-          port={port}
-          source={transfer}
-          companions={companions}
-          onClose={() => setTransfer(undefined)}
-          onOpen={(chat) => {
-            props.onOpen?.(chat);
-          }}
-        />
-      ) : null}
       {thread ? (
         <aside className={styles.thread ?? ''}>
           <ConversationView

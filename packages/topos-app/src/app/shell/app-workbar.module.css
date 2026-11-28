@@ -247,3 +247,5 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
   }
 }
+
+.threadTitle { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }

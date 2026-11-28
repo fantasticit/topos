@@ -13,7 +13,6 @@ import type {
   ComposerState,
 } from '@/features/conversation/model/composer/composer-state.js';
 import { ComposerPermission } from '@/features/conversation/ui/composer/ComposerPermission.js';
-import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerWorkspace.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 
 export function ComposerFooter(props: {
@@ -30,16 +29,6 @@ export function ComposerFooter(props: {
 }) {
   return (
     <div className={styles.footer} data-composer-footer="true">
-      <ComposerWorkspace
-        workspaceId={props.workspaceId}
-        workspaces={props.workspaces}
-        onSelect={(workspaceId) => {
-          props.dispatch({ type: 'workspace', workspaceId });
-          props.onSelectWorkspace?.(workspaceId);
-        }}
-        {...(props.onCreateWorkspace === undefined ? {} : { onCreate: props.onCreateWorkspace })}
-        {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
-      />
       {/*
        * **交给插件收件人那一档，这一格空着。**
        *

@@ -1,5 +1,10 @@
 import { TaskHeaderTools } from '@/features/conversation/index.js';
-import { CaretLeft, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
+import {
+  ChevronLeft as CaretLeft,
+  PanelRight as SidebarSimple,
+  WifiOff as WifiSlash,
+  MessageSquare,
+} from 'lucide-react';
 import { Button } from '@topos/ui/controls.js';
 import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
@@ -144,6 +149,7 @@ export function AppWorkbar(props: {
           >
             {props.leading === undefined ? (
               <span className={styles.threadTitle}>
+                <MessageSquare size={18} aria-hidden="true" />
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}

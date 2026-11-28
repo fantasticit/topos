@@ -1,5 +1,10 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretDown, CaretUp, Shield, ShieldWarning } from '@phosphor-icons/react';
+import {
+  ChevronDown as CaretDown,
+  ChevronUp as CaretUp,
+  Sparkles as Shield,
+  ShieldAlert as ShieldWarning,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import type { ComposerState } from '@/features/conversation/model/composer/composer-state.js';

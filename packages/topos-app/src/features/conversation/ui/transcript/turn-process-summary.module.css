@@ -3,15 +3,14 @@
 }
 
 .toggle {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-height: 40px;
   padding: 6px 4px;
   border: 0;
-  border-bottom: 1px solid hsl(var(--border));
+
   color: hsl(var(--foreground) / 0.62);
   cursor: pointer;
   transition:

@@ -206,7 +206,14 @@
         "memory.proposals.accept",
         "memory.proposals.reject",
         "memory.settings.get",
-        "memory.settings.update"
+        "memory.settings.update",
+        "memory.instances.bind",
+        "memory.instances.list",
+        "memory.instances.create",
+        "memory.instances.update",
+        "memory.instances.remove",
+        "memory.instances.background.get",
+        "memory.instances.background.update"
       ],
       "surfaces": [
         {
@@ -260,6 +267,15 @@
           "purpose": "记忆",
           "dataDir": "memory"
         }
+      ],
+      "peerOnlyControls": [
+        "memory.instances.bind",
+        "memory.instances.list",
+        "memory.instances.create",
+        "memory.instances.update",
+        "memory.instances.remove",
+        "memory.instances.background.get",
+        "memory.instances.background.update"
       ]
     }
   },

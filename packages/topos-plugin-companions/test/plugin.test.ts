@@ -9,6 +9,7 @@ import type { Companion } from '@/types.js';
 import { fixture } from '@/../test/fixture.js';
 
 vi.mock('@topos/plugin-memory', () => ({
+  MEMORY_INSTANCE_CONFIG_KEY: 'topos.memory.instance',
   memoryConfigOf: (config: { extensions?: Record<string, unknown> }) =>
     config.extensions?.['topos.memory'],
 }));

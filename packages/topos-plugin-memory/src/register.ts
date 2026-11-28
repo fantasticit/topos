@@ -1,3 +1,8 @@
+import {
+  instanceMemoryDirOf,
+  MEMORY_INSTANCE_CONFIG_KEY,
+  type MemoryInstanceScope,
+} from './instance-memory.js';
 /**
  * 记忆插件**往运行时里挂东西的那一处**：快照投影规则 + 每轮召回拦截器。
  *
@@ -127,10 +132,15 @@ export function memoryToolExtension(memory?: MemoryConfig): ToolExtension {
       return [];
     }
     const repository = repositoryFor(run, own);
+    const scope = config.extensions?.[MEMORY_INSTANCE_CONFIG_KEY] as
+      MemoryInstanceScope | undefined;
     const proposals = createMemoryProposalRepository({
       docs: run.session.workspace.process.docs,
       repository,
-      dir: memoryProposalsDirOf(run.session.workspace.scope.paths),
+      dir:
+        scope === undefined
+          ? memoryProposalsDirOf(run.session.workspace.scope.paths)
+          : `${instanceMemoryDirOf(run.session.workspace, scope)}/proposals`,
       ...(own.coordinator === undefined ? {} : { coordinator: own.coordinator }),
     });
     return createMemoryRepositoryTools({

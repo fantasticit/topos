@@ -4,29 +4,50 @@ import { fail } from './validation.js';
 const sessionQueues = new WeakMap<object, Map<string, Promise<void>>>();
 
 /** 默认记忆会自动注入用户/工作区内容；实例隔离契约缺席时必须在模型调用前封口。 */
+export async function bindInstanceMemory(
+  context: PluginControlContext,
+  instance?: { id: string; workspaceId: string; sessionId: string },
+): Promise<void> {
+  const enabled = await context.capabilities?.isEnabled('memory');
+  const available = await context.capabilities?.isAvailable?.('memory');
+  if (enabled === false && available !== true) {
+    return;
+  }
+  if (context.peers === undefined || instance === undefined) {
+    fail('RESOURCE_ISOLATION_UNAVAILABLE', '无法确认独立记忆范围，请重新打开对话后重试。');
+  }
+  try {
+    const scope = { kind: 'instance', owner: '@topos/plugin-companions', instanceId: instance.id };
+    const binding = await context.peers.call<{ scope?: typeof scope }>(
+      '@topos/plugin-memory',
+      'memory.instances.bind',
+      {
+        workspaceId: instance.workspaceId,
+        sessionId: instance.sessionId,
+        scope,
+      },
+      { signal: context.signal },
+    );
+    if (
+      binding.scope?.kind !== scope.kind ||
+      binding.scope.owner !== scope.owner ||
+      binding.scope.instanceId !== scope.instanceId
+    ) {
+      fail('RESOURCE_ISOLATION_UNAVAILABLE', '独立记忆范围无法确认，请重新打开对话后重试。');
+    }
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'PLUGIN_PEER_UNAVAILABLE') {
+      throw error;
+    }
+  }
+}
+
 export async function assertExecutionAccess(
   context: PluginControlContext,
   modelProfileId?: string,
-): Promise<void> {
-  let sharedMemory: boolean | undefined;
-  if (context.capabilities?.isAvailable !== undefined) {
-    sharedMemory = await context.capabilities.isAvailable('memory');
-  } else if (context.peers !== undefined) {
-    try {
-      await context.peers.call('@topos/plugin-memory', 'memory.settings.read', {});
-      sharedMemory = true;
-    } catch (error) {
-      if ((error as { code?: string }).code === 'PLUGIN_PEER_UNAVAILABLE') {
-        sharedMemory = false;
-      }
-    }
-  }
-  if (sharedMemory !== false) {
-    fail(
-      'RESOURCE_ISOLATION_UNAVAILABLE',
-      '当前记忆能力尚未提供独立隔离。请先停用记忆能力，或在隔离接口接入后重试；已有记录仍可阅读。',
-    );
-  }
+  instance?: { id: string; workspaceId: string; sessionId: string },
+) {
+  await bindInstanceMemory(context, instance);
   await context.models?.require(modelProfileId);
 }
 

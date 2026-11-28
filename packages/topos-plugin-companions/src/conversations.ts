@@ -113,6 +113,7 @@ function respondersOf(conversation: Conversation, params: Record<string, unknown
 }
 function makeTurn(state: State, conversation: Conversation, message: Message, ids: string[]): Turn {
   const turn: Turn = {
+    startedAt: Date.now(),
     id: randomUUID(),
     conversationId: conversation.id,
     messageId: message.id,
