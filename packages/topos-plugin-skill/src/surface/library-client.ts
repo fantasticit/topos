@@ -12,6 +12,7 @@ export interface LibraryItem {
   readonly displayName: string;
   readonly resource: SkillResourceRef;
   readonly description?: string;
+  readonly icon?: string;
   readonly author?: string;
   readonly version?: string;
   readonly updatedAt?: string;

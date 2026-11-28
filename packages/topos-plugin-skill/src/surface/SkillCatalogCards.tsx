@@ -1,3 +1,5 @@
+import { ChevronRight } from '@topos/ui/icons.js';
+import { SkillCatalogIcon } from './SkillCatalogIcon.js';
 import type { LibraryItem } from './library-client.js';
 import { CATEGORY_LABELS } from './library-client.js';
 
@@ -23,10 +25,12 @@ export function SkillCatalogCards(props: {
           <button
             type="button"
             className="skill-resource-card"
+            data-wallpaper-surface
             key={JSON.stringify(item.resource)}
             onClick={() => props.onSelect(item)}
           >
             <span className="skill-resource-heading">
+              <SkillCatalogIcon item={item} />
               <strong>{item.displayName}</strong>
               {item.categories?.length ? (
                 <span className="skill-resource-category">
@@ -34,8 +38,12 @@ export function SkillCatalogCards(props: {
                 </span>
               ) : null}
             </span>
-            <span className="skill-resource-description">
-              {item.description ?? '打开完整文件，查看技能说明。'}
+            {item.description ? (
+              <span className="skill-resource-description">{item.description}</span>
+            ) : null}
+            <span className="skill-resource-footer">
+              <span className="skill-resource-meta">{sourceLabel(item)}</span>
+              <ChevronRight size={15} strokeWidth={1.8} aria-hidden="true" />
             </span>
             {item.author !== undefined || item.version !== undefined || item.enabled === false ? (
               <span className="skill-resource-meta">
@@ -49,4 +57,11 @@ export function SkillCatalogCards(props: {
       </div>
     </section>
   );
+}
+
+function sourceLabel(item: LibraryItem) {
+  if (item.resource.kind === 'catalog') {
+    return item.source?.catalogTitle ?? '公开目录';
+  }
+  return { builtin: '随附', user: '全局', workspace: '工作区' }[item.resource.origin];
 }

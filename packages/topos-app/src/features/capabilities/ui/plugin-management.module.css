@@ -81,6 +81,10 @@
 }
 .cardIcon,
 .symbol {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  overflow: hidden;
   width: 80px;
   height: 80px;
   border: 1px solid hsl(var(--border));
@@ -308,4 +312,16 @@
 .identity > div {
   flex: 1;
   min-width: 0;
+}
+
+.cardIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  color: hsl(var(--foreground));
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
 }

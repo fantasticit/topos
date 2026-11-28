@@ -1,3 +1,4 @@
+import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { InstalledPluginCard } from '@/features/capabilities/ui/InstalledPluginCard.js';
@@ -98,4 +99,42 @@ it('未连接时连接操作替代启用开关，并进入详情连接流程', a
   expect(screen.queryByRole('switch')).toBeNull();
   fireEvent.click(connect);
   expect(detail).toHaveBeenCalledOnce();
+});
+
+it('清单符号图标是图标容器的子节点', () => {
+  const { container } = render(
+    <InstalledPluginCard
+      row={{
+        ...row,
+        capability: { ...row.capability, icon: { kind: 'symbol', name: 'book-open' } },
+      }}
+      capabilities={[capability]}
+      rejections={[]}
+      onDetail={vi.fn()}
+      onSetEnabled={undefined}
+    />,
+  );
+  const frame = container.querySelector('[data-plugin-icon]');
+  expect(frame?.querySelector('svg')).not.toBeNull();
+  expect(frame?.querySelector('[data-catalog-glyph]')?.parentElement).toBe(frame);
+});
+
+it('品牌图像加载失败后回退线性图标，仍在原图标容器内', () => {
+  const seed = 'fixture-brand';
+  const { container } = render(
+    <BrandIconProvider icons={new Map([[seed, { src: 'data:image/png;base64,AA==' }]])}>
+      <InstalledPluginCard
+        row={{ ...row, capability: { ...row.capability, icon: { kind: 'brand', name: seed } } }}
+        capabilities={[capability]}
+        rejections={[]}
+        onDetail={vi.fn()}
+        onSetEnabled={undefined}
+      />
+    </BrandIconProvider>,
+  );
+  const frame = container.querySelector('[data-plugin-icon]')!;
+  expect(frame.querySelector('img')).not.toBeNull();
+  fireEvent.error(frame.querySelector('img')!);
+  expect(frame.querySelector('img')).toBeNull();
+  expect(frame.querySelector('svg')).not.toBeNull();
 });

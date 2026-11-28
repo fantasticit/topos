@@ -1,3 +1,4 @@
+import { useTemplateNavigation } from './use-template-navigation.js';
 import { CollectionSearch } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { usePageLocation, type PageLocationPort } from '@topos/ui/shared/ui/use-page-location.js';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
@@ -62,6 +63,9 @@ export function AutomationPane(props: PaneProps) {
   const port: AutomationPort = props.automation ?? emptyAutomation();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const templates = useTemplateNavigation(port, props.editor !== undefined, () =>
+    setCreating(true),
+  );
   const [selected, setSelected] = usePageLocation<string | undefined>(props.location, undefined);
   const root = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
@@ -104,6 +108,9 @@ export function AutomationPane(props: PaneProps) {
       </div>
     );
   }
+  if (templates.page) {
+    return templates.page;
+  }
   return (
     <div className={styles.page} ref={root}>
       {port.capabilityDisabled || port.service.state !== 'running' ? (
@@ -120,6 +127,9 @@ export function AutomationPane(props: PaneProps) {
           <span>共 {port.tasks.length} 条</span>
         </div>
         <div className={styles.headerActions}>
+          <ActionButton data-automation-templates onClick={templates.open}>
+            模板
+          </ActionButton>
           {port.tasks.length === 0 ? null : (
             <CollectionSearch
               label="搜索自动化"
@@ -249,6 +259,7 @@ export function AutomationPane(props: PaneProps) {
       {port.editing === undefined || props.editor === undefined ? null : (
         <AutomationEditorDialog
           editing={port.editing}
+          onChooseTemplate={templates.open}
           context={props.editor}
           error={port.actionError ?? ''}
         />
