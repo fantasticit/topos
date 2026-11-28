@@ -67,7 +67,7 @@ export function AssetPicker(props: {
               )}
               <span className={styles.copy}>
                 <span className={styles.name} data-asset-name={asset.id}>
-                  {asset.displayName ?? asset.id}
+                  {asset.displayName?.trim() || '未命名对象'}
                 </span>
                 {asset.summary === undefined ? null : (
                   <span className={styles.summary} data-asset-summary="true">

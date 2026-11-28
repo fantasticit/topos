@@ -1,4 +1,3 @@
-import type { SummonRef } from '@topos/core/protocol';
 import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
@@ -8,13 +7,7 @@ import { useDismiss } from '../../../shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import { AgentAvatar } from '../../../shared/ui/AgentAvatar.js';
 import type { SummonPort } from '../application/use-summon.js';
-import {
-  cardAvatarOf,
-  sameSummon,
-  summonRefOfCard,
-  summonLinesOf,
-  type SummonCard,
-} from '../model/summon-catalog.js';
+import { cardAvatarOf, sameSummon, summonRefOfCard } from '../model/summon-catalog.js';
 import { SummonPicker } from './SummonPicker.js';
 import styles from './summon.module.css';
 
@@ -40,8 +33,8 @@ import styles from './summon.module.css';
  * ## 目录里找不到它时仍然挂着
  *
  * 宿主报着「这一段带着 X」而目录里没有 X，说明这台机器上的包变了（卸了、改名了）。
- * 这时把芯片撤掉的话，屏幕会说「没召唤」，而运行时下一轮仍然会去装那一位——两边
- * 说的不是同一件事。挂着它，用户至少看得见那个标识、点得开、取消得掉。
+ * 这时把芯片撤掉的话，界面与运行时下一轮的装配不一致——两边
+ * 说的不是同一件事。保留未识别状态，用户仍可打开选择器或取消，不暴露内部标识。
  *
  * ## 后半句那个运行时名
  *
@@ -102,7 +95,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
             size={13}
           />
           <span className={styles.chipLabel} data-summon-label="true">
-            {labelOf(card, summoned)}
+            {card?.displayName?.trim() || '未识别的对话对象'}
             {props.runtime === undefined ? null : (
               <span className={styles.chipRuntime}>{` · ${props.runtime}`}</span>
             )}
@@ -133,12 +126,4 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
       </div>
     </div>
   );
-}
-
-/**
- * 芯片上写什么。**目录里有就写卡片上那行大字**（`displayName`，缺席退到包 id），
- * 目录里没有就原样显示标识——认不出的原样显示，与 `agent-identity.ts` 同一条纪律。
- */
-function labelOf(card: SummonCard | undefined, summoned: SummonRef): string {
-  return card === undefined ? summoned.id : summonLinesOf(card).title;
 }

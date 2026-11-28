@@ -419,10 +419,17 @@
   font-size: var(--fs-xs);
 }
 .contextTools {
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
+}
+
+.toolbarRight :global([data-composer-input-actions]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }

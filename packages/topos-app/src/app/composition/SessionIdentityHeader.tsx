@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useConversationHeader } from '@/features/conversation/ui/conversation-header-context.js';
 import styles from './session-identity-header.module.css';
 import { SurfaceDrawer } from './SurfaceDrawer.js';
 import { useState } from 'react';
@@ -21,6 +23,7 @@ export function SessionIdentityHeader(props: {
   workspaceId: string;
   sessionId: string;
 }) {
+  const header = useConversationHeader();
   const [open, setOpen] = useState(false);
   const settings = props.identity.settings;
   const surface = activeCatalogSurfaces(props.catalog, 'route').find(
@@ -29,7 +32,7 @@ export function SessionIdentityHeader(props: {
   const lockup = (
     <>
       <IdentityAvatar name={props.identity.name} src={props.identity.avatar} size={24} />
-      <span>{props.identity.name}</span>
+      <span className={styles.name}>{props.identity.name}</span>
     </>
   );
   return (
@@ -44,12 +47,17 @@ export function SessionIdentityHeader(props: {
       </Button>
       {surface && settings ? (
         <>
-          <Button
-            type="text"
-            aria-label={settings.title}
-            icon={<Settings2 size={15} />}
-            onClick={() => setOpen(true)}
-          />
+          {header.target
+            ? createPortal(
+                <Button
+                  type="text"
+                  aria-label={settings.title}
+                  icon={<Settings2 size={15} />}
+                  onClick={() => setOpen(true)}
+                />,
+                header.target,
+              )
+            : null}
           <SurfaceDrawer
             surface={surface}
             title={settings.title}

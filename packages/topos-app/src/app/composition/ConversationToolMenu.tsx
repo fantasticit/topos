@@ -1,6 +1,6 @@
 import { Button } from '@topos/ui/controls.js';
 import { Dropdown } from 'antd';
-import { ChevronDown } from 'lucide-react';
+import { LayoutGrid } from 'lucide-react';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from './conversation-tool-menu.module.css';
 
@@ -29,10 +29,7 @@ export function ConversationToolMenu(props: {
           onClick: ({ key }) => props.actions.find((action) => action.id === key)?.onToggle(),
         }}
       >
-        <Button type="text" size="small">
-          任务工具
-          <ChevronDown size={14} />
-        </Button>
+        <Button type="text" aria-label="对话应用" icon={<LayoutGrid size={15} />} />
       </Dropdown>
     </div>
   );

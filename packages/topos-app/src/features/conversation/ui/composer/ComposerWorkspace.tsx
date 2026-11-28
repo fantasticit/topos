@@ -1,3 +1,4 @@
+import local from './composer-workspace.module.css';
 import { Button, Input } from '@topos/ui/controls.js';
 import {
   ChevronDown as CaretDown,
@@ -48,7 +49,7 @@ export function ComposerWorkspace(props: {
     <div className={styles.wrap} ref={root}>
       <Button
         type="text"
-        className={styles.pill ?? ''}
+        className={local.trigger ?? ''}
         data-workspace-pick="true"
         title={`工作区：${current?.name ?? ''}`}
         data-workspace-id={props.workspaceId}

@@ -1,6 +1,6 @@
 import { MessageSpeechAction } from '@topos/ui/shared/ui/MessageSpeechAction.js';
-import { MessagesSquare, Check, Copy, TriangleAlert } from '@topos/ui/icons.js';
-import { useTaskRuntime } from '../tasks/TaskRuntime.js';
+import { Check, Copy, TriangleAlert } from '@topos/ui/icons.js';
+import { MessageCommentAction } from './MessageCommentAction.js';
 import { MessageHistoryActions } from './MessageHistoryActions.js';
 import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -45,6 +45,7 @@ export function MessageCopyButton(props: {
    */
   readonly text: string | (() => string);
   readonly label: string;
+  readonly messageId?: string;
   readonly copiedLabel: string;
   /** 这一侧自己的钉子（`data-copy-row` / `data-copy-user-message`），原样铺到按钮上。 */
   readonly marker: Readonly<Record<string, string>>;
@@ -57,7 +58,6 @@ export function MessageCopyButton(props: {
    * 1.6 秒定时器仍在走，用户第二次点完可能只看见对勾闪一下就没了。新对象每次都不等，
    * 计时从第二次点击重新起算。
    */
-  const runtime = useTaskRuntime();
   const [copy, setCopy] = useState<{ readonly ok: boolean }>();
   const attempts = useRef(0);
   useEffect(() => {
@@ -98,20 +98,10 @@ export function MessageCopyButton(props: {
           );
         }}
       />
-      {'data-copy-row' in props.marker ? (
-        <>
-          <Button
-            type="text"
-            aria-label="评论"
-            icon={<MessagesSquare size={14} />}
-            onClick={() => {
-              const body = typeof props.text === 'function' ? props.text() : props.text;
-              runtime.prefill(`> ${body.replace(/\n/gu, '\n> ')}\n\n`);
-            }}
-          />
-          <MessageSpeechAction text={props.text} />
-        </>
+      {props.messageId ? (
+        <MessageCommentAction text={props.text} messageId={props.messageId} />
       ) : null}
+      {'data-copy-row' in props.marker ? <MessageSpeechAction text={props.text} /> : null}
       {'data-copy-row' in props.marker || 'data-copy-user-message' in props.marker ? (
         <MessageHistoryActions
           role={'data-copy-user-message' in props.marker ? 'user' : 'assistant'}

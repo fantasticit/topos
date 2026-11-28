@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useComposerToolbar } from '@/features/conversation/ui/composer/composer-toolbar-context.js';
 import { TaskComposerTools } from '@/features/conversation/index.js';
 import { X } from '@topos/ui/icons.js';
 import type { SurfaceReport } from '@topos/plugin-contract';
@@ -69,6 +71,7 @@ function ComposerPopoverAddon(props: {
   readonly surface: PluginCatalogSurface;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
+  const toolbar = useComposerToolbar();
   const { surface } = props;
   const visible = useAddonVisible(surface);
   const composer = useComposerPort(surface.pluginId);
@@ -130,7 +133,7 @@ function ComposerPopoverAddon(props: {
     </div>
   );
   // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
-  return (
+  const element = (
     <Popover
       trigger={report.progress === undefined ? 'click' : ['hover', 'focus', 'click']}
       placement="topRight"
@@ -167,12 +170,14 @@ function ComposerPopoverAddon(props: {
           )
         }
       >
-        {report.progress === undefined ? null : '本任务 · '}
-        {report.caption ?? surface.title}
+        {report.progress === undefined ? null : (report.caption ?? surface.title)}
         {report.progress === undefined ? null : ` ${String(Math.round(report.progress * 100))}%`}
       </Button>
     </Popover>
   );
+  return toolbar.target && report.progress === undefined
+    ? createPortal(element, toolbar.target)
+    : element;
 }
 
 /**
