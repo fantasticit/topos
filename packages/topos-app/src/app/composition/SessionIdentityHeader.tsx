@@ -1,0 +1,67 @@
+import { SurfaceDrawer } from './SurfaceDrawer.js';
+import { useState } from 'react';
+import { Button } from 'antd';
+import { Settings2 } from '@topos/ui/icons.js';
+import { IdentityAvatar } from '@topos/ui/v6.js';
+import type { PluginSessionIdentity } from '@topos/plugin-contract';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/index.js';
+import { type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+
+/** 身份目标由贡献方声明；宿主只解析活动目录，不解释来源领域。 */
+export function SessionIdentityHeader(props: {
+  identity: PluginSessionIdentity;
+  catalog: readonly PluginCatalogRow[];
+  bridge: HostBridge | undefined;
+  appearance: AppearancePlatformPort | undefined;
+  workspaceId: string;
+  sessionId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const settings = props.identity.settings;
+  const surface = activeCatalogSurfaces(props.catalog, 'route').find(
+    (one) => one.pluginId === settings?.pluginId && one.id === settings.surfaceId,
+  );
+  const lockup = (
+    <>
+      <IdentityAvatar name={props.identity.name} src={props.identity.avatar} size={24} />
+      <span>{props.identity.name}</span>
+    </>
+  );
+  return (
+    <>
+      <Button
+        type="text"
+        disabled={!surface}
+        onClick={() => setOpen(true)}
+        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+      >
+        {lockup}
+      </Button>
+      {surface && settings ? (
+        <>
+          <Button
+            type="text"
+            aria-label={settings.title}
+            icon={<Settings2 size={15} />}
+            onClick={() => setOpen(true)}
+          />
+          <SurfaceDrawer
+            surface={surface}
+            title={settings.title}
+            input={settings.input}
+            bridge={props.bridge}
+            appearance={props.appearance}
+            workspaceId={props.workspaceId}
+            sessionId={props.sessionId}
+            open={open}
+            onClose={() => setOpen(false)}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}

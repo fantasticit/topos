@@ -63,14 +63,15 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
     props.onArchiveSession?.(sessionId),
   );
   const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
-  const groups = workspaceGroupsOf(props.workspaces, props.sessions).filter(
+  const visibleSessions = props.sessions.filter((one) => one.presentation?.hidden !== true);
+  const groups = workspaceGroupsOf(props.workspaces, visibleSessions).filter(
     (group) => !props.hideEmpty || group.sessions.length > 0,
   );
   return (
     <>
       {props.view && props.view.groupBy !== 'workspace' ? (
         <SidebarTaskGroups
-          sessions={props.sessions}
+          sessions={visibleSessions}
           view={props.view}
           workspaces={props.workspaces}
           currentSessionId={props.currentSessionId}

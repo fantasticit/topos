@@ -33,6 +33,48 @@ async function setup() {
 }
 
 describe('实例记忆公开契约', () => {
+  it('公开控制编辑与删除只影响指定实例，过期修订不能覆盖或删除记录', async () => {
+    const { scope, call } = await setup();
+    const record = (await call('memory.instances.create', {
+      scope: scope('a'),
+      text: '初始约定',
+    })) as { id: string; revision: number };
+    const updated = (await call('memory.instances.update', {
+      scope: scope('a'),
+      id: record.id,
+      expectedRevision: record.revision,
+      text: '修改后的约定',
+    })) as { id: string; revision: number; text: string };
+    expect(updated).toMatchObject({ id: record.id, text: '修改后的约定' });
+    expect(updated.revision).toBe(record.revision + 1);
+    expect(await call('memory.instances.list', { scope: scope('a') })).toEqual([updated]);
+    expect(await call('memory.instances.list', { scope: scope('b') })).toEqual([]);
+    await expect(
+      call('memory.instances.update', {
+        scope: scope('a'),
+        id: record.id,
+        expectedRevision: record.revision,
+        text: '过期覆盖',
+      }),
+    ).rejects.toMatchObject({ code: 'revision-conflict' });
+    await expect(
+      call('memory.instances.remove', {
+        scope: scope('a'),
+        id: record.id,
+        expectedRevision: record.revision,
+      }),
+    ).rejects.toMatchObject({ code: 'revision-conflict' });
+    expect(await call('memory.instances.list', { scope: scope('a') })).toEqual([updated]);
+    expect(
+      await call('memory.instances.remove', {
+        scope: scope('a'),
+        id: record.id,
+        expectedRevision: updated.revision,
+      }),
+    ).toEqual({ removed: true });
+    expect(await call('memory.instances.list', { scope: scope('a') })).toEqual([]);
+  });
+
   it('绑定持久化，两个实例互不串用且不召回普通任务记忆', async () => {
     const { f, scope, call } = await setup();
     await call('memory.instances.bind', { scope: scope('a'), sessionId: 'a-session' });
@@ -68,6 +110,9 @@ describe('实例记忆公开契约', () => {
     await call('memory.instances.bind', { scope: scope('b'), sessionId: 'b' });
     await call('memory.instances.background.update', {
       scope: scope('a'),
+      text: '偏好：给出验证依据',
+    });
+    expect(await call('memory.instances.background.get', { scope: scope('b') })).toMatchObject({
       text: '偏好：给出验证依据',
     });
     const a = await instanceMemoryForSession(f.workspace, 'a');

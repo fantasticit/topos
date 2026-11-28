@@ -7,6 +7,13 @@ describe('记忆插件入口', () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['control', 'memory.instances.bind'],
+      ['control', 'memory.instances.list'],
+      ['control', 'memory.instances.create'],
+      ['control', 'memory.instances.update'],
+      ['control', 'memory.instances.remove'],
+      ['control', 'memory.instances.background.get'],
+      ['control', 'memory.instances.background.update'],
       ['tool', 'memory_write'],
       ['tool', 'memory_search'],
       ['tool', 'memory_update'],

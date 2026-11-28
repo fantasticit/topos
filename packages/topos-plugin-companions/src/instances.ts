@@ -1,5 +1,7 @@
+import { DEFAULT_NAME, DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
 import { ensureSession, bindInstanceMemory } from './execution-access.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { identityOf } from './session-identity.js';
 import type { Companion, CompanionContext, DefinitionSnapshot } from './types.js';
 import { COMPANIONS_PLUGIN_ID } from './types.js';
 import { checkContext, companionOf, fail, request, revision, text } from './validation.js';
@@ -20,6 +22,12 @@ function snapshot(value: unknown): DefinitionSnapshot {
 }
 export async function ensureMain(env: CompanionContext, id: string) {
   const one = companionOf(await env.store.read(), id);
+  if (!one.greeting) {
+    one.greeting = `您好{称呼}，我是${one.name}。您可以直接告诉我需要协助的事情。`;
+    await env.store.update((state) => {
+      companionOf(state, id).greeting = one.greeting!;
+    });
+  }
   const agent = env.context.agent;
   if (agent === undefined) {
     fail('CAPABILITY_UNAVAILABLE', '当前宿主无法打开对话，请启用运行能力。');
@@ -28,6 +36,10 @@ export async function ensureMain(env: CompanionContext, id: string) {
   await ensureSession(env.context, env.workspaceId, one.canonicalSessionId);
   checkContext(env.context);
   if (!['active', 'provisioning', 'needs-attention'].includes(one.status)) {
+    return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
+  }
+  const live = agent.session(one.canonicalSessionId);
+  if (live && ['running', 'queued', 'needs-input'].includes(live.phase)) {
     return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
   }
   await bindInstanceMemory(env.context, {
@@ -45,6 +57,17 @@ export async function ensureMain(env: CompanionContext, id: string) {
       current.status = 'active';
     }
   });
+  if (agent.initializeSession) {
+    const profile = await env.context.userProfile?.read();
+    const greeting = one.greeting?.replace(
+      '{称呼}',
+      profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
+    );
+    await agent.initializeSession(one.canonicalSessionId, env.workspaceId, {
+      presentation: { title: one.name, identity: identityOf(one), hidden: true, reusable: false },
+      greeting,
+    });
+  }
   return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
 }
 export async function createCompanion(env: CompanionContext, params: Record<string, unknown>) {
@@ -77,6 +100,11 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
         id: randomUUID(),
         ...(requestId === 'default-companion-v1' ? { builtin: true } : {}),
         name,
+        greeting:
+          typeof params.greeting === 'string'
+            ? text(params, 'greeting', 16384)
+            : `您好，我是${name}。您可以直接告诉我需要协助的事情。`,
+        ...(typeof params.avatar === 'string' ? { avatar: imageParam(params) } : {}),
         revision: 1,
         workspaceId: env.workspaceId,
         definition,
@@ -86,6 +114,15 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
         status: 'provisioning',
         ...(modelProfileId === undefined ? {} : { modelProfileId }),
       };
+      if (Array.isArray(params.tools)) {
+        one.definition.persona.tools = params.tools as string[];
+      }
+      if (typeof params.instructions === 'string' && params.instructions.trim()) {
+        one.definition.persona.body = text(params, 'instructions', 16384);
+        one.definition.hash = createHash('sha256')
+          .update(JSON.stringify(one.definition.persona))
+          .digest('hex');
+      }
       state.companions.push(one);
       state.conversations.push({
         id: one.conversationId,
@@ -119,7 +156,50 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
   }
   return companionOf(await env.store.read(), result.id);
 }
+function imageParam(params: Record<string, unknown>) {
+  const value = text(params, 'avatar', 131072);
+  if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(value)) {
+    fail('INVALID_PARAMS', '请选择有效的 PNG、JPEG 或 WebP 头像。');
+  }
+  return value;
+}
+export async function resetCompanion(env: CompanionContext, params: Record<string, unknown>) {
+  const one = companionOf(await env.store.read(), text(params, 'id'));
+  if (!one.builtin) {
+    fail('INVALID_PARAMS', '仅默认伙伴可以恢复初始资料。');
+  }
+  return env.store.update((state) =>
+    request(state, `reset:${text(params, 'requestId')}`, params, () => {
+      const current = companionOf(state, one.id);
+      revision(current.revision, params.expectedRevision);
+      current.name = DEFAULT_NAME;
+      current.greeting = DEFAULT_GREETING;
+      delete current.avatar;
+      current.definition.persona.body = DEFAULT_INSTRUCTIONS;
+      current.definition.hash = createHash('sha256')
+        .update(JSON.stringify(current.definition.persona))
+        .digest('hex');
+      current.revision += 1;
+      return current;
+    }),
+  );
+}
 export async function updateCompanion(env: CompanionContext, params: Record<string, unknown>) {
+  const previous = companionOf(await env.store.read(), text(params, 'id'));
+  const available =
+    params.tools === undefined ? undefined : await env.context.agent?.listTools?.(env.workspaceId);
+  if (
+    params.tools !== undefined &&
+    (!Array.isArray(params.tools) ||
+      !params.tools.every(
+        (tool) =>
+          typeof tool === 'string' &&
+          (previous.definition.persona.tools.includes(tool) ||
+            available?.some((one) => (one.toolNames ?? [one.id]).includes(tool) && one.available)),
+      ))
+  ) {
+    fail('CAPABILITY_UNAVAILABLE', '所选能力当前不可用，请重新读取后重试。');
+  }
   return env.store.update((state) => {
     const one = companionOf(state, text(params, 'id'));
     return request(state, `update:${text(params, 'requestId')}`, params, () => {
@@ -129,6 +209,21 @@ export async function updateCompanion(env: CompanionContext, params: Record<stri
         delete one.modelProfileId;
       } else if (params.modelProfileId !== undefined) {
         one.modelProfileId = text(params, 'modelProfileId');
+      }
+      if (Array.isArray(params.tools)) {
+        one.definition.persona.tools = params.tools as string[];
+      }
+      if (typeof params.instructions === 'string') {
+        one.definition.persona.body = text(params, 'instructions', 16384);
+        one.definition.hash = createHash('sha256')
+          .update(JSON.stringify(one.definition.persona))
+          .digest('hex');
+      }
+      if (typeof params.avatar === 'string') {
+        one.avatar = imageParam(params);
+      }
+      if (typeof params.greeting === 'string') {
+        one.greeting = text(params, 'greeting', 16384);
       }
       one.revision += 1;
       checkContext(env.context);

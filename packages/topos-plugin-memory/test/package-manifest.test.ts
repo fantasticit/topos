@@ -72,6 +72,13 @@ it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激�
     'memory.proposals.reject',
     'memory.settings.get',
     'memory.settings.update',
+    'memory.instances.bind',
+    'memory.instances.list',
+    'memory.instances.create',
+    'memory.instances.update',
+    'memory.instances.remove',
+    'memory.instances.background.get',
+    'memory.instances.background.update',
   ]);
   expect(manifest.toposPlugin.migration.legacySources).toEqual(
     expect.arrayContaining([

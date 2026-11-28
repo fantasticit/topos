@@ -173,6 +173,7 @@ export function useComposeHandlers(
   const [bridge, workspaceId, workspaces, dispatch, liveDispatch] = args;
   return useMemo(
     () => ({
+      onReply: (text: string) => dispatch({ type: 'compose-prompt', text, keepRoute: true }),
       onCompose: (text: string) => {
         void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
       },

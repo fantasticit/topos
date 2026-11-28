@@ -1,3 +1,4 @@
+import { DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
 import type { CompanionContext } from './types.js';
 import { createCompanion } from './instances.js';
 import { fail } from './validation.js';
@@ -50,8 +51,7 @@ export async function ensureDefaultRole(env: CompanionContext) {
           id: DEFINITION_ID,
           displayName: '梅莉',
           description: '长期工作伙伴',
-          instructions:
-            '你是当前档案指定的长期工作伙伴，与用户持续协作。准确回答，明确说明能力边界；仅保存用户明确要求记住的内容。',
+          instructions: DEFAULT_INSTRUCTIONS,
           expert: DEFINITION_ID,
           tools: [],
           runtime: { kind: 'topos' },
@@ -70,6 +70,7 @@ async function provision(env: CompanionContext) {
       name: '梅莉',
       definitionId: DEFINITION_ID,
       requestId: REQUEST_ID,
+      greeting: DEFAULT_GREETING,
     });
   } catch (error) {
     // 档案已落盘时保留需要处理状态；下次打开同一对话重试，不另建实例。

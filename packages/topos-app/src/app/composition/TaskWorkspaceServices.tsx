@@ -178,6 +178,7 @@ export function TaskWorkspaceServices(props: {
               catalog={props.live.pluginCatalog}
               bridge={bridge}
               workspaceId={workspaceId}
+              sessionId={props.sessionId}
               onOpen={(route) => dispatch({ type: 'route', route })}
             >
               <AppOnboarding {...onboarding} />

@@ -1,11 +1,14 @@
-import { MemoryView } from './MemoryView.js';
-import { useEffect, useState } from 'react';
-import { Button, Input, Select, Spin, Tabs } from 'antd';
-import { SettingsGroup, SettingsRow, DangerConfirmation } from '@topos/ui/v6.js';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Input, Spin, Switch, Tabs } from 'antd';
+import { SettingsGroup } from '@topos/ui/v6.js';
 import type { Companion } from '../types.js';
 import type { CompanionPort } from './port.js';
+import { MemoryView } from './MemoryView.js';
+import { AvatarField } from './AvatarField.js';
 import styles from './surface.module.css';
 
+type ToolItem = { id: string; name: string; available: boolean; toolNames?: string[] };
+/** 编辑保留在当前实例；串行自动保存，失败不丢失草稿。 */
 export function ProfileView({
   port,
   companion,
@@ -20,285 +23,200 @@ export function ProfileView({
   refreshed: () => Promise<void>;
 }) {
   const [name, setName] = useState(companion.name);
-  const [model, setModel] = useState(companion.modelProfileId);
-  const [models, setModels] = useState<{ value: string; label: string }[]>([]);
-  const [confirm, setConfirm] = useState<'paused' | 'archived' | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [instructions, setInstructions] = useState(companion.definition.persona.body);
+  const [avatar, setAvatar] = useState(companion.avatar);
+  const [tools, setTools] = useState(companion.definition.persona.tools);
+  const [available, setAvailable] = useState<ToolItem[]>();
+  const [status, setStatus] = useState('');
+  const revision = useRef(companion.revision);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const saved = useRef(JSON.stringify({ name, instructions, avatar, tools }));
+  const mounted = useRef(true);
+  const [retry, setRetry] = useState(0);
+  const composing = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    void port
+      .reportState({
+        dirty: saved.current !== JSON.stringify({ name, instructions, avatar, tools }),
+        composing: composing.current,
+        pendingWrites: status === 'saving' ? 1 : 0,
+      })
+      .catch(() => undefined);
+  }, [port, name, instructions, avatar, tools, status, retry]);
   useEffect(() => {
     let current = true;
-    void port.models().then(
-      (value) => {
+    void port.read<ToolItem[]>('companions.tools').then(
+      (items) => {
         if (current) {
-          setModels(value);
+          setAvailable(items);
         }
       },
-      () => undefined,
+      () => {
+        if (current) {
+          setAvailable([]);
+        }
+      },
     );
     return () => {
       current = false;
     };
   }, [port]);
-  const action = async (work: () => Promise<unknown>) => {
-    setBusy(true);
-    setNotice('');
-    try {
-      await work();
-      await refreshed();
-      setNotice('更改已保存。');
-    } catch {
-      setNotice('操作未完成，请刷新资料后重试。');
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    const value = JSON.stringify({ name, instructions, avatar, tools });
+    if (saved.current === value || !name.trim() || !instructions.trim()) {
+      return;
     }
-  };
-  const modelOptions =
-    model && !models.some((one) => one.value === model)
-      ? [{ value: model, label: '已配置模型（不可用）', disabled: true }, ...models]
-      : models;
-  return (
-    <div className={styles.scroll ?? ''}>
-      <div className={styles.content ?? ''}>
-        <Button type="text" onClick={() => navigate('conversation')}>
-          返回主对话
-        </Button>
-        <Tabs
-          activeKey={view}
-          onChange={navigate}
-          items={[
-            { key: 'profile', label: '资料与能力' },
-            { key: 'memory', label: '记忆' },
-            { key: 'routines', label: '例行任务' },
-            { key: 'connection', label: '连接' },
-          ]}
-        />
-        <Button
-          type="text"
-          size="small"
-          onClick={() =>
-            void action(async () => {
-              const current = await port.read<Companion>('companions.get', { id: companion.id });
-              setName(current.name);
-              setModel(current.modelProfileId);
-            })
+    const timer = setTimeout(() => {
+      if (composing.current) {
+        return;
+      }
+      setStatus('saving');
+      queue.current = queue.current
+        .catch(() => undefined)
+        .then(async () => {
+          const result = await port.write<Companion>('companions.update', {
+            id: companion.id,
+            expectedRevision: revision.current,
+            name: name.trim(),
+            instructions,
+            tools,
+            ...(avatar ? { avatar } : {}),
+          });
+          revision.current = result.revision;
+          saved.current = value;
+          await port.read('companions.ensure-main', { id: companion.id });
+          if (mounted.current) {
+            setStatus('saved');
           }
-        >
-          重新读取资料（放弃未保存更改）
-        </Button>
-        {notice ? (
-          <div role="status" className={styles.notice ?? ''}>
-            {notice}
-          </div>
-        ) : null}
-        {view === 'profile' ? (
+          await refreshed();
+        })
+        .catch(() => {
+          if (mounted.current) {
+            setStatus('failed');
+          }
+        });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [port, companion.id, name, instructions, avatar, tools, retry, refreshed]);
+  return (
+    <div className={styles.scroll}>
+      <Tabs
+        activeKey={view}
+        onChange={(next) => {
+          const editing = port.editingState();
+          if (editing.dirty || editing.composing || editing.pendingWrites) {
+            setStatus('blocked');
+            return;
+          }
+          navigate(next);
+        }}
+        items={[
+          { key: 'profile', label: '基本资料' },
+          { key: 'memory', label: '记忆' },
+          { key: 'capabilities', label: '能力' },
+        ]}
+      />
+      <div role="status">
+        {status === 'saving' ? '正在保存…' : null}
+        {status === 'saved' ? '已保存' : null}
+        {status === 'blocked' ? '请先完成当前编辑并等待保存，再切换设置。' : null}
+        {status === 'failed' ? (
           <>
-            <SettingsGroup title="基本资料">
-              <SettingsRow title="名称">
-                <Input
-                  aria-label="伙伴名称"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  maxLength={64}
-                />
-              </SettingsRow>
-              <SettingsRow title="模型" description="未单独配置时使用工作区默认模型。">
-                <Select
-                  aria-label="伙伴模型"
-                  value={model ?? null}
-                  onChange={(value: string) => setModel(value)}
-                  options={modelOptions}
-                />
-              </SettingsRow>
-              <SettingsRow title="角色来源" description="创建时复制，后续不自动跟随角色变化。">
-                <span>{companion.definition.persona.name}</span>
-              </SettingsRow>
-            </SettingsGroup>
-            <SettingsGroup
-              title="角色说明"
-              description="当前版本支持查看角色副本，暂不支持修改。"
-              framed={false}
-            >
-              <Input.TextArea
-                aria-label="角色说明"
-                readOnly
-                value={companion.definition.persona.body}
-                autoSize={{ minRows: 4, maxRows: 10 }}
-              />
-            </SettingsGroup>
-            <SettingsGroup title="生命周期">
-              <SettingsRow title="暂停" description="暂停后保留历史记录，停止接收新任务。">
-                <Button
-                  disabled={busy || companion.status === 'archived'}
-                  onClick={() => {
-                    if (companion.status === 'paused') {
-                      void action(() =>
-                        port.write('companions.set-status', {
-                          id: companion.id,
-                          status: 'active',
-                          expectedRevision: companion.revision,
-                        }),
-                      );
-                    } else {
-                      setConfirm('paused');
-                    }
-                  }}
-                >
-                  {companion.status === 'paused' ? '恢复伙伴' : '暂停伙伴'}
-                </Button>
-              </SettingsRow>
-              <SettingsRow title="归档" description="移出侧栏，保留已有对话和记忆。">
-                <Button
-                  danger
-                  disabled={busy || companion.status === 'archived'}
-                  onClick={() => setConfirm('archived')}
-                >
-                  归档伙伴
-                </Button>
-              </SettingsRow>
-            </SettingsGroup>
+            更改尚未保存，草稿已保留。<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>
             <Button
-              type="primary"
-              loading={busy}
-              disabled={!name.trim()}
-              onClick={() =>
-                void action(() =>
-                  port.write('companions.update', {
-                    id: companion.id,
-                    name: name.trim(),
-                    expectedRevision: companion.revision,
-                    ...(model ? { modelProfileId: model } : {}),
-                  }),
-                )
-              }
+              onClick={() => {
+                void port
+                  .read<Companion>('companions.get', { id: companion.id })
+                  .then((current) => {
+                    revision.current = current.revision;
+                    const next = {
+                      name: current.name,
+                      instructions: current.definition.persona.body,
+                      avatar: current.avatar,
+                      tools: current.definition.persona.tools,
+                    };
+                    saved.current = JSON.stringify(next);
+                    setName(next.name);
+                    setInstructions(next.instructions);
+                    setAvatar(next.avatar);
+                    setTools(next.tools);
+                    setStatus('');
+                  })
+                  .catch(() => setStatus('failed'));
+              }}
             >
-              保存更改
+              重新读取并放弃草稿
             </Button>
           </>
         ) : null}
-        {view === 'connection' ? <ConnectionState port={port} /> : null}
-        {view === 'memory' ? <MemoryView port={port} companionId={companion.id} /> : null}
-        {view === 'routines' ? (
-          <ResourceState port={port} companionId={companion.id} resource="automations" />
-        ) : null}
-        <DangerConfirmation
-          open={confirm !== null}
-          title={confirm === 'archived' ? '归档伙伴' : '暂停伙伴'}
-          confirmLabel="确认"
-          onClose={() => setConfirm(null)}
-          onConfirm={async () => {
-            await port.write('companions.set-status', {
-              id: companion.id,
-              status: confirm,
-              expectedRevision: companion.revision,
-            });
-            await refreshed();
-            setNotice('操作已完成。');
-          }}
-        >
-          此操作会先停止相关在途任务，已有记录将保留。
-        </DangerConfirmation>
       </div>
+      {view === 'profile' ? (
+        <SettingsGroup title="基本资料">
+          <AvatarField name={name} value={avatar} onChange={setAvatar} />
+          <label>
+            名称
+            <Input
+              value={name}
+              maxLength={64}
+              aria-label="伙伴名称"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {!name.trim() ? <p role="alert">请填写名称。</p> : null}
+          <label>
+            人设与指令
+            <Input.TextArea
+              value={instructions}
+              aria-label="人设与指令"
+              maxLength={16384}
+              autoSize={{ minRows: 4, maxRows: 12 }}
+              onCompositionStart={() => {
+                composing.current = true;
+                setRetry((n) => n + 1);
+              }}
+              onCompositionEnd={() => {
+                composing.current = false;
+                setRetry((n) => n + 1);
+              }}
+              onChange={(e) => setInstructions(e.target.value)}
+            />
+          </label>
+          {!instructions.trim() ? <p role="alert">请填写人设与指令。</p> : null}
+        </SettingsGroup>
+      ) : null}
+      {view === 'memory' ? <MemoryView port={port} companionId={companion.id} /> : null}
+      {view === 'capabilities' ? (
+        <SettingsGroup
+          title="可用工具与插件"
+          description="仅影响当前伙伴的后续运行，不改变全局插件设置。"
+        >
+          {available === undefined ? <Spin /> : null}
+          {available?.length === 0 ? <p>当前宿主未提供可用工具目录。</p> : null}
+          {available?.map((one) => (
+            <div className={styles.listRow} key={one.id}>
+              <span>{one.name}</span>
+              <Switch
+                aria-label={one.name}
+                checked={(one.toolNames ?? [one.id]).every((id) => tools.includes(id))}
+                disabled={!one.available}
+                onChange={(enabled) =>
+                  setTools((previous) =>
+                    enabled
+                      ? [...new Set([...previous, ...(one.toolNames ?? [one.id])])]
+                      : previous.filter((id) => !(one.toolNames ?? [one.id]).includes(id)),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </SettingsGroup>
+      ) : null}
     </div>
-  );
-}
-function ResourceState({
-  port,
-  companionId,
-  resource,
-}: {
-  port: CompanionPort;
-  companionId: string;
-  resource: 'memory' | 'automations';
-}) {
-  const [status, setStatus] = useState('loading');
-  useEffect(() => {
-    let current = true;
-    setStatus('loading');
-    void port
-      .read<Record<string, { available: boolean }>>('companions.resources', { id: companionId })
-      .then(
-        (value) => {
-          if (current) {
-            setStatus(value[resource]?.available ? 'unsupported' : 'unavailable');
-          }
-        },
-        () => {
-          if (current) {
-            setStatus('failed');
-          }
-        },
-      );
-    return () => {
-      current = false;
-    };
-  }, [port, companionId, resource]);
-  return status === 'loading' ? (
-    <Spin />
-  ) : (
-    <section className={styles.notice ?? ''} role="status">
-      {resourceMessage(status, resource)}
-    </section>
-  );
-}
-
-function resourceMessage(status: string, resource: string) {
-  if (status === 'failed') {
-    return '资源状态暂时无法读取，请重新打开。';
-  }
-  if (status === 'unsupported') {
-    return '此版本尚未接入资源编辑界面，已有对话仍可使用。';
-  }
-  return resource === 'memory'
-    ? '独立记忆尚未连接，不会读取或修改共享记忆。'
-    : '例行任务尚未连接，当前不会创建或执行调度。';
-}
-
-function ConnectionState({ port }: { port: CompanionPort }) {
-  const [state, setState] = useState<{
-    mode: string;
-    syncAvailable: boolean;
-    remoteAvailable: boolean;
-  }>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    void port
-      .read<{ mode: string; syncAvailable: boolean; remoteAvailable: boolean }>(
-        'companions.connection',
-      )
-      .then(
-        (value) => {
-          if (current) {
-            setState(value);
-          }
-        },
-        () => {
-          if (current) {
-            setFailed(true);
-          }
-        },
-      );
-    return () => {
-      current = false;
-    };
-  }, [port]);
-  if (failed) {
-    return <div className={styles.notice}>连接状态暂时无法读取，请重新打开。</div>;
-  }
-  if (!state) {
-    return <Spin />;
-  }
-  return (
-    <SettingsGroup title="本机运行">
-      <SettingsRow title="保存范围">
-        <span>{state.mode === 'local-only' ? '仅本机' : '当前模式不可用'}</span>
-      </SettingsRow>
-      <SettingsRow title="跨设备同步" description="当前版本不提供云端同步。">
-        <span>{state.syncAvailable ? '此版本不支持' : '未连接'}</span>
-      </SettingsRow>
-      <SettingsRow title="远程连接" description={state.remoteAvailable ? '此版本不支持' : '未连接'}>
-        <Button disabled>创建连接邀请</Button>
-      </SettingsRow>
-    </SettingsGroup>
   );
 }

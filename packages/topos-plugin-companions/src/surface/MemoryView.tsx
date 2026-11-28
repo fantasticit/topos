@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { Button, Input, Spin } from 'antd';
 import { SettingsGroup } from '@topos/ui/v6.js';
 import type { CompanionPort } from './port.js';
@@ -12,6 +12,8 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [background, setBackground] = useState('');
   const [draft, setDraft] = useState('');
+  const savedBackground = useRef('');
+  const [dirtyRecords, setDirtyRecords] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState('loading');
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
@@ -20,17 +22,34 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
       port.read<{ text: string }>('companions.memory.background.get', { companionId }),
     ]);
     setRecords(items);
-    setBackground(user.text);
+    setBackground((current) => (current === savedBackground.current ? user.text : current));
+    savedBackground.current = user.text;
     setStatus('ready');
   }, [port, companionId]);
   useEffect(() => {
     void refresh().catch(() => setStatus('unavailable'));
   }, [refresh]);
+  useEffect(() => {
+    void port
+      .reportState({
+        dirty:
+          background !== savedBackground.current ||
+          Object.values(dirtyRecords).some(Boolean) ||
+          Boolean(draft.trim()),
+        composing: false,
+        pendingWrites: busy ? 1 : 0,
+      })
+      .catch(() => undefined);
+  }, [port, background, dirtyRecords, draft, busy]);
   const mutate = async (method: string, params: Record<string, unknown>) => {
     setBusy(true);
     try {
       await port.write(method, { ...params, companionId });
       await refresh();
+      if (typeof params.id === 'string') {
+        setDirtyRecords((previous) => ({ ...previous, [String(params.id)]: false }));
+      }
+      setStatus('saved');
       return true;
     } catch {
       setStatus('failed');
@@ -46,6 +65,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
   }
   return (
     <>
+      {status === 'saved' ? <p role="status">已保存</p> : null}
       {status === 'failed' ? (
         <p role="alert">
           更改未完成，请重新读取后重试。
@@ -64,14 +84,13 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
           value={background}
           maxLength={16384}
           onChange={(event) => setBackground(event.target.value)}
+          onBlur={() => {
+            if (background !== savedBackground.current) {
+              void mutate('companions.memory.background.update', { text: background });
+            }
+          }}
           autoSize={{ minRows: 3, maxRows: 8 }}
         />
-        <Button
-          loading={busy}
-          onClick={() => void mutate('companions.memory.background.update', { text: background })}
-        >
-          保存背景
-        </Button>
       </SettingsGroup>
       <SettingsGroup title="独立记忆" description="仅当前伙伴可以使用这些记录。">
         {records.length === 0 ? (
@@ -82,6 +101,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
               key={`${one.id}:${one.revision}`}
               record={one}
               busy={busy}
+              onDirty={(value) => setDirtyRecords((previous) => ({ ...previous, [one.id]: value }))}
               save={(text) =>
                 mutate('companions.memory.update', {
                   id: one.id,
@@ -123,11 +143,13 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
 function MemoryRecordEditor({
   record,
   busy,
+  onDirty,
   save,
   remove,
 }: {
   record: RecordItem;
   busy: boolean;
+  onDirty: (value: boolean) => void;
   save: (text: string) => Promise<boolean | undefined>;
   remove: () => Promise<boolean | undefined>;
 }) {
@@ -139,14 +161,17 @@ function MemoryRecordEditor({
         disabled={busy}
         value={text}
         autoSize={{ minRows: 2, maxRows: 6 }}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          onDirty(event.target.value !== record.text);
+        }}
+        onBlur={() => {
+          if (text.trim() && text !== record.text) {
+            void save(text);
+          }
+        }}
       />
-      <Button
-        disabled={busy || !text.trim() || text === record.text}
-        onClick={() => void save(text)}
-      >
-        保存
-      </Button>
+
       <Button disabled={busy} onClick={() => void remove()}>
         删除
       </Button>

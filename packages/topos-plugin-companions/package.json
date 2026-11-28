@@ -51,7 +51,7 @@
     "jsdom": "^26.0.0"
   },
   "toposPlugin": {
-    "protocol": "1.10",
+    "protocol": "1.11",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -125,7 +125,10 @@
         "companions.memory.remove",
         "companions.memory.background.get",
         "companions.memory.background.update",
-        "companions.memory.update"
+        "companions.memory.update",
+        "companions.tools",
+        "companions.reset",
+        "companions.comment"
       ],
       "tools": [],
       "prompts": [],

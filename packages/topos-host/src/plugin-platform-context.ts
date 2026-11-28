@@ -18,6 +18,7 @@ import { createPluginPlatform } from './plugin-platform.js';
 export function createPluginPlatformContext(
   host: ToposHost,
   userScope?: PluginDataScopeHandle,
+  owner?: string,
 ): PluginControlContext {
   const platform = createPluginPlatform(host);
   return Object.freeze({
@@ -27,6 +28,12 @@ export function createPluginPlatformContext(
     ...(host.selectedWorkspaceId === null ? {} : { workspaceId: host.selectedWorkspaceId }),
     runtime: host.process,
     userId: host.userId,
+    userProfile: Object.freeze({
+      read: async () =>
+        Object.freeze({
+          displayName: (await host.desktopSettings()).displayName,
+        }),
+    }),
     sessions: createPluginSessionAccess(host),
     models: {
       isBound: (key: string) => isPluginModelBound(host, key),
@@ -46,7 +53,7 @@ export function createPluginPlatformContext(
     clientAppearance: createPluginClientAppearanceAccess(host),
     workspace: createPluginWorkspaceAccess(host),
     expertPackages: { list: () => hostExpertPackagesOf(host) },
-    agent: createPluginAgentAccess(host),
+    agent: createPluginAgentAccess(host, owner),
     diagnostics: platform.diagnostics,
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
     nativeReveal: createPluginNativeRevealAccess(),

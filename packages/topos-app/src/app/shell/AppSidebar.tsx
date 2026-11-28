@@ -138,7 +138,11 @@ export function AppSidebar(props: {
   // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
   const matched = useMemo(
     () =>
-      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
+      state.sessions.filter(
+        (session) =>
+          session.presentation?.hidden !== true &&
+          (phaseFilter === 'all' || session.phase === phaseFilter),
+      ),
     [state.sessions, phaseFilter],
   );
   /*

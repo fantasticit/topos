@@ -1,4 +1,8 @@
 import {
+  SessionIdentityContext,
+  MessageReplyContext,
+} from '@/features/conversation/ui/session-presentation-context.js';
+import {
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
   RequestInteractionProvider,
@@ -74,6 +78,7 @@ function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>):
 }
 
 export interface ConversationWorkspaceProps {
+  onReply?: ((text: string) => void) | undefined;
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
@@ -329,9 +334,13 @@ function LayoutNotice({ message }: { message: string }) {
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   return (
-    <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
-      <ConversationWorkspaceContent {...props} />
-    </AttachmentPreviewContext.Provider>
+    <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
+      <MessageReplyContext.Provider value={props.onReply}>
+        <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
+          <ConversationWorkspaceContent {...props} />
+        </AttachmentPreviewContext.Provider>
+      </MessageReplyContext.Provider>
+    </SessionIdentityContext.Provider>
   );
 }
 

@@ -16,10 +16,16 @@ export interface Definition {
 }
 export function createPort(client: SurfaceClient, workspaceId: string) {
   const requests = new Map<string, string>();
+  let editing = { dirty: false, composing: false, pendingWrites: 0 };
   const read = <T>(method: string, params: Record<string, unknown> = {}) =>
     client.callControl(method, { ...params, workspaceId }) as Promise<T>;
   return {
     workspaceId,
+    editingState: () => editing,
+    reportState: (state: { dirty: boolean; composing: boolean; pendingWrites: number }) => {
+      editing = state;
+      return client.call('surface.report', state);
+    },
     read,
     async write<T>(method: string, params: Record<string, unknown>): Promise<T> {
       const key = JSON.stringify([method, params]);

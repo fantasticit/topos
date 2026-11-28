@@ -1,3 +1,4 @@
+import { resolveSession } from './session-resolve.js';
 import { NATIVE_METHODS } from './native/rpc.js';
 import {
   deleteArchivedTask,
@@ -243,6 +244,12 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
+  'session.resolve': (host, params) =>
+    resolveSession(
+      host,
+      requiredString(params, 'workspaceId'),
+      requiredString(params, 'sessionId'),
+    ),
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
   'session.holder': (host, params) =>

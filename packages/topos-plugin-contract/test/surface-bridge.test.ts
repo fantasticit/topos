@@ -322,3 +322,13 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('surface.report', { caption: 'x'.repeat(25) })).toBeNull();
   });
 });
+
+it('编辑检查点只接受明确布尔状态与非负安全整数', () => {
+  const input = { dirty: true, composing: false, pendingWrites: 1 };
+  expect(parseSurfacePlatformRequest('surface.report', input)).toEqual({
+    capability: 'surface.report',
+    input,
+  });
+  expect(parseSurfacePlatformRequest('surface.report', { dirty: 'yes' })).toBeNull();
+  expect(parseSurfacePlatformRequest('surface.report', { pendingWrites: -1 })).toBeNull();
+});

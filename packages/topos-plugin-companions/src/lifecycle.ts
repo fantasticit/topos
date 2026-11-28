@@ -21,6 +21,9 @@ export async function setStatus(
       fail('NOT_FOUND', '伙伴已删除。');
     }
     request(state, key, params, () => {
+      if (one.builtin && target === 'deleted') {
+        fail('DEFAULT_PROTECTED', '默认伙伴不能删除，可在设置中重置资料。');
+      }
       revision(one.revision, params.expectedRevision);
       if (target === 'active') {
         if (one.status === 'archived') {

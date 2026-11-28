@@ -68,6 +68,13 @@ export function ComposerModel(props: ComposerModelProps) {
     setOpen(false);
     trigger.current?.focus();
   };
+  if (props.models.length === 0 && !props.loading) {
+    return (
+      <ActionButton data-composer-model="true" onClick={props.onConfigure}>
+        配置模型
+      </ActionButton>
+    );
+  }
   return (
     <AnchoredMenu
       open={open}

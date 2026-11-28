@@ -1,7 +1,7 @@
 import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
 import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
-import { WorkspaceHeader } from './WorkspaceHeader.js';
+import { WorkspaceHeader, identityProps } from './WorkspaceHeader.js';
 import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
 import { AppComposerDock } from './AppComposerDock.js';
@@ -493,9 +493,9 @@ export function AppWorkspace(props: AppProps) {
                 sendShortcut={state.composerSendShortcut}
                 composerPlacement={composerPlacement}
                 reduceMotion={state.motion === 'reduce'}
+                onReply={composeHandlers.onReply}
                 userName={live.userName}
-                current={current}
-                transcript={transcript}
+                {...{ current, transcript }}
                 {...historicalColumns}
                 {...fileState.conversationProps}
                 conversationService={conversationService}
@@ -514,6 +514,7 @@ export function AppWorkspace(props: AppProps) {
                 header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
                   <WorkspaceHeader
                     connected={live.connected}
+                    {...identityProps(live.pluginCatalog, bridge, appearance)}
                     surfaceOwnsHeading={pluginRoute.headingOwner === 'surface'}
                     {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
                     subpage={configCrumb}

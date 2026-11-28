@@ -1,11 +1,13 @@
+import { openComment } from './comments.js';
 import { companionMemory, COMPANION_MEMORY_METHODS } from './instance-memory.js';
 import { ensureDefaultCompanion, ensureDefaultRole } from './default-companion.js';
+import { avatarOf } from './session-identity.js';
 import { sidebar, definitions } from './ui-projection.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import type { CompanionContext } from './types.js';
 import { companionStore } from './store.js';
 import { checkContext, companionOf, conversationOf, fail, text } from './validation.js';
-import { createCompanion, ensureMain, updateCompanion } from './instances.js';
+import { createCompanion, ensureMain, updateCompanion, resetCompanion } from './instances.js';
 import {
   createConversation,
   ensureThread,
@@ -27,6 +29,9 @@ import {
 
 export const COMPANION_CONTROL_METHODS = [
   ...COMPANION_MEMORY_METHODS,
+  'companions.comment',
+  'companions.reset',
+  'companions.tools',
   'companions.sidebar',
   'companions.definitions',
   'companions.import-availability',
@@ -94,6 +99,8 @@ async function dispatchCompanions(
   }
   const state = await env.store.read();
   switch (method) {
+    case 'companions.reset':
+      return resetCompanion(env, params);
     case 'companions.sidebar':
       return sidebar(env);
     case 'companions.definitions':
@@ -107,9 +114,9 @@ async function dispatchCompanions(
       }
       return createCompanion(env, params);
     case 'companions.list':
-      return state.companions.filter(
-        (one) => one.status !== 'deleted' && one.status !== 'provisioning',
-      );
+      return state.companions
+        .filter((one) => one.status !== 'deleted' && one.status !== 'provisioning')
+        .map((one) => ({ ...one, avatar: avatarOf(one) }));
     case 'companions.roster':
       return roster(env);
     case 'companions.follow':
@@ -222,7 +229,11 @@ export function createCompanionControl(adapters: CompanionResourceAdapters = {})
       }
 
       let result: unknown;
-      if (method.startsWith('companions.memory.')) {
+      if (method === 'companions.comment') {
+        result = await openComment(env, params);
+      } else if (method === 'companions.tools') {
+        result = await availableTools(env);
+      } else if (method.startsWith('companions.memory.')) {
         result = await companionMemory(env, method, params);
       } else if (method.startsWith('companions.')) {
         result = await dispatchCompanions(entry, method, params, adapters);
@@ -236,4 +247,8 @@ export function createCompanionControl(adapters: CompanionResourceAdapters = {})
     },
     { dataScope: 'user' },
   );
+}
+
+async function availableTools(env: CompanionContext) {
+  return env.context.agent?.listTools?.(env.workspaceId) ?? [];
 }

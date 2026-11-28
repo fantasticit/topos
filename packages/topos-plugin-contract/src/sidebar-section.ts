@@ -6,6 +6,13 @@ export interface PluginSidebarSectionDeclaration {
   readonly order: number;
 }
 export interface PluginSidebarItem {
+  readonly sessionId?: string;
+  readonly actions?: readonly {
+    readonly presentation?: 'drawer';
+    readonly key: string;
+    readonly title: string;
+    readonly input: Readonly<Record<string, unknown>>;
+  }[];
   readonly key: string;
   readonly title: string;
   readonly summary?: string;
@@ -59,11 +66,17 @@ function itemOf(value: unknown): PluginSidebarItem | null {
   if (!validItemMetadata(row)) {
     return null;
   }
+  const actions = actionsOf(row.actions);
+  if (actions === null) {
+    return null;
+  }
   const initials = row.initials;
   if (!validInitials(initials)) {
     return null;
   }
   return {
+    ...actionMetadata(actions),
+    ...sessionMetadata(row),
     key: row.key,
     title: row.title,
     input,
@@ -116,7 +129,9 @@ function validItemMetadata(row: Record<string, unknown>) {
       avatar.length <= 131072 &&
       /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(avatar));
   return (
-    validAvatar && (stamp === undefined || (Number.isSafeInteger(stamp) && Number(stamp) >= 0))
+    validSessionId(row.sessionId) &&
+    validAvatar &&
+    (stamp === undefined || (Number.isSafeInteger(stamp) && Number(stamp) >= 0))
   );
 }
 
@@ -125,4 +140,55 @@ function itemMetadata(row: Record<string, unknown>) {
     ...(typeof row.avatar === 'string' ? { avatar: row.avatar } : {}),
     ...(typeof row.updatedAt === 'number' ? { updatedAt: row.updatedAt } : {}),
   };
+}
+
+function actionsOf(value: unknown) {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || value.length > 10) {
+    return null;
+  }
+  const actions = [];
+  for (const entry of value) {
+    const one = recordOf(entry);
+    const input = one ? smallJsonObjectOf(one.input) : null;
+    if (
+      !one ||
+      !input ||
+      typeof one.key !== 'string' ||
+      !one.key.trim() ||
+      one.key.length > 160 ||
+      typeof one.title !== 'string' ||
+      !one.title.trim() ||
+      one.title.length > 160
+    ) {
+      return null;
+    }
+    if (one.presentation !== undefined && one.presentation !== 'drawer') {
+      return null;
+    }
+    actions.push({
+      key: one.key,
+      title: one.title,
+      input,
+      ...(one.presentation === 'drawer' ? { presentation: 'drawer' as const } : {}),
+    });
+  }
+  return new Set(actions.map((one) => one.key)).size === actions.length ? actions : null;
+}
+
+function actionMetadata(actions: PluginSidebarItem['actions']) {
+  return actions === undefined ? {} : { actions };
+}
+
+function sessionMetadata(row: Record<string, unknown>) {
+  return typeof row.sessionId === 'string' ? { sessionId: row.sessionId } : {};
+}
+
+function validSessionId(value: unknown) {
+  return (
+    value === undefined ||
+    (typeof value === 'string' && Boolean(value.trim()) && value.length <= 160)
+  );
 }
