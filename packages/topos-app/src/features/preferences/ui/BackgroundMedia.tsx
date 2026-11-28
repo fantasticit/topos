@@ -35,7 +35,10 @@ export function BackgroundMedia(props: {
   const reducedMotion = systemMotion || props.appearance.motion === 'reduce';
   const reducedTransparency = systemTransparency;
   const composition = resolveBackgroundComposition({
-    visibility: media?.visibility ?? 0,
+    visibility:
+      (props.appearance.scheme === 'dark'
+        ? (media?.darkVisibility ?? media?.visibility)
+        : media?.visibility) ?? 0,
     blur: media?.blur ?? 0,
     reduceMotion: reducedMotion,
     reduceTransparency: reducedTransparency,
@@ -72,7 +75,7 @@ export function BackgroundMedia(props: {
       root,
       media === null
         ? null
-        : { visibility: media.kind === 'none' ? 0 : media.visibility, blur: media.blur },
+        : { visibility: media.kind === 'none' ? 0 : composition.visibility, blur: media.blur },
     );
     applyAppearance(
       root,
@@ -84,7 +87,7 @@ export function BackgroundMedia(props: {
       setBackgroundContribution(root, null);
       applyAppearance(root, latest.current, latest.current.scheme, latest.current.schemePreference);
     };
-  }, [media, props.appearance]);
+  }, [media, props.appearance, composition.visibility]);
   useEffect(() => {
     const controller = new AbortController();
     let object = '';

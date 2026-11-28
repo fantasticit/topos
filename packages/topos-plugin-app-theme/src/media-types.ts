@@ -16,14 +16,18 @@ export interface MediaIndex {
   readonly selectedId: string | null;
   readonly selectionMode?: 'inherit' | 'override';
   readonly playback: 'static' | 'dynamic';
-  readonly composition: { readonly visibility: number; readonly blurPx: number };
+  readonly composition: {
+    readonly visibility: number;
+    readonly darkVisibility?: number;
+    readonly blurPx: number;
+  };
 }
 export const EMPTY_MEDIA: MediaIndex = Object.freeze({
   version: 1,
   assets: [],
   selectedId: null,
   playback: 'static',
-  composition: { visibility: 34, blurPx: 0 },
+  composition: { visibility: 37, darkVisibility: 27, blurPx: 0 },
 });
 export function mediaFormat(bytes: Uint8Array): {
   kind: 'image' | 'video';
@@ -89,17 +93,27 @@ export function decodeMediaIndex(raw: unknown): MediaIndex {
     ) ||
     !validSelection(row) ||
     !['static', 'dynamic'].includes(row.playback) ||
-    row.composition === undefined ||
-    !Number.isFinite(row.composition.visibility) ||
-    row.composition.visibility < 0 ||
-    row.composition.visibility > 100 ||
-    !Number.isFinite(row.composition.blurPx) ||
-    row.composition.blurPx < 0 ||
-    row.composition.blurPx > 20
+    !validComposition(row.composition)
   ) {
     throw new Error('MEDIA_INDEX_INVALID');
   }
   return row.selectedId !== null && isRetiredWallpaper(row.selectedId)
     ? { ...row, selectedId: null, selectionMode: 'override' }
     : row;
+}
+
+function validComposition(value: MediaIndex['composition'] | undefined): boolean {
+  return (
+    value !== undefined &&
+    Number.isFinite(value.visibility) &&
+    value.visibility >= 0 &&
+    value.visibility <= 100 &&
+    (value.darkVisibility === undefined ||
+      (Number.isFinite(value.darkVisibility) &&
+        value.darkVisibility >= 0 &&
+        value.darkVisibility <= 100)) &&
+    Number.isFinite(value.blurPx) &&
+    value.blurPx >= 0 &&
+    value.blurPx <= 20
+  );
 }

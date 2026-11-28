@@ -147,3 +147,25 @@ it('创建端口缺席时仍可打开说明对话框，重新检查调用读取�
   fireEvent.click(screen.getByRole('button', { name: '重新检查' }));
   expect(refresh).toHaveBeenCalledOnce();
 });
+
+it('页头搜索仅筛选显示，不改变任务身份或触发运行', () => {
+  const run = vi.fn();
+  const port: AutomationPort = {
+    service: { state: 'running', detail: '' },
+    tasks: [task, { ...task, taskId: 'two', name: '检索目标' }],
+    runs: [],
+    error: '',
+    onRunNow: run,
+  };
+  const { container } = render(<AutomationPane automation={port} />);
+  const trigger = screen.getByRole('button', { name: '搜索自动化' });
+  expect(trigger.closest('header')).not.toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '检索目标' } });
+  expect(container.querySelector('[data-automation-task="one"]')).toBeNull();
+  expect(container.querySelector('[data-automation-task="two"]')).not.toBeNull();
+  expect(port.tasks).toHaveLength(2);
+  expect(run).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+  expect(container.querySelector('[data-automation-task="one"]')).not.toBeNull();
+});

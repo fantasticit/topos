@@ -275,6 +275,7 @@ export function SkillCatalogPage(props: {
           <button
             type="button"
             className="skill-resource-card"
+            data-wallpaper-surface
             key={JSON.stringify(item.resource)}
             onClick={() => setSelected(item)}
           >

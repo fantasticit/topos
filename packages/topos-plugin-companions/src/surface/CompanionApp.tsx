@@ -1,3 +1,4 @@
+import { CollectionSearch } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { CompanionAction } from './CompanionAction.js';
 import { useCallback, useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ export function CompanionApp({
   port: CompanionPort;
   input: Readonly<Record<string, unknown>>;
 }) {
+  const [query, setQuery] = useState('');
   const [people, setPeople] = useState<Companion[]>([]);
   const [location, navigate] = usePageLocation(port.location, {
     view: String(input.view ?? 'list'),
@@ -80,6 +82,9 @@ export function CompanionApp({
       active = false;
     };
   }, [refresh, input, open]);
+  const visible = people.filter((one) =>
+    one.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  );
   const current = people.find((one) => one.id === selected);
   if (loading) {
     return <Spin />;
@@ -131,11 +136,19 @@ export function CompanionApp({
         <>
           <header className={styles.header}>
             <h1>伙伴</h1>
-            <Button onClick={() => setView('create')}>新建伙伴</Button>
+            <div className={styles.headerActions}>
+              <CollectionSearch
+                label="搜索伙伴"
+                query={query}
+                onQuery={setQuery}
+                presentation="expandable"
+              />
+              <Button onClick={() => setView('create')}>新建伙伴</Button>
+            </div>
           </header>
           <div className={styles.scroll}>
-            {people.length ? (
-              people.map((one) => (
+            {visible.length ? (
+              visible.map((one) => (
                 <div className={styles.listRow} key={one.id}>
                   <Button
                     type="text"
@@ -157,7 +170,7 @@ export function CompanionApp({
                 </div>
               ))
             ) : (
-              <Empty description="尚无伙伴" />
+              <Empty description={query ? '没有符合条件的结果' : '尚无伙伴'} />
             )}
           </div>
         </>

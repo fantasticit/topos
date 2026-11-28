@@ -2,7 +2,7 @@ import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
 import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
+import { BackButton, BackHeading } from '@topos/ui/shared/ui/BackButton.js';
 import { Button } from '@topos/ui/controls.js';
 import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
 import { EditorDialog } from '@topos/ui/shared/ui/TaskDialogs.js';
@@ -125,13 +125,7 @@ export function SettingsShell(props: SettingsShellProps) {
       <div className={styles.overlay}>
         <aside className={styles.sidebar}>
           <header className={styles.topbar} data-tauri-drag-region>
-            <BackButton
-              iconSize={20}
-              className={styles.back ?? ''}
-              onClick={() => guarded(props.onClose)}
-            >
-              设置
-            </BackButton>
+            <BackHeading onClick={() => guarded(props.onClose)}>设置</BackHeading>
             <SearchField
               label="搜索设置"
               value={query}

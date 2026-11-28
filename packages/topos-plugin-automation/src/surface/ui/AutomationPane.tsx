@@ -1,3 +1,4 @@
+import { CollectionSearch } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { usePageLocation, type PageLocationPort } from '@topos/ui/shared/ui/use-page-location.js';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { AutomationExecutionRecord } from './AutomationExecutionRecord.js';
@@ -59,6 +60,7 @@ interface PaneProps {
 /** 真实调度快照驱动列表与详情；窄窗返回保持列表焦点。 */
 export function AutomationPane(props: PaneProps) {
   const port: AutomationPort = props.automation ?? emptyAutomation();
+  const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = usePageLocation<string | undefined>(props.location, undefined);
   const root = useRef<HTMLDivElement>(null);
@@ -77,7 +79,9 @@ export function AutomationPane(props: PaneProps) {
       setCreating(true);
     }
   };
-  const tasks = port.tasks;
+  const tasks = port.tasks.filter((one) =>
+    `${one.name} ${one.prompt ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  );
   const task = tasks.find((one) => one.taskId === selected) ?? tasks[0];
   const groups = [...new Set(tasks.map((one) => one.workspaceId))];
   const detail =
@@ -115,17 +119,25 @@ export function AutomationPane(props: PaneProps) {
           <h1>自动化</h1>
           <span>共 {tasks.length} 条</span>
         </div>
-        {tasks.length === 0 ? null : (
-          <ActionButton
-            emphasis="primary"
-            className={styles.primaryAction!}
-            icon={<Plus size={14} strokeWidth={2.5} />}
-            data-automation-new
-            onClick={beginCreate}
-          >
-            新建自动化
-          </ActionButton>
-        )}
+        <div className={styles.headerActions}>
+          <CollectionSearch
+            label="搜索自动化"
+            query={query}
+            onQuery={setQuery}
+            presentation="expandable"
+          />
+          {port.tasks.length === 0 ? null : (
+            <ActionButton
+              emphasis="primary"
+              className={styles.primaryAction!}
+              icon={<Plus size={14} strokeWidth={2.5} />}
+              data-automation-new
+              onClick={beginCreate}
+            >
+              新建自动化
+            </ActionButton>
+          )}
+        </div>
       </header>
       {port.error ? (
         <p role="alert">
@@ -137,8 +149,8 @@ export function AutomationPane(props: PaneProps) {
       {tasks.length === 0 ? (
         <div className={styles.emptyPage}>
           <Timer size={28} strokeWidth={1.5} />
-          <h2>暂无自动化</h2>
-          <p>设置任务内容和执行时间，按计划自动运行。</p>
+          <h2>{query ? '没有符合条件的结果' : '暂无自动化'}</h2>
+          <p>{query ? '请调整搜索条件后重试。' : '设置任务内容和执行时间，按计划自动运行。'}</p>
           <ActionButton
             emphasis="primary"
             className={styles.primaryAction!}

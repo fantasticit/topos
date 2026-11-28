@@ -928,3 +928,10 @@
   font-size: var(--fs-settings-title);
   font-weight: 500;
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

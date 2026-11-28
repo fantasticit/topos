@@ -10,6 +10,7 @@ interface BackgroundProjection {
   readonly poster?: string | undefined;
   readonly playback: 'static' | 'dynamic';
   readonly visibility: number;
+  readonly darkVisibility?: number;
   readonly blur: number;
   readonly notice?: string;
 }
@@ -28,6 +29,9 @@ export async function readBackgroundProjection(
     id: index.selectedId,
     playback: index.playback,
     visibility: index.composition.visibility,
+    ...(index.composition.darkVisibility === undefined
+      ? {}
+      : { darkVisibility: index.composition.darkVisibility }),
     blur: index.composition.blurPx,
   };
   if (isBundledWallpaper(index.selectedId)) {

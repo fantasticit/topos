@@ -1,0 +1,162 @@
+[
+  {
+    "wallpaper": "morning",
+    "scheme": "light",
+    "visibility": 0.37,
+    "meanRGB": [204.9, 192.82, 175.22],
+    "body": 15.62,
+    "secondary": 7.34
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "light",
+    "visibility": 1,
+    "meanRGB": [204.9, 192.82, 175.22],
+    "body": 14.93,
+    "secondary": 6.96
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "meanRGB": [204.9, 192.82, 175.22],
+    "body": 10.43,
+    "secondary": 8.76
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "dark",
+    "visibility": 1,
+    "meanRGB": [204.9, 192.82, 175.22],
+    "body": 7.3,
+    "secondary": 5.85
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "light",
+    "visibility": 0.37,
+    "meanRGB": [44.1, 52.27, 45.74],
+    "body": 14.41,
+    "secondary": 6.67
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "light",
+    "visibility": 1,
+    "meanRGB": [44.1, 52.27, 45.74],
+    "body": 11.82,
+    "secondary": 5.31
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "meanRGB": [44.1, 52.27, 45.74],
+    "body": 11.42,
+    "secondary": 9.74
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "dark",
+    "visibility": 1,
+    "meanRGB": [44.1, 52.27, 45.74],
+    "body": 10.94,
+    "secondary": 9.26
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "light",
+    "visibility": 0.37,
+    "meanRGB": [186.24, 162.22, 135.76],
+    "body": 15.37,
+    "secondary": 7.2
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "light",
+    "visibility": 1,
+    "meanRGB": [186.24, 162.22, 135.76],
+    "body": 14.29,
+    "secondary": 6.61
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "meanRGB": [186.24, 162.22, 135.76],
+    "body": 10.63,
+    "secondary": 8.96
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "dark",
+    "visibility": 1,
+    "meanRGB": [186.24, 162.22, 135.76],
+    "body": 7.96,
+    "secondary": 6.45
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "light",
+    "visibility": 0.37,
+    "meanRGB": [158.05, 127.08, 105.1],
+    "body": 15.09,
+    "secondary": 7.05
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "light",
+    "visibility": 1,
+    "meanRGB": [158.05, 127.08, 105.1],
+    "body": 13.56,
+    "secondary": 6.22
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "meanRGB": [158.05, 127.08, 105.1],
+    "body": 10.86,
+    "secondary": 9.19
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "dark",
+    "visibility": 1,
+    "meanRGB": [158.05, 127.08, 105.1],
+    "body": 8.79,
+    "secondary": 7.21
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "light",
+    "visibility": 0.37,
+    "meanRGB": [72.84, 62.25, 58.17],
+    "body": 14.52,
+    "secondary": 6.74
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "light",
+    "visibility": 1,
+    "meanRGB": [72.84, 62.25, 58.17],
+    "body": 12.11,
+    "secondary": 5.46
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "dark",
+    "visibility": 0.27,
+    "meanRGB": [72.84, 62.25, 58.17],
+    "body": 11.32,
+    "secondary": 9.65
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "dark",
+    "visibility": 1,
+    "meanRGB": [72.84, 62.25, 58.17],
+    "body": 10.57,
+    "secondary": 8.91
+  }
+]

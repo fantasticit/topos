@@ -1,3 +1,5 @@
+import { BackHeading } from '@topos/ui/shared/ui/BackButton.js';
+import { CollectionSearchHost } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
@@ -56,4 +58,38 @@ it('详情返回保持集合查询并归还条目焦点', async () => {
   fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
   await waitFor(() => expect(document.activeElement).toBe(item));
   expect(screen.getByRole('searchbox')).toHaveProperty('value', 'fixture-query');
+});
+
+it('搜索投影到页头后只保留一个入口，查询与焦点仍由集合管理', () => {
+  const host = document.createElement('header');
+  document.body.append(host);
+  const view = render(
+    <CollectionSearchHost.Provider value={host}>
+      <Fixture />
+    </CollectionSearchHost.Provider>,
+  );
+  const trigger = screen.getByRole('button', { name: '搜索资源' });
+  expect(host.contains(trigger)).toBe(true);
+  expect(view.container.querySelector('header')?.hidden).toBe(true);
+  fireEvent.click(trigger);
+  expect(host.contains(screen.getByRole('searchbox'))).toBe(true);
+  expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+  expect(document.activeElement).toBe(trigger);
+  view.unmount();
+  expect(host.childElementCount).toBe(0);
+  host.remove();
+});
+it('大标题只让箭头响应返回和键盘聚焦，标题保持独立', () => {
+  let returned = 0;
+  render(<BackHeading onClick={() => returned++}>设置</BackHeading>);
+  const heading = screen.getByRole('heading');
+  const button = screen.getByRole('button', { name: '返回' });
+  expect(button.contains(heading)).toBe(false);
+  fireEvent.click(heading);
+  expect(returned).toBe(0);
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+  expect(returned).toBe(1);
 });

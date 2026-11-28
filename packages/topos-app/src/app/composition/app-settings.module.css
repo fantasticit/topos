@@ -177,14 +177,6 @@
   }
 }
 
-.back:global(.ant-btn) {
-  justify-content: flex-start;
-  gap: 10px;
-  height: 32px;
-  padding-inline: 0;
-  font-size: var(--fs-settings-back);
-  font-weight: 500;
-}
 .topbar :global(.ant-input-affix-wrapper) {
   border-radius: var(--radius-pill);
   background: var(--settings-card-surface);
@@ -238,10 +230,6 @@
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-label);
   line-height: 1.5;
-}
-.back:global(.ant-btn) {
-  font-size: calc(var(--fs-settings-label) * 24 / 13);
-  line-height: 1.1;
 }
 @media (max-width: 640px) {
   .header {

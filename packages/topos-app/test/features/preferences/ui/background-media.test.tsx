@@ -76,3 +76,39 @@ it('旧手动透明偏好不再隐藏壁纸，明确停用后恢复普通工作�
   expect(document.querySelector('img')).toBeNull();
   expect(document.documentElement.dataset.bgImage).toBe('off');
 });
+
+it('明暗默认可见度投影到同一合成入口，旧资源继续使用既有可见度', () => {
+  const resource: BackgroundResource = {
+    id: 'image',
+    kind: 'image',
+    playback: 'static',
+    visibility: 37,
+    darkVisibility: 27,
+    blur: 0,
+    src: 'data:image/png;base64,AAAA',
+  };
+  const appearance = { ...DEFAULT_APPEARANCE, scheme: 'light' as const };
+  const onError = vi.fn();
+  const view = render(
+    <BackgroundMedia resource={resource} appearance={appearance} onError={onError} />,
+  );
+  expect(document.documentElement.style.getPropertyValue('--background-visibility')).toBe('0.37');
+  view.rerender(
+    <BackgroundMedia
+      resource={resource}
+      appearance={{ ...appearance, scheme: 'dark' }}
+      onError={onError}
+    />,
+  );
+  expect(document.documentElement.style.getPropertyValue('--background-visibility')).toBe('0.27');
+  const legacy = { ...resource };
+  delete (legacy as { darkVisibility?: number }).darkVisibility;
+  view.rerender(
+    <BackgroundMedia
+      resource={legacy}
+      appearance={{ ...appearance, scheme: 'dark' }}
+      onError={onError}
+    />,
+  );
+  expect(document.documentElement.style.getPropertyValue('--background-visibility')).toBe('0.37');
+});
