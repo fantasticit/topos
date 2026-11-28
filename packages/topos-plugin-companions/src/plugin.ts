@@ -39,7 +39,7 @@ const plugin: ToposPluginModule = {
           if (companion === undefined) {
             return undefined;
           }
-          return { title: companion.name, pinned: false, notifyNeedsInput: true };
+          return { title: companion.name, hidden: true, pinned: false, notifyNeedsInput: true };
         },
       }),
     );

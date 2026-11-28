@@ -1,3 +1,8 @@
+import {
+  instanceMemoryForSession,
+  instanceMemoryDirOf,
+  MEMORY_INSTANCE_CONFIG_KEY,
+} from './instance-memory.js';
 import { requestMemoryRerank } from './rerank-model.js';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -45,6 +50,7 @@ import {
   withMemoryProposalOwnerCell,
 } from './proposal-owner-cell.js';
 import { readMemorySettings } from './settings.js';
+import { MEMORY_TOOL_NAMES } from './repository-tools.js';
 
 interface OwnerState {
   readonly lifecycleId: string;
@@ -61,9 +67,10 @@ const canonicalCoordinatorByProcess = new WeakMap<object, Map<string, MemoryMuta
 
 async function materializeMemoryRun(
   states: WeakMap<object, OwnerState>,
-  { auxiliaryModels, model, workspace }: PluginRunContext,
+  { auxiliaryModels, model, workspace, sessionId }: PluginRunContext,
 ) {
   const process = workspace.process;
+  const instance = await instanceMemoryForSession(workspace, sessionId);
   const state = states.get(process);
   const settings = await readMemorySettings(process.docs);
   const rerank = auxiliaryModels?.bind(MEMORY_RERANK_MODEL_SLOT.key, requestMemoryRerank);
@@ -87,9 +94,14 @@ async function materializeMemoryRun(
       ? { contextWindowTokens }
       : {};
   return {
+    ...(instance === undefined ? {} : { optionalExpertToolNames: MEMORY_TOOL_NAMES }),
     extensions: withMemoryProposalOwnerCell(
       {
+        ...(instance === undefined ? {} : { [MEMORY_INSTANCE_CONFIG_KEY]: instance.scope }),
         [MEMORY_CONFIG_KEY]: Object.freeze({
+          ...(instance === undefined
+            ? {}
+            : { repository: instance.repository, coordinator: instance.coordinator }),
           ...memoryEmbeddingConfigFor(workspace, embedding),
           ...(rerank === undefined
             ? {}
@@ -99,7 +111,7 @@ async function materializeMemoryRun(
                     rerank({ query, documents }, signal),
                 },
               }),
-          ...(organizer !== undefined && states.get(process) === state
+          ...(instance === undefined && organizer !== undefined && states.get(process) === state
             ? { proposalOrganizer: organizer }
             : {}),
         }),
@@ -181,6 +193,12 @@ export function createMemoryProposalOwner(): {
       const process = context.run.session.workspace.process;
       const state = states.get(process);
       const memory = memoryConfigOf(context.config) ?? {};
+      const scope = context.config.extensions?.[MEMORY_INSTANCE_CONFIG_KEY] as
+        import('./instance-memory.js').MemoryInstanceScope | undefined;
+      const proposalsDir =
+        scope === undefined
+          ? memoryProposalsDirOf(context.run.session.workspace.scope.paths)
+          : `${instanceMemoryDirOf(context.run.session.workspace, scope)}/proposals`;
       const { coordinator, repository } = persistenceFor(context.run, memory);
       const runtime = createMemoryProposalWorkRuntime({
         run: context.run,
@@ -188,13 +206,13 @@ export function createMemoryProposalOwner(): {
         proposals: createMemoryProposalRepository({
           docs: process.docs,
           repository,
-          dir: memoryProposalsDirOf(context.run.session.workspace.scope.paths),
+          dir: proposalsDir,
           ...(coordinator === undefined ? {} : { coordinator }),
         }),
         lifecycleId: state?.lifecycleId ?? randomUUID(),
         executions: state?.executions ?? createMemoryProposalExecutionPool(),
         ...(coordinator === undefined ? {} : { coordinator }),
-        coordinationKey: memoryProposalsDirOf(context.run.session.workspace.scope.paths),
+        coordinationKey: proposalsDir,
         onProblem: (message) =>
           context.events({ type: 'notice', level: 'warn', code: 'MEMORY_ORGANIZER', message }),
       });

@@ -1,4 +1,4 @@
-import { Files, ListChecks, Scale as Scales } from '@topos/ui/icons.js';
+import { Files, ListChecks, Scale } from '@topos/ui/icons.js';
 import avatar from '@/assets/meyli/meyli-avatar-128.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
@@ -40,16 +40,10 @@ export function LaunchpadSuggestions() {
   const runtime = useTaskRuntime();
   return (
     <div className={local.suggestions}>
-      {!runtime.modelReady ? (
-        <div className={local.missing}>
-          <span>尚未配置模型，添加后即可开始任务。</span>
-          <ActionButton onClick={runtime.configureModel}>配置模型</ActionButton>
-        </div>
-      ) : null}
       {[
         { text: '整理资料，生成摘要并保留出处', Icon: Files },
         { text: '梳理一个项目，制定下一步计划', Icon: ListChecks },
-        { text: '比较不同方案的依据与风险', Icon: Scales },
+        { text: '比较不同方案的依据与风险', Icon: Scale },
       ].map(({ text, Icon }) => (
         <ActionButton
           icon={<Icon size={16} />}

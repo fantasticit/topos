@@ -25,7 +25,8 @@ describe('侧栏公开投影', () => {
       'companions.sidebar',
       {},
     )) as { items: unknown[] };
-    expect(foreign.items).toHaveLength(0);
+    expect(foreign.items).toHaveLength(1);
+    expect(foreign.items).not.toContainEqual(expect.objectContaining({ key: one.id }));
     expect(section.actions.length).toBeGreaterThan(0);
   });
 });

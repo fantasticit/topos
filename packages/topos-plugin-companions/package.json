@@ -12,7 +12,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "engines": {
     "node": ">=22"
@@ -118,7 +119,13 @@
         "handoff.cancel",
         "companions.sidebar",
         "companions.definitions",
-        "companions.import-availability"
+        "companions.import-availability",
+        "companions.memory.list",
+        "companions.memory.create",
+        "companions.memory.remove",
+        "companions.memory.background.get",
+        "companions.memory.background.update",
+        "companions.memory.update"
       ],
       "tools": [],
       "prompts": [],

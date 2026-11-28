@@ -1,3 +1,5 @@
+import { companionMemory, COMPANION_MEMORY_METHODS } from './instance-memory.js';
+import { ensureDefaultCompanion, ensureDefaultRole } from './default-companion.js';
 import { sidebar, definitions } from './ui-projection.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import type { CompanionContext } from './types.js';
@@ -24,6 +26,7 @@ import {
 } from './resources.js';
 
 export const COMPANION_CONTROL_METHODS = [
+  ...COMPANION_MEMORY_METHODS,
   'companions.sidebar',
   'companions.definitions',
   'companions.import-availability',
@@ -86,6 +89,9 @@ async function dispatchCompanions(
   adapters: CompanionResourceAdapters,
 ): Promise<unknown> {
   const { env, executor } = entry;
+  if (['companions.sidebar', 'companions.list', 'companions.roster'].includes(method)) {
+    await ensureDefaultCompanion(env);
+  }
   const state = await env.store.read();
   switch (method) {
     case 'companions.sidebar':
@@ -95,6 +101,10 @@ async function dispatchCompanions(
     case 'companions.import-availability':
       return { available: adapters.imports !== undefined };
     case 'companions.create':
+      if (params.definitionId === undefined) {
+        await ensureDefaultRole(env);
+        return createCompanion(env, { ...params, definitionId: 'meyli-default' });
+      }
       return createCompanion(env, params);
     case 'companions.list':
       return state.companions.filter(
@@ -212,7 +222,9 @@ export function createCompanionControl(adapters: CompanionResourceAdapters = {})
       }
 
       let result: unknown;
-      if (method.startsWith('companions.')) {
+      if (method.startsWith('companions.memory.')) {
+        result = await companionMemory(env, method, params);
+      } else if (method.startsWith('companions.')) {
         result = await dispatchCompanions(entry, method, params, adapters);
       } else if (method.startsWith('conversations.')) {
         result = await dispatchConversations(entry, method, params);

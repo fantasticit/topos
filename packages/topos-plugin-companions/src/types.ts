@@ -1,4 +1,8 @@
-import type { PluginControlContext, PlatformInputAttachment } from '@topos/plugin-node-api';
+import type {
+  PluginControlContext,
+  PlatformInputAttachment,
+  PlatformInputUsage,
+} from '@topos/plugin-node-api';
 
 export const COMPANIONS_PLUGIN_ID = '@topos/plugin-companions';
 export interface DefinitionSnapshot {
@@ -10,6 +14,7 @@ export interface DefinitionSnapshot {
 export type CompanionStatus =
   'provisioning' | 'needs-attention' | 'active' | 'pausing' | 'paused' | 'archived' | 'deleted';
 export interface Companion {
+  builtin?: boolean;
   id: string;
   name: string;
   revision: number;
@@ -63,6 +68,9 @@ export interface TurnStep {
   status: 'queued' | 'submitting' | 'running' | 'completed' | 'failed' | 'cancelled' | 'uncertain';
 }
 export interface Turn {
+  usage?: PlatformInputUsage;
+  startedAt?: number;
+  settledAt?: number;
   id: string;
   conversationId: string;
   messageId: string;

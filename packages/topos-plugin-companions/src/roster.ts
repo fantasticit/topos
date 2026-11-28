@@ -35,17 +35,7 @@ export async function roster(env: CompanionContext) {
         env.userId,
       ),
     }));
-  const groups = state.conversations
-    .filter((one) => one.kind === 'group' && one.status === 'active')
-    .map((one) => ({
-      kind: 'group' as const,
-      id: one.id,
-      name: one.name,
-      followed: false,
-      status: one.status,
-      ...summary(state, one, env.userId),
-    }));
-  return [...companions, ...groups].sort(
+  return companions.sort(
     (a, b) => Number(b.followed) - Number(a.followed) || b.lastActivity - a.lastActivity,
   );
 }

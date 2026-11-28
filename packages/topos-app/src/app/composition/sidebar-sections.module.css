@@ -108,3 +108,7 @@
     pointer-events: auto;
   }
 }
+
+.identity { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.identity strong { flex: 1; min-width: 0; }
+.identity time { flex-shrink: 0; color: var(--text-readable-secondary); font-size: var(--fs-2xs); }

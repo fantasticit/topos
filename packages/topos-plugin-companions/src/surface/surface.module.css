@@ -11,8 +11,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 24px;
-  min-height: 68px;
+  padding: 10px 24px;
+  min-height: 48px;
   border-bottom: 1px solid hsl(var(--border));
   flex-shrink: 0;
 }
@@ -98,7 +98,7 @@
   scrollbar-gutter: stable;
 }
 .messages {
-  max-width: 914px;
+  max-width: 860px;
   padding: 28px 44px;
   margin: auto;
 }
@@ -150,10 +150,10 @@
 }
 .messageActions {
   display: flex;
-  position: absolute;
-  right: 0;
-  bottom: -24px;
-  opacity: 0;
+  position: static;
+  gap: 6px;
+  margin-top: 10px;
+  opacity: 1;
   z-index: 1;
 }
 .message:hover .messageActions,
@@ -161,7 +161,7 @@
   opacity: 1;
 }
 .composerWrap {
-  max-width: 914px;
+  max-width: 860px;
   width: 100%;
   margin: auto;
   padding: 12px 40px 18px;
@@ -297,4 +297,70 @@
 .unconnected p {
   font-size: var(--fs-settings-label);
   line-height: 1.54;
+}
+
+.titleIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.titleIdentity h1 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+}
+
+.modelStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px 0;
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.modelStatus > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.modelStatus :global(.ant-select) {
+  min-width: 160px;
+  max-width: 260px;
+}
+
+.conversationDetails {
+  width: 240px;
+  flex: 0 0 240px;
+  border-inline-start: 1px solid hsl(var(--border));
+  padding: 20px;
+  color: hsl(var(--foreground));
+  background: var(--settings-card-surface);
+}
+.conversationDetails h2 {
+  margin: 0 0 12px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.conversationDetails p {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.conversationDetails > button {
+  display: block;
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .page {
+    position: relative;
+  }
+  .conversationDetails {
+    position: absolute;
+    inset: 48px 0 0 auto;
+    z-index: 2;
+    max-width: 80%;
+  }
 }

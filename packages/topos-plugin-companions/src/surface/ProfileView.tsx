@@ -1,3 +1,4 @@
+import { MemoryView } from './MemoryView.js';
 import { useEffect, useState } from 'react';
 import { Button, Input, Select, Spin, Tabs } from 'antd';
 import { SettingsGroup, SettingsRow, DangerConfirmation } from '@topos/ui/v6.js';
@@ -175,12 +176,9 @@ export function ProfileView({
           </>
         ) : null}
         {view === 'connection' ? <ConnectionState port={port} /> : null}
-        {view === 'memory' || view === 'routines' ? (
-          <ResourceState
-            port={port}
-            companionId={companion.id}
-            resource={view === 'memory' ? 'memory' : 'automations'}
-          />
+        {view === 'memory' ? <MemoryView port={port} companionId={companion.id} /> : null}
+        {view === 'routines' ? (
+          <ResourceState port={port} companionId={companion.id} resource="automations" />
         ) : null}
         <DangerConfirmation
           open={confirm !== null}

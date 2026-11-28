@@ -3,6 +3,7 @@ import {
   ChevronLeft as CaretLeft,
   PanelLeft as SidebarSimple,
   WifiOff as WifiSlash,
+  MessageSquare,
 } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Tooltip } from 'antd';
@@ -148,6 +149,7 @@ export function AppWorkbar(props: {
           >
             {props.leading === undefined ? (
               <span className={styles.threadTitle}>
+                <MessageSquare size={18} aria-hidden="true" />
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}

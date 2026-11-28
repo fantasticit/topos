@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Dropdown } from 'antd';
-import { Ellipsis as DotsThree, Plus } from '@topos/ui/icons.js';
+import { Ellipsis, Plus } from '@topos/ui/icons.js';
 import { parseSidebarSection, type PluginSidebarSectionData } from '@topos/plugin-contract';
 import {
   activeCatalogSurfaces,
@@ -179,7 +179,7 @@ function SidebarSection(props: {
                 type="text"
                 size="small"
                 aria-label="分区操作"
-                icon={<DotsThree size={13} />}
+                icon={<Ellipsis size={13} />}
               />
             </Dropdown>
           ) : null}
@@ -204,16 +204,23 @@ function SidebarSection(props: {
           onClick={() => props.onOpen(item.input)}
         >
           <span className={styles.avatars}>
-            {(item.initials?.length ? item.initials : [item.title.slice(0, 1)])
-              .slice(0, 2)
-              .map((initial, index) => (
-                <Avatar size={item.initials && item.initials.length > 1 ? 30 : 48} key={index}>
-                  {initial}
-                </Avatar>
-              ))}
+            {item.avatar ? (
+              <Avatar size={44} src={item.avatar} />
+            ) : (
+              (item.initials?.length ? item.initials : [item.title.slice(0, 1)])
+                .slice(0, 2)
+                .map((initial, index) => (
+                  <Avatar size={item.initials && item.initials.length > 1 ? 30 : 48} key={index}>
+                    {initial}
+                  </Avatar>
+                ))
+            )}
           </span>
           <span className={styles.text}>
-            <strong>{item.title}</strong>
+            <span className={styles.identity}>
+              <strong>{item.title}</strong>
+              {item.updatedAt === undefined ? null : <time>{relativeTime(item.updatedAt)}</time>}
+            </span>
             <small>{item.summary}</small>
           </span>
           {item.unread ? <Badge count={item.unread} /> : null}
@@ -224,4 +231,18 @@ function SidebarSection(props: {
       ) : null}
     </section>
   );
+}
+
+function relativeTime(at: number) {
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));
+  if (minutes < 1) {
+    return '刚刚';
+  }
+  if (minutes < 60) {
+    return `${minutes} 分钟`;
+  }
+  if (minutes < 1440) {
+    return `${Math.floor(minutes / 60)} 小时`;
+  }
+  return `${Math.floor(minutes / 1440)} 天`;
 }

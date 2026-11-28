@@ -1,4 +1,4 @@
-import { ensureSession } from './execution-access.js';
+import { ensureSession, bindInstanceMemory } from './execution-access.js';
 import { randomUUID } from 'node:crypto';
 import type { Companion, CompanionContext, DefinitionSnapshot } from './types.js';
 import { COMPANIONS_PLUGIN_ID } from './types.js';
@@ -30,6 +30,11 @@ export async function ensureMain(env: CompanionContext, id: string) {
   if (!['active', 'provisioning', 'needs-attention'].includes(one.status)) {
     return { sessionId: one.canonicalSessionId, conversationId: one.conversationId };
   }
+  await bindInstanceMemory(env.context, {
+    id: one.id,
+    workspaceId: env.workspaceId,
+    sessionId: one.canonicalSessionId,
+  });
   await agent.selectSummon(env.workspaceId, one.canonicalSessionId, {
     provider: COMPANIONS_PLUGIN_ID,
     id: one.id,
@@ -70,6 +75,7 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
     return request(state, key, params, () => {
       const one: Companion = {
         id: randomUUID(),
+        ...(requestId === 'default-companion-v1' ? { builtin: true } : {}),
         name,
         revision: 1,
         workspaceId: env.workspaceId,
@@ -119,7 +125,9 @@ export async function updateCompanion(env: CompanionContext, params: Record<stri
     return request(state, `update:${text(params, 'requestId')}`, params, () => {
       revision(one.revision, params.expectedRevision);
       one.name = text(params, 'name');
-      if (params.modelProfileId !== undefined) {
+      if (params.modelProfileId === null) {
+        delete one.modelProfileId;
+      } else if (params.modelProfileId !== undefined) {
         one.modelProfileId = text(params, 'modelProfileId');
       }
       one.revision += 1;

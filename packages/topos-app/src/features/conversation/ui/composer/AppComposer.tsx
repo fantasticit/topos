@@ -1,3 +1,4 @@
+import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
@@ -929,35 +930,42 @@ export function AppComposer(props: {
                       invalidateImage={props.mentions?.invalidateImage}
                       onOpenSources={props.mentions?.refresh}
                       onPickExtension={placeMention}
-                      renderAttachment={(close) =>
-                        props.onUpload === undefined ? null : (
-                          <ComposerAttach
-                            menu
-                            upload={props.onUpload}
-                            uploadPath={props.onUploadPath}
-                            uploading={uploads.length > 0}
-                            onRefused={setAttachRefusal}
-                            onUploadStatus={trackUpload}
-                            onAttached={(mention) => {
-                              addAttachment(mention);
-                              close();
+                      renderAttachment={(close) => (
+                        <>
+                          <ComposerWorkspace
+                            workspaceId={props.workspaceId}
+                            workspaces={workspaces}
+                            onSelect={(workspaceId) => {
+                              props.dispatch({ type: 'workspace', workspaceId });
+                              props.onSelectWorkspace?.(workspaceId);
                             }}
+                            {...(props.onCreateWorkspace
+                              ? { onCreate: props.onCreateWorkspace }
+                              : {})}
+                            {...(props.onRevealWorkspace
+                              ? { onReveal: props.onRevealWorkspace }
+                              : {})}
                           />
-                        )
-                      }
+                          {props.toolbarAddons}
+                          {props.onUpload === undefined ? null : (
+                            <ComposerAttach
+                              menu
+                              upload={props.onUpload}
+                              uploadPath={props.onUploadPath}
+                              uploading={uploads.length > 0}
+                              onRefused={setAttachRefusal}
+                              onUploadStatus={trackUpload}
+                              onAttached={(mention) => {
+                                addAttachment(mention);
+                                close();
+                              }}
+                            />
+                          )}
+                        </>
+                      )}
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
                       onOpenChange={setPlusOpen}
                     />
-                    {props.onUpload === undefined ? null : (
-                      <ComposerAttach
-                        upload={props.onUpload}
-                        uploadPath={props.onUploadPath}
-                        uploading={uploads.length > 0}
-                        onRefused={setAttachRefusal}
-                        onUploadStatus={trackUpload}
-                        onAttached={addAttachment}
-                      />
-                    )}
                     <ComposerFooter
                       external={addressed}
                       workspaceId={props.workspaceId}
@@ -982,7 +990,6 @@ export function AppComposer(props: {
                   </div>
                   <div className={styles.toolbarRight} data-composer-tools="right">
                     <NativeControls external={addressed}>
-                      {props.toolbarAddons}
                       <ComposerModel
                         models={props.models ?? []}
                         currentModelId={props.currentModelId ?? null}

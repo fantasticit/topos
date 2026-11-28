@@ -11,6 +11,8 @@ export interface PluginSidebarItem {
   readonly summary?: string;
   readonly unread?: number;
   readonly initials?: readonly string[];
+  readonly avatar?: string;
+  readonly updatedAt?: number;
   readonly input: Readonly<Record<string, unknown>>;
 }
 export interface PluginSidebarSectionData {
@@ -54,6 +56,9 @@ function itemOf(value: unknown): PluginSidebarItem | null {
   if (row.unread !== undefined && (!Number.isSafeInteger(row.unread) || Number(row.unread) < 0)) {
     return null;
   }
+  if (!validItemMetadata(row)) {
+    return null;
+  }
   const initials = row.initials;
   if (!validInitials(initials)) {
     return null;
@@ -62,6 +67,7 @@ function itemOf(value: unknown): PluginSidebarItem | null {
     key: row.key,
     title: row.title,
     input,
+    ...itemMetadata(row),
     ...(typeof row.summary === 'string' ? { summary: row.summary } : {}),
     ...(typeof row.unread === 'number' ? { unread: row.unread } : {}),
     ...(Array.isArray(initials) ? { initials: initials as string[] } : {}),
@@ -99,4 +105,24 @@ function validInitials(value: unknown): boolean {
       value.length <= 6 &&
       value.every((one) => typeof one === 'string' && one.length <= 4))
   );
+}
+
+function validItemMetadata(row: Record<string, unknown>) {
+  const avatar = row.avatar;
+  const stamp = row.updatedAt;
+  const validAvatar =
+    avatar === undefined ||
+    (typeof avatar === 'string' &&
+      avatar.length <= 131072 &&
+      /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(avatar));
+  return (
+    validAvatar && (stamp === undefined || (Number.isSafeInteger(stamp) && Number(stamp) >= 0))
+  );
+}
+
+function itemMetadata(row: Record<string, unknown>) {
+  return {
+    ...(typeof row.avatar === 'string' ? { avatar: row.avatar } : {}),
+    ...(typeof row.updatedAt === 'number' ? { updatedAt: row.updatedAt } : {}),
+  };
 }

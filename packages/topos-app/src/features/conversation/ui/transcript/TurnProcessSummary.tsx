@@ -1,8 +1,7 @@
-import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
+import { ChevronDown, ChevronRight } from '@topos/ui/icons.js';
 import { useState, type ReactNode } from 'react';
 
 import { durationTextOf } from '@/shared/lib/moment-text.js';
-import { cx } from '@/shared/lib/cx.js';
 import styles from '@/features/conversation/ui/transcript/turn-process-summary.module.css';
 
 /** 成功轮次答复之前的一行过程摘要。 */
@@ -32,18 +31,13 @@ export function TurnProcessSummary(props: {
           }
         }}
       >
-        <span className={styles.state}>已完成</span>
         {props.durationMs === undefined ? null : (
           <span className={styles.duration} data-assistant-duration={String(props.durationMs)}>
-            用时 {durationTextOf(props.durationMs)}
+            已工作 {durationTextOf(props.durationMs)}
           </span>
         )}
-        <span className={styles.overview}>查看执行过程</span>
-        <CaretDown
-          size={14}
-          aria-hidden="true"
-          className={cx(styles.caret, open ? styles.caretOpen : undefined)}
-        />
+        <span className={styles.overview}>处理记录</span>
+        <ProcessChevron open={open} />
       </div>
       {open ? (
         <div className={styles.content} data-turn-process-content="true">
@@ -51,5 +45,13 @@ export function TurnProcessSummary(props: {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function ProcessChevron({ open }: { open: boolean }) {
+  return open ? (
+    <ChevronDown size={14} aria-hidden="true" />
+  ) : (
+    <ChevronRight size={14} aria-hidden="true" />
   );
 }

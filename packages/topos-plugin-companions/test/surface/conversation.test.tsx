@@ -99,26 +99,22 @@ describe('产品对话真实控制接线', () => {
     };
     expect(result.messages).toHaveLength(1);
   });
-  it('监督私聊在确认之前不能发送，确认后只向一个伙伴转交', async () => {
+  it('旧多方对话仅保留历史，不能经界面新增转交', async () => {
     const f = await setup('direct');
     const view = render(
       <ConversationView port={f.port} conversation={f.chat} companions={[f.first, f.second]} />,
     );
-    fireEvent.change(view.getByRole('textbox', { name: '消息内容' }), {
-      target: { value: '请检查这一条依据' },
-    });
-    expect(view.getByRole('button', { name: '发送消息' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(view.getByRole('checkbox'));
-    fireEvent.click(view.getByRole('button', { name: '发送消息' }));
     await waitFor(() =>
-      expect(f.callControl.mock.calls.some(([method]) => method === 'handoff.accept')).toBe(true),
+      expect(f.callControl.mock.calls.some(([method]) => method === 'conversations.get')).toBe(
+        true,
+      ),
     );
-    const params = f.callControl.mock.calls.find(([method]) => method === 'handoff.accept')?.[1];
-    expect(params?.confirmTransfer).toBe(true);
-    expect(f.chat.participantIds).toContain(params?.companionId);
-    const result = (await f.call('conversations.get', { id: f.chat.id })) as {
-      turns: { steps: unknown[] }[];
-    };
-    expect(result.turns[0]?.steps).toHaveLength(1);
+    expect(view.queryByRole('textbox')).toBeNull();
+    expect(view.queryByRole('checkbox')).toBeNull();
+    expect(
+      f.callControl.mock.calls.some(([method]) =>
+        ['conversations.send', 'handoff.accept'].includes(method),
+      ),
+    ).toBe(false);
   });
 });
