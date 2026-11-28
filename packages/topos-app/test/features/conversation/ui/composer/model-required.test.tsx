@@ -39,6 +39,7 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
     thinking: { value: undefined, onChange: vi.fn() },
   };
   const view = render(<ComposerDock {...props} models={[]} currentModelId={null} />);
+  expect(view.container.querySelector('[data-model-required]')).toBeNull();
   const editor = view.container.querySelector<HTMLElement>('[data-composer-input]')!;
   await userEvent.setup().type(editor, '待配置后发送');
   view.rerender(
@@ -51,19 +52,25 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
   );
   expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
   view.rerender(<ComposerDock {...props} models={[]} currentModelId={null} />);
-  fireEvent.submit(view.container.querySelector('form[data-composer]')!);
+  await userEvent.setup().click(view.container.querySelector('[data-composer-send="send"]')!);
   expect(send).not.toHaveBeenCalled();
   expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe(
     '待配置后发送',
   );
   const modelTrigger = view.container.querySelector('[data-composer-model]');
   expect(modelTrigger).not.toBeNull();
-  fireEvent.click(modelTrigger!);
-  expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings', pane: 'model' });
-  const configure = view.container.querySelector('[data-model-required] button');
+  const notice = view.container.querySelector<HTMLElement>('[data-model-required]');
+  expect(notice?.getAttribute('role')).toBe('status');
+  expect(notice?.hidden).toBe(false);
+  expect(notice?.closest('form[data-composer]')).not.toBeNull();
+  const configure = notice?.querySelector('button');
   expect(configure).not.toBeNull();
-  fireEvent.click(configure!);
+  dispatch.mockClear();
+  await userEvent.setup().click(configure!);
   expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings', pane: 'model' });
+  expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe(
+    '待配置后发送',
+  );
   view.rerender(<ComposerDock {...props} models={[model]} currentModelId={model.id} />);
   fireEvent.submit(view.container.querySelector('form[data-composer]')!);
   expect(send).toHaveBeenCalledWith(

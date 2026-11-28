@@ -1045,9 +1045,10 @@ export function AppComposer(props: {
                        */
                       busy={stopsInsteadOfSends}
                       activity={props.activity}
+                      // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
                       disabled={sendDisabled(
                         stopsInsteadOfSends,
-                        modelGate.reason,
+                        blocked,
                         uploads.length > 0,
                         locked,
                       )}

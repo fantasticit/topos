@@ -318,9 +318,15 @@ it('退出引导后真实侧栏打开无模型主会话，身份与问候可见�
           });
           const editor = view.container.querySelector<HTMLElement>('[data-composer-input]')!;
           expect(editor).not.toBeNull();
-          expect(view.container.querySelector('[data-model-required]')).not.toBeNull();
+          expect(view.container.querySelector('[data-model-required]')).toBeNull();
           await userEvent.setup().type(editor, '请保留这段草稿');
-          fireEvent.submit(view.container.querySelector('form[data-composer]')!);
+          await userEvent
+            .setup()
+            .click(view.container.querySelector('[data-composer-send="send"]')!);
+          const notice = view.container.querySelector<HTMLElement>('[data-model-required]');
+          expect(notice).not.toBeNull();
+          expect(notice?.hidden).toBe(false);
+          expect(notice?.closest('form[data-composer]')).not.toBeNull();
           expect(submit).not.toHaveBeenCalled();
           expect(
             (view.container.querySelector('input[name="text"]') as HTMLInputElement).value,
