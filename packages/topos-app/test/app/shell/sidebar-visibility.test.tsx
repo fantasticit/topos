@@ -62,7 +62,7 @@ it('导航选中任务或隐藏会话时保留目录树节点、行内操作与�
   }
 });
 
-it('更多菜单将连接入口放入二级菜单，选择后仍导航到真实路由', async () => {
+it('更多菜单平铺扩展入口，选择后仍导航到真实路由', async () => {
   const onSelect = vi.fn();
   const view = render(
     <SidebarPluginNavigation
@@ -76,8 +76,6 @@ it('更多菜单将连接入口放入二级菜单，选择后仍导航到真实�
     />,
   );
   fireEvent.click(view.getByRole('button', { name: '更多' }));
-  const submenu = await view.findByRole('menuitem', { name: '扩展' });
-  fireEvent.mouseEnter(submenu);
   const destination = await view.findByRole('menuitem', { name: '示例扩展' });
   fireEvent.click(destination);
   expect(onSelect).toHaveBeenCalledOnce();

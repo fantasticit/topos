@@ -34,113 +34,146 @@ globalThis.ResizeObserver = Observer;
 const computed = window.getComputedStyle.bind(window);
 window.getComputedStyle = (element) => computed(element);
 
-it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实副本', async () => {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-hub-surface-'));
-  const runtime = createProcessContext({ home });
-  const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
-  const body =
-    '---\nname: guide\ndescription: complete guide\n---\n# Guide\n\n![外部图片](https://localhost/tracking.png)\n';
-  const archive = makeZip([{ name: 'SKILL.md', contents: body }]);
-  const item = {
-    slug: 'guide',
-    displayName: '测试方法',
-    summary: '完整方法说明',
-    version: '1.0.0',
-  };
-  const context: PluginControlContext = {
-    home,
-    runtime,
-    userId: 'u1',
-    network: {
-      async fetch(request) {
-        const url = new URL(request.url);
-        if (url.pathname.endsWith('/download')) {
-          return { status: 200, headers: {}, bytes: archive };
-        }
-        let value: unknown = { items: [item] };
-        if (url.pathname === '/api/skills') {
-          value = { code: 0, data: { skills: [item], total: 1 } };
-        } else if (url.pathname.endsWith('/categories')) {
-          value = { categories: [], items: [] };
-        } else if (url.pathname.endsWith('/versions')) {
-          value = { versions: [{ version: '1.0.0' }] };
-        } else if (url.pathname.includes('/skills/')) {
-          value = { skill: item };
-        }
-        return { status: 200, headers: {}, bytes: Buffer.from(JSON.stringify(value)) };
-      },
-    },
-    workspace: {
-      contextOf: async () => workspace,
-      rootOf: async () => workspace.scope.root,
-      deleteFile: async () => undefined,
-      renameFile: async () => '',
-    },
-  };
-  const calls = vi.fn();
-  const call: LibraryCall = async function <T>(
-    method: string,
-    params: Record<string, unknown> = {},
-  ) {
-    calls(method, params);
-    return (await handleSkillControl(context, method, params)) as T;
-  };
-  const client = {
-    call: vi.fn(async () => ({})),
-    callControl: call,
-  } as unknown as PluginSurfaceClient;
-  const locals = () =>
-    call<{ items: { name: string }[] }>('skill.hub.installed', { scope: 'user' });
-  const view = render(
-    <SurfaceConfigProvider scheme="light">
-      <HubCatalog
-        sourceFilter="all"
-        onSourceFilter={() => undefined}
-        call={call}
-        client={client}
-        query=""
-        scope="user"
-        workspaceId="w1"
-        onChanged={() => undefined}
-      />
-    </SurfaceConfigProvider>,
-  );
-  try {
-    const open = async () => {
-      const region = await screen.findByRole('region', { name: 'ClawHub' });
-      fireEvent.click(await within(region).findByRole('button', { name: /测试方法/u }));
-      return screen.findByRole('dialog');
-    };
-    let dialog = await open();
-    const install = await within(dialog).findByRole('button', { name: /^安\s*装$/ });
-    expect((await locals()).items).toHaveLength(0);
-    expect(calls).toHaveBeenCalledWith('skill.hub.detail', {
-      sourceId: 'clawhub',
+it.each(['user', 'workspace'] as const)(
+  '从公开来源卡片阅读包后安装，再从同一作用域卸载真实副本（%s）',
+  async (scope) => {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-hub-surface-'));
+    const runtime = createProcessContext({ home });
+    const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+    const body =
+      '---\nname: guide\ndescription: complete guide\n---\n# Guide\n\n![外部图片](https://localhost/tracking.png)\n';
+    const archive = makeZip([{ name: 'SKILL.md', contents: body }]);
+    const item = {
       slug: 'guide',
-      owner: undefined,
+      displayName: '测试方法',
+      summary: '完整方法说明',
+      version: '1.0.0',
+    };
+    const context: PluginControlContext = {
+      home,
+      runtime,
+      userId: 'u1',
+      network: {
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname.endsWith('/download')) {
+            return { status: 200, headers: {}, bytes: archive };
+          }
+          let value: unknown = { items: [item] };
+          if (url.pathname === '/api/skills') {
+            value = { code: 0, data: { skills: [item], total: 1 } };
+          } else if (url.pathname.endsWith('/categories')) {
+            value = { categories: [], items: [] };
+          } else if (url.pathname.endsWith('/versions')) {
+            value = { versions: [{ version: '1.0.0' }] };
+          } else if (url.pathname.includes('/skills/')) {
+            value = { skill: item };
+          }
+          return { status: 200, headers: {}, bytes: Buffer.from(JSON.stringify(value)) };
+        },
+      },
+      workspace: {
+        contextOf: async () => workspace,
+        rootOf: async () => workspace.scope.root,
+        deleteFile: async () => undefined,
+        renameFile: async () => '',
+      },
+    };
+    const calls = vi.fn();
+    let releasePreview!: () => void;
+    const previewReady = new Promise<void>((resolve) => {
+      releasePreview = resolve;
     });
-    // 公开正文不能通过图片绕过宿主网络端口发出请求。
-    expect(dialog.querySelector('img')).toBeNull();
-    fireEvent.click(install);
-    await waitFor(async () => expect((await locals()).items).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const read = await call<{ body: string }>('skill.read', { workspaceId: 'w1', name: 'guide' });
-    expect(read.body).toBe(body);
-    dialog = await open();
-    fireEvent.click(await within(dialog).findByRole('button', { name: '已安装 · 卸载' }));
-    // 抽屉保留取消入口；通过确认框独有的卸载操作完成二次确认。
-    fireEvent.click(await screen.findByRole('button', { name: '卸载' }));
-    await waitFor(async () => expect((await locals()).items).toHaveLength(0));
-  } finally {
-    view.unmount();
-    await act(async () => {
-      await Promise.resolve();
-    });
-    workspace.dispose();
-    runtime.dispose();
-    await rm(home, { recursive: true, force: true });
-  }
-});
+    const call: LibraryCall = async function <T>(
+      method: string,
+      params: Record<string, unknown> = {},
+    ) {
+      calls(method, params);
+      if (method === 'skill.hub.preview') {
+        await previewReady;
+      }
+      return (await handleSkillControl(context, method, params)) as T;
+    };
+    const client = {
+      call: vi.fn(async () => ({})),
+      callControl: call,
+    } as unknown as PluginSurfaceClient;
+    const locals = () =>
+      call<{ items: { name: string }[] }>('skill.hub.installed', { scope, workspaceId: 'w1' });
+    const view = render(
+      <SurfaceConfigProvider scheme="light">
+        <HubCatalog
+          sourceFilter="all"
+          onSourceFilter={() => undefined}
+          call={call}
+          client={client}
+          query=""
+          scope={scope}
+          workspaceId="w1"
+          onChanged={() => undefined}
+        />
+      </SurfaceConfigProvider>,
+    );
+    try {
+      const open = async () => {
+        const region = await screen.findByRole('region', { name: 'ClawHub' });
+        fireEvent.click(await within(region).findByRole('button', { name: /测试方法/u }));
+        return screen.findByRole('dialog');
+      };
+      let dialog = await open();
+      const install = await within(dialog).findByRole('button', { name: /^安\s*装$/ });
+      expect((await locals()).items).toHaveLength(0);
+      expect(calls).toHaveBeenCalledWith('skill.hub.detail', {
+        sourceId: 'clawhub',
+        slug: 'guide',
+        owner: undefined,
+      });
+      // 公开正文不能通过图片绕过宿主网络端口发出请求。
+      expect(dialog.querySelector('img')).toBeNull();
+      // 按钮在读取期间保留；存在不代表已取得可安装的预览凭据。
+      expect((install as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(install);
+      expect(calls.mock.calls.filter(([method]) => method === 'skill.hub.install')).toHaveLength(0);
+      await act(async () => releasePreview());
+      await waitFor(() => expect((install as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(install);
+      expect(calls).toHaveBeenCalledWith('skill.hub.install', {
+        previewId: expect.any(String),
+        scope,
+        workspaceId: 'w1',
+        name: 'guide',
+        update: false,
+      });
+      await waitFor(async () => expect((await locals()).items).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(
+        (
+          await call<{ items: unknown[] }>('skill.hub.installed', {
+            scope: scope === 'user' ? 'workspace' : 'user',
+            workspaceId: 'w1',
+          })
+        ).items,
+      ).toHaveLength(0);
+      const read = await call<{ body: string }>('skill.read', { workspaceId: 'w1', name: 'guide' });
+      expect(read.body).toBe(body);
+      dialog = await open();
+      const remove = await within(dialog).findByRole('button', { name: '已安装 · 卸载' });
+      await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(remove);
+      // 抽屉保留取消入口；通过确认框独有的卸载操作完成二次确认。
+      fireEvent.click(await screen.findByRole('button', { name: '卸载' }));
+      await waitFor(async () => expect((await locals()).items).toHaveLength(0));
+    } finally {
+      view.unmount();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      workspace.dispose();
+      runtime.dispose();
+      await rm(home, { recursive: true, force: true });
+    }
+  },
+);
 
 it('新增来源必须取得平台授权，取消授权不保存来源', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-source-surface-'));
