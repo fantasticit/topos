@@ -23,11 +23,12 @@ const REHYPE_PLUGINS = Object.values({
  */
 export function SkillMarkdownBody(props: {
   readonly text: string;
+  readonly imagePolicy?: 'text-only';
   readonly currentPath?: string;
   readonly files?: readonly string[];
   readonly onFile?: (file: string) => void;
 }): ReactNode {
-  const components: StreamdownProps['components'] = {
+  const components: NonNullable<StreamdownProps['components']> = {
     a: ({ href, children, ...rest }) => {
       const file = relativeFile(props.currentPath ?? '', href ?? '', props.files ?? []);
       if (file !== undefined && props.onFile !== undefined) {
@@ -47,6 +48,9 @@ export function SkillMarkdownBody(props: {
       );
     },
   };
+  if (props.imagePolicy === 'text-only') {
+    components.img = ({ alt }) => <span>{typeof alt === 'string' ? alt : '图片内容未加载'}</span>;
+  }
   return (
     <Streamdown
       className="markdown-flow"

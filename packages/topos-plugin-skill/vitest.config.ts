@@ -22,6 +22,7 @@ export default defineConfig({
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@test': path.resolve(__dirname, 'test'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

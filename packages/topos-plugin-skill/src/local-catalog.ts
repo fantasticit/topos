@@ -1,3 +1,4 @@
+import { recoverHubTransactions } from './hub-install.js';
 import path from 'node:path';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { COPY_MARKER, readResourceBytes } from './document-files.js';
@@ -5,7 +6,13 @@ import { createPresetSkills } from './assets.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { createUserSkills } from './user-skills.js';
 import { readSkillState } from './state.js';
-import { workspaceOf, assertLive, type LibraryAccess } from './library-storage.js';
+import {
+  workspaceOf,
+  assertLive,
+  exclusive,
+  libraryKey,
+  type LibraryAccess,
+} from './library-storage.js';
 import { SKILL_CATEGORIES, type CatalogItem, type SkillResourceRef } from './library-types.js';
 import { listCopyStatuses } from './copy-control.js';
 import { publishedResource } from './catalog-source.js';
@@ -72,6 +79,12 @@ export async function listLocalSkills(access: LibraryAccess, params: Record<stri
   const workspaceId =
     params.scope === 'workspace' ? requiredString(params, 'workspaceId') : undefined;
   const workspace = workspaceId === undefined ? undefined : await workspaceOf(access, workspaceId);
+  await exclusive(access, libraryKey(access, 'copy-lock.json'), async () => {
+    await recoverHubTransactions(access.runtime.layout.user(access.userId).dataDir('skills'));
+    if (workspace !== undefined) {
+      await recoverHubTransactions(path.join(workspace.scope.dir, 'skills'));
+    }
+  });
   const allLayers: {
     origin: 'builtin' | 'user' | 'workspace';
     source: ReturnType<typeof createPresetSkills>;

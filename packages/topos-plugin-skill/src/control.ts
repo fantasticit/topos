@@ -1,3 +1,4 @@
+import { HUB_METHODS, handleHubControl } from './hub-control.js';
 import { handleProposal, PROPOSAL_METHODS } from './proposal-control.js';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,7 @@ import { userSkillsDirOf } from './user-skills.js';
 import { handleSkillLibrary, SKILL_LIBRARY_METHODS } from './library-control.js';
 
 export const SKILL_CONTROL_METHODS = [
+  ...HUB_METHODS,
   ...PROPOSAL_METHODS,
   'skill.install-archive',
   'skill.install-dir',
@@ -103,6 +105,9 @@ export async function handleSkillControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (HUB_METHODS.includes(method as (typeof HUB_METHODS)[number])) {
+    return handleHubControl(context, method, params);
+  }
   if (PROPOSAL_METHODS.includes(method as (typeof PROPOSAL_METHODS)[number])) {
     return handleProposal(context, method, params);
   }

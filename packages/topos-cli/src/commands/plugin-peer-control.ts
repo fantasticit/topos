@@ -1,3 +1,8 @@
+import {
+  createPluginNetwork,
+  createPluginSecrets,
+  readNetworkGrants,
+} from '@topos/plugin-node-api/node';
 /**
  * 插件间 control 调用（G3 / U10）的 CLI 目标侧执行体（硬切 C3a 接线；G3 记的已知口子）。
  *
@@ -72,6 +77,12 @@ function contextOf(
     ...(platform.workspaceId === undefined ? {} : { workspaceId: platform.workspaceId }),
     ...(platform.environment === undefined ? {} : { environment: platform.environment }),
     signal,
+    network: createPluginNetwork({
+      hosts: platform.registry.manifestOf(target)?.network?.hosts,
+      signal,
+      authorizedHosts: () => readNetworkGrants(platform.runtime.docs, platform.userId, target.id),
+    }),
+    secrets: createPluginSecrets(platform.userId, target.id, undefined, signal),
     peerCaller,
     // 目标自己再往下调时，同样按它这一代签发。
     peers: cliPeerAccess(platform, target),

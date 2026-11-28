@@ -1,3 +1,4 @@
+import { pluginExternalPorts } from './plugin-network.js';
 import { requireBackgroundModel } from './local-model-provider.js';
 import type { PluginControlContext, PluginDataScopeHandle } from '@topos/plugin-node-api';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
@@ -36,6 +37,7 @@ export function createPluginPlatformContext(
 ): PluginControlContext {
   const platform = createPluginPlatform(host);
   return Object.freeze({
+    ...pluginExternalPorts(host, owner),
     home: host.process.home,
     pid: host.pid,
     environment: host.env,

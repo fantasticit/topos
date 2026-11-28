@@ -1,3 +1,4 @@
+import { pluginExternalPorts } from './plugin-network.js';
 import { controlModelCompletion } from './plugin-control-completion.js';
 import { createPluginProcessTasks } from './plugin-process-tasks.js';
 import { createControlModelCalls } from './plugin-model-calls.js';
@@ -209,6 +210,7 @@ function controlContextOf(
   const registry = host.pluginContributions;
   return Object.freeze({
     ...createPluginPlatformContext(host, scope, record.plugin.id),
+    ...pluginExternalPorts(host, record.plugin, signal),
     processTasks: createPluginProcessTasks(host, record.plugin, scope),
     completePrompt: controlModelCompletion(host, record, signal),
     modelCalls: createControlModelCalls(host, record, signal),

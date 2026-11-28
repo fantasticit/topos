@@ -13,9 +13,23 @@ const MAX_METADATA_BYTES = 1024 * 1024;
 class StreamReader {
   readonly #iterator: AsyncIterator<string | Buffer>;
   #remainder = Buffer.alloc(0);
+  #received = 0;
+  readonly #maximum: number;
 
-  constructor(stream: Readable) {
+  constructor(stream: Readable, maximum = Infinity) {
+    this.#maximum = maximum;
     this.#iterator = stream[Symbol.asyncIterator]();
+  }
+
+  private async next() {
+    const next = await this.#iterator.next();
+    if (next.done !== true) {
+      this.#received += Buffer.byteLength(next.value);
+      if (this.#received > this.#maximum) {
+        throw new ArchiveError('解压流超过大小限制，已停止安装。');
+      }
+    }
+    return next;
   }
 
   async read(size: number, cleanEof = false): Promise<Buffer | undefined> {
@@ -29,7 +43,7 @@ class StreamReader {
         available += take;
         continue;
       }
-      const next = await this.#iterator.next();
+      const next = await this.next();
       if (next.done === true) {
         if (cleanEof && available === 0) {
           return undefined;
@@ -56,7 +70,7 @@ class StreamReader {
   async drain(): Promise<void> {
     this.#remainder = Buffer.alloc(0);
     for (;;) {
-      const next = await this.#iterator.next();
+      const next = await this.next();
       if (next.done === true) {
         return;
       }
@@ -147,6 +161,7 @@ async function extractEntries(reader: StreamReader, destination: string, options
       throw new ArchiveError('这不是一个可读的 tar：文件头缺少 ustar 标记。');
     }
     const size = numberField(header, 124, 12);
+    counter.addBytes(size);
     const name = entryName(header, pendingName);
     const kind = typeOf(header, name);
     pendingName = undefined;
@@ -191,7 +206,11 @@ export async function extractTar(
   }
   await mkdir(destination, { recursive: true });
   try {
-    const reader = new StreamReader(stream);
+    const maximum =
+      options.maxBytes === undefined
+        ? Infinity
+        : options.maxBytes + (options.maxEntries ?? 20_000) * 1024 + 1024;
+    const reader = new StreamReader(stream, maximum);
     await extractEntries(reader, destination, options);
     await reader.drain();
   } finally {

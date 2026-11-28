@@ -1,0 +1,305 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Button, Select, Spin } from 'antd';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import type { HubFailure, HubPage, HubSkill } from '../hub-types.js';
+import type { HubInstallReceipt } from '../hub-install.js';
+import type { LibraryCall } from './library-client.js';
+import { HubSourceManager, type HubSourcesReply } from './HubSourceManager.js';
+import { HubDetail } from './HubDetail.js';
+import './skill-hub.css';
+
+import { loadHubGroups, type HubGroup as Group } from './hub-catalog-client.js';
+
+export function HubCatalog(props: {
+  readonly sourceFilter: string;
+  readonly onSourceFilter: (value: string) => void;
+  readonly hasLocalCatalog?: boolean;
+  readonly call: LibraryCall;
+  readonly client: PluginSurfaceClient;
+  readonly query: string;
+  readonly scope: string;
+  readonly workspaceId: string;
+  readonly onChanged: () => void;
+}) {
+  const [settings, setSettings] = useState<HubSourcesReply>();
+  const [groups, setGroups] = useState<readonly Group[]>([]);
+  const [installed, setInstalled] = useState<readonly HubInstallReceipt[]>([]);
+  const filter = props.sourceFilter;
+  const setFilter = props.onSourceFilter;
+  const [managing, setManaging] = useState(false);
+  const [selected, setSelected] = useState<HubSkill>();
+  const [retry, setRetry] = useState(0);
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(true);
+  const { call, query, scope, workspaceId } = props;
+  const [categoryBySource, setCategoryBySource] = useState<Record<string, string>>({});
+  const [sort, setSort] = useState('downloads');
+  const categoryKey = JSON.stringify(categoryBySource);
+  const requestKey = JSON.stringify([query, sort, categoryKey, scope, workspaceId, retry]);
+  const keyRef = useRef(requestKey);
+  keyRef.current = requestKey;
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(undefined);
+    setGroups([]);
+    const timer = setTimeout(() => {
+      void Promise.all([
+        call<HubSourcesReply>('skill.hub.sources'),
+        call<{ items: readonly HubInstallReceipt[] }>('skill.hub.installed', {
+          scope,
+          workspaceId,
+        }),
+      ])
+        .then(async ([sources, local]) => {
+          if (!active) {
+            return;
+          }
+          setSettings(sources);
+          if (
+            !['all', 'local-catalog'].includes(filter) &&
+            !sources.sources.some((one) => one.id === filter)
+          ) {
+            setFilter('all');
+          }
+          setInstalled(local.items);
+          const result = await loadHubGroups(call, sources.sources, query, sort, categoryBySource);
+          if (active) {
+            setGroups(result);
+          }
+        })
+        .catch((failure: Error) => {
+          if (active) {
+            setError(failure.message);
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setLoading(false);
+          }
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [call, query, categoryBySource, sort, scope, workspaceId, retry]);
+  const receipt = (item: HubSkill) =>
+    installed.find(
+      (one) => one.sourceId === item.sourceId && one.slug === item.slug && one.owner === item.owner,
+    );
+  const more = async (group: Group) => {
+    setGroups((rows) => rows.map((one) => (one === group ? { ...one, loading: true } : one)));
+    try {
+      const result = await call<HubPage & { error?: HubFailure }>('skill.hub.list', {
+        sourceId: group.source.id,
+        query,
+        category: categoryBySource[group.source.id] ?? 'all',
+        sort,
+        page: group.next,
+      });
+      if (keyRef.current !== requestKey) {
+        return;
+      }
+      const unique = new Map(
+        [...group.items, ...result.items].map((item) => [
+          JSON.stringify([item.owner, item.slug]),
+          item,
+        ]),
+      );
+      setGroups((rows) =>
+        rows.map((one) =>
+          one.source.id === group.source.id
+            ? {
+                ...group,
+                loading: false,
+                items: [...unique.values()],
+                next: result.next,
+                ...(result.error ? { error: result.error } : {}),
+              }
+            : one,
+        ),
+      );
+    } catch (failure) {
+      if (keyRef.current !== requestKey) {
+        return;
+      }
+      setError(failure instanceof Error ? failure.message : '下一页未能读取，请重试。');
+      setGroups((rows) =>
+        rows.map((one) => (one.source.id === group.source.id ? { ...one, loading: false } : one)),
+      );
+    }
+  };
+  return (
+    <section className="skill-hub-catalog" aria-label="在线技能源">
+      <div className="skill-hub-toolbar">
+        <Select
+          aria-label="筛选技能源"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: '全部来源' },
+            ...(props.hasLocalCatalog || filter === 'local-catalog'
+              ? [{ value: 'local-catalog', label: '随附和已导入' }]
+              : []),
+            ...(settings?.sources ?? []).map((source) => ({
+              value: source.id,
+              label: source.name,
+            })),
+          ]}
+        />
+        <Select
+          aria-label="公开目录排序"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: 'downloads', label: '下载量' },
+            { value: 'updated', label: '最近更新' },
+          ]}
+        />
+        <Button disabled={!settings} onClick={() => setManaging(true)}>
+          管理来源
+        </Button>
+      </div>
+      {error ? (
+        <Alert
+          type="error"
+          role="alert"
+          description={error}
+          action={<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>}
+        />
+      ) : null}
+      {loading ? <Spin aria-label="正在读取技能源" /> : null}
+      {!loading && groups.length === 0 && !error ? (
+        <p>尚未启用技能源。请在“管理来源”中添加或启用来源。</p>
+      ) : null}
+      {settings?.sources.some((source) => source.id === filter && !source.enabled) ? (
+        <p role="status">所选来源已停用。请在“管理来源”中启用后重试。</p>
+      ) : null}
+      {groups
+        .filter((group) => filter === 'all' || group.source.id === filter)
+        .map((group) => (
+          <section key={group.source.id} className="skill-hub-group" aria-label={group.source.name}>
+            <h3>{group.source.name}</h3>
+            <Select
+              aria-label={`${group.source.name}分类`}
+              value={categoryBySource[group.source.id] ?? 'all'}
+              onChange={(value) =>
+                setCategoryBySource((current) => ({ ...current, [group.source.id]: value }))
+              }
+              options={[
+                { value: 'all', label: '全部分类' },
+                ...(group.categories ?? []).map((one) => ({ value: one.id, label: one.label })),
+              ]}
+            />
+            {group.categoryError ? <small>来源分类暂时不可用，可继续浏览或重试。</small> : null}
+            {group.error ? (
+              <Alert
+                type="error"
+                role="alert"
+                description={
+                  <>
+                    <p>{group.error.message}</p>
+                    {group.error.retryAfter ? (
+                      <p>建议等待 {group.error.retryAfter} 秒后重试。</p>
+                    ) : null}
+                    {group.error.host ? (
+                      <Button
+                        onClick={() => {
+                          void props.client
+                            .call('network.authorize', { host: group.error!.host })
+                            .then(() => setRetry((n) => n + 1))
+                            .catch((failure: Error) => setError(failure.message));
+                        }}
+                      >
+                        授权访问 {group.error.host}
+                      </Button>
+                    ) : null}
+                  </>
+                }
+                action={<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>}
+              />
+            ) : null}
+            {!group.error && !group.items.length ? (
+              <p className="skill-hub-hint">此来源没有符合筛选条件的公开技能。</p>
+            ) : null}
+            <div className="skill-hub-grid">
+              {group.items.map((item) => {
+                const local = receipt(item);
+                return (
+                  <button
+                    type="button"
+                    className="skill-resource-card"
+                    key={JSON.stringify([item.owner, item.slug])}
+                    onClick={() => setSelected(item)}
+                  >
+                    <span className="skill-resource-heading">
+                      <strong>{item.name}</strong>
+                      <span className="skill-resource-category">{group.source.name}</span>
+                    </span>
+                    <span className="skill-resource-description">
+                      {item.summary || '打开说明，阅读技能内容与附带文件。'}
+                    </span>
+                    <span className="skill-resource-meta">
+                      {item.downloads === undefined ? null : (
+                        <span>{item.downloads.toLocaleString()} 次下载</span>
+                      )}
+                      {item.installs === undefined ? null : (
+                        <span>{item.installs.toLocaleString()} 次安装</span>
+                      )}
+                      {item.version ? <span>{item.version}</span> : null}
+                      <span>{installationLabel(item, local)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {group.next ? (
+              <Button loading={group.loading === true} onClick={() => void more(group)}>
+                加载更多
+              </Button>
+            ) : null}
+          </section>
+        ))}
+      {managing && settings ? (
+        <HubSourceManager
+          settings={settings}
+          call={call}
+          client={props.client}
+          onClose={() => setManaging(false)}
+          onSaved={() => {
+            setFilter('all');
+            setRetry((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {selected ? (
+        <HubDetail
+          key={JSON.stringify(selected)}
+          item={selected}
+          sourceName={
+            settings?.sources.find((source) => source.id === selected.sourceId)?.name ?? ''
+          }
+          call={call}
+          client={props.client}
+          scope={scope}
+          workspaceId={workspaceId}
+          installed={receipt(selected)}
+          onClose={() => setSelected(undefined)}
+          onChanged={() => {
+            setSelected(undefined);
+            setRetry((n) => n + 1);
+            props.onChanged();
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function installationLabel(item: HubSkill, local: HubInstallReceipt | undefined): string {
+  if (!local) {
+    return '阅读并安装';
+  }
+  return item.version && local.version !== item.version ? '有更新' : '已安装';
+}

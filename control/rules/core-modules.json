@@ -1,6 +1,57 @@
 {
   "vitest": [
     {
+      "sources": ["packages/topos-app/src/app/routing/plugin-surface-request.ts"],
+      "workspace": "@topos/app",
+      "tests": ["test/app/routing/plugin-network-authorization.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-skill/src/surface/SkillCatalogCards.tsx",
+        "packages/topos-plugin-skill/src/surface/HubCatalog.tsx",
+        "packages/topos-plugin-skill/src/surface/HubDetail.tsx",
+        "packages/topos-plugin-skill/src/surface/HubSourceManager.tsx",
+        "packages/topos-plugin-skill/src/surface/hub-catalog-client.ts"
+      ],
+      "workspace": "@topos/plugin-skill",
+      "tests": ["test/surface/hub-workflow.test.tsx"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-node-api/src/network.ts",
+        "packages/topos-plugin-node-api/src/node/network.ts",
+        "packages/topos-plugin-node-api/src/node/network-grants.ts",
+        "packages/topos-plugin-node-api/src/node/secrets.ts",
+        "packages/topos-plugin-node-api/src/node/system-secrets.ts"
+      ],
+      "workspace": "@topos/plugin-node-api",
+      "tests": ["test/node/network.test.ts", "test/node/secrets.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-host/src/plugin-network.ts"],
+      "workspace": "@topos/host",
+      "tests": ["test/plugin-network.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-plugin-skill/src/hub-adapter.ts",
+        "packages/topos-plugin-skill/src/hub-control.ts",
+        "packages/topos-plugin-skill/src/hub-http.ts",
+        "packages/topos-plugin-skill/src/hub-install.ts",
+        "packages/topos-plugin-skill/src/hub-preview.ts",
+        "packages/topos-plugin-skill/src/hub-sources.ts",
+        "packages/topos-plugin-skill/src/hub-types.ts",
+        "packages/topos-plugin-skill/src/hub-validation.ts"
+      ],
+      "workspace": "@topos/plugin-skill",
+      "tests": ["test/hub.test.ts", "test/hub-adapter.test.ts", "test/hub-validation.test.ts"]
+    },
+    {
+      "sources": ["packages/topos-plugin-contract/src/network-declaration.ts"],
+      "workspace": "@topos/plugin-contract",
+      "tests": ["test/manifest.test.ts"]
+    },
+    {
       "sources": [
         "packages/topos-app/src/app/onboarding/AppOnboarding.tsx",
         "packages/topos-app/src/app/composition/TaskWorkspaceServices.tsx",

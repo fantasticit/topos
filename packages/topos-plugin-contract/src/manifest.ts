@@ -1,4 +1,5 @@
 import { catalogsOf } from './catalog-declaration.js';
+import { networkOf } from './network-declaration.js';
 import {
   type PluginCapabilityDeclaration,
   type PluginCliCommandDeclaration,
@@ -21,6 +22,8 @@ import {
   fail,
   memberOf,
   objectOf,
+  openObject,
+  extensionsOf,
   packagePathOf,
   rejectUnknown,
   stringOf,
@@ -35,6 +38,7 @@ import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
 const DECLARATION_KEYS = [
+  'network',
   'protocol',
   'runtime',
   'migration',
@@ -463,10 +467,6 @@ function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaratio
   });
 }
 
-function openObject(value: unknown, name: string): Readonly<Record<string, unknown>> | undefined {
-  return value === undefined ? undefined : Object.freeze({ ...objectOf(value, name) });
-}
-
 /** 解析 package.json 文本；解析阶段不读取文件，也不执行任何插件入口。 */
 export function parseToposPluginManifest(text: string): ToposPluginManifest {
   let parsed: unknown;
@@ -484,11 +484,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const runtime = objectOf(raw.runtime, 'toposPlugin.runtime');
   rejectUnknown(runtime, ['entry', 'nativeCapabilities'], 'toposPlugin.runtime');
   const annotations = openObject(raw.annotations, 'toposPlugin.annotations');
-  const extensions = openObject(raw.extensions, 'toposPlugin.extensions');
-  if (extensions !== undefined) {
-    rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
-  }
-  const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
+  const extensions = extensionsOf(raw.extensions);
   const protocol = protocolOf(raw.protocol);
   const declares = contributionsOf(raw.declares);
   assertProtocolCoversDeclares(protocol, declares);
@@ -498,6 +494,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol,
+    ...(raw.network === undefined ? {} : { network: networkOf(raw.network, protocol) }),
     runtime: Object.freeze({
       entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
       ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
@@ -506,8 +503,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares,
     ...(annotations === undefined ? {} : { annotations }),
-    ...(extensions === undefined
-      ? {}
-      : { extensions: Object.freeze(metadata === undefined ? {} : { metadata }) }),
+    ...(extensions === undefined ? {} : { extensions }),
   });
 }

@@ -433,6 +433,7 @@ export interface PluginSessionPresentation {
 }
 
 export interface ToposPluginManifest {
+  readonly network?: { readonly hosts: readonly string[] } | undefined;
   readonly id: string;
   readonly version: string;
   readonly protocol: PluginProtocolVersion;

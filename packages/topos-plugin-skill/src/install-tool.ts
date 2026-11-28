@@ -45,9 +45,9 @@
  *
  * ## 一处如实的局限
  *
- * 出网限制的后端今天不存在（`plugin/index.ts` 顶部记着同一件事），因此这个工具
- * 能访问哪些地址取决于这台机器的网络本身，运行时管不住。用户那一次点头是**唯一**
- * 的闸门，所以它必须问得足够具体。
+ * 此工具的 git 克隆路径尚未接入宿主的受限 HTTP 端口，地址范围仍取决于主机网络。
+ * 公开目录的浏览和下载已走受限端口，但不能据此声称 git 传输也受同样的域名限制。
+ * 用户当次确认仍是 git 安装的授权闸门，必须说明具体来源。
  */
 import type { InputRequest, InputResponder } from '@topos/core';
 import { guardWriteMode } from '@topos/core/tool-guard';
