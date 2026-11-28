@@ -1,6 +1,6 @@
+import { catalogsOf } from './catalog-declaration.js';
 import {
   type PluginCapabilityDeclaration,
-  type PluginCatalogDeclaration,
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
@@ -28,6 +28,7 @@ import {
 import { parseDeferredDeclarations } from './deferred-declaration.js';
 import { parseInternalTermsDeclarations } from './internal-terms-declaration.js';
 import { storageDeclarationsOf } from './storage-maintenance-declaration.js';
+import { modelProviderDeclarations } from './model-provider-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -57,6 +58,7 @@ const CAPABILITY_KEYS = [
   'pinnedReason',
 ] as const;
 const CONTRIBUTION_KEYS = [
+  'modelProviders',
   'tools',
   'prompts',
   'controls',
@@ -95,7 +97,6 @@ const CONTRIBUTION_KEYS = [
   'deferred',
 ] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
-const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_KEYS = ['id'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
 
@@ -294,6 +295,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
 
 function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionDeclarations {
   return Object.freeze({
+    ...modelProviderDeclarations(raw),
     tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
@@ -448,27 +450,6 @@ function expertPackageMigrationsOf(
     return fail(`${name} 的 id 不得重复。`);
   }
   return Object.freeze(migrations);
-}
-
-function catalogsOf(value: unknown): readonly PluginCatalogDeclaration[] {
-  if (value === undefined) {
-    return Object.freeze([]);
-  }
-  const catalogs = arrayOf(value, 'toposPlugin.declares.catalogs').map((item, index) => {
-    const name = `toposPlugin.declares.catalogs[${index}]`;
-    const raw = objectOf(item, name);
-    rejectUnknown(raw, CATALOG_KEYS, name);
-    return Object.freeze({
-      id: stringOf(raw.id, `${name}.id`),
-      ...(raw.projectionTarget === undefined
-        ? {}
-        : { projectionTarget: stringOf(raw.projectionTarget, `${name}.projectionTarget`) }),
-    });
-  });
-  if (new Set(catalogs.map(({ id }) => id)).size !== catalogs.length) {
-    return fail('toposPlugin.declares.catalogs 的 id 不得重复。');
-  }
-  return Object.freeze(catalogs);
 }
 
 function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaration {

@@ -195,6 +195,13 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
      * 绑定表这一行同时是**旧配置的归一点**，而这里是全仓唯一一处把 JSON 变成
      * `ModelProfileDoc` 的地方：放在这里，每一个消费者都不必知道曾经有过旧字段。
      */
+    ...(Array.isArray(raw.providerMigrations)
+      ? {
+          providerMigrations: raw.providerMigrations.filter(
+            (one): one is string => typeof one === 'string',
+          ),
+        }
+      : {}),
     bindings: bindingsOf(raw.bindings),
     channels: Array.isArray(raw.channels) ? raw.channels.filter(isRecordWithId<ModelChannel>) : [],
     profiles: Array.isArray(raw.profiles)

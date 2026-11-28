@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react';
+import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
+import type { ModelProviderDeclaration } from '@topos/plugin-contract';
+import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
+import { errorMessage, objectOf, type ModelAction } from '../model/model-management.js';
+import { ProviderEditor } from './provider-editor.js';
+import styles from './model-management.module.css';
+
+export interface ContributedProvider extends ModelProviderDeclaration {
+  readonly available: boolean;
+}
+export interface DetectedProvider {
+  readonly kind: string;
+  readonly displayName: string;
+  readonly baseUrl: string;
+}
+export function useContributedProviders(run: ModelAction | undefined, visible: boolean) {
+  const [providers, setProviders] = useState<readonly ContributedProvider[]>([]);
+  const [detected, setDetected] = useState<readonly DetectedProvider[]>([]);
+  useEffect(() => {
+    if (!run || !visible) {
+      return;
+    }
+    let live = true;
+    void run('model.provider.list', {}).then(
+      async (raw) => {
+        if (!live || !Array.isArray(raw)) {
+          return;
+        }
+        const items = raw as ContributedProvider[];
+        setProviders(items);
+        const results = await Promise.all(
+          items
+            .filter((one) => one.local && one.available && one.defaultBaseUrl)
+            .map(async (one) => {
+              try {
+                const result = objectOf(
+                  await run('model.provider.probe', {
+                    kind: one.kind,
+                    baseUrl: one.defaultBaseUrl,
+                  }),
+                );
+                return result.connected === true
+                  ? [
+                      {
+                        kind: one.kind,
+                        displayName: one.displayName,
+                        baseUrl: String(result.baseUrl),
+                      },
+                    ]
+                  : [];
+              } catch {
+                return [];
+              }
+            }),
+        );
+        if (live) {
+          setDetected(results.flat());
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [run, visible]);
+  return { providers, detected };
+}
+
+export function ProviderAddDialog(props: {
+  providers: readonly ContributedProvider[];
+  channels: readonly ListedModelChannel[];
+  initialKind?: string | undefined;
+  run: ModelAction;
+  onClose(): void;
+  onSaved(id: string): void;
+}) {
+  const { run } = props;
+  const [kind, setKind] = useState(props.initialKind ?? '');
+  const [api, setApi] = useState(false);
+  const provider = props.providers.find((one) => one.kind === kind);
+  const [baseUrl, setBaseUrl] = useState(provider?.defaultBaseUrl ?? '');
+  const [status, setStatus] = useState<'idle' | 'checking' | 'connected' | 'failed'>('idle');
+  const [error, setError] = useState('');
+  const [probeRevision, setProbeRevision] = useState(0);
+  const [credentials, setCredentials] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!provider || !baseUrl) {
+      return;
+    }
+    let live = true;
+    setStatus('checking');
+    void run('model.provider.probe', { kind: provider.kind, baseUrl }).then(
+      (raw) => {
+        if (live) {
+          setStatus(objectOf(raw).connected === true ? 'connected' : 'failed');
+        }
+      },
+      () => {
+        if (live) {
+          setStatus('failed');
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [provider, baseUrl, run, probeRevision]);
+  if (api) {
+    return (
+      <ProviderEditor
+        excludedProviderIds={props.providers.map((one) => one.kind)}
+        channels={props.channels}
+        onClose={props.onClose}
+        onSaved={props.onSaved}
+        onSave={(draft) => props.run('model.channel.upsert', draft)}
+      />
+    );
+  }
+  return (
+    <EditorDialog
+      open
+      title="添加供应商"
+      submitLabel="添加供应商"
+      onClose={props.onClose}
+      disabled={!provider || !baseUrl.trim() || status !== 'connected'}
+      onSubmit={async () => {
+        setError('');
+        try {
+          const result = objectOf(
+            await props.run('model.provider.add', { kind, baseUrl, credentials }),
+          );
+          props.onSaved(String(result.id));
+        } catch (cause) {
+          setError(errorMessage(cause));
+          throw cause;
+        }
+      }}
+    >
+      <div className={styles.form}>
+        <SelectField
+          label="供应商"
+          value={kind}
+          onChange={(event) => {
+            const chosen = props.providers.find((one) => one.kind === event.target.value);
+            setKind(event.target.value);
+            setBaseUrl(chosen?.defaultBaseUrl ?? '');
+            setCredentials({});
+          }}
+        >
+          <option value="">请选择供应商</option>
+          {props.providers
+            .filter((one) => one.available)
+            .map((one) => (
+              <option key={one.kind} value={one.kind}>
+                {one.displayName}
+              </option>
+            ))}
+        </SelectField>
+        {provider ? (
+          <>
+            <TextField
+              label="服务地址"
+              value={baseUrl}
+              onChange={(event) => setBaseUrl(event.target.value)}
+            />
+            <p role="status">
+              {
+                {
+                  idle: '填写服务地址后检测连接。',
+                  checking: '正在检测连接…',
+                  connected: '已连接，添加后即可选择已安装模型。',
+                  failed: '无法连接，请确认服务已启动并检查地址。',
+                }[status]
+              }
+            </p>
+            {status === 'failed' ? (
+              <ActionButton onClick={() => setProbeRevision((value) => value + 1)}>
+                重新检测
+              </ActionButton>
+            ) : null}
+            {provider.fields?.map((field) => (
+              <TextField
+                key={field.key}
+                label={field.label}
+                type={field.secret ? 'password' : 'text'}
+                value={credentials[field.key] ?? ''}
+                onChange={(event) =>
+                  setCredentials({ ...credentials, [field.key]: event.target.value })
+                }
+              />
+            ))}
+          </>
+        ) : null}
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : null}
+        <ActionButton onClick={() => setApi(true)}>添加 API 供应商</ActionButton>
+      </div>
+    </EditorDialog>
+  );
+}

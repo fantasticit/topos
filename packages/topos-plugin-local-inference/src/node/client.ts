@@ -94,6 +94,18 @@ export class InferenceClient {
     }
     return result.models;
   }
+  async describe(model: string, signal?: AbortSignal) {
+    modelName(model);
+    return this.json(
+      '/api/show',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model }),
+      },
+      signal,
+    );
+  }
   async remove(model: string, signal?: AbortSignal) {
     modelName(model);
     const running = await this.json('/api/ps', {}, signal);

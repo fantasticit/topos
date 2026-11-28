@@ -2,24 +2,18 @@ import { readFile } from 'node:fs/promises';
 import { expect, it, vi } from 'vitest';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import plugin from '@/plugin.js';
-it('清单设置贡献与真实组合根注册一致，入口导出可供宿主装载', async () => {
+it('供应商贡献的全部操作从真实组合根注册，不再注册独立设置区', async () => {
   const manifest = JSON.parse(
     await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
   );
-  const declared = manifest.toposPlugin.declares.surfaces[0];
   const register = vi.fn();
   await plugin.activate({ register } as unknown as PluginRegistrar);
-  expect(register).toHaveBeenCalledWith(
-    'surface',
-    declared.id,
-    expect.objectContaining({
-      entry: declared.entry,
-      export: 'mountPluginSurface',
-      definition: expect.objectContaining({
-        id: declared.id,
-        slot: declared.slot,
-        layout: declared.layout,
-      }),
-    }),
-  );
+  expect(register.mock.calls.filter(([kind]) => kind === 'surface')).toHaveLength(0);
+  for (const method of manifest.toposPlugin.declares.controls) {
+    expect(register).toHaveBeenCalledWith(
+      'control',
+      method,
+      expect.objectContaining({ methods: expect.arrayContaining([method]) }),
+    );
+  }
 });

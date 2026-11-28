@@ -21,7 +21,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts --mode embedded",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "test": "vitest run"
@@ -67,22 +67,7 @@
     "declares": {
       "tools": [],
       "prompts": [],
-      "surfaces": [
-        {
-          "id": "local-inference-settings",
-          "title": "本机模型服务管理",
-          "icon": "cube",
-          "slot": "settings",
-          "layout": "panel",
-          "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded",
-          "lifecycle": "runtime",
-          "settingsPlacement": "pane",
-          "settingsGroup": "model",
-          "settingsOrder": 70,
-          "description": "管理本机模型服务、模型文件与运行状态。"
-        }
-      ],
+      "surfaces": [],
       "appActions": [],
       "events": [],
       "interceptors": [],
@@ -97,13 +82,36 @@
         "inference.pull",
         "inference.status",
         "inference.cancel",
-        "inference.remove"
+        "inference.remove",
+        "provider.detect",
+        "provider.listModels",
+        "provider.pullModel",
+        "provider.status",
+        "provider.cancel",
+        "provider.removeModel"
       ],
       "storage": [
         {
           "scope": "user",
           "purpose": "本地推理",
           "dataDir": "local-inference"
+        }
+      ],
+      "modelProviders": [
+        {
+          "kind": "ollama",
+          "displayName": "Ollama（本机）",
+          "icon": "box",
+          "defaultBaseUrl": "http://127.0.0.1:11434",
+          "local": true,
+          "controls": {
+            "detect": "provider.detect",
+            "listModels": "provider.listModels",
+            "pullModel": "provider.pullModel",
+            "status": "provider.status",
+            "cancel": "provider.cancel",
+            "removeModel": "provider.removeModel"
+          }
         }
       ]
     }

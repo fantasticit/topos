@@ -48,7 +48,7 @@ function jobsOf(context: PluginControlContext): Map<string, Job> {
   }
   return jobs;
 }
-async function configOf(context: PluginControlContext): Promise<Config> {
+export async function configOf(context: PluginControlContext): Promise<Config> {
   const { runtime, key } = scope(context);
   const raw = await runtime.docs.read(key);
   if (raw === null) {
