@@ -115,7 +115,9 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           </SettingsRow>
         </SettingsGroup>
       ))}
-      {port.models.length > 0 ? <ModelFavoritesSection /> : null}
+      {port.models.length > 0 || props.section === 'favorites' ? (
+        <ModelFavoritesSection readOnly={port.models.length === 0} />
+      ) : null}
     </div>
   );
 }

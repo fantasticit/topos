@@ -1,5 +1,5 @@
 import styles from './app-settings.module.css';
-import { PluginCatalogIcon } from '@/features/capabilities/ui/PluginCatalogIcon.js';
+import { PluginCatalogIcon } from '@/features/capabilities/index.js';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import {
   pluginSettingsPanesOf,

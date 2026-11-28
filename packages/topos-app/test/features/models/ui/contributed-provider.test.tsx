@@ -137,13 +137,13 @@ it('供应商选择接入同一密钥表单，并把实际输入交给来源保�
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'OpenAI' }));
   await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '来源名称' })),
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '供应商名称' })),
   );
   const address = screen.getByRole('textbox', { name: '服务地址' }) as HTMLInputElement;
   await user.clear(address);
   await user.type(address, 'http://127.0.0.1:9010/v1');
   await user.type(screen.getByLabelText('API 密钥'), 'private-test-key');
-  await user.click(screen.getByRole('button', { name: '保存来源' }));
+  await user.click(screen.getByRole('button', { name: '保存供应商' }));
   await waitFor(() => expect(saved).toHaveBeenCalledWith('api-source'));
   expect(run).toHaveBeenCalledWith(
     'model.channel.upsert',

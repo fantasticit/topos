@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { settingsTargetOf, settingsSearchSection } from '@/app/composition/settings-target.js';
@@ -80,5 +80,54 @@ it.each(['title-generation', 'favorites'])(
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('data-settings-section')).toBe(section),
     );
+    if (section === 'favorites') {
+      const target = view.container.querySelector<HTMLElement>(
+        '[data-settings-section="favorites"]',
+      )!;
+      const picker = await within(target).findByLabelText('选择模型');
+      expect(picker.hasAttribute('disabled')).toBe(true);
+      const add = within(target).getByRole('button', { name: /收\s*藏/ });
+      expect(add.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(add);
+      expect(run.mock.calls.some(([method]) => method === 'model.favorites.save')).toBe(false);
+    }
   },
 );
+
+it('无模型的收藏深链仍读取已有收藏，禁用编辑与移除', async () => {
+  const read = vi.fn(async (method: string) =>
+    method === 'model.favorites.list'
+      ? {
+          revision: 3,
+          items: [
+            {
+              profileId: 'saved',
+              sourceKey: 'source',
+              modelId: 'saved-model',
+              parameters: {},
+              availability: 'missing',
+            },
+          ],
+        }
+      : run(method),
+  );
+  const view = render(
+    <AppSettings
+      initialPane="model"
+      initialSection="favorites"
+      onModelAction={read}
+      dispatch={vi.fn()}
+    />,
+  );
+  const remove = await view.findByRole('button', { name: /移\s*除/ });
+  const target = view.container.querySelector<HTMLElement>('[data-settings-section="favorites"]')!;
+  expect(document.activeElement).toBe(target);
+  expect(remove.hasAttribute('disabled')).toBe(true);
+  expect(
+    within(target)
+      .getByRole('button', { name: /参\s*数/ })
+      .hasAttribute('disabled'),
+  ).toBe(true);
+  fireEvent.click(remove);
+  expect(read.mock.calls.some(([method]) => method === 'model.favorites.save')).toBe(false);
+});

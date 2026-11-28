@@ -20,7 +20,7 @@ interface Favorites {
   revision: number;
   items: Favorite[];
 }
-export function ModelFavoritesSection() {
+export function ModelFavoritesSection({ readOnly = false }: { readonly readOnly?: boolean }) {
   const { run, models } = useModelSettingsPort();
   const [data, setData] = useState<Favorites>();
   const [revision, setRevision] = useState(0);
@@ -54,7 +54,7 @@ export function ModelFavoritesSection() {
     };
   }, [run, revision]);
   const save = async (profileId: string, parameters: Record<string, number>, remove = false) => {
-    if (!run || !data || busy) {
+    if (!run || !data || busy || readOnly) {
       return;
     }
     setBusy(true);
@@ -81,6 +81,7 @@ export function ModelFavoritesSection() {
       title="收藏模型"
       description="收藏绑定当前模型与来源。参数保存在本机，暂不自动应用到对话。"
     >
+      {readOnly ? <p role="status">当前没有可用模型，已有收藏保留，仅可查看。</p> : null}
       {!run ? <p role="status">尚未连接后台服务。</p> : null}
       {run && !data && !error ? <p role="status">正在读取收藏…</p> : null}
       {error ? (
@@ -96,6 +97,7 @@ export function ModelFavoritesSection() {
           <SettingsRow title="添加收藏">
             <SelectField
               label="选择模型"
+              disabled={readOnly || busy}
               value={selected}
               onChange={(event) => setSelected(event.target.value)}
             >
@@ -107,7 +109,7 @@ export function ModelFavoritesSection() {
               ))}
             </SelectField>
             <ActionButton
-              disabled={busy || !selected}
+              disabled={readOnly || busy || !selected}
               onClick={() =>
                 void save(
                   selected,
@@ -139,11 +141,14 @@ export function ModelFavoritesSection() {
                     : '原来源或模型已不可用。收藏保留，未自动绑定其他来源。'
                 }
               >
-                <ActionButton disabled={busy || !configured} onClick={() => setEditing(one)}>
+                <ActionButton
+                  disabled={readOnly || busy || !configured}
+                  onClick={() => setEditing(one)}
+                >
                   参数
                 </ActionButton>
                 <ActionButton
-                  disabled={busy}
+                  disabled={readOnly || busy}
                   onClick={() => void save(one.profileId, {}, true).catch(() => undefined)}
                 >
                   移除
@@ -153,7 +158,7 @@ export function ModelFavoritesSection() {
           })}
         </>
       ) : null}
-      {editing ? (
+      {editing && !readOnly ? (
         <EditorDialog
           open
           title="收藏参数"
