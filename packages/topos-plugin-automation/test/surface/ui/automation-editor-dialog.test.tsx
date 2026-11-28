@@ -142,11 +142,16 @@ it('无模型时从执行方式切换本机脚本，保存真实脚本字段而�
   fireEvent.change(screen.getByRole('textbox', { name: '脚本参数' }), {
     target: { value: 'two words\n--verify' },
   });
+  const time = screen.getByRole('textbox', { name: '执行时刻' });
+  fireEvent.change(time, { target: { value: '17:45' } });
+  fireEvent.keyDown(time, { key: 'Enter', code: 'Enter' });
+  fireEvent.blur(time);
   fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(submit).toHaveBeenCalledOnce();
   expect(submit.mock.calls[0]?.[0]).toMatchObject({
     workspaceId: 'w',
+    trigger: { kind: 'calendar', at: { hour: 17, minute: 45 } },
     execution: {
       kind: 'script',
       script: {

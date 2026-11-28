@@ -77,8 +77,8 @@ export function InstalledPluginCard(props: {
         <CardAction
           block={block}
           enabled={enabled}
-          needsConnection={needsConnection}
-          needsConfig={needsConfig}
+          needsConnection={needsConnection && connection.value?.state !== 'needs-config'}
+          needsConfig={needsConfig || connection.value?.state === 'needs-config'}
           capabilities={props.capabilities}
           onDetail={props.onDetail}
           onSetEnabled={props.onSetEnabled === undefined ? undefined : setEnabled}

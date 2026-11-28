@@ -1,0 +1,11 @@
+diff --git a/packages/topos-ui/src/shared/ui/CollectionSearch.tsx b/packages/topos-ui/src/shared/ui/CollectionSearch.tsx
+--- a/packages/topos-ui/src/shared/ui/CollectionSearch.tsx
++++ b/packages/topos-ui/src/shared/ui/CollectionSearch.tsx
+@@ -82,6 +82,7 @@ export function CollectionSearch(props: {
+           ref={field}
+           id={id}
+           aria-label={props.label}
++          placeholder={props.label}
+           type="search"
+           value={props.query}
+           prefix={props.presentation === 'expandable' ? undefined : <MagnifyingGlass size={16} />}

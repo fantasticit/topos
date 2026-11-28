@@ -133,7 +133,7 @@ export function SkillCatalogPage(props: {
       {navigation.failed ? <p role="alert">插件集合暂时无法打开，请重试或使用侧栏入口。</p> : null}
       <CollectionShell
         title="技能"
-        headingPresentation="introduction"
+        headingPresentation="hidden"
         description="管理已安装的技能，或从公开来源发现更多技能。"
         frame="catalog"
         searchPresentation="field"

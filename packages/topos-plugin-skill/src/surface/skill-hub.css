@@ -15,6 +15,15 @@
 .skill-hub-toolbar {
   justify-content: flex-start;
 }
+.skill-hub-toolbar > .ant-segmented {
+  flex: 1 0 100%;
+}
+.skill-hub-read-action {
+  margin-inline-start: auto;
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .skill-hub-toolbar .ant-select {
   min-width: 180px;
 }

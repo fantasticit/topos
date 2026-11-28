@@ -138,15 +138,7 @@ export function AutomationPane(props: PaneProps) {
               presentation="expandable"
             />
           )}
-          <ActionButton
-            emphasis="primary"
-            className={styles.primaryAction!}
-            icon={<Plus size={14} strokeWidth={2.5} />}
-            data-automation-new
-            onClick={beginCreate}
-          >
-            新建自动化
-          </ActionButton>
+          <NewAutomationButton onClick={beginCreate} />
         </div>
       </header>
       {port.error ? (
@@ -161,15 +153,7 @@ export function AutomationPane(props: PaneProps) {
           <Timer size={28} strokeWidth={1.5} />
           <h2>{query ? '没有符合条件的结果' : '暂无自动化'}</h2>
           <p>{query ? '请调整搜索条件后重试。' : '设置任务内容和执行时间，按计划自动运行。'}</p>
-          <ActionButton
-            emphasis="primary"
-            className={styles.primaryAction!}
-            data-automation-new
-            icon={<Plus size={14} strokeWidth={2.5} />}
-            onClick={beginCreate}
-          >
-            新建自动化
-          </ActionButton>
+          <NewAutomationButton onClick={beginCreate} />
         </div>
       ) : (
         <div className={styles.split} data-detail-open={selected !== undefined}>
@@ -265,6 +249,19 @@ export function AutomationPane(props: PaneProps) {
         />
       )}
     </div>
+  );
+}
+function NewAutomationButton({ onClick }: { onClick: () => void }) {
+  return (
+    <ActionButton
+      emphasis="primary"
+      className={styles.primaryAction!}
+      icon={<Plus size={14} strokeWidth={2.5} />}
+      data-automation-new
+      onClick={onClick}
+    >
+      新建自动化
+    </ActionButton>
   );
 }
 export function AutomationRoute(props: PaneProps & { readonly route: string }) {
@@ -436,7 +433,7 @@ function RunHistory({
           <div key={`${run.taskId}:${run.windowKey}`} data-automation-run-status={run.status}>
             <div>
               <strong>{run.taskName}</strong>
-              <p>{new Date(run.at).toLocaleString()}</p>
+              <p>{new Date(run.at).toLocaleString('zh-CN', { hour12: false })}</p>
             </div>
             <span>{runStatusLabelOf(run.status)}</span>
             {run.target && onOpen ? (

@@ -225,7 +225,7 @@
 
 .railTitle {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 650;
 }
 
@@ -566,18 +566,6 @@
   font-size: var(--fs-xs);
 }
 
-/* 时:分。两个数字摆在一个冒号两边，读起来就是钟面上的那个时刻。 */
-.clock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.clockPart {
-  width: 68px;
-  text-align: center;
-}
-
 .help {
   margin-inline-start: 6px;
   border: none;
@@ -605,4 +593,9 @@
 .selectorsOnly [data-composer-model] {
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
+}
+
+.time {
+  width: 160px;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,5 +1,6 @@
 import {
   FileImage,
+  Mail,
   MessagesSquare,
   BotMessageSquare,
   SquareTerminal,
@@ -43,6 +44,7 @@ import {
 
 const SYMBOLS: Readonly<Record<string, Icon>> = {
   'file-image': FileImage,
+  mail: Mail,
   'messages-square': MessagesSquare,
   'bot-message-square': BotMessageSquare,
   'square-terminal': SquareTerminal,

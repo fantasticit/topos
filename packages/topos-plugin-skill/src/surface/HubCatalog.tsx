@@ -280,7 +280,6 @@ export function HubCatalog(props: {
                   >
                     <span className="skill-resource-heading">
                       <strong>{item.name}</strong>
-                      <span className="skill-resource-category">{group.source.name}</span>
                     </span>
                     <span className="skill-resource-description">
                       {item.summary || '打开说明，阅读技能内容与附带文件。'}
@@ -294,7 +293,9 @@ export function HubCatalog(props: {
                         <span>{item.installs.toLocaleString()} 次安装</span>
                       )}
                       {item.version ? <span>{item.version}</span> : null}
-                      <span>{installationLabel(item, local)}</span>
+                      <span className="skill-hub-read-action">
+                        {installationLabel(item, local)} →
+                      </span>
                     </span>
                   </button>
                 );

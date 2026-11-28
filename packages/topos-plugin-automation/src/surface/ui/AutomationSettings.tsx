@@ -13,6 +13,7 @@ import {
 } from '../model/automation-draft.js';
 import { defaultTimeZones } from '../model/automation-time.js';
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
+import { timeZoneLabel } from './time-zone-label.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
 import { ConnectorDeliveryField } from './ConnectorDeliveryField.js';
 import styles from './automation-editor.module.css';
@@ -339,7 +340,7 @@ function TimeZoneField(props: {
   return (
     <AutomationField
       label="时区"
-      hint="周期与单次两档的时刻都按这个时区解释，与运行这条任务的机器所在时区无关。"
+      hint="按所选时区执行，括号内为当前时差；夏令时会自动调整。"
       issue={props.issue}
     >
       <Select
@@ -347,7 +348,8 @@ function TimeZoneField(props: {
         showSearch
         placeholder="选择一个时区"
         value={current === '' ? undefined : current}
-        options={zones.map((zone) => ({ value: zone, label: zone }))}
+        optionFilterProp="label"
+        options={zones.map((zone) => ({ value: zone, label: timeZoneLabel(zone) }))}
         onChange={(next: string | undefined) => {
           props.patch({ timeZone: next ?? '' });
         }}

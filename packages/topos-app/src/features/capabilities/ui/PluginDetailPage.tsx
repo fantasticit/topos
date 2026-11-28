@@ -1,3 +1,4 @@
+import { PluginDeclarations } from './PluginDeclarations.js';
 import { PluginConnection } from './PluginConnection.js';
 import { PluginDetailActions } from './PluginDetailActions.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -122,7 +123,12 @@ export function PluginDetailPage(props: {
         />
       ) : null}
       {tab === 'permissions' ? (
-        <p role="status">当前仅能查看清单声明，无法读取完整授权详情。安装不会自动批准运行权限。</p>
+        <>
+          <p role="status">
+            当前仅能查看清单声明，无法读取完整授权详情。安装不会自动批准运行权限。
+          </p>
+          <PluginDeclarations value={detail.contributions} />
+        </>
       ) : null}
       {tab === 'introduction' ? (
         <>
