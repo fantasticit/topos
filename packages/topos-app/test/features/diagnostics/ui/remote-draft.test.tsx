@@ -41,7 +41,7 @@ it('保留编辑起点修订，保存冲突不关闭、不清空选择', async (
   const view = render(renderAt(1));
   fireEvent.click(screen.getByRole('checkbox', { name: '本机来源' }));
   view.rerender(renderAt(2));
-  fireEvent.click(screen.getByRole('button', { name: '保存本机草稿' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存本机配置' }));
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('external.drafts.remote.save', {
       revision: 1,
@@ -95,7 +95,7 @@ it('任务目录重新排序不会把已编辑草稿保存给另一条任务', a
   );
   const view = render(at(false));
   view.rerender(at(true));
-  fireEvent.click(screen.getByRole('button', { name: '保存本机草稿' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存本机配置' }));
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith(
       'external.drafts.task.save',

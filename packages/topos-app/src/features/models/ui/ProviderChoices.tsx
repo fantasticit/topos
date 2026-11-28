@@ -1,7 +1,7 @@
 import { ActionButton } from '@topos/ui/v6.js';
 import { Plug } from 'lucide-react';
 import { presetProviders, providerShortName } from '../model/model-providers.js';
-import type { ContributedProvider } from './contributed-providers.js';
+import type { ContributedProvider } from '../model/contributed-provider.js';
 import { ProviderLogo } from './ProviderLogo.js';
 import styles from './model-management.module.css';
 export function ProviderChoices(props: {

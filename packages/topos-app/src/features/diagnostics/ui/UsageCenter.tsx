@@ -1,4 +1,3 @@
-import { ProviderSourceLogo } from '@/features/models/index.js';
 import { UsageHistoryOverview } from './UsageHistoryOverview.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { useState } from 'react';
@@ -318,6 +317,7 @@ function UsageTable({
   rows: UsageHistoryRow[];
   onDetail(row: UsageHistoryRow): void;
 }) {
+  const access = useSystemSettings();
   return (
     <table className={styles.table}>
       <thead>
@@ -343,11 +343,7 @@ function UsageTable({
             <td className={styles.optional}>
               {row.model || '模型未知'}
               <p className={styles.hint}>
-                <ProviderSourceLogo
-                  sourceKey={row.source.key}
-                  name={row.source.title ?? undefined}
-                  size={16}
-                />{' '}
+                {access.renderSourceIcon?.(row.source.key, row.source.title ?? undefined)}{' '}
                 {row.source.title || '来源未知'}
               </p>
             </td>
@@ -383,11 +379,7 @@ function UsageDetail({ row, close }: { row: UsageHistoryRow; close(): void }) {
         {error ? <p role="alert">{error}</p> : null}
         <SettingsRow title="模型">{row.model || '未知'}</SettingsRow>
         <SettingsRow title="模型来源">
-          <ProviderSourceLogo
-            sourceKey={row.source.key}
-            name={row.source.title ?? undefined}
-            size={16}
-          />{' '}
+          {access.renderSourceIcon?.(row.source.key, row.source.title ?? undefined)}{' '}
           {row.source.title || '未知'}
         </SettingsRow>
         <SettingsRow title="请求次数">{formatCount(row.requests)}</SettingsRow>

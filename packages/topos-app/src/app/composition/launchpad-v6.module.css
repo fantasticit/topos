@@ -91,3 +91,9 @@
     line-height: 1.5;
   }
 }
+
+.suggestionTools {
+  display: flex;
+  gap: 4px;
+  padding-inline: 8px;
+}

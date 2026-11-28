@@ -1,26 +1,12 @@
-import dashscope from '../../../assets/providers/dashscope.svg?raw';
-import ollama from '../../../assets/providers/ollama.svg?raw';
-import deepseek from '../../../assets/providers/deepseek.svg?raw';
-import zhipu from '../../../assets/providers/zhipu.svg?raw';
-import moonshot from '../../../assets/providers/moonshot.svg?raw';
-import volcengine from '../../../assets/providers/volcengine.svg?raw';
-import siliconflow from '../../../assets/providers/siliconflow.svg?raw';
-import openrouter from '../../../assets/providers/openrouter.svg?raw';
-import openai from '../../../assets/providers/openai.svg?raw';
 import styles from './provider-logo.module.css';
 
+const assets = import.meta.glob<string>('../../../assets/providers/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 const logos = new Map(
-  Object.entries({
-    dashscope,
-    ollama,
-    deepseek,
-    zhipu,
-    moonshot,
-    volcengine,
-    siliconflow,
-    openrouter,
-    openai,
-  }),
+  Object.entries(assets).map(([file, svg]) => [file.split('/').at(-1)!.replace('.svg', ''), svg]),
 );
 /** 仅渲染构建时导入的许可资产，不接受来自配置或网络的 SVG 正文。 */
 export function ProviderLogo({

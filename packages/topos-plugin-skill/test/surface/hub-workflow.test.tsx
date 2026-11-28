@@ -112,7 +112,7 @@ it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实�
       return screen.findByRole('dialog');
     };
     let dialog = await open();
-    const install = await within(dialog).findByRole('button', { name: '确认安装' });
+    const install = await within(dialog).findByRole('button', { name: /^安\s*装$/ });
     expect((await locals()).items).toHaveLength(0);
     expect(calls).toHaveBeenCalledWith('skill.hub.detail', {
       sourceId: 'clawhub',
@@ -127,11 +127,9 @@ it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实�
     const read = await call<{ body: string }>('skill.read', { workspaceId: 'w1', name: 'guide' });
     expect(read.body).toBe(body);
     dialog = await open();
-    fireEvent.click(await within(dialog).findByRole('button', { name: '卸载' }));
-    // 组件库在测试环境复用标题标识；按当前确认框的操作定位，不依赖重复标识。
-    const cancel = await screen.findByRole('button', { name: '取消' });
-    const confirmation = cancel.closest('[role=dialog]') as HTMLElement;
-    fireEvent.click(within(confirmation).getByRole('button', { name: '卸载' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: '已安装 · 卸载' }));
+    // 抽屉保留取消入口；通过确认框独有的卸载操作完成二次确认。
+    fireEvent.click(await screen.findByRole('button', { name: '卸载' }));
     await waitFor(async () => expect((await locals()).items).toHaveLength(0));
   } finally {
     view.unmount();

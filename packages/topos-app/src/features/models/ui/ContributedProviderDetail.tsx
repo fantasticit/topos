@@ -7,7 +7,7 @@ import type { ListedModel, ListedModelChannel } from '@/platform/host/contracts/
 import { errorMessage, type ModelAction, type ModelSettings } from '../model/model-management.js';
 import { ModelRemovalDialog } from './ModelRemovalDialog.js';
 import { ProviderPullDialog } from './ProviderPullDialog.js';
-import type { ContributedProvider } from './contributed-providers.js';
+import type { ContributedProvider } from '../model/contributed-provider.js';
 import styles from './model-management.module.css';
 import sourceStyles from './model-source-detail.module.css';
 export function ContributedProviderDetail(props: {

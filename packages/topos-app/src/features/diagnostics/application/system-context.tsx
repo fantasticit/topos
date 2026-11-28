@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { SystemPort } from '../model/system-types.js';
 import type { LicenseInfo, TaskChoice } from '../model/system-types.js';
 export interface SystemSettingsAccess {
+  renderSourceIcon?: ((sourceKey: string | null, name?: string) => ReactNode) | undefined;
   loadStats?: (() => Promise<StatsOverview>) | undefined;
   distributionLicenses?: readonly LicenseInfo[] | undefined;
   port?: SystemPort | undefined;
@@ -49,6 +50,7 @@ export function SystemSettingsProvider(
       ).values(),
     ];
     return {
+      renderSourceIcon: props.renderSourceIcon,
       loadStats: props.loadStats,
       port: props.port,
       sources: props.sources,
@@ -58,6 +60,7 @@ export function SystemSettingsProvider(
     };
   }, [
     catalog,
+    props.renderSourceIcon,
     props.loadStats,
     props.port,
     props.sources,

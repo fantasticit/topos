@@ -174,3 +174,30 @@
 真机仍待验：129实际添加模型来源弹窗在亮暗切换及保持打开时的计算样式；130聚焦前后边线；131进入伙伴对话时的真实布局；五张壁纸×亮暗在最终上限的实际字形对比度、自定义图片解码与滑块提示，以及系统减少透明。沿用首轮已记录的沙箱浏览器/端口限制，没有冒充截图验收。
 
 本轮冻结源码后的最终结果：`PASS check#r20261128103927073-c7a1df tier=delta`，边界已确认，无 next；5条均为 info 级既有 protected-paths 提示。本轮未修改这些清单/control文件。最终 `git diff --check` 通过；逐图 JSON 再校验10组最大档均达标、下一整数均失败、统一档取五图最小值。此处仅追加检查结果，未再改源码。真机点按上节交指挥复核。
+
+## 弹窗内下拉点击回归修复（2026-11-28）
+
+本轮仅修改 `@topos/ui` 的 AppModal 初始焦点逻辑，新增应用消费侧行为用例；`security-rule-create.test.tsx` 与 HEAD 无差异。没有修改 theme-popup-container、表面 token、Provider 挂载方式、测试指针检查或产品动画。工作区其余已有改动保持原样，不提交。
+
+### 诊断证据
+
+- 原安全规则文件单独运行：9项中4项失败，均为选项点击时 `pointer-events:none`。
+- 实际组件渲染的DOM（jsdom，并非原生窗口截图）：Select下拉链为 dropdown → 普通div → body → html，祖先计算pointer-events均为auto。组件库 `@rc-component/trigger` 的 Popup只在 `!open` 时给下拉写入pointer-events:none，因此这是下拉已经关闭的结果，而不是父容器禁用了指针。
+- 聚焦追踪捕获 `AppOverlay.tsx:focusModalContent` 在用户已经聚焦下拉触发器之后再次调用表单首个可编辑字段的focus。该异步入场回调会触发Select失焦关闭；EditorDialog自己已有的焦点保护发生在通用AppModal回调之后，保护得太晚。
+- 新用例保留原生antd Modal/Drawer、Select/Dropdown/DatePicker和真实portal，只接管“入场完成”回调的触发时机。修复前Modal的三种控件稳定3项变红，显示焦点从实际触发器移到了首项；Drawer的三项原本可用。没有固定sleep、强制pointer-events:auto、关闭动画或绕过userEvent的指针检查。临时诊断脚本已移除。
+
+### 产品修复
+
+在通用初始焦点入口先检查：焦点已位于当前表单/底部操作区，或当前弹窗拥有已展开的浮层时，不再重新分配初始焦点。尚未交互的弹窗继续原来的默认初始焦点；只改变焦点所有权，不改变布局、配色或公开接口。真实控件指针交互用例覆盖Modal/Drawer × Select/Dropdown/DatePicker共6种组合；Select断言实际选中回调拿到目标值。
+
+### 验证
+
+- `pnpm --filter @topos/app exec vitest run test/shared/ui/popup-interaction.test.ts test/features/security/ui/security-rule-create.test.tsx test/shared/ui/editor-dialog-focus.test.tsx`：16通过；新用例类型/格式整理后再跑前两个文件，15通过，其中原安全9/9、新组合6/6。没有改原安全测试。
+- 按本轮显式要求运行 `pnpm --filter @topos/app test`：**148文件、538用例全部通过**，包含原安全、新交互、原有初始焦点与画廊行为用例。
+- `pnpm --filter @topos/ui test`：**6文件、18用例全部通过**。两个包的常规全量均没有同类失败；浏览器专用用例仍按各自配置单独排除，不把jsdom当真机命中测试。
+- app/ui typecheck、ui lint及新增测试文件ESLint通过；`git diff --check`通过。中间新增测试的exactOptionalPropertyTypes/组件联合类型与curly错误已修正，没有放宽任何规则或断言。
+- app全量日志含画廊NaN高度提示但退出0，本片不扩大修改布局；不把提示当作已诊断的存量问题。
+
+Sumi最终检查结果在下方追加；真机对动画边界的点按复核仍由指挥执行。
+
+本轮最终 Sumi：`PASS check#r20261128112811572-b196cf tier=delta`，无next；5条info级提示涉及既有protected-paths，本轮未改相应文件。最终diff空白检查通过。此处仅追加回执结果，不再修改源码。

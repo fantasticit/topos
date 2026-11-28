@@ -75,7 +75,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
           <ActionButton
             aria-label="新建模型组"
             icon={<Plus size={14} aria-hidden="true" />}
-            disabled={state.settings === undefined || port.models.length === 0}
+            disabled={state.settings === undefined}
             onClick={(event) => {
               editTrigger.current = event.currentTarget;
               setEditing(null);

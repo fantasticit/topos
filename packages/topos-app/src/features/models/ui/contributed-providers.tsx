@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, EditorDialog, TextField } from '@topos/ui/v6.js';
-import type { ModelProviderDeclaration } from '@topos/plugin-contract';
+import type { ContributedProvider } from '../model/contributed-provider.js';
+export type { ContributedProvider } from '../model/contributed-provider.js';
 import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { errorMessage, objectOf, type ModelAction } from '../model/model-management.js';
 import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderEditor } from './provider-editor.js';
 import styles from './model-management.module.css';
 
-export interface ContributedProvider extends ModelProviderDeclaration {
-  readonly available: boolean;
-}
 export interface DetectedProvider {
   readonly kind: string;
   readonly displayName: string;

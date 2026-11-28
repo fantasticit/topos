@@ -25,7 +25,11 @@ import type { ArchivedPort } from '@/features/archived/model/index.js';
 import { DiagnosticsCenter } from '@/features/diagnostics/index.js';
 
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
-import { MODEL_SETTINGS_PAGES, ModelSettingsProvider } from '@/features/models/index.js';
+import {
+  MODEL_SETTINGS_PAGES,
+  ModelSettingsProvider,
+  ProviderSourceLogo,
+} from '@/features/models/index.js';
 
 import { AppShortcutSettings, GeneralCenter } from '@/features/preferences/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -236,6 +240,9 @@ export function AppSettings(props: AppSettingsProps) {
         distributionLicenses={DISTRIBUTION_LICENSES}
         enabled={open}
         port={props.system}
+        renderSourceIcon={(sourceKey, name) => (
+          <ProviderSourceLogo sourceKey={sourceKey} name={name} />
+        )}
         sources={systemSources}
         tasks={systemTasks}
         openTask={openSystemTask}

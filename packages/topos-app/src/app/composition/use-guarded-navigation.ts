@@ -1,5 +1,5 @@
 import { resolveConversation } from './resolve-conversation.js';
-import type { PluginCatalogRow } from '@/features/capabilities/model/plugin-catalog.js';
+import type { PluginCatalogRow } from '@/features/capabilities/model/index.js';
 import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
 import { useCallback, useRef } from 'react';

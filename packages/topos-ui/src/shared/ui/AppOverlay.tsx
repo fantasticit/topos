@@ -35,6 +35,16 @@ export function AppModal(props: ComponentProps<typeof Modal>) {
 
 /** 初始焦点进入当前弹窗的输入或操作区，关闭按钮保留给键盘导航。 */
 function focusModalContent(root: Element | undefined): void {
+  const active = root?.ownerDocument.activeElement;
+  // 入场结束是异步边界；用户可能已在表单或其 portal 中操作，不能再抢回初始焦点。
+  const inForm =
+    active && root?.contains(active) && active.closest('.ant-modal-body, .ant-modal-footer');
+  const openPopup = root?.querySelector(
+    '[aria-haspopup][aria-expanded="true"], .ant-select-open, .ant-dropdown-open, .ant-picker-open',
+  );
+  if (inForm || openPopup) {
+    return;
+  }
   const selectors = [
     '[autofocus], [data-initial-focus]',
     '.ant-modal-body input:not([readonly]):not([disabled]):not([type="hidden"]), .ant-modal-body textarea:not([readonly]):not([disabled])',
