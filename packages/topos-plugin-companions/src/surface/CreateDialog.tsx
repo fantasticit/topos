@@ -1,3 +1,4 @@
+import styles from './avatar-field.module.css';
 import { AvatarField } from './AvatarField.js';
 import { useState } from 'react';
 import { Form, Input } from 'antd';
@@ -19,7 +20,9 @@ export function CreateDialog(props: {
       open
       title="新建伙伴"
       onClose={props.onClose}
+      rootClassName={styles.dialog!}
       disabled={!name.trim()}
+      disabledReason="请先填写伙伴名称"
       submitLabel="创建"
       onSubmit={async () => {
         const one = await props.port.write<Companion>('companions.create', {
@@ -31,16 +34,18 @@ export function CreateDialog(props: {
       }}
     >
       <Form layout="vertical">
-        <AvatarField name={name} value={avatar} onChange={setAvatar} />
-        <Form.Item label="名称" required>
-          <Input
-            autoFocus
-            aria-label="伙伴名称"
-            value={name}
-            maxLength={64}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Form.Item>
+        <div className={styles.profileRow}>
+          <AvatarField name={name} value={avatar} onChange={setAvatar} />
+          <Form.Item label="名称" required>
+            <Input
+              autoFocus
+              aria-label="伙伴名称"
+              value={name}
+              maxLength={64}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Form.Item>
+        </div>
         <Form.Item label="人设与指令">
           <Input.TextArea
             aria-label="人设与指令"

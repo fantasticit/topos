@@ -8,6 +8,15 @@ import { initializeSession, claimSessionOwnership } from './session-initializati
 import { USER_STOP_REASON } from './session-table.js';
 import { readInputTerminals } from './input-terminals.js';
 
+export type UnownedPluginAgentAccess = Omit<PluginAgentAccess, 'initializeSession'>;
+
+export function createPluginAgentAccess(host: ToposHost): UnownedPluginAgentAccess;
+export function createPluginAgentAccess(host: ToposHost, owner: string): PluginAgentAccess;
+export function createPluginAgentAccess(
+  host: ToposHost,
+  owner: string | undefined,
+): PluginAgentAccess | UnownedPluginAgentAccess;
+
 /** 把宿主内部队列、请求池和信封广播收窄成插件可用的通用 agent 端口。 */
 export function createPluginAgentAccess(host: ToposHost, owner?: string): PluginAgentAccess {
   const access: PluginAgentAccess = {
@@ -20,8 +29,15 @@ export function createPluginAgentAccess(host: ToposHost, owner?: string): Plugin
       return { text: event?.text, at: event?.at };
     },
     listTools: (workspaceId) => sessionToolCatalog(host, workspaceId),
-    initializeSession: (id, workspace, input) =>
-      initializeSession(host, owner, id, workspace, input),
+    ...(owner === undefined
+      ? {}
+      : {
+          initializeSession: (
+            id: string,
+            workspace: string,
+            input: Parameters<typeof initializeSession>[4],
+          ) => initializeSession(host, owner, id, workspace, input),
+        }),
     readTerminals: (query) => readInputTerminals(host, query),
     session: (sessionId) => {
       const session = host.sessions.get(sessionId);

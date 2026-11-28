@@ -104,7 +104,7 @@ function backgroundContext(
     },
     workspace: createPluginWorkspaceAccess(host),
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
-    agent: createPluginAgentAccess(host),
+    agent: createPluginAgentAccess(host, plugin.id),
     clientAppearance: createPluginClientAppearanceAccess(host),
     ...(host.pluginContributions === undefined
       ? {}

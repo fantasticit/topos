@@ -59,12 +59,18 @@ function inputText(state: State, turn: Turn): string {
     quote: message.quote?.excerpt,
   })}\n\n本次用户请求：\n${message.text}`;
 }
+export interface TurnExecutionQueue {
+  pending: Promise<unknown>;
+}
+
 export class TurnExecutor {
-  private queue: Promise<unknown> = Promise.resolve();
-  constructor(private readonly env: CompanionContext) {}
+  constructor(
+    private readonly env: CompanionContext,
+    private readonly queue: TurnExecutionQueue,
+  ) {}
   advance(conversationId?: string): Promise<void> {
-    const next = this.queue.then(() => this.run(conversationId));
-    this.queue = next.catch(() => undefined);
+    const next = this.queue.pending.then(() => this.run(conversationId));
+    this.queue.pending = next.catch(() => undefined);
     return next;
   }
   private async run(conversationId?: string): Promise<void> {

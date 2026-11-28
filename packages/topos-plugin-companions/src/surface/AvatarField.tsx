@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
-import { Button } from 'antd';
+import { Button, Popover } from 'antd';
+import { Camera } from '@phosphor-icons/react';
 import { IdentityAvatar } from '@topos/ui/v6.js';
+import { AvatarCropDialog } from './AvatarCropDialog.js';
+import { AVATAR_PRESETS, avatarSource } from './avatar-presets.js';
+import styles from './avatar-field.module.css';
 
 export function AvatarField({
   name,
@@ -9,47 +13,92 @@ export function AvatarField({
 }: {
   name: string;
   value: string | undefined;
-  onChange: (value: string) => void;
+  onChange: (value: string | undefined) => void;
 }) {
-  const file = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File>();
   const [error, setError] = useState('');
+  const select = (value: string | undefined) => {
+    onChange(value);
+    setOpen(false);
+    setError('');
+  };
   return (
-    <div>
-      <Button
-        type="text"
-        aria-label="更换头像"
-        onClick={() => file.current?.click()}
-        style={{ height: 64 }}
+    <div className={styles.field}>
+      <Popover
+        trigger="click"
+        open={open}
+        onOpenChange={setOpen}
+        placement="bottomLeft"
+        content={
+          <div className={styles.choices}>
+            <span>内置头像</span>
+            <div className={styles.presets}>
+              {AVATAR_PRESETS.map((one) => (
+                <Button
+                  key={one.id}
+                  type="text"
+                  className={styles.preset!}
+                  aria-label={`选择${one.name}头像`}
+                  onClick={() => select(one.id)}
+                >
+                  <IdentityAvatar name={one.name} src={one.src} size={48} />
+                </Button>
+              ))}
+            </div>
+            <Button
+              onClick={() => {
+                setOpen(false);
+                input.current?.click();
+              }}
+            >
+              上传图片
+            </Button>
+            <Button type="text" onClick={() => select(undefined)}>
+              使用名称首字
+            </Button>
+            <small>PNG、JPEG 或 WebP，最大 5 MiB</small>
+          </div>
+        }
       >
-        <IdentityAvatar name={name} src={value} size={56} />
-      </Button>
+        <Button type="text" aria-label="更换头像" className={styles.trigger!}>
+          <IdentityAvatar name={name} src={avatarSource(value)} size={56} />
+          <span className={styles.camera}>
+            <Camera size={12} aria-hidden="true" />
+          </span>
+        </Button>
+      </Popover>
       <input
         hidden
-        ref={file}
+        ref={input}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         onChange={(event) => {
           const selected = event.target.files?.[0];
+          event.target.value = '';
           if (!selected) {
             return;
           }
           if (
-            selected.size > 96000 ||
+            selected.size > 5 * 1024 * 1024 ||
             !['image/png', 'image/jpeg', 'image/webp'].includes(selected.type)
           ) {
-            setError('请选择小于 96 KB 的 PNG、JPEG 或 WebP 头像。');
+            setError('请选择不超过 5 MiB 的 PNG、JPEG 或 WebP 图片。');
             return;
           }
-          const reader = new FileReader();
-          reader.onload = () => {
-            onChange(String(reader.result));
-            setError('');
-          };
-          reader.onerror = () => setError('头像无法读取，请重新选择文件。');
-          reader.readAsDataURL(selected);
+          setError('');
+          setFile(selected);
         }}
       />
-      {error ? <p role="alert">{error}</p> : null}
+      {file ? (
+        <AvatarCropDialog file={file} onClose={() => setFile(undefined)} onChange={select} />
+      ) : null}
+      {error ? (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

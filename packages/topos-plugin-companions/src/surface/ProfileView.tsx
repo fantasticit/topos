@@ -86,7 +86,7 @@ export function ProfileView({
             name: name.trim(),
             instructions,
             tools,
-            ...(avatar ? { avatar } : {}),
+            avatar: avatar ?? null,
           });
           revision.current = result.revision;
           saved.current = value;

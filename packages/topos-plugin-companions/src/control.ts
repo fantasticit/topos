@@ -18,7 +18,7 @@ import {
 } from './conversations.js';
 import { acceptHandoff, handoffStatus } from './handoff.js';
 import { roster, follow } from './roster.js';
-import { TurnExecutor } from './executor.js';
+import { TurnExecutor, type TurnExecutionQueue } from './executor.js';
 import { setStatus } from './lifecycle.js';
 import {
   localConnection,
@@ -211,7 +211,7 @@ async function dispatchHandoff(
   return handoffStatus(entry.env, id);
 }
 export function createCompanionControl(adapters: CompanionResourceAdapters = {}) {
-  const entries = new WeakMap<object, Map<string, Entry>>();
+  const entries = new WeakMap<object, Map<string, TurnExecutionQueue>>();
   return controlContribution(
     COMPANION_CONTROL_METHODS,
     async (context, method, params) => {
@@ -222,11 +222,13 @@ export function createCompanionControl(adapters: CompanionResourceAdapters = {})
         entries.set(context.runtime!, byKey);
       }
       const key = JSON.stringify([env.userId, env.workspaceId]);
-      let entry = byKey.get(key);
-      if (entry === undefined) {
-        entry = { env, executor: new TurnExecutor(env) };
-        byKey.set(key, entry);
+      let queue = byKey.get(key);
+      if (queue === undefined) {
+        queue = { pending: Promise.resolve() };
+        byKey.set(key, queue);
       }
+      // 只共享执行顺序；身份、取消信号与作用域始终属于本次调用。
+      const entry = { env, executor: new TurnExecutor(env, queue) };
 
       let result: unknown;
       if (method === 'companions.comment') {

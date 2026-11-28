@@ -64,6 +64,7 @@ describe('公开会话身份', () => {
   });
   it('没有贡献方时普通会话保持默认展示与空历史', async () => {
     const { f, host, session } = await setup();
+    expect(createPluginAgentAccess(host)).not.toHaveProperty('initializeSession');
     expect(await withPluginSessionPresentation(host, session)).toEqual(session);
     expect(
       await openSessionLog({ store: f.workspace.events, sessionId: session.sessionId }).records(),

@@ -1,9 +1,15 @@
+import { avatarImage } from './avatar-image.js';
 import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import type { Companion } from './types.js';
 const assetPath = '../assets/meyli-avatar-128.png';
 const image = `data:image/png;base64,${readFileSync(new URL(assetPath, import.meta.url)).toString('base64')}`;
-export const avatarOf = (one: Companion) => one.avatar ?? (one.builtin ? image : undefined);
+export function avatarOf(one: Companion) {
+  if (one.avatar) {
+    return avatarImage(one.avatar);
+  }
+  return one.builtin ? image : undefined;
+}
 export function identityOf(one: Companion) {
   return {
     name: one.name,

@@ -21,6 +21,10 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-assistant-channels/src/index.ts',
         ),
+        '@test-plugin/companions': path.resolve(
+          __dirname,
+          '../topos-plugin-companions/src/plugin.ts',
+        ),
         '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
         '@test-plugin/automation': path.resolve(
           __dirname,

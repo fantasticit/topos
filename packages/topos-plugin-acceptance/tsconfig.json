@@ -14,6 +14,7 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
+      "@test-plugin/companions": ["../topos-plugin-companions/src/plugin.ts"],
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
       "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],
       "@test-plugin/context": ["../topos-plugin-context/src/plugin.ts"],

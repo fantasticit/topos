@@ -1,3 +1,4 @@
+import { imageParam } from './avatar-image.js';
 import { DEFAULT_NAME, DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
 import { ensureSession, bindInstanceMemory } from './execution-access.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -156,13 +157,6 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
   }
   return companionOf(await env.store.read(), result.id);
 }
-function imageParam(params: Record<string, unknown>) {
-  const value = text(params, 'avatar', 131072);
-  if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(value)) {
-    fail('INVALID_PARAMS', '请选择有效的 PNG、JPEG 或 WebP 头像。');
-  }
-  return value;
-}
 export async function resetCompanion(env: CompanionContext, params: Record<string, unknown>) {
   const one = companionOf(await env.store.read(), text(params, 'id'));
   if (!one.builtin) {
@@ -219,7 +213,9 @@ export async function updateCompanion(env: CompanionContext, params: Record<stri
           .update(JSON.stringify(one.definition.persona))
           .digest('hex');
       }
-      if (typeof params.avatar === 'string') {
+      if (params.avatar === null) {
+        delete one.avatar;
+      } else if (typeof params.avatar === 'string') {
         one.avatar = imageParam(params);
       }
       if (typeof params.greeting === 'string') {

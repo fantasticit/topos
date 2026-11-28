@@ -45,6 +45,7 @@ export function EditorDialog(
     readonly disabledReason?: string;
     readonly danger?: boolean;
     readonly width?: number;
+    readonly rootClassName?: string;
   },
 ) {
   const frame = useRef<HTMLDivElement>(null);
@@ -66,6 +67,7 @@ export function EditorDialog(
     <AppModal
       open={props.open}
       title={props.title}
+      {...(props.rootClassName === undefined ? {} : { rootClassName: props.rootClassName })}
       onCancel={() => {
         if (!submitting) {
           props.onClose();

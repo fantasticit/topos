@@ -4,7 +4,7 @@ import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 import { hostExpertPackagesOf } from './host-expert-packages.js';
-import { createPluginAgentAccess } from './plugin-agent-access.js';
+import { createPluginAgentAccess, type UnownedPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
 import { createPluginNativeRevealAccess } from './plugin-native-reveal-access.js';
@@ -13,6 +13,20 @@ import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 import { isPluginModelBound } from './plugin-model-status.js';
 import { pluginEnablementOf } from './enabled-plugin-set.js';
 import { createPluginPlatform } from './plugin-platform.js';
+
+export type UnownedPluginPlatformContext = Omit<PluginControlContext, 'agent'> & {
+  readonly agent: UnownedPluginAgentAccess;
+};
+
+export function createPluginPlatformContext(
+  host: ToposHost,
+  userScope?: PluginDataScopeHandle,
+): UnownedPluginPlatformContext;
+export function createPluginPlatformContext(
+  host: ToposHost,
+  userScope: PluginDataScopeHandle | undefined,
+  owner: string,
+): PluginControlContext;
 
 /** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
 export function createPluginPlatformContext(
