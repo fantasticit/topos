@@ -134,6 +134,19 @@
   align-items: center;
   position: relative;
   border-radius: 8px;
+  height: 64px;
+  min-height: 64px;
+}
+.feedback {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+}
+.text small {
+  padding-inline-end: 48px;
+}
+.itemRow:has(.feedback button) .itemMenu {
+  visibility: hidden;
 }
 .itemRow[data-selected='true'] {
   background: var(--sidebar-active-bg);

@@ -528,7 +528,6 @@
 .row[data-current='true'] {
   background: var(--sidebar-active-bg);
   color: hsl(var(--foreground));
-  font-weight: 500;
 }
 
 .row[data-current='true']:active {

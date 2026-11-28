@@ -136,9 +136,12 @@
  * 壁纸由整窗媒体层绘制；导航与内容外壳保持透明。
  * 浮层不在 `.main` 内，不继承这层文字底。
  */
-:global(html[data-bg-image='on']) .main,
+:global(html[data-bg-image='on']) .main {
+  background: var(--surface-page);
+  text-shadow: none;
+}
 :global(html[data-background-contribution='on']) .main {
-  background: var(--surface-card);
+  background: transparent;
   text-shadow: none;
 }
 

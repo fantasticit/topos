@@ -15,10 +15,10 @@ export async function sidebar(env: CompanionContext) {
             .map((id) => state.companions.find((item) => item.id === id)?.name.slice(0, 1) ?? '')
             .filter(Boolean) ?? [];
         const companion = state.companions.find((item) => item.id === one.id)!;
-        const latest = await env.context.agent?.sessionSummary?.(
-          env.workspaceId,
-          companion.canonicalSessionId,
-        );
+        // 摘要读取失败不能替代持久名册；打开时仍由所有者准备主会话。
+        const latest = await env.context.agent
+          ?.sessionSummary?.(env.workspaceId, companion.canonicalSessionId)
+          .catch(() => undefined);
         return {
           key: one.id,
           sessionId: companion.canonicalSessionId,

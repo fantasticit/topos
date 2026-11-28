@@ -10,10 +10,14 @@ export function SidebarSectionItem({
   selected,
   onOpen,
   onAction,
+  error,
+  onRetry,
 }: {
   onAction?: ((action: NonNullable<PluginSidebarItem['actions']>[number]) => void) | undefined;
   item: PluginSidebarItem;
   disabled?: boolean;
+  error?: string | undefined;
+  onRetry?: (() => void) | undefined;
   selected: boolean;
   onOpen: (input: Readonly<Record<string, unknown>>) => void;
 }) {
@@ -32,14 +36,23 @@ export function SidebarSectionItem({
   };
   return (
     <Dropdown trigger={['contextMenu']} menu={menu} disabled={!item.actions?.length}>
-      <div className={styles.itemRow} data-selected={selected}>
+      <div
+        className={styles.itemRow}
+        data-selected={selected}
+        data-sidebar-row={item.key}
+        aria-busy={disabled ?? false}
+      >
         <Button
           type="text"
-          disabled={disabled ?? false}
+          aria-disabled={disabled ?? false}
           className={styles.item ?? ''}
           data-sidebar-item={item.key}
           aria-current={selected ? 'page' : undefined}
-          onClick={() => onOpen(item.input)}
+          onClick={() => {
+            if (!disabled) {
+              onOpen(item.input);
+            }
+          }}
         >
           <IdentityAvatar name={item.title} src={item.avatar} size={48} />
           <span className={styles.text}>
@@ -47,10 +60,17 @@ export function SidebarSectionItem({
               <strong>{item.title}</strong>
               {item.updatedAt === undefined ? null : <time>{relativeTime(item.updatedAt)}</time>}
             </span>
-            <small>{item.summary}</small>
+            <small title={error}>{error ?? (disabled ? '正在打开…' : item.summary)}</small>
           </span>
           {item.unread ? <Badge count={item.unread} /> : null}
         </Button>
+        <div className={styles.feedback} role={error ? 'alert' : undefined} aria-label={error}>
+          {error ? (
+            <Button type="text" size="small" disabled={disabled ?? false} onClick={onRetry}>
+              重试
+            </Button>
+          ) : null}
+        </div>
         {item.actions?.length ? (
           <Dropdown trigger={['click']} menu={menu}>
             <Button

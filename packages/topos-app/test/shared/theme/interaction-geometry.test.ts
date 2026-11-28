@@ -27,3 +27,37 @@ it('工具与建议交互态不添加尺寸声明，基态常驻边框槽', () =
     expect(changed, file).toEqual([]);
   }
 });
+
+it('侧栏选中与卡片状态保持固定几何，操作图标不挤占行宽', () => {
+  for (const file of [
+    'src/shared/ui/sidebar.module.css',
+    'src/app/composition/sidebar-sections.module.css',
+  ]) {
+    const declarations = parseCss(readFileSync(file, 'utf8')).declarations;
+    expect(
+      declarations.filter(
+        (one) =>
+          /:(?:hover|active|focus-visible|focus-within)|\[data-(?:selected|current)=/.test(
+            one.selector,
+          ) && geometry.test(one.property),
+      ),
+      file,
+    ).toEqual([]);
+  }
+  const declarations = parseCss(
+    readFileSync('src/app/composition/sidebar-sections.module.css', 'utf8'),
+  ).declarations;
+  expect(
+    declarations
+      .filter((one) => one.selector === '.itemRow' && one.property === 'height')
+      .map((one) => one.value),
+  ).toEqual(['64px']);
+  for (const selector of ['.feedback', '.itemMenu:global(.ant-btn)']) {
+    expect(
+      declarations.some(
+        (one) =>
+          one.selector === selector && one.property === 'position' && one.value === 'absolute',
+      ),
+    ).toBe(true);
+  }
+});
