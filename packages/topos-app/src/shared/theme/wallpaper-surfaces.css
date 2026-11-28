@@ -1,14 +1,32 @@
-/* 壁纸只属于窗口媒体层；所有阅读与编辑表面使用实色主题角色。 */
+/* 应用壁纸只做均匀遮罩；阅读卡片独立着色，不采样和模糊正文。 */
 :root:root {
   --wallpaper-card-fill: var(--surface-solid);
   --wallpaper-card-filter: none;
-  --wallpaper-card-border: hsl(var(--border));
+  --wallpaper-card-border: var(--border-subtle);
 }
-html:root[data-bg-image='on'] {
-  --wallpaper-readable-secondary: hsl(var(--subtle));
-  --wallpaper-sidebar-fill: var(--surface-solid);
-  --settings-card-surface: var(--surface-solid);
-  --composer-background: var(--surface-solid);
+html:root[data-bg-image='on']:not([data-reduced-transparency]) {
+  --wallpaper-card-fill: hsl(var(--card) / 0.8);
+  --settings-card-surface: var(--wallpaper-card-fill);
+  --composer-background: var(--wallpaper-card-fill);
+  --wallpaper-readable-secondary: hsl(0 0% 32%);
+  --text-readable-secondary: var(--wallpaper-readable-secondary);
+}
+html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
+  --wallpaper-card-fill: hsl(var(--card) / 0.78);
+  --wallpaper-readable-secondary: hsl(0 0% 78%);
+}
+html[data-bg-image='on']
+  :is([data-wallpaper-surface], .ant-card):not(
+    [role='dialog'] *,
+    .ant-modal *,
+    .ant-dropdown *,
+    pre,
+    code
+  ) {
+  background: var(--wallpaper-card-fill);
+  border-color: var(--wallpaper-card-border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 html[data-bg-image='on']
   :is([data-wallpaper-surface], .ant-card, .ant-input-affix-wrapper, .ant-select-selector)
@@ -16,4 +34,23 @@ html[data-bg-image='on']
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* 主操作在媒体上保持实色，字色与填充来自同一套明暗角色。 */
+:root .ant-btn-primary:not(:disabled) {
+  background: hsl(var(--accent));
+  color: var(--action-foreground);
+}
+:root .ant-btn-primary:not(:disabled):hover {
+  background: var(--action-hover);
+  color: var(--action-foreground);
+}
+:root .ant-btn-primary:not(:disabled):active {
+  background: var(--action-active);
+  color: var(--action-foreground);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html:root[data-bg-image='on']:not([data-reduced-transparency]),
+  html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
+    --wallpaper-card-fill: var(--surface-solid);
+  }
 }

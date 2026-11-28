@@ -330,3 +330,10 @@
 .primaryAction:global(.ant-btn-primary):not(:disabled):active {
   background: var(--action-active);
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

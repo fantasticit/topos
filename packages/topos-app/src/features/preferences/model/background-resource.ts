@@ -5,6 +5,7 @@ export interface BackgroundResource {
   readonly poster?: string;
   readonly playback: 'static' | 'dynamic';
   readonly visibility: number;
+  readonly darkVisibility?: number;
   readonly blur: number;
   readonly notice?: string;
 }
@@ -36,9 +37,8 @@ export function backgroundResourceOf(raw: unknown): BackgroundResource | null {
     !Number.isFinite(value.visibility) ||
     value.visibility < 0 ||
     value.visibility > 100 ||
-    !Number.isFinite(value.blur) ||
-    value.blur < 0 ||
-    value.blur > 20 ||
+    !validDarkVisibility(value.darkVisibility) ||
+    !validBlur(value.blur) ||
     !validNotice(value.notice)
   ) {
     throw new Error('BACKGROUND_INVALID');
@@ -50,4 +50,12 @@ export function backgroundResourceOf(raw: unknown): BackgroundResource | null {
     throw new Error('BACKGROUND_INVALID');
   }
   return value;
+}
+
+function validDarkVisibility(value: number | undefined): boolean {
+  return value === undefined || (Number.isFinite(value) && value >= 0 && value <= 100);
+}
+
+function validBlur(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= 20;
 }

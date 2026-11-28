@@ -1,7 +1,7 @@
 import { BackButton } from './BackButton.js';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ActionButton, ChoiceStrip, type ChoiceItem } from './v6-controls.js';
-import { CollectionSearch } from './CollectionSearch.js';
+import { CollectionSearch, CollectionSearchHost } from './CollectionSearch.js';
 import { PageToolbar, type PageToolbarProps } from './PageToolbar.js';
 import { EmptyState } from './EmptyState.js';
 import { WaitSkeleton } from './WaitSkeleton.js';
@@ -44,6 +44,7 @@ export interface CollectionShellProps {
 }
 /** 内容由贡献者拥有；列表保持挂载，详情返回不重置筛选与滚动。 */
 export function CollectionShell(props: CollectionShellProps) {
+  const searchHost = useContext(CollectionSearchHost);
   const list = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const focus = useRef<HTMLElement | null>(null);
@@ -65,9 +66,20 @@ export function CollectionShell(props: CollectionShellProps) {
       aria-label={props.title}
     >
       <div hidden={showingDetail} inert={showingDetail} className={styles.listFrame}>
-        <header className={styles.toolbar} data-tauri-drag-region>
+        <header
+          className={styles.toolbar}
+          data-tauri-drag-region
+          hidden={
+            searchHost !== null &&
+            props.headingPresentation === 'hidden' &&
+            props.segments === undefined &&
+            props.actions === undefined &&
+            props.secondaryAction === undefined &&
+            props.primaryAction === undefined
+          }
+        >
           {props.segments === undefined ? null : <ChoiceStrip {...props.segments} />}
-          {props.headingPresentation === 'toolbar' ? <CollectionHeading {...props} /> : null}
+          {props.headingPresentation !== 'hidden' ? <CollectionHeading {...props} /> : null}
           <PageToolbar
             className={styles.tools}
             search={
@@ -84,11 +96,6 @@ export function CollectionShell(props: CollectionShellProps) {
             {props.actions}
           </PageToolbar>
         </header>
-        {props.headingPresentation === undefined ||
-        props.headingPresentation === 'section' ||
-        props.headingPresentation === 'introduction' ? (
-          <CollectionHeading {...props} />
-        ) : null}
         {props.tabs === undefined && props.tabActions === undefined ? null : (
           <div className={styles.tabBar}>
             {props.tabs === undefined ? null : <ChoiceStrip {...props.tabs} kind="tabs" />}

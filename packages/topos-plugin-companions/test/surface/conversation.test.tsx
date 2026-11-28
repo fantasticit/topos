@@ -82,3 +82,40 @@ it('管理入口保留位置历史，恢复位置不创建伙伴或打开会话'
   expect(callControl.mock.calls.map(([method]) => method)).toEqual(['companions.list']);
   expect(call.mock.calls.some(([method]) => method === 'conversation.open')).toBe(false);
 });
+
+it('列表页头搜索筛选真实伙伴，查询与清除不创建或打开对话', async () => {
+  const f = fixture();
+  const control = createCompanionControl();
+  const callControl = vi.fn(
+    async (method: string, params: Readonly<Record<string, unknown>> = {}) =>
+      control.handle(f.context, method, params as Record<string, unknown>),
+  );
+  await callControl('companions.create', {
+    name: 'alpha-person',
+    definitionId: 'role',
+    requestId: 'alpha',
+  });
+  await callControl('companions.create', {
+    name: 'beta-person',
+    definitionId: 'role',
+    requestId: 'beta',
+  });
+  const call = vi.fn(async () => null);
+  const view = render(<CompanionApp port={createPort({ call, callControl }, 'w1')} input={{}} />);
+  const trigger = await view.findByRole('button', { name: '搜索伙伴' });
+  call.mockClear();
+  expect(trigger.closest('header')).not.toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.change(view.getByRole('searchbox'), { target: { value: 'alpha-person' } });
+  expect(view.getByRole('button', { name: 'alpha-person' })).toBeDefined();
+  expect(view.queryByRole('button', { name: 'beta-person' })).toBeNull();
+  fireEvent.keyDown(view.getByRole('searchbox'), { key: 'Escape' });
+  expect(view.getByRole('button', { name: 'beta-person' })).toBeDefined();
+  expect(callControl.mock.calls.filter(([method]) => method === 'companions.create')).toHaveLength(
+    2,
+  );
+  expect(callControl.mock.calls.some(([method]) => method === 'companions.ensure-main')).toBe(
+    false,
+  );
+  expect(call).not.toHaveBeenCalled();
+});

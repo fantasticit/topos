@@ -1,4 +1,3 @@
-import { useVisibleWallpaperSurfaces } from './visible-wallpaper-surfaces.js';
 import { illustratedSurface } from '../../illustrated/surface.js';
 import '../../illustrated/supplemental.css';
 import { ConfigProvider } from 'antd';
@@ -70,7 +69,6 @@ export function useSurfaceAntdTheme(fallbackScheme: ColorScheme, typeSize?: numb
     hostState.split(':');
   const scheme = hostScheme === 'dark' || hostScheme === 'light' ? hostScheme : fallbackScheme;
   const wallpaper = backgroundImage === 'on';
-  useVisibleWallpaperSurfaces(wallpaper);
   const parsedSize = Number.parseFloat(hostTypeSize ?? '');
   const resolvedSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : typeSize;
   useLayoutEffect(() => {
