@@ -50,7 +50,12 @@ export {
   type SurfaceInputRequestAction,
   type SurfacePlatformRequest,
 } from './surface-bridge.js';
-export type { SurfaceAppearancePush, SurfaceAppearanceReady } from './surface-appearance.js';
+export { SURFACE_PROPERTIES } from './surface-appearance.js';
+export type {
+  SurfaceAppearancePush,
+  SurfaceAppearanceReady,
+  SurfaceColors,
+} from './surface-appearance.js';
 export {
   PLUGIN_SETTINGS_GROUPS,
   PLUGIN_STATES,

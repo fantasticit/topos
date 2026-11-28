@@ -41,7 +41,10 @@ const FIRST_REPORT_HEIGHT = 64;
  * 不随进度变色（状态判据不只靠颜色，design §23.11 未决 2 的缺省）；减少动态效果时由样式
  * 撤掉过渡。
  */
-function ProgressRing(props: { readonly progress: number }) {
+function ProgressRing(props: {
+  readonly progress: number;
+  readonly tone?: 'neutral' | 'warning' | undefined;
+}) {
   const value = Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
   return (
     <svg
@@ -49,6 +52,7 @@ function ProgressRing(props: { readonly progress: number }) {
       viewBox="0 0 20 20"
       aria-hidden="true"
       data-addon-progress={String(value)}
+      data-pressure={props.tone === 'warning' ? 'high' : 'normal'}
     >
       <circle className={styles.ringTrack} cx="10" cy="10" r="8" pathLength="100" />
       <circle
@@ -170,16 +174,10 @@ function ComposerPopoverAddon(props: {
             report.progress === undefined ? (
               <PluginSurfaceIcon name={surface.icon} size={18} />
             ) : (
-              <ProgressRing progress={report.progress} />
+              <ProgressRing progress={report.progress} tone={report.progressTone} />
             )
           }
-        >
-          {report.progress === undefined ? null : (
-            <span className={styles.progressLabel}>
-              {report.label ?? `${surface.title} ${Math.round(report.progress * 100)}%`}
-            </span>
-          )}
-        </Button>
+        ></Button>
       </Tooltip>
     </Popover>
   );

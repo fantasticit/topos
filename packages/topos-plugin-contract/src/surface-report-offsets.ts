@@ -67,18 +67,21 @@ export function validReportField(
   if (['count', 'pendingWrites'].includes(key)) {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
   }
+  if (key === 'progressTone') {
+    return value === 'neutral' || value === 'warning';
+  }
   if (key === 'progress') {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
   }
-  if (key === 'caption') {
-    return (
-      typeof value === 'string' && value.trim() !== '' && value.length <= limits.maxCaptionLength
-    );
-  }
-  if (key === 'label') {
-    return (
-      typeof value === 'string' && value.trim() !== '' && value.length <= limits.maxLabelLength
+  if (['caption', 'label'].includes(key)) {
+    return validReportText(
+      value,
+      key === 'caption' ? limits.maxCaptionLength : limits.maxLabelLength,
     );
   }
   return BOOLEAN_REPORT_FIELDS.has(key) && typeof value === 'boolean';
+}
+
+function validReportText(value: unknown, maxLength: number): boolean {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= maxLength;
 }

@@ -26,8 +26,9 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-settings-group);
+  gap: 12px;
   margin: 0;
+  padding-block-start: 32px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -53,7 +54,7 @@
 .rows {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -230,4 +231,12 @@
 .choices :global(.ant-tabs-tab):focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--text-readable-secondary);
+}
+
+/* 小节自身负责节奏，父网格不再重复叠加行间距。 */
+:root :has(> .group) {
+  row-gap: 0;
+}
+.group:first-child {
+  padding-block-start: 0;
 }

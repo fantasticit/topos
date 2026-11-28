@@ -19,7 +19,7 @@
   border: 1px solid hsl(var(--tone-rose));
   border-radius: var(--radius-card);
   color: var(--text-readable-secondary);
-  background: var(--surface-dialog);
+  background: var(--surface-overlay);
 }
 .items {
   display: flex;
@@ -61,7 +61,7 @@
   width: min(360px, calc(100vw - 32px));
   padding: 16px;
   border-radius: var(--radius-card);
-  background: var(--surface-dialog);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-lg);
 }
 .floating[data-position='top'] {
@@ -89,7 +89,7 @@
 }
 @media (prefers-reduced-transparency: reduce) {
   .floating {
-    background: var(--surface-solid);
+    background: var(--surface-overlay);
   }
 }
 
@@ -97,7 +97,7 @@
   padding: 16px;
   min-height: 100vh;
   color: hsl(var(--foreground));
-  background: var(--surface-solid);
+  background: var(--surface-page);
   overflow-wrap: anywhere;
 }
 .nativeWindow header {

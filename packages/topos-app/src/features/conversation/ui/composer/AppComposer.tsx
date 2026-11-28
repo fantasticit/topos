@@ -1,5 +1,4 @@
 import { ComposerToolbarSlot } from './composer-toolbar-context.js';
-import { ComposerExtensions } from './ComposerExtensions.js';
 import { useSessionIdentity } from '../session-presentation-context.js';
 import { composerModelGate } from './composer-model-readiness.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
@@ -994,11 +993,7 @@ export function AppComposer(props: {
                         onReveal={props.onRevealWorkspace}
                       />
                     </TaskContextOnly>
-                    <ComposerExtensions
-                      sections={props.mentions?.slashSections}
-                      onOpen={props.mentions?.refresh}
-                      onPick={placeMention}
-                    />
+
                     <ComposerFooter
                       external={addressed}
                       workspaceId={props.workspaceId}

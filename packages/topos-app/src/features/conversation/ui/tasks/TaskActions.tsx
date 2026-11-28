@@ -1,3 +1,4 @@
+import { Menu, type MenuProps } from 'antd';
 import { saveTextFile } from '@/platform/desktop/desktop-system.js';
 import { useState } from 'react';
 import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
@@ -17,8 +18,10 @@ import { TaskEvidence } from './TaskEvidence.js';
 export function TaskActions({
   sessionId,
   title,
+  inline = false,
 }: {
   sessionId: string;
+  inline?: boolean;
   title: string | undefined;
 }) {
   const runtime = useTaskRuntime();
@@ -61,44 +64,47 @@ export function TaskActions({
       throw reason;
     }
   };
+  const menu: MenuProps = {
+    items: [
+      { key: 'rename', label: '重命名' },
+      { key: 'export', label: '导出任务文件' },
+      { key: 'evidence', label: '查看导入历史记录' },
+      { key: 'archive', label: '归档任务' },
+      ...(management === undefined
+        ? []
+        : [
+            { key: 'branches', label: '任务分支' },
+            { key: 'organization', label: '视图与标签' },
+            { key: 'controls', label: '通知与任务控制' },
+            { key: 'recovery', label: '恢复中断任务' },
+            { key: 'search', label: '搜索任务正文' },
+          ]),
+    ],
+    onClick: ({ key }) => {
+      if (['branches', 'organization', 'controls', 'recovery', 'search'].includes(key)) {
+        management?.open(key);
+      } else if (key === 'rename') {
+        void rename();
+      } else {
+        setDialog(key);
+        setError('');
+      }
+    },
+  };
   return (
     <div className={styles.toolbar}>
-      <AnchoredMenu
-        menu={{
-          items: [
-            { key: 'rename', label: '重命名' },
-            { key: 'export', label: '导出任务文件' },
-            { key: 'evidence', label: '查看导入历史记录' },
-            { key: 'archive', label: '归档任务' },
-            ...(management === undefined
-              ? []
-              : [
-                  { key: 'branches', label: '任务分支' },
-                  { key: 'organization', label: '视图与标签' },
-                  { key: 'controls', label: '通知与任务控制' },
-                  { key: 'recovery', label: '恢复中断任务' },
-                  { key: 'search', label: '搜索任务正文' },
-                ]),
-          ],
-          onClick: ({ key }) => {
-            if (['branches', 'organization', 'controls', 'recovery', 'search'].includes(key)) {
-              management?.open(key);
-            } else if (key === 'rename') {
-              void rename();
-            } else {
-              setDialog(key);
-              setError('');
-            }
-          },
-        }}
-      >
-        <ActionButton
-          emphasis="icon"
-          aria-label="任务操作"
-          title="任务操作"
-          icon={<DotsThree size={18} />}
-        />
-      </AnchoredMenu>
+      {inline ? (
+        <Menu {...menu} selectable={false} />
+      ) : (
+        <AnchoredMenu menu={menu}>
+          <ActionButton
+            emphasis="icon"
+            aria-label="任务操作"
+            title="任务操作"
+            icon={<DotsThree size={18} />}
+          />
+        </AnchoredMenu>
+      )}
       {exported && dialog === '' ? <p role="status">任务文件已保存到设置中的导出位置。</p> : null}
       {error && dialog === '' ? (
         <div role="alert" className={styles.error}>

@@ -42,7 +42,7 @@
   padding: 14px 18px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--surface-card);
   overflow-wrap: anywhere;
 }
 .candidates {
@@ -118,7 +118,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   min-width: 0;
 }
 .directoryMain {

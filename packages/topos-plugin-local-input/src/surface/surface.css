@@ -35,7 +35,7 @@
   width: 100%;
   max-height: 360px;
   object-fit: contain;
-  background: var(--surface-content);
+  background: var(--surface-card);
   border-radius: 8px;
 }
 .q4-product-result {
@@ -48,5 +48,5 @@
   padding: 12px 16px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
-  background: var(--surface-content);
+  background: var(--surface-card);
 }

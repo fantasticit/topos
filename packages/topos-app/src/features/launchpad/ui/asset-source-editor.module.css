@@ -4,7 +4,7 @@
   overflow: auto;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-page);
 }
 
 .surface {

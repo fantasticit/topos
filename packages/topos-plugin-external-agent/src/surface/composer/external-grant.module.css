@@ -115,7 +115,7 @@
   padding: 1px 7px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.7);
   font-size: var(--fs-2xs);
   white-space: nowrap;

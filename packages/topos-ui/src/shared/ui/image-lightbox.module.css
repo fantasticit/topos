@@ -139,7 +139,7 @@
   min-width: 32px;
   height: 32px;
   padding-inline: 8px;
-  border: 0;
+  border-color: transparent;
   background: transparent;
   color: hsl(var(--image-viewer-foreground));
   font-size: var(--fs-xs);

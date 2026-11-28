@@ -5,7 +5,7 @@
   gap: 12px;
   padding: 16px;
   color: hsl(var(--foreground));
-  background: hsl(var(--background));
+  background: var(--surface-card);
   overflow: auto;
   height: 100%;
 }

@@ -108,19 +108,7 @@
       ],
       "tools": [],
       "prompts": [],
-      "surfaces": [
-        {
-          "id": "document-workshop",
-          "title": "文档制作",
-          "icon": "file-text",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "lifecycle": "runtime",
-          "execution": "embedded",
-          "entry": "dist/surface-app/document-workshop.js",
-          "conversationMenu": "related"
-        }
-      ],
+      "surfaces": [],
       "appActions": [],
       "catalogs": [],
       "events": [],

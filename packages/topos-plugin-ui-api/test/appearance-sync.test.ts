@@ -32,3 +32,33 @@ it('外观扩展字段进入文档根；旧消息清除先前风格与动效', (
   expect(root.dataset['motion']).toBe('system');
   sync.stop();
 });
+
+it('五个表面值同步到隔离文档，旧消息撤销上次表面覆盖', () => {
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const values = new Map<string, string>();
+  const root = {
+    dataset: {},
+    style: {
+      getPropertyValue: (name: string) => values.get(name) ?? '',
+      setProperty: (name: string, value: string) => values.set(name, value),
+      removeProperty: (name: string) => values.delete(name),
+    },
+  } as unknown as HTMLElement;
+  const sync = createAppearanceSync(root, false);
+  sync.apply({
+    kind: 'topos.surface.appearance',
+    scheme: 'dark',
+    backgroundImage: 'on',
+    surfaces: { '--surface-card': 'inherit' },
+  });
+  expect(values.get('--surface-card')).toBe('inherit');
+  sync.apply({ kind: 'topos.surface.appearance', scheme: 'light', backgroundImage: 'off' });
+  expect(values.size).toBe(0);
+  sync.stop();
+});

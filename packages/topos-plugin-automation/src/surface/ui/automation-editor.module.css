@@ -19,7 +19,7 @@
   max-width: 1180px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-input);
 }
 
 /*
@@ -426,7 +426,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
 }
 
 .modeCurrent {
@@ -604,5 +604,5 @@
 /* 同排选择器都使用次级按钮边框，模型弹层内的工具按钮不受影响。 */
 .selectorsOnly [data-composer-model] {
   border: 1px solid var(--border-subtle);
-  background: var(--surface-solid);
+  background: var(--surface-card);
 }

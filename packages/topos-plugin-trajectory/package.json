@@ -8,7 +8,7 @@
     },
     "capability": {
       "key": "trajectory",
-      "title": "运行记录",
+      "title": "轨迹",
       "description": "按运行与调用顺序核对当前对话的执行记录，适合排查运行问题。",
       "icon": {
         "kind": "symbol",
@@ -26,7 +26,7 @@
       "surfaces": [
         {
           "id": "trajectory",
-          "title": "运行记录",
+          "title": "轨迹",
           "icon": "pulse",
           "slot": "conversation-overlay",
           "layout": "panel",

@@ -1,3 +1,7 @@
+import {
+  ConversationHeaderProvider,
+  useConversationHeader,
+} from '@/features/conversation/ui/conversation-header-context.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -262,25 +266,39 @@ it('任务组合根规范化旧宿主英文语言响应，不让局部翻译切�
   await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'));
 });
 
+function MergedHeaderMenu() {
+  const header = useConversationHeader();
+  return (
+    <>
+      <div ref={header.attachMenu} />
+      <TaskHeaderTools />
+    </>
+  );
+}
+function HeaderFixture() {
+  return (
+    <ConversationHeaderProvider>
+      <MergedHeaderMenu />
+    </ConversationHeaderProvider>
+  );
+}
 it('合并后的顶栏菜单保留当前任务的重命名入口与作用域', async () => {
-  const { call } = harness(<TaskHeaderTools />, (method) => {
+  const { call } = harness(<HeaderFixture />, (method) => {
     if (method === 'session.metadata') {
       return { revision: 4, title: '当前任务' };
     }
     return {};
   });
-  fireEvent.click(screen.getByRole('button', { name: '任务操作' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: '重命名' }));
   await waitFor(() => expect(call).toHaveBeenCalledWith('session.metadata', ref));
 });
 it('合并后的顶栏菜单仍能打开管理操作并读取当前任务', async () => {
-  const { call } = harness(<TaskHeaderTools />, (method) => {
+  const { call } = harness(<HeaderFixture />, (method) => {
     if (method === 'task.organize.get') {
       return { revision: 4, notificationsMuted: false };
     }
     return {};
   });
-  fireEvent.click(screen.getByRole('button', { name: '任务操作' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: '通知与任务控制' }));
   await waitFor(() => expect(call).toHaveBeenCalledWith('task.organize.get', ref));
 });

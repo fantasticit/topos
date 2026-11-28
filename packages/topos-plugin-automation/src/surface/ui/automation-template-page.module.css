@@ -46,7 +46,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 16px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   color: inherit;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
@@ -55,7 +55,7 @@
   cursor: pointer;
 }
 .card:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 .card:focus-visible {
   outline: 2px solid var(--focus-ring);

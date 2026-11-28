@@ -36,19 +36,7 @@
         "mail-draft.save",
         "mail-draft.availability"
       ],
-      "surfaces": [
-        {
-          "id": "mail-draft",
-          "title": "邮件草稿",
-          "icon": "mail",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "lifecycle": "runtime",
-          "execution": "embedded",
-          "entry": "dist/surface-app/mail-draft.js",
-          "conversationMenu": "other"
-        }
-      ],
+      "surfaces": [],
       "appActions": [],
       "events": [],
       "interceptors": [],

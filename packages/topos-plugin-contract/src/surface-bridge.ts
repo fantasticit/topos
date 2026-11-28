@@ -97,6 +97,8 @@ export interface SurfaceReport {
   readonly count?: number | undefined;
   readonly active?: boolean | undefined;
   readonly progress?: number | undefined;
+  /** 贡献方拥有进度含义，平台不按百分比推断告警。 */
+  readonly progressTone?: 'neutral' | 'warning' | undefined;
   readonly label?: string | undefined;
   /**
    * 工具条触发钮上紧挨图标的几个字（≤ {@link SURFACE_REPORT_CAPTION_MAX_LENGTH} 字，design §23.15 v2

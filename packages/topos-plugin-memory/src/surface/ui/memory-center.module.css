@@ -64,7 +64,7 @@
   padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   transition: border-color var(--motion);
 }
 
@@ -215,7 +215,7 @@
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 .formation strong {
   font-size: var(--fs-sm);
@@ -229,7 +229,7 @@
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .formationStatus {

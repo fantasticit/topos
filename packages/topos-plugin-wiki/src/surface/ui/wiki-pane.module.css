@@ -560,7 +560,7 @@
    * 竖线（用户报的就是这个）。材质那一档是给大面积表面用的，它假设背后是墙纸与内容，
    * 而不是一条 1px 的分隔线；小面板压在正文上，要的是读得清，不是透得出。
    */
-  background: hsl(var(--card));
+  background: var(--surface-card);
   box-shadow: var(--material-shadow);
 }
 

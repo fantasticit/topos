@@ -15,7 +15,7 @@ body,
   margin: 0;
   min-height: 100%;
   color: hsl(var(--foreground));
-  background: hsl(var(--background));
+  background: var(--surface-page);
 }
 :where([data-appearance-theme-context], [data-appearance-theme-context] *) {
   box-sizing: border-box;
@@ -284,7 +284,7 @@ main[data-appearance-theme-context] section h2 {
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 
 .theme-card[data-active='true'] {
@@ -434,7 +434,7 @@ main[data-appearance-theme-context] section h2 {
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 
 .setting-row {

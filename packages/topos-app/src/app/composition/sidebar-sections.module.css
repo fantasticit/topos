@@ -136,10 +136,10 @@
   border-radius: 8px;
 }
 .itemRow[data-selected='true'] {
-  background: var(--settings-card-surface);
+  background: var(--sidebar-active-bg);
 }
 .itemRow:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
 }
 .itemMenu:global(.ant-btn) {
   position: absolute;

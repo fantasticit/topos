@@ -6,7 +6,7 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  background: var(--settings-page-surface);
+  background: var(--surface-page);
   color: var(--text-primary);
 }
 .shell *,
@@ -73,7 +73,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--settings-page-surface);
+  background: var(--surface-page);
 }
 .header {
   flex: none;
@@ -180,7 +180,7 @@
 
 .topbar :global(.ant-input-affix-wrapper) {
   border-radius: var(--radius-pill);
-  background: var(--settings-card-surface);
+  background: var(--surface-input);
 }
 .navSection button {
   gap: 10px;

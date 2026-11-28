@@ -14,7 +14,7 @@
   max-height: min(560px, 70vh);
   overflow: hidden;
   padding: 12px;
-  background: var(--surface-menu);
+  background: var(--surface-overlay);
   color: hsl(var(--foreground));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);

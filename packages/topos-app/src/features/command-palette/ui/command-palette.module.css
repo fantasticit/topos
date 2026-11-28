@@ -46,7 +46,7 @@
   max-height: 76vh;
   display: flex;
   flex-direction: column;
-  background: var(--material-thick-background);
+  background: var(--surface-overlay);
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-modal);
   box-shadow: var(--material-thick-shadow);
@@ -199,12 +199,12 @@
 }
 
 .row:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .row[data-active='true'],
 .row[data-active='true']:hover {
-  background: var(--active-bg);
+  background: var(--surface-card-hover);
 }
 
 .row[data-disabled='true'] {
@@ -330,7 +330,7 @@
 .pinned {
   border-top: 1px solid hsl(var(--border));
   padding: 6px 0;
-  background: hsl(var(--card));
+  background: var(--surface-card);
   flex: none;
 }
 

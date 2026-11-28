@@ -91,19 +91,7 @@
       ],
       "tools": [],
       "prompts": [],
-      "surfaces": [
-        {
-          "id": "side-inquiry",
-          "title": "针对当前对话追问",
-          "icon": "messages-square",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "lifecycle": "runtime",
-          "execution": "embedded",
-          "entry": "dist/surface-app/side-inquiry.js",
-          "conversationMenu": "related"
-        }
-      ],
+      "surfaces": [],
       "appActions": [],
       "catalogs": [],
       "events": [],

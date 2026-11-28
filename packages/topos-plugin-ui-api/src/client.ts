@@ -1,3 +1,4 @@
+import { validSurfaceColors } from './surface-colors.js';
 import { createLocationFeed } from './client-location.js';
 import type {
   SurfaceAppearancePush,
@@ -211,7 +212,8 @@ function appearancePushOf(value: unknown): SurfaceAppearancePush | null {
     (row.controlStyle === undefined ||
       row.controlStyle === 'default' ||
       row.controlStyle === 'illustrated') &&
-    (row.motion === undefined || row.motion === 'system' || row.motion === 'reduce')
+    (row.motion === undefined || row.motion === 'system' || row.motion === 'reduce') &&
+    validSurfaceColors(row.surfaces)
     ? (value as SurfaceAppearancePush)
     : null;
 }

@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useConversationHeader } from '../conversation-header-context.js';
 import {
   TaskManagementContext as Context,
   useTaskManagement,
@@ -55,13 +57,19 @@ export function TaskManagementProvider({ children }: { children: ReactNode }) {
   );
 }
 export function TaskHeaderTools() {
+  const header = useConversationHeader();
   const management = useTaskManagement();
   const session = useTaskSession();
   if (!management || !session?.ref.sessionId) {
     return null;
   }
   const current = session.sessions.find((one) => one.sessionId === session.ref.sessionId);
-  return <TaskActions sessionId={session.ref.sessionId} title={current?.title} />;
+  return header.menuTarget
+    ? createPortal(
+        <TaskActions inline sessionId={session.ref.sessionId} title={current?.title} />,
+        header.menuTarget,
+      )
+    : null;
 }
 export function TaskComposerTools() {
   return <HistoryResendStatus />;

@@ -27,10 +27,6 @@
   border-radius: var(--radius-control);
 }
 :root[data-control-style='illustrated']
-  :is(.ant-btn-primary, .ant-btn-default):not(:disabled):hover {
-  transform: translateY(-1px);
-}
-:root[data-control-style='illustrated']
   :is(
     .ant-modal-content,
     .ant-dropdown-menu,

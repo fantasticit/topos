@@ -11,7 +11,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   animation: holder-notice-in 120ms var(--ease-out);
 }

@@ -95,7 +95,7 @@
 }
 
 .row:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 /*

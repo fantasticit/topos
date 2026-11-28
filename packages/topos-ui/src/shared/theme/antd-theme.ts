@@ -13,12 +13,16 @@ export function antdTheme(
   const layoutBg = wallpaper ? 'transparent' : surface.background;
   const bodyBg = wallpaper ? 'transparent' : surface.card;
   const roles = surface.designRoles ?? designRolesOf(scheme);
-  const wallpaperText =
-    wallpaper && typeof document !== 'undefined'
-      ? getComputedStyle(document.documentElement)
-          .getPropertyValue('--wallpaper-readable-secondary')
-          .trim()
-      : '';
+  const style =
+    typeof document === 'undefined' ? undefined : getComputedStyle(document.documentElement);
+  const wallpaperText = wallpaper
+    ? style?.getPropertyValue('--wallpaper-readable-secondary').trim()
+    : '';
+  const containers = {
+    overlay:
+      style?.getPropertyValue('--surface-overlay').trim() || surface.solidCard || surface.card,
+    input: style?.getPropertyValue('--surface-input').trim() || surface.solidCard || surface.card,
+  };
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
@@ -26,7 +30,7 @@ export function antdTheme(
       colorTextBase: surface.foreground,
       colorBgLayout: layoutBg,
       colorBgContainer: surface.card,
-      colorBgElevated: surface.solidCard ?? surface.card,
+      colorBgElevated: containers.overlay,
       colorText: roles['text-primary'],
       colorTextSecondary: wallpaperText || surface.subtle,
       colorTextTertiary: roles['text-tertiary'],
@@ -85,7 +89,13 @@ export function antdTheme(
       motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
       motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
-    components: componentTokens({ ...surface, designRoles: roles }, layoutBg, bodyBg, typeSize),
+    components: componentTokens(
+      { ...surface, designRoles: roles },
+      layoutBg,
+      bodyBg,
+      typeSize,
+      containers,
+    ),
   };
 }
 
@@ -98,6 +108,7 @@ function componentTokens(
   layoutBg: string,
   bodyBg: string,
   typeSize: number,
+  containers: { overlay: string; input: string },
 ): NonNullable<ThemeConfig['components']> {
   const onBrand = primaryTextOn(surface.brand);
   return {
@@ -124,7 +135,7 @@ function componentTokens(
       buttonSolidCheckedColor: onBrand,
     },
     Select: {
-      colorBgContainer: surface.solidCard ?? surface.card,
+      colorBgContainer: containers.input,
       borderRadius: 9999,
       borderRadiusLG: 12,
       optionHeight: 32,
@@ -133,21 +144,21 @@ function componentTokens(
       optionSelectedBg: surface.fill,
       optionSelectedColor: surface.foreground,
       optionActiveBg: surface.fillHover,
-      colorBgElevated: surface.solidCard ?? surface.card,
+      colorBgElevated: containers.overlay,
       activeBorderColor: surface.border,
       hoverBorderColor: surface.border,
       activeOutlineColor: 'transparent',
     },
-    Input: inputTokens(surface, typeSize),
+    Input: inputTokens({ ...surface, solidCard: containers.input }, typeSize),
     Modal: {
-      contentBg: surface.solidCard ?? surface.card,
-      headerBg: surface.solidCard ?? surface.card,
-      footerBg: surface.solidCard ?? surface.card,
+      contentBg: containers.overlay,
+      headerBg: containers.overlay,
+      footerBg: containers.overlay,
       // 对话框比其余浮层再大一档圆角：它是这一刻唯一在前台的东西。
       borderRadiusLG: 20,
     },
     Dropdown: {
-      colorBgElevated: surface.solidCard ?? surface.card,
+      colorBgElevated: containers.overlay,
       borderRadiusLG: 12,
       paddingBlock: 6,
       fontSize: 14,
@@ -173,7 +184,7 @@ function componentTokens(
       colorBgContainer: bodyBg,
     },
     Popover: {
-      colorBgElevated: surface.solidCard ?? surface.card,
+      colorBgElevated: containers.overlay,
       borderRadiusLG: 12,
     },
     Tooltip: {
@@ -227,10 +238,11 @@ type Components = NonNullable<ThemeConfig['components']>;
 
 function tabsTokens(surface: Surface): NonNullable<Components['Tabs']> {
   return {
+    itemColor: surface.designRoles?.['text-secondary'] ?? surface.subtle,
     inkBarColor: surface.foreground,
     itemSelectedColor: surface.foreground,
-    itemHoverColor: surface.actionInk?.hover ?? surface.foreground,
-    itemActiveColor: surface.actionInk?.active ?? surface.foreground,
+    itemHoverColor: surface.designRoles?.['text-primary'] ?? surface.foreground,
+    itemActiveColor: surface.designRoles?.['text-primary'] ?? surface.foreground,
     colorPrimaryBorder: 'hsl(var(--tone-blue))',
   };
 }
@@ -355,6 +367,8 @@ function segmentedTokens(surface: Surface, typeSize: number): NonNullable<Compon
     borderRadiusSM: 9999,
     controlHeight: 28,
     trackPadding: 2,
+    itemColor: surface.designRoles?.['text-secondary'] ?? surface.subtle,
+    itemHoverColor: surface.designRoles?.['text-primary'] ?? surface.foreground,
     trackBg: surface.designRoles?.['segmented-track'] ?? surface.muted,
     itemHoverBg: surface.designRoles?.['segmented-hover-bg'] ?? surface.fillHover,
     itemSelectedBg: surface.designRoles?.['segmented-selected-bg'] ?? surface.card,

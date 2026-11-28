@@ -93,7 +93,7 @@ body,
 }
 
 .skill-card:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .skill-card[data-state='off'] {

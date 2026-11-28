@@ -1,4 +1,4 @@
-import type { SurfaceAppearancePush } from '@topos/plugin-contract';
+import { SURFACE_PROPERTIES, type SurfaceAppearancePush } from '@topos/plugin-contract';
 
 /** 抢先接住宿主状态，并在插件异步初始化重刷根属性时重新落地最新状态。 */
 export function createAppearanceSync(root: HTMLElement, waitForThemeCommit: boolean) {
@@ -7,9 +7,21 @@ export function createAppearanceSync(root: HTMLElement, waitForThemeCommit: bool
   const priorSequence = Number(root.dataset['themeRequest']);
   let requestSequence =
     Number.isSafeInteger(priorSequence) && priorSequence > 0 ? priorSequence : 0;
+  const applied = new Set<string>();
   const paint = () => {
     if (latest === undefined) {
       return;
+    }
+    for (const name of SURFACE_PROPERTIES) {
+      const value = latest.surfaces?.[name];
+      if (value) {
+        if (root.style.getPropertyValue(name) !== value) {
+          root.style.setProperty(name, value);
+        }
+        applied.add(name);
+      } else if (applied.delete(name)) {
+        root.style.removeProperty(name);
+      }
     }
     if (root.dataset['scheme'] !== latest.scheme) {
       root.dataset['scheme'] = latest.scheme;
@@ -69,7 +81,13 @@ export function createAppearanceSync(root: HTMLElement, waitForThemeCommit: bool
       paint();
       observer.observe(root, {
         attributes: true,
-        attributeFilter: ['data-scheme', 'data-bg-image', 'data-control-style', 'data-motion'],
+        attributeFilter: [
+          'data-scheme',
+          'data-bg-image',
+          'data-control-style',
+          'data-motion',
+          'style',
+        ],
       });
       return awaitThemeCommit(identity);
     },

@@ -53,7 +53,7 @@
   padding: 14px var(--space-card);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .glyphWarn {
@@ -125,7 +125,7 @@
   padding: 10px 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
 }
 
 .confirmNote {

@@ -5,7 +5,7 @@
   padding: 16px 18px 20px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .hero {

@@ -24,7 +24,7 @@
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .heroIcon {
@@ -67,7 +67,7 @@
   flex-direction: column;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .metrics article {
@@ -224,7 +224,7 @@
   padding: 16px;
   border-bottom-color: hsl(var(--border));
   border-radius: 0;
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   text-align: left;
   white-space: normal;

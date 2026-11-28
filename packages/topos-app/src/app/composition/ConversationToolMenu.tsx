@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@topos/ui/controls.js';
-import { Popover } from 'antd';
+import { Popover, Tooltip } from 'antd';
 import { LayoutGrid } from 'lucide-react';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from './conversation-tool-menu.module.css';
@@ -23,6 +23,19 @@ export function ConversationToolMenu(props: {
   const [open, setOpen] = useState(false);
   if (props.actions.length === 0) {
     return null;
+  }
+  if (!props.inline && props.actions.length === 1) {
+    const action = props.actions[0]!;
+    return (
+      <Tooltip title={action.title} trigger={['hover', 'focus']}>
+        <Button
+          type="text"
+          aria-label={action.title}
+          onClick={action.onToggle}
+          icon={<PluginSurfaceIcon name={action.icon} size={18} />}
+        />
+      </Tooltip>
+    );
   }
   if (props.inline) {
     return (

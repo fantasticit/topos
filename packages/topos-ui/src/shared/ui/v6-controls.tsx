@@ -94,7 +94,7 @@ export function ChoiceStrip({ kind = 'segment', ...props }: ChoiceStripProps) {
   );
 }
 
-export function SettingsGroup(props: {
+export function SettingsSection(props: {
   readonly title: string;
   readonly description?: ReactNode;
   readonly children: ReactNode;
@@ -116,6 +116,8 @@ export function SettingsGroup(props: {
     </section>
   );
 }
+export const SettingsGroup = SettingsSection;
+
 export function SettingsRow(props: {
   readonly title: ReactNode;
   readonly description?: ReactNode;

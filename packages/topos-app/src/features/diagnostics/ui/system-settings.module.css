@@ -59,7 +59,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 .metric {
   display: grid;
@@ -194,7 +194,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 .chartPanel h3 {
   margin: 0 0 16px;
@@ -256,7 +256,7 @@
   padding: 24px 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 
 .filters > :nth-child(1) {

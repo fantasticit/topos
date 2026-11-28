@@ -20,7 +20,7 @@
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .previewHead {

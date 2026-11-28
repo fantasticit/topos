@@ -68,7 +68,7 @@
   min-width: 0;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: var(--surface-content);
+  background: var(--surface-card);
   overflow: hidden;
 }
 

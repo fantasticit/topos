@@ -40,7 +40,7 @@
   padding: 4px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   font: inherit;
   text-align: start;
@@ -52,7 +52,7 @@ button.face {
 
 .card button.face:global(.ant-btn):not(:disabled):hover {
   border-color: hsl(var(--foreground) / 0.42);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
 }
 
@@ -129,13 +129,13 @@ button.face {
   padding: 0;
   border: 1px solid hsl(var(--border));
   border-radius: 50%;
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   cursor: pointer;
 }
 
 .card .remove:global(.ant-btn):not(:disabled):hover {
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
 }
 

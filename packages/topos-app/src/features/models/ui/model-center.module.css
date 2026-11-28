@@ -138,7 +138,7 @@ section:first-of-type > .groupHead {
 
 .rowOpen,
 .rowOpen:hover {
-  background: hsl(var(--muted));
+  background: var(--surface-card-hover);
 }
 
 .rowName {
@@ -208,7 +208,7 @@ section:first-of-type > .groupHead {
   flex: none;
   padding: 0 6px;
   border-radius: 5px;
-  background: hsl(var(--muted));
+  background: var(--surface-card-hover);
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: var(--leading-help);

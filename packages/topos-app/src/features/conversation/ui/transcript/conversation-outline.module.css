@@ -143,7 +143,7 @@
   padding: 5px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-md);
 }
 

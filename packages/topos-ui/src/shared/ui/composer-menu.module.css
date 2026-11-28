@@ -55,7 +55,7 @@
   max-height: min(360px, 50vh);
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
   transform-origin: bottom left;
   /* 进退场统一由 DocumentOverlay 的最外层承载，不在材质层叠加动画。 */
@@ -124,7 +124,7 @@
 .row:hover,
 .row:focus-visible,
 .rowActive {
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 .row:focus-visible {

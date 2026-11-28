@@ -4,7 +4,7 @@
   min-height: 100%;
   height: 100%;
   flex: 1;
-  background: var(--surface-solid);
+  background: var(--surface-page);
   color: hsl(var(--foreground));
   padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-inline);
   box-sizing: border-box;
@@ -38,7 +38,7 @@
 }
 .item[aria-pressed='true'],
 .item:hover {
-  background: var(--active-bg);
+  background: var(--surface-card-hover);
 }
 .item:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -204,7 +204,7 @@
   font-weight: 500;
 }
 .history {
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 
 .page > section > div > header {
@@ -350,7 +350,7 @@
   padding: 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
-  background: var(--surface-solid);
+  background: var(--surface-card);
 }
 .modelNotice p {
   margin: 0;
@@ -364,7 +364,7 @@
   font-size: var(--fs-sm);
 }
 .editorDialog :global([role='textbox'][contenteditable]) {
-  background: var(--surface-solid);
+  background: var(--surface-overlay);
 }
 .editorDialog :global(.ant-input),
 .editorDialog :global([role='textbox'][contenteditable]) {

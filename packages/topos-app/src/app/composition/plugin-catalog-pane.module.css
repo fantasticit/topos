@@ -49,7 +49,7 @@
 
 .row:hover,
 .row:focus-within {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .icon,

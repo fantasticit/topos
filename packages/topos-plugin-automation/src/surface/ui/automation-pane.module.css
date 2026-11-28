@@ -187,7 +187,7 @@
 
 .templateCard:hover {
   border-color: hsl(var(--foreground) / 0.28);
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .templateCard:focus-visible {

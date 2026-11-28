@@ -15,7 +15,7 @@
   gap: 6px;
   text-align: left;
   padding: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   color: inherit;
   border: 0.5px solid var(--border-subtle);
   border-radius: 12px;
@@ -25,7 +25,7 @@
   overflow-wrap: anywhere;
 }
 .skill-resource-card:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 .skill-resource-card:focus-visible,
 .skill-inline-link:focus-visible {
@@ -126,7 +126,7 @@
   margin-bottom: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
-  background: var(--surface-solid);
+  background: var(--surface-card);
 }
 .skill-reader-layout {
   display: grid;

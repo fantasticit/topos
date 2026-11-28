@@ -18,7 +18,7 @@
   justify-content: center;
   gap: 16px;
   padding: 32px 24px;
-  background: hsl(var(--background));
+  background: var(--surface-page);
 }
 
 .copy {

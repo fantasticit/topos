@@ -52,7 +52,7 @@
   max-width: calc(100% - 32px);
   padding: 8px 14px;
   border-radius: var(--radius-control);
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
+  background: var(--surface-card);
+  color: hsl(var(--foreground));
   font-size: var(--fs-sm);
 }

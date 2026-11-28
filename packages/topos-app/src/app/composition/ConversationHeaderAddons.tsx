@@ -55,12 +55,21 @@ export function ConversationHeaderAddons({
         }}
       />
     );
+  const primary = actions.filter((action) => action.conversationMenu !== undefined);
   const tools = (
     <ConversationToolMenu
-      actions={actions.filter((action) => action.conversationMenu !== 'more')}
+      actions={
+        primary.length === 1
+          ? primary
+          : primary.filter((action) => action.conversationMenu !== 'more')
+      }
     />
   );
-  const secondary = actions.filter((action) => action.conversationMenu === 'more');
+  const secondary = actions.filter(
+    (action) =>
+      action.conversationMenu === undefined ||
+      (primary.length > 1 && action.conversationMenu === 'more'),
+  );
   const more = (
     <div className={styles.menu}>
       {compact && error ? <p role="alert">{error}</p> : null}

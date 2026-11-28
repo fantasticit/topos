@@ -1,19 +1,35 @@
-/* 应用壁纸只做均匀遮罩；阅读卡片独立着色，不采样和模糊正文。 */
+/* 唯一表面角色；隔离文档经公开外观桥接接收宿主的解析值。 */
 :root:root {
+  --surface-page: hsl(var(--background));
+  --surface-card: hsl(var(--card));
+  --surface-card-hover: hsl(var(--muted));
+  --surface-overlay: hsl(var(--card));
+  --surface-input: hsl(var(--card));
   --wallpaper-veil-color: white;
-  --wallpaper-card-fill: var(--surface-solid);
+  --wallpaper-card-fill: var(--surface-card);
   --wallpaper-card-filter: none;
   --wallpaper-card-border: var(--border-subtle);
+  --settings-page-surface: var(--surface-page);
+  --settings-card-surface: var(--surface-card);
+  --surface-dialog: var(--surface-overlay);
+  --surface-menu: var(--surface-overlay);
+  --sidebar-active-bg: hsl(0 0% 0% / 0.06);
+  --sidebar-hover-bg: hsl(0 0% 0% / 0.05);
 }
-:root[data-scheme='dark'] {
+:root:root[data-scheme='dark'] {
   --wallpaper-veil-color: black;
+  --sidebar-active-bg: hsl(0 0% 100% / 0.09);
+  --sidebar-hover-bg: hsl(0 0% 100% / 0.05);
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.78);
+  --surface-page: transparent;
+  --surface-card: hsl(var(--card) / 0.78);
+  --surface-card-hover: hsl(var(--card) / 0.88);
+  --surface-overlay: hsl(var(--card) / 0.96);
+  --surface-input: hsl(var(--card) / 0.72);
   --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
-  --settings-card-surface: var(--wallpaper-card-fill);
-  --composer-background: hsl(var(--card) / 0.72);
+  --composer-background: var(--surface-input);
   --surface-reader: hsl(var(--card) / 0.88);
   --wallpaper-readable-secondary: hsl(var(--foreground) / 0.82);
   --sidebar-text-dim: hsl(var(--foreground) / 0.82);
@@ -23,10 +39,8 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --text-readable-secondary: var(--wallpaper-readable-secondary);
 }
 html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
-  --wallpaper-card-fill: hsl(var(--card) / 0.78);
-  --composer-background: hsl(0 0% 7% / 0.64);
+  --surface-input: hsl(0 0% 7% / 0.64);
   --surface-reader: hsl(var(--card) / 0.84);
-  --wallpaper-readable-secondary: hsl(var(--foreground) / 0.82);
 }
 html[data-bg-image='on']
   :is([data-wallpaper-surface], .ant-card):not(
@@ -36,7 +50,7 @@ html[data-bg-image='on']
     pre,
     code
   ) {
-  background: var(--wallpaper-card-fill);
+  background: var(--surface-card);
   border-color: var(--wallpaper-card-border);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -48,7 +62,7 @@ html[data-bg-image='on']
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* 主操作在媒体上保持实色，字色与填充来自同一套明暗角色。 */
+/* 主操作在媒体上保持实色。 */
 :root .ant-btn-primary:not(:disabled) {
   background: hsl(var(--accent));
   color: var(--action-foreground);
@@ -64,10 +78,12 @@ html[data-bg-image='on']
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   html:root[data-bg-image='on']:not([data-reduced-transparency]),
   html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency]) {
-    --wallpaper-card-fill: var(--surface-solid);
-    --wallpaper-sidebar-fill: hsl(var(--sidebar-surface));
-    --composer-background: var(--surface-solid);
+    --surface-page: hsl(var(--background));
+    --surface-card: hsl(var(--card));
+    --surface-card-hover: hsl(var(--muted));
+    --surface-overlay: hsl(var(--card));
+    --surface-input: hsl(var(--card));
     --surface-reader: var(--surface-solid);
-    --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
+    --wallpaper-sidebar-fill: hsl(var(--sidebar-surface));
   }
 }

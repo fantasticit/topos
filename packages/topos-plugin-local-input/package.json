@@ -98,17 +98,6 @@
           "settingsGroup": "data-security",
           "settingsOrder": 130,
           "description": "配置快捷键、截图设备与本机输入权限。"
-        },
-        {
-          "id": "capture-workspace",
-          "title": "截图并添加到对话",
-          "icon": "camera",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded",
-          "lifecycle": "runtime",
-          "conversationMenu": "related"
         }
       ],
       "events": [],

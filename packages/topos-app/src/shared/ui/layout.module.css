@@ -124,7 +124,7 @@
 .root :global(.ant-layout) {
   height: 100%;
   min-height: 0;
-  background: hsl(var(--background));
+  background: var(--surface-page);
 }
 
 :global(html[data-bg-image='on']) .root :global(.ant-layout),
@@ -138,7 +138,7 @@
  */
 :global(html[data-bg-image='on']) .main,
 :global(html[data-background-contribution='on']) .main {
-  background: var(--surface-content);
+  background: var(--surface-card);
   text-shadow: none;
 }
 
@@ -428,7 +428,7 @@
   min-height: var(--shell-titlebar-height, 54px);
   padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 /* macOS 单层标题栏中，右栏标题需要与主列工作栏一起浮在透明拖拽层之上。 */
@@ -577,7 +577,7 @@
    * `--material-background`：默认主题下与工作纸同为 `--card`、看不出接缝；图片主题下
    * 仍是实色——理由见 `tokens.css` 的 `--surface-content` 那段。
    */
-  background: var(--material-background);
+  background: var(--surface-overlay);
 }
 
 @media (prefers-reduced-motion: reduce) {

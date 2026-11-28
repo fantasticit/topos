@@ -8,11 +8,6 @@ const plugin: ToposPluginModule = {
       entry: 'dist/surface-app/embedded.js',
       export: 'mountLocalInputSettings',
     });
-    registrar.register('surface', SURFACES[1].id, {
-      definition: SURFACES[1],
-      entry: 'dist/surface-app/embedded.js',
-      export: 'mountCaptureWorkspace',
-    });
 
     const runtime = createLocalInputControl();
     for (const method of LOCAL_INPUT_METHODS) {

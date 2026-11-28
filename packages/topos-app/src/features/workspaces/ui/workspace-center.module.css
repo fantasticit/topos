@@ -6,7 +6,7 @@
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   min-width: 0;
 }
 .workspace h2 {

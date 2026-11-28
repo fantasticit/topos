@@ -255,11 +255,11 @@
 
 .workspaceRow:hover,
 .workspaceGroup[data-current='true'] > .workspaceRow {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
 }
 
 .workspaceRow:active {
-  background: hsl(var(--foreground) / 0.16);
+  background: var(--sidebar-active-bg);
 }
 
 .workspaceButton:global(.ant-btn) {
@@ -511,11 +511,11 @@
 }
 
 .row:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
 }
 
 .row:active {
-  background: hsl(var(--foreground) / 0.16);
+  background: var(--sidebar-active-bg);
 }
 
 /*
@@ -526,17 +526,17 @@
  * 加的是底色的浓度，不是颜色的种类。
  */
 .row[data-current='true'] {
-  background: var(--active-bg);
+  background: var(--sidebar-active-bg);
   color: hsl(var(--foreground));
   font-weight: 500;
 }
 
 .row[data-current='true']:active {
-  background: hsl(var(--foreground) / 0.2);
+  background: var(--sidebar-active-bg);
 }
 
 .rowAction:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
   color: hsl(var(--foreground));
 }
 
@@ -707,7 +707,7 @@
 }
 
 .sectionAction:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
   color: hsl(var(--foreground));
 }
 
@@ -796,11 +796,11 @@
   padding: 0 6px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   transition: background-color var(--motion);
 }
 .identityCard:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
 }
 .sider .identityCard > :global(.ant-btn):first-child {
   flex: 1;
@@ -821,7 +821,7 @@
   height: 27px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
   align-items: center;
   justify-content: center;
 }
@@ -836,7 +836,7 @@
   background: transparent;
 }
 .identityCard:has(.identityAction:hover) {
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 .identityCopy > span:first-child {
   max-width: 100%;

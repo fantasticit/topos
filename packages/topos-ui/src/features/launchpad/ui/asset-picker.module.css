@@ -9,7 +9,7 @@
   max-height: min(420px, 70vh);
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
   padding: 10px;
 }
@@ -57,7 +57,7 @@
 
 .row:hover,
 .row:focus-visible {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .row:focus-visible {

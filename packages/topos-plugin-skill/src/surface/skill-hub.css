@@ -161,11 +161,11 @@
 .skill-hub-empty {
   text-align: center;
   padding: 48px 24px;
-  background: var(--surface-solid);
+  background: var(--surface-card);
   border-radius: 12px;
 }
 .skill-hub-grid .skill-resource-card {
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   min-height: auto;
   gap: 10px;
   padding: 18px;

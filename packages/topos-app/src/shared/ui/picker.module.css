@@ -15,7 +15,7 @@
    */
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
   padding: 6px;
 }
@@ -79,7 +79,7 @@
 .notice {
   padding: 8px 10px;
   border-radius: var(--radius-control);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.7);
@@ -107,7 +107,7 @@
 
 .row:hover,
 .rowActive {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 /* 键盘选中的那一行要比 hover 更明确：它是"回车就会执行"的那一条。底色加一档，不加彩边。 */

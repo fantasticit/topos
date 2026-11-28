@@ -177,7 +177,7 @@
   margin: 12px 0 4px;
 }
 .instance {
-  background: var(--surface-content);
+  background: var(--surface-card);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   display: flex;

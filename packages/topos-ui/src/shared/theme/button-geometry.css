@@ -1,0 +1,6 @@
+/* 基态保留相同边框槽，antd交互态只改变颜色，不推挤相邻工具。 */
+.ant-btn,
+.ant-btn:not(:disabled):not(.ant-btn-disabled):is(:hover, :active, :focus-visible) {
+  border-width: var(--ant-btn-border-width, 1px) !important;
+  border-style: var(--ant-btn-border-style, solid) !important;
+}

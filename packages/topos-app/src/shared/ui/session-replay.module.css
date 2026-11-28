@@ -86,7 +86,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--subtle) / 0.32);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .run[data-status='ok'] {

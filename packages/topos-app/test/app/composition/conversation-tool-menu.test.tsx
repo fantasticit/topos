@@ -39,3 +39,15 @@ it('没有应用时不产生可聚焦入口', () => {
   render(<ConversationToolMenu actions={[]} />);
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
+
+it('单个公开操作直接执行，不需要先展开应用网格', () => {
+  const onToggle = vi.fn();
+  render(
+    <ConversationToolMenu actions={[{ id: 'one', title: '单项操作', icon: 'pulse', onToggle }]} />,
+  );
+  const buttons = screen.getAllByRole('button');
+  expect(buttons).toHaveLength(1);
+  fireEvent.click(buttons[0]!);
+  expect(onToggle).toHaveBeenCalledOnce();
+  expect(document.querySelector('[data-conversation-apps]')).toBeNull();
+});

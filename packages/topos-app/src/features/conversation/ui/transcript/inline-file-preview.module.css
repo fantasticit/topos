@@ -51,7 +51,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   overflow: hidden;
 }
 
@@ -111,7 +111,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 10px;
   overflow: hidden;
-  background: hsl(var(--background));
+  background: var(--surface-overlay);
 }
 
 .sideEntry,

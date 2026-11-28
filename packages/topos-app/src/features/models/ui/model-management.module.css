@@ -20,7 +20,7 @@
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 .sources {
   border-inline-end: 1px solid hsl(var(--border));
@@ -262,7 +262,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-label);
   line-height: 1.5;

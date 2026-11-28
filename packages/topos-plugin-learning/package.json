@@ -114,19 +114,7 @@
       ],
       "tools": [],
       "prompts": [],
-      "surfaces": [
-        {
-          "id": "skill-learning",
-          "title": "保存为可复用技能",
-          "icon": "book-open",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "lifecycle": "runtime",
-          "execution": "embedded",
-          "entry": "dist/surface-app/skill-learning.js",
-          "conversationMenu": "related"
-        }
-      ],
+      "surfaces": [],
       "appActions": [],
       "catalogs": [],
       "events": [],

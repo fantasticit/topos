@@ -335,7 +335,7 @@
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   box-shadow: var(--shadow-md);
   text-align: left;
 }
@@ -349,7 +349,7 @@
   padding: 10px 14px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: inherit;
   cursor: pointer;
   text-align: left;
@@ -409,7 +409,7 @@
   padding: 10px 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   cursor: pointer;
   font: inherit;
@@ -784,7 +784,7 @@
   max-width: 100%;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
   padding: 12px 14px;
 }
 .assistant[data-agent-identity='true'] .actions {

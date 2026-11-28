@@ -38,7 +38,7 @@
 }
 
 .item:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
   color: hsl(var(--foreground));
 }
 

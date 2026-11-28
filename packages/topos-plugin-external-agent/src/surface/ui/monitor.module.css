@@ -85,7 +85,7 @@
   padding: 0 5px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-pill);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   font-size: var(--fs-2xs);
   line-height: 16px;
 }
@@ -108,7 +108,7 @@
   padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 .runHead {
   display: grid;

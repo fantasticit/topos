@@ -13,7 +13,7 @@
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
-  background: var(--settings-card-surface);
+  background: var(--surface-card);
 }
 .media-grid {
   display: grid;
@@ -142,7 +142,7 @@
   padding: 1px 4px;
   border-radius: 4px;
   color: hsl(var(--foreground));
-  background: hsl(var(--background));
+  background: var(--surface-card);
   font-size: var(--fs-2xs);
 }
 .media-add-preview {
@@ -171,7 +171,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 0;
+  border-color: transparent;
   border-radius: 12px;
   background: transparent;
   cursor: pointer;

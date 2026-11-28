@@ -17,7 +17,7 @@
   padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-input);
 }
 .paper {
   padding: 24px;
@@ -25,7 +25,7 @@
   overflow: auto;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-overlay);
   color: hsl(var(--foreground));
 }
 @media (max-width: 900px) {
