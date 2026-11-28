@@ -222,7 +222,11 @@ export function AppSettings(props: AppSettingsProps) {
     item: current,
     notice,
     pick,
-  } = useSettingsPane(settingsTargetOf(props.initialPane ?? 'user').tab, navSections, open);
+  } = useSettingsPane(
+    settingsTargetOf(props.initialPane ?? 'user', props.initialSection).tab,
+    navSections,
+    open,
+  );
 
   const close = () => props.dispatch({ type: 'close-settings' });
   return (

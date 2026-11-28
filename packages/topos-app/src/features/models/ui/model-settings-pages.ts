@@ -1,3 +1,4 @@
+import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
 import { defineSettingsPages } from '@/shared/lib/settings-page.js';
 import { ModelsSettingsPage } from './ModelsSettingsPage.js';
 import { ModelGroupsPage } from './ModelGroupsPage.js';
@@ -9,7 +10,7 @@ export const MODEL_SETTINGS_PAGES = defineSettingsPages([
     description: '连接模型来源，管理目录和调用配置。',
     group: 'model',
     order: 10,
-    keywords: ['供应商', '导入', '导出', '托管', '排序', '辅助模型', '标题', '后台', '本机服务'],
+    keywords: ['供应商', '导入', '导出', '托管', '排序', '本机服务'],
     component: ModelsSettingsPage,
   },
   {
@@ -20,5 +21,14 @@ export const MODEL_SETTINGS_PAGES = defineSettingsPages([
     order: 20,
     keywords: ['轮转', '权重'],
     component: ModelGroupsPage,
+  },
+  {
+    id: 'auxiliary',
+    title: '辅助模型',
+    description: '',
+    group: 'model',
+    order: 30,
+    keywords: ['任务标题', '下一步推荐', '下一步建议', '后台', '收藏模型'],
+    component: AuxiliaryModelsPage,
   },
 ]);

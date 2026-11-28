@@ -1,7 +1,11 @@
-/** 旧设置入口迁入同页分段，调用方与搜索共用这一份映射。 */
+/** 旧设置入口迁入当前页面归属，调用方与搜索共用这一份映射。 */
 export function settingsTargetOf(tab: string, section?: string): { tab: string; section?: string } {
-  if (tab === 'auxiliary') {
-    return { tab: 'model', section: section ?? 'auxiliary' };
+  if (
+    tab === 'model' &&
+    section !== undefined &&
+    ['auxiliary', 'favorites', 'title-generation', 'prompt-recommendation'].includes(section)
+  ) {
+    return { tab: 'auxiliary', ...(section === 'auxiliary' ? {} : { section }) };
   }
   if (tab === 'profile') {
     return { tab: 'usage', section: section ?? 'overview' };
@@ -16,8 +20,14 @@ export function settingsTargetOf(tab: string, section?: string): { tab: string; 
 }
 
 export function settingsSearchSection(tab: string, query: string): string | undefined {
-  if (tab === 'model' && /辅助|标题|后台/.test(query)) {
-    return 'auxiliary';
+  if (tab === 'auxiliary') {
+    if (/标题/.test(query)) {
+      return 'title-generation';
+    }
+    if (/下一步|推荐|建议/.test(query)) {
+      return 'prompt-recommendation';
+    }
+    return /收藏/.test(query) ? 'favorites' : undefined;
   }
   if (tab !== 'usage') {
     return undefined;

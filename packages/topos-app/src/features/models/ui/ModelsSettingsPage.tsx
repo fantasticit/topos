@@ -1,8 +1,6 @@
 import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderLogo } from './ProviderLogo.js';
-import { AuxiliaryModelsPage } from './AuxiliaryModelsPage.js';
-import { ModelFavoritesSection } from './ModelFavoritesSection.js';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import { Plus, CircleAlert as WarningCircle, CircleDashed, CircleCheck } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
@@ -29,12 +27,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
     [],
   );
   const [sourceChoice, setSource] = useState<string>();
-  const [preference, setPreference] = useState<'auxiliary' | 'favorites'>();
-  useEffect(() => {
-    if (props.section === 'auxiliary') {
-      setPreference('auxiliary');
-    }
-  }, [props.section]);
   const [sorting, setSorting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -272,28 +264,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           )}
         </div>
       </div>
-      <section aria-label="模型偏好" className={styles.preferences}>
-        <div className={styles.toolbar}>
-          <ActionButton
-            aria-pressed={preference === 'auxiliary'}
-            onClick={() => setPreference('auxiliary')}
-          >
-            辅助模型
-          </ActionButton>
-          <ActionButton
-            aria-pressed={preference === 'favorites'}
-            onClick={() => setPreference('favorites')}
-          >
-            收藏模型
-          </ActionButton>
-        </div>
-        {preference === 'auxiliary' ? (
-          <section data-settings-section="auxiliary" tabIndex={-1}>
-            <AuxiliaryModelsPage {...props} />
-          </section>
-        ) : null}
-        {preference === 'favorites' ? <ModelFavoritesSection /> : null}
-      </section>
       {(dialog === 'export' || dialog === 'share') && port.run !== undefined ? (
         <ModelExportDialog
           channels={port.channels}
