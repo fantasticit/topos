@@ -24,18 +24,18 @@ export function object(value: unknown): Record<string, unknown> {
 export function useOperation() {
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   const run = async (operation: () => Promise<unknown>) => {
     if (lock.current) {
       return;
     }
     lock.current = true;
     setPending(true);
-    setError(false);
+    setError('');
     try {
       await operation();
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '请求失败，请重试。');
     } finally {
       lock.current = false;
       setPending(false);
@@ -46,12 +46,12 @@ export function useOperation() {
 export function useResource<T>(load: () => Promise<T>, dependencies: DependencyList) {
   const [value, setValue] = useState<T>();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(false);
+    setError('');
     setValue(undefined);
     void load()
       .then((next) => {
@@ -59,9 +59,9 @@ export function useResource<T>(load: () => Promise<T>, dependencies: DependencyL
           setValue(next);
         }
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (active) {
-          setError(true);
+          setError(cause instanceof Error ? cause.message : '读取失败，请重试。');
         }
       })
       .finally(() => {
@@ -80,14 +80,14 @@ export function Feedback({
   loading,
   retry,
 }: {
-  error: boolean;
+  error: string;
   loading?: boolean;
   retry?: () => void;
 }) {
   if (error) {
     return (
       <p role="alert">
-        操作未完成，请检查当前连接、配置或权限后重试。
+        {error}
         {retry ? <Button onClick={retry}>重新读取</Button> : null}
       </p>
     );
@@ -161,7 +161,7 @@ function Ready({
       const height = Math.max(96, Math.ceil(root.current?.scrollHeight ?? 0));
       if (height !== lastHeight) {
         lastHeight = height;
-        void client.report({ height, active: true }).catch(() => undefined);
+        void client.report({ height }).catch(() => undefined);
       }
     };
     const observer = new ResizeObserver(report);

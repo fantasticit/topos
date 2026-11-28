@@ -13,7 +13,7 @@ import {
   type PluginCatalogMentionSource,
 } from './plugin-catalog-mention-sources.js';
 
-const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom', 'header'] as const;
 
 const STATES = [
   'discovered',
@@ -92,7 +92,7 @@ export interface PluginCatalogSurface {
   readonly headingOwner?: 'surface' | undefined;
   readonly settingsEntry?: string | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
-  readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
+  readonly composerPlacement?: 'above' | 'top' | 'bottom' | 'header' | undefined;
   /** composer-addon 槽：`addressed` 只在这一句交给本插件时出现。 */
   readonly composerVisibility?: 'always' | 'addressed' | 'held' | undefined;
   /** conversation-overlay 槽：`surface` 只由本插件界面经 `surface.openPanel` 打开，工作栏不出按钮。 */
@@ -203,6 +203,15 @@ function placementOf(
 ): Pick<PluginCatalogSurface, 'order' | 'visibleWhen' | 'navPlacement'> | null {
   if (slot === 'conversation-inspector') {
     return inspectorPlacementOf(row);
+  }
+  if (slot === 'conversation-tab') {
+    const order =
+      Number.isSafeInteger(row.order) && Number(row.order) >= 0 ? Number(row.order) : undefined;
+    const visibleWhen = memberOf(row.visibleWhen, VISIBILITIES);
+    return {
+      ...(order === undefined ? {} : { order }),
+      ...(visibleWhen === null ? {} : { visibleWhen }),
+    };
   }
   return slot === 'route' ? routePlacementOf(row) : {};
 }

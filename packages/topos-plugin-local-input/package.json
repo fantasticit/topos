@@ -99,8 +99,8 @@
           "id": "capture-workspace",
           "title": "截图与交接",
           "icon": "camera",
-          "slot": "conversation-tab",
-          "layout": "page",
+          "slot": "conversation-overlay",
+          "layout": "panel",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime"

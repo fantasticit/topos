@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Input, Segmented, Checkbox } from 'antd';
 import {
   mountOwner,
@@ -52,10 +52,15 @@ export function GitReview({ client, workspaceId }: Scope) {
     setSelected([]);
     data.reload();
   };
+  useEffect(() => {
+    if (!data.loading) {
+      void client.report({ active: !data.error }).catch(() => undefined);
+    }
+  }, [client, data.loading, data.error]);
+  const hasChanges = data.value !== undefined && changedFiles(data.value.status).length > 0;
   return (
     <>
       <header className={styles.header}>
-        <h2>改动审查</h2>
         <Button
           disabled={operation.pending}
           onClick={() => {
@@ -67,14 +72,14 @@ export function GitReview({ client, workspaceId }: Scope) {
         </Button>
       </header>
       <Feedback error={data.error || operation.error} loading={data.loading} retry={data.reload} />
-      <p className={styles.note}>
-        以当前仓库快照执行整文件操作。冲突或外部改动后，请刷新并重新选择文件。
-      </p>
-      {data.value ? (
+      {hasChanges ? (
+        <p className={styles.note}>
+          以当前仓库快照执行整文件操作。冲突或外部改动后，请刷新并重新选择文件。
+        </p>
+      ) : null}
+      {data.value && !hasChanges ? <p role="status">工作区没有待审查改动。</p> : null}
+      {data.value && hasChanges ? (
         <>
-          {changedFiles(data.value.status).length === 0 ? (
-            <p role="status">工作区没有待审查改动。</p>
-          ) : null}
           {changedFiles(data.value.status).map((file) => (
             <Checkbox
               key={file.path}

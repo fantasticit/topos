@@ -62,7 +62,6 @@ export function SkillLearning({ client, workspaceId }: Scope) {
   return (
     <>
       <header className={styles.header}>
-        <h2>整理为技能</h2>
         <Button
           disabled={operation.pending}
           onClick={() => {

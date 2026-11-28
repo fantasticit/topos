@@ -1,3 +1,4 @@
+import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
 import {
   SessionIdentityContext,
   MessageReplyContext,
@@ -244,18 +245,17 @@ function retainedOverlaysOf(
       catalog={props.overlays?.catalog}
       conversation={conversation}
       workspaceId={props.workspace?.id}
-      open={routeIsTranscript(props.route) ? overlays.surface : undefined}
+      workspace={props.workspace}
+      onCompose={props.onReply}
+      onOpenConversationById={props.overlays?.inspector?.openConversation}
+      open={props.route === 'transcript' ? overlays.surface : undefined}
       onClose={overlays.onClose}
     />
   );
 }
 
-function routeIsTranscript(route: MainRoute): boolean {
-  return route === 'transcript';
-}
-
 function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
-  return routeIsTranscript(route) && visible;
+  return route === 'transcript' && visible;
 }
 
 /** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
@@ -324,9 +324,6 @@ function liveInstanceInputOf(
 function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | undefined) {
   return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
-function LayoutNotice({ message }: { message: string }) {
-  return message ? <p role="alert">{message}</p> : null;
-}
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   return (
@@ -369,7 +366,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const monitorOpen = routeIsTranscript(props.route);
+  const monitorOpen = props.route === 'transcript';
   const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
   const sections = inspectorSectionsOf(props);
   const inspector = useConversationInspector({
@@ -384,12 +381,12 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const baseHeader = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
-    overlayActions: [...overlays.actions, ...layout.actions],
+    overlayActions: layout.actions,
   });
   const header = (
     <>
       {baseHeader}
-      <LayoutNotice message={layout.error} />
+      <ConversationHeaderAddons context={props} actions={overlays.actions} error={layout.error} />
       <TaskActionsForSession sessionId={props.sessionId} current={props.current} />
     </>
   );

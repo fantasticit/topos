@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, InputNumber, Select } from 'antd';
+import { Button, Input, Select } from 'antd';
 import {
   mountOwner,
   useOperation,
@@ -51,8 +51,8 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
   const [output, setOutput] = useState('');
   const [gap, setGap] = useState(false);
   const [input, setInput] = useState('');
-  const [columns, setColumns] = useState(80);
-  const [rows, setRows] = useState(24);
+  const columns = 80;
+  const rows = 24;
   const operation = useOperation();
   const request = useRef(crypto.randomUUID());
   const root = useRef<HTMLDivElement>(null);
@@ -117,10 +117,14 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
     setOutput('');
     setGap(false);
   };
+  useEffect(() => {
+    if (!list.loading) {
+      void client.report({ active: !list.error }).catch(() => undefined);
+    }
+  }, [client, list.loading, list.error]);
   return (
     <div ref={root} className={styles.content}>
       <header className={styles.header}>
-        <h2>终端</h2>
         <div className={styles.actions}>
           <Button
             disabled={operation.pending}
@@ -141,32 +145,28 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
           >
             新建终端
           </Button>
-          <Button
-            disabled={!selected || operation.pending}
-            onClick={() => void operation.run(read)}
-          >
-            刷新输出
-          </Button>
         </div>
       </header>
       <Feedback error={list.error || operation.error} loading={list.loading} retry={list.reload} />
       {!list.loading && list.value?.length === 0 && !selected ? (
         <p role="status">尚无终端。新建终端后可在当前任务的工作区执行命令。</p>
       ) : null}
-      <Select
-        aria-label="选择终端"
-        value={list.value?.some((one) => one.id === selected?.id) ? selected!.id : null}
-        options={(list.value ?? []).map((one, index) => ({
-          value: one.id,
-          label: `终端 ${index + 1} · ${labels[one.state] ?? '状态不可用'}`,
-        }))}
-        onChange={(id: string) => {
-          const one = list.value?.find((item) => item.id === id);
-          if (one) {
-            select(one);
-          }
-        }}
-      />
+      {list.value?.length ? (
+        <Select
+          aria-label="选择终端"
+          value={list.value?.some((one) => one.id === selected?.id) ? selected!.id : null}
+          options={(list.value ?? []).map((one, index) => ({
+            value: one.id,
+            label: `终端 ${index + 1} · ${labels[one.state] ?? '状态不可用'}`,
+          }))}
+          onChange={(id: string) => {
+            const one = list.value?.find((item) => item.id === id);
+            if (one) {
+              select(one);
+            }
+          }}
+        />
+      ) : null}
       {selected ? (
         <>
           <p role="status">
@@ -180,32 +180,6 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
           <pre className={styles.output} aria-label="终端输出">
             {terminalText(output) || '暂无输出。'}
           </pre>
-          <div className={styles.actions}>
-            <InputNumber
-              aria-label="终端列数"
-              min={1}
-              max={1000}
-              value={columns}
-              onChange={(value) => setColumns(value ?? 80)}
-            />
-            <InputNumber
-              aria-label="终端行数"
-              min={1}
-              max={1000}
-              value={rows}
-              onChange={(value) => setRows(value ?? 24)}
-            />
-            <Button
-              disabled={selected.state !== 'running' || operation.pending}
-              onClick={() =>
-                void operation.run(async () => {
-                  await client.callControl('terminal.resize', { ...params, columns, rows });
-                })
-              }
-            >
-              调整终端尺寸
-            </Button>
-          </div>
           <Input.TextArea
             aria-label="终端输入"
             rows={2}

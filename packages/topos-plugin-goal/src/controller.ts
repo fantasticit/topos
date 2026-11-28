@@ -212,10 +212,13 @@ export class GoalController {
   pause() {
     return this.stop('paused', 'user-paused');
   }
+  complete() {
+    return this.stop('completed', 'user-completed');
+  }
   clear() {
     return this.stop('cleared', 'user-cleared');
   }
-  private stop(status: 'paused' | 'cleared', reason: string) {
+  private stop(status: 'paused' | 'cleared' | 'completed', reason: string) {
     ++this.fence;
     return this.serial(async () => {
       const state = await this.requireState();

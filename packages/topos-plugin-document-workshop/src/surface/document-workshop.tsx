@@ -63,7 +63,6 @@ export function DocumentWorkshop({ client, workspaceId }: Scope) {
   return (
     <>
       <header className={styles.header}>
-        <h2>文档制作</h2>
         <div className={styles.actions}>
           <Button
             disabled={operation.pending}

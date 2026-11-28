@@ -115,13 +115,11 @@
           "id": "skill-learning",
           "title": "整理为技能",
           "icon": "book-open",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-overlay",
+          "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/skill-learning.js",
-          "order": 450,
-          "visibleWhen": "always"
+          "entry": "dist/surface-app/skill-learning.js"
         }
       ],
       "appActions": [],

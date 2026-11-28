@@ -9,7 +9,14 @@ import type { ToolExtension } from '@topos/core';
 import { asRecord, requiredString } from '@topos/core/plugin-control';
 import { goalEntry, recoverGoals, tickGoals, closeGoals } from './runtime.js';
 import type { GoalVerdict, SetGoalInput } from './types.js';
-const METHODS = ['goal.read', 'goal.set', 'goal.pause', 'goal.resume', 'goal.clear'];
+const METHODS = [
+  'goal.read',
+  'goal.set',
+  'goal.pause',
+  'goal.resume',
+  'goal.clear',
+  'goal.complete',
+];
 const control = controlContribution(
   METHODS,
   async (context, method, params) => {
@@ -47,6 +54,9 @@ const control = controlContribution(
     }
     if (method === 'goal.pause') {
       return controller.pause();
+    }
+    if (method === 'goal.complete') {
+      return controller.complete();
     }
     return controller.clear();
   },
@@ -132,7 +142,7 @@ const plugin: ToposPluginModule = {
           id: 'goal-controls',
           capabilityId: 'goal',
           slot: 'composer-addon',
-          layout: 'popover',
+          layout: 'inline',
           title: '持续目标',
           icon: 'target',
         },

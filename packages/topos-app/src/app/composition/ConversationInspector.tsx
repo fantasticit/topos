@@ -21,7 +21,8 @@ import type {
   WorkspaceFileOpenRequest,
 } from '@/features/workspaces/model/index.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
-import { ProcessMonitor } from '@/features/native-desktop/index.js';
+import { Folder, Globe, X } from 'lucide-react';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from '@/shared/ui/layout.module.css';
 
 import {
@@ -31,7 +32,6 @@ import {
 } from '@/features/capabilities/data/index.js';
 
 import { ConversationPluginTab } from './ConversationPluginTab.js';
-import { ConversationMonitor } from './ConversationMonitor.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
 import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
@@ -88,7 +88,7 @@ export function useConversationInspector(props: {
   readonly catalog?: readonly PluginCatalogRow[] | undefined;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
-  const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
+  const [activeTab, setActiveTab] = useState<InspectorTabId>('files');
   const [requestedVisible, setRequestedVisible] = useState(false);
   const activatedPage = useRef<string | null>(null);
   const browser = useSidebarBrowser({
@@ -103,14 +103,18 @@ export function useConversationInspector(props: {
       : `${props.view.visiblePage.sessionId}:${String(props.view.visiblePage.opened)}`;
   const artifactOpen = props.view.visiblePreview !== null || props.view.visiblePending !== null;
   const pluginTabs =
-    props.sessionId === null ? [] : activeCatalogSurfaces(props.catalog ?? [], 'conversation-tab');
+    props.sessionId === null
+      ? []
+      : [...activeCatalogSurfaces(props.catalog ?? [], 'conversation-tab')].sort(
+          (a, b) => (a.order ?? 0) - (b.order ?? 0),
+        );
   const pluginTabAvailable = pluginTabs.some((surface) => pluginTabId(surface) === activeTab);
   const previewOpen = filesOpen || pageOpen || artifactOpen;
   const visible = requestedVisible || previewOpen;
 
   useEffect(() => {
     setRequestedVisible(false);
-    setActiveTab('monitor');
+    setActiveTab('files');
   }, [props.sessionId, compact]);
   useEffect(() => {
     if (filesOpen) {
@@ -152,7 +156,7 @@ export function useConversationInspector(props: {
       pluginTabAvailable ||
       (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
-      setActiveTab('monitor');
+      setActiveTab('files');
     }
   }, [activeTab, artifactOpen, pluginTabAvailable]);
   const close = useCallback(() => {
@@ -180,7 +184,8 @@ export function useConversationInspector(props: {
       close();
       return;
     }
-    setActiveTab('monitor');
+    setActiveTab('files');
+    props.onOpenWorkspaceFiles();
     setRequestedVisible(true);
   };
 
@@ -214,6 +219,8 @@ interface InspectorTab {
   readonly id: InspectorTabId;
   readonly label: string;
   readonly panel: ReactNode;
+  readonly icon?: ReactNode;
+  readonly available?: boolean;
 }
 
 function selectTabByKey(event: ReactKeyboardEvent<HTMLDivElement>): void {
@@ -273,57 +280,34 @@ export function ConversationInspector(props: {
   /** 关右栏、离开对话页时为真：整列隐藏而不卸载，插件分区保留（A 类）。 */
   readonly hidden?: boolean | undefined;
 }) {
-  const bridge = props.sections?.bridge;
-  const call = useCallback(
-    (method: string, params?: Record<string, unknown>) =>
-      bridge ? bridge.call(method, params) : Promise.reject(new Error('后台服务未连接。')),
-    [bridge],
-  );
-  const tabs: InspectorTab[] = [
-    {
-      id: 'resources',
-      label: '资源',
-      panel: (
-        <ProcessMonitor
-          call={call}
-          visible={props.state.activeTab === 'resources' && props.hidden !== true}
-        />
-      ),
-    },
-    {
-      id: 'monitor',
-      label: '任务监控',
-      panel: (
-        <ConversationMonitor
-          rows={props.rows}
-          files={props.files}
-          sessionId={props.sessionId}
-          background={props.background}
-          onOpenFile={props.view.openFileEntry}
-          sections={props.sections}
-          visible={props.hidden !== true}
-          {...(props.activityPlugins === undefined ? {} : { plugins: props.activityPlugins })}
-        />
-      ),
-    },
-  ];
+  const [availability, setAvailability] = useState<Readonly<Record<string, boolean>>>({});
+  const reportAvailability = useCallback((id: string, available: boolean) => {
+    setAvailability((old) => (old[id] === available ? old : { ...old, [id]: available }));
+  }, []);
+  useEffect(() => setAvailability({}), [props.sessionId]);
+  const tabs: InspectorTab[] = [];
   for (const surface of props.state.pluginTabs ?? []) {
     const id = pluginTabId(surface);
     tabs.push({
       id,
       label: surface.title,
+      icon: <PluginSurfaceIcon name={surface.icon} size={14} />,
+      available: availability[id] === true,
       panel: (
         <ConversationPluginTab
           surface={surface}
+          onAvailability={reportAvailability}
+          shown={props.hidden !== true}
           sections={props.sections}
           visible={props.state.activeTab === id && props.hidden !== true}
         />
       ),
     });
   }
-  tabs.push({
+  tabs.unshift({
     id: 'files',
-    label: '工作区文件',
+    label: '文件',
+    icon: <Folder size={14} />,
     panel: props.workspaceFiles ? (
       <Suspense fallback={null}>
         <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
@@ -332,16 +316,19 @@ export function ConversationInspector(props: {
       <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
     ),
   });
-  tabs.push({
-    id: 'browser',
-    label: '浏览器',
-    panel: (
-      <PagePreviewPane
-        {...props.state.browser}
-        {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
-      />
-    ),
-  });
+  if (props.state.browser.url !== null) {
+    tabs.push({
+      id: 'browser',
+      label: '浏览器',
+      icon: <Globe size={14} />,
+      panel: (
+        <PagePreviewPane
+          {...props.state.browser}
+          {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
+        />
+      ),
+    });
+  }
   if (props.view.visiblePreview !== null && props.view.visiblePending === null) {
     const item = props.view.visiblePreview;
     tabs.push({
@@ -389,6 +376,10 @@ export function ConversationInspector(props: {
     });
   }
 
+  const availableTabs = tabs.filter((tab) => tab.available !== false);
+  const selected = availableTabs.some((tab) => tab.id === props.state.activeTab)
+    ? props.state.activeTab
+    : 'files';
   return (
     <div
       ref={props.hidden === true ? undefined : props.paneRef}
@@ -405,7 +396,7 @@ export function ConversationInspector(props: {
           aria-label="侧边栏面板"
           onKeyDown={selectTabByKey}
         >
-          {tabs.map((tab) => (
+          {availableTabs.map((tab) => (
             <Button
               key={tab.id}
               type="text"
@@ -413,10 +404,11 @@ export function ConversationInspector(props: {
               id={`inspector-tab-${tab.id}`}
               data-inspector-tab={tab.id}
               aria-controls={`inspector-panel-${tab.id}`}
-              aria-selected={props.state.activeTab === tab.id}
-              tabIndex={props.state.activeTab === tab.id ? 0 : -1}
+              aria-selected={selected === tab.id}
+              tabIndex={selected === tab.id ? 0 : -1}
               onClick={() => props.state.selectTab(tab.id)}
             >
+              {tab.icon}
               {tab.label}
             </Button>
           ))}
@@ -429,7 +421,7 @@ export function ConversationInspector(props: {
           title="关闭侧边栏"
           onClick={props.state.close}
         >
-          <span aria-hidden="true">×</span>
+          <X size={16} />
         </Button>
       </header>
       <div className={styles.inspectorBody}>
@@ -440,7 +432,7 @@ export function ConversationInspector(props: {
             className={styles.inspectorPanel}
             role="tabpanel"
             aria-labelledby={`inspector-tab-${tab.id}`}
-            hidden={props.state.activeTab !== tab.id}
+            hidden={selected !== tab.id || tab.available === false}
           >
             {/* 通用监控保留交接连接，列隐藏时停止采样；文件、网页预览照旧随关闭卸下。 */}
             {props.hidden === true &&

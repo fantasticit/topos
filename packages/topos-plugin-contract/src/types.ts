@@ -172,9 +172,9 @@ export interface PluginSurfaceDeclaration {
   readonly settingsOrder?: number | undefined;
   /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
   readonly description?: string | undefined;
-  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
+  /** 排序键（升序）：conversation-inspector 槽必填；conversation-tab 槽可选；route 槽声明 navPlacement 时必填。 */
   readonly order?: number | undefined;
-  /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
+  /** 会话检视分区何时占位；conversation-inspector 槽必填，conversation-tab 槽可选。 */
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
   /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
   readonly navPlacement?: 'primary' | undefined;
@@ -186,7 +186,7 @@ export interface PluginSurfaceDeclaration {
   readonly settingsEntry?: string | undefined;
   /**
    * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
-   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
+   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行；`header` 会话顶部状态条。
    */
   readonly composerPlacement?: PluginComposerPlacement | undefined;
   /**
@@ -196,7 +196,7 @@ export interface PluginSurfaceDeclaration {
   readonly composerVisibility?: PluginComposerVisibility | undefined;
 }
 
-export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom' | 'header';
 export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */

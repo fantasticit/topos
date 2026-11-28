@@ -414,13 +414,12 @@
           "id": "terminal-workspace",
           "title": "工作区命令终端",
           "icon": "terminal-square",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-tab",
+          "layout": "page",
           "lifecycle": "runtime",
           "execution": "embedded",
           "entry": "dist/surface-app/terminal-workspace.js",
-          "order": 400,
-          "visibleWhen": "always"
+          "order": 400
         },
         {
           "id": "developer-settings",

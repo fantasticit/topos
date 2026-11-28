@@ -96,6 +96,7 @@
         },
         {
           "id": "browser-task",
+          "order": 420,
           "title": "浏览器操作",
           "icon": "globe",
           "slot": "conversation-tab",

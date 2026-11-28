@@ -59,3 +59,11 @@
     transition: none;
   }
 }
+
+.bands[data-composer-placement='header'] {
+  flex: none;
+  width: 100%;
+}
+.bands[data-composer-placement='header'] .band {
+  transition: none;
+}

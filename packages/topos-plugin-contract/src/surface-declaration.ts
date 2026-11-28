@@ -62,7 +62,7 @@ const SURFACE_NAV_PLACEMENTS = ['primary'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const SURFACE_EXECUTIONS = ['embedded', 'isolated'] as const;
-const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom', 'header'] as const;
 const COMPOSER_VISIBILITIES = ['always', 'addressed', 'held'] as const;
 function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   const name = `toposPlugin.declares.surfaces[${index}]`;
@@ -280,6 +280,24 @@ function inspectorPlacementOf(
   slot: PluginSurfaceSlot,
   name: string,
 ): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
+  if (slot === 'conversation-tab') {
+    if (raw.navPlacement !== undefined) {
+      return fail(`${name}.navPlacement 只允许用于 route 槽。`);
+    }
+    const order = raw.order;
+    if (
+      order !== undefined &&
+      (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0)
+    ) {
+      return fail(`${name}.order 必须是非负整数。`);
+    }
+    return {
+      ...(order === undefined ? {} : { order }),
+      ...(raw.visibleWhen === undefined
+        ? {}
+        : { visibleWhen: memberOf(raw.visibleWhen, SURFACE_VISIBILITIES, `${name}.visibleWhen`) }),
+    };
+  }
   if (slot !== 'conversation-inspector') {
     for (const key of ['order', 'visibleWhen', 'navPlacement'] as const) {
       if (raw[key] !== undefined) {

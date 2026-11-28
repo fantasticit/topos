@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Empty, Input, Skeleton } from 'antd';
+import { Button, Checkbox, Input, Skeleton } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { authorizeNavigation, type TaskIdentity } from './browser-actions.js';
@@ -44,9 +44,13 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
       setExecutable((settings as { executable: string }).executable);
       setStatus(state as Status);
       setError('');
+      await client.report({
+        active: Boolean((settings as { executable: string }).executable.trim()),
+      });
     } catch {
       if (current === generation.current) {
         setError('浏览器状态读取失败，请重试。');
+        void client.report({ active: false }).catch(() => undefined);
       }
     }
   }, [client]);
@@ -121,13 +125,12 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
         </div>
       )}
       {!status && !error && <Skeleton active={false} />}
-      <p className="q4-product-note">
-        {task?.title ?? '当前任务'} · 网页在独立浏览器窗口中打开，关闭工作面会停止控制会话。
-      </p>
+
       {status && !status.ready && (
-        <Empty
-          description={executable ? '浏览器尚未连接' : '请先在浏览器操作设置中填写本机程序路径'}
-        >
+        <div>
+          <p role="status">
+            {executable ? '浏览器尚未连接。' : '请先在浏览器操作设置中填写本机程序路径。'}
+          </p>
           <Button
             disabled={!executable || !task || busy}
             loading={busy}
@@ -142,72 +145,76 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
           >
             打开独立浏览器
           </Button>
-        </Empty>
+        </div>
       )}
-      <div className="q4-product-toolbar">
-        <Input
-          aria-label="页面地址"
-          value={address}
-          disabled={busy}
-          onChange={(event) => {
-            setAddress(event.target.value);
-            setPage(undefined);
-          }}
-        />
-        <Button
-          disabled={!status?.ready || !address.trim() || busy}
-          onClick={() => void run(() => authorizeNavigation(client, task!, address, write))}
-        >
-          允许并打开
-        </Button>
-      </div>
-      <Checkbox
-        checked={write}
-        disabled={busy}
-        onChange={(event) => setWrite(event.target.checked)}
-      >
-        允许点击和填写普通字段
-      </Checkbox>
-      <p className="q4-product-note">
-        仅授权当前网站与当前任务，最长五分钟。密码、文件上传及表单提交不在本次授权范围内。
-      </p>
-      <SettingsGroup title="当前授权">
-        <SettingsRow
-          title={status?.authorized ? '已授权' : '未授权'}
-          description={status?.origin ?? '请确认网站后授权。'}
-        >
-          <Button
-            disabled={!status?.ready || busy || !status.authorized}
-            onClick={() =>
-              void run(
-                () =>
-                  client.callControl('browser-operation.execute', {
-                    taskId: task!.sessionId,
-                    action: { kind: 'inspect' },
-                  }),
-                true,
-              )
-            }
+      {status?.ready ? (
+        <>
+          <div className="q4-product-toolbar">
+            <Input
+              aria-label="页面地址"
+              value={address}
+              disabled={busy}
+              onChange={(event) => {
+                setAddress(event.target.value);
+                setPage(undefined);
+              }}
+            />
+            <Button
+              disabled={!status?.ready || !address.trim() || busy}
+              onClick={() => void run(() => authorizeNavigation(client, task!, address, write))}
+            >
+              允许并打开
+            </Button>
+          </div>
+          <Checkbox
+            checked={write}
+            disabled={busy}
+            onChange={(event) => setWrite(event.target.checked)}
           >
-            读取页面
-          </Button>
-        </SettingsRow>
-      </SettingsGroup>
-      {page && (
-        <article>
-          <h2>{page.title}</h2>
-          <p className="q4-product-note">{page.url}</p>
-          <p className="q4-product-result">{page.text}</p>
-        </article>
-      )}
-      <div className="q4-product-toolbar">
-        <Button disabled={!status?.ready} onClick={() => void stop()}>
-          停止并关闭浏览器
-        </Button>
-      </div>
-      <p className="q4-product-note">
-        可直接在独立浏览器窗口中手动操作；返回本应用后请重新确认网站与授权。
-      </p>
+            允许点击和填写普通字段
+          </Checkbox>
+          <p className="q4-product-note">
+            仅授权当前网站与当前任务，最长五分钟。密码、文件上传及表单提交不在本次授权范围内。
+          </p>
+          <SettingsGroup title="当前授权">
+            <SettingsRow
+              title={status?.authorized ? '已授权' : '未授权'}
+              description={status?.origin ?? '请确认网站后授权。'}
+            >
+              <Button
+                disabled={!status?.ready || busy || !status.authorized}
+                onClick={() =>
+                  void run(
+                    () =>
+                      client.callControl('browser-operation.execute', {
+                        taskId: task!.sessionId,
+                        action: { kind: 'inspect' },
+                      }),
+                    true,
+                  )
+                }
+              >
+                读取页面
+              </Button>
+            </SettingsRow>
+          </SettingsGroup>
+          {page && (
+            <article>
+              <h2>{page.title}</h2>
+              <p className="q4-product-note">{page.url}</p>
+              <p className="q4-product-result">{page.text}</p>
+            </article>
+          )}
+          <div className="q4-product-toolbar">
+            <Button disabled={!status?.ready} onClick={() => void stop()}>
+              停止并关闭浏览器
+            </Button>
+          </div>
+          <p className="q4-product-note">
+            可直接在独立浏览器窗口中手动操作；返回本应用后请重新确认网站与授权。
+          </p>
+        </>
+      ) : null}
     </main>
   );
 }

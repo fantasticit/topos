@@ -1,3 +1,4 @@
+import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
@@ -444,6 +445,7 @@ export function AppComposer(props: {
    * 要说的"。
    */
   const [attachRefusal, setAttachRefusal] = useState('');
+  const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
   const { uploads, track: trackUpload } = useAttachmentUploads();
   useWindowDraft(draftWithAttachments, uploads.length, {
     focus: () => editorRef.current?.focus(),
@@ -924,6 +926,7 @@ export function AppComposer(props: {
                 <div ref={toolbarRef} className={styles.toolbar}>
                   <div className={styles.toolbarLeft} data-composer-tools="left">
                     <ComposerPlus
+                      {...contentActions}
                       extensions={props.mentions?.slashSections}
                       readImage={props.mentions?.readImage}
                       cachedImage={props.mentions?.cachedImage}
@@ -932,21 +935,6 @@ export function AppComposer(props: {
                       onPickExtension={placeMention}
                       renderAttachment={(close) => (
                         <>
-                          <ComposerWorkspace
-                            workspaceId={props.workspaceId}
-                            workspaces={workspaces}
-                            onSelect={(workspaceId) => {
-                              props.dispatch({ type: 'workspace', workspaceId });
-                              props.onSelectWorkspace?.(workspaceId);
-                            }}
-                            {...(props.onCreateWorkspace
-                              ? { onCreate: props.onCreateWorkspace }
-                              : {})}
-                            {...(props.onRevealWorkspace
-                              ? { onReveal: props.onRevealWorkspace }
-                              : {})}
-                          />
-                          {props.toolbarAddons}
                           {props.onUpload === undefined ? null : (
                             <ComposerAttach
                               menu
@@ -1034,6 +1022,19 @@ export function AppComposer(props: {
             </ComposerBeam>
           </div>
         </form>
+        <div className={styles.contextRow} data-composer-context="true">
+          <ComposerWorkspace
+            workspaceId={props.workspaceId}
+            workspaces={workspaces}
+            onSelect={(workspaceId) => {
+              props.dispatch({ type: 'workspace', workspaceId });
+              props.onSelectWorkspace?.(workspaceId);
+            }}
+            onCreate={props.onCreateWorkspace}
+            onReveal={props.onRevealWorkspace}
+          />
+          <div className={styles.contextTools}>{props.toolbarAddons}</div>
+        </div>
       </div>
     </>
   );

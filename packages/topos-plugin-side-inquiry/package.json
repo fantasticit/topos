@@ -92,13 +92,11 @@
           "id": "side-inquiry",
           "title": "侧边追问",
           "icon": "messages-square",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-overlay",
+          "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/side-inquiry.js",
-          "order": 420,
-          "visibleWhen": "always"
+          "entry": "dist/surface-app/side-inquiry.js"
         }
       ],
       "appActions": [],

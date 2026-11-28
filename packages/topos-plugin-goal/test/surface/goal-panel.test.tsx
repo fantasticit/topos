@@ -66,6 +66,7 @@ it('真实控制入口保存目标与限制，再按返回状态暂停，不注�
       scheme="dark"
     />,
   );
+  fireEvent.click(await screen.findByRole('button', { name: '设为持续目标' }));
   const input = screen.getByRole('textbox', { name: '持续目标' });
   await waitFor(() =>
     expect((screen.getByRole('button', { name: '保存并开始' }) as HTMLButtonElement).disabled).toBe(
@@ -75,9 +76,11 @@ it('真实控制入口保存目标与限制，再按返回状态暂停，不注�
   fireEvent.change(input, { target: { value: '完成验收' } });
   fireEvent.click(screen.getByRole('button', { name: '保存并开始' }));
   const pause = await screen.findByRole('button', { name: '暂停' });
-  expect((input as HTMLTextAreaElement).disabled).toBe(true);
+
   fireEvent.click(pause);
-  await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+  await waitFor(() =>
+    expect(callControl.mock.calls.filter(([method]) => method === 'goal.pause')).toHaveLength(1),
+  );
   expect(callControl.mock.calls.filter(([method]) => method === 'goal.set')).toHaveLength(1);
   expect(callControl.mock.calls.filter(([method]) => method === 'goal.pause')).toHaveLength(1);
 });

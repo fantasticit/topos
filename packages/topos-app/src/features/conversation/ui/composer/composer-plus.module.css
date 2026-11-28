@@ -44,3 +44,19 @@
 .flyout[hidden] {
   display: none;
 }
+
+.agentGroups {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+.agentGroups :global([aria-pressed='true']) {
+  background: hsl(var(--muted));
+}
+.agentGroups + * {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+}

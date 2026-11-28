@@ -86,7 +86,8 @@
         "goal.set",
         "goal.pause",
         "goal.resume",
-        "goal.clear"
+        "goal.clear",
+        "goal.complete"
       ],
       "surfaces": [
         {
@@ -94,7 +95,8 @@
           "title": "持续目标",
           "icon": "target",
           "slot": "composer-addon",
-          "layout": "popover",
+          "layout": "inline",
+          "composerPlacement": "header",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime"
