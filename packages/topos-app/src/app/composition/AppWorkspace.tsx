@@ -492,7 +492,6 @@ export function AppWorkspace(props: AppProps) {
                 onAnswer={handleAnswer}
                 sendShortcut={state.composerSendShortcut}
                 composerPlacement={composerPlacement}
-                reduceMotion={state.motion === 'reduce'}
                 userName={live.userName}
                 {...{ current, transcript, onReply: composeHandlers.onReply }}
                 {...historicalColumns}

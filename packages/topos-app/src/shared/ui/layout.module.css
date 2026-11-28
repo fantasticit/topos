@@ -101,11 +101,10 @@
 
 /*
  * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
- * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
+ * 与标题工具共用起点、按钮宽度和尾部间距：只让标题栏，不制造正文窄轨。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay'])
-  .root[data-sidebar-collapsed='true'][data-compact-viewport='false'] {
-  --shell-workbar-left-safe: var(--sidebar-w);
+:global(html:not([data-platform='windows'])) .root[data-sidebar-collapsed='true'] {
+  --shell-workbar-left-safe: calc(var(--shell-titlebar-tools-start, 10px) + 28px + 12px);
   /* 侧栏品牌消失后，独立页面与顶部控制带之间补一档轻量呼吸。 */
   --shell-pane-top-offset: 12px;
 }

@@ -173,3 +173,30 @@ it('目录接收缺省分组，拒绝非法分组，并保留每个闭集声明'
   const after = settingsNavOf(['model']);
   expect(settledSettingsPane(panes[0]!.key, nav, after).pane).toBe('model');
 });
+
+it('会话应用分组从公开目录保留，停用贡献不产生入口', () => {
+  const rows = pluginCatalogRowsOf(
+    ['active', 'disabled'].map((state, index) => ({
+      id: `@fixture/menu-${index}`,
+      version: '1',
+      digest: 'd',
+      source: 'bundled',
+      state,
+      capability: { title: '夹具', description: '贡献方提供的用途说明' },
+      surfaces: ['related', 'other', 'more'].map((conversationMenu) => ({
+        id: conversationMenu,
+        title: '夹具',
+        icon: 'grid',
+        slot: 'conversation-overlay',
+        layout: 'panel',
+        lifecycle: 'runtime',
+        conversationMenu,
+      })),
+    })),
+  );
+  const surfaces = activeCatalogSurfaces(rows, 'conversation-overlay');
+  expect(surfaces.map((surface) => surface.conversationMenu)).toEqual(['related', 'other', 'more']);
+  expect(new Set(surfaces.map((surface) => surface.pluginId))).toEqual(
+    new Set(['@fixture/menu-0']),
+  );
+});

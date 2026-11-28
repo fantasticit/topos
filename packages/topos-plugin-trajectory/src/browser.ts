@@ -1,6 +1,6 @@
 export const TRAJECTORY_SURFACE = Object.freeze({
   id: 'trajectory',
-  title: '轨迹',
+  title: '运行记录',
   icon: 'pulse',
   slot: 'conversation-overlay' as const,
   layout: 'panel' as const,

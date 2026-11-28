@@ -3,13 +3,13 @@
   "version": "0.0.1",
   "description": "网易邮箱外部工具连接器插件",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
       "title": "网易邮箱",
-      "description": "连接网易邮箱并提供邮件处理工具。",
+      "description": "编辑并审阅邮件草稿，适合准备对外沟通内容；发送前需连接邮箱并确认。",
       "defaultEnabled": true,
       "dependencies": [
         {
@@ -41,7 +41,8 @@
           "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/mail-draft.js"
+          "entry": "dist/surface-app/mail-draft.js",
+          "conversationMenu": "other"
         }
       ],
       "appActions": [],

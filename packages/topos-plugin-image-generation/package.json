@@ -2,7 +2,7 @@
   "name": "@topos/plugin-image-generation",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -33,7 +33,7 @@
     "capability": {
       "key": "image-generation",
       "title": "图像生成",
-      "description": "使用独立指派的图像模型生成并保存图片。",
+      "description": "根据描述或参考图片生成图片，适合创建与修改视觉素材。",
       "icon": {
         "kind": "symbol",
         "name": "image-square"
@@ -140,7 +140,8 @@
           "layout": "panel",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "conversationMenu": "related"
         }
       ],
       "appActions": [],

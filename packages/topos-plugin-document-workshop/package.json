@@ -52,14 +52,14 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.10",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
       "key": "document-workshop-capability",
       "title": "文档制作",
-      "description": "文档制作本机能力。",
+      "description": "将当前对话整理为文档，适合形成可交付的材料。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
@@ -113,7 +113,8 @@
           "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/document-workshop.js"
+          "entry": "dist/surface-app/document-workshop.js",
+          "conversationMenu": "related"
         }
       ],
       "appActions": [],

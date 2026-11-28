@@ -20,7 +20,6 @@ import {
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad, LaunchpadSuggestions } from '@/app/composition/Launchpad.js';
-import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -77,7 +76,6 @@ export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
-  reduceMotion?: boolean | undefined;
   userName: string;
   current: AppState['sessions'][number] | undefined;
   transcript: TranscriptState;
@@ -208,6 +206,10 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
         id: item.id,
         title: item.title,
         icon: item.icon,
+        conversationMenu: item.conversationMenu,
+        statusReason: props.overlays?.catalog?.find((one) => one.id === item.pluginId)?.reason,
+        description: props.overlays?.catalog?.find((one) => one.id === item.pluginId)?.capability
+          .description,
         open: item.id === surface?.id,
         onToggle: () =>
           setSelection((current) =>
@@ -217,7 +219,7 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
           ),
       })) ?? []
     );
-  }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
+  }, [props.overlays?.surfaces, props.overlays?.catalog, props.sessionId, surface?.id]);
   const onClose = useCallback(() => setSelection(null), []);
   return { actions, surface, onClose };
 }
@@ -427,7 +429,6 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
             className={cx(styles.body, styles.bodyCentered)}
             data-scroll-pane="true"
           >
-            <LaunchpadRipple reduceMotion={props.reduceMotion} />
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}

@@ -15,7 +15,7 @@ export const SURFACES = [
   },
   {
     id: 'capture-workspace',
-    title: '截图与交接',
+    title: '截图并添加到对话',
     icon: 'camera',
     slot: 'conversation-overlay',
     layout: 'panel',

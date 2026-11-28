@@ -160,6 +160,8 @@ export interface PluginSurfaceDeclaration {
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /** 会话应用菜单分组；只用于 conversation-overlay，缺省 other。 */
+  readonly conversationMenu?: 'related' | 'other' | 'more' | undefined;
   /**
    * 会话观察面怎么打开（仅 conversation-overlay 槽，design §23.15 v2 修订·裁决 ⑦）：缺省由工作栏按钮
    * 打开；`surface` 只由本插件自己的界面经 `surface.openPanel` 打开，工作栏不出按钮。

@@ -31,6 +31,7 @@ const SURFACE_KEYS = [
   'execution',
   'lifecycle',
   'conversationVisibility',
+  'conversationMenu',
   'launch',
   'settingsPlacement',
   'settingsGroup',
@@ -182,7 +183,18 @@ function overlayFieldsOf(
   raw: Record<string, unknown>,
   slot: PluginSurfaceSlot,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'conversationVisibility' | 'launch'> {
+): Pick<PluginSurfaceDeclaration, 'conversationVisibility' | 'conversationMenu' | 'launch'> {
+  const conversationMenu =
+    raw.conversationMenu === undefined
+      ? undefined
+      : memberOf(
+          raw.conversationMenu,
+          ['related', 'other', 'more'] as const,
+          `${name}.conversationMenu`,
+        );
+  if (conversationMenu !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.conversationMenu 只允许用于 conversation-overlay 槽。`);
+  }
   const conversationVisibility =
     raw.conversationVisibility === undefined
       ? undefined
@@ -202,6 +214,7 @@ function overlayFieldsOf(
     return fail(`${name}.launch 只允许用于 conversation-overlay 槽。`);
   }
   return {
+    ...(conversationMenu === undefined ? {} : { conversationMenu }),
     ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
     ...(launch === undefined ? {} : { launch }),
   };

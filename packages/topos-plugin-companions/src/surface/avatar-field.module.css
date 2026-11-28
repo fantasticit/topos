@@ -51,17 +51,6 @@
   color: hsl(var(--danger));
   max-width: 260px;
 }
-.profileRow {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 20px;
-}
-.profileRow > :global(.ant-form-item) {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
 .dialog :global(.ant-modal-header) {
   margin-bottom: 20px;
   padding-block: 0;

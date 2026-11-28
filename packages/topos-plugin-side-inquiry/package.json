@@ -52,14 +52,14 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.10",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
       "key": "side-inquiry-capability",
-      "title": "侧边追问",
-      "description": "侧边追问本机能力。",
+      "title": "针对当前对话追问",
+      "description": "基于当前对话发起独立追问，适合补充细节而不打断主线。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
@@ -90,13 +90,14 @@
       "surfaces": [
         {
           "id": "side-inquiry",
-          "title": "侧边追问",
+          "title": "针对当前对话追问",
           "icon": "messages-square",
           "slot": "conversation-overlay",
           "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/side-inquiry.js"
+          "entry": "dist/surface-app/side-inquiry.js",
+          "conversationMenu": "related"
         }
       ],
       "appActions": [],

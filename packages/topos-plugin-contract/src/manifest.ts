@@ -174,6 +174,12 @@ function assertProtocolCoversDeclares(
   protocol: PluginProtocolVersion,
   declares: PluginContributionDeclarations,
 ): void {
+  if (
+    declares.surfaces.some((surface) => surface.conversationMenu !== undefined) &&
+    below(protocol, { major: 1, minor: 12 })
+  ) {
+    fail('toposPlugin.declares.surfaces.conversationMenu 需要协议至少为 1.12。');
+  }
   const used = declares.storage !== undefined || declares.internalTerms !== undefined;
   const { major, minor } = DECLARED_INTERNALS_MIN_PROTOCOL;
   if (used && (protocol.major < major || (protocol.major === major && protocol.minor < minor))) {

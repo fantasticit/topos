@@ -1,7 +1,6 @@
 import styles from './avatar-field.module.css';
-import { AvatarField } from './AvatarField.js';
+import { BasicProfileFields } from './BasicProfileFields.js';
 import { useState } from 'react';
-import { Form, Input } from 'antd';
 import { EditorDialog } from '@topos/ui/v6.js';
 import type { Companion } from '../types.js';
 import type { CompanionPort } from './port.js';
@@ -33,29 +32,15 @@ export function CreateDialog(props: {
         await props.onCreated(one.conversationId);
       }}
     >
-      <Form layout="vertical">
-        <div className={styles.profileRow}>
-          <AvatarField name={name} value={avatar} onChange={setAvatar} />
-          <Form.Item label="名称" required>
-            <Input
-              autoFocus
-              aria-label="伙伴名称"
-              value={name}
-              maxLength={64}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Form.Item>
-        </div>
-        <Form.Item label="人设与指令">
-          <Input.TextArea
-            aria-label="人设与指令"
-            value={instructions}
-            maxLength={16384}
-            onChange={(event) => setInstructions(event.target.value)}
-            autoSize={{ minRows: 3, maxRows: 6 }}
-          />
-        </Form.Item>
-      </Form>
+      <BasicProfileFields
+        name={name}
+        instructions={instructions}
+        avatar={avatar}
+        autoFocus
+        onName={setName}
+        onInstructions={setInstructions}
+        onAvatar={setAvatar}
+      />
     </EditorDialog>
   );
 }

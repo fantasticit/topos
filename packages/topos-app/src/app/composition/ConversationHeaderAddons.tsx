@@ -55,12 +55,17 @@ export function ConversationHeaderAddons({
         }}
       />
     );
-  const tools = <ConversationToolMenu actions={actions} inline={compact} />;
+  const tools = (
+    <ConversationToolMenu
+      actions={actions.filter((action) => action.conversationMenu !== 'more')}
+    />
+  );
+  const secondary = actions.filter((action) => action.conversationMenu === 'more');
   const more = (
     <div className={styles.menu}>
       {compact && error ? <p role="alert">{error}</p> : null}
-      {compact ? tools : null}
-      {compact ? <div ref={header.attachMenu} /> : null}
+      <ConversationToolMenu actions={secondary} inline />
+      <div ref={header.attachMenu} />
       {addons}
       {compact
         ? layoutActions.map((action) => (
@@ -83,8 +88,8 @@ export function ConversationHeaderAddons({
   const content = (
     <>
       {!compact && error ? <p role="alert">{error}</p> : null}
-      {compact ? null : tools}
-      {compact || addons ? (
+      {tools}
+      {context.sessionId !== null ? (
         <Popover trigger="click" placement="bottomRight" content={more} forceRender>
           <Button type="text" aria-label="更多对话操作" icon={<Ellipsis size={18} />} />
         </Popover>

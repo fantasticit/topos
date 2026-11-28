@@ -99,27 +99,40 @@ function CompactOutline(props: {
       </Button>
       {open ? (
         <div id={id} ref={panel} className={styles.compactList} role="group" aria-label="消息定位">
-          {props.blocks.map((block) => {
-            const target = targetOf(block);
-            if (target === undefined) {
-              return null;
-            }
-            return (
-              <Button
-                key={target}
-                type="text"
-                className={styles.compactItem ?? ''}
-                data-compact-outline-item
-                aria-current={props.activeId === target ? 'location' : undefined}
-                onClick={() => {
-                  props.onNavigate(target);
-                  close();
-                }}
-              >
-                {descriptionOf(block)}
-              </Button>
-            );
-          })}
+          {props.blocks.filter((block) => block.kind === 'user').length === 0 ? (
+            <p>对话还没有内容</p>
+          ) : null}
+          {props.blocks
+            .filter((block) => block.kind === 'user')
+            .map((block) => {
+              const target = targetOf(block);
+              if (target === undefined) {
+                return null;
+              }
+              return (
+                <Button
+                  key={target}
+                  type="text"
+                  className={styles.compactItem ?? ''}
+                  data-compact-outline-item
+                  aria-current={props.activeId === target ? 'location' : undefined}
+                  onClick={() => {
+                    props.onNavigate(target);
+                    close();
+                  }}
+                >
+                  <span className={styles.itemSummary}>{summaryOf(block) || '无文字摘要'}</span>
+                  {block.kind === 'user' && block.row.at !== undefined ? (
+                    <time dateTime={new Date(block.row.at).toISOString()}>
+                      {new Date(block.row.at).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                  ) : null}
+                </Button>
+              );
+            })}
         </div>
       ) : null}
     </div>
@@ -200,18 +213,15 @@ export function ConversationOutline(props: {
       track.scrollTop = bottom - track.clientHeight;
     }
   }, [activeId]);
-  if (props.blocks.length === 0) {
-    return null;
-  }
-  const target = header.compact ? header.menuTarget : header.target;
-  if (header.compact && !target) {
+  const target = header.menuTarget;
+  if (header.target && !target) {
     return null;
   }
   if (target) {
     return createPortal(
       <CompactOutline
         inHeader
-        inMenu={header.compact}
+        inMenu
         blocks={props.blocks}
         activeId={activeId}
         onNavigate={navigateTo}

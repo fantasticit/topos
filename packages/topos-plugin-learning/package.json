@@ -52,14 +52,14 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.10",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
       "key": "learning-capability",
       "title": "技能学习",
-      "description": "技能学习本机能力。",
+      "description": "将当前对话中验证过的处理步骤保存为技能，便于下次复用。",
       "defaultEnabled": true,
       "dependencies": [
         {
@@ -113,13 +113,14 @@
       "surfaces": [
         {
           "id": "skill-learning",
-          "title": "整理为技能",
+          "title": "保存为可复用技能",
           "icon": "book-open",
           "slot": "conversation-overlay",
           "layout": "panel",
           "lifecycle": "runtime",
           "execution": "embedded",
-          "entry": "dist/surface-app/skill-learning.js"
+          "entry": "dist/surface-app/skill-learning.js",
+          "conversationMenu": "related"
         }
       ],
       "appActions": [],

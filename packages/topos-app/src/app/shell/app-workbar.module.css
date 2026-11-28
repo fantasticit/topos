@@ -235,7 +235,7 @@
 
 @media (max-width: 720px) {
   .bar {
-    padding-inline: 12px;
+    padding-inline: var(--shell-workbar-left-safe, 12px) 12px;
   }
 
   /* 窄窗口返回按钮只留图标，名字由 aria-label 保留。 */
@@ -268,7 +268,7 @@
 .content[data-workbar-content-layout='conversation'] .actions {
   margin-inline-start: auto;
 }
-.actions :global(.ant-btn) {
+.actions > :global(.ant-btn) {
   width: 32px;
   min-width: 32px;
   height: 32px;

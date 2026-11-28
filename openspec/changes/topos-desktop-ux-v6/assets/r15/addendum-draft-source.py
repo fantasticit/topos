@@ -1,0 +1,23 @@
+from PIL import Image, ImageDraw, ImageFont
+from pathlib import Path
+for theme,bg,card,ink,line in [('light','#f3f3ef','#ffffff','#252525','#dcdcd6'),('dark','#181818','#242424','#eeeeee','#444444')]:
+    image=Image.new('RGB',(1200,820),bg); d=ImageDraw.Draw(image)
+    def text(x,y,value,size=18): d.text((x,y),value,font=ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc',size),fill=ink)
+    def box(rect): d.rounded_rectangle(rect,radius=12,fill=card,outline=line)
+    text(24,16,'R15 追加 · 实施前结构稿 · 94–98',24)
+    box((24,65,1176,120));text(40,82,'交通灯     侧栏开关  │   头像  对话名称');text(960,82,'应用 设置 … 右栏')
+    text(40,136,'收起态只留侧栏开关，标题从固定安全区之后开始；首页移除字符涟漪。',16)
+    box((24,180,384,750));text(44,200,'应用',22);text(44,246,'与当前对话相关',16)
+    text(44,280,'文档制作');text(44,312,'将当前对话整理为文档，适合形成交付物。',14)
+    text(44,356,'保存为可复用技能');text(44,388,'把已验证的处理步骤保存为技能。',14)
+    text(44,452,'其他',16);text(44,488,'名称与公开贡献说明');text(44,540,'运行记录等开发工具进入更多。',14)
+    box((410,180,760,480));text(430,200,'对话目录 · 约 300px',20)
+    text(430,250,'用户消息的单行摘要…       14:20',16);text(430,292,'另一条用户消息…              14:22',16)
+    text(430,356,'点击定位；空态：对话还没有内容。',14)
+    box((790,180,1176,750));text(810,200,'基本资料 · 卡片内边距 20',20)
+    d.ellipse((810,245,874,309),outline=ink);text(890,264,'头像区域',16)
+    text(810,345,'名称');box((810,377,1156,425));text(824,390,'真实名称',16)
+    text(810,449,'人设与指令');box((810,481,1156,645));text(824,497,'真实指令内容…',16)
+    text(810,680,'标签→输入 8；项间 20；宽度不越界',14)
+    text(24,780,'新建与编辑复用一份表单；亮暗、窄窗和键盘路径保持一致。',16)
+    image.save(Path(__file__).parent/f'addendum-draft-{theme}.png')

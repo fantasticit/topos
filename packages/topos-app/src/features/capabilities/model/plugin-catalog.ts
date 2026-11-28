@@ -74,6 +74,7 @@ export interface PluginCatalogSurface {
   readonly lifecycle: PluginCatalogLifecycle;
   readonly execution?: PluginCatalogExecution | undefined;
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  readonly conversationMenu?: 'related' | 'other' | 'more' | undefined;
   readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
   /** 只有 `pane` 放置带：进设置弹窗哪个平台分组。 */
   readonly settingsGroup?: PluginCatalogSettingsGroup | undefined;
@@ -110,6 +111,7 @@ export type PluginInspectorSurface = PluginCatalogSurface & {
 };
 
 export interface PluginCatalogRow {
+  readonly reason?: string | undefined;
   readonly connection?: PluginConnectionDeclaration;
   readonly id: string;
   readonly version: string;
@@ -293,6 +295,7 @@ function surfaceOf(
     ...(execution === undefined ? {} : { execution }),
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
+    ...conversationMenuOf(slot, row),
     ...hostingOf(slot, layout, row),
     ...sidebarOf(slot, row),
     ...settings,
@@ -348,6 +351,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     (control): control is string => typeof control === 'string',
   );
   return {
+    ...(typeof row.reason === 'string' ? { reason: row.reason } : {}),
     id: row.id,
     version: row.version,
     digest: row.digest,
@@ -487,4 +491,9 @@ function validSidebar(slot: PluginCatalogSlot, lifecycle: PluginCatalogLifecycle
     value === undefined ||
     (slot === 'route' && lifecycle === 'runtime' && sidebarDeclarationOf(value) !== null)
   );
+}
+
+function conversationMenuOf(slot: PluginCatalogSlot, row: Record<string, unknown>) {
+  const conversationMenu = memberOf(row.conversationMenu, ['related', 'other', 'more'] as const);
+  return slot === 'conversation-overlay' && conversationMenu ? { conversationMenu } : {};
 }

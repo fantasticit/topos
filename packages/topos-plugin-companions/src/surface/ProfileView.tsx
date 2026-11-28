@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Spin, Switch, Tabs } from 'antd';
+import { Button, Spin, Switch, Tabs } from 'antd';
 import { SettingsGroup } from '@topos/ui/v6.js';
 import type { Companion } from '../types.js';
 import type { CompanionPort } from './port.js';
 import { MemoryView } from './MemoryView.js';
-import { AvatarField } from './AvatarField.js';
+import { BasicProfileFields } from './BasicProfileFields.js';
 import styles from './surface.module.css';
 
 type ToolItem = { id: string; name: string; available: boolean; toolNames?: string[] };
@@ -158,35 +158,23 @@ export function ProfileView({
       </div>
       {view === 'profile' ? (
         <SettingsGroup title="基本资料">
-          <AvatarField name={name} value={avatar} onChange={setAvatar} />
-          <label>
-            名称
-            <Input
-              value={name}
-              maxLength={64}
-              aria-label="伙伴名称"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
+          <BasicProfileFields
+            name={name}
+            instructions={instructions}
+            avatar={avatar}
+            onName={setName}
+            onInstructions={setInstructions}
+            onAvatar={setAvatar}
+            onCompositionStart={() => {
+              composing.current = true;
+              setRetry((n) => n + 1);
+            }}
+            onCompositionEnd={() => {
+              composing.current = false;
+              setRetry((n) => n + 1);
+            }}
+          />
           {!name.trim() ? <p role="alert">请填写名称。</p> : null}
-          <label>
-            人设与指令
-            <Input.TextArea
-              value={instructions}
-              aria-label="人设与指令"
-              maxLength={16384}
-              autoSize={{ minRows: 4, maxRows: 12 }}
-              onCompositionStart={() => {
-                composing.current = true;
-                setRetry((n) => n + 1);
-              }}
-              onCompositionEnd={() => {
-                composing.current = false;
-                setRetry((n) => n + 1);
-              }}
-              onChange={(e) => setInstructions(e.target.value)}
-            />
-          </label>
           {!instructions.trim() ? <p role="alert">请填写人设与指令。</p> : null}
         </SettingsGroup>
       ) : null}

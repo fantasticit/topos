@@ -48,57 +48,61 @@ export function ShellTitlebarTools(props: {
         icon={<SidebarSimple size={15} />}
         onClick={props.actions.toggleSidebar}
       />
-      <Dropdown
-        trigger={['click']}
-        menu={{
-          items: [{ key: 'settings', label: '设置', icon: <GearSix size={16} /> }],
-          onClick: ({ key }) => {
-            if (key === 'settings') {
-              props.actions.onOpenSettings();
-            }
-          },
-        }}
-      >
-        <Button
-          type="text"
-          htmlType="button"
-          data-shell-more-toggle="true"
-          aria-label="应用菜单"
-          title="应用菜单"
-          icon={<Menu size={15} />}
-        />
-      </Dropdown>
-      <Button
-        type="text"
-        aria-label="后退"
-        title={backLabel}
-        icon={<ArrowLeft size={15} />}
-        disabled={!props.history?.canBack}
-        disabledReason={`${backLabel}：没有可返回的页面`}
-        onClick={props.history?.goBack}
-      />
-      <Button
-        type="text"
-        aria-label="前进"
-        title={forwardLabel}
-        icon={<ArrowRight size={15} />}
-        disabled={!props.history?.canForward}
-        disabledReason={`${forwardLabel}：没有可前往的页面`}
-        onClick={props.history?.goForward}
-      />
-      {management ? (
-        <Button
-          type="text"
-          aria-label={inbox ? '离开收件箱' : '进入收件箱'}
-          title={inbox ? '离开收件箱' : '进入收件箱'}
-          aria-pressed={inbox}
-          icon={<ListChecks size={15} />}
-          data-task-list-mode-toggle
-          data-unread={unread}
-          aria-description={unread ? '有待处理任务' : undefined}
-          onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
-        />
-      ) : null}
+      {props.collapsed ? null : (
+        <>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [{ key: 'settings', label: '设置', icon: <GearSix size={16} /> }],
+              onClick: ({ key }) => {
+                if (key === 'settings') {
+                  props.actions.onOpenSettings();
+                }
+              },
+            }}
+          >
+            <Button
+              type="text"
+              htmlType="button"
+              data-shell-more-toggle="true"
+              aria-label="应用菜单"
+              title="应用菜单"
+              icon={<Menu size={15} />}
+            />
+          </Dropdown>
+          <Button
+            type="text"
+            aria-label="后退"
+            title={backLabel}
+            icon={<ArrowLeft size={15} />}
+            disabled={!props.history?.canBack}
+            disabledReason={`${backLabel}：没有可返回的页面`}
+            onClick={props.history?.goBack}
+          />
+          <Button
+            type="text"
+            aria-label="前进"
+            title={forwardLabel}
+            icon={<ArrowRight size={15} />}
+            disabled={!props.history?.canForward}
+            disabledReason={`${forwardLabel}：没有可前往的页面`}
+            onClick={props.history?.goForward}
+          />
+          {management ? (
+            <Button
+              type="text"
+              aria-label={inbox ? '离开收件箱' : '进入收件箱'}
+              title={inbox ? '离开收件箱' : '进入收件箱'}
+              aria-pressed={inbox}
+              icon={<ListChecks size={15} />}
+              data-task-list-mode-toggle
+              data-unread={unread}
+              aria-description={unread ? '有待处理任务' : undefined}
+              onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
