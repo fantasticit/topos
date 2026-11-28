@@ -208,7 +208,7 @@ function controlContextOf(
 ): PluginControlContext {
   const registry = host.pluginContributions;
   return Object.freeze({
-    ...createPluginPlatformContext(host, scope),
+    ...createPluginPlatformContext(host, scope, record.plugin.id),
     processTasks: createPluginProcessTasks(host, record.plugin, scope),
     completePrompt: controlModelCompletion(host, record, signal),
     modelCalls: createControlModelCalls(host, record, signal),

@@ -1,0 +1,24 @@
+import { URL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import type { Companion } from './types.js';
+const assetPath = '../assets/meyli-avatar-128.png';
+const image = `data:image/png;base64,${readFileSync(new URL(assetPath, import.meta.url)).toString('base64')}`;
+export const avatarOf = (one: Companion) => one.avatar ?? (one.builtin ? image : undefined);
+export function identityOf(one: Companion) {
+  return {
+    name: one.name,
+    messageAction: {
+      pluginId: '@topos/plugin-companions',
+      method: 'companions.comment',
+      title: '评论',
+      input: { companionId: one.id },
+    },
+    avatar: avatarOf(one),
+    settings: {
+      pluginId: '@topos/plugin-companions',
+      surfaceId: 'companions-home',
+      title: '伙伴设置',
+      input: { view: 'profile', companionId: one.id },
+    },
+  };
+}

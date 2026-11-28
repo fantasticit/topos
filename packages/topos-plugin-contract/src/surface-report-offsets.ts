@@ -1,5 +1,5 @@
 /** 位置报告的形状与范围校验，避免几何字段成为任意载荷通道。 */
-const BOOLEAN_REPORT_FIELDS = new Set(['active', 'absorbsActivity']);
+const BOOLEAN_REPORT_FIELDS = new Set(['active', 'absorbsActivity', 'dirty', 'composing']);
 export function validRevealOffsets(
   value: unknown,
   maxCount: number,
@@ -64,7 +64,7 @@ export function validReportField(
       typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= limits.maxHeight
     );
   }
-  if (key === 'count') {
+  if (['count', 'pendingWrites'].includes(key)) {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
   }
   if (key === 'progress') {

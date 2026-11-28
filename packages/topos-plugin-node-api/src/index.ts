@@ -1,3 +1,7 @@
+import type { PluginSessionInitializationAccess } from './session-initialization.js';
+export * from './session-initialization.js';
+import type { PluginUserProfileAccess } from './user-profile.js';
+export * from './user-profile.js';
 export { controlContribution, type PluginControlContribution } from './control-contribution.js';
 import type { PluginModelCallAccess } from './model-call-access.js';
 export * from './model-call-access.js';
@@ -475,7 +479,8 @@ export interface PluginAgentEnvelope {
 }
 
 /** 后台插件驱动普通 agent 会话所需的领域无关端口。 */
-export interface PluginAgentAccess extends PlatformTerminalAccess {
+export interface PluginAgentAccess
+  extends PlatformTerminalAccess, PluginSessionInitializationAccess {
   session(sessionId: string): PluginAgentSession | undefined;
   createSession(sessionId: string, workspaceId: string): Promise<void>;
   submit(input: {
@@ -527,6 +532,8 @@ export interface PluginHtmlPreviewAccess {
 }
 
 export interface PluginControlContext {
+  /** 宿主认证用户的只读公开资料；未提供时省略称呼。 */
+  readonly userProfile?: PluginUserProfileAccess | undefined;
   readonly completePrompt?:
     ((slot: string, prompt: string, signal?: AbortSignal) => Promise<string>) | undefined;
   readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;

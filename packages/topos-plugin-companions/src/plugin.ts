@@ -3,6 +3,7 @@ import { createCompanionControl, COMPANION_CONTROL_METHODS } from './control.js'
 import { companionSummonProvider } from './summon-provider.js';
 import { companionBackground } from './background.js';
 import { companionRunGuard } from './run-guard.js';
+import { identityOf } from './session-identity.js';
 import { companionStore } from './store.js';
 
 const plugin: ToposPluginModule = {
@@ -39,7 +40,14 @@ const plugin: ToposPluginModule = {
           if (companion === undefined) {
             return undefined;
           }
-          return { title: companion.name, hidden: true, pinned: false, notifyNeedsInput: true };
+          return {
+            title: companion.name,
+            identity: identityOf(companion),
+            hidden: true,
+            reusable: false,
+            pinned: false,
+            notifyNeedsInput: true,
+          };
         },
       }),
     );

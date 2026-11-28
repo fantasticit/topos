@@ -1,3 +1,4 @@
+import { AvatarField } from './AvatarField.js';
 import { useState } from 'react';
 import { Form, Input } from 'antd';
 import { EditorDialog } from '@topos/ui/v6.js';
@@ -11,6 +12,8 @@ export function CreateDialog(props: {
   onCreated: (id: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [avatar, setAvatar] = useState<string>();
   return (
     <EditorDialog
       open
@@ -19,11 +22,16 @@ export function CreateDialog(props: {
       disabled={!name.trim()}
       submitLabel="创建"
       onSubmit={async () => {
-        const one = await props.port.write<Companion>('companions.create', { name: name.trim() });
+        const one = await props.port.write<Companion>('companions.create', {
+          name: name.trim(),
+          instructions: instructions.trim(),
+          ...(avatar ? { avatar } : {}),
+        });
         await props.onCreated(one.conversationId);
       }}
     >
       <Form layout="vertical">
+        <AvatarField name={name} value={avatar} onChange={setAvatar} />
         <Form.Item label="名称" required>
           <Input
             autoFocus
@@ -31,6 +39,15 @@ export function CreateDialog(props: {
             value={name}
             maxLength={64}
             onChange={(event) => setName(event.target.value)}
+          />
+        </Form.Item>
+        <Form.Item label="人设与指令">
+          <Input.TextArea
+            aria-label="人设与指令"
+            value={instructions}
+            maxLength={16384}
+            onChange={(event) => setInstructions(event.target.value)}
+            autoSize={{ minRows: 3, maxRows: 6 }}
           />
         </Form.Item>
       </Form>

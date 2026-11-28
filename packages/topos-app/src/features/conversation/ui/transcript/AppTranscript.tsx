@@ -1,8 +1,14 @@
+import { IdentityMessageAction } from './IdentityMessageAction.js';
+import { MessageTimeSeparator } from './MessageTimeSeparator.js';
+import { useSessionIdentity, MessageReplyContext } from '../session-presentation-context.js';
+import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
-import { Alert } from 'antd';
+import { Alert, Button, Dropdown } from 'antd';
+import { MessageCircle, Ellipsis } from '@topos/ui/icons.js';
+import { MessageSpeechAction } from '@topos/ui/shared/ui/MessageSpeechAction.js';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, useContext, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -296,6 +302,7 @@ function TranscriptPaneView(props: {
                     last={item.index === blocks.length - 1}
                     measure={virtual.measureElement}
                   >
+                    <MessageTimeSeparator blocks={blocks} index={item.index} />
                     {block.kind === 'user' ? (
                       <UserTurn
                         row={block.row}
@@ -586,6 +593,10 @@ const UserTurn = memo(function UserTurn(props: {
  * 终端图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
  */
 function TurnFace(props: { speaker: string | undefined; product: string | undefined }) {
+  const identity = useSessionIdentity();
+  if (identity && !props.speaker) {
+    return <IdentityAvatar name={identity.name} src={identity.avatar} size={32} />;
+  }
   if (props.speaker === undefined) {
     return <ProductAvatar className={styles.brandAvatar} />;
   }
@@ -613,6 +624,7 @@ function TurnHead(props: {
   project: string | undefined;
 }) {
   const { state, speaker, whose, product, project } = props;
+  const identity = useSessionIdentity();
   const slow = useWaitIndicator(props.waitingForText === true, 10_000, 0);
   return (
     <header className={styles.head} data-assistant-head="true">
@@ -631,7 +643,7 @@ function TurnHead(props: {
          * 产品名此刻已经在主名那一格上，摆两遍等于重复一次。
          */}
         <span className={styles.name} data-assistant-name="true">
-          {whose ?? speaker ?? BRAND_NAME}
+          {whose ?? speaker ?? identity?.name ?? BRAND_NAME}
         </span>
         {whose === undefined || speaker === undefined ? null : (
           <span className={styles.via} data-turn-via={speaker}>
@@ -689,6 +701,7 @@ function AssistantTurn(props: {
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
 }) {
+  const identity = useSessionIdentity();
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
@@ -725,6 +738,7 @@ function AssistantTurn(props: {
     <article
       className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
       data-role="assistant"
+      data-agent-identity={Boolean(identity)}
       data-outline-target={props.rows[0]?.id}
       data-turn-owner={owner}
       data-turn-state={state}
@@ -792,6 +806,7 @@ function AssistantTurn(props: {
               marker={{ 'data-copy-row': copyId }}
             />
           )}
+          {copyId === undefined ? null : <ExtraMessageActions text={text} messageId={copyId} />}
           {durationMs === undefined || summarized ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
@@ -1204,4 +1219,37 @@ function turnLabelOf(state: Exclude<TurnState, 'settled'>, rows: readonly GuiRow
   }
   const kind = activity?.kindLabel;
   return kind === undefined ? TURN_LABELS[state] : `${kind.text}${TURN_LABELS[state]}`;
+}
+
+function ExtraMessageActions({ text, messageId }: { text: () => string; messageId: string }) {
+  const reply = useContext(MessageReplyContext);
+  const identity = useSessionIdentity();
+  if (!text().trim()) {
+    return null;
+  }
+  return (
+    <>
+      <IdentityMessageAction messageId={messageId} text={text} />
+      {reply && !identity?.messageAction ? (
+        <Button
+          type="text"
+          aria-label="引用并回复"
+          icon={<MessageCircle size={14} />}
+          onClick={() => reply(`> ${text().replace(/\n/gu, '\n> ')}\n\n`)}
+        />
+      ) : null}
+      <MessageSpeechAction text={text} />
+      <Dropdown
+        trigger={['click']}
+        menu={{
+          items: [{ key: 'copy', label: '复制全文' }],
+          onClick: () => {
+            void navigator.clipboard.writeText(text()).catch(() => undefined);
+          },
+        }}
+      >
+        <Button type="text" aria-label="更多消息操作" icon={<Ellipsis size={14} />} />
+      </Dropdown>
+    </>
+  );
 }

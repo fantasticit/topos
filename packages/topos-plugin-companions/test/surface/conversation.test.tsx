@@ -1,120 +1,84 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { ConversationView } from '@/surface/ConversationView.js';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CompanionApp } from '@/surface/CompanionApp.js';
 import { createPort } from '@/surface/port.js';
 import { createCompanionControl } from '@/control.js';
 import { fixture } from '@/../test/fixture.js';
-import type { Companion, Conversation } from '@/types.js';
+import type { Companion } from '@/types.js';
+afterEach(cleanup);
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+const computed = window.getComputedStyle.bind(window);
+window.getComputedStyle = (element) => computed(element);
 Object.defineProperty(window, 'matchMedia', {
-  writable: true,
   value: () => ({
     matches: false,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
   }),
 });
-vi.stubGlobal(
-  'ResizeObserver',
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-afterEach(cleanup);
-async function setup(kind: 'main' | 'direct') {
+it('侧栏路由通过真实控制面打开固定平台会话，不再维护第二份输入与消息', async () => {
   const f = fixture();
   const control = createCompanionControl();
-  const call = (method: string, params: Record<string, unknown> = {}) =>
-    control.handle(f.context, method, params);
-  const first = (await call('companions.create', {
-    requestId: 'first',
+  const callControl = vi.fn(
+    async (method: string, params: Readonly<Record<string, unknown>> = {}) =>
+      control.handle(f.context, method, params as Record<string, unknown>),
+  );
+  const one = (await callControl('companions.create', {
     name: '核对助理',
     definitionId: 'role',
+    requestId: 'create',
   })) as Companion;
-  const second = (await call('companions.create', {
-    requestId: 'second',
-    name: '资料助理',
-    definitionId: 'role',
-  })) as Companion;
-  const chat =
-    kind === 'main'
-      ? await call('conversations.get', { id: first.conversationId })
-      : await call('conversations.create', {
-          requestId: 'direct',
-          kind: 'direct',
-          participantIds: [first.id, second.id],
-        });
-  let fail = false;
-  const callControl = vi.fn(
-    async (method: string, params: Readonly<Record<string, unknown>> = {}) => {
-      if (fail && (method === 'conversations.send' || method === 'handoff.accept')) {
-        fail = false;
-        throw new Error('disconnected');
-      }
-      return call(method, params as Record<string, unknown>);
-    },
+  const call = vi.fn(async () => ({ accepted: true }));
+  const port = createPort({ call, callControl }, 'w1');
+  const view = render(
+    <CompanionApp
+      port={port}
+      input={{ view: 'conversation', conversationId: one.conversationId }}
+    />,
   );
-  const port = createPort({ call: vi.fn(async () => ({ items: [] })), callControl }, 'w1');
-  return {
-    port,
-    callControl,
-    first,
-    second,
-    chat: chat as Conversation,
-    call,
-    failOnce: () => {
-      fail = true;
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('conversation.open', {
+      workspaceId: 'w1',
+      sessionId: one.canonicalSessionId,
+    }),
+  );
+  expect(view.queryByRole('textbox')).toBeNull();
+  expect(f.submit).not.toHaveBeenCalled();
+  expect(callControl.mock.calls.some(([method]) => method === 'companions.ensure-main')).toBe(true);
+});
+
+it('管理入口保留位置历史，恢复位置不创建伙伴或打开会话', async () => {
+  const call = vi.fn(async (_method: string, _input?: Readonly<Record<string, unknown>>) => null);
+  const callControl = vi.fn(async (_method: string) => []);
+  let restore: ((value: string | null) => void) | undefined;
+  const port = createPort(
+    {
+      call,
+      callControl,
+      onLocation: (listener) => {
+        restore = listener;
+        return () => undefined;
+      },
     },
-  };
-}
-describe('产品对话真实控制接线', () => {
-  it('失败保留输入，同一次重试使用相同幂等键，成功后消息进入真实存储', async () => {
-    const f = await setup('main');
-    f.failOnce();
-    const view = render(
-      <ConversationView port={f.port} conversation={f.chat} companions={[f.first, f.second]} />,
-    );
-    const input = view.getByRole('textbox', { name: '消息内容' }) as HTMLTextAreaElement;
-    fireEvent.change(input, { target: { value: '核对这份交付记录' } });
-    fireEvent.click(view.getByRole('button', { name: '发送消息' }));
-    await waitFor(() =>
-      expect(
-        f.callControl.mock.calls.filter(([method]) => method === 'conversations.send'),
-      ).toHaveLength(1),
-    );
-    await waitFor(() =>
-      expect(view.getByRole('button', { name: '发送消息' }).hasAttribute('disabled')).toBe(false),
-    );
-    expect(input.value).toBe('核对这份交付记录');
-    fireEvent.click(view.getByRole('button', { name: '发送消息' }));
-    await waitFor(() => expect(input.value).toBe(''));
-    const calls = f.callControl.mock.calls.filter(([method]) => method === 'conversations.send');
-    expect(calls[0]?.[1]?.requestId).toBe(calls[1]?.[1]?.requestId);
-    const result = (await f.call('conversations.get', { id: f.chat.id })) as {
-      messages: unknown[];
-    };
-    expect(result.messages).toHaveLength(1);
+    'w1',
+  );
+  const view = render(<CompanionApp port={port} input={{}} />);
+  const create = await view.findByRole('button', { name: '新建伙伴' });
+  fireEvent.click(create);
+  await view.findByRole('dialog');
+  expect(call).toHaveBeenCalledWith('navigation.location', {
+    value: JSON.stringify({ view: 'create', selected: '' }),
   });
-  it('旧多方对话仅保留历史，不能经界面新增转交', async () => {
-    const f = await setup('direct');
-    const view = render(
-      <ConversationView port={f.port} conversation={f.chat} companions={[f.first, f.second]} />,
-    );
-    await waitFor(() =>
-      expect(f.callControl.mock.calls.some(([method]) => method === 'conversations.get')).toBe(
-        true,
-      ),
-    );
-    expect(view.queryByRole('textbox')).toBeNull();
-    expect(view.queryByRole('checkbox')).toBeNull();
-    expect(
-      f.callControl.mock.calls.some(([method]) =>
-        ['conversations.send', 'handoff.accept'].includes(method),
-      ),
-    ).toBe(false);
-  });
+  act(() => restore?.(JSON.stringify({ view: 'list', selected: '' })));
+  await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
+  expect(callControl.mock.calls.map(([method]) => method)).toEqual(['companions.list']);
+  expect(call.mock.calls.some(([method]) => method === 'conversation.open')).toBe(false);
 });

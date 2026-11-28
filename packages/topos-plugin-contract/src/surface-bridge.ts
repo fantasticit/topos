@@ -87,6 +87,9 @@ export const SURFACE_REPORT_CAPTION_MAX_LENGTH = 24;
  * `label`（触发钮的读屏名）。平台只画，不解释它们说的是什么。
  */
 export interface SurfaceReport {
+  readonly dirty?: boolean | undefined;
+  readonly composing?: boolean | undefined;
+  readonly pendingWrites?: number | undefined;
   readonly height?: number | undefined;
   readonly revealOffsets?:
     readonly { readonly key: string; readonly top: number; readonly height: number }[] | undefined;

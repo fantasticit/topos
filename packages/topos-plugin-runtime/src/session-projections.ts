@@ -1,4 +1,4 @@
-import type { PluginSessionPresentation } from '@topos/plugin-contract';
+import { sessionIdentityOf, type PluginSessionPresentation } from '@topos/plugin-contract';
 import type {
   PluginSessionProjectionContext,
   PluginSessionProjectionContribution,
@@ -42,7 +42,7 @@ export async function materializePluginSessionPresentation(
   context: PluginSessionProjectionContext,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<PluginSessionPresentation | undefined> {
-  const result: Record<string, string | boolean> = {};
+  const result: Record<string, unknown> = {};
   const owners = new Map<string, string>();
   for (const record of registry?.list('session-projection') ?? []) {
     if (enabledPluginIds !== undefined && !enabledPluginIds.has(record.plugin.id)) {
@@ -54,6 +54,9 @@ export async function materializePluginSessionPresentation(
     }
     const projection = (await contribution.project(context)) ?? {};
     assertLiteralFields(record.plugin.id, projection as Readonly<Record<string, unknown>>);
+    if (projection.identity !== undefined && !sessionIdentityOf(projection.identity)) {
+      throw new Error('INVALID_SESSION_PROJECTION：身份资源无效');
+    }
     for (const [field, value] of Object.entries(projection)) {
       if (value === undefined) {
         continue;

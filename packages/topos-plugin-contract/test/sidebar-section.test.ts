@@ -56,3 +56,16 @@ describe('侧栏分区清单声明', () => {
     ).toThrow();
   });
 });
+
+it('行菜单保留抽屉目标和所有者输入，拒绝重复动作与非法呈现方式', () => {
+  const action = {
+    key: 'edit',
+    title: '资料设置',
+    presentation: 'drawer',
+    input: { record: 'one' },
+  };
+  const value = (actions: unknown[]) => ({ items: [{ ...item, actions }], actions: [] });
+  expect(parseSidebarSection(value([action]))?.items[0]?.actions).toEqual([action]);
+  expect(parseSidebarSection(value([action, action]))).toBeNull();
+  expect(parseSidebarSection(value([{ ...action, presentation: 'script' }]))).toBeNull();
+});

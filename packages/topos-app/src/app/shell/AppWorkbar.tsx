@@ -53,6 +53,7 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
+  readonly hideTaskTools?: boolean;
   readonly inspectorOpen?: boolean;
   readonly onToggleInspector?: () => void;
   readonly overlayActions?: readonly WorkbarOverlayAction[] | undefined;
@@ -158,7 +159,7 @@ export function AppWorkbar(props: {
         )}
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
-            <TaskHeaderTools />
+            {props.hideTaskTools ? null : <TaskHeaderTools />}
             {props.overlayActions?.map((action) => {
               const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (

@@ -135,3 +135,24 @@ svg.lucide {
   font-weight: 500;
   line-height: 18px;
 }
+
+/* 复合输入只有容器一处焦点反馈，内部编辑面不再绘制浏览器默认轮廓。 */
+:root :is(input, textarea, [contenteditable='true']):focus-visible {
+  outline: none;
+}
+:root :is(.ant-input, .ant-input-affix-wrapper, .ant-select-selector, .ant-picker):focus-within {
+  outline: none;
+  border-color: hsl(var(--focus-accent));
+}
+:root :is(.ant-input-affix-wrapper, [data-composer='true']):focus-within {
+  border-color: var(--composer-border-focus);
+}
+:root
+  :is(.ant-input-affix-wrapper, [data-composer='true'])
+  :is(input, textarea, [contenteditable='true']):is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+:root :is(input, textarea):focus-visible:not(.ant-input) {
+  box-shadow: inset 0 0 0 1px hsl(var(--focus-accent));
+}

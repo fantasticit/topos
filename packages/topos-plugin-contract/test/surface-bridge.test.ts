@@ -336,3 +336,13 @@ it('位置只接受有界的界面自有状态，历史方向为闭集', () => {
   expect(parseSurfacePlatformRequest('navigation.history', { direction: 'back' })).not.toBeNull();
   expect(parseSurfacePlatformRequest('navigation.history', { direction: 'outside' })).toBeNull();
 });
+
+it('编辑检查点只接受明确布尔状态与非负安全整数', () => {
+  const input = { dirty: true, composing: false, pendingWrites: 1 };
+  expect(parseSurfacePlatformRequest('surface.report', input)).toEqual({
+    capability: 'surface.report',
+    input,
+  });
+  expect(parseSurfacePlatformRequest('surface.report', { dirty: 'yes' })).toBeNull();
+  expect(parseSurfacePlatformRequest('surface.report', { pendingWrites: -1 })).toBeNull();
+});

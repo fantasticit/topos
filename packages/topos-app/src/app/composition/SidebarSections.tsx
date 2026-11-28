@@ -1,5 +1,7 @@
+import { SurfaceDrawer } from './SurfaceDrawer.js';
+import { SidebarSectionItem } from './SidebarSectionItem.js';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Avatar, Badge, Button, Dropdown } from 'antd';
+import { Button, Dropdown } from 'antd';
 import { Ellipsis, Plus } from '@topos/ui/icons.js';
 import { parseSidebarSection, type PluginSidebarSectionData } from '@topos/plugin-contract';
 import {
@@ -37,6 +39,7 @@ export function SidebarSectionsProvider(props: {
   catalog: readonly PluginCatalogRow[];
   bridge: HostBridge | undefined;
   workspaceId: string;
+  sessionId?: string | null | undefined;
   onOpen: (id: string) => void;
   children: ReactNode;
 }) {
@@ -70,6 +73,7 @@ export function SidebarSectionsProvider(props: {
                   bridge={props.bridge}
                   workspaceId={scope}
                   selected={selection}
+                  sessionId={props.sessionId}
                   onOpen={(input) => {
                     const next = {
                       target: sectionTarget(surface),
@@ -99,8 +103,13 @@ function SidebarSection(props: {
   bridge: HostBridge | undefined;
   workspaceId: string;
   selected: Selection | null;
+  sessionId?: string | null | undefined;
   onOpen: (input: Readonly<Record<string, unknown>>) => void;
 }) {
+  const [drawer, setDrawer] = useState<{
+    input: Readonly<Record<string, unknown>>;
+    title: string;
+  }>();
   const [data, setData] = useState<PluginSidebarSectionData | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -148,9 +157,7 @@ function SidebarSection(props: {
       data-sidebar-section={props.surface.id}
     >
       <header>
-        <Button type="text" size="small" onClick={() => props.onOpen({})}>
-          {props.surface.title}
-        </Button>
+        <span className={styles.sectionTitle}>{props.surface.title}</span>
         <div className={styles.actions}>
           {data?.actions[0] ? (
             <Button
@@ -192,57 +199,39 @@ function SidebarSection(props: {
         </Button>
       ) : null}
       {data?.items.map((item) => (
-        <Button
-          type="text"
-          className={styles.item ?? ''}
+        <SidebarSectionItem
           key={item.key}
-          data-sidebar-item={item.key}
-          data-selected={
-            props.selected?.target === sectionTarget(props.surface) &&
-            JSON.stringify(props.selected.input) === JSON.stringify(item.input)
+          item={item}
+          selected={
+            item.sessionId
+              ? props.sessionId === item.sessionId
+              : props.selected?.target === sectionTarget(props.surface) &&
+                JSON.stringify(props.selected.input) === JSON.stringify(item.input)
           }
-          onClick={() => props.onOpen(item.input)}
-        >
-          <span className={styles.avatars}>
-            {item.avatar ? (
-              <Avatar size={44} src={item.avatar} />
-            ) : (
-              (item.initials?.length ? item.initials : [item.title.slice(0, 1)])
-                .slice(0, 2)
-                .map((initial, index) => (
-                  <Avatar size={item.initials && item.initials.length > 1 ? 30 : 48} key={index}>
-                    {initial}
-                  </Avatar>
-                ))
-            )}
-          </span>
-          <span className={styles.text}>
-            <span className={styles.identity}>
-              <strong>{item.title}</strong>
-              {item.updatedAt === undefined ? null : <time>{relativeTime(item.updatedAt)}</time>}
-            </span>
-            <small>{item.summary}</small>
-          </span>
-          {item.unread ? <Badge count={item.unread} /> : null}
-        </Button>
+          onAction={(action) => {
+            if (action.presentation === 'drawer') {
+              setDrawer(action);
+            } else {
+              props.onOpen(action.input);
+            }
+          }}
+          onOpen={props.onOpen}
+        />
       ))}
+      {drawer ? (
+        <SurfaceDrawer
+          surface={props.surface}
+          title={drawer.title}
+          input={drawer.input}
+          bridge={props.bridge}
+          workspaceId={props.workspaceId}
+          open
+          onClose={() => setDrawer(undefined)}
+        />
+      ) : null}
       {data?.items.length === 0 && !data.actions.length ? (
         <p>尚无可用条目，请打开分区查看配置。</p>
       ) : null}
     </section>
   );
-}
-
-function relativeTime(at: number) {
-  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));
-  if (minutes < 1) {
-    return '刚刚';
-  }
-  if (minutes < 60) {
-    return `${minutes} 分钟`;
-  }
-  if (minutes < 1440) {
-    return `${Math.floor(minutes / 60)} 小时`;
-  }
-  return `${Math.floor(minutes / 1440)} 天`;
 }

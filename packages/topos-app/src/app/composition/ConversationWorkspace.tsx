@@ -1,25 +1,36 @@
 import {
+  SessionIdentityContext,
+  MessageReplyContext,
+} from '@/features/conversation/ui/session-presentation-context.js';
+import {
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
+  TaskActionsForSession,
+  ScrollToLatest,
+  TranscriptPane,
+  ThumbnailSourceProvider,
+  type ThumbnailSource,
+  type DockPluginInfo,
+  DerivedSessionLogProvider,
+  LiveInstanceProvider,
+  PluginPresenceProvider,
+  revealPluginCard,
 } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad, LaunchpadSuggestions } from '@/app/composition/Launchpad.js';
-import { TaskActionsForSession } from '@/features/conversation/index.js';
 import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
-import { ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
 import { useBackgroundProcesses } from '@/features/conversation/application/index.js';
 import type {
   ConversationService,
   DerivedSessionLogPort,
 } from '@/features/conversation/model/index.js';
 import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
-import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
@@ -46,25 +57,14 @@ import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js'
 import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
-import type { DockPluginInfo } from '@/features/conversation/index.js';
-import {
-  DerivedSessionLogProvider,
-  LiveInstanceProvider,
-  PluginPresenceProvider,
-  revealPluginCard,
-} from '@/features/conversation/index.js';
 import { useLiveInstancePortOf } from './use-live-instance-port.js';
 import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
 import { useConversationLayout } from './use-conversation-layout.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
-/** 所属插件停用了哪些（插件转录卡停转与脚注用）。 */
-function disabledOwnersOf(
-  props: Pick<ConversationWorkspaceProps, 'overlays'>,
-): ReadonlySet<string> {
-  return props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
-}
+const disabledOwnersOf = (props: Pick<ConversationWorkspaceProps, 'overlays'>) =>
+  props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
 
 function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>): {
   activityPlugins?: DockPluginInfo;
@@ -74,6 +74,7 @@ function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>):
 }
 
 export interface ConversationWorkspaceProps {
+  onReply?: ((text: string) => void) | undefined;
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
@@ -329,9 +330,13 @@ function LayoutNotice({ message }: { message: string }) {
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   return (
-    <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
-      <ConversationWorkspaceContent {...props} />
-    </AttachmentPreviewContext.Provider>
+    <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
+      <MessageReplyContext.Provider value={props.onReply}>
+        <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
+          <ConversationWorkspaceContent {...props} />
+        </AttachmentPreviewContext.Provider>
+      </MessageReplyContext.Provider>
+    </SessionIdentityContext.Provider>
   );
 }
 

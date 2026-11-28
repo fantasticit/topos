@@ -14,6 +14,8 @@ export interface DefinitionSnapshot {
 export type CompanionStatus =
   'provisioning' | 'needs-attention' | 'active' | 'pausing' | 'paused' | 'archived' | 'deleted';
 export interface Companion {
+  greeting?: string;
+  avatar?: string;
   builtin?: boolean;
   id: string;
   name: string;

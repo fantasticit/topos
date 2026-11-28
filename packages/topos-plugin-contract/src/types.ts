@@ -393,7 +393,29 @@ export interface PluginContributionDeclarations {
 }
 
 /** 插件可投影的闭合会话展示字段；平台负责合并、传输与呈现，不解释插件领域。 */
+export interface PluginSessionIdentity {
+  readonly messageAction?:
+    | {
+        readonly pluginId: string;
+        readonly method: string;
+        readonly title: string;
+        readonly input: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
+  readonly name: string;
+  readonly avatar?: string | undefined;
+  readonly settings?:
+    | {
+        readonly pluginId: string;
+        readonly surfaceId: string;
+        readonly title: string;
+        readonly input: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
+}
+
 export interface PluginSessionPresentation {
+  readonly identity?: PluginSessionIdentity | undefined;
   readonly title?: string | undefined;
   readonly icon?: string | undefined;
   readonly pinned?: boolean | undefined;
