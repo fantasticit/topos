@@ -4,14 +4,16 @@ import styles from './model-required-notice.module.css';
 
 export function ModelRequiredNotice({
   required,
+  attempted = true,
   configured,
   onConfigure,
 }: {
   required: boolean;
+  attempted?: boolean;
   configured: boolean;
   onConfigure(): void;
 }) {
-  if (!required) {
+  if (!required || !attempted) {
     return null;
   }
   return (

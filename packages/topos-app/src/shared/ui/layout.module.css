@@ -704,9 +704,11 @@
 }
 
 .launchpadAxis {
+  --conversation-max-width: 760px;
   position: relative;
   display: flex;
   width: min(var(--conversation-max-width), 100%);
+  margin-inline: auto;
   flex-direction: column;
   gap: 16px;
 }

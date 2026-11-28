@@ -45,6 +45,7 @@ const SURFACE_KEYS = [
   'settingsEntry',
   'composerPlacement',
   'composerVisibility',
+  'composerTrigger',
 ] as const;
 const SURFACE_SLOTS = [
   'app-feedback',
@@ -152,9 +153,9 @@ function composerPlacementOf(
   slot: PluginSurfaceSlot,
   layout: PluginSurfaceLayout,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'composerPlacement' | 'composerVisibility'> {
+): Pick<PluginSurfaceDeclaration, 'composerPlacement' | 'composerVisibility' | 'composerTrigger'> {
   if (slot !== 'composer-addon') {
-    for (const key of ['composerPlacement', 'composerVisibility'] as const) {
+    for (const key of ['composerPlacement', 'composerVisibility', 'composerTrigger'] as const) {
       if (raw[key] !== undefined) {
         fail(`${name}.${key} 只允许用于 composer-addon 槽。`);
       }
@@ -164,6 +165,13 @@ function composerPlacementOf(
   if (raw.composerPlacement !== undefined && layout !== 'inline') {
     return fail(`${name}.composerPlacement 只允许用于 inline 布局。`);
   }
+  if (raw.composerTrigger !== undefined && layout !== 'popover') {
+    return fail(`${name}.composerTrigger 只允许用于 popover 布局。`);
+  }
+  const composerTrigger =
+    raw.composerTrigger === undefined
+      ? undefined
+      : memberOf(raw.composerTrigger, ['status', 'menu'] as const, `${name}.composerTrigger`);
   const composerPlacement =
     raw.composerPlacement === undefined
       ? undefined
@@ -173,6 +181,7 @@ function composerPlacementOf(
       ? undefined
       : memberOf(raw.composerVisibility, COMPOSER_VISIBILITIES, `${name}.composerVisibility`);
   return {
+    ...(composerTrigger === undefined ? {} : { composerTrigger }),
     ...(composerPlacement === undefined ? {} : { composerPlacement }),
     ...(composerVisibility === undefined ? {} : { composerVisibility }),
   };

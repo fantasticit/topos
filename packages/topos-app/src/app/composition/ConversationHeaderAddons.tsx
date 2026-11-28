@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Popover } from 'antd';
+import { Popover, Tooltip } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
@@ -100,7 +100,9 @@ export function ConversationHeaderAddons({
       {tools}
       {context.sessionId !== null ? (
         <Popover trigger="click" placement="bottomRight" content={more} forceRender>
-          <Button type="text" aria-label="更多对话操作" icon={<Ellipsis size={18} />} />
+          <Tooltip title="更多对话操作" trigger={['hover', 'focus']}>
+            <Button type="text" aria-label="更多对话操作" icon={<Ellipsis size={18} />} />
+          </Tooltip>
         </Popover>
       ) : null}
     </>

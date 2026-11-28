@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BasicProfileFields } from '@/surface/BasicProfileFields.js';
 import { CreateDialog } from '@/surface/CreateDialog.js';
@@ -103,7 +103,7 @@ it('新建与资料编辑真实入口使用同一字段容器，不引入初始�
   const name = await screen.findByRole('textbox', { name: '伙伴名称' });
   const root = name.closest('[data-basic-profile-fields]')!;
   expect(root.classList.contains(styles.fields!)).toBe(true);
-  expect(root.querySelectorAll('label')).toHaveLength(2);
+  expect(root.querySelectorAll('label')).toHaveLength(1);
   created.unmount();
   const edited = render(
     <ProfileView
@@ -122,4 +122,39 @@ it('新建与资料编辑真实入口使用同一字段容器，不引入初始�
   expect(editRoot.querySelectorAll('label')).toHaveLength(2);
   expect(callControl).toHaveBeenCalledTimes(1);
   expect(call.mock.calls.every(([method]) => method === 'surface.report')).toBe(true);
+});
+
+it('父级重绘不推迟已编辑资料的保存，持久化后才清除脏状态', async () => {
+  vi.useFakeTimers();
+  try {
+    const callControl = vi.fn(async (method: string) => {
+      if (method === 'companions.update') {
+        return { ...companion, revision: companion.revision + 1 };
+      }
+      return [];
+    });
+    const port = createPort({ call: vi.fn(async () => null), callControl }, 'workspace-one');
+    const props = { port, companion, view: 'profile', navigate: vi.fn() };
+    const view = render(<ProfileView {...props} refreshed={async () => undefined} />);
+    fireEvent.change(screen.getByRole('textbox', { name: '伙伴名称' }), {
+      target: { value: '更新后的伙伴' },
+    });
+    expect(port.editingState().dirty).toBe(true);
+    for (let index = 0; index < 2; index += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      view.rerender(<ProfileView {...props} refreshed={async () => undefined} />);
+    }
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(
+      callControl.mock.calls.filter(([method]) => method === 'companions.update'),
+    ).toHaveLength(1);
+    expect(port.editingState()).toMatchObject({ dirty: false, pendingWrites: 0 });
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
 });

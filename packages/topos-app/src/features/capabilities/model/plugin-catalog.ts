@@ -100,6 +100,7 @@ export interface PluginCatalogSurface {
   readonly composerPlacement?: 'above' | 'top' | 'bottom' | 'header' | undefined;
   /** composer-addon 槽：`addressed` 只在这一句交给本插件时出现。 */
   readonly composerVisibility?: 'always' | 'addressed' | 'held' | undefined;
+  readonly composerTrigger?: 'status' | 'menu' | undefined;
   /** conversation-overlay 槽：`surface` 只由本插件界面经 `surface.openPanel` 打开，工作栏不出按钮。 */
   readonly launch?: 'surface' | undefined;
 }
@@ -228,7 +229,10 @@ function hostingOf(
   slot: PluginCatalogSlot,
   layout: PluginCatalogLayout,
   row: Record<string, unknown>,
-): Pick<PluginCatalogSurface, 'composerPlacement' | 'composerVisibility' | 'launch'> {
+): Pick<
+  PluginCatalogSurface,
+  'composerPlacement' | 'composerVisibility' | 'composerTrigger' | 'launch'
+> {
   if (slot === 'conversation-overlay') {
     return row.launch === 'surface' ? { launch: 'surface' } : {};
   }
@@ -238,6 +242,9 @@ function hostingOf(
   const placement =
     layout === 'inline' ? memberOf(row.composerPlacement, COMPOSER_PLACEMENTS) : null;
   return {
+    ...(layout === 'popover' && row.composerTrigger === 'status'
+      ? { composerTrigger: 'status' }
+      : {}),
     ...(placement === null ? {} : { composerPlacement: placement }),
     ...(row.composerVisibility === 'addressed' || row.composerVisibility === 'held'
       ? { composerVisibility: row.composerVisibility }

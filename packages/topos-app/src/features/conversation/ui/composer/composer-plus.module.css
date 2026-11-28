@@ -60,3 +60,13 @@
   border-color: transparent;
   background: transparent;
 }
+
+.categories [data-composer-menu-actions] {
+  display: flex;
+  flex-direction: column;
+}
+.categories [data-composer-menu-actions] :global(.ant-btn) {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 10px;
+}

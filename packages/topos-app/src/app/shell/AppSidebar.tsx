@@ -2,8 +2,6 @@ import { SidebarTaskFilter } from './SidebarTaskFilter.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
-  Settings as Gear,
-  Info,
   ListChecks,
   Search as MagnifyingGlass,
   Plus,
@@ -37,7 +35,6 @@ import nav from './nav-item.module.css';
 import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
 import { TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
-import { SidebarVersion } from './SidebarVersion.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number; strokeWidth?: number }>> = {
@@ -385,47 +382,10 @@ export function AppSidebar(props: {
           <div className={styles.footer}>
             {contributions.footer}
             <div className={styles.identityCard}>
-              <SidebarTooltip active={collapsed} title="设置">
-                <Button
-                  type="text"
-                  htmlType="button"
-                  block={!collapsed}
-                  className={nav.item ?? ''}
-                  data-open-settings="true"
-                  data-active={String(state.route === 'settings')}
-                  aria-label="设置"
-                  icon={<UserRound size={15} strokeWidth={1.75} />}
-                  title="设置"
-                  onClick={() => {
-                    dispatch({ type: 'open-settings' });
-                  }}
-                >
-                  {collapsed ? undefined : (
-                    <span className={styles.identityCopy}>
-                      <span>{props.displayName?.trim() || '本机用户'}</span>
-                      <SidebarVersion />
-                    </span>
-                  )}
-                </Button>
-              </SidebarTooltip>
-              {collapsed ? null : (
-                <>
-                  <Button
-                    type="text"
-                    className={styles.identityAction ?? ''}
-                    aria-label="关于"
-                    icon={<Info size={12} />}
-                    onClick={() => dispatch({ type: 'open-settings', pane: 'about' })}
-                  />
-                  <Button
-                    type="text"
-                    className={styles.identityAction ?? ''}
-                    aria-label="设置"
-                    icon={<Gear size={12} />}
-                    onClick={() => dispatch({ type: 'open-settings' })}
-                  />
-                </>
-              )}
+              <div className={styles.identityCopy} title={props.displayName?.trim() || '本机用户'}>
+                <UserRound size={15} strokeWidth={1.75} aria-hidden />
+                {collapsed ? null : <span>{props.displayName?.trim() || '本机用户'}</span>}
+              </div>
             </div>
           </div>
         </nav>

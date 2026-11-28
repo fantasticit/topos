@@ -1,3 +1,4 @@
+import { editableInstructions } from '../profile-defaults.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Spin, Switch, Tabs } from 'antd';
 import { SettingsGroup } from '@topos/ui/v6.js';
@@ -23,11 +24,15 @@ export function ProfileView({
   refreshed: () => Promise<void>;
 }) {
   const [name, setName] = useState(companion.name);
-  const [instructions, setInstructions] = useState(companion.definition.persona.body);
+  const [instructions, setInstructions] = useState(
+    editableInstructions(companion.definition.persona.body),
+  );
   const [avatar, setAvatar] = useState(companion.avatar);
   const [tools, setTools] = useState(companion.definition.persona.tools);
   const [available, setAvailable] = useState<ToolItem[]>();
   const [status, setStatus] = useState('');
+  const refreshRef = useRef(refreshed);
+  refreshRef.current = refreshed;
   const revision = useRef(companion.revision);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saved = useRef(JSON.stringify({ name, instructions, avatar, tools }));
@@ -94,7 +99,7 @@ export function ProfileView({
           if (mounted.current) {
             setStatus('saved');
           }
-          await refreshed();
+          await refreshRef.current();
         })
         .catch(() => {
           if (mounted.current) {
@@ -103,7 +108,7 @@ export function ProfileView({
         });
     }, 600);
     return () => clearTimeout(timer);
-  }, [port, companion.id, name, instructions, avatar, tools, retry, refreshed]);
+  }, [port, companion.id, name, instructions, avatar, tools, retry]);
   return (
     <div className={styles.scroll}>
       <Tabs
@@ -122,7 +127,8 @@ export function ProfileView({
           { key: 'capabilities', label: '能力' },
         ]}
       />
-      <div role="status">
+      <div role="status" aria-live="polite">
+        {status === '' ? '更改将自动保存' : null}
         {status === 'saving' ? '正在保存…' : null}
         {status === 'saved' ? '已保存' : null}
         {status === 'blocked' ? '请先完成当前编辑并等待保存，再切换设置。' : null}
@@ -137,7 +143,7 @@ export function ProfileView({
                     revision.current = current.revision;
                     const next = {
                       name: current.name,
-                      instructions: current.definition.persona.body,
+                      instructions: editableInstructions(current.definition.persona.body),
                       avatar: current.avatar,
                       tools: current.definition.persona.tools,
                     };

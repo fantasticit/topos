@@ -33,7 +33,9 @@ export function ConversationToolMenu(props: {
           aria-label={action.title}
           onClick={action.onToggle}
           icon={<PluginSurfaceIcon name={action.icon} size={18} />}
-        />
+        >
+          {action.title}
+        </Button>
       </Tooltip>
     );
   }

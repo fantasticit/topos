@@ -220,7 +220,7 @@
         {
           "id": "automation",
           "title": "自动化",
-          "icon": "calendar-clock",
+          "icon": "timer",
           "slot": "route",
           "layout": "page",
           "headingOwner": "surface",
@@ -233,7 +233,7 @@
         {
           "id": "automation-settings",
           "title": "自动化设置",
-          "icon": "calendar-clock",
+          "icon": "timer",
           "slot": "settings",
           "layout": "panel",
           "entry": "dist/surface-app/settings-embedded.js",

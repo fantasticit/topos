@@ -50,7 +50,7 @@ export function antdTheme(
       colorTextSecondary: wallpaperText || surface.subtle,
       colorTextTertiary: roles['text-tertiary'],
       colorTextDisabled: roles['text-disabled'],
-      colorTextPlaceholder: surface.subtle,
+      colorTextPlaceholder: roles['text-tertiary'],
       colorBorder: resolved('--surface-border', surface.border),
       colorBorderSecondary: surface.border,
       colorFillSecondary: surface.muted,
@@ -69,7 +69,7 @@ export function antdTheme(
       colorLinkHover: surface.brand,
       colorLinkActive: surface.brand,
       controlOutlineWidth: 2,
-      controlOutline: surface.brand,
+      controlOutline: 'hsl(var(--tone-blue) / 0.35)',
       /*
        * **圆角与投影在这一处定，不在各 module.css 里各写一遍。**
        *

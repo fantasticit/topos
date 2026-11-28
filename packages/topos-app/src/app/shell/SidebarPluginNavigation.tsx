@@ -1,6 +1,6 @@
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
+import { Ellipsis as DotsThree, ChevronRight } from '@topos/ui/icons.js';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -11,6 +11,7 @@ export interface SidebarPluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  readonly extension?: boolean;
   readonly primary?: boolean;
   readonly order?: number | undefined;
 }
@@ -62,17 +63,31 @@ export function SidebarPluginNavigation(props: {
           destroyOnHidden
           menu={{
             selectable: true,
+            expandIcon: <ChevronRight size={14} aria-hidden="true" />,
             selectedKeys: [props.activeRoute],
             items: [
-              {
-                type: 'group',
-                label: '扩展',
-                children: overflow.map((item) => ({
+              ...overflow
+                .filter((item) => !item.extension)
+                .map((item) => ({
                   key: item.id,
                   label: item.title,
                   icon: item.icon,
                 })),
-              },
+              ...(overflow.some((item) => item.extension)
+                ? [
+                    {
+                      key: 'extensions',
+                      label: '扩展',
+                      children: overflow
+                        .filter((item) => item.extension)
+                        .map((item) => ({
+                          key: item.id,
+                          label: item.title,
+                          icon: item.icon,
+                        })),
+                    },
+                  ]
+                : []),
             ],
             onClick: ({ key }) => {
               props.onSelect(key);

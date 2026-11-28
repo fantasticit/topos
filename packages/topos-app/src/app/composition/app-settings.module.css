@@ -107,7 +107,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--settings-inline-inset) 32px;
+  padding: 16px var(--settings-inline-inset) 32px;
   scrollbar-gutter: stable;
 }
 .page,
@@ -316,5 +316,5 @@
 }
 
 .header {
-  background: var(--surface-overlay);
+  background: transparent;
 }

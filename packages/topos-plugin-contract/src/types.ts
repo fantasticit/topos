@@ -197,6 +197,8 @@ export interface PluginSurfaceDeclaration {
    * 草稿开头的收件人来自本插件的 `@` 来源，或这条会话归本插件处理；`held` 只在这条会话归本插件处理时。
    */
   readonly composerVisibility?: PluginComposerVisibility | undefined;
+  /** 浮层入口放置：menu（缺省）放入添加菜单，status 在工具栏显示状态环。 */
+  readonly composerTrigger?: 'status' | 'menu' | undefined;
 }
 
 export type PluginComposerPlacement = 'above' | 'top' | 'bottom' | 'header';

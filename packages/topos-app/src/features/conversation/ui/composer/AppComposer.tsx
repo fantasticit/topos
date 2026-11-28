@@ -1,7 +1,7 @@
+import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { ComposerToolbarSlot } from './composer-toolbar-context.js';
 import { useSessionIdentity } from '../session-presentation-context.js';
 import { composerModelGate } from './composer-model-readiness.js';
-import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useComposerDraft } from './use-composer-draft.js';
@@ -431,6 +431,8 @@ export function AppComposer(props: {
     editorRef.current?.noteDraftEdit();
   };
   const [cursorText, setCursorText] = useState('');
+  const [attemptedSend, setAttemptedSend] = useState(false);
+  useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
@@ -823,6 +825,7 @@ export function AppComposer(props: {
               return;
             }
             if (sendDisabled(false, modelGate.reason, uploads.length > 0, locked)) {
+              setAttemptedSend(true);
               return;
             }
             props.onSend?.(
@@ -875,8 +878,10 @@ export function AppComposer(props: {
                     onPick={pickSlash}
                   />
                 </DocumentOverlay>
+
                 <ModelRequiredNotice
                   required={modelGate.required}
+                  attempted={attemptedSend}
                   configured={modelGate.configured}
                   onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
                 />
@@ -962,6 +967,9 @@ export function AppComposer(props: {
                       onPickExtension={placeMention}
                       renderAttachment={(close) => (
                         <>
+                          <NativeControls external={modelGate.external}>
+                            {props.thinkingControl}
+                          </NativeControls>
                           {props.onUpload === undefined ? null : (
                             <ComposerAttach
                               menu
@@ -981,18 +989,16 @@ export function AppComposer(props: {
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
                       onOpenChange={setPlusOpen}
                     />
-                    <TaskContextOnly>
-                      <ComposerWorkspace
-                        workspaceId={props.workspaceId}
-                        workspaces={workspaces}
-                        onSelect={(workspaceId) => {
-                          props.dispatch({ type: 'workspace', workspaceId });
-                          props.onSelectWorkspace?.(workspaceId);
-                        }}
-                        onCreate={props.onCreateWorkspace}
-                        onReveal={props.onRevealWorkspace}
-                      />
-                    </TaskContextOnly>
+                    <ComposerWorkspace
+                      workspaceId={props.workspaceId}
+                      workspaces={workspaces}
+                      onSelect={(workspaceId) => {
+                        props.dispatch({ type: 'workspace', workspaceId });
+                        props.onSelectWorkspace?.(workspaceId);
+                      }}
+                      onCreate={props.onCreateWorkspace}
+                      onReveal={props.onRevealWorkspace}
+                    />
 
                     <ComposerFooter
                       external={addressed}
@@ -1030,7 +1036,6 @@ export function AppComposer(props: {
                           props.dispatch({ type: 'open-settings', pane: 'model' });
                         }}
                       />
-                      {props.thinkingControl}
                     </NativeControls>
                     <ComposerToolbarSlot />
                     <SendButton
