@@ -73,6 +73,14 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   render(
     <AutomationPane
       onOpenRun={open}
+      editor={{
+        workspaces: [],
+        models: [],
+        skills: [],
+        summons: [],
+        onConfigureModel: vi.fn(),
+        onManageSkills: vi.fn(),
+      }}
       automation={{
         service: { state: 'running', detail: '' },
         tasks: [task],
@@ -94,10 +102,18 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
 });
 
-it('新建入口选择空白后调用真实创建端口，取消不会创建', () => {
+it('新建入口直接调用真实创建端口', () => {
   const create = vi.fn();
   const { container } = render(
     <AutomationPane
+      editor={{
+        workspaces: [],
+        models: [],
+        skills: [],
+        summons: [],
+        onConfigureModel: vi.fn(),
+        onManageSkills: vi.fn(),
+      }}
       automation={{
         service: { state: 'running', detail: '' },
         tasks: [],
@@ -108,7 +124,26 @@ it('新建入口选择空白后调用真实创建端口，取消不会创建', (
     />,
   );
   fireEvent.click(container.querySelector('[data-automation-new]')!);
-  expect(create).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '从空白开始' }));
   expect(create).toHaveBeenCalledOnce();
+});
+
+it('创建端口缺席时仍可打开说明对话框，重新检查调用读取端口', async () => {
+  const refresh = vi.fn();
+  const { container } = render(
+    <AutomationPane
+      automation={{
+        service: { state: 'stopped', detail: '' },
+        tasks: [],
+        runs: [],
+        error: '',
+        onRefresh: refresh,
+      }}
+    />,
+  );
+  const button = container.querySelector<HTMLButtonElement>('[data-automation-new]')!;
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button', { name: '重新检查' }));
+  expect(refresh).toHaveBeenCalledOnce();
 });

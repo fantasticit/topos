@@ -100,7 +100,7 @@
 }
 .editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -282,31 +282,6 @@
   color: var(--text-readable-secondary);
   font-size: var(--fs-sm);
 }
-.creationChoices {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.templateChoice {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: start;
-  padding: 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: var(--settings-card-surface);
-  color: inherit;
-  cursor: pointer;
-}
-.templateChoice span {
-  font-size: var(--fs-xs);
-  color: var(--text-readable-secondary);
-}
-.templateChoice:focus-visible {
-  outline: 2px solid var(--focus-ring);
-}
-
 .typeBadge {
   align-self: flex-start;
   border: 1px solid var(--border-subtle);
@@ -314,4 +289,32 @@
   padding: 1px 6px;
   font-size: var(--fs-2xs);
   color: var(--text-readable-secondary);
+}
+
+.emptyPage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  color: var(--text-readable-secondary);
+}
+.emptyPage h2 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+.emptyPage p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

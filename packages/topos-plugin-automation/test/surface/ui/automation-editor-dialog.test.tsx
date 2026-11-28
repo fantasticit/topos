@@ -32,7 +32,20 @@ it('调度选项改变真实草稿，保存失败保留正文和引用后可重�
         }}
         error=""
         context={{
-          models: [],
+          models: [
+            {
+              id: 'configured',
+              channelId: 'local',
+              displayName: '本机模型',
+              channelDisplayName: '本机连接',
+              remoteModelId: 'local-model',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
+              references: [],
+            },
+          ],
           skills: [],
           summons: [],
           workspaces: [],
@@ -57,4 +70,34 @@ it('调度选项改变真实草稿，保存失败保留正文和引用后可重�
     timeZone: 'UTC',
   });
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
+});
+
+it('缺少模型时保留编辑器并调用配置入口，不提交任务', () => {
+  const configure = vi.fn();
+  const submit = vi.fn();
+  render(
+    <AutomationEditorDialog
+      editing={{
+        draft: { ...emptyAutomationDraft('UTC'), name: '任务', prompt: '整理资料' },
+        existing: false,
+        saved: false,
+        onChange: vi.fn(),
+        onClose: vi.fn(),
+        onSubmit: submit,
+      }}
+      error=""
+      context={{
+        models: [],
+        skills: [],
+        summons: [],
+        workspaces: [],
+        onConfigureModel: configure,
+        onManageSkills: vi.fn(),
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '配置模型' }));
+  expect(configure).toHaveBeenCalledOnce();
 });
