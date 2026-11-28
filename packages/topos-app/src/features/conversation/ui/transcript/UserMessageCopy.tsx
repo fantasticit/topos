@@ -19,10 +19,11 @@ import { hydrateUserText } from '@/features/conversation/ui/transcript/UserMessa
  * **这一层只管"交出去的是哪段字"**；回响那一套（对勾、自行复原、失败不谎报、乱序决议
  * 只认最后一次）在 `MessageCopyButton` 里，与助手那一侧共用同一份。
  */
-export function UserMessageCopy(props: { text: string }): ReactNode {
+export function UserMessageCopy(props: { text: string; messageId: string }): ReactNode {
   return (
     <MessageCopyButton
       text={hydrateUserText(props.text)}
+      messageId={props.messageId}
       label="复制这条消息"
       copiedLabel="已复制这条消息"
       marker={{ 'data-copy-user-message': 'true' }}

@@ -1,3 +1,6 @@
+import { ComposerToolbarSlot } from './composer-toolbar-context.js';
+import { ComposerExtensions } from './ComposerExtensions.js';
+import { useSessionIdentity } from '../session-presentation-context.js';
 import { composerModelGate } from './composer-model-readiness.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { useContentActions } from './use-content-actions.js';
@@ -294,6 +297,25 @@ function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
   return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
 }
 
+/** 固定身份已由顶栏说明，运行上下文控件不重复呈现。 */
+function TaskContextOnly({ children }: { children: import('react').ReactNode }) {
+  return useSessionIdentity() ? null : <>{children}</>;
+}
+
+function identityPlaceholder(
+  identity: ReturnType<typeof useSessionIdentity>,
+  history: readonly string[] | undefined,
+) {
+  if (!identity) {
+    return undefined;
+  }
+  return (history?.length ?? 0) === 0 ? `你好，${identity.name}！` : '继续聊一聊…';
+}
+
+function externalContext(addressed: boolean, identity: ReturnType<typeof useSessionIdentity>) {
+  return addressed || Boolean(identity);
+}
+
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
@@ -400,6 +422,7 @@ export function AppComposer(props: {
   addonsTop?: import('react').ReactNode;
   addonsBottom?: import('react').ReactNode;
 }) {
+  const identity = useSessionIdentity();
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
@@ -909,6 +932,7 @@ export function AppComposer(props: {
                     {...composerAriaLabelProps(props.ariaLabel)}
                     placeholder={
                       props.placeholder ??
+                      identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
                     onChange={(text) => {
@@ -963,8 +987,25 @@ export function AppComposer(props: {
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
                       onOpenChange={setPlusOpen}
                     />
+                    <TaskContextOnly>
+                      <ComposerWorkspace
+                        workspaceId={props.workspaceId}
+                        workspaces={workspaces}
+                        onSelect={(workspaceId) => {
+                          props.dispatch({ type: 'workspace', workspaceId });
+                          props.onSelectWorkspace?.(workspaceId);
+                        }}
+                        onCreate={props.onCreateWorkspace}
+                        onReveal={props.onRevealWorkspace}
+                      />
+                    </TaskContextOnly>
+                    <ComposerExtensions
+                      sections={props.mentions?.slashSections}
+                      onOpen={props.mentions?.refresh}
+                      onPick={placeMention}
+                    />
                     <ComposerFooter
-                      external={addressed}
+                      external={externalContext(addressed, identity)}
                       workspaceId={props.workspaceId}
                       workspaces={workspaces}
                       sandboxMode={props.sandboxMode}
@@ -983,7 +1024,9 @@ export function AppComposer(props: {
                      *
                      * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                      */}
-                    <OptionalSummonChip summon={props.summon} />
+                    <TaskContextOnly>
+                      <OptionalSummonChip summon={props.summon} />
+                    </TaskContextOnly>
                   </div>
                   <div className={styles.toolbarRight} data-composer-tools="right">
                     <NativeControls external={modelGate.external}>
@@ -999,6 +1042,7 @@ export function AppComposer(props: {
                       />
                       {props.thinkingControl}
                     </NativeControls>
+                    <ComposerToolbarSlot />
                     <SendButton
                       /*
                        * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
@@ -1032,16 +1076,6 @@ export function AppComposer(props: {
           </div>
         </form>
         <div className={styles.contextRow} data-composer-context="true">
-          <ComposerWorkspace
-            workspaceId={props.workspaceId}
-            workspaces={workspaces}
-            onSelect={(workspaceId) => {
-              props.dispatch({ type: 'workspace', workspaceId });
-              props.onSelectWorkspace?.(workspaceId);
-            }}
-            onCreate={props.onCreateWorkspace}
-            onReveal={props.onRevealWorkspace}
-          />
           <div className={styles.contextTools}>{props.toolbarAddons}</div>
         </div>
       </div>

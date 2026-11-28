@@ -1,3 +1,4 @@
+import { useConversationHeader } from '@/features/conversation/ui/conversation-header-context.js';
 import { PanelRight as SidebarSimple } from 'lucide-react';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { TaskHeaderTools } from '@/features/conversation/index.js';
@@ -69,6 +70,7 @@ export function AppWorkbar(props: {
    * 真正需要固定内层框架的插件使用；智能体页已经回到普通页面布局，与插件页共用正文
    * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
+  const header = useConversationHeader();
   const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
   const subpage = props.subpage;
   const hasRouteTitle = title !== undefined || subpage !== undefined;
@@ -159,6 +161,7 @@ export function AppWorkbar(props: {
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
             {props.hideTaskTools ? null : <TaskHeaderTools />}
+            <div ref={header.attach} className={styles.actions} />
             {props.overlayActions?.map((action) => {
               const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (

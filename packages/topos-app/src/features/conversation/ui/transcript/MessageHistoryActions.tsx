@@ -147,19 +147,20 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
   };
   return (
     <span ref={root} className={styles.actions}>
+      {role === 'user' && session.rows.filter((row) => row.role === 'user').at(-1)?.id === rowId ? (
+        <Button
+          type="text"
+          aria-label="编辑消息"
+          icon={<PencilSimple size={14} />}
+          onClick={() => void choose('edit-last')}
+        />
+      ) : null}
       <Dropdown
         trigger={['click']}
         menu={{
           items: [
-            ...(role === 'user' &&
-            request.session.rows.filter((row) => row.role === 'user').at(-1)?.id === rowId
-              ? [{ key: 'edit-last', label: t('编辑并重新发送'), icon: <PencilSimple /> }]
-              : []),
             ...(role === 'assistant'
-              ? [
-                  { key: 'image', label: t('复制为图片'), icon: <Image /> },
-                  { key: 'speech', label: t('朗读（语音能力未连接）'), disabled: true },
-                ]
+              ? [{ key: 'image', label: t('复制为图片'), icon: <Image /> }]
               : []),
             { key: 'fork', label: t('从这里分叉'), icon: <GitBranch /> },
             ...(role === 'user'

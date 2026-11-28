@@ -1,9 +1,6 @@
-import { Files, ListChecks, Scale } from '@topos/ui/icons.js';
 import avatar from '@/assets/meyli/meyli-avatar-128.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
-import { ActionButton } from '@topos/ui/v6.js';
-import { useTaskRuntime } from '@/features/conversation/index.js';
 const logo = new URL('../../assets/meyli/logos/meyli-wordmark-ink.svg', import.meta.url).href;
 const darkLogo = new URL('../../assets/meyli/logos/meyli-wordmark-white.svg', import.meta.url).href;
 import local from './launchpad-v6.module.css';
@@ -36,24 +33,4 @@ export function Launchpad(props: { userName?: string | undefined }) {
     </section>
   );
 }
-export function LaunchpadSuggestions() {
-  const runtime = useTaskRuntime();
-  return (
-    <div data-wallpaper-surface className={local.suggestions}>
-      {[
-        { text: '整理资料，生成摘要并保留出处', Icon: Files },
-        { text: '梳理一个项目，制定下一步计划', Icon: ListChecks },
-        { text: '比较不同方案的依据与风险', Icon: Scale },
-      ].map(({ text, Icon }) => (
-        <ActionButton
-          icon={<Icon size={16} />}
-          emphasis="tool"
-          key={text}
-          onClick={() => runtime.prefill(text)}
-        >
-          {text}
-        </ActionButton>
-      ))}
-    </div>
-  );
-}
+export { LaunchpadSuggestions } from './HomeSuggestions.js';

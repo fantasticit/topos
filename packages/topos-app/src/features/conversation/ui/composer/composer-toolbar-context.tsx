@@ -1,0 +1,23 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+
+/** 可操作的输入扩展放入工具栏，用量扩展保留在框外。 */
+const ComposerToolbarContext = createContext<{
+  target: HTMLSpanElement | null;
+  attach: (node: HTMLSpanElement | null) => void;
+}>({ target: null, attach: () => undefined });
+
+export function ComposerToolbarProvider({ children }: { children: ReactNode }) {
+  const [target, attach] = useState<HTMLSpanElement | null>(null);
+  return (
+    <ComposerToolbarContext.Provider value={{ target, attach }}>
+      {children}
+    </ComposerToolbarContext.Provider>
+  );
+}
+
+export const useComposerToolbar = () => useContext(ComposerToolbarContext);
+
+export function ComposerToolbarSlot() {
+  const { attach } = useComposerToolbar();
+  return <span ref={attach} data-composer-input-actions />;
+}

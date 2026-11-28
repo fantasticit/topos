@@ -15,7 +15,7 @@ export function ModelRequiredNotice({
   }
   return (
     <div className={styles.notice} role="status" data-model-required>
-      <span>{configured ? '当前模型不可用 ·' : '尚未配置模型 ·'}</span>
+      <span>{configured ? '当前模型不可用' : '尚未配置模型'}</span>
       <Button type="link" size="small" onClick={onConfigure}>
         配置模型
       </Button>

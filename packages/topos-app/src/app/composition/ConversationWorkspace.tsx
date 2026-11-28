@@ -1,3 +1,4 @@
+import { ConversationHeaderProvider } from '@/features/conversation/ui/conversation-header-context.js';
 import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
 import {
   SessionIdentityContext,
@@ -329,7 +330,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
       <MessageReplyContext.Provider value={props.onReply}>
         <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
-          <ConversationWorkspaceContent {...props} />
+          <ConversationHeaderProvider>
+            <ConversationWorkspaceContent {...props} />
+          </ConversationHeaderProvider>
         </AttachmentPreviewContext.Provider>
       </MessageReplyContext.Provider>
     </SessionIdentityContext.Provider>

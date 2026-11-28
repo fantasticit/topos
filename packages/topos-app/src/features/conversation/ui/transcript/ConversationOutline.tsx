@@ -1,3 +1,5 @@
+import { List } from 'lucide-react';
+import { useConversationHeader } from '../conversation-header-context.js';
 import { useHistoryReveal } from '../tasks/use-history-reveal.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -29,6 +31,7 @@ function CompactOutline(props: {
   readonly blocks: readonly TranscriptBlock[];
   readonly activeId: string | null;
   readonly onNavigate: (id: string) => void;
+  readonly inHeader?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -71,7 +74,7 @@ function CompactOutline(props: {
   return (
     <div
       ref={root}
-      className={styles.compact}
+      className={props.inHeader ? styles.header : styles.compact}
       onKeyDown={(event) => {
         if (!open || event.key !== 'Escape') {
           return;
@@ -83,14 +86,14 @@ function CompactOutline(props: {
     >
       <Button
         ref={trigger}
-        size="small"
+        type="text"
+        aria-label="对话目录"
+        icon={<List size={18} />}
         data-compact-outline-trigger
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
-      >
-        对话目录
-      </Button>
+      />
       {open ? (
         <div id={id} ref={panel} className={styles.compactList} role="group" aria-label="消息定位">
           {props.blocks.map((block) => {
@@ -150,6 +153,7 @@ export function ConversationOutline(props: {
   blocks: readonly TranscriptBlock[];
   onNavigate?: (id: string) => void;
 }) {
+  const header = useConversationHeader();
   useHistoryReveal(props.onNavigate);
   const [selected, setSelected] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState({ text: '', left: 0, top: 0 });
@@ -195,6 +199,12 @@ export function ConversationOutline(props: {
   }, [activeId]);
   if (props.blocks.length === 0) {
     return null;
+  }
+  if (header.target) {
+    return createPortal(
+      <CompactOutline inHeader blocks={props.blocks} activeId={activeId} onNavigate={navigateTo} />,
+      header.target,
+    );
   }
   return (
     <>

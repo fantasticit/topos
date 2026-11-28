@@ -182,7 +182,7 @@ function SummonRow(props: {
         />
       </span>
       <span className={styles.copy}>
-        <span className={styles.name}>{summonLinesOf(card).title}</span>
+        <span className={styles.name}>{card.displayName?.trim() || '未命名对象'}</span>
         <span className={styles.summary}>{subtitleOf(card)}</span>
       </span>
     </Button>
