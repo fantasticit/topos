@@ -1,3 +1,4 @@
+import { authorizePluginNetwork } from './plugin-network.js';
 import { resolveSession } from './session-resolve.js';
 import { NATIVE_METHODS } from './native/rpc.js';
 import {
@@ -123,6 +124,7 @@ const METHODS: Record<string, MethodHandler> = {
   // 插件贡献的斜杠命令：生效的那张表，加上每一条没生效的理由（`plugin-command-rpc.ts`）。
   'plugin.commands': (host) => listPluginCommands(host),
   'plugin.catalog.read': readPluginSharedCatalog,
+  'plugin.network.authorize': authorizePluginNetwork,
   'plugin.call': callPluginControl,
   'plugin.surface.open': (host, params) =>
     openPluginSurface(

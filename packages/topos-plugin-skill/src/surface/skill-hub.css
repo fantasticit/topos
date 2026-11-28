@@ -1,0 +1,106 @@
+.skill-hub-catalog {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.skill-hub-toolbar,
+.skill-hub-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.skill-hub-toolbar {
+  justify-content: space-between;
+}
+.skill-hub-toolbar .ant-select {
+  min-width: 180px;
+}
+.skill-hub-group {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.skill-hub-group h3,
+.skill-hub-source-form h3 {
+  margin: 0;
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+}
+.skill-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.skill-hub-hint,
+.skill-hub-source-row small {
+  color: hsl(var(--subtle));
+  font-size: var(--fs-settings-hint);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.skill-hub-manager,
+.skill-hub-detail,
+.skill-hub-source-form {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.skill-hub-source-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.skill-hub-source-row .skill-hub-row-actions {
+  grid-column: 1 / -1;
+}
+.skill-hub-source-row small {
+  display: block;
+  margin-top: 4px;
+}
+.skill-hub-source-form label,
+.skill-hub-detail label {
+  display: grid;
+  gap: 6px;
+}
+.skill-hub-preview {
+  border-block: 1px solid var(--border-subtle);
+  padding-block: 20px;
+  overflow-wrap: anywhere;
+}
+.skill-hub-preview pre {
+  max-width: 100%;
+  overflow: auto;
+}
+.skill-hub-files {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow: auto;
+}
+.skill-hub-files li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.skill-hub-grid .skill-resource-description {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+@media (max-width: 640px) {
+  .skill-hub-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .skill-hub-files li {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}

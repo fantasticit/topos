@@ -6,7 +6,7 @@ import { mkdtemp, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const wholeFileReads = vi.hoisted(() => vi.fn());
 const replacement = vi.hoisted(
@@ -50,7 +50,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-import { extractArchive, type ExtractOptions } from '@/archive';
+import { extractArchive } from '@/archive';
 
 import { makeTarGz, makeZip } from './support/archive';
 
@@ -127,9 +127,14 @@ describe('大压缩包按流处理', () => {
     expect(await readFile(path.join(destination, 'demo', 'SKILL.md'), 'utf8')).toBe('# alpha\n');
   });
 
-  it('解压选项不再提供按解压后总字节数拒绝的开关', () => {
-    expectTypeOf<ExtractOptions>().toEqualTypeOf<{
-      readonly maxEntries?: number | undefined;
-    }>();
+  it('只有显式配置的调用方受解压大小限制，默认仍可读取同一份包', async () => {
+    const home = await tempDir();
+    const archive = path.join(home, 'bounded.zip');
+    const destination = path.join(home, 'bounded');
+    await writeFile(archive, makeZip([{ name: 'SKILL.md', contents: '12345' }]));
+    await expect(extractArchive(archive, destination, { maxBytes: 4 })).rejects.toThrow();
+    await expect(stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
+    await extractArchive(archive, destination);
+    expect(await readFile(path.join(destination, 'SKILL.md'), 'utf8')).toBe('12345');
   });
 });

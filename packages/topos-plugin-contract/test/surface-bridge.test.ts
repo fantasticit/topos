@@ -3,6 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { parseSurfacePlatformRequest, SURFACE_PLATFORM_CAPABILITIES } from '@/index.js';
 
 describe('插件界面平台能力契约', () => {
+  it('界面追加域名只接受地址，不接受伪造批准或其他插件身份', () => {
+    expect(parseSurfacePlatformRequest('network.authorize', { host: 'localhost' })).toMatchObject({
+      input: { host: 'localhost' },
+    });
+    expect(
+      parseSurfacePlatformRequest('network.authorize', { host: 'localhost', approved: true }),
+    ).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('network.authorize', { host: 'localhost', pluginId: 'other' }),
+    ).toBeNull();
+  });
+
   it('Dock 只接受发行资产标识，不接受路径或额外字段', () => {
     expect(parseSurfacePlatformRequest('appearance.dockState', {})).toEqual({
       capability: 'appearance.dockState',
@@ -47,6 +59,7 @@ describe('插件界面平台能力契约', () => {
       'input-request.current',
       'input-request.answer',
       'external.open',
+      'network.authorize',
       'folder.pick',
       'notification.deliver',
       'notification.requestPermission',

@@ -532,6 +532,8 @@ export interface PluginHtmlPreviewAccess {
 }
 
 export interface PluginControlContext {
+  readonly network?: import('./network.js').PluginNetworkAccess | undefined;
+  readonly secrets?: import('./network.js').PluginSecretAccess | undefined;
   /** 宿主认证用户的只读公开资料；未提供时省略称呼。 */
   readonly userProfile?: PluginUserProfileAccess | undefined;
   readonly completePrompt?:
@@ -625,3 +627,5 @@ export * from './preview-provider.js';
 export * from './storage-maintenance.js';
 
 export type { BackgroundLifecycleParticipant } from './background-lifecycle.js';
+
+export * from './network.js';

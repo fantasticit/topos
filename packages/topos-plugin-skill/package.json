@@ -2,7 +2,7 @@
   "name": "@topos/plugin-skill",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.11",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -61,6 +61,7 @@
         }
       ],
       "controls": [
+        "skill.hub.categories",
         "skill.install-archive",
         "skill.install-dir",
         "skill.archive-upload.begin",
@@ -98,7 +99,18 @@
         "skill.reference.resolve",
         "skill.proposal.snapshot",
         "skill.proposal.preview",
-        "skill.proposal.apply"
+        "skill.proposal.apply",
+        "skill.hub.sources",
+        "skill.hub.sources.save",
+        "skill.hub.secret",
+        "skill.hub.list",
+        "skill.hub.detail",
+        "skill.hub.versions",
+        "skill.hub.preview",
+        "skill.hub.install",
+        "skill.hub.installed",
+        "skill.hub.uninstall",
+        "skill.hub.test"
       ],
       "peerOnlyControls": [
         "skill.reference.resolve"
@@ -198,6 +210,12 @@
         {
           "id": "skill-proposal-recovery"
         }
+      ]
+    },
+    "network": {
+      "hosts": [
+        "api.skillhub.cn",
+        "clawhub.ai"
       ]
     }
   },

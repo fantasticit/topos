@@ -33,6 +33,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'input-request.current',
   'input-request.answer',
   'external.open',
+  'network.authorize',
   'folder.pick',
   'notification.deliver',
   'notification.requestPermission',
@@ -199,6 +200,7 @@ export type SurfacePlatformRequest =
       readonly input: { readonly action: SurfaceInputRequestAction };
     }
   | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
+  | { readonly capability: 'network.authorize'; readonly input: { readonly host: string } }
   | { readonly capability: 'folder.pick'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'notification.deliver';
@@ -561,6 +563,11 @@ export function parseSurfacePlatformRequest(
     parseInputRequest(capability, input) ??
     parseExternalRequest(capability, input) ??
     parseNotificationRequest(capability, input) ??
+    (capability === 'network.authorize' &&
+    exactKeys(input, ['host']) &&
+    typeof input.host === 'string'
+      ? { capability, input: { host: input.host } }
+      : null) ??
     (capability === 'folder.pick' && exactKeys(input, []) ? { capability, input: {} } : null) ??
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??

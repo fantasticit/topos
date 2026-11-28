@@ -5,6 +5,7 @@ const DEFAULT_MAX_ENTRIES = 20_000;
 
 export interface ExtractOptions {
   readonly maxEntries?: number | undefined;
+  readonly maxBytes?: number | undefined;
 }
 
 export class ArchiveError extends Error {
@@ -17,9 +18,19 @@ export class ArchiveError extends Error {
 export class EntryCounter {
   readonly #maximum: number;
   #count = 0;
+  #bytes = 0;
+  readonly #maxBytes: number;
 
   constructor(options: ExtractOptions) {
+    this.#maxBytes = options.maxBytes ?? Infinity;
     this.#maximum = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
+  }
+
+  addBytes(bytes: number): void {
+    this.#bytes += bytes;
+    if (this.#bytes > this.#maxBytes) {
+      throw new ArchiveError('解压内容超过大小限制，已停止安装。');
+    }
   }
 
   add(): void {

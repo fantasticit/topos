@@ -1,3 +1,5 @@
+import { SkillCatalogCards } from './SkillCatalogCards.js';
+import { HubCatalog } from './HubCatalog.js';
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select } from 'antd';
@@ -31,6 +33,7 @@ export function SkillCatalogPage(props: {
   const [scope, setScope] = useState('user');
   const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
   const [tab, setTab] = useState('public');
+  const [hubSource, setHubSource] = useState('all');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('name');
@@ -149,7 +152,7 @@ export function SkillCatalogPage(props: {
             setCategory('all');
           }
         }}
-        status={status}
+        status={onlineCatalog(tab, scope) ? 'ready' : status}
         tabs={{
           label: '技能来源',
           value: tab,
@@ -158,7 +161,6 @@ export function SkillCatalogPage(props: {
             {
               id: 'public',
               label: '公开技能',
-              ...(tab === 'public' && listing !== undefined ? { count: listing.items.length } : {}),
             },
             {
               id: 'local',
@@ -167,12 +169,7 @@ export function SkillCatalogPage(props: {
             },
           ],
         }}
-        categories={{
-          label: '技能分类',
-          value: category,
-          onChange: setCategory,
-          items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
-        }}
+        {...localCategoryProps(tab, category, setCategory)}
         headingActions={
           <div className="skill-catalog-tools">
             <Select
@@ -200,16 +197,18 @@ export function SkillCatalogPage(props: {
           </div>
         }
         tabActions={
-          <Select
-            aria-label="排序"
-            variant="borderless"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'name', label: '按名称排序' },
-              { value: 'updated', label: '最近更新' },
-            ]}
-          />
+          tab === 'public' ? undefined : (
+            <Select
+              aria-label="排序"
+              variant="borderless"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'name', label: '按名称排序' },
+                { value: 'updated', label: '最近更新' },
+              ]}
+            />
+          )
         }
         actions={
           <ActionButton
@@ -266,34 +265,26 @@ export function SkillCatalogPage(props: {
               }
         }
       >
-        {visible.map((item) => (
-          <button
-            type="button"
-            className="skill-resource-card"
-            key={JSON.stringify(item.resource)}
-            onClick={() => setSelected(item)}
-          >
-            <span className="skill-resource-heading">
-              <span className="skill-resource-mark" aria-hidden="true">
-                <Cube size={17} weight="regular" />
-              </span>
-              <strong>{item.displayName}</strong>
-              {item.categories?.length ? (
-                <span className="skill-resource-category">
-                  {CATEGORY_LABELS[item.categories[0]!] ?? '其他'}
-                </span>
-              ) : null}
-            </span>
-            <span className="skill-resource-description">
-              {item.description ?? '打开完整文件，查看技能说明。'}
-            </span>
-            <span className="skill-resource-meta">
-              {item.author === undefined ? null : <span>{item.author}</span>}
-              {item.version === undefined ? null : <span>{item.version}</span>}
-              {item.enabled === false ? <span>已停用</span> : null}
-            </span>
-          </button>
-        ))}
+        {onlineCatalog(tab, scope) ? (
+          <HubCatalog
+            call={call}
+            client={props.client}
+            query={query}
+            scope={scope}
+            workspaceId={workspaceId}
+            onChanged={() => setRetry((n) => n + 1)}
+            sourceFilter={hubSource}
+            onSourceFilter={setHubSource}
+            hasLocalCatalog={(listing?.items.length ?? 0) > 0}
+          />
+        ) : null}
+        <SkillCatalogCards
+          items={visible}
+          onSelect={setSelected}
+          publicCatalog={tab === 'public'}
+          sourceFilter={hubSource}
+        />
+        {publicCatalogFailure(tab, failure, () => setRetry((n) => n + 1))}
       </CollectionShell>
       {dialog === 'copy' && selected !== undefined ? (
         <SkillCopyDialog
@@ -334,5 +325,34 @@ export function SkillCatalogPage(props: {
         />
       ) : null}
     </main>
+  );
+}
+
+function onlineCatalog(tab: string, scope: string) {
+  return tab === 'public' && scope !== 'remote';
+}
+
+function localCategoryProps(tab: string, category: string, onChange: (value: string) => void) {
+  if (tab === 'public') {
+    return {};
+  }
+  return {
+    categories: {
+      label: '技能分类',
+      value: category,
+      onChange,
+      items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
+    },
+  };
+}
+
+function publicCatalogFailure(tab: string, failure: boolean, retry: () => void) {
+  if (tab !== 'public' || !failure) {
+    return null;
+  }
+  return (
+    <p role="alert">
+      随附和导入的技能目录暂时无法读取。<ActionButton onClick={retry}>重试</ActionButton>
+    </p>
   );
 }
