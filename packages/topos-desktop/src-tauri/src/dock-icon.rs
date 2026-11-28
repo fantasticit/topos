@@ -1,8 +1,6 @@
 //! 桌面图标只接受发行白名单；系统应用失败时不更新选择。
 use std::sync::Mutex;
 use tauri::AppHandle;
-#[cfg(target_os = "windows")]
-use tauri::Manager;
 
 const CHOICES: &[&str] = &["default", "portrait", "cat", "wordmark", "monogram", "dark"];
 static SELECTED: Mutex<&str> = Mutex::new("default");
@@ -93,18 +91,8 @@ fn apply(app: &AppHandle, id: &'static str) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn apply(app: &AppHandle, id: &'static str) -> Result<(), String> {
-  let icon = match id {
-    "portrait" => tauri::include_image!("icons/variants/windows/portrait.png"),
-    "cat" => tauri::include_image!("icons/variants/windows/cat.png"),
-    "wordmark" => tauri::include_image!("icons/variants/windows/wordmark.png"),
-    "monogram" => tauri::include_image!("icons/variants/windows/monogram.png"),
-    "dark" => tauri::include_image!("icons/variants/windows/dark.png"),
-    _ => tauri::include_image!("icons/icon.png"),
-  };
-  for (_, window) in app.webview_windows() {
-    window.set_icon(icon.clone()).map_err(|_| "窗口图标未能应用，请重试。")?;
-  }
-  Ok(())
+  super::taskbar_icon::apply_selection(app, id)
+    .map_err(|_| "应用图标未能更新，请重试。".into())
 }
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn apply(_app: &AppHandle, _id: &'static str) -> Result<(), String> {
@@ -129,7 +117,8 @@ pub(super) async fn desktop_dock_select(app: AppHandle, asset_id: String) -> Res
   Ok(())
 }
 
-pub(super) fn has_custom_selection() -> bool { selected() != "default" }
+#[cfg(target_os = "windows")]
+pub(super) fn current_selection() -> &'static str { selected() }
 pub(super) fn restore(app: &AppHandle) {
   if !supported() { return; }
   let handle = app.clone();

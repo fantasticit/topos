@@ -1,3 +1,4 @@
+import { UpdateFailure, type UpdateErrorCode } from './failure.js';
 import { readFile } from 'node:fs/promises';
 import type { ToposHost } from '../host.js';
 import { onlyKeys } from '../local-document.js';
@@ -5,6 +6,8 @@ import { compareVersions, selectRelease, type ReleaseCandidate } from './release
 import { boundedText, downloadRelease, releaseResponse, type ReleaseFetch } from './download.js';
 export interface ReleaseUpdateState {
   updaterPublished?: boolean;
+  errorCode?: UpdateErrorCode | undefined;
+  releasePage?: string;
   phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'failed';
   candidate?: ReleaseCandidate | undefined;
   received?: number | undefined;
@@ -14,6 +17,7 @@ export interface ReleaseUpdateState {
 }
 export interface ReleaseUpdateOptions {
   repositoryUrl: string;
+  releaseRepository?: string;
   version: string;
   platform: string;
   arch: string;
@@ -21,11 +25,15 @@ export interface ReleaseUpdateOptions {
   fetch: ReleaseFetch;
 }
 export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
-  const repository = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/?$/.exec(options.repositoryUrl);
+  const repository = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/?$/.exec(
+    options.releaseRepository ?? options.repositoryUrl,
+  );
   if (!repository) {
     throw new Error('发行仓库地址无效，请检查分发配置。');
   }
+  const releasePage = `https://github.com/${repository[1]}/${repository[2]}/releases`;
   let state: ReleaseUpdateState = { phase: 'idle' };
+  let includePrerelease = false;
   let pending: Promise<void> | undefined;
   const fail = (reason: unknown) => {
     state = {
@@ -33,6 +41,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
       phase: 'failed',
       path: undefined,
       error: updateFailure(reason),
+      errorCode: reason instanceof UpdateFailure ? reason.code : undefined,
     };
   };
   const start = (operation: () => Promise<void>) => {
@@ -43,15 +52,16 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
       });
   };
   return {
-    read: () => ({ ...state }),
+    read: () => ({ ...state, releasePage }),
     settled: async () => {
       await pending;
-      return { ...state };
+      return { ...state, releasePage };
     },
     check(beta: boolean) {
-      if (pending) {
-        return { ...state };
+      if (pending || (state.phase === 'ready' && beta === includePrerelease)) {
+        return { ...state, releasePage };
       }
+      includePrerelease = beta;
       state = { phase: 'checking' };
       start(async () => {
         const response = await releaseResponse(
@@ -74,17 +84,23 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
         }
         state = { phase: 'available', candidate };
         if (!candidate.asset) {
-          throw new Error('新版本尚无适用于此系统的安装包，请稍后重新检查。');
+          throw new UpdateFailure(
+            'no-platform-asset',
+            '新版本尚无适用于此系统的安装包，请打开发布页查看其他安装方式，或联系管理员。',
+          );
         }
         if (!candidate.checksums) {
-          throw new Error('新版本缺少 SHA256 校验清单，请稍后重新检查。');
+          throw new UpdateFailure(
+            'verification',
+            '新版本缺少 SHA256 校验清单，请打开发布页或联系管理员。',
+          );
         }
       });
-      return { ...state };
+      return { ...state, releasePage };
     },
     download() {
       if (pending || state.phase !== 'available' || !state.candidate) {
-        return { ...state };
+        return { ...state, releasePage };
       }
       const candidate = state.candidate;
       state = { phase: 'downloading', candidate, received: 0, total: candidate.asset?.size };
@@ -99,7 +115,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
         );
         state = { ...state, phase: 'ready', path };
       });
-      return { ...state };
+      return { ...state, releasePage };
     },
   };
 }
@@ -120,6 +136,7 @@ async function loadService() {
     : '../distribution-brand.json';
   const brand = JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8')) as {
     repositoryUrl: string;
+    releaseRepository?: string;
   };
   const version = process.env.TOPOS_DESKTOP_VERSION;
   const downloadDirectory = process.env.TOPOS_DOWNLOAD_DIRECTORY;
@@ -128,6 +145,7 @@ async function loadService() {
   }
   return createReleaseUpdateService({
     repositoryUrl: brand.repositoryUrl,
+    ...(brand.releaseRepository ? { releaseRepository: brand.releaseRepository } : {}),
     version,
     downloadDirectory,
     platform: process.platform,
@@ -149,6 +167,9 @@ export async function releaseUpdateCall(
 }
 
 function updateFailure(reason: unknown): string {
+  if (reason instanceof UpdateFailure) {
+    return reason.message;
+  }
   if (reason instanceof SyntaxError) {
     return '更新服务返回的数据无法解析，请稍后重新检查。';
   }

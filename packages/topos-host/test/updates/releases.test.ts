@@ -45,3 +45,17 @@ describe('发行版本与资产选择', () => {
     expect(() => checksumFor('bad  app.dmg', 'app.dmg')).toThrow();
   });
 });
+
+it('非法下载地址归类为发行数据错误，不泄露 URL 解析异常', () => {
+  try {
+    selectRelease(
+      [release('1.2.0', { assets: [{ ...asset('app.dmg'), browser_download_url: 'invalid' }] })],
+      'darwin',
+      'arm64',
+      false,
+    );
+    expect.fail('非法地址必须被拒绝');
+  } catch (error) {
+    expect(error).toHaveProperty('code', 'invalid-response');
+  }
+});

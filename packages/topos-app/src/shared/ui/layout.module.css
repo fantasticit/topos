@@ -139,7 +139,7 @@
  */
 :global(html[data-bg-image='on']) .main,
 :global(html[data-background-contribution='on']) .main {
-  background: transparent;
+  background: hsl(var(--card) / var(--reading-surface-opacity, 1));
   text-shadow: none;
 }
 
@@ -679,25 +679,7 @@
    */
   padding: var(--space-title-tabs) var(--space-page-inline) 12px;
 
-  /*
- * **这一层不刷底色**——纸是 `.main` 那一张，它只是纸上的滚动区。
- *
- * 此前这里写着 `background: hsl(var(--workspace-surface))`，与它的祖先 `.main`
- * 逐字相同。平时看不出来（两块同色叠一起还是同一块色），**用户设了桌面背景图时就
- * 露馅**：`html[data-bg-image='on']` 那条把 `.ant-layout` 与 `.main` 都放成透明，
- * 让壁纸透上来，却够不着这一层——它不在那条选择器里。
- *
- * 实测（1440×900、暗色、隔离 Surface、`data-bg-image='on'`）从正文区往上逐层量
- * `background-color`：`.body` = `rgb(26, 26, 30)`（不透明），而它上面的 `.stage`、
- * `.conversationColumn`、`.workArea`、`.main`、两层 `.ant-layout`、`.root`、
- * `#root`、`body` **全是 `rgba(0, 0, 0, 0)`**，壁纸画在 `html` 上。也就是说，
- * 整条链上只有这一层挡着——侧栏能透、正文区不能，用户报的就是这一下。
- *
- * 修法不是再补一条 `[data-bg-image='on']` 的例外（那只会让「别处也要记得加一条」
- * 这类错误再来一次），而是把这层多余的底色去掉：**底色只由 `.main` 画一次**，
- * 而 `.main` 已经带着壁纸那一档的让位规则。卡片、面板那些该有底的东西各画各的
- * （`panes.module.css` 的 `.card`），不受影响。
- */
+  /* 正文滚动区复用 .main 的唯一阅读衬底；壁纸开启时也不重复绘制第二层。 */
 }
 
 .bodyTranscript {

@@ -1,3 +1,4 @@
+import { UpdateFailure } from './failure.js';
 /** 发行服务只解释标准版本与平台资产，不持有任何扩展能力知识。 */
 const VERSION =
   /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*))?(?:\+[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/;
@@ -74,7 +75,12 @@ function assetOf(raw: unknown): ReleaseAsset[] {
   ) {
     return [];
   }
-  const url = new URL(value.browser_download_url);
+  let url: URL;
+  try {
+    url = new URL(value.browser_download_url);
+  } catch {
+    throw new UpdateFailure('invalid-response', '发行包下载地址无效，请打开发布页或联系管理员。');
+  }
   if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password) {
     return [];
   }
@@ -151,7 +157,7 @@ export function checksumFor(text: string, name: string): string {
     .map((line) => /^([a-fA-F0-9]{64})\s+\*?(.+)$/.exec(line))
     .filter((one) => one?.[2] === name);
   if (matches.length !== 1) {
-    throw new Error('发行包缺少唯一的 SHA256 校验值，请重新检查更新。');
+    throw new UpdateFailure('verification', '发行包缺少唯一的 SHA256 校验值，请重新检查更新。');
   }
   return matches[0]![1]!.toLowerCase();
 }

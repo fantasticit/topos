@@ -22,3 +22,12 @@ it('缩略图独立于全尺寸资源，选择器不传输完整背景字节', a
   expect(preview.bytes).toBeLessThan(full.bytes);
   expect(preview.digest).not.toBe(full.digest);
 });
+
+it('目录只读取缩略图，完整资源仅在单张读取时加载', async () => {
+  const items = await bundledWallpapers();
+  const preview = await readBundledWallpaper(items[0]!.id, true);
+  const full = await readBundledWallpaper(items[0]!.id);
+  expect(items[0]!.bytes).toBe(preview.bytes);
+  expect(items[0]!.digest).toBe(preview.digest);
+  expect(items[0]!.bytes).toBeLessThan(full.bytes);
+});

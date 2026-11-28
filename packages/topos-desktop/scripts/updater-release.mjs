@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const desktop = join(root, 'packages/topos-desktop');
-export function updaterConfig(repositoryUrl, publicKey, signing) {
+export function updaterConfig(repositoryUrl, publicKey, signing, updateEndpoint) {
   if (signing && !publicKey?.trim()) {
     throw new Error('已配置签名私钥但缺少 TAURI_SIGNING_PUBLIC_KEY，请配置仓库变量。');
   }
@@ -15,7 +15,10 @@ export function updaterConfig(repositoryUrl, publicKey, signing) {
       updater: {
         pubkey: publicKey?.trim() ?? '',
         endpoints: publicKey?.trim()
-          ? [`${repositoryUrl.replace(/\/$/, '')}/releases/latest/download/latest.json`]
+          ? [
+              updateEndpoint ??
+                `${repositoryUrl.replace(/\/$/, '')}/releases/latest/download/latest.json`,
+            ]
           : [],
       },
     },
@@ -24,9 +27,10 @@ export function updaterConfig(repositoryUrl, publicKey, signing) {
 async function configure() {
   const brand = JSON.parse(await readFile(join(root, 'distribution/topos-brand.json'), 'utf8'));
   const config = updaterConfig(
-    brand.repositoryUrl,
+    brand.releaseRepository ?? brand.repositoryUrl,
     process.env.TAURI_SIGNING_PUBLIC_KEY,
-    Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY),
+    process.env.TOPOS_UPDATE_SIGNING === 'true',
+    brand.updateEndpoint,
   );
   await mkdir(join(desktop, '.build-stamps'), { recursive: true });
   await writeFile(join(desktop, '.build-stamps/updater.conf.json'), JSON.stringify(config));
@@ -51,7 +55,7 @@ export function updaterPlatform(label) {
   return `${{ macos: 'darwin', windows: 'windows', linux: 'linux' }[os]}-${arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
 }
 async function collect() {
-  if (!process.env.TAURI_SIGNING_PRIVATE_KEY) {
+  if (process.env.TOPOS_UPDATE_SIGNING !== 'true') {
     return;
   }
   const {
@@ -78,7 +82,7 @@ async function collect() {
   await copyFile(`${source}.sig`, join(output, `${name}.sig`));
   const signature = (await readFile(`${source}.sig`, 'utf8')).trim();
   const brand = JSON.parse(await readFile(join(root, 'distribution/topos-brand.json'), 'utf8'));
-  const url = `${brand.repositoryUrl}/releases/download/v${version}/${name}`;
+  const url = `${brand.releaseRepository ?? brand.repositoryUrl}/releases/download/v${version}/${name}`;
   await writeFile(
     join(output, `updater-${label}.json`),
     JSON.stringify({ [updaterPlatform(label)]: { signature, url } }),
@@ -91,7 +95,10 @@ export function releaseManifest(version, platforms, notes = '', date = new Date(
   return { version, notes, pub_date: date, platforms };
 }
 async function manifest() {
-  const directory = resolve(process.argv[3] ?? 'artifacts');
+  if (!process.argv[3]) {
+    throw new Error('请显式指定发布文件目录。');
+  }
+  const directory = resolve(process.argv[3]);
   const names = await readdir(directory);
   const fragments = names.filter((name) => /^updater-.*\.json$/.test(name));
   if (fragments.length) {

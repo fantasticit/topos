@@ -40,6 +40,7 @@ export function applyBackgroundComposition(
   input: BackgroundCompositionInput,
 ): BackgroundComposition {
   const value = resolveBackgroundComposition(input);
+  root.style.setProperty('--reading-surface-opacity', String(value.stableOpacity));
   root.style.setProperty('--background-visibility', String(value.backgroundAlpha));
   root.style.setProperty('--background-blur', `${String(value.blur)}px`);
   root.dataset.backgroundMotion = value.playMedia ? 'play' : 'still';

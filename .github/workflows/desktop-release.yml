@@ -236,7 +236,7 @@ jobs:
 
       - name: 配置签名更新
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TOPOS_UPDATE_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
         run: node packages/topos-desktop/scripts/updater-release.mjs configure
 
@@ -277,7 +277,7 @@ jobs:
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
           RELEASE_PLATFORM: ${{ matrix.label }}
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TOPOS_UPDATE_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: node packages/topos-desktop/scripts/updater-release.mjs collect
 
       - name: 收取安装包

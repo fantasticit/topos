@@ -62,3 +62,11 @@ it('发布脚本真实聚合签名清单与安装包摘要', async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it('独立签名端点可以与源码仓库分离', () => {
+  const endpoint = 'https://127.0.0.1/latest.json';
+  expect(
+    updaterConfig('https://github.com/a/source', 'public-key', true, endpoint).plugins.updater
+      .endpoints,
+  ).toEqual([endpoint]);
+});

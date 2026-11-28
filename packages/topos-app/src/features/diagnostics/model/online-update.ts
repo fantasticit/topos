@@ -14,6 +14,8 @@ export interface OnlineUpdateState {
   total?: number;
   path?: string;
   error?: string | undefined;
+  errorCode?: string;
+  releasePage?: string;
   includePrerelease?: boolean;
   automatic?: boolean;
   idleSupported?: boolean;
