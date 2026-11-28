@@ -131,14 +131,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
         headingPresentation="hidden"
         searchPresentation="expandable"
         frame="catalog"
-        tabActions={
-          <Select
-            aria-label="安装范围"
-            variant="borderless"
-            value="global"
-            options={[{ value: 'global', label: '当前电脑 / 全局' }]}
-          />
-        }
         query={query}
         onQuery={setQuery}
         segments={{
@@ -234,6 +226,12 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
+            <Select
+              aria-label="安装范围"
+              variant="borderless"
+              value="global"
+              options={[{ value: 'global', label: '当前电脑 / 全局' }]}
+            />
           </div>
         }
         layout="rows"
@@ -272,6 +270,25 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 content: (
                   <PluginDetailPage
                     pluginId={detail}
+                    capabilities={capabilities}
+                    onSetEnabled={onSetEnabled}
+                    dependencyConfigurations={configEntries
+                      .filter((entry) =>
+                        catalog
+                          .find((row) => row.id === detail)
+                          ?.dependencies?.includes(entry.pluginId),
+                      )
+                      .flatMap((entry) =>
+                        props.onConfigure === undefined
+                          ? []
+                          : [
+                              {
+                                id: entry.pluginId,
+                                title: entry.title,
+                                open: () => props.onConfigure?.(entry.pluginId),
+                              },
+                            ],
+                      )}
                     statusDetails={
                       <InstalledPluginDetails
                         pluginId={detail}

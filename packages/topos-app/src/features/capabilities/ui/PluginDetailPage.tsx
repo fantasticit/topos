@@ -1,3 +1,5 @@
+import { PluginDetailActions } from './PluginDetailActions.js';
+import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { PluginDeclarations } from './PluginDeclarations.js';
 import { PluginInstallDialog } from './PluginInstallDialog.js';
 import type { PluginPackageAction } from '@/features/capabilities/model/plugin-management.js';
@@ -13,6 +15,13 @@ import styles from './plugin-management.module.css';
 
 export function PluginDetailPage(props: {
   readonly pluginId: string;
+  readonly capabilities?: readonly CapabilityRow[];
+  readonly onSetEnabled?: ((id: string, enabled: boolean) => Promise<void>) | undefined;
+  readonly dependencyConfigurations?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly open: () => void;
+  }[];
   readonly statusDetails?: ReactNode;
   readonly bridge: PluginManagementBridge | undefined;
   readonly onConfigure: (() => void) | undefined;
@@ -46,29 +55,15 @@ export function PluginDetailPage(props: {
         <div>
           <h1>{detail.title}</h1>
           <p>{detail.description}</p>
-          {props.onConfigure === undefined ? null : (
-            <ActionButton onClick={props.onConfigure}>设置</ActionButton>
-          )}
+          <PluginDetailActions
+            pluginId={detail.id}
+            state={detail.state}
+            capabilities={props.capabilities ?? []}
+            onConfigure={props.onConfigure}
+            onSetEnabled={props.onSetEnabled}
+          />
         </div>
       </header>
-      <dl className={styles.facts}>
-        <div>
-          <dt>来源</dt>
-          <dd>{detail.source === 'bundled' ? '随应用提供' : '本地安装'}</dd>
-        </div>
-        <div>
-          <dt>安装范围</dt>
-          <dd>当前数据目录的全部工作区</dd>
-        </div>
-        <div>
-          <dt>版本</dt>
-          <dd>{detail.version}</dd>
-        </div>
-        <div>
-          <dt>权限</dt>
-          <dd>授权详情暂不可用</dd>
-        </div>
-      </dl>
       {props.statusDetails}
       <ChoiceStrip
         label="插件详情"
@@ -79,6 +74,7 @@ export function PluginDetailPage(props: {
           { id: 'introduction', label: '介绍' },
           { id: 'updates', label: '更新' },
           { id: 'permissions', label: '权限' },
+          { id: 'details', label: '详细信息' },
         ]}
       />
       {tab === 'updates' ? (
@@ -108,8 +104,51 @@ export function PluginDetailPage(props: {
       ) : null}
       {tab === 'introduction' ? (
         <>
-          <PluginDeclarations value={detail.contributions} />
-          <SettingsGroup title="依赖与内容摘要">
+          {props.onConfigure === undefined ? (
+            <div role="status">
+              <p>此插件未提供独立配置入口，当前无法在此查看外部账号的连接状态。</p>
+              {(props.dependencyConfigurations ?? []).length === 0 ? (
+                <p>可在「详细信息」中查看依赖；如需连接外部服务，请使用提供连接配置的插件。</p>
+              ) : (
+                <>
+                  <p>可打开以下依赖插件的配置，管理其提供的连接。</p>
+                  <div className={styles.actions}>
+                    {props.dependencyConfigurations?.map((entry) => (
+                      <ActionButton key={entry.id} onClick={entry.open}>
+                        配置{entry.title}
+                      </ActionButton>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : null}
+          {detail.contributions.tools === 0 &&
+          detail.contributions.controls === 0 &&
+          detail.contributions.surfaces.length === 0 ? (
+            <p>当前清单未声明可直接使用的工具与操作。</p>
+          ) : (
+            <PluginDeclarations value={detail.contributions} />
+          )}
+        </>
+      ) : null}
+      {tab === 'details' ? (
+        <>
+          <dl className={styles.facts}>
+            <div>
+              <dt>来源</dt>
+              <dd>{detail.source === 'bundled' ? '随应用提供' : '本地安装'}</dd>
+            </div>
+            <div>
+              <dt>安装范围</dt>
+              <dd>当前数据目录的全部工作区</dd>
+            </div>
+            <div>
+              <dt>版本</dt>
+              <dd>{detail.version}</dd>
+            </div>
+          </dl>
+          <SettingsGroup title="依赖与文件校验">
             {detail.dependencies.length === 0 ? (
               <SettingsRow title="未声明插件依赖">{null}</SettingsRow>
             ) : (
@@ -123,7 +162,7 @@ export function PluginDetailPage(props: {
                 </SettingsRow>
               ))
             )}
-            <SettingsRow title="内容摘要">
+            <SettingsRow title="文件校验值" description="用于核对安装内容是否一致。">
               <code className={styles.digest}>{detail.digest}</code>
             </SettingsRow>
           </SettingsGroup>

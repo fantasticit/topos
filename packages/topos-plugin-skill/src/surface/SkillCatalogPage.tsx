@@ -1,7 +1,12 @@
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select } from 'antd';
-import { BookOpen, Cube, Sparkle, UploadSimple } from '@phosphor-icons/react';
+import {
+  BookOpen,
+  Package as Cube,
+  Sparkles as Sparkle,
+  Upload as UploadSimple,
+} from '@topos/ui/icons.js';
 import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { SKILL_SURFACE, type SkillSurfaceWorkspaceListing } from '../browser.js';
@@ -125,10 +130,9 @@ export function SkillCatalogPage(props: {
       {navigation.failed ? <p role="alert">插件集合暂时无法打开，请重试或使用侧栏入口。</p> : null}
       <CollectionShell
         title="技能"
-        headingPresentation="introduction"
+        headingPresentation="hidden"
         frame="catalog"
-        description="管理本机技能，或浏览已配置的公开来源。"
-        searchPresentation="field"
+        searchPresentation="expandable"
         segments={{
           label: '资源类型',
           value: SKILL_SURFACE.id,
@@ -173,22 +177,44 @@ export function SkillCatalogPage(props: {
           onChange: setCategory,
           items: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({ id, label })),
         }}
-        headingActions={
+        tabActions={
           <div className="skill-catalog-tools">
+            <Select
+              aria-label="排序"
+              variant="borderless"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'name', label: '按名称排序' },
+                { value: 'updated', label: '最近更新' },
+              ]}
+            />
+          </div>
+        }
+        actions={
+          <div className="skill-catalog-tools">
+            <ActionButton
+              icon={<UploadSimple size={14} strokeWidth={1.8} />}
+              disabled={remote}
+              onClick={() => setDialog('import')}
+            >
+              导入技能
+            </ActionButton>
             <Select
               aria-label="范围"
               variant="borderless"
               value={scope}
               onChange={setScope}
               options={[
-                { value: 'user', label: '当前用户' },
-                { value: 'workspace', label: '当前工作区' },
+                { value: 'user', label: '当前电脑 / 全局' },
+                { value: 'workspace', label: '当前电脑 / 当前工作区' },
                 { value: 'remote', label: '远程设备' },
               ]}
             />
             {scope === 'workspace' ? (
               <Select
                 aria-label="工作区"
+                variant="borderless"
                 value={workspaceId}
                 onChange={setWorkspaceId}
                 options={props.listing.workspaces.map((row) => ({
@@ -198,27 +224,6 @@ export function SkillCatalogPage(props: {
               />
             ) : null}
           </div>
-        }
-        tabActions={
-          <Select
-            aria-label="排序"
-            variant="borderless"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'name', label: '按名称排序' },
-              { value: 'updated', label: '最近更新' },
-            ]}
-          />
-        }
-        actions={
-          <ActionButton
-            icon={<UploadSimple size={16} />}
-            disabled={remote}
-            onClick={() => setDialog('import')}
-          >
-            导入技能
-          </ActionButton>
         }
         empty={{
           title: remote ? '远程设备未连接' : '此范围暂无技能',
@@ -233,7 +238,7 @@ export function SkillCatalogPage(props: {
             </ActionButton>
           ),
           description: remote
-            ? '连接能力尚未提供。请选择当前用户或工作区，继续使用本机技能。'
+            ? '连接能力尚未提供。请选择当前电脑的全局或工作区范围，继续使用本机技能。'
             : '可导入本机目录或压缩包。公开技能仅展示已配置的真实来源。',
         }}
         error={{
@@ -275,7 +280,7 @@ export function SkillCatalogPage(props: {
           >
             <span className="skill-resource-heading">
               <span className="skill-resource-mark" aria-hidden="true">
-                <Cube size={17} weight="regular" />
+                <Cube size={17} strokeWidth={1.75} />
               </span>
               <strong>{item.displayName}</strong>
               {item.categories?.length ? (
