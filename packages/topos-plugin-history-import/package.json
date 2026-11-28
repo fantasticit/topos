@@ -59,7 +59,7 @@
     "capability": {
       "key": "history-import",
       "title": "历史导入",
-      "description": "历史导入的本机控制能力",
+      "description": "扫描并导入本机已有的对话记录",
       "defaultEnabled": false,
       "dependencies": [],
       "modelSlots": [],

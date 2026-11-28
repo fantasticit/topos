@@ -58,3 +58,7 @@
     transform: none !important;
   }
 }
+
+.skeleton :global(.ant-skeleton-paragraph) > li {
+  background: var(--surface-control);
+}

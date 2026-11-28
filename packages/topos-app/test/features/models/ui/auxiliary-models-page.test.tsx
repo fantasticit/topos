@@ -62,15 +62,17 @@ function setup(models: ListedModel[] = []) {
   );
   return { view, run, call, navigate };
 }
-it('未配置模型时可从页首进入供应商页，收藏只在底部管理', async () => {
+it('未配置模型时保留页首引导与只读用途', async () => {
   const { view, navigate } = setup();
-  fireEvent.click(view.getByRole('button', { name: '先添加模型供应商' }));
+  fireEvent.click(view.getByRole('button', { name: '添加模型供应商' }));
   expect(navigate).toHaveBeenCalledWith('model');
   await waitFor(() =>
     expect(view.container.querySelector('[data-settings-section="extra-purpose"]')).not.toBeNull(),
   );
   const sections = [...view.container.querySelectorAll('[data-settings-section]')];
-  expect(sections.at(-1)?.getAttribute('data-settings-section')).toBe('favorites');
+  expect(
+    sections.some((section) => section.getAttribute('data-settings-section') === 'favorites'),
+  ).toBe(false);
 });
 it('无可用模型时用途开关和连接检查均不能发起写入或调用', async () => {
   const { view, run, call } = setup();

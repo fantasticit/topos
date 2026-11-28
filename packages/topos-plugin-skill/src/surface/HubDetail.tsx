@@ -102,6 +102,7 @@ export function HubDetail(props: {
             <p className="skill-hub-hint">
               来源：{props.sourceName}
               {publisher ? ` · ${publisher}` : ''}
+              <HubStatistics item={props.item} detail={detail} />
             </p>
             <div className="skill-hub-heading-meta">
               <label>
@@ -125,7 +126,6 @@ export function HubDetail(props: {
                   <Button onClick={() => setRetry((value) => value + 1)}>重试版本列表</Button>
                 </p>
               ) : null}
-              <HubStatistics item={props.item} detail={detail} />
             </div>
           </div>
         }
@@ -333,10 +333,10 @@ function HubStatistics({ item, detail }: { item: HubSkill; detail: HubSkill | un
   const downloads = detail?.downloads ?? item.downloads;
   const installs = detail?.installs ?? item.installs;
   return (
-    <>
+    <span className="skill-hub-stats">
       {downloads === undefined ? null : <span>下载 {downloads.toLocaleString()}</span>}
       {!installs ? null : <span>安装 {installs.toLocaleString()}</span>}
-    </>
+    </span>
   );
 }
 
@@ -354,7 +354,7 @@ function HubPreviewFailure(props: {
       <Alert
         type="error"
         role="alert"
-        description={props.failure.message || '技能预览未完成，请重试。'}
+        description={props.failure.message || '技能预览未完成，请刷新目录后重试。'}
       />
     </>
   );

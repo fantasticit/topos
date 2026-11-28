@@ -151,7 +151,7 @@
       "surfaces": [
         {
           "id": "agent-collaboration",
-          "title": "智能体",
+          "title": "角色配置",
           "icon": "users-round",
           "slot": "route",
           "layout": "page",

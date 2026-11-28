@@ -20,6 +20,7 @@ export interface CollectionShellProps {
   readonly headingCount?: number;
   readonly searchPresentation?: 'field' | 'expandable';
   readonly tabActions?: ReactNode;
+  readonly scopeActions?: ReactNode;
   readonly headingActions?: ReactNode;
   readonly description?: ReactNode;
   readonly segments?: CollectionFilter;
@@ -94,6 +95,9 @@ export function CollectionShell(props: CollectionShellProps) {
             primary={props.primaryAction}
           >
             {props.actions}
+            {props.scopeActions === undefined ? null : (
+              <div className={styles.scopeActions}>{props.scopeActions}</div>
+            )}
           </PageToolbar>
         </header>
         {props.tabs === undefined && props.tabActions === undefined ? null : (

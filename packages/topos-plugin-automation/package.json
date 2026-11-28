@@ -102,7 +102,7 @@
     },
     "capability": {
       "key": "automation",
-      "title": "定时任务",
+      "title": "自动化",
       "description": "创建、管理并由本机后台服务执行定时任务。",
       "icon": {
         "kind": "symbol",
@@ -257,7 +257,7 @@
       "cliCommands": [
         {
           "id": "automation",
-          "title": "定时任务",
+          "title": "自动化",
           "description": "列出、查看、启用、停用或删除定时任务。"
         }
       ],

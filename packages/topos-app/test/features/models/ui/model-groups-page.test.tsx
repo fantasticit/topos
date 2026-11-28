@@ -27,7 +27,9 @@ describe('模型组设置接线', () => {
       return {};
     });
     render(
-      <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
+      <ModelSettingsProvider
+        value={{ run, models: [{ id: 'profile' } as never], channels: [], currentModelId: null }}
+      >
         <ModelGroupsPage
           tab="model-groups"
           section={undefined}
@@ -58,4 +60,33 @@ describe('模型组设置接线', () => {
       run.mock.calls.filter(([method]) => method === 'model.presentation.get').length,
     ).toBeGreaterThan(1);
   });
+});
+
+it('没有可用模型时不能创建模型组或发起写入', async () => {
+  const run = vi.fn(async (_method: string, _params: Record<string, unknown>) => ({
+    revision: 1,
+    groups: [],
+    decisions: [],
+    sourceOrder: [],
+    hiddenProfileIds: [],
+    grouping: 'provider',
+  }));
+  const { getByRole, queryByLabelText, queryByText } = render(
+    <ModelSettingsProvider value={{ run, models: [], channels: [], currentModelId: null }}>
+      <ModelGroupsPage
+        tab="model-groups"
+        section={undefined}
+        visible
+        navigate={vi.fn()}
+        setDirty={vi.fn()}
+      />
+    </ModelSettingsProvider>,
+  );
+  await waitFor(() => expect(run).toHaveBeenCalledWith('model.presentation.get', {}));
+  await waitFor(() => expect(queryByText('正在读取模型组…')).toBeNull());
+  const create = getByRole('button', { name: '新建模型组' });
+  expect(create.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(create);
+  expect(queryByLabelText('名称')).toBeNull();
+  expect(run.mock.calls.some(([method]) => method === 'model.group.upsert')).toBe(false);
 });

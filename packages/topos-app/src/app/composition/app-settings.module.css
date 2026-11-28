@@ -138,7 +138,7 @@
   flex-direction: column;
   gap: var(--space-settings-section);
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .overlay {
     flex-direction: column;
   }
@@ -233,7 +233,7 @@
   font-size: var(--fs-settings-label);
   line-height: 1.5;
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .header {
     padding-inline: var(--settings-inline-inset);
   }
@@ -253,7 +253,7 @@
   justify-content: space-between;
   gap: 16px;
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .shell {
     --settings-inline-inset: 16px;
   }
@@ -268,7 +268,7 @@
 .navDivider {
   height: 12px;
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .navDivider {
     display: none;
   }
@@ -280,7 +280,7 @@
   font-size: var(--fs-xs);
   font-weight: 500;
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .navGroupTitle {
     display: none;
   }
@@ -304,7 +304,7 @@
   top: 0;
   z-index: 2;
   min-width: 0;
-  background: var(--surface-overlay);
+  background: var(--surface-card);
   border-bottom: 1px solid var(--border-subtle);
 }
 :global(html[data-reduced-transparency]) .content [data-settings-page-tabs] {
@@ -323,8 +323,48 @@
 /* 选中判据同时由字重和边缘标记表达，壁纸变化不影响辨认。 */
 .navSection button[data-active='true'] {
   font-weight: 600;
-  box-shadow: inset 3px 0 0 currentColor;
+  box-shadow: none;
+  position: relative;
+}
+.navSection button[data-active='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(50% - 8px);
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: currentColor;
 }
 .page {
   row-gap: var(--space-settings-section);
+}
+
+.content [data-settings-general-stack] [data-settings-section] {
+  padding-block-start: 32px;
+}
+.content [data-settings-general-stack] > [data-settings-section]:first-child {
+  padding-block-start: 0;
+}
+
+.pluginIdentity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pinnedNav {
+  margin-inline: -4px;
+}
+.pinnedNav .navGroupTitle {
+  margin-top: 0;
+}
+.topbar:has(.pinnedNav) {
+  gap: 16px;
+  padding-bottom: 8px;
+}
+@media (max-width: 760px) {
+  .pinnedNav {
+    display: none;
+  }
 }

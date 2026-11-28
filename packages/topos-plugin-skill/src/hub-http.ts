@@ -128,6 +128,9 @@ async function fetchHub(context: PluginControlContext, request: PluginNetworkReq
     ) {
       throw error;
     }
-    throw new ControlError('HUB_UNREACHABLE', '来源不可达。请检查网络连接与来源地址后重试。');
+    throw new ControlError(
+      'HUB_UNREACHABLE',
+      '来源不可达。请检查网络连接与来源地址，刷新目录后重试。',
+    );
   }
 }

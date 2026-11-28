@@ -6,7 +6,7 @@
   --surface-row-hover: hsl(var(--muted));
   --surface-row-selected: hsl(var(--muted));
   --surface-card-hover: var(--surface-row-hover);
-  --surface-overlay: hsl(var(--background) / 0.98);
+  --surface-overlay: hsl(var(--background));
   --surface-input: var(--surface-control);
   --wallpaper-veil-color: white;
   --wallpaper-card-fill: var(--surface-card);
@@ -40,9 +40,9 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-control: rgb(255 255 255 / 0.55);
   --surface-row-hover: rgb(0 0 0 / 0.04);
   --surface-row-selected: rgb(0 0 0 / 0.14);
-  --surface-border: rgb(0 0 0 / 0.1);
+  --surface-border: rgb(0 0 0 / 0.2);
   --border-subtle: var(--surface-border);
-  --surface-overlay: hsl(var(--background) / 0.98);
+  --surface-overlay: hsl(var(--background));
   --foreground: 0 0% 8%;
   --wallpaper-readable-secondary: rgb(0 0 0 / 0.68);
   --text-primary: hsl(var(--foreground));
@@ -63,7 +63,7 @@ html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency
   --text-description: hsl(var(--foreground) / 0.8);
   --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
   --text-tertiary: hsl(var(--foreground) / 0.6);
-  --surface-card: rgb(0 0 0 / 0.04);
+  --surface-card: rgb(0 0 0 / 0.28);
   --surface-control: rgb(0 0 0 / 0.08);
   --surface-row-hover: rgb(255 255 255 / 0.06);
   --surface-row-selected: rgb(255 255 255 / 0.1);
@@ -159,7 +159,7 @@ html:root[data-reduced-transparency] {
 }
 
 /* 抽屉与弹窗共用浮层角色；兼容组件库的两种内容节点。 */
-:root :is(.ant-drawer-content, .ant-drawer-container) {
+:root :is(.ant-drawer-content, .ant-drawer-container, .ant-drawer-section) {
   background: var(--surface-overlay);
 }
 :root .ant-drawer-body {
@@ -179,4 +179,18 @@ html:root[data-reduced-transparency] {
 }
 :root .ant-slider-rail {
   background: var(--surface-border);
+}
+
+:root :is(.ant-btn-default, .ant-btn-primary):disabled {
+  background: var(--surface-row-hover);
+  color: var(--text-tertiary);
+  border-color: var(--surface-border);
+  opacity: 0.5;
+}
+:root .ant-select-disabled .ant-select-selector {
+  background: var(--surface-row-hover);
+  color: var(--text-tertiary);
+}
+:root .ant-switch-disabled {
+  opacity: 0.35;
 }

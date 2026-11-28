@@ -4,7 +4,7 @@ export const TEAM_SUMMON_PROVIDER = '@topos/plugin-team';
 export const AGENT_COLLABORATION_SURFACE = {
   id: 'agent-collaboration',
   capabilityId: 'team',
-  title: '智能体',
+  title: '角色配置',
   icon: 'users-round',
   layout: 'page',
 } as const;

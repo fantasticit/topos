@@ -98,7 +98,7 @@ export function ThemeCatalog(props: {
             value: pack.id,
             label: (
               <span className="theme-choice-label">
-                <ThemePreview pack={pack} />
+                <ThemePreview pack={pack} swatch />
                 {pack.name}
               </span>
             ),
@@ -120,11 +120,7 @@ export function ThemeCatalog(props: {
         >
           打开目录
         </Button>
-        {props.onRefresh ? (
-          <Button emphasis="tool" onClick={props.onRefresh}>
-            刷新
-          </Button>
-        ) : null}
+        {props.onRefresh ? <Button onClick={props.onRefresh}>刷新</Button> : null}
         {selected?.origin === 'user' ? (
           <Button emphasis="tool" onClick={() => remove(selected)}>
             删除主题

@@ -19,7 +19,6 @@ import styles from './plugin-management.module.css';
 export function PluginDetailPage(props: {
   readonly pluginId: string;
   readonly catalogRow?: PluginCatalogRow | undefined;
-  readonly moduleNavigation?: ReactNode;
   readonly capabilities?: readonly CapabilityRow[];
   readonly onSetEnabled?: ((id: string, enabled: boolean) => Promise<void>) | undefined;
   readonly dependencyConfigurations?: readonly {
@@ -56,9 +55,8 @@ export function PluginDetailPage(props: {
     ['active', 'degraded'].includes(detail.state);
   return (
     <article className={styles.detail} data-plugin-detail={detail.id}>
-      {props.moduleNavigation}
       <header className={styles.identity}>
-        <span className={styles.symbol} aria-hidden="true">
+        <span aria-hidden="true">
           {props.catalogRow ? (
             <PluginCatalogIcon row={props.catalogRow} size={40} />
           ) : (
@@ -134,11 +132,11 @@ export function PluginDetailPage(props: {
         <>
           {(props.dependencyConfigurations ?? []).length > 0 ? (
             <div className={styles.relatedSettings}>
-              <p>管理此连接使用的相关设置。</p>
+              <p>此连接依赖以下能力，可分别管理其连接配置。</p>
               <div className={styles.actions}>
                 {props.dependencyConfigurations?.map((entry) => (
                   <ActionButton key={entry.id} onClick={entry.open}>
-                    {entry.title}
+                    管理{entry.title.replace(/设置$/, '')}
                   </ActionButton>
                 ))}
               </div>

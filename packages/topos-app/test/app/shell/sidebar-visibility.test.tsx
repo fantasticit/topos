@@ -81,3 +81,22 @@ it('更多菜单平铺扩展入口，选择后仍导航到真实路由', async (
   expect(onSelect).toHaveBeenCalledOnce();
   expect(onSelect).toHaveBeenCalledWith('connected');
 });
+
+it('展开更多时清除新建的选中，连接贡献由集合页管理', async () => {
+  const view = render(
+    <AppSidebar
+      state={initialState()}
+      dispatch={vi.fn()}
+      workspaces={[]}
+      additionalNav={[
+        { id: 'ordinary', title: '示例页面', icon: null },
+        { id: 'connected', title: '示例连接', icon: null, extension: true },
+      ]}
+    />,
+  );
+  const create = view.getByRole('button', { name: '新建任务' });
+  fireEvent.click(view.getByRole('button', { name: '更多' }));
+  await view.findByRole('menuitem', { name: '示例页面' });
+  expect(create.getAttribute('data-active')).toBe('false');
+  expect(view.queryByRole('menuitem', { name: '示例连接' })).toBeNull();
+});

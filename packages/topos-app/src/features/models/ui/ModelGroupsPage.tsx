@@ -59,6 +59,12 @@ export function ModelGroupsPage(props: SettingsPageContext) {
   };
   return (
     <div className={styles.page}>
+      {port.models.length === 0 ? (
+        <div role="status">
+          <p>尚未配置可用模型。</p>
+          <ActionButton onClick={() => props.navigate('model')}>添加模型供应商</ActionButton>
+        </div>
+      ) : null}
       <section
         className={styles.groupSection}
         aria-label="已配置的模型组"
@@ -66,16 +72,12 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       >
         <div className={styles.groupHeading}>
           <div>
-            <p>
-              {port.models.length === 0
-                ? '请先在模型供应商中添加可用模型。'
-                : '将多个可用模型组合，按顺序、轮流或权重选择。'}
-            </p>
+            <p>将多个可用模型组合，按顺序、轮流或权重选择。</p>
           </div>
           <ActionButton
             aria-label="新建模型组"
             icon={<Plus size={14} aria-hidden="true" />}
-            disabled={state.settings === undefined}
+            disabled={state.settings === undefined || port.models.length === 0}
             onClick={(event) => {
               editTrigger.current = event.currentTarget;
               setEditing(null);
@@ -86,6 +88,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
         </div>
         {groups.length > 0 ? (
           <Input
+            disabled={port.models.length === 0}
             aria-label="搜索模型组"
             placeholder="搜索模型组"
             value={query}
@@ -123,6 +126,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
                 </div>
                 <div className={styles.toolbar}>
                   <ActionButton
+                    disabled={port.models.length === 0}
                     onClick={(event) => {
                       editTrigger.current = event.currentTarget;
                       setEditing(group);
@@ -131,6 +135,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
                     编辑
                   </ActionButton>
                   <ActionButton
+                    disabled={port.models.length === 0}
                     onClick={() => {
                       void perform('model.group.preview', { groupId: group.id }).then(
                         (raw) => {
@@ -146,7 +151,11 @@ export function ModelGroupsPage(props: SettingsPageContext) {
                   >
                     预览
                   </ActionButton>
-                  <ActionButton danger onClick={() => setRemoving(group)}>
+                  <ActionButton
+                    danger
+                    disabled={port.models.length === 0}
+                    onClick={() => setRemoving(group)}
+                  >
                     删除
                   </ActionButton>
                 </div>

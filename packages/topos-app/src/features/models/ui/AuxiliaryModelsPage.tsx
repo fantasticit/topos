@@ -44,11 +44,10 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
   );
   return (
     <div className={styles.page}>
-      <p className={styles.hint}>用于在后台处理任务标题、下一步建议等辅助用途。</p>
       {port.models.length === 0 ? (
         <div role="status">
           <p>尚未配置模型，请先添加模型供应商。</p>
-          <ActionButton onClick={() => props.navigate('model')}>先添加模型供应商</ActionButton>
+          <ActionButton onClick={() => props.navigate('model')}>添加模型供应商</ActionButton>
         </div>
       ) : null}
       <AuxiliaryRouteSettings visible={props.visible} />
@@ -116,7 +115,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           </SettingsRow>
         </SettingsGroup>
       ))}
-      <ModelFavoritesSection />
+      {port.models.length > 0 ? <ModelFavoritesSection /> : null}
     </div>
   );
 }

@@ -191,15 +191,8 @@ export function SkillCatalogPage(props: {
             </div>
           )
         }
-        actions={
-          <div className="skill-catalog-tools">
-            <ActionButton
-              icon={<UploadSimple size={14} strokeWidth={1.8} />}
-              disabled={remote}
-              onClick={() => setDialog('import')}
-            >
-              导入技能
-            </ActionButton>
+        scopeActions={
+          <>
             <Select
               aria-label="范围"
               value={scope}
@@ -222,6 +215,17 @@ export function SkillCatalogPage(props: {
                 }))}
               />
             ) : null}
+          </>
+        }
+        actions={
+          <div className="skill-catalog-tools">
+            <ActionButton
+              icon={<UploadSimple size={14} strokeWidth={1.8} />}
+              disabled={remote}
+              onClick={() => setDialog('import')}
+            >
+              导入技能
+            </ActionButton>
           </div>
         }
         empty={{

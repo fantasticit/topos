@@ -53,6 +53,7 @@ export function AppSidebar(props: {
     icon: ReactNode;
     /** 进侧栏一级；缺省进入动态「更多」菜单。 */
     primary?: boolean;
+    extension?: boolean;
     collectionPlacement?: 'resources' | undefined;
     /** 一级入口的排位，与平台入口共用一根 order 数轴。 */
     order?: number | undefined;
@@ -96,6 +97,7 @@ export function AppSidebar(props: {
   useEffect(() => {
     setEntries?.((props.additionalNav ?? []).map((item) => ({ id: item.id, title: item.title })));
   }, [props.additionalNav, setEntries]);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
@@ -124,7 +126,7 @@ export function AppSidebar(props: {
     return {
       primaryBefore: split.before,
       primaryAfter: split.after,
-      overflowPluginNav: additional.filter((item) => item.primary !== true),
+      overflowPluginNav: additional.filter((item) => item.primary !== true && !item.extension),
     };
   }, [props.additionalNav, management?.navigation.value]);
   /*
@@ -176,7 +178,7 @@ export function AppSidebar(props: {
                 block={!collapsed}
                 className={nav.item ?? ''}
                 data-nav="new"
-                data-active={String(state.route === 'launchpad')}
+                data-active={String(!moreOpen && state.route === 'launchpad')}
                 data-new-task="true"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
@@ -191,7 +193,7 @@ export function AppSidebar(props: {
             </SidebarTooltip>
             <SidebarPluginNavigation
               items={primaryBefore}
-              activeRoute={state.route}
+              activeRoute={moreOpen ? '' : state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
@@ -201,11 +203,13 @@ export function AppSidebar(props: {
                 id={id}
                 collapsed={collapsed}
                 active={
-                  navActive(id, state.route) ||
-                  (id === 'catalog' &&
-                    props.additionalNav?.some(
-                      (item) => item.id === state.route && item.collectionPlacement === 'resources',
-                    ) === true)
+                  !moreOpen &&
+                  (navActive(id, state.route) ||
+                    (id === 'catalog' &&
+                      props.additionalNav?.some(
+                        (item) =>
+                          item.id === state.route && item.collectionPlacement === 'resources',
+                      ) === true))
                 }
                 onClick={() => {
                   dispatch({
@@ -218,7 +222,7 @@ export function AppSidebar(props: {
             ))}
             <SidebarPluginNavigation
               items={primaryAfter}
-              activeRoute={state.route}
+              activeRoute={moreOpen ? '' : state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
@@ -238,7 +242,8 @@ export function AppSidebar(props: {
             </SidebarTooltip>
             <SidebarPluginNavigation
               items={overflowPluginNav}
-              activeRoute={state.route}
+              onOpenChange={setMoreOpen}
+              activeRoute={moreOpen ? '' : state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />

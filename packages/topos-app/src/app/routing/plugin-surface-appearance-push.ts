@@ -1,4 +1,8 @@
-import { SURFACE_PROPERTIES, type SurfaceAppearancePush } from '@topos/plugin-contract';
+import {
+  SURFACE_PROPERTIES,
+  type SurfaceColors,
+  type SurfaceAppearancePush,
+} from '@topos/plugin-contract';
 
 /** 已连接的隔离界面随宿主文档根节点更新外观；关闭端口时一并撤销观察。 */
 export function pushSurfaceAppearance(
@@ -13,10 +17,7 @@ export function pushSurfaceAppearance(
     const backgroundImage = root.dataset['bgImage'] === 'on' ? 'on' : 'off';
     const controlStyle = root.dataset['controlStyle'] === 'illustrated' ? 'illustrated' : 'default';
     const motion = root.dataset['motion'] === 'reduce' ? 'reduce' : 'system';
-    const style = getComputedStyle(root);
-    const surfaces = Object.fromEntries(
-      SURFACE_PROPERTIES.map((name) => [name, style.getPropertyValue(name).trim()]),
-    );
+    const surfaces = resolvedSurfaceColors(root);
     const next = `${scheme}:${backgroundImage}:${controlStyle}:${motion}:${JSON.stringify(surfaces)}`;
     if (next === last) {
       return;
@@ -66,4 +67,28 @@ export function pushSurfaceAppearance(
       media.removeEventListener('change', push);
     }
   };
+}
+
+/** 在宿主继承链中解析颜色，隔离文档无需定义宿主的变量。 */
+function resolvedSurfaceColors(root: HTMLElement): SurfaceColors {
+  const style = getComputedStyle(root);
+  const probe = root.ownerDocument.createElement('span');
+  probe.hidden = true;
+  root.append(probe);
+  try {
+    return Object.fromEntries(
+      SURFACE_PROPERTIES.flatMap((name) => {
+        const value = style.getPropertyValue(name).trim();
+        if (!value) {
+          return [];
+        }
+        probe.style.backgroundColor = '';
+        probe.style.backgroundColor = value;
+        const color = getComputedStyle(probe).backgroundColor;
+        return color && !color.includes('var(') ? [[name, color]] : [];
+      }),
+    );
+  } finally {
+    probe.remove();
+  }
 }

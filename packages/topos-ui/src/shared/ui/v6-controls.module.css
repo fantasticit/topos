@@ -234,7 +234,7 @@
 }
 
 /* 小节自身负责节奏，父网格不再重复叠加行间距。 */
-:root :has(> .group) {
+:root :has(> .group):not(:has(> :not(.group))) {
   row-gap: 0;
 }
 .group:first-child {

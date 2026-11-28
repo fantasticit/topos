@@ -38,7 +38,7 @@ describe('模型来源身份', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: '来源操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '编辑来源' }));
-    expect((screen.getByLabelText('来源名称') as HTMLInputElement).value).toBe('自有连接');
+    expect((screen.getByLabelText('供应商名称') as HTMLInputElement).value).toBe('自有连接');
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });

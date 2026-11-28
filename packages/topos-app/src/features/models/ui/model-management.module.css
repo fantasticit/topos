@@ -325,3 +325,16 @@
 .sources[hidden] {
   display: none;
 }
+
+.providerIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+}
+.providerIdentity > button {
+  margin-inline-start: auto;
+}

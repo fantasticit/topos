@@ -1,3 +1,4 @@
+import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
 import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
@@ -7,7 +8,7 @@ import { Button } from '@topos/ui/controls.js';
 import { SearchField } from '@topos/ui/shared/ui/v6-controls.js';
 import { EditorDialog } from '@topos/ui/shared/ui/TaskDialogs.js';
 import { openOverlayCount } from '@topos/ui/shared/ui/overlay-registry.js';
-import type { SettingsNavSection, SettingsPane } from './settings-nav.js';
+import type { SettingsNavSection, SettingsNavItem, SettingsPane } from './settings-nav.js';
 import type { SettingsPageContext, SettingsPageRegistration } from './settings-registry.js';
 import styles from './app-settings.module.css';
 import { flatSettingsItems } from './settings-nav.js';
@@ -30,6 +31,7 @@ export interface SettingsShellProps {
 
 /** 仅保留访问过的页面；不预先挂载所有功能，也不冻结隐藏页面的宿主更新。 */
 export function SettingsShell(props: SettingsShellProps) {
+  const compact = useCompactViewport();
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
   const [section, setSection] = useState(props.section);
@@ -152,6 +154,16 @@ export function SettingsShell(props: SettingsShellProps) {
               placeholder="搜索设置"
               aria-label="搜索设置"
             />
+            {compact ? null : (
+              <div className={styles.pinnedNav}>
+                <SettingsNavigationEntries
+                  items={navigation.filter((item) => item.group?.id === 'preferences')}
+                  active={props.tab}
+                  parent={current?.parent}
+                  onPick={(key) => guarded(() => navigate(key, settingsSearchSection(key, query)))}
+                />
+              </div>
+            )}
           </header>
           <nav
             className={styles.nav}
@@ -164,30 +176,12 @@ export function SettingsShell(props: SettingsShellProps) {
             }}
             aria-label="设置栏目"
           >
-            <div className={styles.navSection}>
-              {navigation.map((item, index) => (
-                <div key={item.key} className={styles.navEntry}>
-                  {item.group?.title &&
-                  (index === 0 || item.group.id !== navigation[index - 1]?.group?.id) ? (
-                    <p className={styles.navGroupTitle}>{item.group.title}</p>
-                  ) : null}
-                  <Button
-                    key={item.key}
-                    type="text"
-                    icon={settingsNavIcon(item)}
-                    aria-current={props.tab === item.key ? 'page' : undefined}
-                    data-settings-pane={item.key}
-                    data-active={String(props.tab === item.key || current?.parent === item.key)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() =>
-                      guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
-                    }
-                  >
-                    {item.title}
-                  </Button>
-                </div>
-              ))}
-            </div>
+            <SettingsNavigationEntries
+              items={navigation.filter((item) => compact || item.group?.id !== 'preferences')}
+              active={props.tab}
+              parent={current?.parent}
+              onPick={(key) => guarded(() => navigate(key, settingsSearchSection(key, query)))}
+            />
           </nav>
         </aside>
         <section className={styles.body}>
@@ -289,16 +283,6 @@ function useSettingsFocus(
       return;
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // 普通入口聚焦搜索；深链已定位用途卡时保留该焦点，避免覆盖定位结果。
-    const sectionFocused =
-      document.activeElement?.hasAttribute('data-settings-section') &&
-      content.current?.contains(document.activeElement);
-    if (openOverlayCount() === 0 && !sectionFocused) {
-      content.current
-        ?.closest('section[data-settings-shell]')
-        ?.querySelector<HTMLElement>('input[type="search"]')
-        ?.focus({ preventScroll: true });
-    }
     const onKey = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||
@@ -318,4 +302,36 @@ function useSettingsFocus(
       previous?.focus({ preventScroll: true });
     };
   }, [open, content]);
+}
+
+/** 高频偏好固定在搜索下，其余分类独立滚动；两处使用同一导航渲染。 */
+function SettingsNavigationEntries(props: {
+  items: readonly (SettingsNavItem & { group: SettingsNavSection | undefined })[];
+  active: SettingsPane;
+  parent: SettingsPane | undefined;
+  onPick: (key: SettingsPane) => void;
+}) {
+  return (
+    <div className={styles.navSection}>
+      {props.items.map((item, index) => (
+        <div key={item.key} className={styles.navEntry} data-settings-nav-group={item.group?.id}>
+          {item.group?.title &&
+          (index === 0 || item.group.id !== props.items[index - 1]?.group?.id) ? (
+            <p className={styles.navGroupTitle}>{item.group.title}</p>
+          ) : null}
+          <Button
+            type="text"
+            icon={settingsNavIcon(item)}
+            aria-current={props.active === item.key ? 'page' : undefined}
+            data-settings-pane={item.key}
+            data-active={String(props.active === item.key || props.parent === item.key)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => props.onPick(item.key)}
+          >
+            {item.title}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
 }

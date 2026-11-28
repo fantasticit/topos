@@ -24,6 +24,7 @@ export function SidebarPluginNavigation(props: {
   readonly items: readonly SidebarPluginNavItem[];
   readonly activeRoute: MainRoute;
   readonly collapsed: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly onSelect: (route: MainRoute) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -57,17 +58,36 @@ export function SidebarPluginNavigation(props: {
       {overflow.length > 0 ? (
         <Dropdown
           open={open}
-          onOpenChange={setOpen}
+          onOpenChange={(next) => {
+            setOpen(next);
+            props.onOpenChange?.(next);
+          }}
           placement="bottomLeft"
           trigger={['click']}
           destroyOnHidden
           menu={{
             selectable: true,
             selectedKeys: [props.activeRoute],
-            items: overflow.map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+            items: [
+              ...overflow
+                .filter((item) => !item.extension)
+                .map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+              ...(overflow.some((item) => item.extension)
+                ? [
+                    {
+                      type: 'group' as const,
+                      label: '扩展',
+                      children: overflow
+                        .filter((item) => item.extension)
+                        .map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+                    },
+                  ]
+                : []),
+            ],
             onClick: ({ key }) => {
               props.onSelect(key);
               setOpen(false);
+              props.onOpenChange?.(false);
             },
           }}
         >
@@ -78,7 +98,7 @@ export function SidebarPluginNavigation(props: {
             className={nav.item ?? ''}
             data-nav="more"
             data-nav-more="true"
-            data-active={String(overflowActive)}
+            data-active={String(open || overflowActive)}
             aria-label="更多"
             aria-current={overflowActive ? 'page' : undefined}
             data-pressed={String(open)}

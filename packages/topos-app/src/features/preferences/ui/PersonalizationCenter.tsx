@@ -120,9 +120,7 @@ export function PersonalizationCenter(props: {
           </SettingsGroup>
           <SettingsGroup title="任务上下文" id="context">
             <SettingsRow title="工作区约定" description="在工作区中查看文件位置和当前约定。">
-              <ActionButton emphasis="tool" onClick={props.onWorkspace}>
-                在工作区中查看
-              </ActionButton>
+              <ActionButton onClick={props.onWorkspace}>在工作区中查看</ActionButton>
             </SettingsRow>
             <SettingsRow
               title="已保存偏好"

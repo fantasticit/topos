@@ -61,7 +61,8 @@ export function HubSourceManager(props: {
       <Modal
         open
         title="管理技能源"
-        width={760}
+        width={680}
+        centered
         onCancel={props.onClose}
         footer={null}
         closable={!busy}

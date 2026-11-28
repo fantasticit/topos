@@ -112,7 +112,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   const validSelection = options.some((one) => one.value === route?.value.profileIds[0]);
   let checkDescription = '执行一次真实低成本请求，产生独立用量。';
   if (options.length === 0) {
-    checkDescription = '请先添加模型供应商。';
+    checkDescription = '';
   } else if (!request.session?.ref.sessionId) {
     checkDescription = '请先打开一个任务，再执行真实连接检查。';
   } else if (!route?.value.enabled || !validSelection) {

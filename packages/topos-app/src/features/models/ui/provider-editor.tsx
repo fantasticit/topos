@@ -1,3 +1,4 @@
+import { ProviderLogo } from './ProviderLogo.js';
 import { useState } from 'react';
 import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
 import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
@@ -47,9 +48,9 @@ export function ProviderEditor(props: {
   return (
     <EditorDialog
       open
-      title={initial === undefined ? '添加模型来源' : '编辑模型来源'}
+      title={initial === undefined ? '添加模型供应商' : '编辑模型供应商'}
       onClose={props.onClose}
-      submitLabel="保存来源"
+      submitLabel="保存供应商"
       disabled={
         displayName.trim() === '' ||
         problem !== undefined ||
@@ -88,12 +89,13 @@ export function ProviderEditor(props: {
           </div>
         )}
         {props.onBack ? (
-          <ActionButton emphasis="tool" onClick={props.onBack}>
-            重新选择供应商
-          </ActionButton>
-        ) : null}
-        {props.onBack ? (
-          <p>{providerShortName(providerOf(providerId))}</p>
+          <div className={styles.providerIdentity}>
+            <ProviderLogo id={providerId} name={displayName} size={24} />
+            <strong>{providerShortName(providerOf(providerId))}</strong>
+            <ActionButton emphasis="tool" onClick={props.onBack}>
+              更换
+            </ActionButton>
+          </div>
         ) : (
           <SelectField
             label="提供商"
@@ -114,7 +116,7 @@ export function ProviderEditor(props: {
           </SelectField>
         )}
         <TextField
-          label="来源名称"
+          label="供应商名称"
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
           {...(duplicate ? { error: '名称已存在，请设置独立名称。' } : {})}
@@ -161,7 +163,7 @@ export function ProviderEditor(props: {
           </p>
         ) : (
           <p className={styles.muted}>
-            密钥只保存到本机。保存来源不会读取目录或测试连接，您可保存后单独读取模型。
+            密钥只保存到本机。保存后可在供应商详情中读取模型并检查连接。
           </p>
         )}
       </div>

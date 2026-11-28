@@ -178,6 +178,7 @@ export function AppWorkbar(props: {
                     onClick={action.onToggle}
                   >
                     <PluginSurfaceIcon name={action.icon} size={18} />
+                    {header.compact ? null : action.title}
                   </Button>
                 </Tooltip>
               );
@@ -194,6 +195,7 @@ export function AppWorkbar(props: {
                   onClick={props.onToggleInspector}
                 >
                   <SidebarSimple size={18} />
+                  {header.compact ? null : '侧栏'}
                 </Button>
               </Tooltip>
             )}

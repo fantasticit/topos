@@ -1,3 +1,5 @@
+import styles from './app-settings.module.css';
+import { PluginCatalogIcon } from '@/features/capabilities/ui/PluginCatalogIcon.js';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import {
   pluginSettingsPanesOf,
@@ -25,14 +27,19 @@ export function PluginSettingsDirectory(props: {
     ).map((pane) => pane.surface.pluginId),
   );
   return (
-    <SettingsGroup title="插件设置" description="选择插件以管理其提供的设置。">
+    <div>
       {plugins.length === 0 ? (
         <p role="status">当前没有提供设置的插件。</p>
       ) : (
         plugins.map((plugin) => (
           <SettingsRow
             key={plugin.id}
-            title={plugin.capability.title}
+            title={
+              <span className={styles.pluginIdentity}>
+                <PluginCatalogIcon row={plugin} size={18} />
+                {plugin.capability.title}
+              </span>
+            }
             description={plugin.capability.description}
           >
             {configurable.has(plugin.id) ? (
@@ -43,7 +50,7 @@ export function PluginSettingsDirectory(props: {
           </SettingsRow>
         ))
       )}
-    </SettingsGroup>
+    </div>
   );
 }
 

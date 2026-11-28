@@ -1,7 +1,6 @@
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
-import { ChoiceStrip } from '@topos/ui/v6.js';
 import { Monitor } from 'lucide-react';
 import { InstalledPluginGroups } from './InstalledPluginGroups.js';
 import { Select } from 'antd';
@@ -157,10 +156,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           items: [
             { id: 'installed', label: '已安装', count: installedCount },
             { id: 'local-catalog', label: '本地插件' },
-            {
-              id: 'market',
-              label: '插件市场（尚未提供）',
-            },
+            ...(tab === 'market' ? [{ id: 'market', label: '插件目录' }] : []),
             ...(tab === 'drafts' ? [{ id: 'drafts', label: '发布草稿' }] : []),
           ],
           onChange: setTab,
@@ -232,9 +228,8 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             </AnchoredMenu>
           </div>
         }
-        tabActions={
-          <div className={styles.actions}>
-            <InstalledSort tab={tab} value={sort} onChange={setSort} />
+        scopeActions={
+          <>
             <Monitor size={14} />
             <Select
               aria-label="安装范围"
@@ -242,6 +237,11 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
               options={[{ value: 'global', label: '当前电脑 / 全局' }]}
               suffixIcon={<CaretDown size={13} />}
             />
+          </>
+        }
+        tabActions={
+          <div className={styles.actions}>
+            <InstalledSort tab={tab} value={sort} onChange={setSort} />
           </div>
         }
         layout="rows"
@@ -281,19 +281,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                   <PluginDetailPage
                     pluginId={detail}
                     catalogRow={catalog.find((row) => row.id === detail)}
-                    moduleNavigation={
-                      <ChoiceStrip
-                        label="资源类型"
-                        value="plugins"
-                        items={[{ id: 'plugins', label: '插件' }, ...(props.modes ?? [])]}
-                        onChange={(id) => {
-                          setDetail(undefined);
-                          if (id !== 'plugins') {
-                            props.onMode?.(id);
-                          }
-                        }}
-                      />
-                    }
                     capabilities={capabilities}
                     onSetEnabled={onSetEnabled}
                     dependencyConfigurations={configEntries

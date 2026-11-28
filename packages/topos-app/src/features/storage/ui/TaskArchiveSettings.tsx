@@ -1,3 +1,4 @@
+import styles from './storage.module.css';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { StoragePort } from '../model/types.js';
@@ -27,6 +28,6 @@ export function TaskArchiveSettings({
   return state.value ? (
     <ArchivePolicySection port={port} preferences={state.value} saved={state.saved} />
   ) : (
-    <WaitSkeleton label="正在读取归档设置" rows={3} />
+    <WaitSkeleton className={styles.archiveLoading} label="正在读取归档设置" rows={5} />
   );
 }

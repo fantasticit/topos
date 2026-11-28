@@ -27,8 +27,11 @@ function previewVariables(pack: SurfaceThemePack): CSSProperties {
   } as CSSProperties;
 }
 
-export function ThemePreview(props: { readonly pack: SurfaceThemePack }) {
-  const hasImage = hasPreviewImage(props.pack);
+export function ThemePreview(props: {
+  readonly pack: SurfaceThemePack;
+  readonly swatch?: boolean;
+}) {
+  const hasImage = !props.swatch && hasPreviewImage(props.pack);
   const { ref, visible } = useLazyThemePreview(props.pack.id, hasImage);
   return (
     <span
@@ -37,7 +40,7 @@ export function ThemePreview(props: { readonly pack: SurfaceThemePack }) {
       data-theme-preview={props.pack.id}
       style={{
         ...previewVariables(props.pack),
-        ...previewStyleOf(props.pack, !hasImage || visible),
+        ...previewStyleOf(props.pack, !props.swatch && (!hasImage || visible)),
       }}
     >
       {hasImage ? null : (

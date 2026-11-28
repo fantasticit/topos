@@ -393,4 +393,12 @@
 }
 .editorMain > div > label {
   margin: 0;
+  font-weight: 400;
+}
+.editorDialog :global(.ant-modal-body) {
+  padding-top: 24px;
+}
+
+.editorMain > [data-settings-section] {
+  padding-block-start: 0;
 }

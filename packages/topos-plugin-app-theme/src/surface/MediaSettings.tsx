@@ -136,7 +136,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                 >
                   <span className="media-tile">
                     <span className="media-thumbnail">
-                      <span className="media-blank">无</span>
+                      <span className="media-blank" aria-hidden />
                       {value.selectedId === null ? <SelectionCheck /> : null}
                     </span>
                     <span className="media-name">无</span>
@@ -176,10 +176,6 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                 </ActionButton>
               </div>
               <div className="media-import-row">
-                <ActionButton onClick={() => setImporting(true)}>
-                  <ImagePlusIcon size={14} aria-hidden />
-                  选择壁纸
-                </ActionButton>
                 {selected?.removable ? (
                   <ActionButton danger disabled={busy} onClick={() => setRemoving(selected)}>
                     移除壁纸

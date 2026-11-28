@@ -25,7 +25,7 @@ export const MODEL_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'auxiliary',
     title: '辅助模型',
-    description: '',
+    description: '在后台处理任务标题、下一步建议等辅助用途。',
     group: 'model',
     order: 30,
     keywords: ['任务标题', '下一步推荐', '下一步建议', '后台', '收藏模型'],

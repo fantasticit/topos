@@ -199,7 +199,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 12px 24px;
-  padding: 20px;
+  padding: 16px;
 }
 .usageCopy p {
   margin-top: 4px;
@@ -243,4 +243,23 @@
   .breakdown {
     justify-content: flex-start;
   }
+}
+
+.archiveLoading {
+  min-height: 220px;
+}
+
+.usageDetails {
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+.usageDetails > button {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+}
+.usageDetails > :is(small, time),
+.usageDetails > .breakdown {
+  grid-column: 1 / -1;
 }

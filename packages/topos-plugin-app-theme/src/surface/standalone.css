@@ -552,3 +552,26 @@ main[data-appearance-theme-context] [data-settings-section='scheme'] > header {
   flex: none;
   border-radius: 4px;
 }
+
+main[data-appearance-theme-context] [data-settings-section='scheme'] [data-density] {
+  align-items: center;
+}
+.theme-choice-label .theme-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--surface-card);
+}
+.theme-choice-label .theme-preview > i {
+  position: static;
+  width: auto;
+  height: 100%;
+  border-radius: 0;
+}
+
+main[data-appearance-theme-context] [data-density]:has(.scheme-grid) {
+  justify-content: flex-start;
+  gap: 24px;
+}
+main[data-appearance-theme-context] [data-density]:has(.scheme-grid) > div:first-child {
+  flex: 0 0 90px;
+}

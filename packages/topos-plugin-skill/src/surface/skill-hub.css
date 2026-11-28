@@ -16,7 +16,8 @@
   justify-content: flex-start;
 }
 .skill-hub-toolbar > .ant-segmented {
-  flex: 1 0 100%;
+  flex: 0 1 auto;
+  background: transparent;
 }
 .skill-hub-read-action {
   margin-inline-start: auto;
@@ -190,6 +191,7 @@
 }
 .skill-hub-drawer .ant-drawer-header,
 .skill-hub-drawer .ant-drawer-footer {
+  padding: 20px 24px;
   flex: none;
   min-width: 0;
   background: transparent;
@@ -250,4 +252,12 @@
 }
 .skill-hub-drawer .ant-drawer-header-title {
   align-items: flex-start;
+}
+
+.skill-hub-drawer :is(.ant-drawer-content-wrapper, .ant-drawer-section) {
+  background: var(--surface-overlay);
+}
+.skill-hub-heading .skill-hub-stats {
+  display: inline-flex;
+  margin-inline-start: 16px;
 }

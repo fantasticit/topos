@@ -101,7 +101,9 @@ export function ConversationHeaderAddons({
       {context.sessionId !== null ? (
         <Popover trigger="click" placement="bottomRight" content={more} forceRender>
           <Tooltip title="更多对话操作" trigger={['hover', 'focus']}>
-            <Button type="text" aria-label="更多对话操作" icon={<Ellipsis size={18} />} />
+            <Button type="text" aria-label="更多对话操作" icon={<Ellipsis size={18} />}>
+              {compact ? null : '更多'}
+            </Button>
           </Tooltip>
         </Popover>
       ) : null}
