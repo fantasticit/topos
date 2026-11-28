@@ -1,7 +1,11 @@
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { ComposerToolbarSlot } from './composer-toolbar-context.js';
 import { useSessionIdentity } from '../session-presentation-context.js';
-import { composerModelGate } from './composer-model-readiness.js';
+import {
+  composerModelGate,
+  composerSendUnavailable,
+  composerSendRefusal,
+} from './composer-model-readiness.js';
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useComposerDraft } from './use-composer-draft.js';
@@ -885,7 +889,15 @@ export function AppComposer(props: {
                   configured={modelGate.configured}
                   onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
                 />
-                <SendRefusal message={blocked} />
+                <SendRefusal
+                  message={composerSendRefusal(
+                    blocked,
+                    attemptedSend,
+                    modelGate.required,
+                    draft,
+                    attachments.length,
+                  )}
+                />
                 <RestoreFailedPrompt
                   prompt={props.retryPrompt}
                   available={canRestoreFailedPrompt(
@@ -1052,11 +1064,18 @@ export function AppComposer(props: {
                         uploads.length > 0,
                         locked,
                       )}
+                      unavailable={composerSendUnavailable(
+                        stopsInsteadOfSends,
+                        attachments.length,
+                        draft,
+                        modelGate.reason,
+                      )}
                       sendShortcut={composerSendShortcut}
                       onStop={() => {
                         props.onStop?.();
                       }}
                       onSend={() => {
+                        setAttemptedSend(true);
                         formRef.current?.requestSubmit();
                       }}
                     />

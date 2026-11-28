@@ -104,7 +104,7 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
 });
 
-it.each([false, true])('列表有无任务（%s）均可从页头创建，不依赖空态入口', (populated) => {
+it.each([false, true])('列表有无任务（%s）均保留唯一可达创建入口', (populated) => {
   const create = vi.fn();
   const { container } = render(
     <AutomationPane
@@ -125,7 +125,8 @@ it.each([false, true])('列表有无任务（%s）均可从页头创建，不依
       }}
     />,
   );
-  fireEvent.click(container.querySelector('header [data-automation-new]')!);
+  expect(container.querySelectorAll('[data-automation-new]')).toHaveLength(1);
+  fireEvent.click(container.querySelector('[data-automation-new]')!);
   expect(create).toHaveBeenCalledOnce();
 });
 

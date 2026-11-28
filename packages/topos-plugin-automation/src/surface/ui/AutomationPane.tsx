@@ -124,7 +124,7 @@ export function AutomationPane(props: PaneProps) {
         <div>
           <Timer size={18} strokeWidth={1.75} />
           <h1>自动化</h1>
-          <span>共 {port.tasks.length} 条</span>
+          {port.tasks.length > 0 ? <span>共 {port.tasks.length} 条</span> : null}
         </div>
         <div className={styles.headerActions}>
           <ActionButton data-automation-templates onClick={templates.open}>
@@ -138,7 +138,7 @@ export function AutomationPane(props: PaneProps) {
               presentation="expandable"
             />
           )}
-          <NewAutomationButton onClick={beginCreate} />
+          {port.tasks.length > 0 ? <NewAutomationButton onClick={beginCreate} /> : null}
         </div>
       </header>
       {port.error ? (
@@ -153,7 +153,7 @@ export function AutomationPane(props: PaneProps) {
           <Timer size={28} strokeWidth={1.5} />
           <h2>{query ? '没有符合条件的结果' : '暂无自动化'}</h2>
           <p>{query ? '请调整搜索条件后重试。' : '设置任务内容和执行时间，按计划自动运行。'}</p>
-          <NewAutomationButton onClick={beginCreate} />
+          {port.tasks.length === 0 ? <NewAutomationButton onClick={beginCreate} /> : null}
         </div>
       ) : (
         <div className={styles.split} data-detail-open={selected !== undefined}>

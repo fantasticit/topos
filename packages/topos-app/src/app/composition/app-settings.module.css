@@ -319,3 +319,12 @@
 .header {
   background: transparent;
 }
+
+/* 选中判据同时由字重和边缘标记表达，壁纸变化不影响辨认。 */
+.navSection button[data-active='true'] {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 currentColor;
+}
+.page {
+  row-gap: var(--space-settings-section);
+}

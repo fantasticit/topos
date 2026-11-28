@@ -1,6 +1,6 @@
 import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { Ellipsis as DotsThree, ChevronRight } from '@topos/ui/icons.js';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -63,32 +63,8 @@ export function SidebarPluginNavigation(props: {
           destroyOnHidden
           menu={{
             selectable: true,
-            expandIcon: <ChevronRight size={14} aria-hidden="true" />,
             selectedKeys: [props.activeRoute],
-            items: [
-              ...overflow
-                .filter((item) => !item.extension)
-                .map((item) => ({
-                  key: item.id,
-                  label: item.title,
-                  icon: item.icon,
-                })),
-              ...(overflow.some((item) => item.extension)
-                ? [
-                    {
-                      key: 'extensions',
-                      label: '扩展',
-                      children: overflow
-                        .filter((item) => item.extension)
-                        .map((item) => ({
-                          key: item.id,
-                          label: item.title,
-                          icon: item.icon,
-                        })),
-                    },
-                  ]
-                : []),
-            ],
+            items: overflow.map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
             onClick: ({ key }) => {
               props.onSelect(key);
               setOpen(false);
@@ -105,6 +81,7 @@ export function SidebarPluginNavigation(props: {
             data-active={String(overflowActive)}
             aria-label="更多"
             aria-current={overflowActive ? 'page' : undefined}
+            data-pressed={String(open)}
             aria-haspopup="menu"
             aria-expanded={open}
             icon={<DotsThree size={15} />}

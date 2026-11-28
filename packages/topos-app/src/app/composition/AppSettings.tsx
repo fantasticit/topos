@@ -1,4 +1,4 @@
-import { Database, Plug } from 'lucide-react';
+import { Archive, Plug } from 'lucide-react';
 import {
   PluginSettingsDirectory,
   TaskSettingsPage,
@@ -204,7 +204,7 @@ export function AppSettings(props: AppSettingsProps) {
     },
     {
       id: 'task-management',
-      icon: <Database size={15} strokeWidth={1.8} />,
+      icon: <Archive size={15} strokeWidth={1.8} />,
       title: '任务管理',
       description: '任务历史、导入与运行提醒',
       group: 'data-security',
@@ -267,11 +267,6 @@ export function AppSettings(props: AppSettingsProps) {
               nav={navSections}
               pages={pages}
               onPick={(tab, section) => {
-                if (tab === 'plugins') {
-                  close();
-                  props.dispatch({ type: 'route', route: 'plugins' });
-                  return;
-                }
                 pick(tab);
                 props.dispatch({
                   type: 'open-settings',

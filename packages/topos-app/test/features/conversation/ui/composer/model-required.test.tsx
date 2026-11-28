@@ -40,6 +40,11 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
   };
   const view = render(<ComposerDock {...props} models={[]} currentModelId={null} />);
   expect(view.container.querySelector('[data-model-required]')).toBeNull();
+  const sendButton = view.container.querySelector('[data-composer-send="send"]')!;
+  expect(sendButton.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(sendButton);
+  expect(send).not.toHaveBeenCalled();
+  expect(view.container.querySelector('[data-model-required]')).not.toBeNull();
   const editor = view.container.querySelector<HTMLElement>('[data-composer-input]')!;
   await userEvent.setup().type(editor, '待配置后发送');
   view.rerender(
@@ -72,11 +77,18 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
     '待配置后发送',
   );
   view.rerender(<ComposerDock {...props} models={[model]} currentModelId={model.id} />);
+  expect(
+    view.container.querySelector('[data-composer-send="send"]')?.getAttribute('aria-disabled'),
+  ).toBeNull();
   fireEvent.submit(view.container.querySelector('form[data-composer]')!);
   expect(send).toHaveBeenCalledWith(
     expect.objectContaining({ text: '待配置后发送', modelProfileId: model.id }),
   );
   expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
+  send.mockClear();
+  fireEvent.click(view.container.querySelector('[data-composer-send="send"]')!);
+  expect(send).not.toHaveBeenCalled();
+  expect(view.container.querySelector('[role="alert"]')).not.toBeNull();
 });
 
 it('任务模型覆盖默认模型，不使用不可用配置，模型组无需默认模型', () => {

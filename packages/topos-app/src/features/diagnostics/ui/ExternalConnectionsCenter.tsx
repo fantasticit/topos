@@ -161,32 +161,11 @@ function LocalConnectionOptions(props: SystemPageProps) {
 
 /** 服务就绪前不显示无法操作的授权控件；已有本机配置仍可从高级入口访问。 */
 export function ExternalConnectionsCenter(props: SystemPageProps) {
-  const [scope, setScope] = useState('owned');
   const [help, setHelp] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const shared = props.tab === 'shared';
   return (
     <div className={styles.page}>
-      {shared ? (
-        <div role="tablist" aria-label="共享任务范围" className={styles.actions}>
-          <ActionButton
-            role="tab"
-            className={styles.scopeTab ?? ''}
-            aria-selected={scope === 'owned'}
-            onClick={() => setScope('owned')}
-          >
-            我发起的
-          </ActionButton>
-          <ActionButton
-            role="tab"
-            className={styles.scopeTab ?? ''}
-            aria-selected={scope === 'joined'}
-            onClick={() => setScope('joined')}
-          >
-            我加入的
-          </ActionButton>
-        </div>
-      ) : null}
       <SettingsGroup title={shared ? '共享服务未连接' : '远程服务未连接'}>
         <p>
           {shared
@@ -204,18 +183,16 @@ export function ExternalConnectionsCenter(props: SystemPageProps) {
           </p>
         ) : null}
       </SettingsGroup>
-      {!shared || scope === 'owned' ? (
-        <div className={styles.advanced}>
-          <ActionButton
-            emphasis="tool"
-            aria-expanded={advanced}
-            onClick={() => setAdvanced(!advanced)}
-          >
-            高级：本机访问范围
-          </ActionButton>
-          {advanced ? <LocalConnectionOptions {...props} /> : null}
-        </div>
-      ) : null}
+      <div className={styles.advanced}>
+        <ActionButton
+          emphasis="tool"
+          aria-expanded={advanced}
+          onClick={() => setAdvanced(!advanced)}
+        >
+          高级：本机访问范围
+        </ActionButton>
+        {advanced ? <LocalConnectionOptions {...props} /> : null}
+      </div>
     </div>
   );
 }

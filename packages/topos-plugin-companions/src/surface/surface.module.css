@@ -127,3 +127,12 @@
     gap: 8px;
   }
 }
+
+.profile {
+  padding: 0;
+}
+.saveStatus {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  margin-bottom: 16px;
+}

@@ -110,7 +110,7 @@ export function ProfileView({
     return () => clearTimeout(timer);
   }, [port, companion.id, name, instructions, avatar, tools, retry]);
   return (
-    <div className={styles.scroll}>
+    <div className={`${styles.scroll} ${styles.profile}`}>
       <Tabs
         activeKey={view}
         onChange={(next) => {
@@ -127,7 +127,7 @@ export function ProfileView({
           { key: 'capabilities', label: '能力' },
         ]}
       />
-      <div role="status" aria-live="polite">
+      <div className={styles.saveStatus} role="status" aria-live="polite">
         {status === '' ? '更改将自动保存' : null}
         {status === 'saving' ? '正在保存…' : null}
         {status === 'saved' ? '已保存' : null}

@@ -318,3 +318,10 @@
 .empty .providerChoices {
   max-width: 560px;
 }
+
+.split[data-empty='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sources[hidden] {
+  display: none;
+}

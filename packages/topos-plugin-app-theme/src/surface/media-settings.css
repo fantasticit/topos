@@ -195,3 +195,7 @@
   gap: 12px;
   align-items: center;
 }
+
+.wallpaper-visibility .ant-slider-rail {
+  background: var(--surface-border);
+}

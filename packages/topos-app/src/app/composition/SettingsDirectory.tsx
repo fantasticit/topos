@@ -96,10 +96,19 @@ export function TaskSettingsDirectory(props: TaskDirectoryProps) {
           .filter((item) => item.parent === 'task-management')
           .map((item) => (
             <SettingsRow key={item.key} title={item.title} description={item.description}>
-              <ActionButton onClick={() => props.navigate(item.key)}>{item.title}</ActionButton>
+              <ActionButton onClick={() => props.navigate(item.key)}>
+                {taskActionOf(item.key)}
+              </ActionButton>
             </SettingsRow>
           ))}
       </SettingsGroup>
     </>
   );
+}
+
+function taskActionOf(key: string): string {
+  if (key === 'task-import') {
+    return '导入…';
+  }
+  return key === 'task-island' ? '打开' : '查看';
 }

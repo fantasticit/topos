@@ -98,3 +98,18 @@
   color: var(--text-readable-secondary);
   font-size: var(--fs-meta-small);
 }
+
+.useTemplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-end;
+  font-size: var(--fs-settings-hint);
+}
+.header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.header h1 {
+  font-size: var(--fs-lg);
+}

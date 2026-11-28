@@ -32,6 +32,7 @@ export function TaskWorkspaceServices(props: {
   bridge: HostBridge | undefined;
   workspaceId: string;
   sessionId: string | null;
+  activeRoute: string;
   workspaces: readonly ListedWorkspace[];
   dispatch: (action: AppAction) => void;
   dispatchLive: (action: LiveAction) => void;
@@ -183,6 +184,7 @@ export function TaskWorkspaceServices(props: {
               bridge={bridge}
               workspaceId={workspaceId}
               sessionId={props.sessionId}
+              activeRoute={props.activeRoute}
               onOpenSession={async (sessionId) => {
                 const accepted = await props.navigate({
                   route: 'transcript',

@@ -66,7 +66,7 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
     previewOnly: false,
   });
   const slider = container.querySelector<HTMLElement>('[role="slider"]')!;
-  expect(Number(slider.getAttribute('aria-valuemax'))).toBe(wallpaperVisibilityLimit('light'));
+  expect(Number(slider.getAttribute('aria-valuemax'))).toBe(100);
   expect(Number(slider.getAttribute('aria-valuenow'))).toBe(34);
   await act(async () => {
     slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', keyCode: 35, bubbles: true }));

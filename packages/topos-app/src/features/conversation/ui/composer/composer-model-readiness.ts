@@ -37,3 +37,29 @@ export function composerModelGate(
     reason: blocked ?? (required ? '请先配置模型后发送。' : undefined),
   };
 }
+
+/** 外观与提交共用模型门禁，附件输入也属于可发送内容。 */
+export function composerSendUnavailable(
+  stopping: boolean,
+  attachments: number,
+  draft: string,
+  reason?: string,
+): boolean {
+  return !stopping && ((attachments === 0 && !draft.trim()) || reason !== undefined);
+}
+
+/** 空输入保留可点击反馈；模型缺席时由模型配置提示承担唯一说明。 */
+export function composerSendRefusal(
+  blocked: string | undefined,
+  attempted: boolean,
+  modelRequired: boolean,
+  draft: string,
+  attachments: number,
+): string | undefined {
+  if (blocked || !attempted || modelRequired) {
+    return blocked;
+  }
+  return composerSendUnavailable(false, attachments, draft)
+    ? '请输入消息或添加附件后发送。'
+    : undefined;
+}

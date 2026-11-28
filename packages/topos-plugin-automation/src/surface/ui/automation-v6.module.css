@@ -154,7 +154,7 @@
 .editorMain {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   min-width: 0;
 }
 .editorHint {
@@ -386,4 +386,11 @@
 }
 .editorMain > [data-density='compact'] {
   padding-inline: 0;
+}
+
+.editorMain > div:has(> label) {
+  gap: 8px;
+}
+.editorMain > div > label {
+  margin: 0;
 }

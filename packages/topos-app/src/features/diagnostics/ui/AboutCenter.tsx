@@ -144,7 +144,7 @@ export function AboutCenter(props: SystemPageProps) {
           <ActionButton onClick={() => setDialog('locations')}>查看位置</ActionButton>
         </SettingsRow>
         <SettingsRow title="准备诊断报告" description="先选择范围并核对脱敏内容，再导出到本机。">
-          <ActionButton emphasis="primary" onClick={() => setDialog('diagnostics')}>
+          <ActionButton emphasis="secondary" onClick={() => setDialog('diagnostics')}>
             预览报告
           </ActionButton>
         </SettingsRow>

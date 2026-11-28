@@ -94,3 +94,7 @@
   height: 40px;
   padding: 0;
 }
+
+.item[data-pressed='true'] {
+  background: var(--surface-row-hover);
+}

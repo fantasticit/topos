@@ -114,8 +114,9 @@ function StorageUsageSection({
       </div>
       <div className={styles.usageDetails}>
         <div className={styles.amount}>
-          {parts ? formatBytes(parts.history + parts.backups + parts.other) : '尚未计量'}
+          {parts ? formatBytes(parts.history + parts.backups + parts.other) : '—'}
         </div>
+        {parts ? null : <small>尚未计量，扫描后可查看本机占用。</small>}
         {parts ? (
           <div className={styles.breakdown}>
             <span>任务历史 {formatBytes(parts.history)}</span>

@@ -2,7 +2,12 @@ import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderLogo } from './ProviderLogo.js';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
-import { Plus, CircleAlert as WarningCircle, CircleDashed, CircleCheck } from '@topos/ui/icons.js';
+import {
+  CircleAlert as WarningCircle,
+  CircleDashed,
+  CircleCheck,
+  Settings2,
+} from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
@@ -71,6 +76,37 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
       void update({ sourceOrder: order });
     }
   };
+  const management = (
+    <div className={styles.sourceFooter}>
+      <Dropdown
+        trigger={['click']}
+        disabled={port.run === undefined}
+        menu={{
+          items: [
+            ...(channels.length ? [{ key: 'add', label: '添加供应商' }] : []),
+            { key: 'file', label: '从文件导入' },
+            { key: 'local', label: '从本机应用导入' },
+            { key: 'link', label: '输入分享链接' },
+            { key: 'export', label: '导出配置', disabled: !channels.length },
+            { key: 'share', label: '分享配置', disabled: !channels.length },
+          ],
+          onClick: ({ key }) => {
+            if (key === 'add') {
+              setInitialKind(undefined);
+              setInitialApi(undefined);
+              setCreating(true);
+            } else {
+              setDialog(key as 'file' | 'local' | 'link' | 'export' | 'share');
+            }
+          },
+        }}
+      >
+        <ActionButton icon={<Settings2 size={14} />} aria-label="管理供应商连接">
+          管理连接
+        </ActionButton>
+      </Dropdown>
+    </div>
+  );
   return (
     <div className={styles.page} aria-busy={state.loading}>
       {state.error === '' && failure === '' ? null : (
@@ -79,8 +115,8 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           <ActionButton onClick={() => void state.reload()}>刷新配置</ActionButton>
         </div>
       )}
-      <div className={styles.split}>
-        <aside className={styles.sources} aria-label="模型供应商">
+      <div className={styles.split} data-empty={channels.length === 0}>
+        <aside hidden={channels.length === 0} className={styles.sources} aria-label="模型供应商">
           <div className={styles.sourceList}>
             {contributions.detected
               .filter(
@@ -173,35 +209,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               </div>
             ))}
           </div>
-          <div className={styles.sourceFooter}>
-            <Dropdown
-              trigger={['click']}
-              disabled={port.run === undefined}
-              menu={{
-                items: [
-                  ...(channels.length ? [{ key: 'add', label: '添加供应商' }] : []),
-                  { key: 'file', label: '从文件导入' },
-                  { key: 'local', label: '从本机应用导入' },
-                  { key: 'link', label: '输入分享链接' },
-                  { key: 'export', label: '导出配置', disabled: !channels.length },
-                  { key: 'share', label: '分享配置', disabled: !channels.length },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'add') {
-                    setInitialKind(undefined);
-                    setInitialApi(undefined);
-                    setCreating(true);
-                  } else {
-                    setDialog(key as 'file' | 'local' | 'link' | 'export' | 'share');
-                  }
-                },
-              }}
-            >
-              <ActionButton icon={<Plus size={14} />} aria-label="管理供应商连接">
-                管理连接
-              </ActionButton>
-            </Dropdown>
-          </div>
+          {management}
         </aside>
         <div className={styles.body}>
           {source === undefined ? (
@@ -227,6 +235,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                   setCreating(true);
                 }}
               />
+              {management}
             </div>
           ) : (
             <>

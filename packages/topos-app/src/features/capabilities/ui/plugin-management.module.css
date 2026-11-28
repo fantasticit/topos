@@ -332,3 +332,7 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+.cardIcon:has([data-brand-icon]) {
+  background: var(--surface-brand);
+}

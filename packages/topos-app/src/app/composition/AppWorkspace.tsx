@@ -387,7 +387,7 @@ export function AppWorkspace(props: AppProps) {
       >
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
-          {...{ bridge, workspaces, models }}
+          {...{ bridge, workspaces, models, activeRoute: state.route }}
           navigate={handleBrowseHistory}
           runtimeControls={props.taskRuntimeControls}
           sidebarCollapsed={navigation.sidebarCollapsed}

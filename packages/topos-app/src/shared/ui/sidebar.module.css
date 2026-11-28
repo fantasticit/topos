@@ -821,6 +821,5 @@
 
 /* 当前工作区用下划线补充颜色判据，不改变文字宽度。 */
 .workspaceGroup[data-current='true'] .workspaceName {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }

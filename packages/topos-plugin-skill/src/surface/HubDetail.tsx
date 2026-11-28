@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Drawer, Input, Modal, Select, Spin } from 'antd';
+import { Alert, Button, Drawer, Input, Modal, Select, Skeleton } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubFailure, HubSkill } from '../hub-types.js';
 import type { HubInstallReceipt } from '../hub-install.js';
@@ -22,6 +22,7 @@ export function HubDetail(props: {
   readonly workspaceId: string;
   readonly installed: HubInstallReceipt | undefined;
   readonly onClose: () => void;
+  readonly onRefreshCatalog?: (() => void) | undefined;
   readonly onChanged: () => void;
 }) {
   const [version, setVersion] = useState<string>();
@@ -88,7 +89,7 @@ export function HubDetail(props: {
     };
   }, [props.call, sourceId, slug, owner, version, retry]);
   const selectedVersion = version ?? detail?.version ?? versions[0];
-  const publisher = detail?.publisherName ?? props.item.publisherName ?? detail?.owner ?? owner;
+  const publisher = detail?.publisherName ?? props.item.publisherName;
   const changed = props.installed !== undefined;
   const current = changed && props.installed.version === selectedVersion;
   return (
@@ -132,31 +133,8 @@ export function HubDetail(props: {
         rootClassName="skill-hub-drawer"
         footer={
           <div className="skill-hub-footer">
-            {failure ? (
-              <div className="skill-hub-row-actions">
-                <Button onClick={() => setRetry((value) => value + 1)}>重试预览</Button>
-                {failure.host ? (
-                  <Button
-                    onClick={() => {
-                      void props.client
-                        .call('network.authorize', { host: failure.host })
-                        .then((value) => {
-                          if ((value as { authorized?: boolean }).authorized) {
-                            setRetry((n) => n + 1);
-                          }
-                        })
-                        .catch((error: Error) =>
-                          setFailure({
-                            code: 'NETWORK_AUTHORIZATION_FAILED',
-                            message: error.message,
-                          }),
-                        );
-                    }}
-                  >
-                    授权访问 {failure.host}
-                  </Button>
-                ) : null}
-              </div>
+            {!preview || failure ? (
+              <p className="skill-hub-hint">预览完成后才可安装；请先处理内容区提示。</p>
             ) : null}
             {busy ? (
               <p role="status" className="skill-hub-hint">
@@ -164,58 +142,59 @@ export function HubDetail(props: {
               </p>
             ) : null}
             <div className="skill-hub-row-actions">
-              {preview ? (
-                <>
-                  <Button
-                    type="primary"
-                    loading={busy}
-                    data-hub-install
-                    disabled={!name.trim()}
-                    onClick={() => {
-                      if (current) {
-                        setRemoving(true);
-                        return;
-                      }
-                      setBusy(true);
-                      setFailure(undefined);
-                      void props
-                        .call('skill.hub.install', {
-                          previewId: preview.previewId,
-                          scope: props.scope,
-                          workspaceId: props.workspaceId,
-                          name,
-                          update: changed,
-                        })
-                        .then(props.onChanged)
-                        .catch((error: HubFailure) => setFailure(error))
-                        .finally(() => setBusy(false));
-                    }}
-                  >
-                    {installLabel(current, changed)}
-                  </Button>
-                  {props.installed && !current ? (
-                    <Button danger disabled={busy} onClick={() => setRemoving(true)}>
-                      卸载
-                    </Button>
-                  ) : null}
-                </>
-              ) : null}
               <Button disabled={busy} onClick={props.onClose}>
                 取消
               </Button>
+              <>
+                <Button
+                  type="primary"
+                  loading={busy}
+                  data-hub-install
+                  disabled={!preview || !name.trim() || failure !== undefined}
+                  onClick={() => {
+                    if (!preview || failure) {
+                      return;
+                    }
+                    if (current) {
+                      setRemoving(true);
+                      return;
+                    }
+                    setBusy(true);
+                    setFailure(undefined);
+                    void props
+                      .call('skill.hub.install', {
+                        previewId: preview.previewId,
+                        scope: props.scope,
+                        workspaceId: props.workspaceId,
+                        name,
+                        update: changed,
+                      })
+                      .then(props.onChanged)
+                      .catch((error: HubFailure) => setFailure(error))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  {installLabel(current, changed)}
+                </Button>
+                {props.installed && !current ? (
+                  <Button danger disabled={busy} onClick={() => setRemoving(true)}>
+                    卸载
+                  </Button>
+                ) : null}
+              </>
             </div>
           </div>
         }
 
         onClose={props.onClose}
-        closable={!busy}
+        closable={{ placement: 'end', disabled: busy }}
         mask={{ closable: !busy }}
         keyboard={!busy}
       >
         <div className="skill-hub-detail">
           <p className="skill-hub-hint">请先检查说明与文件；安装不会执行包内程序。</p>
           {preview === undefined && failure === undefined ? (
-            <Spin aria-label="正在读取技能包" />
+            <Skeleton active={false} title paragraph={{ rows: 8 }} aria-label="正在读取技能包" />
           ) : null}
           {failure ? (
             <HubPreviewFailure
@@ -225,6 +204,44 @@ export function HubDetail(props: {
               showSummary={preview === undefined}
             />
           ) : null}
+          {failure ? (
+            <div className="skill-hub-row-actions">
+              <Button
+                data-hub-retry
+                onClick={() => {
+                  if (props.onRefreshCatalog) {
+                    props.onRefreshCatalog();
+                  } else {
+                    setRetry((value) => value + 1);
+                  }
+                }}
+              >
+                刷新目录
+              </Button>
+              {failure.host ? (
+                <Button
+                  onClick={() => {
+                    void props.client
+                      .call('network.authorize', { host: failure.host })
+                      .then((value) => {
+                        if ((value as { authorized?: boolean }).authorized) {
+                          setRetry((n) => n + 1);
+                        }
+                      })
+                      .catch((error: Error) =>
+                        setFailure({
+                          code: 'NETWORK_AUTHORIZATION_FAILED',
+                          message: error.message,
+                        }),
+                      );
+                  }}
+                >
+                  授权访问 {failure.host}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
           {preview ? (
             <>
               <article className="skill-hub-preview">
@@ -318,7 +335,7 @@ function HubStatistics({ item, detail }: { item: HubSkill; detail: HubSkill | un
   return (
     <>
       {downloads === undefined ? null : <span>下载 {downloads.toLocaleString()}</span>}
-      {installs === undefined ? null : <span>安装 {installs.toLocaleString()}</span>}
+      {!installs ? null : <span>安装 {installs.toLocaleString()}</span>}
     </>
   );
 }

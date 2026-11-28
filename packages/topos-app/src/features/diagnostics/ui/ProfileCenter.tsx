@@ -183,20 +183,22 @@ export function ProfileCenter(props: {
           <h3 className={styles.heading}>用得最多的</h3>
         </div>
         <div className={styles.ranks}>
-          <RankCard
-            group="tools"
-            title={`工具 · 共 ${countTextOf(view.toolCalls)} 次`}
-            entries={view.tools}
-          />
+          <RankCard group="tools" title="工具" count={view.toolCalls} entries={view.tools} />
           {view.metrics.map((metric) => (
             <RankCard
               key={metric.group}
               group={metric.group}
-              title={`${metric.title}共 ${countTextOf(metric.count)} 次`}
+              title={metric.title}
+              count={metric.count}
               entries={metric.entries}
             />
           ))}
-          <RankCard group="models" title="模型 · 按运行次数统计" entries={view.models} />
+          <RankCard
+            group="models"
+            title="模型"
+            count={view.models.reduce((sum, entry) => sum + entry.count, 0)}
+            entries={view.models}
+          />
         </div>
       </section>
     </div>
@@ -222,13 +224,19 @@ function TokenPart(props: { label: string; value: number }) {
 }
 
 /** 一张排行卡。**空表就说空**，不摆一张什么都没有的卡让人以为它坏了。 */
-function RankCard(props: { group: string; title: string; entries: readonly RankEntry[] }) {
+function RankCard(props: {
+  group: string;
+  title: string;
+  count: number;
+  entries: readonly RankEntry[];
+}) {
   const top = props.entries.slice(0, 8);
   const peak = top[0]?.count ?? 0;
   return (
     <div className={styles.rankCard} data-rank-group={props.group}>
       {/* 卡内小标题走 `subheading`：与段标题共用一个样式的话，整页就只剩一个层级。 */}
       <h4 className={styles.subheading}>{props.title}</h4>
+      <p className={styles.scope}>共 {countTextOf(props.count)} 次</p>
       {top.length === 0 ? <p className={styles.empty}>还没有记录。</p> : null}
       {top.map((entry) => (
         <div

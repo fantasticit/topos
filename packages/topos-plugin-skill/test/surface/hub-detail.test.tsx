@@ -83,7 +83,11 @@ it('详情确定最新版本，切换后仅安装所选版本的已校验凭据'
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   expect(mock).toHaveBeenCalledWith('skill.hub.preview', {
     sourceId: 'source',
     slug: 'guide',
@@ -99,11 +103,16 @@ it('详情确定最新版本，切换后仅安装所选版本的已校验凭据'
       version: '1',
     }),
   );
-  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
+  expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(true);
   await act(async () => {
     pending.resolve(preview('1'));
   });
-  fireEvent.click(await screen.findByRole('button', { name: /^安\s*装$/ }));
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
+  fireEvent.click(document.querySelector('[data-hub-install]')!);
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith('skill.hub.install', {
       previewId: 'preview-1',
@@ -131,10 +140,14 @@ it('详情读取失败不下载或安装，重试成功才允许安装', async (
   mount(mock);
   await screen.findByRole('alert');
   expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.preview')).toHaveLength(0);
-  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
+  expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(true);
   failed = false;
-  fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  fireEvent.click(document.querySelector('[data-hub-retry]')!);
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.detail')).toHaveLength(2);
 });
 it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
@@ -152,7 +165,11 @@ it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   await select('2');
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
@@ -161,7 +178,11 @@ it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
     ),
   );
   await select('1');
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   await act(async () => {
     old.resolve(preview('2'));
   });
@@ -192,10 +213,18 @@ it('版本列表读取失败仍可预览当前版本，重试恢复历史版本'
     return {};
   });
   mount(mock);
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   failed = false;
   fireEvent.click(screen.getByRole('button', { name: '重试版本列表' }));
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   await select('2');
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
@@ -223,10 +252,15 @@ it('包预览失败不保留旧安装入口，重试读取同一版本', async (
   });
   mount(mock);
   await screen.findByRole('alert');
-  expect(screen.queryByRole('button', { name: /^安\s*装$/ })).toBeNull();
+  expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(true);
   failed = false;
-  fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
-  fireEvent.click(await screen.findByRole('button', { name: /^安\s*装$/ }));
+  fireEvent.click(document.querySelector('[data-hub-retry]')!);
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
+  fireEvent.click(document.querySelector('[data-hub-install]')!);
   await waitFor(() =>
     expect(mock).toHaveBeenCalledWith(
       'skill.hub.install',
@@ -251,7 +285,11 @@ it('长说明与代码块位于可收缩容器，元数据不进入 Markdown 标
     };
   });
   mount(mock);
-  await screen.findByRole('button', { name: /^安\s*装$/ });
+  await waitFor(() =>
+    expect((document.querySelector('[data-hub-install]') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   const detail = document.querySelector('.skill-hub-detail')!;
   expect(detail.querySelector('article')).not.toBeNull();
   expect(detail.querySelector('.markdown-flow h2')).toBeNull();

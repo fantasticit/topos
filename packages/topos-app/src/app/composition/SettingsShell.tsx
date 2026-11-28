@@ -178,6 +178,7 @@ export function SettingsShell(props: SettingsShellProps) {
                     aria-current={props.tab === item.key ? 'page' : undefined}
                     data-settings-pane={item.key}
                     data-active={String(props.tab === item.key || current?.parent === item.key)}
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={() =>
                       guarded(() => navigate(item.key, settingsSearchSection(item.key, query)))
                     }

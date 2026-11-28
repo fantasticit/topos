@@ -196,7 +196,7 @@ export function HubCatalog(props: {
           value={sort}
           onChange={setSort}
           options={[
-            { value: 'downloads', label: '下载量' },
+            { value: 'downloads', label: '按下载量排序' },
             { value: 'updated', label: '最近更新' },
           ]}
         />
@@ -285,13 +285,11 @@ export function HubCatalog(props: {
                       {item.summary || '打开说明，阅读技能内容与附带文件。'}
                     </span>
                     <span className="skill-resource-meta">
-                      {item.owner ? <span>{item.owner}</span> : null}
+                      {item.publisherName ? <span>{item.publisherName}</span> : null}
                       {item.downloads === undefined ? null : (
                         <span>{item.downloads.toLocaleString()} 次下载</span>
                       )}
-                      {item.installs === undefined ? null : (
-                        <span>{item.installs.toLocaleString()} 次安装</span>
-                      )}
+                      {!item.installs ? null : <span>{item.installs.toLocaleString()} 次安装</span>}
                       {item.version ? <span>{item.version}</span> : null}
                       <span className="skill-hub-read-action">
                         {installationLabel(item, local)} →
@@ -332,6 +330,10 @@ export function HubCatalog(props: {
           scope={scope}
           workspaceId={workspaceId}
           installed={receipt(selected)}
+          onRefreshCatalog={() => {
+            setSelected(undefined);
+            setRetry((n) => n + 1);
+          }}
           onClose={() => setSelected(undefined)}
           onChanged={() => {
             setSelected(undefined);

@@ -370,3 +370,35 @@ it('连接身份变化不显示旧连接缓存，旧请求也不能回填', asyn
   expect(view.container.querySelector('[data-sidebar-item]')).toBeNull();
   expect(view.container.querySelector('[data-sidebar-placeholder]')).not.toBeNull();
 });
+
+it('离开对话路由后清除当前条目标记，返回时按会话身份恢复', async () => {
+  const bridge = {
+    call: vi.fn(async () => ({
+      items: [{ key: 'route-row', title: '条目', input: {}, sessionId: 'session-a' }],
+      actions: [],
+    })),
+  } as unknown as HostBridge;
+  const content = (activeRoute: string) => (
+    <SidebarSectionsProvider
+      catalog={catalog}
+      bridge={bridge}
+      workspaceId="route-scope"
+      sessionId="session-a"
+      activeRoute={activeRoute}
+      onOpen={() => undefined}
+    >
+      <Harness />
+    </SidebarSectionsProvider>
+  );
+  const view = render(content('transcript'));
+  await waitFor(() =>
+    expect(view.container.querySelector('[data-sidebar-item]')?.getAttribute('aria-current')).toBe(
+      'page',
+    ),
+  );
+  const node = view.container.querySelector('[data-sidebar-item]');
+  view.rerender(content('plugins'));
+  expect(node?.getAttribute('aria-current')).toBeNull();
+  view.rerender(content('transcript'));
+  expect(node?.getAttribute('aria-current')).toBe('page');
+});

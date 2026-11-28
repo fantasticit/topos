@@ -55,7 +55,7 @@ export function WallpaperVisibility(props: {
         <Slider
           aria-label="壁纸可见度"
           min={0}
-          max={limit}
+          max={100}
           tooltip={{ open: false }}
           value={Math.min(draft ?? stored, limit)}
           onChange={(value) => setDraft(Math.min(value, limit))}

@@ -40,6 +40,7 @@ export function SidebarSectionsProvider(props: {
   bridge: HostBridge | undefined;
   workspaceId: string;
   sessionId?: string | null | undefined;
+  activeRoute?: string | undefined;
   onOpen: (id: string) => void;
   onOpenSession?: ((sessionId: string) => Promise<void>) | undefined;
   children: ReactNode;
@@ -73,8 +74,8 @@ export function SidebarSectionsProvider(props: {
                   surface={surface}
                   bridge={props.bridge}
                   workspaceId={scope}
-                  selected={selection}
-                  sessionId={props.sessionId}
+                  selected={props.activeRoute === surface.id ? selection : null}
+                  sessionId={props.activeRoute === 'transcript' ? props.sessionId : null}
                   onOpenSession={props.onOpenSession}
                   onOpen={(input) => {
                     const next = {
@@ -106,6 +107,7 @@ function SidebarSection(props: {
   workspaceId: string;
   selected: Selection | null;
   sessionId?: string | null | undefined;
+  activeRoute?: string | undefined;
   onOpen: (input: Readonly<Record<string, unknown>>) => void;
   onOpenSession?: ((sessionId: string) => Promise<void>) | undefined;
 }) {

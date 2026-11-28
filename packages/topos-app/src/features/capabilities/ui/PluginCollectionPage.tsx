@@ -159,11 +159,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             { id: 'local-catalog', label: '本地插件' },
             {
               id: 'market',
-              label: (
-                <>
-                  插件市场 <span className={styles.shortStatus}>未连接</span>
-                </>
-              ),
+              label: '插件市场（尚未提供）',
             },
             ...(tab === 'drafts' ? [{ id: 'drafts', label: '发布草稿' }] : []),
           ],

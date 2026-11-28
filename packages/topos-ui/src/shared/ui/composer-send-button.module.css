@@ -38,3 +38,9 @@
   width: 32px;
   height: 32px;
 }
+
+.send:global(.ant-btn)[aria-disabled='true'] {
+  color: var(--text-readable-secondary);
+  background: var(--surface-row-hover);
+  box-shadow: none;
+}

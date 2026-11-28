@@ -13,6 +13,7 @@
   --wallpaper-card-filter: none;
   --surface-border: hsl(var(--border));
   --surface-divider: rgb(0 0 0 / 0.08);
+  --surface-brand: hsl(0 0% 100%);
   --overlay-mask: rgb(0 0 0 / 0.1);
   --overlay-filter: blur(24px);
   --wallpaper-card-border: var(--surface-border);
@@ -35,10 +36,10 @@
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-page: transparent;
-  --surface-card: rgb(255 255 255 / 0.04);
-  --surface-control: rgb(255 255 255 / 0.08);
+  --surface-card: rgb(255 255 255 / 0.55);
+  --surface-control: rgb(255 255 255 / 0.55);
   --surface-row-hover: rgb(0 0 0 / 0.04);
-  --surface-row-selected: rgb(0 0 0 / 0.08);
+  --surface-row-selected: rgb(0 0 0 / 0.14);
   --surface-border: rgb(0 0 0 / 0.1);
   --border-subtle: var(--surface-border);
   --surface-overlay: hsl(var(--background) / 0.98);
@@ -155,4 +156,27 @@ html[data-bg-image='on'] :is(.ant-input, .ant-select-selection-item, .ant-btn-de
 html:root[data-reduced-transparency] {
   --surface-overlay: hsl(var(--background));
   --overlay-filter: none;
+}
+
+/* 抽屉与弹窗共用浮层角色；兼容组件库的两种内容节点。 */
+:root :is(.ant-drawer-content, .ant-drawer-container) {
+  background: var(--surface-overlay);
+}
+:root .ant-drawer-body {
+  background: transparent;
+}
+:root .ant-drawer-header {
+  align-items: flex-start;
+}
+:root .ant-drawer-header-title {
+  align-items: flex-start;
+}
+:root .ant-drawer-title {
+  flex: 1;
+}
+:root .ant-drawer-close {
+  margin: 0 0 0 16px;
+}
+:root .ant-slider-rail {
+  background: var(--surface-border);
 }

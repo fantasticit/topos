@@ -192,7 +192,7 @@
 .skill-hub-drawer .ant-drawer-footer {
   flex: none;
   min-width: 0;
-  background: var(--surface-card);
+  background: transparent;
 }
 .skill-hub-heading {
   display: grid;
@@ -237,4 +237,17 @@
 }
 .skill-hub-files li > span:last-child {
   flex: none;
+}
+
+.skill-hub-drawer :is(.ant-drawer-container, .ant-drawer-content) {
+  background: var(--surface-overlay);
+}
+.skill-hub-drawer .ant-drawer-body {
+  background: transparent;
+}
+.skill-hub-footer > .skill-hub-row-actions {
+  justify-content: flex-end;
+}
+.skill-hub-drawer .ant-drawer-header-title {
+  align-items: flex-start;
 }

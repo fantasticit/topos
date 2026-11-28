@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChartLine, FileText, Sparkles, Timer } from '@topos/ui/icons.js';
+import { BookOpen, ChartLine, FileText, Sparkles, Timer, ArrowRight } from '@topos/ui/icons.js';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { CollectionSearch } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { AUTOMATION_TEMPLATES, type AutomationTemplate } from '../model/automation-templates.js';
@@ -37,6 +37,7 @@ export function AutomationTemplatePage(props: {
     >
       <header className={styles.header}>
         <BackButton onClick={props.onBack}>返回自动化</BackButton>
+        <Timer size={18} strokeWidth={1.75} />
         <h1 tabIndex={-1} ref={heading}>
           任务模板
         </h1>
@@ -75,6 +76,9 @@ export function AutomationTemplatePage(props: {
                       <span className={styles.schedule}>
                         <Timer size={10} strokeWidth={1.8} />
                         {scheduleOf(item)}
+                      </span>
+                      <span className={styles.useTemplate}>
+                        使用模板 <ArrowRight size={14} />
                       </span>
                     </button>
                   );
