@@ -224,10 +224,19 @@ it('会话卡片准备目标后经统一导航进入会话，失败可重试且�
       </SidebarSectionsProvider>
     );
   }
-  const view = render(<NavigationHarness />);
+  const { NavigationGuardProvider, NavigationGuardDialog } =
+    await import('@/shared/ui/NavigationGuard.js');
+  const view = render(
+    <NavigationGuardProvider>
+      <NavigationHarness />
+      <NavigationGuardDialog />
+    </NavigationGuardProvider>,
+  );
   await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
   fireEvent.click(view.container.querySelector('[data-sidebar-item]')!);
   await view.findByRole('alert');
+  expect(view.queryByRole('dialog')).toBeNull();
+  expect(view.container.querySelector('[data-sidebar-item]')).toBeNull();
   expect(view.container.querySelector('[data-view]')?.getAttribute('data-view')).toBe('launchpad');
   fail = false;
   fireEvent.click(view.getByRole('alert').querySelector('button')!);

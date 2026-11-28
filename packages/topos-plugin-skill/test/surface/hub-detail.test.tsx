@@ -233,3 +233,26 @@ it('包预览失败不保留旧安装入口，重试读取同一版本', async (
     ),
   );
 });
+
+it('长说明与代码块位于可收缩容器，元数据不进入 Markdown 标题', async () => {
+  const mock = vi.fn(async (method: string) => {
+    if (method === 'skill.hub.detail') {
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['1'] };
+    }
+    return {
+      ...preview('1'),
+      body: `---\nname: guide\ndescription: "${'long'.repeat(
+        120,
+      )}"\nversion: "1"\n---\n# Guide\n\n\`\`\`sh\n${'command'.repeat(120)}\n\`\`\``,
+    };
+  });
+  mount(mock);
+  await screen.findByRole('button', { name: '确认安装' });
+  const detail = document.querySelector('.skill-hub-detail')!;
+  expect(detail.querySelector('dl')).not.toBeNull();
+  expect(detail.querySelector('.markdown-flow h2')).toBeNull();
+  expect(detail.querySelector('pre')).not.toBeNull();
+});

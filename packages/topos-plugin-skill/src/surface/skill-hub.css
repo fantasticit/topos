@@ -104,3 +104,51 @@
     gap: 4px;
   }
 }
+
+/* 每一层网格都允许收缩，代码的滚动只发生在代码块内部。 */
+.skill-hub-detail > *,
+.skill-hub-detail label,
+.skill-hub-preview,
+.skill-hub-preview .markdown-flow,
+.skill-hub-preview .markdown-flow > *,
+.skill-hub-metadata dd {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.skill-hub-detail .ant-select {
+  width: 100%;
+  min-width: 0;
+}
+.skill-hub-preview pre {
+  min-width: 0;
+  overflow-x: auto;
+}
+.skill-hub-preview pre code {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.skill-hub-metadata {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+}
+.skill-hub-metadata dd {
+  margin: 0;
+}
+.skill-hub-drawer .ant-drawer-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill-hub-toolbar .ant-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.skill-hub-toolbar .ant-select {
+  max-width: 100%;
+}
+.skill-hub-preview .markdown-flow :is(div, table) {
+  min-width: 0;
+  max-width: 100%;
+}

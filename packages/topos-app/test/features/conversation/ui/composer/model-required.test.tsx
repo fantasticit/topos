@@ -41,6 +41,16 @@ it('无模型时保留草稿和配置入口，配置后正常发送', async () =
   const view = render(<ComposerDock {...props} models={[]} currentModelId={null} />);
   const editor = view.container.querySelector<HTMLElement>('[data-composer-input]')!;
   await userEvent.setup().type(editor, '待配置后发送');
+  view.rerender(
+    <ComposerDock
+      {...props}
+      state={{ ...props.state, currentSessionId: 's2' }}
+      models={[]}
+      currentModelId={null}
+    />,
+  );
+  expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
+  view.rerender(<ComposerDock {...props} models={[]} currentModelId={null} />);
   fireEvent.submit(view.container.querySelector('form[data-composer]')!);
   expect(send).not.toHaveBeenCalled();
   expect((view.container.querySelector('input[name="text"]') as HTMLInputElement).value).toBe(

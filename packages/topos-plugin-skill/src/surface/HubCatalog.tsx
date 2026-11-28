@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Select, Spin } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Segmented, Select, Spin } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubFailure, HubPage, HubSkill } from '../hub-types.js';
 import type { HubInstallReceipt } from '../hub-install.js';
@@ -25,14 +25,24 @@ export function HubCatalog(props: {
   const [groups, setGroups] = useState<readonly Group[]>([]);
   const [installed, setInstalled] = useState<readonly HubInstallReceipt[]>([]);
   const filter = props.sourceFilter;
-  const setFilter = props.onSourceFilter;
+  const setFilter = (value: string) => {
+    setCategorySelection('all');
+    props.onSourceFilter(value);
+  };
   const [managing, setManaging] = useState(false);
   const [selected, setSelected] = useState<HubSkill>();
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const { call, query, scope, workspaceId } = props;
-  const [categoryBySource, setCategoryBySource] = useState<Record<string, string>>({});
+  const [categorySelection, setCategorySelection] = useState('all');
+  const categoryBySource = useMemo<Record<string, string>>(
+    () =>
+      categorySelection === 'all'
+        ? {}
+        : Object.fromEntries([JSON.parse(categorySelection) as [string, string]]),
+    [categorySelection],
+  );
   const [sort, setSort] = useState('downloads');
   const categoryKey = JSON.stringify(categoryBySource);
   const requestKey = JSON.stringify([query, sort, categoryKey, scope, workspaceId, retry]);
@@ -133,12 +143,12 @@ export function HubCatalog(props: {
   return (
     <section className="skill-hub-catalog" aria-label="在线技能源">
       <div className="skill-hub-toolbar">
-        <Select
+        <Segmented
           aria-label="筛选技能源"
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: '全部来源' },
+            { value: 'all', label: '全部' },
             ...(props.hasLocalCatalog || filter === 'local-catalog'
               ? [{ value: 'local-catalog', label: '随附和已导入' }]
               : []),
@@ -146,6 +156,22 @@ export function HubCatalog(props: {
               value: source.id,
               label: source.name,
             })),
+          ]}
+        />
+        <Select
+          aria-label="技能分类"
+          value={categorySelection}
+          onChange={setCategorySelection}
+          options={[
+            { value: 'all', label: '全部分类' },
+            ...groups
+              .filter((group) => filter === 'all' || group.source.id === filter)
+              .flatMap((group) =>
+                (group.categories ?? []).map((one) => ({
+                  value: JSON.stringify([group.source.id, one.id]),
+                  label: filter === 'all' ? `${group.source.name} · ${one.label}` : one.label,
+                })),
+              ),
           ]}
         />
         <Select
@@ -177,21 +203,14 @@ export function HubCatalog(props: {
         <p role="status">所选来源已停用。请在“管理来源”中启用后重试。</p>
       ) : null}
       {groups
-        .filter((group) => filter === 'all' || group.source.id === filter)
+        .filter(
+          (group) =>
+            (filter === 'all' || group.source.id === filter) &&
+            (categorySelection === 'all' || categoryBySource[group.source.id] !== undefined),
+        )
         .map((group) => (
           <section key={group.source.id} className="skill-hub-group" aria-label={group.source.name}>
             <h3>{group.source.name}</h3>
-            <Select
-              aria-label={`${group.source.name}分类`}
-              value={categoryBySource[group.source.id] ?? 'all'}
-              onChange={(value) =>
-                setCategoryBySource((current) => ({ ...current, [group.source.id]: value }))
-              }
-              options={[
-                { value: 'all', label: '全部分类' },
-                ...(group.categories ?? []).map((one) => ({ value: one.id, label: one.label })),
-              ]}
-            />
             {group.categoryError ? <small>来源分类暂时不可用，可继续浏览或重试。</small> : null}
             {group.error ? (
               <Alert

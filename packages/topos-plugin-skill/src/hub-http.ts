@@ -1,5 +1,5 @@
 import { ControlError } from '@topos/core/plugin-control';
-import type { PluginControlContext } from '@topos/plugin-node-api';
+import type { PluginNetworkRequest, PluginControlContext } from '@topos/plugin-node-api';
 import type { HubFailure, HubSource } from './hub-types.js';
 
 export function hubFailure(error: unknown): HubFailure {
@@ -69,7 +69,7 @@ export function hubHttp(context: PluginControlContext, source: HubSource) {
         '来源凭证已不存在。请在管理来源中重新保存凭证，或清除凭证配置后以匿名方式重试。',
       );
     }
-    const response = await context.network.fetch({
+    const response = await fetchHub(context, {
       url: url.href,
       maxBytes: maximum,
       timeoutMs: 20_000,
@@ -111,4 +111,23 @@ export function hubHttp(context: PluginControlContext, source: HubSource) {
       }
     },
   };
+}
+
+async function fetchHub(context: PluginControlContext, request: PluginNetworkRequest) {
+  try {
+    return await context.network!.fetch(request);
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (
+      context.signal?.aborted ||
+      [
+        'NETWORK_AUTHORIZATION_REQUIRED',
+        'NETWORK_UNDECLARED',
+        'NETWORK_GRANT_UNAVAILABLE',
+      ].includes(code ?? '')
+    ) {
+      throw error;
+    }
+    throw new ControlError('HUB_UNREACHABLE', '来源不可达。请检查网络连接与来源地址后重试。');
+  }
 }

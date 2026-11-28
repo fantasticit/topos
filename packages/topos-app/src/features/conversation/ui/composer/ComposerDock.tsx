@@ -238,6 +238,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               )}
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               key={composerKey}
+              draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
               {...lockProps(props.holder?.gate)}
               workspaceId={state.workspaceId}

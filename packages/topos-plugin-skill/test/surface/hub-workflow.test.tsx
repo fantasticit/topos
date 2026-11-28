@@ -194,3 +194,54 @@ it('新增来源必须取得平台授权，取消授权不保存来源', async (
     await rm(home, { recursive: true, force: true });
   }
 });
+
+it('页面来源分段配合唯一分类筛选，不把某来源分类发送到其他来源', async () => {
+  const { useState } = await import('react');
+  const sources = ['a', 'b'].map((id) => ({
+    id,
+    name: `来源 ${id}`,
+    kind: 'clawhub-compatible',
+    baseUrl: 'https://localhost',
+    enabled: true,
+  }));
+  const mock = vi.fn(async (method: string) => {
+    if (method === 'skill.hub.sources') {
+      return { sources };
+    }
+    if (method === 'skill.hub.categories') {
+      return { categories: [{ id: 'research', label: '研究' }] };
+    }
+    return { items: [], next: null };
+  });
+  function Catalog() {
+    const [source, setSource] = useState('all');
+    return (
+      <HubCatalog
+        sourceFilter={source}
+        onSourceFilter={setSource}
+        call={mock as LibraryCall}
+        client={{ call: vi.fn() } as unknown as PluginSurfaceClient}
+        query=""
+        scope="user"
+        workspaceId="w1"
+        onChanged={vi.fn()}
+      />
+    );
+  }
+  render(<Catalog />);
+  fireEvent.click(await screen.findByRole('radio', { name: '来源 a' }));
+  const category = screen.getByRole('combobox', { name: '技能分类' });
+  expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  fireEvent.mouseDown(category);
+  fireEvent.click(await screen.findByText('研究', { selector: '.ant-select-item-option-content' }));
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith(
+      'skill.hub.list',
+      expect.objectContaining({ sourceId: 'a', category: 'research' }),
+    ),
+  );
+  expect(mock).not.toHaveBeenCalledWith(
+    'skill.hub.list',
+    expect.objectContaining({ sourceId: 'b', category: 'research' }),
+  );
+});

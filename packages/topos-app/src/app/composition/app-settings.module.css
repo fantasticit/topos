@@ -1,8 +1,4 @@
 .shell {
-  --wallpaper-card-fill: hsl(var(--card));
-  --settings-page-surface: hsl(var(--background));
-  --settings-card-surface: hsl(var(--card));
-  --surface-content: hsl(var(--card));
   --settings-inline-inset: 44px;
   --settings-track-width: 920px;
   position: fixed;
@@ -36,7 +32,7 @@
   flex: none;
   min-height: 0;
   border-inline-end: 0;
-  background: var(--settings-page-surface);
+  background: var(--settings-sidebar-fill, var(--settings-page-surface));
 }
 .topbar {
   display: flex;
@@ -208,9 +204,6 @@
 
 /* 设置工作面覆盖旧应用栏，交通灯仍由原生窗口承载。 */
 :global(html[data-platform='macos'][data-titlebar='overlay']) .shell {
-  --settings-page-surface: hsl(var(--background));
-  --settings-card-surface: hsl(var(--card));
-  --surface-content: hsl(var(--card));
   inset: 0;
 }
 .content {
@@ -261,9 +254,6 @@
 }
 @media (max-width: 640px) {
   .shell {
-    --settings-page-surface: hsl(var(--background));
-    --settings-card-surface: hsl(var(--card));
-    --surface-content: hsl(var(--card));
     --settings-inline-inset: 16px;
   }
 }

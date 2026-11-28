@@ -1,0 +1,16 @@
+[
+  {
+    "scheme": "light",
+    "alpha": 0.88,
+    "samples": 4913,
+    "body": 12.886,
+    "secondary": 5.863
+  },
+  {
+    "scheme": "dark",
+    "alpha": 0.84,
+    "samples": 4913,
+    "body": 7.312,
+    "secondary": 5.861
+  }
+]

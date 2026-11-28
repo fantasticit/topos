@@ -11,6 +11,7 @@
   align-items: center;
   min-width: 0;
   order: -1;
+  max-width: 100%;
 }
 .primary,
 .toolbar > :global(.ant-btn-primary),

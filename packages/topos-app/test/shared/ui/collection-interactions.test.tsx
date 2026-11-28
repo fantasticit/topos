@@ -1,6 +1,7 @@
 import { BackHeading } from '@topos/ui/shared/ui/BackButton.js';
 import { CollectionSearchHost } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { useState } from 'react';
+import userEvent from '@testing-library/user-event';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { CollectionShell } from '@topos/ui/v6.js';
@@ -30,7 +31,7 @@ function Fixture() {
     </CollectionShell>
   );
 }
-it('展开搜索聚焦，组合输入不退出，Esc先清除再收起并归还焦点', () => {
+it('展开搜索聚焦，组合输入与重复按键不退出，Esc清空并收起归还焦点', () => {
   render(<Fixture />);
   const trigger = screen.getByRole('button', { name: '搜索资源' });
   expect(screen.queryByRole('searchbox')).toBeNull();
@@ -40,8 +41,6 @@ it('展开搜索聚焦，组合输入不退出，Esc先清除再收起并归还�
   fireEvent.change(search, { target: { value: 'fixture-query' } });
   fireEvent.keyDown(search, { key: 'Escape', isComposing: true });
   expect(search).toHaveProperty('value', 'fixture-query');
-  fireEvent.keyDown(search, { key: 'Escape' });
-  expect(search).toHaveProperty('value', '');
   fireEvent.keyDown(search, { key: 'Escape', repeat: true });
   expect(screen.queryByRole('searchbox')).not.toBeNull();
   fireEvent.keyDown(search, { key: 'Escape' });
@@ -92,4 +91,37 @@ it('大标题只让箭头响应返回和键盘聚焦，标题保持独立', () =
   expect(document.activeElement).toBe(button);
   fireEvent.click(button);
   expect(returned).toBe(1);
+});
+
+it('关闭按钮在空值也可用，清空查询并收起，放大镜可再次切换', async () => {
+  const user = userEvent.setup();
+  render(<Fixture />);
+  const trigger = screen.getByRole('button', { name: '搜索资源' });
+  await user.click(trigger);
+  await user.click(screen.getByRole('button', { name: '关闭搜索' }));
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  await user.click(trigger);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'query' } });
+  await user.click(screen.getByRole('button', { name: '清除并关闭搜索' }));
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  await user.click(trigger);
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', '');
+  await user.click(trigger);
+  expect(screen.queryByRole('searchbox')).toBeNull();
+});
+it('组外失焦时空值收起，有查询保持展开，组内切换焦点不关闭', () => {
+  render(<Fixture />);
+  fireEvent.click(screen.getByRole('button', { name: '搜索资源' }));
+  fireEvent.blur(screen.getByRole('searchbox'), {
+    relatedTarget: screen.getByRole('button', { name: '打开条目' }),
+  });
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '搜索资源' }));
+  const search = screen.getByRole('searchbox');
+  fireEvent.blur(search, { relatedTarget: screen.getByRole('button', { name: '关闭搜索' }) });
+  expect(screen.queryByRole('searchbox')).not.toBeNull();
+  fireEvent.change(search, { target: { value: 'query' } });
+  fireEvent.blur(search, { relatedTarget: screen.getByRole('button', { name: '打开条目' }) });
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', 'query');
 });

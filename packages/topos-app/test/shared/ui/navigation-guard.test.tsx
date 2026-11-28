@@ -93,3 +93,34 @@ it('确认期间出现新输入或组合输入，旧确认不能放行', async (
     ).disabled,
   ).toBe(true);
 });
+
+it('空输入不确认，有可保留草稿则确认后保留内容并完成导航', async () => {
+  const navigate = vi.fn();
+  function Draft() {
+    const [text, setText] = useState('');
+    const request = useNavigationGuard();
+    useWindowDraft(text, 0, { active: () => true, preserve: () => undefined });
+    return (
+      <>
+        <input value={text} onChange={(event) => setText(event.target.value)} />
+        <button onClick={() => void request(navigate)}>目标</button>
+      </>
+    );
+  }
+  render(
+    <NavigationGuardProvider>
+      <Draft />
+      <NavigationGuardDialog />
+    </NavigationGuardProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '目标' }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '保留内容' } });
+  fireEvent.click(screen.getByRole('button', { name: '目标' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: '保留草稿并离开' }),
+  );
+  await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2));
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('保留内容');
+});

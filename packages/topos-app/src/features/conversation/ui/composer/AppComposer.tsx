@@ -5,6 +5,7 @@ import { composerModelGate } from './composer-model-readiness.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
+import { useComposerDraft } from './use-composer-draft.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
@@ -309,6 +310,7 @@ export function AppComposer(props: {
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
   modelReady?: boolean | undefined;
+  draftKey?: string;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -413,14 +415,16 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const toolbarRef = useComposerToolbarFit();
-  const [draft, setDraft] = useState('');
-  const [attachments, setAttachments] = useState<readonly Mention[]>([]);
+  const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
-  const restoreAttachments = useCallback((text: string) => {
-    const restored = splitDraftAttachments(text);
-    setAttachments(restored.attachments);
-    return restored.body;
-  }, []);
+  const restoreAttachments = useCallback(
+    (text: string) => {
+      const restored = splitDraftAttachments(text);
+      setAttachments(restored.attachments);
+      return restored.body;
+    },
+    [setAttachments],
+  );
   const addAttachment = (mention: Mention) => {
     setAttachments((current) =>
       current.some(({ id }) => id === mention.id) ? current : [...current, mention],
@@ -459,18 +463,24 @@ export function AppComposer(props: {
   const [attachRefusal, setAttachRefusal] = useState('');
   const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
   const { uploads, track: trackUpload } = useAttachmentUploads();
-  useWindowDraft(draftWithAttachments, uploads.length, {
-    focus: () => editorRef.current?.focus(),
-    active: () => formRef.current !== null && formRef.current.closest('[hidden]') === null,
-    discard: () => {
-      if (!editorRef.current) {
-        throw new Error('编辑器尚未就绪，请返回编辑后重试。');
-      }
-      editorRef.current.setText('', true);
-      setDraft('');
-      setAttachments([]);
+  useWindowDraft(
+    draftWithAttachments,
+    uploads.length,
+    {
+      preserve: preserveDraft(props.draftKey),
+      focus: () => editorRef.current?.focus(),
+      active: () => formRef.current !== null && formRef.current.closest('[hidden]') === null,
+      discard: () => {
+        if (!editorRef.current) {
+          throw new Error('编辑器尚未就绪，请返回编辑后重试。');
+        }
+        editorRef.current.setText('', true);
+        setDraft('');
+        setAttachments([]);
+      },
     },
-  });
+    draftCheckpoint(props.draftKey),
+  );
   const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);
@@ -1281,4 +1291,11 @@ function useRecipientReport(
     // 只随键变：同一位收件人在每次按键时不重报。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+}
+
+function preserveDraft(key: string | undefined) {
+  return key === undefined ? undefined : () => undefined;
+}
+function draftCheckpoint(key: string | undefined) {
+  return key === undefined ? undefined : `composer:${key}`;
 }

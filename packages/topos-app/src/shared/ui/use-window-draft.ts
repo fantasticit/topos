@@ -6,8 +6,10 @@ export function useWindowDraft(
   text: string | boolean,
   pendingWrites: number,
   navigation?: NavigationEditOwner,
+  checkpointId?: string,
 ) {
-  const id = useId();
+  const generatedId = useId();
+  const id = checkpointId ?? generatedId;
   const owner = useRef(navigation);
   owner.current = navigation;
   const stamp = useRef({ text, revision: 0 });
@@ -17,6 +19,9 @@ export function useWindowDraft(
   const revision = stamp.current.revision;
   const proxy = useRef<NavigationEditOwner>({
     active: () => owner.current?.active() === true,
+    get preserve() {
+      return owner.current?.preserve;
+    },
     get discard() {
       return owner.current?.discard;
     },

@@ -21,6 +21,7 @@ interface Pending {
   action: Action;
   revision: number;
   settle: (accepted: boolean) => void;
+  reject: (reason: unknown) => void;
 }
 interface Guard {
   request(action: Action): Promise<boolean>;
@@ -45,7 +46,7 @@ const Context = createContext<Guard>({
 const subscribe = (listener: () => void) => windowEdits.subscribe(listener);
 const snapshot = () => windowEdits.read().revision;
 
-/** 导航只请求 owner 丢弃；正文和附件不进入平台检查点。 */
+/** 导航由正文 owner 决定保留或丢弃；检查点只记录编辑事实。 */
 export function NavigationGuardProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
@@ -75,9 +76,6 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
       try {
         await action();
         return true;
-      } catch {
-        setError('导航未能完成，请返回编辑后重试。');
-        return false;
       } finally {
         windowEdits.update(operationId, false, 0);
         windowEdits.remove(operationId);
@@ -98,8 +96,8 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
         return execute(action);
       }
       setError('');
-      return new Promise<boolean>((settle) => {
-        const next = { action, revision: state.revision, settle };
+      return new Promise<boolean>((settle, reject) => {
+        const next = { action, revision: state.revision, settle, reject };
         pendingRef.current = next;
         setPending(next);
       });
@@ -118,22 +116,23 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
       return;
     }
     let discarded = false;
+    const preserve = windowEdits.navigationState().canPreserve;
     try {
       flushSync(() => {
-        discarded = windowEdits.discardNavigation(current.revision);
+        discarded = windowEdits.discardNavigation(current.revision, preserve);
       });
     } catch {
       setError('内容暂不可丢弃，请返回编辑后重试。');
       return;
     }
-    if (!discarded || windowEdits.navigationState().dirty) {
+    if (!discarded || (!preserve && windowEdits.navigationState().dirty)) {
       setError('内容已变化或仍有未完成的操作，请返回编辑后重新离开。');
       return;
     }
     pendingRef.current = null;
     setPending(null);
     setError('');
-    void execute(current.action).then(current.settle);
+    void execute(current.action).then(current.settle, current.reject);
   };
   useEffect(
     () => () => {
@@ -173,26 +172,35 @@ export function NavigationGuardDialog() {
     >
       <div ref={content}>
         {guard.pending ? (
-          <p>当前有未发送的内容。仍要离开将丢弃这些输入，已发送内容和运行中的任务不受影响。</p>
+          <p>
+            {state.canPreserve
+              ? '当前有未发送的内容。离开后将按会话保留草稿，可返回继续编辑。'
+              : '当前有未保存的编辑。离开将丢弃这些输入，已保存内容不受影响。'}
+          </p>
         ) : null}
         {guard.error ? <p role="alert">{guard.error}</p> : null}
         {state.composing || state.pendingWrites > 0 ? (
           <p role="status">请先完成当前输入或写入，再重新发起离开。</p>
         ) : null}
-        {!state.canDiscard ? <p role="status">当前内容不支持直接丢弃，请返回原位置处理。</p> : null}
+        {!state.canDiscard && !state.canPreserve ? (
+          <p role="status">当前内容不支持直接丢弃，请返回原位置处理。</p>
+        ) : null}
         <Space>
           <BackButton disabled={guard.busy} onClick={guard.cancel}>
             返回编辑
           </BackButton>
           {guard.pending ? (
             <ActionButton
-              danger
+              danger={!state.canPreserve}
               disabled={
-                guard.busy || state.composing || state.pendingWrites > 0 || !state.canDiscard
+                guard.busy ||
+                state.composing ||
+                state.pendingWrites > 0 ||
+                (!state.canDiscard && !state.canPreserve)
               }
               onClick={guard.leave}
             >
-              仍要离开
+              {state.canPreserve ? '保留草稿并离开' : '仍要离开'}
             </ActionButton>
           ) : null}
         </Space>

@@ -13,6 +13,8 @@ export interface HubSkill {
   readonly name: string;
   readonly summary: string;
   readonly version?: string;
+  readonly createdAt?: number;
+  readonly updatedAt?: number;
   readonly downloads?: number;
   readonly installs?: number;
   readonly categories: readonly string[];

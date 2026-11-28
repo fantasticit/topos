@@ -7,7 +7,7 @@ function count(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 function objectOrEmpty(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? record(value) : {};
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? record(value) : {};
 }
 function categoriesOf(raw: Record<string, unknown>): readonly string[] {
   if (Array.isArray(raw.categories)) {
@@ -17,15 +17,20 @@ function categoriesOf(raw: Record<string, unknown>): readonly string[] {
   return category === undefined ? [] : [category];
 }
 function itemMetadata(raw: Record<string, unknown>) {
-  const stats = raw.stats === undefined ? raw : record(raw.stats);
+  const stats = raw.stats == null ? raw : objectOrEmpty(raw.stats);
   const version =
     text(objectOrEmpty(raw.latestVersion).version) ??
     text(objectOrEmpty(raw.tags).latest) ??
     text(raw.version);
-  const owner = text(raw.ownerHandle) ?? text(objectOrEmpty(raw.namespace).handle);
+  const owner =
+    text(raw.ownerHandle) ?? text(objectOrEmpty(raw.namespace).handle) ?? text(raw.ownerName);
   const downloads = count(stats.downloads);
   const installs = count(stats.installs);
+  const createdAt = count(raw.createdAt ?? raw.created_at);
+  const updatedAt = count(raw.updatedAt ?? raw.updated_at);
   return {
+    ...(createdAt === undefined ? {} : { createdAt }),
+    ...(updatedAt === undefined ? {} : { updatedAt }),
     ...(version === undefined ? {} : { version }),
     ...(owner === undefined ? {} : { owner }),
     ...(downloads === undefined ? {} : { downloads }),
@@ -42,7 +47,12 @@ export function hubItem(source: HubSource, value: unknown): HubSkill {
     sourceId: source.id,
     slug,
     name: text(raw.displayName) ?? text(raw.name) ?? slug,
-    summary: text(raw.summary) ?? text(raw.description_zh) ?? text(raw.description) ?? '',
+    summary:
+      text(raw.summary_zh) ??
+      text(raw.summary) ??
+      text(raw.description_zh) ??
+      text(raw.description) ??
+      '',
     ...itemMetadata(raw),
     categories: categoriesOf(raw),
   };
@@ -135,6 +145,7 @@ function tencent(context: PluginControlContext, source: HubSource): HubAdapter {
         ...record(raw.skill),
         latestVersion: raw.latestVersion,
         namespace: raw.namespace,
+        ownerHandle: text(objectOrEmpty(raw.owner).handle) ?? owner,
       });
     },
     versions: (slug, owner) => allVersions(http, slug, owner),
@@ -178,5 +189,29 @@ function clawhub(context: PluginControlContext, source: HubSource): HubAdapter {
   };
 }
 export function hubAdapter(context: PluginControlContext, source: HubSource): HubAdapter {
-  return source.kind === 'tencent-skillhub' ? tencent(context, source) : clawhub(context, source);
+  const adapter =
+    source.kind === 'tencent-skillhub' ? tencent(context, source) : clawhub(context, source);
+  const wrap =
+    <A extends unknown[], T>(operation: (...args: A) => Promise<T>) =>
+    async (...args: A): Promise<T> => {
+      try {
+        return await operation(...args);
+      } catch (error) {
+        if (error instanceof ControlError && error.code === 'HUB_RESPONSE_INVALID') {
+          const protocol = source.kind === 'tencent-skillhub' ? '腾讯 SkillHub' : 'ClawHub 兼容';
+          throw new ControlError(
+            'HUB_RESPONSE_INVALID',
+            `来源格式与${protocol}协议不兼容。请在“管理来源”中检查协议类型与地址，或联系来源维护者。`,
+          );
+        }
+        throw error;
+      }
+    };
+  return {
+    categories: wrap(adapter.categories),
+    list: wrap(adapter.list),
+    detail: wrap(adapter.detail),
+    versions: wrap(adapter.versions),
+    download: wrap(adapter.download),
+  };
 }

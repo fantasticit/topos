@@ -15,3 +15,7 @@
 ![R11c 深色初稿](../../assets/r11c/draft-dark.png)
 
 2026-11-28 实施前初稿；设计源 `../../assets/r11c/draft.py`。场景 automation、state-scheduled-new、模型供应商：无任务显示单一空态与创建按钮；创建入口始终可操作，连接缺失在弹窗中说明并允许刷新，模型缺失在编辑器内直达配置。左栏仅真实来源，空列表提供添加引导；辅助模型与收藏在独立模型偏好区域，不混入供应商身份。取消/返回不写配置，排序仍按真实修订提交。亮暗、窄窗、键盘与长名称需原生窗口复核。
+
+### 104共享搜索追加
+
+复用design.md「104共享搜索追加」的交互约定及[亮色](../../assets/hotfix-r16/search-light.png)/[暗色](../../assets/hotfix-r16/search-dark.png)实施前结构稿。五类集合由同一个CollectionSearch生效，查询仍由各集合owner持有，无新增业务接口。

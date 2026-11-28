@@ -10,7 +10,7 @@ interface PreviewReply {
   error?: HubFailure;
   previewId: string;
   body: string;
-  catalog: { name: string };
+  catalog: { name: string; description?: string; version?: string };
   files: { path: string; bytes: number }[];
 }
 export function HubDetail(props: {
@@ -95,7 +95,8 @@ export function HubDetail(props: {
       <Drawer
         open
         title={detail?.name ?? props.item.name}
-        size={760}
+        size="min(600px, 100vw)"
+        rootClassName="skill-hub-drawer"
         onClose={props.onClose}
         closable={!busy}
         mask={{ closable: !busy }}
@@ -108,7 +109,7 @@ export function HubDetail(props: {
           <p>
             请先阅读技能说明及附带文件，再确认安装。技能可能包含指令与脚本，安装过程不会执行包内程序。
           </p>
-          {detail?.summary ? <p>{detail.summary}</p> : null}
+          {!preview && detail?.summary ? <p>{detail.summary}</p> : null}
           <label>
             版本
             <Select
@@ -169,8 +170,16 @@ export function HubDetail(props: {
           {preview ? (
             <>
               <article className="skill-hub-preview">
+                <dl className="skill-hub-metadata">
+                  <dt>名称</dt>
+                  <dd>{preview.catalog.name}</dd>
+                  <dt>描述</dt>
+                  <dd>{preview.catalog.description ?? detail?.summary ?? props.item.summary}</dd>
+                  <dt>版本</dt>
+                  <dd>{selectedVersion}</dd>
+                </dl>
                 <SkillMarkdownBody
-                  text={preview.body}
+                  text={markdownWithoutHeader(preview.body)}
                   imagePolicy="text-only"
                   files={preview.files.map((one) => one.path)}
                 />
@@ -270,4 +279,13 @@ function installLabel(current: boolean, changed: boolean): string {
     return '已安装此版本';
   }
   return changed ? '确认更新' : '确认安装';
+}
+
+function markdownWithoutHeader(text: string): string {
+  const lines = text.split('\n');
+  if (lines[0]?.trim() !== '---') {
+    return text;
+  }
+  const end = lines.findIndex((line, index) => index > 0 && ['---', '...'].includes(line.trim()));
+  return end < 0 ? text : lines.slice(end + 1).join('\n');
 }

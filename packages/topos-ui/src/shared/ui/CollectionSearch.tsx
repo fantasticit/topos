@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Input, type InputRef } from 'antd';
-import { Search as MagnifyingGlass } from '../../icons.js';
+import { Search as MagnifyingGlass, X } from '../../icons.js';
 import { ActionButton } from './v6-controls.js';
 import styles from './collection-shell.module.css';
 
@@ -26,8 +26,27 @@ export function CollectionSearch(props: {
     }
   }, [expanded]);
   const visible = props.presentation !== 'expandable' || expanded || props.query !== '';
+  const close = () => {
+    if (props.query !== '') {
+      props.onQuery('');
+    }
+    setExpanded(false);
+    trigger.current?.focus();
+  };
   const content = (
-    <div className={styles.search} data-expanded={visible}>
+    <div
+      className={styles.search}
+      data-expanded={visible}
+      onBlur={(event) => {
+        if (
+          props.presentation === 'expandable' &&
+          props.query === '' &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setExpanded(false);
+        }
+      }}
+    >
       {props.presentation !== 'expandable' ? null : (
         <ActionButton
           ref={trigger}
@@ -38,39 +57,53 @@ export function CollectionSearch(props: {
           aria-controls={id}
           icon={<MagnifyingGlass size={17} />}
           onClick={() => {
-            setExpanded(true);
-            field.current?.focus();
+            if (visible) {
+              close();
+            } else {
+              setExpanded(true);
+            }
           }}
         />
       )}
-      <Input
-        ref={field}
-        id={id}
-        hidden={!visible}
-        aria-label={props.label}
-        type="search"
-        value={props.query}
-        prefix={props.presentation === 'expandable' ? undefined : <MagnifyingGlass size={16} />}
-        onChange={(event) => props.onQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (
-            props.presentation !== 'expandable' ||
-            event.key !== 'Escape' ||
-            event.nativeEvent.isComposing ||
-            event.repeat
-          ) {
-            return;
+      <div className={styles.searchField} hidden={!visible}>
+        <Input
+          ref={field}
+          id={id}
+          aria-label={props.label}
+          type="search"
+          value={props.query}
+          prefix={props.presentation === 'expandable' ? undefined : <MagnifyingGlass size={16} />}
+          suffix={
+            props.presentation === 'expandable' ? (
+              <button
+                type="button"
+                className={styles.searchClose}
+                aria-label={props.query ? '清除并关闭搜索' : '关闭搜索'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  close();
+                }}
+              >
+                <X size={14} />
+              </button>
+            ) : undefined
           }
-          event.stopPropagation();
-          event.preventDefault();
-          if (props.query !== '') {
-            props.onQuery('');
-          } else if (props.presentation === 'expandable') {
-            setExpanded(false);
-            trigger.current?.focus();
-          }
-        }}
-      />
+          onChange={(event) => props.onQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              props.presentation !== 'expandable' ||
+              event.key !== 'Escape' ||
+              event.nativeEvent.isComposing ||
+              event.repeat
+            ) {
+              return;
+            }
+            event.stopPropagation();
+            event.preventDefault();
+            close();
+          }}
+        />
+      </div>
     </div>
   );
   return host === null ? content : createPortal(content, host);

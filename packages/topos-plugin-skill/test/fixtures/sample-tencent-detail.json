@@ -1,0 +1,58 @@
+{
+  "contentZhAvailable": false,
+  "latestVersion": {
+    "changelog": "Initial release",
+    "createdAt": 1795833470684,
+    "version": "1.0.0"
+  },
+  "namespace": {
+    "canonicalName": "@user_ee83485e/corporate-income-tax-expert",
+    "displayName": "user_ee83485e",
+    "handle": "user_ee83485e",
+    "publicSlug": "corporate-income-tax-expert"
+  },
+  "owner": {
+    "displayName": "八方来财",
+    "handle": "user_ee83485e",
+    "image": null
+  },
+  "skill": {
+    "authorVerifiedHandle": null,
+    "category": "",
+    "claim_state": "unclaimed",
+    "claimable": false,
+    "claimed_user_handle": null,
+    "createdAt": 1795833470684,
+    "displayName": "企业所得税汇算清缴专家|税务申报助手",
+    "ext": null,
+    "githubAuthorLogin": null,
+    "hasOverview": false,
+    "iconUrl": "https://cloudcache.tencent-cloud.com/qcloud/ui/static/other_external_resource/a00e31c7-8d6a-4e65-84fc-16a177f95674.png",
+    "isAuthorVerified": false,
+    "isServiceized": false,
+    "labels": {},
+    "last_synced_at": null,
+    "overviewMd": "",
+    "slug": "corporate-income-tax-expert",
+    "source": "community",
+    "sourceUrl": null,
+    "stats": {
+      "comments": 0,
+      "downloads": 0,
+      "installs": 0,
+      "stars": 0,
+      "versions": 1
+    },
+    "subCategories": [],
+    "summary": "指导企业所得税年度汇算清缴，梳理收入确认、成本扣除、纳税调整项（业务招待费、广告费、福利费等）与税收优惠。当用户询问企业所得税、汇算清缴、纳税调整、税前扣除时使用。",
+    "summary_zh": "指导企业所得税年度汇算清缴，梳理收入确认、成本扣除、纳税调整项（业务招待费、广告费、福利费等）与税收优惠。当用户询问企业所得税、汇算清缴、纳税调整、税前扣除时使用。",
+    "tags": {
+      "latest": "1.0.0"
+    },
+    "updatedAt": 1795833628388,
+    "upstream_owner_login": null,
+    "upstream_url": null,
+    "verified": false
+  },
+  "slug": "corporate-income-tax-expert"
+}

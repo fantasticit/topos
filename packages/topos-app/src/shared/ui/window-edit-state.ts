@@ -1,6 +1,7 @@
 import type { SurfaceCheckpoint, SurfaceLifecycleParticipant } from '@topos/plugin-ui-api';
 export interface NavigationEditOwner {
   active(): boolean;
+  readonly preserve?: (() => void) | undefined;
   readonly discard?: (() => void) | undefined;
   readonly focus?: (() => void) | undefined;
 }
@@ -95,23 +96,30 @@ export class WindowEditState implements SurfaceLifecycleParticipant {
       dirty: entries.some((entry) => entry.dirty),
       composing: this.composing,
       pendingWrites: entries.reduce((sum, entry) => sum + entry.pendingWrites, 0),
+      canPreserve: entries.every(
+        (entry) => !entry.dirty || entry.navigation?.preserve !== undefined,
+      ),
       canDiscard: entries.every((entry) => !entry.dirty || entry.navigation?.discard !== undefined),
     };
   }
-  discardNavigation(revision: number) {
+  discardNavigation(revision: number, preserve = false) {
     const state = this.navigationState();
     if (
       revision !== state.revision ||
       state.composing ||
       state.pendingWrites > 0 ||
-      !state.canDiscard ||
+      !(preserve ? state.canPreserve : state.canDiscard) ||
       this.locked
     ) {
       return false;
     }
     for (const entry of this.entries.values()) {
       if (entry.dirty && entry.navigation?.active()) {
-        entry.navigation.discard?.();
+        if (preserve) {
+          entry.navigation.preserve?.();
+        } else {
+          entry.navigation.discard?.();
+        }
       }
     }
     return true;

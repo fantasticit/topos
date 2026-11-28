@@ -114,7 +114,7 @@ function SidebarSection(props: {
     title: string;
   }>();
   const [data, setData] = useState<PluginSidebarSectionData | null>(null);
-  const [openError, setOpenError] = useState<string>();
+  const [openError, setOpenError] = useState<{ id: string; message: string }>();
   const [opening, setOpening] = useState(false);
   const openSession = async (id: string) => {
     setOpening(true);
@@ -137,8 +137,14 @@ function SidebarSection(props: {
         target = result.sessionId;
       }
       await props.onOpenSession?.(target);
-    } catch {
-      setOpenError(id);
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') {
+        return;
+      }
+      setOpenError({
+        id,
+        message: reason instanceof Error ? reason.message : '对话无法打开，请重试。',
+      });
     } finally {
       setOpening(false);
     }
@@ -232,39 +238,41 @@ function SidebarSection(props: {
       ) : null}
       {openError ? (
         <p role="alert">
-          对话无法打开，请重试。
-          <Button disabled={opening} onClick={() => void openSession(openError)}>
+          {openError.message}
+          <Button disabled={opening} onClick={() => void openSession(openError.id)}>
             重试
           </Button>
         </p>
       ) : null}
-      {data?.items.map((item) => (
-        <SidebarSectionItem
-          key={item.key}
-          item={item}
-          selected={
-            item.sessionId
-              ? props.sessionId === item.sessionId
-              : props.selected?.target === sectionTarget(props.surface) &&
-                JSON.stringify(props.selected.input) === JSON.stringify(item.input)
-          }
-          onAction={(action) => {
-            if (action.presentation === 'drawer') {
-              setDrawer(action);
-            } else {
-              props.onOpen(action.input);
+      {data?.items
+        .filter((item) => !openError || item.sessionId !== openError.id)
+        .map((item) => (
+          <SidebarSectionItem
+            key={item.key}
+            item={item}
+            selected={
+              item.sessionId
+                ? props.sessionId === item.sessionId
+                : props.selected?.target === sectionTarget(props.surface) &&
+                  JSON.stringify(props.selected.input) === JSON.stringify(item.input)
             }
-          }}
-          disabled={opening}
-          onOpen={(input) => {
-            if (item.sessionId && props.onOpenSession) {
-              void openSession(item.sessionId);
-            } else {
-              props.onOpen(input);
-            }
-          }}
-        />
-      ))}
+            onAction={(action) => {
+              if (action.presentation === 'drawer') {
+                setDrawer(action);
+              } else {
+                props.onOpen(action.input);
+              }
+            }}
+            disabled={opening}
+            onOpen={(input) => {
+              if (item.sessionId && props.onOpenSession) {
+                void openSession(item.sessionId);
+              } else {
+                props.onOpen(input);
+              }
+            }}
+          />
+        ))}
       {drawer ? (
         <SurfaceDrawer
           surface={props.surface}
