@@ -380,7 +380,11 @@
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "square-terminal"
+      }
     },
     "declares": {
       "controls": [

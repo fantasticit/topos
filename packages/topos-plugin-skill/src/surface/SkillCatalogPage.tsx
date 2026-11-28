@@ -133,9 +133,10 @@ export function SkillCatalogPage(props: {
       {navigation.failed ? <p role="alert">插件集合暂时无法打开，请重试或使用侧栏入口。</p> : null}
       <CollectionShell
         title="技能"
-        headingPresentation="hidden"
+        headingPresentation="introduction"
+        description="管理已安装的技能，或从公开来源发现更多技能。"
         frame="catalog"
-        searchPresentation="expandable"
+        searchPresentation="field"
         segments={{
           label: '资源类型',
           value: SKILL_SURFACE.id,
@@ -201,7 +202,6 @@ export function SkillCatalogPage(props: {
             </ActionButton>
             <Select
               aria-label="范围"
-              variant="borderless"
               value={scope}
               onChange={setScope}
               options={[

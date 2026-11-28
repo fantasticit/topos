@@ -62,7 +62,11 @@
       "description": "本地推理的本机控制能力",
       "defaultEnabled": false,
       "dependencies": [],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "cpu"
+      }
     },
     "declares": {
       "tools": [],

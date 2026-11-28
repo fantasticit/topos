@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "钉钉 本机自配消息渠道",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.9",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -21,7 +21,11 @@
       "requires": [
         "@topos/plugin-assistant-channels"
       ],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "brand",
+        "name": "brand-mark-3e81509a15ee"
+      }
     },
     "declares": {
       "tools": [],
@@ -40,6 +44,12 @@
       ],
       "internalTerms": [
         "dingtalk"
+      ],
+      "brandIcons": [
+        {
+          "id": "brand-mark-3e81509a15ee",
+          "src": "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBzdGFuZGFsb25lPSJubyI/Pgo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgY2xhc3M9Imljb24iIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPgogIDxwYXRoIGZpbGw9IiMwMDg5RkYiIGZpbGw9IiMwMDg5RkYiIGQ9Ik01NzMuNyAyNTIuNUM0MjIuNSAxOTcuNCAyMDEuMyA5Ni43IDIwMS4zIDk2LjdjLTE1LjctNC4xLTE3LjkgMTEuMS0xNy45IDExLjEtNSA2MS4xIDMzLjYgMTYwLjUgNTMuNiAxODIuOCAxOS45IDIyLjMgMzE5LjEgMTEzLjcgMzE5LjEgMTEzLjdTMzI2IDM1Ny45IDI3MC41IDM0MS45Yy01NS42LTE2LTM3LjkgMTcuOC0zNy45IDE3LjggMTEuNCA2MS43IDY0LjkgMTMxLjggMTA3LjIgMTM4LjQgNDIuMiA2LjYgMjIwLjEgNCAyMjAuMSA0cy0zNS41IDQuMS05My4yIDExLjljLTQyLjcgNS44LTk3IDEyLjUtMTExLjEgMTcuOC0zMy4xIDEyLjUgMjQgNjIuNiAyNCA2Mi42IDg0LjcgNzYuOCAxMjkuNyA1MC41IDEyOS43IDUwLjUgMzMuMy0xMC43IDYxLjQtMTguNSA4NS4yLTI0LjJMNTY1IDc0My4xaDg0LjZMNjAzIDkyOGwyMDUuMy0yNzEuOUg3MDAuOGwyMi4zLTM4LjdjLjMuNS40LjguNC44Uzc5OS44IDQ5Ni4xIDgyOSA0MzMuOGwuNi0xaC0uMWM1LTEwLjggOC42LTE5LjcgMTAtMjUuOCAxNy03MS4zLTExNC41LTk5LjQtMjY1LjgtMTU0LjV6Ii8+Cjwvc3ZnPgoK"
+        }
       ]
     },
     "connection": {

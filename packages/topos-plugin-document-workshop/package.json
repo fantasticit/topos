@@ -79,7 +79,11 @@
           },
           "optional": true
         }
-      ]
+      ],
+      "icon": {
+        "kind": "symbol",
+        "name": "file-pen-line"
+      }
     },
     "declares": {
       "controls": [

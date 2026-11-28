@@ -638,7 +638,7 @@
       "description": "将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。",
       "icon": {
         "kind": "symbol",
-        "name": "robot"
+        "name": "bot-message-square"
       },
       "defaultEnabled": true,
       "dependencies": [
@@ -783,7 +783,7 @@
       "surfaces": [
         {
           "id": "agent-runtimes",
-          "title": "Agent 运行时",
+          "title": "外部执行服务设置",
           "icon": "bot",
           "slot": "settings",
           "layout": "page",

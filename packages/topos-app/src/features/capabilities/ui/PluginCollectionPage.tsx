@@ -1,6 +1,9 @@
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
+import { ChoiceStrip } from '@topos/ui/v6.js';
+import { Monitor } from 'lucide-react';
+import { InstalledPluginGroups } from './InstalledPluginGroups.js';
 import { Select } from 'antd';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
 import {
@@ -28,7 +31,7 @@ import { PluginCommandsAlert } from './PluginCommandsAlert.js';
 import { RejectedCommands } from './RejectedCommands.js';
 import type { PluginCommandsRead, ShownRejection } from '@/features/capabilities/model/index.js';
 import { PluginDetailPage } from './PluginDetailPage.js';
-import { InstalledPluginCard, InstalledPluginDetails } from './InstalledPluginCard.js';
+import { InstalledPluginDetails } from './InstalledPluginCard.js';
 import { PluginDraftList } from './PluginDraftList.js';
 import { PluginInstallDialog } from './PluginInstallDialog.js';
 import styles from './plugin-management.module.css';
@@ -128,7 +131,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
       <CollectionShell
         title="插件"
         headingPresentation="hidden"
-        searchPresentation="expandable"
+        searchPresentation="field"
         frame="catalog"
         query={query}
         onQuery={setQuery}
@@ -147,7 +150,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           value: tab,
           items: [
             { id: 'installed', label: '已安装', count: installedCount },
-            { id: 'local-catalog', label: '本机目录' },
+            { id: 'local-catalog', label: '本地插件' },
             {
               id: 'market',
               label: (
@@ -218,18 +221,23 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
               }}
             >
               <ActionButton
-                emphasis="primary"
+                emphasis="secondary"
                 icon={<Plus size={14} />}
                 disabled={bridge === undefined}
               >
                 添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
+          </div>
+        }
+        tabActions={
+          <div className={styles.actions}>
+            <Monitor size={14} />
             <Select
               aria-label="安装范围"
-              variant="borderless"
               value="global"
               options={[{ value: 'global', label: '当前电脑 / 全局' }]}
+              suffixIcon={<CaretDown size={13} />}
             />
           </div>
         }
@@ -259,7 +267,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           ),
         }}
         error={{
-          message: '插件目录暂时无法读取，请重新读取。',
+          message: '插件目录暂时无法读取，请重试。',
           retry: () => void resource.refresh(),
         }}
         detail={
@@ -269,6 +277,20 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 content: (
                   <PluginDetailPage
                     pluginId={detail}
+                    catalogRow={catalog.find((row) => row.id === detail)}
+                    moduleNavigation={
+                      <ChoiceStrip
+                        label="资源类型"
+                        value="plugins"
+                        items={[{ id: 'plugins', label: '插件' }, ...(props.modes ?? [])]}
+                        onChange={(id) => {
+                          setDetail(undefined);
+                          if (id !== 'plugins') {
+                            props.onMode?.(id);
+                          }
+                        }}
+                      />
+                    }
                     capabilities={capabilities}
                     onSetEnabled={onSetEnabled}
                     dependencyConfigurations={configEntries
@@ -283,7 +305,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                           : [
                               {
                                 id: entry.pluginId,
-                                title: entry.title,
+                                title: entry.settings?.title ?? '连接设置',
                                 open: () => props.onConfigure?.(entry.pluginId),
                               },
                             ],
@@ -328,19 +350,15 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                   </ActionButton>
                 </div>
               ) : null}
-              <div className={styles.cards}>
-                {sorted.map((row) => (
-                  <InstalledPluginCard
-                    bridge={bridge}
-                    key={row.id}
-                    row={row}
-                    capabilities={capabilities}
-                    rejections={props.rejections.get(row.id) ?? []}
-                    onDetail={() => setDetail(row.id)}
-                    onSetEnabled={onSetEnabled}
-                  />
-                ))}
-              </div>
+              <InstalledPluginGroups
+                rows={sorted}
+                query={query}
+                bridge={bridge}
+                capabilities={capabilities}
+                rejections={props.rejections}
+                onDetail={setDetail}
+                onSetEnabled={onSetEnabled}
+              />
               <RejectedCommands items={props.orphans} />
               <InstallationReceipts
                 bridge={bridge}
@@ -363,7 +381,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             <>
               <EmptyState
                 title="插件目录尚未连接"
-                description={`目前无法获取${marketSource === 'community' ? '社区' : '外部'}插件列表。可添加来源草稿或检查本地目录。`}
+                description="当前版本尚未接入在线插件目录。来源链接仅保存为草稿，不会下载或安装插件；可从本地插件安装。"
                 action={
                   <div className={styles.actions}>
                     <ActionButton
@@ -371,7 +389,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                       disabled={bridge === undefined}
                       onClick={newSource}
                     >
-                      添加来源
+                      管理来源
                     </ActionButton>
                     <ActionButton
                       disabled={bridge === undefined}
@@ -380,7 +398,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                         setImporting(true);
                       }}
                     >
-                      检查本地目录
+                      安装本地插件
                     </ActionButton>
                   </div>
                 }

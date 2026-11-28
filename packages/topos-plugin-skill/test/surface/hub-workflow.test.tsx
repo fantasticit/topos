@@ -108,7 +108,7 @@ it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实�
   try {
     const open = async () => {
       const region = await screen.findByRole('region', { name: 'ClawHub' });
-      fireEvent.click(within(region).getByRole('button', { name: /测试方法/u }));
+      fireEvent.click(await within(region).findByRole('button', { name: /测试方法/u }));
       return screen.findByRole('dialog');
     };
     let dialog = await open();

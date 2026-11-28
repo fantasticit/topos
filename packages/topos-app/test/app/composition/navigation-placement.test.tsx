@@ -65,7 +65,7 @@ describe('导航声明从目录贯穿到真实入口', () => {
     fireEvent.click(view.container.querySelector('[data-nav-more]')!);
     const item = await view.findByRole('menuitem');
     fireEvent.click(item);
-    expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'other-entry' });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'other-entry', root: true });
     await waitFor(() => expect(view.queryByRole('menu')).toBeNull());
   });
 
@@ -199,4 +199,22 @@ it('会话应用分组从公开目录保留，停用贡献不产生入口', () =
   expect(new Set(surfaces.map((surface) => surface.pluginId))).toEqual(
     new Set(['@fixture/menu-0']),
   );
+});
+
+it('资源集合成员保持模块侧栏归属，不再出现在更多菜单', () => {
+  const view = render(
+    <AppSidebar
+      state={{ ...initialState(), route: 'resource-fixture' }}
+      dispatch={vi.fn()}
+      workspaces={[]}
+      additionalNav={[
+        { id: 'resource-fixture', title: '资源目录', icon: null, collectionPlacement: 'resources' },
+      ]}
+    />,
+  );
+  expect(view.container.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
+    'true',
+  );
+  expect(view.container.querySelector('[data-nav-more]')).toBeNull();
+  view.unmount();
 });

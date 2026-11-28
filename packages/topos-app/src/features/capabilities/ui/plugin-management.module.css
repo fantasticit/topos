@@ -27,12 +27,13 @@
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: transparent;
+  background: var(--surface-solid);
   min-width: 0;
 }
 .card:hover,
 .card:focus-within {
-  background: var(--hover-bg);
+  background: var(--surface-solid);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 .cardOpen {
   display: flex;
@@ -80,27 +81,9 @@
 }
 .cardIcon,
 .symbol {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 0.5px solid var(--border-subtle);
-  border-radius: 12px;
-  background: hsl(var(--card));
-}
-.symbol {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-}
-.symbol {
   width: 80px;
   height: 80px;
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
 }
 .copy {
@@ -136,6 +119,7 @@
 }
 .cardActions {
   flex: 0 0 auto;
+  min-width: 64px;
   justify-content: flex-end;
   align-items: center;
 }
@@ -290,4 +274,38 @@
 }
 .actions > :global(.ant-btn) {
   min-height: 32px;
+}
+
+.pluginGroup {
+  margin-block: 16px 24px;
+}
+.pluginGroup h2,
+.pluginGroup summary {
+  margin: 0 0 12px;
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+}
+.pluginGroup summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+.pluginGroup summary span {
+  color: var(--text-readable-secondary);
+  margin-inline-start: 8px;
+}
+.relatedSettings {
+  padding-block: 20px;
+}
+.relatedSettings p {
+  margin-top: 0;
+}
+.badge {
+  gap: 5px;
+}
+.identity {
+  margin-top: 24px;
+}
+.identity > div {
+  flex: 1;
+  min-width: 0;
 }

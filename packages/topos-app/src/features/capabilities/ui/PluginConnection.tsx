@@ -1,3 +1,4 @@
+import { CircleCheck, CircleAlert, Unplug } from 'lucide-react';
 import { PLUGIN_CONNECTION_RPC_METHODS } from '@topos/plugin-contract';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -17,25 +18,6 @@ export function connectionStateLabel(value: PluginConnectionStatus) {
     error: '连接出错',
     unavailable: '未连接',
   }[value.state];
-}
-export function PluginConnectionBadge(props: {
-  bridge: PluginManagementBridge | undefined;
-  pluginId: string;
-  connection?: PluginConnectionDeclaration | undefined;
-}) {
-  const { value } = usePluginConnection(
-    props.bridge,
-    props.pluginId,
-    props.connection !== undefined && props.connection.kind !== 'none',
-  );
-  if (!value) {
-    return null;
-  }
-  return (
-    <span className={styles.badge} data-connection-state={value.state} title={value.reason}>
-      {connectionStateLabel(value)}
-    </span>
-  );
 }
 export function PluginConnection(props: {
   pluginId: string;
@@ -178,12 +160,12 @@ export function PluginConnection(props: {
   let actionLabel = '连接';
   if (connected) {
     actionLabel = '断开';
-  } else if (status.value?.state === 'needs-config') {
-    actionLabel = '配置';
   }
+  const StatusIcon = connected ? CircleCheck : Unplug;
   return (
     <section aria-label="连接状态" data-connection-state={status.value?.state ?? 'loading'}>
-      <p role="status">
+      <p role="status" className={styles.badge}>
+        {status.value?.state === 'error' ? <CircleAlert size={14} /> : <StatusIcon size={14} />}
         {status.value ? connectionStateLabel(status.value) : '正在读取连接状态…'}
         {status.value?.account ? ` · ${status.value.account.name}` : ''}
       </p>
@@ -201,7 +183,7 @@ export function PluginConnection(props: {
           {actionLabel}
         </ActionButton>
         <ActionButton onClick={status.refresh} disabled={busy}>
-          重新读取
+          刷新状态
         </ActionButton>
         {props.connection.docsUrl ? (
           <ActionButton onClick={() => void openExternalLink(window, props.connection.docsUrl!)}>

@@ -9,7 +9,7 @@
     },
     "capability": {
       "key": "mcp",
-      "title": "MCP 工具",
+      "title": "外部工具集成",
       "description": "连接用户配置的 MCP 服务器并提供外部工具。",
       "icon": {
         "kind": "symbol",
@@ -45,7 +45,7 @@
       "surfaces": [
         {
           "id": "mcp",
-          "title": "MCP 服务",
+          "title": "工具连接设置",
           "icon": "plugs-connected",
           "slot": "settings",
           "layout": "page",

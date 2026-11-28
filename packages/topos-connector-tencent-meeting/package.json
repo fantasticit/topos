@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "tencent-meeting 外部工具连接器插件",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.9",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -21,7 +21,11 @@
       "requires": [
         "@topos/plugin-mcp"
       ],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "brand",
+        "name": "brand-mark-0e6f6905a0b9"
+      }
     },
     "declares": {
       "tools": [],
@@ -40,6 +44,12 @@
       ],
       "internalTerms": [
         "tencent"
+      ],
+      "brandIcons": [
+        {
+          "id": "brand-mark-0e6f6905a0b9",
+          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZD0ibSA0MC45ODggOS4yNjIgYyAyOS43MjcgNDIuMSAtNDcuNTgyIDU1LjUgLTM5LjkxNCAxMC43NjIgYyA0LjA2MyAtMTcuNzg5IDI4LjAxIC0yNy42MjUgMzkuOTE0IC0xMC43NjIiIGZpbGw9IiMwMjZiZmQiLz48ZyBmaWxsPSIjZmZmIj48cGF0aCBkPSJtIDIxLjc1NCAyOS43MyBjIC0xLjMzNiAtMS4zNTIgLTIuNDI2IC0yLjUzOSAtMi40MjIgLTIuNjMzIGMgMC4wMDQgLTAuMzY3IDguNjE3IC04Ljg3OSAxMC40NTcgLTEwLjMzNiBsIDAuNDUzIC0wLjM1OSBsIDMuNzMgMy42OTEgYyAyLjA1NSAyLjAzMSA0LjU1NSA0Ljc0NiA1LjE4NCA1LjQ3NyBjIDEuNzM4IDIuMDIzIDIuMTcyIDEuNDU3IC0xLjM5NSA0Ljk0OSBjIC0wLjY3NiAwLjY2IC0xLjMzNiAxLjMzMiAtMS41MjcgMS40MzQgYyAtMC4yODUgMC4xNTYgLTAuODA1IC0wLjI1IC0yLjk4OCAtMi4zMjQgYyAtMS44NTkgLTEuNzY2IC0yLjc4MSAtMi41MTIgLTMuMTA1IC0yLjUxMiBjIC0wLjMyNCAwIC0xLjE5NSAwLjY4OCAtMi44NTkgMi4yNTggYyAtMS4zMiAxLjIzOCAtMi41NTUgMi4zNzkgLTIuNzUgMi41MzUgYyAtMC4zMjQgMC4yNTQgLTAuNTU5IDAuMDcgLTIuNzc3IC0yLjE4Ii8+PHBhdGggZD0ibSAxMS4zMTMgMzAuNzk3IGMgLTMuMzc5IC0zLjQxNCAtMy4wNzQgLTMuMDEgLTIuMjkzIC00LjI5NyBjIDAuNDczIC0wLjc4MSA0LjcxMSAtNS40MTggNy4yMzggLTcuNzYyIGwgMS45NDUgLTEuODA5IGwgLTAuMDc0IDQuODUyIGwgLTAuMDc0IDQuODQ4IGwgLTIuNjI1IDIuNjQ4IGMgLTEuNDQ1IDEuNDU3IC0yLjcxOSAyLjY0OCAtMi44MzIgMi42NDggYyAtMC4xMDkgMCAtMC42OCAtMC41MiAtMS4yODUgLTEuMTI5Ii8+PC9nPjxwYXRoIGQ9Im0gMTguOTE4IDE2LjkzNCBjIDEuMTI1IDAuNTgyIDMuNzg5IDQuMDU1IDQuNjA5IDQuMzEzIGMgMC4zMzYgMC4wOSAwLjAzNSAwLjQ2NSAtMS45NjEgMi40NDkgYyAtMS4yOTMgMS4yODkgLTIuNDA2IDIuMjczIC0yLjg4MyAyLjQ4NCBjIDAuMTI5IC0zLjM1NSAwLjA5OCAtNy40NzcgMC4yMzQgLTkuMjQ2IiBmaWxsPSIjN2FhM2ZmIi8+PC9zdmc+Cg=="
+        }
       ]
     },
     "connection": {
