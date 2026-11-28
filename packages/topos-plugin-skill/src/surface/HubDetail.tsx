@@ -24,7 +24,8 @@ export function HubDetail(props: {
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }) {
-  const [version, setVersion] = useState(props.item.version);
+  const [version, setVersion] = useState<string>();
+  const [detail, setDetail] = useState<HubSkill>();
   const [versions, setVersions] = useState<readonly string[]>([]);
   const [versionError, setVersionError] = useState(false);
   const [preview, setPreview] = useState<PreviewReply>();
@@ -36,60 +37,64 @@ export function HubDetail(props: {
   const { sourceId, slug, owner } = props.item;
   useEffect(() => {
     let active = true;
-    void props
-      .call<{ versions: readonly string[] }>('skill.hub.versions', { sourceId, slug, owner })
-      .then((reply) => {
-        if (active) {
-          setVersions(reply.versions);
-          setVersion((value) => value ?? reply.versions[0]);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setVersionError(true);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [props.call, sourceId, slug, owner]);
-  useEffect(() => {
-    let active = true;
     setPreview(undefined);
     setFailure(undefined);
-    void props
-      .call<PreviewReply>('skill.hub.preview', {
-        sourceId,
-        slug,
-        owner,
-        ...(version === undefined ? {} : { version }),
-      })
-      .then((reply) => {
-        if (active) {
-          if (reply.error) {
-            setFailure(reply.error);
-            return;
+    setVersionError(false);
+    const identity = { sourceId, slug, owner };
+    const load = async () => {
+      const [item, history] = await Promise.all([
+        props.call<HubSkill>('skill.hub.detail', identity),
+        props.call<{ versions: readonly string[] }>('skill.hub.versions', identity).catch(() => {
+          if (active) {
+            setVersionError(true);
           }
-          setPreview(reply);
-          setName((current) => current || reply.catalog.name);
-        }
-      })
-      .catch((error: HubFailure) => {
-        if (active) {
-          setFailure(error);
-        }
+          return { versions: [] };
+        }),
+      ]);
+      if (!active) {
+        return;
+      }
+      setDetail(item);
+      setVersions(history.versions);
+      const selected = version ?? item.version ?? history.versions[0];
+      if (!selected) {
+        setFailure({
+          code: 'HUB_VERSION_MISSING',
+          message: '技能没有可安装版本，请刷新来源或选择其他技能。',
+        });
+        return;
+      }
+      const reply = await props.call<PreviewReply>('skill.hub.preview', {
+        ...identity,
+        version: selected,
       });
+      if (!active) {
+        return;
+      }
+      if (reply.error) {
+        setFailure(reply.error);
+        return;
+      }
+      setPreview(reply);
+      setName((current) => current || reply.catalog.name);
+    };
+    void load().catch((error: HubFailure) => {
+      if (active) {
+        setFailure(error);
+      }
+    });
     return () => {
       active = false;
     };
   }, [props.call, sourceId, slug, owner, version, retry]);
+  const selectedVersion = version ?? detail?.version ?? versions[0];
   const changed = props.installed !== undefined;
-  const current = changed && props.installed.version === version;
+  const current = changed && props.installed.version === selectedVersion;
   return (
     <>
       <Drawer
         open
-        title={props.item.name}
+        title={detail?.name ?? props.item.name}
         size={760}
         onClose={props.onClose}
         closable={!busy}
@@ -103,20 +108,28 @@ export function HubDetail(props: {
           <p>
             请先阅读技能说明及附带文件，再确认安装。技能可能包含指令与脚本，安装过程不会执行包内程序。
           </p>
+          {detail?.summary ? <p>{detail.summary}</p> : null}
           <label>
             版本
             <Select
               aria-label="技能版本"
               disabled={busy}
-              value={version ?? null}
+              value={selectedVersion ?? null}
               onChange={setVersion}
-              options={[...new Set([...(version ? [version] : []), ...versions])].map((value) => ({
+              options={[
+                ...new Set([...(selectedVersion ? [selectedVersion] : []), ...versions]),
+              ].map((value) => ({
                 value,
                 label: value,
               }))}
             />
           </label>
-          {versionError ? <p role="status">历史版本暂时无法读取，仍可预览当前版本。</p> : null}
+          {versionError ? (
+            <p role="status">
+              历史版本暂时无法读取，仍可预览当前版本。
+              <Button onClick={() => setRetry((value) => value + 1)}>重试版本列表</Button>
+            </p>
+          ) : null}
           {failure ? (
             <Alert
               type="error"

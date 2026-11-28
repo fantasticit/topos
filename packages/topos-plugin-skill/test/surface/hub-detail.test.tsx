@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { HubDetail } from '@/surface/HubDetail.js';
+import type { LibraryCall } from '@/surface/library-client.js';
+
+afterEach(cleanup);
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: () => ({
+    matches: false,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  }),
+});
+class Observer {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver = Observer;
+const computed = window.getComputedStyle.bind(window);
+window.getComputedStyle = (element) => computed(element);
+const item = {
+  sourceId: 'source',
+  slug: 'guide',
+  owner: 'publisher',
+  name: '方法',
+  summary: '',
+  version: '1',
+  categories: [],
+};
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+function mount(mock: ReturnType<typeof vi.fn>) {
+  return render(
+    <HubDetail
+      item={item}
+      sourceName="来源"
+      call={mock as LibraryCall}
+      client={{ call: vi.fn() } as unknown as PluginSurfaceClient}
+      scope="user"
+      workspaceId="w"
+      installed={undefined}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />,
+  );
+}
+const preview = (version: string) => ({
+  previewId: `preview-${version}`,
+  body: '# 方法',
+  catalog: { name: 'guide' },
+  files: [{ path: 'SKILL.md', bytes: 8 }],
+});
+async function select(version: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '技能版本' }));
+  fireEvent.click(
+    await screen.findByText(version, { selector: '.ant-select-item-option-content' }),
+  );
+}
+it('详情确定最新版本，切换后仅安装所选版本的已校验凭据', async () => {
+  const pending = deferred<ReturnType<typeof preview>>();
+  const mock = vi.fn(async (method: string, params: Record<string, unknown>) => {
+    if (method === 'skill.hub.detail') {
+      return { ...item, version: '2' };
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['2', '1'] };
+    }
+    if (method === 'skill.hub.preview') {
+      return params.version === '1' ? pending.promise : preview('2');
+    }
+    return {};
+  });
+  mount(mock);
+  await screen.findByRole('button', { name: '确认安装' });
+  expect(mock).toHaveBeenCalledWith('skill.hub.preview', {
+    sourceId: 'source',
+    slug: 'guide',
+    owner: 'publisher',
+    version: '2',
+  });
+  await select('1');
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith('skill.hub.preview', {
+      sourceId: 'source',
+      slug: 'guide',
+      owner: 'publisher',
+      version: '1',
+    }),
+  );
+  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  await act(async () => {
+    pending.resolve(preview('1'));
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '确认安装' }));
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith('skill.hub.install', {
+      previewId: 'preview-1',
+      scope: 'user',
+      workspaceId: 'w',
+      name: 'guide',
+      update: false,
+    }),
+  );
+});
+it('详情读取失败不下载或安装，重试成功才允许安装', async () => {
+  let failed = true;
+  const mock = vi.fn(async (method: string) => {
+    if (method === 'skill.hub.detail') {
+      if (failed) {
+        throw new Error('连接中断');
+      }
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['1'] };
+    }
+    return preview('1');
+  });
+  mount(mock);
+  await screen.findByRole('alert');
+  expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.preview')).toHaveLength(0);
+  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  failed = false;
+  fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
+  await screen.findByRole('button', { name: '确认安装' });
+  expect(mock.mock.calls.filter(([method]) => method === 'skill.hub.detail')).toHaveLength(2);
+});
+it('切换版本后迟到的预览不能覆盖当前安装凭据', async () => {
+  const old = deferred<ReturnType<typeof preview>>();
+  const mock = vi.fn(async (method: string, params: Record<string, unknown>) => {
+    if (method === 'skill.hub.detail') {
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['1', '2'] };
+    }
+    if (method === 'skill.hub.preview') {
+      return params.version === '2' ? old.promise : preview('1');
+    }
+    return {};
+  });
+  mount(mock);
+  await screen.findByRole('button', { name: '确认安装' });
+  await select('2');
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith(
+      'skill.hub.preview',
+      expect.objectContaining({ version: '2' }),
+    ),
+  );
+  await select('1');
+  await screen.findByRole('button', { name: '确认安装' });
+  await act(async () => {
+    old.resolve(preview('2'));
+  });
+  fireEvent.click(screen.getByRole('button', { name: '确认安装' }));
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith(
+      'skill.hub.install',
+      expect.objectContaining({ previewId: 'preview-1' }),
+    ),
+  );
+});
+
+it('版本列表读取失败仍可预览当前版本，重试恢复历史版本', async () => {
+  let failed = true;
+  const mock = vi.fn(async (method: string, params: Record<string, unknown>) => {
+    if (method === 'skill.hub.detail') {
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      if (failed) {
+        throw new Error('连接中断');
+      }
+      return { versions: ['1', '2'] };
+    }
+    if (method === 'skill.hub.preview') {
+      return preview(String(params.version));
+    }
+    return {};
+  });
+  mount(mock);
+  await screen.findByRole('button', { name: '确认安装' });
+  failed = false;
+  fireEvent.click(screen.getByRole('button', { name: '重试版本列表' }));
+  await screen.findByRole('button', { name: '确认安装' });
+  await select('2');
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith(
+      'skill.hub.preview',
+      expect.objectContaining({ version: '2' }),
+    ),
+  );
+});
+it('包预览失败不保留旧安装入口，重试读取同一版本', async () => {
+  let failed = true;
+  const mock = vi.fn(async (method: string, params: Record<string, unknown>) => {
+    if (method === 'skill.hub.detail') {
+      return item;
+    }
+    if (method === 'skill.hub.versions') {
+      return { versions: ['1'] };
+    }
+    if (method === 'skill.hub.preview') {
+      if (failed) {
+        return { error: { code: 'NETWORK_FAILED', message: '连接中断' } };
+      }
+      return preview(String(params.version));
+    }
+    return {};
+  });
+  mount(mock);
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('button', { name: '确认安装' })).toBeNull();
+  failed = false;
+  fireEvent.click(screen.getByRole('button', { name: '重试预览' }));
+  fireEvent.click(await screen.findByRole('button', { name: '确认安装' }));
+  await waitFor(() =>
+    expect(mock).toHaveBeenCalledWith(
+      'skill.hub.install',
+      expect.objectContaining({ previewId: 'preview-1' }),
+    ),
+  );
+});

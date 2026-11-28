@@ -77,10 +77,12 @@ it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实�
       renameFile: async () => '',
     },
   };
+  const calls = vi.fn();
   const call: LibraryCall = async function <T>(
     method: string,
     params: Record<string, unknown> = {},
   ) {
+    calls(method, params);
     return (await handleSkillControl(context, method, params)) as T;
   };
   const client = {
@@ -112,6 +114,11 @@ it('从公开来源卡片阅读包后安装，再从同一作用域卸载真实�
     let dialog = await open();
     const install = await within(dialog).findByRole('button', { name: '确认安装' });
     expect((await locals()).items).toHaveLength(0);
+    expect(calls).toHaveBeenCalledWith('skill.hub.detail', {
+      sourceId: 'clawhub',
+      slug: 'guide',
+      owner: undefined,
+    });
     // 公开正文不能通过图片绕过宿主网络端口发出请求。
     expect(dialog.querySelector('img')).toBeNull();
     fireEvent.click(install);

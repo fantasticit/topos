@@ -235,8 +235,7 @@ it('编辑历史提交后重发失败仍保留恢复入口，重试沿用操作�
       return {};
     },
   );
-  fireEvent.click(screen.getByRole('button', { name: '消息操作' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: '编辑并重新发送' }));
+  fireEvent.click(screen.getByRole('button', { name: '编辑消息' }));
   const input = await screen.findByRole('textbox', { name: '编辑消息' });
   fireEvent.change(input, { target: { value: '核对交付并补充验证' } });
   fireEvent.click(screen.getByRole('button', { name: '修改并重新发送' }));
