@@ -1,4 +1,4 @@
-import { format } from 'prettier';
+import { format, resolveConfig } from 'prettier';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
@@ -142,7 +142,11 @@ function syncNativeBackground(input) {
 
 try {
   const input = JSON.parse(readFileSync(source, 'utf8'));
-  const css = generate(input);
+  // 生成物按仓库格式规则落盘，与提交前的格式检查保持一致。
+  const css = await format(generate(input), {
+    ...(await resolveConfig(output)),
+    filepath: output,
+  });
   if (!args.includes('--output')) {
     syncNativeBackground(input);
     const target = resolve(root, '../topos-ui/src/shared/theme/palette.generated.ts');

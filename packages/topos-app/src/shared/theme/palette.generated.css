@@ -1,15 +1,15 @@
 /* 由 scripts/generate-theme-palette.mjs 生成；修改 theme-palette.json。 */
 :root {
-  --background: 60.00000000 16.12903226% 93.92156863%;
+  --background: 60 16.12903226% 93.92156863%;
   --foreground: 0 0% 13%;
   --muted: 0 0% 95%;
   --accent: 214.28571429 5.51181102% 24.90196078%;
-  --card: 60.00000000 55.55555556% 98.23529412%;
+  --card: 60 55.55555556% 98.23529412%;
   --border: 0 0% 85%;
   --brand: 0 0% 16%;
   --subtle: 0 0% 40%;
-  --native-workspace-surface: 60.00000000 16.12903226% 93.92156863%;
-  --surface-subtle: #FAFAF5;
+  --native-workspace-surface: 60 16.12903226% 93.92156863%;
+  --surface-subtle: #fafaf5;
   --text-primary: rgb(0 0 0 / 88%);
   --text-description: rgb(0 0 0 / 70%);
   --text-secondary: rgb(0 0 0 / 56%);
@@ -18,32 +18,32 @@
   --border-subtle: rgb(0 0 0 / 8%);
   --hover-bg: rgb(0 0 0 / 5%);
   --sidebar-active-bg: hsl(214.3 6% 99%);
-  --action-foreground: #FCFCFC;
+  --action-foreground: #fcfcfc;
   --segmented-track: rgb(0 0 0 / 6%);
-  --segmented-selected-bg: #FDFDF8;
-  --segmented-selected-border: #F0F0EB;
-  --segmented-hover-bg: #E4E4DF;
+  --segmented-selected-bg: #fdfdf8;
+  --segmented-selected-border: #f0f0eb;
+  --segmented-hover-bg: #e4e4df;
   --segmented-selected-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 3px 8px rgb(0 0 0 / 6%);
-  --switch-on: #417CDD;
+  --switch-on: #417cdd;
   --switch-off: #808080;
-  --switch-thumb-on: #F2F2ED;
-  --switch-thumb-off: #FFFFFF;
+  --switch-thumb-on: #f2f2ed;
+  --switch-thumb-off: #ffffff;
   --active-bg: hsl(0 0% 90%);
   --action-hover: hsl(0 0% 24%);
   --action-active: hsl(0 0% 30%);
 }
 
 :root[data-scheme='dark'] {
-  --background: 0.00000000 0.00000000% 9.41176471%;
+  --background: 0 0% 9.41176471%;
   --foreground: 0 0% 93%;
   --muted: 0 0% 13%;
-  --accent: 0.00000000 0.00000000% 93.33333333%;
-  --card: 0.00000000 0.00000000% 12.15686275%;
+  --accent: 0 0% 93.33333333%;
+  --card: 0 0% 12.15686275%;
   --border: 0 0% 22%;
   --brand: 0 0% 90%;
   --subtle: 0 0% 65%;
-  --native-workspace-surface: 0.00000000 0.00000000% 9.41176471%;
-  --surface-subtle: #1D1D1D;
+  --native-workspace-surface: 0 0% 9.41176471%;
+  --surface-subtle: #1d1d1d;
   --text-primary: rgb(255 255 255 / 82%);
   --text-description: rgb(255 255 255 / 66%);
   --text-secondary: rgb(255 255 255 / 55%);
@@ -55,13 +55,13 @@
   --action-foreground: #151515;
   --segmented-track: rgb(0 0 0 / 25%);
   --segmented-selected-bg: #353535;
-  --segmented-selected-border: #3B3B3B;
+  --segmented-selected-border: #3b3b3b;
   --segmented-hover-bg: #292929;
   --segmented-selected-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 24%);
-  --switch-on: #417CDD;
+  --switch-on: #417cdd;
   --switch-off: #787878;
-  --switch-thumb-on: #FCFCFC;
-  --switch-thumb-off: #FCFCFC;
+  --switch-thumb-on: #fcfcfc;
+  --switch-thumb-off: #fcfcfc;
   --active-bg: hsl(0 0% 20%);
   --action-hover: hsl(0 0% 82%);
   --action-active: hsl(0 0% 75%);
