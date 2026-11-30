@@ -1,4 +1,4 @@
-import { applyLiveError } from './live-error-state.js';
+import { applyLiveError, type LiveErrorAction } from './live-error-state.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   applyFrameWith,
@@ -53,22 +53,7 @@ export type LiveAction =
       readonly name: string;
       readonly expected: string;
     }
-  | {
-      readonly type: 'error';
-      readonly message: string;
-      readonly source?: 'connection' | undefined;
-      readonly code?: string | undefined;
-      readonly clearCode?: string | undefined;
-      readonly pluginIds?: readonly string[] | undefined;
-      /**
-       * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
-       *
-       * 少了它，一条会话的失败会跟着用户走到下一条会话上：那条占用提示仍挂着，
-       * 而「强制接管」按钮绑的是**当前**会话——点下去会对一条从没被锁过的会话
-       * 强抢锁，还把上一条会话的话灌进去。
-       */
-      readonly sessionId?: string | undefined;
-    }
+  | LiveErrorAction
   | {
       readonly type: 'hydrate';
       readonly userName?: string | undefined;

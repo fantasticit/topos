@@ -300,18 +300,12 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .content [data-settings-page-tabs] {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   min-width: 0;
-  background: transparent;
+  background: var(--surface-overlay);
   border-bottom: 1px solid var(--border-subtle);
-}
-:global(html[data-reduced-transparency]) .content [data-settings-page-tabs] {
-  background: transparent;
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .content [data-settings-page-tabs] {
-    background: transparent;
-  }
 }
 
 .header {
@@ -381,8 +375,5 @@
 }
 
 .navSection button:not([data-active='true']):not(:hover) {
-  background: transparent;
-}
-.content [data-settings-page-tabs] {
   background: transparent;
 }

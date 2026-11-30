@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useReducer } from 'react';
+import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { AppShell } from '@/app/shell/AppShell';
 import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools';
 import { initialState, reduceApp, type AppAction } from '@/app/composition/app-state';
@@ -23,7 +24,9 @@ it('设置期间移除可聚焦工具条，关闭后仍可返回设置前的导�
         compactViewport={false}
         compactSidebarOpen={false}
         onDismissSidebar={vi.fn()}
-        sidebar={null}
+        sidebar={
+          <AppSidebar state={state} dispatch={send} workspaces={[{ id: 'a', name: '工作区' }]} />
+        }
         overlays={null}
         titlebarTools={
           <ShellNavigationTools
@@ -49,14 +52,19 @@ it('设置期间移除可聚焦工具条，关闭后仍可返回设置前的导�
   act(() => dispatch({ type: 'route', route: 'plugins' }));
   fireEvent.click(view.getByRole('button', { name: '收起侧边栏' }));
   expect(toggleSidebar).toHaveBeenCalledOnce();
-  fireEvent.click(view.container.querySelector('[data-shell-more-toggle]')!);
+  fireEvent.click(view.getByRole('button', { name: '设置' }));
   expect(view.container.querySelector('[data-shell-titlebar-tools]')).toBeNull();
   expect(view.container.querySelector('[data-shell-titlebar] button')).toBeNull();
   act(() => dispatch({ type: 'close-settings' }));
-  fireEvent.click(view.getByRole('button', { name: '后退' }));
+  expect(view.container.querySelector('[data-route]')?.textContent).toBe('plugins');
+  expect(view.container.querySelector('[data-shell-titlebar-tools]')).not.toBeNull();
+  await act(async () => fireEvent.click(view.getByRole('button', { name: '后退' })));
   expect(view.container.querySelector('[data-shell-titlebar-tools]')).toBeNull();
-  fireEvent.keyDown(window, { key: '[', code: 'BracketLeft', metaKey: true });
-  fireEvent.click(view.getByRole('button', { name: '后退' }));
+  await act(async () => {
+    fireEvent.keyDown(window, { key: '[', code: 'BracketLeft', metaKey: true });
+  });
+  expect(view.container.querySelector('[data-route]')?.textContent).toBe('plugins');
+  await act(async () => fireEvent.click(view.getByRole('button', { name: '后退' })));
   expect(view.container.querySelector('[data-route]')?.textContent).toBe('launchpad');
 });
 
