@@ -401,3 +401,32 @@ it('诊断导出保留思考参数和思考历史，并对两者脱敏', () => {
   );
   expect(legacy.value?.event).not.toHaveProperty('reasoning');
 });
+
+describe('核心工具收据的现场导出', () => {
+  it('恢复引用可审计，正文继续脱敏且未登记载荷不能混入导出', () => {
+    const event = {
+      type: 'session.tool-output-receipts',
+      version: 1,
+      sourceSessionId: 's',
+      baseThroughSeq: 4,
+      receipts: [
+        {
+          targetSeq: 3,
+          targetDigest: 'digest',
+          path: 'output',
+          output: `收据内凭证 ${FAKE_CREDENTIAL}`,
+          locator: 'opaque-body',
+          bytes: 15,
+          sourceKind: 'recorded-body',
+          internalExtra: 'unregistered-canary',
+        },
+      ],
+    } as SessionEvent;
+    const exported = redactSessionEvent(5, event, redactor);
+    const serialized = JSON.stringify(exported.value);
+    expect(serialized).not.toContain(FAKE_CREDENTIAL);
+    expect(serialized).not.toContain('unregistered-canary');
+    expect(serialized).toContain('opaque-body');
+    expect(exported.omitted).toBeGreaterThan(0);
+  });
+});

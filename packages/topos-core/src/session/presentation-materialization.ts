@@ -14,6 +14,10 @@ import type { StoredRecord } from '../store/types.js';
 import { digestOf } from './provenance.js';
 import { canonicalSessionEventDigest } from './projection-materialization.js';
 import type { SessionEvent } from './types.js';
+import {
+  presentationRecordIndexOf,
+  type PresentationRecordIndex,
+} from './presentation-record-index.js';
 
 export interface PendingPresentationRecord {
   readonly record: StoredRecord<SessionEvent>;
@@ -79,14 +83,12 @@ function persistentReceiptOf(value: SessionEvent): ToolPresentationReceipt | und
 }
 
 function validCompletionReceiptSeqs(
-  records: readonly StoredRecord<SessionEvent>[],
+  index: PresentationRecordIndex,
   pendingRecord: StoredRecord<SessionEvent>,
   pending: ToolPresentationPending,
   completedRecord: StoredRecord<SessionEvent>,
 ): readonly number[] | undefined {
-  const between = records.filter(
-    (record) => record.seq > pendingRecord.seq && record.seq < completedRecord.seq,
-  );
+  const between = index.between(pendingRecord.seq, completedRecord.seq);
   if (between.length !== pending.calls.length) {
     return undefined;
   }
@@ -158,6 +160,7 @@ export function inspectPresentationMaterialization(
   records: readonly StoredRecord<SessionEvent>[],
 ): PresentationMaterializationState {
   const bySeq = new Map(records.map((record) => [record.seq, record] as const));
+  const index = presentationRecordIndexOf(records);
   const completed = new Set<number>();
   const verifiedReceiptSeqs = new Set<number>();
   const unresolved: PendingPresentationRecord[] = [];
@@ -194,12 +197,7 @@ export function inspectPresentationMaterialization(
       conflictedPending.add(record.seq);
       continue;
     }
-    const markers = records.filter(
-      (candidate) =>
-        candidate.value.type === 'extension' &&
-        candidate.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE &&
-        toolPresentationCompletedPendingSeqOf(candidate.value.payload) === record.seq,
-    );
+    const markers = index.markers.get(record.seq) ?? [];
     if (markers.length > 1) {
       conflicts.push(`completed-duplicate:${record.seq}`);
       conflictedPending.add(record.seq);
@@ -207,7 +205,7 @@ export function inspectPresentationMaterialization(
     }
     const marker = markers[0];
     if (marker !== undefined) {
-      const receiptSeqs = validCompletionReceiptSeqs(records, record, pending, marker);
+      const receiptSeqs = validCompletionReceiptSeqs(index, record, pending, marker);
       if (receiptSeqs !== undefined) {
         completed.add(record.seq);
         receiptSeqs.forEach((seq) => verifiedReceiptSeqs.add(seq));

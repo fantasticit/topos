@@ -78,9 +78,13 @@ function exerciseExports(doctor) {
     toolErrorCodes: ['launch-failed'],
   });
   const remedy = doctor.failureRemedyOf(attribution);
+  const oversizedToolOutput = doctor.attributeRunFailure({
+    status: 'error',
+    errorCode: 'TOOL_OUTPUT_BUDGET_EXCEEDED',
+  });
+  const oversizedToolOutputRemedy = doctor.failureRemedyOf(oversizedToolOutput);
   return {
     exportNames: Object.keys(doctor).sort(),
-    causeCount: doctor.FAILURE_CAUSES.length,
     verdictHealthy: doctor.doctorVerdict(HEALTHY_FACTS),
     verdictSandboxDown: doctor.doctorVerdict(SANDBOX_DOWN_FACTS),
     belowRequirement: doctor.sandboxBelowRequirement({
@@ -94,6 +98,8 @@ function exerciseExports(doctor) {
     remedyKeys: Object.keys(remedy).sort(),
     remedyNextCount: remedy.next.length,
     remedyNeedsPlatformSandbox: remedy.needsPlatformSandboxRemedy,
+    outputBudgetAttribution: oversizedToolOutput,
+    outputBudgetNextCount: oversizedToolOutputRemedy.next.length,
   };
 }
 

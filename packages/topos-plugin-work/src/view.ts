@@ -25,9 +25,10 @@
  */
 import type { SessionEvent } from '@topos/core';
 import type { StoredRecord } from '@topos/core';
-import { maskBoundaryOf } from '@topos/core/extension';
+import { lastVisibleWorkInjection } from './visible-injection.js';
+export { lastVisibleWorkInjection } from './visible-injection.js';
 
-import { workInjectedEvent, workInjectedTextOf } from './events.js';
+import { workInjectedEvent } from './events.js';
 
 import type { BlockReason, WorkAssignee, WorkId, WorkItem, WorkStatus, WorkView } from './types.js';
 
@@ -424,6 +425,7 @@ export function buildWorkView(items: readonly WorkItem[], options: WorkViewOptio
  * ——日志只追加。`SessionLog` 结构上满足它，不需要额外适配。
  */
 export interface WorkInjectionPort {
+  readonly sessionId?: string;
   records(options?: { readonly upToSeq?: number }): Promise<readonly StoredRecord<SessionEvent>[]>;
   append(events: readonly SessionEvent[]): Promise<{ from: number; to: number }>;
 }
@@ -435,21 +437,6 @@ export interface WorkInjectionPort {
  * 拿它当指纹会得出"已经注入过"的错误结论，模型的计划就此凭空消失
  * （`topos-work-tree/proposal.md` 的裁决正是靠这一条才成立）。
  */
-export function lastVisibleWorkInjection(
-  records: readonly StoredRecord<SessionEvent>[],
-  audience?: Readonly<Record<string, string>>,
-): string | undefined {
-  const boundary = maskBoundaryOf(records, audience);
-  let last: string | undefined;
-  for (const record of records) {
-    const text = workInjectedTextOf(record.value);
-    if (text !== undefined && record.seq > boundary) {
-      last = text;
-    }
-  }
-  return last;
-}
-
 export interface InjectWorkViewOptions {
   readonly log: WorkInjectionPort;
   readonly items: readonly WorkItem[];
@@ -487,7 +474,11 @@ export async function injectWorkView(options: InjectWorkViewOptions): Promise<Wo
     return { injected: false, view, skipped: 'empty' };
   }
 
-  const previous = lastVisibleWorkInjection(await options.log.records(), options.audience);
+  const previous = lastVisibleWorkInjection(
+    await options.log.records(),
+    options.audience,
+    options.log.sessionId,
+  );
   if (previous === view.text) {
     return { injected: false, view, skipped: 'unchanged' };
   }

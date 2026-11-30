@@ -99,7 +99,7 @@ describe('砍掉一半历史重发之后，会话日志里重建得出「这里�
       log: fixture.log,
       model: fixture.model,
       modelName: 'test-model',
-      contextWindowTokens: 512,
+      contextWindowTokens: 2048,
       input: userInput('需要相关结果'),
       tools: [tool],
       toolContext: fixture.toolContext,
@@ -131,7 +131,7 @@ describe('砍掉一半历史重发之后，会话日志里重建得出「这里�
       log: fixture.log,
       model: fixture.model,
       modelName: 'test-model',
-      contextWindowTokens: 512,
+      contextWindowTokens: 2048,
       claim: () => Promise.resolve([{ type: 'user.message', text: '确认执行' }]),
       maxTurns: 1,
     });

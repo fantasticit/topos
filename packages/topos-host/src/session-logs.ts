@@ -174,11 +174,11 @@ const TITLE_LIMIT = 200;
  * 次界面重画。真正的代价点在于这一问**排在 `dispatch` 之前**：会话一多，任务列表画出来
  * 之前的空窗期会跟着变长。几百条会话的机器上值得再量一次。
  *
- * ## 为什么是串行
+ * ## 有限并发
  *
- * 与同一条路上已有的那次逐条 IO 同量级（`restoredSessionsOf` 对每条 `await`
- * 一次归档判定）。全并发省下的那点时间换不回一台会话上千的机器上打爆文件句柄的风险，
- * 而这条路的调用频率是"打开一个工作区一次"。
+ * 每批最多八条，各条内部仍按召唤、插件展示、标题的顺序读取。
+ * 批内结果按输入顺序收集，避免大量会话的串行 IO 瀑布，也不全量同时打开文件。
+ * 可变展示信息每次重读，不用缓存掩盖归档、标题覆盖或插件状态更新。
  *
  * 取不到就**不写这一格**：缺席即"这条还没有标题"，界面摆占位文案（见 `HostSession.title`）。
  */
@@ -189,16 +189,22 @@ export async function titledSessions(
 ): Promise<readonly HostSession[]> {
   const out: HostSession[] = [];
   const workspace = await host.workspaceOf(workspaceId);
-  for (const session of sessions) {
-    const summon = await readSessionSummon(workspace, session.sessionId);
-    const withSummon = summon === undefined ? session : { ...session, summon };
-    const presented = await withPluginSessionPresentation(host, withSummon);
-    const title = await readTaskTitle(
-      host,
-      { workspaceId: session.workspaceId || workspaceId, sessionId: session.sessionId },
-      presented.presentation?.title ?? null,
+  for (let offset = 0; offset < sessions.length; offset += 8) {
+    const batch = sessions.slice(offset, offset + 8);
+    const titled = await Promise.all(
+      batch.map(async (session) => {
+        const summon = await readSessionSummon(workspace, session.sessionId);
+        const withSummon = summon === undefined ? session : { ...session, summon };
+        const presented = await withPluginSessionPresentation(host, withSummon);
+        const title = await readTaskTitle(
+          host,
+          { workspaceId: session.workspaceId || workspaceId, sessionId: session.sessionId },
+          presented.presentation?.title ?? null,
+        );
+        return title === undefined ? presented : { ...presented, title };
+      }),
     );
-    out.push(title === undefined ? presented : { ...presented, title });
+    out.push(...titled);
   }
   return out;
 }

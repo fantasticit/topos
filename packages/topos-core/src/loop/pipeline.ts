@@ -26,11 +26,19 @@ import { matchesApprovalTarget } from '../security/approval-policy.js';
 import { approvalInputDigest } from '../security/approval-policy-gate.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
-import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
+import {
+  toolFailure,
+  type Tool,
+  type ToolContext,
+  type ToolResult,
+  type ToolOutputBudget,
+} from '../tools/types.js';
 import { requiresSandboxWriteApproval } from '../tools/security.js';
 
 import { TOOLS_POST_EXECUTE, TOOLS_PRE_EXECUTE, type ToolPreDecision } from './events.js';
 import { classifyToolFailure } from './failure.js';
+import { outputPolicyOf, outputBudgetOf, presentToolOutcome } from './tool-output.js';
+import type { ToolOutputPolicy } from './tool-output.js';
 import {
   defaultToolKind,
   type AgentEventSink,
@@ -40,6 +48,7 @@ import {
 
 export interface ToolDispatchOptions {
   readonly runId: string;
+  readonly contextWindowTokens?: number | undefined;
   readonly tools: readonly Tool[];
   /**
    * 工具执行上下文。**可缺省，但缺省时任何工具都执行不了**——
@@ -58,6 +67,11 @@ export interface ToolDispatchOptions {
    * 即按未知工具处理。两者同属「调用不合法」，都不计失败预算。
    */
   readonly unavailable?: ((name: string) => string | undefined) | undefined;
+}
+
+interface BatchDispatchOptions extends ToolDispatchOptions {
+  readonly outputPolicy: ToolOutputPolicy;
+  readonly batchSize: number;
 }
 
 /**
@@ -557,6 +571,7 @@ async function settle(
 }
 
 interface ScopedContext {
+  readonly budget: ToolOutputBudget | undefined;
   readonly context: ToolContext | undefined;
   /** 关闭上报通道。**必须在结束事件之前调**，否则迟到的进度会落在冻结之后。 */
   close(): void;
@@ -568,13 +583,20 @@ interface ScopedContext {
  * `callId` 在这里被**绑死**，工具因此既不认识事件面也不认识自己的调用标识；
  * 并行时两个工具各写各的通道，界面按标识归位，不会把两路输出织成乱码。
  */
-function scopeContext(options: ToolDispatchOptions, callId: string): ScopedContext {
-  const base = options.context;
+function scopeContext(options: BatchDispatchOptions, callId: string): ScopedContext {
+  const budget = outputBudgetOf(
+    callId,
+    options.batchSize,
+    options.contextWindowTokens,
+    options.outputPolicy,
+  );
+  const base =
+    options.context === undefined ? undefined : { ...options.context, outputBudget: budget };
   const emit = options.events;
   const scoped =
     base === undefined || options.signal === undefined ? base : { ...base, signal: options.signal };
   if (scoped === undefined || emit === undefined) {
-    return { context: scoped, close: () => {} };
+    return { context: scoped, budget, close: () => {} };
   }
   let open = true;
   const progress = (text: string): void => {
@@ -589,6 +611,7 @@ function scopeContext(options: ToolDispatchOptions, callId: string): ScopedConte
   };
   return {
     context: { ...scoped, progress },
+    budget,
     close: () => {
       open = false;
     },
@@ -596,7 +619,7 @@ function scopeContext(options: ToolDispatchOptions, callId: string): ScopedConte
 }
 
 async function runOne(
-  options: ToolDispatchOptions,
+  options: BatchDispatchOptions,
   toolsByName: ReadonlyMap<string, Tool>,
   call: ToolCallRecord,
 ): Promise<ToolCallOutcome> {
@@ -629,7 +652,7 @@ async function runOne(
     durationMs: now() - startedAt,
   };
 
-  const finalized =
+  const intercepted =
     options.bus === undefined
       ? outcome
       : await options.bus.run(
@@ -637,6 +660,13 @@ async function runOne(
           { runId: options.runId, call, outcome },
           async () => outcome,
         );
+
+  const finalized = await presentToolOutcome(
+    intercepted,
+    options.context?.blobs,
+    scoped.budget,
+    options.outputPolicy,
+  );
 
   options.events?.({
     type: 'tool.finished',
@@ -672,13 +702,15 @@ export async function dispatchToolCalls(
   calls: readonly ToolCallRecord[],
   options: ToolDispatchOptions,
 ): Promise<readonly ToolCallOutcome[]> {
+  const policy = await outputPolicyOf(options.bus, options.runId);
+  const scoped = { ...options, outputPolicy: policy, batchSize: calls.length };
   const toolsByName = new Map(options.tools.map((tool) => [tool.name, tool]));
   const collected = new Map<string, ToolCallOutcome>();
 
   await Promise.all(
     planLanes(calls, options.kindOf ?? defaultToolKind).map(async (lane) => {
       for (const call of lane) {
-        collected.set(call.callId, await runOne(options, toolsByName, call));
+        collected.set(call.callId, await runOne(scoped, toolsByName, call));
       }
     }),
   );

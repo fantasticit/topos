@@ -51,3 +51,18 @@ export function keepLiveSessionDetails(
     };
   });
 }
+
+export function hydratedSessions(
+  previous: readonly UiSession[],
+  incoming: readonly UiSession[],
+  workspaceId: string | undefined,
+): readonly UiSession[] {
+  const sessions =
+    workspaceId === undefined
+      ? incoming
+      : [
+          ...previous.filter((session) => session.workspaceId !== workspaceId),
+          ...incoming.filter((session) => session.workspaceId === workspaceId),
+        ];
+  return keepLiveSessionDetails(previous, sessions);
+}

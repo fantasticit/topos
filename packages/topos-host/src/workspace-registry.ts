@@ -55,9 +55,16 @@ export async function listVisibleWorkspaces(host: ToposHost): Promise<readonly L
 }
 
 export async function listVisibleSessions(host: ToposHost): Promise<readonly HostSession[]> {
-  const grouped = await Promise.all(
-    (await listVisibleWorkspaces(host)).map(({ id }) => host.listSessions(id)),
-  );
+  const workspaces = await listVisibleWorkspaces(host);
+  const grouped: (readonly HostSession[])[] = [];
+  // 每批四个目录，每个目录最多八条展示读取，避免启动时随目录数放大 IO 并发。
+  for (let offset = 0; offset < workspaces.length; offset += 4) {
+    grouped.push(
+      ...(await Promise.all(
+        workspaces.slice(offset, offset + 4).map(({ id }) => host.listSessions(id)),
+      )),
+    );
+  }
   return withCurrentSessionStatus(host, byRecency(grouped.flat()));
 }
 

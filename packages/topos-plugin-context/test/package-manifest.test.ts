@@ -36,7 +36,10 @@ describe('上下文插件清单', () => {
         complete:
           tool.title !== undefined && tool.icon !== undefined && tool.presentation !== undefined,
       })),
-    ).toEqual([{ id: 'blob_read', complete: true }]);
+    ).toEqual([
+      { id: 'blob_read', complete: true },
+      { id: 'context_search', complete: true },
+    ]);
     expect(manifest.declares.controls).toEqual(['context.usage']);
     expect(manifest.declares.runs).toEqual([{ id: 'context-runtime' }]);
     // 事件类型只由 `pluginEventType` 生成；清单里的字面量必须与它逐字一致。

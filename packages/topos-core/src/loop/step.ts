@@ -21,7 +21,6 @@ import {
 import type { ModelMessage, SessionEvent, ToolCallRecord } from '../session/types.js';
 import { timeGuidanceEvent } from '../session/time-guidance.js';
 
-import { AGENT_REQUEST } from './events.js';
 import {
   FAILURE_GUIDANCE_THRESHOLDS,
   failureGuidanceEvent,
@@ -42,6 +41,7 @@ import {
 } from './failure.js';
 import { resolveInlineMedia } from './inline-media.js';
 import { dispatchToolCalls } from './pipeline.js';
+import { toolOutputUsage } from './tool-output.js';
 import {
   appendPresentedAssistantMessage,
   recoverToolPresentationReceipts,
@@ -49,7 +49,15 @@ import {
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
 import { shouldFinalize, toolSignal } from './time-budget.js';
-import { historyForRequest, outputForHistory, retryHistory } from './window.js';
+import {
+  prepareWorkingSet,
+  contextFits,
+  maximumOutputReserve,
+  observeContextRequest,
+  prepareHistoryReceipts,
+  historyForRequest,
+  retryHistory,
+} from './window.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -163,16 +171,19 @@ function truncatedTooOften(
  * 那次让运行停下的工具调用就不会出现在历史里，而它恰恰是排障时最想看的一条。
  */
 async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Promise<boolean> {
-  const recorded = await Promise.all(
-    outcomes.map(async (outcome) =>
-      resultEventOf({
-        ...outcome,
-        result: await outputForHistory(state, outcome.result, outcomes.length),
-      }),
-    ),
-  );
+  const recorded = outcomes.map(resultEventOf);
   await state.options.log.append(recorded);
+  await note(state, 'topos.model.tool-output-budget', JSON.stringify(toolOutputUsage(outcomes)));
   state.toolOutcomes.push(...outcomes);
+  if (outcomes.some((outcome) => outcome.outputBudgetExceeded)) {
+    state.failure = {
+      code: 'TOOL_OUTPUT_BUDGET_EXCEEDED',
+      message:
+        '工具结果已记录，但必要的结果信息超过可用上下文容量，请减少并行数量或增大模型窗口后继续。',
+      retryable: false,
+    };
+    return true;
+  }
 
   const impossible = outcomes.find((outcome) => isFatalFailure(outcome.failure));
   if (impossible !== undefined) {
@@ -472,33 +483,6 @@ async function noteUnknownStopReason(state: RunState, result: ModelCallResult): 
 }
 
 /**
- * 「请求即将发出」的拦截点。**派发在装配之后**——那时候手里的才是本步真正要发的
- * 那一份，而这正是它与 `agent/pre-step` 分家的全部理由（见 `events.ts` 文件头）。
- *
- * 派发本身**绝不许把一次请求赔进去**：这条链上挂的是观察者（用量估算一类），
- * 它们炸了最多让人少看一眼数字，而让整轮运行陪葬是凭空多出来的损失。
- * 与 `guardedSink` 同一条规矩。
- */
-async function announceRequest(state: RunState, messages: readonly ModelMessage[]): Promise<void> {
-  if (state.options.bus === undefined) {
-    return;
-  }
-  try {
-    await state.options.bus.run(
-      AGENT_REQUEST,
-      {
-        runId: state.options.runId,
-        sessionId: state.options.log.sessionId,
-        messages,
-      },
-      async () => {},
-    );
-  } catch {
-    // 观察者自己抛了。运行照常——它们没有否决权，出错更没有。
-  }
-}
-
-/**
  * 这一次请求端点实际吃下的输入量。**缓存命中与写入都算**：它们是同一份提示词里被
  * 另行计价的那几段，不是提示词之外的东西——只数 `inputTokens` 会把一个缓存命中率
  * 九成的百万级请求报成十万。
@@ -530,6 +514,7 @@ async function callModel(
   maxOutputTokens: number | undefined,
   finalizing = false,
 ): Promise<ModelCallOutcome> {
+  await observeContextRequest(state, messages, maxOutputTokens);
   const inlineMedia = await inlineMediaOf(state, messages);
   return state.options.model.call(
     {
@@ -548,7 +533,7 @@ async function callModel(
     {
       signal: state.options.signal,
       usage: state.usage,
-      trimHistory: (history) => retryHistory(state, history),
+      trimHistory: (history) => retryHistory(state, history, maxOutputTokens),
     },
   );
 }
@@ -617,10 +602,13 @@ async function escalateTruncation(
   messages: readonly ModelMessage[],
   first: ModelCallOutcome,
 ): Promise<{ readonly outcome: ModelCallOutcome; readonly frozen: boolean }> {
-  const budget = truncatedToolCall(first.result)
+  const proposed = truncatedToolCall(first.result)
     ? escalatedOutputBudget(state.options.maxOutputTokens, first.result)
     : undefined;
-  if (budget === undefined) {
+  const available = maximumOutputReserve(state, messages);
+  const budget = proposed === undefined ? undefined : Math.min(proposed, available ?? proposed);
+  const reached = Math.max(first.result.usage.outputTokens, state.options.maxOutputTokens ?? 0);
+  if (budget === undefined || budget <= reached) {
     return { outcome: first, frozen: false };
   }
   endTextSegments(state, first.result);
@@ -660,9 +648,13 @@ export async function runStep(state: RunState): Promise<StepResult> {
     state.options.model.cache?.rebase();
     state.finalizedForBudget = true;
   }
+  await prepareHistoryReceipts(state);
+  await prepareWorkingSet(state);
   const request = await state.assembler.assemble();
+  if (!(await contextFits(state, request.messages))) {
+    return STOPPED;
+  }
   const messages = await historyForRequest(state, request.messages);
-  await announceRequest(state, messages);
 
   const now = state.options.now ?? Date.now;
   const modelStartedAt = now();
@@ -725,6 +717,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
   }
 
   const executed = await dispatchToolCalls(toolCalls, {
+    contextWindowTokens: state.options.contextWindowTokens,
     runId: state.options.runId,
     tools: advertisedTools(state),
     ...(state.options.toolDeferral === undefined

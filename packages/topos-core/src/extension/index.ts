@@ -263,3 +263,58 @@ export {
   assertOrderAllowed,
   createPromptRegistry,
 } from '../prompt/section.js';
+
+export { TOOLS_OUTPUT_POLICY, fitsToolOutput } from '../loop/tool-output.js';
+export type { ToolOutputPolicy } from '../loop/tool-output.js';
+export type { ToolOutputBudget } from '../tools/types.js';
+
+export { replaceHistoricalToolOutputs } from '../session/replace-tool-outputs.js';
+export type {
+  ReplaceToolOutputsOptions,
+  ToolOutputReplacement,
+} from '../session/replace-tool-outputs.js';
+export type {
+  ToolOutputReceipt,
+  ToolOutputReceiptsEvent,
+} from '../session/tool-output-receipts.js';
+
+export { sourceHistoryOf, visibilityOf, isFullyVisible } from '../session/visibility.js';
+export { currentInteractionStart, sourceRefOf, ViewCommitError } from '../session/view-commit.js';
+export type {
+  SourceRef,
+  SourceVisibility,
+  ViewEdit,
+  ViewCommitEvent,
+  SourceArchive,
+  HistoricalSummary,
+} from '../session/view-types.js';
+
+export { sourceSnapshotsOf } from '../session/source-snapshots.js';
+export type { SourceSnapshot } from '../session/source-snapshots.js';
+
+export { matchesAudience as matchesContextAudience } from '../session/source-projection.js';
+
+export {
+  ASCII_CHARS_PER_TOKEN,
+  TOKENS_PER_WIDE_CHAR,
+  MESSAGE_OVERHEAD_TOKENS,
+  IMAGE_BLOCK_TOKENS,
+  estimateContextTokens,
+  estimateValueTokens,
+} from '../model/context-tokens.js';
+export type { EstimatableMessage, TokenEstimate } from '../model/context-tokens.js';
+export {
+  foldHistoricalUsers,
+  foldHistoricalSegments,
+  commitViewEdits,
+} from '../session/fold-history.js';
+export type { HistoryFoldOptions, HistoryFoldResult } from '../session/fold-history.js';
+export { userReceiptOf, segmentReceiptOf } from '../session/source-receipts.js';
+export { AGENT_PREPARE_CONTEXT } from '../loop/context-preparation.js';
+export type { ContextPreparationPayload } from '../loop/context-preparation.js';
+export { recoverUnavailableViews } from '../session/recover-views.js';
+export { protectedSourceSeqs } from '../session/protected-sources.js';
+export { searchableSnapshotsOf } from '../session/source-snapshots.js';
+export { segmentGroups } from '../session/fold-history.js';
+export { legacyViewBarrierOf } from '../session/source-projection.js';
+export { viewAudienceForSources } from '../session/source-snapshots.js';

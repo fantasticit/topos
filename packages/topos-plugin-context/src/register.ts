@@ -1,29 +1,5 @@
-/**
- * 上下文插件**往运行时里挂东西的那一处**：一条投影规则 + 三条拦截器。
- *
- * ## 三条拦截器，坐三个位置
- *
- * | id | 座次（order） | 挂在哪 | 为什么在这个位置 |
- * |---|---|---|---|
- * | `spill` | `output-transform`（20） | `tools.post-execute` | 截断要发生在结果进上下文之前，与注入无关 |
- * | `context-compaction` | `history-rewrite`（25） | `agent.pre-step` | **必须排在三个注入座位之前**：它遮蔽历史 |
- * | `context-pressure` | `request-observe`（60） | `agent.request` | 请求已装配、即将发出——它报的就是那一份 |
- *
- * 后两条是**同一块能力的两半，位置恰好相反**。压缩那一半靠 `order` 排（它与三条
- * 注入同挂一个拦截点），数字一律引 core 的 `RUN_INTERCEPTOR_ORDERS`：那是一条
- * **跨包**约束（中间夹着别的插件坐的三个注入座位，30/40/50），自带数字等于
- * 让一条跨包约束有两个出处。跨包的那条次序由验收包在全部官方插件激活后断言
- * （`topos-plugin-acceptance/test/catalog/interceptor-seating.test.ts`）。
- *
- * 估算那一半**已经不靠数字了**：它搬到了 `agent/request`，而那个拦截点整个派发在
- * `agent/pre-step` 之后——"排在三条注入之后"从此是结构，不是约定。搬家的理由是
- * order 排不出来的那一半：`agent/pre-step` 派发在本步输入**落盘之前**，于是一句
- * 超长的粘贴要等下一步才被算进去。order 60 留着，它现在只回答同一拦截点内的先后。
- *
- * ## 谁负责登记
- *
- * 本文件只导出按运行求值的贡献。标准插件入口 `plugin.ts` 经 registrar 登记投影与
- * 拦截器，激活事务负责统一撤销；公共入口本身没有全局副作用。
+/** 上下文贡献装配：输出治理、请求封印前工作集准备、封印后用量观察。
+ * 座次只协调同一事件的贡献；准备点与输入/注入的先后由 core 调用链保证。
  */
 import {
   RUN_INTERCEPTOR_ORDERS,
@@ -33,7 +9,8 @@ import {
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
 import { replaysReasoning } from '@topos/core/thinking';
 
-import { attachAutoCompaction } from './auto-compact.js';
+import { attachWorkingSet } from './working-set.js';
+import { createContextSearchTool } from './context-search.js';
 import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.js';
 import { attachContextPressure } from './pressure.js';
 import { limitContradictionOf } from './limit-sanity.js';
@@ -58,19 +35,13 @@ function attachSpill({ run, config }: RunInterceptorContext): Disposer | undefin
   return attachSpillPolicy({
     bus: runtime.registry.events,
     blobs: runtime.blobs,
+    runId: run.runId,
+    historicalReceipts: contextConfigOf(config)?.mode === 'auto',
     ...(spill.outputLimit === undefined ? {} : { limit: spill.outputLimit }),
   });
 }
 
-/**
- * 自动压缩：**排在三条注入之前**（order 25）。
- *
- * 顺序的理由写在 core 的 `RUN_INTERCEPTOR_ORDERS` 上：它遮蔽历史，而注入的幂等判据是
- * "这一行现在还看得见吗"——反过来排会让一条被遮蔽的记忆在本步彻底消失。
- *
- * **压缩看配置，`notify` 模式下整条不装**：压不压由收到提醒事件的人决定，
- * 那条路径不在本包里。
- */
+/** 自动改写只在授权时装配；上下文准备运行于输入与注入落盘之后。 */
 function attachContextCompaction({
   run,
   config,
@@ -80,7 +51,7 @@ function attachContextCompaction({
   if (context === undefined || context.mode !== 'auto') {
     return undefined;
   }
-  return attachAutoCompaction({
+  return attachWorkingSet({
     includeReasoning: replaysReasoning(config.thinking),
     thinking:
       context.summaryModel === undefined || context.summaryModel === config.modelName
@@ -88,6 +59,7 @@ function attachContextCompaction({
         : undefined,
     bus: run.session.workspace.process.registry.events,
     log: run.session.log,
+    blobs: run.session.workspace.process.blobs,
     // **摘要那次调用不带提示词缓存**，理由写在 `@topos/core/extension` 的
     // `modelClientOf` 上：缓存装配器会为一条会话钉一个前缀基线，而每次压缩发出的
     // 前缀都不一样，复用主对话那个客户端会让第二次压缩必然撞守卫而失败。
@@ -196,9 +168,25 @@ export function blobReadToolExtension(spill: { readonly enabled?: boolean } = {}
     }
     return [
       createBlobReadTool({
-        locators: createSessionRecordedLocators(run.session.log),
+        locators: createSessionRecordedLocators(run.session.log, { runId: run.runId }),
         // 与 `attachSpill` 读同一份配置：说明里的阈值必须就是真正截断的那个数。
         outputLimit: configured.outputLimit ?? DEFAULT_TOOL_OUTPUT_LIMIT,
+      }),
+    ];
+  };
+}
+
+/** 词法发现与回读共用恢复能力开关，分别以各自工具身份登记。 */
+export function contextSearchToolExtension(): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    if (spillConfigOf(config).enabled === false) {
+      return [];
+    }
+    return [
+      createContextSearchTool({
+        log: run.session.log,
+        blobs: run.session.workspace.process.blobs,
+        audience: { runId: run.runId },
       }),
     ];
   };

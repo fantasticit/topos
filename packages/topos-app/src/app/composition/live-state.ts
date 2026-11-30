@@ -27,7 +27,7 @@ import {
   rememberUserPreview,
   type HistorySnapshotAction,
 } from './live-history-state.js';
-import { keepLiveSessionDetails, olderStatus } from './live-session-details.js';
+import { hydratedSessions, olderStatus } from './live-session-details.js';
 
 import {
   NO_PLUGIN_COMMANDS,
@@ -64,6 +64,7 @@ export type LiveAction =
       readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
       readonly sessions?: readonly UiSession[];
+      readonly sessionsWorkspaceId?: string | undefined;
       readonly workspaces?: readonly ListedWorkspace[];
       readonly models?: readonly ListedModel[];
       readonly modelChannels?: readonly ListedModelChannel[];
@@ -178,7 +179,7 @@ function patched(state: LiveState, action: Record<string, unknown>): LiveState {
   const next: Record<string, unknown> = { ...state };
   for (const [key, value] of Object.entries(action)) {
     // `type` 是动作的标签，不是状态的字段。
-    if (key !== 'type' && value !== undefined) {
+    if (key !== 'type' && key !== 'sessionsWorkspaceId' && value !== undefined) {
       next[key] = value;
     }
   }
@@ -233,7 +234,10 @@ function reduceOrdinaryLive(
     if (action.sessions === undefined) {
       return next;
     }
-    return { ...next, sessions: keepLiveSessionDetails(state.sessions, next.sessions) };
+    return {
+      ...next,
+      sessions: hydratedSessions(state.sessions, next.sessions, action.sessionsWorkspaceId),
+    };
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
@@ -475,10 +479,22 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     return envelope.frames.reduce<LiveState>(
       (next, frame) =>
         applyOneFrame(next, envelope.sessionId, frame, envelope.replay === true, batch),
-      state,
+      envelope.replay === true ? beforeHistorySnapshot(state, envelope.sessionId) : state,
     );
   }
   return applyOneFrame(state, envelope.sessionId, envelope.frame, envelope.replay === true);
+}
+
+/** 冷回放是权威历史前缀；清除旧投影后由后续内存补发接上实时后缀。 */
+function beforeHistorySnapshot(state: LiveState, sessionId: string): LiveState {
+  const materializationPendingSessions = new Set(state.materializationPendingSessions);
+  materializationPendingSessions.delete(sessionId);
+  return {
+    ...state,
+    transcripts: { ...state.transcripts, [sessionId]: emptyTranscript() },
+    runs: { ...state.runs, [sessionId]: [] },
+    materializationPendingSessions,
+  };
 }
 
 /** 折一帧。`replay` 说的是"这是历史，不是刚发生的事"（判据见下面那两处）。 */

@@ -41,6 +41,19 @@
             "version": 1,
             "tone": "blue"
           }
+        },
+        {
+          "id": "context_search",
+          "title": "检索历史来源",
+          "icon": {
+            "kind": "symbol",
+            "name": "magnifying-glass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         }
       ],
       "prompts": [

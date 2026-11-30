@@ -17,6 +17,7 @@
 import {
   AGENT_PRE_STEP,
   deriveMessages,
+  type BlobStore,
   type AgentEvent,
   type Disposer,
   type EventBus,
@@ -24,6 +25,8 @@ import {
   type ModelMessage,
   type SessionLog,
 } from '@topos/core';
+
+import { replaceHistoricalToolOutputs } from '@topos/core/extension';
 
 import { compactSession, type CompactionResult } from './compact.js';
 import { estimateContextTokens } from './estimate.js';
@@ -78,6 +81,7 @@ export const AUTO_COMPACT_FAILED_CODE = 'topos.context.auto-compact-failed';
 export const AUTO_COMPACT_NOTHING_CODE = 'topos.context.auto-compact-nothing-to-mask';
 
 export interface AutoCompactionOptions {
+  readonly blobs?: BlobStore | undefined;
   readonly includeReasoning?: boolean | undefined;
   readonly thinking?: import('@topos/core/thinking').ThinkingRequest | undefined;
   readonly bus: EventBus;
@@ -288,7 +292,7 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
   return options.bus.use(AGENT_PRE_STEP, async (payload, next) => {
     try {
       const records = await options.log.records();
-      const history = deriveMessages(
+      let history = deriveMessages(
         options.log.sessionId,
         records,
         options.audience === undefined ? {} : { audience: options.audience },
@@ -313,6 +317,32 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
       const contradiction = limitContradictionOf(records, options.limitTokens);
       if (contradiction !== undefined) {
         notice(options.emit, LIMIT_CONTRADICTED_CODE, limitContradictionMessage(contradiction));
+        return next();
+      }
+
+      if (options.blobs !== undefined) {
+        const reclaimed = await replaceHistoricalToolOutputs({
+          log: options.log,
+          blobs: options.blobs,
+          budget: trigger,
+          keepRecent,
+          audience: options.audience,
+          signal: options.signal,
+          estimate,
+        });
+        if (reclaimed.stale === true) {
+          return next();
+        }
+        if (reclaimed.committed > 0) {
+          options.onHistoryRewritten?.();
+        }
+      }
+      history = deriveMessages(
+        options.log.sessionId,
+        await options.log.records(),
+        options.audience === undefined ? {} : { audience: options.audience },
+      );
+      if (estimate(history.messages) < trigger) {
         return next();
       }
 

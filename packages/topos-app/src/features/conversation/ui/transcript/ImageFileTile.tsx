@@ -13,6 +13,7 @@
  * 按钮里**——按钮套按钮是无效的 HTML，浏览器会把它拆开，而拆法各家不同。
  */
 import { Button } from '@topos/ui/controls.js';
+import { ProgressiveImage } from '@topos/ui/shared/ui/ProgressiveImage.js';
 import { useRef, type ReactNode } from 'react';
 
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
@@ -85,7 +86,12 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
       >
         {/* 行内容包在自己的一层里，布局挂在这一层——不去猜按钮内部会不会替我们包一层。 */}
         <span className={styles.frame ?? ''} data-image-tile-frame="true">
-          <img className={styles.shot ?? ''} src={view.src} alt={props.name} />
+          <ProgressiveImage
+            className={styles.shot ?? ''}
+            src={view.src}
+            alt={props.name}
+            revealOnMount={view.revealOnMount}
+          />
           <span className={styles.caption}>{props.name}</span>
           {/*
            * **「这一版顶替了上一版」是转录里唯一说得出口的版本关系。**

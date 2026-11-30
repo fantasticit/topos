@@ -16,7 +16,7 @@
  * `outputLimit 接的是溢出策略：…` 与 `spill: false 时输出原样进日志…` 两条。溢出整块
  * 外置之后 core 里没有任何东西会截断，那两条一条永远红、一条永远绿——都不再对任何
  * 实现施加约束，于是在那边删掉，等价覆盖由本文件承担。配置写法跟着改：
- * `outputLimit: 100` → `extensions[SPILL_CONFIG_KEY] = { outputLimit: 100 }`，
+ * `outputLimit: 500` → `extensions[SPILL_CONFIG_KEY] = { outputLimit: 500 }`，
  * `spill: false` → `{ enabled: false }`。
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -72,7 +72,7 @@ describe('真装配：溢出策略接在一次运行上', () => {
       attempts: [toolStep([{ callId: 'c1', name: 'Bulk' }]), textStep('看完了')],
     });
     const agent = fixture.agent({
-      extensions: { [SPILL_CONFIG_KEY]: { outputLimit: 100 } },
+      extensions: { [SPILL_CONFIG_KEY]: { outputLimit: 500 } },
       toolExtensions: [blobReadToolExtension()],
       extraTools: [bulkTool()],
     });

@@ -348,7 +348,7 @@ describe('回读不是绕过截断的后门', () => {
     agentFixture = undefined;
   });
 
-  it('回读结果自身超阈时照样被拦截点截断', async () => {
+  it('贪心回读自动限制为一页，沿用原件引用并保留准确续读坐标', async () => {
     const full = 'q'.repeat(4000);
     // 脚本数组先空着交给夹具：定位符要等内容落进对象库才有，脚本才写得出这次调用。
     const attempts: ScriptedAttempt[] = [];
@@ -369,7 +369,7 @@ describe('回读不是绕过截断的后门', () => {
       toolStep([{ callId: 'a', name: BLOB_READ_TOOL_NAME, input: { locator: ref.locator } }]),
       textStep('读完了'),
     );
-    const spill = { outputLimit: 200 };
+    const spill = { outputLimit: 500 };
     const agent = agentFixture.agent({
       extensions: { [SPILL_CONFIG_KEY]: spill },
       toolExtensions: [blobReadToolExtension()],
@@ -385,11 +385,12 @@ describe('回读不是绕过截断的后门', () => {
     if (result?.type !== 'tool.result') {
       throw new Error('缺少回读的 tool.result');
     }
-    // 超阈截断的凭据：完整内容又溢出到了一个定位符上。
-    expect(result.locator).toBeDefined();
+    // 分页复用同一原件，不能把带页头的正文另存成“全文”。
+    expect(result.locator).toBe(ref.locator);
+    expect(result.bytes).toBe(ref.bytes);
     // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
     expect(result.output).not.toContain(TRUNCATION_MARKER);
-    expect(result.output).toContain(BLOB_READ_TOOL_NAME);
+    expect(result.output).toContain(BLOB_MORE_NOTE);
     expect(result.output.length).toBeLessThan(full.length);
   });
 });

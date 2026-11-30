@@ -263,6 +263,30 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     seedCount: 'scalar',
   }),
   'session.notice': eventMap({ level: 'scalar', message: 'text', code: 'scalar' }),
+  'session.view-commit': eventMap({
+    version: 'scalar',
+    sourceSessionId: 'scalar',
+    baseThroughSeq: 'scalar',
+    audience: 'payload',
+    edits: 'payload',
+  }),
+  'session.tool-output-receipts': eventMap({
+    version: 'scalar',
+    sourceSessionId: 'scalar',
+    baseThroughSeq: 'scalar',
+    audience: 'payload',
+    receipts: {
+      list: {
+        targetSeq: 'scalar',
+        targetDigest: 'scalar',
+        path: 'scalar',
+        output: 'text',
+        locator: 'scalar',
+        bytes: 'scalar',
+        sourceKind: 'scalar',
+      },
+    },
+  }),
   'approval.requested': eventMap({
     approvalId: 'scalar',
     auditId: 'scalar',

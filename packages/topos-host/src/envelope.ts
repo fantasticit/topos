@@ -52,10 +52,15 @@ export function deliverScopedEnvelope(
   attached: ReadonlyMap<(envelope: AgentEnvelope) => void, ReadonlySet<string>>,
   sessionId: string,
   envelope: AgentEnvelope,
+  accepts: (target: (envelope: AgentEnvelope) => void) => boolean = () => true,
 ): readonly ((envelope: AgentEnvelope) => void)[] {
   const delivered: ((envelope: AgentEnvelope) => void)[] = [];
   for (const listener of listeners) {
-    if (attached.get(listener)?.has(sessionId) === true && deliverEnvelope(listener, envelope)) {
+    if (
+      attached.get(listener)?.has(sessionId) === true &&
+      accepts(listener) &&
+      deliverEnvelope(listener, envelope)
+    ) {
       delivered.push(listener);
     }
   }

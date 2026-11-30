@@ -35,6 +35,8 @@
 
 ## 适用于所有改动的约束
 
+在 Codex 中会话开始没有收到 Sumi 送达时，先运行 `node ./node_modules/@fantasticit/sumi/dist/bin.js doctor`，并按提示信任项目与批准 hook。
+
 以下条目适用于所有改动（由 `node ./node_modules/@fantasticit/sumi/dist/bin.js update` 维护）。开发前用 `node ./node_modules/@fantasticit/sumi/dist/bin.js task --full --select <ID>` 读取原文，推送前按原文自查：
 
 - [rubric:behavior#scope-and-accounting] 改动是否只解决本次需求，提交与任务说明中的完成项能否逐项在实现中找到？ 通过标准：相对主干核对新增、删除及声明；无无关扩展、漏接线、重复事实来源或未兑现的完成项。

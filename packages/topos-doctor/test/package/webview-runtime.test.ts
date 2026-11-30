@@ -46,7 +46,6 @@ interface ProbeResult {
   readonly sentinels: { readonly builtin: string; readonly global: string };
   readonly usedError: string | null;
   readonly exportNames?: readonly string[];
-  readonly causeCount?: number;
   readonly verdictHealthy?: string;
   readonly verdictSandboxDown?: string;
   readonly belowRequirement?: boolean;
@@ -57,6 +56,8 @@ interface ProbeResult {
   readonly remedyKeys?: readonly string[];
   readonly remedyNextCount?: number;
   readonly remedyNeedsPlatformSandbox?: boolean;
+  readonly outputBudgetAttribution?: { readonly cause: string; readonly runErrorCode: string };
+  readonly outputBudgetNextCount?: number;
 }
 
 let probe: ProbeResult;
@@ -134,14 +135,10 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
       healthy: probe.verdictHealthy,
       sandboxDown: probe.verdictSandboxDown,
       below: probe.belowRequirement,
-      causes: probe.causeCount,
     }).toEqual({
       healthy: 'ok',
       sandboxDown: 'sandbox-unavailable',
       below: true,
-      // 根因清单的条数。加一档根因就要动这一行——它钉的是"这张表真的被读进来了"，
-      // 不是某个具体的数字（`approval-target-changed` 是第 16 档，`tool-input-truncated` 是第 17 档）。
-      causes: 17,
     });
   });
 
@@ -160,6 +157,11 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
       needsPlatformSandbox: false,
     });
     expect(probe.remedyNextCount).toBeGreaterThanOrEqual(2);
+    expect(probe.outputBudgetAttribution).toEqual({
+      cause: 'tool-output-budget-exceeded',
+      runErrorCode: 'TOOL_OUTPUT_BUDGET_EXCEEDED',
+    });
+    expect(probe.outputBudgetNextCount).toBeGreaterThan(0);
   });
 
   it('自检报告渲染得出来，不是一份空清单', () => {

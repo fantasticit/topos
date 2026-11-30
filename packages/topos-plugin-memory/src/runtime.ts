@@ -22,7 +22,8 @@ import {
   type RunContext,
   type SessionLog,
 } from '@topos/core';
-import { maskBoundaryOf } from '@topos/core/extension';
+import { sourceHistoryOf, visibilityOf, isFullyVisible, sourceRefOf } from '@topos/core/extension';
+import type { StoredRecord, SessionEvent } from '@topos/core';
 
 import { userMemoryDirOf, workspaceMemoryDirOf } from './paths.js';
 import { memoryContextDisplayEvent, memoryContextShouldDisplay } from './display.js';
@@ -228,7 +229,8 @@ function contextEventOf(value: unknown): MemoryContextEvent | undefined {
 
 interface ContextCursor {
   observedSeq: number;
-  maskedThroughSeq: number;
+  readonly records: StoredRecord<SessionEvent>[];
+  fullyVisible: boolean;
   latest?: { readonly seq: number; readonly payload: MemoryContextPayload } | undefined;
 }
 
@@ -236,27 +238,32 @@ interface ContextCursor {
  * 只读取上一步之后新增的日志记录。
  *
  * 记忆拦截器只需要两项状态：当前运行最近一次快照，以及它有没有被后来的替换投影遮蔽。
- * 两者都可以单调增量维护；每步从序号 1 重放整条会话只是在重复 JSON 解析。
+ * 原始日志增量读取；来源形态由同一工作集投影重建，不能再用单调前缀判断稀疏可见性。
  */
 async function advanceContext(
   log: SessionLog,
   runId: string,
   cursor: ContextCursor,
 ): Promise<void> {
-  const appended = [];
+  let changed = false;
   for await (const record of log.read(cursor.observedSeq)) {
     cursor.observedSeq = record.seq;
-    appended.push(record);
+    cursor.records.push(record);
+    changed = true;
     const event = contextEventOf(record.value);
     if (event?.payload.runId === runId) {
       cursor.latest = { seq: record.seq, payload: event.payload };
     }
   }
-  if (appended.length > 0) {
-    cursor.maskedThroughSeq = Math.max(
-      cursor.maskedThroughSeq,
-      maskBoundaryOf(appended, { runId }),
-    );
+  if (changed && cursor.latest !== undefined) {
+    const source = cursor.records.find(({ seq }) => seq === cursor.latest?.seq);
+    if (source !== undefined) {
+      const history = sourceHistoryOf(cursor.records, {
+        sessionId: log.sessionId,
+        audience: { runId },
+      });
+      cursor.fullyVisible = isFullyVisible(visibilityOf(sourceRefOf(source), history));
+    }
   }
 }
 
@@ -279,7 +286,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
   const { run } = options;
   const log = run.session.log;
   const bus = run.session.workspace.process.registry.events;
-  const cursor: ContextCursor = { observedSeq: 0, maskedThroughSeq: 0 };
+  const cursor: ContextCursor = { observedSeq: 0, records: [], fullyVisible: true };
   // 组合根可递入按用户与工作区持有的长生命周期缓存；独立装配则退回本次运行私有缓存。
   const embeddingCache =
     options.embedding === undefined
@@ -313,6 +320,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
       });
       const appended = await log.append([result.event]);
       cursor.latest = { seq: appended.to, payload: result.payload };
+      cursor.fullyVisible = true;
       if (memoryContextShouldDisplay(result.payload)) {
         options.emit?.(memoryContextDisplayEvent(result.payload));
       }
@@ -324,9 +332,11 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
       }
     }
     const current = cursor.latest;
-    if (current !== undefined && current.seq <= cursor.maskedThroughSeq) {
+    // 空快照已经清除槽位，没有需要恢复的正文。
+    if (current !== undefined && current.payload.text !== '' && !cursor.fullyVisible) {
       const appended = await log.append([memoryContextEvent(current.payload)]);
       cursor.latest = { seq: appended.to, payload: current.payload };
+      cursor.fullyVisible = true;
       if (memoryContextShouldDisplay(current.payload)) {
         options.emit?.(memoryContextDisplayEvent(current.payload));
       }

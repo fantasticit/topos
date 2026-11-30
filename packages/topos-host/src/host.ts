@@ -13,7 +13,7 @@ import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import { claimSessionInput, primeSessionHolder } from './session-input-claim.js';
+import { claimSessionInput } from './session-input-claim.js';
 import { queueEnvelopeOf } from './plugin-session-control.js';
 import { randomUUID } from 'node:crypto';
 
@@ -35,13 +35,7 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
  * 由装配完成时的 `PLUGIN_PROMPT_DEFERRED` notice 说出去，不假装它生效了。
  */
-import {
-  broadcastEnvelope,
-  deliverEnvelope,
-  deliverScopedEnvelope,
-  publishStatus,
-  sessionStatusSnapshot,
-} from './envelope.js';
+import { broadcastEnvelope, deliverEnvelope, publishStatus } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { replayHistoricalPrefix } from './history-replay.js';
 import {
@@ -74,7 +68,13 @@ import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import { createSessionAdopter } from './session-adoption-queue.js';
-import { attachFrames, hasAttachedViewer, userTurnFrame } from './session-frames.js';
+import {
+  finishSessionAttach,
+  rememberAndDeliverFrame,
+  attachFrames,
+  hasAttachedViewer,
+  userTurnFrame,
+} from './session-frames.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_MAX_SUBPROCESSES,
@@ -329,10 +329,7 @@ export class ToposHost {
      * 的第 14 号随即被当成重复丢掉。帧头的 `runId` 是必填的（`protocol/seq.ts` 的
      * `makeHead` 逐帧写），照它走一次都不会猜错。
      */
-    if (!this.sessions.rememberFrame(sessionId, frame.seq, frame, frame.runId)) {
-      return;
-    }
-    this.deliverScoped(sessionId, { type: 'frame', sessionId, frame });
+    rememberAndDeliverFrame(this, sessionId, frame);
   }
 
   /**
@@ -367,9 +364,18 @@ export class ToposHost {
    * 与 `broadcast` 泾渭分明：那一条发给所有连着的客户端、不看订阅，只适合相位、
    * 会话新增、客户端配置这类谁都该知道的事。带内容的一律走这里。
    */
-  deliverScoped(sessionId: string, envelope: AgentEnvelope): readonly FrameListener[] {
-    return deliverScopedEnvelope(this.listeners, this.attached, sessionId, envelope);
-  }
+  deliverScoped = (
+    sessionId: string,
+    envelope: AgentEnvelope,
+    accepts?: (target: FrameListener) => boolean,
+  ): readonly FrameListener[] =>
+    this.presentationRecovery.broadcast(
+      this.listeners,
+      this.attached,
+      sessionId,
+      envelope,
+      accepts,
+    );
 
   attach(listener: FrameListener, sessionId: string, fromSeq = 0): void | Promise<void> {
     let set = this.attached.get(listener);
@@ -399,39 +405,8 @@ export class ToposHost {
      *
      * **一帧都没有就一条都不发**：空信封只会让客户端白折一次。
      */
-    if (frames.length > 0) {
-      deliverEnvelope(listener, { type: 'frames', sessionId, frames });
-    }
-    const session = this.sessions.get(sessionId);
-    if (session !== undefined) {
-      /*
-       * **收尾这一条把"还等不等人答"一次说清**（`AgentEnvelope` 的 `pending`）。
-       *
-       * 上面补发的帧里可能有当初那次审批的 `request` 帧——内存帧表从不清空，而它
-       * 与一次**活着的**提问在帧上长得一模一样。客户端凭帧只能猜，猜的结果是用户
-       * 退出应用再打开之后，一条早就答过的审批又摆到面前等着点。
-       *
-       * 停着的槽在 `RequestHub` 手里，兑现了就删；所以这里给的是事实而不是推断。
-       * 位置**必须在补发之后**：客户端拿它整体替换，早于那批帧就会被随后到达的
-       * 历史帧重新塞满。
-       */
-      deliverEnvelope(listener, {
-        ...sessionStatusSnapshot(session),
-        pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
-      });
-      /*
-       * **队列也补一条**，理由与上面那条 `pending` 一字不差：刚连上来的客户端手里没有
-       * 任何队列，而队列的变更是广播出去的——它没赶上的那些，只有这里补得回来。
-       * 队列为空时发的是**空表**而不是不发（同 `types.ts` 那一档）。
-       *
-       * 借 `emitQueue` 而不是就地拼一遍：此刻这个监听器已经在 `attached` 里，它收得到；
-       * 其余订着这条会话的人会**多收一份全量快照**，而全量快照是幂等的——重复发一次
-       * 不会错，换来的是这一份的构造只有一个落点。
-       */
-      this.emitQueue(sessionId);
-      // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
-      void primeSessionHolder(this, sessionId);
-    }
+    this.presentationRecovery.deliverMemory(sessionId, listener, frames);
+    finishSessionAttach(this, listener, sessionId);
     return this.presentationRecovery.schedule(sessionId, listener);
   }
 

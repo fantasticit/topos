@@ -148,7 +148,7 @@ async function loadInitial(
   const remembered = rememberedWorkspaceOf(settings);
   const opening = workspaces.find((workspace) => workspace.id === remembered) ?? workspaces[0];
   if (opening !== undefined) {
-    await loadWorkspaceScope(bridge, opening.id, dispatch);
+    await loadWorkspaceScope(bridge, opening.id, dispatch, true);
     return;
   }
   /*
@@ -190,6 +190,8 @@ export async function loadWorkspaceScope(
   bridge: HostBridge,
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
+  // 启动和重连读取全局清单；目录切换只刷新目标目录。
+  initial = false,
 ): Promise<void> {
   /*
    * **选中与两份带工作区标识的读取同时发出**：会话与专家每一问都自己带着 `workspaceId`
@@ -199,8 +201,15 @@ export async function loadWorkspaceScope(
    * 那一份可能把此刻该拒的命令放进了输入框。
    */
   const [, { experts }] = await Promise.all([
-    listAllSessions(bridge, workspaceId).then((sessions) =>
-      dispatch({ type: 'hydrate', sessions }),
+    (initial
+      ? listAllSessions(bridge, workspaceId)
+      : bridge.call('session.list', { workspaceId }).then(asSessions)
+    ).then((sessions) =>
+      dispatch({
+        type: 'hydrate',
+        sessions,
+        sessionsWorkspaceId: initial ? undefined : workspaceId,
+      }),
     ),
     loadWorkspaceAssets(bridge, workspaceId),
     bridge

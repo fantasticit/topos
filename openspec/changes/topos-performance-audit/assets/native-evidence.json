@@ -1,0 +1,40 @@
+{
+  "sourceCommit": "b17044532f88f220140c47dc0fce3aa9c58ff452",
+  "capturedDate": "2026-11-25",
+  "platform": "macOS arm64，真实 Tauri WKWebView",
+  "deviceScaleFactor": 2,
+  "viewports": {
+    "light": [1280, 800],
+    "dark": [1280, 800],
+    "narrow": [560, 800]
+  },
+  "build": {
+    "mode": "debug，无安装包",
+    "config": "仓库外临时标识、可见原生标题栏、独立窗口尺寸；frontendDist 指向本工作区生产构建",
+    "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "host": "本工作区 core/host 编译产物；独立临时数据根；真实 startDaemon 和真实三轮持久会话",
+    "model": "仅生成验收会话时替换模型传输，未调用外部供应商",
+    "plugins": "未装配可选插件；不据此声称插件验收"
+  },
+  "binaries": {
+    "wide": "2ddf6f122dead49e6313fd9ddb10cbdf07ae70c1d8c8ebb48d11d84996ff3cb7",
+    "narrow": "7efc5a96ab68dc7fc81f1a58117f8d2dfca1c82add513c999a2e894f1532dc07"
+  },
+  "screenshots": {
+    "native-dark-b17044532.jpg": {
+      "format": "JPEG",
+      "sha256": "5d563802850f30b53c5666032474a226849d5fa0f0a19a4aafb5c0a25b194546",
+      "pixels": [2560, 1600]
+    },
+    "native-light-b17044532.jpg": {
+      "format": "JPEG",
+      "sha256": "eaf31082144f7cc2158a0c6cadda2f7c35c5db1ad2b424db984da1c401211f00",
+      "pixels": [2560, 1600]
+    },
+    "native-narrow-b17044532.jpg": {
+      "format": "JPEG",
+      "sha256": "b98745d5c68d8594641aad4e18d186d029a0982f16cad7fe269bfa9a00e5e42c",
+      "pixels": [1120, 1600]
+    }
+  }
+}

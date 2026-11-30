@@ -96,7 +96,9 @@ export interface ModelCallOptions {
    * 裁剪由调用方给：**只有循环层知道哪些消息可以丢**（成对的工具调用与结果不能拆散），
    * 客户端在这里瞎裁会造出模型看不懂的历史。
    */
-  readonly trimHistory?: (messages: readonly ModelMessage[]) => readonly ModelMessage[] | undefined;
+  readonly trimHistory?: (
+    messages: readonly ModelMessage[],
+  ) => readonly ModelMessage[] | undefined | Promise<readonly ModelMessage[] | undefined>;
   /** 运行级用量累加器；传入即就地累加（design D9 的逐级汇总）。 */
   readonly usage?: Usage | undefined;
 }
@@ -453,9 +455,9 @@ function createAdapters(
   call: ModelCallOptions,
 ): NonNullable<RetryOptions['adapt']> {
   return {
-    'trim-history': () => {
-      const trimmed = call.trimHistory?.(state.messages);
-      if (trimmed === undefined || trimmed.length >= state.messages.length) {
+    'trim-history': async () => {
+      const trimmed = await call.trimHistory?.(state.messages);
+      if (trimmed === undefined || JSON.stringify(trimmed) === JSON.stringify(state.messages)) {
         return false;
       }
       // **趁两份历史都还在手上记账**：换完之后就再也算不出砍掉的是哪几条了。
@@ -583,7 +585,11 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
             client.retry?.onRetry?.(info);
           },
         },
-      );
+      ).catch((error: unknown) => {
+        // 最终失败或取消也必须关闭已经交付的段；中间重试仍复用原水位。
+        abandonSegments(state, client.events);
+        throw error;
+      });
 
       if (call.usage !== undefined) {
         accumulateUsage(call.usage, result.usage);

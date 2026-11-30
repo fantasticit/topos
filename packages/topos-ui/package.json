@@ -28,10 +28,12 @@
     "@topos/core": "workspace:*",
     "@topos/rubber-hose-assets": "file:../../vendor/rubber-hose-assets-9608c12-complete.tgz",
     "antd": "^6.6.0",
+    "img-fx": "0.5.1",
     "lucide-react": "^0.468.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "thinking-orbs": "^0.3.2",
+    "three": "^0.184.0",
     "xgplayer": "^3.0.26"
   },
   "devDependencies": {

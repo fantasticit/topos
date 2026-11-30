@@ -166,11 +166,15 @@ export function AppSidebar(props: {
       taskViewSessions(byRecency(matched), management?.view.value?.value, management?.facts ?? []),
     [matched, management?.view.value, management?.facts],
   );
-  const sessions = showAllSessions
-    ? newestFirst
-    : newestFirst.filter(
-        (session, index) => session.presentation?.pinned || index < SESSION_LIST_LIMIT,
-      );
+  const sessions = useMemo(
+    () =>
+      showAllSessions
+        ? newestFirst
+        : newestFirst.filter(
+            (session, index) => session.presentation?.pinned || index < SESSION_LIST_LIMIT,
+          ),
+    [showAllSessions, newestFirst],
+  );
   return (
     <>
       <>

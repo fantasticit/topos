@@ -2,6 +2,7 @@ import { MessageTimeSeparator } from './MessageTimeSeparator.js';
 import { useSessionIdentity } from '../session-presentation-context.js';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
+import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
@@ -20,11 +21,11 @@ import {
   collapseTurnFiles,
   dedupeIdsByRunOf,
   fileKeyOf,
-  historicalFileRowOf,
   recordKeyOf,
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
+import { historicalFilesByBlockOf } from '@/features/conversation/model/transcript/transcript-history-files.js';
 import {
   groupInstances,
   isInstanceGroup,
@@ -252,89 +253,95 @@ function TranscriptPaneView(props: {
     [scrollPaneRef, setPane],
   );
   return (
-    <LatestCardsProvider latest={latestCards}>
-      <section data-view="transcript" className={styles.transcriptLayout}>
-        <div
-          className={styles.conversationPane}
-          data-scroll-pane="true"
-          data-primary-scroll-region="true"
-          ref={setScrollPane}
-        >
-          <div className={styles.list}>
-            {/*
-             * **少显示了就得说出来，且要说在正文之前。**
-             *
-             * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
-             * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-             * 任何办法分辨那是被截断了还是根本没生成。
-             */}
-            <FileTruncationNotice
-              surface="transcript"
-              shown={sessionFiles.length}
-              omitted={props.filesOmitted ?? 0}
-            />
-            <div
-              className={styles.virtualCanvas}
-              data-transcript-virtual-canvas="true"
-              ref={virtual.setCanvas}
-              style={{ height: virtual.totalSize }}
-            >
-              {virtual.visibleItems.map((item) => {
-                const block = blocks[item.index];
-                if (block === undefined) {
-                  return null;
-                }
-                const historicalStatus =
-                  block.kind === 'assistant' ? firstDefined(block.rows, statusByRowId) : undefined;
-                return (
-                  <VirtualTurn
-                    key={item.key}
-                    item={item}
-                    last={item.index === blocks.length - 1}
-                    measure={virtual.measureElement}
-                  >
-                    <MessageTimeSeparator blocks={blocks} index={item.index} />
-                    {block.kind === 'user' ? (
-                      <UserTurn
-                        row={block.row}
-                        today={today}
-                        {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                      />
-                    ) : (
-                      <AssistantTurn
-                        rows={block.rows}
-                        allowComment={blocks
-                          .slice(0, item.index)
-                          .some((one) => one.kind === 'user')}
-                        today={today}
-                        phase={turnPhaseOf(
-                          block.rows,
-                          item.index === blocks.length - 1,
-                          phase,
-                          historicalStatus,
-                        )}
-                        pendingIds={pendingIds}
-                        outcomes={outcomes}
-                        historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                        historicalStatus={historicalStatus}
-                        historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                        historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                        onOpenLibrary={onOpenLibrary}
-                        {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
-                        {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                        {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                        onCloseSidePreview={closeSidePreview}
-                      />
-                    )}
-                  </VirtualTurn>
-                );
-              })}
+    <ImageRevealContext.Provider value>
+      <LatestCardsProvider latest={latestCards}>
+        <section data-view="transcript" className={styles.transcriptLayout}>
+          <div
+            className={styles.conversationPane}
+            data-scroll-pane="true"
+            data-primary-scroll-region="true"
+            ref={setScrollPane}
+          >
+            <div className={styles.list}>
+              {/*
+               * **少显示了就得说出来，且要说在正文之前。**
+               *
+               * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
+               * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+               * 任何办法分辨那是被截断了还是根本没生成。
+               */}
+              <FileTruncationNotice
+                surface="transcript"
+                shown={sessionFiles.length}
+                omitted={props.filesOmitted ?? 0}
+              />
+              <div
+                className={styles.virtualCanvas}
+                data-transcript-virtual-canvas="true"
+                ref={virtual.setCanvas}
+                style={{ height: virtual.totalSize }}
+              >
+                {virtual.visibleItems.map((item) => {
+                  const block = blocks[item.index];
+                  if (block === undefined) {
+                    return null;
+                  }
+                  const historicalStatus =
+                    block.kind === 'assistant'
+                      ? firstDefined(block.rows, statusByRowId)
+                      : undefined;
+                  return (
+                    <VirtualTurn
+                      key={item.key}
+                      item={item}
+                      last={item.index === blocks.length - 1}
+                      measure={virtual.measureElement}
+                    >
+                      <MessageTimeSeparator blocks={blocks} index={item.index} />
+                      {block.kind === 'user' ? (
+                        <UserTurn
+                          row={block.row}
+                          today={today}
+                          {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                        />
+                      ) : (
+                        <AssistantTurn
+                          rows={block.rows}
+                          allowComment={blocks
+                            .slice(0, item.index)
+                            .some((one) => one.kind === 'user')}
+                          today={today}
+                          phase={turnPhaseOf(
+                            block.rows,
+                            item.index === blocks.length - 1,
+                            phase,
+                            historicalStatus,
+                          )}
+                          pendingIds={pendingIds}
+                          outcomes={outcomes}
+                          historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                          historicalStatus={historicalStatus}
+                          historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                          historicalFiles={
+                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []
+                          }
+                          onOpenLibrary={onOpenLibrary}
+                          {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
+                          {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                          {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                          onCloseSidePreview={closeSidePreview}
+                        />
+                      )}
+                    </VirtualTurn>
+                  );
+                })}
+              </div>
+              {props.footer}
             </div>
-            {props.footer}
           </div>
-        </div>
-      </section>
-    </LatestCardsProvider>
+        </section>
+      </LatestCardsProvider>
+    </ImageRevealContext.Provider>
   );
 }
 
@@ -481,49 +488,6 @@ function assistantValuesByRowIdOf<T>(
     }
   }
   return byRow;
-}
-
-/**
- * 回放补回来的文件里属于每一轮的那些，**去掉那一轮转录里已经有的**。
- *
- * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些文件（画出来的行 +
- * 被折叠行代表的那一批）。三个时刻的理由都写在那个函数上。
- *
- * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：文件块走的是 agent 帧、
- * 不进会话日志，回放里压根没有文件行，集合因此为空，补行那一路照常整批挂上。
- */
-function historicalFilesByBlockOf(
-  blocks: ReturnType<typeof groupTurns>,
-  indexes: ReadonlyMap<string, number>,
-  historicalRunIds: readonly (string | undefined)[],
-  files: readonly TranscriptFileRecord[],
-  live: ReadonlyMap<string, ReadonlySet<string>>,
-): ReadonlyMap<string, readonly GuiRow[]> {
-  const byBlock = new Map<string, readonly GuiRow[]>();
-  const lastBlockByRun = new Map<string, Extract<(typeof blocks)[number], { kind: 'assistant' }>>();
-  for (const block of blocks) {
-    const head = block.kind === 'assistant' ? block.rows[0] : undefined;
-    if (head === undefined || block.kind !== 'assistant' || head.speaker !== undefined) {
-      continue;
-    }
-    const index = indexes.get(head.id);
-    const runId =
-      (index === undefined ? undefined : historicalRunIds[index]) ??
-      block.rows.find((row) => row.runId !== undefined)?.runId;
-    if (runId !== undefined) {
-      lastBlockByRun.set(runId, block);
-    }
-  }
-  for (const [runId, block] of lastBlockByRun) {
-    const known = live.get(runId) ?? new Set<string>();
-    const rows = files
-      .filter((file) => file.runId === runId && !known.has(recordKeyOf(file)))
-      .map(historicalFileRowOf);
-    for (const row of block.rows) {
-      byBlock.set(row.id, rows);
-    }
-  }
-  return byBlock;
 }
 
 /** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
