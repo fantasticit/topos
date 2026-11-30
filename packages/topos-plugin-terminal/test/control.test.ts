@@ -190,3 +190,30 @@ it('显式关闭产生的终止信号记为中断，不显示意外崩溃', asyn
   expect(closed.state).toBe('interrupted');
   expect(closed.failureReason).toBeUndefined();
 });
+
+it.each([
+  ['grant-missing-or-revoked', 'authorization'],
+  ['PTY_COMPONENT_NOT_EXECUTABLE', 'component-not-executable'],
+  ['PTY_COMPONENT_MISSING', 'component-missing'],
+  ['PROCESS_CWD_UNAVAILABLE', 'workspace'],
+  ['cwd-resolution-failed', 'workspace'],
+  ['PROCESS_EXECUTABLE_UNAVAILABLE', 'shell'],
+  ['executable-resolution-failed', 'shell'],
+  ['SHELL_UNAVAILABLE', 'shell'],
+  ['PROCESS_EXITED', 'process'],
+])('启动失败 %s 的分类与原因经公开入口持久化', async (code, failureKind) => {
+  const f = await fixture();
+  f.launch.mockRejectedValueOnce(Object.assign(new Error('不应回显的底层异常'), { code }));
+  const params = { workspaceId: 'w', sessionId: 's', requestId: 'r', columns: 80, rows: 24 };
+  const opened = (await f.control.handle(f.context, 'terminal.open', params)) as Record<
+    string,
+    unknown
+  >;
+  expect(opened).toMatchObject({ state: 'failed', failureKind });
+  expect(opened.failureReason).toEqual(expect.any(String));
+  const stored = (await createTerminalControl().handle(f.context, 'terminal.list', {})) as Record<
+    string,
+    unknown
+  >[];
+  expect(stored[0]).toMatchObject({ failureKind, failureReason: opened.failureReason });
+});

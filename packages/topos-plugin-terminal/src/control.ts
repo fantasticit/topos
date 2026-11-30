@@ -30,6 +30,7 @@ interface Descriptor {
   state: 'starting' | 'running' | 'exited' | 'failed' | 'interrupted';
   exitCode?: number | null;
   failureReason?: string;
+  failureKind?: string;
 }
 interface Entry {
   descriptor: Descriptor;
@@ -76,12 +77,35 @@ function terminalOutput(entry: Entry) {
   };
 }
 
-function terminalFailureReason(error: unknown): string {
+const PROCESS_FAILURE_REASON = '终端进程意外结束，请重试以重新启动终端。';
+
+function terminalFailureReason(error: unknown) {
+  const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
   const message = error instanceof Error ? error.message : '';
-  if (message.includes('grant-missing-or-revoked')) {
-    return '命令执行授权已失效，请重新授权后重试。';
-  }
-  return '终端启动失败，执行进程或工作区暂时不可用，请重试。';
+  const reasons: Record<string, [string, string]> = {
+    'grant-missing-or-revoked': ['authorization', '命令执行授权已失效，请重新授权后重试。'],
+    PTY_COMPONENT_NOT_EXECUTABLE: [
+      'component-not-executable',
+      '终端组件缺少执行权限，请重新安装依赖或重新打包。',
+    ],
+    PTY_COMPONENT_MISSING: ['component-missing', '终端组件缺失，请重新安装依赖或重新打包。'],
+    PROCESS_CWD_UNAVAILABLE: ['workspace', '工作区目录不可用，请确认目录存在且有访问权限后重试。'],
+    'cwd-resolution-failed': ['workspace', '工作区目录不可用，请确认目录存在且有访问权限后重试。'],
+    'cwd-resolution-unavailable': ['workspace', '工作区目录不可用，请重新打开工作区后重试。'],
+    PROCESS_EXECUTABLE_UNAVAILABLE: ['shell', '未找到可用的命令解释器，请安装后重新检测。'],
+    'executable-resolution-failed': [
+      'shell',
+      '命令解释器不可用，请确认已安装且有执行权限后重新检测。',
+    ],
+    SHELL_UNAVAILABLE: ['shell', '未找到可用的命令解释器，请安装后重新检测。'],
+    PROCESS_EXITED: ['process', PROCESS_FAILURE_REASON],
+  };
+  const [failureKind, failureReason] =
+    reasons[code ?? ''] ??
+    (message.includes('grant-missing-or-revoked')
+      ? reasons['grant-missing-or-revoked']!
+      : ['unknown', '终端启动失败，请重试；如问题持续，请重新打开工作区。']);
+  return { failureKind, failureReason };
 }
 
 async function openTerminal(
@@ -162,7 +186,8 @@ async function openTerminal(
           descriptor.state = closing ? 'interrupted' : 'failed';
         }
         if (descriptor.state === 'failed') {
-          descriptor.failureReason = '终端进程意外结束，请重试以重新启动终端。';
+          descriptor.failureKind = 'process';
+          descriptor.failureReason = PROCESS_FAILURE_REASON;
         }
         descriptor.exitCode = exit.code;
         await store.write(descriptor.id, 2, descriptor);
@@ -177,7 +202,7 @@ async function openTerminal(
     return entry;
   } catch (error) {
     descriptor.state = 'failed';
-    descriptor.failureReason = terminalFailureReason(error);
+    Object.assign(descriptor, terminalFailureReason(error));
     // 先记录失败，即使附件回收失败也不能让描述符永久停在 starting。
     await store.write(descriptor.id, 1, descriptor);
     await closeAttachment().catch(() => undefined);

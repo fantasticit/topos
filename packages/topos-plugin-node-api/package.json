@@ -24,11 +24,12 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/prepare-pty.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src --ext .ts --max-warnings=0",
-    "format": "prettier --write src"
+    "format": "prettier --write src",
+    "prepare": "node scripts/prepare-pty.mjs"
   },
   "dependencies": {
     "@topos/core": "workspace:*",

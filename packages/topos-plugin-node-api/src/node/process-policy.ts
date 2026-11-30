@@ -228,6 +228,18 @@ function inheritedEnvironment(
   );
 }
 
+function backendFailureCode(error: unknown): string {
+  const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+  const known = [
+    'PTY_COMPONENT_NOT_EXECUTABLE',
+    'PTY_COMPONENT_MISSING',
+    'PROCESS_CWD_UNAVAILABLE',
+    'PROCESS_EXECUTABLE_UNAVAILABLE',
+    'PROCESS_EXITED',
+  ];
+  return code !== undefined && known.includes(code) ? code : 'backend-launch-failed';
+}
+
 async function launchAuthorized(
   options: NodeProcessPolicyDependencies,
   registry: ActiveProcessRegistry,
@@ -317,9 +329,9 @@ async function launchAuthorized(
         stderr: request.launch.stderr,
       }),
     );
-  } catch {
+  } catch (error) {
     await registry.abort(record);
-    return { ok: false, code: 'backend-launch-failed' };
+    return { ok: false, code: backendFailureCode(error) };
   }
   if (record.invalidated) {
     await registry.stop(record).catch(() => undefined);

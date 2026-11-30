@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { access, constants, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import type { DuplexProcess, ProcessExit, ProcessLaunch } from '../process-supervisor.js';
 import { PTY_BOOTSTRAP } from './pty-bootstrap.js';
@@ -41,6 +42,7 @@ class PtySession {
   private stopped = false;
   private reported: ProcessExit | undefined;
   private cleanupError: unknown;
+  private failureCode = 'PROCESS_EXITED';
   private readonly ready = deferred<void>();
   private readonly exit = deferred<ProcessExit>();
   private readonly pending = new Map<number, ReturnType<typeof deferred<void>>>();
@@ -95,7 +97,9 @@ class PtySession {
   private onClose(code: number | null, signal: NodeJS.Signals | null): void {
     this.closed = true;
     this.terminate();
-    const error = new Error(this.reported?.error ?? '交互进程意外结束，请重试。');
+    const error = Object.assign(new Error(this.reported?.error ?? '交互进程意外结束，请重试。'), {
+      code: this.failureCode,
+    });
     this.ready.reject(error);
     for (const waiter of this.pending.values()) {
       waiter.reject(error);
@@ -114,6 +118,9 @@ class PtySession {
       this.pending.get(message.id)?.resolve();
       this.pending.delete(message.id);
     } else if (message.type === 'exit' || message.type === 'failure') {
+      if (message.type === 'failure' && typeof message.code === 'string') {
+        this.failureCode = message.code;
+      }
       this.reported = {
         code: typeof message.code === 'number' ? message.code : null,
         ...(typeof message.signal === 'string' ? { signal: message.signal } : {}),
@@ -218,5 +225,13 @@ export async function launchPty(
     throw new Error('缺少交互进程尺寸。');
   }
   assertPtySize(options.pty.columns, options.pty.rows);
+  try {
+    if (!(await stat(options.cwd)).isDirectory()) {
+      throw new Error();
+    }
+    await access(options.cwd, constants.R_OK | constants.X_OK);
+  } catch {
+    throw Object.assign(new Error('交互进程工作目录不可用。'), { code: 'PROCESS_CWD_UNAVAILABLE' });
+  }
   return new PtySession(options, bootstrap).start();
 }

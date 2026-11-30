@@ -73,7 +73,9 @@ export function createNodeProcessPlatform(
     launcher: async ({ plugin, scope, launch, resolveWorkspaceCwd }) => {
       const result = await policy.launch({ plugin, scope, launch, resolveWorkspaceCwd });
       if (!result.ok) {
-        throw new Error(`process capability 拒绝启动：${result.code}`);
+        throw Object.assign(new Error(`process capability 拒绝启动：${result.code}`), {
+          code: result.code,
+        });
       }
       return result.handle;
     },

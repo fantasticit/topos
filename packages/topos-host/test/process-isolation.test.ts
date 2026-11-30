@@ -64,7 +64,7 @@ async function prepareNative(root: string, mode: 'before' | 'after' | 'normal') 
       await chmod(path.join(copied, folder, 'spawn-helper'), 0o755);
     }
   }
-  const shim = path.join(root, `entry-${mode}.cjs`);
+  const shim = path.join(copied, 'lib', `entry-${mode}.cjs`);
   await writeFile(
     shim,
     `
