@@ -28,6 +28,8 @@ export function TaskStatusWindow({
 }) {
   const [bridge, setBridge] = useState<HostBridge>();
   const [error, setError] = useState('');
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const reconnect = () => setConnectionAttempt((value) => value + 1);
   const [placementError, setPlacementError] = useState('');
   useEffect(() => {
     const failed = () => setPlacementError('窗口位置未能保存，请恢复连接后重新调整窗口。');
@@ -59,13 +61,18 @@ export function TaskStatusWindow({
       signal: controller.signal,
       resolveEndpoint: () => discoverHostEndpoint(window),
       connect: (endpoint) => openHostBridge(endpoint),
-      onBridge: setBridge,
+      onBridge: (next) => {
+        setBridge(next);
+        if (next) {
+          setError('');
+        }
+      },
       onError: setError,
     }).catch((reason: unknown) =>
       setError(reason instanceof Error ? reason.message : '连接未完成，请重试。'),
     );
     return () => controller.abort();
-  }, []);
+  }, [connectionAttempt]);
   useEffect(() => {
     if (!bridge) {
       return;
@@ -132,7 +139,7 @@ export function TaskStatusWindow({
             ) : null}
             {summary ? <MenuSummary call={call} onOpen={open} /> : null}
             {!summary && !content ? (
-              <TaskIslandProvider>
+              <TaskIslandProvider onReconnect={reconnect}>
                 <TaskIslandWindowContents />
               </TaskIslandProvider>
             ) : null}
@@ -146,8 +153,8 @@ export function TaskStatusWindow({
             {(privacy.error ? '当前无法确认窗口状态，内容保持隐藏。请重试。' : error) ||
               '按任意非修饰键或点击以恢复工作。恢复操作不会传给任务。'}
           </p>
-          <ActionButton data-privacy-retry="" onClick={privacy.retry}>
-            重新确认
+          <ActionButton data-privacy-retry="" onClick={bridge ? privacy.retry : reconnect}>
+            {bridge ? '重新确认' : '重新连接'}
           </ActionButton>
         </PrivacyScreen>
       ) : null}

@@ -214,6 +214,11 @@
 }
 
 .auditRow {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 1px solid var(--surface-border);
   transition: background-color var(--motion);
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 120px;
@@ -233,6 +238,11 @@
 
 .auditRow:last-child {
   border-bottom-color: transparent;
+}
+
+.auditRow:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .auditRow:hover,

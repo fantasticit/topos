@@ -2,10 +2,10 @@ import { resolveConversation } from './resolve-conversation.js';
 import type { PluginCatalogRow } from '@/features/capabilities/model/index.js';
 import { surfaceLocations } from '@/app/routing/surface-location-store.js';
 import type { NavigationLocation } from '@/app/shell/use-navigation-history.js';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import type { AppAction, AppState } from './app-state.js';
-import { createWorkspaceCommands } from './workspace-commands.js';
+import { createWorkspaceCommands, createModelAction } from './workspace-commands.js';
 
 function changesContext(action: AppAction, current: AppState) {
   if (action.type === 'route') {
@@ -63,8 +63,13 @@ export function useGuardedAppDispatch(
 export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorkspaceCommands>[0]) {
   const request = useNavigationGuard();
   const commands = createWorkspaceCommands(input);
+  const handleModelAction = useMemo(
+    () => createModelAction(input.bridge, input.dispatchLive),
+    [input.bridge, input.dispatchLive],
+  );
   return {
     ...commands,
+    handleModelAction,
     handleBrowseHistory: (target: NavigationLocation) => {
       // 工作区与页面作为一次导航确认，不能分别请求而导致部分恢复。
       return request(async () => {

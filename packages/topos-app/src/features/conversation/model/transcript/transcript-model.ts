@@ -216,6 +216,16 @@ function applyEvent(
   if (event.type === 'message.end') {
     return freezeText(state, seq, seen, event, runId);
   }
+  if (event.type === 'run.finished') {
+    state = {
+      ...state,
+      rows: state.rows.map((row) =>
+        (row.kind === 'text' || row.kind === 'think') && !row.frozen && row.runId === runId
+          ? { ...row, frozen: true }
+          : row,
+      ),
+    };
+  }
   /*
    * **逃生舱先接住。** 插件事件的线上类型带点号（`<插件标识>.<名字>`），core 不解释
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被

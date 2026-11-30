@@ -14,7 +14,7 @@ interface PluginSurfaceEmbeddedProps {
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly loadModule: (url: string) => Promise<EmbeddedSurfaceModule>;
   readonly onDismiss?: (() => boolean) | undefined;
-  readonly onFailure: () => void;
+  readonly onFailure: (error: unknown, stage: 'import' | 'mount') => void;
   readonly onReady: () => void;
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly perform: (

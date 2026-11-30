@@ -24,7 +24,7 @@ interface EmbeddedPluginSurfaceProps {
   readonly exportName: string;
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly loadModule: (url: string) => Promise<EmbeddedSurfaceModule>;
-  readonly onFailure: () => void;
+  readonly onFailure: (error: unknown, stage: 'import' | 'mount') => void;
   readonly onReady: () => void;
   readonly perform: (
     request: { readonly capability: string; readonly input: Record<string, unknown> },
@@ -127,8 +127,10 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     if (instances.current !== undefined) {
       handle.pushInstances(instances.current);
     }
+    let stage: 'import' | 'mount' = 'import';
     void loadModule(src)
       .then(async (module) => {
+        stage = 'mount';
         if (disposed) {
           return;
         }
@@ -190,9 +192,9 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         };
         await mountReady();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!disposed) {
-          callbacks.current.onFailure();
+          callbacks.current.onFailure(error, stage);
         }
       });
     return () => {

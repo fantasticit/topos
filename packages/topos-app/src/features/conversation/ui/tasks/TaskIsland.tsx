@@ -49,6 +49,8 @@ interface Preferences {
   display: 'main' | { id: string };
 }
 interface IslandState {
+  disconnected: boolean;
+  canRetry: boolean;
   attention?: Attention | undefined;
   displays: readonly StatusDisplay[];
   preferences: Preferences;
@@ -60,6 +62,8 @@ interface IslandState {
 }
 const defaults: Preferences = { enabled: false, position: 'top', display: 'main' };
 const Context = createContext<IslandState>({
+  disconnected: true,
+  canRetry: false,
   displays: [],
   preferences: defaults,
   snapshot: undefined,
@@ -81,9 +85,11 @@ const LABELS: Record<string, string> = {
 export function TaskIslandProvider({
   children,
   attention,
+  onReconnect,
 }: {
   children: ReactNode;
   attention?: Attention;
+  onReconnect?: (() => void) | undefined;
 }) {
   const runtime = useTaskRuntime();
   const bridge = runtime.bridge;
@@ -101,7 +107,9 @@ export function TaskIslandProvider({
     if (bridge === undefined) {
       setPreferences(defaults);
       setSnapshot(undefined);
-      setError('后台服务尚未连接。请恢复连接后重试。');
+      setNotices([]);
+      last.current = undefined;
+      setError('后台服务尚未连接，正在等待连接恢复。');
       return;
     }
     void bridge.call('task-island.preferences.get').then(
@@ -192,13 +200,21 @@ export function TaskIslandProvider({
     <Context.Provider
       value={{
         attention,
+        disconnected: bridge === undefined,
+        canRetry: bridge !== undefined || onReconnect !== undefined,
         displays,
         preferences,
         snapshot,
         notices,
         error: preferenceError || error,
         save,
-        retry: () => setRefresh((value) => value + 1),
+        retry: () => {
+          if (bridge === undefined) {
+            onReconnect?.();
+          } else {
+            setRefresh((value) => value + 1);
+          }
+        },
       }}
     >
       {children}
@@ -273,7 +289,11 @@ export function TaskIslandSettings() {
       {error || island.error ? (
         <div className={styles.error} role="alert">
           {error || island.error}
-          <ActionButton onClick={island.retry}>重试连接</ActionButton>
+          {island.canRetry ? (
+            <ActionButton onClick={island.retry}>
+              {island.disconnected ? '重新连接' : '重新读取'}
+            </ActionButton>
+          ) : null}
         </div>
       ) : null}
       {island.snapshot === undefined && !island.error ? (
@@ -379,11 +399,19 @@ export function TaskIslandWindowContents() {
     <section className={styles.nativeWindow} aria-label="任务状态">
       <header>
         <strong>任务状态</strong>
-        <ActionButton onClick={island.retry}>重试连接</ActionButton>
+        {island.error && island.canRetry ? (
+          <ActionButton onClick={island.retry}>
+            {island.disconnected ? '重新连接' : '重新读取'}
+          </ActionButton>
+        ) : null}
       </header>
       {island.error ? <p role="alert">{island.error}</p> : null}
-      {island.snapshot === undefined ? <p role="status">正在读取任务状态…</p> : null}
-      {island.snapshot && island.notices.length === 0 ? <p>当前没有需要提醒的任务。</p> : null}
+      {island.snapshot === undefined && !island.error ? (
+        <p role="status">正在读取任务状态…</p>
+      ) : null}
+      {island.snapshot && island.notices.length === 0 ? (
+        <p>启动任务后，可在此查看执行进度、排队和待确认事项；点击任务可返回对话处理。</p>
+      ) : null}
       {island.snapshot?.incompleteWorkspaceIds.length ? (
         <p role="status">部分工作区暂不可读取。</p>
       ) : null}

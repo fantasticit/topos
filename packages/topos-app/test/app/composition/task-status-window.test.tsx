@@ -5,10 +5,12 @@ import { TaskStatusWindow } from '@/app/composition/TaskStatusWindow.js';
 
 const connection = vi.hoisted(() => ({
   bridge: undefined as HostBridge | undefined,
+  attempts: 0,
   changed: undefined as ((value: HostBridge | undefined) => void) | undefined,
 }));
 vi.mock('@/platform/host/host-watch.js', () => ({
   watchHostBridge: async (options: { onBridge(value: HostBridge | undefined): void }) => {
+    connection.attempts += 1;
     connection.changed = options.onBridge;
     options.onBridge(connection.bridge);
   },
@@ -102,4 +104,13 @@ it('独立窗握手前不展示任务，跨窗口恢复后只传原任务归属�
     connection.changed?.(undefined);
   });
   expect(view.queryByRole('list')).toBeNull();
+});
+
+it('断连隐私遮挡内的恢复动作重新进入连接管理器', async () => {
+  connection.bridge = undefined;
+  const before = connection.attempts;
+  const view = render(<TaskStatusWindow />);
+  await waitFor(() => expect(connection.attempts).toBe(before + 1));
+  fireEvent.click(view.container.querySelector('[data-privacy-retry]')!);
+  await waitFor(() => expect(connection.attempts).toBe(before + 2));
 });

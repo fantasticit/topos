@@ -7,8 +7,8 @@
   height: 100%;
   color: hsl(var(--foreground));
   background: var(--surface-card, hsl(var(--card)));
-  border: 1px solid var(--surface-border, hsl(var(--border)));
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 .toolbar {
@@ -24,6 +24,7 @@
   overflow-x: auto;
 }
 .tabItem {
+  min-height: 36px;
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -39,7 +40,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: var(--fs-settings-hint);
   white-space: nowrap;
 }
 .tabItem [aria-selected='true'] {
@@ -59,6 +63,11 @@
   stroke: currentColor;
   stroke-width: 1.5;
   fill: none;
+}
+.tabItem button:focus-visible,
+.icon:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 .icon:hover,
 .tabItem button:hover {
@@ -104,7 +113,7 @@
 .screen {
   display: flex;
   flex-direction: column;
-  padding: 8px;
+  padding: 0;
 }
 .viewport {
   flex: 1;

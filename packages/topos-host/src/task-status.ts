@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { listWorkspaceIds, openSessionLog } from '@topos/core';
 import type { ToposHost } from './host.js';
+import { listHostSessions } from './session-list.js';
 import type { SessionPhase } from './types.js';
 
 export type TaskOutcome = 'completed' | 'failed' | 'stopped';
@@ -74,7 +75,7 @@ export async function taskStatusSnapshot(host: ToposHost): Promise<TaskStatusSna
   }
   for (const workspaceId of [...workspaceIds].sort()) {
     try {
-      for (const session of await host.listSessions(workspaceId)) {
+      for (const session of await listHostSessions(host, workspaceId, { includeHidden: true })) {
         const outcome =
           session.phase === 'idle'
             ? await outcomeOf(host, workspaceId, session.sessionId)

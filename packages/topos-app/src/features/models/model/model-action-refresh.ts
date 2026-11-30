@@ -14,6 +14,8 @@ const SETTINGS_ACTIONS = new Set([
   'model.sources',
   'model.managed.status',
   'model.auxiliary.list',
+  'auxiliary.route.get',
+  'auxiliary.route.set',
   'model.exchange.preview',
   'model.exchange.cancel',
   'model.exchange.export',

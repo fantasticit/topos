@@ -108,8 +108,8 @@ export function CreateWorkspaceModal(props: {
           />
         </header>
         <p className={styles.hint}>将本地目录连接为工作区，AI 可在授权范围内读取文件并执行任务。</p>
-        <Button
-          htmlType="button"
+        <button
+          type="button"
           className={styles.folderChoice ?? ''}
           data-workspace-pick-folder="true"
           disabled={busy}
@@ -123,7 +123,7 @@ export function CreateWorkspaceModal(props: {
             <small>使用已有项目或文件夹，保留原始存储位置</small>
           </span>
           <span className={styles.choiceAction}>选择</span>
-        </Button>
+        </button>
         <div className={styles.divider}>
           <span>或创建空工作区</span>
         </div>
