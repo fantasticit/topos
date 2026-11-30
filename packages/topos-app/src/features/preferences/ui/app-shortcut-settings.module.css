@@ -74,7 +74,7 @@
   display: inline-block;
   padding: 4px 8px;
   border-radius: var(--radius-chip);
-  background: var(--surface-card);
+  background: var(--surface-control);
   font: inherit;
   font-size: var(--fs-sm);
   white-space: nowrap;

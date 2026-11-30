@@ -364,7 +364,7 @@
 
 .toolbar[data-toolbar-fit='wrapped'] .toolbarRight {
   flex-basis: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .footer {
@@ -463,4 +463,30 @@
 }
 .toolbar [data-permission-pick] > span {
   flex: none;
+}
+
+/* 两条轨道按宽度固定；长标签缩略不改变行数，额外动作保持可横向访问。 */
+.toolbarLeft {
+  max-width: 48%;
+}
+.toolbarRight {
+  min-width: 0;
+}
+.toolbarRight > div:has(> [data-composer-model='true']) {
+  flex: 1 1 96px;
+  min-width: 72px;
+}
+.toolbar:not([data-toolbar-fit='wrapped']) .toolbarRight {
+  flex: 1 1 0;
+}
+.toolbar[data-toolbar-fit='wrapped'] .toolbarLeft {
+  max-width: 100%;
+  flex: 1 1 100%;
+}
+.toolbar[data-toolbar-fit='wrapped'] .toolbarRight {
+  flex: 1 1 100%;
+  overflow-x: auto;
+}
+.toolbar[data-toolbar-fit='tight'] [data-workspace-pick] > span {
+  max-width: 4ch;
 }

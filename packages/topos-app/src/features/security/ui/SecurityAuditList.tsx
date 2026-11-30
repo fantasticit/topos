@@ -1,5 +1,4 @@
 import { Empty, Tag } from 'antd';
-import { Button } from '@topos/ui/controls.js';
 
 import type { SecurityAuditEvent } from '@topos/core/protocol';
 
@@ -28,8 +27,8 @@ export function SecurityAuditList(props: {
   return (
     <div className={styles.auditList}>
       {props.items.map((event) => (
-        <Button
-          type="text"
+        <button
+          type="button"
           key={`${event.id}:${event.type}:${event.at}`}
           className={styles.auditRow ?? ''}
           data-audit-event={event.id}
@@ -56,7 +55,7 @@ export function SecurityAuditList(props: {
               </span>
             )}
           </span>
-        </Button>
+        </button>
       ))}
     </div>
   );

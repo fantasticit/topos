@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { byRecency } from '@/shared/lib/recency.js';
 import {
   taskViewSessions,
   type TaskViewPreference,
@@ -32,7 +33,7 @@ it('标签按 OR 过滤且活动/创建排序互不混用，原集合不被修�
   expect(sessions.map((item) => item.sessionId)).toEqual(['a', 'b']);
 });
 
-it('通用固定会话在普通任务之后，活动更新不改变固定会话顺序', () => {
+it('通用固定会话在普通任务之前，活动更新不改变固定会话顺序', () => {
   const make = (sessionId: string, createdAt: number, title?: string): UiSession => ({
     sessionId,
     workspaceId: 'w',
@@ -60,11 +61,15 @@ it('通用固定会话在普通任务之后，活动更新不改变固定会话�
       tagIds: [],
       activityAt: s.sessionId === 'normal' ? activityAt : 99 - i,
     }));
+    expect(byRecency(sessions).map((s) => s.sessionId)).toEqual(['a1', 'a2', 'z', 'normal']);
+    expect(
+      taskViewSessions(sessions, { ...view, sortBy: 'created' }, facts).map((s) => s.sessionId),
+    ).toEqual(['a1', 'a2', 'z', 'normal']);
     expect(taskViewSessions(sessions, view, facts).map((s) => s.sessionId)).toEqual([
-      'normal',
       'a1',
       'a2',
       'z',
+      'normal',
     ]);
   }
 });

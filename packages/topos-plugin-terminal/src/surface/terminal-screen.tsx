@@ -31,7 +31,7 @@ function appearance(element: HTMLElement) {
     return getComputedStyle(probe).color;
   };
   const theme: ITheme = {
-    background: color('card'),
+    background: 'transparent',
     foreground: color('foreground'),
     cursor: color('foreground'),
     cursorAccent: color('card'),
@@ -101,6 +101,7 @@ function LiveTerminal({ terminal, client, active, update, fail }: TerminalScreen
     const element = root.current!;
     const term = new Xterm({
       ...appearance(element),
+      allowTransparency: true,
       scrollback: 10000,
       cursorBlink: false,
       allowProposedApi: false,

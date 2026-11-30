@@ -22,6 +22,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   const request = useScopedRequest();
   const { run } = port;
   const [route, setRoute] = useState<Route>();
+  const [readAttempt, setReadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -29,6 +30,8 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   useEffect(() => {
     let current = true;
     if (props.visible) {
+      setError('');
+      setRoute(undefined);
       void run?.('auxiliary.route.get', { purpose: props.purpose }).then(
         (value) => {
           if (current) {
@@ -37,7 +40,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
         },
         () => {
           if (current) {
-            setError('未能读取辅助模型配置，请重新打开设置后重试。');
+            setError('未能读取辅助模型配置，请重新读取后重试。');
           }
         },
       );
@@ -45,7 +48,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
     return () => {
       current = false;
     };
-  }, [props.visible, props.purpose, run]);
+  }, [props.visible, props.purpose, run, readAttempt]);
   const save = async (value: Route['value']) => {
     setBusy(true);
     setError('');
@@ -55,10 +58,11 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
         expectedRevision: route!.revision,
         value,
       });
-      if (next) {
-        setRoute(next as Route);
-        setStatus('');
+      if (!next) {
+        throw new Error('辅助模型配置未返回。');
       }
+      setRoute(next as Route);
+      setStatus('');
     } catch {
       setError('配置未保存，请重新读取后重试。');
     } finally {
@@ -91,6 +95,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
     } catch {
       if (request.active()) {
         setError('检查未完成，请核对模型来源后重试。');
+        setStatus('检查失败');
       }
     } finally {
       if (request.active()) {
@@ -118,6 +123,14 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   } else if (!route?.value.enabled || !validSelection) {
     checkDescription = '请先启用此用途并选择可用模型。';
   }
+  let enableDescription = '保存此选项不会立即发起模型请求。';
+  if (!run) {
+    enableDescription = '后台服务尚未连接，请恢复连接。';
+  } else if (!route) {
+    enableDescription = error || '正在读取用途配置…';
+  } else if (options.length === 0) {
+    enableDescription = '请先添加支持此用途的远端模型；本机客户端模型不支持辅助用途。';
+  }
   return (
     <SettingsGroup
       id={props.purpose}
@@ -128,7 +141,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           : '默认关闭；建议只填入草稿，不自动发送。'
       }
     >
-      <SettingsRow title={t('启用')} description="保存此选项不会立即发起模型请求。">
+      <SettingsRow title={t('启用')} description={enableDescription}>
         <Switch
           aria-label={`启用${title}`}
           checked={route?.value.enabled ?? false}
@@ -165,7 +178,10 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           检查连接
         </Button>
         {error ? <p role="alert">{error}</p> : null}
-        <p role="status">{status || (error ? '检查失败' : '未检查')}</p>
+        {error && run && !busy ? (
+          <Button onClick={() => setReadAttempt((value) => value + 1)}>重新读取</Button>
+        ) : null}
+        <p role="status">{status || '未检查'}</p>
         {requestId ? (
           <Button
             onClick={() =>

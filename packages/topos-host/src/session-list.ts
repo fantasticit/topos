@@ -45,13 +45,17 @@ export function withCurrentSessionStatus(
 export async function listHostSessions(
   host: ToposHost,
   workspaceId?: string,
+  options: { includeHidden?: boolean } = {},
 ): Promise<readonly HostSession[]> {
   await openHostPluginUserScope(host);
   const visible = (one: HostSession) => !isDerivedSessionId(one.sessionId);
   const all = host.sessions.list().filter(visible);
   const target = workspaceId ?? host.selectedWorkspaceId;
   if (target === null || target === undefined) {
-    return withCurrentSessionStatus(host, byRecency(await withoutHidden(host, all)));
+    return withCurrentSessionStatus(
+      host,
+      byRecency(options.includeHidden ? all : await withoutHidden(host, all)),
+    );
   }
   /*
    * **内存里那一批也要按工作区收口。**
@@ -77,7 +81,10 @@ export async function listHostSessions(
   } catch {
     // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
     // 不该让整个客户端起不来。
-    return withCurrentSessionStatus(host, byRecency(await withoutHidden(host, live)));
+    return withCurrentSessionStatus(
+      host,
+      byRecency(options.includeHidden ? live : await withoutHidden(host, live)),
+    );
   }
   const restored = await restoredSessionsOf({
     historical,
@@ -97,5 +104,5 @@ export async function listHostSessions(
     target,
     byRecency([...dated, ...restored].filter(visible)),
   );
-  return withCurrentSessionStatus(host, titled.filter(listed));
+  return withCurrentSessionStatus(host, options.includeHidden ? titled : titled.filter(listed));
 }

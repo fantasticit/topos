@@ -1,9 +1,9 @@
-import productAvatar from '../../assets/meyli/logos/meyli-mark-forest.png';
-import darkProductAvatar from '../../assets/meyli/logos/meyli-mark-cream.png';
+import productAvatar from '../../assets/meyli/meyli-app-icon-128.png';
+import darkProductAvatar from '../../assets/meyli/meyli-app-icon-128.png';
 import { cx } from '../lib/cx.js';
 import styles from './product-avatar.module.css';
 
-/** 内置产品身份的亮暗两份完整资产；外围槽位继续决定尺寸与裁切。 */
+/** 内置产品身份与应用图标使用同一资产；外围槽位继续决定尺寸与裁切。 */
 export function ProductAvatar(props: { readonly className?: string | undefined }) {
   return (
     <>
