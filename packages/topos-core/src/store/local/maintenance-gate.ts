@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { fileLockObservation } from './maintenance-observation.js';
 import { StoreError } from '../types.js';
 import { canonicalDocIdentity, runFileDocExclusive } from './doc-exclusive.js';
 
@@ -40,15 +41,20 @@ function queueFor(root: string): GateQueue {
   return queue;
 }
 
-function openEpoch(root: string, queue: GateQueue): AccessEpoch {
+function openEpoch(root: string, queue: GateQueue, observe: boolean): AccessEpoch {
   const ready = deferred();
   const release = deferred();
   const previous = queue.tail;
   const complete = previous.then(() =>
-    runFileDocExclusive(root, path.join(root, MAINTENANCE_DIRECTORY, 'gate'), async () => {
-      ready.resolve();
-      await release.promise;
-    }),
+    runFileDocExclusive(
+      root,
+      path.join(root, MAINTENANCE_DIRECTORY, 'gate'),
+      async () => {
+        ready.resolve();
+        await release.promise;
+      },
+      observe ? fileLockObservation() : undefined,
+    ),
   );
   // 失败不阻塞后续租约；当前调用者仍经 ready / complete 收到原始错误。
   queue.tail = complete.catch(ready.reject);
@@ -83,7 +89,7 @@ async function withGate<T>(root: string, shared: boolean, task: () => Promise<T>
     return task();
   }
   const queue = queueFor(canonical);
-  const epoch = (shared && queue.shared) || openEpoch(canonical, queue);
+  const epoch = (shared && queue.shared) || openEpoch(canonical, queue, !shared);
   // 独占项封闭已有共享批次，后来的普通访问排在维护后面，避免维护饥饿。
   queue.shared = shared ? epoch : undefined;
   epoch.users += 1;

@@ -5,6 +5,7 @@ import type {
   HistoryMaintenanceReceipt,
   LocalHistoryMaintenancePort,
 } from '../maintenance-types.js';
+import { observeMaintenance } from './maintenance-observation.js';
 import { StoreError } from '../types.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { assertNoOtherStorageParticipant } from './maintenance-participants.js';
@@ -290,6 +291,11 @@ export function createLocalHistoryMaintenance(
       withStorageMaintenanceGate(root, () => historySnapshot(root, directory, names)),
     execute: (id, snapshots, backupDirectory) =>
       withStorageMaintenanceGate(root, () => execute(root, id, snapshots, backupDirectory, fault)),
-    recover: () => withStorageMaintenanceGate(root, () => recover(root)),
+    recover: () =>
+      observeMaintenance('recover', () =>
+        withStorageMaintenanceGate(root, () =>
+          observeMaintenance('recover.journal', () => recover(root)),
+        ),
+      ),
   };
 }

@@ -43,7 +43,7 @@ async function fixture() {
       }),
     },
   };
-  return { context, write, resize, launch, close, control: createTerminalControl() };
+  return { context, write, resize, launch, close, finish, control: createTerminalControl() };
 }
 describe('终端公开控制入口', () => {
   it('同请求只启动一次、旧代拒绝输入、关闭回收附件', async () => {
@@ -124,4 +124,69 @@ it('关闭返回前等待退出事实落盘', async () => {
     release();
     await closing;
   }
+});
+
+it.each(['attachment', 'launch'])(
+  '启动阶段 %s 失败仍持久化失败实例并可新请求重试',
+  async (stage) => {
+    const f = await fixture();
+    if (stage === 'attachment') {
+      vi.spyOn(f.context.processTasks!, 'open').mockRejectedValueOnce(new Error('附件不可用'));
+    } else {
+      f.launch.mockRejectedValueOnce(new Error('隔离进程意外结束'));
+    }
+    const params = { workspaceId: 'w', sessionId: 's', requestId: 'bad', columns: 80, rows: 24 };
+    const result = (await f.control.handle(f.context, 'terminal.open', params)) as Record<
+      string,
+      unknown
+    >;
+    expect(result.state).toBe('failed');
+    expect(result.failureReason).toEqual(expect.any(String));
+    const restarted = createTerminalControl();
+    const stored = (await restarted.handle(f.context, 'terminal.list', {})) as Record<
+      string,
+      unknown
+    >[];
+    expect(stored[0]).toMatchObject({ state: 'failed', failureReason: result.failureReason });
+    const retry = (await f.control.handle(f.context, 'terminal.open', {
+      ...params,
+      requestId: 'retry',
+    })) as Record<string, unknown>;
+    expect(retry.state).toBe('running');
+    expect(retry.id).not.toBe(result.id);
+    await f.control.handle(f.context, 'terminal.close', { ...params, ...retry });
+  },
+);
+
+it('运行后隔离进程异常退出持久化 failed，关闭等待该事实', async () => {
+  const f = await fixture();
+  const params = { workspaceId: 'w', sessionId: 's', requestId: 'r', columns: 80, rows: 24 };
+  const opened = (await f.control.handle(f.context, 'terminal.open', params)) as Record<
+    string,
+    unknown
+  >;
+  f.finish({ code: null, signal: 'SIGABRT', error: '隔离进程意外结束' });
+  await f.control.handle(f.context, 'terminal.close', { ...params, ...opened });
+  const stored = (await createTerminalControl().handle(f.context, 'terminal.list', {})) as Record<
+    string,
+    unknown
+  >[];
+  expect(stored[0]).toMatchObject({ state: 'failed', failureReason: expect.any(String) });
+});
+
+it('显式关闭产生的终止信号记为中断，不显示意外崩溃', async () => {
+  const f = await fixture();
+  const params = { workspaceId: 'w', sessionId: 's', requestId: 'r', columns: 80, rows: 24 };
+  const opened = (await f.control.handle(f.context, 'terminal.open', params)) as Record<
+    string,
+    unknown
+  >;
+  const child = await f.launch.mock.results[0]!.value;
+  child.stop = async () => f.finish({ code: null, signal: 'SIGKILL' });
+  const closed = (await f.control.handle(f.context, 'terminal.close', {
+    ...params,
+    ...opened,
+  })) as Record<string, unknown>;
+  expect(closed.state).toBe('interrupted');
+  expect(closed.failureReason).toBeUndefined();
 });

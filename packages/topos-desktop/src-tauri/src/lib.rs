@@ -849,7 +849,8 @@ fn endpoint_raw(root: &std::path::Path) -> Option<String> {
 ///
 /// **轮询，不是"睡够 N 毫秒然后当它起来了"**：后台服务要先把整个运行时装配起来，
 /// 这段时间在慢机器上是几百毫秒到几秒不等，睡一个固定值要么白等要么误判。
-const LAUNCH_TIMEOUT_MS: u64 = 30_000;
+// 维护锁最多等待约 30 秒，另留 30 秒给恢复材料与运行时装配。
+const LAUNCH_TIMEOUT_MS: u64 = 60_000;
 const LAUNCH_TICK_MS: u64 = 100;
 
 /// 停一次最多等多久。
@@ -964,12 +965,27 @@ fn await_endpoint(
   alive: &dyn Fn(u32) -> bool,
   timeout_ms: u64,
 ) -> Result<EndpointRead, String> {
-  let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+  let started = Instant::now();
+  await_endpoint_with_clock(root, child, alive, timeout_ms,
+    &|| started.elapsed(),
+    &|| std::thread::sleep(Duration::from_millis(LAUNCH_TICK_MS)), &read_endpoint_with)
+}
+
+fn await_endpoint_with_clock(
+  root: &std::path::Path,
+  child: &mut std::process::Child,
+  alive: &dyn Fn(u32) -> bool,
+  timeout_ms: u64,
+  elapsed: &dyn Fn() -> Duration,
+  tick: &dyn Fn(),
+  read: &dyn Fn(&std::path::Path, &dyn Fn(u32) -> bool) -> EndpointRead,
+) -> Result<EndpointRead, String> {
+  let deadline = Duration::from_millis(timeout_ms);
   let own = child.id();
   loop {
     let exited = child.try_wait().ok().flatten();
     let alive_now = |pid: u32| if pid == own { exited.is_none() } else { alive(pid) };
-    let read = read_endpoint_with(root, &alive_now);
+    let read = read(root, &alive_now);
     if read.is_reachable() {
       return Ok(read);
     }
@@ -980,10 +996,10 @@ fn await_endpoint(
       };
       return Err(launch_failure_text(&code));
     }
-    if Instant::now() >= deadline {
+    if elapsed() >= deadline {
       return Err(launch_failure_text("等待超时"));
     }
-    std::thread::sleep(Duration::from_millis(LAUNCH_TICK_MS));
+    tick();
   }
 }
 
@@ -3137,4 +3153,41 @@ mod tests {
     assert!(asked.get(), "别人留下的记录必须按进程号核实");
     assert!(read.is_err(), "核实为不在的记录不许当成可连接");
   }
+  #[test]
+  fn 恢复超过三十秒才出现端点仍连接_真正超时保留活进程() {
+    let mut child = sleeper();
+    let pid = child.id();
+    let root = std::env::temp_dir().join(format!("topos-clock-{pid}"));
+    let millis = std::cell::Cell::new(0u64);
+    let result = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(millis.get()),
+      &|| millis.set(millis.get() + 1_000), &|_, alive| {
+        if millis.get() >= 31_000 && alive(pid) {
+          EndpointRead::Consumed { port: 1, pid }
+        } else { EndpointRead::Missing }
+      });
+    assert!(matches!(result, Ok(EndpointRead::Consumed { .. })));
+    assert_eq!(millis.get(), 31_000);
+    millis.set(0);
+    let timeout = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(millis.get()),
+      &|| millis.set(millis.get() + 1_000), &|_, _| EndpointRead::Missing);
+    assert!(timeout.is_err());
+    assert!(child.try_wait().expect("判活").is_none());
+    let _ = child.kill(); let _ = child.wait();
+  }
+
+  #[test]
+  fn 等待端点时子进程提前退出立即返回() {
+    let mut child = Command::new("sh").args(["-c", "exit 42"]).spawn().expect("启动替身");
+    child.wait().expect("等待明确退出");
+    let root = std::env::temp_dir().join(format!("topos-early-exit-{}", child.id()));
+    let elapsed = std::cell::Cell::new(0u64);
+    let result = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(elapsed.get()),
+      &|| elapsed.set(elapsed.get() + 1_000), &|_, _| EndpointRead::Missing);
+    assert!(result.is_err());
+    assert_eq!(elapsed.get(), 0);
+  }
+
 }

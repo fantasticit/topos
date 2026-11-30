@@ -107,3 +107,61 @@ it.each([false, true])('必须经用户授权后才启动终端：%s', async (au
     expect(callControl.mock.calls.some(([method]) => method === 'terminal.open')).toBe(authorized),
   );
 });
+
+it('失败实例禁用输入，重试重新授权并发出新请求', async () => {
+  const requests: string[] = [];
+  let latest = {
+    id: 'failed',
+    generation: 'first',
+    workspaceId: 'workspace',
+    sessionId: 'session',
+    state: 'failed',
+    failureReason: '终端进程意外结束，请重试。',
+  };
+  const call = vi.fn(async () => ({ authorized: true }));
+  const callControl = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'terminal.list') {
+      return [latest];
+    }
+    if (method === 'terminal.preferences.read') {
+      return { document: null, shells: [{ id: 'sh', command: '/bin/sh' }] };
+    }
+    if (method === 'terminal.read') {
+      return { ...latest, chunks: [], sequence: 0, gap: false };
+    }
+    if (method === 'terminal.open') {
+      requests.push(String(params!.requestId));
+      latest = {
+        ...latest,
+        id: `opened-${requests.length}`,
+        state: requests.length === 1 ? 'failed' : 'running',
+      };
+      return latest;
+    }
+    return latest;
+  });
+  render(
+    <TerminalPane
+      client={
+        {
+          call,
+          callControl,
+          report: vi.fn(async () => undefined),
+        } as unknown as PluginSurfaceClient
+      }
+      workspaceId="workspace"
+      workspaceName="研发"
+      sessionId="session"
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '需要授权 · 允许在工作区执行命令' }));
+  const retry = await screen.findByRole('button', { name: /^重\s*试$/ });
+  expect(screen.getByRole('textbox', { name: '终端输入' })).toHaveProperty('disabled', true);
+  fireEvent.click(retry);
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[0]).not.toBe(requests[1]);
+  expect(call).toHaveBeenCalledTimes(2);
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: '终端输入' })).toHaveProperty('disabled', false),
+  );
+});

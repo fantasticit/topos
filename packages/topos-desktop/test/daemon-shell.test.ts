@@ -340,7 +340,7 @@ describe('启动关键路径上的存活判定', () => {
     expect(launch).toContain('await_endpoint(root, &mut child, &process_alive');
     expect(launch).not.toContain('read_endpoint(');
     expect(connect.split('read_endpoint(&root)').length - 1).toBe(1);
-    expect(functionBody(lib, 'fn await_endpoint(')).toContain('child.try_wait()');
+    expect(functionBody(lib, 'fn await_endpoint_with_clock(')).toContain('child.try_wait()');
   });
 
   /**
@@ -348,12 +348,13 @@ describe('启动关键路径上的存活判定', () => {
    * 读记录是**同一条管线**：日后在那里加一道判据，拉起路径必须跟着生效，不许各写一份。
    */
   it('拉起时的轮询与平时读记录共用同一条端点判定', () => {
-    const awaiting = functionBody(lib, 'fn await_endpoint(');
+    const awaiting = functionBody(lib, 'fn await_endpoint_with_clock(');
 
     expect(functionBody(lib, 'fn read_endpoint(')).toContain(
       'read_endpoint_with(root, &process_alive)',
     );
-    expect(awaiting).toContain('read_endpoint_with(root, &alive_now)');
+    expect(functionBody(lib, 'fn await_endpoint(')).toContain('&read_endpoint_with');
+    expect(awaiting).toContain('read(root, &alive_now)');
     expect(awaiting).not.toContain('classify_endpoint(');
     expect(lib.split('classify_endpoint(').length - 1).toBe(1);
   });

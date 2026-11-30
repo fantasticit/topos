@@ -1,5 +1,6 @@
-import { readdir, rm } from 'node:fs/promises';
+import { chmod, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { assertPtyArtifact } from './pty-artifact-gate.mjs';
 
 async function entries(directory) {
   try {
@@ -29,6 +30,10 @@ export async function selectNativeDependencies(root, target) {
   if (!prebuilt && !localBuild) {
     throw new Error(`目标 ${target} 缺少 node-pty 原生运行文件，请先安装或构建目标平台依赖。`);
   }
+  const directory = path.join(dependency, prebuilt ? `prebuilds/${target}` : 'build/Release');
+  if (target.startsWith('darwin-')) {
+    await chmod(path.join(directory, 'spawn-helper'), 0o755);
+  }
   const foreign = (await entries(path.join(dependency, 'prebuilds'))).filter(
     (name) => name !== target,
   );
@@ -39,4 +44,5 @@ export async function selectNativeDependencies(root, target) {
   await Promise.all(
     removed.map((name) => rm(path.join(dependency, name), { recursive: true, force: true })),
   );
+  await assertPtyArtifact(root, target, directory);
 }

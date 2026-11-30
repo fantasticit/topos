@@ -137,3 +137,43 @@ it('另一活跃运行时仍在使用数据时拒绝提交并保留原件', asyn
     runtime.dispose();
   }
 });
+
+it('恢复与锁观测有分段计时和持有 pid/mtime，不参与锁裁决', async () => {
+  const { vi } = await import('vitest');
+  const { root, runtime, port } = await fixture();
+  const logs: Record<string, unknown>[] = [];
+  const write = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+    try {
+      logs.push(JSON.parse(String(chunk)));
+    } catch {
+      // 非结构化 stderr 不属于本次观测。
+    }
+    return true;
+  });
+  try {
+    await port.recover();
+    const acquired = logs.find((one) => one.phase === 'lock.acquire.end');
+    expect(acquired).toMatchObject({
+      holderPid: process.pid,
+      mtimeMs: expect.any(Number),
+      elapsedMs: expect.any(Number),
+    });
+    expect(logs.map((one) => one.phase)).toEqual(
+      expect.arrayContaining([
+        'recover.start',
+        'recover.journal.start',
+        'recover.journal.end',
+        'recover.end',
+        'lock.acquire.start',
+        'lock.acquire.end',
+        'lock.release.start',
+        'lock.release.end',
+      ]),
+    );
+    // 旁路元数据不是锁；残留文件不妨碍下一次恢复。
+    await createLocalHistoryMaintenance(root).recover();
+  } finally {
+    write.mockRestore();
+    runtime.dispose();
+  }
+});

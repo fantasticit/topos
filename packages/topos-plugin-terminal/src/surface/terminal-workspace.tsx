@@ -17,6 +17,7 @@ interface Terminal {
   state: string;
   exitCode?: number | null;
   fallback?: boolean;
+  failureReason?: string | undefined;
 }
 interface Output extends Terminal {
   chunks: { sequence: number; text: string }[];
@@ -100,7 +101,9 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
     outputBuffer.current = combined.slice(-262144);
     setOutput(outputBuffer.current);
     setGap((old) => old || result.gap);
-    setSelected((old) => (old ? { ...old, state: result.state } : old));
+    setSelected((old) =>
+      old ? { ...old, state: result.state, failureReason: result.failureReason } : old,
+    );
   };
   useEffect(() => {
     if (!selected) {
@@ -142,6 +145,25 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
       void client.report({ active: !list.error }).catch(() => undefined);
     }
   }, [client, list.loading, list.error]);
+  const open = async () => {
+    setDenied(false);
+    const allowed = await authorizeTerminal(client);
+    setAuthorized(allowed);
+    if (!allowed) {
+      setDenied(true);
+      return;
+    }
+    const result = (await client.callControl('terminal.open', {
+      workspaceId,
+      sessionId,
+      requestId: request.current,
+      columns,
+      rows,
+    })) as Terminal;
+    request.current = crypto.randomUUID();
+    select(result);
+    list.reload();
+  };
   return (
     <div ref={root} className={styles.content}>
       <header className={styles.header}>
@@ -150,23 +172,7 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
             disabled={operation.pending}
             onClick={() =>
               void operation.run(async () => {
-                setDenied(false);
-                const allowed = await authorizeTerminal(client);
-                setAuthorized(allowed);
-                if (!allowed) {
-                  setDenied(true);
-                  return;
-                }
-                const result = (await client.callControl('terminal.open', {
-                  workspaceId,
-                  sessionId,
-                  requestId: request.current,
-                  columns,
-                  rows,
-                })) as Terminal;
-                request.current = crypto.randomUUID();
-                select(result);
-                list.reload();
+                await open();
               })
             }
           >
@@ -208,6 +214,14 @@ export function TerminalPane({ client, workspaceId, sessionId }: Scope) {
       ) : null}
       {selected ? (
         <>
+          {selected.state === 'failed' ? (
+            <div role="alert">
+              <p>{selected.failureReason ?? '终端进程意外结束，请重试以重新启动终端。'}</p>
+              <Button disabled={operation.pending} onClick={() => void operation.run(open)}>
+                重试
+              </Button>
+            </div>
+          ) : null}
           <p role="status">
             {labels[selected.state] ?? '状态不可用'}
             {selected.fallback ? ' · 原 Shell 不可用，已回退到本机可用 Shell' : ''}

@@ -1,7 +1,7 @@
 import 'antd/dist/reset.css';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
-import { useState } from 'react';
+import { Profiler, useState } from 'react';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { ShellContributionsProvider } from '@/app/shell/shell-contributions.js';
@@ -35,17 +35,28 @@ function Fixture() {
         <ShellContributionsProvider
           value={{
             beforeTasks: (
-              <SidebarSectionItem
-                item={{
-                  key: 'identity',
-                  title: '示例身份',
-                  summary: '简介'.repeat(40),
-                  input: {},
-                  updatedAt: Date.now() - 86400000,
+              <Profiler
+                id="sidebar-card"
+                onRender={() => {
+                  const root = document.getElementById('root')!;
+                  root.dataset['cardCommits'] = String(
+                    Number(root.dataset['cardCommits'] ?? 0) + 1,
+                  );
+                  root.dataset['currentSession'] = current;
                 }}
-                selected={false}
-                onOpen={() => setCurrent('identity')}
-              />
+              >
+                <SidebarSectionItem
+                  item={{
+                    key: 'identity',
+                    title: '示例身份',
+                    summary: '简介'.repeat(40),
+                    input: {},
+                    updatedAt: Date.now() - 86400000,
+                  }}
+                  selected={false}
+                  onOpen={() => setCurrent('identity')}
+                />
+              </Profiler>
             ),
           }}
         >

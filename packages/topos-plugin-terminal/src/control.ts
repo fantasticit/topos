@@ -29,6 +29,7 @@ interface Descriptor {
   fallback?: boolean;
   state: 'starting' | 'running' | 'exited' | 'failed' | 'interrupted';
   exitCode?: number | null;
+  failureReason?: string;
 }
 interface Entry {
   descriptor: Descriptor;
@@ -75,6 +76,14 @@ function terminalOutput(entry: Entry) {
   };
 }
 
+function terminalFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('grant-missing-or-revoked')) {
+    return '命令执行授权已失效，请重新授权后重试。';
+  }
+  return '终端启动失败，执行进程或工作区暂时不可用，请重试。';
+}
+
 async function openTerminal(
   context: PluginControlContext,
   params: Record<string, unknown>,
@@ -103,11 +112,11 @@ async function openTerminal(
     state: 'starting',
   };
   await store.write(descriptor.id, 0, descriptor);
-  const attachment = await context.processTasks.open({ workspaceId, operationId: descriptor.id });
+  let attachment: Awaited<ReturnType<typeof context.processTasks.open>> | undefined;
   let closing: Promise<void> | undefined;
   let settled: Promise<void> = Promise.resolve();
   let attachmentClosed: Promise<void> | undefined;
-  const closeAttachment = () => (attachmentClosed ??= attachment.close());
+  const closeAttachment = () => (attachmentClosed ??= attachment?.close() ?? Promise.resolve());
   const entry: Entry = {
     descriptor,
     sequence: 0,
@@ -123,6 +132,7 @@ async function openTerminal(
   };
   const output = terminalOutput(entry);
   try {
+    attachment = await context.processTasks.open({ workspaceId, operationId: descriptor.id });
     const shell = await resolveShell(context);
     descriptor.shellId = shell.id;
     descriptor.fallback = shell.fallback;
@@ -148,20 +158,30 @@ async function openTerminal(
     settled = entry.child.exited
       .then(async (exit) => {
         descriptor.state = 'exited';
+        if (exit.error || exit.signal) {
+          descriptor.state = closing ? 'interrupted' : 'failed';
+        }
+        if (descriptor.state === 'failed') {
+          descriptor.failureReason = '终端进程意外结束，请重试以重新启动终端。';
+        }
         descriptor.exitCode = exit.code;
         await store.write(descriptor.id, 2, descriptor);
       })
-      .catch(() => {
+      .catch(async () => {
         descriptor.state = 'failed';
+        descriptor.failureReason = '终端状态保存失败，请重新打开任务后重试。';
+        await store.write(descriptor.id, 2, descriptor);
       })
       .finally(closeAttachment)
       .catch(() => undefined);
     return entry;
   } catch (error) {
     descriptor.state = 'failed';
-    await closeAttachment();
+    descriptor.failureReason = terminalFailureReason(error);
+    // 先记录失败，即使附件回收失败也不能让描述符永久停在 starting。
     await store.write(descriptor.id, 1, descriptor);
-    throw error;
+    await closeAttachment().catch(() => undefined);
+    return entry;
   }
 }
 
