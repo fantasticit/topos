@@ -15,7 +15,7 @@ document.documentElement.dataset.scheme = scheme;
 const body = await fetch(
   new URL('../assets/skills/create-topos-plugin/SKILL.md', import.meta.url),
 ).then((reply) => reply.text());
-const call: LibraryCall = async <T,>(method: string) => {
+const call: LibraryCall = async function call<T>(method: string) {
   if (method === 'skill.document.list') {
     return { main: 'SKILL.md', files: [{ path: 'SKILL.md', bytes: body.length }] } as T;
   }
