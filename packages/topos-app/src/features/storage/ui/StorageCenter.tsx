@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useState } from 'react';
 import { Progress } from 'antd';
-import { RefreshCw as ArrowsClockwise } from 'lucide-react';
+import { RotateCcw as ArrowsClockwise } from 'lucide-react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { formatBytes, type StoragePort, type StoragePreferences } from '../model/types.js';
@@ -116,7 +116,7 @@ function StorageUsageSection({
         <div className={styles.amount}>
           {parts ? formatBytes(parts.history + parts.backups + parts.other) : '尚未计量'}
         </div>
-        {parts ? null : <small>尚未计量，扫描后可查看本机占用。</small>}
+        {parts ? null : <small>扫描后可查看本机占用。</small>}
         {parts ? (
           <div className={styles.breakdown}>
             <span>任务历史 {formatBytes(parts.history)}</span>

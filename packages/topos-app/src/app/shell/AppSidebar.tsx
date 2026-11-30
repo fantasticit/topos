@@ -1,3 +1,6 @@
+import { useAppVersion } from '@/shared/lib/use-app-version.js';
+import { Tooltip } from 'antd';
+import { Settings } from '@topos/ui/icons.js';
 import { SidebarTaskFilter } from './SidebarTaskFilter.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
@@ -91,6 +94,7 @@ export function AppSidebar(props: {
   readonly onRevealWorkspace?: (workspaceId: string) => void;
 }) {
   const { state, dispatch } = props;
+  const version = useAppVersion();
   const contributions = useShellContributions();
   const management = useTaskManagement();
   const setEntries = management?.setEntries;
@@ -386,11 +390,24 @@ export function AppSidebar(props: {
           {contributions.afterTasks}
           <div className={styles.footer}>
             {contributions.footer}
-            <div className={styles.identityCard}>
+            <div className={styles.identityCard} title={collapsed ? `v${version}` : undefined}>
               <div className={styles.identityCopy} title={props.displayName?.trim() || '本机用户'}>
                 <UserRound size={15} strokeWidth={1.75} aria-hidden />
-                {collapsed ? null : <span>{props.displayName?.trim() || '本机用户'}</span>}
+                {collapsed ? null : (
+                  <span>
+                    {props.displayName?.trim() || '本机用户'}
+                    <small>v{version}</small>
+                  </span>
+                )}
               </div>
+              <Tooltip title="设置">
+                <Button
+                  type="text"
+                  aria-label="设置"
+                  icon={<Settings size={16} />}
+                  onClick={() => dispatch({ type: 'open-settings' })}
+                />
+              </Tooltip>
             </div>
           </div>
         </nav>

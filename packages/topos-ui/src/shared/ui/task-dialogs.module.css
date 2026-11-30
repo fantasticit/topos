@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  max-height: min(70dvh, 680px);
+  max-height: min(60dvh, 600px);
 }
 .scroll {
   flex: 1 1 auto;
@@ -12,7 +12,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.frame > footer {
+.footer {
   display: flex;
   flex: none;
   gap: 8px;
@@ -23,8 +23,13 @@
   color: hsl(var(--danger));
 }
 
-.frame > footer :global(.ant-btn) {
+.footer :global(.ant-btn) {
   height: 40px;
   min-height: 40px;
   padding-block: 0;
+}
+
+.scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }

@@ -261,3 +261,21 @@
   display: inline-flex;
   margin-inline-start: 16px;
 }
+
+.skill-hub-catalog > h3,
+.skill-hub-group > h3 {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  margin: 20px 0 12px;
+}
+.skill-hub-failure {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--tone-amber) / 0.3);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-amber) / 0.06);
+  font-size: var(--fs-sm);
+}

@@ -144,6 +144,15 @@
 }
 
 .rowActions {
+  gap: 8px;
   display: flex;
   align-items: center;
+}
+
+.rowActions > :global(.ant-btn) {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-control);
 }

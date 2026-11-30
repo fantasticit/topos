@@ -8,3 +8,7 @@
 .tabs {
   overflow-anchor: none;
 }
+
+.tabs :global(.ant-tabs-nav) {
+  background: transparent;
+}

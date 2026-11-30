@@ -133,21 +133,7 @@
  */
 :root .ant-modal-body,
 :root .ant-drawer-body {
-  /*
-   * **面板色这一格写 `color-mix` 而不是 `hsl(var(--card) / N)`。** 面板色收得下透明度
-   * 之后，通道串自己可能带一段 alpha（`skin.ts`），再叠一个斜杠会拼出
-   * `hsl(H S% L% / A / 0.9)`——整条声明作废，而作废的现象是这层溶解直接消失，不报错。
-   * `color-mix` 是**乘**在面板自己的透明度上，半透明主题下这层溶解仍然成立。
-   */
-  background:
-    linear-gradient(color-mix(in srgb, hsl(var(--card)) 90%, transparent) 30%, transparent) top /
-      100% 28px no-repeat local,
-    linear-gradient(transparent, color-mix(in srgb, hsl(var(--card)) 90%, transparent) 70%) bottom /
-      100% 28px no-repeat local,
-    radial-gradient(farthest-side at 50% 0, hsl(var(--foreground) / 0.12), transparent) top / 100%
-      12px no-repeat scroll,
-    radial-gradient(farthest-side at 50% 100%, hsl(var(--foreground) / 0.12), transparent) bottom /
-      100% 12px no-repeat scroll;
+  background: transparent;
 }
 
 /*

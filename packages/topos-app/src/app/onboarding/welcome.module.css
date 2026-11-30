@@ -7,7 +7,7 @@
   gap: 32px;
   padding: 40px var(--space-page-inline);
   overflow: auto;
-  background: var(--surface-page);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
 }
 .screen header {
@@ -75,4 +75,12 @@
   .content {
     padding-block: 24px;
   }
+}
+
+.content {
+  padding: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-overlay);
 }

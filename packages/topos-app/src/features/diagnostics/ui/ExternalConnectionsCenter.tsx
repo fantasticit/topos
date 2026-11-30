@@ -49,13 +49,6 @@ function LocalConnectionOptions(props: SystemPageProps) {
       data-connection-page={shared ? 'shared' : 'remote'}
     >
       <ResourceState {...state} retry={() => void state.reload()} />
-      {state.data ? (
-        <Notice>
-          {shared
-            ? '共享服务未连接。可在本机准备共享范围，暂不能发布。'
-            : '远程服务未连接。本机访问保持关闭。'}
-        </Notice>
-      ) : null}
       {error ? (
         <p role="alert" className={styles.error}>
           {error}
@@ -81,6 +74,7 @@ function LocalConnectionOptions(props: SystemPageProps) {
           actions={
             <ActionButton
               disabled={!state.data || !tasks.length || removing}
+              disabledReason={!tasks.length ? '请先创建一个任务，再准备共享范围。' : undefined}
               onClick={() => {
                 setDraft(undefined);
                 setEditing(true);

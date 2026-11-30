@@ -33,6 +33,7 @@
 }
 .content {
   max-width: 920px;
+  box-sizing: border-box;
   width: 100%;
   padding: 24px 32px 40px;
   margin: 0 auto;
@@ -135,4 +136,8 @@
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-hint);
   margin-bottom: 16px;
+}
+
+.toolbar {
+  padding-inline: 16px;
 }

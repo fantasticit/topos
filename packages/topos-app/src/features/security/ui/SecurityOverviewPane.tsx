@@ -1,5 +1,5 @@
+import { ActionButton } from '@topos/ui/v6.js';
 import { Alert, Select, Tag } from 'antd';
-import { Button } from '@topos/ui/controls.js';
 import {
   ExternalLink as ArrowSquareOut,
   ShieldCheck,
@@ -67,25 +67,34 @@ export function SecurityOverviewPane(props: {
           <small>来源：{MODE_SOURCE_LABELS[settings.modeSource]}</small>
           <small data-current-sandbox>文件访问范围：{sandboxModeLabelOf(props.sandboxMode)}</small>
         </div>
-        <Select
-          aria-label="审批模式设置范围"
-          value={props.port.workspaceId ? modeScope : 'user'}
-          disabled={saving}
-          onChange={setModeScope}
-          options={[
-            { value: 'workspace', label: '当前工作区设置', disabled: !props.port.workspaceId },
-            { value: 'user', label: '用户默认设置' },
-          ]}
-        />
-        <Select
-          aria-label="当前工作区审批模式"
-          value={modeScope === 'user' ? props.overview.userSettings.mode : settings.mode}
-          loading={showSaving}
-          aria-busy={saving}
-          disabled={saving}
-          onChange={(mode) => void setMode(mode)}
-          options={Object.entries(APPROVAL_MODE_LABELS).map(([value, label]) => ({ value, label }))}
-        />
+        <label className={styles.modeField}>
+          应用范围
+          <Select
+            aria-label="审批模式设置范围"
+            value={props.port.workspaceId ? modeScope : 'user'}
+            disabled={saving}
+            onChange={setModeScope}
+            options={[
+              { value: 'workspace', label: '当前工作区设置', disabled: !props.port.workspaceId },
+              { value: 'user', label: '用户默认设置' },
+            ]}
+          />
+        </label>
+        <label className={styles.modeField}>
+          审批模式
+          <Select
+            aria-label="当前工作区审批模式"
+            value={modeScope === 'user' ? props.overview.userSettings.mode : settings.mode}
+            loading={showSaving}
+            aria-busy={saving}
+            disabled={saving}
+            onChange={(mode) => void setMode(mode)}
+            options={Object.entries(APPROVAL_MODE_LABELS).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+          />
+        </label>
       </section>
       <div className={styles.metrics}>
         <article data-rule-count="allow">
@@ -109,9 +118,9 @@ export function SecurityOverviewPane(props: {
           </div>
         </header>
         <p>插件自身的代码权限和它能调用的工具分开管理。允许插件运行不会自动批准工具调用。</p>
-        <Button icon={<ArrowSquareOut size={14} />} onClick={props.onOpenPlugins}>
+        <ActionButton icon={<ArrowSquareOut size={14} />} onClick={props.onOpenPlugins}>
           打开插件配置
-        </Button>
+        </ActionButton>
       </section>
       <section className={styles.card}>
         <header className={styles.cardHeader}>

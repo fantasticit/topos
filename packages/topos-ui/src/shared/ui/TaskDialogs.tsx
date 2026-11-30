@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { DialogFooter } from './DialogFooter.js';
 import { AppModal } from './AppOverlay.js';
 import { ActionButton, SearchField } from './v6-controls.js';
 import styles from './task-dialogs.module.css';
@@ -31,7 +32,9 @@ export function SelectionDialog(
           onChange={(event) => props.onQuery(event.target.value)}
         />
         <div className={styles.scroll}>{props.children}</div>
-        <footer>{props.footer ?? <ActionButton onClick={props.onClose}>取消</ActionButton>}</footer>
+        <DialogFooter>
+          {props.footer ?? <ActionButton onClick={props.onClose}>取消</ActionButton>}
+        </DialogFooter>
       </div>
     </AppModal>
   );
@@ -97,7 +100,7 @@ export function EditorDialog(
       <div className={styles.frame} ref={frame} data-editor-frame>
         <div className={styles.scroll}>{props.children}</div>
         {failed ? <div role="alert">提交失败，输入已保留。请检查后重试。</div> : null}
-        <footer>
+        <DialogFooter>
           <ActionButton disabled={submitting} onClick={props.onClose}>
             取消
           </ActionButton>
@@ -112,7 +115,7 @@ export function EditorDialog(
           >
             {props.submitLabel ?? '保存'}
           </ActionButton>
-        </footer>
+        </DialogFooter>
       </div>
     </AppModal>
   );
@@ -126,3 +129,5 @@ export function DangerConfirmation(
     </EditorDialog>
   );
 }
+
+export { DialogFooter } from './DialogFooter.js';

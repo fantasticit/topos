@@ -266,3 +266,14 @@
 .usageDetails > button {
   margin-top: 4px;
 }
+
+.usageDetails {
+  align-items: flex-end;
+  text-align: end;
+}
+@media (max-width: 760px) {
+  .usageDetails {
+    align-items: flex-start;
+    text-align: start;
+  }
+}

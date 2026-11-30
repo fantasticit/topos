@@ -102,7 +102,7 @@
 }
 .editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.85fr);
   gap: 24px;
   align-items: start;
 }
@@ -408,4 +408,21 @@
 .pageHeader {
   min-height: 72px;
   box-sizing: border-box;
+}
+
+/* 时间字段位于首屏，正文与时间共享公共滚动区。 */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.editorMain > [data-density='compact'] {
+  min-height: 0;
+  padding-block: 0;
+}
+@media (max-width: 700px) {
+  .settings {
+    order: -1;
+  }
 }

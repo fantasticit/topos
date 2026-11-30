@@ -40,7 +40,9 @@ export function BrandRepositoryLink() {
           aria-label="复制项目地址"
           icon={<Copy size={14} />}
           onClick={() => void copy()}
-        />
+        >
+          复制地址
+        </ActionButton>
       </Tooltip>
       {copied ? <span role="status">已复制</span> : null}
       {failed ? <span role="alert">复制未完成，请选择地址手动复制。</span> : null}

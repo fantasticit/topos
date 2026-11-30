@@ -120,6 +120,7 @@ export function ShortcutRecorder(props: {
         <Button
           type="text"
           disabled={value === 'none' || saving || unavailable}
+          title="清除快捷键"
           aria-label={`清除${command.label}快捷键`}
           icon={<Trash size={15} aria-hidden="true" />}
           onClick={() => void save('none').catch(() => undefined)}

@@ -1,3 +1,4 @@
+import { DialogFooter } from '@topos/ui/v6.js';
 import { CircleCheck, CircleAlert, Unplug } from 'lucide-react';
 import { PLUGIN_CONNECTION_RPC_METHODS } from '@topos/plugin-contract';
 import { useEffect, useRef, useState } from 'react';
@@ -232,13 +233,14 @@ export function PluginConnection(props: {
             ))}
             {props.connection.docsUrl ? (
               <ActionButton
+                emphasis="tool"
                 onClick={() => void openExternalLink(window, props.connection.docsUrl!)}
               >
                 如何获取连接凭据
               </ActionButton>
             ) : null}
             {failed ? <p role="alert">未能完成连接，请检查配置后重试。</p> : null}
-            <div className={styles.dialogActions}>
+            <DialogFooter>
               <ActionButton
                 disabled={busy}
                 onClick={() => void cancel().catch(() => setFailed(true))}
@@ -255,7 +257,7 @@ export function PluginConnection(props: {
                   连接
                 </ActionButton>
               )}
-            </div>
+            </DialogFooter>
           </form>
         </AppModal>
       ) : null}

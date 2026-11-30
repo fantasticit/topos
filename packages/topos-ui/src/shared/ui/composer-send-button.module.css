@@ -44,3 +44,10 @@
   background: var(--surface-row-hover);
   box-shadow: none;
 }
+
+.send:global(.ant-btn)[data-composer-send='send']:is(:disabled, [aria-disabled='true']) {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  border-color: hsl(var(--foreground));
+  opacity: 0.65;
+}

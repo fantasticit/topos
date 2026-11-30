@@ -112,7 +112,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   const validSelection = options.some((one) => one.value === route?.value.profileIds[0]);
   let checkDescription = '执行一次真实低成本请求，产生独立用量。';
   if (options.length === 0) {
-    checkDescription = '';
+    checkDescription = '请先添加可用模型。';
   } else if (!request.session?.ref.sessionId) {
     checkDescription = '请先打开一个任务，再执行真实连接检查。';
   } else if (!route?.value.enabled || !validSelection) {
@@ -165,7 +165,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
           检查连接
         </Button>
         {error ? <p role="alert">{error}</p> : null}
-        {status ? <p role="status">{status}</p> : null}
+        <p role="status">{status || (error ? '检查失败' : '未检查')}</p>
         {requestId ? (
           <Button
             onClick={() =>

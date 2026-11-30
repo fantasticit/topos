@@ -85,19 +85,13 @@ export function AutomationEditorDialog({
                 patch={patch}
               />
             </div>
+            {missingModel ? (
+              <div role="status" className={styles.modelNotice}>
+                <p>尚未配置可用模型。请添加模型供应商，或将执行方式切换为本机脚本。</p>
+                <ActionButton onClick={context.onConfigureModel}>去配置</ActionButton>
+              </div>
+            ) : null}
           </SettingsGroup>
-          <AutomationSettings
-            timing="only"
-            value={draft}
-            issueOf={(field) => issues.find((one) => one.field === field)}
-            patch={patch}
-          />
-          {missingModel ? (
-            <div role="status" className={styles.modelNotice}>
-              <p>尚未配置可用模型。请添加模型供应商，或将执行方式切换为本机脚本。</p>
-              <ActionButton onClick={context.onConfigureModel}>去配置</ActionButton>
-            </div>
-          ) : null}
 
           <p className={styles.editorHint}>
             退出应用后不再执行，错过的任务不会补跑。
@@ -133,6 +127,13 @@ export function AutomationEditorDialog({
           )}
         </div>
         <div className={styles.settings}>
+          <AutomationSettings
+            timing="only"
+            value={draft}
+            issueOf={(field) => issues.find((one) => one.field === field)}
+            patch={patch}
+          />
+
           <AutomationExecutionFields
             showMethod={false}
             value={draft}

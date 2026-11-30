@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Segmented, Select } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubFailure, HubPage, HubSkill } from '../hub-types.js';
@@ -11,6 +11,7 @@ import './skill-hub.css';
 import { hubRead, loadHubGroups, type HubGroup as Group } from './hub-catalog-client.js';
 
 export function HubCatalog(props: {
+  readonly localCatalog?: ReactNode;
   readonly sourceFilter: string;
   readonly onSourceFilter: (value: string) => void;
   readonly hasLocalCatalog?: boolean;
@@ -225,6 +226,37 @@ export function HubCatalog(props: {
       {settings?.sources.some((source) => source.id === filter && !source.enabled) ? (
         <p role="status">所选来源已停用。请在“管理来源”中启用后重试。</p>
       ) : null}
+      {props.localCatalog}
+      {groups.some((group) => group.error && (filter === 'all' || filter === group.source.id)) ? (
+        <div className="skill-hub-failure" role="alert">
+          <span>
+            无法连接
+            {groups
+              .filter((group) => group.error && (filter === 'all' || filter === group.source.id))
+              .map((group) => group.source.name)
+              .join('、')}
+            。请检查网络后重试。
+          </span>
+          <Button onClick={() => setRetry((n) => n + 1)}>重试</Button>
+          {groups
+            .filter(
+              (group) => group.error?.host && (filter === 'all' || filter === group.source.id),
+            )
+            .map((group) => (
+              <Button
+                key={group.source.id}
+                onClick={() => {
+                  void props.client
+                    .call('network.authorize', { host: group.error!.host })
+                    .then(() => setRetry((n) => n + 1))
+                    .catch((failure: Error) => setError(failure.message));
+                }}
+              >
+                授权访问 {group.source.name}
+              </Button>
+            ))}
+        </div>
+      ) : null}
       {groups
         .filter(
           (group) =>
@@ -235,35 +267,9 @@ export function HubCatalog(props: {
           <section key={group.source.id} className="skill-hub-group" aria-label={group.source.name}>
             <h3>{group.source.name}</h3>
             {group.loading ? <p role="status">正在读取此来源…</p> : null}
-            {group.categoryError ? <small>来源分类暂时不可用，可继续浏览或重试。</small> : null}
-            {group.error ? (
-              <Alert
-                type="error"
-                role="alert"
-                description={
-                  <>
-                    <strong>来源暂时无法连接</strong>
-                    <p>{group.error.message}</p>
-                    <Button onClick={() => setManaging(true)}>管理来源</Button>
-                    {group.error.retryAfter ? (
-                      <p>建议等待 {group.error.retryAfter} 秒后重试。</p>
-                    ) : null}
-                    {group.error.host ? (
-                      <Button
-                        onClick={() => {
-                          void props.client
-                            .call('network.authorize', { host: group.error!.host })
-                            .then(() => setRetry((n) => n + 1))
-                            .catch((failure: Error) => setError(failure.message));
-                        }}
-                      >
-                        授权访问 {group.error.host}
-                      </Button>
-                    ) : null}
-                  </>
-                }
-                action={<Button onClick={() => setRetry((n) => n + 1)}>重试</Button>}
-              />
+            {group.error ? <small>此来源暂时无法连接。</small> : null}
+            {group.categoryError && !group.error ? (
+              <small>分类暂时不可用，仍可浏览此来源。</small>
             ) : null}
             {!group.loading && !group.error && !group.items.length ? (
               <p className="skill-hub-hint">此来源没有符合筛选条件的公开技能。</p>

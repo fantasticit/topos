@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 /** 引导存在时底层工作台不可聚焦；嵌套的模型编辑弹窗仍使用其自身焦点域。 */
 export function useOnboardingFocus(open: boolean): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       return;
     }

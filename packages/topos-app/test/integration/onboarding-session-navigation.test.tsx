@@ -30,7 +30,14 @@ it('退出引导后无模型的普通任务切换仍保持会话视图', async (
     return original(method, params);
   };
   const view = render(<App bridge={host} />);
-  fireEvent.click(await view.findByRole('button', { name: '退出引导' }));
+  const exit = await view.findByRole('button', { name: '退出引导' });
+  const shell = view.container.querySelector<HTMLElement>('[data-workspace-content]')!;
+  expect(shell.hidden).toBe(true);
+  expect(shell.hasAttribute('inert')).toBe(true);
+  expect(view.queryByRole('navigation')).toBeNull();
+  fireEvent.click(exit);
+  expect(shell.hidden).toBe(false);
+  expect(shell.hasAttribute('inert')).toBe(false);
   for (const session of sessions) {
     const row = await waitFor(() => {
       const row = view.container.querySelector(`[data-session="${session.sessionId}"]`);

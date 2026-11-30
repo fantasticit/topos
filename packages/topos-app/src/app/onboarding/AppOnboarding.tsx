@@ -8,11 +8,12 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Welcome, OnboardingReady } from './Welcome.js';
 import { useOnboardingFocus } from './use-onboarding-focus.js';
 import { useTaskRuntime } from '@/features/conversation/index.js';
 interface AppOnboardingProps {
+  readonly onOpenChange?: (open: boolean) => void;
   readonly bridge: HostBridge | undefined;
   readonly connected: boolean;
   readonly bootstrapped: boolean;
@@ -31,6 +32,7 @@ export function AppOnboarding(props: AppOnboardingProps) {
   const [dismissed, setDismissed] = useState(false);
   const runtime = useTaskRuntime();
   const {
+    onOpenChange,
     bridge,
     connected,
     bootstrapped,
@@ -60,7 +62,12 @@ export function AppOnboarding(props: AppOnboardingProps) {
       setDismissed(true);
     }
   }, [connected, bootstrapped, bridge, onboarding.length, started]);
-  useOnboardingFocus(!dismissed && connected && bootstrapped && (started || onboarding.length > 0));
+  const open = !dismissed && connected && bootstrapped && (started || onboarding.length > 0);
+  useOnboardingFocus(open);
+  useLayoutEffect(() => {
+    onOpenChange?.(open);
+    return () => onOpenChange?.(false);
+  }, [open, onOpenChange]);
   if (dismissed || !connected || !bootstrapped) {
     return null;
   }

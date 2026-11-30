@@ -54,54 +54,56 @@ export function StorageDirectoriesSection(props: {
   };
   return (
     <>
-      <div className={styles.directories} data-settings-section="directories" tabIndex={-1}>
-        {directories.map((entry) => {
-          const custom = props.preferences.directories[entry.kind];
-          const location = props.directories?.[entry.kind];
-          const path = custom ?? location?.path;
-          const source = custom ? 'custom' : location?.source;
-          return (
-            <section key={entry.kind} className={styles.directoryCard} aria-label={entry.title}>
-              <div className={styles.directoryMain}>
-                <div className={styles.directoryCopy}>
-                  <h3>
-                    {entry.title}
-                    {source === 'custom' ? null : (
-                      <Tag bordered={false}>{directoryBadge(source)}</Tag>
-                    )}
-                  </h3>
-                  <span className={styles.directoryPath} title={path}>
-                    <Folder size={15} aria-hidden="true" />
-                    {path ? <DirectoryPath path={path} /> : directoryPlaceholder(source)}
-                  </span>
-                </div>
-                <div className={styles.actions}>
-                  {path ? (
-                    <ActionButton
-                      icon={<Folder size={14} aria-hidden="true" />}
-                      onClick={() => {
-                        void props.port
-                          .reveal(entry.kind)
-                          .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
-                      }}
-                    >
-                      打开目录
+      <SettingsGroup title="文件位置" id="directories" framed={false}>
+        <div className={styles.directories}>
+          {directories.map((entry) => {
+            const custom = props.preferences.directories[entry.kind];
+            const location = props.directories?.[entry.kind];
+            const path = custom ?? location?.path;
+            const source = custom ? 'custom' : location?.source;
+            return (
+              <section key={entry.kind} className={styles.directoryCard} aria-label={entry.title}>
+                <div className={styles.directoryMain}>
+                  <div className={styles.directoryCopy}>
+                    <h3>
+                      {entry.title}
+                      {source === 'custom' ? null : (
+                        <Tag bordered={false}>{directoryBadge(source)}</Tag>
+                      )}
+                    </h3>
+                    <span className={styles.directoryPath} title={path}>
+                      <Folder size={15} aria-hidden="true" />
+                      {path ? <DirectoryPath path={path} /> : directoryPlaceholder(source)}
+                    </span>
+                  </div>
+                  <div className={styles.actions}>
+                    {path ? (
+                      <ActionButton
+                        icon={<Folder size={14} aria-hidden="true" />}
+                        onClick={() => {
+                          void props.port
+                            .reveal(entry.kind)
+                            .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
+                        }}
+                      >
+                        打开目录
+                      </ActionButton>
+                    ) : null}
+                    <ActionButton onClick={() => open(entry.kind)}>
+                      更改目录 <CaretRight size={14} aria-hidden="true" />
                     </ActionButton>
-                  ) : null}
-                  <ActionButton onClick={() => open(entry.kind)}>
-                    更改目录 <CaretRight size={14} aria-hidden="true" />
-                  </ActionButton>
+                  </div>
                 </div>
-              </div>
-              <p className={styles.directoryHint}>
-                <Info size={13} aria-hidden="true" />
-                {entry.description}
-              </p>
-            </section>
-          );
-        })}
-      </div>
-      {error && editing === undefined ? <p role="alert">{error}</p> : null}
+                <p className={styles.directoryHint}>
+                  <Info size={13} aria-hidden="true" />
+                  {entry.description}
+                </p>
+              </section>
+            );
+          })}
+        </div>
+        {error && editing === undefined ? <p role="alert">{error}</p> : null}
+      </SettingsGroup>
       <SettingsGroup title="备份位置" id="backup">
         <SettingsRow
           title="所选任务历史备份"

@@ -249,7 +249,7 @@ export function UsageCenter(props: SystemPageProps) {
       <p className={styles.hint}>
         仅统计本机保留记录，不包含金额、预算或远程额度。
         {data
-          ? ` 更新于 ${new Date(data.generatedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replaceAll('/', '-')}。`
+          ? `更新于 ${new Date(data.generatedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replaceAll('/', '-')}。`
           : ''}
       </p>
       {props.visible && detail ? (

@@ -496,9 +496,9 @@
 
 .probeGroup {
   overflow: hidden;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--surface-card);
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 .probeGroup .row {
   padding: 16px;
@@ -508,4 +508,18 @@
 }
 .probeGroup .row + .row {
   border-top: 1px solid hsl(var(--border));
+}
+
+.section {
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+.sectionHead {
+  border-bottom: none;
+}
+.probeGroup > .row {
+  background: transparent;
+  border: none;
 }

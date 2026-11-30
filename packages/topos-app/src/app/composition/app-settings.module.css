@@ -181,7 +181,7 @@
 
 .topbar :global(.ant-input-affix-wrapper) {
   border-radius: var(--radius-pill);
-  background: var(--surface-input);
+  background: var(--surface-control);
 }
 .navSection button {
   gap: 10px;
@@ -300,19 +300,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .content [data-settings-page-tabs] {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  position: relative;
   min-width: 0;
-  background: var(--surface-card);
+  background: transparent;
   border-bottom: 1px solid var(--border-subtle);
 }
 :global(html[data-reduced-transparency]) .content [data-settings-page-tabs] {
-  background: var(--surface-solid);
+  background: transparent;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .content [data-settings-page-tabs] {
-    background: var(--surface-solid);
+    background: transparent;
   }
 }
 
@@ -380,4 +378,11 @@
 }
 .navSection button:not([data-active='true']):hover {
   background: var(--surface-row-hover);
+}
+
+.navSection button:not([data-active='true']):not(:hover) {
+  background: transparent;
+}
+.content [data-settings-page-tabs] {
+  background: transparent;
 }

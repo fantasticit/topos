@@ -125,6 +125,15 @@ export function SkillCatalogPage(props: {
     );
   }
   const remote = scope === 'remote';
+  const showOnline = onlineCatalog(tab, scope);
+  const localCards = (
+    <SkillCatalogCards
+      items={visible}
+      onSelect={setSelected}
+      publicCatalog={tab === 'public'}
+      sourceFilter={hubSource}
+    />
+  );
   return (
     <main className="skill-v6-page">
       {listing?.stateError ? (
@@ -274,8 +283,9 @@ export function SkillCatalogPage(props: {
               }
         }
       >
-        {onlineCatalog(tab, scope) ? (
+        {showOnline ? (
           <HubCatalog
+            localCatalog={localCards}
             call={call}
             client={props.client}
             query={query}
@@ -286,13 +296,9 @@ export function SkillCatalogPage(props: {
             onSourceFilter={setHubSource}
             hasLocalCatalog={(listing?.items.length ?? 0) > 0}
           />
-        ) : null}
-        <SkillCatalogCards
-          items={visible}
-          onSelect={setSelected}
-          publicCatalog={tab === 'public'}
-          sourceFilter={hubSource}
-        />
+        ) : (
+          localCards
+        )}
         {publicCatalogFailure(tab, failure, () => setRetry((n) => n + 1))}
       </CollectionShell>
       {dialog === 'copy' && selected !== undefined ? (

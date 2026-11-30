@@ -202,7 +202,9 @@ export function SettingsShell(props: SettingsShellProps) {
                   </BackButton>
                 )}
                 <h1>{current?.title}</h1>
-                {current?.description ? <p>{current.description}</p> : null}
+                {current?.description ? (
+                  <p>{current.description.replace(/[。.!！?？]?$/, '。')}</p>
+                ) : null}
               </div>
               <PageToolbar className={styles.headerActions} ref={setActionsHost}>
                 {props.actions}

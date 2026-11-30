@@ -1,7 +1,8 @@
 import { themePopupContainer } from '../theme/theme-popup-container.js';
 import { Drawer, Modal } from 'antd';
-import { useId, type ComponentProps } from 'react';
+import { isValidElement, useId, type ComponentProps } from 'react';
 
+import { DialogFooter } from './DialogFooter.js';
 import { appModal } from './app-statics.js';
 import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
 
@@ -22,6 +23,7 @@ export function AppModal(props: ComponentProps<typeof Modal>) {
       cancelText="取消"
       {...props}
       width={modalWidth(props.width)}
+      footer={modalFooter(props.footer)}
       getContainer={props.getContainer ?? themePopupContainer}
       rootClassName={[props.rootClassName, owner].filter(Boolean).join(' ')}
       afterOpenChange={(open) => {
@@ -181,4 +183,20 @@ function modalWidth(width: ComponentProps<typeof Modal>['width']) {
     return 480;
   }
   return width <= 640 ? 640 : 800;
+}
+
+/** 默认与自定义底栏共享操作规格；已有公共底栏不再包第二层。 */
+function modalFooter(
+  footer: ComponentProps<typeof Modal>['footer'],
+): ComponentProps<typeof Modal>['footer'] {
+  if (footer === null || (isValidElement(footer) && footer.type === DialogFooter)) {
+    return footer;
+  }
+  if (typeof footer === 'function') {
+    return (origin, controls) => <DialogFooter>{footer(origin, controls)}</DialogFooter>;
+  }
+  if (footer === undefined) {
+    return (origin) => <DialogFooter>{origin}</DialogFooter>;
+  }
+  return <DialogFooter>{footer}</DialogFooter>;
 }

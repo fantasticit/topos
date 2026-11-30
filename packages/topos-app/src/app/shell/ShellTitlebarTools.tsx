@@ -1,10 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  ListChecks,
-  Settings as GearSix,
-  PanelLeft as SidebarSimple,
-} from '@topos/ui/icons.js';
+import { ArrowLeft, ArrowRight, ListChecks, PanelLeft as SidebarSimple } from '@topos/ui/icons.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { Button } from '@topos/ui/controls.js';
 
@@ -47,15 +41,6 @@ export function ShellTitlebarTools(props: {
       />
       {props.collapsed ? null : (
         <>
-          <Button
-            type="text"
-            htmlType="button"
-            data-shell-more-toggle="true"
-            aria-label="设置"
-            title="设置"
-            icon={<GearSix size={15} />}
-            onClick={props.actions.onOpenSettings}
-          />
           <Button
             type="text"
             aria-label="后退"

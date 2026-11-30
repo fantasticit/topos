@@ -25,7 +25,8 @@ it('展开态操作可执行，收起后仅保留可聚焦的侧栏开关', () =
     </TaskManagementContext.Provider>
   );
   const view = render(viewOf(false));
-  expect(screen.getAllByRole('button')).toHaveLength(5);
+  expect(screen.getAllByRole('button')).toHaveLength(4);
+  expect(screen.queryByRole('button', { name: '设置' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '后退' }));
   fireEvent.click(screen.getByRole('button', { name: '前进' }));
   fireEvent.click(view.container.querySelector('[data-task-list-mode-toggle]')!);

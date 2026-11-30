@@ -17,7 +17,7 @@ import { TaskAttention } from '@/features/native-desktop/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
-import { useCallback, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
 import type { AppAction } from './app-state.js';
 import { createWorkspace, loadWorkspaceScope, reloadSessions } from './host-commands.js';
 import type { LiveAction, LiveState } from './live-state.js';
@@ -46,6 +46,7 @@ export function TaskWorkspaceServices(props: {
   modelPurposeOptions: ComponentProps<typeof AppOnboarding>['modelPurposeOptions'];
 }) {
   const { bridge, workspaceId, workspaces, dispatch, dispatchLive } = props;
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const requestLeave = useNavigationGuard();
   useStorageProtection({
     bridge,
@@ -154,7 +155,7 @@ export function TaskWorkspaceServices(props: {
         modelReady,
       }}
     >
-      <AppOnboarding {...onboarding} />
+      <AppOnboarding {...onboarding} onOpenChange={setOnboardingOpen} />
       <TaskIslandProvider attention={TaskAttention}>
         <TaskSessionProvider
           ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
@@ -197,8 +198,15 @@ export function TaskWorkspaceServices(props: {
               }}
               onOpen={(route) => dispatch({ type: 'route', route })}
             >
-              <NativeWindowControls />
-              {props.children}
+              <div
+                data-workspace-content
+                hidden={onboardingOpen}
+                inert={onboardingOpen}
+                style={{ display: onboardingOpen ? 'none' : 'contents' }}
+              >
+                <NativeWindowControls />
+                {props.children}
+              </div>
             </SidebarSectionsProvider>
           </ShellContributionsProvider>
         </TaskSessionProvider>

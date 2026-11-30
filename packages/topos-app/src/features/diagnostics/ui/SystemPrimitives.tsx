@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActionButton } from '@topos/ui/v6.js';
+import { ActionButton, DialogFooter } from '@topos/ui/v6.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import styles from './system-settings.module.css';
 export function SystemDialog(props: {
@@ -22,12 +22,12 @@ export function SystemDialog(props: {
       closable={!props.busy}
       mask={{ closable: false }}
       footer={
-        <div className={styles.actions}>
+        <DialogFooter>
           <ActionButton disabled={props.busy === true} onClick={props.onClose}>
             关闭
           </ActionButton>
           {props.actions}
-        </div>
+        </DialogFooter>
       }
     >
       <div className={styles.dialog}>{props.children}</div>

@@ -149,7 +149,7 @@ function componentTokens(
     },
     Select: {
       colorBgContainer: containers.input,
-      borderRadius: 9999,
+      borderRadius: 8,
       borderRadiusLG: 12,
       optionHeight: 32,
       optionFontSize: 14,

@@ -98,7 +98,10 @@ export function DiagnosticsCenter(props: {
       <section className={styles.section}>
         <div className={styles.sectionHead}>
           <h3 className={styles.heading} data-doctor-heading="">
-            环境自检{report === null ? '' : ` · ${VERDICT_LABELS[doctorVerdict(report.facts)]}`}
+            环境自检
+            {report === null
+              ? ''
+              : ` · ${doctorVerdict(report.facts) === 'endpoint-unconfigured' ? '模型服务未配置' : VERDICT_LABELS[doctorVerdict(report.facts)]}`}
           </h3>
           <Button
             size="small"
@@ -174,7 +177,7 @@ export function DiagnosticsCenter(props: {
         </div>
         {groups.length === 0 ? (
           <p className={styles.empty}>
-            本次连接期间没有失败的运行。此列表仅记录当前会话，重启后清空。
+            本次连接期间没有失败的运行。此列表仅记录当前对话，重启后清空。
           </p>
         ) : (
           <FailureGroupList groups={groups} today={today} onInspect={inspect} />
@@ -274,7 +277,7 @@ function EndpointDetail({
   if (endpoint.reachable === true) {
     return (
       <div className={styles.endpointDetail}>
-        <span>端点可访问，已收到服务响应。</span>
+        <span>模型服务可访问，已收到服务响应。</span>
         <span className={styles.endpointNote} data-endpoint-scope="">
           此项仅验证网络连通性，不验证密钥权限或模型调用。
         </span>

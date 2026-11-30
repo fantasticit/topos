@@ -14,13 +14,13 @@ export function InstalledPluginGroups(
 ) {
   const managed = props.rows.filter(
     (row) =>
-      row.source === 'local' ||
       (row.connection !== undefined && row.connection.kind !== 'none') ||
       props.capabilities.some(
         (block) => block.packageName === row.id && (block.needsConfig || block.blockedBy),
       ),
   );
-  const bundled = props.rows.filter((row) => !managed.includes(row));
+  const local = props.rows.filter((row) => row.source === 'local' && !managed.includes(row));
+  const bundled = props.rows.filter((row) => !managed.includes(row) && !local.includes(row));
   const cards = (rows: readonly PluginCatalogRow[]) => (
     <div className={styles.cards}>
       {rows.map((row) => (
@@ -39,9 +39,15 @@ export function InstalledPluginGroups(
   return (
     <>
       {managed.length ? (
-        <section className={styles.pluginGroup} aria-label="连接与本地安装">
-          <h2>连接与本地安装</h2>
+        <section className={styles.pluginGroup} aria-label="需要连接与配置">
+          <h2>需要连接与配置</h2>
           {cards(managed)}
+        </section>
+      ) : null}
+      {local.length ? (
+        <section className={styles.pluginGroup} aria-label="本地安装">
+          <h2>本地安装</h2>
+          {cards(local)}
         </section>
       ) : null}
       {bundled.length ? (

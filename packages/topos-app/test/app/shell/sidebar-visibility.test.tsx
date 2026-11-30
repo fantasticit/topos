@@ -100,3 +100,10 @@ it('展开更多时清除新建的选中，连接贡献由集合页管理', asyn
   expect(create.getAttribute('data-active')).toBe('false');
   expect(view.queryByRole('menuitem', { name: '示例连接' })).toBeNull();
 });
+
+it('底部设置入口打开真实设置页', () => {
+  const dispatch = vi.fn();
+  const view = render(<AppSidebar state={initialState()} dispatch={dispatch} workspaces={[]} />);
+  fireEvent.click(view.getByRole('button', { name: '设置' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'open-settings' });
+});

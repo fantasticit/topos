@@ -240,3 +240,25 @@
 .group:first-child {
   padding-block-start: 0;
 }
+
+/* 次级操作随内容宽度，不被表单列或设置卡片拉成通栏。 */
+.action[data-emphasis='secondary'],
+.action[data-emphasis='tool'] {
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+.field :global(.ant-select-selector),
+.field :global(.ant-select) {
+  border-radius: var(--radius-control);
+}
+.field :global(.ant-select-selector) {
+  padding-inline: 11px;
+}
+
+:global(:root .ant-btn-default) {
+  width: fit-content;
+  flex-grow: 0;
+  align-self: flex-start;
+}

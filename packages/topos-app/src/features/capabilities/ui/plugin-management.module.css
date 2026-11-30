@@ -165,7 +165,7 @@
   font-size: var(--fs-md);
 }
 .detail > section {
-  margin-block: 28px;
+  margin-block: 0;
 }
 .digest {
   overflow-wrap: anywhere;
@@ -331,13 +331,6 @@
   place-items: center;
 }
 
-.dialogActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 .cardIcon:has([data-brand-icon]) {
   background: var(--surface-brand);
 }
@@ -355,4 +348,13 @@
 }
 .identity p {
   margin-bottom: 0;
+}
+
+.detail > section {
+  flex: none;
+}
+.relatedSettings > .actions {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
 }

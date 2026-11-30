@@ -11,7 +11,7 @@
   display: flex;
   padding: 32px 24px;
   overflow: auto;
-  background: var(--surface-page);
+  background: var(--surface-card);
 }
 
 .card {
@@ -143,4 +143,12 @@
 .skip {
   align-self: center;
   color: hsl(var(--foreground) / 0.45);
+}
+
+.card {
+  padding: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-overlay);
 }
