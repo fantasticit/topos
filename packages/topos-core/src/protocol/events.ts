@@ -59,7 +59,7 @@ export function isSuccessfulRun(status: RunStatus): boolean {
   return status === 'ok';
 }
 
-/** 消息通道：正式回答与思考过程分开，宿主可只显示前者。 */
+/** 输出分路：正式回答与思考过程分开，宿主可只显示前者。 */
 export const MESSAGE_CHANNELS = ['answer', 'reasoning'] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
