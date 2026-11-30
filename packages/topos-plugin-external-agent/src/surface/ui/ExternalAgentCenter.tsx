@@ -310,84 +310,78 @@ function ProfileCard(props: {
         />
       ) : null}
       <footer className={styles.profileFooter}>
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: [
-              {
-                key: 'guide',
-                icon: <ArrowSquareOut size={14} />,
-                label: (
-                  <a href={guide} target="_blank" rel="noreferrer">
-                    安装与登录
-                  </a>
-                ),
-              },
-              { type: 'divider' },
-              {
-                key: 'remove',
-                icon: <Trash size={14} />,
-                label: '移除配置',
-                onClick: () => setConfirmRemove(true),
-              },
-            ],
-          }}
-        >
-          <Button
-            type="text"
-            className={styles.iconButton ?? ''}
-            disabled={busy}
-            aria-label={`${profile.name} 更多操作`}
-            icon={<DotsThree size={16} />}
-          />
-        </Dropdown>
-        <Tooltip title="保存并检查状态">
-          <Button
-            type="text"
-            className={styles.iconButton ?? ''}
-            aria-label={`检查 ${profile.name} 状态`}
-            aria-busy={operation === 'check'}
-            aria-disabled={operation === 'check'}
-            disabled={(busy && operation !== 'check') || !profile.command.trim()}
-            icon={
-              <RefreshIcon waiting={operation === 'check'}>
-                <ArrowsClockwise size={16} />
-              </RefreshIcon>
-            }
-            onClick={() =>
-              void perform('check', async () => {
-                await save();
-                if (props.port.authorize && !(await props.port.authorize(profile, 'check'))) {
-                  return;
-                }
-                setAvailability(await props.port.check(profile.id));
-              })
-            }
-          />
-        </Tooltip>
-        {props.port.authorize ? (
-          <RunGrantButton
-            disabled={busy || !profile.command.trim()}
-            loading={operation === 'run-grant'}
-            granted={runGranted}
-            onClick={() =>
-              void perform('run-grant', async () => {
-                await save();
-                if (await props.port.authorize?.(profile, 'run')) {
-                  setRunGranted(true);
-                }
-              })
-            }
-          />
-        ) : null}
-        <span className={styles.saveFeedback} role="status">
-          {saved ? (
-            <>
-              <Check size={13} />
-              已保存
-            </>
+        <div className={styles.profileSecondaryActions}>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                {
+                  key: 'guide',
+                  icon: <ArrowSquareOut size={14} />,
+                  label: (
+                    <a href={guide} target="_blank" rel="noreferrer">
+                      安装与登录
+                    </a>
+                  ),
+                },
+                { type: 'divider' },
+                {
+                  key: 'remove',
+                  icon: <Trash size={14} />,
+                  label: '移除配置',
+                  onClick: () => setConfirmRemove(true),
+                },
+              ],
+            }}
+          >
+            <Button
+              type="text"
+              className={styles.iconButton ?? ''}
+              disabled={busy}
+              aria-label={`${profile.name} 更多操作`}
+              icon={<DotsThree size={16} />}
+            />
+          </Dropdown>
+          <Tooltip title="保存并检查状态">
+            <Button
+              type="text"
+              className={styles.iconButton ?? ''}
+              aria-label={`检查 ${profile.name} 状态`}
+              aria-busy={operation === 'check'}
+              aria-disabled={operation === 'check'}
+              disabled={(busy && operation !== 'check') || !profile.command.trim()}
+              icon={
+                <RefreshIcon waiting={operation === 'check'}>
+                  <ArrowsClockwise size={16} />
+                </RefreshIcon>
+              }
+              onClick={() =>
+                void perform('check', async () => {
+                  await save();
+                  if (props.port.authorize && !(await props.port.authorize(profile, 'check'))) {
+                    return;
+                  }
+                  setAvailability(await props.port.check(profile.id));
+                })
+              }
+            />
+          </Tooltip>
+          {props.port.authorize ? (
+            <RunGrantButton
+              disabled={busy || !profile.command.trim()}
+              loading={operation === 'run-grant'}
+              granted={runGranted}
+              onClick={() =>
+                void perform('run-grant', async () => {
+                  await save();
+                  if (await props.port.authorize?.(profile, 'run')) {
+                    setRunGranted(true);
+                  }
+                })
+              }
+            />
           ) : null}
-        </span>
+        </div>
         <WaitButton
           type={dirty ? 'primary' : 'default'}
           aria-label={`保存 ${profile.name} 配置`}
@@ -407,6 +401,12 @@ function ProfileCard(props: {
           保存
         </WaitButton>
       </footer>
+      {saved ? (
+        <span className={styles.saveFeedback} role="status">
+          <Check size={13} />
+          已保存
+        </span>
+      ) : null}
       <AppModal
         open={confirmRemove}
         title={`移除 ${profile.name} 配置？`}

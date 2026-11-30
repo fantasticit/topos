@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: var(--space-settings-section);
   padding: 0;
   color: hsl(var(--foreground));
   min-width: 0;
@@ -12,7 +12,6 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
 }
 .toolbar > :global(.ant-input-affix-wrapper) {
   flex: 1;
@@ -37,4 +36,14 @@
 .detail footer {
   margin-top: 24px;
   justify-content: flex-end;
+}
+
+.toolbar > :global(.ant-input-affix-wrapper),
+.toolbar > :global(.ant-btn) {
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+}
+.toolbar > :global(.ant-input-affix-wrapper) {
+  flex: 1;
+  width: auto;
 }

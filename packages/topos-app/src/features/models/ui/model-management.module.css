@@ -101,7 +101,6 @@
 .source[aria-pressed='true'] {
   background: var(--active-bg);
   border-color: hsl(var(--border));
-  font-weight: 600;
 }
 .source:hover {
   background: var(--hover-bg);

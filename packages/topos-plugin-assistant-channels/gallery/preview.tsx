@@ -1,4 +1,4 @@
-/** 消息渠道初稿：连接和凭据均为内存夹具，不登录、不接收、不发送消息。 */
+/** 消息通道初稿：连接和凭据均为内存夹具，不登录、不接收、不发送消息。 */
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Input, Select, Segmented, Space, Switch, Tag } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
@@ -21,20 +21,20 @@ function Directory({ state }: { state: DraftState }) {
     <div className="q4-stack">
       <SettingsGroup title="官方服务">
         <SettingsRow
-          title="托管消息渠道"
+          title="托管消息通道"
           description="当前没有已连接的官方服务。您可以配置自己的机器人。"
         >
           <Tag>未连接</Tag>
         </SettingsRow>
       </SettingsGroup>
       <section>
-        <h2>自配渠道</h2>
+        <h2>自配消息通道</h2>
         <p className="q4-note" style={{ marginBottom: 12 }}>
           使用您自己的账号或机器人。凭据和接收权限按连接独立配置。
         </p>
         {state === 'empty' ? (
           <Blank
-            title="尚无渠道连接"
+            title="尚无消息通道连接"
             action={<Button onClick={() => moveToDetail('Telegram')}>添加连接</Button>}
           />
         ) : (
@@ -231,6 +231,6 @@ export function mountPluginSurface(element: HTMLElement, _client?: unknown, prev
 /** 仅供通用 gallery 发现，不注册产品路由。 */
 export const previewEntryUrl = import.meta.url;
 export const previewScenes = [
-  { view: 'settings', title: '消息渠道', placement: 'settings', icon: 'messages-square' },
-  { view: 'detail', title: '渠道连接配置', placement: 'settings', icon: 'messages-square' },
+  { view: 'settings', title: '消息通道', placement: 'settings', icon: 'messages-square' },
+  { view: 'detail', title: '消息通道连接配置', placement: 'settings', icon: 'messages-square' },
 ] as const;

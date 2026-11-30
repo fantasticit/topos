@@ -70,7 +70,7 @@
       "surfaces": [
         {
           "id": "assistants",
-          "title": "消息渠道",
+          "title": "消息通道",
           "icon": "chats-circle",
           "slot": "settings",
           "layout": "page",

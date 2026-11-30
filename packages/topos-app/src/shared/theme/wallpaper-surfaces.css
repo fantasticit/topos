@@ -14,7 +14,7 @@
   --surface-border: hsl(var(--border));
   --surface-divider: rgb(0 0 0 / 0.08);
   --surface-brand: hsl(0 0% 100%);
-  --overlay-mask: rgb(0 0 0 / 0.1);
+  --overlay-mask: rgb(0 0 0 / 0.18);
   --overlay-filter: blur(24px);
   --wallpaper-card-border: var(--surface-border);
   --hover-bg: var(--surface-row-hover);
@@ -32,13 +32,23 @@
 }
 :root:root[data-scheme='dark'] {
   --wallpaper-veil-color: black;
+  --overlay-mask: rgb(0 0 0 / 0.4);
   --surface-divider: rgb(255 255 255 / 0.08);
   --surface-control: rgb(255 255 255 / 0.07);
   --surface-input: hsl(var(--card));
 }
 html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --surface-page: transparent;
-  --surface-card: rgb(255 255 255 / 0.55);
+  --surface-card: rgb(
+    255 255 255 /
+      clamp(
+        0.55,
+        calc(
+          0.35 + var(--background-preview-visibility, var(--background-visibility, 0.34)) * 0.55
+        ),
+        0.9
+      )
+  );
   --surface-control: rgb(255 255 255 / 0.55);
   --surface-row-hover: rgb(0 0 0 / 0.04);
   --surface-row-selected: rgb(0 0 0 / 0.14);
@@ -65,7 +75,16 @@ html:root[data-bg-image='on'][data-scheme='dark']:not([data-reduced-transparency
   --text-description: hsl(var(--foreground) / 0.8);
   --wallpaper-readable-secondary: hsl(var(--foreground) / 0.72);
   --text-tertiary: hsl(var(--foreground) / 0.6);
-  --surface-card: rgb(0 0 0 / 0.28);
+  --surface-card: rgb(
+    0 0 0 /
+      clamp(
+        0.28,
+        calc(
+          0.14 + var(--background-preview-visibility, var(--background-visibility, 0.34)) * 0.62
+        ),
+        0.76
+      )
+  );
   --surface-control: rgb(255 255 255 / 0.07);
   --surface-input: rgb(24 24 24 / 0.82);
   --surface-row-hover: rgb(255 255 255 / 0.06);
@@ -76,8 +95,12 @@ html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
   background: var(--surface-card);
   border-color: var(--surface-border);
   box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: blur(
+    calc(4px + var(--background-preview-visibility, var(--background-visibility, 0.34)) * 8px)
+  );
+  backdrop-filter: blur(
+    calc(4px + var(--background-preview-visibility, var(--background-visibility, 0.34)) * 8px)
+  );
 }
 /* 主操作在媒体上保持实色。 */
 :root .ant-btn-primary {

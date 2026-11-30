@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Plus } from '@phosphor-icons/react';
-import { ActionButton, SearchField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
+import {
+  ActionButton,
+  SearchField,
+  SettingsGroup,
+  SettingsRow,
+  StatusBadge,
+} from '@topos/ui/v6.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import type { ConnectorPort } from '../model/connector-port.js';
 import type {
@@ -13,7 +19,7 @@ import { ConnectorSetup } from './ConnectorSetup.js';
 import { ConnectorManagement } from './ConnectorManagement.js';
 import styles from './channel-settings.module.css';
 
-/** 已装提供方与已配连接分开列出，不以样本渠道填充空态。 */
+/** 已装提供方与已配连接分开列出，不以样本消息通道填充空态。 */
 export function ConnectorCenter(props: {
   port: ConnectorPort;
   directory?: boolean;
@@ -46,7 +52,7 @@ export function ConnectorCenter(props: {
       }
     } catch {
       if (current === generation.current) {
-        setError('消息渠道读取失败，请检查连接后重试。');
+        setError('消息通道读取失败，请检查连接后重试。');
       }
     } finally {
       if (current === generation.current) {
@@ -71,7 +77,7 @@ export function ConnectorCenter(props: {
       await action();
       await load();
     } catch {
-      setError('操作未完成，请刷新渠道状态后重试。');
+      setError('操作未完成，请刷新消息通道状态后重试。');
     } finally {
       inFlight.current = false;
       setOperation(undefined);
@@ -93,73 +99,75 @@ export function ConnectorCenter(props: {
         {props.directory && (
           <SettingsGroup title="官方服务">
             <SettingsRow
-              title="托管消息渠道"
+              title="托管消息通道"
               description="当前没有已连接的官方服务。您可以配置自己的机器人。"
             >
-              <span>未连接</span>
+              <StatusBadge>未连接</StatusBadge>
             </SettingsRow>
           </SettingsGroup>
         )}
-        {props.directory && <h2>自配渠道</h2>}
-        <div className={styles.toolbar}>
-          <SearchField
-            label="搜索消息渠道"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <ActionButton
-            emphasis="icon"
-            aria-label="刷新消息渠道"
-            loading={loading}
-            icon={<ArrowsClockwise size={16} />}
-            onClick={() => void load()}
-          />
-          {props.onCustom === undefined ? null : (
-            <ActionButton icon={<Plus size={16} />} onClick={props.onCustom}>
-              添加连接器
-            </ActionButton>
-          )}
-        </div>
-        {error === '' ? null : (
-          <div role="alert">
-            {error}
-            <ActionButton onClick={() => void load()}>重试</ActionButton>
+        <SettingsGroup framed={false} title={props.directory ? '自配消息通道' : '消息通道'}>
+          <div className={styles.toolbar}>
+            <SearchField
+              label="搜索消息通道"
+              placeholder="搜索消息通道"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <ActionButton
+              emphasis="icon"
+              aria-label="刷新消息通道"
+              loading={loading}
+              icon={<ArrowsClockwise size={16} />}
+              onClick={() => void load()}
+            />
+            {props.onCustom === undefined ? null : (
+              <ActionButton icon={<Plus size={16} />} onClick={props.onCustom}>
+                添加连接器
+              </ActionButton>
+            )}
           </div>
-        )}
-        {data === undefined && loading ? <WaitSkeleton label="正在读取渠道" /> : null}
-        {data?.catalog.length === 0 ? (
-          <p role="status">尚未连接消息渠道。请先安装提供消息渠道的插件，再配置连接。</p>
-        ) : null}
-        {catalog.map((definition) => {
-          const connections =
-            data?.connections.filter((one) => one.provider === definition.id) ?? [];
-          return (
-            <div key={definition.id}>
-              <SettingsRow
-                title={definition.name}
-                description={
-                  connections.length === 0 ? '尚未连接，请配置连接。' : definition.description
-                }
-              >
-                <ActionButton onClick={() => setSetup({ definition })}>配置连接</ActionButton>
-              </SettingsRow>
-              {connections.map((one) => (
-                <SettingsRow
-                  key={one.id}
-                  title={one.name}
-                  description={`${data?.workspaces.find((workspace) => workspace.id === one.workspaceId)?.name ?? '工作区不可用'} · ${CONNECTION_HEALTH[one.health]}`}
-                >
-                  <ActionButton onClick={() => setManagingId(one.id)}>管理连接</ActionButton>
-                </SettingsRow>
-              ))}
+          {error === '' ? null : (
+            <div role="alert">
+              {error}
+              <ActionButton onClick={() => void load()}>重试</ActionButton>
             </div>
-          );
-        })}
-        {data !== undefined && data.catalog.length > 0 && catalog.length === 0 ? (
-          <div role="status">
-            没有匹配的渠道。<ActionButton onClick={() => setQuery('')}>清除搜索</ActionButton>
-          </div>
-        ) : null}
+          )}
+          {data === undefined && loading ? <WaitSkeleton label="正在读取消息通道" /> : null}
+          {data?.catalog.length === 0 ? (
+            <p role="status">尚未连接消息通道。请先安装提供消息通道的插件，再配置连接。</p>
+          ) : null}
+          {catalog.map((definition) => {
+            const connections =
+              data?.connections.filter((one) => one.provider === definition.id) ?? [];
+            return (
+              <div key={definition.id}>
+                <SettingsRow
+                  title={definition.name}
+                  description={
+                    connections.length === 0 ? '尚未连接，请配置连接。' : definition.description
+                  }
+                >
+                  <ActionButton onClick={() => setSetup({ definition })}>配置连接</ActionButton>
+                </SettingsRow>
+                {connections.map((one) => (
+                  <SettingsRow
+                    key={one.id}
+                    title={one.name}
+                    description={`${data?.workspaces.find((workspace) => workspace.id === one.workspaceId)?.name ?? '工作区不可用'} · ${CONNECTION_HEALTH[one.health]}`}
+                  >
+                    <ActionButton onClick={() => setManagingId(one.id)}>管理连接</ActionButton>
+                  </SettingsRow>
+                ))}
+              </div>
+            );
+          })}
+          {data !== undefined && data.catalog.length > 0 && catalog.length === 0 ? (
+            <div role="status">
+              没有匹配的消息通道。<ActionButton onClick={() => setQuery('')}>清除搜索</ActionButton>
+            </div>
+          ) : null}
+        </SettingsGroup>
       </div>
       {setup === undefined ? null : (
         <ConnectorSetup

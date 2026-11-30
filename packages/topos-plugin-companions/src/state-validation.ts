@@ -21,6 +21,8 @@ export function validateState(state: State, workspaceId: string): void {
     (one) =>
       one.workspaceId === workspaceId &&
       named(one.name) &&
+      (one.toolNames === undefined ||
+        (Array.isArray(one.toolNames) && one.toolNames.every(named))) &&
       whole(one.revision) &&
       named(one.canonicalSessionId) &&
       conversations.has(one.conversationId) &&

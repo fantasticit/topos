@@ -42,8 +42,8 @@ export function SidebarSectionItem({
         data-sidebar-row={item.key}
         aria-busy={disabled ?? false}
       >
-        <Button
-          type="text"
+        <button
+          type="button"
           aria-disabled={disabled ?? false}
           className={styles.item ?? ''}
           data-sidebar-item={item.key}
@@ -63,7 +63,7 @@ export function SidebarSectionItem({
             <small title={error}>{error ?? (disabled ? '正在打开…' : item.summary)}</small>
           </span>
           {item.unread ? <Badge count={item.unread} /> : null}
-        </Button>
+        </button>
         <div className={styles.feedback} role={error ? 'alert' : undefined} aria-label={error}>
           {error ? (
             <Button type="text" size="small" disabled={disabled ?? false} onClick={onRetry}>

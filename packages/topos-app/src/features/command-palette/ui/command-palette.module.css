@@ -127,7 +127,6 @@
   background: hsl(var(--foreground) / 0.05);
   /*
    * 选中那一档（`[data-on='true']`）把底与字一起翻过来，两者同时过渡才读得出这是同一次切换。
-   * 字重也变，但**字重不进过渡**——补间出来的是一串虚字，而且会让这一条横向抖。
    */
   transition:
     background-color var(--motion),
@@ -138,7 +137,6 @@
 .chip[data-on='true']:hover {
   background: hsl(var(--foreground));
   color: hsl(var(--card));
-  font-weight: 600;
 }
 
 .chip span {

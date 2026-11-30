@@ -2,7 +2,13 @@ import {
   AutomationExecutionFields,
   AutomationExecutionMethod,
 } from './AutomationExecutionFields.js';
-import { ActionButton, EditorDialog, TextField, SettingsGroup } from '@topos/ui/v6.js';
+import {
+  ActionButton,
+  EditorDialog,
+  TextField,
+  SettingsGroup,
+  SettingsStack,
+} from '@topos/ui/v6.js';
 import { MentionTextArea } from '@topos/ui/shared/ui/MentionTextArea.js';
 import { automationIssuesOf, automationTaskOf } from '../model/automation-draft.js';
 import type { AutomationEditing } from '../model/automation-view.js';
@@ -33,6 +39,7 @@ export function AutomationEditorDialog({
     <EditorDialog
       open
       width={800}
+      sectionNavigation
       rootClassName={styles.editorDialog!}
       title={editing.existing ? '编辑自动化' : '新建自动化'}
       onClose={editing.onClose}
@@ -52,7 +59,7 @@ export function AutomationEditorDialog({
         className={styles.editor}
         data-automation-editor-screen={editing.existing ? 'edit' : 'new'}
       >
-        <div className={styles.editorMain}>
+        <SettingsStack className={styles.editorMain}>
           {error === '' ? null : <p role="alert">{error}</p>}
           <TextField
             label="任务标题"
@@ -134,7 +141,7 @@ export function AutomationEditorDialog({
               ) : null}
             </div>
           )}
-        </div>
+        </SettingsStack>
         <div className={styles.settings}>
           <AutomationSettings
             timing="only"

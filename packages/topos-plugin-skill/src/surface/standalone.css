@@ -68,7 +68,6 @@ body,
 .skill-tab[aria-selected='true'] {
   background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 650;
 }
 
 .skill-tab:focus-visible,

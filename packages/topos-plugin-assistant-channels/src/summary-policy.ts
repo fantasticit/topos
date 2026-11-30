@@ -180,10 +180,10 @@ class SummaryService {
       connection.health !== 'ready' ||
       (await this.options.engine.store.readSecret(connection.id)) === undefined
     ) {
-      throw new Error('消息渠道尚未连接，请完成连接配置后重试。');
+      throw new Error('消息通道尚未连接，请完成连接配置后重试。');
     }
     if (adapter.definition.capabilities.sendProactive === 'unsupported') {
-      throw new Error('当前渠道不支持主动通知，请选择其他渠道。');
+      throw new Error('当前消息通道不支持主动通知，请选择其他消息通道。');
     }
     return { binding, connection, adapter };
   };

@@ -414,3 +414,7 @@
 .connection > .actions {
   margin-top: 16px;
 }
+
+.identity {
+  align-items: flex-start;
+}

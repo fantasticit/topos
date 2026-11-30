@@ -45,7 +45,7 @@ export function ChannelSettings({
       </div>
       {error ? (
         <div role="alert">
-          渠道会话未能打开，请重试。
+          消息通道会话未能打开，请重试。
           <ActionButton onClick={() => setError(false)}>关闭提示</ActionButton>
         </div>
       ) : null}

@@ -14,6 +14,8 @@ export interface DefinitionSnapshot {
 export type CompanionStatus =
   'provisioning' | 'needs-attention' | 'active' | 'pausing' | 'paused' | 'archived' | 'deleted';
 export interface Companion {
+  /** 缺省跟随全局；空集合明确关闭全部工具，旧角色模板 tools 不作为偏好。 */
+  toolNames?: string[];
   greeting?: string;
   avatar?: string;
   builtin?: boolean;

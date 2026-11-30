@@ -17,7 +17,7 @@ export interface ActionButtonProps extends ComponentProps<typeof Button> {
 export function ActionButton({ emphasis = 'secondary', className, ...props }: ActionButtonProps) {
   return (
     <Button
-      size={emphasis === 'secondary' || emphasis === 'tool' ? 'small' : 'middle'}
+      size="middle"
       {...props}
       type={
         ({ primary: 'primary', secondary: 'default', tool: 'text', icon: 'text' } as const)[
@@ -94,6 +94,23 @@ export function ChoiceStrip({ kind = 'segment', ...props }: ChoiceStripProps) {
   );
 }
 
+/** 状态以文字和描边共同表达，插件界面与宿主使用相同徽标。 */
+export function StatusBadge(props: { readonly children: ReactNode }) {
+  return (
+    <span role="status" className={styles.statusBadge}>
+      {props.children}
+    </span>
+  );
+}
+
+/** 多分节共享一处间距，避免容器 gap 与分节 padding 叠加。 */
+export function SettingsStack(props: {
+  readonly children: ReactNode;
+  readonly className?: string | undefined;
+}) {
+  return <div className={`${styles.sectionStack} ${props.className ?? ''}`}>{props.children}</div>;
+}
+
 export function SettingsSection(props: {
   readonly title: string;
   readonly description?: ReactNode;
@@ -102,7 +119,7 @@ export function SettingsSection(props: {
   readonly framed?: boolean;
 }) {
   return (
-    <section className={styles.group} data-settings-section={props.id} tabIndex={-1}>
+    <section className={styles.group} data-settings-section={props.id ?? ''} tabIndex={-1}>
       <header className={styles.groupHeading}>
         <h2>{props.title}</h2>
         {props.description === undefined ? null : <p>{props.description}</p>}

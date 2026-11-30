@@ -470,7 +470,6 @@
 
 .detailTab:global(.ant-btn)[aria-selected='true'] {
   color: hsl(var(--foreground));
-  font-weight: 600;
 }
 
 .detailTab:global(.ant-btn)[aria-selected='true']::after {

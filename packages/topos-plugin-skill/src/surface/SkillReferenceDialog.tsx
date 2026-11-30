@@ -63,7 +63,7 @@ export function SkillReferenceDialog(props: {
       })
       .catch(() => {
         if (active) {
-          setError('智能体引用能力不可用。请启用相关能力后重试；仍可阅读或创建本地副本。');
+          setError('伙伴引用能力不可用。请启用相关能力后重试；仍可阅读或创建本地副本。');
         }
       });
     return () => {
@@ -102,7 +102,7 @@ export function SkillReferenceDialog(props: {
   return (
     <EditorDialog
       open
-      title="添加到智能体"
+      title="添加到伙伴"
       onClose={props.onClose}
       submitLabel={existing === undefined ? '添加引用' : '已添加'}
       disabled={document === undefined || existing !== undefined || removing}
@@ -138,7 +138,7 @@ export function SkillReferenceDialog(props: {
     >
       <div className="skill-form">
         <p>
-          添加后，智能体将在后续运行中使用这份固定来源。此操作不会创建本地副本，也不会立即执行任务。
+          添加后，伙伴将在后续运行中使用这份固定来源。此操作不会创建本地副本，也不会立即执行任务。
         </p>
         {error === undefined ? null : (
           <div role="alert">
@@ -147,14 +147,14 @@ export function SkillReferenceDialog(props: {
           </div>
         )}
         {targets === undefined && error === undefined ? (
-          <p role="status">正在读取可用智能体…</p>
+          <p role="status">正在读取可用伙伴…</p>
         ) : null}
         {targets?.length === 0 ? (
-          <p role="status">当前工作区没有可添加的智能体，请先创建智能体。</p>
+          <p role="status">当前工作区没有可添加的伙伴，请先创建伙伴。</p>
         ) : null}
         {targets !== undefined && targets.length > 0 ? (
           <SelectField
-            label="选择智能体"
+            label="选择伙伴"
             value={target}
             onChange={(event) => setTarget(event.target.value)}
           >
@@ -170,7 +170,7 @@ export function SkillReferenceDialog(props: {
         ) : null}
         {existing === undefined ? null : (
           <div role="status">
-            此来源已添加到所选智能体。
+            此来源已添加到所选伙伴。
             <ActionButton
               disabled={removing}
               onClick={() => {

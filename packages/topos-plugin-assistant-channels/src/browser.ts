@@ -1,7 +1,7 @@
 export const ASSISTANT_CHANNEL_CONFIG_SURFACE = {
   id: 'assistants',
   capabilityId: 'connectors',
-  title: '消息渠道',
+  title: '消息通道',
   icon: 'chats-circle',
 } as const;
 

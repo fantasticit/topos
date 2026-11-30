@@ -1,4 +1,3 @@
-import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { SettingsPageActionsHost } from '@/shared/ui/SettingsPageActions.js';
 import { settingsTargetOf, settingsSearchSection } from './settings-target.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
@@ -31,7 +30,6 @@ export interface SettingsShellProps {
 
 /** 仅保留访问过的页面；不预先挂载所有功能，也不冻结隐藏页面的宿主更新。 */
 export function SettingsShell(props: SettingsShellProps) {
-  const compact = useCompactViewport();
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
   const [section, setSection] = useState(props.section);
@@ -159,16 +157,6 @@ export function SettingsShell(props: SettingsShellProps) {
               placeholder="搜索设置"
               aria-label="搜索设置"
             />
-            {compact ? null : (
-              <div className={styles.pinnedNav}>
-                <SettingsNavigationEntries
-                  items={navigation.filter((item) => item.group?.id === 'preferences')}
-                  active={props.tab}
-                  parent={current?.parent}
-                  onPick={(key) => guarded(() => navigate(key, settingsSearchSection(key, query)))}
-                />
-              </div>
-            )}
           </header>
           <nav
             className={styles.nav}
@@ -182,7 +170,7 @@ export function SettingsShell(props: SettingsShellProps) {
             aria-label="设置栏目"
           >
             <SettingsNavigationEntries
-              items={navigation.filter((item) => compact || item.group?.id !== 'preferences')}
+              items={navigation}
               active={props.tab}
               parent={current?.parent}
               onPick={(key) => guarded(() => navigate(key, settingsSearchSection(key, query)))}
@@ -317,7 +305,7 @@ function useSettingsFocus(
   }, [open, content]);
 }
 
-/** 高频偏好固定在搜索下，其余分类独立滚动；两处使用同一导航渲染。 */
+/** 全部分组在同一个滚动区，当前项按最近边界进入可见范围。 */
 function SettingsNavigationEntries(props: {
   items: readonly (SettingsNavItem & { group: SettingsNavSection | undefined })[];
   active: SettingsPane;

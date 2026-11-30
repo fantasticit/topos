@@ -33,11 +33,23 @@
   flex-direction: column;
   gap: 12px;
   margin: 0;
-  padding-block-start: var(--space-settings-section, 40px);
+  padding-block-start: var(--space-settings-section, 32px);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
   scroll-margin-top: 20px;
+}
+.group:first-of-type {
+  padding-block-start: 0;
+}
+.sectionStack.sectionStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-settings-section, 32px);
+  min-width: 0;
+}
+.sectionStack > .group {
+  padding-block-start: 0;
 }
 .groupHeading {
   display: flex;
@@ -204,7 +216,7 @@
   font-weight: 400;
 }
 .choices[data-kind='tabs'] :global(.ant-tabs-tab-active) {
-  font-weight: 500;
+  font-weight: 400;
 }
 .choices[data-kind='filter'] :global(.ant-radio-group) {
   display: flex;
@@ -225,7 +237,7 @@
 .choices[data-kind='filter'] :global(.ant-radio-button-wrapper-checked) {
   background: var(--surface-row-selected);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: 400;
 }
 .choices[data-kind='filter']
   :global(.ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled)):hover {
@@ -252,7 +264,7 @@
   width: fit-content;
   max-width: 100%;
   flex: 0 0 auto;
-  align-self: flex-start;
+  align-self: auto;
 }
 .field :global(.ant-select-selector),
 .field :global(.ant-select) {
@@ -262,8 +274,36 @@
   padding-inline: 11px;
 }
 
-:global(:root .ant-btn-default) {
-  width: fit-content;
-  flex-grow: 0;
-  align-self: flex-start;
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: var(--surface-row-hover);
+  border: 1px solid var(--surface-border);
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-meta-small);
+  line-height: 1.4;
+  font-weight: 400;
+}
+
+.choices[data-kind='filter'] :global(.ant-radio-button-wrapper) {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h-md);
+  margin: 0;
+  padding-block: 0;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.choices[data-kind='segment'] :global(.ant-segmented) {
+  min-height: var(--control-h-md);
+}
+.choices[data-kind='segment'] :global(.ant-segmented-item-label) {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--control-h-md) - 4px);
+  font-weight: 400;
 }

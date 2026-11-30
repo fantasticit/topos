@@ -105,7 +105,7 @@ export function SkillCatalogPage(props: {
         <ActionButton emphasis="primary" onClick={() => setDialog('reference')}>
           {linked?.key === JSON.stringify(selected.resource) && linked.workspaceId === workspaceId
             ? `已添加到${linked.link.displayName}`
-            : '添加到智能体'}
+            : '添加到伙伴'}
         </ActionButton>
       </>
     );
@@ -257,31 +257,6 @@ export function SkillCatalogPage(props: {
           message: '技能目录读取失败，筛选条件已保留。',
           retry: () => setRetry((n) => n + 1),
         }}
-        detail={
-          selected === undefined
-            ? undefined
-            : {
-                onBack: () => guard.current(() => setSelected(undefined)),
-                content: (
-                  <SkillReaderPage
-                    key={JSON.stringify(selected.resource)}
-                    item={selected}
-                    call={call}
-                    guard={guard}
-                    actions={detailActions}
-                    sources={
-                      <SkillSourceSwitch
-                        key={JSON.stringify(selected.resource)}
-                        item={selected}
-                        call={call}
-                        workspaceId={workspaceId}
-                        onSelect={(item) => guard.current(() => setSelected(item))}
-                      />
-                    }
-                  />
-                ),
-              }
-        }
       >
         {showOnline ? (
           <HubCatalog
@@ -301,6 +276,25 @@ export function SkillCatalogPage(props: {
         )}
         {publicCatalogFailure(tab, failure, () => setRetry((n) => n + 1))}
       </CollectionShell>
+      {selected === undefined ? null : (
+        <SkillReaderPage
+          key={JSON.stringify(selected.resource)}
+          item={selected}
+          call={call}
+          guard={guard}
+          onClose={() => setSelected(undefined)}
+          actions={detailActions}
+          sources={
+            <SkillSourceSwitch
+              key={JSON.stringify(selected.resource)}
+              item={selected}
+              call={call}
+              workspaceId={workspaceId}
+              onSelect={(item) => guard.current(() => setSelected(item))}
+            />
+          }
+        />
+      )}
       {dialog === 'copy' && selected !== undefined ? (
         <SkillCopyDialog
           item={selected}

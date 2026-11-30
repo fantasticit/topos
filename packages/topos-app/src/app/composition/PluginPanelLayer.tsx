@@ -122,7 +122,11 @@ export function PluginPanelLayer(props: {
             open
             size="large"
             title={report.label ?? surface.title}
-            styles={{ wrapper: { maxWidth: '100vw' } }}
+            styles={{
+              wrapper: { maxWidth: '100vw' },
+              header: { padding: '16px 24px' },
+              body: { padding: 24 },
+            }}
             destroyOnHidden
             onClose={() => setPanel(null)}
           >

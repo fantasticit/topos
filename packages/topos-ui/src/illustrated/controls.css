@@ -128,9 +128,9 @@
   opacity: 0;
 }
 .illustrated-button.ant-btn {
-  height: auto;
-  min-height: 56px;
-  padding-block: 4px;
+  height: var(--control-h-md, 32px);
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
 }
 .illustrated-button .illustrated-art {
   width: 68px;
@@ -141,14 +141,14 @@
   gap: 4px;
 }
 .illustrated-button-compact.ant-btn {
-  min-height: 36px;
-  padding-block: 2px;
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
 }
 .illustrated-button-compact .illustrated-art {
   width: 40px;
 }
 .illustrated-button-compact.ant-btn-sm {
-  min-height: 32px;
+  min-height: var(--control-h-sm, 28px);
 }
 .illustrated-control-toggle:has(.ant-switch-small):has([data-ready='true']),
 .illustrated-control-toggle:has(.ant-switch-small) .illustrated-art {

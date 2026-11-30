@@ -243,7 +243,7 @@ export function ModelPickStep(props: {
             {[{ key: ALL_KEY, label: '全部', entries }, ...groups].map((group) => (
               <Button
                 key={group.key}
-                size="small"
+                size="middle"
                 shape="round"
                 type={category === group.key ? 'primary' : 'default'}
                 aria-pressed={category === group.key}

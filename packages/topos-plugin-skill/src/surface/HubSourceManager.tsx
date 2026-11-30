@@ -1,3 +1,4 @@
+import { SettingsGroup, SettingsStack } from '@topos/ui/v6.js';
 import { useState } from 'react';
 import { Alert, Button, Input, Modal, Select, Switch, Dropdown } from 'antd';
 import {
@@ -60,7 +61,7 @@ export function HubSourceManager(props: {
     <>
       <Modal
         open
-        title="管理技能源"
+        title="管理来源"
         width={640}
         centered
         onCancel={props.onClose}
@@ -68,102 +69,104 @@ export function HubSourceManager(props: {
         closable={!busy}
         mask={{ closable: !busy }}
       >
-        <div className="skill-hub-manager">
-          <p className="skill-hub-hint">
-            来源顺序决定公开技能的展示顺序。停用或删除来源不会删除已安装的本地副本。
-          </p>
-          {message ? <Alert role="status" description={message} type="info" /> : null}
-          {current.sources.map((source, index) => (
-            <div className="skill-hub-source-row" key={source.id}>
-              <div>
-                <strong>{source.name}</strong>
-                <small>{source.baseUrl}</small>
-              </div>
-              <Switch
-                aria-label={`启用${source.name}`}
-                checked={source.enabled}
-                disabled={busy}
-                onChange={(enabled) =>
-                  void run(() =>
-                    save(
-                      current.sources.map((one) =>
-                        one.id === source.id ? { ...one, enabled } : one,
-                      ),
-                    ),
-                  )
-                }
-              />
-              <div className="skill-hub-row-actions">
-                <Button
-                  size="small"
-                  disabled={busy || !source.enabled}
-                  onClick={() =>
-                    void run(async () => {
-                      const result = await props.call<{ error?: { message: string } }>(
-                        'skill.hub.test',
-                        { sourceId: source.id },
-                      );
-                      setMessage(result.error?.message ?? `${source.name}连接正常。`);
-                    })
-                  }
-                >
-                  测试连接
-                </Button>
-                <Button
-                  size="small"
+        <SettingsStack className="skill-hub-manager">
+          <div className="skill-hub-source-list">
+            <p className="skill-hub-hint">
+              来源顺序决定公开技能的展示顺序。停用或删除来源不会删除已安装的本地副本。
+            </p>
+            {message ? <Alert role="status" description={message} type="info" /> : null}
+            {current.sources.map((source, index) => (
+              <div className="skill-hub-source-row" key={source.id}>
+                <div>
+                  <strong>{source.name}</strong>
+                  <small>{source.baseUrl}</small>
+                </div>
+                <Switch
+                  aria-label={`启用${source.name}`}
+                  checked={source.enabled}
                   disabled={busy}
-                  onClick={() => {
-                    setDraft(source);
-                    setToken('');
-                  }}
-                >
-                  编辑
-                </Button>
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'up',
-                        label: '上移',
-                        icon: <ArrowUp size={14} />,
-                        disabled: busy || index === 0,
-                      },
-                      {
-                        key: 'down',
-                        label: '下移',
-                        icon: <ArrowDown size={14} />,
-                        disabled: busy || index === current.sources.length - 1,
-                      },
-                      { type: 'divider' },
-                      {
-                        key: 'remove',
-                        label: '删除来源',
-                        icon: <Trash2 size={14} />,
-                        danger: true,
-                        disabled: busy,
-                      },
-                    ],
-                    onClick: ({ key }) => {
-                      if (key === 'remove') {
-                        setRemoving(source);
-                      } else {
-                        move(index, key === 'up' ? -1 : 1);
-                      }
-                    },
-                  }}
-                >
+                  onChange={(enabled) =>
+                    void run(() =>
+                      save(
+                        current.sources.map((one) =>
+                          one.id === source.id ? { ...one, enabled } : one,
+                        ),
+                      ),
+                    )
+                  }
+                />
+                <div className="skill-hub-row-actions">
                   <Button
                     size="small"
-                    shape="circle"
-                    aria-label={`${source.name}的更多操作`}
-                    icon={<Ellipsis size={16} />}
+                    disabled={busy || !source.enabled}
+                    onClick={() =>
+                      void run(async () => {
+                        const result = await props.call<{ error?: { message: string } }>(
+                          'skill.hub.test',
+                          { sourceId: source.id },
+                        );
+                        setMessage(result.error?.message ?? `${source.name}连接正常。`);
+                      })
+                    }
+                  >
+                    测试连接
+                  </Button>
+                  <Button
+                    size="small"
                     disabled={busy}
-                  />
-                </Dropdown>
+                    onClick={() => {
+                      setDraft(source);
+                      setToken('');
+                    }}
+                  >
+                    编辑
+                  </Button>
+                  <Dropdown
+                    trigger={['click']}
+                    menu={{
+                      items: [
+                        {
+                          key: 'up',
+                          label: '上移',
+                          icon: <ArrowUp size={14} />,
+                          disabled: busy || index === 0,
+                        },
+                        {
+                          key: 'down',
+                          label: '下移',
+                          icon: <ArrowDown size={14} />,
+                          disabled: busy || index === current.sources.length - 1,
+                        },
+                        { type: 'divider' },
+                        {
+                          key: 'remove',
+                          label: '删除来源',
+                          icon: <Trash2 size={14} />,
+                          danger: true,
+                          disabled: busy,
+                        },
+                      ],
+                      onClick: ({ key }) => {
+                        if (key === 'remove') {
+                          setRemoving(source);
+                        } else {
+                          move(index, key === 'up' ? -1 : 1);
+                        }
+                      },
+                    }}
+                  >
+                    <Button
+                      size="small"
+                      shape="circle"
+                      aria-label={`${source.name}的更多操作`}
+                      icon={<Ellipsis size={16} />}
+                      disabled={busy}
+                    />
+                  </Dropdown>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
           {draft === undefined ? (
             <Button
               disabled={busy || current.sources.length >= 20}
@@ -219,110 +222,112 @@ export function HubSourceManager(props: {
                 });
               }}
             >
-              <h3>
-                {current.sources.some((one) => one.id === draft.id) ? '编辑来源' : '添加来源'}
-              </h3>
-              <label>
-                名称
-                <Input
-                  required
-                  maxLength={80}
-                  value={draft.name}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-              </label>
-              <label>
-                协议
-                <Select
-                  value={draft.kind}
-                  disabled={Boolean(draft.hasToken)}
-                  onChange={(kind) => setDraft({ ...draft, kind })}
-                  options={[
-                    { value: 'clawhub-compatible', label: 'ClawHub 兼容' },
-                    { value: 'tencent-skillhub', label: '腾讯 SkillHub' },
-                  ]}
-                />
-              </label>
-              <label>
-                基础地址
-                <Input
-                  required
-                  type="url"
-                  disabled={Boolean(draft.hasToken)}
-                  value={draft.baseUrl}
-                  onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
-                />
-              </label>
-              <div className="skill-hub-row-actions">
-                <Button htmlType="submit" type="primary" loading={busy}>
-                  保存来源
-                </Button>
-                <Button disabled={busy} onClick={() => setDraft(undefined)}>
-                  取消编辑
-                </Button>
-              </div>
-              {draft.kind === 'clawhub-compatible' &&
-              current.sources.some((one) => one.id === draft.id) ? (
-                <>
-                  <label>
-                    访问令牌（可选）
-                    <Input.Password
-                      autoComplete="new-password"
-                      disabled={!current.secretsAvailable || busy}
-                      value={token}
-                      onChange={(event) => setToken(event.target.value)}
-                    />
-                  </label>
-                  {!current.secretsAvailable ? (
-                    <p role="status">{current.secretsReason}</p>
-                  ) : (
-                    <p className="skill-hub-hint">
-                      凭证仅保存在系统凭证存储中。当前{draft.hasToken ? '已配置' : '未配置'}凭证。
-                    </p>
-                  )}
-                  <div className="skill-hub-row-actions">
-                    <Button
-                      disabled={!current.secretsAvailable || busy || !token}
-                      onClick={() =>
-                        void run(async () => {
-                          const result = await props.call<HubSourcesReply>('skill.hub.secret', {
-                            sourceId: draft.id,
-                            token,
-                            expectedRevision: current.revision,
-                          });
-                          setToken('');
-                          setCurrent({ ...current, ...result });
-                          setDraft(result.sources.find((one) => one.id === draft.id));
-                          props.onSaved();
-                        })
-                      }
-                    >
-                      保存凭证
-                    </Button>
-                    <Button
-                      disabled={!current.secretsAvailable || busy || !draft.hasToken}
-                      onClick={() =>
-                        void run(async () => {
-                          const result = await props.call<HubSourcesReply>('skill.hub.secret', {
-                            sourceId: draft.id,
-                            token: '',
-                            expectedRevision: current.revision,
-                          });
-                          setToken('');
-                          setCurrent({ ...current, ...result });
-                          setDraft(result.sources.find((one) => one.id === draft.id));
-                          props.onSaved();
-                        })
-                      }
-                    >
-                      清除凭证
-                    </Button>
-                  </div>
-                </>
-              ) : null}
+              <SettingsGroup
+                framed={false}
+                title={current.sources.some((one) => one.id === draft.id) ? '编辑来源' : '添加来源'}
+              >
+                <label>
+                  名称
+                  <Input
+                    required
+                    maxLength={80}
+                    value={draft.name}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  />
+                </label>
+                <label>
+                  协议
+                  <Select
+                    value={draft.kind}
+                    disabled={Boolean(draft.hasToken)}
+                    onChange={(kind) => setDraft({ ...draft, kind })}
+                    options={[
+                      { value: 'clawhub-compatible', label: 'ClawHub 兼容' },
+                      { value: 'tencent-skillhub', label: '腾讯 SkillHub' },
+                    ]}
+                  />
+                </label>
+                <label>
+                  基础地址
+                  <Input
+                    required
+                    type="url"
+                    disabled={Boolean(draft.hasToken)}
+                    value={draft.baseUrl}
+                    onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
+                  />
+                </label>
+                <div className="skill-hub-row-actions">
+                  <Button htmlType="submit" type="primary" loading={busy}>
+                    保存来源
+                  </Button>
+                  <Button disabled={busy} onClick={() => setDraft(undefined)}>
+                    取消编辑
+                  </Button>
+                </div>
+                {draft.kind === 'clawhub-compatible' &&
+                current.sources.some((one) => one.id === draft.id) ? (
+                  <>
+                    <label>
+                      访问令牌（可选）
+                      <Input.Password
+                        autoComplete="new-password"
+                        disabled={!current.secretsAvailable || busy}
+                        value={token}
+                        onChange={(event) => setToken(event.target.value)}
+                      />
+                    </label>
+                    {!current.secretsAvailable ? (
+                      <p role="status">{current.secretsReason}</p>
+                    ) : (
+                      <p className="skill-hub-hint">
+                        凭证仅保存在系统凭证存储中。当前{draft.hasToken ? '已配置' : '未配置'}凭证。
+                      </p>
+                    )}
+                    <div className="skill-hub-row-actions">
+                      <Button
+                        disabled={!current.secretsAvailable || busy || !token}
+                        onClick={() =>
+                          void run(async () => {
+                            const result = await props.call<HubSourcesReply>('skill.hub.secret', {
+                              sourceId: draft.id,
+                              token,
+                              expectedRevision: current.revision,
+                            });
+                            setToken('');
+                            setCurrent({ ...current, ...result });
+                            setDraft(result.sources.find((one) => one.id === draft.id));
+                            props.onSaved();
+                          })
+                        }
+                      >
+                        保存凭证
+                      </Button>
+                      <Button
+                        disabled={!current.secretsAvailable || busy || !draft.hasToken}
+                        onClick={() =>
+                          void run(async () => {
+                            const result = await props.call<HubSourcesReply>('skill.hub.secret', {
+                              sourceId: draft.id,
+                              token: '',
+                              expectedRevision: current.revision,
+                            });
+                            setToken('');
+                            setCurrent({ ...current, ...result });
+                            setDraft(result.sources.find((one) => one.id === draft.id));
+                            props.onSaved();
+                          })
+                        }
+                      >
+                        清除凭证
+                      </Button>
+                    </div>
+                  </>
+                ) : null}
+              </SettingsGroup>
             </form>
           )}
-        </div>
+        </SettingsStack>
       </Modal>
       <Modal
         open={removing !== undefined}

@@ -210,6 +210,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly runInterceptors?: readonly RunInterceptor[] | undefined;
   /** 已启用扩展声明的专家可选工具；只会追加本轮实际存在的工具。 */
   readonly optionalExpertToolNames?: readonly string[] | undefined;
+  /** 本次运行工具的严格上限；缺省不限制，空集合禁用全部，贡献方不能扩充。 */
+  readonly availableToolNames?: readonly string[] | undefined;
   /**
    * 延迟加载组（`openspec/changes/topos-deferred-capabilities`）。纯数据，来源由组合根定
    * （今天从已启用插件的 manifest 汇总）；随 `...base` 下传到派生运行。
@@ -498,7 +500,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     ...assembled,
     tools: finalizeAgentTools(assembled.tools, config.toolFinalizers ?? []),
   });
-  const scoped: ToolSuite = expertScoped(
+  const expertSuite: ToolSuite = expertScoped(
     finalized,
     config.expert?.toolNames,
     config.optionalExpertToolNames,
@@ -507,12 +509,14 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * **延迟加载在白名单之后判定**：激活判据看的是这张最终表；加载工具追加在白名单裁剪之后，
    * 因此不会被裁掉。它必须在下面三份按名快照（展示回执、审批、类别）之前并进全集。
    */
+  const allowed = config.availableToolNames;
+  const scoped = availableScoped(expertSuite, allowed);
   const plan = planDeferral(
     scoped.tools,
     config.deferredToolGroups ?? [],
     config.deferredToolGroupRejections ?? [],
     {
-      whitelisted: config.expert?.toolNames !== undefined,
+      whitelisted: config.expert?.toolNames !== undefined || allowed !== undefined,
       systemPrompt: config.systemPrompt !== false,
     },
   );
@@ -639,6 +643,17 @@ function finalizeAgentTools(
     seen.add(tool.name);
   }
   return Object.freeze([...finalized]);
+}
+
+/** 在最终工具出口取交集；白名单补全与延迟加载均不能扩充本次运行的上限。 */
+function availableScoped(suite: ToolSuite, names: readonly string[] | undefined): ToolSuite {
+  if (names === undefined) {
+    return suite;
+  }
+  return Object.freeze({
+    ...suite,
+    tools: Object.freeze(suite.tools.filter((tool) => names.includes(tool.name))),
+  });
 }
 
 /** 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。 */

@@ -28,7 +28,7 @@ const ButtonView = forwardRef<ComponentRef<typeof AntButton>, ButtonProps>((prop
     props.children !== '' &&
     props.type !== 'text' &&
     props.type !== 'link';
-  const compact = props.type !== 'primary' || props.icon !== undefined || props.size === 'small';
+  const compact = props.size !== 'large';
   const button = (
     <AntButton
       {...buttonProps}

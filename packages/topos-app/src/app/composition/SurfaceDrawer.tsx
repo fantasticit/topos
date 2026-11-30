@@ -38,6 +38,7 @@ export function SurfaceDrawer(props: {
   return (
     <Drawer
       title={props.title}
+      styles={{ header: { padding: '16px 24px' }, body: { padding: 24 } }}
       closable={{ placement: 'end' }}
       open={props.open}
       onClose={close}

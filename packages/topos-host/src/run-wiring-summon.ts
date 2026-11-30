@@ -16,6 +16,7 @@ import { resolveSummon } from './summon.js';
 
 /** 这次会话召唤了谁，以及它带来的人格。 */
 export interface SummonFacts {
+  readonly availableToolNames?: readonly string[] | undefined;
   readonly ref: SummonRef | undefined;
   readonly persona: AgentDefinition | undefined;
   /** 召唤的是专家包时的包 id（通用插件运行事实 `selectedExpertPackageId`）。 */
@@ -44,6 +45,7 @@ export async function summonFactsOf(
   return {
     ref,
     persona: resolution.persona,
+    availableToolNames: resolution.availableToolNames,
     packageId: ref.provider === EXPERT_PACKAGE_SUMMON_PROVIDER ? ref.id : undefined,
   };
 }

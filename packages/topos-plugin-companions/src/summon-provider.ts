@@ -18,6 +18,7 @@ export const companionSummonProvider = summonProviderContribution({
     return one === undefined
       ? undefined
       : {
+          availableToolNames: one.toolNames,
           persona: {
             ...one.definition.persona,
             name: one.name,

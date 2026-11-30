@@ -177,6 +177,7 @@ function notFound(ref: SummonRef, available: readonly string[]): HostError {
 
 /** 一次召唤的解释：人格，以及「这一位不由主模型作答」时装配那一侧的拒绝。 */
 export interface SummonResolution {
+  readonly availableToolNames?: readonly string[] | undefined;
   readonly persona?: AgentDefinition | undefined;
   readonly unrouted?: { readonly message: string } | undefined;
 }

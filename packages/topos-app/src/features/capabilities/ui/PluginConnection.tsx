@@ -3,7 +3,7 @@ import { CircleCheck, CircleAlert, ExternalLink } from 'lucide-react';
 import { PLUGIN_CONNECTION_RPC_METHODS } from '@topos/plugin-contract';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
-import { ActionButton, TextField } from '@topos/ui/v6.js';
+import { ActionButton, TextField, StatusBadge } from '@topos/ui/v6.js';
 import type { PluginConnectionDeclaration, PluginConnectionStatus } from '@topos/plugin-contract';
 import { connectionStatusOf } from '@topos/plugin-contract';
 import type { PluginManagementBridge } from '../model/plugin-management.js';
@@ -172,11 +172,11 @@ export function PluginConnection(props: {
       aria-label="连接状态"
       data-connection-state={status.value?.state ?? 'loading'}
     >
-      <p role="status" className={styles.badge}>
+      <StatusBadge>
         <StatusIcon size={14} />
         {status.value ? connectionStateLabel(status.value) : '正在读取连接状态…'}
         {status.value?.account ? ` · ${status.value.account.name}` : ''}
-      </p>
+      </StatusBadge>
       {status.value?.account?.detail ? <p>{status.value.account.detail}</p> : null}
       {status.value?.reason ? <p>{status.value.reason}</p> : null}
       {failed ? <p role="alert">连接操作未完成。请检查配置和网络后重试。</p> : null}

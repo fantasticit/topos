@@ -38,6 +38,7 @@ it('切文件先确认草稿；取消保留编辑，确认后只清除一次草�
   render(
     <SurfaceConfigProvider scheme="light" button={{ autoInsertSpace: false }}>
       <SkillReaderPage
+        onClose={() => undefined}
         item={{
           name: 'guide',
           displayName: '方法',
@@ -89,8 +90,9 @@ it('目录依据实际渲染的章节定位，兼容不同 Markdown 标题语法
     }
     return { files: [] } as T;
   };
-  const view = render(
+  render(
     <SkillReaderPage
+      onClose={() => undefined}
       item={{
         name: 'guide',
         displayName: '方法',
@@ -105,5 +107,34 @@ it('目录依据实际渲染的章节定位，兼容不同 Markdown 标题语法
   const navigation = screen.getByRole('navigation', { name: '本文目录' });
   await waitFor(() => expect(navigation.querySelectorAll('button')).toHaveLength(3));
   fireEvent.click(navigation.querySelectorAll('button')[2]!);
-  expect(scroll.mock.instances[0]).toBe(view.container.querySelector('article h2'));
+  expect(scroll.mock.instances[0]).toBe(document.querySelector('article h2'));
+});
+
+it('抽屉内容挂载后恢复同一修订的阅读位置', async () => {
+  const call: LibraryCall = async function <T>(method: string) {
+    if (method === 'skill.document.read') {
+      return { path: 'SKILL.md', revision: 'v1', body: '# A', editable: false } as T;
+    }
+    if (method === 'skill.reader.get') {
+      return { position: { revision: 'v1', offset: 321 } } as T;
+    }
+    return { files: [] } as T;
+  };
+  render(
+    <SkillReaderPage
+      onClose={() => undefined}
+      item={{
+        name: 'guide',
+        displayName: '方法',
+        resource: { kind: 'local', origin: 'builtin', name: 'guide' },
+      }}
+      call={call}
+      guard={{ current: (next) => next() }}
+      actions={null}
+      sources={null}
+    />,
+  );
+  const article = await screen.findByRole('article');
+  const pane = article.closest('.skill-document-pane') as HTMLDivElement;
+  await waitFor(() => expect(pane.scrollTop).toBe(321));
 });

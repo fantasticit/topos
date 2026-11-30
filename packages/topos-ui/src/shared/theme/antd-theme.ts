@@ -86,7 +86,8 @@ export function antdTheme(
        * 另外两档由 `ui-material.css` 按 `data-size` 补。
        */
       controlHeightSM: 28,
-      controlHeight: 36,
+      controlHeight: 32,
+      colorBgMask: dark ? 'rgb(0 0 0 / 0.4)' : 'rgb(0 0 0 / 0.18)',
       controlHeightLG: 40,
       /*
        * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和

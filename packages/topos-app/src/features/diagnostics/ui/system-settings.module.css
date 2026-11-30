@@ -347,5 +347,4 @@
 .scopeTab[aria-selected='true'] {
   background: var(--surface-row-selected);
   color: var(--text-primary);
-  font-weight: 600;
 }

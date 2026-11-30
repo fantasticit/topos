@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { DialogScroll } from './DialogScroll.js';
 import { DialogFooter } from './DialogFooter.js';
 import { AppModal } from './AppOverlay.js';
 import { ActionButton, SearchField } from './v6-controls.js';
@@ -9,6 +10,7 @@ interface DialogProps {
   readonly title: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
+  readonly sectionNavigation?: boolean;
 }
 export function SelectionDialog(
   props: DialogProps & {
@@ -31,7 +33,7 @@ export function SelectionDialog(
           value={props.query}
           onChange={(event) => props.onQuery(event.target.value)}
         />
-        <div className={styles.scroll}>{props.children}</div>
+        <DialogScroll sectionNavigation={props.sectionNavigation}>{props.children}</DialogScroll>
         <DialogFooter>
           {props.footer ?? <ActionButton onClick={props.onClose}>取消</ActionButton>}
         </DialogFooter>
@@ -98,7 +100,7 @@ export function EditorDialog(
       closable={!submitting}
     >
       <div className={styles.frame} ref={frame} data-editor-frame>
-        <div className={styles.scroll}>{props.children}</div>
+        <DialogScroll sectionNavigation={props.sectionNavigation}>{props.children}</DialogScroll>
         {failed ? <div role="alert">提交失败，输入已保留。请检查后重试。</div> : null}
         <DialogFooter>
           <ActionButton disabled={submitting} onClick={props.onClose}>

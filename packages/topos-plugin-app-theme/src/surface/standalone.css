@@ -252,7 +252,6 @@ main[data-appearance-theme-context] section h2 {
 }
 .scheme-option[data-active='true'] .scheme-name {
   color: hsl(var(--foreground));
-  font-weight: 600;
 }
 .theme-select {
   width: 320px;

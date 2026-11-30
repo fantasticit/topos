@@ -136,10 +136,21 @@ export function PluginDetailPage(props: {
         <>
           {(props.dependencyConfigurations ?? []).length > 0 ? (
             <div className={styles.relatedSettings}>
-              <p>此连接依赖以下能力，可分别管理其连接配置。</p>
+              <p>相关能力的连接配置如下；可选能力不影响此连接的基本使用。</p>
               <div className={styles.actions}>
                 {props.dependencyConfigurations?.map((entry) => (
-                  <SettingsRow key={entry.id} title={entry.title} description={entry.description}>
+                  <SettingsRow
+                    key={entry.id}
+                    title={entry.title}
+                    description={[
+                      detail.dependencies.find((dependency) => dependency.id === entry.id)?.required
+                        ? '必需'
+                        : '可选',
+                      entry.description,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  >
                     <ActionButton onClick={entry.open}>设置</ActionButton>
                   </SettingsRow>
                 ))}

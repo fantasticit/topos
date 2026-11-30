@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BasicProfileFields } from '@/surface/BasicProfileFields.js';
 import { CreateDialog } from '@/surface/CreateDialog.js';
@@ -114,13 +114,10 @@ it('新建与资料编辑真实入口使用同一字段容器，不引入初始�
       refreshed={vi.fn(async () => undefined)}
     />,
   );
-  await waitFor(() =>
-    expect(callControl).toHaveBeenCalledWith('companions.tools', { workspaceId: 'workspace-one' }),
-  );
   const editRoot = edited.container.querySelector('[data-basic-profile-fields]')!;
   expect(editRoot.className).toBe(root.className);
   expect(editRoot.querySelectorAll('label')).toHaveLength(2);
-  expect(callControl).toHaveBeenCalledTimes(1);
+  expect(callControl).not.toHaveBeenCalled();
   expect(call.mock.calls.every(([method]) => method === 'surface.report')).toBe(true);
 });
 
@@ -159,14 +156,14 @@ it('父级重绘不推迟已编辑资料的保存，持久化后才清除脏状�
   }
 });
 
-it('工具按目录展示后仍以原始工具键保存，不把用户名称写入权限', async () => {
+it('能力缺省继承目录状态，编辑写入独立工具子集且全局关闭项保持禁用', async () => {
   vi.useFakeTimers();
   try {
     const callControl = vi.fn(async (method: string) => {
       if (method === 'companions.tools') {
         return [
           { id: 'Read', name: 'Read', available: true, toolNames: ['Read'] },
-          { id: 'Bash', name: 'Bash', available: true, toolNames: ['Bash'] },
+          { id: 'Bash', name: 'Bash', available: false, toolNames: ['Bash'] },
           { id: 'extension', name: '扩展能力', available: true, toolNames: ['extension.action'] },
         ];
       }
@@ -186,14 +183,28 @@ it('工具按目录展示后仍以原始工具键保存，不把用户名称写�
     });
     const switches = screen.getAllByRole('switch');
     expect(switches).toHaveLength(3);
+    expect(switches.map((one) => one.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'true',
+    ]);
+    expect(switches.map((one) => (one as HTMLButtonElement).disabled)).toEqual([
+      false,
+      true,
+      false,
+    ]);
     fireEvent.click(switches[0]!);
+    expect(port.editingState().dirty).toBe(true);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(600);
     });
     expect(callControl).toHaveBeenCalledWith(
       'companions.update',
-      expect.objectContaining({ tools: ['Read'] }),
+      expect.objectContaining({
+        tools: ['extension.action'],
+      }),
     );
+    expect(port.editingState()).toMatchObject({ dirty: false, pendingWrites: 0 });
   } finally {
     cleanup();
     vi.useRealTimers();

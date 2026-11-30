@@ -291,6 +291,7 @@ function GenericDock(props: {
          * 受同一条判据管（`control/rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
         aria-label={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
+        title={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
         icon={<ListChecks size={16} />}
         onClick={() => {
           setWideCollapsed(false);

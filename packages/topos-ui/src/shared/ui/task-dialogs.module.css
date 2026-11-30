@@ -34,11 +34,28 @@
   scrollbar-width: thin;
 }
 
-.scroll {
-  background:
-    linear-gradient(var(--surface-overlay), transparent) center top / 100% 12px local,
-    linear-gradient(transparent, var(--surface-overlay)) center bottom / 100% 12px local,
-    linear-gradient(var(--surface-border), transparent) center top / 100% 5px scroll,
-    linear-gradient(transparent, var(--surface-border)) center bottom / 100% 5px scroll;
-  background-repeat: no-repeat;
+.scroll[data-scroll-start='true'] {
+  box-shadow: inset 0 10px 8px -10px var(--text-readable-secondary);
+}
+.scroll[data-scroll-end='true'] {
+  box-shadow: inset 0 -10px 8px -10px var(--text-readable-secondary);
+}
+.scroll[data-scroll-start='true'][data-scroll-end='true'] {
+  box-shadow:
+    inset 0 10px 8px -10px var(--text-readable-secondary),
+    inset 0 -10px 8px -10px var(--text-readable-secondary);
+}
+.sectionNavigation {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 8px;
+}
+.footer {
+  align-items: center;
+}
+.footer :global(.ant-btn) {
+  align-self: center;
 }

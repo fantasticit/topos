@@ -180,6 +180,7 @@ export function CompanionApp({
       {settingsId && people.find((one) => one.id === settingsId) ? (
         <Drawer
           title="伙伴设置"
+          styles={{ header: { padding: '16px 24px' }, body: { padding: 24 } }}
           open
           size={448}
           onClose={() => {

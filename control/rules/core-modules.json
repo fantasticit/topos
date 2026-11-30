@@ -1,6 +1,34 @@
 {
   "vitest": [
     {
+      "sources": ["packages/topos-core/src/composition/agent.ts"],
+      "workspace": "@topos/core",
+      "tests": [
+        "test/composition/available-tools.test.ts",
+        "test/composition/expert-whitelist-vocabulary.test.ts",
+        "test/composition/deferred-expansion.test.ts"
+      ]
+    },
+    {
+      "sources": ["packages/topos-plugin-companions/src/"],
+      "workspace": "@topos/plugin-companions",
+      "tests": ["test/"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/run-wiring",
+        "packages/topos-host/src/session-tool-catalog.ts",
+        "packages/topos-plugin-node-api/src/summon-provider.ts",
+        "packages/topos-plugin-companions/src/",
+        "packages/topos-core/src/composition/agent.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "tests": [
+        "test/host/companions-capabilities.test.ts",
+        "test/package/plugin-cross-package-boundary.test.ts"
+      ]
+    },
+    {
       "sources": ["packages/topos-app/src/app/routing/plugin-surface-request.ts"],
       "workspace": "@topos/app",
       "tests": ["test/app/routing/plugin-network-authorization.test.ts"]
@@ -878,6 +906,16 @@
     }
   ],
   "bdd": [
+    {
+      "feature": "companion-capabilities",
+      "sources": [
+        "packages/topos-core/src/composition/agent.ts",
+        "packages/topos-host/src/run-wiring",
+        "packages/topos-host/src/session-tool-catalog.ts",
+        "packages/topos-plugin-node-api/src/summon-provider.ts",
+        "packages/topos-plugin-companions/src/"
+      ]
+    },
     {
       "feature": "session-recovery",
       "windowsSources": [

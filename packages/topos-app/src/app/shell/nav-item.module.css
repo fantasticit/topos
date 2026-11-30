@@ -43,13 +43,12 @@
 }
 
 /*
- * 选中项：底色加字重。**控件不上彩色**——那套颜色是留给对话历史里的卡片的
+ * 选中项：只改变底色与文字颜色。**控件不上彩色**——那套颜色是留给对话历史里的卡片的
  * （谁在干、什么状态）；导航上再来一条彩边，一屏就有两套互相抢的语言。
  */
 .item[data-active='true'] {
   background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 500;
 }
 
 /*
@@ -100,6 +99,5 @@
 }
 
 .item:global(.ant-btn)[data-active='true'] {
-  font-weight: 500;
   border-color: var(--surface-border);
 }

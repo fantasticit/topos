@@ -93,7 +93,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 480px;
+  min-height: 0;
 }
 .skill-reading-header {
   display: flex;
@@ -149,18 +149,22 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 8px;
 }
 .skill-file-rail button {
   justify-content: flex-start;
   white-space: normal;
   height: auto;
+  min-height: 32px;
+  max-height: none;
+  padding-block: 6px;
+  line-height: 1.5;
   text-align: left;
   overflow-wrap: anywhere;
 }
 .skill-file-rail button[aria-current] {
   background: var(--surface-row-selected);
-  font-weight: 600;
+  font-weight: 400;
 }
 .skill-file-rail small {
   font-size: var(--fs-xs);
@@ -297,4 +301,48 @@
   justify-content: space-between;
   gap: 8px;
   color: hsl(var(--subtle));
+}
+
+.skill-local-drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.skill-local-drawer .ant-drawer-title h2 {
+  margin: 4px 0 8px;
+  font-size: var(--fs-lg);
+}
+.skill-local-drawer .ant-drawer-title p,
+.skill-local-drawer .ant-drawer-title small {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  font-weight: 400;
+}
+.skill-local-drawer .skill-actions {
+  justify-content: flex-end;
+}
+.skill-local-drawer .skill-document-pane {
+  padding: 16px;
+  background: transparent;
+}
+.skill-local-drawer .skill-reading {
+  flex: 1;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .skill-local-drawer .skill-reader-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .skill-local-drawer .skill-file-rail {
+    max-height: 160px;
+    flex: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .skill-local-drawer .skill-document-pane {
+    min-height: 0;
+    flex: 1;
+  }
 }

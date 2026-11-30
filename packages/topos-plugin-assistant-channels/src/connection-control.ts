@@ -23,7 +23,7 @@ async function connections(context: PluginControlContext, definition: ConnectorD
 function unavailable(definition: ConnectorDefinition): PluginConnectionStatus {
   return {
     state: 'unavailable',
-    reason: `此授权方式需要渠道配置界面。请打开依赖插件的配置，完成验证与消息路由。${definition.setup?.instructions ?? ''}`,
+    reason: `此授权方式需要消息通道配置界面。请打开依赖插件的配置，完成验证与消息路由。${definition.setup?.instructions ?? ''}`,
   };
 }
 async function status(
@@ -40,7 +40,7 @@ async function status(
   }
   return {
     state: rows.length ? 'disconnected' : 'needs-config',
-    reason: '请填写渠道凭据后连接；消息接收与发送需在渠道配置中另行启用。',
+    reason: '请填写消息通道凭据后连接；消息接收与发送需在消息通道配置中另行启用。',
   };
 }
 async function connect(
@@ -52,7 +52,7 @@ async function connect(
     return unavailable(definition);
   }
   if (!context.workspaceId) {
-    return { state: 'unavailable', reason: '尚未选择工作区。请先选择工作区，再连接渠道。' };
+    return { state: 'unavailable', reason: '尚未选择工作区。请先选择工作区，再连接消息通道。' };
   }
   const rows = await connections(context, definition);
   // 多账号的取舍由原配置页负责，不能通过一个通用按钮覆盖全部账号。
@@ -69,7 +69,7 @@ async function connect(
     await call(context, 'connector.auth.cancel', { id: auth.id });
     return {
       state: 'unavailable',
-      reason: '渠道尚未完成身份验证。请在依赖插件的配置中完成验证后重试。',
+      reason: '消息通道尚未完成身份验证。请在依赖插件的配置中完成验证后重试。',
     };
   }
   try {
@@ -91,7 +91,7 @@ async function connect(
   }
   return status(context, definition);
 }
-/** 凭据只传给渠道所有者；不在适配插件或平台另建凭据存储。 */
+/** 凭据只传给消息通道所有者；不在适配插件或平台另建凭据存储。 */
 export function createChannelConnectionControl(definition: ConnectorDefinition) {
   const guarded = async (
     action: () => Promise<PluginConnectionStatus>,
@@ -101,7 +101,7 @@ export function createChannelConnectionControl(definition: ConnectorDefinition) 
     } catch {
       return {
         state: 'unavailable',
-        reason: '渠道或连接管理当前不可用。请检查依赖插件、工作区和凭据后重试。',
+        reason: '消息通道或连接管理当前不可用。请检查依赖插件、工作区和凭据后重试。',
       };
     }
   };

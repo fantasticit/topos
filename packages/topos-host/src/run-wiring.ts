@@ -464,16 +464,12 @@ async function pluginWiringOf(
      * `overridesOf` → `personaOverrideOf` → `applySectionOverrides` 把 `persona`
      * 那一节**整个换掉**，不是追加。
      *
-     * **`toolNames` 刻意不填**（D4 边界①的裁决）：倾向「照用专家的 tools / mode」的
-     * 前提是专家**声明过**自己的工具面，而专家包的清单里刻意没有这一栏
-     * （`expert/roster.ts`：能在数据里写下自己的工具面，等于白名单不存在）。唯一
-     * 现成的那份 `EXPERT_PACKAGE_DEFAULTS` 自己写着它是**成员**的工具面（只读那一套）
-     * ——拿它裁被召唤的人，结果是「召唤了前端开发工程师之后写不了文件」，而用户在
-     * 提交时自己选的沙箱档位说的是另一回事，界面同样说不出为什么。
-     * 落点已经在这儿：清单里将来真有那一栏时，填的就是这个字段。
+     * 人格与本次运行工具上限分别装配：定义中的 tools 不是运行授权。
+     * 提供方通过公开解析结果显式给出 availableToolNames，core 在最终出口裁剪。
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
+    availableToolNames: facts.summon.availableToolNames,
     toolExtensions: catalog.toolExtensions,
     /*
      * **派生运行那一层的三条**。它们此前是 core 的 `BUILTIN_AGENT_EXTENSIONS`，

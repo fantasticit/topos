@@ -77,7 +77,8 @@ it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新�
     instructions: '逐条检查',
     tools: ['check'],
   })) as Companion;
-  expect(updated.definition.persona).toMatchObject({ body: '逐条检查', tools: ['check'] });
+  expect(updated.definition.persona.body).toBe('逐条检查');
+  expect(updated.toolNames).toEqual(['check']);
   f.context.agent!.listTools = async () => [];
   const preserved = (await control.handle(f.context, 'companions.update', {
     id: updated.id,
@@ -86,7 +87,7 @@ it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新�
     name: '核对助理',
     tools: ['check'],
   })) as Companion;
-  expect(preserved.definition.persona.tools).toEqual(['check']);
+  expect(preserved.toolNames).toEqual(['check']);
   await expect(
     control.handle(f.context, 'companions.update', {
       id: preserved.id,
@@ -103,5 +104,6 @@ it('资料更新只改实例副本，能力选择保持失联旧项且拒绝新�
   })) as Companion;
   expect(reset.canonicalSessionId).not.toBe(one!.canonicalSessionId);
   expect(reset.id).toBe(one!.id);
+  expect(reset.toolNames).toBeUndefined();
   expect(reset.definition.persona.body).not.toBe(updated.definition.persona.body);
 });

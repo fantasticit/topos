@@ -61,7 +61,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--modal-viewport-gutter) 0;
-  padding-inline-start: var(--modal-content-inset, 0px);
+  padding-inline: 0;
   box-sizing: border-box;
 }
 

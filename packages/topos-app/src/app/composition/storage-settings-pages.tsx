@@ -19,15 +19,27 @@ export function useStorageSettingsPages(
     latest.current = call;
   }, [call]);
   const connected = call !== undefined;
+  const port = useMemo(
+    () =>
+      connected
+        ? createStoragePort((method, params) => {
+            if (!latest.current) {
+              return Promise.reject(new Error('后台服务尚未连接，请连接后重试。'));
+            }
+            return latest.current(method, params);
+          }, connectionKey)
+        : undefined,
+    [connected, connectionKey],
+  );
+  // 页面类型只随连接变更；导航贡献更新不能卸载正在计量的页面。
+  const StoragePage = useMemo(
+    () =>
+      function ConnectedStoragePage(context: SettingsPageContext) {
+        return <StorageCenter {...context} port={port} />;
+      },
+    [port],
+  );
   return useMemo(() => {
-    const port = connected
-      ? createStoragePort((method, params) => {
-          if (!latest.current) {
-            return Promise.reject(new Error('后台服务尚未连接，请连接后重试。'));
-          }
-          return latest.current(method, params);
-        }, connectionKey)
-      : undefined;
     return defineSettingsPages([
       {
         id: 'storage',
@@ -36,7 +48,7 @@ export function useStorageSettingsPages(
         group: 'data-security',
         order: 40,
         keywords: ['目录', '缓存', '归档', '备份', '历史'],
-        component: (context) => <StorageCenter {...context} port={port} />,
+        component: StoragePage,
       },
       {
         id: 'auto-actions',
@@ -48,7 +60,7 @@ export function useStorageSettingsPages(
         component: (context) => <AutoActionsCenter {...context} links={links} />,
       },
     ]);
-  }, [connected, connectionKey, links]);
+  }, [StoragePage, links]);
 }
 function AutoActionsCenter(
   context: SettingsPageContext & { links: readonly StorageSettingsLink[] },

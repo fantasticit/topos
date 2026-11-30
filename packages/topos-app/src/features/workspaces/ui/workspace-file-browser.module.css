@@ -122,7 +122,6 @@
 }
 .panel .treeRow[data-selected='true'] {
   background: var(--surface-row-selected) !important;
-  font-weight: 600;
 }
 .selectionMark {
   flex: none;

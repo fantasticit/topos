@@ -1,3 +1,4 @@
+import { validateToolPreference } from './tool-preferences.js';
 import { imageParam } from './avatar-image.js';
 import { DEFAULT_NAME, DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
 import { ensureSession, bindInstanceMemory } from './execution-access.js';
@@ -106,6 +107,7 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
     if (existing !== undefined) {
       return request(state, key, params, () => undefined) as unknown as Companion;
     }
+    await validateToolPreference(env, params.tools);
     const peers = env.context.peers;
     if (peers === undefined) {
       fail('DEFINITION_UNAVAILABLE', '角色能力未连接，请启用后重试。');
@@ -138,8 +140,10 @@ export async function createCompanion(env: CompanionContext, params: Record<stri
         status: 'provisioning',
         ...(modelProfileId === undefined ? {} : { modelProfileId }),
       };
-      if (Array.isArray(params.tools)) {
-        one.definition.persona.tools = params.tools as string[];
+      if (params.tools === null) {
+        delete one.toolNames;
+      } else if (Array.isArray(params.tools)) {
+        one.toolNames = [...new Set(params.tools as string[])];
       }
       if (typeof params.instructions === 'string' && params.instructions.trim()) {
         one.definition.persona.body = text(params, 'instructions', 16384);
@@ -192,6 +196,7 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
       current.name = DEFAULT_NAME;
       current.greeting = DEFAULT_GREETING;
       delete current.avatar;
+      delete current.toolNames;
       current.definition.persona.body = DEFAULT_INSTRUCTIONS;
       current.definition.hash = createHash('sha256')
         .update(JSON.stringify(current.definition.persona))
@@ -212,20 +217,7 @@ export async function resetCompanion(env: CompanionContext, params: Record<strin
 }
 export async function updateCompanion(env: CompanionContext, params: Record<string, unknown>) {
   const previous = companionOf(await env.store.read(), text(params, 'id'));
-  const available =
-    params.tools === undefined ? undefined : await env.context.agent?.listTools?.(env.workspaceId);
-  if (
-    params.tools !== undefined &&
-    (!Array.isArray(params.tools) ||
-      !params.tools.every(
-        (tool) =>
-          typeof tool === 'string' &&
-          (previous.definition.persona.tools.includes(tool) ||
-            available?.some((one) => (one.toolNames ?? [one.id]).includes(tool) && one.available)),
-      ))
-  ) {
-    fail('CAPABILITY_UNAVAILABLE', '所选能力当前不可用，请重新读取后重试。');
-  }
+  await validateToolPreference(env, params.tools, previous.toolNames);
   return env.store.update((state) => {
     const one = companionOf(state, text(params, 'id'));
     return request(state, `update:${text(params, 'requestId')}`, params, () => {
@@ -236,8 +228,10 @@ export async function updateCompanion(env: CompanionContext, params: Record<stri
       } else if (params.modelProfileId !== undefined) {
         one.modelProfileId = text(params, 'modelProfileId');
       }
-      if (Array.isArray(params.tools)) {
-        one.definition.persona.tools = params.tools as string[];
+      if (params.tools === null) {
+        delete one.toolNames;
+      } else if (Array.isArray(params.tools)) {
+        one.toolNames = [...new Set(params.tools as string[])];
       }
       if (typeof params.instructions === 'string') {
         one.definition.persona.body = text(params, 'instructions', 16384);

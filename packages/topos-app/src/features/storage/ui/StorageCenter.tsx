@@ -1,16 +1,15 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useState } from 'react';
-import { Progress } from 'antd';
-import { RefreshCw as ArrowsClockwise } from 'lucide-react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
-import { formatBytes, type StoragePort, type StoragePreferences } from '../model/types.js';
+import { type StoragePort, type StoragePreferences } from '../model/types.js';
 import { StorageDirectoriesSection } from './StorageDirectoriesSection.js';
 import { ArchivePolicySection } from './ArchivePolicySection.js';
 import { HistoryMaintenanceSection } from './HistoryMaintenanceSection.js';
 import { CacheManagementSection } from './CacheManagementSection.js';
 import styles from './storage.module.css';
 import { useStorageRead } from './use-storage-read.js';
+import { StorageUsageSection } from './StorageUsageSection.js';
 
 export function StorageCenter(props: SettingsPageContext & { port: StoragePort | undefined }) {
   const preferences = useStorageRead(props.port, 'preferences', props.visible);
@@ -21,6 +20,12 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
   }
   return (
     <div className={styles.page}>
+      <StorageUsageSection
+        port={props.port}
+        visible={props.visible}
+        preferences={prefs}
+        navigate={props.navigate}
+      />
       {preferences.error || directories.error ? (
         <div role="alert">
           <p>目录设置读取失败，请检查后台服务连接后重试。</p>
@@ -46,7 +51,6 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
           setDirty={props.setDirty}
         />
       ) : null}
-      <StorageUsageSection port={props.port} visible={props.visible} preferences={prefs} />
       <CacheManagementSection port={props.port} />
       {prefs ? (
         <ArchivePolicySection port={props.port} preferences={prefs} saved={preferences.saved} />
@@ -61,91 +65,6 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
         />
       ) : null}
     </div>
-  );
-}
-function StorageUsageSection({
-  port,
-  visible,
-  preferences,
-}: {
-  port: StoragePort;
-  visible: boolean;
-  preferences: StoragePreferences | undefined;
-}) {
-  const state = useStorageRead(port, 'usage', visible);
-  const usage = state.value;
-  const busy = state.loading;
-  const parts = usage?.parts;
-  const threshold = preferences?.historyWarning.thresholdBytes;
-  const warning =
-    preferences !== undefined &&
-    !preferences.historyWarning.muted &&
-    threshold !== undefined &&
-    parts !== null &&
-    parts !== undefined &&
-    parts.history >= threshold;
-  return (
-    <section
-      className={styles.usageCard}
-      data-settings-section="usage"
-      aria-label="本机存储"
-      tabIndex={-1}
-    >
-      <div className={styles.usageCopy}>
-        <h3>本机存储空间</h3>
-        <p>查看任务历史、备份和其他本机文件的占用。</p>
-        {parts ? (
-          <Progress
-            percent={parts.history + parts.backups + parts.other > 0 ? 100 : 0}
-            success={{
-              percent:
-                parts.history + parts.backups + parts.other > 0
-                  ? (parts.history / (parts.history + parts.backups + parts.other)) * 100
-                  : 0,
-              strokeColor: 'var(--text-readable-secondary)',
-            }}
-            strokeColor="var(--text-primary)"
-            showInfo={false}
-            aria-label="已计量存储中任务历史所占比例"
-            size={{ height: 8 }}
-            trailColor="var(--border-subtle)"
-          />
-        ) : null}
-      </div>
-      <div className={styles.usageDetails}>
-        <div className={styles.amount}>
-          {parts ? formatBytes(parts.history + parts.backups + parts.other) : '尚未计量'}
-        </div>
-        {parts ? null : <small>扫描后可查看本机占用。</small>}
-        {parts ? (
-          <div className={styles.breakdown}>
-            <span>任务历史 {formatBytes(parts.history)}</span>
-            <span>维护备份 {formatBytes(parts.backups)}</span>
-            <span>其他文件 {formatBytes(parts.other)}</span>
-          </div>
-        ) : null}
-        <ActionButton
-          icon={<ArrowsClockwise size={14} aria-hidden="true" />}
-          loading={busy}
-          onClick={state.retry}
-        >
-          刷新存储占用
-        </ActionButton>
-        {usage ? (
-          <time className={styles.checkedAt}>
-            最近检查：{new Date(usage.checkedAt).toLocaleString()}
-          </time>
-        ) : null}
-      </div>
-      {usage?.complete === false ? (
-        <p role="status">计量不完整，已知占用仅为下界。请检查文件权限后刷新。</p>
-      ) : null}
-      {warning ? (
-        <p role="status">任务历史已达到提醒阈值。可在下方扫描历史，核对后再决定清理内容。</p>
-      ) : null}
-      {busy ? <WaitSkeleton label="正在读取存储占用" rows={2} /> : null}
-      {state.error ? <p role="alert">存储占用读取失败，请检查后台服务连接后刷新。</p> : null}
-    </section>
   );
 }
 function WarningSection(props: {

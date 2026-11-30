@@ -20,6 +20,7 @@ export interface PluginSessionInitializationAccess {
       id: string;
       name: string;
       available: boolean;
+      unavailableReason?: string | undefined;
       toolNames?: readonly string[] | undefined;
     }[]
   >;

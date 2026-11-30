@@ -33,7 +33,15 @@ function view(callControl: ReturnType<typeof vi.fn>) {
     <SkillCatalogPage
       client={
         {
-          callControl,
+          callControl: (method: string, params: Record<string, unknown>) => {
+            if (method === 'skill.hub.sources') {
+              return Promise.resolve({ revision: 0, sources: [], secretsAvailable: false });
+            }
+            if (method === 'skill.hub.installed') {
+              return Promise.resolve({ items: [] });
+            }
+            return callControl(method, params);
+          },
           call: vi.fn().mockResolvedValue({ targets: {} }),
         } as unknown as PluginSurfaceClient
       }
@@ -75,12 +83,13 @@ it('远程范围保持未连接，不回退本地列表', async () => {
     await screen.findByText('远程设备', { selector: '.ant-select-item-option-content' }),
   );
   await waitFor(() =>
-    expect(mock).toHaveBeenLastCalledWith('skill.catalog.list', {
+    expect(mock).toHaveBeenCalledWith('skill.catalog.list', {
       scope: 'remote',
       workspaceId: 'w1',
     }),
   );
   expect(page.container.querySelectorAll('.skill-resource-card')).toHaveLength(0);
+  expect(mock.mock.calls.some(([method]) => method === 'skill.local.list')).toBe(false);
 });
 
 it('可见搜索实际筛选，清空后恢复结果且保留搜索入口', async () => {

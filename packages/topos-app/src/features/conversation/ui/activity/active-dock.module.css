@@ -434,17 +434,12 @@
   border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: hsl(var(--foreground));
-  transition:
-    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background-color var(--motion);
 }
 
 .badge:hover,
 .badge:focus-visible {
-  width: 132px;
-  padding-inline: 11px;
-  column-gap: 7px;
-  background: var(--surface-card);
+  background: var(--surface-row-hover);
 }
 
 .badge :global(.ant-btn-icon) {
@@ -454,19 +449,7 @@
 }
 
 .badgeLabel {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  white-space: nowrap;
-  transition:
-    max-width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 120ms ease-out;
-}
-
-.badge:hover .badgeLabel,
-.badge:focus-visible .badgeLabel {
-  max-width: 72px;
-  opacity: 1;
+  display: none;
 }
 
 .badgeCount {

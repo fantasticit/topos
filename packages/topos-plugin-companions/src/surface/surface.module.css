@@ -130,12 +130,29 @@
 }
 
 .profile {
+  min-height: 0;
+  min-width: 0;
   padding: 0;
+}
+.profile > :global(.ant-tabs) {
+  margin: 0;
+}
+.profile > :global(.ant-tabs) :global(.ant-tabs-tab) {
+  padding-block: 0 12px;
+}
+.profile > :global(.ant-tabs) > :global(.ant-tabs-content-holder) {
+  display: none;
+}
+.profileBody {
+  margin-block-start: 24px;
+}
+.profileBody > section {
+  padding-block-start: 0;
 }
 .saveStatus {
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-hint);
-  margin-bottom: 16px;
+  margin: 12px 0 0;
 }
 
 .toolbar {

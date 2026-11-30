@@ -77,7 +77,6 @@
   color: hsl(var(--foreground));
 }
 .media-choice[aria-pressed='true'] .media-name {
-  font-weight: 600;
 }
 .media-caption .media-name {
   flex: 1;
@@ -91,7 +90,8 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 .media-import-row p {
-  flex: 1 1 240px;
+  flex: 1 0 100%;
+  text-align: start;
   margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.4;

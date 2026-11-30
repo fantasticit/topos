@@ -383,7 +383,6 @@
 .taskFilters :global(.ant-btn[data-active='true']) {
   background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 500;
 }
 
 .taskFilters :global(.ant-btn[data-tone] .ant-btn-icon) {

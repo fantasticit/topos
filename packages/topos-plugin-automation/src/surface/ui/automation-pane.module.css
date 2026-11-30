@@ -151,7 +151,6 @@
 .templateCategory[aria-selected='true'] {
   color: hsl(var(--foreground));
   background: var(--surface-row-selected);
-  font-weight: 550;
 }
 
 .templateCategory:focus-visible {

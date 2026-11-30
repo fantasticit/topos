@@ -15,7 +15,7 @@ import type { SummaryDraft, SummaryPolicyView, SummaryPort } from '../model/summ
 import type { ConnectorListing } from '../model/connector-types.js';
 
 const ISSUES = {
-  'target-unavailable': '接收目标不可用，请检查渠道连接或重新选择会话。',
+  'target-unavailable': '接收目标不可用，请检查消息通道连接或重新选择会话。',
   'terminal-read-failed': '暂时无法读取任务状态，请检查服务连接。',
   'persistence-failed': '投递记录未能保存，请检查存储后重试。',
 };
@@ -137,7 +137,7 @@ function SummaryRow({
   const workspace = data.workspaces.find((one) => one.id === policy.workspaceId);
   return (
     <SettingsRow
-      title={`${workspace?.name ?? '工作区不可用'} · ${connection?.name ?? '渠道不可用'}`}
+      title={`${workspace?.name ?? '工作区不可用'} · ${connection?.name ?? '消息通道不可用'}`}
       description={
         policy.issue === undefined
           ? `${policy.enabled ? '已启用' : '已停用'} · ${target?.conversation ?? '接收会话不可用'}`
@@ -221,7 +221,7 @@ function SummaryEditor({
         ))}
       </SelectField>
       {targets.length === 0 ? (
-        <p role="status">尚无可发送消息的会话，请先连接渠道并建立会话。</p>
+        <p role="status">尚无可发送消息的会话，请先连接消息通道并建立会话。</p>
       ) : null}
       <SettingsRow title="启用摘要通知">
         <Switch

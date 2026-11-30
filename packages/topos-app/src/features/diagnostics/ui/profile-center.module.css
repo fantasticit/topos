@@ -77,8 +77,8 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--surface-card);
+  border-inline-start: 1px solid var(--border-subtle);
+  background: transparent;
 }
 
 .tileValue {

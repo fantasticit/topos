@@ -466,7 +466,6 @@
   border-color: var(--surface-border);
   background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 600;
   box-shadow: none;
 }
 

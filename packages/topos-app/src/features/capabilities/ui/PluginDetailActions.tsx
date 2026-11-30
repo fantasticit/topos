@@ -1,6 +1,6 @@
 import { CircleCheck, CircleAlert, CircleOff } from 'lucide-react';
 import styles from './plugin-management.module.css';
-import { ActionButton } from '@topos/ui/v6.js';
+import { ActionButton, StatusBadge } from '@topos/ui/v6.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { useState } from 'react';
 import { capabilityToggleAvailable } from './CapabilityPane.js';
@@ -55,10 +55,10 @@ export function PluginDetailActions(props: {
   const StatusIcon = disabled ? CircleOff : CircleCheck;
   return (
     <div className={styles.detailActions}>
-      <p role="status" className={styles.badge}>
+      <StatusBadge>
         {block?.needsConfig ? <CircleAlert size={14} /> : <StatusIcon size={14} />}
         {block !== undefined || props.state === 'active' || disabled ? status : '部分能力不可用'}
-      </p>
+      </StatusBadge>
       {action}
       {failed ? <p role="alert">启用状态未能保存，请重试。</p> : null}
     </div>
