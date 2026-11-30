@@ -131,10 +131,14 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
     lastScope.current = scope;
     notes.current = new Map();
     input.current = undefined;
+    setRecipient(undefined);
   }
   const address = useMemo<ComposerAddress>(
     () => ({
       bindInput(port) {
+        if (lastScope.current !== scope) {
+          return () => undefined;
+        }
         input.current = port;
         return () => {
           if (input.current === port) {
@@ -143,12 +147,17 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
         };
       },
       input: {
-        captureInput: () => input.current?.captureInput() ?? null,
-        applyInput: (ticket, text) => input.current?.applyInput(ticket, text) ?? false,
+        captureInput: () =>
+          lastScope.current === scope ? (input.current?.captureInput() ?? null) : null,
+        applyInput: (ticket, text) =>
+          lastScope.current === scope && (input.current?.applyInput(ticket, text) ?? false),
       },
       ...(recipient === undefined ? {} : { recipient }),
       ...(holder === undefined ? {} : { holder }),
       annotate(owner, value) {
+        if (lastScope.current !== scope) {
+          return;
+        }
         if (value === null) {
           notes.current.delete(owner);
         } else {
@@ -156,7 +165,7 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
         }
       },
     }),
-    [recipient, holder],
+    [recipient, holder, scope],
   );
   return { address, setRecipient, notes };
 }
@@ -237,7 +246,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                 Boolean(props.queue?.editing),
               )}
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
-              key={composerKey}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
               {...lockProps(props.holder?.gate)}
@@ -371,7 +379,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   );
 }
 
-/** 首次加载补齐默认工作区不换编辑器；真正离开已有作用域才清除草稿。 */
+/** 首次补齐工作区不换作用域；真正离开后刷新绑定，编辑器保留并按键恢复草稿。 */
 function useComposerScopeKey(workspaceId: string, sessionId: string | null): number {
   const scope = useRef({ workspaceId, sessionId, key: 0 });
   const previous = scope.current;

@@ -1,0 +1,451 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx (5 tests | 2 failed) 161ms
+   × 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令 13ms
+     → expected null not to be null
+   × 更新说明的本机网页链接也走系统外链，不继承会话内预览 25ms
+     → Unable to find an accessible element with the role "link"
+
+Here are the accessible roles:
+
+  dialog:
+
+  Name "发现新版本 0.0.9":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"test-id"[39m
+    [33maria-modal[39m=[32m"true"[39m
+    [33mclass[39m=[32m"ant-modal css-dev-only-do-not-override-12q6fii _dialog_345ea9 ant-zoom-appear ant-zoom-appear-prepare ant-zoom"[39m
+    [33mrole[39m=[32m"dialog"[39m
+    [33mstyle[39m=[32m"width: 640px;"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Close":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Close"[39m
+    [33mclass[39m=[32m"ant-modal-close"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "关 闭":
+  [36m<button[39m
+    [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-default ant-btn-color-default ant-btn-variant-outlined _action_3074cb "[39m
+    [33mdata-emphasis[39m=[32m"secondary"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "下载更新":
+  [36m<button[39m
+    [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-primary ant-btn-color-primary ant-btn-variant-solid"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  img:
+
+  Name "close":
+  [36m<span[39m
+    [33maria-label[39m=[32m"close"[39m
+    [33mclass[39m=[32m"anticon anticon-close ant-modal-close-icon"[39m
+    [33mrole[39m=[32m"img"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_metadata_345ea9"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "更新说明":
+  [36m<div[39m
+    [33maria-label[39m=[32m"更新说明"[39m
+    [33mclass[39m=[32m"_content_345ea9"[39m
+    [33mrole[39m=[32m"region"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  contentinfo:
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_footer_73e831"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"ant-modal-root css-dev-only-do-not-override-12q6fii app-modal-_r_k_ css-var-root ant-modal-css-var"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ant-modal-mask"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ant-modal-wrap ant-modal-centered"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33maria-labelledby[39m=[32m"test-id"[39m
+        [33maria-modal[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ant-modal css-dev-only-do-not-override-12q6fii _dialog_345ea9 ant-zoom-appear ant-zoom-appear-prepare ant-zoom"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"width: 640px;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ant-modal-container"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"ant-modal-close"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-label[39m=[32m"Close"[39m
+              [33mclass[39m=[32m"ant-modal-close-x"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-label[39m=[32m"close"[39m
+                [33mclass[39m=[32m"anticon anticon-close ant-modal-close-icon"[39m
+                [33mrole[39m=[32m"img"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mdata-icon[39m=[32m"close"[39m
+                  [33mfill[39m=[32m"currentColor"[39m
+                  [33mfill-rule[39m=[32m"evenodd"[39m
+                  [33mfocusable[39m=[32m"false"[39m
+                  [33mheight[39m=[32m"1em"[39m
+                  [33mviewBox[39m=[32m"64 64 896 896"[39m
+                  [33mwidth[39m=[32m"1em"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M799.86 166.31c.02 0 .04.02.08.06l57.69 57.7c.04.03.05.05.06.08a.12.12 0 010 .06c0 .03-.02.05-.06.09L569.93 512l287.7 287.7c.04.04.05.06.06.09a.12.12 0 010 .07c0 .02-.02.04-.06.08l-57.7 57.69c-.03.04-.05.05-.07.06a.12.12 0 01-.07 0c-.03 0-.05-.02-.09-.06L512 569.93l-287.7 287.7c-.04.04-.06.05-.09.06a.12.12 0 01-.07 0c-.02 0-.04-.02-.08-.06l-57.69-57.7c-.04-.03-.05-.05-.06-.07a.12.12 0 010-.07c0-.03.02-.05.06-.09L454.07 512l-287.7-287.7c-.04-.04-.05-.06-.06-.09a.12.12 0 010-.07c0-.02.02-.04.06-.08l57.7-57.69c.03-.04.05-.05.07-.06a.12.12 0 01.07 0c.03 0 .05.02.09.06L512 454.07l287.7-287.7c.04-.04.06-.05.09-.06a.12.12 0 01.07 0z"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-header"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"ant-modal-title"[39m
+              [33mid[39m=[32m"test-id"[39m
+            [36m>[39m
+              [0m发现新版本 0.0.9[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_metadata_345ea9"[39m
+            [36m>[39m
+              [0m发布时间暂不可读取[0m
+              [0m · 当前版本 [0m
+              [0m暂不可读取[0m
+              [0m →[0m
+              [0m [0m
+              [0m0.0.9[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"更新说明"[39m
+              [33mclass[39m=[32m"_content_345ea9"[39m
+              [33mrole[39m=[32m"region"[39m
+              [33mtabindex[39m=[32m"0"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_notes_345ea9"[39m
+              [36m>[39m
+                [36m<p>[39m
+                  [0m[详情](http://127.0.0.1:4801/releases)[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-footer"[39m
+          [36m>[39m
+            [36m<footer[39m
+              [33mclass[39m=[32m"_footer_73e831"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-default ant-btn-color-default ant-btn-variant-outlined _action_3074cb "[39m
+                [33mdata-emphasis[39m=[32m"secondary"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0m关 闭[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-primary ant-btn-color-primary ant-btn-variant-solid"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0m下载更新[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</footer>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/features/diagnostics/ui/online-update-dialog.test.tsx > 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令
+AssertionError: expected null not to be null
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx:86:44
+     84|     );
+     85|     const region = view.getByRole('region');
+     86|     expect(region.querySelector('h2')).not.toBeNull();
+       |                                            ^
+     87|     expect(region.querySelector('ul > li')).not.toBeNull();
+     88|     expect(region.querySelector('li code')).not.toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/features/diagnostics/ui/online-update-dialog.test.tsx > 更新说明的本机网页链接也走系统外链，不继承会话内预览
+TestingLibraryElementError: Unable to find an accessible element with the role "link"
+
+Here are the accessible roles:
+
+  dialog:
+
+  Name "发现新版本 0.0.9":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"test-id"[39m
+    [33maria-modal[39m=[32m"true"[39m
+    [33mclass[39m=[32m"ant-modal css-dev-only-do-not-override-12q6fii _dialog_345ea9 ant-zoom-appear ant-zoom-appear-prepare ant-zoom"[39m
+    [33mrole[39m=[32m"dialog"[39m
+    [33mstyle[39m=[32m"width: 640px;"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Close":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Close"[39m
+    [33mclass[39m=[32m"ant-modal-close"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "关 闭":
+  [36m<button[39m
+    [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-default ant-btn-color-default ant-btn-variant-outlined _action_3074cb "[39m
+    [33mdata-emphasis[39m=[32m"secondary"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "下载更新":
+  [36m<button[39m
+    [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-primary ant-btn-color-primary ant-btn-variant-solid"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  img:
+
+  Name "close":
+  [36m<span[39m
+    [33maria-label[39m=[32m"close"[39m
+    [33mclass[39m=[32m"anticon anticon-close ant-modal-close-icon"[39m
+    [33mrole[39m=[32m"img"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_metadata_345ea9"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "更新说明":
+  [36m<div[39m
+    [33maria-label[39m=[32m"更新说明"[39m
+    [33mclass[39m=[32m"_content_345ea9"[39m
+    [33mrole[39m=[32m"region"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  contentinfo:
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_footer_73e831"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"ant-modal-root css-dev-only-do-not-override-12q6fii app-modal-_r_k_ css-var-root ant-modal-css-var"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ant-modal-mask"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ant-modal-wrap ant-modal-centered"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33maria-labelledby[39m=[32m"test-id"[39m
+        [33maria-modal[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ant-modal css-dev-only-do-not-override-12q6fii _dialog_345ea9 ant-zoom-appear ant-zoom-appear-prepare ant-zoom"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"width: 640px;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ant-modal-container"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"ant-modal-close"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-label[39m=[32m"Close"[39m
+              [33mclass[39m=[32m"ant-modal-close-x"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-label[39m=[32m"close"[39m
+                [33mclass[39m=[32m"anticon anticon-close ant-modal-close-icon"[39m
+                [33mrole[39m=[32m"img"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mdata-icon[39m=[32m"close"[39m
+                  [33mfill[39m=[32m"currentColor"[39m
+                  [33mfill-rule[39m=[32m"evenodd"[39m
+                  [33mfocusable[39m=[32m"false"[39m
+                  [33mheight[39m=[32m"1em"[39m
+                  [33mviewBox[39m=[32m"64 64 896 896"[39m
+                  [33mwidth[39m=[32m"1em"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M799.86 166.31c.02 0 .04.02.08.06l57.69 57.7c.04.03.05.05.06.08a.12.12 0 010 .06c0 .03-.02.05-.06.09L569.93 512l287.7 287.7c.04.04.05.06.06.09a.12.12 0 010 .07c0 .02-.02.04-.06.08l-57.7 57.69c-.03.04-.05.05-.07.06a.12.12 0 01-.07 0c-.03 0-.05-.02-.09-.06L512 569.93l-287.7 287.7c-.04.04-.06.05-.09.06a.12.12 0 01-.07 0c-.02 0-.04-.02-.08-.06l-57.69-57.7c-.04-.03-.05-.05-.06-.07a.12.12 0 010-.07c0-.03.02-.05.06-.09L454.07 512l-287.7-287.7c-.04-.04-.05-.06-.06-.09a.12.12 0 010-.07c0-.02.02-.04.06-.08l57.7-57.69c.03-.04.05-.05.07-.06a.12.12 0 01.07 0c.03 0 .05.02.09.06L512 454.07l287.7-287.7c.04-.04.06-.05.09-.06a.12.12 0 01.07 0z"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-header"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"ant-modal-title"[39m
+              [33mid[39m=[32m"test-id"[39m
+            [36m>[39m
+              [0m发现新版本 0.0.9[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_metadata_345ea9"[39m
+            [36m>[39m
+              [0m发布时间暂不可读取[0m
+              [0m · 当前版本 [0m
+              [0m暂不可读取[0m
+              [0m →[0m
+              [0m [0m
+              [0m0.0.9[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"更新说明"[39m
+              [33mclass[39m=[32m"_content_345ea9"[39m
+              [33mrole[39m=[32m"region"[39m
+              [33mtabindex[39m=[32m"0"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_notes_345ea9"[39m
+              [36m>[39m
+                [36m<p>[39m
+                  [0m[详情](http://127.0.0.1:4801/releases)[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ant-modal-footer"[39m
+          [36m>[39m
+            [36m<footer[39m
+              [33mclass[39m=[32m"_footer_73e831"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-default ant-btn-color-default ant-btn-variant-outlined _action_3074cb "[39m
+                [33mdata-emphasis[39m=[32m"secondary"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0m关 闭[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ant-btn css-dev-only-do-not-override-12q6fii css-var-root ant-btn-primary ant-btn-color-primary ant-btn-variant-solid"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0m下载更新[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</footer>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx:141:20
+    139|     );
+    140|     const event = new MouseEvent('click', { bubbles: true, cancelable:…
+    141|     fireEvent(view.getByRole('link'), event);
+       |                    ^
+    142|     expect(event.defaultPrevented).toBe(true);
+    143|     expect(preview).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  05:36:50
+   Duration  1.09s (transform 138ms, setup 54ms, collect 619ms, tests 161ms, environment 143ms, prepare 27ms)
+
+undefined
+/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/ui/online-update-dialog.test.tsx

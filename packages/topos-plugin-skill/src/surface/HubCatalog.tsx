@@ -169,7 +169,7 @@ export function HubCatalog(props: {
           options={[
             { value: 'all', label: '全部' },
             ...(props.hasLocalCatalog || filter === 'local-catalog'
-              ? [{ value: 'local-catalog', label: '随附和已导入' }]
+              ? [{ value: 'local-catalog', label: '随附与已导入' }]
               : []),
             ...(settings?.sources ?? []).map((source) => ({
               value: source.id,

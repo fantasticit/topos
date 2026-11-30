@@ -37,3 +37,14 @@ it('历史失效通知通过桥接解析，无效作用域或版本不进入订�
   expect(parseClientEnvelope({ ...event, ref: null })).toBeUndefined();
   expect(parseClientEnvelope({ ...event, historyRevision: -1 })).toBeUndefined();
 });
+it('只有 attach 收尾名单使空会话就绪，重连清除连接就绪记录', () => {
+  const state = emptyLive();
+  const status = { type: 'status', sessionId: 'empty', phase: 'idle' } as const;
+  const before = reduceLive(state, { type: 'envelope', envelope: status });
+  expect(before.readySessions.has('empty')).toBe(false);
+  const after = reduceLive(before, { type: 'envelope', envelope: { ...status, pending: [] } });
+  expect(after.readySessions.has('empty')).toBe(true);
+  expect(after.transcripts['empty']).toBeUndefined();
+  const reconnected = reduceLive(after, { type: 'connected', connected: false });
+  expect(reconnected.readySessions.size).toBe(0);
+});

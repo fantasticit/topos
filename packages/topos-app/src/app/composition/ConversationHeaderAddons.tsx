@@ -1,18 +1,34 @@
 import { createPortal } from 'react-dom';
+import { Tooltip } from 'antd';
+import { Button } from '@topos/ui/controls.js';
 import { useConversationHeader } from '@/features/conversation/index.js';
-import { ConversationToolMenu, type ConversationAppAction } from './ConversationToolMenu.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
+import type { ConversationAppAction } from './ConversationToolMenu.js';
+import styles from './conversation-header-addons.module.css';
 
-/** 顶栏只保留当前对话应用；正文扩展与目标操作在输入框之外承载。 */
+/** 可用的会话观察面各自提供直接入口，不再依赖菜单分组。 */
 export function ConversationHeaderAddons({
   actions,
 }: {
   readonly actions: readonly ConversationAppAction[];
 }) {
   const header = useConversationHeader();
-  const primary = actions.filter(
-    (action) => action.conversationMenu !== undefined && action.conversationMenu !== 'more',
-  );
   return header.target
-    ? createPortal(<ConversationToolMenu actions={primary} />, header.target)
+    ? createPortal(
+        actions.map((action) => (
+          <Tooltip key={action.id} title={action.title} trigger={['hover', 'focus']}>
+            <Button
+              type="text"
+              htmlType="button"
+              className={styles.entry ?? ''}
+              data-conversation-overlay-entry={action.id}
+              aria-label={action.title}
+              onClick={action.onToggle}
+              icon={<PluginSurfaceIcon name={action.icon} size={18} />}
+            />
+          </Tooltip>
+        )),
+        header.target,
+      )
     : null;
 }

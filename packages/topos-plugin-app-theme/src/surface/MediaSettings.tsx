@@ -181,7 +181,7 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
               <div className="media-import-row">
                 <ActionButton
                   className="media-remove-action"
-                  aria-hidden={!selected?.removable}
+                  hidden={!selected?.removable}
                   danger
                   disabled={busy || !selected?.removable}
                   onClick={() => selected?.removable && setRemoving(selected)}

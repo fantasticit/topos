@@ -37,6 +37,12 @@ export function StorageUsageSection({
         { title: '其他文件', bytes: parts.other, kind: 'other' },
       ]
     : [];
+  let amount = formatBytes(total);
+  if (state.loading) {
+    amount = '计算中';
+  } else if (state.error || !parts) {
+    amount = '无法计量';
+  }
   return (
     <section
       className={styles.usageCard}
@@ -47,8 +53,12 @@ export function StorageUsageSection({
     >
       <div className={styles.usageHeader}>
         <h3>本机存储空间</h3>
-        <span className={styles.amount} data-measured={total !== undefined}>
-          {formatBytes(total)}
+        <span
+          className={styles.amount}
+          data-measured={!state.loading && !state.error && total !== undefined}
+          aria-live="polite"
+        >
+          {amount}
         </span>
         <p>查看任务历史、备份和其他本机文件的占用。</p>
         <ActionButton
@@ -58,10 +68,9 @@ export function StorageUsageSection({
           disabled={state.loading}
           onClick={state.retry}
         >
-          刷新存储占用
+          {state.loading ? '正在刷新' : '刷新存储占用'}
         </ActionButton>
       </div>
-      {state.loading ? <p role="status">正在计算… 大目录可能需要更长时间。</p> : null}
       {state.error ? (
         <p role="alert">
           {state.error === 'timeout'
@@ -69,7 +78,7 @@ export function StorageUsageSection({
             : '后台服务未能返回存储占用，请检查连接或文件读取权限后刷新重试。'}
         </p>
       ) : null}
-      {parts ? (
+      {!state.loading && !state.error && parts ? (
         <div className={styles.breakdown}>
           {rows.map((row) => (
             <div className={styles.usageRow} key={row.kind}>
@@ -102,7 +111,7 @@ export function StorageUsageSection({
         </div>
       ) : null}
       {directoryError ? <p role="alert">备份目录未能打开，请检查目录权限后重试。</p> : null}
-      {usage?.complete === false ? (
+      {!state.loading && !state.error && usage?.complete === false ? (
         <p role="status">
           {parts
             ? '计量不完整，已知占用仅为下界。请检查文件权限后刷新。'

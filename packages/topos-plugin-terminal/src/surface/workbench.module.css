@@ -31,19 +31,6 @@
   color: hsl(var(--muted-foreground));
   font-size: var(--fs-settings-hint);
 }
-.output {
-  margin: 0;
-  padding: 12px;
-  max-height: 360px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-  color: hsl(var(--foreground));
-  background: hsl(var(--muted));
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-}
 .pane :global(.ant-select) {
   min-width: 140px;
   max-width: 100%;
@@ -61,15 +48,16 @@
   }
 }
 
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tab-body);
-  min-width: 0;
-}
-
-.content .output {
+.fillPane {
   flex: 1;
-  min-height: 140px;
-  max-height: none;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .fillPane {
+    padding: 0;
+  }
 }

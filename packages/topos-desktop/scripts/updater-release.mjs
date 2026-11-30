@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from './product-name.mjs';
 /** 只处理公开配置和已签名产物；私钥仅由 Tauri 从构建进程环境读取。 */
 import { readFile, writeFile, readdir, copyFile, mkdir } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
@@ -76,13 +77,13 @@ async function collect() {
     throw new Error(`缺少唯一签名更新包：${label}`);
   }
   const source = candidates[0];
-  const name = `Topos-${version}-${label}${suffix}`;
+  const name = `${PRODUCT_NAME}-${version}-${label}${suffix}`;
   const output = join(root, 'release-assets');
   await copyFile(source, join(output, name));
   await copyFile(`${source}.sig`, join(output, `${name}.sig`));
   const signature = (await readFile(`${source}.sig`, 'utf8')).trim();
   const brand = JSON.parse(await readFile(join(root, 'distribution/topos-brand.json'), 'utf8'));
-  const url = `${brand.releaseRepository ?? brand.repositoryUrl}/releases/download/v${version}/${name}`;
+  const url = `${brand.releaseRepository ?? brand.repositoryUrl}/releases/download/v${version}/${encodeURIComponent(name)}`;
   await writeFile(
     join(output, `updater-${label}.json`),
     JSON.stringify({ [updaterPlatform(label)]: { signature, url } }),

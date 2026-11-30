@@ -8,7 +8,7 @@ export interface OtherEntryProjection {
   readonly text: string;
   readonly status: 'completed' | 'incomplete';
   readonly projectionState:
-    'projected-extension' | 'stale-known-event' | 'private-extension' | 'unknown-event';
+    'projected-extension' | 'stale-known-event' | 'unprojected-extension' | 'unknown-event';
   readonly sourceMeaning: string;
   readonly recovery?: 'restart-desktop' | 'update-or-restart-desktop' | 'none';
 }
@@ -34,7 +34,10 @@ function payloadTextOf(payload: Readonly<Record<string, unknown>> | undefined) {
   if (payload === undefined) {
     return undefined;
   }
-  return typeof payload['text'] === 'string' ? payload['text'].trim() : undefined;
+  if (typeof payload['text'] === 'string' && payload['text'].trim() !== '') {
+    return payload['text'].trim();
+  }
+  return Object.keys(payload).length === 0 ? undefined : JSON.stringify(payload, null, 2);
 }
 
 function projectedExtension(entry: OtherEntry, text: string): OtherEntryProjection {
@@ -61,13 +64,13 @@ function staleKnownEvent(known: KnownEvent): OtherEntryProjection {
   };
 }
 
-function privateExtension(): OtherEntryProjection {
+function unprojectedExtension(): OtherEntryProjection {
   return {
-    title: '扩展记录受保护',
-    summary: '该扩展未提供可安全展示的内容',
-    text: '这条扩展记录没有登记可安全展示的内容。为避免泄露内部数据，轨迹只保留来源信息。',
-    status: 'incomplete',
-    projectionState: 'private-extension',
+    title: '扩展事件',
+    summary: '已记录扩展事件',
+    text: '此记录未提供公开展示内容，当前仅能确认事件已记录。这不表示记录损坏或内容被声明为私密。请确认提供此能力的扩展已启用并更新。',
+    status: 'completed',
+    projectionState: 'unprojected-extension',
     sourceMeaning: 'extension-event',
     recovery: 'none',
   };
@@ -97,5 +100,5 @@ export function otherEntryProjectionOf(entry: OtherEntry): OtherEntryProjection 
   if (known !== undefined) {
     return staleKnownEvent(known);
   }
-  return entry.eventType === 'extension' ? privateExtension() : unknownEvent();
+  return entry.eventType === 'extension' ? unprojectedExtension() : unknownEvent();
 }

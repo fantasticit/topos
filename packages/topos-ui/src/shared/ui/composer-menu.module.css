@@ -261,3 +261,9 @@
 .modelPanel {
   width: min(360px, 70vw);
 }
+
+:global(:root) .row:global(.ant-btn) {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  line-height: 20px;
+}

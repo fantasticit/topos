@@ -87,7 +87,7 @@ export function antdTheme(
        */
       controlHeightSM: 28,
       controlHeight: 32,
-      colorBgMask: dark ? 'rgb(0 0 0 / 0.4)' : 'rgb(0 0 0 / 0.18)',
+      colorBgMask: dark ? 'rgb(0 0 0 / 0.4)' : 'rgb(0 0 0 / 0.32)',
       controlHeightLG: 40,
       /*
        * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和

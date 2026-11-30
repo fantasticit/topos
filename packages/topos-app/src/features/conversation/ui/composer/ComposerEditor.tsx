@@ -66,6 +66,7 @@ export interface ComposerEditorHandle {
 
 export function ComposerEditor(props: {
   text: string;
+  scopeKey?: string | undefined;
   placeholder?: string;
   ariaLabel?: string;
   editable?: boolean;
@@ -333,17 +334,24 @@ export function ComposerEditor(props: {
     }
   }, [editor]);
 
-  useEffect(() => {
+  const previousScope = useRef(props.scopeKey);
+  useLayoutEffect(() => {
     if (editor === null) {
       return;
     }
-    if (
+    const changedScope = previousScope.current !== props.scopeKey;
+    previousScope.current = props.scopeKey;
+    if (changedScope) {
+      inputLease.invalidate();
+      recall.noteUpdate();
+      editor.commands.setContent(composerDocument(props.text, true), { emitUpdate: false });
+    } else if (
       props.text === '' &&
       editor.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }) !== ''
     ) {
-      editor.commands.clearContent();
+      editor.commands.clearContent(false);
     }
-  }, [editor, props.text]);
+  }, [editor, props.text, props.scopeKey, inputLease, recall]);
 
   useEffect(() => {
     // 编辑权限变化不是正文编辑，不能触发 onChange 覆盖待恢复的接收对象。

@@ -289,7 +289,6 @@ export function AppWorkspace(props: AppProps) {
    * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
    * ——漂移的那一刻，屏幕上这一格与发给宿主的那个标识会指向不同的工作区。
    */
-  const workspaceId = state.workspaceId;
   /*
    * 用户放进这个工作区的那些文件（`uploads/`）——`@` 候选的第二类。
    *
@@ -300,21 +299,21 @@ export function AppWorkspace(props: AppProps) {
    * **它不进开场那一轮拉取**（`loadWorkspaceScope`）：文件是在文件管理器里放的，
    * 拉一次就存着等于把缺陷保留一半。改成打开选择器时现问（`use-workspace-files.ts`）。
    */
-  const workspaceFiles = useWorkspaceFiles(workspaceService, workspaceId);
+  const workspaceFiles = useWorkspaceFiles(workspaceService, state.workspaceId);
   /*
    * 统计、自检、inspect 三件事。**与 `actions` 分开**：那一份要求已经打开了一个
    * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
    * 需要自检的时候（见 `use-observability.ts`）。
    */
-  const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
+  const diagnostics = useWorkspaceDiagnostics(bridge, state.workspaceId, live);
   const appearance = useAppearanceSurfacePort(state, dispatch, preferenceService);
   const conversationOverlays = useConversationOverlays(live, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
-  const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
+  const settingsPorts = useSettingsPorts(bridge, state.workspaceId, liveDispatch, workspaces);
   // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。
   const pluginPlatform = { pluginCatalog: live.pluginCatalog, appearance, bridge };
 
-  const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
+  const liveAssets = useLaunchpadAssets(live.experts, state.workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
   const {
@@ -350,7 +349,7 @@ export function AppWorkspace(props: AppProps) {
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
   const composeHandlers = useComposeHandlers(
     bridge,
-    workspaceId,
+    state.workspaceId,
     workspaces,
     dispatch,
     liveDispatch,
@@ -488,6 +487,7 @@ export function AppWorkspace(props: AppProps) {
               )}
             >
               <ConversationWorkspace
+                conversationReady={!bridge || live.readySessions.has(state.currentSessionId ?? '')}
                 {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
                 queuedItems={queue?.items ?? []}
                 onAnswer={handleAnswer}

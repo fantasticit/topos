@@ -2,7 +2,7 @@
   grid-column: 1 / -1;
   align-content: start;
   display: grid;
-  gap: var(--space-settings-section);
+  gap: 12px;
   min-width: 0;
 }
 .skill-hub-toolbar,
@@ -178,9 +178,6 @@
   gap: 10px;
   padding: 18px;
 }
-.skill-hub-grid .skill-resource-meta {
-  margin-top: 6px;
-}
 
 /* 抽屉由页头、唯一正文滚动区和页脚组成，操作不随长文移出视口。 */
 .skill-hub-drawer .ant-drawer-body {
@@ -267,7 +264,7 @@
 .skill-hub-group > h3 {
   font-size: var(--fs-md);
   font-weight: 500;
-  margin: 20px 0 12px;
+  margin: 0;
 }
 .skill-hub-failure {
   display: flex;
@@ -320,9 +317,6 @@
 .skill-hub-preview .markdown-flow :is(h2, h3):first-child {
   margin-top: 0;
 }
-.skill-hub-drawer :is(.ant-skeleton-title, .ant-skeleton-paragraph > li) {
-  background: color-mix(in srgb, var(--text-primary) 14%, var(--surface-overlay));
-}
 
 .skill-hub-preview > .markdown-flow {
   margin-top: 24px;
@@ -346,4 +340,10 @@
 .skill-resource-footer > .skill-resource-meta {
   flex: 1;
   min-width: 0;
+}
+
+.skill-resource-footer > span {
+  margin-block: 0;
+  font-size: var(--fs-meta-small);
+  line-height: 24px;
 }

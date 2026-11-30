@@ -146,9 +146,6 @@
 .profileBody {
   margin-block-start: 24px;
 }
-.profileBody > section {
-  padding-block-start: 0;
-}
 .saveStatus {
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-hint);
@@ -159,14 +156,6 @@
   padding-inline: 16px;
 }
 
-.memory {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-.memory > section {
-  padding-block-start: 0;
-}
 .memory p {
   margin: 0;
   color: var(--text-readable-secondary);

@@ -228,7 +228,10 @@ async function actOnTerminal(entry: Entry, method: string, params: Record<string
     throw new ControlError('PROCESS_CLOSED', '终端进程已结束，请新建终端后重试。');
   }
   if (method === 'terminal.write') {
-    await entry.child!.write(requiredString(params, 'text'));
+    if (typeof params.text !== 'string' || params.text.length === 0) {
+      throw new ControlError('INVALID_PARAMS', '终端输入必须是非空字符串。');
+    }
+    await entry.child!.write(params.text);
   } else if (method === 'terminal.resize') {
     entry.child!.resize!(count(params.columns), count(params.rows));
   } else if (method === 'terminal.interrupt') {

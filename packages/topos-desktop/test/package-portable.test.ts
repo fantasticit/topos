@@ -5,13 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, test } from 'vitest';
-import { run } from '../scripts/package-portable.mjs';
+import { run } from '@/scripts/package-portable.mjs';
 
 import {
   publishReleaseCache,
   sharedPortableCachePaths,
   withDirectoryLock,
-} from '../scripts/portable-cache.mjs';
+} from '@/scripts/portable-cache.mjs';
 import {
   assertPeX64,
   assertPeX64File,
@@ -24,7 +24,7 @@ import {
   sourceFingerprint,
   validatePortableTree,
   WINDOWS_RELEASE_BUILD_RECIPE,
-} from '../scripts/portable-package.mjs';
+} from '@/scripts/portable-package.mjs';
 
 const temporaryDirectories: string[] = [];
 
@@ -87,7 +87,7 @@ describe('免安装包的固定落点', () => {
     const actual = portablePaths(desktopRoot, '1.2.3');
 
     expect(actual.outputRoot).toBe(path.resolve(desktopRoot, 'src-tauri', 'target', 'portable'));
-    expect(actual.folderName).toBe('小搭-1.2.3-windows-x64-portable');
+    expect(actual.folderName).toBe('梅莉-1.2.3-windows-x64-portable');
     expect(actual.archive).toBe(path.join(actual.outputRoot, `${actual.folderName}.zip`));
   });
 
@@ -494,7 +494,7 @@ describe('免安装目录组装', () => {
     const directory = await temporaryDirectory();
     const source = path.join(directory, 'source');
     const stagingRoot = path.join(directory, 'staging');
-    const folderName = '小搭-1.2.3-windows-x64-portable';
+    const folderName = '梅莉-1.2.3-windows-x64-portable';
     await mkdir(path.join(source, 'sidecar', 'bin'), { recursive: true });
     await mkdir(path.join(source, 'plugin-catalog'), { recursive: true });
     await mkdir(
@@ -536,7 +536,7 @@ describe('免安装目录组装', () => {
     });
 
     await validatePortableTree(staged);
-    expect(await readFile(path.join(staged, '小搭.exe'), 'utf8')).toBe('main');
+    expect(await readFile(path.join(staged, '梅莉.exe'), 'utf8')).toBe('main');
     expect(await readFile(path.join(staged, 'topos-host.exe'), 'utf8')).toBe('host');
     expect(
       JSON.parse(
@@ -557,7 +557,7 @@ describe('免安装目录组装', () => {
       path.join(directory, 'sidecar', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64'),
       { recursive: true },
     );
-    await writeFile(path.join(directory, '小搭.exe'), 'main');
+    await writeFile(path.join(directory, '梅莉.exe'), 'main');
     await writeFile(path.join(directory, 'topos-host.exe'), 'host');
     await writeFile(path.join(directory, '使用说明.txt'), 'readme');
     await writeFile(path.join(directory, 'sidecar', 'bin', 'topos-host.mjs'), 'entry');

@@ -18,6 +18,8 @@ export interface ComposerModelGroup {
   readonly available: boolean;
 }
 export interface ComposerModelProps {
+  readonly configuration?: ReactNode;
+  readonly configurationSummary?: string | undefined;
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly placement?: ComposerModelPlacement | undefined;
@@ -125,6 +127,7 @@ export function ComposerModel(props: ComposerModelProps) {
               if (next !== undefined) {
                 event.preventDefault();
                 next.focus();
+                next.scrollIntoView?.({ block: 'nearest' });
               }
             }
           }}
@@ -205,6 +208,15 @@ export function ComposerModel(props: ComposerModelProps) {
                       className={styles.row ?? ''}
                       data-model-choice
                       data-model-option={model.id}
+                      aria-pressed={
+                        selection?.kind !== 'group' && model.id === props.currentModelId
+                      }
+                      title={model.displayName}
+                      ref={(node) => {
+                        if (open && model.id === props.currentModelId) {
+                          node?.scrollIntoView?.({ block: 'nearest' });
+                        }
+                      }}
                       disabled={props.loading === true || Boolean(props.error)}
                       onClick={() => {
                         props.onChange?.({ kind: 'profile', profileId: model.id });
@@ -213,7 +225,7 @@ export function ComposerModel(props: ComposerModelProps) {
                       }}
                     >
                       <span>
-                        {model.displayName}
+                        <span className={styles.name}>{model.displayName}</span>
                         <small>{composerCapabilityLabel(model)}</small>
                       </span>
                       {selection?.kind !== 'group' && model.id === props.currentModelId ? (
@@ -226,6 +238,7 @@ export function ComposerModel(props: ComposerModelProps) {
             })}
           </div>
           <footer>
+            {props.configuration}
             <ActionButton
               block
               icon={<Gear size={16} />}
@@ -252,6 +265,7 @@ export function ComposerModel(props: ComposerModelProps) {
         className={styles.trigger ?? ''}
       >
         <span>{label}</span>
+        {props.configurationSummary ? <small>{props.configurationSummary}</small> : null}
         <CaretDown size={14} />
       </ActionButton>
     </AnchoredMenu>

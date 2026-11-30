@@ -1,4 +1,3 @@
-import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useState } from 'react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
@@ -39,13 +38,11 @@ export function StorageCenter(props: SettingsPageContext & { port: StoragePort |
           </ActionButton>
         </div>
       ) : null}
-      {preferences.loading || directories.loading ? (
-        <WaitSkeleton label="正在读取目录设置" rows={3} />
-      ) : null}
-      {prefs && !directories.loading && !directories.error ? (
+      {!preferences.error && !directories.error ? (
         <StorageDirectoriesSection
           port={props.port}
           preferences={prefs}
+          loading={preferences.loading || directories.loading}
           directories={directories.value}
           saved={preferences.saved}
           setDirty={props.setDirty}

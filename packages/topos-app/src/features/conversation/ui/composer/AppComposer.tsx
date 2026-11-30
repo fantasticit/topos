@@ -467,7 +467,7 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
-  const { uploads, track: trackUpload } = useAttachmentUploads();
+  const { uploads, track: trackUpload } = useAttachmentUploads(props.draftKey);
   useWindowDraft(
     draftWithAttachments,
     uploads.length,
@@ -933,6 +933,7 @@ export function AppComposer(props: {
                     }}
                   />
                   <ComposerEditor
+                    scopeKey={props.draftKey}
                     ref={editorRef}
                     text={draft}
                     history={props.history}
@@ -979,9 +980,6 @@ export function AppComposer(props: {
                       onPickExtension={placeMention}
                       renderAttachment={(close) => (
                         <>
-                          <NativeControls external={modelGate.external}>
-                            {props.thinkingControl}
-                          </NativeControls>
                           {props.onUpload === undefined ? null : (
                             <ComposerAttach
                               menu
@@ -1039,6 +1037,8 @@ export function AppComposer(props: {
                   <div className={styles.toolbarRight} data-composer-tools="right">
                     <NativeControls external={modelGate.external}>
                       <ComposerModel
+                        configuration={props.thinkingControl}
+                        thinkingValue={props.thinkingValue}
                         models={props.models ?? []}
                         currentModelId={props.currentModelId ?? null}
                         onSelect={(profileId) => {
@@ -1102,6 +1102,7 @@ function AnsweringComposer(props: {
   toolbarAddons?: import('react').ReactNode;
   external?: boolean | undefined;
   thinkingControl?: import('react').ReactNode;
+  thinkingValue?: string | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript';
@@ -1174,6 +1175,8 @@ function AnsweringComposer(props: {
                 <div className={styles.toolbarRight} data-composer-tools="right">
                   <NativeControls external={props.external === true}>
                     <ComposerModel
+                      configuration={props.thinkingControl}
+                      thinkingValue={props.thinkingValue}
                       models={props.models}
                       currentModelId={props.currentModelId}
                       onSelect={(profileId) => {
@@ -1188,7 +1191,6 @@ function AnsweringComposer(props: {
                      * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
                      * 那次运行真的还挂着，只有中断收得了场。
                      */}
-                    {props.thinkingControl}
                   </NativeControls>
                   <ComposerToolbarSlot />
                   {props.busy ? (
@@ -1231,6 +1233,7 @@ function answering(
     models?: readonly ListedModel[];
     currentModelId?: string | null;
     thinkingControl?: import('react').ReactNode;
+    thinkingValue?: string | undefined;
     busy?: boolean;
     activity?: ComposerActivity | undefined;
     onStop?: () => void;
@@ -1255,6 +1258,7 @@ function answering(
       models={props.models ?? []}
       currentModelId={props.currentModelId ?? null}
       thinkingControl={props.thinkingControl}
+      thinkingValue={props.thinkingValue}
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}

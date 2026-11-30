@@ -55,10 +55,12 @@ export function SettingsShell(props: SettingsShellProps) {
     if (props.open && nav.current) {
       nav.current.scrollTop = navScroll.current.top;
       nav.current.scrollLeft = navScroll.current.left;
-      nav.current.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
-        block: 'nearest',
-        inline: 'nearest',
-      });
+      const selected = nav.current.querySelector<HTMLElement>('[aria-current="page"]');
+      const bounds = nav.current.getBoundingClientRect();
+      const item = selected?.getBoundingClientRect();
+      if (item && (item.top < bounds.top || item.bottom > bounds.bottom)) {
+        selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
     }
   }, [props.tab, props.open]);
   const scroll = useRef(new Map<string, number>());

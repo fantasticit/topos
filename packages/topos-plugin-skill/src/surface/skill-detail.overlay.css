@@ -1,0 +1,59 @@
+.skill-detail-drawer .ant-drawer-title h2,
+.skill-detail-drawer .ant-drawer-title p {
+  margin: 0;
+}
+.skill-detail-drawer .ant-drawer-title h2 {
+  font-size: var(--fs-lg);
+}
+.skill-detail-drawer .ant-drawer-header {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--surface-border);
+}
+.skill-detail-drawer .ant-drawer-title > div {
+  display: grid;
+  gap: 8px;
+}
+.skill-detail-drawer .skill-reader-layout {
+  border-top: 0;
+}
+.skill-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.skill-detail-status {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+.skill-detail-status p {
+  margin: 0;
+}
+.skill-detail-actions,
+.skill-detail-actions > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.skill-detail-actions .ant-btn {
+  height: 36px;
+  min-height: 36px;
+}
+.skill-detail-drawer
+  .ant-skeleton
+  .ant-skeleton-content
+  :is(.ant-skeleton-title, .ant-skeleton-paragraph > li) {
+  background: color-mix(in srgb, var(--text-primary) 18%, var(--surface-overlay));
+}
+.skill-detail-drawer .ant-drawer-body:has(> .skill-reading) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.skill-detail-drawer .skill-reading {
+  flex: 1;
+  min-height: 0;
+}

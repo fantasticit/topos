@@ -1,19 +1,9 @@
 const isBrowserTest = (file) => /\.browser\.(?:test|spec)\.tsx?$/u.test(file);
 
-/** 普通 Vitest 配置排除了真实浏览器用例，必须另走包声明的浏览器入口。 */
-export function withBrowserTestPlans(plans, workspaces) {
-  const browserPackages = new Set(
-    workspaces.filter(({ scripts }) => scripts.includes('test:browser')).map(({ name }) => name),
-  );
+/** 精确选中的浏览器用例单独运行；整包回退由包脚本定义，不额外扩大计划。 */
+export function withBrowserTestPlans(plans, _workspaces) {
   const result = [];
   for (const plan of plans) {
-    if (plan.script === 'test' || plan.script === 'test:coverage') {
-      result.push(plan);
-      for (const name of plan.packages.filter((name) => browserPackages.has(name))) {
-        result.push({ script: 'test:browser', packages: [name] });
-      }
-      continue;
-    }
     const browserTests = plan.tests?.filter(isBrowserTest) ?? [];
     if (browserTests.length === 0) {
       result.push(plan);

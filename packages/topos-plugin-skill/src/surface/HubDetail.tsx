@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Drawer, Input, Modal, Select, Skeleton } from 'antd';
+import { Alert, Button, Input, Modal, Select, Skeleton } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HubFailure, HubSkill } from '../hub-types.js';
 import type { HubInstallReceipt } from '../hub-install.js';
 import type { LibraryCall } from './library-client.js';
+import { SkillDetailDrawer } from './SkillDetailDrawer.js';
 import { SkillMarkdownBody } from './skill-markdown-body.js';
 
 interface PreviewReply {
@@ -94,7 +95,7 @@ export function HubDetail(props: {
   const current = isInstalledVersion(props.installed, selectedVersion);
   return (
     <>
-      <Drawer
+      <SkillDetailDrawer
         open
         title={
           <div className="skill-hub-heading">
@@ -129,22 +130,31 @@ export function HubDetail(props: {
             </div>
           </div>
         }
-        size="min(600px, 100vw)"
+        status={
+          <>
+            <HubReadNotice loading={preview === undefined} failed={failure !== undefined} />
+            {busy ? <p role="status">正在处理，请稍候…</p> : null}
+            {props.installed ? <span>已安装 · {props.installed.version}</span> : null}
+          </>
+        }
         rootClassName="skill-hub-drawer"
         footer={
           <div className="skill-hub-footer">
-            <HubReadNotice loading={preview === undefined} failed={failure !== undefined} />
-            {busy ? (
-              <p role="status" className="skill-hub-hint">
-                正在处理，请稍候…
-              </p>
-            ) : null}
             <div className="skill-hub-row-actions">
-              {props.installed ? (
-                <span className="skill-resource-status">已安装 · {props.installed.version}</span>
-              ) : null}
+              <Button disabled={busy} onClick={props.onClose}>
+                关闭
+              </Button>
 
               <>
+                {props.installed ? (
+                  <Button
+                    className="skill-hub-uninstall"
+                    disabled={busy || preview === undefined}
+                    onClick={() => setRemoving(true)}
+                  >
+                    卸载
+                  </Button>
+                ) : null}
                 {current ? null : (
                   <Button
                     type="primary"
@@ -173,19 +183,7 @@ export function HubDetail(props: {
                     {changed ? `更新到 ${selectedVersion ?? '所选版本'}` : '安装'}
                   </Button>
                 )}
-                {props.installed ? (
-                  <Button
-                    className="skill-hub-uninstall"
-                    disabled={busy || preview === undefined}
-                    onClick={() => setRemoving(true)}
-                  >
-                    卸载
-                  </Button>
-                ) : null}
               </>
-              <Button disabled={busy} onClick={props.onClose}>
-                关闭
-              </Button>
             </div>
           </div>
         }
@@ -280,7 +278,7 @@ export function HubDetail(props: {
             </>
           ) : null}
         </div>
-      </Drawer>
+      </SkillDetailDrawer>
       <Modal
         open={removing}
         title="卸载本地技能？"

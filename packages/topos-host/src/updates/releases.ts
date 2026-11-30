@@ -57,6 +57,7 @@ export interface ReleaseCandidate {
   tag: string;
   version: string;
   notes: string;
+  publishedAt?: number | undefined;
   asset?: ReleaseAsset | undefined;
   checksums?: ReleaseAsset | undefined;
   hasUpdater: boolean;
@@ -127,11 +128,13 @@ function candidateOf(
       one.name.includes(`-${label}-${arch}`) &&
       suffixes.some((suffix) => one.name.endsWith(suffix)),
   );
+  const publishedAt = typeof value.published_at === 'string' ? Date.parse(value.published_at) : NaN;
   return [
     {
       tag: value.tag_name,
       version: value.tag_name.replace(/^v/, ''),
       notes: typeof value.body === 'string' ? value.body.slice(0, 65536) : '',
+      publishedAt: Number.isFinite(publishedAt) ? publishedAt : undefined,
       asset,
       checksums: assets.find((one) => one.name === 'SHA256SUMS.txt'),
       hasUpdater: assets.some((one) => one.name === 'latest.json'),

@@ -1,0 +1,67 @@
+摘要；完整输出：/private/tmp/r27c-app-all.log
+
+ ✓ test/features/preferences/application/use-desktop-privacy.test.tsx (1 test) 61ms
+ ✓ test/gallery/surface-design-render.test.tsx (23 tests) 5181ms
+   ✓ 真实组件可挂载并操作选择器：automation-bindings / light 533ms
+   ✓ 编辑弹窗把初始焦点交给可编辑字段 327ms
+ ✓ test/features/models/ui/model-favorites-section.test.tsx (1 test) 131ms
+ ✓ test/features/preferences/ui/general-system-actions.test.tsx (1 test) 120ms
+ ✓ test/app/composition/resolve-conversation.test.ts (2 tests) 4ms
+ ✓ test/app/composition/notify-policy.test.ts (1 test) 2ms
+ ✓ test/platform/desktop/file-picker.test.tsx (1 test) 131ms
+ ✓ test/shared/ui/disabled-action.test.tsx (1 test) 135ms
+ ✓ test/features/preferences/ui/locale-settings.test.tsx (1 test) 148ms
+ ✓ test/features/preferences/application/use-preference-resource.test.tsx (1 test) 10ms
+ ✓ test/features/conversation/ui/composer/extension-entry.test.tsx (1 test) 101ms
+ ✓ test/app/composition/effective-wallpaper.test.tsx (1 test) 65ms
+ ✓ test/shared/ui/window-draft.test.tsx (1 test) 9ms
+ ✓ test/features/diagnostics/ui/usage-sections.test.tsx (1 test) 235ms
+ ✓ test/features/diagnostics/model/release-notes.test.ts (13 tests) 2ms
+ ✓ test/features/native-desktop/ui/menu-summary.test.tsx (1 test) 117ms
+ ✓ test/platform/desktop/status-window.test.ts (1 test) 2ms
+ ✓ test/features/conversation/model/task-island-state.test.ts (1 test) 2ms
+ ✓ test/shared/ui/editor-dialog-focus.test.tsx (1 test) 72ms
+ ✓ test/app/composition/hidden-session-open.test.ts (1 test) 2ms
+ ✓ test/features/diagnostics/data/distribution-licenses.test.ts (1 test) 1ms
+ ✓ test/features/diagnostics/model/activity-months.test.ts (2 tests) 1ms
+ ✓ test/features/conversation/model/task-error.test.ts (1 test) 2ms
+ ✓ test/features/conversation/model/composer/input-lease.test.ts (1 test) 1ms
+ ✓ test/features/preferences/data/desktop-shortcuts.test.ts (1 test) 2ms
+ ✓ test/app/composition/live-error-recovery.test.ts (1 test) 1ms
+ ✓ test/features/conversation/model/branch-tree.test.ts (1 test) 1ms
+ ✓ test/shared/ui/modal-initial-focus.test.tsx (2 tests) 218ms
+ ✓ test/features/models/ui/composer-configure.test.tsx (1 test) 51ms
+ ✓ test/app/composition/settings-about-navigation.test.ts (1 test) 1ms
+ ✓ test/app/composition/settings-plugin-navigation.test.tsx (1 test) 138ms
+
+ Test Files  158 passed (158)
+      Tests  592 passed (592)
+   Start at  05:34:03
+   Duration  91.06s (transform 5.99s, setup 17.11s, collect 186.67s, tests 74.82s, environment 55.00s, prepare 8.54s)
+
+
+> @topos/app@0.0.1 test:browser /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> vitest run --config vitest.browser.config.ts
+
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+
+ ❯ test/app/shell/sidebar-containment.browser.test.ts (5 tests | 5 skipped) 21ms
+ ❯ test/features/preferences/ui/wallpaper-pixels.browser.test.ts (12 tests | 12 skipped) 18ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/app/shell/sidebar-containment.browser.test.ts [ test/app/shell/sidebar-containment.browser.test.ts ]
+ FAIL  test/features/preferences/ui/wallpaper-pixels.browser.test.ts [ test/features/preferences/ui/wallpaper-pixels.browser.test.ts ]
+Error: listen EPERM: operation not permitted 127.0.0.1:5173
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  2 failed (2)
+      Tests  17 skipped (17)
+   Start at  05:35:34
+   Duration  637ms (transform 32ms, setup 0ms, collect 381ms, tests 39ms, environment 0ms, prepare 62ms)
+
+ ELIFECYCLE  Command failed with exit code 1.
+/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @topos/app@0.0.1 test: `vitest run && pnpm run test:browser`
+Exit status 1

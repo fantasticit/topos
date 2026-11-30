@@ -1,3 +1,5 @@
+import { ManagementArea } from './ManagementArea.js';
+import { useReadyConversation } from './use-ready-conversation.js';
 import { inspectorKindOf } from './inspector-visibility.js';
 import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
 import { SessionIdentityContext, MessageReplyContext } from '@/features/conversation/index.js';
@@ -75,6 +77,7 @@ export interface ConversationWorkspaceProps {
   onReply?: ((text: string) => void) | undefined;
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
+  readonly conversationReady?: boolean | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
   userName: string;
   current: AppState['sessions'][number] | undefined;
@@ -325,7 +328,21 @@ function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | und
   return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
 
-export function ConversationWorkspace(props: ConversationWorkspaceProps) {
+export function ConversationWorkspace(input: ConversationWorkspaceProps) {
+  const { visible, pending } = useReadyConversation(input);
+  return (
+    <div
+      style={{ display: 'contents' }}
+      inert={pending}
+      aria-busy={pending}
+      data-conversation-switch-pending={pending}
+    >
+      <ConversationWorkspaceView {...visible} />
+    </div>
+  );
+}
+
+function ConversationWorkspaceView(props: ConversationWorkspaceProps) {
   return (
     <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
       <MessageReplyContext.Provider value={props.onReply}>
@@ -410,19 +427,14 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   return (
     <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
       {/*
-       * 会话一换，对话这一侧整体重来（抬头、正文、输入坞各自带会话键）；检视列不在会话键之下，
-       * 它的插件分区按会话多实例保留（A 类）。
+       * 头部与输入坞保持挂载；仅转录按会话键隔离局部状态。检视列继续多实例保留。
        */}
       <RequestInteractionProvider
         pending={props.onAnswer === undefined ? undefined : pending}
         onAnswer={props.onAnswer ?? (async () => false)}
         sendShortcut={props.sendShortcut}
       >
-        {/*
-         * 抬头与起始页正文是同级节点，各自按会话键重挂，键必须带各自的前缀：同级同键时 React
-         * 只认其中一个，会话键一变，另一个的旧 DOM（连同工作栏）就脱离树留在原地。
-         */}
-        <Fragment key={`header:${sessionKey}`}>{monitorOpen ? null : header}</Fragment>
+        <Fragment key="header">{monitorOpen ? null : header}</Fragment>
         {launchpad ? (
           <div
             key={`launchpad:${sessionKey}`}
@@ -464,7 +476,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
             {...overlay.column}
           >
             {launchpad ? null : (
-              <Fragment key={sessionKey}>
+              <Fragment key="conversation">
                 {monitorOpen ? header : null}
                 <div className={styles.stage} data-scroll-stage="true">
                   <div
@@ -581,25 +593,5 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
         {props.management}
       </ManagementArea>
     </main>
-  );
-}
-
-function ManagementArea(props: {
-  readonly visible: boolean;
-  readonly workbench: boolean;
-  readonly paneRef: ConversationWorkspaceProps['view']['setPane'];
-  readonly error: ReactNode;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div
-      className={cx(styles.body, props.workbench ? styles.bodyWorkbench : undefined)}
-      data-scroll-pane="true"
-      hidden={!props.visible}
-      ref={props.visible ? props.paneRef : undefined}
-    >
-      {props.error}
-      {props.children}
-    </div>
   );
 }

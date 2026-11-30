@@ -1,0 +1,36 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+
+ ❯ test/app/composition/conversation-overlay-entry.test.tsx (3 tests | 1 failed) 93ms
+   × 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口 66ms
+     → expected  to have a length of 3 but got +0
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+AssertionError: expected  to have a length of 3 but got +0
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ test/app/composition/conversation-overlay-entry.test.tsx:67:19
+     65|   const { container, call } = harness();
+     66|   const entries = container.querySelectorAll<HTMLButtonElement>('[data…
+     67|   expect(entries).toHaveLength(3);
+       |                   ^
+     68|   for (const entry of entries) {
+     69|     await user.click(entry);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  03:42:03
+   Duration  4.06s (transform 1.72s, setup 91ms, collect 3.42s, tests 93ms, environment 313ms, prepare 41ms)
+
+undefined
+/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/app/composition/conversation-overlay-entry.test.tsx

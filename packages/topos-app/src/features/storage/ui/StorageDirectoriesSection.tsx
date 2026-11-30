@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Tag } from 'antd';
 import { Folder, Info, ChevronRight as CaretRight } from '@topos/ui/icons.js';
 import { ActionButton, EditorDialog, SettingsGroup, SettingsRow, TextField } from '@topos/ui/v6.js';
@@ -30,7 +31,8 @@ const directories = [
 ] as const;
 export function StorageDirectoriesSection(props: {
   port: StoragePort;
-  preferences: StoragePreferences;
+  preferences: StoragePreferences | undefined;
+  loading: boolean;
   directories: StorageDirectories | undefined;
   saved(value: StoragePreferences): void;
   setDirty(dirty: boolean): void;
@@ -43,8 +45,8 @@ export function StorageDirectoriesSection(props: {
     setEditing(kind);
     setDraft(
       kind === 'backup'
-        ? (props.preferences.backupDirectory ?? '')
-        : (props.preferences.directories[kind] ?? ''),
+        ? (props.preferences?.backupDirectory ?? '')
+        : (props.preferences?.directories[kind] ?? ''),
     );
     setError('');
   };
@@ -57,47 +59,53 @@ export function StorageDirectoriesSection(props: {
       <SettingsGroup title="文件位置" id="directories" framed={false}>
         <div className={styles.directories}>
           {directories.map((entry) => {
-            const custom = props.preferences.directories[entry.kind];
+            const custom = props.preferences?.directories[entry.kind];
             const location = props.directories?.[entry.kind];
             const path = custom ?? location?.path;
             const source = custom ? 'custom' : location?.source;
             return (
               <section key={entry.kind} className={styles.directoryCard} aria-label={entry.title}>
-                <div className={styles.directoryMain}>
-                  <div className={styles.directoryCopy}>
-                    <h3>
-                      {entry.title}
-                      {source === 'custom' ? null : (
-                        <Tag bordered={false}>{directoryBadge(source)}</Tag>
-                      )}
-                    </h3>
-                    <span className={styles.directoryPath} title={path}>
-                      <Folder size={15} aria-hidden="true" />
-                      {path ? <DirectoryPath path={path} /> : directoryPlaceholder(source)}
-                    </span>
-                  </div>
-                  <div className={styles.actions}>
-                    {path ? (
-                      <ActionButton
-                        icon={<Folder size={14} aria-hidden="true" />}
-                        onClick={() => {
-                          void props.port
-                            .reveal(entry.kind)
-                            .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
-                        }}
-                      >
-                        打开目录
-                      </ActionButton>
-                    ) : null}
-                    <ActionButton onClick={() => open(entry.kind)}>
-                      更改目录 <CaretRight size={14} aria-hidden="true" />
-                    </ActionButton>
-                  </div>
-                </div>
-                <p className={styles.directoryHint}>
-                  <Info size={13} aria-hidden="true" />
-                  {entry.description}
-                </p>
+                {props.loading ? (
+                  <WaitSkeleton label={`正在读取${entry.title}`} rows={2} />
+                ) : (
+                  <>
+                    <div className={styles.directoryMain}>
+                      <div className={styles.directoryCopy}>
+                        <h3>
+                          {entry.title}
+                          {source === 'custom' ? null : (
+                            <Tag bordered={false}>{directoryBadge(source)}</Tag>
+                          )}
+                        </h3>
+                        <span className={styles.directoryPath} title={path}>
+                          <Folder size={15} aria-hidden="true" />
+                          {path ? <DirectoryPath path={path} /> : directoryPlaceholder(source)}
+                        </span>
+                      </div>
+                      <div className={styles.actions}>
+                        {path ? (
+                          <ActionButton
+                            icon={<Folder size={14} aria-hidden="true" />}
+                            onClick={() => {
+                              void props.port
+                                .reveal(entry.kind)
+                                .catch(() => setError('无法打开目录，请检查目录是否仍然可用。'));
+                            }}
+                          >
+                            打开目录
+                          </ActionButton>
+                        ) : null}
+                        <ActionButton onClick={() => open(entry.kind)}>
+                          更改目录 <CaretRight size={14} aria-hidden="true" />
+                        </ActionButton>
+                      </div>
+                    </div>
+                    <p className={styles.directoryHint}>
+                      <Info size={13} aria-hidden="true" />
+                      {entry.description}
+                    </p>
+                  </>
+                )}
               </section>
             );
           })}
@@ -109,11 +117,13 @@ export function StorageDirectoriesSection(props: {
           title="所选任务历史备份"
           description={
             <span className={styles.path}>
-              {props.preferences.backupDirectory ?? '当前用户的数据目录内，按每次计划独立保存'}
+              {props.preferences?.backupDirectory ?? '当前用户的数据目录内，按每次计划独立保存'}
             </span>
           }
         >
-          <ActionButton onClick={() => open('backup')}>选择备份位置</ActionButton>
+          <ActionButton disabled={props.loading} onClick={() => open('backup')}>
+            选择备份位置
+          </ActionButton>
         </SettingsRow>
       </SettingsGroup>
       <EditorDialog
@@ -123,13 +133,13 @@ export function StorageDirectoriesSection(props: {
         disabled={!draft.trim()}
         submitLabel="使用此目录"
         onSubmit={async () => {
-          if (editing === undefined) {
+          if (editing === undefined || props.preferences === undefined) {
             return;
           }
           const patch =
             editing === 'backup'
               ? { backupDirectory: draft }
-              : { directories: { ...props.preferences.directories, [editing]: draft } };
+              : { directories: { ...props.preferences?.directories, [editing]: draft } };
           props.saved(await props.port.update(props.preferences.revision, patch));
           props.setDirty(false);
         }}

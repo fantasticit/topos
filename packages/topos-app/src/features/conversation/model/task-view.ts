@@ -1,3 +1,4 @@
+import { fixedSessionOrder } from '@/shared/lib/fixed-session-order.js';
 import type { UiSession } from './session.js';
 import type { TaskRef } from './history-actions.js';
 export interface TaskViewFact {
@@ -28,9 +29,13 @@ export function taskViewSessions(
       !view?.filters.tagIds.length ||
       view.filters.tagIds.some((id) => factOf(session)?.tagIds.includes(id)),
   );
-  return [...filtered].sort((a, b) =>
-    view?.sortBy === 'created'
+  return [...filtered].sort((a, b) => {
+    const fixed = fixedSessionOrder(a, b);
+    if (fixed !== 0 || a.presentation?.pinned) {
+      return fixed;
+    }
+    return view?.sortBy === 'created'
       ? (b.createdAt ?? 0) - (a.createdAt ?? 0)
-      : (factOf(b)?.activityAt ?? 0) - (factOf(a)?.activityAt ?? 0),
-  );
+      : (factOf(b)?.activityAt ?? 0) - (factOf(a)?.activityAt ?? 0);
+  });
 }

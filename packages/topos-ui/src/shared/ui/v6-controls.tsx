@@ -135,6 +135,15 @@ export function SettingsSection(props: {
 }
 export const SettingsGroup = SettingsSection;
 
+/** 设置分节内的空态与提示沿用说明层级，不使用集合空态的大标题。 */
+export function SettingsHint(props: { readonly children: ReactNode }) {
+  return (
+    <p className={styles.settingsHint} data-settings-hint>
+      {props.children}
+    </p>
+  );
+}
+
 export function SettingsRow(props: {
   readonly title: ReactNode;
   readonly description?: ReactNode;

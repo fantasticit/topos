@@ -382,3 +382,14 @@
 .navSection button:not([data-active='true']):hover {
   background: var(--surface-row-hover);
 }
+
+/* 可视项切页不滚动，固定搜索区下沿弱化裁切边界。 */
+.nav {
+  mask-image: linear-gradient(to bottom, transparent, black 16px);
+}
+.navSection button:not([data-active='true']):hover {
+  background: var(--surface-row-hover);
+}
+.navSection button[data-active='true'] {
+  background: var(--surface-row-selected);
+}

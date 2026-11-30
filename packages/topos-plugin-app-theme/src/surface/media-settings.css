@@ -116,13 +116,14 @@
 .media-thumbnail {
   position: relative;
   border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .media-choice:hover .media-thumbnail {
-  box-shadow: 0 0 0 1px hsl(var(--border));
+  outline-color: var(--surface-border);
 }
 .media-choice[aria-pressed='true'] .media-thumbnail {
-  outline: 2px solid hsl(var(--brand));
-  outline-offset: 2px;
+  outline-color: hsl(var(--brand));
 }
 :root .media-grid .media-choice.ant-btn:focus-visible {
   outline: none;
@@ -214,4 +215,8 @@
 
 .media-blank {
   border: 1px solid var(--surface-border);
+}
+
+.media-remove-action[hidden] {
+  display: none;
 }

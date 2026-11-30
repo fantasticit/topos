@@ -1,0 +1,57 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx (5 tests | 2 failed) 170ms
+   × 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令 37ms
+     → expected false to be true // Object.is equality
+   × 更新说明的本机网页链接也走系统外链，不继承会话内预览 12ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/features/diagnostics/ui/online-update-dialog.test.tsx > 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx:92:36
+     90|     const event = new MouseEvent('click', { bubbles: true, cancelable:…
+     91|     fireEvent(link, event);
+     92|     expect(event.defaultPrevented).toBe(true);
+       |                                    ^
+     93|     expect(invoke).toHaveBeenCalledWith('open_external', {
+     94|       url: 'https://github.com/fantasticit/topos/releases',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/features/diagnostics/ui/online-update-dialog.test.tsx > 更新说明的本机网页链接也走系统外链，不继承会话内预览
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx:142:36
+    140|     const event = new MouseEvent('click', { bubbles: true, cancelable:…
+    141|     fireEvent(view.getByRole('link'), event);
+    142|     expect(event.defaultPrevented).toBe(true);
+       |                                    ^
+    143|     expect(preview).not.toHaveBeenCalled();
+    144|     expect(invoke).toHaveBeenCalledWith('open_external', { url: 'http:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  05:36:52
+   Duration  1.22s (transform 167ms, setup 56ms, collect 742ms, tests 170ms, environment 145ms, prepare 27ms)
+
+undefined
+/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/ui/online-update-dialog.test.tsx

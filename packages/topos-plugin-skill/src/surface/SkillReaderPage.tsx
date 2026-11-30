@@ -3,8 +3,8 @@ import { ActionButton, DangerConfirmation, TextAreaField } from '@topos/ui/v6.js
 import type { LibraryCall, LibraryItem } from './library-client.js';
 import { useSkillDocument } from './use-skill-document.js';
 import { useReadingPosition } from './use-reading-position.js';
-import { readableSkillBody } from './markdown-body.js';
-import { AppDrawer } from '@topos/ui/shared/ui/AppOverlay.js';
+import { bundledSkillReadingBody, readableSkillBody } from './markdown-body.js';
+import { SkillDetailDrawer } from './SkillDetailDrawer.js';
 import { SkillMarkdownBody } from './skill-markdown-body.js';
 
 export type LeaveGuard = (next: () => void) => void;
@@ -33,7 +33,12 @@ export function SkillReaderPage(props: {
     },
     [scroll],
   );
-  const body = readableSkillBody(state.document?.body ?? '');
+  const original = readableSkillBody(state.document?.body ?? '');
+  const bundled =
+    props.item.resource.kind === 'catalog'
+      ? props.item.source?.catalogId === 'topos-builtin'
+      : props.item.resource.origin === 'builtin';
+  const body = bundled ? bundledSkillReadingBody(original) : original;
   // 目录展示名是用户标题的唯一来源，原文与编辑值不受展示替换影响。
   const text =
     props.item.resource.kind === 'catalog' ||
@@ -125,17 +130,13 @@ export function SkillReaderPage(props: {
     };
   });
   return (
-    <AppDrawer
+    <SkillDetailDrawer
       open
       rootClassName="skill-hub-drawer skill-local-drawer"
-      size={860}
+      status={caption}
       title={
         <div>
-          <p className="skill-eyebrow">
-            {props.item.resource.kind === 'catalog'
-              ? '公开技能 · 只读'
-              : `本地技能 · ${{ user: '当前用户', workspace: '当前工作区', builtin: '随应用提供 · 只读' }[props.item.resource.origin]}`}
-          </p>
+          <p className="skill-eyebrow">{skillOriginLabel(props.item)}</p>
           <h2>{props.item.displayName}</h2>
           <p>{props.item.description}</p>
           <small>{[props.item.author, props.item.version].filter(Boolean).join(' · ')}</small>
@@ -143,6 +144,7 @@ export function SkillReaderPage(props: {
       }
       footer={
         <div className="skill-actions">
+          <ActionButton onClick={() => requestLeave(props.onClose)}>关闭</ActionButton>
           {state.editing ? null : props.actions}
           {state.document?.editable && !state.editing ? (
             <ActionButton onClick={() => state.setEditing(true)}>编辑主正文</ActionButton>
@@ -251,7 +253,6 @@ export function SkillReaderPage(props: {
           <div className="skill-document-pane" ref={bindPane} onScroll={reading.onScroll}>
             <div className="skill-document-caption">
               <span>{state.document?.path}</span>
-              <span>{caption}</span>
             </div>
             {content}
           </div>
@@ -269,6 +270,16 @@ export function SkillReaderPage(props: {
           <p>放弃后将清除本机草稿，已保存的正文保持不变。</p>
         </DangerConfirmation>
       </section>
-    </AppDrawer>
+    </SkillDetailDrawer>
   );
+}
+
+function skillOriginLabel(item: LibraryItem): string {
+  if (item.resource.kind === 'catalog') {
+    return item.source?.catalogId === 'topos-builtin' ? '随附技能 · 只读' : '已导入技能 · 只读';
+  }
+  if (item.resource.origin === 'builtin') {
+    return '随附技能 · 只读';
+  }
+  return `本地技能 · ${{ user: '当前用户', workspace: '当前工作区' }[item.resource.origin]}`;
 }

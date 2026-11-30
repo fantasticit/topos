@@ -101,6 +101,7 @@ export async function mountOwner(
   element: HTMLElement,
   provided?: PluginSurfaceClient,
   needsSession = true,
+  fillHeight = false,
 ): Promise<() => void> {
   const client = provided ?? (await connectPluginSurface(id, { waitForThemeCommit: true }));
   const root = createRoot(element, surfaceRootOptions());
@@ -124,7 +125,7 @@ export async function mountOwner(
         <SurfaceConfigProvider
           scheme={document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'light'}
         >
-          <Ready ready={resolve} client={client}>
+          <Ready ready={resolve} client={client} fillHeight={fillHeight}>
             <Component {...scope} />
           </Ready>
         </SurfaceConfigProvider>,
@@ -148,10 +149,12 @@ function Ready({
   ready,
   children,
   client,
+  fillHeight,
 }: {
   ready(): void;
   children: React.ReactNode;
   client: PluginSurfaceClient;
+  fillHeight: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -172,7 +175,7 @@ function Ready({
     return () => observer.disconnect();
   }, [ready, client]);
   return (
-    <div ref={root} className={styles.pane}>
+    <div ref={root} className={`${styles.pane} ${fillHeight ? styles.fillPane : ''}`}>
       {children}
     </div>
   );

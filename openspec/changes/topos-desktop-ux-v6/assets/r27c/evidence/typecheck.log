@@ -1,0 +1,7 @@
+Scope: 3 of 65 workspace projects
+packages/topos-app typecheck$ tsc --noEmit
+packages/topos-desktop typecheck$ tsc --noEmit
+packages/topos-host typecheck$ tsc --noEmit
+packages/topos-desktop typecheck: Done
+packages/topos-host typecheck: Done
+packages/topos-app typecheck: Done

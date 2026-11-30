@@ -133,6 +133,7 @@ export function emptyLive(): LiveState {
     queues: {},
     queueRestoring: {},
     transcripts: {},
+    readySessions: new Set(),
     materializationPendingSessions: new Set(),
     runs: emptyLedger(),
     workspaces: [],
@@ -198,6 +199,7 @@ function reduceOrdinaryLive(
     return {
       ...state,
       connected: action.connected,
+      readySessions: action.connected ? state.readySessions : new Set(),
       sessions: action.connected
         ? state.sessions
         : state.sessions.map((session) => ({ ...session, statusRevision: undefined })),
@@ -398,6 +400,10 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     });
   }
   if (envelope.type === 'status') {
+    const readySessions =
+      envelope.pending === undefined || state.readySessions.has(envelope.sessionId)
+        ? state.readySessions
+        : new Set([...state.readySessions, envelope.sessionId]);
     const ended = envelope.phase === 'idle' || envelope.phase === 'error';
     const pendingOnly =
       envelope.pending !== undefined &&
@@ -406,6 +412,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
       envelope.failedUserFrameId === undefined;
     return {
       ...state,
+      readySessions,
       sessions: state.sessions.map((session) =>
         session.sessionId === envelope.sessionId &&
         !olderStatus(envelope.statusRevision, session.statusRevision)

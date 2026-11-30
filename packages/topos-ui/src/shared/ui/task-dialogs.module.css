@@ -10,6 +10,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  min-width: 0;
   overscroll-behavior: contain;
 }
 .footer {
@@ -34,16 +35,35 @@
   scrollbar-width: thin;
 }
 
-.scroll[data-scroll-start='true'] {
-  box-shadow: inset 0 10px 8px -10px var(--text-readable-secondary);
+/* 提示层覆盖整个滚动视口，而非跟随两列中一列的正文。 */
+.scrollFrame {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
 }
-.scroll[data-scroll-end='true'] {
-  box-shadow: inset 0 -10px 8px -10px var(--text-readable-secondary);
+.scrollFrame::before,
+.scrollFrame::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 12px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
 }
-.scroll[data-scroll-start='true'][data-scroll-end='true'] {
-  box-shadow:
-    inset 0 10px 8px -10px var(--text-readable-secondary),
-    inset 0 -10px 8px -10px var(--text-readable-secondary);
+.scrollFrame::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--surface-overlay), transparent);
+}
+.scrollFrame::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--surface-overlay), transparent);
+}
+.scrollFrame[data-scroll-start='true']::before,
+.scrollFrame[data-scroll-end='true']::after {
+  opacity: 1;
 }
 .sectionNavigation {
   display: flex;
@@ -58,4 +78,14 @@
 }
 .footer :global(.ant-btn) {
   align-self: center;
+}
+
+.sectionNavigation button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+.sectionNavigation button[aria-current='location'] {
+  border-bottom-color: var(--surface-border);
+  color: var(--text-primary);
 }

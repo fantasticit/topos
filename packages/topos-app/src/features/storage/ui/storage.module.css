@@ -288,3 +288,8 @@
 .page > [data-settings-section]:not(.usageCard) {
   padding-block-start: 0;
 }
+
+.directoryCard {
+  min-height: 124px;
+  box-sizing: border-box;
+}

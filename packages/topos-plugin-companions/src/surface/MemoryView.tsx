@@ -1,7 +1,7 @@
 import styles from './surface.module.css';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Button, Input, Spin } from 'antd';
-import { SettingsGroup } from '@topos/ui/v6.js';
+import { SettingsGroup, SettingsHint, SettingsStack } from '@topos/ui/v6.js';
 import type { CompanionPort } from './port.js';
 
 interface RecordItem {
@@ -65,7 +65,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
     return <p role="status">记忆能力未连接，当前对话仍可继续，不会读取全局任务记忆。</p>;
   }
   return (
-    <div className={styles.memory}>
+    <SettingsStack className={styles.memory}>
       {status === 'saved' ? <p role="status">已保存</p> : null}
       {status === 'failed' ? (
         <p role="alert">
@@ -96,7 +96,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
       </SettingsGroup>
       <SettingsGroup framed={false} title="独立记忆" description="仅当前伙伴可以使用这些记录。">
         {records.length === 0 ? (
-          <p>尚无记忆记录。</p>
+          <SettingsHint>尚无记忆记录。</SettingsHint>
         ) : (
           records.map((one) => (
             <MemoryRecordEditor
@@ -138,7 +138,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
           添加记忆
         </Button>
       </SettingsGroup>
-    </div>
+    </SettingsStack>
   );
 }
 

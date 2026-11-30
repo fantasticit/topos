@@ -103,7 +103,7 @@ async fn check_signed(app: &AppHandle, mut state: Value, endpoint: String, expec
     if expected.is_some_and(|version| version != update.version) {
       return Err("发行版本与签名清单不一致，请稍后重新检查。".into());
     }
-    state["candidate"] = json!({"version":update.version, "notes":update.body.as_deref().unwrap_or(""), "hasUpdater":true});
+    state["candidate"] = json!({"version":update.version, "notes":update.body.as_deref().unwrap_or(""), "publishedAt":update.date.as_ref().map(|date| date.unix_timestamp() * 1000), "hasUpdater":true});
     state["phase"] = json!("available");
     *app.state::<OnlineUpdate>().update.lock().unwrap() = Some(update);
   } else {

@@ -217,3 +217,17 @@ it.each([
   >[];
   expect(stored[0]).toMatchObject({ failureKind, failureReason: opened.failureReason });
 });
+
+it.each([' ', '\t', '\r', '\u0003', '\u001b[A', '粘贴\r第二行'])(
+  '原始输入逐字节保留：%j',
+  async (text) => {
+    const f = await fixture();
+    const params = { workspaceId: 'w', sessionId: 's', requestId: 'raw', columns: 80, rows: 24 };
+    const opened = (await f.control.handle(f.context, 'terminal.open', params)) as Record<
+      string,
+      unknown
+    >;
+    await f.control.handle(f.context, 'terminal.write', { ...params, ...opened, text });
+    expect(f.write).toHaveBeenCalledWith(text);
+  },
+);

@@ -155,7 +155,12 @@ export function AboutCenter(props: SystemPageProps) {
         <DiagnosticsExportDialog onClose={close} />
       ) : null}
       {props.visible && dialog === 'update' ? (
-        <OnlineUpdateDialog state={update.state} execute={update.execute} onClose={close} />
+        <OnlineUpdateDialog
+          state={update.state}
+          currentVersion={version}
+          execute={update.execute}
+          onClose={close}
+        />
       ) : null}
     </div>
   );

@@ -57,6 +57,7 @@ jobs:
     outputs:
       targets: ${{ steps.pick.outputs.targets }}
       version: ${{ steps.version.outputs.version }}
+      product: ${{ steps.version.outputs.product }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,6 +82,7 @@ jobs:
             echo "::error::标签 $TAG 指向的提交尚未合入主分支"
             exit 1
           fi
+          echo "product=$(jq -er .productName packages/topos-desktop/src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - id: pick
@@ -252,7 +254,8 @@ jobs:
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm exec tauri build --target ${{ matrix.triple }} --config .build-stamps/updater.conf.json
+        shell: bash
+        run: pnpm exec tauri build --target ${{ matrix.triple }} --config .build-stamps/updater.conf.json --config "$(node scripts/product-name.mjs config)"
 
       - name: 核对安装包并设置下载文件名
         shell: bash
@@ -262,6 +265,7 @@ jobs:
           PLATFORM: ${{ matrix.label }}
           TRIPLE: ${{ matrix.triple }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PRODUCT: ${{ needs.plan.outputs.product }}
         run: |
           shopt -s nullglob
           bundles=("packages/topos-desktop/src-tauri/target/$TRIPLE/release/bundle/$BUNDLE"/*."$EXTENSION")
@@ -270,7 +274,7 @@ jobs:
             exit 1
           fi
           mkdir -p release-assets
-          cp "${bundles[0]}" "release-assets/Topos-$VERSION-$PLATFORM.$EXTENSION"
+          cp "${bundles[0]}" "release-assets/$PRODUCT-$VERSION-$PLATFORM.$EXTENSION"
 
       - name: 收取签名更新包
         env:
@@ -316,9 +320,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PRODUCT: ${{ needs.plan.outputs.product }}
           TARGETS: ${{ needs.plan.outputs.targets }}
         run: |
-          expected=$(jq -er --arg v "$VERSION" '.[] | "Topos-\($v)-\(.label).\(.extension)"' <<< "$TARGETS" | sort)
+          expected=$(jq -er --arg v "$VERSION" --arg p "$PRODUCT" '.[] | "\($p)-\($v)-\(.label).\(.extension)"' <<< "$TARGETS" | sort)
           additional=$(find artifacts -maxdepth 1 -type f \( -name '*.sig' -o -name '*.app.tar.gz' -o -name latest.json -o -name SHA256SUMS.txt \) -printf '%f\n')
           expected=$(printf '%s\n%s\n' "$expected" "$additional" | sort -u)
           files=()
@@ -335,13 +340,8 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$TAG" --verify-tag --draft --title "Topos $TAG" --notes-file - <<'EOF'
-          ## 安装
-
-          - **macOS**：安装包使用临时签名，未经 Apple 公证。若首次打开提示「已损坏」，可运行 `xattr -dr com.apple.quarantine /Applications/小搭.app` 后再打开。
-          - **Windows**：安装程序未经签名。SmartScreen 提示时，在确认来源后选择「仍要运行」。
-          - **Linux**：需安装 `webkit2gtk-4.1`，并为 AppImage 添加执行权限。
-          EOF
+            node packages/topos-desktop/scripts/release-notes.mjs > release-notes.md
+            gh release create "$TAG" --verify-tag --draft --title "$PRODUCT $TAG" --notes-file release-notes.md
           fi
 
           gh release upload "$TAG" "${files[@]}" --clobber

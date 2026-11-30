@@ -59,3 +59,16 @@ it('非法下载地址归类为发行数据错误，不泄露 URL 解析异常',
     expect(error).toHaveProperty('code', 'invalid-response');
   }
 });
+
+it('发布候选只传递真实有效的发布时间，旧发行缺失日期仍可读取', () => {
+  const published_at = '2026-11-30T10:00:00Z';
+  expect(
+    selectRelease([release('1.2.0', { published_at })], 'darwin', 'arm64', false)?.publishedAt,
+  ).toBe(Date.parse(published_at));
+  for (const date of [undefined, null, 'invalid']) {
+    expect(
+      selectRelease([release('1.2.0', { published_at: date })], 'darwin', 'arm64', false)
+        ?.publishedAt,
+    ).toBeUndefined();
+  }
+});

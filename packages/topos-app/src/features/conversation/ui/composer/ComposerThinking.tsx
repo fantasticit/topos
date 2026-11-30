@@ -1,9 +1,6 @@
-import { AnchoredMenu, ActionButton } from '@topos/ui/v6.js';
-import { Brain, ChevronDown as CaretDown, Check } from '@topos/ui/icons.js';
+import { ActionButton, ChoiceStrip } from '@topos/ui/v6.js';
+import styles from './composer-thinking.module.css';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
-
-import styles from '@/shared/ui/composer-menu.module.css';
-import thinkingStyles from './composer-thinking.module.css';
 
 export function ComposerThinking(props: {
   invalid?: boolean | undefined;
@@ -14,88 +11,28 @@ export function ComposerThinking(props: {
 }) {
   const { config, value } = props;
   if (props.invalid === true) {
-    return (
-      <ActionButton
-        emphasis="tool"
-        type="text"
-        className={styles.pill ?? ''}
-        data-composer-thinking
-        title="思考：需要配置"
-        onClick={props.onConfigure}
-      >
-        <Brain
-          size={14}
-          className={thinkingStyles.compactIcon ?? ''}
-          data-composer-compact-icon="true"
-        />
-        <span className={styles.label}>思考：需要配置</span>
-      </ActionButton>
-    );
+    return <ActionButton onClick={props.onConfigure}>思考配置无效，请打开模型设置</ActionButton>;
   }
   if (config === undefined || config.kind === 'fixed') {
     return null;
   }
-  const options = thinkingOptions(config);
-  const selected = options.find((item) => item.value === (value ?? config.defaultValue));
-  const defaultOption = options.find((item) => item.value === config.defaultValue);
-  const currentLabel = selected === undefined ? '请重新选择' : thinkingLabel(selected);
-  const iconOf = (active: boolean) =>
-    active ? <Check size={14} /> : <span className={thinkingStyles.checkSpace} />;
-  const items = [
-    {
-      key: 'default',
-      icon: iconOf(value === undefined),
-      label: (
-        <span className={thinkingStyles.defaultRow}>
-          跟随模型默认<span>{defaultOption === undefined ? '' : thinkingLabel(defaultOption)}</span>
-        </span>
-      ),
-    },
-    { type: 'divider' as const },
-    ...options.map((item) => ({
-      key: `option:${item.value}`,
-      icon: iconOf(value === item.value),
-      label: thinkingLabel(item),
-    })),
-    { type: 'divider' as const },
-    { key: 'settings', label: '模型设置…' },
-  ];
   return (
-    <AnchoredMenu
-      placement="topRight"
-      classNames={{ root: thinkingStyles.menu ?? '' }}
-      menu={{
-        items,
-        onClick: ({ key }) => {
-          if (key === 'settings') {
-            props.onConfigure();
-          } else {
-            props.onChange(key === 'default' ? undefined : key.slice('option:'.length));
-          }
-        },
-      }}
-    >
-      <ActionButton
-        emphasis="tool"
-        type="text"
-        className={styles.pill ?? ''}
-        data-composer-thinking
-        aria-label={`思考：${currentLabel}`}
-        title={`思考：${currentLabel}`}
-      >
-        <Brain
-          size={14}
-          className={thinkingStyles.compactIcon ?? ''}
-          data-composer-compact-icon="true"
-        />
-        <span className={styles.label}>
-          思考：
-          {config.kind === 'toggle' || selected?.off === true
-            ? currentLabel.replace('思考', '')
-            : currentLabel}
-        </span>
-        <CaretDown size={14} />
-      </ActionButton>
-    </AnchoredMenu>
+    <div className={styles.group}>
+      <span className={styles.title}>思考档位</span>
+      <ChoiceStrip
+        label="思考档位"
+        value={value === undefined ? 'default' : `option:${value}`}
+        onChange={(next) =>
+          props.onChange(next === 'default' ? undefined : next.slice('option:'.length))
+        }
+        items={[
+          { id: 'default', label: '默认' },
+          ...thinkingOptions(config).map((option) => ({
+            id: `option:${option.value}`,
+            label: thinkingLabel(option),
+          })),
+        ]}
+      />
+    </div>
   );
 }

@@ -27,14 +27,20 @@
   z-index: 2147483647;
   display: grid;
   place-content: center;
+  justify-items: center;
+  gap: 16px;
   text-align: center;
-  background: var(--surface-card);
+  background: var(--surface-overlay, hsl(var(--background)));
   color: hsl(var(--foreground));
   padding: 24px;
 }
+.privacy > * {
+  max-width: min(100%, 640px);
+  margin: 0;
+}
 .privacy h1 {
   font-size: var(--fs-xl);
-  margin-block: 0 12px;
+  margin: 0;
 }
 .runtimeNotice {
   position: fixed;

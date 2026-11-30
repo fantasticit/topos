@@ -138,7 +138,7 @@ export function AutomationPane(props: PaneProps) {
               presentation="expandable"
             />
           )}
-          <NewAutomationButton onClick={beginCreate} />
+          {port.tasks.length > 0 ? <NewAutomationButton onClick={beginCreate} /> : null}
         </div>
       </header>
       {port.error ? (

@@ -31,7 +31,9 @@
     "react-dom": "19.2.8",
     "antd": "^6.6.0",
     "@topos/ui": "workspace:*",
-    "@topos/plugin-ui-api": "workspace:*"
+    "@topos/plugin-ui-api": "workspace:*",
+    "@xterm/xterm": "5.5.0",
+    "@xterm/addon-fit": "0.10.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

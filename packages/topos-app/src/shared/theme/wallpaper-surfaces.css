@@ -3,8 +3,8 @@
   --surface-page: hsl(var(--background));
   --surface-card: hsl(var(--card));
   --surface-control: hsl(var(--card));
-  --surface-row-hover: hsl(var(--muted));
-  --surface-row-selected: hsl(var(--muted));
+  --surface-row-hover: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  --surface-row-selected: color-mix(in srgb, var(--text-primary) 14%, transparent);
   --surface-card-hover: var(--surface-row-hover);
   --surface-overlay: hsl(var(--background));
   --surface-input: var(--surface-control);
@@ -14,7 +14,7 @@
   --surface-border: hsl(var(--border));
   --surface-divider: rgb(0 0 0 / 0.08);
   --surface-brand: hsl(0 0% 100%);
-  --overlay-mask: rgb(0 0 0 / 0.18);
+  --overlay-mask: rgb(0 0 0 / 0.32);
   --overlay-filter: blur(24px);
   --wallpaper-card-border: var(--surface-border);
   --hover-bg: var(--surface-row-hover);
@@ -121,8 +121,8 @@ html[data-bg-image='on'] :is([data-wallpaper-surface], .ant-card) {
     --surface-page: hsl(var(--background));
     --surface-card: hsl(var(--card));
     --surface-control: hsl(var(--card));
-    --surface-row-hover: hsl(var(--muted));
-    --surface-row-selected: hsl(var(--muted));
+    --surface-row-hover: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    --surface-row-selected: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --surface-border: hsl(var(--border));
     --surface-overlay: hsl(var(--background));
     --overlay-filter: none;

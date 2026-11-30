@@ -39,7 +39,7 @@ function selectableSection(
 }
 
 /** 两类执行配置共用一个入口，进入后按目录分组。 */
-const SUMMON_PANES = [{ pane: 'summon-expert' as const, label: 'Agent', icon: Robot }];
+const SUMMON_PANES = [{ pane: 'summon-expert' as const, label: '智能体', icon: Robot }];
 
 /**
  * **入参就是这一档剩下的全部。**
@@ -203,7 +203,7 @@ export function ComposerPlus(props: {
                       aria-pressed={pane === group}
                       onClick={() => setPane(group)}
                     >
-                      {group === 'summon-expert' ? 'Agent' : '小队'}
+                      {group === 'summon-expert' ? '智能体' : '小队'}
                     </Button>
                   ))}
               </div>

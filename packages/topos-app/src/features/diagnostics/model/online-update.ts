@@ -9,7 +9,12 @@ export interface OnlineUpdateState {
     | 'installing'
     | 'failed';
   route?: 'signed' | 'package';
-  candidate?: { version: string; notes: string; asset?: { name: string } };
+  candidate?: {
+    version: string;
+    notes: string;
+    publishedAt?: number | undefined;
+    asset?: { name: string };
+  };
   received?: number;
   total?: number;
   path?: string;
@@ -40,4 +45,22 @@ export function updateStatus(state: OnlineUpdateState): string {
     failed: state.error ?? '更新未完成，请重新检查。',
   };
   return labels[state.phase];
+}
+
+/** 只移除首条非空行的重复版本标记，其余发布内容按原字节保留。 */
+export function releaseNotes(notes: string, version: string): string {
+  const first = /^[^\r\n]*\S[^\r\n]*/mu.exec(notes);
+  if (!first) {
+    return notes;
+  }
+  const label = first[0]
+    .trim()
+    .replace(/^#{1,6}[ \t]+/u, '')
+    .replace(/[ \t]+#+$/u, '')
+    .replace(/^(\*\*|__)(.*)\1$/u, '$2')
+    .replace(/^版本[ \t]*/u, '')
+    .replace(/^v/u, '');
+  return label === version.replace(/^v/u, '')
+    ? notes.slice(0, first.index) + notes.slice(first.index + first[0].length)
+    : notes;
 }

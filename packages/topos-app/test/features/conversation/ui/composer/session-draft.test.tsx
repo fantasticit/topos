@@ -32,3 +32,23 @@ it('发送清空与输入承载卸载在同一轮发生，回到原会话不复�
   act(show);
   expect((view.getByRole('textbox') as HTMLInputElement).value).toBe('');
 });
+
+it('输入承载不卸载时仍按会话切换草稿，不串写正文或附件', () => {
+  let select!: (key: string) => void;
+  function Host() {
+    const [key, setKey] = useState('r27e-a');
+    select = setKey;
+    const draft = useComposerDraft(key);
+    return <input value={draft.draft} onChange={(event) => draft.setDraft(event.target.value)} />;
+  }
+  const view = render(<Host />);
+  const editor = view.getByRole('textbox') as HTMLInputElement;
+  fireEvent.change(editor, { target: { value: 'draft-a' } });
+  act(() => select('r27e-b'));
+  expect(editor.value).toBe('');
+  fireEvent.change(editor, { target: { value: 'draft-b' } });
+  act(() => select('r27e-a'));
+  expect(editor.value).toBe('draft-a');
+  act(() => select('r27e-b'));
+  expect(editor.value).toBe('draft-b');
+});

@@ -39,9 +39,6 @@
   box-sizing: border-box;
   scroll-margin-top: 20px;
 }
-.group:first-of-type {
-  padding-block-start: 0;
-}
 .sectionStack.sectionStack {
   display: flex;
   flex-direction: column;
@@ -63,7 +60,8 @@
   font-size: var(--fs-settings-group, var(--fs-lg));
   font-weight: 500;
 }
-.groupHeading > p {
+.groupHeading > p,
+.settingsHint {
   margin: 0;
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-hint, var(--fs-xs));
@@ -251,7 +249,7 @@
 }
 
 /* 小节自身负责节奏，父网格不再重复叠加行间距。 */
-:root :has(> .group):not(:has(> :not(.group))) {
+:root :has(> .group):not(:has(> :not(.group))):not(.sectionStack) {
   row-gap: 0;
 }
 .group:first-child {
@@ -305,5 +303,10 @@
   display: flex;
   align-items: center;
   min-height: calc(var(--control-h-md) - 4px);
+  font-weight: 400;
+}
+
+.settingsHint {
+  margin: 0;
   font-weight: 400;
 }

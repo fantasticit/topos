@@ -1,0 +1,12 @@
+@import '@topos/ui/shared/theme/tokens.css';
+@import '@topos/ui/shared/theme/design-language.css';
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+}

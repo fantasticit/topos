@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-host
+
+ ✓ test/updates/releases.test.ts (6 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  05:33:37
+   Duration  367ms (transform 40ms, setup 21ms, collect 28ms, tests 5ms, environment 0ms, prepare 69ms)
+

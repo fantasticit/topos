@@ -77,7 +77,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border-inline-start: 1px solid var(--border-subtle);
+
   background: transparent;
 }
 
@@ -339,4 +339,8 @@
 }
 .activityCard .heatmap .cell {
   aspect-ratio: 1;
+}
+
+.tile:not(:first-child) {
+  border-inline-start: 1px solid var(--border-subtle);
 }

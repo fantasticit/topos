@@ -1,8 +1,39 @@
 {
   "vitest": [
     {
+      "sources": [
+        "packages/topos-app/src/features/preferences/ui/BackgroundMedia.tsx",
+        "packages/topos-app/src/features/preferences/model/background-resource.ts",
+        "packages/topos-app/test/wallpaper-pixels-preview.tsx",
+        "packages/topos-app/test/wallpaper-pixels.html",
+        "packages/topos-app/test/support/wallpaper-pixel-scenario.ts",
+        "packages/topos-app/test/fixtures/wallpaper/",
+        "packages/topos-ui/src/shared/theme/use-wallpaper-contrast.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/features/preferences/ui/wallpaper-pixels.browser.test.ts"],
+      "tests": ["test/features/preferences/ui/wallpaper-pixels.browser.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-app/src/app/shell/AppSidebar.tsx",
+        "packages/topos-app/src/app/composition/SidebarSectionItem.tsx",
+        "packages/topos-app/src/shared/ui/sidebar.module.css",
+        "packages/topos-app/test/sidebar-containment.fixture.tsx",
+        "packages/topos-app/test/sidebar-containment.html"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/app/shell/sidebar-containment.browser.test.ts"],
+      "tests": ["test/app/shell/sidebar-containment.browser.test.ts"]
+    },
+    {
       "sources": ["packages/topos-core/src/composition/agent.ts"],
       "workspace": "@topos/core",
+      "windowsTests": [
+        "test/composition/available-tools.test.ts",
+        "test/composition/expert-whitelist-vocabulary.test.ts",
+        "test/composition/deferred-expansion.test.ts"
+      ],
       "tests": [
         "test/composition/available-tools.test.ts",
         "test/composition/expert-whitelist-vocabulary.test.ts",
@@ -12,6 +43,7 @@
     {
       "sources": ["packages/topos-plugin-companions/src/"],
       "workspace": "@topos/plugin-companions",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
@@ -23,6 +55,10 @@
         "packages/topos-core/src/composition/agent.ts"
       ],
       "workspace": "@topos/plugin-acceptance",
+      "windowsTests": [
+        "test/host/companions-capabilities.test.ts",
+        "test/package/plugin-cross-package-boundary.test.ts"
+      ],
       "tests": [
         "test/host/companions-capabilities.test.ts",
         "test/package/plugin-cross-package-boundary.test.ts"
@@ -31,6 +67,7 @@
     {
       "sources": ["packages/topos-app/src/app/routing/plugin-surface-request.ts"],
       "workspace": "@topos/app",
+      "windowsTests": ["test/app/routing/plugin-network-authorization.test.ts"],
       "tests": ["test/app/routing/plugin-network-authorization.test.ts"]
     },
     {
@@ -42,6 +79,7 @@
         "packages/topos-plugin-skill/src/surface/hub-catalog-client.ts"
       ],
       "workspace": "@topos/plugin-skill",
+      "windowsTests": ["test/surface/hub-workflow.test.tsx"],
       "tests": ["test/surface/hub-workflow.test.tsx"]
     },
     {
@@ -53,11 +91,13 @@
         "packages/topos-plugin-node-api/src/node/system-secrets.ts"
       ],
       "workspace": "@topos/plugin-node-api",
+      "windowsTests": ["test/node/network.test.ts", "test/node/secrets.test.ts"],
       "tests": ["test/node/network.test.ts", "test/node/secrets.test.ts"]
     },
     {
       "sources": ["packages/topos-host/src/plugin-network.ts"],
       "workspace": "@topos/host",
+      "windowsTests": ["test/plugin-network.test.ts"],
       "tests": ["test/plugin-network.test.ts"]
     },
     {
@@ -72,11 +112,17 @@
         "packages/topos-plugin-skill/src/hub-validation.ts"
       ],
       "workspace": "@topos/plugin-skill",
+      "windowsTests": [
+        "test/hub.test.ts",
+        "test/hub-adapter.test.ts",
+        "test/hub-validation.test.ts"
+      ],
       "tests": ["test/hub.test.ts", "test/hub-adapter.test.ts", "test/hub-validation.test.ts"]
     },
     {
       "sources": ["packages/topos-plugin-contract/src/network-declaration.ts"],
       "workspace": "@topos/plugin-contract",
+      "windowsTests": ["test/manifest.test.ts"],
       "tests": ["test/manifest.test.ts"]
     },
     {
@@ -88,6 +134,10 @@
         "packages/topos-app/src/features/conversation/ui/composer/AppComposer.tsx"
       ],
       "workspace": "@topos/app",
+      "windowsTests": [
+        "test/integration/onboarding-session-navigation.test.tsx",
+        "test/features/conversation/ui/composer/model-required.test.tsx"
+      ],
       "tests": [
         "test/integration/onboarding-session-navigation.test.tsx",
         "test/features/conversation/ui/composer/model-required.test.tsx"
@@ -99,6 +149,7 @@
         "packages/topos-host/src/session-initialization.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": ["test/session-resolve.test.ts", "test/session-initialization.test.ts"],
       "tests": ["test/session-resolve.test.ts", "test/session-initialization.test.ts"]
     },
     {
@@ -108,6 +159,13 @@
         "packages/topos-app/src/app/composition/live-session-details.ts"
       ],
       "workspace": "@topos/app",
+      "windowsTests": [
+        "test/app/composition/resolve-conversation.test.ts",
+        "test/app/composition/hidden-session-open.test.ts",
+        "test/app/composition/sidebar-sections.test.tsx",
+        "test/app/composition/guarded-workspace-commands.test.tsx",
+        "test/app/routing/session-open.test.ts"
+      ],
       "tests": [
         "test/app/composition/resolve-conversation.test.ts",
         "test/app/composition/hidden-session-open.test.ts",
@@ -122,6 +180,7 @@
         "packages/topos-core/src/session-history.ts"
       ],
       "workspace": "@topos/core",
+      "windowsTests": ["test/session/history-revision.test.ts", "test/session/fork-rebase.test.ts"],
       "tests": ["test/session/history-revision.test.ts", "test/session/fork-rebase.test.ts"]
     },
     {
@@ -138,6 +197,14 @@
         "packages/topos-host/src/q1-task-rpc.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/history/",
+        "test/task-organization.test.ts",
+        "test/task-inbox.test.ts",
+        "test/task-recovery.test.ts",
+        "test/session-operation-gate.test.ts",
+        "test/auxiliary/"
+      ],
       "tests": [
         "test/history/",
         "test/task-organization.test.ts",
@@ -157,6 +224,13 @@
         "packages/topos-app/src/features/preferences/application/use-desktop-privacy.ts"
       ],
       "workspace": "@topos/app",
+      "windowsTests": [
+        "test/platform/desktop/json-file-input.test.tsx",
+        "test/platform/desktop/status-window.test.ts",
+        "test/app/composition/task-status-window.test.tsx",
+        "test/features/preferences/ui/preference-runtime.test.tsx",
+        "test/features/diagnostics/data/system-port.test.ts"
+      ],
       "tests": [
         "test/platform/desktop/json-file-input.test.tsx",
         "test/platform/desktop/status-window.test.ts",
@@ -175,6 +249,7 @@
         "packages/topos-app/src/app/composition/preference-pages.tsx"
       ],
       "workspace": "@topos/app",
+      "windowsTests": ["test/features/preferences/"],
       "tests": ["test/features/preferences/"]
     },
     {
@@ -183,6 +258,7 @@
         "packages/topos-core/src/tools/registry.ts"
       ],
       "workspace": "@topos/core",
+      "windowsTests": ["test/tools/builtin-descriptors.test.ts", "test/tools/registry.test.ts"],
       "tests": ["test/tools/builtin-descriptors.test.ts", "test/tools/registry.test.ts"]
     },
     {
@@ -199,6 +275,14 @@
         "packages/topos-host/src/desktop-privacy-rpc.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/task-preferences.test.ts",
+        "test/restart-readiness.test.ts",
+        "test/desktop-behavior.test.ts",
+        "test/preference-rpc.test.ts",
+        "test/preference-claim.test.ts",
+        "test/desktop-privacy.test.ts"
+      ],
       "tests": [
         "test/task-preferences.test.ts",
         "test/restart-readiness.test.ts",
@@ -216,6 +300,12 @@
         "packages/topos-plugin-app-theme/src/background-projection.ts"
       ],
       "workspace": "@topos/plugin-app-theme",
+      "windowsTests": [
+        "test/media-store.test.ts",
+        "test/media-control.test.ts",
+        "test/bundled-media.test.ts",
+        "test/background-projection.test.ts"
+      ],
       "tests": [
         "test/media-store.test.ts",
         "test/media-control.test.ts",
@@ -226,6 +316,7 @@
     {
       "sources": ["packages/topos-plugin-voice-input/src/"],
       "workspace": "@topos/plugin-voice-input",
+      "windowsTests": ["test/settings.test.ts", "test/control.test.ts"],
       "tests": ["test/settings.test.ts", "test/control.test.ts"]
     },
     {
@@ -658,6 +749,13 @@
         "packages/topos-host/src/model-source-snapshot.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/system-services-rpc.test.ts",
+        "test/diagnostics/snapshot.test.ts",
+        "test/update-preparation.test.ts",
+        "test/usage/run-wire.test.ts",
+        "test/usage/source-admission.test.ts"
+      ],
       "tests": [
         "test/system-services-rpc.test.ts",
         "test/diagnostics/snapshot.test.ts",
@@ -673,6 +771,10 @@
         "packages/topos-app/src/features/capabilities/data/plugin-catalog.ts"
       ],
       "workspace": "@topos/app",
+      "windowsTests": [
+        "test/app/composition/storage-protection.test.tsx",
+        "test/app/composition/settings-contribution-navigation.test.tsx"
+      ],
       "tests": [
         "test/app/composition/storage-protection.test.tsx",
         "test/app/composition/settings-contribution-navigation.test.tsx"
@@ -685,6 +787,7 @@
         "packages/topos-plugin-skill/src/reference-control.ts"
       ],
       "workspace": "@topos/plugin-acceptance",
+      "windowsTests": ["test/host/skill-definition-reference-wire.test.ts"],
       "tests": ["test/host/skill-definition-reference-wire.test.ts"]
     },
     {
@@ -694,6 +797,11 @@
         "packages/topos-plugin-automation/src/surface/ui/AutomationPane.tsx"
       ],
       "workspace": "@topos/plugin-automation",
+      "windowsTests": [
+        "test/node/run-target.test.ts",
+        "test/surface/data/automation-commands.test.ts",
+        "test/surface/ui/automation-pane.test.tsx"
+      ],
       "tests": [
         "test/node/run-target.test.ts",
         "test/surface/data/automation-commands.test.ts",
@@ -703,36 +811,43 @@
     {
       "sources": ["packages/topos-plugin-terminal/src/"],
       "workspace": "@topos/plugin-terminal",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-development/src/"],
       "workspace": "@topos/plugin-development",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-side-inquiry/src/"],
       "workspace": "@topos/plugin-side-inquiry",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-learning/src/"],
       "workspace": "@topos/plugin-learning",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-ssh/src/"],
       "workspace": "@topos/plugin-ssh",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-document-workshop/src/"],
       "workspace": "@topos/plugin-document-workshop",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
       "sources": ["packages/topos-plugin-code-intelligence/src/"],
       "workspace": "@topos/plugin-code-intelligence",
+      "windowsTests": ["test/"],
       "tests": ["test/"]
     },
     {
@@ -741,6 +856,11 @@
         "packages/topos-host/src/plugin-control-completion.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/plugin-process-tasks.test.ts",
+        "test/plugin-control-completion.test.ts",
+        "test/plugin-process-scope.test.ts"
+      ],
       "tests": [
         "test/plugin-process-tasks.test.ts",
         "test/plugin-control-completion.test.ts",
@@ -753,6 +873,7 @@
         "packages/topos-plugin-node-api/src/node/pty-supervisor.ts"
       ],
       "workspace": "@topos/plugin-node-api",
+      "windowsTests": ["test/scoped-documents.test.ts", "test/node/pty-supervisor.test.ts"],
       "tests": ["test/scoped-documents.test.ts", "test/node/pty-supervisor.test.ts"]
     },
     {
@@ -763,6 +884,7 @@
         "packages/topos-plugin-skill/src/proposal-transaction.ts"
       ],
       "workspace": "@topos/plugin-skill",
+      "windowsTests": ["test/proposal-control.test.ts", "test/proposal-transaction.test.ts"],
       "tests": ["test/proposal-control.test.ts", "test/proposal-transaction.test.ts"]
     },
     {
@@ -773,6 +895,11 @@
         "packages/topos-plugin-automation/src/node/configuration-control.ts"
       ],
       "workspace": "@topos/plugin-automation",
+      "windowsTests": [
+        "test/node/script-runner.test.ts",
+        "test/node/dispatch.test.ts",
+        "test/node/configuration-control.test.ts"
+      ],
       "tests": [
         "test/node/script-runner.test.ts",
         "test/node/dispatch.test.ts",
@@ -782,11 +909,13 @@
     {
       "sources": ["packages/topos-connector-netease-mail/src/local-drafts.ts"],
       "workspace": "@topos/connector-netease-mail",
+      "windowsTests": ["test/local-drafts.test.ts"],
       "tests": ["test/local-drafts.test.ts"]
     },
     {
       "sources": ["packages/topos-plugin-node-api/src/model-call-access.ts"],
       "workspace": "@topos/plugin-node-api",
+      "windowsTests": ["test/model-call-access.test.ts"],
       "tests": ["test/model-call-access.test.ts"]
     },
     {
@@ -795,11 +924,13 @@
         "packages/topos-plugin-runtime/src/control-contract.ts"
       ],
       "workspace": "@topos/plugin-runtime",
+      "windowsTests": ["test/control-model-slots.test.ts", "test/control-contract.test.ts"],
       "tests": ["test/control-model-slots.test.ts", "test/control-contract.test.ts"]
     },
     {
       "sources": ["packages/topos-host/src/plugin-model-calls.ts"],
       "workspace": "@topos/host",
+      "windowsTests": ["test/plugin-model-calls.test.ts"],
       "tests": ["test/plugin-model-calls.test.ts"]
     },
     {
@@ -809,6 +940,13 @@
         "packages/topos-plugin-image-generation/src/edit-control.ts"
       ],
       "workspace": "@topos/plugin-image-generation",
+      "windowsTests": [
+        "test/edit.test.ts",
+        "test/plugin-entry.test.ts",
+        "test/wiring.test.ts",
+        "test/public-surface.test.ts",
+        "test/edit-control.test.ts"
+      ],
       "tests": [
         "test/edit.test.ts",
         "test/plugin-entry.test.ts",
@@ -820,11 +958,13 @@
     {
       "sources": ["packages/topos-plugin-browser-operation/src/"],
       "workspace": "@topos/plugin-browser-operation",
+      "windowsTests": ["test/session.test.ts", "test/control.test.ts"],
       "tests": ["test/session.test.ts", "test/control.test.ts"]
     },
     {
       "sources": ["packages/topos-plugin-local-input/src/"],
       "workspace": "@topos/plugin-local-input",
+      "windowsTests": ["test/control.test.ts"],
       "tests": ["test/control.test.ts"]
     },
     {
@@ -837,6 +977,13 @@
         "packages/topos-plugin-assistant-channels/src/engine-records.ts"
       ],
       "workspace": "@topos/plugin-assistant-channels",
+      "windowsTests": [
+        "test/durable-inbox.test.ts",
+        "test/channel-http.test.ts",
+        "test/strict-source-policy.test.ts",
+        "test/engine.test.ts",
+        "test/provider.test.ts"
+      ],
       "tests": [
         "test/durable-inbox.test.ts",
         "test/channel-http.test.ts",
@@ -848,21 +995,25 @@
     {
       "sources": ["packages/topos-assistant-channel-telegram/src/"],
       "workspace": "@topos/assistant-channel-telegram",
+      "windowsTests": ["test/adapter.test.ts"],
       "tests": ["test/adapter.test.ts"]
     },
     {
       "sources": ["packages/topos-assistant-channel-slack/src/"],
       "workspace": "@topos/assistant-channel-slack",
+      "windowsTests": ["test/adapter.test.ts"],
       "tests": ["test/adapter.test.ts"]
     },
     {
       "sources": ["packages/topos-assistant-channel-discord/src/"],
       "workspace": "@topos/assistant-channel-discord",
+      "windowsTests": ["test/adapter.test.ts"],
       "tests": ["test/adapter.test.ts"]
     },
     {
       "sources": ["packages/topos-assistant-channel-dingtalk/src/"],
       "workspace": "@topos/assistant-channel-dingtalk",
+      "windowsTests": ["test/adapter.test.ts"],
       "tests": ["test/adapter.test.ts"]
     },
     {
@@ -874,6 +1025,12 @@
         "packages/topos-app/src/app/composition/SettingsShell.tsx"
       ],
       "workspace": "@topos/app",
+      "windowsTests": [
+        "test/platform/desktop/window-lifecycle.test.ts",
+        "test/shared/ui/window-draft.test.tsx",
+        "test/platform/desktop/use-window-lifecycle.test.tsx",
+        "test/app/composition/settings-registration.test.tsx"
+      ],
       "tests": [
         "test/platform/desktop/window-lifecycle.test.ts",
         "test/shared/ui/window-draft.test.tsx",
@@ -889,11 +1046,17 @@
         "packages/topos-host/src/host-wiring.ts"
       ],
       "workspace": "@topos/host",
+      "windowsTests": [
+        "test/native/",
+        "test/restart-readiness.test.ts",
+        "test/preference-rpc.test.ts"
+      ],
       "tests": ["test/native/", "test/restart-readiness.test.ts", "test/preference-rpc.test.ts"]
     },
     {
       "sources": ["packages/topos-plugin-ui-api/src/surface-lifecycle.ts"],
       "workspace": "@topos/plugin-ui-api",
+      "windowsTests": ["test/surface-lifecycle.test.ts"],
       "tests": ["test/surface-lifecycle.test.ts"]
     },
     {
@@ -902,6 +1065,7 @@
         "packages/topos-plugin-node-api/src/node/supervisor.ts"
       ],
       "workspace": "@topos/plugin-node-api",
+      "windowsTests": ["test/node/supervisor.test.ts", "test/node/process-birth.test.ts"],
       "tests": ["test/node/supervisor.test.ts", "test/node/process-birth.test.ts"]
     }
   ],

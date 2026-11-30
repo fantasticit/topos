@@ -298,7 +298,7 @@ fn notice_body_of(status: &SessionStatus) -> String {
     .as_deref()
     .map(str::trim)
     .filter(|value| !value.is_empty())
-    .unwrap_or("打开小搭查看任务状态。")
+    .unwrap_or("打开梅莉查看任务状态。")
     .to_string()
 }
 

@@ -175,7 +175,7 @@ pub(super) async fn request_notification_permission() -> Result<NotificationPerm
     .map_err(|_| "系统没有及时返回通知授权结果。请稍后重试。".to_string())?
     .map_err(|error| format!("系统没有返回通知授权结果：{error}"))?
   {
-    return Err("系统无法处理通知授权请求。请在系统设置中检查小搭的通知权限。".into());
+    return Err("系统无法处理通知授权请求。请在系统设置中检查梅莉的通知权限。".into());
   }
   notification_permission().await
 }
@@ -291,8 +291,8 @@ mod tests {
   #[test]
   fn windows_启动命令为可执行路径加引号() {
     assert_eq!(
-      windows_command(std::path::Path::new(r"C:\Program Files\小搭\topos.exe")),
-      r#""C:\Program Files\小搭\topos.exe" --background"#,
+      windows_command(std::path::Path::new(r"C:\Program Files\梅莉\topos.exe")),
+      r#""C:\Program Files\梅莉\topos.exe" --background"#,
     );
   }
 
@@ -318,7 +318,7 @@ mod tests {
       "/workspace/target/debug/topos-desktop",
     )));
     assert!(is_packaged_macos_executable(std::path::Path::new(
-      "/Applications/小搭.app/Contents/MacOS/topos-desktop",
+      "/Applications/梅莉.app/Contents/MacOS/topos-desktop",
     )));
   }
 

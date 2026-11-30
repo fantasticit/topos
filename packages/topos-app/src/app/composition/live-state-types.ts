@@ -64,6 +64,8 @@ export interface LiveState {
   readonly queues: QueueSnapshots;
   /** 处在恢复空窗里的会话（S-APP-14）。 */
   readonly queueRestoring: QueueRestoring;
+  /** attach 收尾快照已交付；包含无消息的会话，不以行数推断就绪。 */
+  readonly readySessions: ReadonlySet<string>;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   /** 两阶段展示物化尚未恢复的会话；与某一行 transcript 分开存放。 */
   readonly materializationPendingSessions: ReadonlySet<string>;

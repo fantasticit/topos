@@ -43,7 +43,12 @@ export function fitsToolbarText(
     );
   }
   if (fit === 'icons') {
-    return !summonClipped && enough('model', minimumModelLabelWidth);
+    return (
+      !summonClipped &&
+      enough('workspace', 24) &&
+      enough('permission', 24) &&
+      enough('model', minimumModelLabelWidth)
+    );
   }
   return enough('model', minimumModelLabelWidth);
 }

@@ -6,12 +6,12 @@ export const AVATAR_PRESETS = [
   },
   {
     id: 'preset:xiaoda',
-    name: '小搭',
+    name: '梅莉',
     src: new URL('../../assets/xiaoda-avatar.png', import.meta.url).href,
   },
   {
     id: 'preset:xiaoda-dark',
-    name: '小搭 · 深色',
+    name: '梅莉 · 深色',
     src: new URL('../../assets/xiaoda-avatar-dark.png', import.meta.url).href,
   },
 ];

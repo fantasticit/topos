@@ -31,3 +31,40 @@ it('标签按 OR 过滤且活动/创建排序互不混用，原集合不被修�
   ).toEqual(['a']);
   expect(sessions.map((item) => item.sessionId)).toEqual(['a', 'b']);
 });
+
+it('通用固定会话在普通任务之后，活动更新不改变固定会话顺序', () => {
+  const make = (sessionId: string, createdAt: number, title?: string): UiSession => ({
+    sessionId,
+    workspaceId: 'w',
+    createdAt,
+    phase: 'idle',
+    pendingRequests: [],
+    ...(title ? { presentation: { pinned: true, title } } : {}),
+  });
+  const sessions = [
+    make('z', 4, '乙'),
+    make('normal', 1),
+    make('a2', 3, '甲'),
+    make('a1', 2, '甲'),
+  ];
+  const view: TaskViewPreference = {
+    style: 'list',
+    sortBy: 'activity',
+    groupBy: 'workspace',
+    fields: [],
+    filters: { tagIds: [] },
+  };
+  for (const activityAt of [0, 100]) {
+    const facts = sessions.map((s, i) => ({
+      ref: { workspaceId: 'w', sessionId: s.sessionId },
+      tagIds: [],
+      activityAt: s.sessionId === 'normal' ? activityAt : 99 - i,
+    }));
+    expect(taskViewSessions(sessions, view, facts).map((s) => s.sessionId)).toEqual([
+      'normal',
+      'a1',
+      'a2',
+      'z',
+    ]);
+  }
+});

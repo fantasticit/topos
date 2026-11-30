@@ -1,0 +1,250 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts (14 tests | 9 failed) 5ms
+   × 仅剥离与候选版本重复的首条独立版本标记：版本 0.0.9 2ms
+     → expected '版本 0.0.9\n\n## 安装包\r\n- **macOS** `ap…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+   × 仅剥离与候选版本重复的首条独立版本标记：# 版本 0.0.9 0ms
+     → expected '# 版本 0.0.9\n\n## 安装包\r\n- **macOS** `…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+   × 仅剥离与候选版本重复的首条独立版本标记：## v0.0.9 0ms
+     → expected '## v0.0.9\n\n## 安装包\r\n- **macOS** `a…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+   × 仅剥离与候选版本重复的首条独立版本标记：**版本 0.0.9** 0ms
+     → expected '**版本 0.0.9**\n\n## 安装包\r\n- **macOS**…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+   × 只去除首个独立版本标记，其余 Markdown 与换行原样保留：版本 0.0.9 0ms
+     → expected '\r\n版本 0.0.9\r\n\r\n## 更新\r\n\r\n- `x…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+   × 只去除首个独立版本标记，其余 Markdown 与换行原样保留：# 版本 0.0.9 0ms
+     → expected '\r\n# 版本 0.0.9\r\n\r\n## 更新\r\n\r\n- …' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+   × 只去除首个独立版本标记，其余 Markdown 与换行原样保留：## v0.0.9 0ms
+     → expected '\r\n## v0.0.9\r\n\r\n## 更新\r\n\r\n- `…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+   × 只去除首个独立版本标记，其余 Markdown 与换行原样保留：**版本 0.0.9** 0ms
+     → expected '\r\n**版本 0.0.9**\r\n\r\n## 更新\r\n\r\n…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+   × 只去除首个独立版本标记，其余 Markdown 与换行原样保留：__0.0.9__ 0ms
+     → expected '\r\n__0.0.9__\r\n\r\n## 更新\r\n\r\n- `…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：版本 0.0.9
+AssertionError: expected '版本 0.0.9\n\n## 安装包\r\n- **macOS** `ap…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+
+- Expected
++ Received
+
+-
++ 版本 0.0.9
+
+  ## 安装包
+  - **macOS** `app.dmg`
+
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:8:53
+      6|   (line) => {
+      7|     const rest = '\n\n## 安装包\r\n- **macOS** `app.dmg`\n';
+      8|     expect(releaseNotes(`${line}${rest}`, '0.0.9')).toBe(rest);
+       |                                                     ^
+      9|   },
+     10| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：# 版本 0.0.9
+AssertionError: expected '# 版本 0.0.9\n\n## 安装包\r\n- **macOS** `…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+
+- Expected
++ Received
+
+-
++ # 版本 0.0.9
+
+  ## 安装包
+  - **macOS** `app.dmg`
+
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:8:53
+      6|   (line) => {
+      7|     const rest = '\n\n## 安装包\r\n- **macOS** `app.dmg`\n';
+      8|     expect(releaseNotes(`${line}${rest}`, '0.0.9')).toBe(rest);
+       |                                                     ^
+      9|   },
+     10| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：## v0.0.9
+AssertionError: expected '## v0.0.9\n\n## 安装包\r\n- **macOS** `a…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+
+- Expected
++ Received
+
+-
++ ## v0.0.9
+
+  ## 安装包
+  - **macOS** `app.dmg`
+
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:8:53
+      6|   (line) => {
+      7|     const rest = '\n\n## 安装包\r\n- **macOS** `app.dmg`\n';
+      8|     expect(releaseNotes(`${line}${rest}`, '0.0.9')).toBe(rest);
+       |                                                     ^
+      9|   },
+     10| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：**版本 0.0.9**
+AssertionError: expected '**版本 0.0.9**\n\n## 安装包\r\n- **macOS**…' to be '\n\n## 安装包\r\n- **macOS** `app.dmg`\n' // Object.is equality
+
+- Expected
++ Received
+
+-
++ **版本 0.0.9**
+
+  ## 安装包
+  - **macOS** `app.dmg`
+
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:8:53
+      6|   (line) => {
+      7|     const rest = '\n\n## 安装包\r\n- **macOS** `app.dmg`\n';
+      8|     expect(releaseNotes(`${line}${rest}`, '0.0.9')).toBe(rest);
+       |                                                     ^
+      9|   },
+     10| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 只去除首个独立版本标记，其余 Markdown 与换行原样保留：版本 0.0.9
+AssertionError: expected '\r\n版本 0.0.9\r\n\r\n## 更新\r\n\r\n- `x…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+- Expected
++ Received
+
+  
+- 
++ 版本 0.0.9
+  
+  ## 更新
+  
+  - `x`
+  版本 0.0.9
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:21:57
+     19|   (line) => {
+     20|     const tail = '\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 0.0.9';
+     21|     expect(releaseNotes(`\r\n${line}${tail}`, '0.0.9')).toBe(`\r\n${ta…
+       |                                                         ^
+     22|   },
+     23| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 只去除首个独立版本标记，其余 Markdown 与换行原样保留：# 版本 0.0.9
+AssertionError: expected '\r\n# 版本 0.0.9\r\n\r\n## 更新\r\n\r\n- …' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+- Expected
++ Received
+
+  
+- 
++ # 版本 0.0.9
+  
+  ## 更新
+  
+  - `x`
+  版本 0.0.9
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:21:57
+     19|   (line) => {
+     20|     const tail = '\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 0.0.9';
+     21|     expect(releaseNotes(`\r\n${line}${tail}`, '0.0.9')).toBe(`\r\n${ta…
+       |                                                         ^
+     22|   },
+     23| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 只去除首个独立版本标记，其余 Markdown 与换行原样保留：## v0.0.9
+AssertionError: expected '\r\n## v0.0.9\r\n\r\n## 更新\r\n\r\n- `…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+- Expected
++ Received
+
+  
+- 
++ ## v0.0.9
+  
+  ## 更新
+  
+  - `x`
+  版本 0.0.9
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:21:57
+     19|   (line) => {
+     20|     const tail = '\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 0.0.9';
+     21|     expect(releaseNotes(`\r\n${line}${tail}`, '0.0.9')).toBe(`\r\n${ta…
+       |                                                         ^
+     22|   },
+     23| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 只去除首个独立版本标记，其余 Markdown 与换行原样保留：**版本 0.0.9**
+AssertionError: expected '\r\n**版本 0.0.9**\r\n\r\n## 更新\r\n\r\n…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+- Expected
++ Received
+
+  
+- 
++ **版本 0.0.9**
+  
+  ## 更新
+  
+  - `x`
+  版本 0.0.9
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:21:57
+     19|   (line) => {
+     20|     const tail = '\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 0.0.9';
+     21|     expect(releaseNotes(`\r\n${line}${tail}`, '0.0.9')).toBe(`\r\n${ta…
+       |                                                         ^
+     22|   },
+     23| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 只去除首个独立版本标记，其余 Markdown 与换行原样保留：__0.0.9__
+AssertionError: expected '\r\n__0.0.9__\r\n\r\n## 更新\r\n\r\n- `…' to be '\r\n\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 …' // Object.is equality
+
+- Expected
++ Received
+
+  
+- 
++ __0.0.9__
+  
+  ## 更新
+  
+  - `x`
+  版本 0.0.9
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts:21:57
+     19|   (line) => {
+     20|     const tail = '\r\n\r\n## 更新\r\n\r\n- `x`\r\n版本 0.0.9';
+     21|     expect(releaseNotes(`\r\n${line}${tail}`, '0.0.9')).toBe(`\r\n${ta…
+       |                                                         ^
+     22|   },
+     23| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 5 passed (14)
+   Start at  05:36:54
+   Duration  312ms (transform 20ms, setup 54ms, collect 6ms, tests 5ms, environment 141ms, prepare 28ms)
+
+undefined
+/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/model/release-notes.test.ts

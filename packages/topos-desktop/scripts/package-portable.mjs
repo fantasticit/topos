@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm, stat, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,8 @@ import {
   WINDOWS_RELEASE_BUILD_RECIPE,
   WINDOWS_X64_TRIPLE,
 } from './portable-package.mjs';
+
+import { BINARY_CONFIG, WINDOWS_EXECUTABLE } from './product-name.mjs';
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(desktopRoot, '..', '..');
@@ -211,15 +213,22 @@ function gitCommonDirectory() {
   return path.resolve(repoRoot, common);
 }
 
-async function rebuildRelease(paths, cargoTarget) {
+export async function rebuildRelease(paths, cargoTarget, build = run) {
   process.stdout.write('[package-portable] 重建 Windows x64 Release\n');
+  await mkdir(path.join(paths.desktopRoot, '.build-stamps'), { recursive: true });
+  await writeFile(
+    path.join(paths.desktopRoot, '.build-stamps/product-name.conf.json'),
+    BINARY_CONFIG,
+  );
   await rm(paths.binaries, { recursive: true, force: true });
   const previousTriple = process.env.TOPOS_TARGET_TRIPLE;
   const previousCargoTarget = process.env.CARGO_TARGET_DIR;
   process.env.TOPOS_TARGET_TRIPLE = WINDOWS_X64_TRIPLE;
   process.env.CARGO_TARGET_DIR = cargoTarget;
   try {
-    run(WINDOWS_RELEASE_BUILD_RECIPE.command, WINDOWS_RELEASE_BUILD_RECIPE.args);
+    build(WINDOWS_RELEASE_BUILD_RECIPE.command, WINDOWS_RELEASE_BUILD_RECIPE.args, {
+      cwd: paths.desktopRoot,
+    });
   } finally {
     if (previousTriple === undefined) {
       delete process.env.TOPOS_TARGET_TRIPLE;
@@ -234,7 +243,7 @@ async function rebuildRelease(paths, cargoTarget) {
   }
   return {
     ...paths,
-    mainExecutable: path.join(cargoTarget, WINDOWS_X64_TRIPLE, 'release', 'topos-desktop.exe'),
+    mainExecutable: path.join(cargoTarget, WINDOWS_X64_TRIPLE, 'release', WINDOWS_EXECUTABLE),
   };
 }
 
@@ -295,7 +304,7 @@ function packagingPaths(paths, release) {
 function requiredArchiveEntries(folderName) {
   const root = folderName.replaceAll('\\', '/');
   return [
-    `${root}/小搭.exe`,
+    `${root}/${WINDOWS_EXECUTABLE}`,
     `${root}/topos-host.exe`,
     `${root}/sidecar/bin/topos-host.mjs`,
     `${root}/sidecar/sidecar.json`,
@@ -305,12 +314,12 @@ function requiredArchiveEntries(folderName) {
   ];
 }
 
-async function expectedArchiveEntries(paths) {
+export async function expectedArchiveEntries(paths) {
   const root = paths.folderName.replaceAll('\\', '/');
   const sidecarFiles = await relativeFilePaths(paths.sidecar);
   const pluginFiles = await relativeFilePaths(paths.pluginCatalog);
   return [
-    `${root}/小搭.exe`,
+    `${root}/${WINDOWS_EXECUTABLE}`,
     `${root}/topos-host.exe`,
     `${root}/使用说明.txt`,
     ...sidecarFiles.map((relative) => `${root}/sidecar/${relative}`),
@@ -343,7 +352,7 @@ async function assertSameFile(expected, actual, label) {
   }
 }
 
-async function validateArchive(archive, paths, staged, expectedEntries) {
+export async function validateArchive(archive, paths, staged, expectedEntries) {
   await assertArchiveEntries(archive, expectedEntries);
   run('tar.exe', ['-xOf', archive], { discardOutput: true });
   const verifyRoot = await mkdtemp(path.join(paths.outputRoot, '.verify-'));
@@ -353,7 +362,7 @@ async function validateArchive(archive, paths, staged, expectedEntries) {
     await validatePortableTree(extracted);
     await Promise.all([
       assertPeX64File(
-        path.join(extracted, '小搭.exe'),
+        path.join(extracted, WINDOWS_EXECUTABLE),
         { dll: false, subsystem: 'gui' },
         'ZIP 中的桌面主程序',
       ),
@@ -370,7 +379,11 @@ async function validateArchive(archive, paths, staged, expectedEntries) {
         { dll: true },
         'ZIP 中的 koffi 原生模块',
       ),
-      assertSameFile(path.join(staged, '小搭.exe'), path.join(extracted, '小搭.exe'), '桌面主程序'),
+      assertSameFile(
+        path.join(staged, WINDOWS_EXECUTABLE),
+        path.join(extracted, WINDOWS_EXECUTABLE),
+        '桌面主程序',
+      ),
       assertSameFile(
         path.join(staged, 'topos-host.exe'),
         path.join(extracted, 'topos-host.exe'),

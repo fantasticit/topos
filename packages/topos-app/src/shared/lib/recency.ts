@@ -1,3 +1,4 @@
+import { fixedSessionOrder } from './fixed-session-order.js';
 /**
  * **侧栏任务列表的顺序：最近创建的在最前。**
  *
@@ -28,8 +29,9 @@ export function byRecency<
 >(sessions: readonly T[]): readonly T[] {
   // 先反转：没有任何时刻可用时，这一步的结果就是最终结果（与从前逐字一致）。
   return [...sessions].reverse().sort((left, right) => {
-    if (Boolean(left.presentation?.pinned) !== Boolean(right.presentation?.pinned)) {
-      return left.presentation?.pinned ? -1 : 1;
+    const fixed = fixedSessionOrder(left, right);
+    if (fixed !== 0 || left.presentation?.pinned) {
+      return fixed;
     }
     if (left.createdAt === right.createdAt) {
       return 0;

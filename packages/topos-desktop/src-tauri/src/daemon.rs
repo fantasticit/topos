@@ -338,7 +338,7 @@ const HOST_PROGRAM: &str = "topos-host";
  *
  * Windows 只拿映像名：命令行要经 WMI 或 PowerShell，一次一秒上下，而这条判定在启动路径上。
  *
- * Unix 上 `ps` **清空环境、只给 UTF-8 的 locale**：macOS 打包应用装在 `/Applications/小搭.app`，
+ * Unix 上 `ps` **清空环境、只给 UTF-8 的 locale**：macOS 打包应用装在 `/Applications/梅莉.app`，
  * 从 Finder / Dock 启动时环境里没有 `LANG`，`ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的
  * 入口路径永远对不上。清空环境让结果不随壳是怎么被启动的而变；用绝对路径是因为环境里不再有 `PATH`。
  * locale 取 {@link IDENTITY_LOCALE}：所选的那个不存在时 `ps` 会悄悄退回 C、照样转义。
@@ -1153,8 +1153,8 @@ pub(crate) mod tests {
 
   #[test]
   fn 身份判定_有入口就认入口路径_没有入口就认宿主的名字() {
-    let entry = Path::new("/Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs");
-    let bundled = "/Applications/小搭.app/Contents/MacOS/topos-host /Applications/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+    let entry = Path::new("/Applications/梅莉.app/Contents/Resources/sidecar/bin/topos-host.mjs");
+    let bundled = "/Applications/梅莉.app/Contents/MacOS/topos-host /Applications/梅莉.app/Contents/Resources/sidecar/bin/topos-host.mjs";
 
     assert!(command_identifies_daemon(bundled, Some(entry)));
     assert!(!command_identifies_daemon("/usr/sbin/cupsd -l", Some(entry)));
@@ -1196,7 +1196,7 @@ pub(crate) mod tests {
   /**
    * **命令行里有中文路径时，身份照样认得出——在没有 locale 的环境里也一样。**
    *
-   * macOS 打包应用装在 `/Applications/小搭.app`。从 Finder / Dock 启动时环境里没有 `LANG`，
+   * macOS 打包应用装在 `/Applications/梅莉.app`。从 Finder / Dock 启动时环境里没有 `LANG`，
    * 这时 `ps` 会把非 ASCII 字节转义成 `M-eM-0…`，与记录里的入口路径永远对不上。终端里跑用例时
    * 通常有 `LANG=en_US.UTF-8`，`ps` 本来就原样输出——所以断言放在子进程里，由这条父用例去掉
    * `LANG` / `LC_*` 之后起它，模拟 Finder 启动的环境；否则把实现还原成修复前，这条照样是绿的。
@@ -1252,18 +1252,18 @@ pub(crate) mod tests {
   #[test]
   #[ignore = "由「无_locale_的环境里中文路径的身份认得出入口」在去掉 locale 的子进程里起"]
   fn 子进程里无_locale_读中文路径的身份() {
-    let entry = "/tmp/小搭.app/Contents/Resources/sidecar/bin/topos-host.mjs";
+    let entry = "/tmp/梅莉.app/Contents/Resources/sidecar/bin/topos-host.mjs";
     let pid = spawn_orphan(&format!(
       "sh -c 'sleep 60; :' '{entry}' </dev/null >/dev/null 2>&1 & echo $!"
     ));
 
     // 替身刚 fork、还没 exec 完时 `ps` 只读得到 `(sh)`：轮询到命令行可读为止（有上限）。
     // 修复前的实现永远读不出中文，到上限照样失败，区分力不受影响。
-    let identity = identity_when(pid, |identity| identity.contains("小搭.app"));
+    let identity = identity_when(pid, |identity| identity.contains("梅莉.app"));
     let _ = terminate(pid);
 
     let identity = identity.expect("读得到替身的身份");
-    assert!(identity.contains("小搭.app"), "身份是 {identity}");
+    assert!(identity.contains("梅莉.app"), "身份是 {identity}");
     assert!(command_identifies_daemon(&identity, Some(Path::new(entry))));
   }
 

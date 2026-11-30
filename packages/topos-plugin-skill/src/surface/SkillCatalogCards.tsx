@@ -19,7 +19,7 @@ export function SkillCatalogCards(props: {
   }
   return (
     <section className="skill-hub-catalog">
-      {props.publicCatalog ? <h3>随附和已导入</h3> : null}
+      {props.publicCatalog ? <h3>随附与已导入</h3> : null}
       <div className="skill-hub-grid">
         {props.items.map((item) => (
           <SkillResourceCard
@@ -47,7 +47,9 @@ export function SkillCatalogCards(props: {
 
 function sourceLabel(item: LibraryItem) {
   if (item.resource.kind === 'catalog') {
-    return item.source?.catalogTitle ?? '公开目录';
+    return item.source?.catalogId === 'topos-builtin'
+      ? '随附'
+      : (item.source?.catalogTitle ?? '已导入');
   }
   return { builtin: '随附', user: '全局', workspace: '工作区' }[item.resource.origin];
 }

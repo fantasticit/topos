@@ -330,7 +330,7 @@
 }
 
 .toolbar:is([data-toolbar-fit='icons'], [data-toolbar-fit='tight'], [data-toolbar-fit='wrapped'])
-  :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking])
+  [data-composer-thinking]
   > span {
   position: absolute;
   width: 1px;
@@ -449,4 +449,18 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+.toolbar :is([data-workspace-pick], [data-permission-pick]) > span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  white-space: nowrap;
+}
+.toolbar [data-workspace-pick] > span {
+  max-width: 8ch;
+}
+.toolbar [data-permission-pick] > span {
+  flex: none;
 }

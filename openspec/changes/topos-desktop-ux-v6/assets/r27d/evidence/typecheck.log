@@ -1,0 +1,4 @@
+
+> @topos/app@0.0.1 typecheck /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> tsc --noEmit
+
