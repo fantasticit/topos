@@ -106,7 +106,7 @@ main[data-appearance-theme-context] section h2 {
   position: relative;
   display: block;
   padding: 2px;
-  border: 2px solid transparent;
+  border: 1px solid var(--surface-border);
   border-radius: 12px;
 }
 .scheme-option[data-active='true'] .scheme-preview-frame {
@@ -569,7 +569,7 @@ main[data-appearance-theme-context] [data-settings-section='scheme'] [data-densi
 }
 
 main[data-appearance-theme-context] [data-density]:has(.scheme-grid) {
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 24px;
 }
 main[data-appearance-theme-context] [data-density]:has(.scheme-grid) > div:first-child {

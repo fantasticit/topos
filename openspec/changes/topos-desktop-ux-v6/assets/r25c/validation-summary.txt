@@ -1,0 +1,121 @@
+R25c 验证回执（2026-11-29，本轮未提交）
+
+全部现存受影响包：
+topos-app
+topos-assistant-channel-dingtalk
+topos-assistant-channel-discord
+topos-assistant-channel-slack
+topos-assistant-channel-telegram
+topos-connector-feishu
+topos-connector-github
+topos-connector-notion
+topos-host
+topos-plugin-acceptance
+topos-plugin-app-theme
+topos-plugin-automation
+topos-plugin-code-intelligence
+topos-plugin-companions
+topos-plugin-contract
+topos-plugin-development
+topos-plugin-document-render
+topos-plugin-external-agent
+topos-plugin-local-inference
+topos-plugin-mcp
+topos-plugin-node-api
+topos-plugin-skill
+topos-ui
+
+命令：pnpm -r --workspace-concurrency=4 --no-bail [上述包的 --filter] run test/typecheck/lint
+首次全包测试使用 SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk；未跳过用例或改守卫。
+全包测试起始覆盖 21 包；后续新增 Feishu 与本机模型插件另跑完整包测试，总计 23 包。
+
+r25c-all-test.log
+packages/topos-plugin-contract test:  Test Files  30 passed (30)
+packages/topos-plugin-contract test:       Tests  290 passed (290)
+packages/topos-ui test:  Test Files  9 passed (9)
+packages/topos-ui test:       Tests  26 passed (26)
+packages/topos-plugin-node-api test:  Test Files  18 passed (18)
+packages/topos-plugin-node-api test:       Tests  84 passed (84)
+packages/topos-app test:  Test Files  2 failed | 151 passed (153)
+packages/topos-app test:       Tests  2 failed | 560 passed (562)
+packages/topos-assistant-channel-slack test:  Test Files  2 passed (2)
+packages/topos-assistant-channel-slack test:       Tests  2 passed (2)
+.../topos-assistant-channel-dingtalk test:  Test Files  2 passed (2)
+.../topos-assistant-channel-dingtalk test:       Tests  2 passed (2)
+.../topos-assistant-channel-telegram test:  Test Files  2 passed (2)
+.../topos-assistant-channel-telegram test:       Tests  3 passed (3)
+packages/topos-assistant-channel-discord test:  Test Files  2 passed (2)
+packages/topos-assistant-channel-discord test:       Tests  2 passed (2)
+packages/topos-plugin-app-theme test:  Test Files  27 passed (27)
+packages/topos-plugin-app-theme test:       Tests  171 passed (171)
+packages/topos-plugin-code-intelligence test:  Test Files  4 passed (4)
+packages/topos-plugin-code-intelligence test:       Tests  4 passed (4)
+packages/topos-plugin-companions test:  Test Files  14 passed (14)
+packages/topos-plugin-companions test:       Tests  58 passed (58)
+packages/topos-plugin-development test:  Test Files  6 passed (6)
+packages/topos-plugin-development test:       Tests  10 passed (10)
+packages/topos-plugin-automation test:  Test Files  1 failed | 41 passed (42)
+packages/topos-plugin-automation test:       Tests  1 failed | 484 passed (485)
+packages/topos-plugin-document-render test:  Test Files  6 passed (6)
+packages/topos-plugin-document-render test:       Tests  27 passed (27)
+packages/topos-plugin-mcp test:  Test Files  19 passed (19)
+packages/topos-plugin-mcp test:       Tests  99 passed (99)
+packages/topos-plugin-skill test:  Test Files  1 failed | 60 passed (61)
+packages/topos-plugin-skill test:       Tests  2 failed | 386 passed (388)
+packages/topos-plugin-external-agent test:  Test Files  3 failed | 114 passed | 1 skipped (118)
+packages/topos-plugin-external-agent test:       Tests  3 failed | 597 passed | 3 skipped (603)
+packages/topos-host test:  Test Files  119 failed | 155 passed (274)
+packages/topos-host test:       Tests  662 failed | 684 passed (1346)
+packages/topos-connector-notion test:  Test Files  2 passed (2)
+packages/topos-connector-notion test:       Tests  3 passed (3)
+packages/topos-connector-github test:  Test Files  3 passed (3)
+packages/topos-connector-github test:       Tests  7 passed (7)
+packages/topos-plugin-acceptance test:  Test Files  90 failed | 109 passed (199)
+packages/topos-plugin-acceptance test:       Tests  286 failed | 518 passed | 2 skipped (806)
+Summary: 6 fails, 15 passes
+
+r25c-owner-test.log
+packages/topos-plugin-local-inference test:  Test Files  4 passed (4)
+packages/topos-plugin-local-inference test:       Tests  7 passed (7)
+packages/topos-connector-feishu test:  Test Files  9 passed (9)
+packages/topos-connector-feishu test:       Tests  24 passed (24)
+packages/topos-plugin-automation test:  Test Files  42 passed (42)
+packages/topos-plugin-automation test:       Tests  485 passed (485)
+packages/topos-plugin-skill test:  Test Files  61 passed (61)
+packages/topos-plugin-skill test:       Tests  388 passed (388)
+
+r25c-manifest-test-final.log
+.../topos-assistant-channel-dingtalk test:  Test Files  2 passed (2)
+.../topos-assistant-channel-dingtalk test:       Tests  2 passed (2)
+packages/topos-plugin-mcp test:  Test Files  19 passed (19)
+packages/topos-plugin-mcp test:       Tests  99 passed (99)
+
+r25c-composer-test-final.log
+packages/topos-ui test:  Test Files  9 passed (9)
+packages/topos-ui test:       Tests  26 passed (26)
+packages/topos-app test:  Test Files  153 passed (153)
+packages/topos-app test:       Tests  562 passed (562)
+
+r25c-skill-test-final.log
+ Test Files  61 passed (61)
+      Tests  388 passed (388)
+
+r25c-external-test-final.log
+ Test Files  2 failed | 115 passed | 1 skipped (118)
+      Tests  2 failed | 598 passed | 3 skipped (603)
+
+最终状态：20 包通过，3 包未通过（host、plugin-acceptance、plugin-external-agent）。
+host 662 失败 / 684 通过；plugin-acceptance 286 失败 / 518 通过 / 2 跳过；external-agent 2 失败 / 598 通过 / 3 跳过。
+外部执行服务最终 2 个失败均为 listen EPERM；host/acceptance 主导失败为端口锁与浏览器进程权限拒绝，未逐条证明全部级联失败仅由环境引起。
+23 包 typecheck、lint 均通过（delivery 全包日志；后续改动的 app/ui/skill 再跑 wire 日志通过）。
+表面扫描：223 个 CSS 文件，0 违规。git diff --check 无输出，退出码 0。
+Sumi delta：PASS check#r20261130051942265-082200；交付前另复跑，见 validation-sumi.txt。
+浏览器测量：插件按钮→Tab 28px；返回→标题36px；插件顶栏控件32px；设置导航全部203px且诊断仅单项选中；头像/输入框左缘310.875px；对话工具控件32px。
+减少透明度：亮色输入表面由 rgba(255,255,255,.55) 回退实色卡片；暗色输入表面为与卡片同源的 rgba(0,0,0,.28)。
+现有后台插件目录是旧快照，新的 manifest 文案和 surface 需新宿主复核。浏览器图和资源夹具不是原生桌面窗口，仍缺原生亮暗/窄窗证据。
+
+最终浏览器模型按钮：亮色背景/边框均透明，字色 rgba(0,0,0,.68)，图标2枚，高32px。
+hover 前后模型按钮矩形均 x=928.125,y=751,width=198,height=32，未发生尺寸或位移变化。
+消息通道的最终前景遮罩未重拍；已移除不再代表当前资产的中间 PNG，不将旧图作为新图验收。
+
+最终冻结输入复跑：PASS check#r20261130052526238-23347d，tier=delta，退出码0；输出保存在 validation-sumi.txt。

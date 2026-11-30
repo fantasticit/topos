@@ -66,18 +66,25 @@ export function WallpaperVisibility(props: {
     scheme === 'dark'
       ? (props.value.composition.darkVisibility ?? props.value.composition.visibility)
       : props.value.composition.visibility;
+  const selected = props.value.selectedId !== null;
+  const effective = selected ? Math.min(draft ?? stored, limit) : 0;
   return (
     <SettingsRow
       title="壁纸可见度"
-      description={stored > limit ? '为保证文字清晰，已调整至当前可用范围。' : undefined}
+      description={
+        <span className="wallpaper-visibility-note" aria-hidden={!selected || stored <= limit}>
+          为保证文字清晰，已调整至当前可用范围。
+        </span>
+      }
     >
       <div className="wallpaper-visibility">
         <Slider
           aria-label="壁纸可见度"
+          disabled={!selected}
           min={0}
           max={100}
           tooltip={{ open: false }}
-          value={Math.min(draft ?? stored, limit)}
+          value={effective}
           onChange={(value) => {
             interaction.revision++;
             interaction.pending = Math.min(value, limit);
@@ -108,7 +115,7 @@ export function WallpaperVisibility(props: {
               .catch(() => undefined);
           }}
         />
-        <output>{Math.min(draft ?? stored, limit)}%</output>
+        <output>{effective}%</output>
       </div>
     </SettingsRow>
   );

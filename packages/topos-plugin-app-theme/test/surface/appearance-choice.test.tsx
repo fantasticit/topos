@@ -37,10 +37,10 @@ afterEach(async () => {
 });
 
 it('方向键选择壁纸经真实控制端口保存，选中语义同步更新', async () => {
-  let selectedId = 'bundled:first';
-  const callControl = vi.fn(async (method: string, params?: { id?: string }) => {
+  let selectedId: string | null = 'bundled:first';
+  const callControl = vi.fn(async (method: string, params?: { id?: string | null }) => {
     if (method === 'theme.media.select') {
-      selectedId = params?.id ?? '';
+      selectedId = params?.id ?? null;
       return undefined;
     }
     if (method === 'theme.media.list') {
@@ -94,6 +94,11 @@ it('方向键选择壁纸经真实控制端口保存，选中语义同步更新'
   expect(updated[1]?.getAttribute('aria-pressed')).toBe('false');
   expect(updated[2]?.getAttribute('aria-pressed')).toBe('true');
   expect(document.activeElement).toBe(updated[2]);
+  await act(async () => updated[0]!.click());
+  const inactive = container.querySelector<HTMLElement>('[role="slider"]');
+  expect(inactive?.getAttribute('aria-disabled')).toBe('true');
+  expect(inactive?.getAttribute('aria-valuenow')).toBe('0');
+  expect(callControl).toHaveBeenCalledWith('theme.media.select', { id: null });
 });
 
 it('显示模式方向键选择更新偏好，始终只有一项处于选中状态', async () => {

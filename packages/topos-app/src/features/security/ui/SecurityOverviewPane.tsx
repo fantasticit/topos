@@ -125,7 +125,9 @@ export function SecurityOverviewPane(props: {
       <section className={styles.card}>
         <header className={styles.cardHeader}>
           <strong>最近阻止事件</strong>
-          <Tag>{props.overview.recentBlocked.length}</Tag>
+          {props.overview.recentBlocked.length > 0 ? (
+            <Tag>{props.overview.recentBlocked.length}</Tag>
+          ) : null}
         </header>
         {props.overview.recentBlocked.length === 0 ? (
           <p>最近没有被审批策略阻止的操作。</p>

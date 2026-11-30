@@ -189,7 +189,7 @@ export interface PluginSurfaceDeclaration {
   readonly settingsEntry?: string | undefined;
   /**
    * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
-   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行；`header` 会话顶部状态条。
+   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
    */
   readonly composerPlacement?: PluginComposerPlacement | undefined;
   /**
@@ -201,7 +201,7 @@ export interface PluginSurfaceDeclaration {
   readonly composerTrigger?: 'status' | 'menu' | undefined;
 }
 
-export type PluginComposerPlacement = 'above' | 'top' | 'bottom' | 'header';
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
 export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */

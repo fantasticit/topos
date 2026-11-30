@@ -110,7 +110,7 @@
     "capability": {
       "key": "code-intelligence-capability",
       "title": "代码智能",
-      "description": "启用 TypeScript 语言服务，查询文件指定位置的类型信息",
+      "description": "在代码中查找定义和类型信息。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

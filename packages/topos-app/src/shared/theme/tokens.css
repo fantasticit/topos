@@ -1070,7 +1070,7 @@ html[data-bg-image='on']::after {
   --fs-navigation: 1rem;
   --fs-catalog-title: 2rem;
   --space-settings-header: 24px;
-  --space-settings-section: 36px;
+  --space-settings-section: 40px;
   --space-settings-group: 14px;
   --control-h-regular: 36px;
   --input-h-small: 32px;

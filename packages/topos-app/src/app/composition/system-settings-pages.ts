@@ -9,7 +9,7 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'usage',
     title: '使用情况',
-    description: '核对本机保留记录的 Token 用量',
+    description: '查看本机保留记录中的模型使用量',
     group: 'model',
     order: 15,
     keywords: ['统计', '缓存', '使用概览', '用量', '用量历史', 'profile', 'usage-history'],

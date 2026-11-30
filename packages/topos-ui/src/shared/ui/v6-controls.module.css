@@ -33,7 +33,7 @@
   flex-direction: column;
   gap: 12px;
   margin: 0;
-  padding-block-start: 32px;
+  padding-block-start: var(--space-settings-section, 40px);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;

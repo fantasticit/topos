@@ -94,7 +94,7 @@
   z-index: 0;
   padding: 14px var(--conversation-body-inset) 6px;
   /* 边界由这一圈画，折射带里不再含描边——否则与外投影之间夹出第二条边。 */
-  border: 1px solid var(--material-edge);
+  border: 1px solid var(--surface-border);
   border-radius: var(--composer-radius);
   background: transparent;
   box-shadow: var(--composer-shadow);
@@ -434,4 +434,19 @@
 
 .toolbarRight :global([data-composer-addon-progress='true']) {
   order: 1;
+}
+
+.body::before {
+  -webkit-backdrop-filter: var(--composer-filter, none);
+  backdrop-filter: var(--composer-filter, none);
+}
+:global(html[data-reduced-transparency]) .body::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .body::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

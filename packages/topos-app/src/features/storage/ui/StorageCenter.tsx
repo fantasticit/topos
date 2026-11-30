@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { useState } from 'react';
 import { Progress } from 'antd';
-import { RotateCcw as ArrowsClockwise } from 'lucide-react';
+import { RefreshCw as ArrowsClockwise } from 'lucide-react';
 import { ActionButton, SettingsGroup, SettingsRow, Switch, TextField } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { formatBytes, type StoragePort, type StoragePreferences } from '../model/types.js';

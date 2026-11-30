@@ -277,8 +277,8 @@ function UsageSummary({ data }: { data: UsagePage }) {
           </div>
         ))}
       </div>
-      <section className={styles.chartPanel} aria-label="Token 分布">
-        <h3>Token 分布</h3>
+      <section className={styles.chartPanel} aria-label="用量分布">
+        <h3>用量分布</h3>
         {has ? (
           <div className={styles.tokenBars}>
             {metrics.map(([label, value]) => (

@@ -157,11 +157,14 @@ it.each(['user', 'workspace'] as const)(
       const read = await call<{ body: string }>('skill.read', { workspaceId: 'w1', name: 'guide' });
       expect(read.body).toBe(body);
       dialog = await open();
-      const remove = await within(dialog).findByRole('button', { name: '已安装 · 卸载' });
+      const remove = await within(dialog).findByRole('button', { name: '卸载' });
       await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
       fireEvent.click(remove);
       // 抽屉保留取消入口；通过确认框独有的卸载操作完成二次确认。
-      fireEvent.click(await screen.findByRole('button', { name: '卸载' }));
+      await waitFor(() => expect(document.querySelector('.ant-modal')).not.toBeNull());
+      const confirmation = document.querySelector('.ant-modal') as HTMLElement;
+      expect((await locals()).items).toHaveLength(1);
+      fireEvent.click(within(confirmation).getByRole('button', { name: '卸载' }));
       await waitFor(async () => expect((await locals()).items).toHaveLength(0));
     } finally {
       view.unmount();

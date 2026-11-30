@@ -1,14 +1,14 @@
 {
   "name": "@topos/assistant-channel-discord",
   "version": "0.0.1",
-  "description": "Discord 本机自配消息渠道",
+  "description": "Discord 本机自配消息通道",
   "toposPlugin": {
     "protocol": "1.9",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
-      "title": "Discord 消息渠道",
+      "title": "Discord 消息通道",
       "description": "通过本机管理的连接接收请求与投递回复。",
       "defaultEnabled": false,
       "dependencies": [

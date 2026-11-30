@@ -199,3 +199,19 @@
 .wallpaper-visibility .ant-slider-rail {
   background: var(--surface-border);
 }
+
+.wallpaper-visibility output {
+  width: 4ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 隐藏内容仍参与换行计算，窄窗与异步取样切换保持相同高度。 */
+.wallpaper-visibility-note[aria-hidden='true'],
+.media-remove-action[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.media-blank {
+  border: 1px solid var(--surface-border);
+}

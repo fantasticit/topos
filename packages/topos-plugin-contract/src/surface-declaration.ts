@@ -64,7 +64,7 @@ const SURFACE_NAV_PLACEMENTS = ['primary'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const SURFACE_EXECUTIONS = ['embedded', 'isolated'] as const;
-const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom', 'header'] as const;
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
 const COMPOSER_VISIBILITIES = ['always', 'addressed', 'held'] as const;
 function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   const name = `toposPlugin.declares.surfaces[${index}]`;

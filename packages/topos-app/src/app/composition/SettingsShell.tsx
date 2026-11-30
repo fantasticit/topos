@@ -337,7 +337,7 @@ function SettingsNavigationEntries(props: {
             icon={settingsNavIcon(item)}
             aria-current={props.active === item.key ? 'page' : undefined}
             data-settings-pane={item.key}
-            data-active={String(props.active === item.key || props.parent === item.key)}
+            data-active={String(props.active === item.key)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => props.onPick(item.key)}
           >

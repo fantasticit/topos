@@ -102,3 +102,14 @@
   padding-inline: 12px;
   font-size: 13px;
 }
+
+.trigger:global(.ant-btn) {
+  height: 32px;
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.trigger[data-model-id=''] {
+  color: var(--text-readable-secondary);
+}

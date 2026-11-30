@@ -45,7 +45,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
   return (
     <div className={styles.page}>
       {port.models.length === 0 ? (
-        <div role="status">
+        <div role="status" className={styles.auxiliaryEmpty}>
           <p>尚未配置模型，请先添加模型供应商。</p>
           <ActionButton onClick={() => props.navigate('model')}>添加模型供应商</ActionButton>
         </div>

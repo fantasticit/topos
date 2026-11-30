@@ -1,3 +1,4 @@
+import { Ban } from '@topos/ui/icons.js';
 import { WallpaperVisibility } from './WallpaperVisibility.js';
 import { SelectionCheck } from './SelectionCheck.js';
 import { navigateAppearanceChoice } from './appearance-choice-navigation.js';
@@ -136,7 +137,9 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                 >
                   <span className="media-tile">
                     <span className="media-thumbnail">
-                      <span className="media-blank" aria-hidden />
+                      <span className="media-blank" aria-hidden>
+                        <Ban size={20} />
+                      </span>
                       {value.selectedId === null ? <SelectionCheck /> : null}
                     </span>
                     <span className="media-name">无</span>
@@ -176,24 +179,26 @@ export function MediaSettings(props: { client: PluginSurfaceClient }) {
                 </ActionButton>
               </div>
               <div className="media-import-row">
-                {selected?.removable ? (
-                  <ActionButton danger disabled={busy} onClick={() => setRemoving(selected)}>
-                    移除壁纸
-                  </ActionButton>
-                ) : null}
+                <ActionButton
+                  className="media-remove-action"
+                  aria-hidden={!selected?.removable}
+                  danger
+                  disabled={busy || !selected?.removable}
+                  onClick={() => selected?.removable && setRemoving(selected)}
+                >
+                  移除壁纸
+                </ActionButton>
                 <p>
                   PNG、JPEG、WebP 图片最大 6 MiB，MP4 视频最大 100
                   MiB。仅保存在当前电脑；视频以静态封面预览。
                 </p>
               </div>
-              {value.selectedId ? (
-                <WallpaperVisibility
-                  key={value.selectedId}
-                  value={value}
-                  client={props.client}
-                  onChange={(composition) => change('theme.media.configure', { composition })}
-                />
-              ) : null}
+              <WallpaperVisibility
+                key={value.selectedId ?? 'none'}
+                value={value}
+                client={props.client}
+                onChange={(composition) => change('theme.media.configure', { composition })}
+              />
               {selected?.video ? (
                 <SettingsRow
                   title="动态壁纸"

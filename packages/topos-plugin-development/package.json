@@ -110,7 +110,7 @@
     "capability": {
       "key": "development-capability",
       "title": "开发工作台",
-      "description": "管理 Git 变更、隔离开发目录与文件安全点",
+      "description": "审阅代码变更、管理独立开发目录并保存文件恢复点。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

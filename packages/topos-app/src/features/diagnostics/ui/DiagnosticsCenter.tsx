@@ -176,9 +176,7 @@ export function DiagnosticsCenter(props: {
           )}
         </div>
         {groups.length === 0 ? (
-          <p className={styles.empty}>
-            本次连接期间没有失败的运行。此列表仅记录当前对话，重启后清空。
-          </p>
+          <p className={styles.empty}>当前对话没有异常结束的运行。此处记录会在重启应用后清空。</p>
         ) : (
           <FailureGroupList groups={groups} today={today} onInspect={inspect} />
         )}

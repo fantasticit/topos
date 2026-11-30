@@ -53,7 +53,7 @@ html:root[data-bg-image='on']:not([data-reduced-transparency]) {
   --text-halo: none;
   --wallpaper-sidebar-fill: transparent;
   --settings-sidebar-fill: var(--wallpaper-sidebar-fill);
-  --composer-background: var(--surface-input);
+  --composer-background: var(--surface-card);
   --surface-reader: var(--surface-card);
   --sidebar-text-dim: var(--text-secondary);
   --wallpaper-nav-text: hsl(var(--foreground));
@@ -230,4 +230,21 @@ html:root[data-reduced-transparency] {
 :root .ant-modal-body .ant-select,
 :root .ant-modal-body .ant-select-selector {
   border-radius: var(--radius-control);
+}
+
+/* 输入框复用卡片表面；可读性由正文颜色与模糊承担。 */
+html:root[data-bg-image='on']:not([data-reduced-transparency]) {
+  --composer-filter: blur(20px);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html:root[data-bg-image='on']:not([data-reduced-transparency]) {
+    --composer-filter: none;
+  }
+}
+:root .ant-modal-body .ant-select {
+  --ant-select-padding-horizontal: 16px;
+}
+
+:root .ant-modal-body .ant-select {
+  padding-inline: var(--ant-select-padding-horizontal);
 }

@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-external-agent",
   "version": "0.0.1",
-  "description": "外部 Agent：委派执行、持续会话与隔离开发",
+  "description": "外部 Agent：委派执行、持续对话与隔离开发",
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {
@@ -634,8 +634,8 @@
     },
     "capability": {
       "key": "external-agent",
-      "title": "Agent 运行时",
-      "description": "将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。",
+      "title": "外部执行服务",
+      "description": "把任务交给本机已安装的其他助手执行，并保留它们的进度。",
       "icon": {
         "kind": "symbol",
         "name": "bot-message-square"
@@ -668,7 +668,7 @@
       "tools": [
         {
           "id": "external_agent_list",
-          "title": "查看 Agent 运行时",
+          "title": "查看外部执行服务",
           "icon": {
             "kind": "symbol",
             "name": "bot"
@@ -802,7 +802,7 @@
           "entry": "dist/surface-app/settings.html",
           "settingsPlacement": "pane",
           "settingsGroup": "work-mode",
-          "description": "上下文发送、自动摘要与会话续接"
+          "description": "上下文发送、自动摘要与对话续接"
         },
         {
           "id": "agent-runs",
@@ -870,7 +870,7 @@
       "mentionSources": [
         {
           "id": "local-runtimes",
-          "title": "本机 Agent 运行时",
+          "title": "本机外部执行服务",
           "list": "external-agent.mentions.list",
           "insert": "recipient"
         }

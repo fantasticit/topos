@@ -147,31 +147,33 @@ export function CompanionApp({
             </div>
           </header>
           <div className={styles.scroll}>
-            {visible.length ? (
-              visible.map((one) => (
-                <div className={styles.listRow} key={one.id}>
-                  <Button
-                    type="text"
-                    disabled={opening}
-                    onClick={() => void open(one).catch(() => setError('对话无法打开，请重试。'))}
-                  >
-                    <IdentityAvatar name={one.name} src={one.avatar} size={48} />
-                    {one.name}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setSettingsNotice('');
-                      setSettingsView('profile');
-                      setSettingsId(one.id);
-                    }}
-                  >
-                    伙伴设置
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <Empty description={query ? '没有符合条件的结果' : '尚无伙伴'} />
-            )}
+            <div className={styles.list}>
+              {visible.length ? (
+                visible.map((one) => (
+                  <div className={styles.listRow} key={one.id}>
+                    <Button
+                      type="text"
+                      disabled={opening}
+                      onClick={() => void open(one).catch(() => setError('对话无法打开，请重试。'))}
+                    >
+                      <IdentityAvatar name={one.name} src={one.avatar} size={48} />
+                      {one.name}
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setSettingsNotice('');
+                        setSettingsView('profile');
+                        setSettingsId(one.id);
+                      }}
+                    >
+                      伙伴设置
+                    </Button>
+                  </div>
+                ))
+              ) : (
+                <Empty description={query ? '没有符合条件的结果' : '尚无伙伴'} />
+              )}
+            </div>
           </div>
         </>
       )}

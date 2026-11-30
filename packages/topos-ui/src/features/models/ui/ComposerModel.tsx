@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ChevronDown as CaretDown, Check, Settings as Gear } from '../../../icons.js';
+import { ChevronDown as CaretDown, Check, Bot, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
   ListedModel,
@@ -72,12 +72,16 @@ export function ComposerModel(props: ComposerModelProps) {
   if (props.models.length === 0 && !props.loading) {
     return (
       <ActionButton
-        size="small"
-        className={styles.configure ?? ''}
+        ref={trigger}
+        emphasis="tool"
+        icon={<Bot size={14} aria-hidden="true" />}
+        className={styles.trigger ?? ''}
         data-composer-model="true"
+        data-model-id=""
         onClick={props.onConfigure}
       >
-        选择模型
+        <span>选择模型</span>
+        <CaretDown size={14} aria-hidden="true" />
       </ActionButton>
     );
   }
@@ -240,6 +244,7 @@ export function ComposerModel(props: ComposerModelProps) {
     >
       <ActionButton
         ref={trigger}
+        icon={<Bot size={14} aria-hidden="true" />}
         emphasis="tool"
         data-composer-model
         data-model-id={current?.id ?? ''}

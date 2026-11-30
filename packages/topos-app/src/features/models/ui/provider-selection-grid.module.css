@@ -87,3 +87,11 @@
 .identity > button {
   margin-inline-start: auto;
 }
+
+.groups {
+  text-align: start;
+  margin-top: 32px;
+}
+.title {
+  font-size: var(--fs-settings-group);
+}

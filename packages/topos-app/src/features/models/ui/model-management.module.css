@@ -317,3 +317,13 @@
 .providerIdentity > button {
   margin-inline-start: auto;
 }
+
+.sourceFooter {
+  border-top: 0;
+}
+.auxiliaryEmpty {
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}

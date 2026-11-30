@@ -36,8 +36,8 @@ describe('插件工具展示描述迁移棘轮', () => {
         (count, { manifest }) => count + manifest.declares.tools.length,
         0,
       ),
-      // 持续目标新增 goal_status，图像编辑新增 image_edit；两者均有完整展示声明。
-    ).toBe(55);
+      // 删除已撤销能力的工具后，现行发行集合精确为 54 项；完整描述欠账保持为零。
+    ).toBe(54);
     expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(0);
     expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(0);
   });

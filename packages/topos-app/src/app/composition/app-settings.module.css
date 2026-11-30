@@ -304,7 +304,7 @@
   top: 0;
   z-index: 2;
   min-width: 0;
-  background: var(--surface-overlay);
+  background: transparent;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -318,16 +318,7 @@
   box-shadow: none;
   position: relative;
 }
-.navSection button[data-active='true']::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  top: calc(50% - 8px);
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: currentColor;
-}
+
 .page {
   row-gap: var(--space-settings-section);
 }
@@ -346,7 +337,7 @@
 }
 
 .pinnedNav {
-  margin-inline: -4px;
+  margin-inline: 0;
 }
 .pinnedNav .navGroupTitle {
   margin-top: 0;
@@ -376,4 +367,23 @@
 
 .navSection button:not([data-active='true']):not(:hover) {
   background: transparent;
+}
+
+.nav {
+  scrollbar-gutter: auto;
+  padding-inline: 28px;
+}
+.navSection button {
+  width: 100%;
+  border: 1px solid transparent;
+}
+.navSection button[data-active='true'] {
+  border-color: var(--surface-border);
+}
+.navSection button:not([data-active='true']):not(:hover) {
+  background: transparent;
+}
+
+.pluginDirectory [data-density] > div:first-child > p {
+  margin-inline-start: 28px;
 }

@@ -285,3 +285,44 @@
   min-height: var(--control-h-md);
   align-self: center;
 }
+
+.skill-hub-toolbar > :is(.ant-btn, .ant-select) {
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+}
+.skill-resource-status,
+.skill-resource-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-meta-small);
+  text-decoration: none;
+}
+.skill-resource-description {
+  min-height: 2.8em;
+}
+.skill-resource-footer {
+  margin-top: auto;
+}
+.skill-hub-row-actions > .skill-resource-status {
+  margin-inline-end: auto;
+}
+.skill-hub-uninstall.ant-btn:not(:disabled):hover {
+  color: hsl(var(--danger));
+  border-color: hsl(var(--danger));
+}
+.skill-hub-preview .markdown-flow :is(h2, h3) {
+  margin-top: 24px;
+}
+.skill-hub-preview .markdown-flow :is(h2, h3):first-child {
+  margin-top: 0;
+}
+.skill-hub-drawer :is(.ant-skeleton-title, .ant-skeleton-paragraph > li) {
+  background: var(--surface-row-selected);
+}
+
+.skill-hub-preview > .markdown-flow {
+  margin-top: 24px;
+}

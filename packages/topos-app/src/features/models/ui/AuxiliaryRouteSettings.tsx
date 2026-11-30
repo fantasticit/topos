@@ -138,7 +138,7 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
       </SettingsRow>
       <SettingsRow
         title={t('用途模型')}
-        description="按选择顺序保存，当前只调用首选；不自动故障转移。"
+        description="按选择顺序保存，当前只调用首选模型；首选模型不可用时不会自动改用其他模型。"
       >
         <Select
           mode="multiple"

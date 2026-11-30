@@ -33,3 +33,12 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
+
+.scroll {
+  background:
+    linear-gradient(var(--surface-overlay), transparent) center top / 100% 12px local,
+    linear-gradient(transparent, var(--surface-overlay)) center bottom / 100% 12px local,
+    linear-gradient(var(--surface-border), transparent) center top / 100% 5px scroll,
+    linear-gradient(transparent, var(--surface-border)) center bottom / 100% 5px scroll;
+  background-repeat: no-repeat;
+}

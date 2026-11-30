@@ -93,6 +93,15 @@ export function AutomationEditorDialog({
             ) : null}
           </SettingsGroup>
 
+          <AutomationExecutionFields
+            showMethod={false}
+            value={draft}
+            patch={patch}
+            sessions={context.sessions}
+          />
+          {issues.find((one) => one.field === 'execution') === undefined ? null : (
+            <p role="alert">{issues.find((one) => one.field === 'execution')?.message}</p>
+          )}
           <p className={styles.editorHint}>
             退出应用后不再执行，错过的任务不会补跑。
             <Tooltip trigger={['hover', 'focus']} title={AUTOMATION_LIFECYCLE_SCOPE}>
@@ -134,15 +143,6 @@ export function AutomationEditorDialog({
             patch={patch}
           />
 
-          <AutomationExecutionFields
-            showMethod={false}
-            value={draft}
-            patch={patch}
-            sessions={context.sessions}
-          />
-          {issues.find((one) => one.field === 'execution') === undefined ? null : (
-            <p role="alert">{issues.find((one) => one.field === 'execution')?.message}</p>
-          )}
           <AutomationSettings
             timing="omit"
             value={draft}

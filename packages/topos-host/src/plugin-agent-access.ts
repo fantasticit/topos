@@ -47,9 +47,7 @@ export function createPluginAgentAccess(host: ToposHost, owner?: string): Plugin
     readTerminals: (query) => readInputTerminals(host, query),
     session: (sessionId) => {
       const session = host.sessions.get(sessionId);
-      return session === undefined
-        ? undefined
-        : { ...session, hasPendingInput: host.sessions.hasBacklog(sessionId) };
+      return session === undefined ? undefined : { ...session };
     },
     async createSession(sessionId, workspaceId): Promise<void> {
       if (owner === undefined) {

@@ -71,9 +71,10 @@ export function AvatarField({
           ) : (
             <Camera size={24} aria-hidden="true" />
           )}
+          {hasIdentity ? <span className={styles.changeLabel}>更换头像</span> : null}
           {hasIdentity ? (
             <span className={styles.camera}>
-              <Camera size={12} aria-hidden="true" />
+              <Camera size={16} aria-hidden="true" />
             </span>
           ) : null}
         </Button>

@@ -120,11 +120,6 @@
       ]
     },
     {
-      "sources": ["packages/topos-plugin-goal/src/"],
-      "workspace": "@topos/plugin-goal",
-      "tests": ["test/controller.test.ts", "test/plugin-wire.test.ts"]
-    },
-    {
       "sources": [
         "packages/topos-app/src/platform/desktop/JsonFileInput.tsx",
         "packages/topos-app/src/platform/desktop/file-dialogs.ts",

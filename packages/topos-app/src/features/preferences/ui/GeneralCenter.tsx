@@ -1,5 +1,6 @@
 import { useHomeSuggestions } from '../application/use-home-suggestions.js';
 import { Alert } from 'antd';
+import { CircleAlert } from '@topos/ui/icons.js';
 import { ActionButton as Button, Switch, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { useEffect, useState } from 'react';
 
@@ -127,7 +128,14 @@ export function GeneralCenter(props: GeneralCenterProps) {
     }
   };
 
-  let permissionAction = <span>{permissionLabel(system)}</span>;
+  let permissionAction = (
+    <span className={styles.permissionStatus}>
+      {system.notificationPermission === 'denied' ? (
+        <CircleAlert size={14} aria-hidden="true" />
+      ) : null}
+      {permissionLabel(system)}
+    </span>
+  );
   if (system.notificationPermission === 'default') {
     permissionAction = (
       <Button loading={loading} onClick={() => void requestPermission()}>
@@ -136,15 +144,21 @@ export function GeneralCenter(props: GeneralCenterProps) {
     );
   } else if (system.notificationPermission === 'denied' && system.available) {
     permissionAction = (
-      <Button
-        onClick={() =>
-          void openNotificationSettings(window).catch(() =>
-            setError('无法打开系统通知设置，请在系统设置中开启应用通知权限。'),
-          )
-        }
-      >
-        打开系统通知设置
-      </Button>
+      <span className={styles.permissionStatus}>
+        <CircleAlert size={14} aria-hidden="true" />
+        <span>通知权限未开启</span>
+        <Button
+          aria-label="打开系统通知设置"
+          emphasis="tool"
+          onClick={() =>
+            void openNotificationSettings(window).catch(() =>
+              setError('无法打开系统通知设置，请在系统设置中开启应用通知权限。'),
+            )
+          }
+        >
+          去设置
+        </Button>
+      </span>
     );
   }
   return (

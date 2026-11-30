@@ -17,8 +17,8 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -68,4 +68,21 @@
 }
 .dialog :global(.ant-modal-close) {
   top: 20px;
+}
+
+.changeLabel {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-overlay);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+}
+.trigger:is(:hover, :focus-visible) .changeLabel {
+  opacity: 0.9;
 }

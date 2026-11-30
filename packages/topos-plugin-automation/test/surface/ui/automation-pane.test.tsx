@@ -104,7 +104,7 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
 });
 
-it.each([false, true])('列表有无任务（%s）均保留唯一可达创建入口', (populated) => {
+it.each([false, true])('列表有无任务（%s）页头及空态的创建入口均调用创建端口', (populated) => {
   const create = vi.fn();
   const { container } = render(
     <AutomationPane
@@ -125,9 +125,12 @@ it.each([false, true])('列表有无任务（%s）均保留唯一可达创建入
       }}
     />,
   );
-  expect(container.querySelectorAll('[data-automation-new]')).toHaveLength(1);
-  fireEvent.click(container.querySelector('[data-automation-new]')!);
-  expect(create).toHaveBeenCalledOnce();
+  const actions = container.querySelectorAll('[data-automation-new]');
+  expect(actions).toHaveLength(populated ? 1 : 2);
+  for (const action of actions) {
+    fireEvent.click(action);
+  }
+  expect(create).toHaveBeenCalledTimes(actions.length);
 });
 
 it('创建端口缺席时仍可打开说明对话框，重新检查调用读取端口', async () => {

@@ -35,8 +35,10 @@ export function AutomationTemplatePage(props: {
         }
       }}
     >
-      <header className={styles.header}>
+      <div className={styles.backRow}>
         <BackButton onClick={props.onBack}>返回自动化</BackButton>
+      </div>
+      <header className={styles.header}>
         <Timer size={18} strokeWidth={1.75} />
         <h1 tabIndex={-1} ref={heading}>
           任务模板

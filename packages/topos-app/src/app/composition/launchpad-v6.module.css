@@ -97,3 +97,13 @@
   gap: 4px;
   padding-inline: 8px;
 }
+
+.suggestions > :global(.ant-btn) {
+  font-weight: 400;
+}
+.suggestionTools {
+  padding-inline: 0;
+}
+.suggestionTools > :global(.ant-btn) {
+  padding-inline: 12px;
+}

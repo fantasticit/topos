@@ -284,3 +284,16 @@
   width: auto;
   padding-inline: 8px;
 }
+
+.content[data-workbar-content-layout='conversation'] {
+  padding-inline: max(var(--space-page-inline), var(--shell-workbar-left-safe, 0px))
+    var(--space-page-inline);
+}
+.content[data-workbar-content-layout='conversation'] .lead :global(button) {
+  padding-inline-start: 0;
+}
+
+/* 对话正文与标题只由同一个页面 inset 定位，不再叠加工作栏默认留白。 */
+.bar[data-workbar-layout='conversation'] {
+  padding-inline: 0;
+}

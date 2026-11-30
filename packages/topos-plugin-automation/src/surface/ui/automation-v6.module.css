@@ -426,3 +426,21 @@
     order: -1;
   }
 }
+
+.editorMain {
+  gap: 16px;
+}
+.editorMain > [data-settings-section] {
+  padding-block-start: 0;
+}
+.selectors [data-automation-assets] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editorDialog :global([data-settings-section]) {
+  padding-block-start: 0;
+}
+.editorDialog :global([role='textbox'][contenteditable]) {
+  min-height: 80px;
+}

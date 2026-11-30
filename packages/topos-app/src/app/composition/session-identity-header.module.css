@@ -27,3 +27,7 @@
 .lockup > :first-child {
   flex: none;
 }
+
+.title:global(.ant-btn) {
+  margin-inline-start: -1px;
+}

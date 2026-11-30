@@ -1,0 +1,74 @@
+[
+  {
+    "width": 1280,
+    "scheme": "light",
+    "resource": 0,
+    "changed": false
+  },
+  {
+    "width": 1280,
+    "scheme": "light",
+    "resource": 1,
+    "changed": false
+  },
+  {
+    "width": 1280,
+    "scheme": "light",
+    "resource": 2,
+    "changed": false
+  },
+  {
+    "width": 1280,
+    "scheme": "dark",
+    "resource": 0,
+    "changed": false
+  },
+  {
+    "width": 1280,
+    "scheme": "dark",
+    "resource": 1,
+    "changed": false
+  },
+  {
+    "width": 1280,
+    "scheme": "dark",
+    "resource": 2,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "light",
+    "resource": 0,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "light",
+    "resource": 1,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "light",
+    "resource": 2,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "dark",
+    "resource": 0,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "dark",
+    "resource": 1,
+    "changed": false
+  },
+  {
+    "width": 600,
+    "scheme": "dark",
+    "resource": 2,
+    "changed": false
+  }
+]

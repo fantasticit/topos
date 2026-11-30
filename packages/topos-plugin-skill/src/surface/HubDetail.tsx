@@ -91,7 +91,7 @@ export function HubDetail(props: {
   const selectedVersion = version ?? detail?.version ?? versions[0];
   const publisher = detail?.publisherName ?? props.item.publisherName;
   const changed = props.installed !== undefined;
-  const current = changed && props.installed.version === selectedVersion;
+  const current = isInstalledVersion(props.installed, selectedVersion);
   return (
     <>
       <Drawer
@@ -133,55 +133,59 @@ export function HubDetail(props: {
         rootClassName="skill-hub-drawer"
         footer={
           <div className="skill-hub-footer">
-            {!preview || failure ? (
-              <p className="skill-hub-hint">预览完成后才可安装；请先处理内容区提示。</p>
-            ) : null}
+            <HubReadNotice loading={preview === undefined} failed={failure !== undefined} />
             {busy ? (
               <p role="status" className="skill-hub-hint">
                 正在处理，请稍候…
               </p>
             ) : null}
             <div className="skill-hub-row-actions">
-              <Button disabled={busy} onClick={props.onClose}>
-                取消
-              </Button>
+              {props.installed ? (
+                <span className="skill-resource-status">已安装 · {props.installed.version}</span>
+              ) : null}
+
               <>
-                <Button
-                  type="primary"
-                  loading={busy}
-                  data-hub-install
-                  disabled={!preview || !name.trim() || failure !== undefined}
-                  onClick={() => {
-                    if (!preview || failure) {
-                      return;
-                    }
-                    if (current) {
-                      setRemoving(true);
-                      return;
-                    }
-                    setBusy(true);
-                    setFailure(undefined);
-                    void props
-                      .call('skill.hub.install', {
-                        previewId: preview.previewId,
-                        scope: props.scope,
-                        workspaceId: props.workspaceId,
-                        name,
-                        update: changed,
-                      })
-                      .then(props.onChanged)
-                      .catch((error: HubFailure) => setFailure(error))
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  {installLabel(current, changed)}
-                </Button>
-                {props.installed && !current ? (
-                  <Button danger disabled={busy} onClick={() => setRemoving(true)}>
+                {current ? null : (
+                  <Button
+                    type="primary"
+                    loading={busy}
+                    data-hub-install
+                    disabled={!preview || !name.trim() || failure !== undefined}
+                    onClick={() => {
+                      if (!preview || failure) {
+                        return;
+                      }
+                      setBusy(true);
+                      setFailure(undefined);
+                      void props
+                        .call('skill.hub.install', {
+                          previewId: preview.previewId,
+                          scope: props.scope,
+                          workspaceId: props.workspaceId,
+                          name,
+                          update: changed,
+                        })
+                        .then(props.onChanged)
+                        .catch((error: HubFailure) => setFailure(error))
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {changed ? `更新到 ${selectedVersion ?? '所选版本'}` : '安装'}
+                  </Button>
+                )}
+                {props.installed ? (
+                  <Button
+                    className="skill-hub-uninstall"
+                    disabled={busy || preview === undefined}
+                    onClick={() => setRemoving(true)}
+                  >
                     卸载
                   </Button>
                 ) : null}
               </>
+              <Button disabled={busy} onClick={props.onClose}>
+                关闭
+              </Button>
             </div>
           </div>
         }
@@ -313,13 +317,6 @@ export function HubDetail(props: {
   );
 }
 
-function installLabel(current: boolean, changed: boolean): string {
-  if (current) {
-    return '已安装 · 卸载';
-  }
-  return changed ? '更新' : '安装';
-}
-
 function markdownWithoutHeader(text: string): string {
   const lines = text.split('\n');
   if (lines[0]?.trim() !== '---') {
@@ -358,4 +355,20 @@ function HubPreviewFailure(props: {
       />
     </>
   );
+}
+
+function HubReadNotice(props: { loading: boolean; failed: boolean }) {
+  if (!props.loading && !props.failed) {
+    return null;
+  }
+  return (
+    <p className="skill-hub-hint">{props.failed ? '请先查看上方提示' : '正在读取技能内容…'}</p>
+  );
+}
+
+function isInstalledVersion(
+  installed: HubInstallReceipt | undefined,
+  selected: string | undefined,
+): boolean {
+  return installed !== undefined && (selected === undefined || installed.version === selected);
 }

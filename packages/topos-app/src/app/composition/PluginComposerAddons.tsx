@@ -1,4 +1,3 @@
-import { useTaskRuntime } from '@/features/conversation/index.js';
 import { useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
@@ -25,7 +24,7 @@ interface ComposerConversation {
   readonly phase: string;
 }
 
-type ComposerPlacement = 'above' | 'top' | 'bottom' | 'header';
+type ComposerPlacement = 'above' | 'top' | 'bottom';
 
 /** 一块 inline 扩展：交给它所属插件时才画；读草稿与写附注的口子按这块的插件绑好。 */
 function ComposerAddon(props: {
@@ -33,7 +32,6 @@ function ComposerAddon(props: {
   readonly bridge: ComposerAddonBridge | undefined;
   readonly conversation?: ComposerConversation | undefined;
   readonly placement: ComposerPlacement;
-  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   readonly surface: ReturnType<typeof activeCatalogSurfaces>[number];
 }) {
   const visible = useAddonVisible(props.surface);
@@ -57,7 +55,6 @@ function ComposerAddon(props: {
         appearance={props.appearance}
         bridge={props.bridge}
         composer={composer}
-        workspace={props.workspace}
         {...(band ? { onFailure: () => setFailed(true) } : {})}
         {...(band
           ? {
@@ -86,12 +83,11 @@ export function PluginComposerAddons(props: {
   readonly catalog: readonly PluginCatalogRow[];
   readonly conversation?: ComposerConversation | undefined;
   readonly placement?: ComposerPlacement | undefined;
-  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
   const placement = props.placement ?? 'above';
   // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(props.bridge !== undefined);
-  if (!connectedOnce || (placement === 'header' && props.conversation === undefined)) {
+  if (!connectedOnce) {
     return null;
   }
   // 浮层布局的那几块画在工具条上（`PluginComposerToolbar`），不在这一行里。
@@ -114,7 +110,6 @@ export function PluginComposerAddons(props: {
           appearance={props.appearance}
           bridge={props.bridge}
           {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
-          workspace={props.workspace}
           placement={placement}
           surface={surface}
         />
@@ -133,12 +128,10 @@ export function pluginComposerAddonsOf(
     | undefined,
   pulse: number,
   placement: ComposerPlacement = 'above',
-  workspace?: Readonly<{ id: string; name: string }>,
 ) {
   return (
     <PluginComposerAddons
       placement={placement}
-      workspace={workspace}
       appearance={appearance}
       {...(bridge === undefined ? {} : { bridge })}
       catalog={catalog}
@@ -163,20 +156,4 @@ export function composerBandsOf(...args: Parameters<typeof pluginComposerAddonsO
     addonsTop: pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'top'),
     addonsBottom: pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'bottom'),
   };
-}
-
-/** 框外扩展与对话状态条共享输入坞上方的位置，不进入顶栏菜单。 */
-function OutsideBands({ args }: { args: Parameters<typeof pluginComposerAddonsOf> }) {
-  const [appearance, bridge, catalog, current, pulse] = args;
-  const runtime = useTaskRuntime();
-  const workspace = runtime.workspaces.find((one) => one.id === runtime.workspaceId);
-  return (
-    <>
-      {pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse)}
-      {pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'header', workspace)}
-    </>
-  );
-}
-export function composerOutsideBandsOf(...args: Parameters<typeof pluginComposerAddonsOf>) {
-  return <OutsideBands args={args} />;
 }

@@ -173,7 +173,7 @@ function AssetRow(props: {
        * 拿不到那个状态；而 `pointerdown` 早于 `click`，因此面板第一帧就落在算好的
        * 位置上，不会先画错再跳一下。
        */}
-      {props.selectorsOnly && props.models.length === 0 ? null : (
+      {
         <span
           className={cx(styles.menu)}
           data-automation-model="true"
@@ -198,7 +198,7 @@ function AssetRow(props: {
             onConfigure={props.onConfigureModel}
           />
         </span>
-      )}
+      }
       <span className={cx(styles.menu)} ref={skills.ref}>
         <Tooltip title="技能会以引用的形式写入上方提示词">
           <ActionButton

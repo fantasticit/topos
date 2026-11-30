@@ -250,3 +250,12 @@
     max-width: 100%;
   }
 }
+
+.tools :global(.ant-btn),
+.toolbar :global(.ant-btn),
+.tools :global(.ant-select),
+.toolbar :global(.ant-select),
+.tools :global(.ant-input-affix-wrapper) {
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+}

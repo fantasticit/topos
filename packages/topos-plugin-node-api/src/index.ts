@@ -464,15 +464,12 @@ export type PluginRequestAnswer =
     };
 
 export interface PluginAgentSession {
-  /** 包含提交准备、派发与排队，缺席时不能推定为空。 */
-  readonly hasPendingInput?: boolean;
   readonly workspaceId: string;
   readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
   readonly activeInputId?: string | undefined;
 }
 
 export interface PluginAgentEnvelope {
-  readonly stopped?: boolean;
   readonly type: string;
   readonly sessionId?: string | undefined;
   readonly phase?: string | undefined;

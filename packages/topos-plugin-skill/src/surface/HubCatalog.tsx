@@ -1,3 +1,4 @@
+import { SkillResourceCard } from './SkillResourceCard.js';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Segmented, Select } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -278,30 +279,26 @@ export function HubCatalog(props: {
               {group.items.map((item) => {
                 const local = receipt(item);
                 return (
-                  <button
-                    type="button"
-                    className="skill-resource-card"
+                  <SkillResourceCard
                     key={JSON.stringify([item.owner, item.slug])}
-                    onClick={() => setSelected(item)}
-                  >
-                    <span className="skill-resource-heading">
-                      <strong>{item.name}</strong>
-                    </span>
-                    <span className="skill-resource-description">
-                      {item.summary || '打开说明，阅读技能内容与附带文件。'}
-                    </span>
-                    <span className="skill-resource-meta">
-                      {item.publisherName ? <span>{item.publisherName}</span> : null}
-                      {item.downloads === undefined ? null : (
-                        <span>{item.downloads.toLocaleString()} 次下载</span>
-                      )}
-                      {!item.installs ? null : <span>{item.installs.toLocaleString()} 次安装</span>}
-                      {item.version ? <span>{item.version}</span> : null}
-                      <span className="skill-hub-read-action">
-                        {installationLabel(item, local)} →
-                      </span>
-                    </span>
-                  </button>
+                    title={item.name}
+                    description={item.summary || '打开说明，阅读技能内容与附带文件。'}
+                    category={
+                      group.categories?.find((one) => item.categories.includes(one.id))?.label
+                    }
+                    metadata={[
+                      group.source.name,
+                      item.downloads === undefined
+                        ? undefined
+                        : `${item.downloads.toLocaleString()} 次下载`,
+                      item.version,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    installed={installationLabel(item, local) === '已安装'}
+                    action={installationLabel(item, local)}
+                    onOpen={() => setSelected(item)}
+                  />
                 );
               })}
             </div>

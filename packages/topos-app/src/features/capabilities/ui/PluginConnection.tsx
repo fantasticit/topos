@@ -1,5 +1,5 @@
 import { DialogFooter } from '@topos/ui/v6.js';
-import { CircleCheck, CircleAlert, Unplug } from 'lucide-react';
+import { CircleCheck, CircleAlert, ExternalLink } from 'lucide-react';
 import { PLUGIN_CONNECTION_RPC_METHODS } from '@topos/plugin-contract';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -165,11 +165,15 @@ export function PluginConnection(props: {
   if (connected) {
     actionLabel = '断开';
   }
-  const StatusIcon = connected ? CircleCheck : Unplug;
+  const StatusIcon = connected ? CircleCheck : CircleAlert;
   return (
-    <section aria-label="连接状态" data-connection-state={status.value?.state ?? 'loading'}>
+    <section
+      className={styles.connection}
+      aria-label="连接状态"
+      data-connection-state={status.value?.state ?? 'loading'}
+    >
       <p role="status" className={styles.badge}>
-        {status.value?.state === 'error' ? <CircleAlert size={14} /> : <StatusIcon size={14} />}
+        <StatusIcon size={14} />
         {status.value ? connectionStateLabel(status.value) : '正在读取连接状态…'}
         {status.value?.account ? ` · ${status.value.account.name}` : ''}
       </p>
@@ -234,6 +238,8 @@ export function PluginConnection(props: {
             {props.connection.docsUrl ? (
               <ActionButton
                 emphasis="tool"
+                className={styles.credentialsLink ?? ''}
+                icon={<ExternalLink size={14} aria-hidden="true" />}
                 onClick={() => void openExternalLink(window, props.connection.docsUrl!)}
               >
                 如何获取连接凭据

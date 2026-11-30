@@ -102,6 +102,9 @@ export function InstalledPluginDetails(props: {
   readonly rejections: ReadonlyMap<string, readonly ShownRejection[]>;
 }) {
   const block = props.capabilities.find((entry) => entry.packageName === props.pluginId);
+  if (block?.needsConfig === undefined && !props.rejections.get(props.pluginId)?.length) {
+    return null;
+  }
   return (
     <section aria-label="运行状态">
       {block?.needsConfig === undefined ? null : (

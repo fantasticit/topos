@@ -897,12 +897,6 @@
           "removable": true
         },
         {
-          "package": "@topos/plugin-goal",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
           "package": "@topos/plugin-terminal",
           "trusted": true,
           "removable": true,

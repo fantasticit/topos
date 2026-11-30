@@ -135,7 +135,7 @@
 }
 .detail {
   max-width: 820px;
-  margin: 20px auto 48px;
+  margin: 8px auto 48px;
   overflow-wrap: anywhere;
 }
 .identity {
@@ -333,19 +333,19 @@
 }
 
 .cardIcon:has([data-brand-icon]) {
-  background: var(--surface-brand);
+  background: var(--surface-card);
 }
 
 .detail {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 .identity > span:has([data-brand-icon]) {
   padding: 8px;
   border: 1px solid var(--surface-border);
   border-radius: 12px;
-  background: var(--surface-brand);
+  background: var(--surface-card);
 }
 .identity p {
   margin-bottom: 0;
@@ -379,4 +379,38 @@
 .identity {
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.cardIcon {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+}
+.identity > span {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.identity {
+  margin-top: 0;
+}
+.connection {
+  padding-block: 0;
+  margin: 0;
+}
+
+.credentialsLink:global(.ant-btn) {
+  justify-self: start;
+  padding-inline: 0;
+  color: hsl(var(--tone-blue));
+  font-weight: 400;
+}
+.connection > p {
+  margin-block: 0 12px;
+}
+.connection > .actions {
+  margin-top: 16px;
 }

@@ -10,7 +10,7 @@ import { panelLayerPropsOf } from './PluginPanelLayer.js';
 import { useWorkspaceHolderGate, withQueueRestoring } from './use-holder-gate.js';
 import { reportPluginErrorTo } from './plugin-error-text.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
-import { composerBandsOf, composerOutsideBandsOf } from '@/app/composition/PluginComposerAddons.js';
+import { composerBandsOf, pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { pluginComposerToolbarOf } from '@/app/composition/PluginComposerToolbar.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf } from '@/app/composition/conversation-selection.js';
@@ -555,7 +555,7 @@ export function AppWorkspace(props: AppProps) {
                       live.materializationPendingSessions,
                       state.currentSessionId,
                     )}
-                    beforeComposer={composerOutsideBandsOf(
+                    beforeComposer={pluginComposerAddonsOf(
                       appearance,
                       bridge,
                       live.pluginCatalog,

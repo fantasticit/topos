@@ -73,7 +73,7 @@ export function ProfileCenter(props: {
   if (view === null) {
     return (
       <div className={styles.center}>
-        <WaitSkeleton label="正在汇总会话记录" />
+        <WaitSkeleton label="正在汇总对话记录" />
       </div>
     );
   }
@@ -110,7 +110,7 @@ export function ProfileCenter(props: {
           <Tile name="longest-streak" label="最长连续天数" value={view.longestStreakDays} />
           <Tile
             name="longest-session"
-            label="最长单次会话"
+            label="最长单次对话"
             value={view.longestSessionMs}
             display={durationTextOf(view.longestSessionMs)}
           />
@@ -127,7 +127,7 @@ export function ProfileCenter(props: {
           }
         >
           <div className={styles.sectionHead}>
-            <h3 className={styles.heading}>Token 消耗</h3>
+            <h3 className={styles.heading}>用量总览</h3>
           </div>
           <div className={styles.tokenPanel}>
             <span
@@ -150,7 +150,7 @@ export function ProfileCenter(props: {
       )}
 
       {/*
-       * **Token 活动**：这一页上唯一那张方格图。
+       * **每日用量**：这一页上唯一那张方格图。
        *
        * 它画的是"哪天烧得多"，不是"哪天开过工"——旁边曾经还有一张按轮次的，撤了：
        * 一天十轮小问答与一天跑一次长任务，轮次一样而 token 差两个数量级，两张摆在
@@ -166,7 +166,7 @@ export function ProfileCenter(props: {
        */}
       <section className={`${styles.section} ${styles.activityCard}`} data-profile-section="tokens">
         <div className={styles.sectionHead}>
-          <h3 className={styles.heading}>Token 活动</h3>
+          <h3 className={styles.heading}>每日用量</h3>
           <span className={styles.scope} data-token-heatmap-scope="">
             {heatmapScopeTextOf(view.tokenHeatmap)}
           </span>
@@ -180,7 +180,7 @@ export function ProfileCenter(props: {
 
       <section className={styles.section}>
         <div className={styles.sectionHead}>
-          <h3 className={styles.heading}>用得最多的</h3>
+          <h3 className={styles.heading}>常用项目</h3>
         </div>
         <div className={styles.ranks}>
           <RankCard group="tools" title="工具" count={view.toolCalls} entries={view.tools} />
