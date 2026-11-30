@@ -1,7 +1,7 @@
 .send:global(.ant-btn.ant-btn-circle) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
+  width: var(--composer-tool-height, var(--control-h-md));
+  min-width: var(--composer-tool-height, var(--control-h-md));
+  height: var(--composer-tool-height, var(--control-h-md));
 }
 
 .send {
@@ -35,8 +35,8 @@
 .orb {
   display: inline-flex;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--composer-tool-height, var(--control-h-md));
+  height: var(--composer-tool-height, var(--control-h-md));
 }
 
 .send:global(.ant-btn)[aria-disabled='true'] {

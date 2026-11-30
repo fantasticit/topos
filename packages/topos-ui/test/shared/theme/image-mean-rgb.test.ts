@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { imageMeanRgb } from '@/shared/theme/use-wallpaper-contrast.js';
+import { imageMeanRgb, imageVisibilityLimit } from '@/shared/theme/use-wallpaper-contrast.js';
 
 afterEach(() => vi.unstubAllGlobals());
 function imageFixture(data: Uint8ClampedArray) {
@@ -45,4 +45,17 @@ it('解码失败不保留失败缓存，下一次可以恢复', async () => {
   await expect(imageMeanRgb('/sample-retry.webp', 'light')).rejects.toThrow();
   expect(await imageMeanRgb('/sample-retry.webp', 'light')).toEqual([0, 0, 0]);
   expect(decode).toHaveBeenCalledTimes(2);
+});
+
+it('上限缓存按壁纸身份与主题复用，资源替换后重新取样', async () => {
+  const decode = imageFixture(new Uint8ClampedArray([128, 128, 128, 255]));
+  const first = imageVisibilityLimit('/cache-a.webp', 'light', 'wallpaper-a');
+  expect(imageVisibilityLimit('/cache-a.webp', 'light', 'wallpaper-a')).toBe(first);
+  await first;
+  await imageVisibilityLimit('/cache-a.webp', 'light', 'wallpaper-a');
+  expect(decode).toHaveBeenCalledTimes(1);
+  await imageVisibilityLimit('/cache-a.webp', 'dark', 'wallpaper-a');
+  expect(decode).toHaveBeenCalledTimes(2);
+  await imageVisibilityLimit('/cache-b.webp', 'light', 'wallpaper-a');
+  expect(decode).toHaveBeenCalledTimes(3);
 });

@@ -1,3 +1,4 @@
+import styles from './surface.module.css';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Button, Input, Spin } from 'antd';
 import { SettingsGroup } from '@topos/ui/v6.js';
@@ -64,7 +65,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
     return <p role="status">记忆能力未连接，当前对话仍可继续，不会读取全局任务记忆。</p>;
   }
   return (
-    <>
+    <div className={styles.memory}>
       {status === 'saved' ? <p role="status">已保存</p> : null}
       {status === 'failed' ? (
         <p role="alert">
@@ -75,6 +76,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
         </p>
       ) : null}
       <SettingsGroup
+        framed={false}
         title="关于您"
         description="明确填写的背景可供本机伙伴使用，不读取普通任务的记忆。"
       >
@@ -92,7 +94,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
           autoSize={{ minRows: 3, maxRows: 8 }}
         />
       </SettingsGroup>
-      <SettingsGroup title="独立记忆" description="仅当前伙伴可以使用这些记录。">
+      <SettingsGroup framed={false} title="独立记忆" description="仅当前伙伴可以使用这些记录。">
         {records.length === 0 ? (
           <p>尚无记忆记录。</p>
         ) : (
@@ -136,7 +138,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
           添加记忆
         </Button>
       </SettingsGroup>
-    </>
+    </div>
   );
 }
 

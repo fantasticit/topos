@@ -298,27 +298,6 @@
   color: var(--text-readable-secondary);
 }
 
-.providerChoices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-.providerChoices > button {
-  height: auto;
-  min-height: 52px;
-  justify-content: flex-start;
-  white-space: normal;
-}
-.providerChoices svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-.empty .providerChoices {
-  max-width: 560px;
-}
-
 .split[data-empty='true'] {
   grid-template-columns: minmax(0, 1fr);
 }

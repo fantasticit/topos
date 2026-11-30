@@ -120,3 +120,26 @@ describe('真实窗口承载适配', () => {
     connection.stop();
   });
 });
+
+it('窗口同步失败后下次成功会通知恢复，不丢弃草稿', async () => {
+  const host = harness();
+  const edits = new WindowEditState();
+  edits.update('editor', true, 0);
+  const failed = vi.fn();
+  const recovered = vi.fn();
+  host.call.mockRejectedValueOnce(new Error('暂时不可用'));
+  await expect(
+    attachWindowLifecycle(host.bridge, 'main', edits, port(), failed, recovered),
+  ).rejects.toThrow();
+  const connection = await attachWindowLifecycle(
+    host.bridge,
+    'main',
+    edits,
+    port(),
+    failed,
+    recovered,
+  );
+  expect(recovered).toHaveBeenCalled();
+  expect(edits.read().dirty).toBe(true);
+  connection.stop();
+});

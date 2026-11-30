@@ -95,6 +95,7 @@ export function HubSourceManager(props: {
               />
               <div className="skill-hub-row-actions">
                 <Button
+                  size="small"
                   disabled={busy || !source.enabled}
                   onClick={() =>
                     void run(async () => {
@@ -109,6 +110,7 @@ export function HubSourceManager(props: {
                   测试连接
                 </Button>
                 <Button
+                  size="small"
                   disabled={busy}
                   onClick={() => {
                     setDraft(source);
@@ -152,6 +154,8 @@ export function HubSourceManager(props: {
                   }}
                 >
                   <Button
+                    size="small"
+                    shape="circle"
                     aria-label={`${source.name}的更多操作`}
                     icon={<Ellipsis size={16} />}
                     disabled={busy}

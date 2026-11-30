@@ -1,4 +1,6 @@
 .trigger {
+  height: var(--composer-tool-height, var(--control-h-md));
+  align-self: center;
   max-width: min(260px, 50vw);
 }
 .trigger span {

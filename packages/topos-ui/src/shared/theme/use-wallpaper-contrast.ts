@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { wallpaperVisibilityLimit, type Rgb } from './wallpaper-contrast.js';
 import type { ColorScheme } from './theme.js';
 
 /** 首次加载取样全尺寸资源；失败不缓存，最多保留十六张图片的结果。 */
-const samples = new Map<string, Promise<Rgb>>();
-export function imageMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
-  const key = `${scheme}:${src}`;
+const samples = new Map<string, { src: string; promise: Promise<Rgb> }>();
+const limits = new Map<string, { src: string; promise: Promise<number> }>();
+export function imageMeanRgb(src: string, scheme: ColorScheme, id = src): Promise<Rgb> {
+  const key = `${scheme}:${id}`;
   const cached = samples.get(key);
-  if (cached) {
-    return cached;
+  if (cached?.src === src) {
+    return cached.promise;
   }
   const pending = decodeMeanRgb(src, scheme).catch((error: unknown) => {
     samples.delete(key);
@@ -17,7 +18,7 @@ export function imageMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
   if (samples.size >= 16) {
     samples.delete(samples.keys().next().value!);
   }
-  samples.set(key, pending);
+  samples.set(key, { src, promise: pending });
   return pending;
 }
 
@@ -44,19 +45,39 @@ async function decodeMeanRgb(src: string, scheme: ColorScheme): Promise<Rgb> {
   }
   return sum.map((v) => v / (data.length / 4)) as unknown as Rgb;
 }
+/** 上限与取样共享有界缓存；资源不变时拖动、重挂载均不重新计算。 */
+export function imageVisibilityLimit(src: string, scheme: ColorScheme, id = src): Promise<number> {
+  const key = `${scheme}:${id}`;
+  const cached = limits.get(key);
+  if (cached?.src === src) {
+    return cached.promise;
+  }
+  const promise = imageMeanRgb(src, scheme, id)
+    .then((rgb) => wallpaperVisibilityLimit(scheme, rgb))
+    .catch((error: unknown) => {
+      limits.delete(key);
+      throw error;
+    });
+  if (limits.size >= 16) {
+    limits.delete(limits.keys().next().value!);
+  }
+  limits.set(key, { src, promise });
+  return promise;
+}
 export function useWallpaperVisibilityLimit(
   src: string | undefined,
   scheme: ColorScheme,
   average: boolean,
+  id?: string,
 ) {
-  const [sample, setSample] = useState<{ src: string; scheme: ColorScheme; rgb: Rgb }>();
+  const [sample, setSample] = useState<{ src: string; scheme: ColorScheme; limit: number }>();
   useEffect(() => {
     let active = true;
     if (average && src) {
-      void imageMeanRgb(src, scheme)
-        .then((rgb) => {
+      void imageVisibilityLimit(src, scheme, id)
+        .then((limit) => {
           if (active) {
-            setSample({ src, scheme, rgb });
+            setSample({ src, scheme, limit });
           }
         })
         .catch(() => undefined);
@@ -64,7 +85,7 @@ export function useWallpaperVisibilityLimit(
     return () => {
       active = false;
     };
-  }, [src, scheme, average]);
-  const rgb = average && sample?.src === src && sample?.scheme === scheme ? sample.rgb : undefined;
-  return wallpaperVisibilityLimit(scheme, rgb);
+  }, [src, scheme, average, id]);
+  const fallback = useMemo(() => wallpaperVisibilityLimit(scheme), [scheme]);
+  return average && sample?.src === src && sample?.scheme === scheme ? sample.limit : fallback;
 }

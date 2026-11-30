@@ -75,7 +75,8 @@
   align-items: center;
   border-radius: 4px;
   padding: 1px 5px;
-  background: hsl(var(--muted));
+  background: var(--surface-row-hover);
+  border: 1px solid var(--surface-border);
   color: var(--text-readable-secondary);
   font-size: var(--fs-meta-small);
   line-height: 1.4;
@@ -357,4 +358,25 @@
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   background: var(--surface-card);
+}
+
+.detailActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+  flex: none;
+}
+.detailActions > p {
+  margin: 0;
+}
+.detailActions > button,
+.cardActions > button {
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+  align-self: center;
+}
+.identity {
+  gap: 12px;
+  flex-wrap: wrap;
 }

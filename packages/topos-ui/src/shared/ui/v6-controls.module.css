@@ -2,8 +2,13 @@
   border-radius: var(--radius-pill);
 }
 .action[data-emphasis='icon'] {
-  min-width: 32px;
-  min-height: 32px;
+  width: var(--control-h-md);
+  height: var(--control-h-md);
+  min-width: var(--control-h-md);
+  min-height: var(--control-h-md);
+  flex: none;
+  padding: 0;
+  align-self: center;
   border-radius: var(--radius-pill);
 }
 

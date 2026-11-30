@@ -168,3 +168,65 @@ svg.lucide {
 :root .ant-select:not(.ant-select-open):has(input:focus-visible) .ant-select-selector {
   border-color: hsl(var(--focus-accent));
 }
+
+/* 紧凑操作共用高度，图标按钮不受父 flex/grid 拉伸。 */
+:root {
+  --control-h-md: 32px;
+}
+:root .ant-btn.ant-btn-icon-only {
+  flex: 0 0 var(--control-h-md);
+  width: var(--control-h-md);
+  min-width: var(--control-h-md);
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+  max-height: var(--control-h-md);
+  padding: 0;
+  align-self: center;
+}
+/* 输入坞的所有消费者共享同一档，插槽本身不再产生文本基线。 */
+[data-composer-input-actions] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h-md);
+}
+[data-composer-tools] {
+  align-items: center;
+  --composer-tool-height: var(--control-h-md);
+}
+:root
+  [data-composer-tools]
+  :is(
+    [data-composer-model],
+    [data-composer-addon-trigger],
+    [data-composer-send],
+    [data-workspace-pick],
+    [data-permission-pick]
+  ) {
+  height: var(--composer-tool-height);
+  min-height: var(--composer-tool-height);
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-composer-tools] [data-composer-addon-trigger] {
+  width: var(--composer-tool-height);
+  min-width: var(--composer-tool-height);
+  padding: 0;
+}
+[data-composer-tools] [data-composer-send] {
+  width: var(--composer-tool-height);
+  min-width: var(--composer-tool-height);
+}
+
+[data-composer-tools] > span {
+  display: inline-flex;
+  align-items: center;
+  height: var(--composer-tool-height);
+}
+:root [data-composer-tools] .ant-btn {
+  min-height: var(--composer-tool-height);
+  height: var(--composer-tool-height);
+  align-self: center;
+}

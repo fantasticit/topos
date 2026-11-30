@@ -10,7 +10,10 @@ export function useWindowLifecycle(
   bridge: HostBridge | undefined,
   kind: 'main' | 'status' | 'content',
   onError: (error: unknown) => void,
+  onRecovered?: () => void,
 ) {
+  const recovered = useRef(onRecovered);
+  recovered.current = onRecovered;
   const report = useRef(onError);
   report.current = onError;
   useEffect(() => {
@@ -24,6 +27,19 @@ export function useWindowLifecycle(
     const composed = () => windowEdits.composition(false);
     document.addEventListener('compositionstart', composing, true);
     document.addEventListener('compositionend', composed, true);
+    let failed = false;
+    const failure = (error: unknown) => {
+      if (!stopped && !failed) {
+        failed = true;
+        report.current(error);
+      }
+    };
+    const recover = () => {
+      if (!stopped) {
+        failed = false;
+        recovered.current?.();
+      }
+    };
     let connecting = false;
     const start = () => {
       if (stopped || connecting || current) {
@@ -44,11 +60,8 @@ export function useWindowLifecycle(
             await invoke('desktop_window_identity_remember', { identity: next });
           },
         },
-        (error) => {
-          if (!stopped) {
-            report.current(error);
-          }
-        },
+        failure,
+        recover,
       )
         .then((value) => {
           current = value;
@@ -57,9 +70,7 @@ export function useWindowLifecycle(
           }
         })
         .catch((error: unknown) => {
-          if (!stopped) {
-            report.current(error);
-          }
+          failure(error);
         })
         .finally(() => {
           connecting = false;

@@ -1,3 +1,4 @@
+import { useTaskRuntime } from '@/features/conversation/index.js';
 import { useState } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
@@ -90,7 +91,7 @@ export function PluginComposerAddons(props: {
   const placement = props.placement ?? 'above';
   // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(props.bridge !== undefined);
-  if (!connectedOnce) {
+  if (!connectedOnce || (placement === 'header' && props.conversation === undefined)) {
     return null;
   }
   // 浮层布局的那几块画在工具条上（`PluginComposerToolbar`），不在这一行里。
@@ -132,10 +133,12 @@ export function pluginComposerAddonsOf(
     | undefined,
   pulse: number,
   placement: ComposerPlacement = 'above',
+  workspace?: Readonly<{ id: string; name: string }>,
 ) {
   return (
     <PluginComposerAddons
       placement={placement}
+      workspace={workspace}
       appearance={appearance}
       {...(bridge === undefined ? {} : { bridge })}
       catalog={catalog}
@@ -160,4 +163,20 @@ export function composerBandsOf(...args: Parameters<typeof pluginComposerAddonsO
     addonsTop: pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'top'),
     addonsBottom: pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'bottom'),
   };
+}
+
+/** 框外扩展与对话状态条共享输入坞上方的位置，不进入顶栏菜单。 */
+function OutsideBands({ args }: { args: Parameters<typeof pluginComposerAddonsOf> }) {
+  const [appearance, bridge, catalog, current, pulse] = args;
+  const runtime = useTaskRuntime();
+  const workspace = runtime.workspaces.find((one) => one.id === runtime.workspaceId);
+  return (
+    <>
+      {pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse)}
+      {pluginComposerAddonsOf(appearance, bridge, catalog, current, pulse, 'header', workspace)}
+    </>
+  );
+}
+export function composerOutsideBandsOf(...args: Parameters<typeof pluginComposerAddonsOf>) {
+  return <OutsideBands args={args} />;
 }

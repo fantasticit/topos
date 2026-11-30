@@ -1,3 +1,4 @@
+import { TOOL_CATEGORIES, toolCatalogPresentation } from '@topos/ui/tool-catalog.js';
 import { editableInstructions } from '../profile-defaults.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Spin, Switch, Tabs } from 'antd';
@@ -187,28 +188,46 @@ export function ProfileView({
       {view === 'memory' ? <MemoryView port={port} companionId={companion.id} /> : null}
       {view === 'capabilities' ? (
         <SettingsGroup
+          framed={false}
           title="可用工具与插件"
           description="仅影响当前伙伴的后续运行，不改变全局插件设置。"
         >
           {available === undefined ? <Spin /> : null}
           {available?.length === 0 ? <p>当前宿主未提供可用工具目录。</p> : null}
-          {available?.map((one) => (
-            <div className={styles.listRow} key={one.id}>
-              <span>{one.name}</span>
-              <Switch
-                aria-label={one.name}
-                checked={(one.toolNames ?? [one.id]).every((id) => tools.includes(id))}
-                disabled={!one.available}
-                onChange={(enabled) =>
-                  setTools((previous) =>
-                    enabled
-                      ? [...new Set([...previous, ...(one.toolNames ?? [one.id])])]
-                      : previous.filter((id) => !(one.toolNames ?? [one.id]).includes(id)),
-                  )
-                }
-              />
-            </div>
-          ))}
+          <div className={styles.toolGroups}>
+            {TOOL_CATEGORIES.map((group) => {
+              const items =
+                available?.filter(
+                  (one) => toolCatalogPresentation(one.id, one.name).category === group.id,
+                ) ?? [];
+              return items.length ? (
+                <section key={group.id}>
+                  <h3>{group.title}</h3>
+                  <div className={styles.toolList}>
+                    {items.map((one) => (
+                      <div className={styles.listRow} key={one.id}>
+                        <span>{toolCatalogPresentation(one.id, one.name).title}</span>
+                        <Switch
+                          aria-label={toolCatalogPresentation(one.id, one.name).title}
+                          checked={(one.toolNames ?? [one.id]).every((id) => tools.includes(id))}
+                          disabled={!one.available}
+                          onChange={(enabled) =>
+                            setTools((previous) =>
+                              enabled
+                                ? [...new Set([...previous, ...(one.toolNames ?? [one.id])])]
+                                : previous.filter(
+                                    (id) => !(one.toolNames ?? [one.id]).includes(id),
+                                  ),
+                            )
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null;
+            })}
+          </div>
         </SettingsGroup>
       ) : null}
     </div>

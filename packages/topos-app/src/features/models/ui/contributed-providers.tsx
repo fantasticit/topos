@@ -4,6 +4,7 @@ import type { ContributedProvider } from '../model/contributed-provider.js';
 export type { ContributedProvider } from '../model/contributed-provider.js';
 import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { errorMessage, objectOf, type ModelAction } from '../model/model-management.js';
+import { ProviderLogo } from './ProviderLogo.js';
 import { ProviderChoices } from './ProviderChoices.js';
 import { ProviderEditor } from './provider-editor.js';
 import styles from './model-management.module.css';
@@ -109,8 +110,12 @@ export function ProviderAddDialog(props: {
   if (api !== undefined) {
     return (
       <ProviderEditor
+        key={api}
         initialProviderId={api}
-        onBack={() => setApi(undefined)}
+        onBack={() => {
+          setApi(undefined);
+          setKind('');
+        }}
         excludedProviderIds={props.providers.map((one) => one.kind)}
         channels={props.channels}
         onClose={props.onClose}
@@ -155,9 +160,24 @@ export function ProviderAddDialog(props: {
             />
           </>
         ) : (
-          <ActionButton emphasis="tool" onClick={() => setKind('')}>
-            重新选择供应商
-          </ActionButton>
+          <div className={styles.providerIdentity}>
+            <ProviderLogo
+              id={provider.kind}
+              name={provider.displayName}
+              size={24}
+              fallback={provider.local ? 'terminal' : 'initial'}
+            />
+            <strong>{provider.displayName}</strong>
+            <ActionButton
+              emphasis="tool"
+              onClick={() => {
+                setKind('');
+                setCredentials({});
+              }}
+            >
+              更换
+            </ActionButton>
+          </div>
         )}
         {provider ? (
           <>

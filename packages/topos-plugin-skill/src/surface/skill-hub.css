@@ -279,3 +279,9 @@
   background: hsl(var(--tone-amber) / 0.06);
   font-size: var(--fs-sm);
 }
+
+.skill-hub-row-actions > .ant-btn {
+  height: var(--control-h-md);
+  min-height: var(--control-h-md);
+  align-self: center;
+}

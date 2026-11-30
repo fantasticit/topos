@@ -252,7 +252,6 @@
    */
   --control-h-mini: 22px;
   --control-h-sm: 28px;
-  --control-h-md: 32px;
   --control-h-lg: 40px;
   --control-h-xl: 48px;
 
@@ -1024,11 +1023,9 @@ html[data-bg-image='on']::after {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: color-mix(
-    in srgb,
-    var(--wallpaper-veil-color) calc((1 - var(--background-visibility, 0.37)) * 100%),
-    transparent
-  );
+  background: var(--wallpaper-veil-color);
+  opacity: calc(1 - var(--background-preview-visibility, var(--background-visibility, 0.37)));
+  will-change: opacity;
   /* 媒体在自身元素上模糊；整窗不再创建采样正文的合成层。 */
 }
 
@@ -1100,4 +1097,9 @@ html[data-bg-image='on']:not([data-reduced-transparency]) {
 /* R9：工作区与导航各有稳定实底，不再透出系统桌面。 */
 :root[data-control-style='illustrated'][data-scheme='dark'] {
   --sidebar-surface: var(--card);
+}
+
+/* 旧图片皮肤预览由独立合成遮罩承载，避免根 style 每帧广播主题。 */
+:root[data-background-preview='on']::after {
+  opacity: 0;
 }

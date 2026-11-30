@@ -156,3 +156,34 @@ it('供应商选择接入同一密钥表单，并把实际输入交给来源保�
   );
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+it('返回选择后切换兼容服务，重新填写地址与凭据，不继承上一供应商密钥', async () => {
+  const run = vi.fn(async () => ({ id: 'custom-source' }));
+  render(
+    <ProviderAddDialog
+      providers={[]}
+      channels={[]}
+      run={run}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }));
+  await user.type(screen.getByLabelText('API 密钥'), 'previous-secret');
+  await user.click(screen.getByRole('button', { name: '更换' }));
+  await user.click(document.querySelector('[data-model-provider="custom"]')!);
+  expect((screen.getByLabelText('API 密钥') as HTMLInputElement).value).toBe('');
+  await user.type(screen.getByLabelText('供应商名称'), '私有网关');
+  await user.type(screen.getByLabelText('服务地址'), 'http://127.0.0.1:9001/v1');
+  await user.click(screen.getByLabelText('认证方式'));
+  await user.click(screen.getByTitle('无需认证'));
+  await user.click(screen.getByRole('button', { name: '保存供应商' }));
+  expect(run).toHaveBeenCalledWith('model.channel.upsert', {
+    displayName: '私有网关',
+    providerId: 'custom',
+    protocol: 'openai-compatible',
+    baseUrl: 'http://127.0.0.1:9001/v1',
+    auth: 'none',
+  });
+});

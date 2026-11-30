@@ -1,3 +1,4 @@
+import { applyLiveError } from './live-error-state.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   applyFrameWith,
@@ -57,6 +58,7 @@ export type LiveAction =
       readonly message: string;
       readonly source?: 'connection' | undefined;
       readonly code?: string | undefined;
+      readonly clearCode?: string | undefined;
       readonly pluginIds?: readonly string[] | undefined;
       /**
        * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
@@ -220,18 +222,7 @@ function reduceOrdinaryLive(
     };
   }
   if (action.type === 'error') {
-    /*
-     * 码要一路带到界面：它决定"该不该摆那个强制接管按钮"。靠匹配中文来判，
-     * 文案改一次那个按钮就悄悄消失了——而它是用户撞上会话被占用时唯一的出路。
-     */
-    return {
-      ...state,
-      lastError: action.message,
-      lastErrorCode: action.code ?? '',
-      lastErrorPluginIds: action.pluginIds ?? [],
-      lastErrorSource: action.source ?? 'action',
-      lastErrorSessionId: action.sessionId ?? '',
-    };
+    return applyLiveError(state, action);
   }
   if (action.type === 'workspace-name') {
     return {

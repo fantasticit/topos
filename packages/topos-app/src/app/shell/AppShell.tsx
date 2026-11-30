@@ -1,3 +1,4 @@
+import { useModalViewport } from './use-modal-viewport.js';
 import { useShellContributions } from './shell-contributions.js';
 import styles from '@/shared/ui/layout.module.css';
 import { Layout } from 'antd';
@@ -36,6 +37,7 @@ export interface AppShellProps {
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
+  useModalViewport();
   const contributions = useShellContributions();
   /* Sider 收的是数值 prop；关闭态由 WindowChrome 统一给出零宽。 */
   const chrome = resolveWindowChrome({
@@ -97,7 +99,13 @@ export function AppShell(props: AppShellProps) {
             onClick={props.onDismissSidebar}
           />
         ) : null}
-        <Layout>{props.children}</Layout>
+        <Layout
+          data-modal-anchor={
+            !props.sidebarCollapsed && !props.compactViewport ? 'content' : undefined
+          }
+        >
+          {props.children}
+        </Layout>
       </Layout>
       {props.overlays}
     </div>

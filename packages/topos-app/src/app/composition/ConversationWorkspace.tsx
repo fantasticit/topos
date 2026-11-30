@@ -389,7 +389,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const header = (
     <>
       {baseHeader}
-      <ConversationHeaderAddons context={props} actions={overlays.actions} layout={layout} />
+      <ConversationHeaderAddons actions={overlays.actions} />
     </>
   );
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);

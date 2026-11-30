@@ -1,3 +1,4 @@
+import { createBackgroundVisibilityPreview } from '@/shared/theme/background-visibility-preview.js';
 // @vitest-environment jsdom
 import { act, createElement, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -101,5 +102,48 @@ it('渲染新配色时不读取尚未提交的旧文档颜色', async () => {
     expect(read).not.toHaveBeenCalled();
   } finally {
     delete document.documentElement.dataset.scheme;
+  }
+});
+
+it.each([true, false])('背景预览不改变主题上下文或重绘消费组件（媒体层=%s）', async (existing) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let frame: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  const container = document.createElement('div');
+  document.body.append(container);
+  const layer = document.createElement('div');
+  layer.dataset.backgroundPreviewLayer = 'true';
+  if (existing) {
+    document.body.append(layer);
+  }
+  const root = createRoot(container);
+  let renders = 0;
+  function Probe() {
+    useContext(ConfigProvider.ConfigContext);
+    renders++;
+    return null;
+  }
+  const preview = createBackgroundVisibilityPreview(document.documentElement);
+  try {
+    await act(async () =>
+      root.render(createElement(SurfaceConfigProvider, { scheme: 'light' }, createElement(Probe))),
+    );
+    const before = renders;
+    await act(async () => {
+      for (let value = 10; value < 60; value++) {
+        preview.update(value);
+      }
+      frame?.(0);
+    });
+    expect(renders).toBe(before);
+  } finally {
+    preview.clear();
+    await act(async () => root.unmount());
+    container.remove();
+    layer.remove();
   }
 });

@@ -217,12 +217,6 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
               <strong>尚未添加供应商</strong>
               <p className={styles.muted}>选择供应商并填写连接信息，即可使用模型。</p>
               <ProviderChoices
-                compact
-                onMore={() => {
-                  setInitialKind(undefined);
-                  setInitialApi(undefined);
-                  setCreating(true);
-                }}
                 providers={contributions.providers}
                 onProvider={(kind) => {
                   setInitialKind(kind);

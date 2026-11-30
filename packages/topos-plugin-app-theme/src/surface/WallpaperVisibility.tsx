@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { createBackgroundVisibilityPreview } from '@topos/ui/background-preview.js';
+import { useEffect, useMemo, useState } from 'react';
 import { Slider } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { SettingsRow } from '@topos/ui/v6.js';
@@ -15,6 +16,24 @@ export function WallpaperVisibility(props: {
   const bundled = props.value.selectedId?.startsWith('bundled:') === true;
   const [image, setImage] = useState<{ id: string; src: string }>();
   const [draft, setDraft] = useState<number>();
+  const interaction = useMemo(
+    () => ({ revision: 0, pending: undefined as number | undefined }),
+    [],
+  );
+  const preview = useMemo(
+    () => createBackgroundVisibilityPreview(document.documentElement, setDraft),
+    [],
+  );
+  useEffect(() => {
+    interaction.revision++;
+    interaction.pending = undefined;
+    preview.clear();
+    setDraft(undefined);
+    return () => {
+      interaction.revision++;
+      preview.clear();
+    };
+  }, [preview, scheme, props.value.selectedId, interaction]);
   useEffect(() => {
     let active = true;
     const id = props.value.selectedId;
@@ -22,7 +41,7 @@ export function WallpaperVisibility(props: {
       void props.client
         .callControl(bundled ? 'theme.media.bundled.read' : 'theme.media.read', {
           id,
-          previewOnly: !bundled,
+          previewOnly: false,
         })
         .then((raw) => {
           const result = raw as { dataUrl?: string; posterDataUrl?: string };
@@ -41,6 +60,7 @@ export function WallpaperVisibility(props: {
     image?.id === props.value.selectedId ? image.src : undefined,
     scheme,
     true,
+    props.value.selectedId ?? undefined,
   );
   const stored =
     scheme === 'dark'
@@ -58,16 +78,34 @@ export function WallpaperVisibility(props: {
           max={100}
           tooltip={{ open: false }}
           value={Math.min(draft ?? stored, limit)}
-          onChange={(value) => setDraft(Math.min(value, limit))}
+          onChange={(value) => {
+            interaction.revision++;
+            interaction.pending = Math.min(value, limit);
+            preview.update(interaction.pending);
+          }}
           onChangeComplete={(value) => {
+            const ticket = ++interaction.revision;
+            const target = Math.min(interaction.pending ?? value, limit);
+            interaction.pending = undefined;
+            preview.update(target);
+            if (target === stored) {
+              preview.clear();
+              setDraft(undefined);
+              return;
+            }
             const next = {
               ...props.value.composition,
-              [scheme === 'dark' ? 'darkVisibility' : 'visibility']: Math.min(value, limit),
+              [scheme === 'dark' ? 'darkVisibility' : 'visibility']: target,
             };
             void props
               .onChange(next)
-              .then(() => setDraft(undefined))
-              .catch(() => setDraft(undefined));
+              .finally(() => {
+                if (interaction.revision === ticket) {
+                  preview.clear();
+                  setDraft(undefined);
+                }
+              })
+              .catch(() => undefined);
           }}
         />
         <output>{Math.min(draft ?? stored, limit)}%</output>

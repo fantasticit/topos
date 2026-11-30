@@ -28,25 +28,6 @@ export function useConversationLayout(
   });
   return {
     ...layout,
-    actions: [
-      {
-        id: 'desktop-split',
-        title: '左右分屏',
-        label: '左右分屏',
-        icon: 'columns',
-        open: false,
-        disabled: !layout.ready,
-        onToggle: layout.split,
-      },
-      {
-        id: 'desktop-reset',
-        title: '重置布局',
-        label: '重置布局',
-        icon: 'reset-layout',
-        open: false,
-        disabled: !layout.ready,
-        onToggle: layout.reset,
-      },
-    ],
+    actions: [],
   };
 }

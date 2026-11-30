@@ -158,3 +158,44 @@ it('父级重绘不推迟已编辑资料的保存，持久化后才清除脏状�
     vi.useRealTimers();
   }
 });
+
+it('工具按目录展示后仍以原始工具键保存，不把用户名称写入权限', async () => {
+  vi.useFakeTimers();
+  try {
+    const callControl = vi.fn(async (method: string) => {
+      if (method === 'companions.tools') {
+        return [
+          { id: 'Read', name: 'Read', available: true, toolNames: ['Read'] },
+          { id: 'Bash', name: 'Bash', available: true, toolNames: ['Bash'] },
+          { id: 'extension', name: '扩展能力', available: true, toolNames: ['extension.action'] },
+        ];
+      }
+      return method === 'companions.update' ? { ...companion, revision: 2 } : [];
+    });
+    const port = createPort({ call: vi.fn(async () => null), callControl }, 'workspace-one');
+    await act(async () => {
+      render(
+        <ProfileView
+          port={port}
+          companion={companion}
+          view="capabilities"
+          navigate={vi.fn()}
+          refreshed={async () => {}}
+        />,
+      );
+    });
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(3);
+    fireEvent.click(switches[0]!);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(callControl).toHaveBeenCalledWith(
+      'companions.update',
+      expect.objectContaining({ tools: ['Read'] }),
+    );
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});

@@ -41,14 +41,8 @@
  */
 
 :root {
-  /* 弹窗与视口上下边缘之间留的气口。小屏上按比例收窄，不让弹窗顶到边。 */
+  /* 所有视图的上下边距固定一致。 */
   --modal-viewport-gutter: 48px;
-}
-
-@media (max-height: 640px) {
-  :root {
-    --modal-viewport-gutter: 24px;
-  }
 }
 
 /*
@@ -66,13 +60,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /*
-   * **顶部让出桌面标题栏的安全区。** macOS 壳是叠加式标题栏（红绿灯盖在网页上，
-   * `--titlebar-inset` 为 28px），弹窗的垂直居中必须在安全区之下进行，否则窗口矮时
-   * 顶边与右上角的关闭按钮会落进红绿灯那一带。网页版与无叠加标题栏时该变量为 0，
-   * 这一行不产生任何空白。
-   */
-  padding-top: var(--titlebar-inset, 0px);
+  padding: var(--modal-viewport-gutter) 0;
+  padding-inline-start: var(--modal-content-inset, 0px);
+  box-sizing: border-box;
 }
 
 .ant-modal-root .ant-modal-wrap.ant-modal-centered::before {
@@ -81,7 +71,7 @@
 
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
   display: flex;
-  max-height: calc(100vh - var(--titlebar-inset, 0px) - 2 * var(--modal-viewport-gutter));
+  max-height: calc(100dvh - 2 * var(--modal-viewport-gutter));
   flex-direction: column;
 }
 
@@ -175,19 +165,9 @@
  * （`Modal.contentBg` 本来就是 `surface.card`，也就是 `hsl(var(--card))`）。
  */
 
-/* 内容区的中轴与侧栏分界一致；设置壳拥有自己的导航宽度。 */
-@media (min-width: 1100px) {
-  html:has([data-shell][data-sidebar-collapsed='false'][data-compact-viewport='false'])
-    .ant-modal-root
-    .ant-modal-wrap.ant-modal-centered {
-    padding-inline-start: var(--sidebar-w);
-  }
-  html:has([data-settings-shell]:not([hidden])) .ant-modal-root .ant-modal-wrap.ant-modal-centered {
-    padding-inline-start: var(--sidebar-w);
-  }
-}
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
   padding-bottom: 0;
+  flex-shrink: 0;
   max-width: calc(100% - 48px);
 }
 

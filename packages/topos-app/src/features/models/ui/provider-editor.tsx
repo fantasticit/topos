@@ -1,3 +1,4 @@
+import { Link } from 'lucide-react';
 import { ProviderLogo } from './ProviderLogo.js';
 import { useState } from 'react';
 import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
@@ -90,8 +91,14 @@ export function ProviderEditor(props: {
         )}
         {props.onBack ? (
           <div className={styles.providerIdentity}>
-            <ProviderLogo id={providerId} name={displayName} size={24} />
-            <strong>{providerShortName(providerOf(providerId))}</strong>
+            {providerId === 'custom' ? (
+              <Link size={24} aria-hidden="true" />
+            ) : (
+              <ProviderLogo id={providerId} name={displayName} size={24} />
+            )}
+            <strong>
+              {providerId === 'custom' ? '其他兼容服务' : providerShortName(providerOf(providerId))}
+            </strong>
             <ActionButton emphasis="tool" onClick={props.onBack}>
               更换
             </ActionButton>

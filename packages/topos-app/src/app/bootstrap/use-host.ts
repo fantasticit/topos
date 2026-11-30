@@ -24,7 +24,18 @@ export function useHostRuntime(
   liveDispatch: (action: LiveAction) => void,
 ): HostBridge | undefined {
   const [bridge, setBridge] = useState<HostBridge | undefined>(injected);
-  useWindowLifecycle(bridge, 'main', (error) => liveDispatch(bootstrapFailureAction(error)));
+  useWindowLifecycle(
+    bridge,
+    'main',
+    () =>
+      liveDispatch({
+        type: 'error',
+        code: 'WINDOW_LIFECYCLE',
+        source: 'connection',
+        message: '窗口状态同步暂时失败，系统正在重试。请保留当前内容并等待恢复。',
+      }),
+    () => liveDispatch({ type: 'error', message: '', clearCode: 'WINDOW_LIFECYCLE' }),
+  );
   /*
    * 壳守着 sidecar，崩了会重启并派一条通报过来（`src-tauri/src/lib.rs`）。
    * 接住它翻成人话——「未连接」回答不了"是还没连上、崩了、还是正在重启"，

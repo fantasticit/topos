@@ -1,3 +1,4 @@
+import { toolCatalogPresentation } from '@topos/ui/tool-catalog.js';
 import { useState } from 'react';
 import { Input, Select } from 'antd';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
@@ -152,32 +153,19 @@ export function BuiltinToolsCenter(props: {
 }
 
 function toolPresentation(key: string, title: string, description: string) {
-  const definitions: Record<string, { title: string; description: string; Icon: typeof Wrench }> = {
-    PowerShell: {
-      title: '执行系统命令',
-      description: '在允许的工作目录中运行系统命令，每次操作独立执行。',
-      Icon: Terminal,
-    },
-    BackgroundOutput: {
-      title: '查看后台命令输出',
-      description: '读取正在后台执行的命令输出。',
-      Icon: FileText,
-    },
-    BackgroundKill: {
-      title: '停止后台命令',
-      description: '停止当前任务启动的后台命令。',
-      Icon: Terminal,
-    },
-    Read: { title: '读取文件', description: '读取工作区中的文件内容。', Icon: FileText },
-    Write: { title: '写入文件', description: '创建文件或保存完整内容。', Icon: FilePlus },
-    Edit: { title: '编辑文件', description: '修改已有文件中的指定内容。', Icon: FilePen },
-    Glob: { title: '查找文件', description: '按文件名或路径查找工作区文件。', Icon: FolderSearch },
-    Grep: { title: '搜索文件内容', description: '在工作区文件中查找文字。', Icon: Search },
-    Bash: {
-      title: '执行命令',
-      description: '在允许的工作目录中运行命令，每次操作独立执行。',
-      Icon: Terminal,
-    },
+  const icons: Record<string, typeof Wrench> = {
+    Read: FileText,
+    Write: FilePlus,
+    Edit: FilePen,
+    Glob: FolderSearch,
+    Grep: Search,
+    Bash: Terminal,
+    PowerShell: Terminal,
+    BackgroundOutput: FileText,
+    BackgroundKill: Terminal,
   };
-  return definitions[key] ?? { title, description, Icon: Wrench };
+  return {
+    ...toolCatalogPresentation(key, title, description),
+    Icon: Object.hasOwn(icons, key) ? icons[key]! : Wrench,
+  };
 }

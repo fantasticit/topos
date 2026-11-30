@@ -144,9 +144,9 @@ export function applyAppearance(
       appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
     platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
   };
-  const composition = applyBackgroundComposition(root, compositionInput);
+  applyBackgroundComposition(root, compositionInput);
   if (contribution !== undefined) {
-    root.dataset.bgImage = composition.visibility > 0 ? 'on' : 'off';
+    root.dataset.bgImage = compositionInput.reduceTransparency ? 'off' : 'on';
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);

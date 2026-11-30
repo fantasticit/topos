@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton, Switch, Tooltip } from '@topos/ui/v6.js';
 import { usePluginConnection } from '../application/use-plugin-connection.js';
@@ -65,6 +66,7 @@ export function InstalledPluginCard(props: {
             {props.row.source === 'local' ? <span className={styles.badge}>本地安装</span> : null}
             {status ? (
               <span className={styles.badge} title={connection.value?.reason}>
+                <CircleAlert size={13} aria-hidden="true" />
                 {status}
               </span>
             ) : null}

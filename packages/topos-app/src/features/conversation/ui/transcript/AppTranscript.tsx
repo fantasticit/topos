@@ -57,7 +57,6 @@ import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileSh
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
-import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
 import {
   type TranscriptVirtualItem,
   useTranscriptVirtualizer,
@@ -255,11 +254,6 @@ function TranscriptPaneView(props: {
   return (
     <LatestCardsProvider latest={latestCards}>
       <section data-view="transcript" className={styles.transcriptLayout}>
-        <ConversationOutline
-          activeId={virtual.activeKey}
-          blocks={blocks}
-          onNavigate={virtual.scrollToKey}
-        />
         <div
           className={styles.conversationPane}
           data-scroll-pane="true"

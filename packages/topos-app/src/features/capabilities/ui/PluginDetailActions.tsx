@@ -30,14 +30,14 @@ export function PluginDetailActions(props: {
     capabilityToggleAvailable(block);
   let action =
     props.onConfigure === undefined ? null : (
-      <ActionButton emphasis="primary" onClick={props.onConfigure}>
+      <ActionButton size="small" onClick={props.onConfigure}>
         配置
       </ActionButton>
     );
   if (canEnable && block !== undefined) {
     action = (
       <ActionButton
-        emphasis="primary"
+        size="small"
         loading={pending}
         disabled={pending}
         onClick={() => {
@@ -54,7 +54,7 @@ export function PluginDetailActions(props: {
   }
   const StatusIcon = disabled ? CircleOff : CircleCheck;
   return (
-    <div>
+    <div className={styles.detailActions}>
       <p role="status" className={styles.badge}>
         {block?.needsConfig ? <CircleAlert size={14} /> : <StatusIcon size={14} />}
         {block !== undefined || props.state === 'active' || disabled ? status : '部分能力不可用'}

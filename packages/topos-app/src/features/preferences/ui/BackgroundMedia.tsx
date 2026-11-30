@@ -39,6 +39,7 @@ export function BackgroundMedia(props: {
     media?.kind === 'video' ? media.poster : media?.src,
     props.appearance.scheme,
     media?.contrastMode === 'average',
+    media?.id,
   );
   const composition = resolveBackgroundComposition({
     visibility: Math.min(
@@ -81,9 +82,9 @@ export function BackgroundMedia(props: {
     const root = document.documentElement;
     setBackgroundContribution(
       root,
-      media === null
+      media === null || media.kind === 'none'
         ? null
-        : { visibility: media.kind === 'none' ? 0 : composition.visibility, blur: media.blur },
+        : { visibility: composition.visibility, blur: media.blur },
     );
     applyAppearance(
       root,
@@ -142,10 +143,10 @@ export function BackgroundMedia(props: {
   return createPortal(
     <div
       className={styles.background}
+      data-background-preview-layer="true"
       aria-hidden="true"
       style={
         {
-          '--background-visibility': String(composition.backgroundAlpha),
           '--background-position': `${(media.focalPoint?.x ?? 0.5) * 100}% ${(media.focalPoint?.y ?? 0.5) * 100}%`,
         } as CSSProperties
       }

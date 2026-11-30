@@ -13,6 +13,7 @@ export async function attachWindowLifecycle(
   edits: WindowEditState,
   identities: WindowIdentityPort,
   onError: (error: unknown) => void,
+  onRecovered?: () => void,
 ) {
   let active = true;
   let connection: Awaited<ReturnType<typeof connectWindowLifecycle>> | undefined;
@@ -29,6 +30,9 @@ export async function attachWindowLifecycle(
       lastRevision = revision;
     }
     await connection.synchronize();
+    if (active) {
+      onRecovered?.();
+    }
   };
   const refresh = () => {
     if (pending || !active) {

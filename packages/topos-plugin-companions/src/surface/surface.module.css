@@ -107,7 +107,7 @@
   width: 100%;
   box-sizing: border-box;
 }
-.listRow > :global(.ant-btn):first-child {
+.listRow > :global(.ant-btn):not(:global(.ant-btn-icon-only)):first-child {
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
@@ -140,4 +140,42 @@
 
 .toolbar {
   padding-inline: 16px;
+}
+
+.memory {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.memory > section {
+  padding-block-start: 0;
+}
+.memory p {
+  margin: 0;
+  color: var(--text-readable-secondary);
+}
+.toolGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.toolGroups h3 {
+  font-size: var(--fs-settings-label);
+  margin: 0 0 8px;
+}
+.toolList {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.toolList .listRow {
+  padding: 16px;
+  box-sizing: border-box;
+}
+.toolList .listRow:last-child {
+  border-bottom: 0;
+}
+.toolList .listRow > :global(.ant-switch) {
+  flex: none;
+  margin: 0;
 }

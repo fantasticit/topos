@@ -66,8 +66,19 @@ export function PluginDetailPage(props: {
         </span>
         <div>
           <h1>{detail.title}</h1>
-          <p>{detail.description}</p>
+          <p className={styles.summary} title={detail.description}>
+            {detail.description}
+          </p>
         </div>
+        {!detail.connection || detail.connection.kind === 'none' || !active ? (
+          <PluginDetailActions
+            pluginId={detail.id}
+            state={detail.state}
+            capabilities={props.capabilities ?? []}
+            onConfigure={props.onConfigure}
+            onSetEnabled={props.onSetEnabled}
+          />
+        ) : null}
       </header>
       {detail.connection && detail.connection.kind !== 'none' && active ? (
         <PluginConnection
@@ -77,15 +88,7 @@ export function PluginDetailPage(props: {
           connection={detail.connection}
           bridge={props.bridge}
         />
-      ) : (
-        <PluginDetailActions
-          pluginId={detail.id}
-          state={detail.state}
-          capabilities={props.capabilities ?? []}
-          onConfigure={props.onConfigure}
-          onSetEnabled={props.onSetEnabled}
-        />
-      )}
+      ) : null}
       {props.statusDetails}
       <ChoiceStrip
         label="插件详情"

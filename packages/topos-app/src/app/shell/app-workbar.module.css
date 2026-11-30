@@ -187,10 +187,10 @@
   align-items: center;
   justify-content: center;
   justify-self: end;
-  min-width: 32px;
-  width: auto;
-  height: 32px;
-  padding-inline: 8px;
+  min-width: var(--control-h-md);
+  width: var(--control-h-md);
+  height: var(--control-h-md);
+  padding: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground) / 0.72);
