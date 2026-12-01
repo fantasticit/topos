@@ -64,6 +64,7 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.readiness',
       'external-agent.engines.codex.models',
       'external-agent.engines.claude.models',
+      'external-agent.engines.codex.quota',
       'external-agent.engines.claude.quota',
     ]);
   });

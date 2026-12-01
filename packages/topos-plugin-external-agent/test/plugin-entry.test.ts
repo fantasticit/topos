@@ -55,6 +55,7 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.check'],
       ['control', 'external-agent.engines.codex.models'],
       ['control', 'external-agent.engines.claude.models'],
+      ['control', 'external-agent.engines.codex.quota'],
       ['control', 'external-agent.engines.claude.quota'],
       ['control', 'external-agent.readiness'],
       ['topic', 'external-agent.monitor.changed'],

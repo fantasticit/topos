@@ -28,8 +28,8 @@ export interface ExternalEngine {
   /** 列模型的 control 方法，与清单 `sessionEngines[].models` 相同。 */
   readonly models: string;
   /**
-   * 读来源额度的 control 方法，与清单 `sessionEngines[].quota` 相同（协议 1.14）。只有 Claude Code
-   * 声明（P2-10）；Codex 的额度（P2-9）尚未接，不声明即平台不来问。
+   * 读来源额度的 control 方法，与清单 `sessionEngines[].quota` 相同（协议 1.14）：Claude Code（P2-10）
+   * 与 Codex（P2-9）都声明；不声明即平台不来问。
    */
   readonly quota?: string;
   /** 模型行的来源分组：Codex → OpenAI，Claude Code → Anthropic（`design.md` §3.2）。 */
@@ -49,6 +49,7 @@ export const EXTERNAL_ENGINES: readonly ExternalEngine[] = Object.freeze([
     provider: 'codex',
     command: 'codex',
     models: 'external-agent.engines.codex.models',
+    quota: 'external-agent.engines.codex.quota',
     source: Object.freeze({ id: 'openai', title: 'OpenAI', kind: 'openai' }),
     permissionLevels: Object.freeze(['read-only', 'ask-outside', 'native-auto', 'full'] as const),
   }),

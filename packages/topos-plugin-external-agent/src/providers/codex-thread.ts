@@ -25,6 +25,7 @@ import type {
 import {
   CodexHost,
   declineServerRequest,
+  type CodexAccountObserver,
   type CodexActiveTurn,
   type CodexGeneration,
   type CodexServerRequestHandler,
@@ -32,6 +33,7 @@ import {
   type HostTimers,
 } from './codex-host.js';
 import { CodexEvents } from './codex-events.js';
+import type { CodexRequest } from './codex-models.js';
 import { codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
 import { prepareCodexSession } from './codex-session.js';
 import { errorText, EventDelivery, record } from './shared.js';
@@ -50,9 +52,11 @@ export interface CodexHostsOptions {
   /** 原生请求处理器（P3-C 接审批）；缺省按协议拒绝。 */
   readonly serverRequests?: CodexServerRequestHandler;
   readonly requestTimeoutMs?: number;
+  /** 账号级推送（额度更新）与进程代退役交给它（P2-9）；缺省不观察。 */
+  readonly account?: CodexAccountObserver;
 }
 
-const unrefTimers: HostTimers = {
+export const unrefTimers: HostTimers = {
   setTimeout(run, delay) {
     const handle = setTimeout(run, delay);
     handle.unref?.();
@@ -171,6 +175,24 @@ export class CodexHosts {
     return undefined;
   }
 
+  /**
+   * 在该用户任一可用常驻进程上做一次读取（P2-9 额度），交回结果与产生它的那一代；没有可用进程即
+   * 缺席——不为读取起常驻进程。**不占用**：读额度不算使用，不推迟空闲回收；读到一半进程被回收，
+   * 请求失败原样抛出。
+   */
+  public async onReadyHost<T>(
+    read: (request: CodexRequest) => Promise<T>,
+  ): Promise<{ readonly value: T; readonly origin: object } | undefined> {
+    for (const host of this.hosts.values()) {
+      const generation = host.ready;
+      if (generation !== undefined) {
+        const value = await read((method, params) => host.request(generation, method, params));
+        return { value, origin: generation };
+      }
+    }
+    return undefined;
+  }
+
   public async dispose(): Promise<void> {
     const hosts = [...this.hosts.values()];
     this.hosts.clear();
@@ -190,6 +212,7 @@ export class CodexHosts {
         timers: this.timers,
         serverRequests: this.options.serverRequests ?? declineServerRequest,
         requestTimeoutMs: this.options.requestTimeoutMs,
+        account: this.options.account,
       });
       this.hosts.set(key, host);
     }
