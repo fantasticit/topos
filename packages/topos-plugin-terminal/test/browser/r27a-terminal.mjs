@@ -1,7 +1,7 @@
 /* global ClipboardEvent, DataTransfer, document, navigator, window -- 以下代码经 Playwright 在页面内执行 */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
@@ -23,6 +23,36 @@ const command = async (text) => {
   await page.keyboard.press('Enter');
 };
 try {
+  if (process.env.R27A_FOCUS_LOG) {
+    await page.addInitScript(() => {
+      window.r27aFocusEvents = [];
+      const record = (type, detail) =>
+        window.r27aFocusEvents.push({
+          type,
+          time: performance.now(),
+          active: document.activeElement?.getAttribute('class'),
+          ...detail,
+        });
+      for (const type of ['focusin', 'focusout', 'keydown']) {
+        document.addEventListener(
+          type,
+          (event) =>
+            record(type, {
+              target: event.target?.getAttribute?.('class'),
+              key: event.key,
+            }),
+          true,
+        );
+      }
+      const focus = window.HTMLElement.prototype.focus;
+      window.HTMLElement.prototype.focus = function (...args) {
+        record('focus-call', { target: this.getAttribute('class'), stack: new Error().stack });
+        const result = focus.apply(this, args);
+        record('focus-return', { target: this.getAttribute('class') });
+        return result;
+      };
+    });
+  }
   await page.goto(base);
   await page.waitForFunction(() => window.r27a?.ready);
   assert.equal(await page.getByRole('tab').count(), 0, '独立运行作用域不能恢复旧标签');
@@ -156,7 +186,7 @@ try {
   });
   assert.equal(nativeCopy, selected);
   await page.evaluate(() => navigator.clipboard.writeText(''));
-  await terminalScreen.click({ button: 'right' });
+  await page.mouse.click((drag.startX + drag.endX) / 2, drag.y, { button: 'right' });
   await page.getByRole('menuitem', { name: '复制', exact: true }).click();
   await page.waitForFunction(
     async (expected) => (await navigator.clipboard.readText()) === expected,
@@ -223,6 +253,15 @@ try {
     'R27a 浏览器行为用例通过；截图在 /private/tmp/r27a-browser-evidence，不能替代原生真机验收。',
   );
 } finally {
+  if (process.env.R27A_FOCUS_LOG) {
+    await page
+      .evaluate(() => ({
+        events: window.r27aFocusEvents,
+        active: document.activeElement?.getAttribute('class'),
+      }))
+      .then((data) => writeFile(process.env.R27A_FOCUS_LOG, JSON.stringify(data, null, 2)))
+      .catch((error) => console.error('焦点诊断记录失败', error.message));
+  }
   // 只回收本轮命名空间，失败重跑也不会恢复残留标签或耗尽进程数。
   try {
     const endpoint = 'http://127.0.0.1:4271/__r27a/control';

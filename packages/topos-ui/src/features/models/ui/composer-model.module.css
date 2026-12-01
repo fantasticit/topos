@@ -23,6 +23,7 @@
   box-shadow: var(--shadow-lg);
 }
 .list {
+  position: relative;
   overflow: auto;
   min-height: 0;
   overscroll-behavior: contain;
@@ -168,4 +169,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 定位根的限制放在样式表，避免 motion 清除 transition 简写时一并清除内联长属性。 */
+:global(:root) .popup {
+  transition-property: none;
 }

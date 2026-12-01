@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown as CaretDown, Check, Bot, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
@@ -38,11 +38,34 @@ export interface ComposerModelProps {
   readonly onConfigure: () => void;
   readonly renderSourceIcon?: ((channelId: string) => ReactNode) | undefined;
 }
+// 只滚动列表；scrollIntoView 会连同尚未对齐的浮层及文档祖先一起滚动。
+function revealModelChoice(node: HTMLElement | null) {
+  const list = node?.closest<HTMLElement>('[data-model-list]');
+  if (!node || !list) {
+    return;
+  }
+  const top = node.offsetTop;
+  const bottom = top + node.offsetHeight;
+  if (top < list.scrollTop) {
+    list.scrollTop = top;
+  } else if (bottom > list.scrollTop + list.clientHeight) {
+    list.scrollTop = bottom - list.clientHeight;
+  }
+}
+
 export function ComposerModel(props: ComposerModelProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const trigger = useRef<HTMLButtonElement>(null);
+  const focusSearch = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (open) {
+        node?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+      }
+    },
+    [open],
+  );
   const current = props.models.find((one) => one.id === props.currentModelId);
   const selection = props.selection;
   const selectedGroup = props.groups?.find(
@@ -101,9 +124,16 @@ export function ComposerModel(props: ComposerModelProps) {
           props.placement ?? 'up-end'
         ]
       }
+      align={{
+        offset: [0, 0],
+        overflow: { shiftX: true, shiftY: true, adjustX: true, adjustY: true },
+      }}
+      classNames={{ root: styles.popup ?? '' }}
+      styles={{ root: { padding: 8 } }}
       menu={{ items: [] }}
       popupRender={() => (
         <div
+          ref={focusSearch}
           className={styles.panel}
           data-model-menu
           style={props.maxHeight === undefined ? undefined : { maxHeight: props.maxHeight }}
@@ -126,15 +156,14 @@ export function ComposerModel(props: ComposerModelProps) {
                 ];
               if (next !== undefined) {
                 event.preventDefault();
-                next.focus();
-                next.scrollIntoView?.({ block: 'nearest' });
+                next.focus({ preventScroll: true });
+                revealModelChoice(next);
               }
             }
           }}
         >
           <SearchField
             label="搜索模型"
-            autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -155,7 +184,7 @@ export function ComposerModel(props: ComposerModelProps) {
               <ActionButton onClick={props.onOpen}>重试</ActionButton>
             </div>
           ) : null}
-          <div className={styles.list} aria-busy={props.loading === true}>
+          <div className={styles.list} data-model-list aria-busy={props.loading === true}>
             {props.loading ? <p role="status">正在加载模型配置</p> : null}
             {models.length === 0 && groups.length === 0 && !props.loading ? (
               <div className={styles.empty} role="status">
@@ -214,7 +243,7 @@ export function ComposerModel(props: ComposerModelProps) {
                       title={model.displayName}
                       ref={(node) => {
                         if (open && model.id === props.currentModelId) {
-                          node?.scrollIntoView?.({ block: 'nearest' });
+                          revealModelChoice(node);
                         }
                       }}
                       disabled={props.loading === true || Boolean(props.error)}
