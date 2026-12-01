@@ -1,4 +1,9 @@
 import {
+  defaultTaskIslandPreferences as defaults,
+  taskIslandPreferencesOf,
+  type TaskIslandPreferences as Preferences,
+} from '@/platform/host/contracts/task-island-preferences.js';
+import {
   createContext,
   useCallback,
   useContext,
@@ -43,11 +48,6 @@ interface Snapshot {
   incompleteWorkspaceIds: string[];
   items: Item[];
 }
-interface Preferences {
-  enabled: boolean;
-  position: 'top' | 'bottom-right';
-  display: 'main' | { id: string };
-}
 interface IslandState {
   disconnected: boolean;
   canRetry: boolean;
@@ -60,7 +60,6 @@ interface IslandState {
   save(value: Preferences): Promise<void>;
   retry(): void;
 }
-const defaults: Preferences = { enabled: false, position: 'top', display: 'main' };
 const Context = createContext<IslandState>({
   disconnected: true,
   canRetry: false,
@@ -112,18 +111,21 @@ export function TaskIslandProvider({
       setError('后台服务尚未连接，正在等待连接恢复。');
       return;
     }
-    void bridge.call('task-island.preferences.get').then(
-      (value) => {
-        if (active) {
-          setPreferences(value as Preferences);
-        }
-      },
-      (reason) => {
-        if (active) {
-          setPreferenceError(taskError(reason));
-        }
-      },
-    );
+    void bridge
+      .call('task-island.preferences.get')
+      .then(taskIslandPreferencesOf)
+      .then(
+        (value) => {
+          if (active) {
+            setPreferences(value);
+          }
+        },
+        (reason) => {
+          if (active) {
+            setPreferenceError(taskError(reason));
+          }
+        },
+      );
     return () => {
       active = false;
     };
@@ -190,9 +192,11 @@ export function TaskIslandProvider({
     return () => clearTimeout(timer);
   }, [notices]);
   const save = async (value: Preferences) => {
-    const next = (await taskCall(runtime, 'task-island.preferences.set', {
-      ...value,
-    })) as Preferences;
+    const next = taskIslandPreferencesOf(
+      await taskCall(runtime, 'task-island.preferences.set', {
+        ...value,
+      }),
+    );
     setPreferences(next);
     setPreferenceError('');
   };
