@@ -24,7 +24,6 @@ import { externalMemberRuntime, TEAM_MEMBER_RUNTIMES_SLOT } from './member-runti
 import { externalAgentCliCommand } from './node/cli-command.js';
 import {
   createExternalProfileCheckContributions,
-  EXTERNAL_PROFILE_CHECK_METHOD,
   EXTERNAL_PROFILE_CHECK_SERVICE,
 } from './node/profile-check-control.js';
 import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
@@ -137,7 +136,10 @@ const plugin: ToposPluginModule = Object.freeze({
       EXTERNAL_SESSION_BIND_METHOD,
       createExternalSessionBindControl(lifecycle.bindPortsFor),
     );
-    registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
+    // 档案检查与两款引擎的列模型（清单 `sessionEngines[].models`）共用检查请求的进程监管器。
+    for (const method of profileCheck.methods) {
+      registrar.register('control', method, profileCheck.control);
+    }
     // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);

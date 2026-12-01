@@ -2,6 +2,7 @@ import type { DocStore } from '@topos/core';
 import type { PluginSessionRef } from '@topos/plugin-node-api';
 import { readExternalBinding } from '../../session-binding.js';
 import { readExternalConfig } from '../../config.js';
+import { externalEngineOf } from '../../engine/engines.js';
 import type { ExternalProvider } from '../../ports.js';
 import type { ExternalTask } from '../../task-types.js';
 
@@ -37,6 +38,12 @@ export async function sessionExecutorOf(
   const binding = await readExternalBinding(docs, session.sessionId, { userId, ...session });
   if (binding === undefined) {
     return undefined;
+  }
+  // 模型优先绑定没有用户档案：执行者就是引擎本身（与之后任务快照里的合成档案同名）。
+  const engine =
+    binding.engineModel === undefined ? undefined : externalEngineOf(binding.engineModel.engineId);
+  if (engine !== undefined) {
+    return { name: engine.title, provider: engine.provider };
   }
   const profile = (await readExternalConfig(docs)).profiles.find((one) => one.id === binding.agent);
   return profile === undefined ? undefined : { name: profile.name, provider: profile.provider };

@@ -1,15 +1,36 @@
 import { randomUUID } from 'node:crypto';
-import type { ExternalTask } from './task-types.js';
+import type { DispatchExternalTask, ExternalTask } from './task-types.js';
 import type { ExternalManager } from './task-manager.js';
+import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
 
-/** 空闲续作在重新授权之前升级；原文件与旧轮次来源均保持不动。 */
+/** 新任务的执行目录：模型优先任务直接用工作区根，其余照旧建工作树或独立目录。 */
+export function prepareTaskDirectory(
+  workspace: WorkspaceManager,
+  id: string,
+  request: Pick<DispatchExternalTask, 'project' | 'startCommit' | 'inPlace'>,
+): Promise<ExecutionDirectory> {
+  if (request.inPlace === true) {
+    return Promise.resolve({ project: request.project, cwd: request.project, inPlace: true });
+  }
+  return request.startCommit === undefined
+    ? workspace.prepare(id, request.project)
+    : workspace.prepare(id, request.project, request.startCommit);
+}
+
+/** 空闲续作在重新授权之前升级；原文件与旧轮次来源均保持不动。直接在工作区执行的任务不迁。 */
 export async function isolateLegacyTask(
   manager: ExternalManager,
   task: ExternalTask,
   active: () => boolean,
 ): Promise<ExternalTask> {
   const isolate = manager.options.workspace.isolate;
-  if (!isolate || task.directory.git || task.directory.isolated || active()) {
+  if (
+    !isolate ||
+    task.directory.git ||
+    task.directory.isolated ||
+    task.directory.inPlace ||
+    active()
+  ) {
     return task;
   }
   return manager.repository.mutate(task.id, async (latest) => {

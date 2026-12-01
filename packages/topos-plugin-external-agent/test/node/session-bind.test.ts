@@ -107,6 +107,15 @@ describe('固定引擎会话绑定', () => {
     }
   });
 
+  it('空会话判据与宿主同源：只有 session.started、没有用户消息的会话可以绑定（p1-0 E1/E5）', async () => {
+    const started = { type: 'session.started', sessionId: 's', at: 1 } as SessionEvent;
+    const { docs, ports } = await rig([started]);
+    await bindEngineSession(ports, request());
+    expect(
+      await readExternalBinding(docs, 's', { userId: 'local', workspaceId: 'w' }),
+    ).toMatchObject({ agent: 'codex' });
+  });
+
   it('控制方法只认本代的绑定端口，端口缺席即明确不可用', async () => {
     const { ports } = await rig();
     const scope = { assertActive: () => ({}) as never, onInvalidate: () => () => undefined };
