@@ -9,9 +9,10 @@
   align-items: flex-start;
   gap: 8px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  /* 公开卡片表面角色：普通主题为卡片实底，图片主题随壁纸可见度取半透明，边框与次要文字同步切换。 */
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   animation: enter 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -27,7 +28,7 @@
 }
 .card p {
   margin: 0;
-  color: hsl(var(--subtle));
+  color: var(--text-readable-secondary);
   font-size: var(--fs-xs);
 }
 .card .close {
