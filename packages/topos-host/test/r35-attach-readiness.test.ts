@@ -118,7 +118,7 @@ it.each(['empty', 'missing', 'unreadable'] as const)(
   },
 );
 
-it.each(['disk', 'memory'] as const)(
+it.each(['disk', 'in-process'] as const)(
   'R35 %s 目标的就绪信号先于 detach，取消后不再定向投递',
   async (target) => {
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-r35-detach-'));
@@ -130,7 +130,7 @@ it.each(['disk', 'memory'] as const)(
     try {
       await host.createWorkspace('w', '工作区', path.join(home, 'workspace'));
       host.selectWorkspace('w');
-      if (target === 'memory') {
+      if (target === 'in-process') {
         await host.createSession('b', 'w');
       }
       const workspace = await host.workspaceOf('w');
