@@ -23,8 +23,8 @@ after(async () => {
 });
 
 // 指挥沙箱外运行：node --test tools/r30-browser.test.mjs
-// 变异：R30_MUTATION=overlap / draft / expert，必须命中产品断言，启动失败不计。
-// 这些用例渲染真实界面，事实与模型在控制面边界注入；不替代真实模型及原生验收。
+// 变异：R30_MUTATION=expert，必须命中产品断言，启动失败不计。
+// 这些用例渲染真实界面，控制面在边界注入；不替代真实模型及原生验收。
 async function pageFor(options = {}) {
   const page = await browser.newPage(r30PageOptions(options));
   page.on('pageerror', (error) => assert.fail(error.message));
@@ -38,58 +38,25 @@ async function pageFor(options = {}) {
 }
 for (const scheme of ['light', 'dark']) {
   for (const width of [1200, 430]) {
-    test(`简报来源、几何与输入保留 ${scheme} ${width}`, async () => {
+    test(`首屏输入与几何 ${scheme} ${width}`, async () => {
       const page = await pageFor({ scheme, width: String(width) });
       try {
-        await page.waitForFunction(
-          () => document.querySelectorAll('[data-briefing-source]').length === 4,
-        );
         const draft = page.locator('[data-task-draft]');
-        await draft.fill('等待期间保留的任务');
-        await page.locator('[data-briefing-refresh]').click();
-        await page.waitForFunction(
-          () => document.querySelector('[data-briefing]')?.getAttribute('aria-busy') === 'false',
-        );
-        assert.equal(await draft.inputValue(), '等待期间保留的任务');
+        await draft.fill('保留的任务');
+        assert.equal(await draft.isEnabled(), true);
+        assert.equal(await draft.inputValue(), '保留的任务');
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           true,
         );
-        const before = await page.locator('[data-briefing]').boundingBox();
+        const launchpad = await page.locator('[data-view="launchpad"]').boundingBox();
         const input = await draft.boundingBox();
-        assert.ok(before.y + before.height <= input.y + 1);
-        const source = page.locator('[data-briefing-source]').first();
-        await source.focus();
-        await page.keyboard.press('Enter');
-        assert.equal(await page.locator('[data-fixture-ready]').getAttribute('data-opened'), 's0');
+        assert.ok(launchpad.y + launchpad.height <= input.y + 1);
       } finally {
         await page.close();
       }
     });
   }
-}
-for (const mode of ['model', 'failed', 'loading', 'empty']) {
-  test(`降级状态仍可输入 ${mode}`, async () => {
-    const page = await pageFor({ mode, width: '430' });
-    try {
-      const input = page.locator('[data-task-draft]');
-      await input.fill('继续工作');
-      assert.equal(await input.isEnabled(), true);
-      if (mode === 'model') {
-        await page.locator('[data-briefing-setup] button').click();
-        await page.locator('[data-settings-shell]').waitFor({ state: 'visible' });
-      }
-      if (mode === 'failed') {
-        await page.locator('[data-briefing-error]').waitFor();
-      }
-      if (mode === 'empty') {
-        await page.locator('[data-briefing-empty]').waitFor();
-      }
-      assert.equal(await input.inputValue(), '继续工作');
-    } finally {
-      await page.close();
-    }
-  });
 }
 test('专家打开原会话且主身份不混入专家列表', async () => {
   const page = await pageFor({ case: 'experts', width: '430' });

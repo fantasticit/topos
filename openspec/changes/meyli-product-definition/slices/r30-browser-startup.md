@@ -49,3 +49,7 @@ R30_MUTATION=expert node --test --test-name-pattern='专家打开原会话' tool
 ```
 
 已有 WebKit 时可追加 `R30_BROWSER=webkit node --test tools/r30-browser.test.mjs`。本轮没有安装浏览器或依赖。
+
+## R33 追加更正（2026-11-30）
+
+本文保留历史。定义句、品类、对外第一句为「草案，用户未批准（2026-11-30 否定）」，不得作为裁决；交班简报首屏「用户已撤销（2026-11-30）」，旧实现与验证不表示继续授权。撤销清单与本轮证据见 [r33.md](r33.md)。
