@@ -1,3 +1,4 @@
+import { isEngineProfile } from './engine/engines.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { SessionContinuity } from './context-packet.js';
 import { prepareInstruction } from './task-input.js';
@@ -18,9 +19,10 @@ export async function executeProvider(
     update(await options.beforeInstruction(getTask(), instruction, signal));
   }
   const task = getTask();
-  const bridge = await options.openBridge?.(task, instruction, signal);
+  const adapter = options.adapters[task.profile.provider];
+  const persistent = adapter.persistentSession?.(task.profile) === true;
+  const bridge = persistent ? undefined : await options.openBridge?.(task, instruction, signal);
   try {
-    const adapter = options.adapters[task.profile.provider];
     const preparePrompt = async ({ continuity }: { continuity: SessionContinuity }) => {
       const prepared = await prepareInstruction(
         context,
@@ -39,10 +41,14 @@ export async function executeProvider(
       cwd: task.directory.cwd,
       prompt,
       preparePrompt,
-      canRebuildContext: task.delivery === 'conversation' && options.contextPacket !== undefined,
+      // 引擎会话（用户裁决）：原生会话无法续接时同样用会话记录重建上下文、新建原生会话。
+      canRebuildContext:
+        (task.delivery === 'conversation' || isEngineProfile(task.profile)) &&
+        options.contextPacket !== undefined,
       signal,
       emit,
       ...(task.providerSessionId === undefined ? {} : { sessionId: task.providerSessionId }),
+      ...(persistent ? { sessionKey: task.id } : {}),
       ...(task.access === undefined ? {} : { access: task.access }),
       ...(bridge === undefined ? {} : { bridge }),
     });

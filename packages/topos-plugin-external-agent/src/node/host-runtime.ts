@@ -1,7 +1,7 @@
 import type { ProcessContext, WorkspaceContext } from '@topos/core';
 import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-node-api';
 
-import { createExternalAdapters } from '../adapters.js';
+import { createExternalAdapters, disposeExternalAdapters } from '../adapters.js';
 import { createExternalFileLibrary, type ExternalFileLibrary } from '../file-library.js';
 import { readExternalConfig } from '../config.js';
 import { createConversationSubmitter } from '../conversation.js';
@@ -195,6 +195,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
         quiesce,
+        () => disposeExternalAdapters(adapters),
         processes.close,
         () => sessions.close(),
         () => service.clearCaches(),

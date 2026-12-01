@@ -438,10 +438,17 @@
                         ["auth", "status", "--json"],
                         ["app-server", "--help"],
                         ["app-server"],
-                        ["--help"]
+                        ["--help"],
+                        [
+                          "--output-format",
+                          "stream-json",
+                          "--verbose",
+                          "--input-format",
+                          "stream-json"
+                        ]
                       ],
                       "allowTrailing": false,
-                      "maxCount": 3,
+                      "maxCount": 5,
                       "maxBytes": 64
                     },
                     "env": {
@@ -614,7 +621,16 @@
                   "source": "system",
                   "permissions": {
                     "args": {
-                      "fixedPrefixes": [["-p", "--output-format", "stream-json"]],
+                      "fixedPrefixes": [
+                        ["-p", "--output-format", "stream-json"],
+                        [
+                          "--output-format",
+                          "stream-json",
+                          "--verbose",
+                          "--input-format",
+                          "stream-json"
+                        ]
+                      ],
                       "allowTrailing": true,
                       "maxCount": 100,
                       "maxBytes": 16384

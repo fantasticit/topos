@@ -1,0 +1,494 @@
+/**
+ * **Claude Code 引擎会话：每会话一个持久 SDK Query（流式输入）。**
+ *
+ * `p2-plan.md` §3.3「Claude 每会话持久 Query」与用户补充裁决（`specs/engine/boundary.md`）：
+ *
+ *  - 会话键是外部任务标识（引擎会话一会话一任务）；原生会话标识只记在任务上，轮次经 `turn.sessionId`
+ *    带进来——这里不存第二份（§3.6）。
+ *  - 每一句只往持久输入里推**这一句**；回合以 `result` 消息结算。进程只经同步启动桥由平台监督启动
+ *    （`claude-spawn.ts`），`pathToClaudeCodeExecutable` 只给命令名，不回落到 SDK 自带启动。
+ *  - 中断：`query.interrupt()`，**不停进程**；程序迟迟不交回终态就本地按取消结算，迟到的消息丢到
+ *    下一个 `result` 为止，下一句来时仍未交回才重建（这时才停进程）。
+ *  - 进程意外退出：当前回合按「结果未知」失败；下一句新建 Query 并 `resume`，已发出的输入不重放。
+ *    原生会话无法续接（新进程一条消息都没给就退出）且调用方能重建上下文时，沿用重建上下文新建原生
+ *    会话（与 Codex `codex-session.ts` 同一条件与观察）。
+ *  - 档位、模型、思考档位、执行目录变了：带 `resume` 换一个新进程。不用 `setPermissionMode` 原地升档，
+ *    因为升到「完全放行」要求启动时就带跳过权限的开关，那会让较低档的进程也具备放开的能力。
+ *  - 空闲 {@link CLAUDE_SESSION_IDLE_MS} 关闭进程，下一句透明 `resume`（用户裁决：10 分钟）。
+ */
+import type {
+  Options,
+  Query,
+  SDKUserMessage,
+  SpawnedProcess,
+  SpawnOptions,
+} from '@anthropic-ai/claude-agent-sdk';
+
+import type { ProcessSupervisor, ProviderResult, ProviderTurn } from '../ports.js';
+import { claudePermission } from './arguments.js';
+import { claudeFallbackFailure, ClaudeEvents, settleClaude } from './claude-events.js';
+import { spawnSupervisedClaude, type SupervisedClaude } from './claude-spawn.js';
+import {
+  ClaudeTaskOutput,
+  type TaskOutputChannel,
+  type TaskOutputTimers,
+} from './claude-task-output.js';
+import { failureDetail } from './provider-error.js';
+import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
+
+/** 空闲多久关闭常驻进程（用户裁决）；内部策略，不是产品承诺。 */
+export const CLAUDE_SESSION_IDLE_MS = 10 * 60_000;
+/** 中断后等程序交回本轮终态的上限。 */
+const INTERRUPT_SETTLE_MS = 5_000;
+/** 下一句到来时，被中断那一轮的迟到终态最多再等这么久；仍不回就重建。 */
+const STALE_DRAIN_MS = 30_000;
+const DIAGNOSTICS_LIMIT = 8192;
+
+export interface ClaudeSessionsOptions {
+  readonly supervisor: ProcessSupervisor;
+  readonly env: Readonly<Record<string, string>>;
+  readonly timers?: TaskOutputTimers;
+}
+
+const unrefTimers: TaskOutputTimers = {
+  setTimeout(run, delay) {
+    const handle = setTimeout(run, delay);
+    handle.unref?.();
+    return handle;
+  },
+  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+interface Deferred {
+  readonly promise: Promise<void>;
+  readonly settled: boolean;
+  resolve(): void;
+}
+
+function deferred(): Deferred {
+  let done!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  const state = {
+    promise,
+    settled: false,
+    resolve() {
+      state.settled = true;
+      done();
+    },
+  };
+  return state;
+}
+
+/** SDK 的流式输入：每推一句交出一句；关闭后迭代结束（程序随即收到 EOF）。 */
+class InputQueue implements AsyncIterable<SDKUserMessage> {
+  private readonly items: SDKUserMessage[] = [];
+  private waiting: ((result: IteratorResult<SDKUserMessage>) => void) | undefined;
+  private closed = false;
+
+  public push(item: SDKUserMessage): void {
+    const waiting = this.waiting;
+    this.waiting = undefined;
+    if (waiting !== undefined) {
+      waiting({ value: item, done: false });
+    } else {
+      this.items.push(item);
+    }
+  }
+
+  public close(): void {
+    this.closed = true;
+    this.waiting?.({ value: undefined, done: true });
+    this.waiting = undefined;
+  }
+
+  public [Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
+    return {
+      next: () => {
+        const item = this.items.shift();
+        if (item !== undefined) {
+          return Promise.resolve({ value: item, done: false });
+        }
+        if (this.closed) {
+          return Promise.resolve({ value: undefined, done: true });
+        }
+        return new Promise((resolve) => {
+          this.waiting = resolve;
+        });
+      },
+      return: () => {
+        this.close();
+        return Promise.resolve({ value: undefined, done: true });
+      },
+    };
+  }
+}
+
+interface ActiveTurn {
+  readonly delivery: EventDelivery;
+  readonly events: ClaudeEvents;
+  readonly output: ClaudeTaskOutput;
+  readonly finished: Deferred;
+  /** 本轮从程序收到的消息数；续接失败的判据是「一条都没有」。 */
+  messages: number;
+  resultSeen: boolean;
+  parseError?: string;
+}
+
+interface LiveSession {
+  readonly key: string;
+  readonly config: string;
+  readonly input: InputQueue;
+  readonly spawned: SupervisedClaude[];
+  readonly channel: TaskOutputChannel;
+  query: Query;
+  diagnostics: string;
+  turn: ActiveTurn | undefined;
+  /** 被中断那一轮的终态还没交回：此间的消息一律丢弃。 */
+  stale: Deferred | undefined;
+  dead: boolean;
+  idle: unknown;
+  ended: Promise<void>;
+}
+
+let sdk: Promise<typeof import('@anthropic-ai/claude-agent-sdk')> | undefined;
+function loadSdk() {
+  sdk ??= import('@anthropic-ai/claude-agent-sdk');
+  return sdk;
+}
+
+function configOf(turn: ProviderTurn): string {
+  return JSON.stringify([
+    turn.cwd,
+    turn.profile.command,
+    turn.profile.model ?? null,
+    turn.profile.effort ?? null,
+    claudePermission(turn.access),
+    turn.access?.extraDirs ?? [],
+  ]);
+}
+
+/** SDK 选项：与 `claudeArgs` 的 `-p` 参数逐项对应，外加持久输入所需的几项。 */
+export function claudeSessionOptions(
+  turn: ProviderTurn,
+  env: Readonly<Record<string, string>>,
+  resume: string | undefined,
+  spawn: (options: SpawnOptions) => SpawnedProcess,
+): Options {
+  const permissionMode = claudePermission(turn.access);
+  return {
+    cwd: turn.cwd,
+    pathToClaudeCodeExecutable: turn.profile.command,
+    spawnClaudeCodeProcess: spawn,
+    env: { ...providerEnvironment(env) },
+    // `claude -p` 用的是完整的 Claude Code 系统提示；SDK 不给时是空提示。
+    systemPrompt: { type: 'preset', preset: 'claude_code' },
+    permissionMode,
+    ...(permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
+    // 「会弹窗的一律自动拒绝」，见 `arguments.ts` 里 `--permission-prompts none` 的说明。
+    permissionPrompts: 'none',
+    includePartialMessages: true,
+    ...(turn.access?.extraDirs?.length
+      ? { additionalDirectories: [...turn.access.extraDirs] }
+      : {}),
+    ...(resume === undefined ? {} : { resume }),
+    ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
+    ...(turn.profile.effort === undefined
+      ? {}
+      : { effort: turn.profile.effort as NonNullable<Options['effort']> }),
+  };
+}
+
+function userMessage(prompt: string): SDKUserMessage {
+  return { type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null };
+}
+
+export class ClaudeSessions {
+  private readonly sessions = new Map<string, LiveSession>();
+  private readonly timers: TaskOutputTimers;
+
+  public constructor(private readonly options: ClaudeSessionsOptions) {
+    this.timers = options.timers ?? unrefTimers;
+  }
+
+  public async run(turn: ProviderTurn): Promise<ProviderResult> {
+    if (turn.signal.aborted) {
+      return { status: 'cancelled' };
+    }
+    const delivery = new EventDelivery(turn);
+    let live = await this.acquire(turn, turn.sessionId);
+    let active = await this.attempt(live, turn, delivery, turn.sessionId);
+    if (this.resumeFailed(live, turn, active)) {
+      delivery.emit({
+        kind: 'observation',
+        data: { type: 'continuity-fallback', reason: '原生会话恢复失败。' },
+      });
+      this.retire(live);
+      live = await this.acquire(turn, undefined);
+      active = await this.attempt(live, turn, delivery, undefined);
+    }
+    return this.settle(live, turn, active);
+  }
+
+  public async dispose(): Promise<void> {
+    const all = [...this.sessions.values()];
+    for (const live of all) {
+      this.retire(live);
+    }
+    await Promise.allSettled(
+      all.flatMap((live) => live.spawned.map(async (child) => (await child.launched)?.stop())),
+    );
+    await Promise.allSettled(all.map((live) => live.ended));
+  }
+
+  private async acquire(turn: ProviderTurn, resume: string | undefined): Promise<LiveSession> {
+    const key = turn.sessionKey ?? '';
+    const pending = this.sessions.get(key);
+    if (pending?.stale !== undefined && !(await this.drained(pending.stale))) {
+      this.retire(pending);
+    }
+    const config = configOf(turn);
+    let live = this.sessions.get(key);
+    if (live !== undefined && (live.dead || live.config !== config)) {
+      this.retire(live);
+      live = undefined;
+    }
+    live ??= await this.open(turn, key, config, resume);
+    this.disarm(live);
+    return live;
+  }
+
+  private async open(
+    turn: ProviderTurn,
+    key: string,
+    config: string,
+    resume: string | undefined,
+  ): Promise<LiveSession> {
+    const { query } = await loadSdk();
+    const decoder = new TextDecoder();
+    const live = {
+      key,
+      config,
+      input: new InputQueue(),
+      spawned: [] as SupervisedClaude[],
+      channel: { available: true },
+      diagnostics: '',
+      turn: undefined,
+      stale: undefined,
+      dead: false,
+      idle: undefined,
+    } as Omit<LiveSession, 'query' | 'ended'> as LiveSession;
+    const spawn = (options: SpawnOptions): SpawnedProcess => {
+      const child = spawnSupervisedClaude(
+        {
+          supervisor: this.options.supervisor,
+          command: turn.profile.command,
+          cwd: turn.cwd,
+          stderr: (bytes) => {
+            const text = decoder.decode(bytes, { stream: true });
+            live.diagnostics = `${live.diagnostics}${text}`.slice(-DIAGNOSTICS_LIMIT);
+            live.turn?.delivery.emit({ kind: 'observation', data: { stderr: text } });
+          },
+        },
+        options,
+      );
+      live.spawned.push(child);
+      return child;
+    };
+    live.query = query({
+      prompt: live.input,
+      options: claudeSessionOptions(turn, this.options.env, resume, spawn),
+    });
+    this.sessions.set(key, live);
+    live.ended = this.consume(live);
+    return live;
+  }
+
+  private async attempt(
+    live: LiveSession,
+    turn: ProviderTurn,
+    delivery: EventDelivery,
+    resume: string | undefined,
+  ): Promise<ActiveTurn> {
+    const active: ActiveTurn = {
+      delivery,
+      events: new ClaudeEvents(resume === undefined ? {} : { sessionId: resume }, delivery),
+      output: new ClaudeTaskOutput({
+        source: live.query,
+        channel: live.channel,
+        emit: (callId, text) => delivery.emit({ kind: 'tool', phase: 'progress', callId, text }),
+        timers: this.timers,
+      }),
+      finished: deferred(),
+      messages: 0,
+      resultSeen: false,
+    };
+    const prompt = turn.preparePrompt
+      ? await turn.preparePrompt({ continuity: resume === undefined ? 'fresh' : 'unknown' })
+      : turn.prompt;
+    if (turn.signal.aborted || live.dead) {
+      active.finished.resolve();
+      return active;
+    }
+    live.diagnostics = '';
+    live.turn = active;
+    live.input.push(userMessage(prompt));
+    const interrupt = (): void => this.interrupt(live, active);
+    turn.signal.addEventListener('abort', interrupt, { once: true });
+    try {
+      await active.finished.promise;
+    } finally {
+      turn.signal.removeEventListener('abort', interrupt);
+      active.output.stop();
+      if (live.turn === active) {
+        live.turn = undefined;
+      }
+    }
+    return active;
+  }
+
+  /** 只打本轮：不停进程；程序迟迟不交回终态就本地结算，迟到消息交给 `stale` 吞掉。 */
+  private interrupt(live: LiveSession, active: ActiveTurn): void {
+    active.output.stop();
+    void live.query.interrupt().catch(() => undefined);
+    const timer = this.timers.setTimeout(() => {
+      if (!active.resultSeen && !live.dead) {
+        live.stale ??= deferred();
+      }
+      active.finished.resolve();
+    }, INTERRUPT_SETTLE_MS);
+    void active.finished.promise.then(() => this.timers.clearTimeout(timer));
+  }
+
+  private async consume(live: LiveSession): Promise<void> {
+    try {
+      for await (const message of live.query) {
+        this.dispatch(live, message);
+      }
+    } catch {
+      // 进程退出或协议中断：当前回合按「结果未知」结算，原因取进程的错误输出尾部。
+    }
+    live.dead = true;
+    if (this.sessions.get(live.key) === live) {
+      this.sessions.delete(live.key);
+    }
+    this.disarm(live);
+    live.stale?.resolve();
+    live.stale = undefined;
+    live.turn?.finished.resolve();
+  }
+
+  private dispatch(live: LiveSession, raw: unknown): void {
+    const value = record(raw);
+    if (live.stale !== undefined) {
+      if (value.type === 'result') {
+        live.stale.resolve();
+        live.stale = undefined;
+      }
+      return;
+    }
+    const active = live.turn;
+    if (active === undefined || active.finished.settled) {
+      return;
+    }
+    active.messages += 1;
+    active.output.observe(value);
+    try {
+      active.events.receive(raw);
+    } catch (error) {
+      active.parseError = errorText(error);
+      active.finished.resolve();
+      return;
+    }
+    if (value.type === 'result') {
+      active.resultSeen = true;
+      active.finished.resolve();
+    }
+  }
+
+  /**
+   * 续接失败的判据（实测，回执 `slices/p2-claude.md` S4）：带 `resume` 的进程在本轮**只**交出一条错误
+   * 终态（没有 `system/init`、没有任何模型输出）随即退出；或者一条消息都没给就退出。两种情况下这一句
+   * 都没被处理，新建原生会话再送一次不算重放。
+   */
+  private resumeFailed(live: LiveSession, turn: ProviderTurn, active: ActiveTurn): boolean {
+    const onlyFailure =
+      active.messages === 0 || (active.messages === 1 && active.events.terminal === 'failed');
+    return (
+      turn.sessionId !== undefined &&
+      turn.canRebuildContext === true &&
+      !turn.signal.aborted &&
+      active.parseError === undefined &&
+      onlyFailure &&
+      (live.dead || active.resultSeen) &&
+      live.spawned.every((child) => child.launchFailure === undefined)
+    );
+  }
+
+  private async settle(
+    live: LiveSession,
+    turn: ProviderTurn,
+    active: ActiveTurn,
+  ): Promise<ProviderResult> {
+    const { delivery, events } = active;
+    const launchFailure = live.dead
+      ? live.spawned.map((child) => child.launchFailure).find((one) => one !== undefined)
+      : undefined;
+    if (launchFailure !== undefined && !turn.signal.aborted) {
+      // 平台拒绝（带拒绝码）原样交给任务执行分类，与每轮进程那条路一致。
+      await delivery.flush().catch(() => undefined);
+      throw launchFailure;
+    }
+    if (active.parseError !== undefined) {
+      this.retire(live);
+    }
+    events.flushEstimate();
+    let error = active.parseError ?? events.error;
+    let status: ProviderResult['status'] =
+      events.terminal === 'completed' && error === undefined ? 'completed' : 'failed';
+    if (turn.signal.aborted) {
+      status = 'cancelled';
+    } else if (status === 'failed') {
+      const exitCode = live.spawned.at(-1)?.exitCode ?? null;
+      error = failureDetail(error, live.diagnostics, claudeFallbackFailure(exitCode));
+    }
+    if (!live.dead) {
+      this.arm(live);
+    }
+    return settleClaude(delivery, events, status, error);
+  }
+
+  private drained(stale: Deferred): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timer = this.timers.setTimeout(() => resolve(false), STALE_DRAIN_MS);
+      void stale.promise.then(() => {
+        this.timers.clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  }
+
+  private arm(live: LiveSession): void {
+    this.disarm(live);
+    live.idle = this.timers.setTimeout(() => this.retire(live), CLAUDE_SESSION_IDLE_MS);
+  }
+
+  private disarm(live: LiveSession): void {
+    if (live.idle !== undefined) {
+      this.timers.clearTimeout(live.idle);
+      live.idle = undefined;
+    }
+  }
+
+  /** 关闭这一会话的 Query：SDK 先给程序 EOF，宽限后经启动桥停进程树。 */
+  private retire(live: LiveSession): void {
+    if (this.sessions.get(live.key) === live) {
+      this.sessions.delete(live.key);
+    }
+    live.dead = true;
+    this.disarm(live);
+    live.input.close();
+    live.query.close();
+  }
+}

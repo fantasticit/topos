@@ -92,6 +92,11 @@ export interface ProviderTurn {
   readonly cwd: string;
   readonly prompt: string;
   readonly sessionId?: string;
+  /**
+   * 持有会话的适配器（{@link ProviderAdapter.persistentSession}）据它把同一会话的轮次送进同一个常驻
+   * 原生会话：取外部任务标识（引擎会话一会话一任务）。原生会话标识仍只记在任务上（`sessionId`）。
+   */
+  readonly sessionKey?: string;
   readonly signal: AbortSignal;
   readonly emit: (event: ProviderEvent) => Promise<void>;
   /** 见 {@link ExternalAccess}。**不给即完全放行**，那是外部 Agent 那条路的既有行为。 */
@@ -117,5 +122,12 @@ export interface ProviderResult {
 export interface ProviderAdapter {
   readonly summaryIsolation?: 'no-tools' | 'read-only';
   readonly preparesSession?: boolean;
+  /**
+   * 这一档案的轮次是否由适配器常驻持有（跨轮次保留原生进程与会话）。持有时任务执行给轮次带上
+   * {@link ProviderTurn.sessionKey}，且不开每轮消息桥：桥令牌按进程环境下发，常驻进程无法逐轮换令牌。
+   */
+  readonly persistentSession?: (profile: AgentProfile) => boolean;
   run(turn: ProviderTurn): Promise<ProviderResult>;
+  /** 运行时收场：关闭常驻的原生会话并确认进程退出。 */
+  dispose?(): Promise<void>;
 }
