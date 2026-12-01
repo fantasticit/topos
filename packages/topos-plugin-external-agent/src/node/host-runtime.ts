@@ -25,6 +25,9 @@ import { createExternalService, type ExternalServiceOptions } from '../service.j
 import type { ConversationCommand } from '../conversation.js';
 import { changeExternalQueue, type ExternalQueueAction } from '../task-queue.js';
 import { createExternalEngineQuotas } from '../quota/engine-quotas.js';
+import { codexModelRows, type EngineModelRow } from '../engine/engine-models.js';
+import type { ExternalEngine } from '../engine/engines.js';
+import { CodexHosts } from '../providers/codex-thread.js';
 import { externalWorktreesRootOf } from './data-dirs.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
@@ -105,17 +108,44 @@ function externalProfileQueries(
   });
 }
 
-/** 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。 */
+/**
+ * 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。
+ * Codex 常驻宿主（P2-6）由这里建一份交给适配器，列模型经 {@link hostedEngineModels} 复用同一进程。
+ */
 function ownedAdapters(
   supervisor: ProcessSupervisor,
   environment: Readonly<Record<string, string>>,
   home: string,
 ) {
   const quotas = createExternalEngineQuotas({ supervisor, env: environment, home });
+  const codexHosts = new CodexHosts({ supervisor, env: environment });
   const adapters = createExternalAdapters(supervisor, environment, {
     claudeQueries: quotas.claudeQueries,
+    codexHosts,
   });
-  return { adapters, quotas };
+  return {
+    adapters,
+    /** 运行时门面上的两个引擎读口：来源额度（P2-10）与常驻进程上的模型目录（P2-6）。 */
+    engineReads: {
+      readEngineQuota: (engineId: string) => quotas.read(engineId),
+      readHostedEngineModels: (engine: ExternalEngine) => hostedEngineModels(codexHosts, engine),
+    },
+  };
+}
+
+/**
+ * 常驻进程上的模型目录（只有 Codex 有）：该用户已有可用的常驻 app-server 时直接读它，交回引擎行；
+ * 没有就缺席，由列模型 control 走一次性检查进程。
+ */
+async function hostedEngineModels(
+  codexHosts: CodexHosts,
+  engine: ExternalEngine,
+): Promise<readonly EngineModelRow[] | undefined> {
+  if (engine.id !== 'codex') {
+    return undefined;
+  }
+  const items = await codexHosts.models();
+  return items === undefined ? undefined : codexModelRows(engine, items);
 }
 
 /** 外部 Agent 的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
@@ -127,7 +157,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openWorkspace: options.openWorkspace,
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
-  const { adapters, quotas } = ownedAdapters(supervisor, environment, options.context.home);
+  const { adapters, engineReads } = ownedAdapters(supervisor, environment, options.context.home);
   // monitor 的回调与 service.notify 相互引用，必须分两步结线。
   // eslint-disable-next-line prefer-const
   let service!: ReturnType<typeof createExternalService>;
@@ -207,7 +237,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       options.createConversationChild,
     ),
     ...queries,
-    readEngineQuota: (engineId: string) => quotas.read(engineId),
+    ...engineReads,
     quiesce,
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
@@ -309,6 +339,9 @@ export function createExternalHostFacade(
     /** 引擎来源额度（`sessionEngines[].quota`，P2-10）。 */
     readEngineQuota: (...args: Parameters<typeof runtime.readEngineQuota>) =>
       runtime.readEngineQuota(...args),
+    /** 常驻进程上的模型目录（P2-6）；没有可用常驻进程即缺席。 */
+    readHostedEngineModels: (...args: Parameters<typeof runtime.readHostedEngineModels>) =>
+      runtime.readHostedEngineModels(...args),
     changeQueue(
       taskId: string,
       ownerSessionId: string,

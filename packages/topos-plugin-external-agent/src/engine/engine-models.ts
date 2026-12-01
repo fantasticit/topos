@@ -9,14 +9,17 @@
  *   SDK 自己用的前五个（`--output-format stream-json --verbose --input-format stream-json`），清单为它
  *   在检查请求里加了这条前缀（不尾随）。
  *
- * 两条都只走**检查请求**（主目录、不联网、不尾随），不碰运行请求。行的来源分组只在这里配：
- * Codex → OpenAI，Claude Code → Anthropic。
+ * 两条一次性读取都只走**检查请求**（主目录、不联网、不尾随），不碰运行请求。Codex 另有常驻宿主
+ * （P2-6，`providers/codex-thread.ts`）：该用户已有可用的常驻 app-server 时，列模型直接用它的目录
+ * （{@link codexModelRows}），不再另起进程；没有时才走这里的一次性检查进程，不为列模型起常驻进程。
+ * 行的来源分组只在这里配：Codex → OpenAI，Claude Code → Anthropic。
  */
 import type { SessionEnginePermission } from '@topos/plugin-contract';
 
 import { processDenialOf } from '../failure-cause.js';
 import { JsonLines } from '../json-lines.js';
 import type { DuplexProcess, ProcessSupervisor } from '../ports.js';
+import { readCodexModels } from '../providers/codex-models.js';
 import { JsonRpc } from '../providers/json-rpc.js';
 import { errorText, providerEnvironment, record } from '../providers/shared.js';
 import { engineModelRef, type ExternalEngine } from './engines.js';
@@ -47,8 +50,6 @@ export const CLAUDE_CATALOG_ARGS = Object.freeze([
 ]);
 
 const CATALOG_TIMEOUT_MS = 30_000;
-/** 翻页上限：防一个不收敛的游标把列表拖成死循环。 */
-const MAX_PAGES = 20;
 
 function rowOf(
   engine: ExternalEngine,
@@ -112,6 +113,33 @@ async function launchCatalog(
   return { child, diagnostics: () => diagnostics };
 }
 
+/** Codex 模型条目 → 引擎行：隐藏的与重复的不出（一次性检查进程与常驻宿主两条来源共用）。 */
+export function codexModelRows(
+  engine: ExternalEngine,
+  items: readonly Record<string, unknown>[],
+): EngineModelRow[] {
+  const rows: EngineModelRow[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const model = text(item.model) ?? text(item.id);
+    if (model === undefined || item.hidden === true || seen.has(model)) {
+      continue;
+    }
+    seen.add(model);
+    const modalities = Array.isArray(item.inputModalities)
+      ? item.inputModalities.filter((one): one is string => typeof one === 'string')
+      : undefined;
+    const efforts = item.supportedReasoningEfforts;
+    rows.push(
+      rowOf(engine, model, text(item.displayName) ?? model, engine.permissionLevels, {
+        ...(modalities === undefined ? {} : { inputModalities: modalities }),
+        ...(Array.isArray(efforts) ? { thinking: efforts.length > 0 } : {}),
+      }),
+    );
+  }
+  return rows;
+}
+
 async function listCodex(
   engine: ExternalEngine,
   supervisor: ProcessSupervisor,
@@ -132,36 +160,10 @@ async function listCodex(
   try {
     await rpc.request('initialize', { clientInfo: { name: 'topos', version: '0.0.1' } });
     await rpc.notification('initialized');
-    const rows: EngineModelRow[] = [];
-    const seen = new Set<string>();
-    let cursor: string | undefined;
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const response = await rpc.request('model/list', cursor === undefined ? {} : { cursor });
-      for (const item of Array.isArray(response.data) ? response.data.map(record) : []) {
-        const model = text(item.model) ?? text(item.id);
-        if (model === undefined || item.hidden === true || seen.has(model)) {
-          continue;
-        }
-        seen.add(model);
-        const modalities = Array.isArray(item.inputModalities)
-          ? item.inputModalities.filter((one): one is string => typeof one === 'string')
-          : undefined;
-        const efforts = item.supportedReasoningEfforts;
-        rows.push(
-          rowOf(engine, model, text(item.displayName) ?? model, engine.permissionLevels, {
-            ...(modalities === undefined ? {} : { inputModalities: modalities }),
-            ...(Array.isArray(efforts) ? { thinking: efforts.length > 0 } : {}),
-          }),
-        );
-      }
-      const next = text(response.nextCursor);
-      // 重复游标即停：实测 `nextCursor` 为 null 时结束，旧版本回同一游标时也不能无限翻。
-      if (next === undefined || next === cursor) {
-        break;
-      }
-      cursor = next;
-    }
-    return rows;
+    return codexModelRows(
+      engine,
+      await readCodexModels((method, params) => rpc.request(method, params)),
+    );
   } finally {
     rpc.close(new Error('模型目录读取结束。'));
     await child.stop();

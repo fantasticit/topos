@@ -1,0 +1,150 @@
+/**
+ * **Codex app-server 的握手与 thread 参数、轮次结算**：每轮一个进程那条路（`codex.ts`）与常驻宿主
+ * （`codex-host.ts` / `codex-thread.ts`）共用，档位映射只有这一处。
+ *
+ * 字段出处（`research/codex-schema`，codex-cli 0.171.0）：
+ *  - `initialize`：`v1/InitializeParams.json` 必填 `clientInfo`（:71/:75），其内必填 `name`、`version`
+ *    （:6/:12/:16），`capabilities.experimentalApi`（:22）。
+ *  - `thread/start`：`v2/ThreadStartParams.json` 的 `approvalPolicy`:236、`approvalsReviewer`:246、
+ *    `config`:260、`cwd`:264、`model`:273、`sandbox`:290。
+ *  - `thread/resume`：`v2/ThreadResumeParams.json` 的同名字段（:1222/:1232/:1246/:1250/:1260/:1278）与
+ *    必填 `threadId`（:1291/:1295）。
+ */
+import { failureDetail } from './provider-error.js';
+import type { ExternalAccess, ProviderResult, ProviderTurn } from '../ports.js';
+import type { CodexEvents } from './codex-events.js';
+import type { EventDelivery } from './shared.js';
+
+export const CODEX_INITIALIZE = Object.freeze({
+  clientInfo: { name: 'topos', title: 'Topos', version: '0.0.1' },
+  capabilities: { experimentalApi: false },
+});
+
+/**
+ * 档位 → Codex 的 `sandbox`。见 {@link ExternalAccess}；不给即最宽那一档。
+ *
+ * 三个字面量与协议 schema 里的 `SandboxMode` 枚举逐字一致
+ * （`read-only` / `workspace-write` / `danger-full-access`，本机
+ * `codex app-server generate-json-schema` 实测）。
+ */
+function codexSandbox(access: ExternalAccess | undefined): string {
+  if (access === undefined || access.level === 'full') {
+    return 'danger-full-access';
+  }
+  return access.level;
+}
+
+/**
+ * 越界之后怎么办。缺省 `never`：越界由沙箱直接拒绝，不产生审批请求（P3 之前没有审批卡）。
+ *
+ * 「自动」档交给 Codex 自带的审查器：`approvalsReviewer: auto_review` 只审「审批请求」，而
+ * `never` 下根本不会产生审批请求（schema `ApprovalsReviewer` 的说明），所以这一档必须配
+ * `on-request`——与录制 `codex-auto-1796131969181.jsonl` 实测被接受的组合逐项一致。审查器判为
+ * 仍需人确认的请求到达本插件时由 `JsonRpc` 回拒绝（P1 越界一律拒）。
+ */
+function codexApproval(access: ExternalAccess | undefined): {
+  readonly approvalPolicy: string;
+  readonly approvalsReviewer?: string;
+} {
+  return access?.level === 'workspace-write' && access.nativeReview === true
+    ? { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' }
+    : { approvalPolicy: 'never' };
+}
+
+/**
+ * **cwd 之外还够得着哪些，走配置覆盖。**
+ *
+ * `ThreadStartParams` 上没有这样一个字段，但它有 `config`
+ * （`additionalProperties: true`，等价于命令行 `-c` 的点路径覆盖），而
+ * `SandboxWorkspaceWrite.writable_roots` 收的正是一份目录清单——两者都在本机生成的
+ * 协议 schema 里核对过。
+ *
+ * **只在可写档下给**：只读档整盘可读、放行档没有限制，那两档写了也只是噪音，
+ * 而噪音会让后来的人以为这一格在那两档上也起作用。
+ */
+function codexWorkspaceConfig(access: ExternalAccess | undefined): {
+  readonly config?: Record<string, unknown>;
+} {
+  const roots = access?.extraDirs ?? [];
+  if (access?.level !== 'workspace-write' || (roots.length === 0 && !access.allowNetwork)) {
+    return {};
+  }
+  return {
+    config: {
+      sandbox_workspace_write: {
+        ...(roots.length === 0 ? {} : { writable_roots: [...roots] }),
+        ...(access.allowNetwork ? { network_access: true } : {}),
+      },
+    },
+  };
+}
+
+/** `thread/start` / `thread/resume` 共用的 thread 级参数；摘要轮次固定只读、不给档位。 */
+export function codexThreadParams(turn: ProviderTurn): {
+  readonly cwd: string;
+  readonly sandbox: string;
+  readonly approvalPolicy: string;
+  readonly approvalsReviewer?: string;
+  readonly config?: Record<string, unknown>;
+  readonly model?: string;
+} {
+  return {
+    cwd: turn.cwd,
+    ...codexApproval(turn.purpose ? undefined : turn.access),
+    /*
+     * **档位与 Codex 自己那三档一一对应**（`read-only` / `workspace-write` /
+     * `danger-full-access`）。不给即最宽——外部 Agent 那条路上用户刚刚亲手授权过这一次，
+     * 它此前就是这么跑的。
+     */
+    sandbox: turn.purpose ? 'read-only' : codexSandbox(turn.access),
+    ...codexWorkspaceConfig(turn.purpose ? undefined : turn.access),
+    ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
+  };
+}
+
+/** 模型目录里按模型名找默认推理档（`v2/ModelListResponse.json` 的 `defaultReasoningEffort`:61、`model`:91）。 */
+export function defaultEffortOf(
+  models: readonly Record<string, unknown>[],
+  selected: string | undefined,
+): string | undefined {
+  if (selected === undefined) {
+    return undefined;
+  }
+  const model = models.find((item) => item.model === selected || item.id === selected);
+  return typeof model?.defaultReasoningEffort === 'string'
+    ? model.defaultReasoningEffort
+    : undefined;
+}
+
+/** 轮次收尾：失败补上可读详情，按序交出错误与终态，并交回结果。 */
+export async function settleCodex(
+  delivery: EventDelivery,
+  events: CodexEvents,
+  status: ProviderResult['status'],
+  diagnostics: string,
+): Promise<ProviderResult> {
+  if (status === 'failed') {
+    events.error = failureDetail(
+      events.error,
+      diagnostics,
+      'Codex 未返回成功结果，请检查程序版本与登录状态后重试。',
+    );
+  }
+  const cause = status === 'failed' ? events.errorCause : undefined;
+  if (events.error !== undefined) {
+    delivery.emit({
+      kind: 'error',
+      message: events.error,
+      ...(cause === undefined ? {} : { cause }),
+    });
+  }
+  delivery.emit({ kind: 'terminal', status });
+  await delivery.flush();
+  return {
+    status,
+    ...(events.usage ? { usage: events.usage } : {}),
+    ...(events.threadId === undefined ? {} : { sessionId: events.threadId }),
+    ...(events.error === undefined ? {} : { error: events.error }),
+    ...(cause === undefined ? {} : { cause }),
+  };
+}

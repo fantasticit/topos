@@ -20,6 +20,7 @@ import {
   checkableProfiles,
   EXTERNAL_ENGINE_MODEL_METHODS,
   EXTERNAL_ENGINES,
+  type ExternalEngine,
 } from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 
@@ -163,8 +164,18 @@ function assertCurrent(
   }
 }
 
+/**
+ * 常驻进程上的模型目录（P2-6）：该用户已有可用的常驻进程时交回引擎行，否则缺席。由插件入口从
+ * 用户运行时门面接来；不给即只走一次性检查进程。
+ */
+export type HostedEngineModels = (
+  engine: ExternalEngine,
+) => Promise<readonly EngineModelRow[] | undefined> | undefined;
+
 /** 档案探测与持久化共用同一个 owner activation 闭包，不再经 Host runtime facade。 */
-export function createExternalProfileCheckContributions(): ExternalProfileCheckContributions {
+export function createExternalProfileCheckContributions(
+  hosted?: HostedEngineModels,
+): ExternalProfileCheckContributions {
   let active: ActiveProfileCheck | undefined;
   const background = backgroundServiceContribution((rawContext) => {
     if (active !== undefined) {
@@ -225,7 +236,7 @@ export function createExternalProfileCheckContributions(): ExternalProfileCheckC
     const work =
       method === EXTERNAL_PROFILE_CHECK_METHOD
         ? checkProfile(instance, supervisor, requiredString(params, 'id'), () => active)
-        : engineModels(instance, supervisor, method, params.engineId);
+        : engineModels(instance, supervisor, method, params.engineId, hosted);
     instance.inFlight.add(work);
     try {
       return await work;
@@ -267,25 +278,29 @@ function checkProfile(
 /**
  * 宿主 `session.engines.list` 调来的列模型方法（清单 `sessionEngines[].models`）：进程与档案检查
  * 共用同一个检查请求监管器（主目录、不联网）。返回 `{ models }`，每行由宿主补 owner 与 engineId。
+ * 该用户已有可用的常驻进程（P2-6）时先用它的目录，不另起进程。
  */
 async function engineModels(
   instance: ActiveProfileCheck,
   supervisor: ProcessSupervisor,
   method: string,
   engineId: unknown,
+  hosted: HostedEngineModels | undefined,
 ): Promise<{ readonly models: readonly EngineModelRow[] }> {
   const engine = EXTERNAL_ENGINES.find((one) => one.models === method);
   // 宿主入参 `{ workspaceId?, engineId }`：给了引擎标识就必须与方法所属引擎一致。
   if (engine === undefined || (engineId !== undefined && engineId !== engine.id)) {
     throw new Error(`不支持的外部 Agent 控制方法：${method}`);
   }
-  instance.catalog ??= createEngineModelCatalog((one) =>
-    listEngineModels(
-      one,
-      supervisor,
-      environmentOf(instance.context.environment),
-      instance.context.home,
-    ),
+  instance.catalog ??= createEngineModelCatalog(
+    async (one) =>
+      (await hosted?.(one)) ??
+      listEngineModels(
+        one,
+        supervisor,
+        environmentOf(instance.context.environment),
+        instance.context.home,
+      ),
   );
   return { models: await instance.catalog.rows(engine) };
 }
