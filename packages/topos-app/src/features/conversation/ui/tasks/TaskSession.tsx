@@ -119,7 +119,7 @@ export function TaskSessionProvider(props: TaskSessionPort & { children: ReactNo
       <TaskRequestScope>
         <TaskManagementProvider>
           <MessageEditingProvider
-            key={`${connection.current.generation}/${props.ref.workspaceId}/${props.ref.sessionId}`}
+            scopeKey={`${connection.current.generation}/${props.ref.workspaceId}/${props.ref.sessionId}`}
           >
             {props.children}
           </MessageEditingProvider>

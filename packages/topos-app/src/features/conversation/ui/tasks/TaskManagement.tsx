@@ -25,9 +25,12 @@ export function TaskManagementProvider({ children }: { children: ReactNode }) {
   const view = useTaskResource<{ revision: number; value: ViewPreferences }>(
     'task.view-preferences.get',
     { mode: mode === 'list' ? 'list' : 'inbox' },
+    'connection',
   );
   const navigation = useTaskResource<{ revision: number; value: NavigationPreferences }>(
     'navigation.preferences.get',
+    {},
+    'connection',
   );
   return (
     <Context.Provider
