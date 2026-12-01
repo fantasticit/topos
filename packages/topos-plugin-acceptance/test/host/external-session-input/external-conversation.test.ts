@@ -163,16 +163,19 @@ it.each([false, true])('引擎会话直接在工作区文件根执行（自定�
 
 /*
  * 原 `@` 路径「停止后等进程退出再结算」迁到引擎会话（按推荐补充裁决）：任务一取消就回空闲会让
- * 下一句撞上还没退出的原生进程。判据挂在外部程序**已被要求停止**这一时点——它在取消落盘之后，
- * 缺陷形态下相位此刻必然已回空闲；之后由退出闸门放行，相位才可以回空闲。
+ * 下一句撞上还没结束的原生轮次。P2-6 起 Codex 引擎会话跑在常驻 app-server 上，停止只发
+ * `turn/interrupt`、不停进程，所以「真正结束」改为**原生轮次交回终态**。判据挂在外部程序
+ * **已被要求中断**这一时点——它在取消落盘之后，缺陷形态下相位此刻必然已回空闲；之后由闸门
+ * 放行、程序交回 `interrupted` 终态，相位才可以回空闲。进程本身始终没被要求停止。
  */
-it('引擎会话按停止后保持占用，直到原生进程真正退出才回到空闲', async () => {
+it('引擎会话按停止后保持占用，直到原生轮次真正交回终态才回到空闲', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-engine-stop-exit-'));
   let release!: () => void;
   const exitGate = new Promise<void>((resolve) => {
     release = resolve;
   });
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true, exitGate);
+  let interruptRequested = false;
   let stopRequested = false;
   const supervisor: typeof fixture.supervisor = {
     ...fixture.supervisor,
@@ -180,6 +183,12 @@ it('引擎会话按停止后保持占用，直到原生进程真正退出才回�
       const child = await fixture.supervisor.launch(options);
       return {
         ...child,
+        async write(text) {
+          if ((JSON.parse(text) as { method?: string }).method === 'turn/interrupt') {
+            interruptRequested = true;
+          }
+          await child.write(text);
+        },
         async stop() {
           stopRequested = true;
           await child.stop();
@@ -199,10 +208,11 @@ it('引擎会话按停止后保持占用，直到原生进程真正退出才回�
     await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
       'cancelled',
     );
-    await pollExternal(() => stopRequested).toBe(true);
+    await pollExternal(() => interruptRequested).toBe(true);
     expect(host.sessions.require('parent').phase).not.toBe('idle');
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
+    expect(stopRequested).toBe(false);
   } finally {
     release();
     await host.closePluginDataScopes();
