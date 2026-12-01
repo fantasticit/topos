@@ -25,6 +25,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 
 import type { ProcessSupervisor, ProviderResult, ProviderTurn } from '../ports.js';
+import type { ClaudeQueryObserver } from '../quota/claude-quota.js';
 import { claudePermission } from './arguments.js';
 import { claudeFallbackFailure, ClaudeEvents, settleClaude } from './claude-events.js';
 import { spawnSupervisedClaude, type SupervisedClaude } from './claude-spawn.js';
@@ -48,6 +49,8 @@ export interface ClaudeSessionsOptions {
   readonly supervisor: ProcessSupervisor;
   readonly env: Readonly<Record<string, string>>;
   readonly timers?: TaskOutputTimers;
+  /** 额度（P2-10）：活动会话的 Query 开关与消息，用于在它上面读用量、按限流事件重读。 */
+  readonly observer?: ClaudeQueryObserver;
 }
 
 const unrefTimers: TaskOutputTimers = {
@@ -301,6 +304,7 @@ export class ClaudeSessions {
       options: claudeSessionOptions(turn, this.options.env, resume, spawn),
     });
     this.sessions.set(key, live);
+    this.options.observer?.opened(live.query);
     live.ended = this.consume(live);
     return live;
   }
@@ -370,6 +374,7 @@ export class ClaudeSessions {
       // 进程退出或协议中断：当前回合按「结果未知」结算，原因取进程的错误输出尾部。
     }
     live.dead = true;
+    this.options.observer?.closed(live.query);
     if (this.sessions.get(live.key) === live) {
       this.sessions.delete(live.key);
     }
@@ -380,6 +385,7 @@ export class ClaudeSessions {
   }
 
   private dispatch(live: LiveSession, raw: unknown): void {
+    this.options.observer?.message(live.query, raw);
     const value = record(raw);
     if (live.stale !== undefined) {
       if (value.type === 'result') {
@@ -487,6 +493,7 @@ export class ClaudeSessions {
       this.sessions.delete(live.key);
     }
     live.dead = true;
+    this.options.observer?.closed(live.query);
     this.disarm(live);
     live.input.close();
     live.query.close();

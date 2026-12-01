@@ -24,6 +24,7 @@ import {
 import { createExternalService, type ExternalServiceOptions } from '../service.js';
 import type { ConversationCommand } from '../conversation.js';
 import { changeExternalQueue, type ExternalQueueAction } from '../task-queue.js';
+import { createExternalEngineQuotas } from '../quota/engine-quotas.js';
 import { externalWorktreesRootOf } from './data-dirs.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
@@ -103,6 +104,19 @@ function externalProfileQueries(
   });
 }
 
+/** 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。 */
+function ownedAdapters(
+  supervisor: ProcessSupervisor,
+  environment: Readonly<Record<string, string>>,
+  home: string,
+) {
+  const quotas = createExternalEngineQuotas({ supervisor, env: environment, home });
+  const adapters = createExternalAdapters(supervisor, environment, {
+    claudeQueries: quotas.claudeQueries,
+  });
+  return { adapters, quotas };
+}
+
 /** 外部 Agent 的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
 export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions) {
   const processes = ownedProcessAccess(options.processes);
@@ -112,7 +126,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openWorkspace: options.openWorkspace,
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
-  const adapters = createExternalAdapters(supervisor, environment);
+  const { adapters, quotas } = ownedAdapters(supervisor, environment, options.context.home);
   // monitor 的回调与 service.notify 相互引用，必须分两步结线。
   // eslint-disable-next-line prefer-const
   let service!: ReturnType<typeof createExternalService>;
@@ -191,6 +205,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       options.createConversationChild,
     ),
     ...queries,
+    readEngineQuota: (engineId: string) => quotas.read(engineId),
     quiesce,
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
@@ -289,6 +304,9 @@ export function createExternalHostFacade(
       runtime.submitConversation(...args),
     memberTaskRunner: (...args: Parameters<typeof runtime.memberTaskRunner>) =>
       runtime.memberTaskRunner(...args),
+    /** 引擎来源额度（`sessionEngines[].quota`，P2-10）。 */
+    readEngineQuota: (...args: Parameters<typeof runtime.readEngineQuota>) =>
+      runtime.readEngineQuota(...args),
     changeQueue(
       taskId: string,
       ownerSessionId: string,

@@ -64,6 +64,7 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.readiness',
       'external-agent.engines.codex.models',
       'external-agent.engines.claude.models',
+      'external-agent.engines.claude.quota',
     ]);
   });
 
@@ -74,8 +75,8 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly topics?: readonly string[] };
     };
 
-    // 1.13：声明了整会话执行引擎（declares.sessionEngines）。
-    expect(manifest.protocol).toBe('1.13');
+    // 1.14：引擎声明了来源额度（declares.sessionEngines[].quota）。
+    expect(manifest.protocol).toBe('1.14');
     expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
   });
 
@@ -95,6 +96,7 @@ describe('外部 Agent 插件清单', () => {
         title: engine.title,
         brandIcon: engine.brandIcon,
         models: engine.models,
+        ...(engine.quota === undefined ? {} : { quota: engine.quota }),
         permissionLevels: engine.permissionLevels,
       })),
     );
@@ -136,7 +138,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly cliCommands?: readonly unknown[] };
     };
 
-    expect(manifest.protocol).toBe('1.13');
+    expect(manifest.protocol).toBe('1.14');
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',
