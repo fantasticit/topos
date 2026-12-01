@@ -7,7 +7,8 @@ import { EventDelivery } from '@/providers/shared.js';
 import type { ExternalTask } from '@/task-types.js';
 import type { ExternalProvider } from '@/ports.js';
 
-function fixture(provider: ExternalProvider = 'codex') {
+/** 缺省是召唤 / 同伴建的绑定（用户档案）；引擎会话传合成档案标识。 */
+function fixture(provider: ExternalProvider = 'codex', profileId = 'codex') {
   const calls: Parameters<PluginSessionPresenter['present']>[] = [];
   const host = {
     presenter: {
@@ -25,7 +26,7 @@ function fixture(provider: ExternalProvider = 'codex') {
     status: 'running',
     queue: [],
     current: { id: 'instruction-a' },
-    profile: { provider },
+    profile: { id: profileId, provider },
   } as unknown as ExternalTask;
   return { calls, inputs, task };
 }
@@ -86,6 +87,27 @@ describe('固定引擎的公开思考呈现', () => {
         callId: 'instruction-a:command-a',
       }),
     );
+  });
+  it('引擎会话的工具帧交给会话呈现落盘，实时通道只推思考，不另推工具帧', async () => {
+    const { calls, inputs, task } = fixture('codex', 'engine:codex');
+    const delivery = new EventDelivery({
+      profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+      cwd: '/',
+      prompt: '',
+      signal: new AbortController().signal,
+      emit: async (event) => inputs.observe(task, event),
+    });
+    const provider = new CodexEvents(delivery);
+    provider.start();
+    provider.receive('item/reasoning/summaryTextDelta', { delta: '公开摘要' });
+    provider.receive('item/started', {
+      item: { id: 'command-a', type: 'commandExecution', command: 'pwd', status: 'inProgress' },
+    });
+    await delivery.flush();
+    inputs.observe(task, { kind: 'terminal', status: 'cancelled' });
+    const types = calls.flatMap(([, items]) => items).map((event) => event.type);
+    expect(types).toContain('message.delta');
+    expect(types.filter((type) => type.startsWith('tool.'))).toEqual([]);
   });
   it('真实提供方通知经绑定入口输出思考和正文，沿用本次指令作用域', async () => {
     const { calls, inputs, task } = fixture();

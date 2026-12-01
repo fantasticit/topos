@@ -16,6 +16,11 @@ const DECLARATION_KEYS = [
   'placement',
   'imageRead',
 ] as const;
+/**
+ * 退役字段：收件人型 `insert` 随 `@` 派发入口删除（meyli-session-engines D01）。次版本只做增量，
+ * 升级前的清单仍声明它时照常读入、字段丢弃，不当作未知字段整份拒收。
+ */
+const RETIRED_KEYS = ['insert'] as const;
 const NAME = 'toposPlugin.declares.mentionSources';
 
 function fail(message: string): never {
@@ -66,7 +71,9 @@ function declarationOf(
   }
   const raw = value as Record<string, unknown>;
   const unknown = Object.keys(raw).filter(
-    (key) => !(DECLARATION_KEYS as readonly string[]).includes(key),
+    (key) =>
+      !(DECLARATION_KEYS as readonly string[]).includes(key) &&
+      !(RETIRED_KEYS as readonly string[]).includes(key),
   );
   if (unknown.length > 0) {
     return fail(`${name} 含未知字段：${unknown.join('、')}。`);

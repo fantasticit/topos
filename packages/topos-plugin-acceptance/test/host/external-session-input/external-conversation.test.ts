@@ -160,4 +160,55 @@ it.each([false, true])('引擎会话直接在工作区文件根执行（自定�
     await rm(home, { recursive: true, force: true });
   }
 });
+
+/*
+ * 原 `@` 路径「停止后等进程退出再结算」迁到引擎会话（按推荐补充裁决）：任务一取消就回空闲会让
+ * 下一句撞上还没退出的原生进程。判据挂在外部程序**已被要求停止**这一时点——它在取消落盘之后，
+ * 缺陷形态下相位此刻必然已回空闲；之后由退出闸门放行，相位才可以回空闲。
+ */
+it('引擎会话按停止后保持占用，直到原生进程真正退出才回到空闲', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-engine-stop-exit-'));
+  let release!: () => void;
+  const exitGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const fixture = mixedSupervisor(createNodeProcessSupervisor(), true, exitGate);
+  let stopRequested = false;
+  const supervisor: typeof fixture.supervisor = {
+    ...fixture.supervisor,
+    async launch(options) {
+      const child = await fixture.supervisor.launch(options);
+      return {
+        ...child,
+        async stop() {
+          stopRequested = true;
+          await child.stop();
+        },
+      };
+    },
+  };
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    host.selectWorkspace('workspace');
+    await host.createSession('parent', 'workspace');
+    await engineSubmit(host, 'parent', '等待停止');
+    await pollExternal(() => fixture.prompts.length).toBe(1);
+    expect(host.sessions.require('parent').phase).toBe('running');
+    host.interruptSession('parent');
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
+      'cancelled',
+    );
+    await pollExternal(() => stopRequested).toBe(true);
+    expect(host.sessions.require('parent').phase).not.toBe('idle');
+    release();
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
+  } finally {
+    release();
+    await host.closePluginDataScopes();
+    host.dispose();
+    // 断言失败时被放行的那一轮可能还在收尾写盘：重试删除，不让清理错误盖住真正的失败。
+    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
 import { pollExternal } from '../../fixtures/external-poll.js';

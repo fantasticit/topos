@@ -93,6 +93,24 @@ describe('declares.mentionSources', () => {
     expect(Object.isFrozen(parsed.declares.mentionSources?.[0])).toBe(true);
   });
 
+  /*
+   * 收件人型 @ 已随 @ 派发入口删除（meyli-session-engines D01）。次版本只做增量：升级前的清单
+   * 仍声明 `insert` 时照常读入、字段丢弃，不因一个退役字段整份拒收。
+   */
+  it('退役字段 insert 兼容读入并忽略，其余字段照常校验', () => {
+    const parsed = parseToposPluginManifest(manifestWith([{ ...SOURCE, insert: 'recipient' }]));
+    expect(parsed.declares.mentionSources).toEqual([SOURCE]);
+    expect(parsed.declares.mentionSources?.[0]).not.toHaveProperty('insert');
+    expect(() =>
+      parseToposPluginManifest(
+        manifestWith([{ ...SOURCE, insert: 'recipient', list: 'foreign.list' }]),
+      ),
+    ).toThrow(PluginManifestError);
+    expect(() =>
+      parseToposPluginManifest(manifestWith([{ ...SOURCE, insert: 'recipient', read: 'x' }])),
+    ).toThrow(PluginManifestError);
+  });
+
   it.each([
     ['列举方法不是本插件声明的 control', [{ ...SOURCE, list: 'foreign.list' }]],
     ['标识不合文法', [{ ...SOURCE, id: 'People' }]],
@@ -101,8 +119,6 @@ describe('declares.mentionSources', () => {
     ['提示超过 12 字', [{ ...SOURCE, hint: '一'.repeat(13) }]],
     ['提示为空', [{ ...SOURCE, hint: '' }]],
     ['未知字段', [{ ...SOURCE, read: 'candidates.list' }]],
-    // 收件人型 @ 已随 @ 派发入口删除（meyli-session-engines D01）：不再是可登记的字段。
-    ['收件人型落点', [{ ...SOURCE, insert: 'recipient' }]],
     ['标识重复', [SOURCE, SOURCE]],
     ['不是数组', SOURCE],
   ])('%s 整份清单拒收', (_label, mentionSources) => {

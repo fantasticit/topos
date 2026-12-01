@@ -23,6 +23,7 @@ import {
   providerEventThought,
   type ProviderPresentation,
 } from '../../presentation.js';
+import { turnPresentationOf } from '../../live-presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import type { ExternalSessionInputContext } from './context.js';
@@ -152,10 +153,17 @@ function controllerOf(scope: BoundSessions, sessionId: string): AbortController 
   return controller;
 }
 
-/** 用户按停：中止这条会话在途的提交，并取消、等待它绑定的那条外部任务。 */
+/**
+ * 用户按停：中止这条会话在途的提交，并取消、等待它绑定的那条外部任务。
+ *
+ * 任务一取消就落盘为 `cancelled`，原生回合却可能还在收尾（中断请求、进程退出）。这期间相位不回
+ * 空闲（{@link observeBound} 见 `stops` 里有这条会话就不报空闲），等运行时确认这一轮真正结束后
+ * 再按最新任务状态补报一次——否则下一句会撞上还没退出的原生进程。
+ */
 function stopSession(scope: BoundSessions, session: PluginSessionRef): void {
   const { host } = scope;
   scope.controllers.get(session.sessionId)?.abort();
+  let settled: ExternalTask | undefined;
   const stopped = readExternalBinding(host.docs, session.sessionId, {
     userId: host.userId,
     workspaceId: session.workspaceId,
@@ -163,7 +171,7 @@ function stopSession(scope: BoundSessions, session: PluginSessionRef): void {
     if (current?.taskId !== undefined) {
       const runtime = host.runtime();
       await runtime.cancelTask(current.taskId, session.sessionId);
-      await runtime.waitTask(current.taskId, session.sessionId);
+      settled = await runtime.waitTask(current.taskId, session.sessionId);
     }
   });
   scope.stops.set(session.sessionId, stopped);
@@ -174,8 +182,14 @@ function stopSession(scope: BoundSessions, session: PluginSessionRef): void {
       );
     })
     .finally(() => {
-      if (scope.stops.get(session.sessionId) === stopped) {
-        scope.stops.delete(session.sessionId);
+      if (scope.stops.get(session.sessionId) !== stopped) {
+        return;
+      }
+      scope.stops.delete(session.sessionId);
+      // 停止期间又认领了新的一句：相位由那一句驱动，这里不再补报旧任务的终态。
+      const next = scope.controllers.get(session.sessionId);
+      if (settled !== undefined && (next === undefined || next.signal.aborted)) {
+        observeBound(scope, settled);
       }
     });
 }
@@ -271,6 +285,27 @@ function textFrames(
   return events;
 }
 
+/**
+ * 工具过程帧。引擎会话的工具帧由会话呈现状态机落盘并推送（`live-presentation.ts`，处理记录
+ * 刷新后仍在），这里不再另推一份；召唤与同伴的绑定仍只在这里实时推送。
+ */
+function toolFrames(
+  scope: BoundSessions,
+  task: ExternalTask,
+  instructionId: string,
+  event: ProviderEvent,
+): AgentEvent[] {
+  if (turnPresentationOf(task) !== undefined) {
+    return [];
+  }
+  let presentation = scope.presentations.get(instructionId);
+  if (presentation === undefined) {
+    presentation = createProviderPresentation(task.profile.provider, instructionId);
+    scope.presentations.set(instructionId, presentation);
+  }
+  return presentation.project(event).events;
+}
+
 /** 复用提供方呈现器，工具状态以指令隔离，终态统一封存并释放。 */
 function providerFrames(
   scope: BoundSessions,
@@ -293,12 +328,7 @@ function providerFrames(
   if (event?.kind !== 'observation' && event?.kind !== 'tool' && event?.kind !== 'thinking') {
     return [];
   }
-  let presentation = scope.presentations.get(instructionId);
-  if (presentation === undefined) {
-    presentation = createProviderPresentation(task.profile.provider, instructionId);
-    scope.presentations.set(instructionId, presentation);
-  }
-  const { events } = presentation.project(event);
+  const events = toolFrames(scope, task, instructionId, event);
   const thought = providerEventThought(event);
   if (thought) {
     events.push({
@@ -343,7 +373,7 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   );
   if (task.status === 'running' || task.status === 'queued') {
     host.control.setPhase(session, task.status);
-  } else if (task.status !== 'awaiting-authorization') {
+  } else if (task.status !== 'awaiting-authorization' && !scope.stops.has(session.sessionId)) {
     const failed = task.status === 'failed' ? task.lastInstruction : undefined;
     host.control.setPhase(session, 'idle', {
       error: task.error,

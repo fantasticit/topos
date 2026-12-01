@@ -8,11 +8,27 @@ import {
 } from './conversation-message.js';
 import { createProviderPresentation, providerEventThought } from './presentation.js';
 import { restorePresentationFiles } from './presentation-restore.js';
+import { isEngineProfile } from './engine/engines.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { ExternalTask, TaskEvent } from './task-types.js';
 
+/**
+ * 哪些任务的执行过程逐帧进处理记录、产出文件进资料库：对话投递任务（交接、团队成员），以及
+ * 模型优先绑定的引擎会话（按推荐补充裁决）。两者走同一台状态机，差别只在正文由谁承载——
+ * 对话任务的回复是本插件的具名发言帧；引擎会话整条归本插件，回复已是会话自己的
+ * `assistant.message`，这里只收正文里的文件、不再发发言帧，避免同一句出现两次。
+ */
+export function turnPresentationOf(task: ExternalTask): 'speech' | 'process' | undefined {
+  if (task.delivery === 'conversation') {
+    return 'speech';
+  }
+  return isEngineProfile(task.profile) ? 'process' : undefined;
+}
+
 interface TurnView {
   readonly instruction: string;
+  /** `speech`：正文画成具名发言帧；`process`：只呈现过程与文件。 */
+  readonly mode: 'speech' | 'process';
   readonly tools: ReturnType<typeof createProviderPresentation>;
   readonly messages: Map<string, string>;
   readonly thoughts: Set<string>;
@@ -38,11 +54,16 @@ export interface ExternalPresentationOptions {
 /** Provider TaskEvent 到会话事实的所有者状态机；端口只承接宿主 I/O。 */
 export function createExternalPresentation(options: ExternalPresentationOptions) {
   const turns = new Map<string, TurnView>();
-  const viewOf = (task: ExternalTask, instruction = task.current?.id ?? task.id) => {
+  const viewOf = (
+    task: ExternalTask,
+    mode: TurnView['mode'],
+    instruction = task.current?.id ?? task.id,
+  ) => {
     let view = turns.get(instruction);
     if (view === undefined) {
       view = {
         instruction,
+        mode,
         tools: createProviderPresentation(task.profile.provider, instruction),
         messages: new Map(),
         thoughts: new Set(),
@@ -54,10 +75,11 @@ export function createExternalPresentation(options: ExternalPresentationOptions)
   };
   return {
     async observe(task: ExternalTask, event: TaskEvent) {
-      if (task.delivery !== 'conversation' || !isPresentationEvent(event)) {
+      const mode = turnPresentationOf(task);
+      if (mode === undefined || !isPresentationEvent(event)) {
         return;
       }
-      const view = viewOf(task, event.instructionId);
+      const view = viewOf(task, mode, event.instructionId);
       if (event.kind === 'input') {
         view.startedAt = event.at;
         await recordText(options, task, view, {
@@ -75,12 +97,16 @@ export function createExternalPresentation(options: ExternalPresentationOptions)
       await observeProvider(options, task, view, event.data as ProviderEvent);
     },
     async complete(task: ExternalTask) {
-      if (task.delivery !== 'conversation') {
+      const mode = turnPresentationOf(task);
+      if (mode === undefined) {
         return;
       }
-      const view = viewOf(task);
+      const view = viewOf(task, mode);
       await options.record(task, await settledFrames(options, task, view));
-      await recordAccountingSafely(options, task, view);
+      // 用量账本只随对话任务记：引擎会话的用量入账不在这次裁决范围内（见 slices/p1-h.md）。
+      if (view.mode === 'speech') {
+        await recordAccountingSafely(options, task, view);
+      }
       options.forgetFiles?.(view.instruction);
       turns.delete(view.instruction);
     },
@@ -170,6 +196,13 @@ async function recordText(
   const first = !view.messages.has(id);
   const body = `${view.messages.get(id) ?? ''}${event.text}`;
   view.messages.set(id, body);
+  if (view.mode === 'process') {
+    // 正文由会话自己的回复承载：这里只收正文里提到的文件，不发帧。
+    if (event.done === true && channel === undefined) {
+      await options.files(task, view.instruction, externalFilePaths(body));
+    }
+    return;
+  }
   if (event.done === true) {
     if (channel === undefined) {
       await options.files(task, view.instruction, externalFilePaths(body));
@@ -222,6 +255,9 @@ async function settledFrames(
   for (const [id, body] of view.messages) {
     if (!view.thoughts.has(id)) {
       await options.files(task, view.instruction, externalFilePaths(body));
+    }
+    if (view.mode === 'process') {
+      continue;
     }
     events.push(
       externalMessageEvent(
