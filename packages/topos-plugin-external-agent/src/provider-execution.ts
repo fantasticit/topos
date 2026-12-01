@@ -36,6 +36,7 @@ export async function executeProvider(
     };
     const prompt = adapter.preparesSession ? '' : await preparePrompt({ continuity: 'unknown' });
     await options.audit(getTask(), 'external-agent.start', 'succeeded');
+    const permission = options.permissionFor?.(getTask());
     return await adapter.run({
       profile: task.profile,
       cwd: task.directory.cwd,
@@ -51,6 +52,7 @@ export async function executeProvider(
       ...(persistent ? { sessionKey: task.id } : {}),
       ...(task.access === undefined ? {} : { access: task.access }),
       ...(bridge === undefined ? {} : { bridge }),
+      ...(permission === undefined ? {} : { permission }),
     });
   } finally {
     await bridge?.close();

@@ -41,6 +41,9 @@ function control(): PluginSessionControl {
     owns: (session) => owned.has(session.sessionId),
     setPhase: () => undefined,
     ask: async (): Promise<PluginSessionAnswer> => ({ outcome: 'cancelled' }),
+    askPermission: async () => {
+      throw new Error('本用例不申请权限');
+    },
     onStop: () => () => undefined,
     publishQueue: () => undefined,
     settled: (session) => void owned.delete(session.sessionId),

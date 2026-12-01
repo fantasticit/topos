@@ -17,7 +17,9 @@
  *  - 空闲 {@link CLAUDE_SESSION_IDLE_MS} 关闭进程，下一句透明 `resume`（用户裁决：10 分钟）。
  */
 import type {
+  CanUseTool,
   Options,
+  PermissionResult,
   Query,
   SDKUserMessage,
   SpawnedProcess,
@@ -27,6 +29,7 @@ import type {
 import type { ProcessSupervisor, ProviderResult, ProviderTurn } from '../ports.js';
 import { claudePermission } from './arguments.js';
 import { claudeFallbackFailure, ClaudeEvents, settleClaude } from './claude-events.js';
+import { askClaudePermission, claudeAsksHost, ClaudeExecutions } from './claude-permission.js';
 import { spawnSupervisedClaude, type SupervisedClaude } from './claude-spawn.js';
 import {
   ClaudeTaskOutput,
@@ -130,6 +133,8 @@ interface ActiveTurn {
   readonly events: ClaudeEvents;
   readonly output: ClaudeTaskOutput;
   readonly finished: Deferred;
+  /** 本轮的权限申请端口；原生询问只在有在跑的轮次时经它出卡。 */
+  readonly permission: ProviderTurn['permission'];
   /** 本轮从程序收到的消息数；续接失败的判据是「一条都没有」。 */
   messages: number;
   resultSeen: boolean;
@@ -139,6 +144,10 @@ interface ActiveTurn {
 interface LiveSession {
   readonly key: string;
   readonly config: string;
+  /** 本插件给这个进程编的代号（每开一个加一）；原生询问的关联键带上它。 */
+  readonly generation: number;
+  readonly cwd: string;
+  readonly executions: ClaudeExecutions;
   readonly input: InputQueue;
   readonly spawned: SupervisedClaude[];
   readonly channel: TaskOutputChannel;
@@ -165,18 +174,28 @@ function configOf(turn: ProviderTurn): string {
     turn.profile.model ?? null,
     turn.profile.effort ?? null,
     claudePermission(turn.access),
+    claudeAsksHost(turn),
     turn.access?.extraDirs ?? [],
   ]);
 }
 
-/** SDK 选项：与 `claudeArgs` 的 `-p` 参数逐项对应，外加持久输入所需的几项。 */
+/**
+ * SDK 选项：与 `claudeArgs` 的 `-p` 参数逐项对应，外加持久输入所需的几项。
+ *
+ * 越界询问档且本轮带申请端口时（{@link claudeAsksHost}），会弹窗的不再自动拒绝，改由本进程经
+ * `canUseTool` 应答（`permissionPrompts: 'host'`，`sdk.d.ts` 2193 行；`canUseTool`，1736 行），
+ * 再由宿主出卡。权限档仍是 `acceptEdits`：冒烟实测（`slices/p3-d.md` §2）它只放行工作区内编辑，
+ * 工作区外的写入、经符号链接解析到工作区外的写入与越界命令都会来问，所以工作区内改文件不出卡。
+ */
 export function claudeSessionOptions(
   turn: ProviderTurn,
   env: Readonly<Record<string, string>>,
   resume: string | undefined,
   spawn: (options: SpawnOptions) => SpawnedProcess,
+  canUseTool?: CanUseTool,
 ): Options {
   const permissionMode = claudePermission(turn.access);
+  const asks = canUseTool !== undefined && claudeAsksHost(turn);
   return {
     cwd: turn.cwd,
     pathToClaudeCodeExecutable: turn.profile.command,
@@ -186,8 +205,8 @@ export function claudeSessionOptions(
     systemPrompt: { type: 'preset', preset: 'claude_code' },
     permissionMode,
     ...(permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
-    // 「会弹窗的一律自动拒绝」，见 `arguments.ts` 里 `--permission-prompts none` 的说明。
-    permissionPrompts: 'none',
+    // 不经宿主询问时「会弹窗的一律自动拒绝」，见 `arguments.ts` 里 `--permission-prompts none` 的说明。
+    ...(asks ? { permissionPrompts: 'host', canUseTool } : { permissionPrompts: 'none' }),
     includePartialMessages: true,
     ...(turn.access?.extraDirs?.length
       ? { additionalDirectories: [...turn.access.extraDirs] }
@@ -207,6 +226,7 @@ function userMessage(prompt: string): SDKUserMessage {
 export class ClaudeSessions {
   private readonly sessions = new Map<string, LiveSession>();
   private readonly timers: TaskOutputTimers;
+  private generations = 0;
 
   public constructor(private readonly options: ClaudeSessionsOptions) {
     this.timers = options.timers ?? unrefTimers;
@@ -267,9 +287,13 @@ export class ClaudeSessions {
   ): Promise<LiveSession> {
     const { query } = await loadSdk();
     const decoder = new TextDecoder();
+    this.generations += 1;
     const live = {
       key,
       config,
+      generation: this.generations,
+      cwd: turn.cwd,
+      executions: new ClaudeExecutions(),
       input: new InputQueue(),
       spawned: [] as SupervisedClaude[],
       channel: { available: true },
@@ -296,9 +320,11 @@ export class ClaudeSessions {
       live.spawned.push(child);
       return child;
     };
+    const canUseTool: CanUseTool = (toolName, input, options) =>
+      this.decide(live, toolName, input, options);
     live.query = query({
       prompt: live.input,
-      options: claudeSessionOptions(turn, this.options.env, resume, spawn),
+      options: claudeSessionOptions(turn, this.options.env, resume, spawn, canUseTool),
     });
     this.sessions.set(key, live);
     live.ended = this.consume(live);
@@ -321,6 +347,7 @@ export class ClaudeSessions {
         timers: this.timers,
       }),
       finished: deferred(),
+      permission: turn.permission,
       messages: 0,
       resultSeen: false,
     };
@@ -379,8 +406,33 @@ export class ClaudeSessions {
     live.turn?.finished.resolve();
   }
 
+  /**
+   * 原生权限询问：只认**这个会话当前这一代进程**里**正在跑的那一轮**。进程已退役或被换代、本轮已
+   * 结束或正在吞被中断那一轮的迟到消息时一律拒绝、不出卡（交给 `askClaudePermission` 的无端口分支）。
+   */
+  private decide(
+    live: LiveSession,
+    toolName: string,
+    input: Record<string, unknown>,
+    options: Parameters<CanUseTool>[2],
+  ): Promise<PermissionResult> {
+    const active = live.turn;
+    const current =
+      !live.dead &&
+      this.sessions.get(live.key) === live &&
+      live.stale === undefined &&
+      active !== undefined &&
+      !active.finished.settled;
+    return askClaudePermission(
+      current ? active.permission : undefined,
+      { toolName, input, options, cwd: live.cwd, generation: live.generation },
+      live.executions,
+    );
+  }
+
   private dispatch(live: LiveSession, raw: unknown): void {
     const value = record(raw);
+    live.executions.observe(value);
     if (live.stale !== undefined) {
       if (value.type === 'result') {
         live.stale.resolve();

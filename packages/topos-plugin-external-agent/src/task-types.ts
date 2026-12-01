@@ -160,6 +160,10 @@ export interface TaskAuthorization {
 }
 export type AuthorizeTask = (request: TaskAuthorization) => Promise<boolean>;
 export interface ExternalManagerOptions {
+  /** 这条任务的执行方经平台申请越界权限的端口；只有被认领的引擎会话才给（见 `ProviderTurn.permission`）。 */
+  readonly permissionFor?: (
+    task: ExternalTask,
+  ) => import('./ports.js').ProviderPermissionPort | undefined;
   readonly beforeInstruction?: (
     task: ExternalTask,
     instruction: TaskInstruction,

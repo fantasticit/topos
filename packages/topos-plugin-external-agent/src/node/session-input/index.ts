@@ -38,6 +38,7 @@ import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { createConversationInputs } from './conversation.js';
+import { enginePermissionPort } from './engine-permission.js';
 import { publishHeldQueues } from './held-queues.js';
 import { actOnExternalQueue } from './queue.js';
 import type { ExternalRuntimeBaseOptions, ExternalRuntimeHostOptions } from '../host-runtime.js';
@@ -118,6 +119,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       }
       return inputTaskAuthorizer((request) => host.ask(session, request))(authorization);
     }) satisfies AuthorizeTask,
+    /** 引擎会话执行方经平台申请越界权限（`engine-permission.ts`）；别的任务没有。 */
+    permissionFor: (task: ExternalTask) => enginePermissionPort(host, task),
     sessionExecutor: (session: PluginSessionRef) =>
       sessionExecutorOf(ports.docs, ports.userId, session, async () => {
         const runtime = ports.runtime();
@@ -251,6 +254,8 @@ export function withSessionInputs(
     createConversationChild,
     notify: (task, event) => inputs?.observe(task, event),
     abortConversations: () => inputs?.quiesce(),
-    ...(inputs === undefined ? {} : { authorizeHandoff: inputs.authorizeHandoff }),
+    ...(inputs === undefined
+      ? {}
+      : { authorizeHandoff: inputs.authorizeHandoff, permissionFor: inputs.permissionFor }),
   };
 }
