@@ -7,6 +7,12 @@ import {
   type MutableRefObject,
 } from 'react';
 
+import {
+  isReadingExpansion,
+  resumeContentFollow,
+  watchReadingExpansion,
+} from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
+
 const FALLBACK_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_PX = 800;
 const POSITION_EPSILON_PX = 0.5;
@@ -120,7 +126,11 @@ function mountedTarget(pane: HTMLElement, key: string): HTMLElement | undefined 
   );
 }
 
-function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
+function useVirtualViewport(
+  totalSize: number,
+  refs: VirtualRefs,
+  followKey: number | string | undefined,
+) {
   const [viewport, setViewport] = useState<Viewport>(() => ({
     height: FALLBACK_VIEWPORT_HEIGHT,
     top: Math.max(0, totalSize - FALLBACK_VIEWPORT_HEIGHT),
@@ -154,6 +164,7 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
     if (pane === null) {
       return undefined;
     }
+    const stopReading = watchReadingExpansion(pane);
     let frame = 0;
     const update = (): void => {
       if (frame !== 0) {
@@ -166,6 +177,7 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
     const resize = typeof Observer === 'function' ? new Observer(readViewport) : null;
     resize?.observe(pane);
     return () => {
+      stopReading();
       pane.removeEventListener('scroll', update);
       resize?.disconnect();
       if (frame !== 0) {
@@ -173,6 +185,13 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
       }
     };
   }, [readViewport, refs.pane]);
+
+  useLayoutEffect(() => {
+    const pane = refs.pane.current;
+    if (pane !== null) {
+      resumeContentFollow(pane);
+    }
+  }, [followKey, refs.pane]);
 
   useLayoutEffect(() => {
     const pane = refs.pane.current;
@@ -184,7 +203,8 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
     const wasAtVirtualBottom =
       refs.viewport.current.top + height >= previousTotal - POSITION_EPSILON_PX;
     previousTotalRef.current = totalSize;
-    if (initializedRef.current && !wasAtVirtualBottom) {
+    if (initializedRef.current && (!wasAtVirtualBottom || isReadingExpansion(pane))) {
+      readViewport();
       return;
     }
     initializedRef.current = true;
@@ -196,7 +216,7 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
     };
     refs.viewport.current = next;
     setViewport(next);
-  }, [canvasMargin, refs.pane, refs.viewport, totalSize]);
+  }, [canvasMargin, readViewport, refs.pane, refs.viewport, totalSize]);
 
   return { canvasMargin, setViewport, viewport };
 }
@@ -376,6 +396,7 @@ function useVirtualNavigation(
 export function useTranscriptVirtualizer(input: {
   readonly estimateSize: (index: number) => number;
   readonly keys: readonly string[];
+  readonly followKey?: number | string;
 }) {
   const canvas = useRef<HTMLElement | null>(null);
   const layoutRef = useRef<VirtualLayout>({ items: [], totalSize: 0 });
@@ -391,7 +412,7 @@ export function useTranscriptVirtualizer(input: {
     return layoutOf(input.keys, measurement.measured, input.estimateSize);
   }, [input.estimateSize, input.keys, measurement.measured, measurement.version]);
   refs.layout.current = layout;
-  const view = useVirtualViewport(layout.totalSize, refs);
+  const view = useVirtualViewport(layout.totalSize, refs, input.followKey);
   const visibleItems = useMemo(() => {
     const top = Math.min(view.viewport.top, Math.max(0, layout.totalSize - view.viewport.height));
     return visibleTranscriptItems(layout, { ...view.viewport, top });

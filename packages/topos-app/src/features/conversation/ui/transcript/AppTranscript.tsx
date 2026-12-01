@@ -242,7 +242,11 @@ function TranscriptPaneView(props: {
       blocks[index]?.kind === 'user' ? USER_TURN_ESTIMATE : ASSISTANT_TURN_ESTIMATE,
     [blocks],
   );
-  const virtual = useTranscriptVirtualizer({ keys: blockKeys, estimateSize: estimateTurnSize });
+  const virtual = useTranscriptVirtualizer({
+    keys: blockKeys,
+    estimateSize: estimateTurnSize,
+    followKey: props.transcript.lastSeq,
+  });
   const { setPane } = virtual;
   const scrollPaneRef = props.scrollPaneRef;
   const setScrollPane = useCallback(
