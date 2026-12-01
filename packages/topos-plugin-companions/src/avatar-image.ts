@@ -3,7 +3,7 @@ import { fail, text } from './validation.js';
 
 const presets = new Map<string, string>(
   [
-    ['meyli', '../assets/meyli-avatar-128.png'],
+    ['meyli', '../assets/meyli-face.png'],
     ['xiaoda', '../assets/xiaoda-avatar.png'],
     ['xiaoda-dark', '../assets/xiaoda-avatar-dark.png'],
   ].map(([id, path]) => [

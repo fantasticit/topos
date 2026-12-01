@@ -27,6 +27,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -423,6 +424,9 @@
  * "我在做的事"与"我在哪个工作区"的清单。
  */
 .hoverRow {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   transition: opacity var(--motion);
   position: relative;
   display: flex;
@@ -465,16 +469,14 @@
   pointer-events: auto;
 }
 
-/*
- * 默认让时间占到行的最右端；只有用户准备操作这一行时，右端才交给归档按钮。
- * 不为透明按钮永久留空，否则整列时间会无缘无故向左缩一格。
- */
-.hoverRow[data-has-row-action='true']:hover .rowTime,
-.hoverRow[data-has-row-action='true']:focus-within .rowTime {
-  opacity: 0;
+/* 动作使用常驻槽位，时间在全部交互状态保持可见。 */
+.hoverRow[data-has-row-action='true'] .row {
+  padding-inline-end: var(--session-row-action-space, 36px);
 }
 
 .row {
+  min-width: 0;
+  flex: 1 1 0%;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -547,7 +549,9 @@
 }
 
 .rowTime {
+  /* 时间内容会随分钟刷新；固定列宽，避免字形度量反向挤动标题。 */
   flex: none;
+  inline-size: 5em;
   color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
@@ -755,10 +759,7 @@
     pointer-events: auto;
   }
   .hoverRow[data-has-row-action='true'] .row {
-    padding-inline-end: 52px;
-  }
-  .hoverRow[data-has-row-action='true'] .rowTime {
-    display: none;
+    padding-inline-end: var(--session-row-action-space, 52px);
   }
 }
 

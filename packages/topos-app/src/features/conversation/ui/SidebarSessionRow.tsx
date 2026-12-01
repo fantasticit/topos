@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { Archive, MessageSquare } from '@topos/ui/icons.js';
+import { Archive } from '@topos/ui/icons.js';
 import { memo, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -71,6 +71,7 @@ function SessionButton(props: {
   onClick: () => void;
 }) {
   const createdAt = props.time ?? props.session.createdAt;
+  const sourceIcon = props.session.presentation?.executorIcon ?? props.session.presentation?.icon;
   return (
     <Button
       type="text"
@@ -87,14 +88,12 @@ function SessionButton(props: {
       <span className={styles.statusSlot} data-session-status-slot>
         <SessionStatus session={props.session} />
       </span>
-      <span className={styles.sourceSlot} aria-hidden="true">
-        {props.session.presentation?.pinned ? (
-          <ProviderIcon icon={props.session.presentation.icon} size={18} />
-        ) : (
-          <MessageSquare size={18} />
-        )}
-      </span>
-      <span className={styles.rowLabel}>
+      {sourceIcon === undefined ? null : (
+        <span className={styles.sourceSlot} data-session-source aria-hidden="true">
+          <ProviderIcon icon={sourceIcon} size={18} />
+        </span>
+      )}
+      <span className={styles.rowLabel} data-session-label>
         <MentionText text={props.session.preview ?? props.session.sessionId} />
       </span>
       {createdAt === undefined ? null : (

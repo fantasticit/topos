@@ -17,6 +17,7 @@ import type { ToposHost } from './host.js';
 function hostUserRuntime(host: ToposHost): PluginUserRuntime {
   const supervisor = host.processSupervisor;
   return Object.freeze({
+    invalidateCatalog: () => host.emitCatalog(),
     runtime: host.process,
     userId: host.userId,
     lifecycleId: host.lifecycleId,

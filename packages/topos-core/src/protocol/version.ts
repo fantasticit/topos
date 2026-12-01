@@ -50,7 +50,8 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **5**：插件公开输入结果保留结构化终态，并提供按日志序号恢复的工作区终态读取端口；
  *   `run.model` 增加可选来源身份快照 `source`，旧记录保持来源未知，老端忽略即可。
  */
-export const PROTOCOL_MINOR_VERSION = 5;
+// v2.6：展示描述符新增 footer；会话展示可附执行者图像，旧端忽略新字段。
+export const PROTOCOL_MINOR_VERSION = 6;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

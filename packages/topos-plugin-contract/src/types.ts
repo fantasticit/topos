@@ -425,6 +425,8 @@ export interface PluginSessionPresentation {
   readonly identity?: PluginSessionIdentity | undefined;
   readonly title?: string | undefined;
   readonly icon?: string | undefined;
+  /** 实际执行者的图像；与会话来源分开，避免两个贡献方争用来源字段。 */
+  readonly executorIcon?: string | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
   /**

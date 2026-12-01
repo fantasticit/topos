@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,7 +8,10 @@ import plugin from '@/plugin.js';
 describe('外部 Agent 插件入口', () => {
   it('注册工具、提示词、事件、运行拦截器与会话输入认领', async () => {
     const register = vi.fn();
-    await plugin.activate({ register } as unknown as PluginRegistrar);
+    const manifest = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ).toposPlugin;
+    await plugin.activate({ register, manifest } as unknown as PluginRegistrar);
 
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', 'external_agent_list'],

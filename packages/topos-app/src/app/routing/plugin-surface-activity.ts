@@ -10,7 +10,9 @@ export interface SurfaceActivity {
 }
 
 /** 页面切换取消的请求可由首次挂载在返回后重试。 */
-export class SurfaceNotVisibleError extends Error {}
+export class SurfaceNotVisibleError extends Error {
+  override readonly name = 'SurfaceNotVisibleError';
+}
 
 /** 主题请求只更改本地订阅意图；真正连接宿主由主题桥的可见性控制。 */
 export function runSurfaceRequest<T>(

@@ -225,3 +225,12 @@ describe('文件块（U14，硬切 C3b）', () => {
     expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
   });
 });
+
+it('正文脚注位置经封存保留，与活动面板及过程卡区分', () => {
+  const descriptor = { title: '测试脚注', placement: 'footer' };
+  expect(uiPresentationOf({ version: 1, kind: 'descriptor', descriptor })).toEqual({
+    version: 1,
+    kind: 'descriptor',
+    descriptor,
+  });
+});

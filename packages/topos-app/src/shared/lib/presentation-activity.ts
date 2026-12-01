@@ -171,7 +171,7 @@ export function correlationKeyOf(value: unknown): string | undefined {
   return tokenOf(recordOf(value)?.key);
 }
 
-/** 放置：只认 `activity`（只喂活动面板、不在转录里画卡），其余一律当缺席（转录卡）。 */
-export function placementOf(value: unknown): 'activity' | undefined {
-  return value === 'activity' ? 'activity' : undefined;
+/** 放置：识别活动面板及正文脚注，其余一律当缺席（转录卡）。 */
+export function placementOf(value: unknown): 'activity' | 'footer' | undefined {
+  return value === 'activity' || value === 'footer' ? value : undefined;
 }

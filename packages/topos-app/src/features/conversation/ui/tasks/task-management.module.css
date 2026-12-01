@@ -30,6 +30,11 @@
   overflow: auto;
 }
 .sidebar {
+  --task-row-action-size: 24px;
+  --task-row-action-inset: 4px;
+  --session-row-action-space: calc(
+    2 * var(--task-row-action-size) + var(--task-row-action-inset) + 4px
+  );
   min-height: 0;
   overflow: auto;
   flex: 1;
@@ -70,8 +75,10 @@
 }
 
 .inboxActions {
+  /* 全局图标按钮几何也消费此令牌，保持 flex 基宽与预留尺寸一致。 */
+  --control-h-md: var(--task-row-action-size);
   position: absolute;
-  right: 4px;
+  right: var(--task-row-action-inset);
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -84,8 +91,8 @@
   opacity: 1;
 }
 .inboxActions :global(.ant-btn) {
-  width: 24px;
-  height: 24px;
+  width: var(--task-row-action-size);
+  height: var(--task-row-action-size);
   padding: 0;
 }
 @media (hover: none) {

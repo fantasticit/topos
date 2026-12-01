@@ -270,6 +270,7 @@ function openHostRuntime(
     context.sessionControl === undefined
       ? undefined
       : createExternalSessionInputs({
+          onSessionSourceChanged: access.invalidateCatalog,
           userId: user.id,
           docs: host.context.docs,
           control: context.sessionControl,

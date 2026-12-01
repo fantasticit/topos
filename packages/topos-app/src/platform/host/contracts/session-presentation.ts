@@ -13,6 +13,7 @@ export function sessionPresentationOf(value: unknown): PluginSessionPresentation
       ? { title: source.title }
       : {}),
     ...(typeof source.icon === 'string' ? { icon: source.icon } : {}),
+    ...(typeof source.executorIcon === 'string' ? { executorIcon: source.executorIcon } : {}),
     ...(typeof source.pinned === 'boolean' ? { pinned: source.pinned } : {}),
     ...(typeof source.notifyNeedsInput === 'boolean'
       ? { notifyNeedsInput: source.notifyNeedsInput }

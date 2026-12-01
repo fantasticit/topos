@@ -13,6 +13,8 @@ import type { DuplexProcess, ProcessLaunch } from './process-supervisor.js';
  * 组合根不提供时缺省（例如命令行按轮次装配），插件必须明确降级。
  */
 export interface PluginUserRuntime {
+  /** 持久化的目录展示事实变化后，使已连接客户端重新读取公开清单。 */
+  readonly invalidateCatalog?: (() => void) | undefined;
   readonly runtime: ProcessContext;
   readonly userId: string;
   /** 组合根这一进程的生命周期标识与进程号：插件据此判断盘上的在途状态归不归这一代。 */

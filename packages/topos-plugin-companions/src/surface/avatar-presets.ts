@@ -2,7 +2,7 @@ export const AVATAR_PRESETS = [
   {
     id: 'preset:meyli',
     name: '梅莉',
-    src: new URL('../../assets/meyli-avatar-128.png', import.meta.url).href,
+    src: new URL('../../assets/meyli-face.png', import.meta.url).href,
   },
   {
     id: 'preset:xiaoda',

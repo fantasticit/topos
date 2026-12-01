@@ -12,6 +12,9 @@ export interface ComposerRecipient {
 
 export interface ComposerRecipients {
   readonly status?: 'loading' | 'ready' | 'failed';
+  readonly problem?: string | undefined;
+  readonly errorCode?: string | undefined;
+  readonly onRetry?: (() => void) | undefined;
   readonly projectLocked?: boolean;
   readonly initial?: ComposerRecipient | undefined;
   readonly options: readonly ComposerRecipient[];
