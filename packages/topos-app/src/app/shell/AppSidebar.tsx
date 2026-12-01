@@ -1,6 +1,6 @@
 import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
-import { useOnlineUpdate } from '@/features/diagnostics/application/use-online-update.js';
-import { OnlineUpdateNotice } from '@/features/diagnostics/ui/OnlineUpdateNotice.js';
+import { useOnlineUpdate } from '@/features/diagnostics/application/index.js';
+import { OnlineUpdateNotice } from '@/features/diagnostics/index.js';
 import { useAppVersion } from '@/shared/lib/use-app-version.js';
 import { Tooltip } from 'antd';
 import { Settings } from '@topos/ui/icons.js';
