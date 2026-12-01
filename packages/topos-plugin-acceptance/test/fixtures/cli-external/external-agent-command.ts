@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
 import { externalAgentPlugin, type AgentProfile } from '@topos/plugin-external-agent';
 import type { PluginCliCommandContribution, PluginRegistrar } from '@topos/plugin-node-api';
 
@@ -20,9 +23,21 @@ export type ExternalArgs = { readonly kind: 'external-agent' } & (
     }
 );
 
+/** 与真实组合根一致：registrar 携带从发行清单解析出的 manifest 与插件身份。 */
+async function pluginManifest(): Promise<ToposPluginManifest> {
+  const source = await readFile(
+    new URL('../../../../topos-plugin-external-agent/package.json', import.meta.url),
+    'utf8',
+  );
+  return parseToposPluginManifest(source);
+}
+
 async function pluginCommand(): Promise<PluginCliCommandContribution> {
   let command: PluginCliCommandContribution | undefined;
+  const manifest = await pluginManifest();
   await externalAgentPlugin.activate({
+    plugin: { id: manifest.id, version: manifest.version, generation: 1 },
+    manifest,
     register(kind: string, id: string, value: unknown) {
       if (kind === 'cli-command' && id === 'external-agent') {
         command = value as PluginCliCommandContribution;
