@@ -387,6 +387,7 @@ export async function prepareApprovalPolicy(
     taskPreapproved:
       loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(effectiveViolation) ?? false,
     boundaryRequired: violation !== undefined || subject.requiresApproval === true,
+    userOnce: subject.userOnce === true,
   });
   return {
     ...decision,
@@ -394,29 +395,48 @@ export async function prepareApprovalPolicy(
     target,
     candidates:
       decision.action === 'prompt'
-        ? await validCandidates(
-            runtime,
-            [
-              ...candidatesOf(
-                approvalId,
-                target,
-                loaded.allowHighRiskPersistentGrants ?? false,
-                subject.pathTarget ??
-                  (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
-                    ? 'file'
-                    : undefined),
-              ),
-              ...patternCandidates(approvalId, target, command),
-              ...toolCandidates(
-                approvalId,
-                target,
-                subject.toolName,
-                subject.sandboxMode,
-                loaded.allowHighRiskPersistentGrants ?? false,
-              ),
-            ],
+        ? await promptCandidates(runtime, subject, violation, approvalId, {
+            target,
+            command,
+            allowHighRisk: loaded.allowHighRiskPersistentGrants ?? false,
             independentBoundary,
-          )
+          })
         : [],
   };
+}
+
+async function promptCandidates(
+  runtime: ApprovalPolicyRuntime,
+  subject: ApprovalSubject,
+  violation: BoundaryViolation | undefined,
+  approvalId: string,
+  facts: {
+    readonly target: ApprovalMatcher;
+    readonly command: string | undefined;
+    readonly allowHighRisk: boolean;
+    readonly independentBoundary: boolean;
+  },
+): Promise<readonly ApprovalCandidate[]> {
+  const { target, command, allowHighRisk } = facts;
+  if (subject.userOnce === true) {
+    // 只出「允许一次」：更大范围与拒绝候选在源头就不产生，界面也就画不出对应的动作。
+    return [{ id: `${approvalId}:allow:call`, action: 'allow', scope: 'call', matcher: target }];
+  }
+  return validCandidates(
+    runtime,
+    [
+      ...candidatesOf(
+        approvalId,
+        target,
+        allowHighRisk,
+        subject.pathTarget ??
+          (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
+            ? 'file'
+            : undefined),
+      ),
+      ...patternCandidates(approvalId, target, command),
+      ...toolCandidates(approvalId, target, subject.toolName, subject.sandboxMode, allowHighRisk),
+    ],
+    facts.independentBoundary,
+  );
 }

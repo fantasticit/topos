@@ -178,6 +178,11 @@ export function deniedTexts(policy: PreparedApprovalPolicy): VerdictTexts {
       userText: '该操作的目标受系统保护，任务不能修改它，操作未执行。',
     };
   }
+  if (policy.source === 'mode-policy') {
+    // 模式策略只在「只认人工单次放行」且执行方为只读时判拒（`approval-policy.ts` 的 userOnceDecision）。
+    // 不新增文字：复用已获批的诊断措辞（应用诊断视图 `read-only-mode` 那一句），结构化原因在 decisionSource。
+    return sameText('本次运行为只读模式，禁止写入');
+  }
   if (policy.source === 'deny-rule') {
     return {
       modelText:

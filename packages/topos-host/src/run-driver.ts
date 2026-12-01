@@ -31,7 +31,7 @@ import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
-import { permissionFrameRequest } from './permission-frame.js';
+import { hostPermissionResponder } from './permission-responder.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
 
 import {
@@ -142,26 +142,8 @@ function permissionSlotOf(
   if (submit.preapproval !== undefined) {
     return {};
   }
-  return { permission: permissionResponder(host, submit.sessionId, journal) };
-}
-
-/**
- * 权限应答通道：把一次边界拦截变成界面上一张等着人点的卡片。
- *
- * 抽成具名函数是行数逼出来的，但它本来就该有名字——三件事（发帧、把会话置为
- * 等输入、挂起等应答）缺一不可，而内联在配置字面量里时它看着像一个随手写的回调。
- */
-function permissionResponder(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-): NonNullable<AgentConfig['permission']> {
-  return async (request, context) => {
-    const frame = journal.request(context.approvalId, permissionFrameRequest(request));
-    host.emitFrame(sessionId, frame);
-    host.emitStatus(sessionId, 'needs-input');
-    return host.requests.parkPermission(sessionId, context.approvalId, request);
-  };
+  // 与插件执行方共用同一个应答通道（`permission-responder.ts`）：发帧、等输入、停槽、超时收卡。
+  return { permission: hostPermissionResponder(host, submit.sessionId, journal) };
 }
 
 /**

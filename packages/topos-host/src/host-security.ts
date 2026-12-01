@@ -46,6 +46,8 @@ export interface HostSecurity {
     readonly session: SessionLog;
     readonly unattended: boolean;
     readonly preapproval?: UnattendedPreapproval | undefined;
+    /** 插件执行方发起时的请求方，进中央审计记录。 */
+    readonly requester?: SecurityAuditEvent['requester'];
   }): ApprovalPolicyRuntime;
 }
 

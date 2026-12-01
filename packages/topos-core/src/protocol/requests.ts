@@ -247,7 +247,21 @@ export function hasApprovalChannel(decision: ApprovalDecision): boolean {
   return decision !== 'unavailable';
 }
 
+/**
+ * 发起这次审批的执行方（不是平台主循环时才有）。
+ *
+ * `name` 是执行方给出的显示名，`product` 是不透明的品牌种子（平台认得的取品牌图标，认不出不画），
+ * 与 `ExtensionSpeaker` 同一套约定；`pluginId` 由宿主按端口身份盖章，载荷自报的一律不认，界面不显示。
+ */
+export interface PermissionRequester {
+  readonly name: string;
+  readonly product?: string | undefined;
+  readonly pluginId: string;
+}
+
 export interface PermissionRequest {
+  /** 执行方身份；缺省即平台自己的主循环。 */
+  readonly requester?: PermissionRequester;
   /** 宿主从冻结入参提取的完整命令，敏感原因可以同时仍是路径或批量删除。 */
   readonly command?: string;
   readonly type: 'permission';

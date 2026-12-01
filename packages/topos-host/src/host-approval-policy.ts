@@ -9,6 +9,7 @@ import {
   type ApprovalPolicyRuntime,
   type ApprovalRule,
   type EffectiveApprovalSettings,
+  type SecurityAuditEvent,
   type SecurityAuditStore,
   type SessionLog,
   type UnattendedPreapproval,
@@ -19,6 +20,8 @@ export interface HostPolicyInput {
   readonly session: SessionLog;
   readonly unattended: boolean;
   readonly preapproval?: UnattendedPreapproval | undefined;
+  /** 审批由插件执行方发起时的请求方；写进本策略产生的每一条中央审计记录。 */
+  readonly requester?: SecurityAuditEvent['requester'];
 }
 
 export interface HostPolicyDependencies {
@@ -143,6 +146,7 @@ export function createHostApprovalPolicy(
       session: input.session,
       workspaceId: input.workspaceId,
       ids: randomUUID,
+      ...(input.requester === undefined ? {} : { requester: input.requester }),
     }),
     async load() {
       const currentSessionRules = await sessionRules();

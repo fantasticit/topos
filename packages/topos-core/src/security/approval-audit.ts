@@ -1,7 +1,11 @@
 import type { SecurityAuditStore } from './security-audit.js';
 import type { ApprovalAuditRuntime, ApprovalOutcome } from './types.js';
 import type { SessionLog } from '../session/log.js';
-import type { ToolEffect, ApprovalDecisionSource } from '../protocol/security.js';
+import type {
+  ToolEffect,
+  ApprovalDecisionSource,
+  SecurityAuditEvent,
+} from '../protocol/security.js';
 
 const EFFECT_LABELS: Record<ToolEffect, string> = {
   read: '读取',
@@ -28,6 +32,14 @@ export interface ApprovalAuditOptions {
   readonly workspaceId: string;
   readonly ids: () => string;
   readonly now?: (() => number) | undefined;
+  /** 审批由插件执行方发起时的请求方；写进本运行时产生的每一条中央审计记录。 */
+  readonly requester?: SecurityAuditEvent['requester'];
+}
+
+function requesterOf(options: ApprovalAuditOptions): Pick<SecurityAuditEvent, 'requester'> {
+  return options.requester === undefined
+    ? {}
+    : { requester: { pluginId: options.requester.pluginId, name: options.requester.name } };
 }
 
 function auditDecision(outcome: ApprovalOutcome) {
@@ -65,6 +77,7 @@ async function requested(
     targetSummary: JSON.stringify(policy.target),
     targetMatcher: policy.target,
     rawInput: context.input,
+    ...requesterOf(options),
   });
   await options.session.append([
     {
@@ -122,6 +135,7 @@ async function resolved(
         (outcome.matchedRuleId === undefined ? [] : [outcome.matchedRuleId])
       ).map((id) => `命中规则：${id}`),
     ],
+    ...requesterOf(options),
   });
   if (outcome.actualScope === 'session' && outcome.decisionSource === 'user') {
     return;
@@ -164,6 +178,7 @@ async function execution(
       ...(result.code === undefined ? {} : { code: result.code }),
       ...(result.exitCode === undefined ? {} : { exitCode: result.exitCode }),
     },
+    ...requesterOf(options),
   });
 }
 
