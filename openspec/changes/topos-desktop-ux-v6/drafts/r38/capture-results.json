@@ -1,0 +1,383 @@
+{
+  "kind": "设计夹具截图，非产品或真机验收",
+  "screenshots": [
+    {
+      "name": "r38-a-list-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-empty-light.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-edit-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-delete-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-many-light.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-new-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-save-error-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-delete-error-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-motion-light.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-a-list-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-empty-dark.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-edit-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-delete-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-many-dark.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-new-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-save-error-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-delete-error-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-motion-dark.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-list-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-empty-narrow.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-edit-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-delete-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-many-narrow.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-new-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-save-error-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-delete-error-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-a-motion-narrow.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-list-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-empty-light.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-edit-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-delete-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-many-light.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-new-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-save-error-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-delete-error-light.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-motion-light.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(242, 242, 237)"
+    },
+    {
+      "name": "r38-b-list-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-empty-dark.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-edit-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-delete-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-many-dark.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-new-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-save-error-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-delete-error-dark.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-motion-dark.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-list-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-empty-narrow.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-edit-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-delete-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-many-narrow.png",
+      "overflow": false,
+      "rows": 15,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-new-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-save-error-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 1,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-delete-error-narrow.png",
+      "overflow": false,
+      "rows": 3,
+      "fields": 0,
+      "background": "rgb(24, 24, 24)"
+    },
+    {
+      "name": "r38-b-motion-narrow.png",
+      "overflow": false,
+      "rows": 0,
+      "fields": 2,
+      "background": "rgb(24, 24, 24)"
+    }
+  ]
+}
