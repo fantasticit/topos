@@ -20,6 +20,7 @@ import type {
 } from '@topos/plugin-node-api';
 
 import type { ToposHost } from './host.js';
+import { askPluginPermission, type PermissionClaim } from './plugin-session-permission.js';
 import { drainAfterRun, publicQueueItems } from './run-queue.js';
 import type { QueuedItem } from './types.js';
 
@@ -41,12 +42,11 @@ export class PluginSessionUnavailableError extends Error {
   }
 }
 
-interface SessionClaim {
+interface SessionClaim extends PermissionClaim {
   readonly pluginId: string;
   queue?: readonly QueuedItem[];
   readonly userFrameIds: Map<string, string>;
   readonly stops: Set<(reason: string) => void>;
-  readonly asks: Set<string>;
 }
 
 interface ClaimTable {
@@ -167,6 +167,8 @@ export function recordSessionClaim(
     pluginId,
     stops: new Set(),
     asks: new Set(),
+    permissions: new AbortController(),
+    permissionTail: Promise.resolve(),
     userFrameIds: new Map(),
   };
   table.sessions.set(sessionId, claim);
@@ -187,9 +189,17 @@ function release(host: ToposHost, sessionId: string, claim: SessionClaim): void 
     return;
   }
   table.sessions.delete(sessionId);
+  // 停着的槽按类型兑现：审批槽用输入取消兑现不了，会一直挂着。审批卡撤下后广播最新待答名单。
   for (const id of claim.asks) {
-    host.requests.answer(sessionId, id, { type: 'input', outcome: 'cancelled' });
+    if (host.requests.get(id)?.request.type === 'permission') {
+      host.answerRequest(sessionId, id, { type: 'permission', decision: 'cancelled' });
+    } else {
+      host.requests.answer(sessionId, id, { type: 'input', outcome: 'cancelled' });
+    }
   }
+  claim.asks.clear();
+  // 还在等、排着队的权限申请一律以取消结算；放行后复核也据此不再放行。
+  claim.permissions.abort();
   if (claim.queue !== undefined && host.sessions.get(sessionId) !== undefined) {
     host.emitQueue(sessionId);
   }
@@ -247,6 +257,9 @@ function bindStops(host: ToposHost, sessionId: string, claim: SessionClaim): voi
     // 先撤停着的提问，再通知认领者：它收场时不会再等一张没人能答的卡。
     host.requests.dropSession(sessionId);
     claim.asks.clear();
+    // 排着队还没出卡的权限申请随停止一并取消；之后的新申请换一个新信号，不受这次停止影响。
+    claim.permissions.abort();
+    claim.permissions = new AbortController();
     for (const listener of [...claim.stops]) {
       listener(reason);
     }
@@ -334,6 +347,20 @@ export function createPluginSessionControl(
       } finally {
         claim.asks.delete(id);
       }
+    },
+    async askPermission(session, request, options) {
+      const claim = requireOwned(host, pluginId, session);
+      return askPluginPermission(
+        {
+          host,
+          plugin,
+          session,
+          claim,
+          stillOwned: () => ownedClaim(host, pluginId, session) === claim,
+        },
+        request,
+        options,
+      );
     },
     onStop(session, listener) {
       const claim = requireOwned(host, pluginId, session);

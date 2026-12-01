@@ -54,8 +54,10 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   展示身份。旧端忽略新字段，会话头回到原有身份、任务列表回到通用标签。
  * - **8**：会话展示可附引擎绑定事实 `engineBinding`（下一句交给哪个插件的哪个引擎）；输入框草稿答复
  *   多一格 `engine`（只答给该引擎的拥有者）。旧端忽略新字段，按普通持有会话处理。
+ * - **9**：`PermissionRequest` 增加可选执行方身份 `requester`（显示名、品牌种子、宿主盖章的插件标识），
+ *   `SecurityAuditEvent` 增加可选 `requester`；老端忽略即按主循环发起的审批呈现。
  */
-export const PROTOCOL_MINOR_VERSION = 8;
+export const PROTOCOL_MINOR_VERSION = 9;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

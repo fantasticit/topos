@@ -28,6 +28,7 @@ import type {
   PermissionRequest,
   ApprovalCandidate,
   ApprovalMatcher,
+  PermissionRequester,
 } from '../protocol/requests.js';
 import type {
   ApprovalDecisionSource,
@@ -193,6 +194,14 @@ export interface ApprovalSubject {
   readonly networkAccess?: 'read' | undefined;
   /** 当前沙箱的结构化边界要求显式批准，本字段不改变沙箱本身。 */
   readonly requiresApproval?: boolean | undefined;
+  /** 发起审批的执行方；原样带进请求帧，供界面标出请求方。缺省即平台主循环。 */
+  readonly requester?: PermissionRequester | undefined;
+  /**
+   * **只认人工当场的单次放行。** 置位后：强制保护与拒绝规则照常裁决；允许规则、任务预批准、
+   * 审批模式与完全访问一律不代放行；沙箱为只读时直接拒绝（只读执行方不得申请越界）；
+   * 无人值守判 `no-channel`；否则询问，且候选只有「允许一次」那一项。
+   */
+  readonly userOnce?: true | undefined;
 }
 
 export interface LoadedApprovalPolicy {
@@ -245,6 +254,11 @@ export interface ApprovalContext {
   readonly input: unknown;
   readonly signal: AbortSignal | undefined;
   readonly auditId?: string | undefined;
+  /**
+   * 闸门不再等这次应答时中止（已答、超时、运行中止都算）。应答方据此收回自己摆出去的卡片：
+   * 超时之后卡片若还留着，点下去只会得到一个闸门早已不认的答复。只在交给应答方的那份上下文里有。
+   */
+  readonly withdrawn?: AbortSignal | undefined;
 }
 
 export interface ApprovalAuditRuntime {

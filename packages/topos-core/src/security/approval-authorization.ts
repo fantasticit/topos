@@ -236,6 +236,7 @@ function requestOf(
   const command = (subject.input as { command?: unknown } | null)?.command;
   return {
     type: 'permission',
+    ...(subject.requester === undefined ? {} : { requester: subject.requester }),
     ...(policy?.target.kind === 'command' && typeof command === 'string' ? { command } : {}),
     violation,
     callId: subject.callId,

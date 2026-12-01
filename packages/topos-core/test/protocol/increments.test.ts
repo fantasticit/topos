@@ -113,7 +113,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 6：正文脚注的位置语义，不计为执行过程。
     // 7：会话执行者身份与线上视图的执行者展示身份。
     // 8：会话展示的引擎绑定事实与输入框草稿答复里的引擎选择。
-    expect(PROTOCOL_MINOR_VERSION).toBe(8);
+    // 9：权限请求与安全审计事件可带执行方身份 requester。
+    expect(PROTOCOL_MINOR_VERSION).toBe(9);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });
