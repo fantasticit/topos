@@ -98,11 +98,10 @@ describe('引擎选择与会话绑定', () => {
     expect(annotationsFor({ engine: fact }, notes)).toEqual({ 示例插件甲: { a: 1 } });
   });
 
-  it('模型与权限控件：模型优先绑定的会话不收起；只有归属没有绑定、或有收件人时照旧收起', () => {
+  it('模型与权限控件：模型优先绑定的会话不收起；只有归属没有绑定时照旧收起', () => {
     expect(nativeControlsCollapsed({ holder: '示例插件甲', engineHeld: true })).toBe(false);
     expect(nativeControlsCollapsed({ holder: '示例插件甲', engineHeld: false })).toBe(true);
     expect(nativeControlsCollapsed({ holder: '示例插件甲' })).toBe(true);
-    expect(nativeControlsCollapsed({ recipient: { id: 'r' }, engineHeld: true })).toBe(true);
     expect(nativeControlsCollapsed({})).toBe(false);
   });
 

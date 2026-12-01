@@ -61,7 +61,7 @@ describe('外部 Agent 插件配置控制面', () => {
     expect(listed.profiles.some((item) => item.id === profile.id)).toBe(false);
   });
 
-  it('@ 候选只列已启用的档案：名字、产品种子，明确不可用的写在说明里', async () => {
+  it('档案列表（同伴插件经 peers 挑执行者）只列已启用的档案：名字、产品种子，明确不可用的写在说明里', async () => {
     const context = contextOf(memoryDocs());
     await externalAgentControl.handle(context, 'external-agent.upsert', {
       profile: { id: 'off', name: 'Off', provider: 'codex', command: 'off', enabled: false },

@@ -1,48 +1,16 @@
+/**
+ * 恢复行要的那份结论（P1-f）：按**引擎**取已落盘的检查结论。模型优先会话没有用户配置的档案，
+ * 结论落在引擎的合成档案名下（`engineCheckProfile`）；读不出或引擎不认识就没有结论可说。
+ */
 import { useEffect, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { engineCheckProfile, externalEngineOf } from '../../engine/engines.js';
 import { createExternalAgentPort } from '../data/port.js';
-import type { ExternalAgentCatalog } from '../model/types.js';
+import type { ExternalAgentCatalog, ExternalProfile } from '../model/types.js';
 
-export function useGrantCatalog(client: PluginSurfaceClient, recipientId: string | undefined) {
-  const [catalog, setCatalog] = useState<ExternalAgentCatalog>();
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [errorCode, setErrorCode] = useState<string>();
-  const [pulse, setPulse] = useState(0);
+/** 窗口回到前台、恢复联网、本插件的监控主题失效时都重读一次。 */
+function useCatalogRefresh(client: PluginSurfaceClient, refresh: () => void) {
   useEffect(() => {
-    if (recipientId === undefined) {
-      return;
-    }
-    let live = true;
-    setStatus('loading');
-    setErrorCode(undefined);
-    void createExternalAgentPort(client)
-      .list()
-      .then(
-        (next) => {
-          if (live) {
-            setCatalog(next);
-            setStatus('ready');
-          }
-        },
-        (error: unknown) => {
-          if (!live) {
-            return;
-          }
-          const code = (error as { code?: unknown } | null)?.code;
-          setErrorCode(
-            typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/u.test(code)
-              ? code
-              : 'CONFIG_READ_FAILED',
-          );
-          setStatus('failed');
-        },
-      );
-    return () => {
-      live = false;
-    };
-  }, [client, recipientId, pulse]);
-  useEffect(() => {
-    const refresh = () => setPulse((value) => value + 1);
     const visible = () => {
       if (document.visibilityState === 'visible') {
         refresh();
@@ -58,26 +26,50 @@ export function useGrantCatalog(client: PluginSurfaceClient, recipientId: string
       document.removeEventListener('visibilitychange', visible);
       unwatch();
     };
-  }, [client]);
-  const profile = catalog?.profiles.find((one) => one.id === recipientId);
-  let problem: string | undefined;
-  if (status === 'failed') {
-    problem = 'read-failed';
-  }
-  if (status === 'ready' && profile === undefined) {
-    problem = 'profile-missing';
-  }
-  if (status === 'ready' && profile !== undefined && !profile.enabled) {
-    problem = 'profile-disabled';
-  }
-  // 收件人那份已落盘的检查结论：授权行据它给出对应的恢复动作。
-  const check = catalog?.checks.find((one) => one.profileId === recipientId);
+  }, [client, refresh]);
+}
+
+export function useGrantCatalog(client: PluginSurfaceClient, engineId: string | undefined) {
+  const [catalog, setCatalog] = useState<ExternalAgentCatalog>();
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [pulse, setPulse] = useState(0);
+  const engine = engineId === undefined ? undefined : externalEngineOf(engineId);
+  useEffect(() => {
+    if (engine === undefined) {
+      return;
+    }
+    let live = true;
+    setStatus('loading');
+    void createExternalAgentPort(client)
+      .list()
+      .then(
+        (next) => {
+          if (live) {
+            setCatalog(next);
+            setStatus('ready');
+          }
+        },
+        () => {
+          if (live) {
+            setStatus('failed');
+          }
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [client, engine, pulse]);
+  const [refresh] = useState(() => () => setPulse((value) => value + 1));
+  useCatalogRefresh(client, refresh);
+  const profile: ExternalProfile | undefined =
+    engine === undefined ? undefined : engineCheckProfile(engine);
+  const check =
+    profile === undefined ? undefined : catalog?.checks.find((one) => one.profileId === profile.id);
   return {
     status,
-    problem,
-    errorCode,
+    problem: status === 'failed' ? 'read-failed' : undefined,
     profile,
     check,
-    retry: () => setPulse((value) => value + 1),
+    retry: refresh,
   };
 }

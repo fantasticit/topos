@@ -106,8 +106,13 @@ function client(): PluginSurfaceClient {
     'appearance.tokens': () => ({ appearance: { scheme } }),
     'conversation.current': () => ({ sessionId: 's1', pulse: 1, phase: 'idle' }),
     'workspace.current': () => ({ workspace: { id: 'w1', name: 'sample' } }),
-    'composer.draft': () => ({ addressed: true, recipient: { id: 'codex', label: 'Codex' } }),
+    'composer.draft': () => ({
+      addressed: true,
+      modelMenu: true,
+      engine: { engineId: 'codex', ref: 'codex:sample' },
+    }),
     'composer.annotate': () => ({ accepted: true }),
+    'composer.holdSend': () => ({ accepted: true }),
     'surface.panel': () => ({
       input: { sessionId: 's1', taskId: 't1', tab: 'usage', instructionId: 'i1' },
     }),

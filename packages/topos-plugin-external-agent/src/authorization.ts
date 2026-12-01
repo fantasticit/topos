@@ -51,18 +51,3 @@ export function inputTaskAuthorizer(
     );
   };
 }
-
-/** 只由宿主的直接用户 @ 提交调用；模型委派与无人值守入口不能借用。 */
-export function directMessageAuthorizer(
-  recordAuthorization: (request: TaskAuthorization) => Promise<void>,
-  signal: AbortSignal,
-  unattended: boolean,
-): AuthorizeTask {
-  return async (request) => {
-    if (unattended || signal.aborted) {
-      return false;
-    }
-    await recordAuthorization(request);
-    return !signal.aborted;
-  };
-}

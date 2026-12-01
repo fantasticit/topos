@@ -45,7 +45,6 @@ describe('composer.draft 的引擎选择', () => {
     const address: ComposerAddress = { ...base, holder: '@fixture/plugin-a' };
     expect(draftAnswerOf(address, '@fixture/plugin-a')).toEqual({
       addressed: true,
-      recipient: null,
       modelMenu: false,
       engine: null,
     });

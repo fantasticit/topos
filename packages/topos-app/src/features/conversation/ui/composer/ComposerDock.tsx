@@ -49,9 +49,9 @@ import { ComposerThinking } from './ComposerThinking.js';
 import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
 import {
   annotationsFor,
+  sendHeldBy,
   type ComposerAddress,
   type ComposerEngineFact,
-  type ComposerRecipientFact,
 } from './composer-address.js';
 import { useComposerModelScope, type StartWithModel } from './use-composer-model-scope.js';
 import {
@@ -138,14 +138,14 @@ function useComposerAddressState(
 ) {
   const input = useRef<import('./composer-address.js').ComposerInputPort | undefined>(undefined);
   const modelMenu = useRef<(() => void) | undefined>(undefined);
-  const [recipient, setRecipient] = useState<ComposerRecipientFact | undefined>();
+  // 请求暂停发送的那几块扩展（键是扩展自己的口子，值是所属插件）；随扩展卸下而撤，不随作用域清。
+  const [holds, setHolds] = useState<ReadonlyMap<object, string>>(() => new Map());
   const notes = useRef(new Map<string, Readonly<Record<string, unknown>>>());
   const lastScope = useRef(scope);
   if (lastScope.current !== scope) {
     lastScope.current = scope;
     notes.current = new Map();
     input.current = undefined;
-    setRecipient(undefined);
   }
   const address = useMemo<ComposerAddress>(
     () => ({
@@ -180,7 +180,20 @@ function useComposerAddressState(
         return open !== undefined;
       },
       modelMenuAvailable: () => lastScope.current === scope && modelMenu.current !== undefined,
-      ...(recipient === undefined ? {} : { recipient }),
+      holdSend(token, owner, held) {
+        setHolds((current) => {
+          if (held === (current.get(token) === owner)) {
+            return current;
+          }
+          const next = new Map(current);
+          if (held) {
+            next.set(token, owner);
+          } else {
+            next.delete(token);
+          }
+          return next;
+        });
+      },
       ...(holder === undefined ? {} : { holder }),
       // 引擎事实由 `useComposerModelScope` 按内容定身份，这里不会每帧换新。
       ...(engine === undefined ? {} : { engine }),
@@ -196,9 +209,9 @@ function useComposerAddressState(
         }
       },
     }),
-    [recipient, holder, scope, engine, engineHeld],
+    [holder, scope, engine, engineHeld],
   );
-  return { address, setRecipient, notes };
+  return { address, notes, sendHeld: sendHeldBy(holds, address) };
 }
 
 function lockOf(gate: HolderGate | undefined): 'input' | 'send' | undefined {
@@ -245,7 +258,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     inputHistory: props.inputHistory,
     onStartWithModel: props.onStartWithModel,
   });
-  const { address, setRecipient, notes } = useComposerAddressState(
+  const { address, notes, sendHeld } = useComposerAddressState(
     composerKey,
     props.holderId,
     choice.engine,
@@ -295,7 +308,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
-              {...lockProps(props.holder?.gate)}
+              {...lockProps(props.holder?.gate, sendHeld)}
               workspaceId={state.workspaceId}
               sandboxMode={state.sandboxMode}
               placement={placement}
@@ -357,7 +370,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                 });
                 notes.current = new Map();
               }}
-              onRecipient={setRecipient}
               addonsTop={props.addonsTop}
               addonsBottom={
                 <>
@@ -442,10 +454,14 @@ function useComposerScopeKey(workspaceId: string, sessionId: string | null): num
   return scope.current.key;
 }
 
-function lockProps(gate: HolderGate | undefined) {
+/**
+ * 输入区收不收：归属插件的处境优先（带提示卡与占位句）；其次是这一句交给的插件请求暂停发送
+ * （恢复态，原因由它自己的扩展说出，这里只禁用发送、保留草稿）。
+ */
+function lockProps(gate: HolderGate | undefined, sendHeld: boolean) {
   const lock = lockOf(gate);
   if (lock === undefined || gate === undefined) {
-    return {};
+    return sendHeld ? { lock: 'send' as const } : {};
   }
   const placeholder = holderPlaceholderOf(gate);
   return {

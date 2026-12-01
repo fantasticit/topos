@@ -29,7 +29,7 @@ import type { ExternalSessionInputContext } from './context.js';
 import { retargetEnginePermission, routedEngineBinding } from './engine-bind.js';
 import { prepareExternalInputReferences } from './input-references.js';
 
-const CANCELLED_SUBMISSION = '提交已取消，请重新发送指令。';
+export const CANCELLED_SUBMISSION = '提交已取消，请重新发送指令。';
 
 interface Deferred<T> {
   readonly promise: Promise<T>;

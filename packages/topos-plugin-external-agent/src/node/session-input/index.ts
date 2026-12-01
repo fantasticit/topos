@@ -1,7 +1,8 @@
 /**
- * **本插件的会话输入认领（U19）与会话展示（U20）**：固定引擎会话与对话里的 `@` 直接调度
- * 都在主模型之前由这里认领；认领之后经平台签发的会话控制端口汇报相位、提问、停止与队列，
- * 平台不认识外部任务、绑定或 `@` 文法。
+ * **本插件的会话输入认领（U19）与会话展示（U20）**：模型优先选中的引擎与固定引擎会话都在主模型
+ * 之前由这里认领；认领之后经平台签发的会话控制端口汇报相位、提问、停止与队列，平台不认识外部
+ * 任务或绑定。对话里的 `@` 直接调度已删（D01），升级前留下的那种输入在这里拒收；交接与团队成员
+ * 产生的对话任务仍由 `conversation.ts` 跟踪收场。
  */
 import { randomUUID } from 'node:crypto';
 
@@ -26,7 +27,7 @@ import {
 } from './session-source.js';
 
 import { inputTaskAuthorizer } from '../../authorization.js';
-import { parseAgentAddress, type ConversationCommand } from '../../conversation.js';
+import { hasLegacyAgentAddress, type ConversationCommand } from '../../conversation.js';
 import type { ProviderEvent } from '../../ports.js';
 import { sessionCacheKey } from '../../scope.js';
 import type { ExternalSummonPorts } from '../../plugin-lifecycle.js';
@@ -35,7 +36,11 @@ import { EXTERNAL_AGENT_PLUGIN_ID } from '../../session-events.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import { releaseExternalSummonSession } from '../../summon-session.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
-import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
+import {
+  bindingForRoutedInput,
+  CANCELLED_SUBMISSION,
+  createBoundSessionInputs,
+} from './bound-session.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { createConversationInputs } from './conversation.js';
 import { publishHeldQueues } from './held-queues.js';
@@ -91,8 +96,11 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       if (binding !== undefined) {
         return bound.claim(context, binding);
       }
-      const address = parseAgentAddress(context.input.text);
-      return address === undefined ? { kind: 'unclaimed' } : conversations.claim(context, address);
+      // `@` 派发已删（D01）：升级前的草稿与排队项一律拒收，不派发、不排队，也不交回平台落主模型。
+      if (hasLegacyAgentAddress(context.input.text)) {
+        throw new Error(CANCELLED_SUBMISSION);
+      }
+      return { kind: 'unclaimed' };
     },
     act: (
       session: PluginSessionRef,

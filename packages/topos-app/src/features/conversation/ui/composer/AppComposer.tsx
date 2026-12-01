@@ -43,14 +43,12 @@ import type {
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { dormantFooterOf } from './DormantMentionNotes.js';
-import { useComposerAddress, type ComposerRecipientFact } from './composer-address.js';
+import { useComposerAddress } from './composer-address.js';
 import { composerRouting } from './composer-engine.js';
 import { draftTaker, modelChooser } from './composer-model-choice.js';
 import type { ComposerModelSwitch } from './use-composer-model-scope.js';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 import { useTaskModelScope } from '@/features/models/application/index.js';
-import { serializeMention } from '@/shared/lib/mention.js';
-import { recipientBlockedReason, recipientOf, recipientBody } from '@/shared/lib/recipient.js';
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -84,7 +82,6 @@ import {
 import {
   matchingMentions,
   mentionHintOf,
-  recipientOwnerOf,
   type MentionCandidate,
   type MentionPort,
   type MentionSection,
@@ -409,12 +406,11 @@ export function AppComposer(props: {
   placeholder?: string;
   /**
    * 归属插件缺席 / 未就绪时收起输入（S-APP-13a/b/c）：`input` 整块不可用（草稿保留、不可聚焦），
-   * `send` 只禁用发送（草稿可编辑）。`lockDescription` 是提示卡正文的 id，读屏经它读到原因。
+   * `send` 只禁用发送（草稿可编辑；这一句交给的插件请求暂停发送时也是这一档）。
+   * `lockDescription` 是提示卡正文的 id，读屏经它读到原因。
    */
   lock?: 'input' | 'send' | undefined;
   lockDescription?: string | undefined;
-  /** 草稿开头的收件人变了（标识、名字与所属插件）；由输入坞汇进「这一句交给谁」。 */
-  onRecipient?: ((recipient: ComposerRecipientFact | undefined) => void) | undefined;
   /** 插件贡献的框内顶部一行与框内底部一行（composer-addon 槽，design §23.15 v2 修订·偏差 2）。 */
   addonsTop?: import('react').ReactNode;
   addonsBottom?: import('react').ReactNode;
@@ -445,8 +441,7 @@ export function AppComposer(props: {
   const [attemptedSend, setAttemptedSend] = useState(false);
   useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
-  const recipient = recipientOf(draft);
-  const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
+  const blocked = props.sendBlockedReason;
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
   useEffect(
@@ -459,9 +454,9 @@ export function AppComposer(props: {
       }),
     [address, props.lock],
   );
-  // 这一句交给插件（有收件人、选了引擎行，或这条会话归插件处理）时不要求主模型；
+  // 这一句交给插件（选了引擎行，或这条会话归插件处理）时不要求主模型；
   // 但模型优先绑定的会话不收起模型与权限控件（判据在 `composer-engine.ts`）。
-  const { addressed, collapsed } = composerRouting(recipient, address);
+  const { addressed, collapsed } = composerRouting(address);
   const modelGate = composerModelGate(
     props.modelReady,
     addressed,
@@ -481,8 +476,7 @@ export function AppComposer(props: {
       setAttachments,
     }),
   );
-  useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
-  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draftWithAttachments));
+  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, draftWithAttachments);
   const [plusOpen, setPlusOpen] = useState(false);
   /**
    * 界面自己拦下来的那次上传，以及为什么。
@@ -695,7 +689,6 @@ export function AppComposer(props: {
         ...props,
         placement: props.placement,
         composerSendShortcut,
-        external: recipientOf(draft) !== undefined,
         onModelChange: chooseModel,
       },
       workspaces,
@@ -762,10 +755,6 @@ export function AppComposer(props: {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
   const pickCandidate = (candidate: MentionCandidate) => {
-    if (candidateIsRecipient(mentionSections, candidate)) {
-      editorRef.current?.setRecipient({ kind: 'agent', id: candidate.id, label: candidate.label });
-      return;
-    }
     placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
   };
   const handleFileKey = (event: KeyboardEvent): boolean => {
@@ -836,7 +825,7 @@ export function AppComposer(props: {
             const fromEditor = editorRef.current?.serialized() ?? '';
             const fromForm = String(new FormData(form).get('text') ?? '');
             const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-            if (attachments.length === 0 && recipientBody(text).trim() === '') {
+            if (attachments.length === 0 && text.trim() === '') {
               return;
             }
             /*
@@ -872,11 +861,7 @@ export function AppComposer(props: {
             );
             setAttachments([]);
             editorRef.current?.noteDraftEdit();
-            if (recipient === undefined) {
-              editorRef.current?.clear();
-            } else {
-              editorRef.current?.setText(`${serializeMention(recipient)} `);
-            }
+            editorRef.current?.clear();
             setDraft(editorRef.current?.serialized() ?? '');
           }}
         >
@@ -1129,7 +1114,6 @@ function NativeControls(props: { external: boolean; children: import('react').Re
 
 function AnsweringComposer(props: {
   toolbarAddons?: import('react').ReactNode;
-  external?: boolean | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   workspaceId: string;
@@ -1193,7 +1177,6 @@ function AnsweringComposer(props: {
               <div ref={toolbarRef} className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <ComposerFooter
-                    external={props.external}
                     workspaceId={props.workspaceId}
                     workspaces={props.workspaces}
                     sandboxMode={props.sandboxMode}
@@ -1204,27 +1187,25 @@ function AnsweringComposer(props: {
                   />
                 </div>
                 <div className={styles.toolbarRight} data-composer-tools="right">
-                  <NativeControls external={props.external === true}>
-                    <ComposerModel
-                      bindOpen={address.bindModelMenu}
-                      onChange={props.onModelChange}
-                      configuration={props.thinkingControl}
-                      thinkingValue={props.thinkingValue}
-                      models={props.models}
-                      currentModelId={props.currentModelId}
-                      onSelect={(profileId) => {
-                        props.onSelectModel?.(profileId);
-                      }}
-                      onConfigure={() => {
-                        props.dispatch({ type: 'open-settings', pane: 'model' });
-                      }}
-                    />
-                    {/*
-                     * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
-                     * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
-                     * 那次运行真的还挂着，只有中断收得了场。
-                     */}
-                  </NativeControls>
+                  <ComposerModel
+                    bindOpen={address.bindModelMenu}
+                    onChange={props.onModelChange}
+                    configuration={props.thinkingControl}
+                    thinkingValue={props.thinkingValue}
+                    models={props.models}
+                    currentModelId={props.currentModelId}
+                    onSelect={(profileId) => {
+                      props.onSelectModel?.(profileId);
+                    }}
+                    onConfigure={() => {
+                      props.dispatch({ type: 'open-settings', pane: 'model' });
+                    }}
+                  />
+                  {/*
+                   * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
+                   * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
+                   * 那次运行真的还挂着，只有中断收得了场。
+                   */}
                   <ComposerToolbarSlot />
                   {props.busy ? (
                     <SendButton
@@ -1256,7 +1237,6 @@ function AnsweringComposer(props: {
 function answering(
   props: {
     toolbarAddons?: import('react').ReactNode;
-    external?: boolean | undefined;
     workspaceId: string;
     sandboxMode: ComposerState['sandboxMode'];
     /** `hidden` 在调用点之前已经早返回，所以这里只剩两种。 */
@@ -1283,7 +1263,6 @@ function answering(
   return (
     <AnsweringComposer
       toolbarAddons={props.toolbarAddons}
-      external={props.external}
       workspaceId={props.workspaceId}
       sandboxMode={props.sandboxMode}
       placement={props.placement}
@@ -1314,42 +1293,6 @@ function answering(
       onModelChange={props.onModelChange}
     />
   );
-}
-
-/** 这一位候选是不是作为收件人登记的那几节里的（按 owner 与来源对上那一节）。 */
-function candidateIsRecipient(
-  sections: readonly MentionSection[],
-  candidate: MentionCandidate,
-): boolean {
-  return sections.some(
-    (section) =>
-      section.owner === candidate.owner &&
-      section.source === candidate.source &&
-      section.insert === 'recipient',
-  );
-}
-
-/** 草稿开头的收件人一变（标识或所属插件）就报给输入坞；同一位不重复报。 */
-function useRecipientReport(
-  recipient: { readonly id: string; readonly label: string } | undefined,
-  sections: readonly MentionSection[] | undefined,
-  onRecipient: ((recipient: ComposerRecipientFact | undefined) => void) | undefined,
-): void {
-  const owner =
-    recipient === undefined ? undefined : recipientOwnerOf(sections ?? [], recipient.id);
-  const key =
-    recipient === undefined ? '' : `${recipient.id}\u0000${recipient.label}\u0000${owner ?? ''}`;
-  const latest = useRef(onRecipient);
-  latest.current = onRecipient;
-  useEffect(() => {
-    latest.current?.(
-      recipient === undefined
-        ? undefined
-        : { id: recipient.id, label: recipient.label, ...(owner === undefined ? {} : { owner }) },
-    );
-    // 只随键变：同一位收件人在每次按键时不重报。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
 }
 
 function preserveDraft(key: string | undefined) {

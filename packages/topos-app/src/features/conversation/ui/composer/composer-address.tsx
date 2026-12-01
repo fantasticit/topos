@@ -1,7 +1,7 @@
 /**
- * **这一句交给谁**（design §23.15 v2 修订·偏差 2）：草稿开头的收件人（来自哪个插件的 `@` 来源）
- * 与这条会话的归属插件，加上各插件写下的那一份提交附注。输入框扩展据它决定出不出现、读草稿、
- * 写附注；**一律按调用方插件取它自己的那一份**，别的插件的收件人与附注读不到、写不了。
+ * **这一句交给谁**（design §23.15 v2 修订·偏差 2）：选中的引擎行所属插件与这条会话的归属插件，
+ * 加上各插件写下的那一份提交附注。输入框扩展据它决定出不出现、读草稿、写附注、请求暂停发送；
+ * **一律按调用方插件取它自己的那一份**，别的插件的附注读不到、写不了。
  */
 import { createContext, useContext } from 'react';
 import type { ComposerInputTicket, SessionEnginePermission } from '@topos/plugin-contract';
@@ -11,17 +11,9 @@ export interface ComposerInputPort {
   applyInput(ticket: ComposerInputTicket, text: string): boolean;
 }
 
-export interface ComposerRecipientFact {
-  readonly id: string;
-  readonly label: string;
-  /** 收件人所属插件：按 `@` 候选来源归属，认不出（或两家撞同一标识）即缺席。 */
-  readonly owner?: string | undefined;
-}
-
 export interface ComposerAddress {
   bindInput?: ((port: ComposerInputPort) => () => void) | undefined;
   input?: ComposerInputPort | undefined;
-  readonly recipient?: ComposerRecipientFact | undefined;
   /** 这条会话的归属插件标识（`session.holder`）。 */
   readonly holder?: string | undefined;
   annotate(owner: string, value: Readonly<Record<string, unknown>> | null): void;
@@ -35,6 +27,11 @@ export interface ComposerAddress {
   readonly engine?: ComposerEngineFact | undefined;
   /** 这条会话由归属插件以模型优先方式持有（会话展示带 `engineBinding` 且归它）。 */
   readonly engineHeld?: boolean | undefined;
+  /**
+   * 一块输入框扩展（`token` 区分同一插件的几块）请求暂停 / 恢复发送；只有这一句交给的那个
+   * 插件说的才作数（{@link sendHeldBy}）。
+   */
+  holdSend?: ((token: object, owner: string, held: boolean) => void) | undefined;
 }
 
 export interface ComposerEngineFact {
@@ -55,25 +52,18 @@ export function useComposerAddress(): ComposerAddress {
   return useContext(ComposerAddressContext);
 }
 
-type AddressFacts = Pick<ComposerAddress, 'recipient' | 'holder' | 'engine'>;
+type AddressFacts = Pick<ComposerAddress, 'holder' | 'engine' | 'engineHeld'>;
 
-/**
- * 这一句交给的插件：有收件人时只看收件人的归属（认不出即谁都不是）；没有收件人时先看选中的
- * 引擎行所属插件，再看会话归属。
- */
+/** 这一句交给的插件：先看选中的引擎行所属插件，再看会话归属。 */
 export function addressedOwnerOf(address: AddressFacts) {
-  return address.recipient === undefined
-    ? (address.engine?.owner ?? address.holder)
-    : address.recipient.owner;
+  return address.engine?.owner ?? address.holder;
 }
 
 /** `composer.draft` 的答复：只对调用方说它自己的那一份。 */
 export function draftAnswerOf(address: ComposerAddress, owner: string) {
-  const recipient = address.recipient?.owner === owner ? address.recipient : undefined;
   const engine = address.engine?.owner === owner ? address.engine : undefined;
   return {
     addressed: addressedOwnerOf(address) === owner,
-    recipient: recipient === undefined ? null : { id: recipient.id, label: recipient.label },
     modelMenu: address.modelMenuAvailable?.() === true,
     engine: engine === undefined ? null : { engineId: engine.engineId, ref: engine.ref },
   };
@@ -84,13 +74,19 @@ export function addonVisible(
   surface: { readonly pluginId: string; readonly composerVisibility?: string | undefined },
   address: AddressFacts,
 ): boolean {
-  // `held` 只看会话归属：例如固定执行的会话里那一行身份与目录。
+  // `held` 只看会话归属：召唤 / 同伴固定执行的会话里那一行身份与目录；模型优先持有的会话不画。
   if (surface.composerVisibility === 'held') {
-    return address.holder === surface.pluginId;
+    return address.holder === surface.pluginId && address.engineHeld !== true;
   }
   return (
     surface.composerVisibility !== 'addressed' || addressedOwnerOf(address) === surface.pluginId
   );
+}
+
+/** 此刻发送是否被暂停：请求暂停的扩展里有一块属于这一句交给的那个插件。 */
+export function sendHeldBy(holds: ReadonlyMap<object, string>, address: AddressFacts): boolean {
+  const owner = addressedOwnerOf(address);
+  return owner !== undefined && [...holds.values()].includes(owner);
 }
 
 /** 提交时带上的附注：只带这一句交给的那个插件写下的那一份；交给谁说不清就一份都不带。 */

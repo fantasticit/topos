@@ -7,7 +7,7 @@ import {
   type InputHistoryCursor,
 } from '@/features/conversation/model/composer/input-history.js';
 import { PLAIN_TEXT_BLOCK_SEPARATOR } from '@topos/ui/shared/ui/plain-text-clipboard.js';
-import { composerDocument } from './editor-recipient.js';
+import { composerDocument } from './editor-document.js';
 
 export interface HistoryDraft {
   capture(body: string): string;

@@ -883,14 +883,6 @@
           "composerVisibility": "held"
         }
       ],
-      "mentionSources": [
-        {
-          "id": "local-runtimes",
-          "title": "本机外部执行服务",
-          "list": "external-agent.mentions.list",
-          "insert": "recipient"
-        }
-      ],
       "brandIcons": [
         {
           "id": "claude",

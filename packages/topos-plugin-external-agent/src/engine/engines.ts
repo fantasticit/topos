@@ -146,3 +146,23 @@ export function engineProfile(engine: ExternalEngine, model: string): AgentProfi
 export function isEngineProfile(profile: Pick<AgentProfile, 'id'>): boolean {
   return profile.id.startsWith(ENGINE_PROFILE_PREFIX);
 }
+
+/**
+ * 按引擎取检查结论用的那份合成档案（P1-f）：结论与模型无关，只看程序，所以模型留空。标识与
+ * {@link engineProfile} 相同，用户档案标识的文法（小写字母、数字、连字符）与它不相交。
+ */
+export function engineCheckProfile(engine: ExternalEngine): AgentProfile {
+  return engineProfile(engine, '');
+}
+
+/** 合成档案对应的引擎；不是合成档案或引擎不认识即 `undefined`。 */
+export function engineOfProfileId(id: string): ExternalEngine | undefined {
+  return id.startsWith(ENGINE_PROFILE_PREFIX)
+    ? externalEngineOf(id.slice(ENGINE_PROFILE_PREFIX.length))
+    : undefined;
+}
+
+/** 可检查的全部档案：用户配置的档案，加上每款引擎的合成档案。 */
+export function checkableProfiles(profiles: readonly AgentProfile[]): readonly AgentProfile[] {
+  return [...profiles, ...EXTERNAL_ENGINES.map(engineCheckProfile)];
+}

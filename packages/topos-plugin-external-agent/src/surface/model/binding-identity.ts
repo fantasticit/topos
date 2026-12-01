@@ -1,29 +1,17 @@
 /**
- * **绑定那一侧要上屏的两样东西**：这条会话跑在哪个运行时上、它在哪个目录里干活。
+ * **绑定那一侧要上屏的目录**：这条会话在哪个目录里干活。
  *
- * 抽成纯函数而不是写在渲染体里：两条都是「给用户看什么」的判据，而判据写在渲染体里
+ * 抽成纯函数而不是写在渲染体里：这是「给用户看什么」的判据，而判据写在渲染体里
  * 只能靠渲染一遍再读那行字来验——那种用例守不住「上屏的值来自哪儿」这件事本身。
  */
-import type { ComposerRecipient } from '../composer/recipients.js';
 
 /**
- * 这条绑定跑在哪个运行时上，**说成用户在「Agent 运行时」里给它起的那个名字**。
- *
- * `ExternalBinding.agent` 是那份档案的标识（屏幕上就是 `codex`），
- * `control/rules/user-facing-copy.md` 明令禁止把它当名词抛给用户。因此这里只认档案表里那一行
- * 的名字；**表里没有就交 `undefined`，绝不退回标识**——退回去等于这条规矩在"档案表还
- * 没答回来"那一档上失效，而那恰恰是最常见的一帧。
- *
- * 空标识不作数：那是收件人表上「内置」那一行的占位 id，不是一条外部运行时。
+ * 一条路径只摆末端那个名字。整条绝对路径在一行里会把旁边每一样东西挤到换行，
+ * 而人认的本来就是末端。
  */
-export function externalRuntimeNameOf(
-  agent: string,
-  options: readonly ComposerRecipient[] | undefined,
-): string | undefined {
-  if (agent === '') {
-    return undefined;
-  }
-  return options?.find((option) => option.id === agent)?.label;
+export function pathTail(path: string): string {
+  const parts = path.split(/[\\/]/u).filter((part) => part !== '');
+  return parts.at(-1) ?? path;
 }
 
 /** 家目录那三种写法。匹配到的就是「家」那一段，剩下的才是路。 */
