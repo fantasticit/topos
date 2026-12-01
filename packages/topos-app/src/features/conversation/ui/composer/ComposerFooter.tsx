@@ -12,7 +12,9 @@ import type {
   ComposerAction,
   ComposerState,
 } from '@/features/conversation/model/composer/composer-state.js';
+import { ComposerEnginePermission } from '@/features/conversation/ui/composer/ComposerEnginePermission.js';
 import { ComposerPermission } from '@/features/conversation/ui/composer/ComposerPermission.js';
+import { useComposerEnginePermission } from '@/features/conversation/ui/composer/engine-permission-context.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 
 export function ComposerFooter(props: {
@@ -34,15 +36,36 @@ export function ComposerFooter(props: {
        *
        * 这一句交给插件（草稿开头有收件人，或会话归插件处理）时，本机沙箱档位只管主模型那一路，
        * 不适用；授权与范围由收件人所属插件在输入框底部那一行自己说（design §23.15 v2 修订·偏差 2）。
+       *
+       * 这一句选中了整会话执行引擎时换成引擎的四档（P1-d）；主模型那一路仍是三档沙箱菜单。
        */}
       {props.external ? null : (
-        <ComposerPermission
-          sandboxMode={props.sandboxMode}
-          onChange={(sandboxMode) => {
-            props.dispatch({ type: 'sandbox', sandboxMode });
-          }}
-        />
+        <PermissionPick sandboxMode={props.sandboxMode} dispatch={props.dispatch} />
       )}
     </div>
+  );
+}
+
+function PermissionPick(props: {
+  sandboxMode: ComposerState['sandboxMode'];
+  dispatch: (action: ComposerAction) => void;
+}) {
+  const engine = useComposerEnginePermission();
+  if (engine !== undefined) {
+    return (
+      <ComposerEnginePermission
+        value={engine.value}
+        levels={engine.levels}
+        onChange={engine.onChange}
+      />
+    );
+  }
+  return (
+    <ComposerPermission
+      sandboxMode={props.sandboxMode}
+      onChange={(sandboxMode) => {
+        props.dispatch({ type: 'sandbox', sandboxMode });
+      }}
+    />
   );
 }

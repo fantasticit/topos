@@ -13,7 +13,7 @@ import { type UiSession } from '@/features/conversation/model/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
 import { ensureWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
-import type { buildPayload } from '../../shared/lib/slash.js';
+import type { buildPayload, EnginePermissionChoice } from '../../shared/lib/slash.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 
@@ -246,6 +246,7 @@ export async function sendLive(
        */
       ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
       ...(payload.thinkingValue === undefined ? {} : { thinkingValue: payload.thinkingValue }),
+      ...(payload.permission === undefined ? {} : { permission: payload.permission }),
     });
     dispatch({ type: 'route', route: 'transcript' });
     await submitTurn(
@@ -258,6 +259,7 @@ export async function sendLive(
       payload.annotations,
       payload.modelSelection,
       payload.inputId,
+      payload.permission,
     );
   } catch (error) {
     dispatchLive({
@@ -371,6 +373,7 @@ export function submitErrorOf(parts: {
     lastUserInputId?: string | undefined;
     lastUserThinkingValue?: string | undefined;
     lastUserAnnotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+    lastUserPermission?: EnginePermissionChoice | undefined;
   };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
@@ -407,6 +410,7 @@ export function submitErrorOf(parts: {
         parts.live.lastUserAnnotations,
         parts.live.lastUserModelSelection,
         parts.live.lastUserInputId,
+        parts.live.lastUserPermission,
       );
     },
   };
@@ -432,6 +436,8 @@ export async function takeoverAndResend(
   modelSelection?:
     import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined,
   inputId?: string | undefined,
+  /** 原来那次交给引擎时的权限档。**重发不带它，宿主会按缺档拒收。** */
+  permission?: EnginePermissionChoice | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -450,6 +456,7 @@ export async function takeoverAndResend(
       annotations,
       modelSelection,
       inputId,
+      permission,
     );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });

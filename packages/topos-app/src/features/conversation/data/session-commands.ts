@@ -2,6 +2,7 @@ import { asSession } from '@/features/conversation/data/sessions-parse.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
+import type { EnginePermissionChoice } from '@/shared/lib/slash.js';
 
 /**
  * 开一条新会话。**不在这里订它**——订阅统一归 `use-session-attach.ts`。
@@ -25,6 +26,8 @@ export async function submitTurn(
   annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
   modelSelection?: ModelSelection,
   inputId?: string,
+  /** 交给整会话执行引擎时的权限档；没有引擎选择即不带，请求里没有这一格。 */
+  permission?: EnginePermissionChoice,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -43,6 +46,7 @@ export async function submitTurn(
     // 宿主只按插件标识原样转交，不读内容。
     ...(annotations === undefined ? {} : { annotations }),
     ...(inputId === undefined ? {} : { inputId }),
+    ...(permission === undefined ? {} : { permission }),
     ...(modelSelection === undefined
       ? legacySelection(modelProfileId, thinkingValue)
       : { modelSelection }),

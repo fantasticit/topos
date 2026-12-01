@@ -1,0 +1,54 @@
+/*
+ * 引擎权限菜单（获批初稿 S02 / S10，design §10 v3 修订）：四档等高一组、说明与档名同一内容列，
+ * 危险档说明放在选项组之后、确认之前。面板宽度跟着视口收，横向位置与可用高度由组件实测补上。
+ * 只用语义变量，亮暗两套由主题机制给。
+ */
+/* 叠在共用 `.panel` 之上：加属性选择器抬一级，不依赖两张样式表的加载先后。 */
+.panel[data-engine-permission-menu] {
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 32px));
+  overflow: auto;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.62);
+  white-space: normal;
+}
+
+/* 禁用档：不响应悬停、光标示意不可用，并退出键盘顺序（原生 disabled）。 */
+.option:disabled,
+.option:disabled:hover {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.option:disabled .hint {
+  color: inherit;
+}
+
+.note {
+  margin: 10px 0 0;
+  padding: 10px 2px 0;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.confirm {
+  margin-top: 10px;
+}
