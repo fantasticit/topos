@@ -166,12 +166,16 @@ it('运行后隔离进程异常退出持久化 failed，关闭等待该事实', 
     unknown
   >;
   f.finish({ code: null, signal: 'SIGABRT', error: '隔离进程意外结束' });
-  await f.control.handle(f.context, 'terminal.close', { ...params, ...opened });
+  const closed = await f.control.handle(f.context, 'terminal.close', { ...params, ...opened });
+  expect(closed).toMatchObject({ state: 'failed', failureReason: expect.any(String) });
   const stored = (await createTerminalControl().handle(f.context, 'terminal.list', {})) as Record<
     string,
     unknown
   >[];
-  expect(stored[0]).toMatchObject({ state: 'failed', failureReason: expect.any(String) });
+  expect(stored).toEqual([]);
+  await expect(
+    f.control.handle(f.context, 'terminal.read', { ...params, ...opened }),
+  ).rejects.toMatchObject({ code: 'PROCESS_CLOSED' });
 });
 
 it('显式关闭产生的终止信号记为中断，不显示意外崩溃', async () => {

@@ -28,6 +28,7 @@ interface Descriptor {
   shellId?: string;
   fallback?: boolean;
   state: 'starting' | 'running' | 'exited' | 'failed' | 'interrupted';
+  closed?: boolean;
   exitCode?: number | null;
   failureReason?: string;
   failureKind?: string;
@@ -220,10 +221,6 @@ async function actOnTerminal(entry: Entry, method: string, params: Record<string
       gap: after < (entry.chunks[0]?.sequence ?? 1) - 1,
     };
   }
-  if (method === 'terminal.close') {
-    await entry.close();
-    return { ...entry.descriptor };
-  }
   if (entry.descriptor.state !== 'running') {
     throw new ControlError('PROCESS_CLOSED', '终端进程已结束，请新建终端后重试。');
   }
@@ -241,6 +238,52 @@ async function actOnTerminal(entry: Entry, method: string, params: Record<string
   }
   return { ...entry.descriptor };
 }
+function assertTerminalScope(descriptor: Descriptor | undefined, params: Record<string, unknown>) {
+  if (
+    descriptor === undefined ||
+    descriptor.workspaceId !== params.workspaceId ||
+    descriptor.sessionId !== params.sessionId
+  ) {
+    throw new ControlError('NOT_FOUND', '终端不属于当前任务，请重新打开。');
+  }
+  if (descriptor.generation !== params.generation) {
+    throw new ControlError('STALE_GENERATION', '终端已重新启动，请刷新后重试。');
+  }
+}
+async function closeTerminal(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+  entry?: Entry,
+): Promise<Descriptor> {
+  const store = scoped(context);
+  const id = requiredString(params, 'id');
+  // 活实例先等待退出落盘，避免关闭事实被退出回调覆盖。
+  await entry?.close();
+  for (;;) {
+    const document = await store.read(id);
+    assertTerminalScope(document?.value, params);
+    const descriptor = document!.value;
+    if (!(await context.sessions?.exists?.(descriptor.workspaceId, descriptor.sessionId))) {
+      throw new ControlError('ACCESS_DENIED', '任务访问已失效，终端已关闭。');
+    }
+    if (descriptor.closed) {
+      return { ...descriptor };
+    }
+    const closed = { ...descriptor, closed: true };
+    try {
+      await store.write(id, document!.revision, closed);
+      if (entry) {
+        entry.descriptor = closed;
+      }
+      return { ...closed };
+    } catch (error) {
+      if (!(error instanceof ControlError) || error.code !== 'REVISION_CONFLICT') {
+        throw error;
+      }
+      // 并发关闭重新读取并校验身份；其他错误保持原有失败语义。
+    }
+  }
+}
 export function createTerminalControl() {
   const owners = new WeakMap<object, Map<string, Map<string, Promise<Entry>>>>();
   return controlContribution(
@@ -254,17 +297,19 @@ export function createTerminalControl() {
       const owned = entries(owners, context);
       if (method === 'terminal.list') {
         return Promise.all(
-          (await scoped(context).list()).map(async ({ document }) => {
-            const live = await owned.get(document.value.requestId);
-            return (
-              live?.descriptor ?? {
-                ...document.value,
-                state: ['starting', 'running'].includes(document.value.state)
-                  ? 'interrupted'
-                  : document.value.state,
-              }
-            );
-          }),
+          (await scoped(context).list())
+            .filter(({ document }) => !document.value.closed)
+            .map(async ({ document }) => {
+              const live = await owned.get(document.value.requestId);
+              return (
+                (live?.descriptor.id === document.value.id ? live.descriptor : undefined) ?? {
+                  ...document.value,
+                  state: ['starting', 'running'].includes(document.value.state)
+                    ? 'interrupted'
+                    : document.value.state,
+                }
+              );
+            }),
         );
       }
       if (method === 'terminal.open') {
@@ -295,15 +340,12 @@ export function createTerminalControl() {
         return { ...entry.descriptor };
       }
       const entry = (await Promise.all(owned.values())).find((x) => x.descriptor.id === params.id);
-      if (
-        entry === undefined ||
-        entry.descriptor.workspaceId !== params.workspaceId ||
-        entry.descriptor.sessionId !== params.sessionId
-      ) {
-        throw new ControlError('NOT_FOUND', '终端不属于当前任务，请重新打开。');
+      if (entry === undefined && method === 'terminal.close') {
+        return closeTerminal(context, params);
       }
-      if (entry.descriptor.generation !== params.generation) {
-        throw new ControlError('STALE_GENERATION', '终端已重新启动，请刷新后重试。');
+      assertTerminalScope(entry?.descriptor, params);
+      if (entry === undefined) {
+        throw new ControlError('NOT_FOUND', '终端不属于当前任务，请重新打开。');
       }
       if (
         !(await context.sessions?.exists?.(
@@ -313,6 +355,12 @@ export function createTerminalControl() {
       ) {
         await entry.close();
         throw new ControlError('ACCESS_DENIED', '任务访问已失效，终端已关闭。');
+      }
+      if (method === 'terminal.close') {
+        return closeTerminal(context, params, entry);
+      }
+      if (entry.descriptor.closed) {
+        throw new ControlError('PROCESS_CLOSED', '终端进程已结束，请新建终端后重试。');
       }
       return actOnTerminal(entry, method, params);
     },
