@@ -122,7 +122,10 @@ export type { DockIconState } from './surface-desktop-appearance.js';
 export { sessionExecutorOf, sessionIdentityOf } from './session-presentation-parser.js';
 export {
   SESSION_ENGINES_MIN_PROTOCOL,
+  SESSION_ENGINE_NEEDS_NEW_SESSION_CODE,
+  SESSION_ENGINE_PERMISSION_UNAVAILABLE_CODE,
   SESSION_ENGINE_PERMISSIONS,
+  SESSION_ENGINE_UNCLAIMED_CODE,
   sessionEngineBindingOf,
   sessionEngineSelectionOf,
 } from './session-engine-declaration.js';

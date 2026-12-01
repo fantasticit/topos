@@ -22,6 +22,17 @@ export const SESSION_ENGINE_PERMISSIONS: readonly SessionEnginePermission[] = Ob
   'full',
 ]);
 
+/*
+ * 带引擎选择的提交被宿主拒收时的稳定错误码。宿主只回码与插件标识，不拼给人看的话；
+ * 两端按自己的插件目录解析显示名。三种拒收都不写归属事实、不调用主模型。
+ */
+/** 点名的拥有者不在场、没声明该引擎或没认领这一句。 */
+export const SESSION_ENGINE_UNCLAIMED_CODE = 'SESSION_ENGINE_UNCLAIMED';
+/** 会话已有对话或已归别的插件：归属不转让，这一句须在新会话里提交。 */
+export const SESSION_ENGINE_NEEDS_NEW_SESSION_CODE = 'SESSION_ENGINE_NEEDS_NEW_SESSION';
+/** 所选档位不在该引擎声明的档位上限内。 */
+export const SESSION_ENGINE_PERMISSION_UNAVAILABLE_CODE = 'SESSION_ENGINE_PERMISSION_UNAVAILABLE';
+
 /** `sessionEngines` 引入的最低协议次版本：只加不改，抬次版本。 */
 export const SESSION_ENGINES_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
   major: 1,
