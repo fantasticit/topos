@@ -44,6 +44,7 @@ type ServicePorts = Pick<
   | 'emitWork'
   | 'notify'
   | 'audit'
+  | 'permissionFor'
 >;
 
 export interface ExternalOwnedRuntimeOptions extends ServicePorts {
@@ -88,7 +89,7 @@ export type ExternalRuntimeBaseOptions = Omit<
  */
 export type ExternalRuntimeHostOptions = Omit<
   ExternalRuntimeBaseOptions,
-  'notify' | 'authorizeHandoff' | 'abortConversations' | 'createConversationChild'
+  'notify' | 'authorizeHandoff' | 'abortConversations' | 'createConversationChild' | 'permissionFor'
 >;
 
 function externalProfileQueries(
@@ -150,6 +151,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     ...(options.authorizeHandoff === undefined
       ? {}
       : { authorizeHandoff: options.authorizeHandoff }),
+    ...(options.permissionFor === undefined ? {} : { permissionFor: options.permissionFor }),
     ...(options.publishedMessage === undefined
       ? {}
       : { publishedMessage: options.publishedMessage }),
