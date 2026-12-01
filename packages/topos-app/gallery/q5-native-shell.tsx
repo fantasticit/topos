@@ -148,13 +148,6 @@ const extraPages: SettingsPageRegistration[] = [
     group: 'preferences',
     component: () => null,
   },
-  {
-    id: 'task-island',
-    title: '任务状态浮窗',
-    description: '显示与提醒',
-    group: 'work-mode',
-    component: () => null,
-  },
 ];
 export function NativeSettings(props: {
   tab: string;

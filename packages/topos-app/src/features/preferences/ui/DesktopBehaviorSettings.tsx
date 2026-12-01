@@ -85,11 +85,6 @@ export function DesktopBehaviorSettings(props: {
                 </ActionButton>
               </SettingsRow>
             ) : null}
-            <SettingsRow title="任务状态提醒" description="查看运行与待确认事项。">
-              <ActionButton onClick={() => props.navigate('task-island')}>
-                配置状态浮窗
-              </ActionButton>
-            </SettingsRow>
             <SettingsRow title="切回窗口时防止误触" description={focusDescription(focus)}>
               <Switch
                 aria-label="切回窗口时防止误触"

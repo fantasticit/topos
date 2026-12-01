@@ -115,7 +115,6 @@
   border-inline-start: 1px solid hsl(var(--border));
 }
 .monitor > header,
-.taskWindow > header,
 .menuSurface > header {
   display: flex;
   align-items: center;
@@ -132,8 +131,7 @@
   border-top: 1px solid hsl(var(--border));
   padding-block: 12px;
 }
-.menuSurface,
-.taskWindow {
+.menuSurface {
   position: absolute;
   z-index: 10;
   padding: 16px;
@@ -149,12 +147,6 @@
   top: 36px;
   right: 24px;
   width: 320px;
-  max-width: calc(100% - 32px);
-}
-.taskWindow {
-  top: 56px;
-  right: 24px;
-  width: 400px;
   max-width: calc(100% - 32px);
 }
 .usage {
@@ -192,16 +184,6 @@
 }
 .menuAnchor {
   margin-inline-start: auto;
-}
-.command {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 12px;
-  border-radius: 8px;
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
 }
 .splitWorkspace {
   flex: 1;

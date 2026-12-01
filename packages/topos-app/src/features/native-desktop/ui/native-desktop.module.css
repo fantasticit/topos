@@ -28,19 +28,6 @@
   outline: 2px solid hsl(var(--focus-accent));
   outline-offset: -2px;
 }
-.attention {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-}
-.detail {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 180px;
-  overflow: auto;
-  font-size: var(--fs-sm);
-}
 @media (max-width: 900px) {
   .panel {
     padding: 12px;

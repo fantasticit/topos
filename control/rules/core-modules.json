@@ -218,23 +218,22 @@
       "sources": [
         "packages/topos-app/src/platform/desktop/JsonFileInput.tsx",
         "packages/topos-app/src/platform/desktop/file-dialogs.ts",
-        "packages/topos-app/src/platform/desktop/status-window.ts",
-        "packages/topos-app/src/platform/desktop/use-status-window.ts",
-        "packages/topos-app/src/app/composition/TaskStatusWindow.tsx",
+        "packages/topos-app/src/platform/desktop/open-task-window.ts",
+        "packages/topos-app/src/app/composition/DesktopSurfaceWindow.tsx",
         "packages/topos-app/src/features/preferences/application/use-desktop-privacy.ts"
       ],
       "workspace": "@topos/app",
       "windowsTests": [
         "test/platform/desktop/json-file-input.test.tsx",
-        "test/platform/desktop/status-window.test.ts",
-        "test/app/composition/task-status-window.test.tsx",
+        "test/app/composition/desktop-surface-window.test.tsx",
+        "test/app/composition/r39-task-window-removal.test.tsx",
         "test/features/preferences/ui/preference-runtime.test.tsx",
         "test/features/diagnostics/data/system-port.test.ts"
       ],
       "tests": [
         "test/platform/desktop/json-file-input.test.tsx",
-        "test/platform/desktop/status-window.test.ts",
-        "test/app/composition/task-status-window.test.tsx",
+        "test/app/composition/desktop-surface-window.test.tsx",
+        "test/app/composition/r39-task-window-removal.test.tsx",
         "test/features/preferences/ui/preference-runtime.test.tsx",
         "test/features/diagnostics/data/system-port.test.ts"
       ]
@@ -712,19 +711,10 @@
       ]
     },
     {
-      "sources": [
-        "packages/topos-app/src/features/conversation/model/task-island-state.ts",
-        "packages/topos-app/src/features/conversation/model/composer/input-lease.ts"
-      ],
+      "sources": ["packages/topos-app/src/features/conversation/model/composer/input-lease.ts"],
       "workspace": "@topos/app",
-      "tests": [
-        "test/features/conversation/model/task-island-state.test.ts",
-        "test/features/conversation/model/composer/input-lease.test.ts"
-      ],
-      "windowsTests": [
-        "test/features/conversation/model/task-island-state.test.ts",
-        "test/features/conversation/model/composer/input-lease.test.ts"
-      ]
+      "tests": ["test/features/conversation/model/composer/input-lease.test.ts"],
+      "windowsTests": ["test/features/conversation/model/composer/input-lease.test.ts"]
     },
     {
       "sources": [

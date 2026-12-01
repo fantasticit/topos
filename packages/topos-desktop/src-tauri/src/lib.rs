@@ -47,8 +47,8 @@ mod startup_diagnostics;
 mod system_preferences;
 #[path = "file-dialogs.rs"]
 mod file_dialogs;
-#[path = "status-window.rs"]
-mod status_window;
+#[path = "open-task.rs"]
+mod open_task;
 #[path = "summary-window.rs"]
 mod summary_window;
 #[cfg(target_os = "windows")]
@@ -104,8 +104,6 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "read_json_file",
   "save_text_file",
   "open_directory",
-  "configure_status_window",
-  "status_window_displays",
   "open_task_window",
   "pick_path",
   "pick_file",
@@ -612,18 +610,8 @@ async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<()
 }
 
 #[tauri::command]
-async fn configure_status_window(app: AppHandle, enabled: bool, position: String, display: Option<String>) -> Result<(), String> {
-  status_window::configure(&app, enabled, position, display).await
-}
-
-#[tauri::command]
-fn status_window_displays(app: AppHandle) -> Result<Vec<status_window::Display>, String> {
-  status_window::displays(&app)
-}
-
-#[tauri::command]
 fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
-  status_window::open_task(&app, workspace_id, session_id)
+  open_task::open_task(&app, workspace_id, session_id)
 }
 
 #[tauri::command]
@@ -2009,8 +1997,6 @@ pub fn run() {
       read_json_file,
       save_text_file,
       open_directory,
-      configure_status_window,
-      status_window_displays,
       open_task_window,
       pick_path,
       pick_file,

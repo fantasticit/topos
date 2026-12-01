@@ -189,6 +189,8 @@ type PreparedLifecycle = {
 
 ## G49 跨平台任务浮窗与就地处理
 
+> **已撤销（R39，2026-12-01）**：任务浮窗及其就地处理整体删除；G46 中以「浮窗可见」为条件的出口一并撤销。本节保留为历史记录，删除清单见 [R39 回执](../../slices/r39.md)。
+
 **价值／Cindy**：工作在后台时看到状态、依据并处理请求。`M/agent-island/toolDetail.ts` 权限场景要求原命令可见，摘要不替代依据；`soundFallback.ts`、`liveActivity.ts` 是原生岛特有能力。本轮仅借状态与出口机制，不移植 helper、ActivityKit、刘海形态、皮肤或未经授权音效。
 
 **归属／数据／作用域**：扩现有 host task-status 投影和 Tauri `status-window.rs`；`StatusWindowItem {scope,state,statusRevision,requestRef?,detail?:{title,body,format},allowedActions}`，细节由通用贡献提交并脱敏。窗口位置/启用偏好本机持久，动作与正文不另存；与主窗同用户/任务事实源。

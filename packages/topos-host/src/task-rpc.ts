@@ -11,8 +11,6 @@ import {
   discardTaskPreview,
   recoverTaskImports,
 } from './task-import.js';
-import { taskStatusSnapshot } from './task-status.js';
-import { readTaskIslandPreferences, saveTaskIslandPreferences } from './task-island-preferences.js';
 import { HostError } from './errors.js';
 import { readTaskEvidence } from './task-evidence.js';
 
@@ -27,10 +25,6 @@ export const taskMethods = {
   'task.evidence': (host: ToposHost, params: Record<string, unknown>) =>
     readTaskEvidence(host, refOf(params)),
   'task-import.recover': (host: ToposHost) => recoverTaskImports(host),
-  'task-status.snapshot': (host: ToposHost) => taskStatusSnapshot(host),
-  'task-island.preferences.get': (host: ToposHost) => readTaskIslandPreferences(host),
-  'task-island.preferences.set': (host: ToposHost, params: Record<string, unknown>) =>
-    saveTaskIslandPreferences(host, params),
   'task.export': (host: ToposHost, params: Record<string, unknown>) =>
     exportTaskFile(host, [refOf(params)], params.includeAttachments === true),
   'task-import.preview': (host: ToposHost, params: Record<string, unknown>) =>

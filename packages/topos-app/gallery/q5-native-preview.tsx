@@ -5,13 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { Button, ConfigProvider, Segmented, Select, Space } from 'antd';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { Conversation, NativeSettings, NativeShell, type PreviewState } from './q5-native-shell.js';
-import {
-  DockAppearance,
-  NotificationSettings,
-  ResourceSettings,
-  TaskWindowSettings,
-} from './q5-native-settings.js';
-import { MenuSummary, ResourceMonitor, SplitWorkspace, TaskWindow } from './q5-native-windows.js';
+import { DockAppearance, NotificationSettings, ResourceSettings } from './q5-native-settings.js';
+import { MenuSummary, ResourceMonitor, SplitWorkspace } from './q5-native-windows.js';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
@@ -28,7 +23,6 @@ const views = [
   { value: 'appearance', label: 'Dock 外观' },
   { value: 'notifications', label: '通知与应用行为' },
   { value: 'summary', label: '菜单栏摘要' },
-  { value: 'task-window', label: '任务状态浮窗' },
   { value: 'monitor', label: '资源监视器' },
   { value: 'privacy', label: '应用隐私屏' },
 ];
@@ -50,9 +44,6 @@ function SettingsContent(props: {
   }
   if (props.view === 'resources') {
     return <ResourceSettings {...props} />;
-  }
-  if (props.view === 'task-window') {
-    return <TaskWindowSettings {...props} />;
   }
   if (props.view === 'privacy') {
     return <PrivacySettings />;
@@ -89,18 +80,12 @@ function Preview() {
   if (view === 'appearance') {
     tab = 'appearance';
   }
-  if (view === 'task-window') {
-    tab = 'task-island';
-  }
   const onTab = (value: string) => {
     if (value === 'close') {
       setSettings(false);
       setView('split');
     } else if (value === 'appearance') {
       chooseView('appearance');
-    } else if (value === 'task-island') {
-      setView('task-window');
-      setSettings(true);
     } else {
       chooseView('notifications');
     }
@@ -184,7 +169,7 @@ function Preview() {
                   />
                 </>
               ) : null}
-              {view === 'task-window' || view === 'privacy' ? (
+              {view === 'privacy' ? (
                 <Button onClick={() => setSettings((value) => !value)}>
                   {settings ? '预览窗口' : '查看设置'}
                 </Button>
@@ -222,7 +207,6 @@ function Preview() {
               {workspace}
             </NativeShell>
           )}
-          {!settingsView && view === 'task-window' ? <TaskWindow {...control} /> : null}
           {!settingsView && view === 'privacy' ? <PrivacyCover {...control} /> : null}
         </div>
       </div>

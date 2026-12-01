@@ -139,14 +139,6 @@ export function mountDraftPreview(entries: readonly DraftEntry[]) {
     },
   ];
   const answers: Record<string, unknown> = {
-    'task-island.preferences.get': { enabled: false, position: 'top', display: 'main' },
-    'task-status.snapshot': {
-      epoch: 'local-draft',
-      revision: 0,
-      connected: true,
-      incompleteWorkspaceIds: [],
-      items: [],
-    },
     'storage.protection.publish': {},
     'workspace.select': {},
     'desktop.remember-workspace': {},
