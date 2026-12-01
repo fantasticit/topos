@@ -4,8 +4,10 @@
  * 判据全在 `composer-engine.ts`，这里只做接线。
  */
 import { useMemo } from 'react';
-import type { useTaskModelChoice } from '@/features/models/application/index.js';
-import { useSessionEngineModels } from '@/features/models/application/use-session-engine-models.js';
+import {
+  useSessionEngineModels,
+  type useTaskModelChoice,
+} from '@/features/models/application/index.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 import {

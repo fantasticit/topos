@@ -357,6 +357,11 @@ export interface PluginSessionEngineDeclaration {
   readonly brandIcon: string;
   /** 列出该引擎模型行的 control，须已在本清单 `controls` 登记。 */
   readonly models: string;
+  /**
+   * 交出该引擎各模型来源额度快照的 control（协议 1.14 起，可选），须已在本清单 `controls` 登记。
+   * 答复 `{ quotas: PluginSourceQuotaSnapshot[] }`；不声明即这个引擎的来源不显示额度。
+   */
+  readonly quota?: string | undefined;
   /** 静态上限：实际每行可用的档位只能是它的子集。 */
   readonly permissionLevels: readonly SessionEnginePermission[];
 }

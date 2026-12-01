@@ -57,8 +57,11 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **9**：`PermissionRequest` 增加可选执行方身份 `requester`（显示名、品牌种子、宿主盖章的插件标识），
  *   与可选动作类别 `category`（界面据它取卡片标题），`SecurityAuditEvent` 增加可选 `requester`；
  *   老端忽略即按主循环发起的审批呈现（标题取 `toolName`）。
+ * - **10**：宿主控制面新增 `session.engines.quota`，答复来源额度快照（来源、窗口、剩余、重置、采集时点、
+ *   有效性），由声明了 `sessionEngines[].quota`（插件清单协议 1.14）的插件提供；未知有效性按「暂不可用」。
+ *   会话日志与帧形状不变，老端不调用即没有额度显示。
  */
-export const PROTOCOL_MINOR_VERSION = 9;
+export const PROTOCOL_MINOR_VERSION = 10;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

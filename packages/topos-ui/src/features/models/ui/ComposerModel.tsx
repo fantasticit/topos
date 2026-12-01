@@ -55,6 +55,10 @@ export interface ComposerModelProps {
    */
   readonly engineModels?: readonly ComposerEngineModel[] | undefined;
   readonly renderEngineSourceIcon?: ((row: ComposerEngineModel) => ReactNode) | undefined;
+  /** 引擎来源组头右侧的额度（Q01）。不给即组头与今天一致。 */
+  readonly renderEngineSourceQuota?: ((row: ComposerEngineModel) => ReactNode) | undefined;
+  /** 菜单开合时告知调用方（底部额度摘要据它让位，同一数字不在两处同时出现）。 */
+  readonly onMenuOpenChange?: ((open: boolean) => void) | undefined;
 }
 // 只滚动列表；scrollIntoView 会连同尚未对齐的浮层及文档祖先一起滚动。
 function revealModelChoice(node: HTMLElement | null) {
@@ -96,6 +100,10 @@ export function ComposerModel(props: ComposerModelProps) {
       onOpen?.();
     });
   }, [menu, bindOpen, onOpen]);
+  const { onMenuOpenChange } = props;
+  useEffect(() => {
+    onMenuOpenChange?.(open);
+  }, [open, onMenuOpenChange]);
   const current = props.models.find((one) => one.id === props.currentModelId);
   const selection = props.selection;
   const selectedGroup = props.groups?.find(
@@ -311,6 +319,7 @@ export function ComposerModel(props: ComposerModelProps) {
               selection={selection}
               disabled={props.loading === true}
               renderSourceIcon={props.renderEngineSourceIcon}
+              renderSourceQuota={props.renderEngineSourceQuota}
               reveal={(node) => {
                 if (open) {
                   revealModelChoice(node);

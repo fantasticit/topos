@@ -9,6 +9,7 @@ import {
 } from './archived-tasks.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { listSessionEngines } from './session-engines.js';
+import { readSessionEngineQuotas } from './session-engine-quota.js';
 import { sessionIsEmpty } from './session-empty.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
@@ -307,6 +308,8 @@ const METHODS: Record<string, MethodHandler> = {
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
   // 插件声明的整会话执行引擎贡献的模型行（宿主补拥有者与引擎标识）。
   'session.engines.list': listSessionEngines,
+  // 同一批引擎的来源额度快照（只调声明了额度 control 的那些；宿主补拥有者与引擎标识）。
+  'session.engines.quota': readSessionEngineQuotas,
   'session.interrupt': interruptFrom,
   /*
    * **后台进程那两条。** 它们不在 `session.interrupt` 的语义里，这一点刻意与
