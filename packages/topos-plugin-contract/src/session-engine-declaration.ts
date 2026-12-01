@@ -4,6 +4,7 @@
  */
 import { arrayOf, fail, objectOf, rejectUnknown, stringOf } from './manifest-fields.js';
 import { METRIC_KEY_GRAMMAR } from './metric-declaration.js';
+import { SOURCE_QUOTA_MIN_PROTOCOL } from './source-quota.js';
 import { recordOf } from './surface-parse-utils.js';
 import type {
   PluginBrandIconDeclaration,
@@ -40,7 +41,7 @@ export const SESSION_ENGINES_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze
 });
 
 const NAME = 'toposPlugin.declares.sessionEngines';
-const KEYS = ['id', 'title', 'brandIcon', 'models', 'permissionLevels'] as const;
+const KEYS = ['id', 'title', 'brandIcon', 'models', 'quota', 'permissionLevels'] as const;
 const TITLE_LIMIT = 160;
 const REF_LIMIT = 1024;
 
@@ -87,11 +88,16 @@ function declarationOf(
   if (!scope.controls.includes(models)) {
     return fail(`${name}.models 必须是本清单 controls 里登记的 control。`);
   }
+  const quota = raw.quota === undefined ? undefined : stringOf(raw.quota, `${name}.quota`);
+  if (quota !== undefined && !scope.controls.includes(quota)) {
+    return fail(`${name}.quota 必须是本清单 controls 里登记的 control。`);
+  }
   return Object.freeze({
     id: raw.id,
     title,
     brandIcon,
     models,
+    ...(quota === undefined ? {} : { quota }),
     permissionLevels: permissionLevelsOf(raw.permissionLevels, `${name}.permissionLevels`),
   });
 }
@@ -108,18 +114,24 @@ export function parseSessionEngineDeclarations(
   return Object.freeze(engines);
 }
 
-/** 用了 `sessionEngines` 却声称低于 1.13 的清单当场报错。 */
+const below = (protocol: PluginProtocolVersion, floor: PluginProtocolVersion): boolean =>
+  protocol.major < floor.major || (protocol.major === floor.major && protocol.minor < floor.minor);
+
+/** 用了 `sessionEngines` 却声称低于 1.13、或用了 `quota` 却声称低于 1.14 的清单当场报错。 */
 export function assertSessionEnginesProtocol(
   protocol: PluginProtocolVersion,
   engines: readonly PluginSessionEngineDeclaration[] | undefined,
 ): void {
   const floor = SESSION_ENGINES_MIN_PROTOCOL;
-  const below =
-    protocol.major < floor.major ||
-    (protocol.major === floor.major && protocol.minor < floor.minor);
-  if (engines !== undefined && below) {
+  if (engines !== undefined && below(protocol, floor)) {
     fail(
       `${NAME} 需要 toposPlugin.protocol 至少为 ${String(floor.major)}.${String(floor.minor)}。`,
+    );
+  }
+  const quota = SOURCE_QUOTA_MIN_PROTOCOL;
+  if (engines?.some((engine) => engine.quota !== undefined) === true && below(protocol, quota)) {
+    fail(
+      `${NAME}[].quota 需要 toposPlugin.protocol 至少为 ${String(quota.major)}.${String(quota.minor)}。`,
     );
   }
 }

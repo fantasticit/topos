@@ -7,7 +7,9 @@ import {
   ComposerModel as ModelPicker,
   type ComposerModelProps,
 } from '@topos/ui/features/models/ui/ComposerModel.js';
+import { SourceQuotaMeter } from '@topos/ui/features/models/ui/SourceQuotaMeter.js';
 import { useTaskModelScope } from '../application/task-model-choice.js';
+import { useSourceQuotaScope } from '../application/source-quota-scope.js';
 import { useModelSettings } from '../application/use-model-settings.js';
 import { MAIN_MODEL_REQUIREMENTS, isListedModelCompatible } from '../model/model-compatibility.js';
 
@@ -25,6 +27,8 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
   );
   const state = useModelSettings(run, bridge !== undefined);
   const engines = useSessionEngineModels(bridge, scope?.workspaceId ?? '');
+  // 只在输入坞里有：组头额度（Q01）与底部摘要共享账本和「菜单开没开」。
+  const quota = useSourceQuotaScope();
   const selection = scope?.selection ?? props.selection;
   const groups = state.settings?.groups.map((group) => ({
     id: group.id,
@@ -61,6 +65,12 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
       renderEngineSourceIcon={(row) => (
         <ProviderLogo id={row.sourceKind ?? 'unknown'} name={row.sourceTitle} size={16} />
       )}
+      renderEngineSourceQuota={
+        quota === null
+          ? undefined
+          : (row) => <SourceQuotaMeter quota={quota.quotaFor(row, Date.now())} />
+      }
+      onMenuOpenChange={quota?.setMenuOpen}
       engineModels={props.engineModels ?? engines.models}
       hiddenProfileIds={state.settings?.hiddenProfileIds ?? props.hiddenProfileIds}
       sourceOrder={state.settings?.sourceOrder ?? props.sourceOrder}
@@ -74,6 +84,7 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
           : () => {
               void state.reload();
               engines.reload();
+              quota?.reload();
               props.onOpen?.();
             }
       }

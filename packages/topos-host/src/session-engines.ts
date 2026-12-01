@@ -33,13 +33,13 @@ const MODALITIES = ['text', 'image', 'audio', 'video'] as const;
 const LIST_FAILED = 'SESSION_ENGINE_LIST_FAILED';
 const LIST_INVALID = 'SESSION_ENGINE_LIST_INVALID';
 
-interface OwnedEngine {
+export interface OwnedEngine {
   readonly owner: string;
   readonly declaration: PluginSessionEngineDeclaration;
 }
 
 /** 已启用插件声明的全部引擎，按目录顺序。 */
-async function enabledEnginesOf(host: ToposHost): Promise<readonly OwnedEngine[]> {
+export async function enabledEnginesOf(host: ToposHost): Promise<readonly OwnedEngine[]> {
   const enabled = await enabledPluginIdsOf(host);
   return pluginCatalogOf(host).flatMap((entry) =>
     enabled.has(entry.manifest.id)

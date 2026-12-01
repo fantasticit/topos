@@ -3,7 +3,8 @@ import { composerModelReady } from './composer-model-readiness.js';
 import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
 import { withEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
 import { ComposerAddressScope, useEngineComposerPermission } from './engine-permission-context.js';
-import { TaskModelScope, useTaskModelChoice } from '@/features/models/application/index.js';
+import { TaskModelQuotaScope, useTaskModelChoice } from '@/features/models/application/index.js';
+import { ComposerSourceQuota } from './ComposerSourceQuota.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
  *
@@ -282,7 +283,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <ComposerToolbarProvider>
-          <TaskModelScope value={choice.scope}>
+          <TaskModelQuotaScope value={choice.scope} busy={runInFlight(props.current?.phase)}>
             <AppComposer
               modelReady={composerModelReady(
                 props.models,
@@ -358,7 +359,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               }}
               onRecipient={setRecipient}
               addonsTop={props.addonsTop}
-              addonsBottom={props.addonsBottom}
+              addonsBottom={
+                <>
+                  {props.addonsBottom}
+                  <ComposerSourceQuota />
+                </>
+              }
               busy={runInFlight(props.current?.phase)}
               activity={props.activity}
               onStop={props.onStop}
@@ -418,7 +424,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               {...(props.summon === undefined ? {} : { summon: props.summon })}
               {...(props.commands === undefined ? {} : { commands: props.commands })}
             />
-          </TaskModelScope>
+          </TaskModelQuotaScope>
         </ComposerToolbarProvider>
       </ComposerAddressScope>
     </div>

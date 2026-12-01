@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P2-8 来源额度夹具</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      [data-p28-page] {
+        min-height: 100dvh;
+        background: var(--surface-page);
+        color: var(--text-primary);
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      [data-p28-composer] {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: min(640px, 100%);
+        border: 1px solid hsl(var(--border));
+        border-radius: 16px;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      [data-p28-toolbar] {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./p28-quota.fixture.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,79 @@
+/*
+ * 来源额度（Q01 组头、Q02 底部摘要与锚定详情）。颜色只用既有主题变量；额度条是静态的，
+ * 没有过渡动画，减少动态效果下无需另配。
+ */
+
+/* Q01：组头右侧，数字在上、条在下；不收缩，窄窗下由左侧来源名先省略。 */
+.meter {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-readable-secondary);
+}
+.meterText {
+  white-space: nowrap;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  min-width: 96px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--brand));
+}
+
+/* Q02：输入区底部，贴右；与模型触发器同一列。 */
+.summary {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 4px 4px;
+}
+.summary[hidden] {
+  display: none;
+}
+:global(:root) .summaryTrigger:global(.ant-btn) {
+  height: 24px;
+  min-height: 24px;
+  max-width: 100%;
+  padding-inline: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.summaryTrigger span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, calc(100vw - 72px));
+  font-size: var(--fs-sm);
+}
+.detail p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.detailTitle {
+  font-weight: 600;
+}
+.muted {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}

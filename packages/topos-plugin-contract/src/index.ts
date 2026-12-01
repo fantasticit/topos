@@ -129,6 +129,14 @@ export {
   sessionEngineBindingOf,
   sessionEngineSelectionOf,
 } from './session-engine-declaration.js';
+export {
+  SOURCE_QUOTA_MIN_PROTOCOL,
+  SOURCE_QUOTA_STATES,
+  sourceQuotaSnapshotOf,
+  type PluginSourceQuotaSnapshot,
+  type SourceQuotaState,
+  type SourceQuotaWindow,
+} from './source-quota.js';
 
 export {
   parseModelProviders,

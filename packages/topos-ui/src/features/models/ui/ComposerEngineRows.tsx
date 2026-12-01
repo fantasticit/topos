@@ -83,6 +83,8 @@ export function EngineModelSections(props: {
   readonly selection: ModelSelection | undefined;
   readonly disabled: boolean;
   readonly renderSourceIcon?: ((row: ComposerEngineModel) => ReactNode) | undefined;
+  /** 组头右侧的来源额度（Q01）；按组首行问一次，不给或返回空即不摆。 */
+  readonly renderSourceQuota?: ((row: ComposerEngineModel) => ReactNode) | undefined;
   readonly reveal: (node: HTMLElement | null) => void;
   readonly onPick: (row: ComposerEngineModel) => void;
 }) {
@@ -95,7 +97,12 @@ export function EngineModelSections(props: {
         return head === undefined ? null : (
           <section key={`engine:${sourceId}`} data-engine-source-group={sourceId}>
             <h3>
-              {props.renderSourceIcon?.(head)} {head.sourceTitle}
+              {props.renderSourceIcon?.(head)}{' '}
+              {/* 来源名先截断；右侧额度数字与条不收缩，始终完整。 */}
+              <span className={styles.sourceTitle} title={head.sourceTitle}>
+                {head.sourceTitle}
+              </span>
+              {props.renderSourceQuota?.(head)}
             </h3>
             {entries.map((row) => {
               const selected =
