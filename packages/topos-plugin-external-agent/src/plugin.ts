@@ -28,6 +28,10 @@ import {
 } from './node/profile-check-control.js';
 import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
 import { EXTERNAL_READINESS_METHOD, externalReadinessControl } from './readiness.js';
+import {
+  createExternalEngineQuotaControl,
+  EXTERNAL_ENGINE_QUOTA_METHODS,
+} from './quota/engine-quota-control.js';
 import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
 import { createExternalMonitorControl, EXTERNAL_MONITOR_METHOD } from './monitor-control.js';
 import {
@@ -139,6 +143,11 @@ const plugin: ToposPluginModule = Object.freeze({
     // 档案检查与两款引擎的列模型（清单 `sessionEngines[].models`）共用检查请求的进程监管器。
     for (const method of profileCheck.methods) {
       registrar.register('control', method, profileCheck.control);
+    }
+    // 引擎来源额度（清单 `sessionEngines[].quota`）：看用户运行时里的活动会话，所以挂在用户作用域。
+    const engineQuota = createExternalEngineQuotaControl(lifecycle.controlRuntimeFor);
+    for (const method of EXTERNAL_ENGINE_QUOTA_METHODS) {
+      registrar.register('control', method, engineQuota);
     }
     // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);

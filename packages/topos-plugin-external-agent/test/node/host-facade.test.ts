@@ -34,6 +34,7 @@ function fakeRuntime() {
     submit: fn('submit'),
     submitConversation: fn('submitConversation'),
     memberTaskRunner: fn('memberTaskRunner'),
+    readEngineQuota: fn('readEngineQuota'),
   };
   return runtime;
 }
@@ -58,6 +59,7 @@ const ROUTES: readonly [string, (runtime: Fake) => ReturnType<typeof vi.fn>, str
   ['submit', (runtime) => runtime.submit, 'submit'],
   ['submitConversation', (runtime) => runtime.submitConversation, 'submitConversation'],
   ['memberTaskRunner', (runtime) => runtime.memberTaskRunner, 'memberTaskRunner'],
+  ['readEngineQuota', (runtime) => runtime.readEngineQuota, 'readEngineQuota'],
 ];
 
 describe('Host facade 只转发', () => {

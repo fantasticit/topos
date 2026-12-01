@@ -4,11 +4,16 @@ import { createClaudeAdapter } from './providers/claude.js';
 import { createCodexAdapter } from './providers/codex.js';
 import { createGeminiAdapter } from './providers/gemini.js';
 import { createAntigravityAdapter } from './providers/antigravity.js';
+import type { ClaudeQueryObserver } from './quota/claude-quota.js';
 
-/** 两个宿主共用的入口；每轮取当前程序能力，避免升级或替换程序后继续信任旧结果。 */
+/**
+ * 两个宿主共用的入口；每轮取当前程序能力，避免升级或替换程序后继续信任旧结果。
+ * `claudeQueries`：Claude 引擎会话的 Query 开关与消息交给额度（P2-10），缺省即不观察。
+ */
 export function createExternalAdapters(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
+  options: { readonly claudeQueries?: ClaudeQueryObserver } = {},
 ): Readonly<Record<ExternalProvider, ProviderAdapter>> {
   const checked = (adapter: ProviderAdapter): ProviderAdapter => ({
     ...adapter,
@@ -39,7 +44,13 @@ export function createExternalAdapters(
     },
   });
   return {
-    claude: checked(createClaudeAdapter(supervisor, env)),
+    claude: checked(
+      createClaudeAdapter(
+        supervisor,
+        env,
+        options.claudeQueries === undefined ? {} : { observer: options.claudeQueries },
+      ),
+    ),
     codex: createCodexAdapter(supervisor, env),
     gemini: checked(createGeminiAdapter(supervisor, env)),
     antigravity: checked(createAntigravityAdapter(supervisor, env)),

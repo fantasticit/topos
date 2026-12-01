@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "外部 Agent：委派执行、持续对话与隔离开发",
   "toposPlugin": {
-    "protocol": "1.13",
+    "protocol": "1.14",
     "runtime": {
       "entry": "dist/plugin.js",
       "nativeCapabilities": [
@@ -788,7 +788,8 @@
         "external-agent.mentions.list",
         "external-agent.readiness",
         "external-agent.engines.codex.models",
-        "external-agent.engines.claude.models"
+        "external-agent.engines.claude.models",
+        "external-agent.engines.claude.quota"
       ],
       "readiness": {
         "status": "external-agent.readiness"
@@ -928,6 +929,7 @@
           "title": "Claude Code",
           "brandIcon": "claude",
           "models": "external-agent.engines.claude.models",
+          "quota": "external-agent.engines.claude.quota",
           "permissionLevels": [
             "ask-outside",
             "native-auto",

@@ -1,5 +1,5 @@
 /**
- * **模型优先的整会话执行引擎**（清单 `declares.sessionEngines`，协议 1.13）：本插件贡献的两款
+ * **模型优先的整会话执行引擎**（清单 `declares.sessionEngines`，协议 1.13；额度 1.14）：本插件贡献的两款
  * 本机程序，以及它们与插件既有执行链（档案、档位、执行目录）之间的换算。
  *
  * 引擎显示名与清单里的 `sessionEngines[].title` 逐字相同（`package-manifest` 用例核对两处一致）；
@@ -27,6 +27,11 @@ export interface ExternalEngine {
   readonly command: string;
   /** 列模型的 control 方法，与清单 `sessionEngines[].models` 相同。 */
   readonly models: string;
+  /**
+   * 读来源额度的 control 方法，与清单 `sessionEngines[].quota` 相同（协议 1.14）。只有 Claude Code
+   * 声明（P2-10）；Codex 的额度（P2-9）尚未接，不声明即平台不来问。
+   */
+  readonly quota?: string;
   /** 模型行的来源分组：Codex → OpenAI，Claude Code → Anthropic（`design.md` §3.2）。 */
   readonly source: { readonly id: string; readonly title: string; readonly kind: string };
   /**
@@ -54,6 +59,7 @@ export const EXTERNAL_ENGINES: readonly ExternalEngine[] = Object.freeze([
     provider: 'claude',
     command: 'claude',
     models: 'external-agent.engines.claude.models',
+    quota: 'external-agent.engines.claude.quota',
     source: Object.freeze({ id: 'anthropic', title: 'Anthropic', kind: 'anthropic' }),
     permissionLevels: Object.freeze(['ask-outside', 'native-auto', 'full'] as const),
   }),
