@@ -24,6 +24,8 @@ export interface OnlineUpdateState {
   includePrerelease?: boolean;
   automatic?: boolean;
   idleSupported?: boolean;
+  automaticSupported?: boolean;
+  dismissedVersion?: string;
 }
 export function updateProgress(state: OnlineUpdateState): number | undefined {
   return state.total && state.received !== undefined

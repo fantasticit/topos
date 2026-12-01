@@ -1,3 +1,6 @@
+import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
+import { useOnlineUpdate } from '@/features/diagnostics/application/use-online-update.js';
+import { OnlineUpdateNotice } from '@/features/diagnostics/ui/OnlineUpdateNotice.js';
 import { useAppVersion } from '@/shared/lib/use-app-version.js';
 import { Tooltip } from 'antd';
 import { Settings } from '@topos/ui/icons.js';
@@ -95,6 +98,8 @@ export function AppSidebar(props: {
 }) {
   const { state, dispatch } = props;
   const version = useAppVersion();
+  const [updateAdapter] = useState(desktopUpdateAdapter);
+  const update = useOnlineUpdate(true, updateAdapter);
   const contributions = useShellContributions();
   const management = useTaskManagement();
   const setEntries = management?.setEntries;
@@ -397,6 +402,7 @@ export function AppSidebar(props: {
           </section>
           {contributions.afterTasks}
           <div className={styles.footer}>
+            <OnlineUpdateNotice state={update.state} execute={update.execute} hidden={collapsed} />
             {contributions.footer}
             <div className={styles.identityCard} title={collapsed ? `v${version}` : undefined}>
               <div className={styles.identityCopy} title={props.displayName?.trim() || '本机用户'}>
@@ -411,6 +417,7 @@ export function AppSidebar(props: {
               <Tooltip title="设置">
                 <Button
                   type="text"
+                  data-sidebar-settings
                   aria-label="设置"
                   icon={<Settings size={16} />}
                   onClick={() => dispatch({ type: 'open-settings' })}

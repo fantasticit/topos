@@ -1,3 +1,4 @@
+import { AutomaticUpdateScheduler } from '@/features/diagnostics/application/use-automatic-update.js';
 import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
 import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
@@ -384,6 +385,7 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
         surfaceContexts={useSurfaceContexts(live)}
       >
+        <AutomaticUpdateScheduler />
         <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
         <TaskWorkspaceServices
           {...{ bridge, workspaces, models, activeRoute: state.route }}

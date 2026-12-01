@@ -89,19 +89,11 @@ export function AboutCenter(props: SystemPageProps) {
             </ActionButton>
           ) : null}
         </SettingsRow>
-        {update.state.route === 'signed' && update.state.idleSupported ? (
-          <SettingsRow
-            title="空闲时自动安装更新"
-            description={automaticDescription(
-              update.state.route,
-              update.state.idleSupported,
-              update.state.phase,
-            )}
-          >
+        {update.available ? (
+          <SettingsRow title="自动更新">
             <Switch
-              aria-label="空闲时自动安装更新"
-              checked={update.state.automatic === true && update.state.route === 'signed'}
-              disabled={update.state.route !== 'signed' || !update.state.idleSupported}
+              aria-label="自动更新"
+              checked={update.state.automatic !== false}
               onChange={(enabled) => void update.execute('automatic', enabled)}
             />
           </SettingsRow>
@@ -164,20 +156,4 @@ export function AboutCenter(props: SystemPageProps) {
       ) : null}
     </div>
   );
-}
-
-function automaticDescription(
-  route: string | undefined,
-  supported: boolean | undefined,
-  phase: string,
-) {
-  if (phase === 'idle' || phase === 'checking') {
-    return '检查更新后可确认是否支持自动安装。';
-  }
-  if (route !== 'signed') {
-    return '此发行使用安装包更新，需要您手动完成安装。';
-  }
-  return supported
-    ? '更新下载完成后，电脑连续 10 分钟无操作且没有任务或未保存内容时自动安装。'
-    : '此系统尚不能可靠检测空闲状态，请手动重启安装。';
 }
