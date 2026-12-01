@@ -478,13 +478,7 @@ export function AppWorkspace(props: AppProps) {
           >
             <PluginFeedbackLayer
               clientNotifications={live.clientNotifications}
-              {...panelLayerPropsOf(
-                (route) => dispatch({ type: 'route', route }),
-                appearance,
-                bridge,
-                live.pluginCatalog,
-                current,
-              )}
+              {...panelLayerPropsOf(dispatch, appearance, bridge, live.pluginCatalog, current)}
             >
               <ConversationWorkspace
                 conversationReady={!bridge || live.readySessions.has(state.currentSessionId ?? '')}

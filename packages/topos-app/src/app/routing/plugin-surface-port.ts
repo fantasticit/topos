@@ -77,14 +77,16 @@ export function bindSurfacePort(
             });
           }
         },
-        () => {
+        (error: unknown) => {
           if (!closed) {
-            failure(
-              port,
-              request.requestId,
-              'PLUGIN_SURFACE_REQUEST_FAILED',
-              '该操作未能完成。请检查插件状态后重试。',
-            );
+            const candidate = (error as { code?: unknown } | null)?.code;
+            let code = 'PLUGIN_SURFACE_REQUEST_FAILED';
+            if (error instanceof Error && error.name === 'SurfaceNotVisibleError') {
+              code = 'PLUGIN_SURFACE_NOT_VISIBLE';
+            } else if (typeof candidate === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/u.test(candidate)) {
+              code = candidate;
+            }
+            failure(port, request.requestId, code, '该操作未能完成。请检查插件状态后重试。');
           }
         },
       )

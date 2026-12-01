@@ -383,7 +383,9 @@ function completeResponse(
   if (response.outcome.ok) {
     request.resolve(response.outcome.value);
   } else {
-    request.reject(new Error(response.outcome.message));
+    request.reject(
+      Object.assign(new Error(response.outcome.message), { code: response.outcome.code }),
+    );
   }
 }
 

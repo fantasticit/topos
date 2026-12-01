@@ -694,7 +694,10 @@ function AssistantTurn(props: {
   const owner = speaker === undefined ? 'host' : 'speaker';
   const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
   const summarized = processRows.length > 0;
-  const contentRows = summarized ? props.rows.filter((row) => !isProcessRow(row)) : props.rows;
+  const footerRows = props.rows.filter((row) => row.view?.placement === 'footer');
+  const contentRows = props.rows.filter(
+    (row) => row.view?.placement !== 'footer' && (!summarized || !isProcessRow(row)),
+  );
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
     pendingIds: props.pendingIds,
@@ -741,6 +744,7 @@ function AssistantTurn(props: {
           </TurnProcessSummary>
         ) : null}
         {assistantSurface(contentRows, surfaceView)}
+        {assistantSurface(footerRows, surfaceView)}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
          * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
@@ -872,7 +876,10 @@ function isProcessRow(row: GuiRow): boolean {
   return (
     TURN_PROCESS_KINDS.has(row.kind) ||
     (row.kind === 'notice' && PROCESS_NOTICE_LEVELS.has(row.status ?? '')) ||
-    (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
+    (row.kind === 'view' &&
+      row.pluginOwner !== undefined &&
+      row.view?.placement !== 'activity' &&
+      row.view?.placement !== 'footer')
   );
 }
 

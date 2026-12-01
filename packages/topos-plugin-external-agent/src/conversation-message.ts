@@ -17,17 +17,23 @@ export const EXTERNAL_TURN_FRAME = pluginEventType('@topos/plugin-external-agent
  * 界面画不出来（插件停用、打不开）时平台照描述符画一张只有标题的通用卡。
  */
 export function externalTurnFooterEvent(
-  task: Pick<ExternalTask, 'id' | 'ownerSessionId'>,
+  task: Pick<ExternalTask, 'id' | 'ownerSessionId' | 'workspaceId'>,
   instructionId: string,
 ) {
   return unknownAgentEvent(EXTERNAL_TURN_FRAME, {
     type: EXTERNAL_TURN_FRAME,
     display: {
       title: '本轮执行信息',
+      placement: 'footer',
       key: `turn:${instructionId}`,
       instance: {
         surface: 'turn-footer',
-        payload: { sessionId: task.ownerSessionId, taskId: task.id, instructionId },
+        payload: {
+          sessionId: task.ownerSessionId,
+          workspaceId: task.workspaceId,
+          taskId: task.id,
+          instructionId,
+        },
       },
     },
   });

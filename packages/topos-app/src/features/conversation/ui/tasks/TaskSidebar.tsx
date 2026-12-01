@@ -1,3 +1,4 @@
+import { sessionPresentationOf } from '@/platform/host/contracts/session-presentation.js';
 import { TaskUiError } from '../../model/task-error.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { t } from '@/shared/i18n/locale.js';
@@ -12,6 +13,7 @@ import type { TaskRef } from '../../model/history-actions.js';
 import type { UiSession } from '../../model/session.js';
 import styles from './task-management.module.css';
 interface Attention {
+  sourcePresentation?: unknown;
   ref: TaskRef;
   title?: string;
   activityRevision: number;
@@ -65,13 +67,18 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
       (item) =>
         !view?.filters.tagIds.length || view.filters.tagIds.some((id) => item.tagIds.includes(id)),
     );
-  const sessionOf = (item: Attention): UiSession => ({
-    ...(session?.sessions.find(
+  const sessionOf = (item: Attention): UiSession => {
+    const base: UiSession = session?.sessions.find(
       (row) => row.sessionId === item.ref.sessionId && row.workspaceId === item.ref.workspaceId,
-    ) ?? { ...item.ref, pendingRequests: [], phase: 'idle' }),
-    preview: item.title || t('未命名任务'),
-    phase: attentionPhase(item),
-  });
+    ) ?? { ...item.ref, pendingRequests: [], phase: 'idle' as const };
+    const presentation = sessionPresentationOf(item.sourcePresentation) ?? base.presentation;
+    return {
+      ...base,
+      ...(presentation === undefined ? {} : { presentation }),
+      preview: item.title || t('未命名任务'),
+      phase: attentionPhase(item),
+    };
+  };
   const group = (item: Attention) => {
     if (management.mode === 'inbox') {
       return item.section;
@@ -158,6 +165,7 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
                     onSelect={() => runtime.open(item.ref.workspaceId, item.ref.sessionId)}
                     actions={
                       <span
+                        data-session-actions
                         className={styles.inboxActions}
                         onClick={(event) => event.stopPropagation()}
                       >

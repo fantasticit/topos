@@ -282,3 +282,24 @@ it('隔离页面将历史快捷键和鼠标侧键交给同一个宿主入口', a
   expect(removeKeyListener).toHaveBeenCalled();
   expect(removeMouseListener).toHaveBeenCalled();
 });
+
+it('界面调用失败保留稳定错误码供恢复逻辑区分', async () => {
+  const channel = new MessageChannel();
+  const { environment } = environmentOf(channel);
+  channel.port2.onmessage = (event) => {
+    channel.port2.postMessage({
+      kind: 'topos.surface.response',
+      requestId: event.data.requestId,
+      outcome: { ok: false, code: 'PLUGIN_SURFACE_NOT_VISIBLE', message: '测试失败' },
+    });
+  };
+  const client = await connectPluginSurface('fixture-route', environment);
+  try {
+    await expect(client.callControl('test.list', {})).rejects.toMatchObject({
+      code: 'PLUGIN_SURFACE_NOT_VISIBLE',
+    });
+  } finally {
+    client.close();
+    channel.port2.close();
+  }
+});

@@ -62,3 +62,17 @@ describe('本机头像数据契约', () => {
     expect(f.values.size).toBe(1);
   });
 });
+
+it('内置身份与预设共用无装饰资源，自定义头像保持原字节', async () => {
+  const { avatarImage } = await import('@/avatar-image.js');
+  const { avatarOf } = await import('@/session-identity.js');
+  const bytes = readFileSync(new URL('../assets/meyli-face.png', import.meta.url));
+  const src = `data:image/png;base64,${bytes.toString('base64')}`;
+  expect(avatarImage('preset:meyli')).toBe(src);
+  expect(avatarOf({ builtin: true } as Companion)).toBe(src);
+  expect(avatarOf({ builtin: true, avatar: 'data:image/png;base64,AA==' } as Companion)).toBe(
+    'data:image/png;base64,AA==',
+  );
+  expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(24 * 3);
+  expect(bytes.readUInt32BE(20)).toBeGreaterThanOrEqual(24 * 3);
+});

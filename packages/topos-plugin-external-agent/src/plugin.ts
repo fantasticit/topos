@@ -99,7 +99,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'session-projection',
       EXTERNAL_SESSION_PROJECTION_ID,
-      externalSessionProjection(lifecycle.sessionInputsFor),
+      externalSessionProjection(
+        lifecycle.sessionInputsFor,
+        registrar.manifest.declares?.brandIcons,
+      ),
     );
     registrar.register(
       'run',

@@ -13,9 +13,13 @@ import {
   SurfacePanelContext,
 } from '@/app/routing/plugin-surface-panel-context.js';
 import {
+  pluginConfigEntries,
+  pluginConfigTargets,
+  pluginConfigIdOf,
   activeCatalogSurfaces,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
+import type { AppAction } from './app-state.js';
 import { AppDrawer } from '@/shared/ui/AppOverlay.js';
 
 interface PanelBridge {
@@ -51,16 +55,35 @@ export function ownRoutesOf(
   catalog: readonly PluginCatalogRow[],
   pluginId: string,
   onOpenRoute: (surfaceId: string) => void,
+  onOpenPluginConfig?: ((pluginId: string) => void) | undefined,
 ) {
   const routes = activeCatalogSurfaces(catalog, 'route').filter(
     (surface) => surface.pluginId === pluginId,
   );
-  const targets = Object.fromEntries(
-    routes.map((surface) => [surface.id, `plugin-route:${pluginId}:${surface.id}`]),
+  const configs = pluginConfigEntries(
+    catalog.filter((row) => row.id === pluginId),
+    [],
   );
+  const configTargets =
+    onOpenPluginConfig === undefined
+      ? {}
+      : pluginConfigTargets(configs.filter((entry) => entry.active));
+  const targets = {
+    ...configTargets,
+    ...Object.fromEntries(
+      routes.map((surface) => [surface.id, `plugin-route:${pluginId}:${surface.id}`]),
+    ),
+  };
   return {
     targets,
     open(handle: string) {
+      if (Object.values(configTargets).includes(handle)) {
+        const id = pluginConfigIdOf(handle);
+        if (id !== null) {
+          onOpenPluginConfig?.(id);
+        }
+        return;
+      }
       const target = routes.find((surface) => targets[surface.id] === handle);
       if (target !== undefined) {
         onOpenRoute(target.id);
@@ -78,6 +101,7 @@ export function PluginPanelLayer(props: {
     | undefined;
   readonly children: ReactNode;
   /** 跳到某个插件页面（route 槽界面的标识）；会话页里的插件界面只拿得到自己插件的那几个。 */
+  readonly onOpenPluginConfig?: ((pluginId: string) => void) | undefined;
   readonly onOpenRoute?: ((surfaceId: string) => void) | undefined;
 }) {
   const [panel, setPanel] = useState<OpenPanel | null>(null);
@@ -107,11 +131,13 @@ export function PluginPanelLayer(props: {
     () => (panel === null ? undefined : panelSurfaceOf(catalog, panel.pluginId, panel.surfaceId)),
     [catalog, panel],
   );
-  const { onOpenRoute } = props;
+  const { onOpenRoute, onOpenPluginConfig } = props;
   const ownRoutes = useCallback(
     (pluginId: string) =>
-      onOpenRoute === undefined ? undefined : ownRoutesOf(catalog, pluginId, onOpenRoute),
-    [catalog, onOpenRoute],
+      onOpenRoute === undefined
+        ? undefined
+        : ownRoutesOf(catalog, pluginId, onOpenRoute, onOpenPluginConfig),
+    [catalog, onOpenRoute, onOpenPluginConfig],
   );
   return (
     <SurfaceOwnRoutesContext.Provider value={ownRoutes}>
@@ -155,7 +181,7 @@ export function PluginPanelLayer(props: {
 
 /** 组合根只传会话事实（与 `pluginComposerAddonsOf` 同形）。 */
 export function panelLayerPropsOf(
-  onOpenRoute: (surfaceId: string) => void,
+  dispatch: (action: AppAction) => void,
   appearance: AppearancePlatformPort,
   bridge: PanelBridge | undefined,
   catalog: readonly PluginCatalogRow[],
@@ -164,7 +190,8 @@ export function panelLayerPropsOf(
     | undefined,
 ) {
   return {
-    onOpenRoute,
+    onOpenRoute: (route: string) => dispatch({ type: 'route', route }),
+    onOpenPluginConfig: (pluginId: string) => dispatch({ type: 'open-plugin-config', pluginId }),
     appearance,
     catalog,
     ...(bridge === undefined ? {} : { bridge }),

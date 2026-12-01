@@ -28,6 +28,7 @@ import {
 } from './file-notice.js';
 import type { ExternalFileProvenance } from './file-scope.js';
 import { publishExternalFile } from './output-files.js';
+import { restoreExternalTurnFooters } from '../turn-footer-recovery.js';
 import { externalMessageEvent } from '../conversation-message.js';
 import type { ExternalOwnedRuntimeOptions, ExternalRuntimeBaseOptions } from './host-runtime.js';
 
@@ -152,6 +153,7 @@ export function createExternalSessionPresentation(options: ExternalSessionPresen
     forgetFiles: io.forget,
   });
   const recovery: ExternalPresentationRecoveryPort = {
+    restoreFooters: (task) => restoreExternalTurnFooters(task, options.openSession, io.record),
     restoreFiles: presentation.restoreFiles,
     restoreVersions: (task: ExternalTask) =>
       restoreExternalFileVersions(task, options.openSession, io.record, options.files),

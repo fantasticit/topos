@@ -21,6 +21,7 @@ export function PluginFeedbackLayer(
           catalog={props.catalog}
           bridge={props.bridge}
           appearance={props.appearance}
+          onOpenPluginConfig={props.onOpenPluginConfig}
           onOpenRoute={(id) => props.onOpenRoute?.(id)}
         />
         {props.children}
@@ -35,6 +36,7 @@ export function PluginFeedback(props: {
   bridge?: HostBridge | undefined;
   appearance?: AppearancePlatformPort | undefined;
   onOpenRoute: (id: string) => void;
+  onOpenPluginConfig?: ((pluginId: string) => void) | undefined;
 }) {
   return (
     <>
@@ -48,7 +50,12 @@ export function PluginFeedback(props: {
             surface={surface}
             bridge={props.bridge}
             appearance={props.appearance}
-            navigation={ownRoutesOf(props.catalog, surface.pluginId, props.onOpenRoute)}
+            navigation={ownRoutesOf(
+              props.catalog,
+              surface.pluginId,
+              props.onOpenRoute,
+              props.onOpenPluginConfig,
+            )}
           />
         </section>
       ))}

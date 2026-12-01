@@ -145,9 +145,9 @@ export const DISPLAY_INSTANCE_PAYLOAD_LIMIT = 65_536;
 
 /**
  * 描述符放在哪里（C4 实现补充，design §23.9「实现差异」）。缺省即转录卡；`activity` 表示
- * 这张键控描述符**只喂活动面板**、不在转录里画卡（例如清单卡里每一项各自的活动行）。
+ * 这张键控描述符**只喂活动面板**、不在转录里画卡；`footer` 是正文后脚注，不计为执行过程。
  */
-export const DISPLAY_PLACEMENTS = ['activity'] as const;
+export const DISPLAY_PLACEMENTS = ['activity', 'footer'] as const;
 export type DisplayPlacement = (typeof DISPLAY_PLACEMENTS)[number];
 
 /**
