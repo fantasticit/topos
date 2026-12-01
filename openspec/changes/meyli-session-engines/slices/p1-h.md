@@ -65,7 +65,14 @@
 | ESLint `--max-warnings=0` 与 Prettier（全部改动文件）                                                                                                                           | 通过（新验收文件的排版由 `prettier --write` 调整过一次，内容未变）                                                                                                                                                                                                                          |
 | `sumi run check`                                                                                                                                                                | PASS（tier=delta），5 条 info 都是本分支已有的 control 变更                                                                                                                                                                                                                                 |
 
-## 6. 已知口子
+## 6. 合并 P3-D 后的补充
+
+- `bound-session.ts` 冲突按两套语义合并：卡停着时任务通知不把相位改回运行中（P3-D）；停止期间不报空闲、回合结束后补报（本切片）。
+- 新增 `packages/topos-plugin-external-agent/test/node/session-input/stop-while-asking.test.ts`：卡停着时按停止 → 卡被撤回 → 回合结束前不出空闲 → 结束后恰好一次空闲且不再被改回运行中。变异：去掉「停止期间不报空闲」得到相位序列 `idle → running`（卡收起把空闲改回运行中）而变红；去掉「卡停着不改相位」也变红。均已还原。
+- 上文 §5 记的三条验收红已修：`external-agent-control-wire` 期望表补上 P2-10 新增的真实 control `external-agent.engines.claude.quota`；`external-file-references` 不是产品回归——引用副本完整交付，只是引擎会话首轮经上下文包交付、引用在 `instruction` 字段里多转义一层，用例改为先解析上下文包取出本轮指令再取路径，仍核对副本内容与稳定性。
+- 合并后：插件整包 155 文件 / 859 通过（3 跳过）；契约 350 通过；验收会话、交接、文件库相关与边界门禁 81 文件 / 332 全过；插件类型检查通过；`sumi run check` PASS。
+
+## 7. 已知口子
 
 - **引擎会话的用量不入会话账本**（H4）：与改前相同，另立决定。
 - **崩溃恢复仍只补对话任务**：`presentation-recovery.ts` 的 `shouldRestore` 仍限对话投递（恢复会补思考发言帧，引擎会话不适用）。宿主在引擎会话执行中崩溃时，已落盘的过程帧还在，但未收尾的工具不会被补成终态、正文里的文件不会补入库。脚注纠正（`restoreFooters`）本来就对全部任务运行。
