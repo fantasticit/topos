@@ -27,7 +27,7 @@ it.each(['delete.bulk', 'path.outside'] as const)(
 
 it('执行方身份原样进帧；主循环发起的请求没有这一格', () => {
   const violation = { kind: 'network.egress' as const, host: 'localhost' };
-  const requester = { name: '示例执行方甲', product: 'seed-a', pluginId: '@fixture/a' };
+  const requester = { name: '示例执行方甲', product: 'seed-a', owner: '@fixture/a' };
 
   expect(permissionFrameRequest({ type: 'permission', violation, requester }).requester).toEqual(
     requester,

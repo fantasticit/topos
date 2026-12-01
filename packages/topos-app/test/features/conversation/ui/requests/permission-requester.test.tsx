@@ -32,7 +32,7 @@ function requestOf(overrides: Partial<PermissionRequest> = {}): PermissionReques
   } as PermissionRequest;
 }
 
-const REQUESTER = { name: '示例执行方甲', product: 'seed-a', pluginId: '@fixture/a' };
+const REQUESTER = { name: '示例执行方甲', product: 'seed-a', owner: '@fixture/a' };
 
 function card(request: PermissionRequest, onAction = vi.fn()) {
   return render(
@@ -52,8 +52,8 @@ describe('卡头请求方标记（R01）', () => {
     expect(mark!.getAttribute('data-request-requester')).toBe(REQUESTER.product);
     expect(mark!.querySelectorAll('[data-brand-icon]')).toHaveLength(1);
     expect(mark!.querySelector('[data-request-requester-name]')?.textContent).toBe(REQUESTER.name);
-    // 插件标识由宿主盖章，只进审计，不上屏。
-    expect(container.textContent).not.toContain(REQUESTER.pluginId);
+    // 所属标识由宿主盖章，只进审计，不上屏。
+    expect(container.textContent).not.toContain(REQUESTER.owner);
   });
 
   it('品牌图标查不到：只显示名称，不放占位图形', () => {

@@ -137,7 +137,7 @@ async function authorize(
     const requester = {
       name: request.requester.name,
       ...(request.requester.product === undefined ? {} : { product: request.requester.product }),
-      pluginId: plugin.id,
+      owner: plugin.id,
     };
     const gate = createApprovalGate({
       guard: () => violation,
@@ -152,7 +152,7 @@ async function authorize(
         workspaceId: session.workspaceId,
         session: context.log,
         unattended: options.unattended === true,
-        requester: { pluginId: plugin.id, name: requester.name },
+        requester: { owner: plugin.id, name: requester.name },
       }),
       revalidate: () => !signal.aborted && scope.stillOwned() && generationActive(host, plugin),
     });

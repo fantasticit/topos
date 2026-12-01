@@ -368,6 +368,8 @@ function geminiObservation(value: Record<string, unknown>, state: ToolState) {
     typeof value.tool_id === 'string' &&
     typeof value.tool_name === 'string'
   ) {
+    // command-tool-name: 非数据用法 — 把外部引擎自己的工具名归一到展示层规范名称；
+    // 实际 shell 由该引擎执行，不选择本机命令工具；类别判定在 `claudeKind`，已同时认两种拼法。
     const aliases: Record<string, string> = {
       run_shell_command: 'Bash',
       read_file: 'Read',

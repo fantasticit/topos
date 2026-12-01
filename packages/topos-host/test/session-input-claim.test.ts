@@ -365,7 +365,7 @@ describe('认领者申请越界权限穿过真实组合根', () => {
         await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(1));
         const [slot] = host.requests.list('s1');
         const card = slot!.request as PermissionRequest;
-        expect(card.requester?.pluginId).toBe(ONE.id);
+        expect(card.requester?.owner).toBe(ONE.id);
         expect(card.category).toBe('network');
 
         await expect(
@@ -379,7 +379,7 @@ describe('认领者申请越界权限穿过真实组合根', () => {
 
         await expect(reply).resolves.toMatchObject({ decision: 'allowed-once' });
         const audit = (await host.security.audit.query()).items;
-        expect(audit.map((event) => event.requester?.pluginId)).toEqual([ONE.id, ONE.id]);
+        expect(audit.map((event) => event.requester?.owner)).toEqual([ONE.id, ONE.id]);
       },
       { pluginContributions: registry, pluginCatalog: CATALOG },
     );

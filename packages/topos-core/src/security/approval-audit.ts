@@ -39,7 +39,7 @@ export interface ApprovalAuditOptions {
 function requesterOf(options: ApprovalAuditOptions): Pick<SecurityAuditEvent, 'requester'> {
   return options.requester === undefined
     ? {}
-    : { requester: { pluginId: options.requester.pluginId, name: options.requester.name } };
+    : { requester: { owner: options.requester.owner, name: options.requester.name } };
 }
 
 function auditDecision(outcome: ApprovalOutcome) {

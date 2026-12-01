@@ -111,7 +111,7 @@ describe('出卡与放行', () => {
   it('只出允许一次，请求方由端口盖章，放行后两本账与执行记录都在', async () => {
     await withHost(async (host) => {
       const mine = await prepared(host);
-      const spoofed = { ...requestOf().requester, pluginId: '@fixture/spoofed' };
+      const spoofed = { ...requestOf().requester, owner: '@fixture/spoofed' };
 
       const answer = mine.askPermission(SESSION, requestOf({ requester: spoofed }));
       const [slot] = await parked(host);
@@ -123,7 +123,7 @@ describe('出卡与放行', () => {
       expect(card.requester).toEqual({
         name: '示例执行方甲',
         product: 'seed-a',
-        pluginId: MINE.id,
+        owner: MINE.id,
       });
       expect(card.category).toBe('command');
       expect(card.violation).toMatchObject({ kind: 'command.exact', shell: SYSTEM_SHELL });
@@ -137,13 +137,11 @@ describe('出卡与放行', () => {
       await expect(reply.recordExecution({ ok: true, exitCode: 0 })).resolves.toBe('recorded');
       await expect(reply.recordExecution({ ok: true })).resolves.toBe('not-required');
       const audit = await auditOf(host);
-      expect(audit.map((event) => [event.type, event.decision, event.requester?.pluginId])).toEqual(
-        [
-          ['approval.requested', undefined, MINE.id],
-          ['approval.resolved', 'approved', MINE.id],
-          ['execution.resolved', undefined, MINE.id],
-        ],
-      );
+      expect(audit.map((event) => [event.type, event.decision, event.requester?.owner])).toEqual([
+        ['approval.requested', undefined, MINE.id],
+        ['approval.resolved', 'approved', MINE.id],
+        ['execution.resolved', undefined, MINE.id],
+      ]);
       expect(await sessionApprovals(host)).toEqual(['approval.requested', 'approval.resolved']);
       expect(host.requests.list('s1')).toEqual([]);
     });

@@ -29,7 +29,7 @@ const VIOLATION: BoundaryViolation = {
   cwd: '/ws',
   sandboxMode: 'workspace-write',
 };
-const REQUESTER = { name: '示例执行方甲', product: 'seed-a', pluginId: '@fixture/a' };
+const REQUESTER = { name: '示例执行方甲', product: 'seed-a', owner: '@fixture/a' };
 
 function subjectOf(overrides: Partial<ApprovalSubject> = {}): ApprovalSubject {
   return {
@@ -78,7 +78,7 @@ function recordingAudit() {
     session: { sessionId: 's', append: vi.fn().mockResolvedValue([]) } as unknown as SessionLog,
     workspaceId: 'w',
     ids: () => `audit-${(id += 1)}`,
-    requester: { pluginId: REQUESTER.pluginId, name: REQUESTER.name },
+    requester: { owner: REQUESTER.owner, name: REQUESTER.name },
   });
   return { audit, events };
 }
@@ -171,8 +171,8 @@ describe('userOnce：放行只能由人当场点', () => {
     expect(outcome).toMatchObject({ decision: 'rejected', decisionSource: 'mode-policy' });
     expect(permission).not.toHaveBeenCalled();
     expect(events.map((event) => [event.type, event.decision, event.requester])).toEqual([
-      ['approval.requested', undefined, { pluginId: REQUESTER.pluginId, name: REQUESTER.name }],
-      ['approval.resolved', 'denied', { pluginId: REQUESTER.pluginId, name: REQUESTER.name }],
+      ['approval.requested', undefined, { owner: REQUESTER.owner, name: REQUESTER.name }],
+      ['approval.resolved', 'denied', { owner: REQUESTER.owner, name: REQUESTER.name }],
     ]);
   });
 

@@ -54,7 +54,7 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   展示身份。旧端忽略新字段，会话头回到原有身份、任务列表回到通用标签。
  * - **8**：会话展示可附引擎绑定事实 `engineBinding`（下一句交给哪个插件的哪个引擎）；输入框草稿答复
  *   多一格 `engine`（只答给该引擎的拥有者）。旧端忽略新字段，按普通持有会话处理。
- * - **9**：`PermissionRequest` 增加可选执行方身份 `requester`（显示名、品牌种子、宿主盖章的插件标识），
+ * - **9**：`PermissionRequest` 增加可选执行方身份 `requester`（显示名、品牌种子、宿主盖章的所属标识 `owner`），
  *   与可选动作类别 `category`（界面据它取卡片标题），`SecurityAuditEvent` 增加可选 `requester`；
  *   老端忽略即按主循环发起的审批呈现（标题取 `toolName`）。
  * - **10**：宿主控制面新增 `session.engines.quota`，答复来源额度快照（来源、窗口、剩余、重置、采集时点、

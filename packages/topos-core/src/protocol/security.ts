@@ -91,8 +91,8 @@ export interface SecurityAuditEvent {
     readonly exitCode?: number | null | undefined;
   };
   readonly chain?: readonly string[] | undefined;
-  /** 审批由插件执行方发起时的请求方；`pluginId` 由宿主按端口身份盖章。主循环发起的没有这一格。 */
-  readonly requester?: { readonly pluginId: string; readonly name: string } | undefined;
+  /** 审批由插件执行方发起时的请求方；`owner` 由宿主按端口身份盖章（与工具的 `owner` 同义）。主循环发起的没有这一格。 */
+  readonly requester?: { readonly owner: string; readonly name: string } | undefined;
 }
 
 export interface SecurityAuditQuery {

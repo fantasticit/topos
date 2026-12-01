@@ -56,7 +56,7 @@ const request: PermissionRequest = {
         requester: {
           name,
           product: query.has('icon') ? 'seed-a' : 'seed-missing',
-          pluginId: '@fixture/a',
+          owner: '@fixture/a',
         },
       }),
 };
