@@ -192,8 +192,8 @@ export function ComposerPlus(props: {
             )}
           </div>
           {pane === 'summon-expert' || pane === 'summon-group' ? (
-            <div className={cx(menu.panel, styles.submenu)}>
-              <div className={styles.agentGroups}>
+            <div className={cx(menu.panel, styles.submenu)} data-plus-summon-panel="true">
+              <div className={styles.agentGroups} data-plus-summon-groups="true">
                 {(['summon-expert', 'summon-group'] as const)
                   .filter((group) => cardsOf(group).length > 0)
                   .map((group) => (
