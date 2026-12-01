@@ -118,8 +118,5 @@ export function TaskSettingsDirectory(props: TaskDirectoryProps) {
 }
 
 function taskActionOf(key: string): string {
-  if (key === 'task-import') {
-    return '导入…';
-  }
-  return key === 'task-island' ? '打开' : '查看';
+  return key === 'task-import' ? '导入…' : '查看';
 }

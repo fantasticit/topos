@@ -8,3 +8,5 @@ export { createSystemPort, type SystemPort } from './data/system-port.js';
 export { ProfileCenter } from '@/features/diagnostics/ui/ProfileCenter.js';
 export { type ReplaySessionRef } from '@/features/diagnostics/ui/ReplayCenter.js';
 export { ReplayRunCard } from '@/features/diagnostics/ui/ReplayRunCard.js';
+export { OnlineUpdateNotice } from './ui/OnlineUpdateNotice.js';
+export { AutomaticUpdateScheduler } from './ui/AutomaticUpdateScheduler.js';

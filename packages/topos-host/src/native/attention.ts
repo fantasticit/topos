@@ -1,7 +1,4 @@
-import { randomUUID } from 'node:crypto';
 import type { ToposHost } from '../host.js';
-import type { PendingRequest } from '../request-hub.js';
-import { nativeError } from './window-registry.js';
 
 export interface AttentionEvent {
   eventId: string;
@@ -10,20 +7,15 @@ export interface AttentionEvent {
 }
 export interface AttentionPresentation {
   foreground: boolean;
-  statusVisible: boolean;
   notifications: boolean;
-  privacy: boolean;
 }
-/** 所有提醒出口共享一次声音记录；状态可见由原生呈现回执决定。 */
+/** 所有提醒出口共享一次声音记录。 */
 export class AttentionRouter {
   private readonly heard = new Map<string, number>();
   route(event: AttentionEvent, presentation: AttentionPresentation) {
     let outlet = 'inbox';
     if (presentation.notifications) {
       outlet = 'system';
-    }
-    if (presentation.statusVisible && !presentation.privacy) {
-      outlet = 'status';
     }
     if (presentation.foreground) {
       outlet = 'inline';
@@ -48,98 +40,8 @@ export class AttentionRouter {
     return { outlet, sound };
   }
 }
-interface RequestTicket {
-  owner: object;
-  workspaceId: string;
-  sessionId: string;
-  runId: string | undefined;
-  pending: PendingRequest;
-  expiresAt: number;
-}
 export class NativeAttention {
   readonly router = new AttentionRouter();
-  private readonly tickets = new Map<string, RequestTicket>();
-  constructor(private readonly host: ToposHost) {}
-  read(owner: object, workspaceId: string, sessionId: string) {
-    const session = this.host.sessions.get(sessionId);
-    if (session?.workspaceId !== workspaceId) {
-      return nativeError('TASK_UNAVAILABLE', '任务已不可用。请从任务列表重新打开。');
-    }
-    const pending = this.host.requests.list(sessionId);
-    for (const [key, ticket] of this.tickets) {
-      if (ticket.expiresAt <= Date.now()) {
-        this.tickets.delete(key);
-      }
-    }
-    const privacyCovered = covered(this.host);
-    return pending.map((entry) => {
-      const token = randomUUID();
-      const request = entry.request;
-      // 仅完整的单次低风险通用权限请求可在浮窗处理，其他请求回原任务。
-      const actionable =
-        !privacyCovered &&
-        pending.length === 1 &&
-        request.type === 'permission' &&
-        request.command !== undefined &&
-        request.command.length <= 16_384 &&
-        request.effect === 'read' &&
-        request.approvalMode !== 'strict';
-      if (actionable) {
-        this.tickets.set(token, {
-          owner,
-          workspaceId,
-          sessionId,
-          runId: session.run?.runId,
-          pending: entry,
-          expiresAt: Date.now() + 30_000,
-        });
-      }
-      while (this.tickets.size > 256) {
-        this.tickets.delete(this.tickets.keys().next().value!);
-      }
-      return {
-        requestId: entry.id,
-        requestRevision: token,
-        actionable,
-        detail: request.type === 'permission' && !privacyCovered ? (request.command ?? null) : null,
-        actions: actionable && !privacyCovered ? ['allowed-once', 'rejected'] : [],
-      };
-    });
-  }
-  answer(owner: object, token: string, decision: string) {
-    if (decision !== 'allowed-once' && decision !== 'rejected') {
-      return nativeError('INVALID_PARAMS', '该请求操作不受支持。请返回原任务处理。');
-    }
-    const ticket = this.tickets.get(token);
-    if (
-      ticket === undefined ||
-      ticket.owner !== owner ||
-      ticket.expiresAt <= Date.now() ||
-      covered(this.host)
-    ) {
-      return nativeError(
-        'REQUEST_TICKET_EXPIRED',
-        '请求已过期或当前内容不可见。请返回任务重新查看。',
-      );
-    }
-    const session = this.host.sessions.get(ticket.sessionId);
-    const pending = this.host.requests.get(ticket.pending.id);
-    if (
-      session?.workspaceId !== ticket.workspaceId ||
-      session.run?.runId !== ticket.runId ||
-      pending?.request !== ticket.pending.request
-    ) {
-      this.tickets.delete(token);
-      return { accepted: false };
-    }
-    this.tickets.delete(token);
-    return {
-      accepted: this.host.answerRequest(ticket.sessionId, pending.id, {
-        type: 'permission',
-        decision,
-      }),
-    };
-  }
 }
 import { handleDesktopPrivacy } from '../desktop-privacy-rpc.js';
 function covered(host: ToposHost) {
@@ -150,7 +52,7 @@ const controllers = new WeakMap<ToposHost, NativeAttention>();
 export function nativeAttentionOf(host: ToposHost) {
   let controller = controllers.get(host);
   if (controller === undefined) {
-    controller = new NativeAttention(host);
+    controller = new NativeAttention();
     controllers.set(host, controller);
   }
   return controller;
@@ -187,12 +89,7 @@ export async function claimDesktopNotification(
   const eventId = `${nativeLifecycleOf(host).epoch}:${sessionId}`;
   const result = nativeAttentionOf(host).router.route(
     { eventId, revision, kind },
-    {
-      foreground,
-      statusVisible: false,
-      notifications: enabled,
-      privacy: covered(host),
-    },
+    { foreground, notifications: enabled },
   );
   let events = delivered.get(host);
   if (events === undefined) {

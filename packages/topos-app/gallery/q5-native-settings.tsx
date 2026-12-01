@@ -162,40 +162,6 @@ export function NotificationSettings(props: NativePreviewProps) {
           <Switch aria-label="切回时防误触" defaultChecked />
         </SettingsRow>
       </SettingsGroup>
-      <Alert
-        type="info"
-        showIcon
-        title="浮窗成功显示同一事项后，可减少重复通知；错误仍保留系统提醒出口。"
-      />
-    </>
-  );
-}
-export function TaskWindowSettings(props: NativePreviewProps) {
-  return (
-    <>
-      <SettingsGroup title="显示">
-        <SettingsRow title="显示任务状态浮窗" description="集中查看运行、待确认与完成状态。">
-          <Switch aria-label="显示任务状态浮窗" defaultChecked />
-        </SettingsRow>
-        <SettingsRow title="位置">
-          <Select
-            aria-label="浮窗位置"
-            defaultValue="top"
-            options={[
-              { value: 'top', label: '屏幕顶部' },
-              { value: 'bottom-right', label: '右下角' },
-            ]}
-          />
-        </SettingsRow>
-        <SettingsRow title="显示器">
-          <Select
-            aria-label="浮窗显示器"
-            defaultValue="main"
-            options={[{ value: 'main', label: '主显示器' }]}
-          />
-        </SettingsRow>
-      </SettingsGroup>
-      <PreviewStatus {...props} />
     </>
   );
 }

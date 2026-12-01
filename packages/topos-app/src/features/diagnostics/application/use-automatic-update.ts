@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
+import { useEffect } from 'react';
 import { useOnlineUpdate } from './use-online-update.js';
 import { scheduleAutomaticUpdates } from './automatic-update.js';
 
-export function useAutomaticUpdate() {
-  const [adapter] = useState(desktopUpdateAdapter);
+/** 更新桥接由界面层经原生适配器取得后注入；应用层不直接接触平台。 */
+export function useAutomaticUpdate(
+  adapter: ((action: string, enabled?: boolean) => Promise<unknown>) | undefined,
+) {
   const update = useOnlineUpdate(true, adapter);
   const enabled = update.state.automatic !== false && update.state.automaticSupported === true;
   useEffect(() => {
@@ -14,10 +15,4 @@ export function useAutomaticUpdate() {
     return scheduleAutomaticUpdates(adapter);
   }, [adapter, enabled]);
   return update;
-}
-
-/** 与窗口组合一起常驻，侧栏收起或设置页打开不重置检查时钟。 */
-export function AutomaticUpdateScheduler() {
-  useAutomaticUpdate();
-  return null;
 }

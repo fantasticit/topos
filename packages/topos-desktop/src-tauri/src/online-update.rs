@@ -338,14 +338,14 @@ async fn automatic_check(app: &AppHandle) -> Result<(), String> {
   let mut cancelled = std::pin::pin!(service.cancel_automatic.notified());
   cancelled.as_mut().enable();
   if !service.automatic.load(Ordering::SeqCst) || !automatic_supported(app) { return Ok(()); }
-  let work = std::pin::pin!(async {
+  let automatic_run = std::pin::pin!(async {
     check(app).await?;
     if automatic_download(service.automatic.load(Ordering::SeqCst), &snapshot(app)) {
       download(app).await?;
     }
     Ok(())
   });
-  match futures_util::future::select(work, cancelled).await {
+  match futures_util::future::select(automatic_run, cancelled).await {
     futures_util::future::Either::Left((result, _)) => result,
     futures_util::future::Either::Right(_) => {
       // 只取消自动网络操作；不丢弃已验证的待安装字节。

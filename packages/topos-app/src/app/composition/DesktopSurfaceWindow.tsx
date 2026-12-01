@@ -6,20 +6,22 @@ import { fileDialogInvoke } from '@/platform/desktop/native-invoke.js';
 import { ConfigProvider } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { TaskRuntimeProvider, useTaskRuntime } from '@/features/conversation/index.js';
-import { TaskIslandProvider, TaskIslandWindowContents } from '@/features/conversation/index.js';
 import { useDesktopPrivacy } from '@/features/preferences/application/index.js';
 import { pullAppearance, adoptAppearance } from '@/features/preferences/data/index.js';
 import { openHostBridge, type HostBridge } from '@/platform/host/host-bridge.js';
 import { discoverHostEndpoint } from '@/platform/host/host-endpoint.js';
 import { watchHostBridge } from '@/platform/host/host-watch.js';
-import { openTaskWindow } from '@/platform/desktop/status-window.js';
+import { openTaskWindow } from '@/platform/desktop/open-task-window.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { initialState, reduceApp } from './app-state.js';
 import { useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { PrivacyScreen } from '@/features/preferences/index.js';
 
-/** 独立组合入口不启动完整工作台，不写外观，也不把主窗口草稿视为空闲。 */
-export function TaskStatusWindow({
+/**
+ * 菜单栏摘要窗与内容窗的独立组合入口：不启动完整工作台，不写外观，
+ * 也不把主窗口草稿视为空闲。
+ */
+export function DesktopSurfaceWindow({
   summary = false,
   content = false,
 }: {
@@ -138,11 +140,6 @@ export function TaskStatusWindow({
               <ProcessMonitor call={call} visible detached />
             ) : null}
             {summary ? <MenuSummary call={call} onOpen={open} /> : null}
-            {!summary && !content ? (
-              <TaskIslandProvider onReconnect={reconnect}>
-                <TaskIslandWindowContents />
-              </TaskIslandProvider>
-            ) : null}
           </TaskRuntimeProvider>
         </div>
       </div>

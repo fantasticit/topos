@@ -1,4 +1,4 @@
-import { AutomaticUpdateScheduler } from '@/features/diagnostics/application/use-automatic-update.js';
+import { AutomaticUpdateScheduler } from '@/features/diagnostics/index.js';
 import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
 import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';

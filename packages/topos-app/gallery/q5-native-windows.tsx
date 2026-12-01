@@ -9,7 +9,6 @@ import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import {
   Alert,
   Button,
-  Descriptions,
   Divider,
   Input,
   List,
@@ -85,70 +84,6 @@ export function MenuSummary(props: NativePreviewProps) {
         </Button>
       </Space>
     </div>
-  );
-}
-export function TaskWindow(props: NativePreviewProps) {
-  const [decision, setDecision] = useState('');
-  const [collapsed, setCollapsed] = useState(false);
-  const [opened, setOpened] = useState(false);
-  return (
-    <section className={styles.taskWindow ?? ''} aria-label="任务状态浮窗">
-      <header>
-        <strong>任务状态</strong>
-        <Button type="text" size="small" onClick={() => setCollapsed((value) => !value)}>
-          {collapsed ? '展开' : '收起'}
-        </Button>
-      </header>
-      {!collapsed && props.state !== 'ready' ? <PreviewStatus {...props} /> : null}
-      {!collapsed && props.state === 'ready' ? (
-        <>
-          <List
-            size="small"
-            dataSource={[
-              { title: '梳理接口变更', phase: '运行中' },
-              { title: '检查构建日志', phase: '需要确认' },
-            ]}
-            renderItem={(item) => (
-              <List.Item>
-                <div>
-                  <strong>{item.title}</strong>
-                  <div className={styles.secondary ?? ''}>{item.phase}</div>
-                </div>
-                <Button size="small" type="text" onClick={() => setOpened(true)}>
-                  查看
-                </Button>
-              </List.Item>
-            )}
-          />
-          {opened ? (
-            <Alert type="info" title="原任务已在主窗口中显示，请在主窗口继续处理。" />
-          ) : null}
-          <Divider />
-          <Typography.Text strong>允许读取变更记录？</Typography.Text>
-          <p className={styles.secondary ?? ''}>仅本次读取，不修改文件。</p>
-          <Descriptions
-            size="small"
-            column={1}
-            items={[
-              { key: 'task', label: '任务', children: '检查构建日志' },
-              { key: 'scope', label: '工作区', children: '本机工作区' },
-            ]}
-          />
-          <pre className={styles.command ?? ''}>cat CHANGELOG.md</pre>
-          {decision ? (
-            <Alert title={decision} type="info" />
-          ) : (
-            <Space className={styles.actions ?? ''}>
-              <Button onClick={() => setDecision('已拒绝本次读取')}>拒绝</Button>
-              <Button type="primary" onClick={() => setDecision('已允许本次读取')}>
-                允许一次
-              </Button>
-            </Space>
-          )}
-          <p className={styles.secondary ?? ''}>其他请求请返回原任务处理。</p>
-        </>
-      ) : null}
-    </section>
   );
 }
 const processes = [

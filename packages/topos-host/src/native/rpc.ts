@@ -70,18 +70,6 @@ export const NATIVE_METHODS: Readonly<Record<string, Method>> = {
       requiredString(p, 'phase'),
       p.foreground === true,
     ),
-  'desktop.attention.read': (host, p, signal) =>
-    nativeAttentionOf(host).read(
-      signal ?? host,
-      requiredString(p, 'workspaceId'),
-      requiredString(p, 'sessionId'),
-    ),
-  'desktop.attention.answer': (host, p, signal) =>
-    nativeAttentionOf(host).answer(
-      signal ?? host,
-      requiredString(p, 'requestRevision'),
-      requiredString(p, 'decision'),
-    ),
   'desktop.notifications.route': (host, p) => {
     const kind = requiredString(p, 'kind');
     if (kind !== 'attention' && kind !== 'completed' && kind !== 'error') {
@@ -89,12 +77,7 @@ export const NATIVE_METHODS: Readonly<Record<string, Method>> = {
     }
     return nativeAttentionOf(host).router.route(
       { eventId: requiredString(p, 'eventId'), revision: revisionOf(p.revision), kind },
-      {
-        foreground: p.foreground === true,
-        statusVisible: p.statusVisible === true,
-        notifications: p.notifications === true,
-        privacy: p.privacy === true,
-      },
+      { foreground: p.foreground === true, notifications: p.notifications === true },
     );
   },
   'desktop.resources.read': readExecutionResources,

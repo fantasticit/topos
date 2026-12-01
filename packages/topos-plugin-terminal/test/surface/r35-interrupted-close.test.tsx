@@ -71,3 +71,45 @@ it('R35 活终端关闭后再次列举不应恢复已关闭实例', async () => 
     await f.dispose();
   }
 });
+
+// 宿主切换任务时只改变面板的 sessionId；插件侧须保证切走不关闭、切回可恢复。
+// 导航守卫与任务切换本身由应用包的 r35-running-navigation 用例在真实 App 中看护。
+it('R35 已中断终端随任务切换隐藏且不被关闭，切回后恢复', async () => {
+  const f = await r35ControlFixture();
+  const calls: string[] = [];
+  let loaded = 0;
+  const client = {
+    callControl: async (method: string, params: Record<string, unknown> = {}) => {
+      calls.push(method);
+      return f.restarted.handle(f.context, method, params);
+    },
+    // 面板在列举结果落入状态后才上报活跃度，借它判定一次加载已经完成。
+    report: async () => {
+      loaded++;
+    },
+  } as unknown as PluginSurfaceClient;
+  const pane = (sessionId: string) => (
+    <TerminalPane client={client} workspaceId="w" workspaceName="工作区" sessionId={sessionId} />
+  );
+  try {
+    expect(await f.restarted.handle(f.context, 'terminal.list', {})).toMatchObject([
+      { state: 'interrupted' },
+    ]);
+    const view = render(pane('a'));
+    await view.findByRole('tab');
+    const loadedBefore = loaded;
+    view.rerender(pane('b'));
+    // 先等 b 的列举真正落入状态，再断言无标签，避免把加载中的空态误当结果。
+    await waitFor(() => expect(loaded).toBeGreaterThan(loadedBefore));
+    expect(view.queryAllByRole('tab')).toHaveLength(0);
+    view.rerender(pane('a'));
+    await view.findByRole('tab');
+    expect(calls).not.toContain('terminal.close');
+    expect(await f.restarted.handle(f.context, 'terminal.list', {})).toMatchObject([
+      { state: 'interrupted' },
+    ]);
+  } finally {
+    cleanup();
+    await f.dispose();
+  }
+});
