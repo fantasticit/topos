@@ -66,7 +66,7 @@ describe('本机头像数据契约', () => {
 it('内置身份与预设共用无装饰资源，自定义头像保持原字节', async () => {
   const { avatarImage } = await import('@/avatar-image.js');
   const { avatarOf } = await import('@/session-identity.js');
-  const bytes = readFileSync(new URL('../assets/meyli-face.png', import.meta.url));
+  const bytes = readFileSync(new URL('../assets/meyli-session.png', import.meta.url));
   const src = `data:image/png;base64,${bytes.toString('base64')}`;
   expect(avatarImage('preset:meyli')).toBe(src);
   expect(avatarOf({ builtin: true } as Companion)).toBe(src);
@@ -75,4 +75,14 @@ it('内置身份与预设共用无装饰资源，自定义头像保持原字节'
   );
   expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(24 * 3);
   expect(bytes.readUInt32BE(20)).toBeGreaterThanOrEqual(24 * 3);
+});
+
+it('内置身份与预设头像同时满足公开会话身份和上传契约', async () => {
+  const { sessionIdentityOf } = await import('@topos/plugin-contract');
+  const { avatarImage } = await import('@/avatar-image.js');
+  const { identityOf } = await import('@/session-identity.js');
+  const identity = identityOf({ builtin: true, id: 'default', name: '梅莉' } as Companion);
+  expect(sessionIdentityOf(identity)).toBeDefined();
+  const image = avatarImage('preset:meyli');
+  expect(imageParam({ avatar: image })).toBe(image);
 });

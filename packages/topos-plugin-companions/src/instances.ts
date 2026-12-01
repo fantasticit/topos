@@ -87,12 +87,10 @@ async function initializeMain(env: CompanionContext, one: Companion) {
   if (env.context.agent?.initializeSession) {
     const profile = await env.context.userProfile?.read();
     const primary = one.id === primaryCompanionId(await env.store.read());
-    const greeting = primary
-      ? undefined
-      : one.greeting?.replace(
-          '{称呼}',
-          profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
-        );
+    const greeting = one.greeting?.replace(
+      '{称呼}',
+      profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
+    );
     await env.context.agent.initializeSession(one.canonicalSessionId, env.workspaceId, {
       presentation: {
         title: primary ? '梅莉' : one.name,
