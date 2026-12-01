@@ -36,7 +36,7 @@ import distributionBrandText from '../../../../../distribution/topos-brand.json?
  * 当成事实讲。今天的选择是各留一份、各有用例。
  */
 export const BRAND_NAME = '梅莉';
-export const BRAND_TAGLINE = '你拍板，梅莉把事办完再交账。';
+export const BRAND_TAGLINE = '和你一起，把事情做好。';
 
 /** 仓库地址由发行声明提供，平台不维护品牌外链字面量。 */
 export const BRAND_REPOSITORY_URL = (

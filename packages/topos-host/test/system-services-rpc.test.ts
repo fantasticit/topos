@@ -63,6 +63,17 @@ it('真实控制面连通历史用量、诊断、关于，拒绝请求指定身�
     ]) {
       expect(await call(method)).toHaveProperty('error');
     }
+    for (const method of [
+      'briefing.read',
+      'briefing.generate',
+      'briefing.cancel',
+      'briefing.acknowledge',
+      'briefing.snapshot',
+    ]) {
+      expect(
+        await call(method, { workspaceId: 'w1', requestId: 'retired', revision: 'old' }),
+      ).toMatchObject({ error: { code: -32601 } });
+    }
     expect(await call('usage.query', { userId: 'other' })).toHaveProperty('error');
     expect(await call('local-update.inspect', { source: '/private/secret' })).toHaveProperty(
       'error',

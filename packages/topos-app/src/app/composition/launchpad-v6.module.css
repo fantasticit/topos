@@ -22,53 +22,7 @@
 :global([data-scheme='dark']) .wordmark .dark {
   display: block;
 }
-.briefing {
-  margin-top: 24px;
-  min-width: 0;
-}
-.briefingHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.briefingHeader h1 {
-  margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: 640;
-}
-.note {
+.greeting {
+  margin: 12px 0 0;
   color: var(--text-readable-secondary);
-  font-size: var(--fs-xs);
-  line-height: 1.6;
-}
-.briefingList {
-  list-style: none;
-  padding: 0;
-  margin: 16px 0;
-}
-.briefingList li {
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 12px 0;
-  overflow-wrap: anywhere;
-}
-.briefingList li > span {
-  color: var(--text-readable-secondary);
-  font-size: var(--fs-xs);
-}
-.briefingList li > p {
-  margin: 4px 0 0;
-  line-height: 1.6;
-}
-.briefingList :global(.ant-btn) {
-  white-space: normal;
-  height: auto;
-  min-height: 36px;
-  max-width: 100%;
-  text-align: left;
-}
-.onboarding {
-  display: grid;
-  gap: 12px;
 }

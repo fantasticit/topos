@@ -20,32 +20,6 @@ const query = new URLSearchParams(location.search);
 const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 document.documentElement.dataset.colorScheme = scheme;
-const mode = query.get('mode') ?? 'ready';
-const facts = ['decision', 'failed', 'working', 'delivered'].map((kind, i) => ({
-  kind,
-  workspaceId: 'w1',
-  sessionId: `s${i}`,
-  ref: `r${i}`,
-  title: `验证任务 ${i + 1} ${'长标题用于验证窄窗换行与来源入口 '.repeat(3)}`,
-  seq: i + 1,
-  at: 1,
-}));
-const source = {
-  workspaceId: 'w1',
-  revision: 'one',
-  items: mode === 'empty' ? [] : facts,
-  modelReady: mode !== 'model',
-  previous: null,
-  issues: [],
-  total: 4,
-  scanned: 4,
-  truncated: false,
-};
-const result = {
-  ...source,
-  generatedAt: 1,
-  items: facts.map((one) => ({ ...one, text: '根据本机记录生成的简报内容；来源可打开核对。' })),
-};
 function Fixture() {
   const [draft, setDraft] = useState('');
   const [opened, setOpened] = useState('');
@@ -53,25 +27,7 @@ function Fixture() {
   const bridge = useMemo(
     () =>
       ({
-        call: async (method: string) => {
-          if (method === 'briefing.read') {
-            return source;
-          }
-          if (method === 'briefing.generate') {
-            // 仅用于验证刷新保留草稿的断言，产品代码不接收该开关。
-            if (query.get('mutation') === 'draft') {
-              setDraft('');
-            }
-            if (mode === 'failed') {
-              throw new Error('模型连接中断，请检查主模型后重试。');
-            }
-            if (mode === 'loading') {
-              return new Promise(() => undefined);
-            }
-            return result;
-          }
-          return {};
-        },
+        call: async () => ({}),
         subscribe: () => () => undefined,
       }) as unknown as HostBridge,
     [],
@@ -148,7 +104,7 @@ function Fixture() {
             select={async () => undefined}
             prefill={() => undefined}
             configureModel={() => setSettings(true)}
-            modelReady={mode !== 'model'}
+            modelReady
           >
             <div style={{ maxWidth: 920, margin: '0 auto' }}>
               <Launchpad />
@@ -160,7 +116,6 @@ function Fixture() {
                 style={{
                   width: '100%',
                   minHeight: 140,
-                  transform: query.get('mutation') === 'overlap' ? 'translateY(-48px)' : undefined,
                 }}
               />
             </div>

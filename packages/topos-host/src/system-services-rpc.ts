@@ -1,10 +1,3 @@
-import {
-  briefingSnapshot,
-  generateBriefing,
-  readBriefing,
-  cancelBriefing,
-  acknowledgeBriefing,
-} from './briefing.js';
 import { releaseUpdateCall } from './updates/service.js';
 import type { ToposHost } from './host.js';
 import { requiredString } from './json-rpc.js';
@@ -41,29 +34,6 @@ function checked(params: Record<string, unknown>, allowed: readonly string[]) {
   return params;
 }
 export const SYSTEM_SERVICE_METHODS: Readonly<Record<string, Method>> = {
-  'briefing.read': (host, params, signal) =>
-    readBriefing(host, requiredString(checked(params, ['workspaceId']), 'workspaceId'), signal),
-  'briefing.generate': (host, params, signal) =>
-    generateBriefing(
-      host,
-      requiredString(checked(params, ['workspaceId', 'requestId']), 'workspaceId'),
-      requiredString(params, 'requestId'),
-      signal,
-    ),
-  'briefing.cancel': (host, params) =>
-    cancelBriefing(
-      host,
-      requiredString(checked(params, ['workspaceId', 'requestId']), 'workspaceId'),
-      requiredString(params, 'requestId'),
-    ),
-  'briefing.acknowledge': (host, params) =>
-    acknowledgeBriefing(
-      host,
-      requiredString(checked(params, ['workspaceId', 'revision']), 'workspaceId'),
-      requiredString(params, 'revision'),
-    ),
-  'briefing.snapshot': (host, params, signal) =>
-    briefingSnapshot(host, requiredString(checked(params, ['workspaceId']), 'workspaceId'), signal),
   'diagnostics.export-preview': (host, params, signal) => {
     checked(params, ['snapshotId', 'sha256']);
     return diagnosticExportPreview(

@@ -60,7 +60,7 @@ export async function ensureDefaultRole(env: CompanionContext) {
         profile: {
           id: DEFINITION_ID,
           displayName: '梅莉',
-          description: '本机 AI 负责人',
+          description: '长期工作伙伴',
           instructions: DEFAULT_INSTRUCTIONS,
           expert: DEFINITION_ID,
           tools: [],
