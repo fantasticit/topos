@@ -1,0 +1,7 @@
+{"event":"synthetic-self-check","ms":0}
+{"event":"spawn","ms":1,"pid":67658,"command":{"redacted":true,"length":49,"firstMarker":false,"secondMarker":false},"args":[{"redacted":true,"length":87,"firstMarker":false,"secondMarker":false}]}
+{"event":"first-before-exit","ms":25,"channel":{"redacted":true,"length":14,"firstMarker":false,"secondMarker":false},"helperFinished":false}
+{"event":"stderr","ms":26,"text":{"redacted":true,"length":16,"firstMarker":true,"secondMarker":false}}
+{"event":"stderr","ms":76,"text":{"redacted":true,"length":17,"firstMarker":false,"secondMarker":true}}
+{"event":"process-exit","ms":78,"pid":67658,"code":0,"signal":null}
+{"event":"cleanup","ms":330,"groups":1,"workspaceRemoved":true}

@@ -1,0 +1,2 @@
+{"schemaVersion":2,"event":"request-hub-contract","ms":21,"data":{"count":7,"duplicate":false,"late":false}}
+{"schemaVersion":2,"event":"cleanup","ms":273,"data":{"groups":0,"workspaceRemoved":true}}

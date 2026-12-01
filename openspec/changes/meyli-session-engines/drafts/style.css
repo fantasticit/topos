@@ -1,0 +1,49 @@
+/* 只给设计标注与真正新增元素设样式；现有壳、正文、审批和 composer 不重画。 */
+html, body, #root { height: 100%; }
+.draft-runtime { height: calc(100dvh - 44px); }
+.draft-caption { height: 44px; padding: 8px 16px; font: 12px/1.4 var(--font); color: var(--text-readable-secondary); background: hsl(var(--background)); border-bottom: 1px solid hsl(var(--border)); }
+[data-draft-change] { outline: 1px dashed hsl(var(--tone-amber)); outline-offset: -1px; }
+.draft-engine-icon { width: 16px; height: 16px; object-fit: contain; vertical-align: middle; }
+.draft-engine-badge { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 11px; color: var(--text-readable-secondary); }
+.draft-selected-engine { display: inline-flex; align-items: center; order: -1; }
+[data-composer-model] [data-draft-replaced] { display: none; }
+.draft-source-quota { display: inline-flex; flex-direction: column; gap: 0; margin-left: auto; font-size: 11px; min-width: 100px; }
+.draft-quota-bar { margin: 0; line-height: 1; }
+.draft-quota-summary { display: flex; justify-content: flex-end; }
+.draft-quota-summary[hidden] { display: none; }
+.draft-quota-summary button { font-size: 12px; }
+.draft-quota-detail { width: min(280px, calc(100vw - 72px)); }
+.draft-quota-detail p { margin: 8px 0; }
+.draft-failure { width: min(var(--conversation-max-width), 100%); margin: 0 auto 10px; }
+.draft-failure-actions { margin-top: 4px; }
+/* 菜单仍由真实 ComposerPermission 挂载；四档作为一组比较，只读文字沿用。 */
+[data-permission-menu].draft-permission-menu {
+  box-sizing: border-box;
+  left: var(--draft-permission-left, 0px);
+  width: min(280px, calc(100vw - 32px));
+  max-height: min(440px, var(--draft-permission-height, 50dvh));
+  overflow: auto;
+}
+.draft-permission-menu > .draft-permission-options {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  gap: 6px;
+}
+.draft-permission-menu [data-draft-permission-row] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  text-align: start;
+}
+.draft-permission-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; white-space: normal; }
+.draft-auto-note { font-size: 12px; line-height: 1.5; color: var(--text-readable-secondary); white-space: normal; }
+.draft-permission-menu > .draft-permission-note { order: 1; border-top: 1px solid hsl(var(--border)); margin-top: 10px; padding: 10px 2px 0; }
+.draft-permission-menu > [data-sandbox-confirm] { order: 2; margin-top: 10px; }
+
+@media (max-width: 580px) {
+  .draft-caption { font-size: 10px; }
+  .draft-engine-badge { font-size: 10px; }
+}
