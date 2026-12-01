@@ -36,7 +36,8 @@ function codexSandbox(access: ExternalAccess | undefined): string {
 
 /**
  * 越界询问档经宿主审批卡（P3-C）：要有申请端口（只有本插件认领的引擎会话有）、不是摘要轮次、
- * 且是 `workspace-write` 的非自动档。自动档的询问由 P3-E 接；完全放行与只读档不在此列。
+ * 且是 `workspace-write` 的非自动档。自动档是否会有请求交给人待 12-03 实测（`slices/p3-e.md` §3），
+ * 此前不接宿主卡；完全放行与只读档不在此列。
  */
 export function codexAsksHost(turn: ProviderTurn): boolean {
   return (
@@ -57,7 +58,7 @@ export function codexAsksHost(turn: ProviderTurn): boolean {
  * - 「自动」档交给 Codex 自带的审查器：`approvalsReviewer: auto_review` 只审「审批请求」，而
  *   `never` 下根本不会产生审批请求（schema `ApprovalsReviewer` 的说明），所以这一档必须配
  *   `on-request`——与录制 `codex-auto-1796131969181.jsonl` 实测被接受的组合逐项一致。审查器判为
- *   仍需人确认的请求到达本插件时回拒绝（P3-E 再接宿主卡）。
+ *   仍需人确认的请求到达本插件时回拒绝（是否接宿主卡待 12-03 实测，`slices/p3-e.md` §3）。
  *
  * 枚举出处：`v2/ThreadStartParams.json` `AskForApproval`:16（`untrusted|on-request|never`）、
  * `ApprovalsReviewer`:10（`user|auto_review|guardian_subagent`），字段 `approvalPolicy`:236、

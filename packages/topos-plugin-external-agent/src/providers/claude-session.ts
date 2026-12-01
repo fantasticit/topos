@@ -185,10 +185,11 @@ function configOf(turn: ProviderTurn): string {
 /**
  * SDK 选项：与 `claudeArgs` 的 `-p` 参数逐项对应，外加持久输入所需的几项。
  *
- * 越界询问档且本轮带申请端口时（{@link claudeAsksHost}），会弹窗的不再自动拒绝，改由本进程经
+ * 越界询问档与自动档且本轮带申请端口时（{@link claudeAsksHost}），会弹窗的不再自动拒绝，改由本进程经
  * `canUseTool` 应答（`permissionPrompts: 'host'`，`sdk.d.ts` 2193 行；`canUseTool`，1736 行），
- * 再由宿主出卡。权限档仍是 `acceptEdits`：冒烟实测（`slices/p3-d.md` §2）它只放行工作区内编辑，
+ * 再由宿主出卡。越界询问档仍是 `acceptEdits`：冒烟实测（`slices/p3-d.md` §2）它只放行工作区内编辑，
  * 工作区外的写入、经符号链接解析到工作区外的写入与越界命令都会来问，所以工作区内改文件不出卡。
+ * 自动档仍是原生 `auto`：分类器拿不准的才来问（`slices/p3-e.md` §2）。
  */
 export function claudeSessionOptions(
   turn: ProviderTurn,

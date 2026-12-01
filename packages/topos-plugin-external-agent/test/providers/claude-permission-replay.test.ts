@@ -23,24 +23,13 @@ import {
   replyTurn,
   type FakeCliProcess,
 } from '@test/fixtures/engine/fake-claude-cli.js';
-import { RECORDED_CAN_USE_TOOL } from '@test/fixtures/engine/claude-permission-recordings.js';
+import {
+  claudeWireRequest as wireRequest,
+  RECORDED_CAN_USE_TOOL,
+} from '@test/fixtures/engine/claude-permission-recordings.js';
 
 const SESSION = '0b6c9f1e-1111-4222-8333-944455556666';
 const claude = externalEngineOf('claude-cli')!;
-
-/** 录制里的回调参数 → 程序发给 SDK 的控制请求；探针把不支持序列化的值记成 `[unsupported]`。 */
-function wireRequest(data: Record<string, unknown>): Record<string, unknown> {
-  const options = record(data.options);
-  const present = (value: unknown) => value !== undefined && value !== '[unsupported]';
-  return {
-    subtype: 'can_use_tool',
-    tool_name: data.toolName,
-    input: data.input,
-    tool_use_id: options.toolUseID,
-    ...(present(options.blockedPath) ? { blocked_path: options.blockedPath } : {}),
-    ...(present(options.mcpServer) ? { mcp_server: options.mcpServer } : {}),
-  };
-}
 
 const {
   allowed: ALLOWED,

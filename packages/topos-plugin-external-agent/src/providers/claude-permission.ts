@@ -59,15 +59,19 @@ export interface ClaudePermissionCall {
 }
 
 /**
- * 越界询问档才经宿主询问：要有申请端口（只有被认领的引擎会话有），且是 `workspace-write` 的非自动档。
- * 自动档（`auto`）的询问由 P3-E 接；完全放行不会询问；摘要轮次不带工具。
+ * 何时经宿主询问：要有申请端口（只有被认领的引擎会话有），不是摘要轮次，且是 `workspace-write`
+ * 的两档——越界询问（`acceptEdits`）与自动（原生 `auto`）。
+ *
+ * 自动档（P3-E）：原生分类器先裁决，**拿不准的才经 `canUseTool` 来问**（`sdk.d.ts` 2165 行），于是
+ * 这一档兑现「由本机程序自动审查，必要时仍需确认」。冒烟实测（`slices/p3-e.md` §2）：经符号链接解析到
+ * 工作区外的写入会来问；用户明确要求的工作区外写入与命令由分类器直接放行、不来问。
+ * 完全放行不会询问；只读档 Claude 不声明。
  */
 export function claudeAsksHost(turn: ProviderTurn): boolean {
   return (
     turn.permission !== undefined &&
     turn.purpose === undefined &&
-    turn.access?.level === 'workspace-write' &&
-    turn.access.nativeReview !== true
+    turn.access?.level === 'workspace-write'
   );
 }
 

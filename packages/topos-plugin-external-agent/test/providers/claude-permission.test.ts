@@ -190,7 +190,7 @@ describe('askClaudePermission：任何路径都给出答复，不返回 null', (
   });
 });
 
-describe('档位：只有越界询问档、且本轮带申请端口时才经宿主询问', () => {
+describe('档位：越界询问档与自动档、且本轮带申请端口时才经宿主询问', () => {
   const claude = externalEngineOf('claude-cli')!;
   const ask = port(async () => answer('rejected', {}));
   const turn = (overrides: Partial<ProviderTurn>, withPort = true): ProviderTurn => ({
@@ -207,7 +207,10 @@ describe('档位：只有越界询问档、且本轮带申请端口时才经宿�
   it.each<[string, Partial<ProviderTurn>, boolean, boolean]>([
     ['越界询问 + 端口', {}, true, true],
     ['越界询问无端口（召唤、成员任务）', {}, false, false],
-    ['自动档', { access: { level: 'workspace-write', nativeReview: true } }, true, false],
+    // P3-E：原生 auto 拿不准的经宿主卡（「必要时仍需确认」）。
+    ['自动档 + 端口', { access: { level: 'workspace-write', nativeReview: true } }, true, true],
+    ['自动档无端口', { access: { level: 'workspace-write', nativeReview: true } }, false, false],
+    ['只读（Claude 不声明）', { access: { level: 'read-only' } }, true, false],
     ['完全放行', { access: { level: 'full' } }, true, false],
     ['摘要轮次', { purpose: 'summary' }, true, false],
   ])('%s', (_name, overrides, withPort, expected) => {
@@ -223,5 +226,15 @@ describe('档位：只有越界询问档、且本轮带申请端口时才经宿�
     const silent = claudeSessionOptions(turn({}, false), {}, undefined, spawn, canUseTool);
     expect(silent).toMatchObject({ permissionMode: 'acceptEdits', permissionPrompts: 'none' });
     expect(silent.canUseTool).toBeUndefined();
+  });
+
+  it('自动档询问时：原生 auto 不变，拿不准的由本进程应答 + 回调', () => {
+    const auto: Partial<ProviderTurn> = {
+      access: { level: 'workspace-write', nativeReview: true },
+    };
+    const canUseTool = vi.fn();
+    const asking = claudeSessionOptions(turn(auto), {}, undefined, vi.fn(), canUseTool);
+    expect(asking).toMatchObject({ permissionMode: 'auto', permissionPrompts: 'host' });
+    expect(asking.canUseTool).toBe(canUseTool);
   });
 });

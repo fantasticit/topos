@@ -234,7 +234,8 @@ export class CodexHosts {
       const acquired = await this.acquire(host, generation, turn, events);
       thread = acquired.thread;
       thread.events = events;
-      // 只有越界询问档才经宿主出卡；自动档的询问由 P3-E 接，此前一律按协议拒绝。
+      // 只有越界询问档才经宿主出卡；自动档审查器是否会把请求交给人待 12-03 实测（`slices/p3-e.md` §3），
+      // 此前一律按协议拒绝。
       thread.permission = codexAsksHost(turn) ? turn.permission : undefined;
       status = await this.drive(host, generation, thread, turn, events, acquired.continuity);
     } catch (error) {

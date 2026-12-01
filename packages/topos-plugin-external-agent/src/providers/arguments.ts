@@ -55,8 +55,9 @@ export function claudePermission(
   if (access.level === 'workspace-write') {
     /*
      * 「自动」档用 Claude Code 原生的 `auto`（SDK 类型 `PermissionMode`，录制
-     * `claude-auto-1796132011160.jsonl` 实测被接受）；分类器拿不准要弹窗的，仍由
-     * `--permission-prompts none` 拒掉。
+     * `claude-auto-1796132011160.jsonl` 实测被接受）。分类器拿不准要弹窗的：常驻会话里带申请端口时
+     * 经 `canUseTool` 出宿主卡（`claude-permission.ts` 的 `claudeAsksHost`）；`-p` 每轮进程与没有
+     * 端口的轮次仍由 `--permission-prompts none` 拒掉。
      */
     return access.nativeReview === true ? 'auto' : 'acceptEdits';
   }
