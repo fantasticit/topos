@@ -11,6 +11,12 @@ import {
 import path from 'node:path';
 
 import { readExternalConfig, recordExternalCheck } from '../config.js';
+import {
+  createEngineModelCatalog,
+  listEngineModels,
+  type EngineModelRow,
+} from '../engine/engine-models.js';
+import { EXTERNAL_ENGINE_MODEL_METHODS, EXTERNAL_ENGINES } from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 
 export const EXTERNAL_PROFILE_CHECK_SERVICE = 'external-agent.profile-check';
@@ -21,6 +27,8 @@ interface ActiveProfileCheck {
   supervisor?: ProcessSupervisor | undefined;
   readonly sequences: Map<string, number>;
   readonly inFlight: Set<Promise<unknown>>;
+  /** 本次激活内各引擎上一次列出的模型行（暂不可用时回落用）。 */
+  catalog?: ReturnType<typeof createEngineModelCatalog>;
   closed: boolean;
 }
 
@@ -31,6 +39,8 @@ type RequiredContext = PluginBackgroundServiceContext & {
 export interface ExternalProfileCheckContributions {
   readonly background: ReturnType<typeof backgroundServiceContribution>;
   readonly control: PluginControlContribution;
+  /** 这个 control 持有的全部方法：档案检查与两款引擎的列模型。 */
+  readonly methods: readonly string[];
 }
 
 function requiredContext(context: PluginBackgroundServiceContext): RequiredContext {
@@ -195,45 +205,81 @@ export function createExternalProfileCheckContributions(): ExternalProfileCheckC
       },
     };
   });
-  const control = controlContribution(
-    [EXTERNAL_PROFILE_CHECK_METHOD],
-    async (_context, method, params) => {
-      if (method !== EXTERNAL_PROFILE_CHECK_METHOD) {
-        throw new Error(`不支持的外部 Agent 控制方法：${method}`);
-      }
-      const instance = active;
-      if (instance === undefined || instance.closed) {
-        throw new Error('外部 Agent 档案检查服务尚未启动。');
-      }
-      if (instance.supervisor === undefined) {
-        throw new Error('当前宿主没有提供受监管的进程能力，无法检查外部 Agent。');
-      }
-      const profileId = requiredString(params, 'id');
-      const sequence = (instance.sequences.get(profileId) ?? 0) + 1;
-      instance.sequences.set(profileId, sequence);
-      const checking = createExternalProfileQueries({
-        profiles: async () => (await readExternalConfig(instance.context.runtime.docs)).profiles,
-        supervisor: instance.supervisor,
-        environment: environmentOf(instance.context.environment),
-        cwd: instance.context.home,
-        async record(availability, profile) {
-          assertCurrent(active, instance, profileId, sequence);
-          const saved = await recordExternalCheck(
-            instance.context.runtime.docs,
-            availability,
-            profile,
-            () => assertCurrent(active, instance, profileId, sequence),
-          );
-          return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
-        },
-      }).check(profileId);
-      instance.inFlight.add(checking);
-      try {
-        return await checking;
-      } finally {
-        instance.inFlight.delete(checking);
-      }
+  const methods = Object.freeze([EXTERNAL_PROFILE_CHECK_METHOD, ...EXTERNAL_ENGINE_MODEL_METHODS]);
+  const control = controlContribution(methods, async (_context, method, params) => {
+    if (!methods.includes(method)) {
+      throw new Error(`不支持的外部 Agent 控制方法：${method}`);
+    }
+    const instance = active;
+    if (instance === undefined || instance.closed) {
+      throw new Error('外部 Agent 档案检查服务尚未启动。');
+    }
+    const supervisor = instance.supervisor;
+    if (supervisor === undefined) {
+      throw new Error('当前宿主没有提供受监管的进程能力，无法检查外部 Agent。');
+    }
+    const work =
+      method === EXTERNAL_PROFILE_CHECK_METHOD
+        ? checkProfile(instance, supervisor, requiredString(params, 'id'), () => active)
+        : engineModels(instance, supervisor, method, params.engineId);
+    instance.inFlight.add(work);
+    try {
+      return await work;
+    } finally {
+      instance.inFlight.delete(work);
+    }
+  });
+  return Object.freeze({ background, control, methods });
+}
+
+function checkProfile(
+  instance: ActiveProfileCheck,
+  supervisor: ProcessSupervisor,
+  profileId: string,
+  current: () => ActiveProfileCheck | undefined,
+): Promise<unknown> {
+  const sequence = (instance.sequences.get(profileId) ?? 0) + 1;
+  instance.sequences.set(profileId, sequence);
+  return createExternalProfileQueries({
+    profiles: async () => (await readExternalConfig(instance.context.runtime.docs)).profiles,
+    supervisor,
+    environment: environmentOf(instance.context.environment),
+    cwd: instance.context.home,
+    async record(availability, profile) {
+      assertCurrent(current(), instance, profileId, sequence);
+      const saved = await recordExternalCheck(
+        instance.context.runtime.docs,
+        availability,
+        profile,
+        () => assertCurrent(current(), instance, profileId, sequence),
+      );
+      return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
     },
+  }).check(profileId);
+}
+
+/**
+ * 宿主 `session.engines.list` 调来的列模型方法（清单 `sessionEngines[].models`）：进程与档案检查
+ * 共用同一个检查请求监管器（主目录、不联网）。返回 `{ models }`，每行由宿主补 owner 与 engineId。
+ */
+async function engineModels(
+  instance: ActiveProfileCheck,
+  supervisor: ProcessSupervisor,
+  method: string,
+  engineId: unknown,
+): Promise<{ readonly models: readonly EngineModelRow[] }> {
+  const engine = EXTERNAL_ENGINES.find((one) => one.models === method);
+  // 宿主入参 `{ workspaceId?, engineId }`：给了引擎标识就必须与方法所属引擎一致。
+  if (engine === undefined || (engineId !== undefined && engineId !== engine.id)) {
+    throw new Error(`不支持的外部 Agent 控制方法：${method}`);
+  }
+  instance.catalog ??= createEngineModelCatalog((one) =>
+    listEngineModels(
+      one,
+      supervisor,
+      environmentOf(instance.context.environment),
+      instance.context.home,
+    ),
   );
-  return Object.freeze({ background, control });
+  return { models: await instance.catalog.rows(engine) };
 }

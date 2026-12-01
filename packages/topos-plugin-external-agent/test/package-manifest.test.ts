@@ -3,6 +3,10 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+
+import { EXTERNAL_ENGINES } from '@/engine/engines.js';
+
 describe('外部 Agent 插件清单', () => {
   it('检查与任务进程均有声明，Git 的实际命令也在范围内', async () => {
     const manifest = JSON.parse(await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8'))
@@ -58,6 +62,8 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.check',
       'external-agent.mentions.list',
       'external-agent.readiness',
+      'external-agent.engines.codex.models',
+      'external-agent.engines.claude.models',
     ]);
   });
 
@@ -68,9 +74,24 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly topics?: readonly string[] };
     };
 
-    // 1.10：声明了延迟加载组（declares.deferred）。
-    expect(manifest.protocol).toBe('1.10');
+    // 1.13：声明了整会话执行引擎（declares.sessionEngines）。
+    expect(manifest.protocol).toBe('1.13');
     expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
+  });
+
+  it('声明两款整会话执行引擎：显示名、品牌图标、列模型方法与档位上限与插件内的引擎表一致', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    // 走平台的清单解析：brandIcon 必须命中 brandIcons，models 必须已登记在 controls。
+    const parsed = parseToposPluginManifest(text);
+    expect(parsed.declares.sessionEngines).toEqual(
+      EXTERNAL_ENGINES.map((engine) => ({
+        id: engine.id,
+        title: engine.title,
+        brandIcon: engine.brandIcon,
+        models: engine.models,
+        permissionLevels: engine.permissionLevels,
+      })),
+    );
   });
 
   it('为自己发出的产品种子声明品牌图标，暗色档可选', async () => {
@@ -109,8 +130,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly cliCommands?: readonly unknown[] };
     };
 
-    // 1.10：声明了延迟加载组（declares.deferred）。
-    expect(manifest.protocol).toBe('1.10');
+    expect(manifest.protocol).toBe('1.13');
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',

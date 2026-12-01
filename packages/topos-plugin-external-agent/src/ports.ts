@@ -40,6 +40,12 @@ export interface ExternalAccess {
    */
   readonly level: 'read-only' | 'workspace-write' | 'full';
   /**
+   * 「自动」档（模型优先会话的 `native-auto`）：在 `workspace-write` 之上，越界请求交给本机程序
+   * **自带的**自动审查（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode
+   * auto`）。只在 `workspace-write` 档上有意义；需要人确认的请求在 P1 一律被拒。
+   */
+  readonly nativeReview?: true;
+  /**
    * 工作目录之外还够得着哪些目录。
    *
    * 一份清单而不是一个目录，是实测逼出来的：一次任务同时要读一个代码仓与一份放在别处的

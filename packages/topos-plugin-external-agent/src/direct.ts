@@ -2,8 +2,9 @@ import type { DocStore } from '@topos/core';
 
 import { sessionCacheKey, scopeKey, workspacePrefix } from './scope.js';
 import type { AgentProfile } from './ports.js';
+import { engineDispatchFields, retargetEngineAccess } from './engine/engine-task.js';
 import type { ExternalManager } from './task-manager.js';
-import type { AuthorizeTask, ExternalTask } from './task-types.js';
+import type { AuthorizeTask, DispatchExternalTask, ExternalTask } from './task-types.js';
 import {
   bindExternalSession,
   readExternalBinding,
@@ -72,6 +73,7 @@ export function createDirectSubmitter(
               throw new Error('会话绑定已变更；这条输入没有发送，请重新提交。');
             }
             if (binding.taskId !== undefined) {
+              await retargetEngineAccess(manager, binding, binding.taskId);
               return manager.send(
                 binding.taskId,
                 sessionId,
@@ -82,28 +84,13 @@ export function createDirectSubmitter(
                 prepared.sourceText,
               );
             }
-            const profile = (await profiles()).find(
-              (item) => item.id === binding.agent && item.enabled,
-            );
-            if (profile === undefined) {
-              throw new Error('会话绑定的 Agent 运行时不存在或已停用。');
-            }
             const task = await manager.dispatch(
               {
                 ownerSessionId: sessionId,
                 sessionId,
                 workspaceId: binding.workspaceId,
-                profile,
                 project: binding.project,
-                ...(binding.startCommit === undefined
-                  ? {}
-                  : {
-                      startCommit: binding.startCommit,
-                      access: {
-                        level: 'workspace-write',
-                        ...(binding.allowNetwork ? { allowNetwork: true } : {}),
-                      },
-                    }),
+                ...(await bindingTaskFields(binding, profiles)),
                 /*
                  * **行为指令走正文，和团队成员那条路一字不差**（`plugin-team` 的
                  * `memberInput`）。外部运行时是另一个进程，本仓的系统提示词、专家正文与
@@ -132,6 +119,36 @@ export function createDirectSubmitter(
       })
       .catch(() => undefined);
     return result;
+  };
+}
+
+/**
+ * 绑定 → 新任务的执行者、档位与目录。模型优先绑定不查档案（合成执行者、显式档位、直接在工作区
+ * 执行）；召唤与同伴的绑定照旧按档案，固定基线的修复任务限定在可写档。
+ */
+async function bindingTaskFields(
+  binding: ExternalSessionBinding,
+  profiles: () => Promise<readonly AgentProfile[]>,
+): Promise<Pick<DispatchExternalTask, 'profile' | 'access' | 'inPlace' | 'startCommit'>> {
+  const engine = engineDispatchFields(binding);
+  if (engine !== undefined) {
+    return engine;
+  }
+  const profile = (await profiles()).find((item) => item.id === binding.agent && item.enabled);
+  if (profile === undefined) {
+    throw new Error('会话绑定的 Agent 运行时不存在或已停用。');
+  }
+  return {
+    profile,
+    ...(binding.startCommit === undefined
+      ? {}
+      : {
+          startCommit: binding.startCommit,
+          access: {
+            level: 'workspace-write',
+            ...(binding.allowNetwork ? { allowNetwork: true } : {}),
+          },
+        }),
   };
 }
 

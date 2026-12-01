@@ -7,6 +7,23 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/**
+ * Codex 的三类原生审批请求，按协议给出**拒绝**答复（形状取自探针 `probes/codex.mjs` 与录制
+ * `codex-permissions-1796131783413.jsonl` 的 `decline`）。P3 之前本插件没有审批卡，越界一律拒；
+ * 用协议里的拒绝而不是「不支持的方法」，程序才会按拒绝继续本轮，而不是把它当成通信错误。
+ */
+function declineOf(method: string): Record<string, unknown> | undefined {
+  if (
+    method === 'item/commandExecution/requestApproval' ||
+    method === 'item/fileChange/requestApproval'
+  ) {
+    return { decision: 'decline' };
+  }
+  return method === 'item/permissions/requestApproval'
+    ? { permissions: {}, scope: 'turn' }
+    : undefined;
+}
+
 export class JsonRpc {
   public child: DuplexProcess | undefined;
   private nextId = 0;
@@ -20,12 +37,17 @@ export class JsonRpc {
     if (typeof value.method === 'string') {
       if (value.id !== undefined) {
         // 外部请求不得绕过任务级授权边界，也不得挂起等待无人处理的内部审批。
+        const declined = declineOf(value.method);
         void this.child
           ?.write(
-            `${JSON.stringify({
-              id: value.id,
-              error: { code: -32601, message: '当前执行方式不支持交互请求。' },
-            })}\n`,
+            `${JSON.stringify(
+              declined === undefined
+                ? {
+                    id: value.id,
+                    error: { code: -32601, message: '当前执行方式不支持交互请求。' },
+                  }
+                : { id: value.id, result: declined },
+            )}\n`,
           )
           .catch(() => undefined);
       } else {
