@@ -31,6 +31,14 @@ export interface ComposerAddress {
   openModelMenu?: (() => boolean) | undefined;
   /** 此刻有没有可打开的模型菜单。 */
   modelMenuAvailable?: (() => boolean) | undefined;
+  /** 这一句选中的整会话执行引擎（模型菜单里某插件贡献的引擎行）；`ref` 是该插件自有的不透明串。 */
+  readonly engine?: ComposerEngineFact | undefined;
+}
+
+export interface ComposerEngineFact {
+  readonly owner: string;
+  readonly engineId: string;
+  readonly ref: string;
 }
 
 const NOBODY: ComposerAddress = { annotate: () => undefined };
@@ -51,10 +59,12 @@ export function addressedOwnerOf(address: Pick<ComposerAddress, 'recipient' | 'h
 /** `composer.draft` 的答复：只对调用方说它自己的那一份。 */
 export function draftAnswerOf(address: ComposerAddress, owner: string) {
   const recipient = address.recipient?.owner === owner ? address.recipient : undefined;
+  const engine = address.engine?.owner === owner ? address.engine : undefined;
   return {
     addressed: addressedOwnerOf(address) === owner,
     recipient: recipient === undefined ? null : { id: recipient.id, label: recipient.label },
     modelMenu: address.modelMenuAvailable?.() === true,
+    engine: engine === undefined ? null : { engineId: engine.engineId, ref: engine.ref },
   };
 }
 

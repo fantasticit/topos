@@ -89,6 +89,10 @@ export {
   type PluginSessionPresentation,
   type PluginSessionIdentity,
   type PluginSessionExecutor,
+  type PluginSessionEngineBinding,
+  type PluginSessionEngineDeclaration,
+  type PluginSessionEngineSelection,
+  type SessionEnginePermission,
   type PluginSurfaceDeclaration,
   type PluginSettingsGroup,
   type PluginSettingsPlacement,
@@ -116,6 +120,12 @@ export {
 export type { DockIconState } from './surface-desktop-appearance.js';
 
 export { sessionExecutorOf, sessionIdentityOf } from './session-presentation-parser.js';
+export {
+  SESSION_ENGINES_MIN_PROTOCOL,
+  SESSION_ENGINE_PERMISSIONS,
+  sessionEngineBindingOf,
+  sessionEngineSelectionOf,
+} from './session-engine-declaration.js';
 
 export {
   parseModelProviders,

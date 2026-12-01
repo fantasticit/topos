@@ -341,6 +341,42 @@ export interface PluginDeferredDeclaration {
   readonly prompts: readonly string[];
 }
 
+/**
+ * 整会话执行引擎的权限档：只读 / 越界询问 / 执行方自带的自动审查 / 完全放行。
+ * 四档是通用语义，没装任何插件也成立；某一档能否执行由声明方按自身能力收窄。
+ */
+export type SessionEnginePermission = 'read-only' | 'ask-outside' | 'native-auto' | 'full';
+
+/** 一项整会话执行引擎声明（协议 1.13 起）。 */
+export interface PluginSessionEngineDeclaration {
+  /** 插件内唯一。 */
+  readonly id: string;
+  /** 引擎显示名，原样显示。 */
+  readonly title: string;
+  /** 本清单 `brandIcons` 里的种子。 */
+  readonly brandIcon: string;
+  /** 列出该引擎模型行的 control，须已在本清单 `controls` 登记。 */
+  readonly models: string;
+  /** 静态上限：实际每行可用的档位只能是它的子集。 */
+  readonly permissionLevels: readonly SessionEnginePermission[];
+}
+
+/** 会话输入里的引擎选择：只交给声明该引擎的插件；`ref` 是该插件自有的不透明串。 */
+export interface PluginSessionEngineSelection {
+  readonly engineId: string;
+  readonly ref: string;
+  readonly permission: SessionEnginePermission;
+}
+
+/**
+ * 会话的引擎绑定事实：「下一句交给谁」。与 `executor`（最近实际执行者）分开。
+ * `owner` 由平台按投影来源补上，插件自报的一律覆盖。
+ */
+export interface PluginSessionEngineBinding extends PluginSessionEngineSelection {
+  readonly owner: string;
+  readonly label: string;
+}
+
 export interface PluginContributionDeclarations {
   readonly modelProviders?: readonly import('./model-provider-declaration.js').ModelProviderDeclaration[];
   readonly tools: readonly PluginToolDeclaration[];
@@ -386,6 +422,11 @@ export interface PluginContributionDeclarations {
   readonly readiness?: PluginReadinessDeclaration | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
+  /**
+   * 整会话执行引擎（协议 1.13 起）：本插件能接手整条会话的执行方，模型行由 `models` control 列出。
+   * 平台只校验结构与清单内引用，不认识任何具体引擎。
+   */
+  readonly sessionEngines?: readonly PluginSessionEngineDeclaration[] | undefined;
   /**
    * 召唤目录（G4，硬切 C6-3）：本插件列出并解释一批可召唤的条目，召唤引用的 `provider` 即本插件 id。
    * 插件不在运行时这些条目召唤不了；平台不解析条目标识。
@@ -441,6 +482,8 @@ export interface PluginSessionPresentation {
    * 平台在它存在时以它作会话头身份。
    */
   readonly executor?: PluginSessionExecutor | undefined;
+  /** 这条会话按模型行绑定到的整会话执行引擎（协议 v2.8）；只有模型优先绑定的会话才有。 */
+  readonly engineBinding?: PluginSessionEngineBinding | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
   /**

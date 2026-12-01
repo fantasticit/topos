@@ -1,4 +1,5 @@
 import {
+  sessionEngineBindingOf,
   sessionExecutorOf,
   sessionIdentityOf,
   type PluginSessionPresentation,
@@ -12,9 +13,11 @@ export function sessionPresentationOf(value: unknown): PluginSessionPresentation
   const source = value as Readonly<Record<string, unknown>>;
   const identity = sessionIdentityOf(source.identity);
   const executor = sessionExecutorOf(source.executor);
+  const engineBinding = sessionEngineBindingOf(source.engineBinding);
   const presentation: PluginSessionPresentation = {
     ...(identity ? { identity } : {}),
     ...(executor ? { executor } : {}),
+    ...(engineBinding ? { engineBinding } : {}),
     ...(typeof source.title === 'string' && source.title.trim() !== ''
       ? { title: source.title }
       : {}),

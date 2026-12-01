@@ -112,7 +112,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 5：公开输入结果的结构化终态、可恢复读取与模型来源快照。
     // 6：正文脚注的位置语义，不计为执行过程。
     // 7：会话执行者身份与线上视图的执行者展示身份。
-    expect(PROTOCOL_MINOR_VERSION).toBe(7);
+    // 8：会话展示的引擎绑定事实与输入框草稿答复里的引擎选择。
+    expect(PROTOCOL_MINOR_VERSION).toBe(8);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });

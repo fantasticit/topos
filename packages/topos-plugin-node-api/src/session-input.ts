@@ -9,6 +9,7 @@
  * 的那一格，`state` 是本插件交平台排队时自己留的那一格，两者都原样交回本插件。
  */
 import type { InputOutcome, InputRequest } from '@topos/core';
+import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
 /** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
 export type PluginSessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
@@ -30,6 +31,11 @@ export interface PluginSessionInput {
   readonly annotation?: Readonly<Record<string, unknown>> | undefined;
   /** 本插件上一次把这一句交平台排队时留的私有状态（放行时原样交回）。 */
   readonly state?: Readonly<Record<string, unknown>> | undefined;
+  /**
+   * 用户在模型菜单里选中的本插件引擎行（`declares.sessionEngines`）。平台只把它交给声明该引擎的
+   * 插件，别的插件问不到；`ref` 原样交回，平台不解析。缺省即这一句没有指定引擎。
+   */
+  readonly engine?: PluginSessionEngineSelection | undefined;
 }
 
 export interface PluginSessionInputContext {
