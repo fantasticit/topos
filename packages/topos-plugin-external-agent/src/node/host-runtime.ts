@@ -110,15 +110,26 @@ function externalProfileQueries(
 
 /**
  * 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。
- * Codex 常驻宿主（P2-6）由这里建一份交给适配器，列模型经 {@link hostedEngineModels} 复用同一进程。
+ * Codex 常驻宿主（P2-6）由这里建一份交给适配器，列模型经 {@link hostedEngineModels} 复用同一进程；
+ * 它的账号推送与退役报给 Codex 额度，额度读取也先问它（P2-9）。
  */
 function ownedAdapters(
   supervisor: ProcessSupervisor,
   environment: Readonly<Record<string, string>>,
   home: string,
 ) {
-  const quotas = createExternalEngineQuotas({ supervisor, env: environment, home });
-  const codexHosts = new CodexHosts({ supervisor, env: environment });
+  const quotas = createExternalEngineQuotas({
+    supervisor,
+    env: environment,
+    home,
+    // 额度与宿主互相引用：读额度时宿主早已建好，经闭包延后取。
+    codexHosts: { onReadyHost: (read) => codexHosts.onReadyHost(read) },
+  });
+  const codexHosts = new CodexHosts({
+    supervisor,
+    env: environment,
+    account: quotas.codexAccount,
+  });
   const adapters = createExternalAdapters(supervisor, environment, {
     claudeQueries: quotas.claudeQueries,
     codexHosts,

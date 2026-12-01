@@ -21,6 +21,8 @@ import {
   createExternalEngineQuotaControl,
   EXTERNAL_ENGINE_QUOTA_METHODS,
 } from '@/quota/engine-quota-control.js';
+import type { ProcessLaunch } from '@/ports.js';
+import { fakeAppServer } from '@test/fixtures/engine/fake-codex-app-server.js';
 import { fakeClaudeCli } from '@test/fixtures/engine/fake-claude-cli.js';
 import { loadRecording } from '@test/fixtures/engine/recording.js';
 
@@ -40,19 +42,22 @@ function scope(): PluginDataScopeHandle {
 const context = { userScope: scope(), workspaceId: 'workspace-a' } as PluginControlContext;
 
 describe('清单声明', () => {
-  it('协议 1.14；只有 Claude Code 声明额度 control，且已登记在 controls 里', async () => {
+  it('协议 1.14；两个引擎都声明额度 control，且已登记在 controls 里', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const parsed = parseToposPluginManifest(text);
 
     expect(JSON.parse(text).toposPlugin.protocol).toBe('1.14');
     const quotas = parsed.declares.sessionEngines?.map((engine) => [engine.id, engine.quota]);
     expect(quotas).toEqual([
-      ['codex', undefined],
+      ['codex', 'external-agent.engines.codex.quota'],
       ['claude-cli', 'external-agent.engines.claude.quota'],
     ]);
-    expect(EXTERNAL_ENGINE_QUOTA_METHODS).toEqual(['external-agent.engines.claude.quota']);
-    expect(EXTERNAL_ENGINES.find((engine) => engine.id === 'claude-cli')?.quota).toBe(
+    expect(EXTERNAL_ENGINE_QUOTA_METHODS).toEqual([
+      'external-agent.engines.codex.quota',
       'external-agent.engines.claude.quota',
+    ]);
+    expect(EXTERNAL_ENGINES.map((engine) => engine.quota)).toEqual(
+      quotas?.map(([, quota]) => quota),
     );
   });
 });
@@ -78,7 +83,7 @@ describe('额度 control', () => {
       control.handle(context, 'external-agent.engines.claude.quota', { engineId: 'codex' }),
     ).rejects.toThrow();
     await expect(
-      control.handle(context, 'external-agent.engines.codex.quota', { engineId: 'codex' }),
+      control.handle(context, 'external-agent.engines.gemini.quota', { engineId: 'gemini' }),
     ).rejects.toThrow();
     const absent = createExternalEngineQuotaControl(() => undefined);
     await expect(
@@ -89,13 +94,34 @@ describe('额度 control', () => {
 });
 
 describe('用户运行时', () => {
-  it('门面读 Claude 额度：经组合根注入的启动口在主目录起一次探测，答复剩余；其他引擎没有额度', async () => {
+  it('门面读两个引擎的额度：各经组合根注入的启动口在主目录起一次探测，答复剩余；其他引擎没有额度', async () => {
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-quota-'));
     const processContext = createProcessContext({ home, homedir: home });
-    const cli = fakeClaudeCli({
+    const claude = fakeClaudeCli({
       onControl: (_process, request) =>
         request.subtype === 'get_usage' ? { ok: usage } : undefined,
     });
+    const codex = fakeAppServer({
+      onRequest(child, message) {
+        const results: Record<string, unknown> = {
+          'account/read': { account: { type: 'chatgpt', email: null, planType: 'plus' } },
+          'account/rateLimits/read': {
+            rateLimits: { primary: { usedPercent: 30, windowDurationMins: 10080 } },
+          },
+        };
+        const result = results[message.method ?? ''];
+        if (result !== undefined) {
+          const reply = `${JSON.stringify({ id: message.id, result })}\n`;
+          child.launch.stdout(new TextEncoder().encode(reply));
+        }
+        return result !== undefined;
+      },
+    });
+    const cli = {
+      launches: claude.launches,
+      launch: (options: ProcessLaunch) =>
+        options.command === 'codex' ? codex.launch(options) : claude.launch(options),
+    };
     const open = (workspaceId: string) =>
       openWorkspaceContext(processContext, { userId: 'local', workspaceId, createIfMissing: true });
     const runtime = createExternalOwnedRuntime({
@@ -123,7 +149,13 @@ describe('用户运行时', () => {
       expect(cli.launches.map((launch) => [launch.command, launch.cwd])).toEqual([
         ['claude', processContext.home],
       ]);
-      await expect(facade.readEngineQuota('codex')).resolves.toEqual([]);
+      const [codexQuota] = await facade.readEngineQuota('codex');
+      expect(codexQuota).toMatchObject({ sourceId: 'openai', remainingPercent: 70 });
+      expect(codex.processes.map((child) => [child.launch.command, child.launch.cwd])).toEqual([
+        ['codex', processContext.home],
+      ]);
+      expect(codex.processes[0]!.stops).toBe(1);
+      await expect(facade.readEngineQuota('gemini')).resolves.toEqual([]);
     } finally {
       await runtime.close();
       processContext.dispose();

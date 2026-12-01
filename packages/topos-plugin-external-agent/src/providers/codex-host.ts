@@ -90,6 +90,16 @@ interface Generation extends CodexGeneration {
   readonly answered: Set<RequestId>;
 }
 
+/**
+ * 账号级（不带 `threadId`）的推送交给谁（P2-9 额度）。`origin` 是产生它的那一代，身份比较用：
+ * 退役通知让由这一代读来或更新过的快照转「尚未更新」。
+ */
+export interface CodexAccountObserver {
+  /** `account/rateLimits/updated`（`ServerNotification.json`:6773）的 `params`，原样交出。 */
+  rateLimits(origin: object, params: Record<string, unknown>): void;
+  retired(origin: object): void;
+}
+
 export interface CodexHostOptions {
   readonly supervisor: ProcessSupervisor;
   readonly env: Readonly<Record<string, string>>;
@@ -98,6 +108,7 @@ export interface CodexHostOptions {
   readonly timers: HostTimers;
   readonly serverRequests: CodexServerRequestHandler;
   readonly requestTimeoutMs?: number | undefined;
+  readonly account?: CodexAccountObserver | undefined;
 }
 
 export class CodexHost {
@@ -299,7 +310,13 @@ export class CodexHost {
       }
       return;
     }
-    // 不带 threadId 的通知（例如 `account/rateLimits/updated`）此处不消费。
+    if (params.threadId === undefined) {
+      // 账号级推送：只认额度更新，且只认还在用的这一代。
+      if (method === 'account/rateLimits/updated' && generation.retired === undefined) {
+        this.options.account?.rateLimits(generation, params);
+      }
+      return;
+    }
     this.routeOf(generation, params.threadId)?.notify(method, params);
   }
 
@@ -355,6 +372,7 @@ export class CodexHost {
       controller.abort();
     }
     generation.pending.clear();
+    this.options.account?.retired(generation);
     for (const [threadId, entry] of [...this.routes]) {
       if (entry.generation === generation.number) {
         this.routes.delete(threadId);

@@ -22,13 +22,12 @@
 import type { PluginSourceQuotaSnapshot } from '@topos/plugin-contract';
 
 import { record } from '../providers/shared.js';
+import { QUOTA_MIN_INTERVAL_MS, withReadTimeout as withTimeout } from './quota-policy.js';
 
 /** 两次主动读取的最小间隔（用户裁决「≥60 秒」）；内部节流，不是产品承诺。 */
-export const CLAUDE_QUOTA_MIN_INTERVAL_MS = 60_000;
+export const CLAUDE_QUOTA_MIN_INTERVAL_MS = QUOTA_MIN_INTERVAL_MS;
 /** SDK 上读用量的实验方法的准确名称（`sdk.d.ts:3442`）。 */
 export const CLAUDE_USAGE_METHOD = 'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET';
-/** 单次读取的上限：程序不回应答时不让平台的询问一直挂着。 */
-const READ_TIMEOUT_MS = 30_000;
 
 /** 持久会话把自己的 Query 报给额度：开了、关了、收到一条消息。 */
 export interface ClaudeQueryObserver {
@@ -43,15 +42,6 @@ export interface ClaudeQuotaOptions {
   readonly now: () => number;
   /** 没有活动会话时读一次用量（起一次不发消息的受监督进程）；失败即抛出。 */
   readonly probe: () => Promise<unknown>;
-}
-
-function withTimeout<T>(work: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('额度读取超时。')), READ_TIMEOUT_MS);
-    timer.unref?.();
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** 在一个 Query 上读用量；方法不存在（实验接口被移除或改名）即失败。 */
