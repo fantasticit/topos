@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
 stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
 flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
@@ -58,5 +58,5 @@ AssertionError: expected <button …(4)>…(1)</button>
    Duration  5.78s (transform 1.80s, setup 191ms, collect 4.36s, tests 395ms, environment 578ms, prepare 76ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/app/composition/conversation-overlay-entry.test.tsx

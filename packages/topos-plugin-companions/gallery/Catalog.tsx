@@ -12,26 +12,19 @@ export function Catalog({
   state,
   reset,
   navigate,
-  onCreate,
 }: {
   screen: 'roster' | 'import';
   state: ViewState;
   reset: () => void;
   navigate: (screen: Screen) => void;
-  onCreate: () => void;
 }) {
   const [query, setQuery] = useState('');
   return (
     <div className={styles.page ?? ''}>
       <header className={styles.header ?? ''}>
-        <h1>{screen === 'roster' ? '伙伴' : '从本机导入'}</h1>
+        <h1>{screen === 'roster' ? '专家' : '从本机导入'}</h1>
         <Space>
           <Button onClick={() => navigate('main')}>返回主对话</Button>
-          {screen === 'roster' ? (
-            <Button type="primary" onClick={onCreate}>
-              新建伙伴
-            </Button>
-          ) : null}
         </Space>
       </header>
       <div className={styles.settingsScroll ?? ''}>
@@ -42,16 +35,16 @@ export function Catalog({
           {(state === 'ready' || state === 'disconnected') && screen === 'roster' ? (
             <>
               <div className={styles.pageHeading ?? ''}>
-                <p>角色定义与伙伴独立保存，创建后可分别调整。</p>
+                <p>旧角色保留独立对话、资料与记忆。</p>
                 <Input.Search
-                  aria-label="搜索伙伴"
-                  placeholder="搜索伙伴"
+                  aria-label="搜索专家"
+                  placeholder="搜索专家"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   className={styles.search ?? ''}
                 />
               </div>
-              <SettingsGroup title="本机伙伴" description="打开主对话，或查看角色与能力配置。">
+              <SettingsGroup title="既有专家" description="打开主对话，或查看角色与能力配置。">
                 {PARTNERS.filter((item) => item.name.includes(query)).map((partner) => (
                   <SettingsRow
                     key={partner.id}
@@ -98,7 +91,7 @@ function ImportPreview() {
       <div className={styles.pageHeading ?? ''}>
         <div>
           <h2>导入角色定义</h2>
-          <p>先检查内容，再创建独立的本机伙伴。</p>
+          <p>先检查内容，再创建独立的既有专家。</p>
         </div>
       </div>
       {done ? (
@@ -145,7 +138,7 @@ function ImportPreview() {
           />
         </Form.Item>
         <Checkbox checked={selected} onChange={(event) => setSelected(event.target.checked)}>
-          创建独立的本机伙伴
+          创建独立的既有专家
         </Checkbox>
         <div className={styles.actionRow ?? ''}>
           <Button type="primary" disabled={!selected || !name.trim()} onClick={() => setDone(true)}>

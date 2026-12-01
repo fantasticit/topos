@@ -121,7 +121,7 @@ Red → Green → Wire：
 ### 1.4 关闭判据验证命令
 
 ```bash
-cd /Users/custw/Documents/code/topos-worktrees/<c1-worktree>
+cd <home>/Documents/code/topos-worktrees/<c1-worktree>
 # 静态：领域字节
 rg -n "compaction|context\.pressure|context\.usage|ContextUsage(Popover)?|contextPressure|RUN_INTERCEPTOR_ORDERS|context-compaction|context-pressure|'spill'|blob_read|@topos/plugin-context|topos-plugin-context" \
   packages/topos-{core,host,app,cli,desktop}/{src,gallery} -g '!**/dist/**'   # 期望 0（CLI WindowUsage 改名后）

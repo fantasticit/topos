@@ -25,7 +25,7 @@
   <rect x="552" y="154" width="972" height="668" rx="20" fill="#111315" stroke="#303337"/>
   <rect x="552" y="154" width="972" height="62" rx="20" fill="#151719"/>
   <text x="584" y="193" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="18" font-weight="700">协作中心</text>
-  <text x="698" y="193" fill="#747980" font-family="Arial, sans-serif" font-size="16">/　custw</text>
+  <text x="698" y="193" fill="#747980" font-family="Arial, sans-serif" font-size="16">/　<user></text>
   <text x="1486" y="193" text-anchor="end" fill="#747980" font-family="Arial, sans-serif" font-size="13">无无效搜索入口</text>
   <rect x="584" y="246" width="908" height="112" rx="16" fill="#1b1e20" stroke="#34383c"/>
   <text x="612" y="278" fill="#9da3aa" font-family="Arial, sans-serif" font-size="13">用户</text>

@@ -80,8 +80,8 @@
     "tools/workspace-boundary.test.ts": 3
   },
   "rawReports": {
-    "baseline": "C:/Users/16545/AppData/Local/Temp/topos-core-baseline-687c12f86ac64f2783bb60e734df2def/baseline-complete-results.json",
-    "current": "C:/Users/16545/AppData/Local/Temp/topos-core-baseline-687c12f86ac64f2783bb60e734df2def/current-results.json"
+    "baseline": "C:<home>/AppData/Local/Temp/topos-core-baseline-687c12f86ac64f2783bb60e734df2def/baseline-complete-results.json",
+    "current": "C:<home>/AppData/Local/Temp/topos-core-baseline-687c12f86ac64f2783bb60e734df2def/current-results.json"
   },
   "notes": [
     "两者退出码均为 1；不能表述为全量通过。",

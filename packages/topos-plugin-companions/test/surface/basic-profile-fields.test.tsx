@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BasicProfileFields } from '@/surface/BasicProfileFields.js';
-import { CreateDialog } from '@/surface/CreateDialog.js';
 import { ProfileView } from '@/surface/ProfileView.js';
 import { createPort } from '@/surface/port.js';
 import type { Companion } from '@/types.js';
@@ -52,7 +51,7 @@ it('头像与字段各自分组，标签包含输入控件，编辑与输入法�
   const labels = Array.from(root.querySelectorAll('label'));
   expect(labels).toHaveLength(2);
   expect(labels.every((label) => label.classList.contains(styles.field!))).toBe(true);
-  const name = screen.getByRole('textbox', { name: '伙伴名称' });
+  const name = screen.getByRole('textbox', { name: '名称' });
   const instructions = screen.getByRole('textbox', { name: '人设与指令' });
   expect(labels[0]!.contains(name)).toBe(true);
   expect(labels[1]!.contains(instructions)).toBe(true);
@@ -90,21 +89,13 @@ const companion: Companion = {
     },
   },
 };
-it('新建与资料编辑真实入口使用同一字段容器，不引入初始写入', async () => {
+it('资料编辑真实入口保留字段容器，不引入初始写入', async () => {
   const call = vi.fn(async (method: string) => ({ method }));
   const callControl = vi.fn(async () => []);
   const port = createPort(
     { call, callControl, onLocation: () => () => undefined },
     'workspace-one',
   );
-  const created = render(
-    <CreateDialog port={port} onClose={vi.fn()} onCreated={vi.fn(async () => undefined)} />,
-  );
-  const name = await screen.findByRole('textbox', { name: '伙伴名称' });
-  const root = name.closest('[data-basic-profile-fields]')!;
-  expect(root.classList.contains(styles.fields!)).toBe(true);
-  expect(root.querySelectorAll('label')).toHaveLength(1);
-  created.unmount();
   const edited = render(
     <ProfileView
       port={port}
@@ -115,7 +106,6 @@ it('新建与资料编辑真实入口使用同一字段容器，不引入初始�
     />,
   );
   const editRoot = edited.container.querySelector('[data-basic-profile-fields]')!;
-  expect(editRoot.className).toBe(root.className);
   expect(editRoot.querySelectorAll('label')).toHaveLength(2);
   expect(callControl).not.toHaveBeenCalled();
   expect(call.mock.calls.every(([method]) => method === 'surface.report')).toBe(true);
@@ -133,7 +123,7 @@ it('父级重绘不推迟已编辑资料的保存，持久化后才清除脏状�
     const port = createPort({ call: vi.fn(async () => null), callControl }, 'workspace-one');
     const props = { port, companion, view: 'profile', navigate: vi.fn() };
     const view = render(<ProfileView {...props} refreshed={async () => undefined} />);
-    fireEvent.change(screen.getByRole('textbox', { name: '伙伴名称' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
       target: { value: '更新后的伙伴' },
     });
     expect(port.editingState().dirty).toBe(true);

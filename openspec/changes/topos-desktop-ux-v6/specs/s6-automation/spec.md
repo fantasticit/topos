@@ -14,7 +14,7 @@
 
 ### 1.2 图稿与原型
 
-设计包 D 为 `/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。已读取 `assets/v6/routes.csv`，并直接看过本片六个场景的 `assets/v6/frames/{light,dark}-NNN.png`，共十二张。此六组编号没有另带窄窗/长图后缀的文件；窄窗仍须阶段二实测。
+设计包 D 为 `<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。已读取 `assets/v6/routes.csv`，并直接看过本片六个场景的 `assets/v6/frames/{light,dark}-NNN.png`，共十二张。此六组编号没有另带窄窗/长图后缀的文件；窄窗仍须阶段二实测。
 
 字段与交互依据 `assets/v6/{shell,journey-pages,settings-dialogs,ux6-system-pages,ux6-dialogs,app}.js`：自动化列表详情与创建、智能体卡片和新建表单、月历/事项列表、消息渠道配置与通知范围。原型查询参数只用于评审定位，不作为生产协议或授权。样本名称、日期、执行记录、模型、渠道、版本均不写入产品数据。
 

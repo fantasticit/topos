@@ -78,7 +78,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
       <SettingsGroup
         framed={false}
         title="关于您"
-        description="明确填写的背景可供本机伙伴使用，不读取普通任务的记忆。"
+        description="明确填写的背景可供当前角色使用，不读取普通任务的记忆。"
       >
         <Input.TextArea
           disabled={busy}
@@ -94,7 +94,7 @@ export function MemoryView({ port, companionId }: { port: CompanionPort; compani
           autoSize={{ minRows: 3, maxRows: 8 }}
         />
       </SettingsGroup>
-      <SettingsGroup framed={false} title="独立记忆" description="仅当前伙伴可以使用这些记录。">
+      <SettingsGroup framed={false} title="独立记忆" description="仅当前角色可以使用这些记录。">
         {records.length === 0 ? (
           <SettingsHint>尚无记忆记录。</SettingsHint>
         ) : (

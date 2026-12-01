@@ -1,3 +1,5 @@
+import { primaryCompanionId } from './product-identity.js';
+export { primaryCompanionId } from './product-identity.js';
 import { DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
 import type { CompanionContext } from './types.js';
 import { createCompanion } from './instances.js';
@@ -7,10 +9,15 @@ const DEFINITION_ID = 'meyli-default';
 const REQUEST_ID = 'default-companion-v1';
 const pending = new WeakMap<object, Map<string, Promise<void>>>();
 
-/** 只在没有伙伴历史时初始化；固定请求键保证重启、归档和删除不会生成替身。 */
 export async function ensureDefaultCompanion(env: CompanionContext): Promise<void> {
   const state = await env.store.read();
-  if (state.companions.length > 0 || state.requests[`create:${REQUEST_ID}`]) {
+  const id = primaryCompanionId(state);
+  if (id) {
+    if (!state.primaryCompanionId) {
+      await env.store.update((current) => {
+        current.primaryCompanionId = primaryCompanionId(current);
+      });
+    }
     return;
   }
   const runtime = env.context.runtime!;
@@ -25,6 +32,9 @@ export async function ensureDefaultCompanion(env: CompanionContext): Promise<voi
   entries.set(key, work);
   try {
     await work;
+    await env.store.update((current) => {
+      current.primaryCompanionId = primaryCompanionId(current);
+    });
   } finally {
     entries.delete(key);
   }
@@ -50,7 +60,7 @@ export async function ensureDefaultRole(env: CompanionContext) {
         profile: {
           id: DEFINITION_ID,
           displayName: '梅莉',
-          description: '长期工作伙伴',
+          description: '本机 AI 负责人',
           instructions: DEFAULT_INSTRUCTIONS,
           expert: DEFINITION_ID,
           tools: [],
@@ -74,7 +84,7 @@ async function provision(env: CompanionContext) {
     });
   } catch (error) {
     // 档案已落盘时保留需要处理状态；下次打开同一对话重试，不另建实例。
-    if (!(await env.store.read()).companions.length) {
+    if (!primaryCompanionId(await env.store.read())) {
       throw error;
     }
   }

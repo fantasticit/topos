@@ -252,13 +252,6 @@
   line-height: 1.4;
   color: var(--text-readable-secondary);
 }
-.external [data-empty-state] {
-  min-height: 140px;
-  padding: 24px 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: var(--surface-card);
-}
 
 .filters > :nth-child(1) {
   grid-column: 1;
@@ -312,14 +305,6 @@
   display: none;
 }
 
-.external[data-connection-page='shared'] [data-empty-state] {
-  min-height: 164px;
-  border-color: transparent;
-  background: transparent;
-}
-.external[data-connection-page='shared'] [data-empty-state] > span {
-  background: transparent;
-}
 
 .page > *,
 .metrics > *,

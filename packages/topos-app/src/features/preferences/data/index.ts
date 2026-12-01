@@ -11,5 +11,3 @@ export { pullAppearance, adoptAppearance } from './appearance-sync.js';
 export { saveDesktopBindings } from './desktop-shortcuts.js';
 
 export { migrateDesktopBindings } from './desktop-shortcuts.js';
-
-export { homeSuggestionsStore } from './home-suggestions-storage.js';

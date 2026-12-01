@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/ux6-r1c/packages/topos-plugin-acceptance
+ RUN  v2.1.9 packages/topos-plugin-acceptance
 
  ❯ test/package/platform-neutral-vocabulary.test.ts (8 tests | 2 failed) 5ms
    × 平台包不含插件的显示名与领域词 > 命中的词要么是登记的通用词，要么是登记在案的存量文件 3ms
@@ -74,5 +74,5 @@ AssertionError: expected [ '轨迹' ] to deeply equal []
    Duration  2.14s (transform 112ms, setup 162ms, collect 966ms, tests 1.70s, environment 0ms, prepare 77ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/ux6-r1c/packages/topos-plugin-acceptance:
+packages/topos-plugin-acceptance:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/package/bundled-manifest-contract.test.ts test/package/platform-neutral-vocabulary.test.ts test/package/plugin-cross-package-boundary.test.ts

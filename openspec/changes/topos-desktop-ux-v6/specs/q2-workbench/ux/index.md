@@ -29,7 +29,7 @@ URL 可追加 `&scheme=dark`，或 `&state=empty|loading|error|unconnected`。�
 | Q2-66M / G66-M · 邮件草稿    | [主态](/gallery/surface-design-preview.html?entry=mail-draft) · [暗色](/gallery/surface-design-preview.html?entry=mail-draft&scheme=dark)                       | `packages/topos-connector-netease-mail/gallery/mail-draft.json`          | 任务右侧工作面；`features/right-sidebar/plugins/mail-preview/MailCardBody.tsx`、`MailConversationView.tsx`；主态有草稿，发送保持不可用。                                 |
 | Q2-68 / G68 · 整理为技能     | [主态](/gallery/surface-design-preview.html?entry=skill-learning) · [暗色](/gallery/surface-design-preview.html?entry=skill-learning&scheme=dark)               | `packages/topos-plugin-learning/gallery/skill-learning.json`             | `features/learn/LearnReviewPanel.tsx`，560px 审阅面、文件集合、差异与应用确认；无专用实机截图。                                                                          |
 
-Cindy 源码根：`/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`（表中 `main/` 路径相对于其上级 `src/`）；截图根：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。已用看图能力核对自动化和通用设置截图，以及设计包 light-049 / dark-049；没有声称查看不存在的专用实机截图。
+Cindy 源码根：`/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`（表中 `main/` 路径相对于其上级 `src/`）；截图根：`<reference-root>`。已用看图能力核对自动化和通用设置截图，以及设计包 light-049 / dark-049；没有声称查看不存在的专用实机截图。
 
 ## 真实组件与边界
 

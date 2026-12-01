@@ -8,7 +8,7 @@
 
 ### 1.1 设计依据
 
-设计包根 D（只读）：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
+设计包根 D（只读）：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
 
 - 场景主清单：D 的 `assets/v6/routes.csv`。本会话已查看本片所有 `frames/{light,dark}-{028,098,146..160}.png`，以及 `narrow-{light,dark}-{16,17,18}.png`、`{light,dark}-storage-full.png`，共 42 张图。
 - 字段与交互依据：D 的 `assets/v6/ux6-system-pages.js` 中 `ux6Storage`、`ux6ScanResult`、`ux6Directory`、`ux6Additional`；`ux6-dialogs.js` 的目录、备份、清理确认、记录、缓存分支；`ux6-controller.js` 的扫描、条件失效、选择、确认、安排及撤销；旧缓存类别选择见 `settings-dialogs.js` 的 `cache`。

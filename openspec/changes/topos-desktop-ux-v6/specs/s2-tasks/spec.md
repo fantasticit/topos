@@ -7,7 +7,7 @@
 本片负责场景 1–8、50–57、68、69、94、101、102、142、143、169，共 24 项。仅本文件是本阶段交付物，不改产品、其他规格、治理配置或依赖，不运行测试、构建、boundary confirm、run check，不提交或推送。实施回执由第二阶段另交，本阶段不创建 slices/s2.md。
 
 权威依据为本 change 的 design.md（特别是口径裁决）、gap-analysis.md §3/§4、cindy-capability-research.md，以及设计包 D：
-`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
+`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
 场景来自 D/assets/v6/routes.csv。已用看图能力成对浏览本片 24 个 id 的 light-NNN.png、dark-NNN.png，并查看 narrow-{light,dark}-00/01/02.png；窄窗对应欢迎、开始、待确认，映射核对 D/assets/v6/capture-report.json。采用内存拼图核对结构，没有写入新图。此记录不等于产品截图验收；其余场景的窄窗、长内容与新增失败态需实施阶段补图验证。
 
 交互细节核对 D/assets/v6/{app,shell,overlays,journey-pages,ux6-system-pages,ux6-dialogs}.js；样式以 design.css、ux6.css、meyli.css 的布局语义为准，产品只消费 S1a token，不复制颜色字面量。依赖 S1a 的任务壳挂载点、设置壳注册、集合壳、控件原语与背景合成接口；其正式名称以 slices/s1-interfaces.md 为准，当前文件尚未存在，不另造替代接口。

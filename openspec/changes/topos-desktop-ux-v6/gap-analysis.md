@@ -7,7 +7,7 @@
 ## 证据范围与判定
 
 - 本次边界以用户只读要求及 `design.md`「支持范围」为准；未进入需求实现或缺陷修复。只写分析，不新建能力 spec、不改设计记录或产品代码。
-- 设计包根目录（下称 D）：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。场景主清单为 D 的 `assets/v6/routes.csv`，共172行，id为0–171；仓内副本为 `openspec/changes/topos-desktop-ux-v6/assets/routes.csv`。
+- 设计包根目录（下称 D）：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。场景主清单为 D 的 `assets/v6/routes.csv`，共172行，id为0–171；仓内副本为 `openspec/changes/topos-desktop-ux-v6/assets/routes.csv`。
 - 交互证据：D 的 `assets/v6/{app,shell,settings,settings-dialogs,models,appearance,ux6-models,ux6-catalog,ux6-system-pages,ux6-dialogs,ux6-controller}.js`、`meyli.css`；复核设计记录 `design-v6.md`、`cindy-native-audit.md`、`cindy-route-evidence-v3.md`。抽看 `light-001.png`、`dark-126.png`、`light-151.png`，未逐张浏览398张稿。
 - 现状以仓内源码、注册入口及公开契约为证；路径最多列3个，是现有实现或可复用触点，不表示整项已实现。没有对应页时明确指出。未执行产品，因此所有实际亮暗表现、窄窗、可访问性、原生材质、供应商连接结果均未确认。
 - 状态按该行的主要阻断判定：`重构`=主要能力及界面已有；`部分`=只覆盖部分字段/流程；`前端缺`=所需契约已确认而缺呈现；两类`能力缺`按本机可闭环/外部服务区分；`不实现`只限设计图册。`部分`并不免除说明中列出的能力 spec。

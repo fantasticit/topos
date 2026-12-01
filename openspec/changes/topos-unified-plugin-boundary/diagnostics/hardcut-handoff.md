@@ -19,8 +19,8 @@
 1. 在本 worktree 用 `pnpm --filter @topos/app exec vitest run --coverage test/integration/model-channels.test.tsx`
    在负载下连跑 ≥20 次确认 0 失败（可选：在 `dc73b7169^` 上对比失败率以证根因）。
 2. 对 `dc73b7169` 做独立审查 → `node tools/guard-push-review.mjs --record` → `git push`（**严禁 `--no-verify`**；
-   pre-push 完整门禁约 30–60 分钟；在本 worktree push，不要在主检出 `/Users/custw/Documents/code/topos` push）。
-3. push 后执行 `git -C /Users/custw/Documents/code/topos config --get core.bare` 确认仍为 `false`（历史上钩子曾把它改坏，见 §5）。
+   pre-push 完整门禁约 30–60 分钟；在本 worktree push，不要在主检出 `<home>/Documents/code/topos` push）。
+3. push 后执行 `git -C <home>/Documents/code/topos config --get core.bare` 确认仍为 `false`（历史上钩子曾把它改坏，见 §5）。
 4. 更新 PR #237 描述：Desktop Pet 已移除；台账 25 关闭 + 1 已移除；`.app` 2.0 GB → 597 MB、dmg 约 1.67 GB → 308 MB；C9 取消。
 5. 然后做 §4 第 1 项的可选遗留（每项独立 worktree/分支，合入集成分支）。
 
@@ -34,10 +34,10 @@
 ## 2. 分支与 PR
 
 - 全部工作在 **`feat/plugin-hardcut-integration`**（worktree
-  `/Users/custw/Documents/code/topos-worktrees/feat-plugin-hardcut-integration`），叠在 PR #234 的
+  `<home>/Documents/code/topos-worktrees/feat-plugin-hardcut-integration`），叠在 PR #234 的
   `feat/unified-plugin-boundary@3f2b228a` 之上；各切片分支以 `--no-ff` 合入，提交历史完整保留。
   PR 目标分支是 `feat/unified-plugin-boundary`（不是 main），**未合并**。
-- 各切片 worktree 均在 `/Users/custw/Documents/code/topos-worktrees/` 下（`feat-plugin-hardcut-*`、
+- 各切片 worktree 均在 `<home>/Documents/code/topos-worktrees/` 下（`feat-plugin-hardcut-*`、
   `fix-*`），已全部合入集成分支，可在 PR 合并后清理。
 - 本地保留未推送：`feat/desktop-pet-plugin-window`（C9 设计稿，95ff8bf2f）与 `backup/remove-desktop-pet`，均可删除。
 - 独立任务：PR #236（`fix/inspector-narrow-overlay` → main，窄窗口检视列实色表面与 inert），已推送待合并。

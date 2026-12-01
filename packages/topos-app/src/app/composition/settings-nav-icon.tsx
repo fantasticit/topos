@@ -13,7 +13,6 @@ import {
   HardDrive as HardDrives,
   Info,
   Keyboard,
-  MonitorSmartphone as Monitor,
   MonitorUp as MonitorArrowUp,
   Waypoints as Network,
   CircleHelp as Question,
@@ -21,7 +20,6 @@ import {
   Settings2,
   Sparkles as Sparkle,
   Boxes as SquaresFour,
-  Users,
   Wrench,
 } from '@topos/ui/icons.js';
 import type { ComponentType } from 'react';
@@ -45,8 +43,6 @@ const ICONS: Readonly<Record<string, ComponentType<{ size?: number; strokeWidth?
   'usage-history': ChartLine,
   help: Question,
   about: Info,
-  remote: Monitor,
-  shared: Users,
   workspace: HardDrives,
   workspaces: FolderOpen,
   'auto-actions': ArrowsClockwise,

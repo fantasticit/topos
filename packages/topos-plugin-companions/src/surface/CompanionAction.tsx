@@ -21,11 +21,11 @@ export function CompanionAction({
   const pin = action === 'pin';
   const kind = pin ? 'pin' : 'delete';
   const key = reset ? 'reset' : kind;
-  const titles = { pin: '调整置顶', reset: '重置伙伴资料', delete: '删除伙伴' };
+  const titles = { pin: '调整置顶', reset: '重置资料', delete: '删除专家' };
   const descriptions = {
-    pin: '更改当前伙伴在侧栏中的排列优先级。',
+    pin: '保留旧角色的置顶偏好，不影响当前的统一入口。',
     reset: '恢复默认名称、头像与人设。已有对话和记忆将保留。',
-    delete: '伙伴将从侧栏移除，停止相关执行。已有历史记录将保留。',
+    delete: '该专家将从在用列表移除，相关执行将停止。已有历史记录将保留。',
   };
   useEffect(() => {
     if (!pin || started.current) {

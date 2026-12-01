@@ -1,3 +1,4 @@
+import { SYSTEM_SETTINGS_PAGES } from '@/app/composition/system-settings-pages.js';
 import { windowEdits } from '@/shared/ui/window-edit-state.js';
 import { describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -155,5 +156,16 @@ it('只读设置内容聚焦容器，不激活搜索', async () => {
     await waitFor(() => expect(document.activeElement).toBe(search));
   } finally {
     view.unmount();
+  }
+});
+
+it('退役设置深链回落到可用页面，导航没有空分组和失效项', () => {
+  const nav = settingsNavOf(['shortcuts'], [], SYSTEM_SETTINGS_PAGES);
+  const keys = nav.flatMap((group) => group.items.map((one) => one.key));
+  expect(keys).not.toContain('remote');
+  expect(keys).not.toContain('shared');
+  expect(nav.every((group) => group.items.length > 0)).toBe(true);
+  for (const old of ['remote', 'shared']) {
+    expect(keys).toContain(settledSettingsPane(old, [], nav).pane);
   }
 });

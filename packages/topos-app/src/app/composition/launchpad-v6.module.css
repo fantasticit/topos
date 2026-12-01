@@ -22,88 +22,53 @@
 :global([data-scheme='dark']) .wordmark .dark {
   display: block;
 }
-.greeting {
-  margin: 12px 0 0;
-  color: var(--text-readable-secondary);
+.briefing {
+  margin-top: 24px;
+  min-width: 0;
 }
-.suggestions {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 0;
-  padding-top: 4px;
-  width: 100%;
-  color: var(--text-readable-secondary);
-}
-.missing {
-  width: 100%;
+.briefingHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 8px 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-  line-height: 1.65;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-@media (max-width: 640px) {
-  .missing {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .suggestions > button {
-    max-width: 100%;
-    white-space: normal;
-    height: auto;
-    text-align: left;
-  }
+.briefingHeader h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 640;
 }
-
-.suggestions > :global(.ant-btn) {
+.note {
   color: var(--text-readable-secondary);
-  justify-content: flex-start;
-  gap: 10px;
-  max-width: 100%;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.briefingList {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+.briefingList li {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.briefingList li > span {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.briefingList li > p {
+  margin: 4px 0 0;
+  line-height: 1.6;
+}
+.briefingList :global(.ant-btn) {
+  white-space: normal;
+  height: auto;
   min-height: 36px;
-  height: 36px;
-  padding-inline: 12px;
+  max-width: 100%;
+  text-align: left;
 }
-.missing > :global(.ant-btn) {
-  flex: none;
-}
-
-.suggestions > :global(.ant-btn) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  border-radius: var(--radius-pill);
-}
-.suggestions > :global(.ant-btn):hover,
-.suggestions > :global(.ant-btn):focus-visible {
-  background: var(--surface-row-hover);
-  color: hsl(var(--foreground));
-}
-@media (max-width: 640px) {
-  .suggestions > :global(.ant-btn) {
-    height: auto;
-    padding-block: 6px;
-    line-height: 1.5;
-  }
-}
-
-.suggestionTools {
-  display: flex;
-  gap: 4px;
-  padding-inline: 8px;
-}
-
-.suggestions > :global(.ant-btn) {
-  font-weight: 400;
-}
-.suggestionTools {
-  padding-inline: 0;
-}
-.suggestionTools > :global(.ant-btn) {
-  padding-inline: 12px;
+.onboarding {
+  display: grid;
+  gap: 12px;
 }

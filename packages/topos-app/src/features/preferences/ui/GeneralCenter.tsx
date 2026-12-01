@@ -1,4 +1,3 @@
-import { useHomeSuggestions } from '../application/use-home-suggestions.js';
 import { Alert } from 'antd';
 import { CircleAlert } from '@topos/ui/icons.js';
 import { ActionButton as Button, Switch, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
@@ -57,7 +56,6 @@ interface GeneralCenterProps {
 }
 
 export function GeneralCenter(props: GeneralCenterProps) {
-  const homeSuggestions = useHomeSuggestions();
   const [system, setSystem] = useState<DesktopSystemState>(INITIAL_SYSTEM);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -184,20 +182,6 @@ export function GeneralCenter(props: GeneralCenterProps) {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="应用行为" id="behavior">
-        <SettingsRow title="首页建议" description="在首页显示本机提示模板，可随时隐藏或恢复。">
-          <Switch
-            aria-label="首页建议"
-            checked={!homeSuggestions.hidden}
-            onChange={(enabled) => {
-              try {
-                homeSuggestions.setHidden(!enabled);
-                setError('');
-              } catch {
-                setError('显示偏好未能保存，请检查本机存储权限后重试。');
-              }
-            }}
-          />
-        </SettingsRow>
         <SettingsRow
           title="登录后自动启动"
           description={

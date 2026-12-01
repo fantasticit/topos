@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 import { withLocalHost } from '@/../test/local-host-fixture.js';
 
-it('真实控制面连通历史用量、诊断、关于与外部草稿，拒绝请求指定身份或路径', async () => {
+it('真实控制面连通历史用量、诊断、关于，拒绝请求指定身份或路径', async () => {
   await withLocalHost(async (host) => {
     await host.createWorkspace('w1', '工作区');
     const session = await host.createSession('s1', 'w1');
@@ -55,12 +55,14 @@ it('真实控制面连通历史用量、诊断、关于与外部草稿，拒绝�
       },
     });
     expect(await call('about.read')).toHaveProperty('result.hostVersion');
-    expect(await call('external.availability.read')).toMatchObject({
-      result: { status: 'not-connected', diagnosticNumber: null },
-    });
-    expect(
-      await call('external.drafts.remote.save', { revision: 0, selectedSourceKeys: [] }),
-    ).toMatchObject({ result: { revision: 1 } });
+    for (const method of [
+      'external.drafts.read',
+      'external.drafts.remote.save',
+      'external.drafts.task.save',
+      'external.drafts.task.remove',
+    ]) {
+      expect(await call(method)).toHaveProperty('error');
+    }
     expect(await call('usage.query', { userId: 'other' })).toHaveProperty('error');
     expect(await call('local-update.inspect', { source: '/private/secret' })).toHaveProperty(
       'error',

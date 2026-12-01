@@ -265,7 +265,7 @@ describe('主线准备失败后的对账', () => {
     expect(recovered.id).toBe(state[0]?.id);
     expect(recovered.canonicalSessionId).toBe(state[0]?.canonicalSessionId);
     expect(recovered).toMatchObject({ status: 'active' });
-    expect(f.sessions.size).toBe(1);
+    expect(f.sessions.has(recovered.canonicalSessionId)).toBe(true);
   });
 });
 

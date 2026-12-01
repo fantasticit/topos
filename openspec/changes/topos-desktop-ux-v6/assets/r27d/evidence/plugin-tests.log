@@ -1,9 +1,9 @@
 
-> @topos/plugin-trajectory@0.0.1 test /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-plugin-trajectory
+> @topos/plugin-trajectory@0.0.1 test packages/topos-plugin-trajectory
 > vitest run
 
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-plugin-trajectory
+ RUN  v2.1.9 packages/topos-plugin-trajectory
 
  ✓ test/package/standalone-surface.test.ts (2 tests) 3ms
  ✓ test/plugin-entry.test.ts (1 test) 3ms

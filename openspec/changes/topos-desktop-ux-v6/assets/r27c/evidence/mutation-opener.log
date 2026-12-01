@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx (5 tests | 2 failed) 170ms
    × 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令 37ms
@@ -53,5 +53,5 @@ AssertionError: expected false to be true // Object.is equality
    Duration  1.22s (transform 167ms, setup 56ms, collect 742ms, tests 170ms, environment 145ms, prepare 27ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/ui/online-update-dialog.test.tsx

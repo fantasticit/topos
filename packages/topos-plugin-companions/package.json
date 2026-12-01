@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-companions",
   "version": "0.0.1",
-  "description": "本机长期伙伴与独立对话",
+  "description": "唯一梅莉与既有专家对话",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -58,7 +58,7 @@
     "capability": {
       "key": "companions",
       "title": "伙伴",
-      "description": "本机长期伙伴与独立讨论记录。",
+      "description": "本机负责人及既有专家的独立记录。",
       "icon": {
         "kind": "symbol",
         "name": "contact-round"

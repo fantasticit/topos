@@ -348,7 +348,7 @@ executionPresentationRef}`）；External 贡献 `local-cli`；召唤绑定由 Te
 ## 9. 关闭判据与验证命令（design §23.4）
 
 ```bash
-cd /Users/custw/Documents/code/topos-worktrees/<c8-worktree>
+cd <home>/Documents/code/topos-worktrees/<c8-worktree>
 # 1 平台五包静态引用为零（src+test+配置）
 rg -n -i -e '@topos/plugin-external-agent' -e 'external-agent' -e 'topos\.external-agent' \
   -e 'hasExternalTasks|externalProject|externalInputSnapshot|ExternalSessionSelection|ExternalHostFacade' \

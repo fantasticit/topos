@@ -16,6 +16,9 @@ export function validateState(state: State, workspaceId: string): void {
     corrupt();
   }
   const ids = new Set(state.companions.map((one) => one.id));
+  if (state.primaryCompanionId !== undefined && !ids.has(state.primaryCompanionId)) {
+    corrupt();
+  }
   const conversations = new Map(state.conversations.map((one) => [one.id, one]));
   const validCompanions = state.companions.every(
     (one) =>

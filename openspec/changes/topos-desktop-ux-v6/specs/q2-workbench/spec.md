@@ -6,7 +6,7 @@
 
 边界已执行 `boundary confirm openspec/changes/topos-desktop-ux-v6/design.md`。遵守 design.md 末尾第二阶段用户裁决：本机闭环优先；Webhook、在线 PR/MR、邮件账号与 SSH 远端连接均保持未连接，仅保留本机配置与未来契约。SSH 的公钥检查、配置草稿属于本机能力，连接探测、远端安装、隧道不在本期运行验收内。BYOK 模型可由用户现有来源提供，不等于产品托管服务。
 
-证据根：下文 `C/` 指 `/tmp/topos-cindy-ux-reference/apps/desktop/src/`，`V/` 指 `/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。Cindy 源码是机制依据，截图只证明布局可见，不证明后端能力可用。没有对应实机截图的面板注明“源码推导”，不得宣称像素对等。
+证据根：下文 `C/` 指 `/tmp/topos-cindy-ux-reference/apps/desktop/src/`，`V/` 指 `<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。Cindy 源码是机制依据，截图只证明布局可见，不证明后端能力可用。没有对应实机截图的面板注明“源码推导”，不得宣称像素对等。
 
 已对照 `home-dark.png`、`scheduled-dark.png`、`settings-personalization-dark.png`；已查看 V/assets/v6/frames/light-049.png、dark-049.png。读取 V/assets/v6/overlays.js 的 schedule 字段及 app.js 导航装配。旧绿色颜色被 R0 中性裁决覆盖。原场景 048/049 仅覆盖自动化列表/创建；其余 Q2 是新增子场景，使用本规格的 Q2 标识，不冒充 routes.csv 已有编号。
 

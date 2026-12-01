@@ -12,7 +12,7 @@ export function avatarOf(one: Companion) {
 }
 export function identityOf(one: Companion) {
   return {
-    name: one.name,
+    name: one.productIdentity ? '梅莉' : one.name,
     messageAction: {
       pluginId: '@topos/plugin-companions',
       method: 'companions.comment',
@@ -23,7 +23,7 @@ export function identityOf(one: Companion) {
     settings: {
       pluginId: '@topos/plugin-companions',
       surfaceId: 'companions-home',
-      title: '伙伴设置',
+      title: one.productIdentity ? '梅莉设置' : '专家资料',
       input: { view: 'profile', companionId: one.id },
     },
   };

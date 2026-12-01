@@ -1,10 +1,5 @@
 import { defineSettingsPages } from './settings-registry.js';
-import {
-  AboutCenter,
-  ExternalConnectionsCenter,
-  HelpCenter,
-  UsageCenter,
-} from '@/features/diagnostics/index.js';
+import { AboutCenter, HelpCenter, UsageCenter } from '@/features/diagnostics/index.js';
 export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'usage',
@@ -31,21 +26,5 @@ export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
     order: 30,
     keywords: ['日志', '许可', '版本', '报告'],
     component: AboutCenter,
-  },
-  {
-    id: 'remote',
-    title: '远程连接',
-    description: '查看远程连接的可用状态',
-    group: 'connections',
-    order: 10,
-    component: ExternalConnectionsCenter,
-  },
-  {
-    id: 'shared',
-    title: '共享任务',
-    description: '查看共享任务与服务可用状态',
-    group: 'connections',
-    order: 20,
-    component: ExternalConnectionsCenter,
   },
 ]);

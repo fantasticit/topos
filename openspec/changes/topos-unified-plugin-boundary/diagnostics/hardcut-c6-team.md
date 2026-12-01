@@ -245,14 +245,14 @@ Wire：真实成员运行的实时帧 → handle → iframe；成员执行流只
 ## 7. 关闭判据验证命令（§23.4 四件）
 
 ```bash
-cd /Users/custw/Documents/code/topos-worktrees/<c6-worktree>
+cd <home>/Documents/code/topos-worktrees/<c6-worktree>
 # 1. 平台五包静态引用为零（源码+测试+配置；排除 Apple Team ID）
 rg -n -i "plugin-team|@test-plugin/team|\bteams?\b|Team[A-Z]\w*|member\.(started|status|report|progress|wakeup)|member-wakeup|blackboard|memberOfRef|memberRef|topos\.team|--member-|TOPOS_TEAM|'member'|kind === 'team'" \
   packages/topos-{core,host,app,cli,desktop} --glob '!node_modules' --glob '!dist' --glob '!target' \
   | rg -v "entitlements\.plist|expert/(package|roster)\.ts|composition/expert-packages\.ts|node/expert-package\.ts"
 #    期望：无输出（白名单仅在 §2 专家包格式裁决为「保留」时成立）
 # 2. 删 Team 包后全仓构建
-git stash -u && mv packages/topos-plugin-team /private/tmp/claude-501/team-off && pnpm -r typecheck && pnpm -r build; mv /private/tmp/claude-501/team-off packages/topos-plugin-team
+git stash -u && mv packages/topos-plugin-team <reference-root> && pnpm -r typecheck && pnpm -r build; mv <reference-root> packages/topos-plugin-team
 # 3. 空 catalog
 pnpm --filter @topos/host test -- empty-catalog && pnpm --filter @topos/app test -- empty-catalog && pnpm --filter @topos/cli test -- empty-catalog
 # 4. 所有者包内行为用例 + 验收

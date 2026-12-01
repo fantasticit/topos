@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
 stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
 flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.

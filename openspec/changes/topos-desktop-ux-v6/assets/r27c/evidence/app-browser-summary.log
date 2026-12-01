@@ -40,11 +40,11 @@
    Duration  91.06s (transform 5.99s, setup 17.11s, collect 186.67s, tests 74.82s, environment 55.00s, prepare 8.54s)
 
 
-> @topos/app@0.0.1 test:browser /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> @topos/app@0.0.1 test:browser packages/topos-app
 > vitest run --config vitest.browser.config.ts
 
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ❯ test/app/shell/sidebar-containment.browser.test.ts (5 tests | 5 skipped) 21ms
  ❯ test/features/preferences/ui/wallpaper-pixels.browser.test.ts (12 tests | 12 skipped) 18ms
@@ -62,6 +62,6 @@ Error: listen EPERM: operation not permitted 127.0.0.1:5173
    Duration  637ms (transform 32ms, setup 0ms, collect 381ms, tests 39ms, environment 0ms, prepare 62ms)
 
  ELIFECYCLE  Command failed with exit code 1.
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @topos/app@0.0.1 test: `vitest run && pnpm run test:browser`
 Exit status 1

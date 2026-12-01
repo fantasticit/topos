@@ -10,12 +10,12 @@
 
   <text x="104" y="288" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">工作目录</text>
   <rect x="104" y="300" width="556" height="44" rx="12" fill="#202023" stroke="#3f3f46"/>
-  <text x="126" y="328" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/code/nslide</text>
+  <text x="126" y="328" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15"><home>/code/nslide</text>
 
   <text x="104" y="382" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">额外可访问目录</text>
   <rect x="104" y="394" width="556" height="96" rx="12" fill="#202023" stroke="#5b5be0"/>
-  <text x="126" y="422" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/Documents</text>
-  <text x="126" y="448" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/assets/decks</text>
+  <text x="126" y="422" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15"><home>/Documents</text>
+  <text x="126" y="448" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15"><home>/assets/decks</text>
   <text x="104" y="518" fill="#71717a" font-family="Arial, sans-serif" font-size="14">一行一个绝对路径。素材、参考仓库、要处理的文件不在工作目录里时写在这儿</text>
   <text x="104" y="540" fill="#71717a" font-family="Arial, sans-serif" font-size="14">——不写它就够不着，而那次失败会发生在成员那一侧，隔着一条通知。</text>
 

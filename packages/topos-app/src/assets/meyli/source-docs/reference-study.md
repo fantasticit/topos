@@ -1,5 +1,7 @@
 # Cindy 参考记录
 
+> 历史研究存档。R30 起仅作工艺度量参考，不作逐页验收或功能补齐依据；现行产品方向见 `openspec/changes/meyli-product-definition/design.md`。
+
 参考固定提交：`e7b087b3e2473408028e8edf3259539ecb7181be`。
 
 - 源码与品牌：[makecindy/cindy](https://github.com/makecindy/cindy/tree/e7b087b3e2473408028e8edf3259539ecb7181be)。

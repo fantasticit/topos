@@ -1,4 +1,4 @@
 
-> @topos/app@0.0.1 lint /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> @topos/app@0.0.1 lint packages/topos-app
 > eslint src test gallery --ext .ts,.tsx,.css --max-warnings=0
 

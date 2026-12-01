@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CompanionApp } from '@/surface/CompanionApp.js';
 import { createPort } from '@/surface/port.js';
@@ -55,30 +55,13 @@ it('侧栏路由通过真实控制面打开固定平台会话，不再维护第�
   expect(callControl.mock.calls.some(([method]) => method === 'companions.ensure-main')).toBe(true);
 });
 
-it('管理入口保留位置历史，恢复位置不创建伙伴或打开会话', async () => {
-  const call = vi.fn(async (_method: string, _input?: Readonly<Record<string, unknown>>) => null);
+it('旧创建深链回落专家列表，位置恢复不创建或自动执行', async () => {
+  const call = vi.fn(async (_method: string) => null);
   const callControl = vi.fn(async (_method: string) => []);
-  let restore: ((value: string | null) => void) | undefined;
-  const port = createPort(
-    {
-      call,
-      callControl,
-      onLocation: (listener) => {
-        restore = listener;
-        return () => undefined;
-      },
-    },
-    'w1',
-  );
-  const view = render(<CompanionApp port={port} input={{}} />);
-  const create = await view.findByRole('button', { name: '新建伙伴' });
-  fireEvent.click(create);
-  await view.findByRole('dialog');
-  expect(call).toHaveBeenCalledWith('navigation.location', {
-    value: JSON.stringify({ view: 'create', selected: '' }),
-  });
-  act(() => restore?.(JSON.stringify({ view: 'list', selected: '' })));
-  await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
+  const port = createPort({ call, callControl, onLocation: () => () => undefined }, 'w1');
+  const view = render(<CompanionApp port={port} input={{ view: 'create' }} />);
+  await waitFor(() => expect(callControl).toHaveBeenCalled());
+  expect(view.queryByRole('dialog')).toBeNull();
   expect(callControl.mock.calls.map(([method]) => method)).toEqual(['companions.list']);
   expect(call.mock.calls.some(([method]) => method === 'conversation.open')).toBe(false);
 });
@@ -135,7 +118,7 @@ it('列表页头搜索筛选真实伙伴，查询与清除不创建或打开对�
   });
   const call = vi.fn(async () => null);
   const view = render(<CompanionApp port={createPort({ call, callControl }, 'w1')} input={{}} />);
-  const trigger = await view.findByRole('button', { name: '搜索伙伴' });
+  const trigger = await view.findByRole('button', { name: '搜索专家' });
   call.mockClear();
   expect(trigger.closest('header')).not.toBeNull();
   fireEvent.click(trigger);

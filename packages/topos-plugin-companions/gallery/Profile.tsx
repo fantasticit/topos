@@ -329,17 +329,6 @@ function Connection() {
         <SettingsRow title="保存范围">
           <span>仅本机</span>
         </SettingsRow>
-        <SettingsRow title="跨设备同步" description="当前版本未连接云端服务。">
-          <span>未连接</span>
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="远程连接" description="当前仅支持本机运行，无法创建或接受远程连接。">
-        <SettingsRow title="连接状态">
-          <span>未连接</span>
-        </SettingsRow>
-        <SettingsRow title="邀请与配对">
-          <Button disabled>创建连接邀请</Button>
-        </SettingsRow>
       </SettingsGroup>
     </>
   );

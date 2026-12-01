@@ -14,6 +14,8 @@ export interface DefinitionSnapshot {
 export type CompanionStatus =
   'provisioning' | 'needs-attention' | 'active' | 'pausing' | 'paused' | 'archived' | 'deleted';
 export interface Companion {
+  /** 仅公开投影使用；不改写旧角色的持久资料。 */
+  productIdentity?: boolean;
   /** 缺省跟随全局；空集合明确关闭全部工具，旧角色模板 tools 不作为偏好。 */
   toolNames?: string[];
   greeting?: string;
@@ -89,6 +91,7 @@ export interface SessionLink {
   sessionId: string;
 }
 export interface State {
+  primaryCompanionId?: string | undefined;
   schemaVersion: 1;
   activitySequence: number;
   companions: Companion[];

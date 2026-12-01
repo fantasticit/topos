@@ -1,9 +1,9 @@
 
-> @topos/app@0.0.1 test /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> @topos/app@0.0.1 test packages/topos-app
 > vitest run && pnpm run test:browser
 
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
 [topos-host] 界面将处于未连上状态。等待宿主写出连接信息超时
 [topos-host] 界面将处于未连上状态。连不上
@@ -62,51 +62,51 @@ flushSync was called from inside a lifecycle method. React cannot flush when Rea
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 快照到了条子就出现；撤下那一项时宿主收到的是它的身份
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 
 stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
 flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
@@ -132,51 +132,51 @@ flushSync was called from inside a lifecycle method. React cannot flush when Rea
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
@@ -188,51 +188,51 @@ Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement`
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
@@ -249,89 +249,89 @@ Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement`
  ✓ test/shared/ui/collection-interactions.test.tsx (6 tests) 616ms
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 
  ✓ test/package/host-graph-weight.test.ts (4 tests) 306ms
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at file:///Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
-    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
-    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
-    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
-    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
-    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
-    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
 
 stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
 Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
@@ -570,11 +570,11 @@ stderr | test/app/composition/live-history-state.test.ts > 历史失效通知通
    Duration  53.03s (transform 4.36s, setup 9.63s, collect 95.22s, tests 52.49s, environment 32.77s, prepare 5.29s)
 
 
-> @topos/app@0.0.1 test:browser /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+> @topos/app@0.0.1 test:browser packages/topos-app
 > vitest run --config vitest.browser.config.ts
 
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ❯ test/app/shell/sidebar-containment.browser.test.ts (5 tests | 5 skipped) 36ms
  ❯ test/features/preferences/ui/wallpaper-pixels.browser.test.ts (12 tests | 12 skipped) 36ms
@@ -592,6 +592,6 @@ Error: listen EPERM: operation not permitted 127.0.0.1:5173
    Duration  752ms (transform 37ms, setup 0ms, collect 423ms, tests 72ms, environment 0ms, prepare 68ms)
 
  ELIFECYCLE  Command failed with exit code 1.
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @topos/app@0.0.1 test: `vitest run && pnpm run test:browser`
 Exit status 1

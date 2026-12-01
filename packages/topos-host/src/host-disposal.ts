@@ -1,3 +1,4 @@
+import { stopBriefingCalls } from './briefing.js';
 import { stopAuxiliaryService } from './auxiliary/service.js';
 import { nativeLifecycleOf } from './native/lifecycle.js';
 import type { WorkspaceContext } from '@topos/core';
@@ -17,6 +18,7 @@ export async function finishHostDisposal(
     ...hostStartupTasks(host),
     stopStorageService(processContext),
     stopAuxiliaryService(host),
+    stopBriefingCalls(host),
   ]);
   for (const result of results) {
     if (result.status === 'rejected') {

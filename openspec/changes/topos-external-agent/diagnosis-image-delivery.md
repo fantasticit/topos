@@ -4,7 +4,7 @@
 
 > 我想看图片，对话消息看不到，它反而给我发到了微信，这也是不对，我根本在对话历史预览不到文件。
 
-现场是会话 `fe059e27-e9b1-41d7-ae15-ff530b48a033`（工作区 `custw`）第 7463–7491 号事件那一轮。
+现场是会话 `fe059e27-e9b1-41d7-ae15-ff530b48a033`（工作区 `<user>`）第 7463–7491 号事件那一轮。
 **两个毛病根因不同，分两节写。**
 
 本文所有结论都由真实日志与真实渲染跑出来，证据逐条附在原地。
@@ -14,7 +14,7 @@
 
 ## 事实台账（先把这一轮到底发生了什么摆清楚）
 
-`~/.topos/users/local/workspaces/custw/sessions/fe059e27-.../events-00000.jsonl`：
+`~/.topos/users/local/workspaces/<user>/sessions/fe059e27-.../events-00000.jsonl`：
 
 | seq  | 事件                           | 内容                                                                               |
 | ---- | ------------------------------ | ---------------------------------------------------------------------------------- |
@@ -27,7 +27,7 @@
 | 7489 | `assistant.message`            | 「四张真机截图已经发过去了」                                                       |
 | 7491 | `run.settled`                  | `runId = 86f25ee0-c4d2-4e75-a470-c0299076323b`                                     |
 
-`~/.topos/users/local/workspaces/custw/library/index/events-00000.jsonl` 第 61177–61180 条：
+`~/.topos/users/local/workspaces/<user>/library/index/events-00000.jsonl` 第 61177–61180 条：
 
 ```json
 {
@@ -51,7 +51,7 @@
 > `COLLECT_IGNORED_DIRS` / `COLLECT_IGNORED_NAMES` 里没有一项命中 `out/nslide-e2e-shots/`；
 > 这一轮只发布 4 份，离 `COLLECT_ROUND_LIMIT = 500` 差两个数量级。这条先排除掉。
 
-盘上四个文件也都在：`~/Documents/custw/out/nslide-e2e-shots/{page-52,page-99,page-99-selected,page-100}.png`。
+盘上四个文件也都在：`~/Documents/<user>/out/nslide-e2e-shots/{page-52,page-99,page-99-selected,page-100}.png`。
 
 ---
 

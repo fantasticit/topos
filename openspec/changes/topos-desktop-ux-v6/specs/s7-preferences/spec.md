@@ -7,7 +7,7 @@
 ### 1.1 权威来源与现状证据
 
 - 产品裁决：本 change 的 `design.md`、`gap-analysis.md` §3/§4 S7、`cindy-capability-research.md`。隐私屏按 design 第 4 条裁决实现应用内遮罩，不实现系统锁屏；外部服务只显示未连接态。
-- 设计包根目录 D：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。场景来自 `D/assets/v6/routes.csv`；每个 id 对应 `frames/light-NNN.png` 与 `dark-NNN.png`。已通过原件联系表逐项查看本片亮暗布局，单独查看 171 与通用亮暗长图；外观长图在联系表中核对。未运行产品，不将图稿当产品截图或真机证据。
+- 设计包根目录 D：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。场景来自 `D/assets/v6/routes.csv`；每个 id 对应 `frames/light-NNN.png` 与 `dark-NNN.png`。已通过原件联系表逐项查看本片亮暗布局，单独查看 171 与通用亮暗长图；外观长图在联系表中核对。未运行产品，不将图稿当产品截图或真机证据。
 - 字段与交互：`D/assets/v6/settings.js` 的 `settingContent`、`settings-dialogs.js` 的 `enhancedDialog`、`appearance.js` 的 `appearancePage`、`ux6-system-pages.js` 的 `ux6General`、`ux6-controller.js` 的 `ux6ShowPrivacy`；布局依据 `design.css`、`ux6.css`、`meyli.css`。通用页面以 `ux6General` 对旧页面函数的覆盖为准，不重复加入旧版字段。
 - 桌面偏好：`packages/topos-host/src/desktop-config.ts` 的 `DesktopConfig/readDesktopConfig/writeDesktopConfig`。当前 `<数据根>/desktop/config.json` 以 JSON 合并写、0600 权限保存称呼、工作区选择、外观、发送键、通知和保持唤醒；当前不是原子替换，不宣称已具备崩溃事务。
 - 提示词：宿主 `src/user-prompt.ts` 只生成称呼节，`workspace-prompt-dirs.ts` 装配目录。core 的 `src/composition/agent.ts` 接受 `promptContext`，`src/prompt/assemble.ts` 的 `recordSystemPrompt` 记录实际正文与 hash；`src/prompt/override.ts` 只允许覆盖 `persona`，不得用它新增工作指令节。`src/prompt/section.ts:287` 的 `renderTemplate` 一次替换变量，不递归解释插入值。

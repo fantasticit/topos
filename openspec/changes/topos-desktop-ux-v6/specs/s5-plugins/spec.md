@@ -46,7 +46,7 @@
 
 ## 2. 场景清单及设计偏离
 
-设计根 D：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。已逐一查看下列 16 场景的 `assets/v6/frames/{light,dark}-NNN.png`，另查看 `narrow-{light,dark}-05.png`（33）、`narrow-{light,dark}-06.png`（35）；窄窗映射来自 `capture-report.json`，不是按场景号猜测。S5 没有独立长图，长内容验收仍需覆盖。
+设计根 D：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。已逐一查看下列 16 场景的 `assets/v6/frames/{light,dark}-NNN.png`，另查看 `narrow-{light,dark}-05.png`（33）、`narrow-{light,dark}-06.png`（35）；窄窗映射来自 `capture-report.json`，不是按场景号猜测。S5 没有独立长图，长内容验收仍需覆盖。
 
 原型字段/交互依据为 `catalog.js`、覆盖它的 `ux6-catalog.js`、`ux6-dialogs.js`、`settings-dialogs.js`、`ux6-controller.js`、`app.js`；结构样式核对 `design.css`、`ux6.css`、`meyli.css`。其中安装操作仅往样本 Set 加身份、检查更新只出样本提示，均不能迁入产品；当前返回逻辑不保留全部集合查询，产品须按下述返回契约完善。所有图均为事前参考，未与运行中的 Topos 逐图比较。
 

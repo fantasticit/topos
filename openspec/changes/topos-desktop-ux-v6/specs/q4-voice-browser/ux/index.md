@@ -31,7 +31,7 @@ pnpm --filter @topos/app dev
 | Q4-V9 快捷键与设备 | [打开](/gallery/surface-draft-preview.html?entry=topos-plugin-local-input&view=devices)         | G52/G42；场景 25/96 | 设置 → 快捷键与设备 → 配件抽屉  | settings-shortcuts-dark.png；KeyboardShortcutsSection.tsx、input-devices/registry.ts、previewLease.ts                      |
 | Q4-V10 参考图编辑  | [打开](/gallery/surface-draft-preview.html?entry=topos-plugin-image-generation&view=edit)       | G67                 | 当前任务右侧 → 图片编辑页签     | 无专项图；ChatImageView.tsx、mediaCapabilities.ts、providerMediaRuntime.ts；沿用已对齐工作面                               |
 
-Cindy 源码根为 `/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`；设置源码在 `components/settings/`，浏览器在 `features/right-sidebar/plugins/`，截屏在 `features/region-screenshot/`。截图根为 `/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。无专项图的界面以对应源码和已对齐产品壳为依据，不宣称专项像素对齐。
+Cindy 源码根为 `/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/`；设置源码在 `components/settings/`，浏览器在 `features/right-sidebar/plugins/`，截屏在 `features/region-screenshot/`。截图根为 `<reference-root>`。无专项图的界面以对应源码和已对齐产品壳为依据，不宣称专项像素对齐。
 
 本轮看图核对 Cindy 的 `settings-im-bot-dark.png`、`settings-shortcuts-dark.png` 和原型 024/141 的亮暗图。采用 R0/R1 中性主题与真实 antd 配置，不复用旧森林绿。导航、标题和容器来自产品；插件正文复用 `SettingsGroup`、`SettingsRow` 等产品组件，不复制设置壳。截图和参考图的 SVG 为本地文档素材，颜色属于内容，不是第二套组件主题。
 

@@ -1,3 +1,4 @@
+import { primaryCompanionId } from './default-companion.js';
 import { sessionProjectionContribution, type ToposPluginModule } from '@topos/plugin-node-api';
 import { createCompanionControl, COMPANION_CONTROL_METHODS } from './control.js';
 import { companionSummonProvider } from './summon-provider.js';
@@ -41,8 +42,11 @@ const plugin: ToposPluginModule = {
             return undefined;
           }
           return {
-            title: companion.name,
-            identity: identityOf(companion),
+            title: companion.id === primaryCompanionId(state) ? '梅莉' : companion.name,
+            identity: identityOf({
+              ...companion,
+              productIdentity: companion.id === primaryCompanionId(state),
+            }),
             hidden: true,
             reusable: false,
             pinned: false,

@@ -32,7 +32,7 @@
 | C2   | Cindy `renderer/features/skillhub/SkillhubDetailView.tsx`：多文件、本地原文编辑、脏稿离开确认、保存后重读与失效缓存；不是只有一个主文档。                                                                                                                                                        |
 | C3   | Cindy `main/skillhub/registerIpc.ts` 的 `list-children/read-sibling-file/read-raw/write-file`：先校验扫描授权；内置文件只读；write-file 注释明确已有文件、1 MB 上限、realpath、临时文件替换。Topos 不照搬 Electron IPC 或绝对路径参数。                                                          |
 
-设计包根记为 D：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
+设计包根记为 D：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。
 已看图对照 D 的 `assets/v6/frames/{light,dark}-NNN.png`，NNN 为下表全部场景；另看 `narrow-{light,dark}-07.png`、`narrow-{light,dark}-08.png`、`{light,dark}-reader-full.png`。亮暗成对在内存中拼图对照，未生成附加仓库文件。
 字段、交互与布局核对 D 的 `assets/v6/{routes.csv,catalog.js,ux6-catalog.js,ux6-state.js,ux6-dialogs.js,ux6-controller.js,app.js,design.css,ux6.css,meyli.css}`。原型参数只描述评审状态，不作为生产授权。图稿不能证明服务存在。
 

@@ -3,7 +3,6 @@ import type { PluginLicenseEntry, PluginComponentVersion } from '@topos/plugin-n
 import type { ToposHost } from '../host.js';
 import { pluginCatalogOf } from '../plugin-catalog-rpc.js';
 import { HOST_VERSION } from '../version.js';
-import { externalAvailability } from '../external-drafts.js';
 
 export interface AboutAccess {
   applicationVersion(): Promise<string>;
@@ -49,7 +48,6 @@ export async function readAbout(host: ToposHost) {
     hostVersion: HOST_VERSION,
     platform: process.platform,
     architecture: process.arch,
-    updateSource: externalAvailability(),
     anonymousReportingEnabled: false,
   };
 }

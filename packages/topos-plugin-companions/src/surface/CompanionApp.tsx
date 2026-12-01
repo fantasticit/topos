@@ -6,7 +6,6 @@ import { Button, Drawer, Empty, Spin } from 'antd';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import type { Companion } from '../types.js';
 import type { CompanionPort } from './port.js';
-import { CreateDialog } from './CreateDialog.js';
 import { ProfileView } from './ProfileView.js';
 import styles from './surface.module.css';
 
@@ -18,6 +17,7 @@ export function CompanionApp({
   input: Readonly<Record<string, unknown>>;
 }) {
   const [query, setQuery] = useState('');
+  const [archived, setArchived] = useState(false);
   const [people, setPeople] = useState<Companion[]>([]);
   const [location, navigate] = usePageLocation(port.location, {
     view: String(input.view ?? 'list'),
@@ -34,7 +34,7 @@ export function CompanionApp({
   const [settingsNotice, setSettingsNotice] = useState('');
   const refresh = useCallback(async () => {
     const items = await port.companions();
-    setPeople(items.filter((one) => one.status !== 'archived'));
+    setPeople(items);
     return items;
   }, [port]);
   const open = useCallback(
@@ -70,7 +70,7 @@ export function CompanionApp({
       })
       .catch(() => {
         if (active) {
-          setError((current) => current || '伙伴无法读取，请确认工作区与运行能力后重试。');
+          setError((current) => current || '专家无法读取，请确认工作区与运行能力后重试。');
         }
       })
       .finally(() => {
@@ -82,8 +82,11 @@ export function CompanionApp({
       active = false;
     };
   }, [refresh, input, open]);
-  const visible = people.filter((one) =>
-    one.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  const visible = people.filter(
+    (one) =>
+      (!one.productIdentity || one.status === 'archived') &&
+      (one.status === 'archived') === archived &&
+      one.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
   const current = people.find((one) => one.id === selected);
   if (loading) {
@@ -113,7 +116,7 @@ export function CompanionApp({
               } else {
                 void refresh()
                   .then(() => setError(''))
-                  .catch(() => setError('伙伴无法读取，请重试。'));
+                  .catch(() => setError('专家无法读取，请重试。'));
               }
             }}
           >
@@ -135,15 +138,17 @@ export function CompanionApp({
       ) : (
         <>
           <header className={styles.header}>
-            <h1>伙伴</h1>
+            <h1>专家</h1>
             <div className={styles.headerActions}>
               <CollectionSearch
-                label="搜索伙伴"
+                label="搜索专家"
                 query={query}
                 onQuery={setQuery}
                 presentation="expandable"
               />
-              <Button onClick={() => setView('create')}>新建伙伴</Button>
+              <Button aria-pressed={archived} onClick={() => setArchived(!archived)}>
+                {archived ? '查看在用专家' : '查看归档专家'}
+              </Button>
             </div>
           </header>
           <div className={styles.scroll}>
@@ -166,12 +171,12 @@ export function CompanionApp({
                         setSettingsId(one.id);
                       }}
                     >
-                      伙伴设置
+                      专家资料
                     </Button>
                   </div>
                 ))
               ) : (
-                <Empty description={query ? '没有符合条件的结果' : '尚无伙伴'} />
+                <Empty description={query ? '没有符合条件的结果' : '尚无自建专家'} />
               )}
             </div>
           </div>
@@ -179,7 +184,7 @@ export function CompanionApp({
       )}
       {settingsId && people.find((one) => one.id === settingsId) ? (
         <Drawer
-          title="伙伴设置"
+          title="专家资料"
           styles={{ header: { padding: '16px 24px' }, body: { padding: 24 } }}
           open
           size={448}
@@ -204,20 +209,6 @@ export function CompanionApp({
             }}
           />
         </Drawer>
-      ) : null}
-      {view === 'create' ? (
-        <CreateDialog
-          port={port}
-          onClose={() => setView('list')}
-          onCreated={async (id) => {
-            const items = await refresh();
-            const one = items.find((item) => item.conversationId === id);
-            if (one) {
-              await open(one);
-              setView('list');
-            }
-          }}
-        />
       ) : null}
     </main>
   );

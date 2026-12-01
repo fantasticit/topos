@@ -79,20 +79,6 @@ export interface LogLocations {
   locations: { key: string; path: string | null; available: boolean; rotation: string }[];
   unavailable: string[];
 }
-export interface ShareDraft {
-  revision: number;
-  workspaceId: string;
-  sessionId: string;
-  access: 'read-only';
-  validityDays: 1 | 7;
-  includeResultRefs: string[];
-}
-export interface ExternalDrafts {
-  remote: { revision: number; selectedSourceKeys: string[] };
-  shared: { revision: number; drafts: ShareDraft[] };
-  invalidSourceKeys: string[];
-  issues: unknown[];
-}
 export interface TaskChoice {
   workspaceId: string;
   sessionId: string;

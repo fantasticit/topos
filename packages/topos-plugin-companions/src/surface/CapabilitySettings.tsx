@@ -58,7 +58,7 @@ export function CapabilitySettings({
     <SettingsGroup
       framed={false}
       title="可用工具与插件"
-      description="仅对当前伙伴生效，下次运行使用新设置。全局不可用的能力无法开启。"
+      description="仅对当前角色生效，下次运行使用新设置。全局不可用的能力无法开启。"
     >
       <div className={styles.listRow}>
         <span>{tools === null ? '跟随全局' : '独立设置'}</span>

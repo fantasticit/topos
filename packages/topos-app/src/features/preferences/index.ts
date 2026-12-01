@@ -19,5 +19,3 @@ export { PreferenceRuntime } from './ui/PreferenceRuntime.js';
 export { PrivacyScreen } from './ui/PrivacyScreen.js';
 
 export { LocaleSettings } from './ui/LocaleSettings.js';
-
-export { useHomeSuggestions } from './application/use-home-suggestions.js';

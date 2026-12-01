@@ -107,6 +107,6 @@ The latest test that might've caused the error is "对端走了就不算数—�
    Start at  05:32:13
    Duration  63.34s (transform 6.44s, setup 2.15s, collect 255.73s, tests 218.15s, environment 28ms, prepare 14.61s)
 
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-host:
+packages/topos-host:
  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @topos/host@0.0.1 test: `vitest run`
 Exit status 1

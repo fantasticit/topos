@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "date": "2026-11-30",
+  "status": "事前初稿，非真机验收",
+  "source": "同目录 HTML；Chrome 原生 DevTools 截图",
+  "deviceScaleFactor": 2,
+  "images": [
+    {
+      "file": "r30-03-dark.png",
+      "pixels": [2600, 2200],
+      "sha256": "75cf695623ebfb70b789c48e6286e891b8b1baf917734b4a6cdc25e3ccc70c3d"
+    },
+    {
+      "file": "r30-03-light.png",
+      "pixels": [2600, 2200],
+      "sha256": "62b0842e6eb3e88fce1ae8012c48831575a3fbec958da9ed0450d025e3e87ee1"
+    },
+    {
+      "file": "r30-03-narrow.png",
+      "pixels": [860, 3200],
+      "sha256": "73307b7008d55e14397c1e52d9724080d20bfafce29c9544df438426693ae482"
+    },
+    {
+      "file": "r30-04-dark.png",
+      "pixels": [2600, 2200],
+      "sha256": "e5f6e5519f255085dff406a00fbfc5bb12269dd233fe9314e95ce7c4eff90de9"
+    },
+    {
+      "file": "r30-04-light.png",
+      "pixels": [2600, 2200],
+      "sha256": "a370bf12645b439eb5fe17fe716f6f016ad082c630454cc8eb4035f2734051ac"
+    },
+    {
+      "file": "r30-04-narrow.png",
+      "pixels": [860, 2200],
+      "sha256": "99a5d49f1220203458e2822b010624e3cac453f3ef260f7ba3054ffeb4d87233"
+    },
+    {
+      "file": "r30-04-states-dark.png",
+      "pixels": [2600, 2200],
+      "sha256": "1860695a5cceadd5c85ff596d5538b621ca40dc64336f06bb3da24f2af8c7c33"
+    },
+    {
+      "file": "r30-04-states-light.png",
+      "pixels": [2600, 2200],
+      "sha256": "5d99d0e15d98fac448f32ed7b1307cd9fecba1af187e22abd929c0a30a842ee2"
+    },
+    {
+      "file": "r30-05-dark.png",
+      "pixels": [2600, 2200],
+      "sha256": "e71a52bb45511565e305b0ebd69847da0c7bb5486135b88479037d7a9972a8f9"
+    },
+    {
+      "file": "r30-05-light.png",
+      "pixels": [2600, 2200],
+      "sha256": "7f4d4ffacaddda7dc238cd0107455bb4fabc14a97645e79918163f88bc05bdd5"
+    },
+    {
+      "file": "r30-05-narrow.png",
+      "pixels": [860, 2200],
+      "sha256": "62ea19d23cf30b98cd738a42f5b341cd84dd5314883a6ee018fda8555bcb8475"
+    }
+  ]
+}

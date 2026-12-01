@@ -11,7 +11,7 @@
 在仓库根运行：
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run \
   test/composition/kernel-plugin-contrib.test.ts --reporter=verbose
 ```
@@ -192,13 +192,13 @@ expect(spy).toHaveBeenCalledWith(context);
 修复测试后按由窄到宽运行：
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run \
   test/composition/kernel-plugin-contrib.test.ts --reporter=verbose
 ```
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run \
   test/composition/kernel-plugins.test.ts \
   test/node/kernel-plugins-smoke.test.ts \
@@ -206,7 +206,7 @@ env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/
 ```
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core test
 ```
 
@@ -233,7 +233,7 @@ git diff --check
 定向变异执行命令统一为：
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run \
   test/composition/kernel-plugin-contrib.test.ts --reporter=verbose
 ```

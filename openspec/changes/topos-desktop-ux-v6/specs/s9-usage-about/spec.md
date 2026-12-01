@@ -7,7 +7,7 @@
 ### 1.1 权威与代码现状
 
 - 服从本 change 的 `design.md`「口径裁决」：C18只统计token，无金额、预算、价格、币种或预算通知；`gap-analysis.md` §3/§4残留的预算描述不进入实现。外部服务只提供未连接态和本机草稿，不产生远程授权、共享链接、诊断编号或计费回执。
-- 设计根目录D：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。编号来自 `D/assets/v6/routes.csv`；字段和交互来自同目录的 `ux6-system-pages.js::ux6About/ux6Additional`、`ux6-dialogs.js::ux6Dialog`、`settings-dialogs.js::enhancedDialog`。已用看图能力逐项对照下表18个编号的 `frames/{light,dark}-NNN.png`，另看亮暗 `about-full` 和窄窗19/20/21（关于、诊断预览、用量历史；映射见 `capture-report.json`）。这是原稿核对，不是产品运行验收。
+- 设计根目录D：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。编号来自 `D/assets/v6/routes.csv`；字段和交互来自同目录的 `ux6-system-pages.js::ux6About/ux6Additional`、`ux6-dialogs.js::ux6Dialog`、`settings-dialogs.js::enhancedDialog`。已用看图能力逐项对照下表18个编号的 `frames/{light,dark}-NNN.png`，另看亮暗 `about-full` 和窄窗19/20/21（关于、诊断预览、用量历史；映射见 `capture-report.json`）。这是原稿核对，不是产品运行验收。
 - 已读 `CLAUDE.md` 及架构、插件边界、测试、UX原则、产品措辞、主题规则；基础层仅依赖S1a的相应原语，合入后按 `slices/s1-interfaces.md` 适配，不自建替代壳或背景真相。
 - `packages/topos-host/src/observability-rpc.ts::statsOverview` 经 `session-logs.ts::listAllSessions` 枚举当前用户工作区，包含归档和派生会话，并返回 `unreadable`。`packages/topos-core/src/observability/{types,stats,tokens}.ts` 已有四项token、按模型和日聚合；`runs === 0` 表示没有记账，不等于零消耗。尚缺完整的历史筛选/分页/CSV端口。
 - `packages/topos-core/src/session/types.ts::RunModelEvent` 没有来源身份快照；生产者是 `composition/agent.ts::recordRunModel`，只记录实际模型名、可选档案ID等。`loop/run.ts::recordSettled` 在运行收尾写累计usage、steps、状态和时刻；它们不能再当每轮增量累加。`model/usage.ts` 的 `filled` 是传输归一信息，不能假定结算事件已持久化它。

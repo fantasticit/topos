@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ❯ test/features/diagnostics/model/release-notes.test.ts (14 tests | 9 failed) 5ms
    × 仅剥离与候选版本重复的首条独立版本标记：版本 0.0.9 2ms
@@ -246,5 +246,5 @@ AssertionError: expected '\r\n__0.0.9__\r\n\r\n## 更新\r\n\r\n- `…' to be '\
    Duration  312ms (transform 20ms, setup 54ms, collect 6ms, tests 5ms, environment 141ms, prepare 28ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/model/release-notes.test.ts

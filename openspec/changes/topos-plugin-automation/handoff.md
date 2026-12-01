@@ -26,7 +26,7 @@
 ## 一、现在的状态
 
 - **分支** `feat/plugin-automation`，**PR** https://github.com/fantasticit/topos/pull/51
-- **worktree** `/Users/zhaoxu/Documents/topos/.claude/worktrees/plugin-automation`
+- **worktree** `<home>/Documents/topos/.claude/worktrees/plugin-automation`
 - **最后一个提交** `62f79af`（已推送）
 - **验证**：`pnpm -r build` / `typecheck` / `lint` / `test` **四条退出码全 0**，22 个包全绿
 - **tasks.md 的 86 条全部勾完**；下面列的都是**评审之后新发现的**，不在原任务清单里

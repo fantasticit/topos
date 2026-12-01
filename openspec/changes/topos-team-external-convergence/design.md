@@ -131,11 +131,11 @@ D4 原文说「在 `notify` 那一处旁路收集」，实现落成了「`wait` 
 
 **① 身份段：数据在，画没画出来。** 成员任务在
 `~/.topos/topos.external-agent/users/k-local/tasks/*.json` 里逐条带着
-`profile.name="Claude Code"`、`directory.project`（实测 `/Users/zhaoxu/Documents/code`，
+`profile.name="Claude Code"`、`directory.project`（实测 `<home>/Documents/code`，
 与 `@` 那条路的工作区根**不同**）、`access.level`、`origin`——四样全在。屏幕上一样都没有。
 
 **② 成员的执行过程实时一帧都不上屏——这是根因。**
-团长会话 `~/.topos/users/local/workspaces/custw/sessions/47161a2a-…/events-00000.jsonl`
+团长会话 `~/.topos/users/local/workspaces/<user>/sessions/47161a2a-…/events-00000.jsonl`
 共 **9839** 条，其中 **9195** 条是 `topos.external-agent.frame`（4 条成员任务分别 3156 /
 2994 / 2903 / 142 条）——成员的思考与命令**已经落盘**。
 而 `external-conversation.ts` 的 `emitConversationFrame` 第一句是

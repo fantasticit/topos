@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-host
+ RUN  v2.1.9 packages/topos-host
 
  ❯ test/updates/releases.test.ts (6 tests | 1 failed) 4ms
    × 发布候选只传递真实有效的发布时间，旧发行缺失日期仍可读取 2ms
@@ -32,5 +32,5 @@ undefined
    Duration  179ms (transform 21ms, setup 11ms, collect 13ms, tests 4ms, environment 0ms, prepare 30ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-host:
+packages/topos-host:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/updates/releases.test.ts

@@ -1,0 +1,23 @@
+✖ 简报来源、几何与输入保留 light 1200 (16.217667ms)
+✖ 简报来源、几何与输入保留 light 430 (0.283792ms)
+✖ 简报来源、几何与输入保留 dark 1200 (0.056ms)
+✖ 简报来源、几何与输入保留 dark 430 (0.019416ms)
+✖ 降级状态仍可输入 model (0.024583ms)
+✖ 降级状态仍可输入 failed (0.015458ms)
+✖ 降级状态仍可输入 loading (0.014875ms)
+✖ 降级状态仍可输入 empty (0.017ms)
+✖ 专家打开原会话且主身份不混入专家列表 (0.028875ms)
+✖ 退役深链与设置关闭 remote (0.033208ms)
+✖ 退役深链与设置关闭 shared (0.01625ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 0
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 255.469958
+
+✖ failing tests:
+
+  Error: listen EPERM: operation not permitted 127.0.0.1

@@ -1,3 +1,4 @@
+import { primaryCompanionId } from './product-identity.js';
 import { validateToolPreference } from './tool-preferences.js';
 import { imageParam } from './avatar-image.js';
 import { DEFAULT_NAME, DEFAULT_INSTRUCTIONS, DEFAULT_GREETING } from './profile-defaults.js';
@@ -85,12 +86,20 @@ export async function ensureMain(env: CompanionContext, id: string) {
 async function initializeMain(env: CompanionContext, one: Companion) {
   if (env.context.agent?.initializeSession) {
     const profile = await env.context.userProfile?.read();
-    const greeting = one.greeting?.replace(
-      '{称呼}',
-      profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
-    );
+    const primary = one.id === primaryCompanionId(await env.store.read());
+    const greeting = primary
+      ? undefined
+      : one.greeting?.replace(
+          '{称呼}',
+          profile?.displayName?.trim() ? `，${profile.displayName.trim()}` : '',
+        );
     await env.context.agent.initializeSession(one.canonicalSessionId, env.workspaceId, {
-      presentation: { title: one.name, identity: identityOf(one), hidden: true, reusable: false },
+      presentation: {
+        title: primary ? '梅莉' : one.name,
+        identity: identityOf({ ...one, productIdentity: primary }),
+        hidden: true,
+        reusable: false,
+      },
       greeting,
     });
   }

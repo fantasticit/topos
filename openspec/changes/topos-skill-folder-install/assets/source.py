@@ -2,7 +2,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 TITLE = '从本地文件夹安装技能'
-ROWS = ['安装技能                         ×', '来源  压缩包    ● 本地文件夹', '文件夹路径  /Users/.../my-skill', '将从该文件夹安装技能', '                              关闭   安装']
+ROWS = ['安装技能                         ×', '来源  压缩包    ● 本地文件夹', '文件夹路径  <home>/my-skill', '将从该文件夹安装技能', '                              关闭   安装']
 FONT = '/System/Library/Fonts/Hiragino Sans GB.ttc'
 
 

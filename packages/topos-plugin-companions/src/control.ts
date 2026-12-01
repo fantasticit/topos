@@ -1,6 +1,10 @@
 import { openComment } from './comments.js';
 import { companionMemory, COMPANION_MEMORY_METHODS } from './instance-memory.js';
-import { ensureDefaultCompanion, ensureDefaultRole } from './default-companion.js';
+import {
+  ensureDefaultCompanion,
+  ensureDefaultRole,
+  primaryCompanionId,
+} from './default-companion.js';
 import { avatarOf } from './session-identity.js';
 import { sidebar, definitions } from './ui-projection.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
@@ -116,7 +120,11 @@ async function dispatchCompanions(
     case 'companions.list':
       return state.companions
         .filter((one) => one.status !== 'deleted' && one.status !== 'provisioning')
-        .map((one) => ({ ...one, avatar: avatarOf(one) }));
+        .map((one) => ({
+          ...one,
+          productIdentity: one.id === primaryCompanionId(state),
+          avatar: avatarOf(one),
+        }));
     case 'companions.roster':
       return roster(env);
     case 'companions.follow':

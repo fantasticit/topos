@@ -27,12 +27,13 @@ describe('默认伙伴与持续对话入口', () => {
       requestId: 'archive',
     });
     const section = (await control.handle(f.context, 'companions.sidebar', {})) as {
-      items: unknown[];
+      items: { sessionId?: string }[];
       actions: { key: string; input: { view: string } }[];
     };
-    expect(section.items).toHaveLength(0);
+    expect(section.items).toHaveLength(1);
+    expect(section.items[0]?.sessionId).toBeUndefined();
+    expect((await list())[0]?.status).toBe('archived');
     expect(section.actions.map(({ key, input }) => [key, input.view])).toEqual([
-      ['create', 'create'],
       ['manage', 'list'],
     ]);
   });

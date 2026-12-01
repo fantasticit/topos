@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ❯ test/app/composition/conversation-overlay-entry.test.tsx (3 tests | 1 failed) 93ms
    × 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口 66ms
@@ -32,5 +32,5 @@ AssertionError: expected  to have a length of 3 but got +0
    Duration  4.06s (transform 1.72s, setup 91ms, collect 3.42s, tests 93ms, environment 313ms, prepare 41ms)
 
 undefined
-/Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app:
+packages/topos-app:
  ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/app/composition/conversation-overlay-entry.test.tsx

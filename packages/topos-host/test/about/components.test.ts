@@ -14,7 +14,6 @@ it('组件版本和许可只来自真实发行事实；桥缺席保持缺失', a
     const before = await readAbout(host);
     expect(before.appVersion).toBeNull();
     expect(before.hostVersion).toBe(HOST_VERSION);
-    expect(before.updateSource.status).toBe('not-connected');
     expect((await readLicenses(host)).issues).not.toEqual([]);
     installAboutAccess(host, {
       applicationVersion: async () => '2.3.4',

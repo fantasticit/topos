@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-app
+ RUN  v2.1.9 packages/topos-app
 
  ✓ test/features/diagnostics/model/release-notes.test.ts (14 tests) 2ms
  ✓ test/features/diagnostics/ui/online-update-dialog.test.tsx (5 tests) 167ms

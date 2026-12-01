@@ -16,7 +16,7 @@ TAURI_ENV_PLATFORM=gallery pnpm --filter @topos/app dev
 
 ## 全部入口与参照
 
-截图根：`/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。
+截图根：`<reference-root>`。
 源码根：`/tmp/topos-cindy-ux-reference/apps/desktop/src/renderer/features/bots/`。已核对 `home-dark.png`、`scheduled-dark.png`；其余场景依据对应源码和现有 R1 壳推导，不宣称专项截图像素还原。
 
 | 场景 / 功能     | Gallery 路由                                                                                                                                                   | 主态与交互                                                   | Cindy 参照                                                                       |

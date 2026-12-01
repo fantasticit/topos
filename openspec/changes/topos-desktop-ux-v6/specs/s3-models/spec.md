@@ -7,7 +7,7 @@
 ### 1.1 设计依据与取证范围
 
 - 本 change 的 `design.md` 为范围及口径依据，`gap-analysis.md` §3、§4 为能力和文件所有权依据；差距分析里旧的预算建议服从 design 的 token 口径。本片不实现托管配额、金额、预算、远程授权或共享服务。
-- 设计包 D：`/Users/custw/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。清单为 `D/assets/v6/routes.csv`；已逐一目视对照本文 25 个场景的 `frames/light-NNN.png`、`dark-NNN.png`，另对照 `narrow-{light,dark}-{03,04,14}.png`。窄窗映射由 `capture-data.js` 确认，分别为模型管理、添加来源、托管来源，不能把窄窗编号当场景 id。
+- 设计包 D：`<home>/.codex/visualizations/2026/11/26/01a217be-d968-7693-9c3e-0554bec6c431/meyli-topos-ux-v6/`。清单为 `D/assets/v6/routes.csv`；已逐一目视对照本文 25 个场景的 `frames/light-NNN.png`、`dark-NNN.png`，另对照 `narrow-{light,dark}-{03,04,14}.png`。窄窗映射由 `capture-data.js` 确认，分别为模型管理、添加来源、托管来源，不能把窄窗编号当场景 id。
 - 字段与交互依据 `D/assets/v6/{models,settings,settings-dialogs,ux6-models,ux6-dialogs,ux6-controller}.js`；样式核对 `design.css`、`ux6.css`、`meyli.css`。原型里的来源、模型、余额、数量、时间、链接及模式均不是产品默认数据。`provider=local/managed`、`mode=daily` 是评审状态，不是生产身份。
 - 已读 `CLAUDE.md`、架构、插件边界、测试、UX 原则、产品措辞和主题规则。沿用 `sumi-develop`、`impeccable` 的先约束后设计流程。依赖补装后已运行 Sumi task、指定 rubric 原文选择、目标路径 context；命令提示共享状态读取回执未记录，不把命令返回 0 宣称为治理检查通过。已运行 Impeccable context，读取既有 design；不另建 PRODUCT.md 或改设计体系。
 - 依赖 S1a 的 token、设置壳注册、集合壳、控件、浮层、任务壳挂载点、背景合成原语。具体签名等 `slices/s1-interfaces.md` 合入后适配，不在本片设计替代品。本次 worktree 尚无该接口文档。

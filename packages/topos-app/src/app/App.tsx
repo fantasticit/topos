@@ -1,5 +1,3 @@
-import { HomeSuggestionsProvider } from '@/features/preferences/application/index.js';
-import { homeSuggestionsStore } from '@/features/preferences/data/index.js';
 import { useWindowChrome } from '@/platform/desktop/use-window-chrome.js';
 import { usePointerModality } from '@/shared/lib/use-pointer-modality.js';
 import '@/shared/theme/antd-button.css';
@@ -17,9 +15,7 @@ export function App(props: AppProps) {
   return (
     <SurfaceRetentionProvider>
       <NavigationGuardProvider>
-        <HomeSuggestionsProvider value={homeSuggestionsStore}>
-          <AppWorkspace {...props} />
-        </HomeSuggestionsProvider>
+        <AppWorkspace {...props} />
       </NavigationGuardProvider>
     </SurfaceRetentionProvider>
   );

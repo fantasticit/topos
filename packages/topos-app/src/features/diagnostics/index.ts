@@ -2,7 +2,6 @@ export { DiagnosticsCenter } from '@/features/diagnostics/ui/DiagnosticsCenter.j
 export { AboutCenter } from './ui/AboutCenter.js';
 export { UsageCenter } from './ui/UsageCenter.js';
 export { HelpCenter } from './ui/HelpCenter.js';
-export { ExternalConnectionsCenter } from './ui/ExternalConnectionsCenter.js';
 export { StorageDiagnosticsEntry } from './ui/StorageDiagnosticsEntry.js';
 export { SystemSettingsProvider } from './application/system-context.js';
 export { createSystemPort, type SystemPort } from './data/system-port.js';

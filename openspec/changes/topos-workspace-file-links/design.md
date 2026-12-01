@@ -38,7 +38,7 @@ UX-01 / UX-02 / UX-03 一并按图确认。
 | `out/a b.png`（未加尖括号）                                                 | 不是链接，原文输出                                      | 原文输出                    |
 | `./a.png`、`../a.png`                                                       | `<a href="/a.png">`（被改写为根相对）                   | `<img src="/a.png">`        |
 | `../../etc/passwd`                                                          | `<a href="/etc/passwd">`                                | `<img src="/etc/passwd">`   |
-| `/Users/x/ws/a.png`、`/etc/passwd`                                          | `<a href>` 原样                                         | `<img src>` 原样            |
+| `<home>/ws/a.png`、`/etc/passwd`                                            | `<a href>` 原样                                         | `<img src>` 原样            |
 | `file:///…`、`file:a.png`、`C:\ws\a.png`、`javascript:…`、`data:…`          | sanitize 先剥掉 `href`，harden 再判拦截：`看 [blocked]` | `[Image blocked: 图]`       |
 | `https://…`、`http://127.0.0.1:8080/…`、`mailto:`                           | `<a>` 原样                                              | `https` 原样；`mailto` 拦截 |
 | `#anchor`                                                                   | `<a href="#anchor">`                                    | 拦截                        |
@@ -177,7 +177,7 @@ Windows 盘符路径（`C:\…`、`C:/…`）在 sanitize 那一步就被当作�
 ## D6. 文件不存在
 
 现状：`confinedPath` 对不存在的路径 `lstat` 抛 Node 原生 `ENOENT`，不是 `HostError`，`control.ts`
-的 `failure` 把原文（含本机绝对路径，如 `ENOENT: no such file or directory, lstat '/Users/…'`）
+的 `failure` 把原文（含本机绝对路径，如 `ENOENT: no such file or directory, lstat '<home>`）
 原样回给界面；`WorkspaceFileBrowser` 的 `messageOf` 再原样显示。这在目录里点一个刚被删的文件
 时就已经会发生，本 change 一并修掉：
 

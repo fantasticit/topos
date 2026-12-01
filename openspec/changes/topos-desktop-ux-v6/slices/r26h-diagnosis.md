@@ -37,8 +37,8 @@
 ## 取证范围与定位基准
 
 - 源码 HEAD：`4397db017b8852aeaf43c9d4776977eb394461aa`；工作区已有大量其他 slice 的暂存改动，本次没有触碰它们。结论同时检查了 dev 产物，不能把 HEAD 当作产物构建提交号。
-- 事故目录记为 `D=/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad`。
-- 原始证据：`$D/codex/host-crash.ips`、`$D/device/home/logs/daemon.log`、`$D/device/tauri-dev.log`、终端描述符和 `users/plugin-native-grants.json`。未复制模型密钥或端点凭据。
+- 事故目录记为 `D=<reference-root>`。
+- 原始证据：`$D/codex/host-crash.ips`、`$D/device<home>/daemon.log`、`$D/device/tauri-dev.log`、终端描述符和 `users/plugin-native-grants.json`。未复制模型密钥或端点凭据。
 - 崩溃时间：`2026-11-30 00:18:02.069 -0800`，pid `84148`，主线程，`EXC_CRASH / SIGABRT`。
 
 二进制校验（SHA-256）：
@@ -66,15 +66,15 @@
 
 事故输入和约束：
 
-| 项目       | 证据及实际值                                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| shell      | 授权账本为 `shell-zsh`、canonical `/bin/zsh`；终端默认依次探测 zsh/bash/fish/sh，不直接使用 `$SHELL`                                                                                              |
-| args、尺寸 | `[]`、80×24；尺寸通过 1–1000 整数验证                                                                                                                                                             |
-| cwd        | `cwdKind: workspace`，经 host 验证真实路径、dev/ino；该会话工作区为 `dsh`，默认布局为 `$D/device/home/users/local/workspaces/dsh/files`。现场没有原生调用参数快照，不能断言崩溃瞬间解析值未被替换 |
-| env        | 只继承 host 环境中的 `PATH`、`LANG`（缺少则省略），PTY 再加 `TERM=xterm-256color`；并非完整 process.env，现场值未记录                                                                             |
-| 权限       | `pty:true`、`network:false`、`gui:false`、signals terminate/interrupt、readyDeadlineMs 5000、restart maxAttempts 0；grant 与 ceiling 交集通过后才进入 native                                      |
-| 沙箱档位   | 这是公开 process capability 的授权监督路径；该 backend 直接创建 PTY，没有进入 `exec.runner`/seatbelt 的 workspace-write 沙箱。声明的 network/gui 限制不能当作本分支已施加 OS 沙箱的证据           |
-| helper     | `node-pty/lib/unixTerminal.js` 从 native 模块同目录计算 `spawn-helper`；不是 shell 本体，也不是经 PATH 查找的 shell                                                                               |
+| 项目       | 证据及实际值                                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shell      | 授权账本为 `shell-zsh`、canonical `/bin/zsh`；终端默认依次探测 zsh/bash/fish/sh，不直接使用 `$SHELL`                                                                                         |
+| args、尺寸 | `[]`、80×24；尺寸通过 1–1000 整数验证                                                                                                                                                        |
+| cwd        | `cwdKind: workspace`，经 host 验证真实路径、dev/ino；该会话工作区为 `dsh`，默认布局为 `$D/device<home>/local/workspaces/dsh/files`。现场没有原生调用参数快照，不能断言崩溃瞬间解析值未被替换 |
+| env        | 只继承 host 环境中的 `PATH`、`LANG`（缺少则省略），PTY 再加 `TERM=xterm-256color`；并非完整 process.env，现场值未记录                                                                        |
+| 权限       | `pty:true`、`network:false`、`gui:false`、signals terminate/interrupt、readyDeadlineMs 5000、restart maxAttempts 0；grant 与 ceiling 交集通过后才进入 native                                 |
+| 沙箱档位   | 这是公开 process capability 的授权监督路径；该 backend 直接创建 PTY，没有进入 `exec.runner`/seatbelt 的 workspace-write 沙箱。声明的 network/gui 限制不能当作本分支已施加 OS 沙箱的证据      |
+| helper     | `node-pty/lib/unixTerminal.js` 从 native 模块同目录计算 `spawn-helper`；不是 shell 本体，也不是经 PATH 查找的 shell                                                                          |
 
 描述符 `496e8877-9e7c-4765-959e-5bdd1374ff4d.json` 创建于 `08:18:01.978Z`，停在 revision 1 / `starting`，随后 `08:18:02.069Z` abort；与「store.write 完成、native 抛出后未走 JS catch 写 failed」相符。另两份终端描述符也停在 starting。
 

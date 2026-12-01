@@ -3,36 +3,39 @@ import { fixture } from '@/../test/fixture.js';
 import { createCompanionControl } from '@/control.js';
 import type { Companion } from '@/types.js';
 describe('平台持续对话接线', () => {
-  it.each(['本机用户', undefined])('问候来自档案，称呼只读真实资料：%s', async (displayName) => {
-    const f = fixture();
-    const initialize = vi.fn(async () => undefined);
-    f.context.agent!.initializeSession = initialize;
-    Object.assign(f.context, { userProfile: { read: async () => ({ displayName }) } });
-    const control = createCompanionControl();
-    const items = (await control.handle(f.context, 'companions.list', {})) as Companion[];
-    const one = items[0]!;
-    expect(initialize).toHaveBeenCalledWith(
-      one.canonicalSessionId,
-      'w1',
-      expect.objectContaining({
-        presentation: expect.objectContaining({
-          hidden: true,
-          reusable: false,
-          identity: expect.objectContaining({ name: one.name }),
+  it.each(['本机用户', undefined])(
+    '默认身份不注入静态发言，首次发言仍由主模型生成：%s',
+    async (displayName) => {
+      const f = fixture();
+      const initialize = vi.fn(async () => undefined);
+      f.context.agent!.initializeSession = initialize;
+      Object.assign(f.context, { userProfile: { read: async () => ({ displayName }) } });
+      const control = createCompanionControl();
+      const items = (await control.handle(f.context, 'companions.list', {})) as Companion[];
+      const one = items[0]!;
+      expect(initialize).toHaveBeenCalledWith(
+        one.canonicalSessionId,
+        'w1',
+        expect.objectContaining({
+          presentation: expect.objectContaining({
+            hidden: true,
+            reusable: false,
+            identity: expect.objectContaining({ name: one.name }),
+          }),
+          greeting: undefined,
         }),
-        greeting: one.greeting!.replace('{称呼}', displayName ? `，${displayName}` : ''),
-      }),
-    );
-    expect(f.submit).not.toHaveBeenCalled();
-    await expect(
-      control.handle(f.context, 'companions.set-status', {
-        id: one.id,
-        expectedRevision: one.revision,
-        requestId: 'delete',
-        status: 'deleted',
-      }),
-    ).rejects.toMatchObject({ code: 'DEFAULT_PROTECTED' });
-  });
+      );
+      expect(f.submit).not.toHaveBeenCalled();
+      await expect(
+        control.handle(f.context, 'companions.set-status', {
+          id: one.id,
+          expectedRevision: one.revision,
+          requestId: 'delete',
+          status: 'deleted',
+        }),
+      ).rejects.toMatchObject({ code: 'DEFAULT_PROTECTED' });
+    },
+  );
 });
 
 it('评论复用独立平台会话并绑定同一实例，重复打开不新建主题', async () => {

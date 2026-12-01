@@ -15,7 +15,7 @@
 
   <text x="104" y="392" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">工作目录</text>
   <rect x="104" y="406" width="556" height="48" rx="12" fill="#202023" stroke="#5b5be0"/>
-  <text x="126" y="436" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16">/Users/me/code/nslide</text>
+  <text x="126" y="436" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16"><home>/code/nslide</text>
   <text x="104" y="482" fill="#71717a" font-family="Arial, sans-serif" font-size="14">留空即工作区根目录。必须是绝对路径，且保存时目录要真实存在。</text>
 
   <rect x="732" y="176" width="636" height="330" rx="18" fill="#171719" stroke="#303034"/>
@@ -43,7 +43,7 @@
   <text x="764" y="580" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">保存时校验与事后失效</text>
   <rect x="764" y="602" width="572" height="60" rx="12" fill="#1a1114" stroke="#5c2b34"/>
   <text x="788" y="628" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">工作目录必须是绝对路径。</text>
-  <text x="788" y="650" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">请填写完整路径，例如 /Users/me/code/project。</text>
+  <text x="788" y="650" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">请填写完整路径，例如 <home>/code/project。</text>
   <rect x="764" y="674" width="572" height="60" rx="12" fill="#1a1114" stroke="#5c2b34"/>
   <text x="788" y="700" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">这个目录在本机不存在。</text>
   <text x="788" y="722" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">请确认路径无误，或先在本机创建它。</text>

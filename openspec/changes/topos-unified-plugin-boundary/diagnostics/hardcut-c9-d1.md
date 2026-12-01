@@ -369,7 +369,7 @@ D1 落门禁：`sidecar-bundle.test.ts` 加一条「`DESKTOP_CATALOG_PACKAGES �
 C9（台账一行改为「关闭」的四件证据，加上本片新增的门禁）：
 
 ```sh
-cd /Users/custw/Documents/code/topos-worktrees/<c9-worktree>
+cd <home>/Documents/code/topos-worktrees/<c9-worktree>
 rg -n -i 'desktop[-_]?pet|petVisible|petIndependent|selectedPetId|petScale' \
   packages/topos-{core,host,app,cli,desktop} packages/topos-ui --glob '!**/dist/**'   # 期望 0
 rg -n 'plugin-desktop-pet' packages/topos-{core,host,app,cli,desktop}/{package.json,vitest*.ts,tsconfig*.json}  # 0

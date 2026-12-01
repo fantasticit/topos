@@ -10,7 +10,7 @@ export type Screen =
   | 'connection';
 export type ViewState = 'ready' | 'empty' | 'loading' | 'failed' | 'disconnected';
 export const SCREENS: { value: Screen; label: string }[] = [
-  { value: 'roster', label: '伙伴列表' },
+  { value: 'roster', label: '专家记录' },
   { value: 'main', label: '主对话' },
   { value: 'group', label: '群聊' },
   { value: 'direct', label: '伙伴间私聊' },

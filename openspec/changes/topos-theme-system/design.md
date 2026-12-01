@@ -2,7 +2,7 @@
 
 2026-10-27 · UX 初稿 v1 · 状态：初稿，未标记为用户确认。
 
-设计源：用户提供的 `/Users/custw/Documents/dsh/dshv7/theme-system-design/DESIGN-SPEC.md` v1.0、`reference/`；本变更的可编辑初稿源为 `assets/render-ux.py`。初稿按 Topos 现有导航和外观页重新绘制，参考目录里的 Acme 预览不作为产品文案或布局。
+设计源：用户提供的 `<home>/Documents/dsh/dshv7/theme-system-design/DESIGN-SPEC.md` v1.0、`reference/`；本变更的可编辑初稿源为 `assets/render-ux.py`。初稿按 Topos 现有导航和外观页重新绘制，参考目录里的 Acme 预览不作为产品文案或布局。
 
 ![TS-01 浅色与玻璃能力初稿 v1](assets/ux-theme-light-v1.png)
 

@@ -11,7 +11,7 @@ Topos 已有通用运行、审批、协作、文件预览、模型配置等基�
 - Topos 基线：当前检出提交 `9a34989c675f827bbf3574d07f9082df291c2c8a`，开工 `git status --short` 无输出；已包含 `slices/native.md`、`wire.md`、`fix.md` 的汇聚结果。
 - Cindy 源码基线：`/tmp/topos-cindy-ux-reference`，提交 `d0d6a9d3a31ffb16d6cf2b79c448a93a841de1fc`。实机审计显示版本 0.1.148；源码中另有未发布、条件开放或计划内容，**源码存在不代表该安装版本全部可用**。
 - 路径缩写：`C/` = `/tmp/topos-cindy-ux-reference/apps/desktop/src/`；`R/` = `C/renderer/`；`M/` = `C/main/`；`D/` = `/tmp/topos-cindy-ux-reference/docs/product-rules/`；`P/` = 本仓 `packages/`；`V/` = 本 change 目录。表内路径均按此展开，目录证据表示需结合目录内注册与实现，不表示每个文件均已逐行审计。
-- `截图/` = `/private/tmp/claude-501/-Users-custw-Documents-code-topos/f335aa97-6c26-42a0-8d8c-ae94ef48b4e1/scratchpad/device/cindy/`。17 张 PNG 已逐张查看；截图只证明画面可见，不证明后端操作成功。
+- `截图/` = `<reference-root>`。17 张 PNG 已逐张查看；截图只证明画面可见，不证明后端操作成功。
 - 已读取 `CLAUDE.md`、架构/插件边界/测试/UX 原则/措辞/主题规则，及 `design.md`、`gap-analysis.md` §3–4、Cindy 两份机制摘要、切片回执与相关源码。设计包 `assets/v6/routes.csv` 与 `ux6-system-pages.js` 用于核对口径，查看了场景 146 的亮暗图。本次不实施任何界面，不新增图片。
 - **已有**：当前源码有实际同类能力入口；**本轮已做**：本轮新增并已接真实调用者；两者均不承诺实机通过。**部分**：有可用子集或配置/原语，但缺所列行为；**缺失**：本次静态检索未找到同类用户闭环，仍须在实施前复核。明确无法判定处写“未确认”。
 - 以用户结果划分功能，相关按钮合并为一项；不按源文件数、图稿状态数、任意第三方插件内容计数。同一缺项可复用一个 G 编号，避免重复建设。

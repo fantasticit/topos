@@ -254,7 +254,7 @@ BackgroundOutput/BackgroundKill/Glob/Grep/ask_user`）。
 
 ## 6. 验证命令（只跑受影响包）
 
-所有命令先 `cd /Users/custw/Documents/code/topos-worktrees/feat-plugin-hardcut-decisions`。
+所有命令先 `cd <home>/Documents/code/topos-worktrees/feat-plugin-hardcut-decisions`。
 
 ```bash
 pnpm --filter @topos/core typecheck && pnpm --filter @topos/core test

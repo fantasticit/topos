@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-ux-v6/packages/topos-host
+ RUN  v2.1.9 packages/topos-host
 
  ✓ test/updates/releases.test.ts (6 tests) 5ms
 
