@@ -323,6 +323,7 @@ export function AppWorkspace(props: AppProps) {
     handleSelectWorkspace,
     handleBrowseHistory,
     handleNew: handleNativeNew,
+    handleNewWithModel,
     workspaceManagement,
     handleSend,
     handleStop,
@@ -565,6 +566,7 @@ export function AppWorkspace(props: AppProps) {
                     onSelectWorkspace={handleSelectWorkspace}
                     onCreateWorkspace={handleCreateWorkspace}
                     onSelectModel={handleSelectModel}
+                    onStartWithModel={handleNewWithModel}
                     onSaveComposerSendShortcut={composerShortcutSaver}
                     toolbarAddons={pluginComposerToolbarOf(
                       pluginPlatform,

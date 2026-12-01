@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import type { AppAction, AppState } from './app-state.js';
 import { createWorkspaceCommands, createModelAction } from './workspace-commands.js';
+import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 
 function changesContext(action: AppAction, current: AppState) {
   if (action.type === 'route') {
@@ -92,6 +93,14 @@ export function useGuardedWorkspaceCommands(input: Parameters<typeof createWorks
       });
     },
     handleNew: () => request(commands.handleNew).then(() => undefined),
+    /** 另开会话并带过输入；离开确认被取消或会话没建成都回 `false`，调用方据此放回草稿。 */
+    handleNewWithModel: async (selection: ModelSelection, draft: string) => {
+      let started = false;
+      const accepted = await request(async () => {
+        started = await commands.handleNewWithModel(selection, draft);
+      });
+      return accepted && started;
+    },
     handleSelectWorkspace: (id: string) => {
       void request(() => commands.handleSelectWorkspace(id));
     },

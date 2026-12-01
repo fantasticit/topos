@@ -171,6 +171,37 @@
   white-space: nowrap;
 }
 
+/*
+ * 引擎行右侧的引擎标识（图标 + 引擎名）。压过 `.row > span` 的纵向弹性盒：它只占内容宽，
+ * 最多占行宽的四成多；窄窗下先截断引擎名，模型名一列仍拿剩下的宽度。
+ */
+.row > .engineMark {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 45%;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+.engineMark img {
+  flex: none;
+}
+.engineTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engineTriggerIcon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
 /* 定位根的限制放在样式表，避免 motion 清除 transition 简写时一并清除内联长属性。 */
 :global(:root) .popup {
   transition-property: none;

@@ -1,5 +1,7 @@
 import { thinkingLabel, thinkingOptions } from '@topos/core/thinking';
 import { ProviderSourceLogo } from './ProviderSourceLogo.js';
+import { ProviderLogo } from './ProviderLogo.js';
+import { useSessionEngineModels } from '../application/use-session-engine-models.js';
 import { useCallback } from 'react';
 import {
   ComposerModel as ModelPicker,
@@ -22,6 +24,8 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
     [bridge],
   );
   const state = useModelSettings(run, bridge !== undefined);
+  const engines = useSessionEngineModels(bridge, scope?.workspaceId ?? '');
+  const selection = scope?.selection ?? props.selection;
   const groups = state.settings?.groups.map((group) => ({
     id: group.id,
     name: group.name,
@@ -44,8 +48,9 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
           ? undefined
           : selectedModel?.thinking?.defaultValue)),
   );
+  // 组与引擎行都不读主模型的思考档位。
   const summary =
-    (scope?.selection ?? props.selection)?.kind === 'group' || option === undefined
+    selection?.kind === 'group' || selection?.kind === 'engine' || option === undefined
       ? undefined
       : thinkingLabel(option).replace('思考', '');
   return (
@@ -53,10 +58,14 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
       {...props}
       configurationSummary={summary}
       renderSourceIcon={(channelId) => <ProviderSourceLogo sourceKey={channelId} size={16} />}
+      renderEngineSourceIcon={(row) => (
+        <ProviderLogo id={row.sourceKind ?? 'unknown'} name={row.sourceTitle} size={16} />
+      )}
+      engineModels={props.engineModels ?? engines.models}
       hiddenProfileIds={state.settings?.hiddenProfileIds ?? props.hiddenProfileIds}
       sourceOrder={state.settings?.sourceOrder ?? props.sourceOrder}
       groups={scope === null ? props.groups : groups}
-      selection={scope?.selection ?? props.selection}
+      selection={selection}
       loading={bridge === undefined ? props.loading : state.loading}
       error={bridge === undefined ? props.error : state.error}
       onOpen={
@@ -64,10 +73,12 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
           ? props.onOpen
           : () => {
               void state.reload();
+              engines.reload();
               props.onOpen?.();
             }
       }
-      onChange={scope?.onChange ?? props.onChange}
+      // 调用方显式给的选择回调优先（输入区据它把「另开会话」拦在写入之前）。
+      onChange={props.onChange ?? scope?.onChange}
     />
   );
 }

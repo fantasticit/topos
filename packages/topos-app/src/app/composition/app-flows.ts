@@ -1,5 +1,6 @@
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import type { SummonRef } from '@topos/core/protocol';
+import { SESSION_ENGINE_NEEDS_NEW_SESSION_CODE } from '@topos/plugin-contract';
 import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 import { keepsModelCatalog } from '@/features/models/model/index.js';
 import { rememberTaskModel, clearDraftTaskModel } from '@/features/models/application/index.js';
@@ -195,6 +196,8 @@ export async function sendLive(
   payload: ReturnType<typeof buildPayload>,
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
+  /** 已经因「须在新会话提交」换过一次会话；再撞同一个码就照常报错，不再换。 */
+  engineRetried = false,
 ): Promise<void> {
   if (bridge === undefined) {
     dispatchLive({ type: 'error', message: offlineMessageOf('本次内容未发送') });
@@ -260,6 +263,12 @@ export async function sendLive(
       payload.inputId,
     );
   } catch (error) {
+    if (
+      !engineRetried &&
+      (await resendInNewSession(error, bridge, state, workspaces, payload, dispatch, dispatchLive))
+    ) {
+      return;
+    }
     dispatchLive({
       type: 'error',
       message: messageOf(error),
@@ -279,6 +288,42 @@ export async function sendLive(
      */
     dispatch({ type: 'compose-prompt', text: payload.text, keepRoute: true });
   }
+}
+
+/**
+ * 宿主说「这一句带的引擎须在新会话里提交」（会话归属不转让）时：新建一条会话、记下同一个引擎
+ * 选择，把同一句话、同一份附注换一个新输入标识重发一次。宿主拒收时什么都没写，重发是安全的。
+ * 新会话没建成就回 `false`，由调用方按原错误处理。
+ */
+async function resendInNewSession(
+  error: unknown,
+  bridge: HostBridge,
+  state: AppState,
+  workspaces: readonly { id: string; name: string }[],
+  payload: ReturnType<typeof buildPayload>,
+  dispatch: (action: AppAction) => void,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<boolean> {
+  const selection = payload.modelSelection;
+  if (codeOf(error) !== SESSION_ENGINE_NEEDS_NEW_SESSION_CODE || selection?.kind !== 'engine') {
+    return false;
+  }
+  const workspaceId = payload.workspaceId || state.workspaceId;
+  const sessionId = await createLiveSession(
+    bridge,
+    workspaceId,
+    workspaces,
+    dispatch,
+    dispatchLive,
+  );
+  if (sessionId === null) {
+    return false;
+  }
+  rememberTaskModel(bridge, workspaceId, sessionId, selection);
+  const retry = { ...state, workspaceId, currentSessionId: sessionId };
+  const fresh = { ...payload, inputId: crypto.randomUUID() };
+  await sendLive(bridge, retry, workspaces, fresh, dispatch, dispatchLive, true);
+  return true;
 }
 
 /**

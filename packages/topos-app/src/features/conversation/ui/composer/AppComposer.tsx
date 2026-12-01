@@ -44,6 +44,11 @@ import { type RequestAnswer } from '@/features/conversation/model/requests/pendi
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { dormantFooterOf } from './DormantMentionNotes.js';
 import { useComposerAddress, type ComposerRecipientFact } from './composer-address.js';
+import { composerRouting } from './composer-engine.js';
+import { draftTaker, modelChooser } from './composer-model-choice.js';
+import type { ComposerModelSwitch } from './use-composer-model-scope.js';
+import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
+import { useTaskModelScope } from '@/features/models/application/index.js';
 import { serializeMention } from '@/shared/lib/mention.js';
 import { recipientBlockedReason, recipientOf, recipientBody } from '@/shared/lib/recipient.js';
 import {
@@ -313,6 +318,8 @@ export function AppComposer(props: {
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
   modelReady?: boolean | undefined;
+  /** 模型选择要不要另开会话、以及怎么开（输入坞给出）；不给即选择只记在本会话。 */
+  modelSwitch?: ComposerModelSwitch | undefined;
   draftKey?: string;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
@@ -452,9 +459,28 @@ export function AppComposer(props: {
       }),
     [address, props.lock],
   );
-  // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
-  const addressed = recipient !== undefined || address.holder !== undefined;
-  const modelGate = composerModelGate(props.modelReady, addressed, blocked, props.models);
+  // 这一句交给插件（有收件人、选了引擎行，或这条会话归插件处理）时不要求主模型；
+  // 但模型优先绑定的会话不收起模型与权限控件（判据在 `composer-engine.ts`）。
+  const { addressed, collapsed } = composerRouting(recipient, address);
+  const modelGate = composerModelGate(
+    props.modelReady,
+    addressed,
+    blocked,
+    props.models,
+    collapsed,
+  );
+  const chooseModel = modelChooser(
+    props.modelSwitch,
+    useTaskModelScope()?.onChange,
+    draftTaker({
+      editor: editorRef,
+      serialized: draftWithAttachments,
+      body: draft,
+      attachments,
+      setDraft,
+      setAttachments,
+    }),
+  );
   useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draftWithAttachments));
   const [plusOpen, setPlusOpen] = useState(false);
@@ -670,6 +696,7 @@ export function AppComposer(props: {
         placement: props.placement,
         composerSendShortcut,
         external: recipientOf(draft) !== undefined,
+        onModelChange: chooseModel,
       },
       workspaces,
       props.pending,
@@ -1011,7 +1038,7 @@ export function AppComposer(props: {
                     />
 
                     <ComposerFooter
-                      external={addressed}
+                      external={collapsed}
                       workspaceId={props.workspaceId}
                       workspaces={workspaces}
                       sandboxMode={props.sandboxMode}
@@ -1038,6 +1065,7 @@ export function AppComposer(props: {
                     <NativeControls external={modelGate.external}>
                       <ComposerModel
                         bindOpen={address.bindModelMenu}
+                        onChange={chooseModel}
                         configuration={props.thinkingControl}
                         thinkingValue={props.thinkingValue}
                         models={props.models ?? []}
@@ -1126,6 +1154,7 @@ function AnsweringComposer(props: {
   /** 在系统文件管理器里打开某个工作区的文件夹。**不给即菜单里不摆这个入口。** */
   onRevealWorkspace?: (workspaceId: string) => void;
   onSelectModel?: (profileId: string) => void;
+  onModelChange?: ((selection: ModelSelection) => void) | undefined;
 }) {
   const interaction = useRequestInteraction();
   const toolbarRef = useComposerToolbarFit();
@@ -1178,6 +1207,7 @@ function AnsweringComposer(props: {
                   <NativeControls external={props.external === true}>
                     <ComposerModel
                       bindOpen={address.bindModelMenu}
+                      onChange={props.onModelChange}
                       configuration={props.thinkingControl}
                       thinkingValue={props.thinkingValue}
                       models={props.models}
@@ -1245,6 +1275,7 @@ function answering(
     onCreateWorkspace?: (workspaceId: string, root?: string) => void;
     onRevealWorkspace?: (workspaceId: string) => void;
     onSelectModel?: (profileId: string) => void;
+    onModelChange?: ((selection: ModelSelection) => void) | undefined;
   },
   workspaces: readonly { id: string; name: string }[],
   pending: PendingRequest,
@@ -1280,6 +1311,7 @@ function answering(
         ? {}
         : { onRevealWorkspace: props.onRevealWorkspace })}
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
+      onModelChange={props.onModelChange}
     />
   );
 }

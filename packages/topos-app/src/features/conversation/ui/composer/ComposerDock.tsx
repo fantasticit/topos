@@ -48,8 +48,10 @@ import {
   annotationsFor,
   ComposerAddressContext,
   type ComposerAddress,
+  type ComposerEngineFact,
   type ComposerRecipientFact,
 } from './composer-address.js';
+import { useComposerModelScope, type StartWithModel } from './use-composer-model-scope.js';
 import {
   holderPlaceholderOf,
   type HolderGate,
@@ -116,13 +118,22 @@ export interface ComposerDockProps {
   /** 插件贡献的框内顶部一行与框内底部一行（composer-addon 槽）。 */
   readonly addonsTop?: import('react').ReactNode;
   readonly addonsBottom?: import('react').ReactNode;
+  /**
+   * 另开一条会话并选中给定模型、带过输入（会话归属不转让时用）。不给即选择照旧只记在本会话。
+   */
+  readonly onStartWithModel?: StartWithModel | undefined;
 }
 
 /**
  * 「这一句交给谁」与各插件写下的提交附注（design §23.15 v2 修订·偏差 2）。附注按插件分开存，
  * 换作用域即清空；发送时只带交给的那个插件的那一份。
  */
-function useComposerAddressState(scope: number, holder: string | undefined) {
+function useComposerAddressState(
+  scope: number,
+  holder: string | undefined,
+  engine: ComposerEngineFact | undefined,
+  engineHeld: boolean,
+) {
   const input = useRef<import('./composer-address.js').ComposerInputPort | undefined>(undefined);
   const modelMenu = useRef<(() => void) | undefined>(undefined);
   const [recipient, setRecipient] = useState<ComposerRecipientFact | undefined>();
@@ -169,6 +180,9 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
       modelMenuAvailable: () => lastScope.current === scope && modelMenu.current !== undefined,
       ...(recipient === undefined ? {} : { recipient }),
       ...(holder === undefined ? {} : { holder }),
+      // 引擎事实由 `useComposerModelScope` 按内容定身份，这里不会每帧换新。
+      ...(engine === undefined ? {} : { engine }),
+      ...(engineHeld ? { engineHeld } : {}),
       annotate(owner, value) {
         if (lastScope.current !== scope) {
           return;
@@ -180,7 +194,7 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
         }
       },
     }),
-    [recipient, holder, scope],
+    [recipient, holder, scope, engine, engineHeld],
   );
   return { address, setRecipient, notes };
 }
@@ -222,11 +236,24 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const dockRef = useDockHeight(placement === 'transcript');
   const { thinking } = props;
   const model = props.models.find((item) => item.id === props.currentModelId);
-  const { address, setRecipient, notes } = useComposerAddressState(composerKey, props.holderId);
-  const thinkingError =
-    taskModel.selection?.kind === 'group'
-      ? undefined
-      : thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid);
+  const choice = useComposerModelScope({
+    taskModel,
+    current: props.current,
+    holderId: props.holderId,
+    inputHistory: props.inputHistory,
+    onStartWithModel: props.onStartWithModel,
+  });
+  const { address, setRecipient, notes } = useComposerAddressState(
+    composerKey,
+    props.holderId,
+    choice.engine,
+    choice.engineHeld,
+  );
+  // 组与引擎行都不读主模型的思考档位。
+  const mainModelChosen = choice.selection?.kind !== 'group' && choice.selection?.kind !== 'engine';
+  const thinkingError = mainModelChosen
+    ? thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid)
+    : undefined;
   if (placement === 'hidden') {
     return null;
   }
@@ -252,14 +279,15 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <ComposerToolbarProvider>
-          <TaskModelScope value={taskModel}>
+          <TaskModelScope value={choice.scope}>
             <AppComposer
               modelReady={composerModelReady(
                 props.models,
                 props.currentModelId,
-                taskModel.selection,
+                choice.selection,
                 Boolean(props.queue?.editing),
               )}
+              modelSwitch={choice.modelSwitch}
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
@@ -307,7 +335,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                   return;
                 }
                 const annotations = annotationsFor(address, notes.current);
-                const selected = taskModel.selection;
+                const selected = choice.selection;
                 const modelSelection =
                   selected?.kind === 'profile'
                     ? {
@@ -346,14 +374,14 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                   : thinking.value
               }
               thinkingControl={
-                taskModel.selection?.kind === 'group' ? null : (
+                mainModelChosen ? (
                   <ComposerThinking
                     config={model?.thinking}
                     invalid={model?.thinkingInvalid}
                     {...thinking}
                     onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
                   />
-                )
+                ) : null
               }
               onSelectModel={props.onSelectModel}
               {
