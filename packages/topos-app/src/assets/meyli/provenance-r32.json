@@ -1,0 +1,25 @@
+{
+  "source": "/private/tmp/topos-meyli-brand-source/meyli-brand-kit/masters/meyli-icon-01-source.png",
+  "sourceSha256": "d6c1588a5ad92e9346afa83ac3591f784fb9f521e3335dfcae6c8281995de6f5",
+  "sourceDimensions": [1254, 1254],
+  "crop": {
+    "x": 270,
+    "y": 240,
+    "width": 740,
+    "height": 740
+  },
+  "outputDimensions": [256, 256],
+  "alphaNormalization": "保留 sips 输出 RGB，将母版绿底内部 252–254 的 alpha 统一为 255；标准库无损 PNG 编码。",
+  "tool": "sips-316",
+  "command": "python3 tools/r32-generate-avatar.py [source.png]",
+  "outputs": [
+    {
+      "path": "packages/topos-app/src/assets/meyli/meyli-portrait-256.png",
+      "sha256": "3357d76011d55ee6d1ea27fa691f2ab99dd5ef469a45911508157bd67d91f4a8"
+    },
+    {
+      "path": "packages/topos-plugin-companions/assets/meyli-face.png",
+      "sha256": "3357d76011d55ee6d1ea27fa691f2ab99dd5ef469a45911508157bd67d91f4a8"
+    }
+  ]
+}

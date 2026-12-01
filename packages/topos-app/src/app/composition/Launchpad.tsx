@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import { Button, Select } from 'antd';
-import avatar from '@/assets/meyli/meyli-avatar-128.png';
+import avatar from '@/assets/meyli/meyli-portrait-256.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
 import { useTaskRuntime } from '@/features/conversation/index.js';
