@@ -2,7 +2,7 @@ import { avatarImage } from './avatar-image.js';
 import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import type { Companion } from './types.js';
-const assetPath = '../assets/meyli-face.png';
+const assetPath = '../assets/meyli-session.png';
 const image = `data:image/png;base64,${readFileSync(new URL(assetPath, import.meta.url)).toString('base64')}`;
 export function avatarOf(one: Companion) {
   if (one.avatar) {
