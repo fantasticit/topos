@@ -29,6 +29,7 @@ function inputsDouble() {
     observe: vi.fn(),
     quiesce: vi.fn(async () => undefined),
     authorizeHandoff: vi.fn(async () => true),
+    permissionFor: vi.fn(() => undefined),
   };
 }
 
@@ -71,15 +72,17 @@ describe('宿主端口拼上会话输入', () => {
     expect(inputs.observe).toHaveBeenCalledWith({ id: 't' }, { type: 'text' });
     expect(inputs.quiesce).toHaveBeenCalledOnce();
     expect(options.authorizeHandoff).toBe(inputs.authorizeHandoff);
+    expect(options.permissionFor).toBe(inputs.permissionFor);
     expect(options.createConversationChild).toBe(createConversationChild);
   });
 
-  it('没有会话输入时通知只记不报，交接一律不授权', async () => {
+  it('没有会话输入时通知只记不报，交接一律不授权，执行方也没有权限申请端口', async () => {
     const options = withSessionInputs(host, undefined);
 
     expect(() => options.notify({ id: 't' } as never)).not.toThrow();
     expect(options.abortConversations()).toBeUndefined();
     expect(options).not.toHaveProperty('authorizeHandoff');
+    expect(options).not.toHaveProperty('permissionFor');
   });
 });
 

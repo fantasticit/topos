@@ -101,6 +101,30 @@ export interface ProviderTurn {
   readonly emit: (event: ProviderEvent) => Promise<void>;
   /** 见 {@link ExternalAccess}。**不给即完全放行**，那是外部 Agent 那条路的既有行为。 */
   readonly access?: ExternalAccess;
+  /**
+   * 执行方经平台申请越界权限的端口（P3）。只有本插件认领的引擎会话才有；没有时本机程序的
+   * 越界请求照旧一律自动拒绝。
+   */
+  readonly permission?: ProviderPermissionPort;
+}
+
+/** 执行方交来的申请：请求方身份与沙箱档由端口按会话与任务补上，执行方不自报。 */
+export type ProviderPermissionRequest = Omit<
+  import('@topos/plugin-node-api').PluginPermissionRequest,
+  'requester' | 'sandboxMode'
+>;
+
+export interface ProviderPermissionPort {
+  /** 平台此刻是否仍认这条会话归本插件；不归就不该再来问。 */
+  owned(): boolean;
+  /**
+   * 申请一次（只出「允许一次」与「取消审批」）。`signal` 中止即撤回卡片、以 cancelled 结算；
+   * 端口已失效、归属已失或形状不合法时抛错，调用方按拒绝处理。
+   */
+  ask(
+    request: ProviderPermissionRequest,
+    signal: AbortSignal,
+  ): Promise<import('@topos/plugin-node-api').PluginPermissionAnswer>;
 }
 
 export interface ProviderUsage {

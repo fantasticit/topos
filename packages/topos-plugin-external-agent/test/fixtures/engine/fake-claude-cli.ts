@@ -17,6 +17,13 @@ export interface FakeCliProcess {
   readonly exited: boolean;
   readonly stops: number;
   send(message: unknown): void;
+  /**
+   * 程序向 SDK 发一条控制请求（例如 `can_use_tool`，形状见 SDK `sdk.d.ts` 的
+   * `SDKControlPermissionRequest`），等 SDK 的 `control_response` 交回其 `response` 体。
+   */
+  request(requestId: string, request: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** 程序撤回自己发出的一条控制请求（`control_cancel_request`）；SDK 据此中止回调的 signal。 */
+  cancel(requestId: string): void;
   /** 模拟进程意外退出。 */
   crash(code?: number): void;
 }
@@ -60,6 +67,7 @@ export function fakeClaudeCli(script: FakeCliScript = {}): ProcessSupervisor & {
       });
       let buffer = '';
       const state = { exited: false, stops: 0 };
+      const asked = new Map<string, (response: Record<string, unknown>) => void>();
       const end = (exit: ProcessExit): void => {
         if (!state.exited) {
           state.exited = true;
@@ -81,6 +89,16 @@ export function fakeClaudeCli(script: FakeCliScript = {}): ProcessSupervisor & {
             launch.stdout(new TextEncoder().encode(`${JSON.stringify(message)}\n`));
           }
         },
+        request(requestId, request) {
+          const answered = new Promise<Record<string, unknown>>((resolve) => {
+            asked.set(requestId, resolve);
+          });
+          process.send({ type: 'control_request', request_id: requestId, request });
+          return answered;
+        },
+        cancel(requestId) {
+          process.send({ type: 'control_cancel_request', request_id: requestId });
+        },
         crash(code = 1) {
           end({ code });
         },
@@ -88,7 +106,11 @@ export function fakeClaudeCli(script: FakeCliScript = {}): ProcessSupervisor & {
       processes.push(process);
       const receive = (line: string): void => {
         const message = JSON.parse(line) as Record<string, unknown>;
-        if (message.type === 'control_request') {
+        if (message.type === 'control_response') {
+          const response = message.response as Record<string, unknown>;
+          asked.get(String(response.request_id))?.(response);
+          asked.delete(String(response.request_id));
+        } else if (message.type === 'control_request') {
           const request = message.request as Record<string, unknown>;
           process.controls.push(request);
           const answer = script.onControl?.(process, request) ?? {

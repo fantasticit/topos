@@ -11,7 +11,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
-import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
+import { mixedSupervisor, promptBody } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
 import { engineSubmit } from '../../fixtures/external-engine-submit.js';
 
@@ -30,7 +30,10 @@ it('文件引用指向用户选中的工作区内容并形成稳定副本，越�
 
     await engineSubmit(host, 'parent', '参考 @file{uploads/input.txt|input.txt} 完成检查');
     await pollExternal(() => fixture.prompts.length).toBe(1);
-    const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(fixture.prompts[0]!);
+    // 引擎会话的首轮经上下文包交付（`instruction` 是 JSON 字段，引用随之再转义一层），先取出本轮指令。
+    const head = promptBody(fixture.prompts[0]!).split('\n\n')[0]!;
+    const packet = JSON.parse(head.split('\n').slice(1).join('\n')) as { instruction: string };
+    const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(packet.instruction);
     expect(match).not.toBeNull();
     const file = JSON.parse(match![1]!) as string;
     expect(await readFile(file, 'utf8')).toBe('SELECTED_CONTENT');

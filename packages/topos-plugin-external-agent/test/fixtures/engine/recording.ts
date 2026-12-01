@@ -161,6 +161,32 @@ export function claudeShape(
   return length === 11 && 'tool_use_id' in owner ? 'tool_result' : undefined;
 }
 
+/** 第一版录制（没有 `schemaVersion`）把载荷平铺在信封上；新版收在 `data` 里。 */
+function flatPayload(row: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(row).filter(
+      ([key]) => key !== 'event' && key !== 'ms' && key !== 'schemaVersion',
+    ),
+  );
+}
+
+/**
+ * 还原录制里的一行（原件行号 `line` 决定合成文本）。照抄进测试目录的摘录也经它还原，
+ * 与按文件读的回放走同一套规则。
+ */
+export function rehydrateRecordedLine(
+  text: string,
+  line: number,
+  options: RehydrateOptions = {},
+): RecordedLine {
+  const row = JSON.parse(text) as Record<string, unknown>;
+  return {
+    line,
+    event: String(row.event),
+    data: rehydrateValue(row.data ?? flatPayload(row), line, '', {}, options),
+  };
+}
+
 /** 读一份录制并核对指纹，逐行还原 `data`。 */
 export function loadRecording(
   file: string,
@@ -175,18 +201,7 @@ export function loadRecording(
   return bytes
     .toString('utf8')
     .split('\n')
-    .flatMap((text, index) => {
-      if (text.trim() === '') {
-        return [];
-      }
-      const row = JSON.parse(text) as { event?: string; data?: unknown };
-      const line = index + 1;
-      return [
-        {
-          line,
-          event: String(row.event),
-          data: rehydrateValue(row.data, line, '', {}, options),
-        },
-      ];
-    });
+    .flatMap((text, index) =>
+      text.trim() === '' ? [] : [rehydrateRecordedLine(text, index + 1, options)],
+    );
 }

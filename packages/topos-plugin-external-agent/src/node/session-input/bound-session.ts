@@ -372,8 +372,12 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
         })),
   );
   if (task.status === 'running' || task.status === 'queued') {
-    host.control.setPhase(session, task.status);
+    // 审批卡停着时不把相位改回运行中，否则卡片会被状态覆盖；卡片收起时由申请方切回。
+    if (!host.asking(session.sessionId)) {
+      host.control.setPhase(session, task.status);
+    }
   } else if (task.status !== 'awaiting-authorization' && !scope.stops.has(session.sessionId)) {
+    // 停止期间不报空闲：原生回合确认结束后由 `stopSession` 按最新任务补报。
     const failed = task.status === 'failed' ? task.lastInstruction : undefined;
     host.control.setPhase(session, 'idle', {
       error: task.error,

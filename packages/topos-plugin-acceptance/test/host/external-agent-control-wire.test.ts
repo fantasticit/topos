@@ -45,6 +45,8 @@ const METHODS = [
   // P1-e：两款整会话引擎的列模型方法（清单 `sessionEngines[].models`）。
   'external-agent.engines.codex.models',
   'external-agent.engines.claude.models',
+  // P2-10：Claude Code 额度读取（清单 `sessionEngines[].quota`）。
+  'external-agent.engines.claude.quota',
 ] as const;
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';
