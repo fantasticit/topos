@@ -24,7 +24,6 @@ import type {
 } from '../ports.js';
 import {
   CodexHost,
-  declineServerRequest,
   type CodexActiveTurn,
   type CodexGeneration,
   type CodexServerRequestHandler,
@@ -32,7 +31,8 @@ import {
   type HostTimers,
 } from './codex-host.js';
 import { CodexEvents } from './codex-events.js';
-import { codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
+import { codexAsksHost, codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
+import { CodexExecutions, codexServerRequests } from './codex-permission.js';
 import { prepareCodexSession } from './codex-session.js';
 import { errorText, EventDelivery, record } from './shared.js';
 
@@ -47,7 +47,7 @@ export interface CodexHostsOptions {
   readonly supervisor: ProcessSupervisor;
   readonly env: Readonly<Record<string, string>>;
   readonly timers?: HostTimers;
-  /** 原生请求处理器（P3-C 接审批）；缺省按协议拒绝。 */
+  /** 原生请求处理器；缺省是 P3-C 的审批映射（越界询问档经宿主出卡，其余按协议拒绝）。 */
   readonly serverRequests?: CodexServerRequestHandler;
   readonly requestTimeoutMs?: number;
 }
@@ -89,9 +89,11 @@ class HostedThread implements CodexThreadRoute {
     public readonly generation: number,
     public readonly threadId: string,
     public readonly config: string,
+    private readonly executions: CodexExecutions,
   ) {}
 
   public notify(method: string, params: Record<string, unknown>): void {
+    this.executions.observe(this.generation, this.threadId, method, params);
     const turnId = params.turnId ?? record(params.turn).id;
     const stale = this.stale;
     if (stale !== undefined && turnId === stale.turnId) {
@@ -113,6 +115,7 @@ class HostedThread implements CodexThreadRoute {
   /** 所在的一代退役：在跑轮次按「结果未知」失败；thread 视为未加载，下一句续接。 */
   public retired(error: Error): void {
     this.loaded = false;
+    this.executions.forget(this.generation, this.threadId);
     const events = this.events;
     if (events !== undefined && !events.finished) {
       events.error ??= error.message;
@@ -132,6 +135,7 @@ export class CodexHosts {
   private readonly hosts = new Map<string, CodexHost>();
   private readonly threads = new Map<string, HostedThread>();
   private readonly timers: HostTimers;
+  private readonly executions = new CodexExecutions();
 
   public constructor(private readonly options: CodexHostsOptions) {
     this.timers = options.timers ?? unrefTimers;
@@ -188,7 +192,7 @@ export class CodexHosts {
         command: turn.profile.command,
         cwd: turn.cwd,
         timers: this.timers,
-        serverRequests: this.options.serverRequests ?? declineServerRequest,
+        serverRequests: this.options.serverRequests ?? codexServerRequests(this.executions),
         requestTimeoutMs: this.options.requestTimeoutMs,
       });
       this.hosts.set(key, host);
@@ -207,7 +211,8 @@ export class CodexHosts {
       const acquired = await this.acquire(host, generation, turn, events);
       thread = acquired.thread;
       thread.events = events;
-      thread.permission = turn.permission;
+      // 只有越界询问档才经宿主出卡；自动档的询问由 P3-E 接，此前一律按协议拒绝。
+      thread.permission = codexAsksHost(turn) ? turn.permission : undefined;
       status = await this.drive(host, generation, thread, turn, events, acquired.continuity);
     } catch (error) {
       events.error ??= errorText(error);
@@ -250,7 +255,7 @@ export class CodexHosts {
     if (typeof id !== 'string') {
       throw new Error('外部程序返回了无效或不匹配的线程标识。');
     }
-    const thread = new HostedThread(key, host, generation.number, id, config);
+    const thread = new HostedThread(key, host, generation.number, id, config, this.executions);
     this.threads.set(key, thread);
     host.attach(generation, id, thread);
     events.threadId = id;

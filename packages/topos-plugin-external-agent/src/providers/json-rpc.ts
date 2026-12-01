@@ -15,6 +15,8 @@ interface Pending {
  * 方法名出自 `codex-schema/ServerRequest.json`:1399/1418/1475；`decision: 'decline'` 出自
  * `CommandExecutionRequestApprovalResponse.json`:57 与 `FileChangeRequestApprovalResponse.json`:18；
  * 扩权答复必填 `permissions`、`scope` 缺省 `turn`（`PermissionsRequestApprovalResponse.json`:233/236/249）。
+ * 扩展服务征询（`ServerRequest.json`:1456）按 schema 回 `action: decline`
+ * （`McpServerElicitationRequestResponse.json` 枚举 :5、必填 :20；拒绝时不带 `content`）。
  */
 function declineOf(method: string): Record<string, unknown> | undefined {
   if (
@@ -22,6 +24,9 @@ function declineOf(method: string): Record<string, unknown> | undefined {
     method === 'item/fileChange/requestApproval'
   ) {
     return { decision: 'decline' };
+  }
+  if (method === 'mcpServer/elicitation/request') {
+    return { action: 'decline' };
   }
   return method === 'item/permissions/requestApproval'
     ? { permissions: {}, scope: 'turn' }

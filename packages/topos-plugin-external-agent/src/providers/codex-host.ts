@@ -47,14 +47,16 @@ export interface CodexServerRequest {
   readonly params: Record<string, unknown>;
   readonly threadId: string;
   readonly turnId: string;
-  /** 该轮次带来的申请端口（只有认领的引擎会话才有）；P3-C 经它出卡。 */
+  /** 本宿主的启动目录（工作区根）：原生请求不带运行目录时的兜底。 */
+  readonly cwd: string;
+  /** 该轮次带来的申请端口（只有越界询问档、认领的引擎会话才有）；P3-C 经它出卡。 */
   readonly permission?: ProviderPermissionPort | undefined;
   readonly signal: AbortSignal;
 }
 
 export type CodexServerRequestHandler = (request: CodexServerRequest) => Promise<ServerAnswer>;
 
-/** P3 之前的处理器：按协议拒绝（P1「越界一律拒」）。 */
+/** 只按协议拒绝的处理器（P1「越界一律拒」）；缺省处理器是 P3-C 的审批映射（`codex-permission.ts`）。 */
 export const declineServerRequest: CodexServerRequestHandler = async (request) =>
   protocolAnswer(request.method);
 
@@ -329,6 +331,7 @@ export class CodexHost {
         params,
         threadId: String(params.threadId),
         turnId,
+        cwd: this.options.cwd,
         permission: active.permission,
         signal: controller.signal,
       });

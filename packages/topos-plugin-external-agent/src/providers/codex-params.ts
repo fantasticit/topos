@@ -35,19 +35,44 @@ function codexSandbox(access: ExternalAccess | undefined): string {
 }
 
 /**
- * 越界之后怎么办。缺省 `never`：越界由沙箱直接拒绝，不产生审批请求（P3 之前没有审批卡）。
- *
- * 「自动」档交给 Codex 自带的审查器：`approvalsReviewer: auto_review` 只审「审批请求」，而
- * `never` 下根本不会产生审批请求（schema `ApprovalsReviewer` 的说明），所以这一档必须配
- * `on-request`——与录制 `codex-auto-1796131969181.jsonl` 实测被接受的组合逐项一致。审查器判为
- * 仍需人确认的请求到达本插件时由 `JsonRpc` 回拒绝（P1 越界一律拒）。
+ * 越界询问档经宿主审批卡（P3-C）：要有申请端口（只有本插件认领的引擎会话有）、不是摘要轮次、
+ * 且是 `workspace-write` 的非自动档。自动档的询问由 P3-E 接；完全放行与只读档不在此列。
  */
-function codexApproval(access: ExternalAccess | undefined): {
+export function codexAsksHost(turn: ProviderTurn): boolean {
+  return (
+    turn.permission !== undefined &&
+    turn.purpose === undefined &&
+    turn.access?.level === 'workspace-write' &&
+    turn.access.nativeReview !== true
+  );
+}
+
+/**
+ * 越界之后怎么办。缺省 `never`：越界由沙箱直接拒绝，不产生审批请求（没有审批卡可出的轮次，例如
+ * 召唤、成员任务、命令行）。
+ *
+ * - 越界询问档且本轮能经宿主出卡（{@link codexAsksHost}）：`on-request` + `approvalsReviewer: user`，
+ *   让 Codex 在越界时发审批请求、交给人审（`slices/p3-plan.md` §3.3；与录制
+ *   `codex-approval-1796131732324.jsonl:7` 的 `thread/start` 逐项一致）。
+ * - 「自动」档交给 Codex 自带的审查器：`approvalsReviewer: auto_review` 只审「审批请求」，而
+ *   `never` 下根本不会产生审批请求（schema `ApprovalsReviewer` 的说明），所以这一档必须配
+ *   `on-request`——与录制 `codex-auto-1796131969181.jsonl` 实测被接受的组合逐项一致。审查器判为
+ *   仍需人确认的请求到达本插件时回拒绝（P3-E 再接宿主卡）。
+ *
+ * 枚举出处：`v2/ThreadStartParams.json` `AskForApproval`:16（`untrusted|on-request|never`）、
+ * `ApprovalsReviewer`:10（`user|auto_review|guardian_subagent`），字段 `approvalPolicy`:236、
+ * `approvalsReviewer`:246。
+ */
+function codexApproval(turn: ProviderTurn): {
   readonly approvalPolicy: string;
   readonly approvalsReviewer?: string;
 } {
-  return access?.level === 'workspace-write' && access.nativeReview === true
-    ? { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' }
+  const access = turn.purpose ? undefined : turn.access;
+  if (access?.level === 'workspace-write' && access.nativeReview === true) {
+    return { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' };
+  }
+  return codexAsksHost(turn)
+    ? { approvalPolicy: 'on-request', approvalsReviewer: 'user' }
     : { approvalPolicy: 'never' };
 }
 
@@ -90,7 +115,7 @@ export function codexThreadParams(turn: ProviderTurn): {
 } {
   return {
     cwd: turn.cwd,
-    ...codexApproval(turn.purpose ? undefined : turn.access),
+    ...codexApproval(turn),
     /*
      * **档位与 Codex 自己那三档一一对应**（`read-only` / `workspace-write` /
      * `danger-full-access`）。不给即最宽——外部 Agent 那条路上用户刚刚亲手授权过这一次，
