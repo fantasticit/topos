@@ -1,5 +1,5 @@
 import { IdentityAvatar } from '@topos/ui/v6.js';
-import avatar from '@/assets/meyli/meyli-avatar-128.png';
+import avatar from '@/assets/meyli/meyli-portrait-256.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
 const logo = new URL('../../assets/meyli/logos/meyli-wordmark-ink.svg', import.meta.url).href;

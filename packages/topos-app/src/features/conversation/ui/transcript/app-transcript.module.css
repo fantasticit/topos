@@ -193,14 +193,6 @@
   object-fit: cover;
 }
 
-/*
- * 品牌图的透明画布居中，但耳朵、脸和左侧数据粒子的像素重心落在右下方。
- * 这里只校正任务消息头像，避免为了一个 28px 场景改动侧边栏和应用图标的构图。
- */
-.avatar img.brandAvatar {
-  transform: translate(-1.5px, -1px);
-}
-
 .meta {
   display: flex;
   flex-direction: column;

@@ -231,18 +231,18 @@
   height: 17px;
 }
 
-/*
- * 产品自己那枚标志是白底方图（品牌资产原样保留，不重绘）。圆角裁切一下，
- * 它才不会在两枚透明标志旁边变成一个突兀的白方块。
- */
+/* 产品身份使用全出血肖像，由圆形槽位裁切。 */
 .logoMark {
-  border-radius: var(--radius-chip);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   overflow: hidden;
 }
 
 .logoMark img {
-  width: 20px;
-  height: 20px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .logoPlus {

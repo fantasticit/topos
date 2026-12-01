@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, InputNumber, Segmented, Select, Space, Switch } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
-import avatar from '@/assets/meyli/meyli-avatar-128.png';
+import avatar from '@/assets/meyli/meyli-portrait-256.png';
 import { PreviewStatus, type NativePreviewProps } from './q5-native-shell.js';
 import styles from './q5-native-preview.module.css';
 
