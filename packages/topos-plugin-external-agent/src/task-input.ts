@@ -3,6 +3,20 @@ import type { ContextPacket, SessionContinuity } from './context-packet.js';
 import type { TaskExecutionContext } from './task-execution.js';
 import type { ExternalTask, ExternalTurnSummary, TaskInstruction } from './task-types.js';
 import type { ProviderResult, ProviderEvent } from './ports.js';
+import { isEngineProfile } from './engine/engines.js';
+
+/**
+ * 这一次输入要不要用会话记录拼上下文包：对话投递一向如此；引擎会话只在「已有原生会话却要新建」
+ * （原生会话无法续接）时重建，平常每一句仍只送这一句——原生会话自己记得上文。
+ */
+function rebuildsFromConversation(task: ExternalTask, continuity: SessionContinuity): boolean {
+  return (
+    task.delivery === 'conversation' ||
+    (isEngineProfile(task.profile) &&
+      continuity === 'fresh' &&
+      task.providerSessionId !== undefined)
+  );
+}
 
 export function acknowledgeProviderEvent(
   context: TaskExecutionContext,
@@ -63,7 +77,7 @@ export async function prepareInstruction(
 ): Promise<{ task: ExternalTask; prompt: string }> {
   const { options, repository } = context;
   const packet =
-    task.delivery === 'conversation' && options.contextPacket
+    rebuildsFromConversation(task, continuity) && options.contextPacket
       ? await options.contextPacket(task, instruction.text, continuity)
       : undefined;
   const body =
@@ -112,7 +126,8 @@ export async function prepareInstruction(
           sent: { characters: prompt.length, bytes: Buffer.byteLength(prompt, 'utf8') },
         },
         turns: [
-          ...(latest.turns ?? []),
+          // 同一句重备一次（续接失败后新建原生会话）只留最后一份，不记成两轮。
+          ...(latest.turns ?? []).filter((turn) => turn.id !== instruction.id),
           {
             id: instruction.id,
             directory: task.directory,

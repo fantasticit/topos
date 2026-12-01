@@ -15,7 +15,7 @@ import { createProviderPresentation, providerEventThought } from '@/presentation
 import { ClaudeEvents } from '@/providers/claude.js';
 import { CodexEvents } from '@/providers/codex-events.js';
 import { EventDelivery, record } from '@/providers/shared.js';
-import { loadRecording, type RecordedLine } from '@test/fixtures/engine/recording.js';
+import { claudeShape, loadRecording, type RecordedLine } from '@test/fixtures/engine/recording.js';
 
 /** `codex-schema/v2/ItemCompletedNotification.json` 的 `CommandExecutionStatus` 与 `ThreadItem.type`。 */
 const CODEX_ENUMS = {
@@ -42,29 +42,6 @@ const CODEX_ENUMS = {
     'contextCompaction',
   ],
 } as const;
-
-/**
- * Claude 内容块的 `type` 同长度有歧义（`tool_use` 与 `thinking` 都是 8），按块的形状裁决：
- * `BetaToolUseBlock` 带 `id/name/input`，`BetaThinkingBlock` 带 `thinking/signature`，
- * `BetaToolResultBlockParam` 带 `tool_use_id`（`@anthropic-ai/sdk` 1.15.0
- * `resources/beta/messages/messages.d.ts` 6195、5412、5992 行）。
- */
-function claudeShape(
-  key: string,
-  owner: Readonly<Record<string, unknown>>,
-  length: number,
-): string | undefined {
-  if (key !== 'type') {
-    return undefined;
-  }
-  if (length === 8 && 'name' in owner && 'input' in owner && 'id' in owner) {
-    return 'tool_use';
-  }
-  if (length === 8 && 'thinking' in owner) {
-    return 'thinking';
-  }
-  return length === 11 && 'tool_use_id' in owner ? 'tool_result' : undefined;
-}
 
 function turnInto(sink: ProviderEvent[]): ProviderTurn {
   return {

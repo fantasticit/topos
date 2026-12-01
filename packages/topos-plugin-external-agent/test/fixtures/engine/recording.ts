@@ -138,6 +138,29 @@ function rehydrateValue(
   return result;
 }
 
+/**
+ * Claude 内容块的 `type` 同长度有歧义（`tool_use` 与 `thinking` 都是 8），按块的形状裁决：
+ * `BetaToolUseBlock` 带 `id/name/input`，`BetaThinkingBlock` 带 `thinking/signature`，
+ * `BetaToolResultBlockParam` 带 `tool_use_id`（`@anthropic-ai/sdk` 1.15.0
+ * `resources/beta/messages/messages.d.ts` 6195、5412、5992 行）。
+ */
+export function claudeShape(
+  key: string,
+  owner: Readonly<Record<string, unknown>>,
+  length: number,
+): string | undefined {
+  if (key !== 'type') {
+    return undefined;
+  }
+  if (length === 8 && 'name' in owner && 'input' in owner && 'id' in owner) {
+    return 'tool_use';
+  }
+  if (length === 8 && 'thinking' in owner) {
+    return 'thinking';
+  }
+  return length === 11 && 'tool_use_id' in owner ? 'tool_result' : undefined;
+}
+
 /** 读一份录制并核对指纹，逐行还原 `data`。 */
 export function loadRecording(
   file: string,

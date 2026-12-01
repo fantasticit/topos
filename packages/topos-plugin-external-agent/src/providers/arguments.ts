@@ -45,7 +45,10 @@ export function claudeArgs(turn: ProviderTurn): string[] {
   return args;
 }
 
-function claudePermission(access: ExternalAccess | undefined): string {
+/** 档位 → Claude Code 原生权限档；`-p` 每轮进程与 SDK 持久会话共用（`claude-session.ts`）。 */
+export function claudePermission(
+  access: ExternalAccess | undefined,
+): 'bypassPermissions' | 'auto' | 'acceptEdits' | 'dontAsk' {
   if (access === undefined || access.level === 'full') {
     return 'bypassPermissions';
   }

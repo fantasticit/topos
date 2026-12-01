@@ -23,7 +23,7 @@ import { settleExternalLayout } from './migrate.js';
 import { sessionCacheKey } from '../scope.js';
 import type { ProviderEvent } from '../ports.js';
 import type { AuthorizeTask, ExternalTask } from '../task-types.js';
-import { createExternalAdapters } from '../adapters.js';
+import { createExternalAdapters, disposeExternalAdapters } from '../adapters.js';
 import { externalAuditEvent } from '../audit-event.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
@@ -65,6 +65,7 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
     disposeWorkspaces: true,
   });
   const audit = createExternalAudit(context, userId);
+  const adapters = createExternalAdapters(supervisor, env);
   const service = createExternalService({
     context,
     userId,
@@ -77,7 +78,7 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
       supervisor,
       env,
     }),
-    adapters: createExternalAdapters(supervisor, env),
+    adapters,
     openSession: pool.open,
     bridgeFactory: (handler) => openConfiguredMessageBridge(handler, env),
     authorizeHandoff: authorizers.authorize,
@@ -129,6 +130,7 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
       closing ??= cleanupExternalResources([
         () => recovery.close(),
         () => service.manager.dispose(),
+        () => disposeExternalAdapters(adapters),
         () => supervisor.dispose(),
         () => pool.close(),
         () => {

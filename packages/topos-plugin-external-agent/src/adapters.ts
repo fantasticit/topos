@@ -45,3 +45,10 @@ export function createExternalAdapters(
     antigravity: checked(createAntigravityAdapter(supervisor, env)),
   };
 }
+
+/** 运行时收场：关闭各适配器常驻的原生会话（在进程作用域关闭之前）。 */
+export async function disposeExternalAdapters(
+  adapters: Readonly<Record<ExternalProvider, ProviderAdapter>>,
+): Promise<void> {
+  await Promise.allSettled(Object.values(adapters).map((adapter) => adapter.dispose?.()));
+}
