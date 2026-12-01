@@ -37,11 +37,45 @@ const EditingContext = createContext<{
   pending: PendingInput | undefined;
   setPending(value: PendingInput | undefined): void;
 }>({ editing: undefined, setEditing: () => {}, pending: undefined, setPending: () => {} });
-export function MessageEditingProvider({ children }: { children: ReactNode }) {
-  const [editing, setEditing] = useState<Editing>();
-  const [pending, setPending] = useState<PendingInput>();
+export function MessageEditingProvider({
+  children,
+  scopeKey = '',
+}: {
+  children: ReactNode;
+  scopeKey?: string;
+}) {
+  const owner = useRef({ scopeKey, generation: 0 });
+  if (owner.current.scopeKey !== scopeKey) {
+    owner.current = { scopeKey, generation: owner.current.generation + 1 };
+  }
+  const generation = owner.current.generation;
+  const [state, setState] = useState<{
+    scope: string;
+    editing?: Editing | undefined;
+    pending?: PendingInput | undefined;
+  }>({ scope: scopeKey });
+  // 只重置编辑状态，不能用 React key 把包含侧栏的整个应用子树重挂载。
+  if (state.scope !== scopeKey) {
+    setState({ scope: scopeKey });
+  }
+  const current = state.scope === scopeKey ? state : undefined;
   return (
-    <EditingContext.Provider value={{ editing, setEditing, pending, setPending }}>
+    <EditingContext.Provider
+      value={{
+        editing: current?.editing,
+        pending: current?.pending,
+        setEditing: (editing) => {
+          if (owner.current.generation === generation) {
+            setState((s) => ({ ...s, editing }));
+          }
+        },
+        setPending: (pending) => {
+          if (owner.current.generation === generation) {
+            setState((s) => ({ ...s, pending }));
+          }
+        },
+      }}
+    >
       {children}
     </EditingContext.Provider>
   );

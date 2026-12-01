@@ -73,3 +73,19 @@ it('通用固定会话在普通任务之前，活动更新不改变固定会话�
     ]);
   }
 });
+
+it('同活动键和创建键使用确定顺序，输入重列和查看相位不改变顺序', () => {
+  const sessions: UiSession[] = ['b', 'a'].map((sessionId) => ({
+    sessionId,
+    workspaceId: 'w',
+    createdAt: 100,
+    phase: 'idle',
+    pendingRequests: [],
+  }));
+  const facts = sessions.map((s) => ({ ref: s, tagIds: [], activityAt: 300 }));
+  const ids = (rows: readonly UiSession[]) =>
+    taskViewSessions(rows, undefined, facts).map((s) => s.sessionId);
+  expect(ids(sessions)).toEqual(['a', 'b']);
+  expect(ids([...sessions].reverse())).toEqual(['a', 'b']);
+  expect(ids(sessions.map((s) => ({ ...s, phase: 'running' })))).toEqual(['a', 'b']);
+});

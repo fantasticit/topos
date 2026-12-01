@@ -30,6 +30,8 @@ export function TaskSidebar({ collapsed = false }: { collapsed?: boolean }) {
   const { session, runtime, call } = useTaskRequest();
   const resource = useTaskResource<{ items: Attention[]; incompleteWorkspaceIds: string[] }>(
     'task.attention.snapshot',
+    {},
+    'connection',
   );
   const [snooze, setSnooze] = useState<Attention>();
   const reload = resource.load;

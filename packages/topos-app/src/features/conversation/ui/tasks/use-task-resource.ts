@@ -3,8 +3,12 @@ import { describeTaskFailure } from '../../model/task-error.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTaskRequest } from './task-session-context.js';
 /** 异步结果绑定当前连接与任务，切换后不把旧作用域结果写回。 */
-export function useTaskResource<T>(method: string, params: Record<string, unknown> = {}) {
-  const { call, active } = useTaskRequest();
+export function useTaskResource<T>(
+  method: string,
+  params: Record<string, unknown> = {},
+  scope: 'session' | 'connection' = 'session',
+) {
+  const { call, active } = useTaskRequest(scope);
   const [value, setValue] = useState<T>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

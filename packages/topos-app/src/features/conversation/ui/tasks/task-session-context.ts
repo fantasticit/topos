@@ -19,20 +19,33 @@ export const TaskSessionContext = createContext<TaskSessionPort | undefined>(und
 export function useTaskSession() {
   return useContext(TaskSessionContext);
 }
-export function useTaskRequest() {
+export function useTaskRequest(scope: 'session' | 'connection' = 'session') {
   const runtime = useTaskRuntime();
   const session = useTaskSession();
   const { bridge } = runtime;
-  const workspaceId = session?.ref.workspaceId;
-  const sessionId = session?.ref.sessionId;
-  const owner = useRef({ bridge, workspaceId, sessionId, alive: true });
-  owner.current = { bridge, workspaceId, sessionId, alive: true };
-  useEffect(
-    () => () => {
+  const workspaceId = scope === 'session' ? session?.ref.workspaceId : undefined;
+  const sessionId = scope === 'session' ? session?.ref.sessionId : undefined;
+  const owner = useRef({ bridge, workspaceId, sessionId, alive: true, generation: 0 });
+  if (
+    owner.current.bridge !== bridge ||
+    owner.current.workspaceId !== workspaceId ||
+    owner.current.sessionId !== sessionId
+  ) {
+    owner.current = {
+      bridge,
+      workspaceId,
+      sessionId,
+      alive: true,
+      generation: owner.current.generation + 1,
+    };
+  }
+  const generation = owner.current.generation;
+  useEffect(() => {
+    owner.current.alive = true;
+    return () => {
       owner.current.alive = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const call = useCallback(
     (method: string, params?: Record<string, unknown>) =>
       bridge
@@ -43,10 +56,11 @@ export function useTaskRequest() {
   const active = useCallback(
     () =>
       owner.current.alive &&
+      owner.current.generation === generation &&
       owner.current.bridge === bridge &&
       owner.current.workspaceId === workspaceId &&
       owner.current.sessionId === sessionId,
-    [bridge, workspaceId, sessionId],
+    [bridge, workspaceId, sessionId, generation],
   );
   return { runtime, session, call, active };
 }

@@ -34,8 +34,15 @@ export function taskViewSessions(
     if (fixed !== 0 || a.presentation?.pinned) {
       return fixed;
     }
-    return view?.sortBy === 'created'
-      ? (b.createdAt ?? 0) - (a.createdAt ?? 0)
-      : (factOf(b)?.activityAt ?? 0) - (factOf(a)?.activityAt ?? 0);
+    const timeOrder =
+      view?.sortBy === 'created'
+        ? (b.createdAt ?? 0) - (a.createdAt ?? 0)
+        : (factOf(b)?.activityAt ?? b.createdAt ?? 0) - (factOf(a)?.activityAt ?? a.createdAt ?? 0);
+    return (
+      timeOrder ||
+      (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+      a.workspaceId.localeCompare(b.workspaceId) ||
+      a.sessionId.localeCompare(b.sessionId)
+    );
   });
 }
