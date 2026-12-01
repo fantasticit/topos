@@ -4,7 +4,7 @@
  * 写附注；**一律按调用方插件取它自己的那一份**，别的插件的收件人与附注读不到、写不了。
  */
 import { createContext, useContext } from 'react';
-import type { ComposerInputTicket } from '@topos/plugin-contract';
+import type { ComposerInputTicket, SessionEnginePermission } from '@topos/plugin-contract';
 
 export interface ComposerInputPort {
   captureInput(): ComposerInputTicket | null;
@@ -39,6 +39,10 @@ export interface ComposerEngineFact {
   readonly owner: string;
   readonly engineId: string;
   readonly ref: string;
+  /** 这一行实际可用的权限档（引擎行声明）；缺省即未知，权限菜单不替它猜，交给宿主校验。 */
+  readonly permissionLevels?: readonly SessionEnginePermission[] | undefined;
+  /** 会话绑定里记下的上一次权限档（`engineBinding.permission`）；权限菜单以它为起点。 */
+  readonly permission?: SessionEnginePermission | undefined;
 }
 
 const NOBODY: ComposerAddress = { annotate: () => undefined };
