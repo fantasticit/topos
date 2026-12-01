@@ -58,6 +58,11 @@ export type ProviderEvent =
       readonly messageId?: string;
       readonly done?: boolean;
     }
+  /** 适配器已定形的工具、公开思考与本轮用量（`providers/engine-events.ts`）。 */
+  | import('./providers/engine-events.js').ProviderToolEvent
+  | import('./providers/engine-events.js').ProviderThinkingEvent
+  | import('./providers/engine-events.js').ProviderUsageEvent
+  /** 认不出、或尚未定形的原生事件；历史任务日志里的工具与思考也是这一类。 */
   | { readonly kind: 'observation'; readonly data: unknown }
   /** `cause` 是程序自己报出的类别（例如登录失效）；说不准即缺席，不从文案里猜。 */
   | {

@@ -1,7 +1,8 @@
 import { codexUsage, subtractUsage } from './usage.js';
-import type { ProviderUsage } from '../ports.js';
+import type { ProviderEvent, ProviderUsage } from '../ports.js';
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
+import { codexItemEvents, codexUsageEvent } from './engine-events.js';
 import { providerErrorText, signedOutCause } from './provider-error.js';
 import type { FailureCause } from '../failure-cause.js';
 
@@ -18,6 +19,8 @@ export class CodexEvents {
   private accepting = false;
   private resolve!: (status: ProviderResult['status']) => void;
   private readonly partials = new Map<string, string>();
+  /** 已经发过开始的工具条目；完成时没见过开始才补一帧。 */
+  private readonly startedTools = new Set<string>();
 
   public constructor(private readonly delivery: EventDelivery) {
     this.completed = new Promise((resolve) => {
@@ -42,14 +45,8 @@ export class CodexEvents {
     if (!this.accepts(method, params)) {
       return;
     }
-    if (method === 'thread/tokenUsage/updated' && this.accepting) {
-      const value = record(params.tokenUsage);
-      const total = codexUsage(value.total);
-      const last = codexUsage(value.last);
-      if (total && last) {
-        this.usageBaseline ??= subtractUsage(total, last);
-        this.usage = subtractUsage(total, this.usageBaseline);
-      }
+    if (method === 'thread/tokenUsage/updated' && this.accepting && this.tokenUsage(params)) {
+      return;
     }
     if (method === 'item/agentMessage/delta' && typeof params.delta === 'string') {
       const id = String(params.itemId);
@@ -73,8 +70,43 @@ export class CodexEvents {
       }
       this.delivery.emit({ kind: 'observation', data: { method, params } });
     } else {
-      this.delivery.emit({ kind: 'observation', data: { method, params } });
+      for (const event of this.notification(method, params)) {
+        this.delivery.emit(event);
+      }
     }
+  }
+
+  /** 累计用量算得出来就发结构化用量并交回真；算不出来交回假，由调用方原样落观察。 */
+  private tokenUsage(params: Record<string, unknown>): boolean {
+    const value = record(params.tokenUsage);
+    const total = codexUsage(value.total);
+    const last = codexUsage(value.last);
+    if (!total || !last) {
+      return false;
+    }
+    this.usageBaseline ??= subtractUsage(total, last);
+    this.usage = subtractUsage(total, this.usageBaseline);
+    this.delivery.emit(codexUsageEvent(this.usage, value));
+    return true;
+  }
+
+  /** 工具开始、命令输出与推理摘要直接定形；其余原样落观察。 */
+  private notification(method: string, params: Record<string, unknown>): ProviderEvent[] {
+    if (method === 'item/started') {
+      const item = record(params.item);
+      const tools = codexItemEvents('started', item, false);
+      if (tools !== undefined) {
+        this.startedTools.add(String(item.id));
+        return tools;
+      }
+    } else if (method === 'item/commandExecution/outputDelta' && typeof params.delta === 'string') {
+      return [
+        { kind: 'tool', phase: 'progress', callId: String(params.itemId), text: params.delta },
+      ];
+    } else if (method === 'item/reasoning/summaryTextDelta' && typeof params.delta === 'string') {
+      return [{ kind: 'thinking', text: params.delta }];
+    }
+    return [{ kind: 'observation', data: { method, params } }];
   }
 
   private accepts(method: string, params: Record<string, unknown>): boolean {
@@ -114,8 +146,11 @@ export class CodexEvents {
       const remaining = item.text.startsWith(partial) ? item.text.slice(partial.length) : item.text;
       this.partials.set(String(item.id), item.text);
       this.delivery.emit({ kind: 'text', text: remaining, messageId: String(item.id), done: true });
-    } else {
-      this.delivery.emit({ kind: 'observation', data: item });
+      return;
+    }
+    const tools = codexItemEvents('completed', item, this.startedTools.has(String(item.id)));
+    for (const event of tools ?? [{ kind: 'observation' as const, data: item }]) {
+      this.delivery.emit(event);
     }
   }
 }

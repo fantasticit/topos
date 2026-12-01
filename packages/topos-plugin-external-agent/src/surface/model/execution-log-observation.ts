@@ -38,6 +38,44 @@ export function record(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/**
+ * 任务日志里的一条 `provider` 事件 → 工具动作。先认运行时适配器已定形的 `tool` 事件
+ * （`kind/phase/callId/name/input/text/status/output`，形状见运行时的
+ * `providers/engine-events.ts`），再走各家原生观察——历史任务日志全是后者。
+ */
+export function interpretProviderEvent(
+  provider: ExternalProfile['provider'],
+  event: Readonly<Record<string, unknown>>,
+): readonly ObservationAction[] {
+  if (event.kind === 'observation') {
+    return interpretObservation(provider, event.data);
+  }
+  if (event.kind !== 'tool' || typeof event.callId !== 'string') {
+    return NONE;
+  }
+  const callId = event.callId;
+  if (event.phase === 'start') {
+    return [
+      { type: 'tool-start', callId, name: String(event.name ?? ''), input: record(event.input) },
+    ];
+  }
+  if (event.phase === 'progress') {
+    return typeof event.text === 'string'
+      ? [{ type: 'tool-output', callId, text: event.text }]
+      : NONE;
+  }
+  return event.phase === 'end'
+    ? [
+        {
+          type: 'tool-end',
+          callId,
+          failed: event.status === 'error',
+          text: typeof event.output === 'string' ? event.output : '',
+        },
+      ]
+    : NONE;
+}
+
 export function interpretObservation(
   provider: ExternalProfile['provider'],
   data: unknown,

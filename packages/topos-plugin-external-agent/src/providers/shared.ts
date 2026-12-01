@@ -1,4 +1,5 @@
 import type { ProviderEvent, ProviderTurn } from '../ports.js';
+import { OutputThrottle } from './output-stream.js';
 
 export function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -10,15 +11,33 @@ export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 在持久化前合并同一流的相邻分片，保持工具边界与完整内容。 */
+/**
+ * 在持久化前合并同一流的相邻分片，保持工具边界与完整内容。
+ *
+ * 工具输出增量另走 {@link OutputThrottle}：按调用攒成窗口帧再排队。同一调用的开始 / 结束、
+ * 以及错误与终态到达前，先把缓冲中的输出交出，顺序与字节都不变。
+ */
 export class EventDelivery {
   private readonly queue: ProviderEvent[] = [];
   private cursor = 0;
   private pending: Promise<void> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private failure: unknown;
+  private readonly output = new OutputThrottle((event) => this.enqueue(event));
   public constructor(private readonly turn: ProviderTurn) {}
   public emit(event: ProviderEvent): void {
+    if (event.kind === 'tool' && event.phase === 'progress') {
+      this.output.push(event.callId, event.text);
+      return;
+    }
+    if (event.kind === 'tool') {
+      this.output.flush(event.callId);
+    } else if (event.kind === 'error' || event.kind === 'terminal') {
+      this.output.flush();
+    }
+    this.enqueue(event);
+  }
+  private enqueue(event: ProviderEvent): void {
     const previous = this.cursor < this.queue.length ? this.queue.at(-1) : undefined;
     const merged = mergeProviderDelta(previous, event);
     if (merged) {
@@ -54,6 +73,7 @@ export class EventDelivery {
     this.cursor = 0;
   }
   public async flush(): Promise<void> {
+    this.output.flush();
     clearTimeout(this.timer);
     this.timer = undefined;
     do {
@@ -66,7 +86,10 @@ export class EventDelivery {
   }
 }
 
-function mergeProviderDelta(
+const MERGE_LIMIT = 32768;
+
+/** 正文、公开思考与同一调用的输出：相邻且未封口才合并。 */
+function mergeStructuredDelta(
   previous: ProviderEvent | undefined,
   next: ProviderEvent,
 ): ProviderEvent | undefined {
@@ -76,9 +99,37 @@ function mergeProviderDelta(
     !previous.done &&
     !next.done &&
     previous.messageId === next.messageId &&
-    previous.text.length + next.text.length <= 32768
+    previous.text.length + next.text.length <= MERGE_LIMIT
   ) {
     return { ...previous, text: previous.text + next.text };
+  }
+  if (
+    previous?.kind === 'thinking' &&
+    next.kind === 'thinking' &&
+    previous.text.length + next.text.length <= MERGE_LIMIT
+  ) {
+    return { ...previous, text: previous.text + next.text };
+  }
+  if (
+    previous?.kind === 'tool' &&
+    previous.phase === 'progress' &&
+    next.kind === 'tool' &&
+    next.phase === 'progress' &&
+    previous.callId === next.callId &&
+    previous.text.length + next.text.length <= MERGE_LIMIT
+  ) {
+    return { ...previous, text: previous.text + next.text };
+  }
+  return undefined;
+}
+
+function mergeProviderDelta(
+  previous: ProviderEvent | undefined,
+  next: ProviderEvent,
+): ProviderEvent | undefined {
+  const structured = mergeStructuredDelta(previous, next);
+  if (structured !== undefined) {
+    return structured;
   }
   if (previous?.kind !== 'observation' || next.kind !== 'observation') {
     return undefined;

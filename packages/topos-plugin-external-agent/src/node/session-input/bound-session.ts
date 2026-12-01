@@ -17,7 +17,7 @@ import { runExternalSubmissionExclusive } from '../../direct.js';
 import type { ProviderEvent } from '../../ports.js';
 import {
   createProviderPresentation,
-  providerThought,
+  providerEventThought,
   type ProviderPresentation,
 } from '../../presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
@@ -269,7 +269,7 @@ function providerFrames(
       { type: 'message.end', channel: 'answer', messageId: instructionId },
     ];
   }
-  if (event?.kind !== 'observation') {
+  if (event?.kind !== 'observation' && event?.kind !== 'tool' && event?.kind !== 'thinking') {
     return [];
   }
   let presentation = scope.presentations.get(instructionId);
@@ -277,8 +277,8 @@ function providerFrames(
     presentation = createProviderPresentation(task.profile.provider, instructionId);
     scope.presentations.set(instructionId, presentation);
   }
-  const { events } = presentation.observe(event.data);
-  const thought = providerThought(event.data);
+  const { events } = presentation.project(event);
+  const thought = providerEventThought(event);
   if (thought) {
     events.push({
       type: 'message.delta',

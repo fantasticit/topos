@@ -119,6 +119,9 @@ export function observeProviderEvent(
   if (event.kind === 'text') {
     return { ...base, phase: 'running' };
   }
+  if (event.kind === 'tool' || event.kind === 'thinking' || event.kind === 'usage') {
+    return { ...base, ...structuredObservation(event, input) };
+  }
   if (event.kind !== 'observation') {
     return base;
   }
@@ -131,6 +134,29 @@ export function observeProviderEvent(
     return { ...cleared, ...update };
   }
   return { ...base, ...update };
+}
+
+/**
+ * 适配器已定形的事件对观测的作用，与它们在旧观察里的原形一一对应：
+ * 工具开始 → 工具相位；公开思考 → 运行中（Codex 的推理摘要此前不改相位，照旧）；
+ * 用量 → 最近一次模型输入与上下文窗口（窗口为 0 视同没报）。
+ */
+function structuredObservation(
+  event: Extract<ProviderEvent, { kind: 'tool' | 'thinking' | 'usage' }>,
+  input: ObservationInput,
+): Partial<ExternalAgentObservation> {
+  if (event.kind === 'tool') {
+    return event.phase === 'start' ? { phase: 'tool' } : {};
+  }
+  if (event.kind === 'thinking') {
+    return input.provider === 'codex' ? {} : { phase: 'running' };
+  }
+  const latestInput = measurement(event.latestInputTokens, input);
+  const capacity = measurement(event.contextWindow, input);
+  return {
+    ...(latestInput ? { latestInput } : {}),
+    ...(capacity && capacity.value > 0 ? { capacity } : {}),
+  };
 }
 
 function providerObservation(

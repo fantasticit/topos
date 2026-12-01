@@ -6,7 +6,7 @@ import {
   externalTurnFooterEvent,
   speakerOfTask,
 } from './conversation-message.js';
-import { createProviderPresentation, providerThought } from './presentation.js';
+import { createProviderPresentation, providerEventThought } from './presentation.js';
 import { restorePresentationFiles } from './presentation-restore.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { ExternalTask, TaskEvent } from './task-types.js';
@@ -117,8 +117,8 @@ async function observeProvider(
     await recordText(options, task, view, provider);
     return;
   }
-  if (provider.kind === 'observation') {
-    await observeProviderData(options, task, view, provider.data);
+  if (provider.kind === 'observation' || provider.kind === 'tool' || provider.kind === 'thinking') {
+    await observeProviderData(options, task, view, provider);
     return;
   }
   if (provider.kind === 'error') {
@@ -134,9 +134,9 @@ async function observeProviderData(
   options: ExternalPresentationOptions,
   task: ExternalTask,
   view: TurnView,
-  data: unknown,
+  provider: ProviderEvent,
 ): Promise<void> {
-  const thought = providerThought(data);
+  const thought = providerEventThought(provider);
   if (thought !== undefined) {
     await recordText(
       options,
@@ -146,7 +146,7 @@ async function observeProviderData(
       'thinking',
     );
   }
-  const projected = view.tools.observe(data);
+  const projected = view.tools.project(provider);
   if (projected.events.length > 0 && view.messages.size === 0) {
     await recordText(options, task, view, { kind: 'text', text: '' });
   }

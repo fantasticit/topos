@@ -51,7 +51,7 @@ export async function restoreTurnSummaries(
       ledger.observe(observation);
       ledgers.set(id, ledger);
     }
-    const codex = observedCodexUsage(observation, baseline, id);
+    const codex = observedCodexUsage(data, baseline, id);
     if (codex) {
       turns.set(id, { ...turn, usage: codex });
     }
@@ -78,11 +78,16 @@ function resultStatus(value: unknown): ExternalTurnSummary['status'] {
   return 'failed';
 }
 
+/** 适配器已定形的本轮累计用量直接采用；历史日志里的原生用量通知照旧换算。 */
 function observedCodexUsage(
-  observation: Record<string, unknown>,
+  provider: Record<string, unknown>,
   baseline: Map<string, ProviderUsage>,
   id: string,
 ): ProviderUsage | undefined {
+  if (provider.kind === 'usage') {
+    return provider.usage as ProviderUsage;
+  }
+  const observation = record(provider.data);
   if (observation.method !== 'thread/tokenUsage/updated') {
     return undefined;
   }
