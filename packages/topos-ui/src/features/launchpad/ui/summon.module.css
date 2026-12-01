@@ -19,12 +19,16 @@
   padding: 10px;
 }
 
+/* R34 定位开始 */
+/* 外层二级面板承担锚定；嵌入内容自身不得再次绝对定位。 */
 .pickerNested {
-  position: absolute;
-  left: calc(100% + 8px);
-  top: auto;
-  bottom: 0;
+  position: static;
+  width: 100%;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
 }
+/* R34 定位结束 */
 
 .search {
   border-radius: var(--radius-pill);
@@ -139,6 +143,27 @@
   line-height: 1.6;
   color: hsl(var(--foreground) / 0.55);
 }
+
+/* R34 开始 */
+/* 仅约束嵌入式选择器，独立芯片弹层保持既有布局。 */
+.pickerNested .search {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.pickerNested .list {
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.pickerNested .row {
+  flex-shrink: 0;
+}
+/* R34 结束 */
 
 /* ── 输入框下方那枚芯片 ─────────────────────────────────────────── */
 
