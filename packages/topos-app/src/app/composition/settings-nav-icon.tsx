@@ -13,7 +13,6 @@ import {
   HardDrive as HardDrives,
   Info,
   Keyboard,
-  MonitorUp as MonitorArrowUp,
   Waypoints as Network,
   CircleHelp as Question,
   ShieldCheck,
@@ -47,7 +46,6 @@ const ICONS: Readonly<Record<string, ComponentType<{ size?: number; strokeWidth?
   workspaces: FolderOpen,
   'auto-actions': ArrowsClockwise,
   storage: Database,
-  'task-island': MonitorArrowUp,
   'task-import': DownloadSimple,
 };
 

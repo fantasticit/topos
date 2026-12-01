@@ -7,13 +7,12 @@ import {
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import {
   taskError,
-  TaskIslandProvider,
   TaskRuntimeProvider,
   TaskSessionProvider,
   TaskSidebar,
 } from '@/features/conversation/index.js';
 import type { RuntimeTaskControlPort } from '@/features/conversation/model/index.js';
-import { TaskAttention } from '@/features/native-desktop/index.js';
+import { useDesktopOpenTask } from '@/platform/desktop/open-task-window.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
@@ -109,6 +108,8 @@ export function TaskWorkspaceServices(props: {
     },
     [requestLeave, selectScope, dispatch, dispatchLive],
   );
+  // 菜单栏摘要等独立窗口经原生壳请主窗口打开任务。
+  useDesktopOpenTask(open);
   const create = useCallback(
     async (id: string, root?: string) => {
       if (bridge === undefined) {
@@ -156,61 +157,59 @@ export function TaskWorkspaceServices(props: {
       }}
     >
       <AppOnboarding {...onboarding} onOpenChange={setOnboardingOpen} />
-      <TaskIslandProvider attention={TaskAttention}>
-        <TaskSessionProvider
-          ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
-          rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}
-          runtimeControls={props.runtimeControls}
-          sessions={props.live.sessions}
-          modelProfileId={props.currentModelId}
-          sandboxMode={props.sandboxMode ?? 'read-only'}
-          phase={
-            props.live.sessions.find((row) => row.sessionId === props.sessionId)?.phase ?? 'idle'
-          }
-          replace={replaceHistory}
+      <TaskSessionProvider
+        ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
+        rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}
+        runtimeControls={props.runtimeControls}
+        sessions={props.live.sessions}
+        modelProfileId={props.currentModelId}
+        sandboxMode={props.sandboxMode ?? 'read-only'}
+        phase={
+          props.live.sessions.find((row) => row.sessionId === props.sessionId)?.phase ?? 'idle'
+        }
+        replace={replaceHistory}
+      >
+        <ShellContributionsProvider
+          value={{
+            ...contributions,
+            taskContent: (
+              <>
+                {contributions.taskContent}
+                <TaskSidebar collapsed={props.sidebarCollapsed ?? false} />
+              </>
+            ),
+          }}
         >
-          <ShellContributionsProvider
-            value={{
-              ...contributions,
-              taskContent: (
-                <>
-                  {contributions.taskContent}
-                  <TaskSidebar collapsed={props.sidebarCollapsed ?? false} />
-                </>
-              ),
+          <SidebarSectionsProvider
+            catalog={props.live.pluginCatalog}
+            bridge={bridge}
+            workspaceId={workspaceId}
+            sessionId={props.sessionId}
+            activeRoute={props.activeRoute}
+            onOpenSession={async (sessionId) => {
+              const accepted = await props.navigate({
+                route: 'transcript',
+                workspaceId,
+                sessionId,
+              });
+              if (!accepted) {
+                throw new DOMException('已取消打开对话。', 'AbortError');
+              }
             }}
+            onOpen={(route) => dispatch({ type: 'route', route })}
           >
-            <SidebarSectionsProvider
-              catalog={props.live.pluginCatalog}
-              bridge={bridge}
-              workspaceId={workspaceId}
-              sessionId={props.sessionId}
-              activeRoute={props.activeRoute}
-              onOpenSession={async (sessionId) => {
-                const accepted = await props.navigate({
-                  route: 'transcript',
-                  workspaceId,
-                  sessionId,
-                });
-                if (!accepted) {
-                  throw new DOMException('已取消打开对话。', 'AbortError');
-                }
-              }}
-              onOpen={(route) => dispatch({ type: 'route', route })}
+            <div
+              data-workspace-content
+              hidden={onboardingOpen}
+              inert={onboardingOpen}
+              style={{ display: onboardingOpen ? 'none' : 'contents' }}
             >
-              <div
-                data-workspace-content
-                hidden={onboardingOpen}
-                inert={onboardingOpen}
-                style={{ display: onboardingOpen ? 'none' : 'contents' }}
-              >
-                <NativeWindowControls />
-                {props.children}
-              </div>
-            </SidebarSectionsProvider>
-          </ShellContributionsProvider>
-        </TaskSessionProvider>
-      </TaskIslandProvider>
+              <NativeWindowControls />
+              {props.children}
+            </div>
+          </SidebarSectionsProvider>
+        </ShellContributionsProvider>
+      </TaskSessionProvider>
     </TaskRuntimeProvider>
   );
 }

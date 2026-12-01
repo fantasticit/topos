@@ -209,7 +209,7 @@ export function AppSettings(props: AppSettingsProps) {
       description: '任务历史、导入与运行提醒',
       group: 'data-security',
       order: 50,
-      keywords: ['已归档', '任务导入', '自动归档', '任务状态浮窗', '自动操作'],
+      keywords: ['已归档', '任务导入', '自动归档', '自动操作'],
       component: TaskSettingsPage,
     },
   ]);

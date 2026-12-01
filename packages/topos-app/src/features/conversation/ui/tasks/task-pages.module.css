@@ -53,58 +53,15 @@
   align-items: center;
   gap: 8px;
 }
-.floating {
-  position: fixed;
-  z-index: var(--z-popover);
-  right: 20px;
-  bottom: 24px;
-  width: min(360px, calc(100vw - 32px));
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-lg);
-}
-.floating[data-position='top'] {
-  top: 16px;
-  bottom: auto;
-  right: calc(50% - 180px);
-}
-.floating header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .fileInput {
   max-width: 100%;
   font: inherit;
   color: hsl(var(--foreground));
 }
 @media (max-width: 640px) {
-  .floating[data-position='top'] {
-    right: 16px;
-  }
   .item {
     align-items: flex-start;
   }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .floating {
-    background: var(--surface-overlay);
-  }
-}
-
-.nativeWindow {
-  padding: 16px;
-  min-height: 100vh;
-  color: hsl(var(--foreground));
-  background: var(--surface-page);
-  overflow-wrap: anywhere;
-}
-.nativeWindow header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .filePicker {

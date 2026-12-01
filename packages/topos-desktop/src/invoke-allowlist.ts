@@ -38,8 +38,6 @@ export const INVOKE_ALLOWLIST = [
   'read_json_file',
   'save_text_file',
   'open_directory',
-  'configure_status_window',
-  'status_window_displays',
   'open_task_window',
   'pick_path',
   'pick_file',

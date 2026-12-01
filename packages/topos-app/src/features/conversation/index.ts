@@ -99,13 +99,6 @@ export {
   useTaskRuntime,
 } from './ui/tasks/TaskRuntime.js';
 
-export {
-  TaskIslandProvider,
-  TaskIslandSettings,
-  TaskIslandWindowContents,
-  useTaskIslandEnabled,
-} from './ui/tasks/TaskIsland.js';
-
 export { taskSettingsPages } from './ui/tasks/settings-pages.js';
 
 export {

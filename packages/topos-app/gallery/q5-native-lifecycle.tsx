@@ -182,7 +182,7 @@ export function PrivacySettings() {
           ]}
         />
       </SettingsRow>
-      <SettingsRow title="隐藏范围" description="覆盖主窗口、任务浮窗及内容窗口。">
+      <SettingsRow title="隐藏范围" description="覆盖主窗口及内容窗口。">
         <Tag>全部应用窗口</Tag>
       </SettingsRow>
     </SettingsGroup>
