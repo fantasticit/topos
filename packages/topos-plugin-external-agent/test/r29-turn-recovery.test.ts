@@ -51,6 +51,30 @@ it('旧封存脚注以同键纠正，保留原事件，重复恢复不重复写�
   expect(record).toHaveBeenCalledTimes(1);
 });
 
+it('已带 footer 位置与工作区的新脚注，恢复不追加纠正帧', async () => {
+  const task = { id: 't1', ownerSessionId: 's1', workspaceId: 'w1' } as ExternalTask;
+  const records = [
+    {
+      value: {
+        type: 'extension',
+        extType: EXTERNAL_PRESENTATION_EVENT,
+        payload: { taskId: 't1', instructionId: 'i1' },
+        modelProjection: { version: 1, kind: 'none' },
+        uiPresentation: {
+          version: 1,
+          kind: 'agent-events',
+          runId: 'i1',
+          events: [externalTurnFooterEvent(task, 'i1')],
+        },
+      },
+    },
+  ];
+  const session = { log: { records: async () => records } } as unknown as SessionContext;
+  const record = vi.fn(async () => {});
+  await restoreExternalTurnFooters(task, async () => session, record);
+  expect(record).not.toHaveBeenCalled();
+});
+
 it('恢复真实入口先修脚注，文件恢复失败不阻断脚注纠正', async () => {
   const task = {
     id: 't1',
