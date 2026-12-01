@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN" data-r38-fixture>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R38</title>
+    <style>
+      html[data-r38-fixture],
+      html[data-r38-fixture] body,
+      html[data-r38-fixture] #root {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+      }
+      body {
+        margin: 0;
+      }
+      [data-r38-settings-surface] {
+        min-height: 100dvh;
+        background: var(--surface-page);
+        color: var(--text-primary);
+      }
+      [data-r38-settings-content] {
+        max-width: 1000px;
+        margin: auto;
+        padding: 28px var(--space-page-inline) 56px;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./r38.fixture.tsx"></script>
+  </body>
+</html>

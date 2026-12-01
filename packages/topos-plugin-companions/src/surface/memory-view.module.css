@@ -1,0 +1,190 @@
+.memory {
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.section {
+  min-width: 0;
+}
+.heading {
+  margin-bottom: 18px;
+}
+.heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-readable-secondary);
+}
+.count {
+  margin-inline-start: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-readable-secondary);
+}
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--settings-card-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row[data-editing='true'] {
+  display: block;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.actions :global(.ant-btn) {
+  padding-inline: 10px;
+}
+.empty {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-readable-secondary);
+}
+.add {
+  padding-top: 18px;
+}
+.editor {
+  width: 100%;
+  min-width: 0;
+  animation: editor-enter 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.editor h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.editor label {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  resize: vertical;
+  caret-color: hsl(var(--foreground));
+}
+.add > .editor {
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid hsl(var(--focus-accent));
+  border-radius: var(--radius-control);
+  background: var(--settings-card-surface);
+}
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.error {
+  margin-top: 12px;
+  color: hsl(var(--danger));
+  font-size: 13px;
+}
+.latest {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+  color: var(--text-readable-secondary);
+}
+.dialog {
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  padding: 24px;
+  color: hsl(var(--foreground));
+  background: var(--surface-overlay);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--material-shadow-over-content);
+  border-radius: var(--radius-modal);
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop {
+  animation: none;
+  transition: none;
+}
+.dialog h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+.dialog p {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.memory :global(.ant-btn):focus-visible,
+.dialog :global(.ant-btn):focus-visible {
+  outline: 2px solid hsl(var(--focus-accent));
+  outline-offset: 2px;
+}
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@keyframes editor-enter {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (max-width: 600px) {
+  .row {
+    display: block;
+    padding: 14px;
+  }
+  .actions {
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+  .dialog {
+    padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory *,
+  .dialog,
+  .dialog * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
