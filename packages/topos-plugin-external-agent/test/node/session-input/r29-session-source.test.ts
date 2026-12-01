@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import type { DocStore } from '@topos/core';
-import { sessionProviderOf } from '@/node/session-input/session-source.js';
+import { sessionExecutorOf } from '@/node/session-input/session-source.js';
 import type { ExternalTask } from '@/task-types.js';
+
+/** 本文件只关心来源（提供方）；执行者的名字由 `p0c-executor-identity.test.ts` 覆盖。 */
+const sessionProviderOf = async (...args: Parameters<typeof sessionExecutorOf>) =>
+  (await sessionExecutorOf(...args))?.provider;
 const docs = { read: vi.fn(async () => null) } as unknown as DocStore;
 it('最近真实任务决定来源，隔离用户、工作区和所属会话，显示名不参与匹配', async () => {
   const task = (overrides: Record<string, unknown>) =>
@@ -30,7 +34,8 @@ it('最近真实任务决定来源，隔离用户、工作区和所属会话，�
   ).toBeUndefined();
 });
 
-it('固定绑定优先于最近任务，来源只取声明资源且不改变排序语义', async () => {
+// P0-C 裁决 D2 起，最近一次实际执行优先；还没有执行事实时由固定绑定给出来源。
+it('没有执行事实时由固定绑定给出来源，来源只取声明资源且不改变排序语义', async () => {
   const { externalSessionProjection } = await import('@/node/session-input/index.js');
   const { bindExternalSession } = await import('@/session-binding.js');
   const values = new Map<string, string>();
@@ -52,7 +57,10 @@ it('固定绑定优先于最近任务，来源只取声明资源且不改变排�
   expect(
     await sessionProviderOf(store, 'u1', { workspaceId: 'w1', sessionId: 's1' }, async () => []),
   ).toBe('claude');
-  const inputs = { isDelegated: async () => false, sessionProvider: async () => 'claude' };
+  const inputs = {
+    isDelegated: async () => false,
+    sessionExecutor: async () => ({ name: '测试档案', provider: 'claude' }),
+  };
   const projection = externalSessionProjection(
     () => inputs as never,
     [{ id: 'claude', src: 'data:image/png;base64,AA==' }],
@@ -174,7 +182,7 @@ it('真实发行清单为每一个默认启用执行者提供可用于侧栏的�
   for (const profile of externalConfigOf({}).profiles.filter((one) => one.enabled)) {
     const inputs = {
       isDelegated: async () => false,
-      sessionProvider: async () => profile.provider,
+      sessionExecutor: async () => ({ name: profile.name, provider: profile.provider }),
     };
     const projection = externalSessionProjection(
       () => inputs as never,

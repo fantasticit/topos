@@ -1,4 +1,8 @@
-import { sessionIdentityOf, type PluginSessionPresentation } from '@topos/plugin-contract';
+import {
+  sessionExecutorOf,
+  sessionIdentityOf,
+  type PluginSessionPresentation,
+} from '@topos/plugin-contract';
 
 /** 控制面只接受闭合的通用会话展示字段；未知或错型字段不进入界面状态。 */
 export function sessionPresentationOf(value: unknown): PluginSessionPresentation | undefined {
@@ -7,8 +11,10 @@ export function sessionPresentationOf(value: unknown): PluginSessionPresentation
   }
   const source = value as Readonly<Record<string, unknown>>;
   const identity = sessionIdentityOf(source.identity);
+  const executor = sessionExecutorOf(source.executor);
   const presentation: PluginSessionPresentation = {
     ...(identity ? { identity } : {}),
+    ...(executor ? { executor } : {}),
     ...(typeof source.title === 'string' && source.title.trim() !== ''
       ? { title: source.title }
       : {}),

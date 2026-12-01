@@ -19,7 +19,11 @@ import {
   type PluginSessionRef,
 } from '@topos/plugin-node-api';
 
-import { createSessionSourceNotifier, sessionProviderOf } from './session-source.js';
+import {
+  createSessionSourceNotifier,
+  sessionExecutorOf,
+  type SessionExecutor,
+} from './session-source.js';
 
 import { inputTaskAuthorizer } from '../../authorization.js';
 import { parseAgentAddress, type ConversationCommand } from '../../conversation.js';
@@ -111,8 +115,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       }
       return inputTaskAuthorizer((request) => host.ask(session, request))(authorization);
     }) satisfies AuthorizeTask,
-    sessionProvider: (session: PluginSessionRef) =>
-      sessionProviderOf(ports.docs, ports.userId, session, async () => {
+    sessionExecutor: (session: PluginSessionRef) =>
+      sessionExecutorOf(ports.docs, ports.userId, session, async () => {
         const runtime = ports.runtime();
         await runtime.ready;
         return runtime.listTasks(session.sessionId, session.workspaceId);
@@ -184,17 +188,21 @@ export function externalSessionProjection(
       const session = context.session;
       const hidden = (await inputsOf(context.userId)?.isDelegated(session)) === true;
       const bound = await boundOf(context.runtime.docs, context.userId, session);
-      let provider: string | undefined;
+      let executor: SessionExecutor | undefined;
       try {
-        provider = await inputsOf(context.userId)?.sessionProvider(session);
+        executor = await inputsOf(context.userId)?.sessionExecutor(session);
       } catch {
         // 来源暂不可读时不阻断整份会话清单，隐藏与不可复用判据仍保留。
       }
-      const icon = icons.find((one) => one.id === provider)?.src;
-      if (!hidden && !bound && icon === undefined) {
+      const icon = icons.find((one) => one.id === executor?.provider)?.src;
+      if (!hidden && !bound && executor === undefined) {
         return undefined;
       }
       return {
+        // 会话头与回复头像用的执行者身份：名字取档案名，品牌种子取提供方，图由清单的品牌图标解析。
+        ...(executor === undefined
+          ? {}
+          : { executor: { name: executor.name, brand: executor.provider } }),
         ...(icon === undefined ? {} : { executorIcon: icon }),
         ...(hidden ? { hidden: true as const } : {}),
         ...(bound ? { reusable: false as const } : {}),

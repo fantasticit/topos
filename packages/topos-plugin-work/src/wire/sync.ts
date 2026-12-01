@@ -84,6 +84,9 @@ function sameWorkItemView(a: WorkItemView, b: WorkItemView): boolean {
      * 那次的形态是"每一层各自都有用例、整条链是断的"。
      */
     a.assigneeRef === b.assigneeRef &&
+    // 展示身份同理：同一派发键下换了承接者，只有这一栏会变。
+    a.performer?.ref === b.performer?.ref &&
+    a.performer?.label === b.performer?.label &&
     sameBlocked(a.blocked, b.blocked) &&
     sameWaivers(a.waivers, b.waivers) &&
     sameDependsOn(a.dependsOn, b.dependsOn)

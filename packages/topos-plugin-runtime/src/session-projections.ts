@@ -1,4 +1,8 @@
-import { sessionIdentityOf, type PluginSessionPresentation } from '@topos/plugin-contract';
+import {
+  sessionExecutorOf,
+  sessionIdentityOf,
+  type PluginSessionPresentation,
+} from '@topos/plugin-contract';
 import type {
   PluginSessionProjectionContext,
   PluginSessionProjectionContribution,
@@ -56,6 +60,9 @@ export async function materializePluginSessionPresentation(
     assertLiteralFields(record.plugin.id, projection as Readonly<Record<string, unknown>>);
     if (projection.identity !== undefined && !sessionIdentityOf(projection.identity)) {
       throw new Error('INVALID_SESSION_PROJECTION：身份资源无效');
+    }
+    if (projection.executor !== undefined && !sessionExecutorOf(projection.executor)) {
+      throw new Error('INVALID_SESSION_PROJECTION：执行者身份无效');
     }
     for (const [field, value] of Object.entries(projection)) {
       if (value === undefined) {

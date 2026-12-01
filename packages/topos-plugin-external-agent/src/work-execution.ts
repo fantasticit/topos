@@ -18,12 +18,76 @@ export interface ExternalWorkExecution {
 
 export type ActiveExternalExecution = { abort: AbortController; done: Promise<void> };
 
-export function externalWorkAssignee(taskId: string, instructionId: string): ExtensionAssignee {
+/**
+ * 指令项的执行者信封。展示身份**只取任务快照**（派发时整份克隆的档案），不读当前配置：
+ * 档案此后被改名、换提供方或删除，已经派出去的那一项仍挂在当时实际执行的那一位名下。
+ */
+export function externalWorkAssignee(
+  task: { readonly id: string; readonly profile: { readonly id: string; readonly name: string } },
+  instructionId: string,
+): ExtensionAssignee {
   return {
     kind: 'extension',
     extKind: EXTERNAL_AGENT_NAMESPACE,
-    params: { taskId, instructionId },
+    performer: { ref: task.profile.id, label: task.profile.name },
+    params: { taskId: task.id, instructionId },
   };
+}
+
+/** 落盘信封上的展示身份：缺席合法（升级前的旧项）；在场则必须两格都是非空字符串。 */
+function performerOf(
+  assignee: ExtensionAssignee,
+): { readonly ref: string; readonly label: string } | null | undefined {
+  const performer = assignee.performer as unknown;
+  if (performer === undefined) {
+    return undefined;
+  }
+  if (typeof performer !== 'object' || performer === null) {
+    return null;
+  }
+  const { ref, label } = performer as Record<string, unknown>;
+  return typeof ref === 'string' && ref !== '' && typeof label === 'string' && label !== ''
+    ? { ref, label }
+    : null;
+}
+
+/**
+ * 信封是否正是本插件为这条指令写下的形状。**新旧两种都认**：旧项没有展示身份，新项有。
+ * 用该项自己的展示身份重建后全等比较，多出任何别的字段（例如并发键）仍判无效。
+ */
+function ownExternalAssignee(
+  assignee: ExtensionAssignee,
+  taskId: string,
+  instructionId: string,
+): boolean {
+  const performer = performerOf(assignee);
+  if (performer === null) {
+    return false;
+  }
+  return sameWorkAssignee(assignee, {
+    kind: 'extension',
+    extKind: EXTERNAL_AGENT_NAMESPACE,
+    ...(performer === undefined ? {} : { performer }),
+    params: { taskId, instructionId },
+  });
+}
+
+/**
+ * 条件写要比对的信封：**以该项落盘的为准**，只要它仍是这条指令的信封。升级前落盘的旧项没有展示身份，
+ * 现拼新形状去比会失配成 `stale-write` 并被静默吞掉，那一项就永远停在原状态（诊断 E3）。
+ * 已改派给别的指令时退回现拼的信封，让条件写照常失配、保留新负责人。
+ */
+export function externalConditionAssignee(
+  item: WorkItem | undefined,
+  task: Parameters<typeof externalWorkAssignee>[0],
+  instructionId: string,
+): WorkAssignee {
+  const assignee = item?.assignee;
+  return assignee?.kind === 'extension' &&
+    assignee.extKind === EXTERNAL_AGENT_NAMESPACE &&
+    ownExternalAssignee(assignee, task.id, instructionId)
+    ? assignee
+    : externalWorkAssignee(task, instructionId);
 }
 
 export function externalWorkExecution(item: WorkItem): ExternalWorkExecution;
@@ -56,7 +120,7 @@ export function externalWorkExecution(
     }
     return undefined;
   }
-  if (!sameWorkAssignee(assignee, externalWorkAssignee(taskId, instructionId))) {
+  if (!ownExternalAssignee(assignee, taskId, instructionId)) {
     if (required) {
       throw new Error('外部执行者指派无效。');
     }

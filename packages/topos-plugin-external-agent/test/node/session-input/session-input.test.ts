@@ -317,7 +317,10 @@ describe('会话展示投影', () => {
         session: { sessionId, workspaceId: 'workspace' },
       });
     await expect(project('delegated')).resolves.toEqual({ hidden: true });
-    await expect(project('bound')).resolves.toEqual({ reusable: false });
+    // P0-C：固定引擎会话同时给出执行者身份（还没有执行事实时取绑定档案）。
+    const bound = await project('bound');
+    expect(bound).toMatchObject({ reusable: false, executor: { brand: 'codex' } });
+    expect(Object.keys(bound ?? {}).sort()).toEqual(['executor', 'reusable']);
     await expect(project('parent')).resolves.toBeUndefined();
   });
 

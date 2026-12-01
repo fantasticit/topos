@@ -9,7 +9,7 @@
  */
 import type { DisplayMark } from '@topos/core/extension';
 
-import type { WorkViewStatus } from './wire/view.js';
+import type { WorkItemView, WorkViewStatus } from './wire/view.js';
 
 /** 工作项状态 → 闭集标记 + 状态字。取消与中断不是完成，落「已停止」那一档（design §23.9 07d）。 */
 export const STATUS_DISPLAY: Readonly<
@@ -32,15 +32,24 @@ const ASSIGNEES: Readonly<Record<string, { readonly label: string; readonly tone
   user: { label: '待处理', tone: 'amber' },
 };
 
+/**
+ * 执行者提供了展示身份（`performer.label`，由执行者从自己的不可变快照填写）就显示它，色调仍随派发键；
+ * 没有时（旧项、不提供身份的执行者）维持派发键那一档。
+ */
 export function assigneeTagOf(
-  assignee: string,
+  item: Pick<WorkItemView, 'assignee' | 'performer'>,
 ): { readonly label: string; readonly tone: string } | undefined {
+  const { assignee } = item;
   if (assignee === 'self') {
     return undefined;
   }
-  return Object.hasOwn(ASSIGNEES, assignee)
+  const base = Object.hasOwn(ASSIGNEES, assignee)
     ? ASSIGNEES[assignee]
     : { label: assignee, tone: 'slate' };
+  const label = item.performer?.label;
+  return label === undefined || label === '' || base === undefined
+    ? base
+    : { label, tone: base.tone };
 }
 
 /** 受阻卡在什么上。认不出那一档说「等待中」，不把不透明分类摆给用户。 */

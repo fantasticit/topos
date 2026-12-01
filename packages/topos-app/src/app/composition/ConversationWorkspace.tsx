@@ -1,6 +1,7 @@
 import { ManagementArea } from './ManagementArea.js';
 import { useReadyConversation } from './use-ready-conversation.js';
 import { inspectorKindOf } from './inspector-visibility.js';
+import { personaIdentityOf } from './session-persona.js';
 import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
 import { SessionIdentityContext, MessageReplyContext } from '@/features/conversation/index.js';
 import {
@@ -344,7 +345,7 @@ export function ConversationWorkspace(input: ConversationWorkspaceProps) {
 
 function ConversationWorkspaceView(props: ConversationWorkspaceProps) {
   return (
-    <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
+    <SessionIdentityContext.Provider value={personaIdentityOf(props.current?.presentation)}>
       <MessageReplyContext.Provider value={props.onReply}>
         <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
           <ConversationHeaderProvider compact={inspectorKindOf(props.current) === 'identity'}>

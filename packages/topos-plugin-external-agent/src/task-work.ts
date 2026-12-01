@@ -7,7 +7,7 @@ import {
 import type { ExternalTask, TaskInstruction } from './task-types.js';
 import type { TaskRepository } from './task-repository.js';
 import { withWorkLock } from './task-work-lock.js';
-import { externalWorkAssignee } from './work-execution.js';
+import { externalConditionAssignee, externalWorkAssignee } from './work-execution.js';
 
 export const EXTERNAL_CONTAINER_ID = 'external-agents';
 export async function applyWork(
@@ -44,7 +44,7 @@ export async function startInstructionWork(
       id: instruction.workId,
       status: 'in_progress',
       ifStatus: 'pending',
-      ifAssignee: externalWorkAssignee(task.id, instruction.id),
+      ifAssignee: externalConditionAssignee(attempt, task, instruction.id),
       ifLifecycleId: attempt.lifecycleId ?? null,
       ifAttempt: attempt.attempt ?? null,
       startedAt: Date.now(),
@@ -115,7 +115,7 @@ async function createInstruction(
         scope: 'session',
         status: 'pending',
         origin: { kind: 'model' },
-        assignee: externalWorkAssignee(task.id, instruction.id),
+        assignee: externalWorkAssignee(task, instruction.id),
       },
     },
   ]);
@@ -135,13 +135,13 @@ export async function settleInstruction(
   attempt?: WorkItem,
 ): Promise<void> {
   return withWorkLock(`child:${instruction.workId}`, () =>
-    settleWorkInstruction(work, task.id, instruction, status, resultLocator, attempt),
+    settleWorkInstruction(work, task, instruction, status, resultLocator, attempt),
   );
 }
 
 async function settleWorkInstruction(
   work: WorkStore,
-  taskId: string,
+  task: ExternalTask,
   instruction: TaskInstruction,
   status: 'completed' | 'failed' | 'cancelled',
   resultLocator?: string,
@@ -158,7 +158,7 @@ async function settleWorkInstruction(
         id: instruction.workId,
         status: status === 'completed' ? 'done' : status,
         ifStatus: current.status,
-        ifAssignee: externalWorkAssignee(taskId, instruction.id),
+        ifAssignee: externalConditionAssignee(current, task, instruction.id),
         ifLifecycleId: current.lifecycleId ?? null,
         ifAttempt: current.attempt ?? null,
         ...(resultLocator === undefined ? {} : { outputLocator: resultLocator }),

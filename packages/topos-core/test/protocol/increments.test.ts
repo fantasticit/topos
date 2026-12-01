@@ -111,7 +111,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 4：可恢复工作集视图提交。
     // 5：公开输入结果的结构化终态、可恢复读取与模型来源快照。
     // 6：正文脚注的位置语义，不计为执行过程。
-    expect(PROTOCOL_MINOR_VERSION).toBe(6);
+    // 7：会话执行者身份与线上视图的执行者展示身份。
+    expect(PROTOCOL_MINOR_VERSION).toBe(7);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });

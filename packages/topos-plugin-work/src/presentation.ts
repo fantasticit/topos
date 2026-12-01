@@ -80,7 +80,7 @@ function blockedTagOf(
 }
 
 function tagsOf(item: WorkItemView, byId: ReadonlyMap<string, WorkItemView>): DisplayItem['tags'] {
-  const assignee = assigneeTagOf(item.assignee);
+  const assignee = assigneeTagOf(item);
   const blocked = blockedTagOf(item, byId);
   const tags = [
     ...(assignee === undefined ? [] : [assignee]),
@@ -188,7 +188,7 @@ export function workActivityDisplayOf(
   const shape = itemShapeOf(item, live);
   const detail = dependsDetailOf(item, byIdOf(tree));
   // 「谁在干」那枚徽章：与清单卡条目的第一枚标签同一份措辞与色调；`self` 不标。
-  const assignee = assigneeTagOf(item.assignee);
+  const assignee = assigneeTagOf(item);
   return {
     title: item.title,
     icon: 'list-checks',

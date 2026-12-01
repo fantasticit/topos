@@ -420,6 +420,15 @@ export interface PluginSessionIdentity {
     | undefined;
 }
 
+/**
+ * 会话的执行者身份：`name` 原样显示；`brand` 是品牌图标种子（与发言者的 `product` 同义），
+ * 图由贡献方在清单的 `brandIcons` 里声明，平台只按种子取图，不认识任何具体取值。
+ */
+export interface PluginSessionExecutor {
+  readonly name: string;
+  readonly brand?: string | undefined;
+}
+
 export interface PluginSessionPresentation {
   /** 与 hidden: true、reusable: false 同时存在时声明为贡献方维护的持续会话，不参与普通任务归档。 */
   readonly identity?: PluginSessionIdentity | undefined;
@@ -427,6 +436,11 @@ export interface PluginSessionPresentation {
   readonly icon?: string | undefined;
   /** 实际执行者的图像；与会话来源分开，避免两个贡献方争用来源字段。 */
   readonly executorIcon?: string | undefined;
+  /**
+   * 实际执行这条会话的那一位（协议 v2.7）。与 `identity` 分开：两者可以由不同贡献方提供；
+   * 平台在它存在时以它作会话头身份。
+   */
+  readonly executor?: PluginSessionExecutor | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
   /**

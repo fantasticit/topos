@@ -37,7 +37,7 @@ it('外部指令迟到结算前已改派时，原子条件写保留新负责人'
           {
             kind: 'update' as const,
             id: instruction.workId,
-            assignee: externalWorkAssignee(task.id, 'replacement'),
+            assignee: externalWorkAssignee(task, 'replacement'),
           },
         ]);
       }
@@ -50,7 +50,7 @@ it('外部指令迟到结算前已改派时，原子条件写保留新负责人'
 
   const current = (await fixture.work.load()).find((item) => item.id === instruction.workId);
   expect(current?.status).toBe('in_progress');
-  expect(current?.assignee).toEqual(externalWorkAssignee(task.id, 'replacement'));
+  expect(current?.assignee).toEqual(externalWorkAssignee(task, 'replacement'));
   await manager.dispose();
 });
 

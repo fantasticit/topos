@@ -21,6 +21,21 @@ import { diffWorkItemViews } from './wire/sync.js';
 import { workSnapshotEvent, type WorkItemView } from './wire/view.js';
 import type { BlockReason, WorkApplyResult, WorkItem, WorkStore } from './types.js';
 
+/** 执行者信封上的展示身份 → 线上那一栏。只投两格都非空的；本包不解释它们的取值。 */
+function performerViewOf(item: WorkItem): Pick<WorkItemView, 'performer'> {
+  const performer = item.assignee.kind === 'extension' ? item.assignee.performer : undefined;
+  if (
+    performer === undefined ||
+    typeof performer.ref !== 'string' ||
+    typeof performer.label !== 'string' ||
+    performer.ref === '' ||
+    performer.label === ''
+  ) {
+    return {};
+  }
+  return { performer: { ref: performer.ref, label: performer.label } };
+}
+
 /**
  * 运行时的工作项 → 线上形状。
  *
@@ -63,6 +78,8 @@ export function workItemViewOf(item: WorkItem): WorkItemView {
     item.assignee.ref === ''
       ? {}
       : { assigneeRef: item.assignee.ref }),
+    // 展示身份（协议 v2.7）：与并发键分开上线；两格任一为空就整栏不写。
+    ...performerViewOf(item),
     ...(item.blockReason === undefined ? {} : { blocked: blockedViewOf(item.blockReason) }),
     /*
      * **依赖声明要上线，而且与 `blocked` 是两句话**（协议次版本 17）。

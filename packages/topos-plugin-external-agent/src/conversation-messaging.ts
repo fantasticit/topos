@@ -165,6 +165,8 @@ async function publishMessage(
           taskId: task.id,
           instructionId: instruction.id,
           author: task.profile.name,
+          // 品牌图标种子跟着落盘，重放时段头与实时帧画同一张脸。
+          product: task.profile.provider,
           messageId: key,
           agent: task.profile.name,
           done: true,

@@ -88,6 +88,7 @@ export {
   type ProcessSignalV1,
   type PluginSessionPresentation,
   type PluginSessionIdentity,
+  type PluginSessionExecutor,
   type PluginSurfaceDeclaration,
   type PluginSettingsGroup,
   type PluginSettingsPlacement,
@@ -114,7 +115,7 @@ export {
 } from './sidebar-section.js';
 export type { DockIconState } from './surface-desktop-appearance.js';
 
-export { sessionIdentityOf } from './session-presentation-parser.js';
+export { sessionExecutorOf, sessionIdentityOf } from './session-presentation-parser.js';
 
 export {
   parseModelProviders,

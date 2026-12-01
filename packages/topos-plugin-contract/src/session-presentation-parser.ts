@@ -1,4 +1,4 @@
-import type { PluginSessionIdentity } from './types.js';
+import type { PluginSessionExecutor, PluginSessionIdentity } from './types.js';
 import { recordOf, smallJsonObjectOf } from './surface-parse-utils.js';
 const named = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim()) && value.length <= 160;
@@ -56,4 +56,16 @@ export function sessionIdentityOf(value: unknown): PluginSessionIdentity | undef
     ...(settings ? { settings } : {}),
     ...(messageAction ? { messageAction } : {}),
   };
+}
+
+const brandSeed = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '' && value.length <= 128;
+
+/** 执行者身份只收名字与不透明的品牌种子；多余字段不进入结果。 */
+export function sessionExecutorOf(value: unknown): PluginSessionExecutor | undefined {
+  const row = recordOf(value);
+  if (!row || !named(row.name) || (row.brand !== undefined && !brandSeed(row.brand))) {
+    return undefined;
+  }
+  return { name: row.name, ...(brandSeed(row.brand) ? { brand: row.brand } : {}) };
 }

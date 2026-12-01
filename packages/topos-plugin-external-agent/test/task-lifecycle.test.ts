@@ -119,7 +119,7 @@ it('从未启动 queued 的缺席 attempt 也被持久化，迟到取消不覆�
         title: instruction.text,
         status: 'pending',
         scope: 'session',
-        assignee: externalWorkAssignee(task.id, instruction.id),
+        assignee: externalWorkAssignee(task, instruction.id),
         origin: { kind: 'model' },
       },
     },

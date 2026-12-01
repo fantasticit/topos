@@ -31,7 +31,7 @@ describe('外部任务授权', () => {
                 {
                   kind: 'update',
                   id: entering.id,
-                  assignee: externalWorkAssignee(task.id, 'replacement'),
+                  assignee: externalWorkAssignee(task, 'replacement'),
                 },
               ]);
             }
@@ -46,7 +46,7 @@ describe('外部任务授权', () => {
 
     const current = (await fixture.work.load()).find((item) => item.assignee.kind === 'extension');
     expect(current?.status).toBe('pending');
-    expect(current?.assignee).toEqual(externalWorkAssignee(task.id, 'replacement'));
+    expect(current?.assignee).toEqual(externalWorkAssignee(task, 'replacement'));
     expect(fixture.prompts).toEqual([]);
     expect(manager.isExecuting(task.id)).toBe(false);
     await manager.dispose();
@@ -280,7 +280,7 @@ describe('外部任务授权', () => {
       title: instruction.text,
       status: 'in_progress',
       scope: 'session',
-      assignee: externalWorkAssignee(task.id, instruction.id),
+      assignee: externalWorkAssignee(task, instruction.id),
       origin: { kind: 'model' },
       lifecycleId: 'life',
       attempt: 1,

@@ -3,6 +3,8 @@ import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import { SessionIdentityHeader } from './SessionIdentityHeader.js';
+import { SessionExecutorHeader } from './SessionExecutorHeader.js';
+import { personaIdentityOf } from './session-persona.js';
 import type { ComponentProps } from 'react';
 import styles from './workspace-header.module.css';
 import { workbarThreadOf } from './app-flows.js';
@@ -48,20 +50,8 @@ export function WorkspaceHeader(props: {
   return (
     <AppWorkbar
       route={state.route}
-      hideTaskTools={Boolean(props.current?.presentation?.identity)}
-      leading={
-        state.route === 'transcript' &&
-        props.current?.presentation?.identity &&
-        props.identityHost ? (
-          <SessionIdentityHeader
-            key={props.current.sessionId}
-            {...props.identityHost}
-            workspaceId={props.current.workspaceId ?? state.workspaceId}
-            sessionId={props.current.sessionId}
-            identity={props.current.presentation.identity}
-          />
-        ) : undefined
-      }
+      hideTaskTools={Boolean(personaIdentityOf(props.current?.presentation))}
+      leading={state.route === 'transcript' ? sessionLeading(props, state) : undefined}
       {...(props.routeTitle === undefined ? {} : { routeTitle: props.routeTitle })}
       subpage={props.subpage}
       connected={props.connected}
@@ -75,6 +65,28 @@ export function WorkspaceHeader(props: {
         : {})}
     />
   );
+}
+
+/** 会话头的身份栏：执行者在场时画执行者（H01），否则只有人设身份才画；判据见 `personaIdentityOf`。 */
+function sessionLeading(props: Parameters<typeof WorkspaceHeader>[0], state: AppState) {
+  const current = props.current;
+  const executor = current?.presentation?.executor;
+  if (current === undefined) {
+    return undefined;
+  }
+  if (executor !== undefined) {
+    return <SessionExecutorHeader key={current.sessionId} executor={executor} />;
+  }
+  const identity = personaIdentityOf(current.presentation);
+  return identity && props.identityHost ? (
+    <SessionIdentityHeader
+      key={current.sessionId}
+      {...props.identityHost}
+      workspaceId={current.workspaceId ?? state.workspaceId}
+      sessionId={current.sessionId}
+      identity={identity}
+    />
+  ) : undefined;
 }
 
 export function identityProps(

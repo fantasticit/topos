@@ -49,9 +49,11 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   旧端忽略优化、继续按原始日志工作，顺序交替写入仍由旧替换屏障保守失效。
  * - **5**：插件公开输入结果保留结构化终态，并提供按日志序号恢复的工作区终态读取端口；
  *   `run.model` 增加可选来源身份快照 `source`，旧记录保持来源未知，老端忽略即可。
+ * - **6**：展示描述符新增 footer；会话展示可附执行者图像，旧端忽略新字段。
+ * - **7**：会话展示可附执行者身份 `executor`（名字 + 品牌种子）；插件线上视图可附执行者的
+ *   展示身份。旧端忽略新字段，会话头回到原有身份、任务列表回到通用标签。
  */
-// v2.6：展示描述符新增 footer；会话展示可附执行者图像，旧端忽略新字段。
-export const PROTOCOL_MINOR_VERSION = 6;
+export const PROTOCOL_MINOR_VERSION = 7;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

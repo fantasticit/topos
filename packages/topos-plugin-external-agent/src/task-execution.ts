@@ -280,6 +280,8 @@ async function finish(
           ...(options.presentationRecorded ? { presentationRecorded: true } : {}),
           inputText: instruction.text,
           agentName: task.profile.name,
+          // 品牌图标种子：结果重放生成的发言者据此与实时帧画同一张脸。
+          agentProduct: task.profile.provider,
           bodyText: `${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
           displayText: `**${task.profile.name.replace(/[\\`*_[\]]/gu, '\\$&')}**\n\n${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
         }

@@ -22,7 +22,7 @@ import {
 } from '@topos/core/protocol';
 import { pluginEventType } from '@topos/plugin-contract';
 
-import { externalMessageEvent } from './conversation-message.js';
+import { externalMessageEvent, type ExternalSpeaker } from './conversation-message.js';
 import { externalFileMessage } from './file-message.js';
 
 export const EXTERNAL_AGENT_PLUGIN_ID = '@topos/plugin-external-agent';
@@ -67,6 +67,11 @@ function stringField(payload: Readonly<Record<string, unknown>>, key: string): s
   return typeof value === 'string' ? value : undefined;
 }
 
+/** 发言者：名字之外带上品牌种子；旧事件没有种子时只带名字，平台退回终端图标。 */
+function speakerOf(name: string, product: string | undefined): ExternalSpeaker {
+  return product === undefined || product === '' ? { name } : { name, product };
+}
+
 /** 一条已发布消息的完整事件（载荷 + 两份封存判定）。 */
 export function externalMessageSessionEvent(
   payload: Readonly<Record<string, unknown>> & {
@@ -77,7 +82,13 @@ export function externalMessageSessionEvent(
   },
   at: number,
 ): ExtensionEvent {
-  const frame = externalMessageEvent(payload.key, payload.author, payload.text, true, true);
+  const frame = externalMessageEvent(
+    payload.key,
+    speakerOf(payload.author, stringField(payload, 'product')),
+    payload.text,
+    true,
+    true,
+  );
   return {
     type: 'extension',
     extType: EXTERNAL_MESSAGE_EVENT,
@@ -116,7 +127,7 @@ function resultPresentation(
   const messageId = `${stringField(entry, 'taskId') ?? 'task'}:${instructionId ?? 'result'}:result`;
   const frame = externalMessageEvent(
     messageId,
-    stringField(entry, 'agentName') ?? '外部 Agent',
+    speakerOf(stringField(entry, 'agentName') ?? '外部 Agent', stringField(entry, 'agentProduct')),
     externalFileMessage(text),
     true,
     true,

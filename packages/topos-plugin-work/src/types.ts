@@ -135,8 +135,22 @@ export interface ExtensionAssignee {
    * **缺省即这一支没有实例身份**（作业、子代理今天都不给），那时投影一个字都不写。
    */
   readonly ref?: string | undefined;
+  /**
+   * 实际承接这一项的那一位的**展示身份**：`ref` 是执行者自有的不透明引用，`label` 是可直接显示的名字。
+   *
+   * **它不是并发键**。上面的 `ref` 决定「同一位一次只承接一项」（`gates.ts`）；这一栏只回答
+   * 「这一项由谁承接」，同一位可以同时承接多项。两件事混成一栏，同一位的并行任务就会互相阻塞。
+   * 本包不解释 `ref` 的取值，也不查任何表。**缺省即执行者没有提供展示身份**，投影一个字都不写。
+   */
+  readonly performer?: WorkPerformer | undefined;
   /** 执行体自己认识的参数。本包一个字段都不解释。 */
   readonly params: Readonly<Record<string, unknown>>;
+}
+
+/** 执行者信封上的展示身份（`ExtensionAssignee.performer`）。 */
+export interface WorkPerformer {
+  readonly ref: string;
+  readonly label: string;
 }
 
 /**
