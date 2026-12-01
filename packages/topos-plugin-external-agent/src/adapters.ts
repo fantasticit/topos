@@ -5,15 +5,20 @@ import { createCodexAdapter } from './providers/codex.js';
 import { createGeminiAdapter } from './providers/gemini.js';
 import { createAntigravityAdapter } from './providers/antigravity.js';
 import type { ClaudeQueryObserver } from './quota/claude-quota.js';
+import type { CodexHosts } from './providers/codex-thread.js';
 
 /**
  * 两个宿主共用的入口；每轮取当前程序能力，避免升级或替换程序后继续信任旧结果。
  * `claudeQueries`：Claude 引擎会话的 Query 开关与消息交给额度（P2-10），缺省即不观察。
+ * `codexHosts`：Codex 常驻宿主（P2-6），由组合根传入以便列模型复用同一进程；缺省由适配器自建。
  */
 export function createExternalAdapters(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
-  options: { readonly claudeQueries?: ClaudeQueryObserver } = {},
+  options: {
+    readonly claudeQueries?: ClaudeQueryObserver;
+    readonly codexHosts?: CodexHosts;
+  } = {},
 ): Readonly<Record<ExternalProvider, ProviderAdapter>> {
   const checked = (adapter: ProviderAdapter): ProviderAdapter => ({
     ...adapter,
@@ -51,7 +56,11 @@ export function createExternalAdapters(
         options.claudeQueries === undefined ? {} : { observer: options.claudeQueries },
       ),
     ),
-    codex: createCodexAdapter(supervisor, env),
+    codex: createCodexAdapter(
+      supervisor,
+      env,
+      options.codexHosts === undefined ? {} : { hosts: options.codexHosts },
+    ),
     gemini: checked(createGeminiAdapter(supervisor, env)),
     antigravity: checked(createAntigravityAdapter(supervisor, env)),
   };

@@ -1,0 +1,385 @@
+/**
+ * **Codex 引擎会话：每个会话一个 thread，跑在所属工作区的常驻宿主上（`codex-host.ts`）。**
+ *
+ * `p2-plan.md` §3.3 与用户裁决（`specs/engine/boundary.md`）：
+ *
+ *  - 会话键是外部任务标识（引擎会话一会话一任务）；原生 thread 标识只记在任务上，经 `turn.sessionId`
+ *    带进来（§3.6），这里只记「这个 thread 此刻加载在哪一代上」。
+ *  - 同一代上已加载的 thread 直接 `turn/start`；没加载（新代、空闲回收后、档位变了）才
+ *    `thread/resume`，并且**只发这一句**——退役时结果未知的输入、命令与审批答复一律不重发。
+ *  - 档位、模型、执行目录变了：同一进程上 `thread/unsubscribe` 后带新参数 `thread/resume`，不动进程。
+ *  - 中断只打 thread：`turn/interrupt`，**不停进程**；程序迟迟不交回终态就本地按取消结算，同一 thread
+ *    的下一句先等那一轮的迟到终态，等不到就退订后续接。
+ *  - 原生会话无法续接且调用方能重建上下文时，沿用重建上下文新建 thread（`codex-session.ts`）。
+ *
+ * 字段出处：`turn/start` 必填 `threadId`、`input`（`v2/TurnStartParams.json`:749/687/767），`effort`:676；
+ * `turn/interrupt` 必填 `threadId`、`turnId`（`v2/TurnInterruptParams.json`:4/7/11）；`thread/unsubscribe`
+ * 必填 `threadId`（`v2/ThreadUnsubscribeParams.json`），应答 `status`（`ThreadUnsubscribeResponse.json`）。
+ */
+import type {
+  ProcessSupervisor,
+  ProviderPermissionPort,
+  ProviderResult,
+  ProviderTurn,
+} from '../ports.js';
+import {
+  CodexHost,
+  declineServerRequest,
+  type CodexActiveTurn,
+  type CodexGeneration,
+  type CodexServerRequestHandler,
+  type CodexThreadRoute,
+  type HostTimers,
+} from './codex-host.js';
+import { CodexEvents } from './codex-events.js';
+import { codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
+import { prepareCodexSession } from './codex-session.js';
+import { errorText, EventDelivery, record } from './shared.js';
+
+export { CODEX_HOST_IDLE_MS, type CodexServerRequest } from './codex-host.js';
+
+/** 中断后等程序交回本轮终态的上限。 */
+const INTERRUPT_SETTLE_MS = 5_000;
+/** 下一句到来时，被中断那一轮的迟到终态最多再等这么久；仍不回就退订后续接。 */
+const STALE_DRAIN_MS = 30_000;
+
+export interface CodexHostsOptions {
+  readonly supervisor: ProcessSupervisor;
+  readonly env: Readonly<Record<string, string>>;
+  readonly timers?: HostTimers;
+  /** 原生请求处理器（P3-C 接审批）；缺省按协议拒绝。 */
+  readonly serverRequests?: CodexServerRequestHandler;
+  readonly requestTimeoutMs?: number;
+}
+
+const unrefTimers: HostTimers = {
+  setTimeout(run, delay) {
+    const handle = setTimeout(run, delay);
+    handle.unref?.();
+    return handle;
+  },
+  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+interface Drain {
+  readonly turnId: string;
+  readonly done: Promise<void>;
+  resolve(): void;
+}
+
+function drainOf(turnId: string): Drain {
+  let resolve!: () => void;
+  const done = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { turnId, done, resolve };
+}
+
+/** 一个会话的 thread 在某一代上的加载状态，同时是宿主路由表里的那条路由。 */
+class HostedThread implements CodexThreadRoute {
+  public events: CodexEvents | undefined;
+  /** 在跑那一轮带来的申请端口（P3-C 经宿主交给原生请求处理器）。 */
+  public permission: ProviderPermissionPort | undefined;
+  public stale: Drain | undefined;
+  public loaded = true;
+
+  public constructor(
+    public readonly key: string,
+    public readonly host: CodexHost,
+    public readonly generation: number,
+    public readonly threadId: string,
+    public readonly config: string,
+  ) {}
+
+  public notify(method: string, params: Record<string, unknown>): void {
+    const turnId = params.turnId ?? record(params.turn).id;
+    const stale = this.stale;
+    if (stale !== undefined && turnId === stale.turnId) {
+      if (method === 'turn/completed') {
+        this.stale = undefined;
+        stale.resolve();
+      }
+      return;
+    }
+    this.events?.receive(method, params);
+  }
+
+  public activeTurn(): CodexActiveTurn | undefined {
+    const events = this.events;
+    const turnId = events !== undefined && !events.finished ? events.turnId : undefined;
+    return turnId === undefined ? undefined : { turnId, permission: this.permission };
+  }
+
+  /** 所在的一代退役：在跑轮次按「结果未知」失败；thread 视为未加载，下一句续接。 */
+  public retired(error: Error): void {
+    this.loaded = false;
+    const events = this.events;
+    if (events !== undefined && !events.finished) {
+      events.error ??= error.message;
+      events.finish('failed');
+    }
+    this.stale?.resolve();
+    this.stale = undefined;
+  }
+}
+
+function configOf(turn: ProviderTurn): string {
+  return JSON.stringify(codexThreadParams(turn));
+}
+
+/** 一个用户的全部 Codex 常驻宿主（每工作区一个）与各会话的 thread。 */
+export class CodexHosts {
+  private readonly hosts = new Map<string, CodexHost>();
+  private readonly threads = new Map<string, HostedThread>();
+  private readonly timers: HostTimers;
+
+  public constructor(private readonly options: CodexHostsOptions) {
+    this.timers = options.timers ?? unrefTimers;
+  }
+
+  public async run(turn: ProviderTurn): Promise<ProviderResult> {
+    if (turn.signal.aborted) {
+      return { status: 'cancelled' };
+    }
+    const host = this.hostOf(turn);
+    const release = host.lease();
+    try {
+      return await this.runOn(host, turn);
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * 该用户任一可用常驻进程上的模型目录（每代只读一次）；没有可用进程即缺席——不为列模型起常驻进程。
+   */
+  public async models(): Promise<readonly Record<string, unknown>[] | undefined> {
+    for (const host of this.hosts.values()) {
+      const generation = host.ready;
+      if (generation === undefined) {
+        continue;
+      }
+      const release = host.lease();
+      try {
+        return await host.models(generation);
+      } catch {
+        continue;
+      } finally {
+        release();
+      }
+    }
+    return undefined;
+  }
+
+  public async dispose(): Promise<void> {
+    const hosts = [...this.hosts.values()];
+    this.hosts.clear();
+    this.threads.clear();
+    await Promise.allSettled(hosts.map((host) => host.dispose()));
+  }
+
+  private hostOf(turn: ProviderTurn): CodexHost {
+    const key = JSON.stringify([turn.profile.command, turn.cwd]);
+    let host = this.hosts.get(key);
+    if (host === undefined) {
+      host = new CodexHost({
+        supervisor: this.options.supervisor,
+        env: this.options.env,
+        command: turn.profile.command,
+        cwd: turn.cwd,
+        timers: this.timers,
+        serverRequests: this.options.serverRequests ?? declineServerRequest,
+        requestTimeoutMs: this.options.requestTimeoutMs,
+      });
+      this.hosts.set(key, host);
+    }
+    return host;
+  }
+
+  private async runOn(host: CodexHost, turn: ProviderTurn): Promise<ProviderResult> {
+    // 启动失败（含平台拒绝码）原样抛出，由任务执行分类，与每轮进程那条路一致。
+    const generation = await host.open();
+    const delivery = new EventDelivery(turn);
+    const events = new CodexEvents(delivery);
+    let thread: HostedThread | undefined;
+    let status: ProviderResult['status'] = 'failed';
+    try {
+      const acquired = await this.acquire(host, generation, turn, events);
+      thread = acquired.thread;
+      thread.events = events;
+      thread.permission = turn.permission;
+      status = await this.drive(host, generation, thread, turn, events, acquired.continuity);
+    } catch (error) {
+      events.error ??= errorText(error);
+    } finally {
+      if (thread?.events === events) {
+        thread.events = undefined;
+        thread.permission = undefined;
+      }
+    }
+    if (turn.signal.aborted) {
+      status = 'cancelled';
+    } else if (events.error !== undefined) {
+      status = 'failed';
+    }
+    return settleCodex(delivery, events, status, generation.diagnostics);
+  }
+
+  /** 取这个会话在本代上已加载的 thread；没有就续接（或新建），并登记到宿主路由表。 */
+  private async acquire(
+    host: CodexHost,
+    generation: CodexGeneration,
+    turn: ProviderTurn,
+    events: CodexEvents,
+  ) {
+    const key = turn.sessionKey ?? '';
+    const config = configOf(turn);
+    const loaded = await this.loadedThread(key, host, generation, turn, config);
+    if (loaded !== undefined) {
+      events.threadId = loaded.threadId;
+      await turn.emit({ kind: 'session', sessionId: loaded.threadId });
+      return { thread: loaded, continuity: 'resumed' as const };
+    }
+    const params = codexThreadParams(turn);
+    const { response, continuity } = await prepareCodexSession(
+      (method, body) => host.request(generation, method, body),
+      turn,
+      params,
+    );
+    const id = record(response.thread).id;
+    if (typeof id !== 'string') {
+      throw new Error('外部程序返回了无效或不匹配的线程标识。');
+    }
+    const thread = new HostedThread(key, host, generation.number, id, config);
+    this.threads.set(key, thread);
+    host.attach(generation, id, thread);
+    events.threadId = id;
+    if (typeof response.model === 'string') {
+      await turn.emit({
+        kind: 'observation',
+        data: { type: 'provider-model', model: response.model },
+      });
+    }
+    await turn.emit({ kind: 'session', sessionId: id });
+    return { thread, continuity };
+  }
+
+  /** 仍可直接用的已加载 thread；配置变了、迟到终态等不到的先退订，交给续接。 */
+  private async loadedThread(
+    key: string,
+    host: CodexHost,
+    generation: CodexGeneration,
+    turn: ProviderTurn,
+    config: string,
+  ): Promise<HostedThread | undefined> {
+    const thread = this.threads.get(key);
+    if (
+      thread === undefined ||
+      !thread.loaded ||
+      thread.host !== host ||
+      thread.generation !== generation.number ||
+      (turn.sessionId !== undefined && turn.sessionId !== thread.threadId)
+    ) {
+      return undefined;
+    }
+    const drained = thread.stale === undefined || (await this.drained(thread.stale));
+    if (drained && thread.config === config) {
+      return thread;
+    }
+    await this.unsubscribe(thread, generation);
+    return undefined;
+  }
+
+  private async unsubscribe(thread: HostedThread, generation: CodexGeneration): Promise<void> {
+    thread.loaded = false;
+    thread.host.detach(thread.threadId, thread);
+    if (this.threads.get(thread.key) === thread) {
+      this.threads.delete(thread.key);
+    }
+    await thread.host
+      .request(generation, 'thread/unsubscribe', { threadId: thread.threadId })
+      .catch(() => undefined);
+  }
+
+  /** 发这一句并等本轮终态；停止只发 `turn/interrupt`。 */
+  private async drive(
+    host: CodexHost,
+    generation: CodexGeneration,
+    thread: HostedThread,
+    turn: ProviderTurn,
+    events: CodexEvents,
+    continuity: 'fresh' | 'resumed',
+  ): Promise<ProviderResult['status']> {
+    const cancel = (): void => this.interrupt(host, generation, thread, events);
+    turn.signal.addEventListener('abort', cancel, { once: true });
+    try {
+      const prompt = turn.preparePrompt
+        ? await turn.preparePrompt({ continuity, sessionId: thread.threadId })
+        : turn.prompt;
+      // **档案上写了就用档案的**：那是用户自己选的；没写才回退到这个模型的默认推理档。
+      const effort =
+        turn.profile.effort ??
+        (turn.profile.model === undefined
+          ? undefined
+          : defaultEffortOf(await host.models(generation), turn.profile.model));
+      if (turn.signal.aborted) {
+        return 'cancelled';
+      }
+      events.start();
+      const response = await host.request(generation, 'turn/start', {
+        threadId: thread.threadId,
+        input: [{ type: 'text', text: prompt }],
+        ...(effort === undefined ? {} : { effort }),
+      });
+      const turnId = record(response.turn).id;
+      if (typeof turnId === 'string' && events.turnId === undefined) {
+        events.turnId = turnId;
+      }
+      if (turn.signal.aborted) {
+        cancel();
+      }
+      return await events.completed;
+    } finally {
+      turn.signal.removeEventListener('abort', cancel);
+    }
+  }
+
+  /** 只打本轮：不停进程。程序迟迟不交回终态就本地结算，迟到终态交给 `stale` 吞掉。 */
+  private interrupt(
+    host: CodexHost,
+    generation: CodexGeneration,
+    thread: HostedThread,
+    events: CodexEvents,
+  ): void {
+    const turnId = events.turnId;
+    if (turnId === undefined) {
+      // `turn/start` 还没应答：本地先结算，应答到达后由 `drive` 补发中断。
+      events.finish('cancelled');
+      return;
+    }
+    void host
+      .request(generation, 'turn/interrupt', { threadId: thread.threadId, turnId })
+      .catch(() => undefined);
+    if (events.finished) {
+      thread.stale ??= drainOf(turnId);
+      return;
+    }
+    const timer = this.timers.setTimeout(() => {
+      if (!events.finished) {
+        thread.stale ??= drainOf(turnId);
+        events.finish('cancelled');
+      }
+    }, INTERRUPT_SETTLE_MS);
+    void events.completed.then(() => this.timers.clearTimeout(timer));
+  }
+
+  private drained(stale: Drain): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timer = this.timers.setTimeout(() => resolve(false), STALE_DRAIN_MS);
+      void stale.done.then(() => {
+        this.timers.clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  }
+}

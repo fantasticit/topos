@@ -75,7 +75,10 @@ const plugin: ToposPluginModule = Object.freeze({
     const taskControl = createExternalTaskControl(lifecycle.controlRuntimeFor);
     const monitorControl = createExternalMonitorControl(lifecycle.controlRuntimeFor);
     const monitorTopic = createExternalMonitorTopic(lifecycle.controlRuntimeFor);
-    const profileCheck = createExternalProfileCheckContributions();
+    // Codex 列模型先用该用户常驻 app-server 上的目录（P2-6），没有才起一次性检查进程。
+    const profileCheck = createExternalProfileCheckContributions((engine) =>
+      lifecycle.currentControlRuntime()?.readHostedEngineModels(engine),
+    );
     const agent = agentExtensionContribution(
       externalAgentExtension(lifecycle.runtimeFor, lifecycle.sessionFactoryFor),
     );
