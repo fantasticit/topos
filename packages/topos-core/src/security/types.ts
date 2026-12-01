@@ -28,6 +28,7 @@ import type {
   PermissionRequest,
   ApprovalCandidate,
   ApprovalMatcher,
+  PermissionCategory,
   PermissionRequester,
 } from '../protocol/requests.js';
 import type {
@@ -196,6 +197,8 @@ export interface ApprovalSubject {
   readonly requiresApproval?: boolean | undefined;
   /** 发起审批的执行方；原样带进请求帧，供界面标出请求方。缺省即平台主循环。 */
   readonly requester?: PermissionRequester | undefined;
+  /** 执行方申请的动作类别；原样带进请求帧，供界面取卡片标题。缺省即按工具名呈现。 */
+  readonly category?: PermissionCategory | undefined;
   /**
    * **只认人工当场的单次放行。** 置位后：强制保护与拒绝规则照常裁决；允许规则、任务预批准、
    * 审批模式与完全访问一律不代放行；沙箱为只读时直接拒绝（只读执行方不得申请越界）；

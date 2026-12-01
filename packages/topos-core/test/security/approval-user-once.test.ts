@@ -38,6 +38,7 @@ function subjectOf(overrides: Partial<ApprovalSubject> = {}): ApprovalSubject {
     input: { command: COMMAND },
     sandboxMode: 'workspace-write',
     requester: REQUESTER,
+    category: 'command',
     userOnce: true,
     ...overrides,
   };
@@ -109,6 +110,8 @@ describe('userOnce：放行只能由人当场点', () => {
       { action: 'allow', scope: 'call' },
     ]);
     expect(seen[0]?.requester).toEqual(REQUESTER);
+    // 请求类别原样带进请求：界面据它取标题，不读执行方给的展示名。
+    expect(seen[0]?.category).toBe('command');
     expect(outcome).toMatchObject({ decision: 'allowed-once', decisionSource: 'user' });
   });
 

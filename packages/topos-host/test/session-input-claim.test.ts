@@ -345,6 +345,7 @@ describe('认领者申请越界权限穿过真实组合根', () => {
     violation: { kind: 'network.egress' as const, host: 'localhost' },
     sandboxMode: 'workspace-write' as const,
     requester: { name: '示例执行方甲', product: 'seed-a' },
+    category: 'network' as const,
   };
   const answer = (host: ToposHost, params: Record<string, unknown>) =>
     dispatchControl(host, { jsonrpc: '2.0', id: 'answer', method: 'session.answer', params });
@@ -365,6 +366,7 @@ describe('认领者申请越界权限穿过真实组合根', () => {
         const [slot] = host.requests.list('s1');
         const card = slot!.request as PermissionRequest;
         expect(card.requester?.pluginId).toBe(ONE.id);
+        expect(card.category).toBe('network');
 
         await expect(
           answer(host, {

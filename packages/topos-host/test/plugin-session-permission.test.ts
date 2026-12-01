@@ -52,6 +52,7 @@ function requestOf(overrides: Partial<PluginPermissionRequest> = {}): PluginPerm
     },
     sandboxMode: 'workspace-write',
     requester: { name: '示例执行方甲', product: 'seed-a' },
+    category: 'command',
     ...overrides,
   };
 }
@@ -124,6 +125,7 @@ describe('出卡与放行', () => {
         product: 'seed-a',
         pluginId: MINE.id,
       });
+      expect(card.category).toBe('command');
       expect(card.violation).toMatchObject({ kind: 'command.exact', shell: SYSTEM_SHELL });
       expect(card.approvalMode).toBe('standard');
       expect(host.sessions.require('s1').phase).toBe('needs-input');
@@ -237,7 +239,7 @@ describe('宿主策略只收紧、不代放行', () => {
     });
   });
 
-  it('缺越界或身份：当场拒绝，不出卡、不入账', async () => {
+  it('缺越界、身份或类别：当场拒绝，不出卡、不入账', async () => {
     await withHost(async (host) => {
       const mine = await prepared(host);
 
@@ -246,6 +248,9 @@ describe('宿主策略只收紧、不代放行', () => {
       ).rejects.toBeInstanceOf(TypeError);
       await expect(
         mine.askPermission(SESSION, requestOf({ requester: { name: '' } })),
+      ).rejects.toBeInstanceOf(TypeError);
+      await expect(
+        mine.askPermission(SESSION, requestOf({ category: 'unlisted' as never })),
       ).rejects.toBeInstanceOf(TypeError);
       expect(host.emitFrame).not.toHaveBeenCalled();
       expect(await auditOf(host)).toEqual([]);
