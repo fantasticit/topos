@@ -420,11 +420,20 @@ describe('历史会话展示物化的启动恢复', () => {
         const replayCount = seen.length;
         await host.attach(listener, 'already-completed');
 
-        expect(seen).toHaveLength(replayCount);
+        // 历史帧不能重投；新增的同步就绪收尾是唯一允许多出的信封。
+        const ready = {
+          type: 'status',
+          sessionId: 'already-completed',
+          phase: 'idle',
+          statusRevision: 0,
+          pending: [],
+        };
+        expect(seen.slice(replayCount)).toEqual([ready]);
         expect(textOf(seen)).toContain(TOOL_PRESENTATION_RECEIPT_TYPE);
         expect(textOf(seen)).not.toContain('materialization-already-completed-');
+        const beforeReattach = seen.length;
         await host.attach(listener, 'already-completed');
-        expect(seen).toHaveLength(replayCount);
+        expect(seen.slice(beforeReattach)).toEqual([ready]);
       } finally {
         stop();
       }
@@ -463,11 +472,22 @@ describe('历史会话展示物化的启动恢复', () => {
       try {
         const attached = host.attach(listener, 'detach-during-ack');
         await entered;
+        // status 在 attach 同步阶段交付，不能把 detach 前的合法收尾算成取消后投递。
+        expect(seen.slice(beforeAttach)).toEqual([
+          {
+            type: 'status',
+            sessionId: 'detach-during-ack',
+            phase: 'idle',
+            statusRevision: 0,
+            pending: [],
+          },
+        ]);
+        const beforeDetach = seen.length;
         host.detach(listener, 'detach-during-ack');
         releaseWorkspace();
         await attached;
 
-        expect(seen).toHaveLength(beforeAttach);
+        expect(seen).toHaveLength(beforeDetach);
         expect(textOf(seen)).not.toContain(MATERIALIZATION_RECOVERED_NOTICE_CODE);
       } finally {
         host.workspaceOf = originalWorkspaceOf;
@@ -590,7 +610,16 @@ describe('历史会话展示物化的启动恢复', () => {
 
         const goodCount = goodSeen.length;
         await host.attach(good, 'broadcast-per-listener');
-        expect(goodSeen).toHaveLength(goodCount);
+        // 成功接收的恢复批次不能再投；本次 attach 只允许补一条就绪快照。
+        expect(goodSeen.slice(goodCount)).toEqual([
+          {
+            type: 'status',
+            sessionId: 'broadcast-per-listener',
+            phase: 'idle',
+            statusRevision: 0,
+            pending: [],
+          },
+        ]);
         rejectProjection = false;
         await host.attach(failed, 'broadcast-per-listener');
         expect(textOf(failedSeen)).toContain(TOOL_PRESENTATION_RECEIPT_TYPE);

@@ -228,5 +228,15 @@ export function finishSessionAttach(
     host.emitQueue(sessionId);
     // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
     void primeSessionHolder(host, sessionId);
+  } else {
+    // 生产入口已完成历史回放；没有内存运行记录，就没有本进程仍在执行的运行。
+    // 只交付快照，不为查看历史创建会话、接管写锁或更新活动顺序。
+    deliverEnvelope(listener, {
+      type: 'status',
+      sessionId,
+      phase: 'idle',
+      statusRevision: 0,
+      pending: host.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
+    });
   }
 }

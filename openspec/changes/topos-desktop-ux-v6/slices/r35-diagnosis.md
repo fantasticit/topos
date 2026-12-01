@@ -187,3 +187,130 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk pnpm --filter to
 - 新增 TS/TSX/MJS 文件定向 ESLint：退出码 0；新增交付文件 Prettier 检查通过；探针 `node --check` 退出码 0。
 - 最终应用用例 2 passed；终端两条故障行为用例仍为 2 failed。
 - 产品源码 `git diff --exit-code -- packages/topos-app/src packages/topos-plugin-terminal/src` 退出码 0；TaskSession 对照前后 SHA-256 一致。诊断文档不含本机用户名或家目录路径。
+
+## 10. 运行中切换不生效
+
+本节补充用户的新真机证据，并更新前文“切换未复现”的结论。诊断基线现为 `74a25a2be5d00ed046a93639b2b26bdc1558a74e`（包含 R35 产品修复）。本轮仍只诊断，没有修改产品代码、守卫或依赖，没有提交。
+
+### 10.1 已复现的根因，以及现场尚缺的一项判据
+
+**已复现：正在运行并持续收帧的 A，切换到仅有磁盘历史、尚未进入宿主内存表的 B 时，选中状态已经变为 B，attach 已完成且历史帧已交付，但前端始终保留 A 的正文和顶部任务标题。**
+
+断点是“attach 就绪”契约，不是点击失效或运行锁：
+
+1. `packages/topos-host/src/session-list.ts:89` 从磁盘恢复列表项，没有把这些任务加入 `host.sessions`；所以 B 能在侧栏出现，而内存记录仍不存在。
+2. `packages/topos-host/src/host.ts:420` 的 replayHistory 正常读取并交付 B 的历史帧；随后 `host.ts:409` 调用 finishSessionAttach。
+3. `packages/topos-host/src/session-frames.ts:202` 读取内存表，`:203` 只在记录存在时发带 pending 的 status。**磁盘任务会直接跳过这段，历史已回放也没有就绪收尾。**
+4. `packages/topos-app/src/app/composition/live-state.ts:406` 起只在带 pending 的 status 中更新 readySessions；replay frames 不会把 B 标成就绪。
+5. `packages/topos-app/src/app/composition/AppWorkspace.tsx:484` 据此持续传 conversationReady=false；`use-ready-conversation.ts:13` 至 `:24` 因同工作区切换而持续返回 A 的 visible 快照。
+6. `ConversationWorkspace.tsx:332` 至 `:340` 同时保留 A 的整份视图 props（包括头部闭包），并设置 `data-conversation-switch-pending=true`、`inert=true`。因此正文和顶部任务标题一起不切，侧栏仍然可交互。
+7. R31 在 `TaskSession.tsx:122` 将包住这棵子树的 key 改为 scopeKey，使 `useReadyConversation` 的 A 快照得以存活。此前整树重挂载把 visible 初始化为 B，掩盖了宿主缺失收尾的缺陷。
+
+**真机归因边界：**截图未说明被点击的目标是否仅在磁盘上，也没有 attach/status 抓包。因此本轮确认的是一个与现场表现一致、且有 R30/当前单变量对照的真实缺陷；还不能证明现场所有目标都走此路径。仅仅“当前任务 running”不足以触发本轮故障：目标正常给出就绪收尾时，运行中切换用例通过。不要把新证据改写成“所有运行任务都会被锁住”。
+
+### 10.2 新增复现与逐边界记录
+
+应用用例：`packages/topos-app/test/app/composition/r35-running-navigation.test.tsx`。挂真实 App、TaskSessionProvider、侧栏、正文和 NavigationGuard。旁路包装两个公开函数只记录输入/输出，仍执行原始 `useGuardedAppDispatch` 与 reducer；spy 只记录真实 acquireFreeze/release，不替换其行为。
+
+A 初始相位为 running，收到 run.started 后持续收到真实 journal 编码的 message.delta：点击前 3 帧、点击与目标回放期间 5 帧、回放后 3 帧。帧与点击按确定性交错驱动，不用固定 sleep。传输边界替换为 FakeHost，目标收尾分别有三种模式：正常、暂缓后释放、只回放历史帧且不发 status。第三种并非臆造丢包，已由下述真实宿主用例证明是现行协议输出。
+
+当前代码的关键记录（省略递增 revision 和启动动作）：
+
+```json
+{
+  "mode": "disk-only",
+  "requested": [{ "type": "select-session", "sessionId": "b" }],
+  "reduced": [{ "type": "select-session", "requested": "b", "before": "a", "after": "b" }],
+  "final": {
+    "state": "b",
+    "titleSession": "a",
+    "body": "a",
+    "switchPending": "true",
+    "locked": false,
+    "dialogs": 0,
+    "attached": ["a", "b"],
+    "completed": ["a", "b"]
+  },
+  "freezes": ["acquire", "release"]
+}
+```
+
+此处 titleSession 读取真实 `[data-workbar-thread]` 的 data-session-id，不以标题文案断言任务身份。edits 的 dirty/composing 均为 false、pendingWrites=0。dialogs 只统计真实“离开编辑？”导航确认框；首次调试曾误把引导退出动画中的其他 dialog 计入，已校正，不将那两条夹具断言失败冒充产品失败。
+
+应用传输替身中的 completed 表示目标回放处理结束，**不等于就绪 status 已收到**；生产 HostBridge.attach 本身返回 void，没有 Promise 可以代表服务端完成。真实宿主用例通过 await replayHistory 与 await attach 返回来区分这两件事。
+
+在失败现场快照记录之后，同一棵应用树只补发 B 的 `status {phase:'idle', pending:[]}`，不重建、不停止 A，实际记录恢复为 state=B、body=B、pending=false。该诊断干预证明缺少就绪收尾足以解释这条复现；最终行为断言仍检查干预前快照，因此 disk-only 用例**保留红灯**。
+
+宿主用例：`packages/topos-host/test/r35-attach-readiness.test.ts`。真实 ToposHost、真实临时工作区和会话日志：A 在内存且 phase=running，B 只有磁盘日志；真实 listSessions 列出 A/B，B 的内存记录仍不存在。按真实入口顺序调用 replayHistory → attach，得到：
+
+```text
+R35_HOST_READY {"running":"running","listed":["a","b"],"targetMemory":false,"targetTypes":["frames"],"ready":false}
+Tests 1 failed (1)：期望 attach 收尾给出带 pending 的 status，实际没有
+```
+
+宿主测试没有真正运行模型或持续启动命令；运行相位在会话表设定。持续流式交错在应用用例执行。两条证据分别守住宿主输出事实和真实应用消费结果，不声称已做真实 WebSocket 或原生 webview 端到端验收。
+
+### 10.3 三个怀疑的裁决
+
+| 怀疑                                                       | 证据                                                                                                                                                         | 裁决                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a) running 导致导航守卫锁住，确认框没显示                 | select-session 经过原始守卫进入 reducer，A→B；locked=false，dirty=false，pendingWrites=0；只有一次 acquire/release，导航确认框未出现                         | **本复现排除。** `NavigationGuard.tsx:54` 的 running 是导航动作执行标记，与模型任务 running 不是同一状态；`:83` 在 finally 清除。未直接读取其私有 ref；由原函数、完整 acquire/release 与 reducer 执行证据核对，不伪称取得私有 running/pending 快照 |
+| (b) R31 保留子树，旧任务帧把 current 拉回 A                | 点击后持续交付 A 帧，所有后续 reducer 输出仍为 B，没有新的 select-session(A)；`app-flows.ts:548` 的 shouldFollowSession 不在已打开的 transcript 路由追随旧帧 | **“current 被拉回”排除；“旧视图快照保留”证实。** 不是订阅 hook 闭包落在 A，而是 ready 门槛未解除                                                                                                                                                   |
+| (c) A 订阅未释放，导致 B attach/replayHistory 卡在 pending | 应用替身的 B 回放处理已结束；真实宿主 replayHistory 与 attach 均返回，B 历史帧已交付；A 的订阅可以同时存在                                                   | **“等待旧订阅释放而挂起”排除；“完成但没有就绪通知”证实。** 不应通过停止 A 或强制退订后台任务来掩盖它                                                                                                                                               |
+
+`use-session-attach.ts:44` 起还会把 B 记入本连接已订集合；同一连接反复点 B 不会自动再 attach。这解释为何继续点击也不会补出缺失信号，但不是本轮新加重试的理由：先补齐完成契约。
+
+### 10.4 R30 与当前对照
+
+R30 完整提交：`7131d4b373fc843ac9f20c4d7db1eae1d37e22c9`。用 git archive 导出独立临时源码目录，复用已安装 node_modules，不改主工作区、不创建分支/提交。应用与宿主测试在各自版本的源码别名配置下运行，未回退到 dist。
+
+| 场景                               | R30（R31 前）                    | 当前 74a25a2be                                    |
+| ---------------------------------- | -------------------------------- | ------------------------------------------------- |
+| A 持续流式，B 正常 status 收尾     | passed，state/body=B             | passed，state/body=B                              |
+| A 持续流式，B 暂缓 status          | passed；收尾前也已显示 B         | passed；收尾前 body=A/pending=true，释放后 B      |
+| A 持续流式，B 只给历史 frames      | **passed，body=B/pending=false** | **failed，state=B 但 body/title=A、pending=true** |
+| 真实宿主：磁盘 B attach 缺就绪收尾 | **failed，只有 frames**          | **failed，只有 frames**                           |
+
+应用汇总：R30 **3 passed**；当前 **2 passed / 1 failed**。宿主在两个版本各 **1 failed**。
+
+为排除 R31 后其他改动干扰，新增 `tools/r35-running-key.config.ts`：只在 Vite 编译输入将 TaskSession 的 scopeKey 属性替换为旧 key，不写产品源码。当前版本使用该配置 **3 passed**，disk-only 时 state/body=B、pending=false。这只是归因实验，不能作为修复方案；它同时恢复了 R31 已消除的整树重建副作用。
+
+R30 对照使用的是首次三场景版本；随后当前用例增加了缺失 status 的救援观测和顶部任务身份观测。向独立目录补同步增强观测时，PreToolUse hook 以“另一项目默认不信任”拒绝 cp，未绕过 hook、未改 trustedProjects，也未再写该目录。原 R30 三场景运行结果有效；没有冒称增强后的最新文件逐字节也在 R30 重跑过。当前与单变量 key 对照均额外运行了救援观测。此限制不改变已完成的同版本三场景对照结论。
+
+### 10.5 最小修复建议与验收要求
+
+**保留 R31 的 scopeKey、connection 作用域快照及按真实活动排序。修的是目标任务的就绪交付，不恢复整树 key、不改导航守卫、不停止旧任务。**
+
+优先在宿主 attach 的收尾路径修契约：对已验证可读的磁盘目标，也明确交付“历史同步完成”的事实；内存存在与否不能决定有没有收尾。最小落点为 `host.ts` 的 replayHistory/attach 与 `session-frames.ts` 的 finishSessionAttach。若复用现有 status+pending，必须保证相位、修订和待决名单都有事实依据，不能为了解锁 UI 把未知状态伪造为 idle/空 pending。若现有 status 语义不能承载，则定义独立的完成/失败信号，客户端在 `live-state.ts` 更新对应任务的 readiness；正常、空历史、读取失败/任务不存在、连接失效均须有明确收场。
+
+不要为了“读历史”调用写入接管流程 ensureTaskSession 抢会话锁；不要把任意一帧、run.finished 或一个超时当作 attach 完成。纯前端“replay frames 一到就 ready”仍漏空历史和失败，不能作为完整修复。`useReadyConversation` 的旧快照策略可以保留，但不能无限等待一个宿主从未承诺会发送的信号。
+
+实现代理验收至少包括：
+
+- 本轮两处红灯转绿：当前 App 的 disk-only 任务切换身份正确，真实宿主对磁盘任务完整收尾。
+- 同样覆盖 A 为 idle 的控制场景，确认运行态并非修复的条件特判；运行 A 不受浏览 B 影响，B 不因浏览被创建/接管或更新活动顺序。
+- 目标是内存任务、磁盘历史任务、空历史、缺失/损坏历史；快速 B→C、乱序/过期连接回执、重连、切回已订阅目标。
+- 默认/身份头部显示的任务与正文、state 一致；切换等待态可见且能从失败恢复。
+- 现有 R31 查看顺序、侧栏节点保留与活动快照测试继续通过。
+- 变异：去掉磁盘目标收尾，真实宿主用例重新红；忽略收到的完成事实，应用 disk-only 用例重新红；破坏过期 scope/连接隔离，快速切换用例应红。每次记录数量并逐字节还原。
+
+本轮执行的是诊断单变量对照，没有实施候选修复或宣称修复转绿。
+
+### 10.6 复核命令与现场闭环
+
+```sh
+# 当前：预期 2 passed / 1 failed，保留故障红灯
+pnpm --filter @topos/app exec vitest run test/app/composition/r35-running-navigation.test.tsx
+
+# 真实宿主：预期 1 failed，缺少磁盘目标就绪收尾
+pnpm --filter @topos/host exec vitest run test/r35-attach-readiness.test.ts
+
+# 只在编译输入恢复旧 key：预期 3 passed，不作为可交付修复
+pnpm --filter @topos/app exec vitest run --config ../../tools/r35-running-key.config.ts test/app/composition/r35-running-navigation.test.tsx -t '目标收尾模式=(ready|delayed|disk-only)'
+```
+
+复做 R30 时应在独立的 R30 检出中启动会话，再复制本轮首版诊断用例运行；遵守项目的跨目录 hook 信任规则，不修改守卫或配置来绕过。
+
+指挥只需再补一组真机判据即可判断现场是否同一根因：点击 B 后记录侧栏 data-current、正文/顶部 data-session-id、switch-pending，以及 B 的历史 frames 与 status/pending 是否收到；宿主记录 B 的 sessions.get 是否为空、replayHistory 和 attach 是否返回。若 state 仍是 A 或 B 已收到合法完成信号，则不是本节确认的路径，需要继续查，不得套用此根因。
+
+诊断配置在 R35 实现复核时迁移至 `tools/r35-running-key.config.ts`，避免 import 正式 vitest 配置扩大 app 的 tsc 范围。上述旧 key 命令限定四个正向场景；实现阶段新增的 missing-status 是现版 readiness 门槛的负对照，不适用于旧 key。原始三场景诊断结果保持历史记录，未以当前四场景运行冒充原始证据。
