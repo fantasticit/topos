@@ -3,19 +3,18 @@ import {
   toolPresentationReceiptEvent,
   type AgentEvent,
   type ToolKind,
-  type ToolStatus,
   type ToolUiPresentation,
 } from '@topos/core/protocol';
-import type { ExternalProvider } from './ports.js';
+import type { ExternalProvider, ProviderEvent } from './ports.js';
 import { record } from './providers/shared.js';
+import { claudeKind, codexActivity, contentText } from './providers/engine-events.js';
+import {
+  applyToolEvent,
+  commandFailedFrames,
+  createToolState as createActivityState,
+  type ToolState,
+} from './tool-activity.js';
 
-interface Activity {
-  readonly name: string;
-  readonly kind: ToolKind;
-  readonly files: readonly string[];
-  output: string;
-  done: boolean;
-}
 /** 正在成形的那次调用；`chunks` 攒的是入参原文，`announced` 是上次播报时的字节数。 */
 interface PendingCall {
   readonly id: string;
@@ -63,7 +62,13 @@ function pendingDelta(
 const PENDING_STEP = 1024;
 
 export interface ProviderPresentation {
+  /** 原生协议观察（历史任务日志与尚未定形的事件走这里）。 */
   observe(data: unknown): { events: AgentEvent[]; files: string[] };
+  /**
+   * 任一提供方事件：先认适配器已定形的 `tool`，再走旧观察翻译；其余事件不产工具帧。
+   * 同一份录制经两条路投影出的帧逐字节相同（`test/providers/engine-events-replay.test.ts`）。
+   */
+  project(event: ProviderEvent): { events: AgentEvent[]; files: string[] };
   finish(status: 'completed' | 'failed' | 'cancelled'): AgentEvent[];
 }
 
@@ -72,7 +77,8 @@ export function createProviderPresentation(
   provider: ExternalProvider,
   turn: string,
 ): ProviderPresentation {
-  const { tools, start, progress, end } = createToolState(turn);
+  const state = createToolState(turn);
+  const { tools, start, complete, end } = state;
   /*
    * **入参流式进度按字节档合并。**
    *
@@ -117,9 +123,9 @@ export function createProviderPresentation(
     } else if (value.type === 'content_block_delta') {
       events.push(...pendingDelta(turn, pending.get(Number(value.index)), record(value.delta)));
     } else if (value.type === 'content_block_stop') {
-      const complete = completedToolInput(pending.get(Number(value.index)));
-      if (complete) {
-        return claude(complete);
+      const formed = completedToolInput(pending.get(Number(value.index)));
+      if (formed) {
+        return claude(formed);
       }
     } else if (value.type === 'tool_use' && typeof value.id === 'string') {
       const input = record(value.input);
@@ -137,7 +143,8 @@ export function createProviderPresentation(
           continue;
         }
         const id = String(block.tool_use_id);
-        events.push(...progress(id, contentText(block.content)));
+        // 已经流式显示过的输出不再整段重复（design §5）。
+        events.push(...complete(id, contentText(block.content)));
         events.push(...end(id, block.is_error === true ? 'error' : 'ok'));
         if (block.is_error !== true) {
           files.push(...(tools.get(id)?.files ?? []));
@@ -146,28 +153,35 @@ export function createProviderPresentation(
     }
     return { events, files };
   }
+  const observe = (data: unknown) => {
+    if (provider === 'codex') {
+      return codexObservation(record(data), state);
+    }
+    if (provider === 'gemini') {
+      return geminiObservation(record(data), state);
+    }
+    if (provider === 'antigravity') {
+      return antigravityObservation(record(data), state);
+    }
+    return claude(record(data));
+  };
   return {
-    observe: (data) => {
-      const state = { tools, start, progress, end };
-      if (provider === 'codex') {
-        return codexObservation(record(data), state);
+    observe,
+    project: (event) => {
+      if (event.kind === 'tool') {
+        return applyToolEvent(state, event);
       }
-      if (provider === 'gemini') {
-        return geminiObservation(record(data), state);
-      }
-      if (provider === 'antigravity') {
-        return antigravityObservation(record(data), state);
-      }
-      return claude(record(data));
+      return event.kind === 'observation' ? observe(event.data) : { events: [], files: [] };
     },
     finish: (status) => finishActivities(turn, tools, pending, end, status),
   };
 }
 
-function antigravityObservation(
-  value: Record<string, unknown>,
-  state: ReturnType<typeof createToolState>,
-) {
+function createToolState(turn: string): ToolState {
+  return createActivityState(turn, toolUiPresentationOf);
+}
+
+function antigravityObservation(value: Record<string, unknown>, state: ToolState) {
   const events: AgentEvent[] = [];
   const files: string[] = [];
   const step = record(value.step_update);
@@ -213,122 +227,11 @@ function antigravityObservation(
   return { events, files };
 }
 
-function codexActivity(item: Record<string, unknown>) {
-  if (item.type === 'commandExecution') {
-    return {
-      name: 'Bash',
-      kind: 'exec' as const,
-      input: { command: item.command },
-      files: [] as string[],
-      output: String(item.aggregatedOutput ?? ''),
-    };
-  }
-  if (item.type === 'fileChange') {
-    const changes = (Array.isArray(item.changes) ? item.changes : []).map(record);
-    return {
-      name: 'Edit',
-      kind: 'write' as const,
-      input: { file_path: changes[0]?.path, changes },
-      files: changes
-        .filter(
-          (change) => record(change.kind).type !== 'delete' && typeof change.path === 'string',
-        )
-        .map((change) => String(change.path)),
-      output: changes
-        .map((change) => `${String(change.path)}\n${String(change.diff ?? '')}`)
-        .join('\n'),
-    };
-  }
-  if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
-    return {
-      name: String(item.tool ?? '外部工具'),
-      kind: 'other' as const,
-      input: item.arguments,
-      files: [] as string[],
-      output: contentText(record(item.result).content),
-    };
-  }
-  return undefined;
-}
-function claudeKind(name: string): ToolKind {
-  if (['Write', 'Edit', 'MultiEdit'].includes(name)) {
-    return 'write';
-  }
-  if (name === 'Bash' || name === 'PowerShell') {
-    return 'exec';
-  }
-  if (name === 'Read') {
-    return 'read';
-  }
-  return ['Grep', 'Glob'].includes(name) ? 'search' : 'other';
-}
-function contentText(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  return Array.isArray(value)
-    ? value.map((part) => String(record(part).text ?? '')).join('\n')
-    : '';
-}
-
-function createToolState(turn: string) {
-  const tools = new Map<string, Activity>();
-  function start(
-    id: string,
-    name: string,
-    kind: ToolKind,
-    input: unknown,
-    files: readonly string[],
-  ): AgentEvent[] {
-    if (tools.has(id)) {
-      return [];
-    }
-    tools.set(id, { name, kind, files, output: '', done: false });
-    const started: AgentEvent = {
-      type: 'tool.started',
-      callId: `${turn}:${id}`,
-      name,
-      kind,
-      input,
-    };
-    const uiPresentation = toolUiPresentationOf(name);
-    return uiPresentation === undefined
-      ? [started]
-      : [started, toolPresentationReceiptEvent({ callId: `${turn}:${id}`, uiPresentation })];
-  }
-  function progress(id: string, text: string): AgentEvent[] {
-    const tool = tools.get(id);
-    if (!tool || tool.done || text === '') {
-      return [];
-    }
-    tool.output += text;
-    return [{ type: 'tool.progress', callId: `${turn}:${id}`, text }];
-  }
-  function end(id: string, status: ToolStatus): AgentEvent[] {
-    const tool = tools.get(id);
-    if (!tool || tool.done) {
-      return [];
-    }
-    tool.done = true;
-    return [
-      {
-        type: 'tool.finished',
-        callId: `${turn}:${id}`,
-        name: tool.name,
-        kind: tool.kind,
-        status,
-      },
-    ];
-  }
-
-  return { tools, start, progress, end };
-}
-
 function finishActivities(
   turn: string,
-  tools: Map<string, Activity>,
+  tools: ToolState['tools'],
   pending: Map<number, { id: string; name: string; bytes: number; chunks: string[] }>,
-  end: ReturnType<typeof createToolState>['end'],
+  end: ToolState['end'],
   status: 'completed' | 'failed' | 'cancelled',
 ): AgentEvent[] {
   const events = [...tools.keys()].flatMap((id) => end(id, toolStatusForTurn(status)));
@@ -372,18 +275,15 @@ function toolUiPresentationOf(name: string): ToolUiPresentation | undefined {
   return { title: `MCP · ${server} · ${tool}`, tone: 'indigo', icon: 'plug' };
 }
 
-function toolStatusForTurn(status: 'completed' | 'failed' | 'cancelled'): ToolStatus {
+function toolStatusForTurn(status: 'completed' | 'failed' | 'cancelled') {
   if (status === 'cancelled') {
-    return 'cancelled';
+    return 'cancelled' as const;
   }
-  return status === 'completed' ? 'ok' : 'error';
+  return status === 'completed' ? ('ok' as const) : ('error' as const);
 }
 
-function codexObservation(
-  value: Record<string, unknown>,
-  state: ReturnType<typeof createToolState>,
-) {
-  const { tools, start, progress, end } = state;
+function codexObservation(value: Record<string, unknown>, state: ToolState) {
+  const { start, progress, complete, end } = state;
   const events: AgentEvent[] = [];
   const files: string[] = [];
   const params = record(value.params);
@@ -404,14 +304,12 @@ function codexObservation(
   if (value.method === 'item/started') {
     return { events, files };
   }
-  const previous = tools.get(item.id)!;
-  const output = descriptor.output;
-  const tail = output.startsWith(previous.output) ? output.slice(previous.output.length) : output;
-  events.push(...progress(item.id, tail));
+  // 已经流式显示过的输出不再整段重复（design §5）。
+  events.push(...complete(item.id, descriptor.output));
   const commandFailed = item.type === 'commandExecution' && item.status !== 'completed';
   const status = item.status === 'completed' || commandFailed ? 'ok' : 'error';
   if (commandFailed) {
-    events.push(...progress(item.id, '\n命令未通过，外部 Agent 继续执行后续步骤。\n'));
+    events.push(...commandFailedFrames(state, item.id));
   }
   events.push(...end(item.id, status));
   if (status === 'ok') {
@@ -454,10 +352,15 @@ export function providerThought(data: unknown): string | undefined {
   return undefined;
 }
 
-function geminiObservation(
-  value: Record<string, unknown>,
-  state: ReturnType<typeof createToolState>,
-) {
+/** 任一提供方事件里的公开思考：先认已定形的 `thinking`，再认历史观察。 */
+export function providerEventThought(event: ProviderEvent): string | undefined {
+  if (event.kind === 'thinking') {
+    return event.text;
+  }
+  return event.kind === 'observation' ? providerThought(event.data) : undefined;
+}
+
+function geminiObservation(value: Record<string, unknown>, state: ToolState) {
   const events: AgentEvent[] = [];
   const files: string[] = [];
   if (

@@ -15,7 +15,8 @@ export function IdentityBand(props: {
 }) {
   const identity = useBoundIdentity(props.client);
   useEffect(() => reportHeight(props.client, props.root), [props.client, props.root]);
-  if (identity.binding === null) {
+  // 模型优先绑定的会话由模型菜单与会话头说明身份（S13），这一行不出。
+  if (identity.binding === null || identity.binding.engineModel !== undefined) {
     return null;
   }
   return (

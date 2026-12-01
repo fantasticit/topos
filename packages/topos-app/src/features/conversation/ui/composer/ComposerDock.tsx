@@ -1,6 +1,8 @@
 import { ComposerToolbarProvider } from './composer-toolbar-context.js';
 import { composerModelReady } from './composer-model-readiness.js';
 import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
+import { withEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
+import { ComposerAddressScope, useEngineComposerPermission } from './engine-permission-context.js';
 import { TaskModelScope, useTaskModelChoice } from '@/features/models/application/index.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
@@ -46,7 +48,6 @@ import { ComposerThinking } from './ComposerThinking.js';
 import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
 import {
   annotationsFor,
-  ComposerAddressContext,
   type ComposerAddress,
   type ComposerEngineFact,
   type ComposerRecipientFact,
@@ -254,6 +255,8 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const thinkingError = mainModelChosen
     ? thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid)
     : undefined;
+  // 选中引擎行时底栏换成四档、提交带 `permission`；没选即 `undefined`，两处都照旧。
+  const enginePermission = useEngineComposerPermission(composerKey, address.engine);
   if (placement === 'hidden') {
     return null;
   }
@@ -263,7 +266,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       className={cx(styles.dock, placement === 'launchpad' ? styles.dockCenter : styles.dockBottom)}
       data-composer-dock={placement === 'launchpad' ? 'center' : 'bottom'}
     >
-      <ComposerAddressContext.Provider value={address}>
+      <ComposerAddressScope address={address} enginePermission={enginePermission}>
         <SubmitError {...(props.submitError ?? { message: props.lastError })} />
         {props.beforeComposer}
         {props.holder === undefined ? null : (
@@ -346,7 +349,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                       }
                     : selected;
                 props.onSend({
-                  ...payload,
+                  ...withEnginePermission(payload, enginePermission),
                   ...(annotations === undefined ? {} : { annotations }),
                   ...(modelSelection === undefined ? {} : { modelSelection }),
                   inputId: crypto.randomUUID(),
@@ -417,7 +420,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
             />
           </TaskModelScope>
         </ComposerToolbarProvider>
-      </ComposerAddressContext.Provider>
+      </ComposerAddressScope>
     </div>
   );
 }

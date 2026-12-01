@@ -138,6 +138,11 @@ export interface ComposerPayload {
   readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   readonly workspaceId: string;
   readonly sandboxMode: SandboxChoice;
+  /**
+   * 这一句交给整会话执行引擎时的权限档（四档之一，取值由插件公开契约定义）。**只有选中引擎行时
+   * 才带**；主模型那一路不带这一格，`sandboxMode` 的语义不变。宿主按引擎行声明的档位校验。
+   */
+  readonly permission?: EnginePermissionChoice | undefined;
   readonly text: string;
   /**
    * 这一次用哪个模型档案。**缺省表示用全局默认**。
@@ -161,6 +166,12 @@ export interface ComposerPayload {
  */
 export const SANDBOX_CHOICES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
 export type SandboxChoice = (typeof SANDBOX_CHOICES)[number];
+
+/**
+ * 整会话执行引擎的四档权限（插件公开契约 `SessionEnginePermission` 的同一组取值；本包不依赖
+ * 插件契约，只在类型上对齐，应用层直接用契约的常量）。与 `SandboxChoice` 是两套档位，互不换算。
+ */
+export type EnginePermissionChoice = 'read-only' | 'ask-outside' | 'native-auto' | 'full';
 
 /**
  * 发出去之前最后过一道。

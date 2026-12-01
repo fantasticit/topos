@@ -16,9 +16,10 @@ export function createNodeWorkspaceManager(options: NodeWorkspaceOptions): Works
         : prepare(git, id, directory.project),
     materialize: (directory) => materialize(git, directory),
     async exclusive(directory, signal, action) {
-      // 旧共享目录仍保留保守互斥，只有任务独占目录才各自执行。
+      // 旧共享目录仍保留保守互斥，只有任务独占目录才各自执行；直接在工作区执行的任务按工作区串行。
       const key =
-        directory.git?.worktree ?? (directory.isolated ? directory.cwd : 'non-git-directories');
+        directory.git?.worktree ??
+        (directory.isolated || directory.inPlace ? directory.cwd : 'non-git-directories');
       return executionExclusive(options.docs, key, signal, action);
     },
     diff: (directory, branch) => gitDifference(git, directory, branch),

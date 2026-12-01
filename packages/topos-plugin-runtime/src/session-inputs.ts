@@ -14,6 +14,7 @@ import type {
   PluginSessionRef,
   PluginSessionReleaseContext,
 } from '@topos/plugin-node-api';
+import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
 import type {
   OwnedPluginContribution,
@@ -45,9 +46,12 @@ export class InvalidSessionInputClaimError extends Error {
 
 export interface SessionInputClaimRequest {
   readonly session: PluginSessionRef;
-  readonly input: Omit<PluginSessionInput, 'annotation' | 'state'> & {
+  readonly input: Omit<PluginSessionInput, 'annotation' | 'state' | 'engine'> & {
     /** 客户端交来的整份附注，键为插件标识；平台只按键分发，不读内容。 */
     readonly annotations?: Readonly<Record<string, JsonRecord>> | undefined;
+    /** 本句点名的整会话执行引擎：选择只交给 `owner` 自己，别的插件看不到。 */
+    readonly engine?:
+      { readonly owner: string; readonly selection: PluginSessionEngineSelection } | undefined;
     /** 上一次交平台排队的那个插件留下的私有状态，只交回它自己。 */
     readonly claimState?: { readonly pluginId: string; readonly state: JsonRecord } | undefined;
   };
@@ -56,8 +60,8 @@ export interface SessionInputClaimRequest {
   readonly backlog: boolean;
   transformInput(text: string): Promise<string>;
   /**
-   * 会话日志里的归属事实（认领者插件标识）。给了就只问它一个：别的插件不能借认领
-   * 截走一条已归属的会话。
+   * 只问这一个插件：会话日志里的归属事实（认领者插件标识），或本句点名的引擎拥有者。
+   * 给了就只问它一个：别的插件不能借认领截走一条已归属的会话或点了名的一句。
    */
   readonly heldBy?: string | undefined;
 }
@@ -87,11 +91,12 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 function inputFor(request: SessionInputClaimRequest, pluginId: string): PluginSessionInput {
-  const { annotations, claimState, ...input } = request.input;
+  const { annotations, claimState, engine, ...input } = request.input;
   const annotation = annotations?.[pluginId];
   const state = claimState?.pluginId === pluginId ? claimState.state : undefined;
   return Object.freeze({
     ...input,
+    ...(engine?.owner === pluginId ? { engine: Object.freeze({ ...engine.selection }) } : {}),
     ...(annotation === undefined ? {} : { annotation: structuredClone(annotation) }),
     ...(state === undefined ? {} : { state: structuredClone(state) }),
   });

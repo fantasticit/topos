@@ -39,6 +39,8 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { sessionIsEmpty } from './session-empty.js';
+import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
 import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
 
@@ -84,9 +86,82 @@ async function holderPresent(host: ToposHost, pluginId: string): Promise<boolean
     );
 }
 
+function claimInputOf(input: QueuedInput) {
+  return {
+    id: input.id,
+    text: input.text,
+    at: input.at,
+    preapproved: input.preapproval !== undefined,
+    ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
+    ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
+    ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
+    ...(input.engine === undefined ? {} : { engine: input.engine }),
+  };
+}
+
+/** 没人认领时：点了引擎的一句、已归属的会话都拒收；只有两者皆无才交主模型。 */
+function assertUnheld(input: QueuedInput, holder: string | undefined): void {
+  if (input.engine !== undefined) {
+    // 点了名的拥有者没接手：拒收，绝不交主模型或本机文本客户端。
+    throw engineUnclaimed(input.engine.owner);
+  }
+  if (holder !== undefined) {
+    // 已归属的会话不交主模型：认领者在场却没接手，同样 fail-closed。
+    throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
+      rpcCode: -32010,
+      httpStatus: 409,
+      details: { pluginId: holder, declined: true },
+    });
+  }
+}
+
+/**
+ * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件、或已有对话（空会话判据与
+ * `session.is-empty` 同一份）的会话都要求换新会话；拥有者不在场即拒。都不写任何东西。
+ *
+ * 队列放行的那一句在提交时已经过了空会话判据，放行时不再判（它自己可能正排在队里）。
+ */
+async function assertEngineTarget(
+  host: ToposHost,
+  session: PluginSessionRef,
+  owner: string,
+  holder: string | undefined,
+  fromQueue: boolean,
+): Promise<void> {
+  if (holder !== undefined && holder !== owner) {
+    throw engineNeedsNewSession(owner);
+  }
+  if (
+    holder === undefined &&
+    !fromQueue &&
+    !(await sessionIsEmpty(host, session.workspaceId, session.sessionId)).empty
+  ) {
+    throw engineNeedsNewSession(owner);
+  }
+  if (!(await holderPresent(host, owner))) {
+    throw engineUnclaimed(owner);
+  }
+}
+
+/**
+ * 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。点了引擎的一句即整会话持有。
+ * 认领者可能已在认领中自己写过（绑定与留痕一次追加），重读一次，归属事实只留一条。
+ */
+async function holdSession(
+  host: ToposHost,
+  log: ReturnType<typeof openSessionLog>,
+  sessionId: string,
+  pluginId: string,
+): Promise<void> {
+  if (sessionHolderOf(await log.records()) === undefined) {
+    await log.append([sessionHolderEvent(pluginId, Date.now())]);
+  }
+  rememberSessionHolder(host, sessionId, pluginId);
+}
+
 /**
  * 问一遍。认领了返回 `true`（这一句已经交出去或排进平台队列），没人认领返回 `false`，
- * 由调用方交主模型。
+ * 由调用方交主模型。带引擎选择的一句永远不返回 `false`：要么交给拥有者，要么抛错。
  */
 export async function claimSessionInput(
   host: ToposHost,
@@ -114,41 +189,31 @@ export async function claimSessionInput(
       throw holderUnavailable(holder);
     }
   }
+  if (input.engine !== undefined) {
+    await assertEngineTarget(host, session, input.engine.owner, holder, fromQueue);
+  }
   if (host.pluginContributions === undefined) {
     return false;
   }
   // 认领者的会话状态挂在它的生命周期上；先确保用户作用域已经打开。
   await openHostPluginUserScope(host);
+  // 点了引擎的一句与已归属的会话同一机制：只问那一个插件。
+  const only = holder ?? input.engine?.owner;
   const result = await claimPluginSessionInput(
     host.pluginContributions,
     {
       session,
-      input: {
-        id: input.id,
-        text: input.text,
-        at: input.at,
-        preapproved: input.preapproval !== undefined,
-        ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
-        ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
-        ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
-      },
+      input: claimInputOf(input),
       fromQueue,
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),
       transformInput: transformFor(host, session),
-      ...(holder === undefined ? {} : { heldBy: holder }),
+      ...(only === undefined ? {} : { heldBy: only }),
     },
     await enabledPluginIdsOf(host),
   );
   if (result.kind === 'unclaimed') {
-    if (holder !== undefined) {
-      // 已归属的会话不交主模型：认领者在场却没接手，同样 fail-closed。
-      throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
-        rpcCode: -32010,
-        httpStatus: 409,
-        details: { pluginId: holder, declined: true },
-      });
-    }
+    assertUnheld(input, holder);
     return false;
   }
   await freezeInputPreferences(host, sessionId);
@@ -161,10 +226,8 @@ export async function claimSessionInput(
     host.emitQueue(sessionId);
     return true;
   }
-  if (result.holdSession && holder === undefined) {
-    // 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。
-    await log.append([sessionHolderEvent(result.plugin.id, Date.now())]);
-    rememberSessionHolder(host, sessionId, result.plugin.id);
+  if ((result.holdSession || input.engine !== undefined) && holder === undefined) {
+    await holdSession(host, log, sessionId, result.plugin.id);
   }
   const claim = recordSessionClaim(host, sessionId, result.plugin.id);
   const userFrame = userTurnFrame(input.text, input.at);

@@ -47,6 +47,9 @@ function fakeControl(
       calls.push(['ask', session.sessionId]);
       return answer;
     },
+    askPermission: async () => {
+      throw new Error('本用例不申请权限');
+    },
     onStop(session, listener) {
       stops.set(session.sessionId, listener);
       return () => stops.delete(session.sessionId);

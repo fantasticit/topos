@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import type { InputRequest } from '@topos/core';
+import type { InputRequest, PermissionRequest } from '@topos/core';
 import {
   sessionInputContribution,
   type PluginIdentity,
@@ -331,6 +331,80 @@ describe('会话控制只对认领者生效', () => {
             params: { sessionId: 's1', id: 'q1' },
           }),
         ).resolves.toMatchObject({ result: { ok: false, reason: 'not-found' } });
+      },
+      { pluginContributions: registry, pluginCatalog: CATALOG },
+    );
+  });
+});
+
+describe('认领者申请越界权限穿过真实组合根', () => {
+  const PERMISSION = {
+    callId: 'native-1',
+    toolName: '执行命令',
+    input: { command: 'touch ../outside.txt' },
+    violation: { kind: 'network.egress' as const, host: 'localhost' },
+    sandboxMode: 'workspace-write' as const,
+    requester: { name: '示例执行方甲', product: 'seed-a' },
+    category: 'network' as const,
+  };
+  const answer = (host: ToposHost, params: Record<string, unknown>) =>
+    dispatchControl(host, { jsonrpc: '2.0', id: 'answer', method: 'session.answer', params });
+  async function claimedByOne(host: ToposHost, controls: Map<string, PluginSessionControl>) {
+    await prepared(host);
+    await host.submit('s1', '交给一号', 'read-only');
+    return { one: controls.get(ONE.id)! };
+  }
+
+  it('生命周期端口出卡，控制面作答放行，中央审计带宿主盖章的请求方', async () => {
+    const { registry, install, controls } = fixture();
+    install(ONE, () => ({ kind: 'claimed', start: () => {} }));
+    await withHost(
+      async (host) => {
+        const { one } = await claimedByOne(host, controls);
+        const reply = one.askPermission(SESSION, PERMISSION);
+        await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(1));
+        const [slot] = host.requests.list('s1');
+        const card = slot!.request as PermissionRequest;
+        expect(card.requester?.pluginId).toBe(ONE.id);
+        expect(card.category).toBe('network');
+
+        await expect(
+          answer(host, {
+            sessionId: 's1',
+            approvalId: slot!.id,
+            decision: 'allowed-once',
+            candidateId: card.candidates?.[0]?.id,
+          }),
+        ).resolves.toMatchObject({ result: { ok: true } });
+
+        await expect(reply).resolves.toMatchObject({ decision: 'allowed-once' });
+        const audit = (await host.security.audit.query()).items;
+        expect(audit.map((event) => event.requester?.pluginId)).toEqual([ONE.id, ONE.id]);
+      },
+      { pluginContributions: registry, pluginCatalog: CATALOG },
+    );
+  });
+
+  it('卡片停着时认领者这一代排空：以取消结算，卡片收掉，迟到的作答回 false，旧端口被拒', async () => {
+    const { registry, install, controls } = fixture();
+    install(ONE, () => ({ kind: 'claimed', start: () => {} }));
+    await withHost(
+      async (host) => {
+        const { one } = await claimedByOne(host, controls);
+        const reply = one.askPermission(SESSION, PERMISSION);
+        await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(1));
+        const [slot] = host.requests.list('s1');
+
+        await registry.drain(ONE);
+
+        await expect(reply).resolves.toMatchObject({ decision: 'cancelled' });
+        expect(host.requests.list('s1')).toEqual([]);
+        await expect(
+          answer(host, { sessionId: 's1', approvalId: slot!.id, decision: 'allowed-once' }),
+        ).resolves.toMatchObject({ result: { ok: false } });
+        expect(() => one.askPermission(SESSION, PERMISSION)).toThrow(
+          expect.objectContaining({ code: 'PLUGIN_SESSION_CONTROL_UNAVAILABLE' }),
+        );
       },
       { pluginContributions: registry, pluginCatalog: CATALOG },
     );

@@ -22,6 +22,9 @@ import {
 import { EXTERNAL_SUMMON_BINDING_EVENT } from '../summon-session.js';
 import type { ExternalHostFacade } from './host-runtime.js';
 
+/** 会话里已经有过对话，不能再固定交给某个运行时（召唤与模型优先绑定共用这一句）。 */
+export const SESSION_NOT_EMPTY = '已有原生会话不能切换执行引擎，请创建新会话。';
+
 export interface ExternalBindPorts {
   readonly userId: string;
   readonly docs: DocStore;
@@ -59,8 +62,10 @@ export async function bindEngineSession(
   const context = await ports.runtime.openSession(request.workspaceId, request.sessionId);
   const binding = await readExternalBinding(ports.docs, request.sessionId, scope);
   const records = await context.log.records();
-  if (binding === undefined && records.length > 0) {
-    throw new Error('已有原生会话不能切换执行引擎，请创建新会话。');
+  // 空会话判据与宿主同源（`session-empty.ts`）：看有没有用户消息，不看记录条数——新会话可能已有
+  // `session.started`，按条数判会误拒（`slices/p1-0.md` E1/E5）。
+  if (binding === undefined && records.some((record) => record.value.type === 'user.message')) {
+    throw new Error(SESSION_NOT_EMPTY);
   }
   /*
    * **绑定这一刻就写归属**（design §23.15 S-APP-12），而且**要么全成、要么不留痕**：核验全部在写之前做完；

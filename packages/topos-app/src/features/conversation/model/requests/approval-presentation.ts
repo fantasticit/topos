@@ -1,7 +1,27 @@
-import type { PermissionRequest } from '@topos/core/protocol';
+import type { PermissionCategory, PermissionRequest } from '@topos/core/protocol';
 
 export type ApprovalCandidate = NonNullable<PermissionRequest['candidates']>[number];
 type Target = NonNullable<PermissionRequest['target']>;
+
+/** 执行方申请的动作类别 → 卡片标题。标题只由平台按类别给出，不用执行方自带的展示名。 */
+export const PERMISSION_CATEGORY_TITLES: Readonly<Record<PermissionCategory, string>> = {
+  command: '执行命令',
+  'file-write': '写入文件',
+  network: '访问网络',
+  tool: '调用工具',
+  'command-input': '向运行中的命令发送输入',
+};
+
+/**
+ * 卡头「权限审批 · {标题}」里的标题：带类别的按类别取；不带类别（平台主循环）或类别来自更新的
+ * 对端、本端不认识时，沿用工具名。
+ */
+export function approvalTitle(request: PermissionRequest): string | undefined {
+  const category = request.category;
+  return category !== undefined && Object.hasOwn(PERMISSION_CATEGORY_TITLES, category)
+    ? PERMISSION_CATEGORY_TITLES[category]
+    : request.toolName;
+}
 
 export function approvalModeLabel(mode: PermissionRequest['approvalMode']): string {
   return { standard: '标准审批', strict: '严格审批', autonomous: '自主审批' }[mode ?? 'standard'];

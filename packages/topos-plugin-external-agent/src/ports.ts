@@ -40,6 +40,12 @@ export interface ExternalAccess {
    */
   readonly level: 'read-only' | 'workspace-write' | 'full';
   /**
+   * 「自动」档（模型优先会话的 `native-auto`）：在 `workspace-write` 之上，越界请求交给本机程序
+   * **自带的**自动审查（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode
+   * auto`）。只在 `workspace-write` 档上有意义；需要人确认的请求在 P1 一律被拒。
+   */
+  readonly nativeReview?: true;
+  /**
    * 工作目录之外还够得着哪些目录。
    *
    * 一份清单而不是一个目录，是实测逼出来的：一次任务同时要读一个代码仓与一份放在别处的
@@ -58,6 +64,11 @@ export type ProviderEvent =
       readonly messageId?: string;
       readonly done?: boolean;
     }
+  /** 适配器已定形的工具、公开思考与本轮用量（`providers/engine-events.ts`）。 */
+  | import('./providers/engine-events.js').ProviderToolEvent
+  | import('./providers/engine-events.js').ProviderThinkingEvent
+  | import('./providers/engine-events.js').ProviderUsageEvent
+  /** 认不出、或尚未定形的原生事件；历史任务日志里的工具与思考也是这一类。 */
   | { readonly kind: 'observation'; readonly data: unknown }
   /** `cause` 是程序自己报出的类别（例如登录失效）；说不准即缺席，不从文案里猜。 */
   | {

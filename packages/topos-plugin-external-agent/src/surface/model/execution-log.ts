@@ -26,7 +26,7 @@
  * 经历了什么"。不去重的话，时间线本身就变成了新的噪音。
  */
 import {
-  interpretObservation,
+  interpretProviderEvent,
   record,
   toolHeadline,
   type ObservationAction,
@@ -127,6 +127,8 @@ interface Draft {
   details: ExecutionDetail[];
   evidence: ExecutionEvidence[];
   evidenceOmitted: number;
+  /** 入参列出了改动清单（文件改动类调用）：结束时正文只列改动的路径，不摆差异原文。 */
+  changedPaths?: string;
 }
 
 export function summarizeExecutionLog(
@@ -312,10 +314,7 @@ class ExecutionFold {
       draft.body = clamp(event.message, BODY_LIMIT);
       return true;
     }
-    if (event.kind !== 'observation') {
-      return false;
-    }
-    const actions = interpretObservation(this.provider, event.data);
+    const actions = interpretProviderEvent(this.provider, event);
     for (const action of actions) {
       this.applyTool(action, at);
     }
@@ -337,8 +336,9 @@ class ExecutionFold {
     }
     draft.outcome = action.failed ? 'error' : 'ok';
     draft.status = action.failed ? '失败' : '成功';
-    if (action.text !== '') {
-      draft.body = clamp(action.text, BODY_LIMIT);
+    const text = draft.changedPaths ?? action.text;
+    if (text !== '') {
+      draft.body = clamp(text, BODY_LIMIT);
     }
     this.tools.delete(action.callId);
   }
@@ -360,6 +360,11 @@ class ExecutionFold {
     draft.status = '进行中';
     if (name !== '') {
       draft.details.push({ label: '工具', value: name });
+    }
+    if (Array.isArray(input.changes)) {
+      draft.changedPaths = input.changes
+        .map((change) => String(record(change).path ?? ''))
+        .join('\n');
     }
     this.tools.set(callId, draft);
   }

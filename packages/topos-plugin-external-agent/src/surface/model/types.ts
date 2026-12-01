@@ -13,6 +13,8 @@ export interface ExternalSelection {
 export interface ExternalBinding extends ExternalSelection {
   readonly sessionId: string;
   readonly taskId?: string;
+  /** 只有模型优先绑定（从模型菜单选了引擎行）的会话才有；界面只看在不在。 */
+  readonly engineModel?: Readonly<Record<string, unknown>>;
 }
 export interface Availability {
   readonly evidence?: 'execution';

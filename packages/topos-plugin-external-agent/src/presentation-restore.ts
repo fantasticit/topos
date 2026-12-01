@@ -3,7 +3,7 @@ import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import { externalFileMessage, externalFilePaths } from './file-message.js';
 import type { ExternalPresentationOptions } from './live-presentation.js';
 import { externalMessageEvent, speakerOfTask, speechFieldsOf } from './conversation-message.js';
-import { createProviderPresentation, providerThought } from './presentation.js';
+import { createProviderPresentation, providerEventThought } from './presentation.js';
 import type { ProviderEvent } from './ports.js';
 import { taskAtInstruction } from './task-directory.js';
 import type { ExternalTask, TaskEvent } from './task-types.js';
@@ -70,12 +70,15 @@ async function restoreRecordedFiles(
       const id = event.instructionId ?? task.id;
       textByTurn.set(id, `${textByTurn.get(id) ?? ''}${provider.text}`);
     }
-    if (event.kind !== 'provider' || provider?.kind !== 'observation') {
+    if (
+      event.kind !== 'provider' ||
+      (provider?.kind !== 'observation' && provider?.kind !== 'tool')
+    ) {
       continue;
     }
     const instruction = event.instructionId ?? task.id;
     const mapper = presentationMapper(mappers, task, instruction);
-    const projected = mapper.observe(provider.data);
+    const projected = mapper.project(provider);
     repaired.push(
       ...projected.events.filter(
         (frame) => 'callId' in frame && !started.has(frame.callId) && frame.type !== 'tool.pending',
@@ -257,10 +260,10 @@ function thinkingFrames(
       statuses.set(id, String((event.data as { status?: string })?.status ?? task.status));
     }
     const provider = event.data as ProviderEvent | undefined;
-    if (event.kind !== 'provider' || provider?.kind !== 'observation') {
+    if (event.kind !== 'provider' || provider === undefined) {
       continue;
     }
-    const text = providerThought(provider.data);
+    const text = providerEventThought(provider);
     if (text !== undefined) {
       thoughts.set(id, [...(thoughts.get(id) ?? []), text]);
     }

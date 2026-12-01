@@ -8,7 +8,14 @@
  * 平台不解释输入文法，也不读附注内容：`annotation` 是客户端在 `session.submit` 里写给本插件
  * 的那一格，`state` 是本插件交平台排队时自己留的那一格，两者都原样交回本插件。
  */
-import type { InputOutcome, InputRequest } from '@topos/core';
+import type {
+  ApprovalCause,
+  ApprovalDecision,
+  BoundaryViolation,
+  InputOutcome,
+  InputRequest,
+  PermissionCategory,
+} from '@topos/core';
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
 /** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
@@ -143,6 +150,53 @@ export interface PluginSessionAnswer {
   readonly choiceId?: string;
 }
 
+/**
+ * 被认领会话的执行方申请一次越界权限。平台按宿主同一套审批策略裁决并记两本账（中央审计与会话日志）；
+ * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场点「允许一次」。
+ */
+export interface PluginPermissionRequest {
+  /** 本插件对这次原生动作的不透明关联键；进审计与界面关联，平台不解释。 */
+  readonly callId: string;
+  /**
+   * 动作名：进审计；作答卡的标题不用它，由 `category` 决定。对话记录里的历史请求行仍会显示它，
+   * 所以仍须是已批准的文字（与类别标题一致即可）。
+   */
+  readonly toolName: string;
+  /** 动作类别：平台据它给卡片取标题（执行命令、写入文件、访问网络、调用工具、向运行中的命令发送输入）。 */
+  readonly category: PermissionCategory;
+  /** 将被执行的那份入参；平台冻结快照，答复里交回的就是它。 */
+  readonly input: unknown;
+  /** 必填：没有越界就不该来问。命令类的 `shell` 由宿主按系统填写，载荷给的不作数。 */
+  readonly violation: BoundaryViolation;
+  /** 本会话执行方此刻的沙箱档；只读档的越界申请直接拒绝并入账，不出卡。 */
+  readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+  /** 卡片上的请求方：显示名与不透明品牌种子；插件标识由平台按端口身份填写。 */
+  readonly requester: { readonly name: string; readonly product?: string | undefined };
+}
+
+export interface PluginPermissionOptions {
+  /** 本插件撤回这次申请（原生侧已自行结算等）：平台收卡并以 cancelled 结算。 */
+  readonly signal?: AbortSignal | undefined;
+  /** 无人值守（`PluginSessionInput.preapproved`）：只会收得更严，判 unavailable、不出卡。 */
+  readonly unattended?: boolean | undefined;
+}
+
+export interface PluginPermissionAnswer {
+  /** 只有 `allowed-once` 可以执行，且只执行这一次。 */
+  readonly decision: ApprovalDecision;
+  readonly cause: ApprovalCause;
+  /** 交还执行方（模型）的说明。 */
+  readonly modelText: string;
+  /** 审批时冻结的入参；放行时执行必须用它。 */
+  readonly input: unknown;
+  /** 放行的动作收场后回报一次结果，写进执行记录；未放行或重复回报不写。 */
+  recordExecution(result: {
+    readonly ok: boolean;
+    readonly code?: string | undefined;
+    readonly exitCode?: number | null | undefined;
+  }): Promise<'recorded' | 'not-required' | 'unknown'>;
+}
+
 export interface PluginSessionPhaseOptions {
   readonly error?: string | undefined;
   readonly cancelled?: boolean | undefined;
@@ -169,6 +223,17 @@ export interface PluginSessionControl {
   ): void;
   /** 平台停住一次提问、推请求帧并切 needs-input；停止或插件排空时以 cancelled 兑现。 */
   ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
+  /**
+   * 申请一次越界权限（见 {@link PluginPermissionRequest}）。同一会话同一时刻只出一张卡，其余排队；
+   * 超时按拒绝结算并收卡；停止、本插件排空或撤回时以 cancelled 结算。放行落定后平台再核对一次
+   * 归属、工作区与插件这一代，任一不再成立即改判 cancelled。答复后相位不自动切回，由本插件 `setPhase`。
+   * 请求形状不合法时抛 TypeError，不出卡。
+   */
+  askPermission(
+    session: PluginSessionRef,
+    request: PluginPermissionRequest,
+    options?: PluginPermissionOptions,
+  ): Promise<PluginPermissionAnswer>;
   /** 用户停止这条会话时回调；触发前平台已撤掉本会话停着的提问。返回取消订阅。 */
   onStop(session: PluginSessionRef, listener: (reason: string) => void): () => void;
   /**

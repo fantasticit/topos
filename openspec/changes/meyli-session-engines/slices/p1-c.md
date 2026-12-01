@@ -68,7 +68,7 @@
 | S01 搜索、筛选、模型设置                   | 沿用；搜索也匹配来源名与引擎名                                                             | 无                                                                                                                                                     |
 | S01/S13 触发器引擎图标（M02）              | 引擎图标替换通用图标                                                                       | 初稿里引擎图标与通用图标并排；approval M02 原文是「身份图标改为选中引擎图标」，按批准文字实现。若要两枚并排，改 `ComposerModel` 触发器 `icon` 一处即可 |
 | S13 引擎会话输入区：工作区、权限、模型都在 | 模型优先绑定的会话不收起；权限按钮由 P1-d 换成四档                                         | 无                                                                                                                                                     |
-| S13 不显示身份带与执行目录浮层             | 未在 P1-c 做                                                                               | 这两块是插件以 `composerVisibility: 'held'` 贡献的附加区，按「平台不按插件分支」应由插件在模型优先绑定时不渲染（P1-e）。平台的 `held` 判据未改         |
+| S13 不显示身份带与执行目录浮层             | 身份带：插件 `IdentityBand` 在绑定带 `engineModel` 时不渲染（§8）。执行目录浮层：未做      | 执行目录是 `popover` 布局，触发钮由平台按 `held` 判据画，插件内藏不掉；要藏须改平台 `held` 判据（排除 `engineHeld`），交 P1-f                          |
 
 ## 3. 测试
 
@@ -140,7 +140,13 @@ P1C_BROWSER=webkit node --test tools/p1c-browser.test.mjs
 
 ## 7. 已知口子
 
-- 身份带与执行目录浮层在引擎会话里仍会显示，直到 P1-e 插件按绑定不渲染（§2 末行）。
+- 执行目录浮层的触发钮在引擎会话里仍会显示（§2 末行），交 P1-f：平台 `addonVisible` 的 `held` 分支加 `address.engineHeld !== true` 即可，但改的是公开可见性语义，需在 P1-f 评审。
 - `ready: false` 的引擎行可选中、发送不禁用：恢复行与发送阻断属 P1-f / D9。
 - 引擎行列表缓存只在内存（按连接与工作区），宿主重启后首次打开旧会话，触发器在列表回来之前显示占位文字「选择模型」，回来后换成该行。
 - `openNewTaskWithModel` 与 `resendInNewSession` 的用例是实现后补写的，区分力由变异 M5 与 M4 佐证。
+
+## 8. 合并 `codex-ux6-engine`（P1-b、P1-d、P1-e、P3-A、P3-B）
+
+- 唯一冲突 `ComposerDock.tsx`：两边都保留。地址取本切片的 `useComposerAddressState(…, choice.engine, choice.engineHeld)`，再接 P1-d 的 `useEngineComposerPermission(composerKey, address.engine)` 与 `ComposerAddressScope`；发送的选择取 `choice.selection`，档位由 `withEnginePermission` 带上。契约包三个拒收码各只定义、导出一次。
+- 插件补一处（S13 身份带）：`packages/topos-plugin-external-agent/src/surface/entries/identity.tsx` 在绑定带 `engineModel` 时返回空，`surface/model/types.ts` 的 `ExternalBinding` 加可选 `engineModel`；用例 `test/surface/p1c-identity-band.test.tsx` 2 条（先红 1 条，固定执行会话照旧显示为守卫）。
+- 合并后验证：app conversation / models / composition / routing + 整 App 集成 + P1-d 用例 103 个文件 / 355 条全绿；host `p1b-session-engines` 14 条、插件 surface + engine（含 P1-e、P0-A）与 p1e/p0a 用例全绿；contract 335 条全绿；app / ui / contract typecheck 通过；改动文件 ESLint 与 Prettier 通过；插件边界门禁只剩基线 3 项；`sumi run check` PASS。插件包 `tsc` 有 1 条 `test/engine/p1e-engine-session.test.ts` 缺 `askPermission` 的错，在合并源 `codex-ux6-engine` 上同样存在，非本切片引入。

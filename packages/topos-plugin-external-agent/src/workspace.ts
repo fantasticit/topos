@@ -12,6 +12,11 @@ export interface GitBaseline {
 
 export interface ExecutionDirectory {
   readonly isolated?: boolean;
+  /**
+   * **直接在工作区里执行**（模型优先会话，用户裁决「直接在工作区改」）：`cwd` 就是工作区根，
+   * 不建工作树或独立目录，续作时也不迁过去。
+   */
+  readonly inPlace?: true;
   readonly project: string;
   readonly cwd: string;
   readonly git?: GitBaseline;

@@ -94,10 +94,7 @@ export class ExternalManager {
     }
     const text = requiredText(request.text, '任务内容');
     const id = randomUUID();
-    const directory =
-      request.startCommit === undefined
-        ? await this.options.workspace.prepare(id, request.project)
-        : await this.options.workspace.prepare(id, request.project, request.startCommit);
+    const directory = await prepareTaskDirectory(this.options.workspace, id, request);
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),
@@ -518,4 +515,4 @@ export class ExternalManager {
 export function createExternalManager(options: ExternalManagerOptions): ExternalManager {
   return new ExternalManager(options);
 }
-import { isolateLegacyTask } from './task-directory.js';
+import { isolateLegacyTask, prepareTaskDirectory } from './task-directory.js';

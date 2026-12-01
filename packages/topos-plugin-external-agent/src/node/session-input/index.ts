@@ -30,7 +30,9 @@ import { parseAgentAddress, type ConversationCommand } from '../../conversation.
 import type { ProviderEvent } from '../../ports.js';
 import { sessionCacheKey } from '../../scope.js';
 import type { ExternalSummonPorts } from '../../plugin-lifecycle.js';
-import { readExternalBinding } from '../../session-binding.js';
+import { externalEngineOf } from '../../engine/engines.js';
+import { EXTERNAL_AGENT_PLUGIN_ID } from '../../session-events.js';
+import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import { releaseExternalSummonSession } from '../../summon-session.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
@@ -84,7 +86,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
   const sourceChanged = createSessionSourceNotifier(ports.userId, ports.onSessionSourceChanged);
   return Object.freeze({
     async claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim> {
-      const binding = await bindingForRoutedInput(host, context.session);
+      // 选了本插件的引擎行：没有绑定就以这一句落模型优先绑定（首句即绑定）。
+      const binding = await bindingForRoutedInput(host, context.session, context.input.engine);
       if (binding !== undefined) {
         return bound.claim(context, binding);
       }
@@ -167,15 +170,37 @@ export function externalSessionInputContribution(
   });
 }
 
-async function boundOf(docs: DocStore, userId: string, session: PluginSessionRef) {
+async function boundOf(
+  docs: DocStore,
+  userId: string,
+  session: PluginSessionRef,
+): Promise<{ readonly bound: boolean; readonly binding?: ExternalSessionBinding }> {
   try {
-    return (
-      (await readExternalBinding(docs, session.sessionId, { userId, ...session })) !== undefined
-    );
+    const binding = await readExternalBinding(docs, session.sessionId, { userId, ...session });
+    return binding === undefined ? { bound: false } : { bound: true, binding };
   } catch {
     // 绑定读不出或作用域不符：宁可不当空白会话复用，也不把它当成一条干净的新会话。
-    return true;
+    return { bound: true };
   }
+}
+
+/**
+ * 模型优先绑定的会话展示事实（P1-a `engineBinding`）：「下一句交给谁」，界面据它恢复下拉与档位，
+ * 并在被本插件持有时不收起模型与权限控件。召唤与同伴建的绑定不投。`owner` 由平台按投影来源补上。
+ */
+function engineBindingOf(binding: ExternalSessionBinding | undefined) {
+  const engineModel = binding?.engineModel;
+  const engine = engineModel === undefined ? undefined : externalEngineOf(engineModel.engineId);
+  if (engineModel === undefined || engine === undefined) {
+    return undefined;
+  }
+  return {
+    owner: EXTERNAL_AGENT_PLUGIN_ID,
+    engineId: engine.id,
+    ref: engineModel.ref,
+    permission: engineModel.permission,
+    label: engine.title,
+  };
 }
 
 /** 委派会话不进列表；固定引擎会话不能被当成空白会话复用。 */
@@ -187,7 +212,8 @@ export function externalSessionProjection(
     async project(context) {
       const session = context.session;
       const hidden = (await inputsOf(context.userId)?.isDelegated(session)) === true;
-      const bound = await boundOf(context.runtime.docs, context.userId, session);
+      const { bound, binding } = await boundOf(context.runtime.docs, context.userId, session);
+      const engineBinding = engineBindingOf(binding);
       let executor: SessionExecutor | undefined;
       try {
         executor = await inputsOf(context.userId)?.sessionExecutor(session);
@@ -206,6 +232,7 @@ export function externalSessionProjection(
         ...(icon === undefined ? {} : { executorIcon: icon }),
         ...(hidden ? { hidden: true as const } : {}),
         ...(bound ? { reusable: false as const } : {}),
+        ...(engineBinding === undefined ? {} : { engineBinding }),
       };
     },
   });

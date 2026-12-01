@@ -29,6 +29,38 @@
   flex-shrink: 0;
   color: hsl(var(--subtle));
 }
+/*
+ * 请求方标记（执行方发起时才有）：品牌图标 + 名称。放不下时整枚换到下一行再截断名称，
+ * 不去挤压标题；主循环的卡头没有这一类，排版不变。
+ */
+.head .titleWithRequester {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.head .requester {
+  display: inline-flex;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted) / 0.4);
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+.head .requester img {
+  flex-shrink: 0;
+}
+.head .requesterName {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .body {
   min-height: 0;
   overflow-y: auto;

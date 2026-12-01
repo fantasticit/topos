@@ -14,8 +14,10 @@ import type {
   ProviderTurn,
 } from '../ports.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
+import { claudeBlockEvent, claudeUserEvents } from './engine-events.js';
 
-class ClaudeEvents {
+/** stream-json 行的解析；工具与公开思考在这里直接定形（`engine-events.ts`）。 */
+export class ClaudeEvents {
   public sessionId: string | undefined;
   public terminal: ProviderResult['status'] | undefined;
   public error: string | undefined;
@@ -70,7 +72,11 @@ class ClaudeEvents {
         this.error = JSON.stringify(value.errors ?? value.result ?? value.subtype);
       }
     } else {
-      this.delivery.emit({ kind: 'observation', data: raw });
+      for (const event of claudeUserEvents(value) ?? [
+        { kind: 'observation' as const, data: raw },
+      ]) {
+        this.delivery.emit(event);
+      }
     }
   }
 
@@ -124,6 +130,12 @@ class ClaudeEvents {
         text: delta.text,
         ...(this.messageId ? { messageId: this.messageId } : {}),
       });
+    } else if (
+      event.type === 'content_block_delta' &&
+      delta.type === 'thinking_delta' &&
+      typeof delta.thinking === 'string'
+    ) {
+      this.delivery.emit({ kind: 'thinking', text: delta.thinking });
     } else {
       this.delivery.emit({ kind: 'observation', data: event });
     }
@@ -154,7 +166,7 @@ class ClaudeEvents {
       if (key) {
         this.messages.add(key);
       }
-      this.delivery.emit({ kind: 'observation', data: block });
+      this.delivery.emit(claudeBlockEvent(block) ?? { kind: 'observation', data: block });
     }
   }
 }

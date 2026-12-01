@@ -225,6 +225,8 @@ export interface DispatchExternalTask {
   readonly profile: AgentProfile;
   readonly project: string;
   readonly startCommit?: string;
+  /** 直接在 `project` 里执行，不建隔离目录（见 `ExecutionDirectory.inPlace`）。 */
+  readonly inPlace?: true;
   readonly text: string;
 }
 

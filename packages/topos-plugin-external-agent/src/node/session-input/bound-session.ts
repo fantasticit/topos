@@ -5,6 +5,8 @@
  * running 之后才 `start` 确认送出——任何一段失败，用户那句话都还在提交方手里，不会被
  * 吞掉；重复认领时平台只调 `abandon`，准备好的这一句原样作废、锁随之释放。
  */
+import type { InputRequest } from '@topos/core';
+import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 import type {
   PluginSessionInputClaim,
   PluginSessionInputContext,
@@ -13,16 +15,18 @@ import type {
 import type { AgentEvent } from '@topos/core/protocol';
 
 import { inputTaskAuthorizer } from '../../authorization.js';
+import { engineTaskAuthorizer } from '../../engine/engine-consent.js';
 import { runExternalSubmissionExclusive } from '../../direct.js';
 import type { ProviderEvent } from '../../ports.js';
 import {
   createProviderPresentation,
-  providerThought,
+  providerEventThought,
   type ProviderPresentation,
 } from '../../presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import type { ExternalSessionInputContext } from './context.js';
+import { retargetEnginePermission, routedEngineBinding } from './engine-bind.js';
 import { prepareExternalInputReferences } from './input-references.js';
 
 const CANCELLED_SUBMISSION = '提交已取消，请重新发送指令。';
@@ -65,6 +69,7 @@ interface BoundSessions {
 export function bindingForRoutedInput(
   host: ExternalSessionInputContext,
   session: PluginSessionRef,
+  engine?: PluginSessionEngineSelection,
 ): Promise<ExternalSessionBinding | undefined> {
   const scope = { userId: host.userId, workspaceId: session.workspaceId };
   return runExternalSubmissionExclusive(
@@ -72,7 +77,13 @@ export function bindingForRoutedInput(
     scope.userId,
     session.sessionId,
     scope.workspaceId,
-    () => readExternalBinding(host.docs, session.sessionId, scope),
+    async () =>
+      routedEngineBinding(
+        host,
+        session,
+        await readExternalBinding(host.docs, session.sessionId, scope),
+        engine,
+      ),
   );
 }
 
@@ -105,6 +116,7 @@ async function startSubmission(
         }
         prepared.resolve();
         await confirmed.promise;
+        await retargetEnginePermission(host, context.session, context.input.engine);
         return { deliveredText: value.deliveredText, sourceText: context.input.text };
       },
       authorize,
@@ -185,12 +197,21 @@ async function claimBound(
   const session = context.session;
   await host.runtime().ready;
   const controller = controllerOf(scope, session.sessionId);
-  const authorize = inputTaskAuthorizer(async (request) => {
+  const ask = async (request: InputRequest) => {
     if (context.input.preapproved) {
-      return { outcome: 'unavailable' };
+      return { outcome: 'unavailable' as const };
     }
     return host.ask(session, request);
-  }, controller.signal);
+  };
+  // 模型优先绑定按「引擎 × 工作区 × 档位」授权一次；召唤与同伴的绑定沿用逐任务授权卡。
+  const authorize =
+    binding.engineModel === undefined
+      ? inputTaskAuthorizer(ask, controller.signal)
+      : engineTaskAuthorizer(
+          ask,
+          { docs: host.docs, userId: host.userId, workspaceId: session.workspaceId },
+          controller.signal,
+        );
   const submission = await startSubmission(
     host,
     context,
@@ -269,7 +290,7 @@ function providerFrames(
       { type: 'message.end', channel: 'answer', messageId: instructionId },
     ];
   }
-  if (event?.kind !== 'observation') {
+  if (event?.kind !== 'observation' && event?.kind !== 'tool' && event?.kind !== 'thinking') {
     return [];
   }
   let presentation = scope.presentations.get(instructionId);
@@ -277,8 +298,8 @@ function providerFrames(
     presentation = createProviderPresentation(task.profile.provider, instructionId);
     scope.presentations.set(instructionId, presentation);
   }
-  const { events } = presentation.observe(event.data);
-  const thought = providerThought(event.data);
+  const { events } = presentation.project(event);
+  const thought = providerEventThought(event);
   if (thought) {
     events.push({
       type: 'message.delta',
