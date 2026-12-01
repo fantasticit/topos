@@ -34,3 +34,12 @@ it('执行方身份原样进帧；主循环发起的请求没有这一格', () =
   );
   expect(permissionFrameRequest({ type: 'permission', violation })).not.toHaveProperty('requester');
 });
+
+it('请求类别原样进帧；没有类别的请求没有这一格', () => {
+  const violation = { kind: 'network.egress' as const, host: 'localhost' };
+
+  expect(
+    permissionFrameRequest({ type: 'permission', violation, category: 'network' }).category,
+  ).toBe('network');
+  expect(permissionFrameRequest({ type: 'permission', violation })).not.toHaveProperty('category');
+});

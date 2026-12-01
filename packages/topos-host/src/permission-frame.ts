@@ -5,6 +5,7 @@ export function permissionFrameRequest(request: PermissionRequest): PermissionRe
     type: 'permission',
     violation: request.violation,
     ...(request.requester === undefined ? {} : { requester: request.requester }),
+    ...(request.category === undefined ? {} : { category: request.category }),
     ...(request.command === undefined ? {} : { command: request.command }),
     ...(request.callId === undefined ? {} : { callId: request.callId }),
     ...(request.toolName === undefined ? {} : { toolName: request.toolName }),

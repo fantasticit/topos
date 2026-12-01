@@ -14,6 +14,7 @@ import type {
   BoundaryViolation,
   InputOutcome,
   InputRequest,
+  PermissionCategory,
 } from '@topos/core';
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
@@ -156,8 +157,13 @@ export interface PluginSessionAnswer {
 export interface PluginPermissionRequest {
   /** 本插件对这次原生动作的不透明关联键；进审计与界面关联，平台不解释。 */
   readonly callId: string;
-  /** 展示用动作名（面向用户的文字，须为已批准文案）。 */
+  /**
+   * 动作名：进审计；作答卡的标题不用它，由 `category` 决定。对话记录里的历史请求行仍会显示它，
+   * 所以仍须是已批准的文字（与类别标题一致即可）。
+   */
   readonly toolName: string;
+  /** 动作类别：平台据它给卡片取标题（执行命令、写入文件、访问网络、调用工具、向运行中的命令发送输入）。 */
+  readonly category: PermissionCategory;
   /** 将被执行的那份入参；平台冻结快照，答复里交回的就是它。 */
   readonly input: unknown;
   /** 必填：没有越界就不该来问。命令类的 `shell` 由宿主按系统填写，载荷给的不作数。 */

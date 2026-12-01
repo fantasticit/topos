@@ -11,6 +11,7 @@
  */
 import {
   BOUNDARY_VIOLATION_KINDS,
+  PERMISSION_CATEGORIES,
   openSessionContext,
   type ApprovalOutcome,
   type BoundaryViolation,
@@ -78,6 +79,9 @@ function validatedViolation(request: PluginPermissionRequest): BoundaryViolation
   }
   if (!nonEmpty(request.requester?.name)) {
     invalid('requester');
+  }
+  if (!PERMISSION_CATEGORIES.includes(request.category)) {
+    invalid('category');
   }
   const violation = request.violation as BoundaryViolation | undefined;
   if (violation === undefined || !BOUNDARY_VIOLATION_KINDS.includes(violation.kind)) {
@@ -158,6 +162,7 @@ async function authorize(
       input: request.input,
       sandboxMode: request.sandboxMode,
       requester,
+      category: request.category,
       userOnce: true,
     });
     claim.asks.delete(outcome.approvalId);
