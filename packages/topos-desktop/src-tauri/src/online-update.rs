@@ -9,7 +9,7 @@ use std::sync::{
   atomic::{AtomicBool, Ordering},
   Mutex,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -20,8 +20,21 @@ pub struct OnlineUpdate {
   busy: AtomicBool,
   beta: AtomicBool,
   automatic: AtomicBool,
+  dismissed: Mutex<Option<String>>,
+  cancel_automatic: tokio::sync::Notify,
+  preference_write: Mutex<()>,
 }
 impl OnlineUpdate {
+  fn preferences(&self) -> Value {
+    json!({"beta":self.beta.load(Ordering::SeqCst),
+      "automatic":self.automatic.load(Ordering::SeqCst),
+      "dismissedVersion":*self.dismissed.lock().unwrap()})
+  }
+  fn restore_preferences(&self, value: &Value) {
+    self.beta.store(value["beta"] == true, Ordering::SeqCst);
+    self.automatic.store(value["automatic"] != false, Ordering::SeqCst);
+    *self.dismissed.lock().unwrap() = value["dismissedVersion"].as_str().map(str::to_owned);
+  }
   fn record_failure(&self, reason: String, installing: bool) {
     let mut state = self.state.lock().unwrap();
     apply_failure(&mut state, reason, installing);
@@ -47,7 +60,10 @@ impl Default for OnlineUpdate {
       bytes: Mutex::new(None),
       busy: AtomicBool::new(false),
       beta: AtomicBool::new(false),
-      automatic: AtomicBool::new(false),
+      automatic: AtomicBool::new(true),
+      dismissed: Mutex::new(None),
+      cancel_automatic: tokio::sync::Notify::new(),
+      preference_write: Mutex::new(()),
     }
   }
 }
@@ -56,6 +72,8 @@ fn snapshot(app: &AppHandle) -> Value {
   let mut value = service.state.lock().unwrap().clone();
   value["includePrerelease"] = json!(service.beta.load(Ordering::SeqCst));
   value["automatic"] = json!(service.automatic.load(Ordering::SeqCst));
+  value["dismissedVersion"] = json!(*service.dismissed.lock().unwrap());
+  value["automaticSupported"] = json!(automatic_supported(app));
   value["idleSupported"] = json!(cfg!(any(target_os = "macos", target_os = "windows")));
   value
 }
@@ -191,13 +209,11 @@ fn preferences_path(app: &AppHandle) -> Option<std::path::PathBuf> {
     .map(|p| p.join("online-update.json"))
 }
 fn save_preferences(app: &AppHandle) -> Result<(), String> {
+  let service = app.state::<OnlineUpdate>();
+  let _write = service.preference_write.lock().unwrap();
   let path = preferences_path(app).ok_or("更新偏好目录不可用。")?;
   std::fs::create_dir_all(path.parent().unwrap()).map_err(|_| "更新偏好无法保存，请重试。")?;
-  let state = snapshot(app);
-  std::fs::write(
-    path,
-    json!({"beta":state["includePrerelease"],"automatic":state["automatic"]}).to_string(),
-  )
+  std::fs::write(path, app.state::<OnlineUpdate>().preferences().to_string())
   .map_err(|_| "更新偏好无法保存，请重试。".into())
 }
 pub async fn command(
@@ -206,6 +222,27 @@ pub async fn command(
   enabled: Option<bool>,
 ) -> Result<Value, String> {
   let service = app.state::<OnlineUpdate>();
+  if action == "automatic" {
+    let old = service.automatic.swap(enabled.unwrap_or(true), Ordering::SeqCst);
+    if let Err(error) = save_preferences(&app) {
+      service.automatic.store(old, Ordering::SeqCst);
+      return Err(error);
+    }
+    if !service.automatic.load(Ordering::SeqCst) { service.cancel_automatic.notify_waiters(); }
+    return Ok(snapshot(&app));
+  }
+  if action == "dismiss" {
+    let state = snapshot(&app);
+    if staged(&state) {
+      let old = service.dismissed.lock().unwrap().clone();
+      *service.dismissed.lock().unwrap() = state["candidate"]["version"].as_str().map(str::to_owned);
+      if let Err(error) = save_preferences(&app) {
+        *service.dismissed.lock().unwrap() = old;
+        return Err(error);
+      }
+    }
+    return Ok(snapshot(&app));
+  }
   if action == "read" {
     let current = snapshot(&app);
     if current["route"] != "signed" && matches!(current["phase"].as_str(), Some("downloading")) {
@@ -233,15 +270,7 @@ pub async fn command(
         Ok(())
       })
     }
-    "automatic"
-      if snapshot(&app)["route"] == "signed"
-        && cfg!(any(target_os = "macos", target_os = "windows")) =>
-    {
-      service
-        .automatic
-        .store(enabled.unwrap_or(false), Ordering::SeqCst);
-      save_preferences(&app)
-    }
+    "auto" => automatic_check(&app).await,
     "install" if snapshot(&app)["phase"] == "ready" && snapshot(&app)["route"] == "signed" => {
       super::lifecycle::install_update(&app).await
     }
@@ -271,102 +300,106 @@ pub fn install_staged(app: &AppHandle) -> Result<(), String> {
     .unwrap()
     .take()
     .ok_or("更新文件不可用，请重新下载。")?;
-  update
-    .install(bytes)
-    .map_err(|_| "更新安装失败，请重新启动应用后重试。".into())
+  let result: Result<(), String> = update.install(bytes)
+    .map_err(|_| "更新安装失败，请重新启动应用后重试。".into());
+  if let Err(reason) = &result { service.record_failure(reason.clone(), true); }
+  result
 }
 pub fn start(app: AppHandle) {
   if let Some(path) = preferences_path(&app) {
     if let Ok(raw) = std::fs::read_to_string(path) {
       if let Ok(value) = serde_json::from_str::<Value>(&raw) {
-        let service = app.state::<OnlineUpdate>();
-        service.beta.store(value["beta"] == true, Ordering::SeqCst);
-        service
-          .automatic
-          .store(value["automatic"] == true, Ordering::SeqCst);
+        app.state::<OnlineUpdate>().restore_preferences(&value);
       }
     }
   }
-  tauri::async_runtime::spawn(async move {
-    tokio::time::sleep(Duration::from_secs(10)).await;
-    let mut last_check = Instant::now();
-    let _ = command(app.clone(), "check".into(), None).await;
-    loop {
-      tokio::time::sleep(Duration::from_secs(30)).await;
-      let _ = command(app.clone(), "read".into(), None).await;
-      let current = snapshot(&app);
-      if last_check.elapsed() >= Duration::from_secs(1800)
-        && current["phase"] != "downloading"
-        && current["phase"] != "ready"
-      {
-        let _ = command(app.clone(), "check".into(), None).await;
-        last_check = Instant::now();
-      }
-      if current["automatic"] == true
-        && current["route"] == "signed"
-        && system_idle_seconds() >= 600.0
-      {
-        if current["phase"] == "available" {
-          let _ = command(app.clone(), "download".into(), None).await;
-        }
-        if snapshot(&app)["phase"] == "ready" {
-          // 未确认空闲、未保存内容或任务仍在运行时，不触发自动安装。
-          if let Ok(readiness) =
-            super::lifecycle::control_call(&app, "desktop.lifecycle.inspect", json!({})).await
-          {
-            if readiness["ready"] == true {
-              let _ = command(app.clone(), "install".into(), None).await;
-            }
-          }
-        }
-      }
+}
+fn automatic_supported(app: &AppHandle) -> bool {
+  let brand: Value = serde_json::from_str(include_str!("../../../../distribution/topos-brand.json")).unwrap_or(Value::Null);
+  let pubkey = app.config().plugins.0.get("updater").and_then(|v| v.get("pubkey"))
+    .and_then(Value::as_str).unwrap_or("");
+  automatic_source(!cfg!(debug_assertions), cfg!(any(target_os = "macos", target_os = "windows")), pubkey, &brand)
+}
+fn automatic_source(release: bool, platform: bool, pubkey: &str, brand: &Value) -> bool {
+  release && platform && !pubkey.trim().is_empty() &&
+    ["updateEndpoint", "releaseRepository", "repositoryUrl"].iter()
+      .any(|key| brand[*key].as_str().is_some_and(|value| value.starts_with("https://")))
+}
+fn staged(state: &Value) -> bool {
+  state["phase"] == "ready" && state["route"] == "signed"
+}
+pub fn install_on_exit(app: &AppHandle) -> bool { staged(&snapshot(app)) }
+fn automatic_download(enabled: bool, state: &Value) -> bool {
+  enabled && state["phase"] == "available" && state["route"] == "signed"
+}
+async fn automatic_check(app: &AppHandle) -> Result<(), String> {
+  let service = app.state::<OnlineUpdate>();
+  // 先注册取消接收，再读开关；避免关闭与开始下载之间丢失通知。
+  let mut cancelled = std::pin::pin!(service.cancel_automatic.notified());
+  cancelled.as_mut().enable();
+  if !service.automatic.load(Ordering::SeqCst) || !automatic_supported(app) { return Ok(()); }
+  let work = std::pin::pin!(async {
+    check(app).await?;
+    if automatic_download(service.automatic.load(Ordering::SeqCst), &snapshot(app)) {
+      download(app).await?;
     }
+    Ok(())
   });
-}
-#[cfg(target_os = "macos")]
-fn system_idle_seconds() -> f64 {
-  #[link(name = "ApplicationServices", kind = "framework")]
-  extern "C" {
-    fn CGEventSourceSecondsSinceLastEventType(state: i32, event: u32) -> f64;
-  }
-  unsafe { CGEventSourceSecondsSinceLastEventType(1, u32::MAX) }
-}
-#[cfg(target_os = "windows")]
-fn system_idle_seconds() -> f64 {
-  #[repr(C)]
-  struct LastInput {
-    size: u32,
-    tick: u32,
-  }
-  #[link(name = "user32")]
-  extern "system" {
-    fn GetLastInputInfo(info: *mut LastInput) -> i32;
-  }
-  #[link(name = "kernel32")]
-  extern "system" {
-    fn GetTickCount() -> u32;
-  }
-  let mut info = LastInput {
-    size: std::mem::size_of::<LastInput>() as u32,
-    tick: 0,
-  };
-  unsafe {
-    if GetLastInputInfo(&mut info) == 0 {
-      0.0
-    } else {
-      GetTickCount().wrapping_sub(info.tick) as f64 / 1000.0
+  match futures_util::future::select(work, cancelled).await {
+    futures_util::future::Either::Left((result, _)) => result,
+    futures_util::future::Either::Right(_) => {
+      // 只取消自动网络操作；不丢弃已验证的待安装字节。
+      if !protected_phase(&snapshot(app)) || snapshot(app)["phase"] == "downloading" {
+        *service.update.lock().unwrap() = None;
+        *service.bytes.lock().unwrap() = None;
+        set(app, json!({"phase":"idle","route":"package"}));
+      }
+      Ok(())
     }
   }
-}
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn system_idle_seconds() -> f64 {
-  0.0
 }
 
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  #[test]
+  fn 偏好序列化保留开关与忽略版本且旧文件缺省开启() {
+    let service = OnlineUpdate::default();
+    service.automatic.store(false, Ordering::SeqCst);
+    *service.dismissed.lock().unwrap() = Some("0.1.150".into());
+    let bytes = service.preferences().to_string();
+    let restored = OnlineUpdate::default();
+    restored.restore_preferences(&serde_json::from_str(&bytes).unwrap());
+    assert!(!restored.automatic.load(Ordering::SeqCst));
+    assert_eq!(restored.dismissed.lock().unwrap().as_deref(), Some("0.1.150"));
+    restored.restore_preferences(&json!({"beta":true}));
+    assert!(restored.automatic.load(Ordering::SeqCst));
+    assert!(restored.beta.load(Ordering::SeqCst));
+    assert!(restored.dismissed.lock().unwrap().is_none());
+  }
+  #[test]
+  fn 自动流程只接受发行构建的签名源() {
+    let brand = json!({"updateEndpoint":"https://127.0.0.1/latest.json"});
+    assert!(automatic_source(true, true, "key", &brand));
+    assert!(!automatic_source(false, true, "key", &brand));
+    assert!(!automatic_source(true, false, "key", &brand));
+    assert!(!automatic_source(true, true, "", &brand));
+    assert!(!automatic_source(true, true, "key", &json!({})));
+    assert!(!automatic_source(true, true, "key", &json!({"updateEndpoint":"http://127.0.0.1/latest.json"})));
+  }
+  #[test]
+  fn 自动下载只在开关开启且签名候选可用时触发() {
+    for phase in ["idle", "checking", "current", "available", "downloading", "ready", "installing", "failed"] {
+      for route in ["signed", "package"] {
+        let state = json!({"phase":phase,"route":route});
+        assert_eq!(automatic_download(true, &state), phase == "available" && route == "signed");
+        assert!(!automatic_download(false, &state));
+        assert_eq!(staged(&state), phase == "ready" && route == "signed");
+      }
+    }
+    assert!(OnlineUpdate::default().automatic.load(Ordering::SeqCst));
+  }
   #[test]
   fn 重复检查保护两条路线的下载和暂存() {
     for route in ["signed", "package"] {

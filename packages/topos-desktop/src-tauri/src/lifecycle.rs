@@ -84,7 +84,8 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
   if value.pointer("/result/authorized").and_then(Value::as_bool) != Some(true) {
     return Err("退出检查已失效，请重新检查。".into());
   }
-  if restart {
+  let update = update || super::online_update::install_on_exit(app);
+  if restart || update {
     if let Some(state) = app.try_state::<super::Daemon>() {
       if !state.quit.begin() { return Err("另一退出操作正在进行。".into()); }
     }
@@ -101,7 +102,7 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
         super::reopen_in_place(app);
       })?;
     }
-    app.restart();
+    if restart { app.restart(); } else { app.exit(0); }
   } else {
     super::begin_verified_quit(app);
     let _ = tokio::time::timeout(std::time::Duration::from_secs(30), socket.next()).await;
