@@ -33,3 +33,17 @@ it('打开输入框模型菜单只接受空载荷，不让界面指定或改写�
   });
   expect(parseSurfacePlatformRequest('composer.openModelMenu', { modelId: 'other' })).toBeNull();
 });
+
+it('暂停发送只接受一个布尔开关，不能借它写草稿或指定别的插件', () => {
+  expect(parseSurfacePlatformRequest('composer.holdSend', { held: true })).toEqual({
+    capability: 'composer.holdSend',
+    input: { held: true },
+  });
+  expect(parseSurfacePlatformRequest('composer.holdSend', { held: false })).toEqual({
+    capability: 'composer.holdSend',
+    input: { held: false },
+  });
+  for (const input of [{}, { held: 'yes' }, { held: true, pluginId: 'other' }]) {
+    expect(parseSurfacePlatformRequest('composer.holdSend', input)).toBeNull();
+  }
+});

@@ -140,14 +140,29 @@ describe('认领路由', () => {
     await expect(inputs.claim(contextOf('普通的一句'))).resolves.toEqual({ kind: 'unclaimed' });
   });
 
-  it('@ 了不存在的执行者：当场报错，不当成没认领', async () => {
+  it('正文中间的 @ 与文件引用不算派发地址：不认领，交回平台', async () => {
     const { inputs } = await setup();
-    await expect(inputs.claim(contextOf('@agent{missing} 执行'))).rejects.toThrow();
-    await expect(inputs.claim(contextOf('@agent{a} 一 @agent{b} 二'))).rejects.toThrow();
+    await expect(inputs.claim(contextOf('请看 @agent{codex} 的说明'))).resolves.toEqual({
+      kind: 'unclaimed',
+    });
+    await expect(inputs.claim(contextOf('@file{a.md|a.md} 总结'))).resolves.toEqual({
+      kind: 'unclaimed',
+    });
   });
 
-  it('会话忙时 @ 一句先交平台排队，私有状态带着解析好的目录；放行时直接认领', async () => {
-    const { inputs, docs, fixture } = await setup();
+  /*
+   * P1-g：@ 派发入口已删。升级前留下的带首部地址的草稿、以及升级前排进平台队列的那一句，
+   * 一律拒收（沿用既有「提交已取消」那句），不派发、不排队，也不交回平台去落主模型。
+   */
+  it.each([
+    ['新提交（会话空闲）', { phase: 'idle' as const }],
+    ['新提交（会话忙）', { phase: 'running' as const }],
+    ['升级前的排队项放行', { fromQueue: true }],
+  ])('升级前的 @ 首部地址——%s：拒收，不派发、不排队、不写日志', async (_name, overrides) => {
+    const submitConversation = vi.fn();
+    const { inputs, docs, fixture } = await setup({
+      submitConversation,
+    } as unknown as Partial<ExternalHostFacade>);
     await upsertExternalProfile(docs, {
       id: 'codex',
       name: 'Codex',
@@ -155,48 +170,10 @@ describe('认领路由', () => {
       command: 'codex',
       enabled: true,
     });
-    const queued = await inputs.claim(contextOf('@agent{codex} 稍后', { phase: 'running' }));
-    expect(queued).toMatchObject({ kind: 'queued', state: { project: expect.any(String) } });
-    expect(JSON.stringify(queued)).toContain('snapshot');
-    const resumed = await inputs.claim(
-      contextOf('@agent{codex} 稍后', {
-        phase: 'idle',
-        fromQueue: true,
-        input: {
-          id: 'i1',
-          text: '@agent{codex} 稍后',
-          at: 1,
-          preapproved: false,
-          state: (queued as { state: Record<string, unknown> }).state,
-        },
-      }),
-    );
-    expect(resumed.kind).toBe('claimed');
-    void fixture;
-  });
-
-  it('附注里的目录不是绝对路径时拒绝', async () => {
-    const { inputs, docs } = await setup();
-    await upsertExternalProfile(docs, {
-      id: 'codex',
-      name: 'Codex',
-      provider: 'codex',
-      command: 'codex',
-      enabled: true,
-    });
-    await expect(
-      inputs.claim(
-        contextOf('@agent{codex} 执行', {
-          input: {
-            id: 'i1',
-            text: '@agent{codex} 执行',
-            at: 1,
-            preapproved: false,
-            annotation: { project: 'relative/dir' },
-          },
-        }),
-      ),
-    ).rejects.toThrow();
+    const context = contextOf('@agent{codex|Codex} 稍后', overrides);
+    await expect(inputs.claim(context)).rejects.toThrow();
+    expect(submitConversation).not.toHaveBeenCalled();
+    expect(await fixture.owner.log.records()).toEqual([]);
   });
 });
 

@@ -79,6 +79,12 @@ describe('外部 Agent 插件清单', () => {
     expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
   });
 
+  it('@ 派发入口已删（D01）：清单不再登记任何 @ 候选来源', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const parsed = parseToposPluginManifest(text);
+    expect(parsed.declares.mentionSources ?? []).toEqual([]);
+  });
+
   it('声明两款整会话执行引擎：显示名、品牌图标、列模型方法与档位上限与插件内的引擎表一致', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     // 走平台的清单解析：brandIcon 必须命中 brandIcons，models 必须已登记在 controls。

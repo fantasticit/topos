@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createConversationSubmitter, parseAgentAddress } from '@/conversation.js';
+import { createConversationSubmitter, hasLegacyAgentAddress } from '@/conversation.js';
 import { createExternalManager } from '@/task-manager.js';
 import type { AgentProfile } from '@/ports.js';
 import { managerFixture, promptBody } from '@test/manager-fixture.js';
@@ -91,14 +91,11 @@ it('同一对话切换 Agent 后，分别持有任务并可继续原 Provider �
   await manager.dispose();
 });
 
-it('显式执行者地址保留正文边界，拒绝多对象且不把普通 @ 文本当作启动命令', () => {
-  expect(parseAgentAddress('@agent{codex} 检查参数')).toEqual({ agent: 'codex', text: '检查参数' });
-  expect(parseAgentAddress('@agent{claude|Claude Code}\n继续检查')).toEqual({
-    agent: 'claude',
-    text: '继续检查',
-  });
-  expect(parseAgentAddress('普通文本 @agent{codex}')).toBeUndefined();
-  expect(parseAgentAddress('联系 ***@***')).toBeUndefined();
-  expect(() => parseAgentAddress('@agent{codex} @agent{claude} 检查')).toThrow();
-  expect(() => parseAgentAddress('@agent{codex}')).toThrow();
+it('升级前的句首执行者地址只按句首形状识别，不把正文里的 @ 或邮箱当成地址', () => {
+  expect(hasLegacyAgentAddress('@agent{codex} 检查参数')).toBe(true);
+  expect(hasLegacyAgentAddress('  @agent{claude|Claude Code}\n继续检查')).toBe(true);
+  expect(hasLegacyAgentAddress('@agent{codex}')).toBe(true);
+  expect(hasLegacyAgentAddress('普通文本 @agent{codex}')).toBe(false);
+  expect(hasLegacyAgentAddress('联系 ***@***')).toBe(false);
+  expect(hasLegacyAgentAddress('@file{a.md|a.md} 检查')).toBe(false);
 });

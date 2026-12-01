@@ -1,12 +1,12 @@
 /**
  * 固定执行的会话里，工具条上的执行目录（composer-addon 槽、`popover`、`held`，design §23.15 S-APP-12）：
  * 触发钮上是目录的末端名（经 `caption` 交给平台），浮层里是完整路径。目录在绑定时定下，这里只读。
+ * 模型优先持有的会话（P1-c §7 / S13）不画这一块：平台 `held` 判据已排除 `engineHeld`。
  */
 import { useEffect } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
-import { pathTail } from '../composer/external-grant.js';
-import { shortWorkdirOf } from '../model/binding-identity.js';
+import { pathTail, shortWorkdirOf } from '../model/binding-identity.js';
 import { useBoundIdentity } from '../shared/binding.js';
 import { reportHeight } from '../shared/platform.js';
 import styles from '../shared/identity.module.css';

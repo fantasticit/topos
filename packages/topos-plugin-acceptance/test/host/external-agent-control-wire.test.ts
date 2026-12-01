@@ -39,8 +39,12 @@ const METHODS = [
   'external-agent.continuation-pause',
   'external-agent.monitor',
   'external-agent.check',
+  // `@` 派发已删（D01），但同伴插件仍经 peers 用它挑执行者，方法保留。
   'external-agent.mentions.list',
   'external-agent.readiness',
+  // P1-e：两款整会话引擎的列模型方法（清单 `sessionEngines[].models`）。
+  'external-agent.engines.codex.models',
+  'external-agent.engines.claude.models',
 ] as const;
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';

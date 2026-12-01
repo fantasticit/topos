@@ -29,8 +29,10 @@ const UNAVAILABLE: Readonly<Record<string, string>> = {
 };
 
 /**
- * `@` 候选（design §23.15 v2 修订·偏差 2，作为收件人登记）：已启用的本机运行时档案。条目只交名字、
- * 产品种子与一句状态，平台不认识它们是谁；明确不可用的写在说明里。
+ * 已启用的本机运行时档案列表：条目只交名字、产品种子与一句状态，明确不可用的写在说明里。
+ *
+ * 它曾是输入框 `@` 的候选来源；`@` 派发入口已删（D01），清单不再把它登记为候选来源，但同伴
+ * 插件仍经 `peers` 调它挑选执行者（例如代码托管连接器的修复任务），所以方法保留、名字不改。
  */
 async function mentionCandidates(docs: Parameters<typeof readExternalConfig>[0]) {
   const config = await readExternalConfig(docs);

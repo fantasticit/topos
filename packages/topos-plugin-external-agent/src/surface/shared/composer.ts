@@ -1,30 +1,31 @@
 /**
  * 输入框扩展那几块共用的取数（design §23.15 v2 修订·偏差 2）：平台只回这一句交给不交给本插件、
- * 以及**本插件自己**的那位收件人；附注只写得了本插件那一份。
+ * 此刻有没有可打开的模型菜单，以及选中的是不是**本插件自己**的引擎行。
  */
 import { useEffect, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 export interface ComposerDraft {
   readonly addressed: boolean;
-  readonly recipient: { readonly id: string; readonly label: string } | null;
   /** 输入框此刻有没有可打开的模型菜单（旧宿主不回这一格即当没有）。 */
   readonly modelMenu: boolean;
+  /** 选中的本插件引擎行（模型优先持有的会话里即绑定的那一行）；不是本插件的即 `null`。 */
+  readonly engine: { readonly engineId: string; readonly ref: string } | null;
 }
 
-const NOBODY: ComposerDraft = { addressed: false, recipient: null, modelMenu: false };
-/** 输入框里换收件人是用户手上的动作，这一档足够跟手，又不至于每帧问一次。 */
+const NOBODY: ComposerDraft = { addressed: false, modelMenu: false, engine: null };
+/** 输入框里换模型是用户手上的动作，这一档足够跟手，又不至于每帧问一次。 */
 const DRAFT_INTERVAL_MS = 250;
 
 export function draftOf(value: unknown): ComposerDraft {
-  const row = value as { addressed?: unknown; recipient?: unknown; modelMenu?: unknown } | null;
-  const recipient = row?.recipient as { id?: unknown; label?: unknown } | null | undefined;
+  const row = value as { addressed?: unknown; modelMenu?: unknown; engine?: unknown } | null;
+  const engine = row?.engine as { engineId?: unknown; ref?: unknown } | null | undefined;
   return {
     addressed: row?.addressed === true,
     modelMenu: row?.modelMenu === true,
-    recipient:
-      typeof recipient?.id === 'string' && typeof recipient.label === 'string'
-        ? { id: recipient.id, label: recipient.label }
+    engine:
+      typeof engine?.engineId === 'string' && typeof engine.ref === 'string'
+        ? { engineId: engine.engineId, ref: engine.ref }
         : null,
   };
 }
@@ -56,8 +57,7 @@ export function useComposerDraft(client: Pick<PluginSurfaceClient, 'call'>): Com
   return draft;
 }
 
-/** 把执行目录写成本插件的提交附注：空串即沿用当前工作区目录，不写。 */
-export function annotateProject(client: Pick<PluginSurfaceClient, 'call'>, project: string): void {
-  const value = project.trim() === '' ? null : { project };
-  void client.call('composer.annotate', { value }).catch(() => undefined);
+/** 请平台暂停 / 恢复发送（草稿保留）；旧宿主不认这一项即当没说。 */
+export function holdSend(client: Pick<PluginSurfaceClient, 'call'>, held: boolean): void {
+  void client.call('composer.holdSend', { held }).catch(() => undefined);
 }

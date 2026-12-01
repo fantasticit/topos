@@ -11,8 +11,6 @@ export interface PluginCatalogMentionSource {
   readonly mentionKind?: string | undefined;
   readonly placement?: 'leading' | undefined;
   readonly imageRead?: string | undefined;
-  /** `recipient`：选中即作为这一句的收件人放到草稿开头；缺省在光标处插一条提及。 */
-  readonly insert?: 'recipient' | undefined;
 }
 
 function textOf(value: unknown): string | undefined {
@@ -30,7 +28,6 @@ function decorationOf(row: Record<string, unknown>, controls: readonly string[])
   return {
     ...(row.placement === 'leading' ? { placement: 'leading' as const } : {}),
     ...(imageRead === undefined ? {} : { imageRead }),
-    ...(row.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
   };
 }
 
@@ -56,10 +53,7 @@ function sourceOf(value: unknown, controls: readonly string[]): PluginCatalogMen
   }
   if (
     row.trigger === 'slash' &&
-    (mentionKind === undefined ||
-      !/^[a-z][a-z0-9-]*$/u.test(mentionKind) ||
-      row.hint !== undefined ||
-      row.insert !== undefined)
+    (mentionKind === undefined || !/^[a-z][a-z0-9-]*$/u.test(mentionKind) || row.hint !== undefined)
   ) {
     return null;
   }

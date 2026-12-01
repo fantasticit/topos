@@ -4,6 +4,7 @@ import type { AgentAvailability, AgentAvailabilityState } from './check.js';
 import { record } from './providers/shared.js';
 import { failureCauseOf } from './failure-cause.js';
 import { continuationPolicyOf, type ContinuationPolicy } from './continuation-policy.js';
+import { checkableProfiles, engineOfProfileId } from './engine/engines.js';
 
 export const EXTERNAL_AGENT_NAMESPACE = 'topos.external-agent';
 export interface ExternalAgentConfig {
@@ -109,12 +110,13 @@ export function updateIncrementalContext(docs: DocStore, enabled: unknown) {
  *
  * 顺带丢掉两类无主记录：**指向已删档案的**（那个档案的结论已经没有对象了），以及
  * **同一档案的重复条目**（保留先出现的那条，避免"到底哪条作数"这种说不清的状态）。
+ * 各款引擎的合成档案（按引擎取的结论，P1-f）始终算有主。
  */
 function checksOf(raw: unknown, profiles: readonly AgentProfile[]): readonly AgentAvailability[] {
   if (!Array.isArray(raw)) {
     return [];
   }
-  const known = new Set(profiles.map((profile) => profile.id));
+  const known = new Set(checkableProfiles(profiles).map((profile) => profile.id));
   const kept = new Map<string, AgentAvailability>();
   for (const entry of raw) {
     const check = checkOf(entry);
@@ -248,6 +250,11 @@ export async function upsertExternalProfile(
 }
 
 function executionChanged(profiles: readonly AgentProfile[], profile: AgentProfile): boolean {
+  // 引擎的合成档案不在配置里：程序与提供方对得上就是同一款程序，模型不影响检查结论。
+  const engine = engineOfProfileId(profile.id);
+  if (engine !== undefined) {
+    return profile.command !== engine.command || profile.provider !== engine.provider;
+  }
   const previous = profiles.find((item) => item.id === profile.id);
   return (
     previous === undefined ||

@@ -8,7 +8,7 @@
  * @agent{claude|Claude Code}  @skill{lark-slides-pro} 做个上海城市历史和旅游的 ppt
  * ```
  *
- * `parseAgentAddress` 只剥掉 `@agent{...}`，**剩下的原样交了出去**——外部 Agent 收到
+ * 当年的 `@` 地址解析（P1-g 已随入口删除）只剥掉 `@agent{...}`，**剩下的原样交了出去**——外部 Agent 收到
  * 一串它不认识的内部文法，按自己的规矩去 `<cwd>/.claude/skills/` 里找，那里当然没有：
  * 本仓的技能装在 `~/.topos/skills/` 等三层目录里。
  *

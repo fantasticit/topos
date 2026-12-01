@@ -311,11 +311,6 @@ export interface PluginMentionSourceDeclaration {
   readonly placement?: 'leading' | undefined;
   /** 候选图像的按需读取方法，必须属于本插件已声明的 control。 */
   readonly imageRead?: string | undefined;
-  /**
-   * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
-   * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
-   */
-  readonly insert?: 'recipient' | undefined;
 }
 
 /**

@@ -86,7 +86,7 @@ it('没有可选模型时不登记打开入口', () => {
 it('草稿答复说出此刻有没有可打开的模型菜单', () => {
   const address: ComposerAddress = {
     annotate: () => undefined,
-    recipient: { id: 'r', label: '收件人甲', owner: '示例插件甲' },
+    engine: { owner: '示例插件甲', engineId: '示例引擎甲', ref: 'r' },
     modelMenuAvailable: () => true,
   };
   expect(draftAnswerOf(address, '示例插件甲')).toMatchObject({ modelMenu: true });

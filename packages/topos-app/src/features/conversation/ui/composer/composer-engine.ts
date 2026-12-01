@@ -77,30 +77,26 @@ export function composerEngineOf(
   };
 }
 
+/** 有归属而不是模型优先绑定（召唤 / 同伴固定执行）的会话收起主模型那几样控件。 */
 export function nativeControlsCollapsed(input: {
-  readonly recipient?: unknown;
   readonly holder?: string | undefined;
   readonly engineHeld?: boolean | undefined;
 }): boolean {
-  return input.recipient !== undefined || (input.holder !== undefined && input.engineHeld !== true);
+  return input.holder !== undefined && input.engineHeld !== true;
 }
 
 /**
  * 输入框的两项判据一处算：`addressed`（这一句交给插件，不要求主模型）与 `collapsed`
  * （主模型那几样控件收不收起）。
  */
-export function composerRouting(
-  recipient: unknown,
-  address: {
-    readonly holder?: string | undefined;
-    readonly engine?: ComposerEngineFact | undefined;
-    readonly engineHeld?: boolean | undefined;
-  },
-) {
+export function composerRouting(address: {
+  readonly holder?: string | undefined;
+  readonly engine?: ComposerEngineFact | undefined;
+  readonly engineHeld?: boolean | undefined;
+}) {
   return {
-    addressed:
-      recipient !== undefined || address.holder !== undefined || address.engine !== undefined,
-    collapsed: nativeControlsCollapsed({ recipient, ...address }),
+    addressed: address.holder !== undefined || address.engine !== undefined,
+    collapsed: nativeControlsCollapsed(address),
   };
 }
 

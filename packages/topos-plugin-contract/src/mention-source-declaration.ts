@@ -11,7 +11,6 @@ const DECLARATION_KEYS = [
   'title',
   'hint',
   'list',
-  'insert',
   'trigger',
   'mentionKind',
   'placement',
@@ -43,7 +42,7 @@ function slashFieldsOf(raw: Record<string, unknown>, name: string) {
   if (typeof raw.mentionKind !== 'string' || !/^[a-z][a-z0-9-]*$/u.test(raw.mentionKind)) {
     return fail(`${name}.mentionKind 必须是合法的引用种类。`);
   }
-  if (raw.hint !== undefined || raw.insert !== undefined) {
+  if (raw.hint !== undefined) {
     return fail(`${name} 的 slash 来源不能设置 @ 专用字段。`);
   }
   if (raw.placement !== undefined && raw.placement !== 'leading') {
@@ -78,9 +77,6 @@ function declarationOf(
   if (typeof raw.list !== 'string' || !controls.includes(raw.list)) {
     return fail(`${name}.list 必须是本插件 declares.controls 中声明过的方法名。`);
   }
-  if (raw.insert !== undefined && raw.insert !== 'recipient') {
-    return fail(`${name}.insert 只认 recipient。`);
-  }
   if (
     raw.imageRead !== undefined &&
     (typeof raw.imageRead !== 'string' || !controls.includes(raw.imageRead))
@@ -96,7 +92,6 @@ function declarationOf(
     list: raw.list,
     ...slashFieldsOf(raw, name),
     ...(typeof raw.imageRead === 'string' ? { imageRead: raw.imageRead } : {}),
-    ...(raw.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
   });
 }
 

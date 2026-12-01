@@ -3,24 +3,13 @@ import type { AgentProfile } from './ports.js';
 import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask } from './task-types.js';
 import { sessionCacheKey, workspacePrefix, scopeKey } from './scope.js';
-import { requiredText } from './config.js';
 
-export interface AgentAddress {
-  readonly agent: string;
-  readonly text: string;
-}
-
-/** 只识别输入框显式插入的首部地址，不扫描正文、文件引用或邮箱。 */
-export function parseAgentAddress(text: string): AgentAddress | undefined {
-  const matched = /^\s*@agent\{([^{}|]+)(?:\|[^{}]*)?\}\s*/u.exec(text);
-  if (matched === null) {
-    return undefined;
-  }
-  const body = text.slice(matched[0].length).trim();
-  if (/@agent\{/u.test(body)) {
-    throw new Error('每条消息只能指定一个执行者，请分别发送。');
-  }
-  return { agent: matched[1]!, text: requiredText(body, '任务内容') };
+/**
+ * 升级前 `@` 派发留下的句首执行者地址（输入框当年插入的 `@agent{…}`）。`@` 派发入口已删（D01），
+ * 这一形状只用来拦下升级前的草稿与排队项，不再解析执行者；不扫描正文、文件引用或邮箱。
+ */
+export function hasLegacyAgentAddress(text: string): boolean {
+  return /^\s*@agent\{[^{}|]+(?:\|[^{}]*)?\}/u.test(text);
 }
 
 export interface ConversationCommand {

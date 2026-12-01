@@ -6,10 +6,12 @@ import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalTasks, sessionOf } from '../../fixtures/external-owner.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
+import { engineSubmit } from '../../fixtures/external-engine-submit.js';
 import { disposeTestHost, tempHome } from '@host-test/support.js';
 import type { AgentEnvelope } from '@/types.js';
 
-it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入所属对话', async () => {
+// P1-g：`@` 派发入口已删，用户直发外部 Agent 只剩模型优先引擎这一条路。
+it('引擎会话把轮次桥接交给外部进程，发布的消息只进入所属对话', async () => {
   const home = await tempHome();
   const base = mixedSupervisor(createNodeProcessSupervisor());
   let published = false;
@@ -63,7 +65,7 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
     host.selectWorkspace('workspace');
     await host.createSession('owner', 'workspace');
     host.attach(listener, 'owner');
-    await host.submit('owner', '@agent{codex} 发布结论', 'read-only');
+    await engineSubmit(host, 'owner', '发布结论');
     await pollExternal(() => published).toBe(true);
     await pollExternal(async () => (await externalTasks(host, 'owner'))[0]?.status).toBe(
       'completed',

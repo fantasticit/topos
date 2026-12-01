@@ -101,6 +101,8 @@ describe('declares.mentionSources', () => {
     ['提示超过 12 字', [{ ...SOURCE, hint: '一'.repeat(13) }]],
     ['提示为空', [{ ...SOURCE, hint: '' }]],
     ['未知字段', [{ ...SOURCE, read: 'candidates.list' }]],
+    // 收件人型 @ 已随 @ 派发入口删除（meyli-session-engines D01）：不再是可登记的字段。
+    ['收件人型落点', [{ ...SOURCE, insert: 'recipient' }]],
     ['标识重复', [SOURCE, SOURCE]],
     ['不是数组', SOURCE],
   ])('%s 整份清单拒收', (_label, mentionSources) => {

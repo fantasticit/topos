@@ -16,7 +16,11 @@ import {
   listEngineModels,
   type EngineModelRow,
 } from '../engine/engine-models.js';
-import { EXTERNAL_ENGINE_MODEL_METHODS, EXTERNAL_ENGINES } from '../engine/engines.js';
+import {
+  checkableProfiles,
+  EXTERNAL_ENGINE_MODEL_METHODS,
+  EXTERNAL_ENGINES,
+} from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 
 export const EXTERNAL_PROFILE_CHECK_SERVICE = 'external-agent.profile-check';
@@ -241,7 +245,9 @@ function checkProfile(
   const sequence = (instance.sequences.get(profileId) ?? 0) + 1;
   instance.sequences.set(profileId, sequence);
   return createExternalProfileQueries({
-    profiles: async () => (await readExternalConfig(instance.context.runtime.docs)).profiles,
+    // 用户档案之外，每款引擎的合成档案也可检查：恢复行按引擎取结论（P1-f）。
+    profiles: async () =>
+      checkableProfiles((await readExternalConfig(instance.context.runtime.docs)).profiles),
     supervisor,
     environment: environmentOf(instance.context.environment),
     cwd: instance.context.home,

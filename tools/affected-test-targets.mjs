@@ -58,10 +58,9 @@ export const TARGETED_TEST_ENTRIES = [
     ['test/package/module-boundaries.test.ts'],
   ],
   [
-    'packages/topos-app/src/features/conversation/ui/composer/editor-recipient.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/editor-document.ts',
     ['test/package/module-boundaries.test.ts'],
   ],
-  ['packages/topos-app/src/shared/lib/recipient.ts', ['test/package/module-boundaries.test.ts']],
   [
     'packages/topos-app/vite.external-preview.config.ts',
     ['test/package/module-boundaries.test.ts'],

@@ -1,5 +1,6 @@
 /**
- * P0-A 浏览器夹具：真实 `ExternalGrantRow` → `GrantRecoveryRow`，按查询参数给出一种恢复态。
+ * P0-A 浏览器夹具：真实 `GrantRecoveryRow`，按查询参数给出一种恢复态（P1-g 起收件人授权行已删，
+ * 恢复行由引擎选择触发，渲染的是同一个组件）。
  * 只喂脱敏样本，不连宿主；动作点击只记一次，用来核对键盘可达与不溢出。
  */
 import 'antd/dist/reset.css';
@@ -8,7 +9,7 @@ import '@topos/ui/shared/theme/button-geometry.css';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
-import { ExternalGrantRow } from '@/surface/composer/ExternalGrantRow.js';
+import { GrantRecoveryRow } from '@/surface/composer/GrantRecoveryRow.js';
 import type { GrantRecovery } from '@/surface/entries/use-grant-recovery.js';
 import { recoveryOf } from '@/surface/model/recovery.js';
 import type { Availability } from '@/surface/model/types.js';
@@ -43,18 +44,7 @@ createRoot(document.getElementById('root')!).render(
     <main data-p0a-page>
       <div data-p0a-card>
         <textarea aria-label="输入任务描述" rows={2} />
-        <ExternalGrantRow
-          label={engine}
-          recovery={recovery}
-          recipients={{
-            status: 'ready',
-            options: [],
-            project: '',
-            onProjectChange: () => undefined,
-            onOpen: () => undefined,
-            onConfigure: () => undefined,
-          }}
-        />
+        <GrantRecoveryRow recovery={recovery} onConfigure={() => undefined} />
       </div>
     </main>
   </ConfigProvider>,
