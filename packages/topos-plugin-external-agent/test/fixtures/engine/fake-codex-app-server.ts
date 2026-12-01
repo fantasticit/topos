@@ -85,6 +85,7 @@ function processShell(
   launch: ProcessLaunch,
   index: number,
   receive: (process: Internal, message: ClientMessage) => void,
+  replied?: (process: Internal) => void,
 ): { process: Internal; handle: DuplexProcess } {
   let resolve!: (exit: ProcessExit) => void;
   const exited = new Promise<ProcessExit>((done) => {
@@ -131,6 +132,8 @@ function processShell(
         (message.method === undefined ? process.replies : process.requests).push(message);
         if (message.method !== undefined) {
           receive(process, message);
+        } else {
+          replied?.(process);
         }
         end = buffer.indexOf('\n');
       }
@@ -257,6 +260,8 @@ export function replayAppServer(lines: readonly RecordedLine[]): FakeAppServer {
         throw new Error('录制里没有更多进程');
       }
       const cursor = { at: 0 };
+      /** 已为哪一行服务端请求让过一个 tick。 */
+      let paced = -1;
       /** 录制请求 id → 客户端请求 id。 */
       const matched = new Map<unknown, string | number>();
       const advance = (process: Internal): void => {
@@ -267,6 +272,14 @@ export function replayAppServer(lines: readonly RecordedLine[]): FakeAppServer {
             cursor.at += 1;
             process.exit(0);
             return;
+          }
+          if (row.event === 'send' && data.method === undefined && data.id !== undefined) {
+            // 录制里客户端对服务端请求的答复：等客户端也答了同一个 id 才往下推（服务端请求的 id 原样转发）。
+            if (!process.replies.some((reply) => reply.id === data.id)) {
+              return;
+            }
+            cursor.at += 1;
+            continue;
           }
           if (row.event !== 'receive') {
             cursor.at += 1;
@@ -281,12 +294,19 @@ export function replayAppServer(lines: readonly RecordedLine[]): FakeAppServer {
             line(launch, { ...data, id: client });
             continue;
           }
+          if (data.id !== undefined && typeof data.method === 'string' && paced !== cursor.at) {
+            // 服务端请求：真实录制里它与前一条应答隔着数秒，先让客户端处理完已到的应答（一个事件循环
+            // tick，刻意制造交错，不是等待断言），再推送。
+            paced = cursor.at;
+            setTimeout(() => advance(process), 0);
+            return;
+          }
           cursor.at += 1;
           line(launch, data);
         }
       };
       const sends = segment.filter((row) => row.event === 'send');
-      const { process, handle } = processShell(launch, processes.length, (self, message) => {
+      const match = (self: Internal, message: ClientMessage): void => {
         if (message.id === undefined || message.method === undefined) {
           return;
         }
@@ -303,7 +323,10 @@ export function replayAppServer(lines: readonly RecordedLine[]): FakeAppServer {
           matched.set((recorded.data as ClientMessage).id, message.id);
         }
         queueMicrotask(() => advance(self));
-      });
+      };
+      const { process, handle } = processShell(launch, processes.length, match, (self) =>
+        queueMicrotask(() => advance(self)),
+      );
       processes.push(process);
       queueMicrotask(() => advance(process));
       return handle;

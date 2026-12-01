@@ -26,18 +26,10 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import type { PluginPermissionAnswer } from '@topos/plugin-node-api';
 
 import type { ProviderPermissionPort, ProviderPermissionRequest, ProviderTurn } from '../ports.js';
+import { APPROVED_PERMISSION_TITLES as APPROVED_TITLES } from './permission-titles.js';
 
 type Category = ProviderPermissionRequest['category'];
 type Violation = ProviderPermissionRequest['violation'];
-
-/** 卡片标题由平台按类别取；`toolName` 进审计与历史请求行，所以用同一句已批准的标题。 */
-const APPROVED_TITLES: Readonly<Record<Category, string>> = {
-  command: '执行命令',
-  'file-write': '写入文件',
-  network: '访问网络',
-  tool: '调用工具',
-  'command-input': '向运行中的命令发送输入',
-};
 
 const COMMAND_TOOLS: ReadonlySet<string> = new Set(['Bash', 'PowerShell']);
 const FILE_WRITE_TOOLS: ReadonlySet<string> = new Set(['Write', 'Edit', 'NotebookEdit']);
