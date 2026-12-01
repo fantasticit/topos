@@ -7,6 +7,7 @@ import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './ta
 import type { TaskRepository } from './task-repository.js';
 import { settleInstruction } from './task-work.js';
 import { errorText } from './providers/shared.js';
+import { denialCause, processDenialOf } from './failure-cause.js';
 import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { createTaskObservation } from './task-observation.js';
@@ -100,7 +101,7 @@ export async function executeInstruction(
       );
     });
   } catch (error) {
-    result = { status: signal.aborted ? 'cancelled' : 'failed', error: errorText(error) };
+    result = thrownResult(error, signal.aborted);
   } finally {
     await observe.dispose();
   }
@@ -120,6 +121,36 @@ export async function executeInstruction(
     outputLength,
     promotion(),
   );
+}
+
+/** 结算前清掉上一轮的执行身份与失败事实；本轮的失败另由 {@link failureFields} 写回。 */
+function withoutAttempt(task: ExternalTask): ExternalTask {
+  const rest = { ...task };
+  delete rest.current;
+  delete rest.workAttempt;
+  delete rest.error;
+  delete rest.failureCause;
+  return rest;
+}
+
+/** 本轮的失败原因与结构化类别；成功或取消不留类别。 */
+function failureFields(result: ProviderResult): Pick<ExternalTask, 'error' | 'failureCause'> {
+  return {
+    ...(result.error === undefined ? {} : { error: result.error }),
+    ...(result.status === 'failed' && result.cause !== undefined
+      ? { failureCause: result.cause }
+      : {}),
+  };
+}
+
+/** 执行抛错的结果：平台拒绝启动的类别读 `error.code`，界面据此选恢复动作。 */
+function thrownResult(error: unknown, aborted: boolean): ProviderResult {
+  const denial = processDenialOf(error);
+  return {
+    status: aborted ? 'cancelled' : 'failed',
+    error: errorText(error),
+    ...(denial === undefined ? {} : { cause: denialCause(denial) }),
+  };
 }
 
 async function executionAttempt(
@@ -273,10 +304,7 @@ async function finish(
   delivered();
   await settleExecutedWork(options, task, instruction, attempt, result, blob.locator);
   const current = await repository.mutate(task.id, async (latest) => {
-    const rest = { ...latest };
-    delete rest.current;
-    delete rest.workAttempt;
-    delete rest.error;
+    const rest = withoutAttempt(latest);
     return repository.save(
       {
         ...rest,
@@ -306,7 +334,7 @@ async function finish(
                 turn.id === instruction.id && deliveryReceipt(turn, result).status === 'uncertain',
             )) ??
           false,
-        ...(result.error === undefined ? {} : { error: result.error }),
+        ...failureFields(result),
         ...(result.sessionId === undefined ? {} : { providerSessionId: result.sessionId }),
         updatedAt: Date.now(),
         revision: latest.revision + 1,

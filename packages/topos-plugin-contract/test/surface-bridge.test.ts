@@ -43,6 +43,7 @@ describe('插件界面平台能力契约', () => {
       'composer.captureInput',
       'composer.applyInput',
       'composer.annotate',
+      'composer.openModelMenu',
       'catalog.read',
       'preference.read',
       'preference.write',

@@ -46,7 +46,7 @@ export function createExternalAgentPort(
     ...(platformCall === undefined
       ? {}
       : {
-          authorize: (profile: ExternalProfile, purpose: 'check' | 'run') =>
+          authorize: (profile: ExternalProfile, purpose: 'check' | 'run' | 'both') =>
             authorizeProgram(platformCall, profile, purpose),
         }),
     async binding(sessionId) {
@@ -100,15 +100,19 @@ export function createExternalAgentPort(
 async function authorizeProgram(
   platformCall: NonNullable<SurfaceControlClient['call']>,
   profile: ExternalProfile,
-  purpose: 'check' | 'run',
+  purpose: 'check' | 'run' | 'both',
 ): Promise<boolean> {
-  const requestsFor = (command: string) =>
-    purpose === 'check'
-      ? [{ requestId: 'external-profile-check', executableId: profile.provider, command }]
+  const requestsFor = (command: string) => [
+    ...(purpose === 'run'
+      ? []
+      : [{ requestId: 'external-profile-check', executableId: profile.provider, command }]),
+    ...(purpose === 'check'
+      ? []
       : [
           { requestId: 'external-task-runtime', executableId: profile.provider, command },
           { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
-        ];
+        ]),
+  ];
   let result: { authorized?: boolean };
   try {
     result = (await platformCall('process-grants.authorize', {

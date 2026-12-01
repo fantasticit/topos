@@ -332,3 +332,44 @@ it('多项程序中后一项变化时，前一项也不签发', async () => {
   ).toBeUndefined();
   await host.dispose();
 });
+
+it('按命令名找不到程序时给出独立稳定码，请求本身不合法时仍是请求无效', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'topos-program-missing-'));
+  const host = new ToposHost({
+    home: await tempHome(),
+    userId: 'local',
+    homedir: directory,
+    env: { HOME: directory, PATH: '/nonexistent' },
+  });
+  installPluginCatalog(host, [catalog()]);
+  installHostProcessPolicy(host, {
+    deployment: {
+      version: 1,
+      executables: [
+        {
+          plugin: { id: 'fixture.process', packageDigest: digest },
+          requestId: 'check',
+          executableId: 'worker',
+          source: 'system',
+          permissions,
+        },
+      ],
+    },
+    backend: {
+      launch: async () => {
+        throw new Error('不应启动进程');
+      },
+    },
+  });
+  await expect(
+    previewProcessGrants(host, 'fixture.process', [
+      { requestId: 'check', executableId: 'worker', command: 'worker' },
+    ]),
+  ).rejects.toMatchObject({ code: 'PROCESS_EXECUTABLE_NOT_FOUND' });
+  await expect(
+    previewProcessGrants(host, 'fixture.process', [
+      { requestId: 'check', executableId: 'worker', command: 'not-declared' },
+    ]),
+  ).rejects.toMatchObject({ code: 'PROCESS_GRANT_INVALID' });
+  await host.dispose();
+});

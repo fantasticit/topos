@@ -59,7 +59,12 @@ export type ProviderEvent =
       readonly done?: boolean;
     }
   | { readonly kind: 'observation'; readonly data: unknown }
-  | { readonly kind: 'error'; readonly message: string }
+  /** `cause` 是程序自己报出的类别（例如登录失效）；说不准即缺席，不从文案里猜。 */
+  | {
+      readonly kind: 'error';
+      readonly message: string;
+      readonly cause?: import('./failure-cause.js').FailureCause;
+    }
   | { readonly kind: 'terminal'; readonly status: 'completed' | 'failed' | 'cancelled' };
 
 export interface ProviderTurn {
@@ -94,6 +99,8 @@ export interface ProviderResult {
   readonly status: 'completed' | 'failed' | 'cancelled';
   readonly sessionId?: string;
   readonly error?: string;
+  /** 失败的结构化类别；与 `error` 那句话并存，界面按它选恢复动作。 */
+  readonly cause?: import('./failure-cause.js').FailureCause;
 }
 
 export interface ProviderAdapter {

@@ -252,8 +252,13 @@ async function finishCodex(
       'Codex 未返回成功结果，请检查程序版本与登录状态后重试。',
     );
   }
+  const cause = status === 'failed' ? events.errorCause : undefined;
   if (events.error !== undefined) {
-    delivery.emit({ kind: 'error', message: events.error });
+    delivery.emit({
+      kind: 'error',
+      message: events.error,
+      ...(cause === undefined ? {} : { cause }),
+    });
   }
   delivery.emit({ kind: 'terminal', status });
   await delivery.flush();
@@ -262,6 +267,7 @@ async function finishCodex(
     ...(events.usage ? { usage: events.usage } : {}),
     ...(events.threadId === undefined ? {} : { sessionId: events.threadId }),
     ...(events.error === undefined ? {} : { error: events.error }),
+    ...(cause === undefined ? {} : { cause }),
   };
 }
 

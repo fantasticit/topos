@@ -127,6 +127,8 @@ export interface ExternalTask {
   readonly workAttempt?: WorkItem;
   readonly providerSessionId?: string;
   readonly error?: string;
+  /** 最近一轮失败的结构化类别（与 `error` 并存）；任务卡据此选已批准的恢复提示。 */
+  readonly failureCause?: import('./failure-cause.js').FailureCause;
   readonly ownerPid?: number;
   readonly lifecycleId?: string;
   readonly result?: BlobRef;

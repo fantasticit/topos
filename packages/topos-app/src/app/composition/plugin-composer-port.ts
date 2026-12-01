@@ -35,6 +35,7 @@ export function useComposerPort(pluginId: string): SurfaceComposerPort {
       },
       draft: () => draftAnswerOf(latest.current, pluginId),
       annotate: (value) => latest.current.annotate(pluginId, value),
+      openModelMenu: () => latest.current.openModelMenu?.() ?? false,
     };
   }, [pluginId]);
 }

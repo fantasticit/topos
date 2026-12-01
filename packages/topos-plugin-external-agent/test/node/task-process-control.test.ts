@@ -152,7 +152,7 @@ describe('外部任务进程的 run attachment 生命周期', () => {
 
   it('未取得本机程序授权时给出可恢复的失败原因并保留原始错误', async () => {
     const one = fixture();
-    const denial = new Error('process capability 拒绝启动：grant-missing-or-revoked');
+    const denial = platformDenial('grant-missing-or-revoked');
     one.attachment.processes.launch.mockRejectedValueOnce(denial);
     one.attachmentClose.resolve();
     const failure = await one.supervisor
@@ -162,4 +162,28 @@ describe('外部任务进程的 run attachment 生命周期', () => {
     expect((failure as Error).cause).toBe(denial);
     expect(one.attachment.close).toHaveBeenCalledOnce();
   });
+
+  /*
+   * 拒绝码不得进入用户可见的那句话（它会写进任务失败与对话正文），但必须沿 `cause` 链保留，
+   * 任务执行据此把结构化类别写进任务。
+   */
+  it.each(['executable-mismatch', 'plugin-inactive', 'grant-missing-or-revoked'])(
+    '平台拒绝 %s：可见原因不含内部拒绝码，原始错误留在 cause 上',
+    async (code) => {
+      const one = fixture();
+      const denial = platformDenial(code);
+      one.attachment.processes.launch.mockRejectedValueOnce(denial);
+      one.attachmentClose.resolve();
+      const failure = (await one.supervisor
+        .launch({ command: 'codex', args: [], cwd: '/tmp', env: {}, stdout() {}, stderr() {} })
+        .catch((error: unknown) => error)) as Error;
+      expect(failure.message).not.toContain(code);
+      expect(failure.cause).toBe(denial);
+    },
+  );
 });
+
+/** 平台进程能力拒绝启动的真实形态：稳定码挂在 `error.code` 上。 */
+function platformDenial(code: string) {
+  return Object.assign(new Error(`process capability 拒绝启动：${code}`), { code });
+}

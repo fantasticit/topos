@@ -25,6 +25,8 @@ export interface Availability {
     | 'not-authenticated'
     | 'auth-unknown'
     | 'ready';
+  /** 结论的真实类别（协议字段，不上屏）；同一状态下按它区分恢复动作。 */
+  readonly cause?: import('../../failure-cause.js').FailureCause;
   readonly version?: string;
   readonly detail?: string;
   readonly guide?: string;
@@ -120,6 +122,8 @@ export interface ExternalTaskView {
   readonly status: string;
   readonly revision: number;
   readonly error?: string;
+  /** 最近一轮失败的结构化类别；界面据此选恢复提示，类别值本身不上屏。 */
+  readonly failureCause?: import('../../failure-cause.js').FailureCause;
   readonly providerSessionId?: string;
   readonly directory: {
     readonly isolated?: boolean;
@@ -182,7 +186,8 @@ export interface ExternalAgentPort {
   upsert(profile: ExternalProfile): Promise<void>;
   remove(id: string): Promise<void>;
   check(id: string): Promise<Availability>;
-  authorize?(profile: ExternalProfile, purpose: 'check' | 'run'): Promise<boolean>;
+  /** `both`：检查与运行两份授权各自独立失效，重新授权时一次确认两份。 */
+  authorize?(profile: ExternalProfile, purpose: 'check' | 'run' | 'both'): Promise<boolean>;
   binding(sessionId: string): Promise<ExternalBinding | null>;
   tasks(sessionId: string): Promise<readonly ExternalTaskView[]>;
   logs(sessionId: string, taskId: string, after?: number): Promise<readonly ExternalLog[]>;

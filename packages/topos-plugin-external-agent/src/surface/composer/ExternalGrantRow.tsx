@@ -27,7 +27,9 @@ import {
   grantScopeWord,
   type ExternalGrant,
 } from './external-grant.js';
+import { GrantRecoveryRow } from './GrantRecoveryRow.js';
 import { RecipientDirectory } from './RecipientDirectory.js';
+import type { GrantRecovery } from '../entries/use-grant-recovery.js';
 import { BRAND_NAME } from '../shared/brand.js';
 import type { ComposerRecipients } from './recipients.js';
 import styles from './external-grant.module.css';
@@ -40,6 +42,8 @@ export interface ExternalGrantRowProps {
    * 发送就是亲手授权，而运行时给的正是最宽档。团队成员那条路径会把更窄的档位交下来。
    */
   readonly grant?: ExternalGrant | undefined;
+  /** 收件人的检查结论要求先恢复（未安装、版本、程序授权、登录等）时，这一行换成恢复态。 */
+  readonly recovery?: GrantRecovery | undefined;
 }
 
 export function ExternalGrantRow(props: ExternalGrantRowProps) {
@@ -49,6 +53,9 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
     return null;
   }
   const { recipients } = props;
+  if (props.recovery !== undefined) {
+    return <GrantRecoveryRow recovery={props.recovery} onConfigure={recipients.onConfigure} />;
+  }
   const grant = props.grant ?? DIRECT_MENTION_GRANT;
   const problem = recipients.status === 'failed' || recipients.problem !== undefined;
   const loading = recipients.status === 'loading';

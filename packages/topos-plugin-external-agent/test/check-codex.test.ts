@@ -194,7 +194,8 @@ describe('Codex 可用性检测', () => {
       respond: (_request, _reply, emit) => emit('这不是一行 JSON\n'),
     });
 
-    expect((await result).state).toBe('incompatible');
+    // 输出无法解析不等于已证实缺少能力：归检查失败，不冒充版本不兼容。
+    expect((await result).state).toBe('check-failed');
     expect(fixture.appServerStops()).toBe(1);
   });
 });
@@ -208,10 +209,10 @@ describe('取版本这一步的失败分类', () => {
     expect(availability.detail).toBe('spawn codex ENOENT');
   });
 
-  it('启动不起来但程序确实在时判为不兼容，不叫用户去重装', async () => {
+  it('启动不起来但程序确实在时判为检查失败，不叫用户去重装，也不冒充版本不兼容', async () => {
     const { result } = check({ version: { code: null, error: '动态库版本不匹配' } });
 
-    expect((await result).state).toBe('incompatible');
+    expect((await result).state).toBe('check-failed');
   });
 
   it('跑起来了却吐不出版本号时判为不兼容，并把标准错误当作原因', async () => {

@@ -7,6 +7,7 @@ import type {
   ProcessSupervisor,
 } from '@topos/plugin-node-api';
 
+import { denialCause, processDenialOf } from '../failure-cause.js';
 import type { AgentProfile, ExternalProvider } from '../ports.js';
 
 const INHERITED_ENV_KEYS = new Set([
@@ -45,6 +46,29 @@ function executableIdOf(
     throw new Error('外部 Agent 进程命令未绑定唯一已启用档案。');
   }
   return matches[0]!.provider;
+}
+
+/**
+ * 平台拒绝启动时换成用户读得懂的一句话：拒绝码读 `error.code`，**不进**可见文字（它会写进任务
+ * 失败与对话正文）；原始错误挂在 `cause` 上，任务执行据它写入结构化类别。
+ */
+function denialError(error: unknown, command: string, profiles: readonly AgentProfile[]): unknown {
+  const code = processDenialOf(error);
+  if (code === undefined) {
+    return error;
+  }
+  const cause = denialCause(code);
+  if (cause === 'grant-missing') {
+    return new Error(
+      '本机程序尚未获准执行任务。请在 Agent 运行时设置中选择「授权运行」，然后重试。',
+      { cause: error },
+    );
+  }
+  const name = profiles.find((profile) => profile.enabled && profile.command === command)?.name;
+  if (cause === 'program-changed' && name !== undefined) {
+    return new Error(`本机 ${name} 已更新，程序授权已失效；请重新授权后继续。`, { cause: error });
+  }
+  return new Error('本机程序启动失败，请查看应用日志并重试。', { cause: error });
 }
 
 /** owner 把旧 provider 端口收敛为声明式 request；每次 launch 都有独立 run scope。 */
@@ -106,13 +130,9 @@ export function createExternalTaskProcessSupervisor(options: {
         active.add(handle);
         return handle;
       } catch (error) {
-        const launchError =
-          error instanceof Error && error.message.includes('grant-missing-or-revoked')
-            ? new Error(
-                '本机程序尚未获准执行任务。请在 Agent 运行时设置中选择「授权运行」，然后重试。',
-                { cause: error },
-              )
-            : error;
+        // 读档案失败不得盖过启动失败本身：读不到就不带程序名。
+        const profiles = await options.profiles().catch(() => []);
+        const launchError = denialError(error, input.command, profiles);
         // 清理失败不得吞掉启动失败的根因：两者一并上报，cause 指向原始错误。
         try {
           await attachment.close();

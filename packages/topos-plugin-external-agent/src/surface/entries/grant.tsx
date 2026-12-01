@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { useGrantCatalog } from './use-grant-catalog.js';
+import { useGrantRecovery } from './use-grant-recovery.js';
 import { ExternalGrantRow } from '../composer/ExternalGrantRow.js';
 import type { ComposerRecipients } from '../composer/recipients.js';
 import { SURFACE_IDS } from '../ids.js';
@@ -23,6 +24,11 @@ export function GrantBand(props: {
   const [project, setProject] = useState('');
   const state = useGrantCatalog(client, draft.recipient?.id);
   const [navigationFailed, setNavigationFailed] = useState(false);
+  const recovery = useGrantRecovery(
+    client,
+    { ...state, problem: navigationFailed ? 'navigation-failed' : state.problem },
+    draft.modelMenu,
+  );
   // 换了一位收件人（或收件人撤掉了）：目录回到缺省，附注一并清掉。
   const recipientId = draft.recipient?.id;
   useEffect(() => {
@@ -57,5 +63,7 @@ export function GrantBand(props: {
   if (draft.recipient === null) {
     return null;
   }
-  return <ExternalGrantRow recipients={recipients} label={draft.recipient.label} />;
+  return (
+    <ExternalGrantRow recipients={recipients} label={draft.recipient.label} recovery={recovery} />
+  );
 }

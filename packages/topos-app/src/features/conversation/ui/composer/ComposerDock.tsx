@@ -124,6 +124,7 @@ export interface ComposerDockProps {
  */
 function useComposerAddressState(scope: number, holder: string | undefined) {
   const input = useRef<import('./composer-address.js').ComposerInputPort | undefined>(undefined);
+  const modelMenu = useRef<(() => void) | undefined>(undefined);
   const [recipient, setRecipient] = useState<ComposerRecipientFact | undefined>();
   const notes = useRef(new Map<string, Readonly<Record<string, unknown>>>());
   const lastScope = useRef(scope);
@@ -152,6 +153,20 @@ function useComposerAddressState(scope: number, holder: string | undefined) {
         applyInput: (ticket, text) =>
           lastScope.current === scope && (input.current?.applyInput(ticket, text) ?? false),
       },
+      bindModelMenu(open) {
+        modelMenu.current = open;
+        return () => {
+          if (modelMenu.current === open) {
+            modelMenu.current = undefined;
+          }
+        };
+      },
+      openModelMenu() {
+        const open = lastScope.current === scope ? modelMenu.current : undefined;
+        open?.();
+        return open !== undefined;
+      },
+      modelMenuAvailable: () => lastScope.current === scope && modelMenu.current !== undefined,
       ...(recipient === undefined ? {} : { recipient }),
       ...(holder === undefined ? {} : { holder }),
       annotate(owner, value) {

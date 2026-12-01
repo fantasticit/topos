@@ -8,17 +8,20 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 export interface ComposerDraft {
   readonly addressed: boolean;
   readonly recipient: { readonly id: string; readonly label: string } | null;
+  /** 输入框此刻有没有可打开的模型菜单（旧宿主不回这一格即当没有）。 */
+  readonly modelMenu: boolean;
 }
 
-const NOBODY: ComposerDraft = { addressed: false, recipient: null };
+const NOBODY: ComposerDraft = { addressed: false, recipient: null, modelMenu: false };
 /** 输入框里换收件人是用户手上的动作，这一档足够跟手，又不至于每帧问一次。 */
 const DRAFT_INTERVAL_MS = 250;
 
 export function draftOf(value: unknown): ComposerDraft {
-  const row = value as { addressed?: unknown; recipient?: unknown } | null;
+  const row = value as { addressed?: unknown; recipient?: unknown; modelMenu?: unknown } | null;
   const recipient = row?.recipient as { id?: unknown; label?: unknown } | null | undefined;
   return {
     addressed: row?.addressed === true,
+    modelMenu: row?.modelMenu === true,
     recipient:
       typeof recipient?.id === 'string' && typeof recipient.label === 'string'
         ? { id: recipient.id, label: recipient.label }

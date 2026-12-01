@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown as CaretDown, Check, Bot, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
@@ -37,6 +37,11 @@ export interface ComposerModelProps {
   readonly onSelect: (profileId: string) => void;
   readonly onConfigure: () => void;
   readonly renderSourceIcon?: ((channelId: string) => ReactNode) | undefined;
+  /**
+   * 菜单挂出来时把「打开菜单」登记给宿主，返回撤销函数；没有可选模型（只剩配置入口）时不登记。
+   * 只打开，由用户自己挑，登记方不能借它改写所选模型。
+   */
+  readonly bindOpen?: ((open: () => void) => () => void) | undefined;
 }
 // 只滚动列表；scrollIntoView 会连同尚未对齐的浮层及文档祖先一起滚动。
 function revealModelChoice(node: HTMLElement | null) {
@@ -66,6 +71,17 @@ export function ComposerModel(props: ComposerModelProps) {
     },
     [open],
   );
+  const menu = props.models.length > 0 || props.loading === true;
+  const { bindOpen, onOpen } = props;
+  useEffect(() => {
+    if (!menu || bindOpen === undefined) {
+      return undefined;
+    }
+    return bindOpen(() => {
+      setOpen(true);
+      onOpen?.();
+    });
+  }, [menu, bindOpen, onOpen]);
   const current = props.models.find((one) => one.id === props.currentModelId);
   const selection = props.selection;
   const selectedGroup = props.groups?.find(
@@ -94,7 +110,7 @@ export function ComposerModel(props: ComposerModelProps) {
     setOpen(false);
     trigger.current?.focus();
   };
-  if (props.models.length === 0 && !props.loading) {
+  if (!menu) {
     return (
       <ActionButton
         ref={trigger}

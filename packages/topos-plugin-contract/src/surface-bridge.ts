@@ -17,6 +17,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'composer.captureInput',
   'composer.applyInput',
   'composer.annotate',
+  'composer.openModelMenu',
   'catalog.read',
   'preference.read',
   'preference.write',
@@ -163,6 +164,14 @@ export type SurfacePlatformRequest =
   | {
       readonly capability: 'composer.annotate';
       readonly input: { readonly value: Readonly<Record<string, unknown>> | null };
+    }
+  /**
+   * 打开承载这块界面的输入框自带的模型菜单，由用户自己挑选；界面不能指定或改写所选模型。
+   * 回 `{ accepted }`：此刻没有可打开的菜单即 `false`。
+   */
+  | {
+      readonly capability: 'composer.openModelMenu';
+      readonly input: Readonly<Record<never, never>>;
     }
   | {
       readonly capability: 'catalog.read';
@@ -313,7 +322,7 @@ function parseComposerRequest(
       ? { capability, input: { ticket, text: input.text } }
       : null;
   }
-  if (capability === 'composer.draft') {
+  if (capability === 'composer.draft' || capability === 'composer.openModelMenu') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
   if (capability !== 'composer.annotate' || !exactKeys(input, ['value'])) {

@@ -1037,6 +1037,7 @@ export function AppComposer(props: {
                   <div className={styles.toolbarRight} data-composer-tools="right">
                     <NativeControls external={modelGate.external}>
                       <ComposerModel
+                        bindOpen={address.bindModelMenu}
                         configuration={props.thinkingControl}
                         thinkingValue={props.thinkingValue}
                         models={props.models ?? []}
@@ -1128,6 +1129,7 @@ function AnsweringComposer(props: {
 }) {
   const interaction = useRequestInteraction();
   const toolbarRef = useComposerToolbarFit();
+  const address = useComposerAddress();
   return (
     <div
       className={cx(
@@ -1175,6 +1177,7 @@ function AnsweringComposer(props: {
                 <div className={styles.toolbarRight} data-composer-tools="right">
                   <NativeControls external={props.external === true}>
                     <ComposerModel
+                      bindOpen={address.bindModelMenu}
                       configuration={props.thinkingControl}
                       thinkingValue={props.thinkingValue}
                       models={props.models}

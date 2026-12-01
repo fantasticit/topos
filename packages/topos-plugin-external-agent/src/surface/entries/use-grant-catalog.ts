@@ -70,5 +70,14 @@ export function useGrantCatalog(client: PluginSurfaceClient, recipientId: string
   if (status === 'ready' && profile !== undefined && !profile.enabled) {
     problem = 'profile-disabled';
   }
-  return { status, problem, errorCode, retry: () => setPulse((value) => value + 1) };
+  // 收件人那份已落盘的检查结论：授权行据它给出对应的恢复动作。
+  const check = catalog?.checks.find((one) => one.profileId === recipientId);
+  return {
+    status,
+    problem,
+    errorCode,
+    profile,
+    check,
+    retry: () => setPulse((value) => value + 1),
+  };
 }

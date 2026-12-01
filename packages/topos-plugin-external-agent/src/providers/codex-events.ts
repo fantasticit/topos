@@ -2,13 +2,16 @@ import { codexUsage, subtractUsage } from './usage.js';
 import type { ProviderUsage } from '../ports.js';
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
-import { providerErrorText } from './provider-error.js';
+import { providerErrorText, signedOutCause } from './provider-error.js';
+import type { FailureCause } from '../failure-cause.js';
 
 export class CodexEvents {
   public readonly completed: Promise<ProviderResult['status']>;
   public threadId: string | undefined;
   public turnId: string | undefined;
   public error: string | undefined;
+  /** 程序在 `TurnError.codexErrorInfo` 里报出的类别；只认登录失效。 */
+  public errorCause: FailureCause | undefined;
   public usage: ProviderUsage | undefined;
   private usageBaseline: ProviderUsage | undefined;
   private settled = false;
@@ -59,11 +62,13 @@ export class CodexEvents {
       this.turnId = typeof turn.id === 'string' ? turn.id : this.turnId;
       if (turn.error !== undefined && turn.error !== null) {
         this.error = providerErrorText(turn.error);
+        this.errorCause ??= signedOutCause(turn.error);
       }
       this.finish(terminalStatus(turn.status, this.error));
     } else if (method === 'error') {
       if (params.willRetry !== true) {
         this.error = providerErrorText(params.error ?? params);
+        this.errorCause ??= signedOutCause(params.error);
         this.finish('failed');
       }
       this.delivery.emit({ kind: 'observation', data: { method, params } });

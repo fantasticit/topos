@@ -69,12 +69,44 @@
   color: hsl(var(--danger));
 }
 
+/*
+ * 恢复态（初稿 S06–S09）：是「先处理这件事再发送」的提醒，不是错误——底色与标记走琥珀，
+ * 与「读取失败」那种告警色分开。状态不只靠颜色：标记图标与提示文字本身说明了发生什么。
+ */
+.grant[data-external-grant-recovery] {
+  background: hsl(var(--tone-amber) / 0.08);
+}
+
+.grant[data-external-grant-recovery] .mark {
+  color: hsl(var(--tone-amber));
+}
+
 /* 这一句是整格的主语：交给谁、什么范围、什么时候生效、管多久。 */
 .summary {
   flex: 1 1 auto;
   min-width: 0;
   color: hsl(var(--foreground) / 0.75);
   font-size: var(--fs-2xs);
+  overflow-wrap: anywhere;
+}
+
+/* 真实原因（已脱敏）补在主提示下面，弱一档，长了照样换行，不撑破窄窗。 */
+.detail {
+  display: block;
+  margin-top: 2px;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+/* 恢复动作与提示左缘对齐（让开左侧标记），窄窗下自动换行。 */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 8px 31px;
+}
+
+.actions:empty {
+  display: none;
 }
 
 .summary strong {

@@ -1,5 +1,6 @@
 import { claudeArgs } from './arguments.js';
-import { failureDetail } from './provider-error.js';
+import { failureDetail, signedOutCause } from './provider-error.js';
+import type { FailureCause } from '../failure-cause.js';
 import { ClaudeUsageLedger, preferredUsage } from './claude-usage.js';
 import { claudeUsage } from './usage.js';
 import type { ProviderUsage } from '../ports.js';
@@ -18,6 +19,8 @@ class ClaudeEvents {
   public sessionId: string | undefined;
   public terminal: ProviderResult['status'] | undefined;
   public error: string | undefined;
+  /** 消息顶层 `error` 报出的类别（SDK `SDKAssistantMessageError`）；只认登录失效。 */
+  public errorCause: FailureCause | undefined;
   private reportedUsage: ProviderUsage | undefined;
   private readonly usageLedger = new ClaudeUsageLedger();
   public get usage(): ProviderUsage | undefined {
@@ -46,6 +49,9 @@ class ClaudeEvents {
       this.delivery.emit({ kind: 'session', sessionId: value.session_id });
     }
     this.usageLedger.observe(value);
+    if (value.type === 'assistant') {
+      this.errorCause ??= signedOutCause(value);
+    }
     if (this.captureEstimate(value)) {
       return;
     }
@@ -250,8 +256,18 @@ async function runClaude(
       `Claude Code 未返回成功结果（退出码 ${String(exit.code)}），请检查程序版本与登录状态后重试。`,
     );
   }
+  return settleClaude(delivery, events, status, error);
+}
+
+async function settleClaude(
+  delivery: EventDelivery,
+  events: ClaudeEvents,
+  status: ProviderResult['status'],
+  error: string | undefined,
+): Promise<ProviderResult> {
+  const cause = status === 'failed' ? events.errorCause : undefined;
   if (error !== undefined) {
-    delivery.emit({ kind: 'error', message: error });
+    delivery.emit({ kind: 'error', message: error, ...(cause === undefined ? {} : { cause }) });
   }
   delivery.emit({ kind: 'terminal', status });
   await delivery.flush();
@@ -260,6 +276,7 @@ async function runClaude(
     ...(events.usage ? { usage: events.usage } : {}),
     ...(events.sessionId === undefined ? {} : { sessionId: events.sessionId }),
     ...(error === undefined ? {} : { error }),
+    ...(cause === undefined ? {} : { cause }),
   };
 }
 

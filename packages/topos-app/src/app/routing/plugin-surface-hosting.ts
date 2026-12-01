@@ -11,6 +11,8 @@ export interface SurfaceComposerPort {
   applyInput?: ((ticket: ComposerInputTicket, text: string) => boolean) | undefined;
   draft(): unknown;
   annotate(value: Readonly<Record<string, unknown>> | null): void;
+  /** 打开输入框自带的模型菜单，由用户自己挑；没有可打开的菜单即 `false`。 */
+  openModelMenu?: (() => boolean) | undefined;
 }
 
 /** 打开插件面板：只认调用方插件自己的面板；打不开即回 `false`。 */
@@ -24,7 +26,7 @@ export type HostingRequest = Extract<
   SurfacePlatformRequest,
   {
     readonly capability:
-      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput'}`
+      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput' | 'openModelMenu'}`
       | 'surface.openPanel'
       | 'surface.panel';
   }
@@ -36,6 +38,7 @@ export function isHostingRequest(request: SurfacePlatformRequest): request is Ho
     request.capability === 'composer.captureInput' ||
     request.capability === 'composer.applyInput' ||
     request.capability === 'composer.annotate' ||
+    request.capability === 'composer.openModelMenu' ||
     request.capability === 'surface.openPanel' ||
     request.capability === 'surface.panel'
   );
@@ -72,6 +75,9 @@ export function performHostingRequest(
     return Promise.resolve({
       accepted: platform.composer.applyInput?.(request.input.ticket, request.input.text) ?? false,
     });
+  }
+  if (request.capability === 'composer.openModelMenu') {
+    return Promise.resolve({ accepted: platform.composer.openModelMenu?.() ?? false });
   }
   platform.composer.annotate(request.input.value);
   return Promise.resolve({ accepted: true });

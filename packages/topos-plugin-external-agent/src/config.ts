@@ -2,6 +2,7 @@ import { mutateSystemConfig, readSystemConfig, type DocStore } from '@topos/core
 import type { AgentProfile } from './ports.js';
 import type { AgentAvailability, AgentAvailabilityState } from './check.js';
 import { record } from './providers/shared.js';
+import { failureCauseOf } from './failure-cause.js';
 import { continuationPolicyOf, type ContinuationPolicy } from './continuation-policy.js';
 
 export const EXTERNAL_AGENT_NAMESPACE = 'topos.external-agent';
@@ -153,6 +154,18 @@ function checkOf(raw: unknown): AgentAvailability | undefined {
       : {}),
     ...(typeof value.version === 'string' ? { version: value.version } : {}),
     ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
+    ...causeFields(value),
+  };
+}
+
+/** 类别与原始拒绝码：认不出的值当没写（旧结论没有这两格，照旧可读）。 */
+function causeFields(value: Record<string, unknown>): Pick<AgentAvailability, 'cause' | 'reason'> {
+  const cause = failureCauseOf(value.cause);
+  return {
+    ...(cause === undefined ? {} : { cause }),
+    ...(typeof value.reason === 'string' && /^[a-z][a-z0-9-]{0,63}$/u.test(value.reason)
+      ? { reason: value.reason }
+      : {}),
   };
 }
 

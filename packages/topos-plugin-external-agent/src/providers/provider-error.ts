@@ -1,4 +1,17 @@
 import { record } from './shared.js';
+import type { FailureCause } from '../failure-cause.js';
+
+/**
+ * 程序在错误里报出的登录失效：Codex 的 `codexErrorInfo === 'unauthorized'`（协议 `TurnError`），
+ * Claude Code 消息顶层的 `error === 'authentication_failed'`（SDK `SDKAssistantMessageError`）。
+ * 其余枚举值（额度、限流等）不映射成登录失效，保持缺席。
+ */
+export function signedOutCause(value: unknown): FailureCause | undefined {
+  const row = record(value);
+  return row.codexErrorInfo === 'unauthorized' || row.error === 'authentication_failed'
+    ? 'signed-out'
+    : undefined;
+}
 
 /** 失败时保留诊断尾部，避免 EPIPE 等伴随错误盖过程序给出的真正原因。 */
 export function failureDetail(

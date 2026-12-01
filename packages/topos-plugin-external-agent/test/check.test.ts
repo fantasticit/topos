@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { checkExternalProfile } from '@/check.js';
 import { fakeProcess } from '@test/fake-process.js';
 
+/** 平台进程能力拒绝启动的真实形态：稳定码挂在 `error.code` 上（不只写在文案里）。 */
+function denial(code: string) {
+  return Object.assign(new Error(`process capability 拒绝启动：${code}`), { code });
+}
+
 it.each([true, false])('Antigravity 检查帮助参数，不把兼容性当成已登录：%s', async (compatible) => {
   const calls: readonly string[][] = [];
   const supervisor = fakeProcess(() => {});
@@ -33,7 +38,7 @@ describe('外部 Agent 可用性', () => {
   it('缺少进程授权时不误报版本不兼容', async () => {
     const supervisor = fakeProcess(() => {});
     supervisor.launch = async () => {
-      throw new Error('process capability 拒绝启动：grant-missing-or-revoked');
+      throw denial('grant-missing-or-revoked');
     };
     const result = await checkExternalProfile(
       { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
@@ -47,7 +52,7 @@ describe('外部 Agent 可用性', () => {
   it('进程后端启动失败时不误报版本不兼容', async () => {
     const supervisor = fakeProcess(() => {});
     supervisor.launch = async () => {
-      throw new Error('process capability 拒绝启动：backend-launch-failed');
+      throw denial('backend-launch-failed');
     };
     const result = await checkExternalProfile(
       { id: 'claude', name: 'Claude Code', provider: 'claude', enabled: true, command: 'claude' },
@@ -61,7 +66,7 @@ describe('外部 Agent 可用性', () => {
   it('发行策略缺失不能通过用户授权修复', async () => {
     const supervisor = fakeProcess(() => {});
     supervisor.launch = async () => {
-      throw new Error('process capability 拒绝启动：deployment-ceiling');
+      throw denial('deployment-ceiling');
     };
     const result = await checkExternalProfile(
       { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
@@ -78,7 +83,7 @@ describe('外部 Agent 可用性', () => {
     supervisor.launch = async (options) => {
       launches += 1;
       if (launches > 1) {
-        throw new Error('process capability 拒绝启动：grant-missing-or-revoked');
+        throw denial('grant-missing-or-revoked');
       }
       options.stdout(Buffer.from('2.1.302'));
       return {
@@ -120,10 +125,11 @@ describe('外部 Agent 可用性', () => {
 
 it.each([
   [0, '', 'auth-unknown'],
-  [1, 'usage', 'incompatible'],
+  // 退出非零又说不清原因：只能判检查失败，不能冒充版本不兼容（P0-A 诊断 E4）。
+  [1, 'usage', 'check-failed'],
   [0, 'not-json', 'auth-unknown'],
   [1, '{"loggedIn":false}', 'not-authenticated'],
-  [1, '{"loggedIn":true}', 'incompatible'],
+  [1, '{"loggedIn":true}', 'check-failed'],
   [0, '{"loggedIn":true}', 'ready'],
 ] as const)('Claude认证退出%s和输出%s分别归类', async (code, output, expected) => {
   const supervisor = fakeProcess(() => {});
@@ -148,7 +154,7 @@ it.each([
     process.cwd(),
   );
   expect(result.state).toBe(expected);
-  if (expected === 'auth-unknown' || expected === 'incompatible') {
+  if (expected === 'auth-unknown' || expected === 'check-failed') {
     expect(result.detail).toBeDefined();
   }
 });
@@ -183,7 +189,8 @@ it('Gemini版本和必需参数可用不等于已登录，运行失败与缺失�
   supervisor.launch = async () => {
     throw new Error('Node version is incompatible');
   };
+  // 启动就抛错、没有已证实的能力缺失：归检查失败，不靠文案里的词猜版本问题。
   expect((await checkExternalProfile(profile, supervisor, {}, process.cwd())).state).toBe(
-    'incompatible',
+    'check-failed',
   );
 });

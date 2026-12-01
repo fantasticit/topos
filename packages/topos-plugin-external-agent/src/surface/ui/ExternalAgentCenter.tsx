@@ -18,6 +18,7 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import { BRAND_NAME } from '../shared/brand.js';
+import { operationFailure } from '../model/recovery.js';
 import { ProviderIcon } from '../shared/ProviderIcon.js';
 import { EXTERNAL_PROVIDER_ICONS } from '../shared/provider-brand-icons.js';
 import {
@@ -231,7 +232,9 @@ function ProfileCard(props: {
     try {
       await action();
     } catch (failure) {
-      setError(String(failure));
+      const outcome = operationFailure(failure);
+      setError(outcome.error);
+      setAvailability((current) => outcome.availability ?? current);
     } finally {
       setOperation(undefined);
     }

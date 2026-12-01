@@ -40,7 +40,13 @@ export class JsonRpc {
     this.pending.delete(value.id as number);
     clearTimeout(pending.timer);
     if (value.error !== undefined) {
-      pending.reject(new Error(JSON.stringify(value.error)));
+      // 数字码另挂一格，调用方按码判断，不必从文案里猜。
+      const rpcCode = record(value.error).code;
+      pending.reject(
+        Object.assign(new Error(JSON.stringify(value.error)), {
+          ...(typeof rpcCode === 'number' ? { rpcCode } : {}),
+        }),
+      );
     } else {
       pending.resolve(record(value.result));
     }

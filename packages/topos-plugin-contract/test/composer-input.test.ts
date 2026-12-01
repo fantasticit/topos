@@ -25,3 +25,11 @@ it('条件回填仅接受完整的同版本凭证与有界纯文本', () => {
     expect(parseSurfacePlatformRequest('composer.applyInput', input)).toBeNull();
   }
 });
+
+it('打开输入框模型菜单只接受空载荷，不让界面指定或改写所选模型', () => {
+  expect(parseSurfacePlatformRequest('composer.openModelMenu', {})).toEqual({
+    capability: 'composer.openModelMenu',
+    input: {},
+  });
+  expect(parseSurfacePlatformRequest('composer.openModelMenu', { modelId: 'other' })).toBeNull();
+});

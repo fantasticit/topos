@@ -25,6 +25,12 @@ export interface ComposerAddress {
   /** 这条会话的归属插件标识（`session.holder`）。 */
   readonly holder?: string | undefined;
   annotate(owner: string, value: Readonly<Record<string, unknown>> | null): void;
+  /** 输入框的模型菜单挂出来时登记「打开菜单」；返回撤销函数。 */
+  bindModelMenu?: ((open: () => void) => () => void) | undefined;
+  /** 打开输入框自带的模型菜单；此刻没有挂出来即 `false`。 */
+  openModelMenu?: (() => boolean) | undefined;
+  /** 此刻有没有可打开的模型菜单。 */
+  modelMenuAvailable?: (() => boolean) | undefined;
 }
 
 const NOBODY: ComposerAddress = { annotate: () => undefined };
@@ -48,6 +54,7 @@ export function draftAnswerOf(address: ComposerAddress, owner: string) {
   return {
     addressed: addressedOwnerOf(address) === owner,
     recipient: recipient === undefined ? null : { id: recipient.id, label: recipient.label },
+    modelMenu: address.modelMenuAvailable?.() === true,
   };
 }
 
