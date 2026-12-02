@@ -112,15 +112,18 @@ async function openMenu() {
 }
 
 describe('模型菜单的引擎行', () => {
-  it('引擎行带引擎标识，按来源单独成组，不与同名连接组合并', async () => {
+  it('引擎行与主模型行同一种结构、不挂引擎标识，按来源单独成组，不与同名连接组合并', async () => {
     const { bridge, call } = bridgeWith();
     render(withRuntime(bridge, <Picker sessionId="s" />));
     const { option } = await openMenu();
     expect(call).toHaveBeenCalledWith('session.engines.list', { workspaceId: 'w' });
-    const mark = option.querySelector('[data-engine-mark]');
-    expect(mark?.getAttribute('data-engine-mark')).toBe('engine-a');
-    expect(mark?.getAttribute('data-engine-brand')).toBe('seed-a');
-    expect(mark?.querySelector('img[data-brand-icon]')).not.toBeNull();
+    // 未选中的引擎行只有名字与能力一格，没有图标或另一格标识——和主模型行一样。
+    const modelRow = document.querySelector('[data-model-option="p"]')!;
+    expect(option.children).toHaveLength(1);
+    expect(option.firstElementChild?.children.length).toBe(
+      modelRow.firstElementChild?.children.length,
+    );
+    expect(option.querySelector('img, svg, [data-brand-icon]')).toBeNull();
     expect(
       option.closest('[data-engine-source-group]')?.getAttribute('data-engine-source-group'),
     ).toBe('source-a');
@@ -128,13 +131,6 @@ describe('模型菜单的引擎行', () => {
     expect(channel).not.toBeNull();
     expect(channel?.querySelector('[data-engine-option]')).toBeNull();
     expect(channel?.querySelector('[data-model-option="p"]')).not.toBeNull();
-  });
-
-  it('查不到引擎图标时只显示名字，不放占位图', async () => {
-    const { bridge } = bridgeWith({ models: [{ ...row, brandIcon: 'seed-missing' }] });
-    render(withRuntime(bridge, <Picker sessionId="s" />));
-    const { option } = await openMenu();
-    expect(option.querySelector('[data-engine-mark] img, [data-engine-mark] svg')).toBeNull();
   });
 
   it('选中引擎行写 engine 选择，不改主模型默认；触发器换成引擎图标并可读出引擎名', async () => {

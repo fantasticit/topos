@@ -1,8 +1,8 @@
 /**
  * 模型菜单里插件贡献的整会话引擎行（M01）与触发器上的引擎图标（M02）。
  *
- * 平台只画通用机制：行右侧的「引擎标识」= 插件清单声明的品牌图标种子 + 引擎显示名，图与名
- * 都来自数据，这里不认识任何一款引擎。查不到图标时只显示名字，不放占位图。
+ * 引擎行与主模型行同一个样子（名字与能力同一行，不另挂引擎标识）：用户按换模型的方式选它。
+ * 引擎只体现在组头来源与触发器图标上；图标种子来自插件清单，这里不认识任何一款引擎。
  */
 import type { ReactNode } from 'react';
 import { Bot, Check } from '../../../icons.js';
@@ -13,7 +13,7 @@ import { formatTokenCount } from '../model/model-capability.js';
 import { sameEngineChoice, type ModelSelection } from '../model/model-selection.js';
 import styles from './composer-model.module.css';
 
-/** 行的第二行小字：与主模型行同一种写法（有上下文就给数字，否则说未知）。 */
+/** 名字后的能力小字：与主模型行同一种写法（有上下文就给数字，否则说未知）。 */
 function engineCapabilityLabel(row: ComposerEngineModel): string {
   const capacity =
     row.contextWindow === undefined ? '上下文未知' : formatTokenCount(row.contextWindow);
@@ -44,20 +44,6 @@ export function selectedEngineRow(
   return selection?.kind === 'engine'
     ? rows?.find((row) => sameEngineChoice(row, selection))
     : undefined;
-}
-
-/** 行右侧的引擎标识：图标 + 引擎名；窄窗下名字先截断，不挤掉模型名。 */
-function EngineMark({ row }: { readonly row: ComposerEngineModel }) {
-  return (
-    <span
-      className={styles.engineMark}
-      data-engine-mark={row.engineId}
-      data-engine-brand={row.brandIcon ?? ''}
-    >
-      <BrandIcon seed={row.brandIcon} fallback={null} size={14} />
-      <span className={styles.engineTitle}>{row.engineTitle}</span>
-    </span>
-  );
 }
 
 /**
@@ -132,7 +118,6 @@ export function EngineModelSections(props: {
                     <small>{engineCapabilityLabel(row)}</small>
                   </span>
                   {selected ? <Check size={14} /> : null}
-                  <EngineMark row={row} />
                 </ActionButton>
               );
             })}
