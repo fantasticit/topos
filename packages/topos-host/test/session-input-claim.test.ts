@@ -263,7 +263,7 @@ describe('会话控制只对认领者生效', () => {
 
         one.setPhase(SESSION, 'needs-input');
         expect(host.sessions.require('s1').phase).toBe('needs-input');
-        one.settled(SESSION);
+        await one.settled(SESSION);
         expect(one.owns(SESSION)).toBe(false);
         expect(() => one.setPhase(SESSION, 'idle')).toThrow(notOwned);
       },

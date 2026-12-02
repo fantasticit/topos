@@ -32,6 +32,7 @@ function request(overrides: Partial<SessionInputClaimRequest['input']> = {}) {
     fromQueue: false,
     phase: 'idle',
     backlog: false,
+    turn: { runId: 'turn-1' },
     transformInput: async (text: string) => text,
   } satisfies SessionInputClaimRequest;
 }

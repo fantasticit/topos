@@ -5,6 +5,8 @@
  * 宿主不认识任何认领者，也不读附注内容：附注按插件标识原样分发（只交给键名对应的那个
  * 插件），排队私有状态只交回排队的那个插件。认领失败原样抛给提交方——**绝不静默回落主模型**。
  */
+import { randomUUID } from 'node:crypto';
+
 import {
   openSessionContext,
   openSessionLog,
@@ -32,6 +34,7 @@ import { assertRestartAllowed } from './restart-readiness.js';
 import { optionalString, optionalStringArray, requiredString } from './json-rpc.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import {
+  beginClaimTurn,
   publishedQueueOf,
   rememberSessionHolder,
   recordSessionClaim,
@@ -189,6 +192,8 @@ export async function claimSessionInput(
   await openHostPluginUserScope(host);
   // 点了引擎的一句与已归属的会话同一机制：只问那一个插件。
   const only = holder ?? input.engine?.owner;
+  // 按轮认领时这一句就是一轮运行；标识预先分配，认领者的呈现帧与平台的生命周期帧共用它。
+  const turnRunId = `turn-${randomUUID()}`;
   const result = await claimPluginSessionInput(
     host.pluginContributions,
     {
@@ -197,6 +202,7 @@ export async function claimSessionInput(
       fromQueue,
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),
+      turn: { runId: turnRunId },
       transformInput: transformFor(host, session),
       ...(only === undefined ? {} : { heldBy: only }),
     },
@@ -224,6 +230,9 @@ export async function claimSessionInput(
   claim.userFrameIds.set(input.id, userFrame.runId);
   host.emitFrame(sessionId, userFrame);
   host.emitStatus(sessionId, 'running');
+  if (!result.holdSession && holder === undefined) {
+    beginClaimTurn(host, sessionId, claim, turnRunId);
+  }
   try {
     result.start();
   } catch (error) {

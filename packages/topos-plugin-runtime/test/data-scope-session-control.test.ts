@@ -84,7 +84,7 @@ async function fixture() {
       ),
       onStop: () => (note('onStop'), () => {}),
       publishQueue: () => note('publishQueue'),
-      settled: () => note('settled'),
+      settled: async () => void note('settled'),
     };
   });
   return { registry, seen, calls, sessionControl };

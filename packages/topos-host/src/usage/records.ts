@@ -115,7 +115,11 @@ export function usageRowsOf(workspaceId: string, sessionId: string, records: Ses
       settled.set(runId, { event, seq: record.seq });
     }
   }
-  const rows = [...runs].map((id) =>
+  // 插件按轮认领执行的一轮不是模型运行：没有 run.model、用量记 0，不进模型用量，也不算来源未知。
+  const modelRuns = [...runs].filter(
+    (id) => models.has(id) || settled.get(id)?.event.claimedBy === undefined,
+  );
+  const rows = modelRuns.map((id) =>
     rowOf(
       workspaceId,
       sessionId,

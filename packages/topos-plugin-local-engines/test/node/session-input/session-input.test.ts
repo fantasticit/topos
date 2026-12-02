@@ -59,7 +59,7 @@ function fakeControl(
       return () => stops.delete(session.sessionId);
     },
     publishQueue: (session, items) => void calls.push(['publishQueue', session.sessionId, items]),
-    settled(session) {
+    async settled(session) {
       calls.push(['settled', session.sessionId]);
       owned.delete(session.sessionId);
     },
@@ -133,6 +133,7 @@ function contextOf(text: string, overrides: Partial<PluginSessionInputContext> =
     fromQueue: false,
     phase: 'idle',
     backlog: false,
+    turn: { runId: 'turn-1' },
     transformInput: async (value: string) => value,
     ...overrides,
   } satisfies PluginSessionInputContext;

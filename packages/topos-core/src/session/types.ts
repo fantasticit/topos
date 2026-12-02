@@ -288,6 +288,12 @@ export interface RunSettledEvent extends SessionEventBase {
    * 本身就该如实说出口。
    */
   readonly interruptedBy?: string;
+  /**
+   * 这一轮不是主模型跑的，而是被某个插件按轮认领执行（协议 v2.11）：值为认领者插件标识。
+   * 这样的一轮没有配对的 `run.model`，用量为 0、步数为 0，只有状态与墙钟可信；模型用量统计
+   * 据此跳过它，而不是把它当成「来源未知」的模型运行。
+   */
+  readonly claimedBy?: string;
 }
 
 /** 派生标记：子日志的第一条，写明来源会话与派生位置。 */

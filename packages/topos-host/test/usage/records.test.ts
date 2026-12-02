@@ -70,3 +70,24 @@ it('分叉复制的种子不成为新消耗，重复结算不双计', () => {
   expect(usageRowsOf('w1', 's1', duplicated).rows).toHaveLength(1);
   expect(usageRowsOf('w1', 's1', duplicated).issues[0]?.code).toBe('duplicate-conflict');
 });
+
+it('插件按轮认领执行的一轮不算模型运行：不出行、不报来源未知', () => {
+  const claimed = [
+    ...records.slice(0, 2),
+    {
+      seq: 3,
+      value: {
+        type: 'run.settled',
+        runId: 'turn-1',
+        status: 'ok',
+        at: 200,
+        steps: 0,
+        claimedBy: '@fixture/claimer',
+        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      },
+    },
+  ] as SessionRecords;
+  const result = usageRowsOf('w1', 's1', claimed);
+  expect(result.rows.map((row) => row.runId)).toEqual(['r1']);
+  expect(result.issues.map((issue) => issue.code)).not.toContain('source-unknown');
+});

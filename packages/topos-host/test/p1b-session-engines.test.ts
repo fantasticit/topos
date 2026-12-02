@@ -455,7 +455,7 @@ describe('session.submit 带引擎选择', () => {
 
         const control = createPluginSessionControl(host, A);
         control.setPhase(SESSION, 'idle');
-        control.settled(SESSION);
+        await control.settled(SESSION);
         await rpc(host, 'session.submit', plainSubmit('s1', '换回主模型'));
         expect(model.calls.map((call) => call.text)).toEqual(['换回主模型']);
         expect(await holdersIn(host, 's1')).toEqual([]);
@@ -478,7 +478,7 @@ describe('session.submit 带引擎选择', () => {
 
         const control = createPluginSessionControl(host, A);
         control.setPhase(SESSION, 'idle');
-        control.settled(SESSION);
+        await control.settled(SESSION);
         await vi.waitFor(() => {
           expect(model.calls.map((call) => call.text)).toEqual(['排在引擎后面']);
         });

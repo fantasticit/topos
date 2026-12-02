@@ -60,8 +60,11 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **10**：宿主控制面新增 `session.engines.quota`，答复来源额度快照（来源、窗口、剩余、重置、采集时点、
  *   有效性），由声明了 `sessionEngines[].quota`（插件清单协议 1.14）的插件提供；未知有效性按「暂不可用」。
  *   会话日志与帧形状不变，老端不调用即没有额度显示。
+ * - **11**：插件按轮认领的一句（不持有会话）也是一轮运行：宿主为它发 `run.started` / `run.finished`
+ *   帧，并往日志写不配 `run.model` 的 `run.settled`，带可选 `claimedBy`（认领者插件标识）。老端忽略
+ *   `claimedBy` 即把它当作一条只有收场的运行（分段规则本就允许 `run.settled` 孤立出现）。
  */
-export const PROTOCOL_MINOR_VERSION = 10;
+export const PROTOCOL_MINOR_VERSION = 11;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

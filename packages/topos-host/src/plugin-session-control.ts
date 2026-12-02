@@ -19,8 +19,11 @@ import type {
   PluginSessionRef,
 } from '@topos/plugin-node-api';
 
+import type { RunStatus } from '@topos/core/protocol';
+
 import type { ToposHost } from './host.js';
 import { askPluginPermission, type PermissionClaim } from './plugin-session-permission.js';
+import { closeClaimTurn, openClaimTurn, type ClaimTurn } from './plugin-session-turn.js';
 import { drainAfterRun, publicQueueItems } from './run-queue.js';
 import type { QueuedItem } from './types.js';
 
@@ -47,6 +50,8 @@ interface SessionClaim extends PermissionClaim {
   queue?: readonly QueuedItem[];
   readonly userFrameIds: Map<string, string>;
   readonly stops: Set<(reason: string) => void>;
+  /** 按轮认领时这一轮的运行记账；整会话持有与 `adopt` 接管的认领没有。 */
+  turn?: ClaimTurn;
 }
 
 interface ClaimTable {
@@ -175,20 +180,57 @@ export function recordSessionClaim(
   return claim;
 }
 
+/**
+ * 按轮认领：在认领者 `start` 之前开这一轮（发运行开始帧）。插件的呈现帧带同一个 `runId`，
+ * 收场时由 `settled` 关上；认领被平台收回时按中止或失败关上，不留一轮永远在跑的。
+ */
+export function beginClaimTurn(
+  host: ToposHost,
+  sessionId: string,
+  claim: SessionClaim,
+  runId: string,
+): void {
+  const workspaceId = host.sessions.require(sessionId).workspaceId;
+  // 上一轮没收场就又认领了一句（认领者本该排队）：上一轮按中止关上，不留两轮同时开着。
+  abandonTurn(host, sessionId, claim, 'interrupted');
+  claim.turn = openClaimTurn(host, sessionId, workspaceId, runId);
+}
+
+/** 摘下这一轮的记账交给调用方关；摘一次即空，重复收场不会记两条。 */
+function takeTurn(claim: SessionClaim): ClaimTurn | undefined {
+  const turn = claim.turn;
+  delete claim.turn;
+  return turn;
+}
+
+/** 不经 `settled` 收回的一轮：照样记收场，失败只留在日志层面，不打断收回本身。 */
+function abandonTurn(host: ToposHost, sessionId: string, claim: SessionClaim, status: RunStatus) {
+  const turn = takeTurn(claim);
+  if (turn !== undefined) {
+    void closeClaimTurn(host, sessionId, turn, claim.pluginId, status).catch(() => undefined);
+  }
+}
+
 /** 认领者的 `start` 当场失败：平台收回这条会话，不留一个没人汇报的认领。 */
 export function releaseSessionClaim(host: ToposHost, sessionId: string): void {
   const claim = tables.get(host)?.sessions.get(sessionId);
   if (claim !== undefined) {
-    release(host, sessionId, claim);
+    release(host, sessionId, claim, 'error');
   }
 }
 
-function release(host: ToposHost, sessionId: string, claim: SessionClaim): void {
+function release(
+  host: ToposHost,
+  sessionId: string,
+  claim: SessionClaim,
+  status: RunStatus = 'interrupted',
+): void {
   const table = tables.get(host);
   if (table?.sessions.get(sessionId) !== claim) {
     return;
   }
   table.sessions.delete(sessionId);
+  abandonTurn(host, sessionId, claim, status);
   // 停着的槽按类型兑现：审批槽用输入取消兑现不了，会一直挂着。审批卡撤下后广播最新待答名单。
   for (const id of claim.asks) {
     if (host.requests.get(id)?.request.type === 'permission') {
@@ -384,10 +426,23 @@ export function createPluginSessionControl(
       }
       host.emitQueue(session.sessionId);
     },
-    settled(session) {
+    settled(session, settlement) {
       const claim = requireOwned(host, pluginId, session);
-      release(host, session.sessionId, claim);
-      drainAfterRun(host, session.sessionId);
+      const turn = takeTurn(claim);
+      const finish = () => {
+        release(host, session.sessionId, claim);
+        drainAfterRun(host, session.sessionId);
+      };
+      if (turn === undefined) {
+        // 没有按轮记账（整会话持有、adopt 接管）：与从前一样当场收回。
+        finish();
+        return Promise.resolve();
+      }
+      // 先记这一轮的收场（落盘、再发结束帧），再放行下一句：下一轮的用户消息不得抢在收场记账之前。
+      // 收场记账写不进日志时结束帧照发（见 closeClaimTurn），认领照样收回，不把失败抛给收场方。
+      return closeClaimTurn(host, session.sessionId, turn, pluginId, settlement?.status ?? 'ok')
+        .catch(() => undefined)
+        .then(finish);
     },
   } satisfies PluginSessionControl);
 }

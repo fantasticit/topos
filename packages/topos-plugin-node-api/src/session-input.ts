@@ -53,8 +53,25 @@ export interface PluginSessionInputContext {
   /** 平台会话表此刻的相位与是否还有积压（决定这一句是否该先排队）。 */
   readonly phase: PluginSessionPhase;
   readonly backlog: boolean;
+  /**
+   * 这一句若被按轮认领（不持有会话）即成为一轮运行，平台为它预先分配的轮次标识。认领者这一轮的
+   * 呈现帧与实时帧都应带这个 `runId`，才会与平台发的运行开始、结束帧归在同一轮。
+   */
+  readonly turn: PluginSessionTurn;
   /** 平台的插件输入转换（与主模型同一份）；平台不解释转换出的文法。 */
   transformInput(text: string): Promise<string>;
+}
+
+export interface PluginSessionTurn {
+  readonly runId: string;
+}
+
+/**
+ * 按轮认领的这一轮怎么收场，由认领者在 `settled` 时汇报。平台据此发运行结束帧、往会话日志写
+ * 运行收场记账（耗时由平台按认领启动到收场的墙钟计）。缺省按 `ok`。
+ */
+export interface PluginSessionSettlement {
+  readonly status: 'ok' | 'error' | 'interrupted';
 }
 
 export type PluginSessionInputClaim =
@@ -71,6 +88,9 @@ export type PluginSessionInputClaim =
       /**
        * 这一认领接管的是**整条会话**（例如固定执行引擎的会话），不只是这一句。平台把认领者
        * 写进会话日志作为归属事实；此后认领者缺席时，平台对这条会话的提交一律拒绝，不交主模型。
+       *
+       * 不给即按轮认领：平台以 `turn.runId` 为这一轮发运行开始帧，认领者收场时调 `settled`，
+       * 平台随之发运行结束帧并记运行收场。
        */
       readonly holdSession?: true | undefined;
     }
@@ -244,6 +264,10 @@ export interface PluginSessionControl {
     session: PluginSessionRef,
     items: readonly PluginSessionQueueItem[] | undefined,
   ): void;
-  /** 本插件这一段收场：平台释放认领、交还队列，并放行会话队列里排着的下一句。 */
-  settled(session: PluginSessionRef): void;
+  /**
+   * 本插件这一段收场：平台释放认领、交还队列，并放行会话队列里排着的下一句。按轮认领的一轮先按
+   * `settlement` 记运行收场（先落盘、再发结束帧），之后才释放与放行；返回的 Promise 在这些都做完时兑现。
+   * 不在认领中即同步抛 PLUGIN_SESSION_NOT_OWNED。
+   */
+  settled(session: PluginSessionRef, settlement?: PluginSessionSettlement): Promise<void>;
 }

@@ -58,6 +58,8 @@ export interface SessionInputClaimRequest {
   readonly fromQueue: boolean;
   readonly phase: PluginSessionInputContext['phase'];
   readonly backlog: boolean;
+  /** 平台为这一句预先分配的轮次；按轮认领时它就是这一轮的运行标识。 */
+  readonly turn: PluginSessionInputContext['turn'];
   transformInput(text: string): Promise<string>;
   /**
    * 只问这一个插件：会话日志里的归属事实（认领者插件标识），或本句点名的引擎拥有者。
@@ -182,6 +184,7 @@ export async function claimPluginSessionInput(
               fromQueue: request.fromQueue,
               phase: request.phase,
               backlog: request.backlog,
+              turn: Object.freeze({ runId: request.turn.runId }),
               transformInput: request.transformInput,
             }),
           ),

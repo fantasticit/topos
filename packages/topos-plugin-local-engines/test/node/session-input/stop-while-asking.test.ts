@@ -87,7 +87,7 @@ it('审批卡停着时按停止：卡被撤回，相位等回合结束才回空�
       return () => stops.delete(session.sessionId);
     },
     publishQueue: () => undefined,
-    settled: () => undefined,
+    settled: async () => undefined,
   } as PluginSessionControl;
 
   // 原生回合：取消只打断本轮（撤回审批卡），回合何时结束由用例放行。
@@ -146,6 +146,7 @@ it('审批卡停着时按停止：卡被撤回，相位等回合结束才回空�
     fromQueue: false,
     phase: 'idle',
     backlog: false,
+    turn: { runId: 'turn-1' },
     transformInput: async (value: string) => value,
   } satisfies PluginSessionInputContext);
   expect(claimed.kind).toBe('claimed');

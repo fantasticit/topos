@@ -47,7 +47,7 @@ function control(): PluginSessionControl {
     },
     onStop: () => () => undefined,
     publishQueue: () => undefined,
-    settled: (session) => void owned.delete(session.sessionId),
+    settled: async (session) => void owned.delete(session.sessionId),
   };
 }
 
@@ -101,6 +101,7 @@ function contextOf(
     fromQueue: false,
     phase: 'idle',
     backlog: false,
+    turn: { runId: 'turn-1' },
     transformInput: async (value: string) => value,
   };
 }
