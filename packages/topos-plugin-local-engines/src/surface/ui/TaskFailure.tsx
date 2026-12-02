@@ -4,7 +4,7 @@ import type { LocalEnginesPort, ExternalTaskView } from '../model/types.js';
 import { retryTextOf, retryDisabled } from '../model/task-view.js';
 import { RECOVERY_ACTION_LABELS } from '../model/recovery.js';
 import { OperationError } from './OperationError.js';
-import styles from './external-agent.module.css';
+import styles from './local-engines.module.css';
 
 const GENERIC_GUIDANCE =
   '请查看错误详情与执行日志，确认实际结果后再重试；也可以回到对话重新发送指令。';

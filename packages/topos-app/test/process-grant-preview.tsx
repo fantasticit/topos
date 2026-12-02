@@ -43,8 +43,8 @@ function Preview() {
   const { authorize, dialog } = useProcessGrantPrompt(bridge, '@fixture/worker', true);
   useEffect(() => {
     void authorize([
-      { requestId: 'external-profile-check', executableId: 'worker', command: 'worker' },
-      { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
+      { requestId: 'fixture-check', executableId: 'worker', command: 'worker' },
+      { requestId: 'fixture-runtime', executableId: 'git', command: 'git' },
     ]);
   }, [authorize]);
   return <>{dialog}</>;

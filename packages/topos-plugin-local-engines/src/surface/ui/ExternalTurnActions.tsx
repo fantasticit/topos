@@ -1,7 +1,7 @@
 import { Button } from '@topos/ui/controls.js';
 import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import type { ExternalTaskView } from '../model/types.js';
-import styles from './external-agent.module.css';
+import styles from './local-engines.module.css';
 
 /**
  * 本轮脚注那一行。**只摆用量读数。**

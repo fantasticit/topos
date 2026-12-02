@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'antd';
 import { ExternalDeliveredInput } from './ExternalDeliveredInput.js';
 import type { LocalEnginesPort, ExternalTaskView } from '../model/types.js';
-import styles from './external-agent.module.css';
+import styles from './local-engines.module.css';
 import { currentTurn } from '../model/task-view.js';
 
 /** 读取中与历史轮次两种缺内容的形态各说各的，别拿同一句话糊过去。 */

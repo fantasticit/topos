@@ -142,9 +142,32 @@ const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
     'set_desktop_pet_hit_region',
     'set_desktop_pet_input_busy',
   ],
+  /*
+   * 2026-12-02 用户裁决整包删除、由本机编程助手插件替换。只冻结只属于它的标识；
+   * `task-details` / `turn-footer` / `grant-row` 等界面 id 由替换它的插件沿用，不在此列。
+   */
+  '@topos/plugin-external-agent': [
+    '@topos/plugin-external-agent',
+    'external-agent',
+    'TOPOS_EXTERNAL_AGENT',
+    'topos.external-agent',
+    'external_agent_list',
+    'external_agent_dispatch',
+    'external_agent_send',
+    'external_agent_inspect',
+    'external_agent_wait',
+    'external_agent_cancel',
+    'external-agent.session.bind',
+    'external-agent.mentions.list',
+    'external-agent.monitor.changed',
+    'external-profile-check',
+    'external-task-runtime',
+    'external-agent-mention',
+  ],
 };
 const REMOVED_OWNER_IDENTIFIER_FLOOR: Readonly<Record<string, number>> = {
   '@topos/plugin-desktop-pet': 24,
+  '@topos/plugin-external-agent': 16,
 };
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [

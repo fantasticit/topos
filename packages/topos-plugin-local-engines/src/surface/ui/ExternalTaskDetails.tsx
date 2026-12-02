@@ -12,7 +12,7 @@ import {
   type LocalEnginesPort,
   type ExternalTaskView,
 } from '../model/types.js';
-import styles from './external-agent.module.css';
+import styles from './local-engines.module.css';
 
 export function ExternalTaskDetails(props: {
   initialTab?: 'input' | 'usage';
