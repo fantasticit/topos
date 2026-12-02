@@ -4,11 +4,17 @@ import {
   type SurfaceAppearancePush,
 } from '@topos/plugin-contract';
 
-/** 已连接的隔离界面随宿主文档根节点更新外观；关闭端口时一并撤销观察。 */
+/**
+ * 已连接的隔离界面随宿主文档根节点更新外观；关闭端口时一并撤销观察。
+ *
+ * 表面颜色在 `colorsAt` 给出的承载节点上解析（缺省为根节点）：承载层可以就地改写表面角色
+ * （例如主区域里的页面把 `--surface-page` 让给主区域底色），隔离文档拿到的与嵌入式界面一致。
+ */
 export function pushSurfaceAppearance(
   port: MessagePort,
   root: HTMLElement,
   onPush: (revision: number) => void,
+  colorsAt: () => HTMLElement | null | undefined = () => root,
 ): () => void {
   let last = '';
   let revision = 0;
@@ -17,7 +23,7 @@ export function pushSurfaceAppearance(
     const backgroundImage = root.dataset['bgImage'] === 'on' ? 'on' : 'off';
     const controlStyle = root.dataset['controlStyle'] === 'illustrated' ? 'illustrated' : 'default';
     const motion = root.dataset['motion'] === 'reduce' ? 'reduce' : 'system';
-    const surfaces = resolvedSurfaceColors(root);
+    const surfaces = resolvedSurfaceColors(colorsAt() ?? root);
     const next = `${scheme}:${backgroundImage}:${controlStyle}:${motion}:${JSON.stringify(surfaces)}`;
     if (next === last) {
       return;

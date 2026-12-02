@@ -204,6 +204,7 @@ function openSurfacePort(
         flushSync(() => input.setReadyState(null));
       }
     },
+    () => frame.current?.parentElement,
   );
   const stopLocation = platform.current.location?.subscribe(() => {
     channel.port1.postMessage({
