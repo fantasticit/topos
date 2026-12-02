@@ -311,17 +311,11 @@ describe('本机 Agent 的第三家', () => {
 });
 
 /**
- * **词表与「Agent 运行时」那一档逐字相同**（`topos-agent-runtime` D1 / D2）。
- *
- * 从前这里写的是 `claude-code`（产品名），而执行的那一侧（`@topos/plugin-external-agent`）
- * 写的是 `claude`（厂商名），宿主里为此养着一张映射表；`antigravity` 则只有执行那一侧有。
- * 同一个东西两个名字、且一边多一家，结果是「支持哪几家」有两个答案。
- *
- * **不跨包 import 去对表**：那会把 `team → external-agent` 这条横向依赖引进来，而
- * CLAUDE.md 只认三条，它不在其中。这里钉死字面量，两边一起改才过得去。
+ * **本机命令行运行方式下线后，旧档案的词表仍原样认得**：这四家是当年存进档案的名字，
+ * 读不出来就会让含旧成员的团队配置整份解析失败。
  */
 describe('本机运行时词表', () => {
-  it('四家，与外部 Agent 那一侧同名', () => {
+  it('四家，与旧档案里存的名字相同', () => {
     expect([...LOCAL_AGENT_PROVIDERS]).toEqual(['claude', 'codex', 'gemini', 'antigravity']);
   });
 

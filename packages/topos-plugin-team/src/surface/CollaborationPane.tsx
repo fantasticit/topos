@@ -2,7 +2,7 @@ import { CollectionSearchHost } from '@topos/ui/shared/ui/CollectionSearch.js';
 import { Alert } from 'antd';
 import { ActionButton } from '@topos/ui/v6.js';
 import { PaneTabs } from '@topos/ui/shared/ui/PaneTabs.js';
-import { Cloud, Plus, Bot as Robot, Users as UsersThree } from '@topos/ui/icons.js';
+import { Plus, Bot as Robot, Users as UsersThree } from '@topos/ui/icons.js';
 import { TabLabel } from './CollaborationTabLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
@@ -12,14 +12,12 @@ import type { AvatarRef } from '@topos/ui/agent.js';
 import type {
   AgentCatalogEntry,
   AgentCatalogSlot,
-  AgentRuntimeOption,
   TeamCatalogEntry,
   TeamCatalogSlot,
 } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView, type CatalogAgent } from './CatalogViews.js';
-import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import { isRuntimeShadow } from './runtime-shadow.js';
 import type { AvatarUpload, CollaborationService, TeamDraft } from './model.js';
@@ -84,8 +82,8 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-/** 一行页签上的三档。**不分组**（`topos-agent-page-tabs` D1）。 */
-type CollaborationTab = 'catalog' | 'teams' | 'external';
+/** 一行页签上的两档。**不分组**（`topos-agent-page-tabs` D1）。 */
+type CollaborationTab = 'catalog' | 'teams';
 
 /**
  * 此刻开着哪一张创建表单。**它们是弹窗，不是第四、第五个页签**
@@ -103,7 +101,6 @@ type BuilderForm = 'agent' | 'team';
 const TAB_ACTIONS: Record<CollaborationTab, string> = {
   catalog: '新建智能体',
   teams: '组建协作小组',
-  external: '接入远程',
 };
 
 const COORDINATOR: CollaborationExpert = {
@@ -116,7 +113,6 @@ export function CollaborationPane(props: {
   readonly service: CollaborationService;
   readonly initial?: { readonly profiles: readonly AgentProfile[]; readonly error: string };
   readonly teamEnabled?: boolean | undefined;
-  readonly externalEnabled?: boolean | undefined;
   readonly workspaceId: string;
   readonly workspaces?: readonly { readonly id: string; readonly name: string }[] | undefined;
   readonly onWorkspace?: ((id: string) => void) | undefined;
@@ -144,17 +140,6 @@ export function CollaborationPane(props: {
    * 上写着整段理由）。**不给即退回下面那一行一条的列表**，不是一片空白也不是错误。
    */
   readonly teamCatalog?: TeamCatalogSlot | undefined;
-  /**
-   * **可以跑任务的运行时有哪些**，同样由宿主递进来（`topos-agent-runtime` D3）。
-   *
-   * 唯一真相是「Agent 运行时」那一档的配置，而那份配置住在
-   * `@topos/plugin-external-agent` 里——这一屏不许引它（CLAUDE.md 只认三条横向依赖，
-   * `team → external-agent` 不在其中）。**两个插件的组合发生在组合根**，这里只留位置。
-   *
-   * **不给即那张运行时表只剩内置加已存档案里的远程**，表单上那行说明会指向运行时
-   * 那一档。明确的降级，不是错误——命令行宿主本来就没有这套端口。
-   */
-  readonly runtimes?: readonly AgentRuntimeOption[] | undefined;
   /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   /**
@@ -166,19 +151,8 @@ export function CollaborationPane(props: {
    */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
-  const { teamEnabled = true, externalEnabled = true } = props;
-  const [tab, setTab] = useState<CollaborationTab>('catalog');
-  let visibleTab: CollaborationTab = tab;
-  if (!teamEnabled) {
-    visibleTab = 'external';
-  } else if (tab === 'external' && !externalEnabled) {
-    visibleTab = 'catalog';
-  }
-  useEffect(() => {
-    if (tab !== visibleTab) {
-      setTab(visibleTab);
-    }
-  }, [tab, visibleTab]);
+  const { teamEnabled = true } = props;
+  const [visibleTab, setTab] = useState<CollaborationTab>('catalog');
   /** 此刻开着哪一张创建表单，`undefined` 即两张都没开。 */
   const [builder, setBuilder] = useState<BuilderForm>();
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>(props.initial?.profiles ?? []);
@@ -187,8 +161,6 @@ export function CollaborationPane(props: {
   const [error, setError] = useState(props.initial?.error ?? '');
   const [draftTeams, setDraftTeams] = useState<readonly CollaborationTeam[]>([]);
   const [removedTeams, setRemovedTeams] = useState<ReadonlySet<string>>(new Set());
-  /** 「接入远程」那张表开着没有。**只有开与关两态**，那次检查的状态住在表自己那儿。 */
-  const [remote, setRemote] = useState(false);
   /**
    * 这一屏上改过几次东西（Agent 与小队**共用一格**）。**它只是一个「变了」的信号**，
    * 不是计数指标——宿主那两块目录据它各自重新取一次清单（`summon.list` 没有推送）。
@@ -245,10 +217,7 @@ export function CollaborationPane(props: {
     if (!teamEnabled) {
       setBuilder(undefined);
     }
-    if (!teamEnabled || !externalEnabled) {
-      setRemote(false);
-    }
-  }, [teamEnabled, externalEnabled]);
+  }, [teamEnabled]);
 
   const workspaces = props.workspaces ?? [{ id: props.workspaceId, name: props.workspaceId }];
   const workspaceName =
@@ -440,11 +409,9 @@ export function CollaborationPane(props: {
     if (visibleTab === 'catalog') {
       setEditingAgent(undefined);
       setBuilder('agent');
-    } else if (visibleTab === 'teams') {
+    } else {
       setEditingTeam(undefined);
       setBuilder('team');
-    } else {
-      setRemote(true);
     }
   };
   const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
@@ -573,34 +540,7 @@ export function CollaborationPane(props: {
                 />
               ),
             },
-            {
-              key: 'external',
-              label: <TabLabel tab="external" icon={Cloud} label="运行环境" />,
-              children: (
-                <div className={styles.view} data-collaboration-view="external">
-                  {/* 本机运行时的档案页由提供它的插件自己出页面（design §23.15 裁定 ③），这一档只剩接入远程。 */}
-                  {teamEnabled ? (
-                    <RemoteAgentDialog
-                      open={remote}
-                      workspaceId={props.workspaceId}
-                      service={props.service}
-                      onClose={() => setRemote(false)}
-                      /*
-                       * 存成功之后**落到 Agent 页**：新接进来的这一位就在那片目录里。
-                       * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
-                       */
-                      onSaved={() => {
-                        setRemote(false);
-                        void load();
-                        setRevision((current) => current + 1);
-                        setTab('catalog');
-                      }}
-                    />
-                  ) : null}
-                </div>
-              ),
-            },
-          ].filter((item) => (item.key === 'external' ? externalEnabled : teamEnabled))}
+          ].filter(() => teamEnabled)}
         />
         {/*
          * **两张创建表单摆在页签之外**（`topos-agent-modal-builders` D3）。
@@ -616,7 +556,6 @@ export function CollaborationPane(props: {
             profiles={profiles}
             workspaceId={props.workspaceId}
             service={props.service}
-            {...(props.runtimes === undefined ? {} : { runtimes: props.runtimes })}
             {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
             /*
              * **存完要让宿主那片目录重取一次**：它按 `summon.list` 画，而那份清单没有推送。

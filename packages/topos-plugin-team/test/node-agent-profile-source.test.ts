@@ -104,3 +104,68 @@ describe('只列读得动的那些', () => {
     expect(await source.remove('local-claude-code')).toBe(true);
   });
 });
+
+/**
+ * **本机命令行运行方式下线后，旧成员档案不拖垮整个目录。**
+ *
+ * 下线前存下的 `local-cli` 成员带着那一侧特有的字段（模型、思考等级、工作目录、执行档位）。
+ * 新建入口没了，但这些文件还在用户的 `agents/` 里：它们得照常读出来（编辑器沿用原运行方式），
+ * 同目录的内置与远程成员一个都不能少。
+ */
+describe('含旧本机命令行成员的档案目录', () => {
+  it('旧成员连同其特有字段原样读出，其余成员照常列出', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-agent-profiles-'));
+    roots.push(root);
+    const source = createNodeAgentProfileSource({ dir: root });
+    const legacy = {
+      id: 'legacy-codex',
+      displayName: '旧本机成员',
+      description: '下线前存下的档案',
+      instructions: '照常执行。',
+      expert: 'legacy-codex',
+      tools: ['Read'],
+      writable: true,
+      model: 'sample-model',
+      effort: 'high',
+      workdir: path.join(root, 'project'),
+      access: 'workspace',
+      runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
+    };
+    await writeFile(path.join(root, 'legacy-codex.json'), JSON.stringify(legacy));
+    await source.save({
+      id: 'builtin',
+      displayName: '内置成员',
+      description: '内置运行时',
+      instructions: '照常执行。',
+      expert: 'builtin',
+      tools: [],
+      writable: false,
+      runtime: { kind: 'topos' },
+    });
+    await source.save({
+      id: 'remote',
+      displayName: '远程成员',
+      description: '远程服务',
+      instructions: '照常执行。',
+      expert: 'remote',
+      tools: [],
+      writable: false,
+      runtime: { kind: 'a2a', agentCardUrl: 'http://127.0.0.1:8080/card' },
+    });
+
+    const listed = await source.listProfiles();
+    expect(listed.map((one) => [one.id, one.runtime.kind])).toEqual([
+      ['builtin', 'topos'],
+      ['legacy-codex', 'local-cli'],
+      ['remote', 'a2a'],
+    ]);
+    expect(await source.load('legacy-codex')).toMatchObject({
+      model: 'sample-model',
+      effort: 'high',
+      workdir: legacy.workdir,
+      access: 'workspace',
+      runtime: legacy.runtime,
+    });
+  });
+});

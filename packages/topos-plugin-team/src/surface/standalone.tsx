@@ -47,7 +47,6 @@ function TeamSurfaceApp(props: {
         service={service}
         initial={props.initial}
         teamEnabled
-        externalEnabled={false}
         workspaceId={workspaceId}
         workspaces={props.context.listing.workspaces}
         onWorkspace={(id) => {

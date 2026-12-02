@@ -9,7 +9,7 @@ import styles from './collaboration-pane.module.css';
  */
 
 export function TabLabel(props: {
-  readonly tab: 'catalog' | 'teams' | 'external';
+  readonly tab: 'catalog' | 'teams';
   readonly icon: LucideIcon;
   readonly label: string;
   readonly count?: number | undefined;

@@ -8,7 +8,7 @@
  * （`test/surface-setup.ts` 统一返回同一个盒子），rc-tabs 量不出宽度，
  * 折叠与否不稳定。定时任务那一屏的用例也是这么找的。
  */
-export type PaneTab = 'catalog' | 'teams' | 'external';
+export type PaneTab = 'catalog' | 'teams';
 
 export function paneTab(tab: PaneTab): HTMLElement {
   const node = document.querySelector(`[data-tab="${tab}"]`);
