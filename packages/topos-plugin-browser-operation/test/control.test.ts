@@ -1,22 +1,36 @@
 import { expect, it, vi } from 'vitest';
 import { createBrowserControl } from '@/control.js';
+import { createBrowserDetector } from '@/detect.js';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 it('控制入口按用户与工作区隔离，远端调用不能批准，用户退出关闭进程', async () => {
   const close = vi.fn();
   const perform = vi.fn(async () => ({ title: 'page' }));
   const open = vi.fn(async () => ({ close, perform }));
-  const runtime = createBrowserControl(open);
+  const detector = createBrowserDetector({
+    facts: () => ({
+      platform: 'linux',
+      env: {},
+      homedir: '/home/someone',
+      isExecutable: (file) => file === '/usr/bin/chromium',
+    }),
+    probe: async () => ({ ok: true }),
+  });
+  const runtime = createBrowserControl(open, detector);
   const context = {
     home: '/tmp/q4',
     userId: 'u1',
     workspaceId: 'w1',
     sessions: { exists: async () => true },
-    runtime: { layout: { user: () => ({ dataDir: () => '/tmp/q4-private' }) } },
+    runtime: {
+      layout: { user: () => ({ dataDir: () => '/tmp/q4-private' }) },
+      storage: { createDocStore: () => ({ read: async () => null }) },
+    },
   } as unknown as PluginControlContext;
   const call = (method: string, params = {}) => runtime.control.handle(context, method, params);
-  await expect(
-    call('browser-operation.open', { taskId: 't1', executable: '/usr/bin/chromium' }),
-  ).resolves.toMatchObject({ state: 'ready', authorized: false });
+  await expect(call('browser-operation.open', { taskId: 't1' })).resolves.toMatchObject({
+    state: 'ready',
+    authorized: false,
+  });
   await expect(
     runtime.control.handle(
       { ...context, peerCaller: { id: 'other', version: '1.0.0', generation: 1 } },
